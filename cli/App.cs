@@ -15,7 +15,7 @@ using System.Threading.Tasks;
 //
 public static class App {
     const string Usage = """
-        Usage: script2audio <script> [-o <output.mp3>] [--force]
+        Usage: script2audio <script.s2a> [-o <output.mp3>] [--force]
 
           -o, --output   Where to save the audio. The default is the script's name with .mp3.
           --force        Replace the output file if it already exists.
@@ -74,7 +74,8 @@ public static class App {
     // CONVERT ASYNC
     // Turns the script at "scriptPath" into an MP3 at "audioPath", replacing a file that is
     // already there only if "force" is true. The other parameters are as for RunAsync. Returns
-    // the exit code. Throws if a file can't be used, there is no key, or TaskAGI fails.
+    // the exit code. Throws if the script's name has the wrong extension, a file can't be used,
+    // there is no key, or TaskAGI fails.
     //
     static async Task<int> ConvertAsync(string     scriptPath,
                                         string     audioPath,
@@ -83,6 +84,11 @@ public static class App {
                                         string     apiKey,
                                         TextWriter output,
                                         TextWriter error) {
+        if(!Path.GetExtension(scriptPath).Equals(ScriptParser.FileExtension,
+                                                 StringComparison.OrdinalIgnoreCase)) {
+            throw new IOException($"{scriptPath} isn't a script file. Its name must end in " +
+                                  $"{ScriptParser.FileExtension}.");
+        }
         byte[] file = await File.ReadAllBytesAsync(scriptPath);
         CheckAudioPath(scriptPath, audioPath, force);
 

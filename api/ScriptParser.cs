@@ -19,6 +19,10 @@ using System.Text.RegularExpressions;
 // without asking TaskAGI anything.
 //
 public static class ScriptParser {
+    // What a script file's name must end in, in upper or lower case. Parse only sees the file's
+    // contents, so the front ends check the name.
+    public const string FileExtension = ".s2a";
+
     const int MaxRequestCharacters = 2000;
 
     static readonly string[] Headings = ["Voices", "Sounds", "Script"];

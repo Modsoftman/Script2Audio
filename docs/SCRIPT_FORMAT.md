@@ -27,7 +27,7 @@ Mara: [calling out, cautious] Who's there?
 I'm not expecting anyone.
 ```
 
-[example_script.txt](example_script.txt) is a longer one that uses nearly every
+[example_script.s2a](example_script.s2a) is a longer one that uses nearly every
 feature.
 
 ## Overall layout
@@ -46,7 +46,7 @@ General rules:
 - Spaces at the start and end of a line are ignored, and a line of only spaces counts as blank.
 - In `Voices` and `Sounds`, each entry is one line, and blank lines are ignored.
 - Semicolons separate options everywhere: in `Voices`, `Sounds`, directions and sound cues. Spaces around them are optional. Commas have no special meaning, so a mood can contain them. Semicolons in the spoken text are just punctuation.
-- The file name and extension don't matter. `.txt` is convenient.
+- The file's name must end in `.s2a`, in upper or lower case. The rest of the name doesn't matter.
 
 ## Voices
 

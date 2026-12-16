@@ -16,7 +16,7 @@ public sealed class AppTests: IDisposable {
     readonly StringWriter output = new();
     readonly StringWriter error = new();
 
-    string ScriptPath => Path.Combine(folder, "play.txt");
+    string ScriptPath => Path.Combine(folder, "play.s2a");
     string AudioPath => Path.Combine(folder, "play.mp3");
 
     public void Dispose() {
@@ -121,10 +121,36 @@ public sealed class AppTests: IDisposable {
     }
 
     [Theory]
+    [InlineData("play.txt")]
+    [InlineData("play")]
+    [InlineData("play.s2a.txt")]
+    public async Task RefusesOtherExtensions(string name) {
+        WriteScript();
+        string path = Path.Combine(folder, name);
+        File.Move(ScriptPath, path);
+
+        Assert.Equal(1, await RunAsync(path));
+
+        Assert.Contains("must end in .s2a", error.ToString());
+        Assert.Empty(server.Requests);
+        Assert.Empty(Directory.GetFiles(folder, "*.mp3"));
+    }
+
+    [Fact]
+    public async Task AcceptsTheExtensionInUpperCase() {
+        WriteScript();
+        string path = Path.Combine(folder, "PLAY.S2A");
+        File.Move(ScriptPath, path);
+
+        Assert.Equal(0, await RunAsync(path));
+        Assert.True(File.Exists(Path.Combine(folder, "PLAY.mp3")));
+    }
+
+    [Theory]
     [InlineData]
-    [InlineData("a.txt", "b.txt")]
-    [InlineData("a.txt", "-o")]
-    [InlineData("a.txt", "--unknown")]
+    [InlineData("a.s2a", "b.s2a")]
+    [InlineData("a.s2a", "-o")]
+    [InlineData("a.s2a", "--unknown")]
     public async Task ShowsUsageForABadCommandLine(params string[] args) {
         Assert.Equal(2, await RunAsync(args));
         Assert.Contains("Usage:", error.ToString());

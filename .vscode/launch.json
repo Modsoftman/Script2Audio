@@ -8,7 +8,7 @@
             "request": "launch",
             "preLaunchTask": "build",
             "program": "${workspaceFolder}/cli/bin/Debug/net10.0/script2audio.dll",
-            "args": ["docs/simple_script.txt", "--force"],
+            "args": ["docs/simple_script.s2a", "--force"],
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal"
         },

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-script2audio turns a script, a plain text file, into audio with the TaskAGI text-to-speech API. It is a command line app in C# (.NET 10), and will have a GUI later.
+script2audio turns a script, a plain text file with the extension `.s2a`, into audio with the TaskAGI text-to-speech API. It is a command line app in C# (.NET 10), and will have a GUI later.
 
 ## Use the real TaskAGI API as little as possible
 
@@ -8,7 +8,7 @@ script2audio turns a script, a plain text file, into audio with the TaskAGI text
 
 When a real call is needed:
 
-- Test one thing, with the smallest script that shows it: one character and one dialog of a word or two, unless the thing being tested needs more. Don't use `docs/simple_script.txt` or `docs/example_script.txt` for this.
+- Test one thing, with the smallest script that shows it: one character and one dialog of a word or two, unless the thing being tested needs more. Don't use `docs/simple_script.s2a` or `docs/example_script.s2a` for this.
 - Run it once. Keep the audio and examine that, rather than generating it again.
 - Write the script and its audio in a temporary folder, not in the repository.
 
