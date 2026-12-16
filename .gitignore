@@ -1,0 +1,5 @@
+bin/
+obj/
+.env
+env.dev
+*.mp3

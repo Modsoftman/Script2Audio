@@ -1,0 +1,283 @@
+// SPDX-License-Identifier: MIT
+//
+// Reads the script format that docs/SCRIPT_FORMAT.md describes. These parts of it aren't
+// supported yet, and are reported as errors rather than ignored:
+//
+// - the Sounds section, and sound cues such as {knock}
+// - anything after the voice in the Voices section: descriptive, speed, volume, language and
+//   the default mood
+// - directions, such as [sad]
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+
+
+// SCRIPT PARSER
+// Turns the bytes of a script file into a Script, and finds the mistakes that can be found
+// without asking TaskAGI anything.
+//
+public static class ScriptParser {
+    const int MaxRequestCharacters = 2000;
+
+    static readonly string[] Headings = ["Voices", "Sounds", "Script"];
+
+
+    // PARSE
+    // Reads a script from "file", the bytes of the whole file. Returns the script and every
+    // problem found, in line order. Mistakes in the file never throw.
+    //
+    public static CheckResult Parse(byte[] file) {
+        var problems = new List<Problem>();
+        List<string> lines = DecodeLines(file, problems);
+        Script script = lines is null ? null : ParseLines(lines, problems);
+
+        if(problems.Any(p => p.Severity == Severity.Error)) script = null;
+        return new CheckResult(script, problems.OrderBy(p => p.Line).ToList());
+    }
+
+
+    // DECODE LINES
+    // Splits "file" into lines, without the spaces at their ends. Each line is decoded
+    // separately, so that invalid UTF-8 can be reported with its line number. Returns null if
+    // there is any, after adding the error to "problems".
+    //
+    static List<string> DecodeLines(byte[] file, List<Problem> problems) {
+        var utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false,
+                                    throwOnInvalidBytes: true);
+        ReadOnlySpan<byte> bytes = file;
+        ReadOnlySpan<byte> byteOrderMark = Encoding.UTF8.Preamble;
+        if(bytes.StartsWith(byteOrderMark)) bytes = bytes[byteOrderMark.Length..];
+
+        var lines = new List<string>();
+        foreach(Range range in bytes.Split((byte)'\n')) {
+            try {
+                lines.Add(utf8.GetString(bytes[range]).Trim());
+            } catch(DecoderFallbackException) {
+                problems.Add(Error(lines.Count + 1,
+                    "This isn't valid UTF-8. Save the file with UTF-8 encoding."));
+                return null;
+            }
+        }
+        return lines;
+    }
+
+
+    // PARSE LINES
+    // Finds the sections in "lines", the whole file, and reads each one, adding any mistakes
+    // to "problems". Returns the script, or null if a section is missing or out of place. A
+    // script can be returned even if there are errors, and shouldn't be used then.
+    //
+    static Script ParseLines(List<string> lines, List<Problem> problems) {
+        if(lines[0] == "") problems.Add(Error(1, "The title is missing. It must be on line 1."));
+
+        // These are indexes into lines, so line numbers are one higher.
+        int voices = lines.FindIndex(1, line => line != "");
+        if(voices < 0 || !IsHeading(lines[voices], "Voices")) {
+            problems.Add(DescribeMissingVoices(lines, voices));
+            return null;
+        }
+        int script = lines.FindIndex(voices + 1, line => IsHeading(line, "Script"));
+        int voicesEnd = lines.FindIndex(voices + 1, line => IsHeading(line, "Sounds") ||
+                                                            IsHeading(line, "Script"));
+        if(voicesEnd < 0) voicesEnd = lines.Count;
+
+        Dictionary<string, Character> characters =
+            ParseVoices(lines, voices + 1, voicesEnd, problems);
+        if(voicesEnd < lines.Count && IsHeading(lines[voicesEnd], "Sounds")) {
+            problems.Add(Error(voicesEnd + 1, "The Sounds section isn't supported yet."));
+        }
+        if(script < 0) {
+            problems.Add(Error(lines.Count, "The Script section is missing."));
+            return null;
+        }
+
+        List<Dialog> dialogs = ParseDialogs(lines, script + 1, characters, problems);
+        if(dialogs.Count == 0 && problems.All(p => p.Severity != Severity.Error)) {
+            problems.Add(Error(script + 1, "The Script section has no dialog."));
+        }
+        return new Script(lines[0], characters.Values.OrderBy(c => c.Line).ToList(), dialogs);
+    }
+
+
+    // DESCRIBE MISSING VOICES
+    // Works out why the Voices section isn't straight after the title. "lines" is the whole
+    // file, and "firstContent" is the index of the first line after the title that isn't
+    // blank, or negative if there is none. Returns the error that best explains it.
+    //
+    static Problem DescribeMissingVoices(List<string> lines, int firstContent) {
+        if(IsHeading(lines[0], "Voices")) {
+            return Error(1, "The title is missing. It must be on line 1, before the Voices " +
+                            "section.");
+        }
+
+        int voices = lines.FindIndex(1, line => IsHeading(line, "Voices"));
+        if(voices < 0) {
+            return Error(firstContent < 0 ? lines.Count : firstContent + 1,
+                "The Voices section is missing. It must come straight after the title.");
+        }
+        if(lines.Take(voices).Skip(1).Any(IsAnyHeading)) {
+            return Error(voices + 1,
+                "The sections are out of order. They must be Voices, then Script.");
+        }
+        return Error(firstContent + 1,
+            "Only blank lines can come between the title and the Voices section.");
+    }
+
+
+    // PARSE VOICES
+    // Reads the Voices section: the part of "lines" from index "start" up to, but not
+    // including, "end". Adds any mistakes to "problems". Returns the characters by name, in
+    // upper or lower case.
+    //
+    static Dictionary<string, Character> ParseVoices(List<string>  lines,
+                                                     int           start,
+                                                     int           end,
+                                                     List<Problem> problems) {
+        var characters = new Dictionary<string, Character>(StringComparer.OrdinalIgnoreCase);
+        for(int i = start; i < end; i++) {
+            if(lines[i] == "") continue;
+
+            (string name, string voice) = SplitAtColon(lines[i]);
+            if(voice is null || name == "") {
+                problems.Add(Error(i + 1, "Expected 'Name: voice'."));
+                continue;
+            }
+
+            if(name.IndexOfAny(['[', ']', '{', '}']) >= 0) {
+                problems.Add(Error(i + 1,
+                    "A character's name can't contain square brackets or braces."));
+            }
+            if(voice == "") {
+                problems.Add(Error(i + 1, $"'{name}' has no voice."));
+            } else if(voice.IndexOfAny([';', '[', ']']) >= 0) {
+                problems.Add(Error(i + 1, "Voice options and default moods aren't supported " +
+                                          "yet. Use only 'Name: voice'."));
+            }
+
+            // Keep the character even if its line has errors, so that its dialogs aren't
+            // reported as well.
+            if(!characters.TryAdd(name, new Character(name, voice, i + 1))) {
+                problems.Add(Error(i + 1,
+                    $"'{name}' is already listed on line {characters[name].Line}."));
+            }
+        }
+        return characters;
+    }
+
+
+    // PARSE DIALOGS
+    // Reads the Script section: "lines" from index "start" to the end of the file.
+    // "characters" are those the Voices section lists. Adds any mistakes to "problems", and a
+    // warning for each character who never speaks. Returns the dialogs, in order.
+    //
+    static List<Dialog> ParseDialogs(List<string>                  lines,
+                                     int                           start,
+                                     Dictionary<string, Character> characters,
+                                     List<Problem>                 problems) {
+        var dialogs = new List<Dialog>();
+        var used = new HashSet<Character>();
+        for(int i = start; i < lines.Count; i++) {
+            if(lines[i] == "") continue;
+
+            // A block goes on to the next blank line. Afterwards i is its last line.
+            int first = i;
+            while(i + 1 < lines.Count && lines[i + 1] != "") i++;
+            List<string> block = lines.GetRange(first, i - first + 1);
+            for(int j = 0; j < block.Count; j++) {
+                CheckDialogLine(block[j], first + j + 1, j == 0, characters, problems);
+            }
+
+            (string name, string text) = SplitAtColon(block[0]);
+            if(text is null || !characters.TryGetValue(name, out Character character)) continue;
+
+            used.Add(character);
+            block[0] = text;
+            string words = string.Join(' ', block.Where(line => line != ""));
+            int length = words.EnumerateRunes().Count();
+            if(!words.EnumerateRunes().Any(Rune.IsLetterOrDigit)) {
+                problems.Add(Error(first + 1, "This dialog has no words to speak."));
+            } else if(length > MaxRequestCharacters) {
+                problems.Add(Error(first + 1,
+                    $"This dialog has {length:N0} characters. The limit is " +
+                    $"{MaxRequestCharacters:N0}, so split it into several dialogs."));
+            }
+            dialogs.Add(new Dialog(character, words, first + 1));
+        }
+
+        foreach(Character character in characters.Values.Where(c => !used.Contains(c))) {
+            problems.Add(new Problem(Severity.Warning, character.Line,
+                $"'{character.Name}' is never used in the script."));
+        }
+        return dialogs;
+    }
+
+
+    // CHECK DIALOG LINE
+    // Checks "line", one line of a block in the Script section, and adds any mistakes to
+    // "problems". "lineNumber" is its place in the file, "isFirst" is whether it starts the
+    // block, and "characters" are those the Voices section lists.
+    //
+    static void CheckDialogLine(string                        line,
+                                int                           lineNumber,
+                                bool                          isFirst,
+                                Dictionary<string, Character> characters,
+                                List<Problem>                 problems) {
+        if(line.IndexOfAny(['{', '}']) >= 0) {
+            problems.Add(Error(lineNumber, "Sound cues in braces aren't supported yet."));
+        }
+        if(line.IndexOfAny(['[', ']']) >= 0) {
+            problems.Add(Error(lineNumber,
+                "Directions in square brackets aren't supported yet."));
+        }
+
+        (string name, string text) = SplitAtColon(line);
+        bool startsWithCharacter = text is not null && characters.ContainsKey(name);
+        if(!isFirst && startsWithCharacter) {
+            problems.Add(Error(lineNumber,
+                $"A new dialog for '{name}' needs a blank line before it."));
+        } else if(isFirst && !startsWithCharacter && IsAnyHeading(line)) {
+            problems.Add(Error(lineNumber,
+                $"The '{line}' section is repeated or out of order."));
+        } else if(isFirst && !startsWithCharacter && !line.StartsWith('{')) {
+            problems.Add(Error(lineNumber,
+                "This doesn't start with the name of a character listed in Voices and a " +
+                "colon. Is there a stray blank line before it?"));
+        }
+    }
+
+
+    // SPLIT AT COLON
+    // Returns the parts of "line" before and after its first colon, without the spaces around
+    // them. The second is null if there is no colon.
+    //
+    static (string Before, string After) SplitAtColon(string line) {
+        int colon = line.IndexOf(':');
+        return colon < 0 ? (line, null) : (line[..colon].Trim(), line[(colon + 1)..].Trim());
+    }
+
+
+    // IS HEADING
+    // Returns true if "line" is the section heading "heading", in upper or lower case.
+    //
+    static bool IsHeading(string line, string heading) {
+        return line.Equals(heading, StringComparison.OrdinalIgnoreCase);
+    }
+
+
+    // IS ANY HEADING
+    // Returns true if "line" is the heading of any section.
+    //
+    static bool IsAnyHeading(string line) {
+        return Headings.Any(heading => IsHeading(line, heading));
+    }
+
+
+    // ERROR
+    // Returns an error about line number "line", with "message" to show the user.
+    //
+    static Problem Error(int line, string message) {
+        return new Problem(Severity.Error, line, message);
+    }
+}

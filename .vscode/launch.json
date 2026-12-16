@@ -1,0 +1,26 @@
+{
+    // The TaskAGI key comes from env.dev in this folder. Don't put it in this file.
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "CLI: simple script",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build",
+            "program": "${workspaceFolder}/cli/bin/Debug/net10.0/script2audio.dll",
+            "args": ["docs/simple_script.txt", "--force"],
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "CLI: open file",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build",
+            "program": "${workspaceFolder}/cli/bin/Debug/net10.0/script2audio.dll",
+            "args": ["${file}"],
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal"
+        }
+    ]
+}

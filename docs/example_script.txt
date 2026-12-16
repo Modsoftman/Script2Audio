@@ -1,0 +1,52 @@
+The Keeper of Gull Rock
+
+Voices
+
+Narrator: Rupert; descriptive; speed=0.95 [calm and unhurried, like a bedtime story]
+Mara: Nadia; descriptive [wry and a little tired]
+Old Tom: Victor; descriptive; speed=0.9; language=en
+Radio Operator: Amina; speed=1.1; volume=80
+
+Sounds
+
+storm: sounds/storm.mp3; volume=30
+knock: sounds/three knocks.wav; volume=80
+door: sounds/door_creak.mp3
+static: sounds/radio_static.mp3; volume=50
+
+Script
+
+{storm; under; loop}
+
+Narrator: Nobody had visited the lighthouse at Gull Rock since October.
+So when the knocking came, a little after midnight, Mara took it for the wind.
+
+{knock}
+
+Mara: The wind doesn't usually knock three times.
+
+Mara: [calling out, cautious] Who's there?
+
+Old Tom: [hoarse, shouting over the wind; speed=1.1; volume=130] It's Tom! Tom Brennan!
+Let me in before I drown standing up!
+
+Narrator: She lifted the bar from the door. {door} {storm; under; loop; volume=60} The storm came in first,
+and the old man came in after it. Mara pushed the door shut behind him. {storm; stop}
+
+Old Tom: [sigh] That's better. You've let the fire go down, I see.
+
+Mara: [flat disbelief] Tom. They buried you in the spring.
+
+Old Tom: [slowly, with quiet amusement] Did they? Well.
+I'll tell you one thing: it didn't take.
+
+{static; loop=4}
+
+Radio Operator: [fearful] Gull Rock, this is Port Élise. Are you receiving?
+Your light has gone out. {static; volume=70} Repeat, your light is out.
+
+Mara: [whispering; speed=0.8] I lit it myself an hour ago.
+
+{knock; volume=120}
+
+Narrator: And somebody knocked on the door again.

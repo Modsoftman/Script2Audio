@@ -1,0 +1,277 @@
+# Script file format
+
+A script is a plain text file that script2audio will turn into audio, using the
+TaskAGI API described in [TASKAGI_API.md](TASKAGI_API.md).
+
+A short but complete script:
+
+```text
+The Visitor
+
+Voices
+
+Narrator: Amina; speed=0.95
+Mara: Nadia; descriptive [wry and a little tired]
+
+Sounds
+
+knock: sounds/knock.mp3; volume=80
+
+Script
+
+Narrator: It was a little after midnight.
+
+{knock}
+
+Mara: [calling out, cautious] Who's there?
+I'm not expecting anyone.
+```
+
+[example_script.txt](example_script.txt) is a longer one that uses nearly every
+feature.
+
+## Overall layout
+
+1. Line 1 is the title.
+2. Next come the sections `Voices`, `Sounds` and `Script`, in that order. Each
+   starts with its name alone on a line.
+
+`Voices` and `Script` are required. Leave out `Sounds`, heading and all, if the
+script doesn't use any.
+
+General rules:
+
+- The file is UTF-8, so accented letters can be used anywhere, including in names: `Zoé: Hélène; language=fr`. Plain ASCII files are already valid UTF-8.
+- Names and headings can be in upper or lower case: `MARA` and `Mara` are the same character.
+- Spaces at the start and end of a line are ignored, and a line of only spaces counts as blank.
+- In `Voices` and `Sounds`, each entry is one line, and blank lines are ignored.
+- Semicolons separate options everywhere: in `Voices`, `Sounds`, directions and sound cues. Spaces around them are optional. Commas have no special meaning, so a mood can contain them. Semicolons in the spoken text are just punctuation.
+- The file name and extension don't matter. `.txt` is convenient.
+
+## Voices
+
+One line for each character. A narrator is a character like any other.
+
+```text
+Name: voice; descriptive; speed=number; volume=number; language=code [default mood]
+```
+
+| Part | Required | Meaning |
+|---|---|---|
+| Name | Yes | The character's name, as used in the script. It can contain spaces, but not `:` `[` `]` `{` or `}`. |
+| voice | Yes | The TaskAGI voice: a library voice's name (`Amina`) or a clone (`clone_42`). Don't use a library voice's number. TaskAGI's standard voices, such as `af_alloy`, can't be used. |
+| `descriptive` | No | Lets this character's moods be descriptions in your own words. The voice must be one that TaskAGI lists as directable. See [Moods](#moods). |
+| `speed` | No | 0.5 to 1.5. Normal speed is 1.0, which is the default. |
+| `volume` | No | A percentage from 0 to 200. 100 leaves the voice as generated and is the default. |
+| `language` | No | `en`, `fr`, `de`, `es`, `it`, `pt`, `ja`, `zh` or `ko`. If left out, TaskAGI detects it. |
+| default mood | No | Used for any dialog that doesn't give its own. See [Directions](#directions). |
+
+`descriptive`, `speed`, `volume` and `language` can be in any order. The default
+mood always comes last.
+
+The speed, volume and mood are only defaults, and any dialog can
+[override them](#directions). Two characters can share a voice.
+
+## Sounds
+
+This section is optional. It has one line for each audio file.
+
+```text
+name: path to file; volume=number
+```
+
+| Part | Required | Meaning |
+|---|---|---|
+| name | Yes | The name used in the script. It can contain spaces, but not `:` `;` `[` `]` `{` or `}`. |
+| path | Yes | An MP3 or WAV file, relative to the folder the script is in. It can contain spaces and commas, but not `;`, and doesn't need quotes. |
+| `volume` | No | A percentage from 0 to 200. 100 plays the file as recorded and is the default. |
+
+## Script
+
+The script is a series of blocks with a blank line between them. A block is
+either dialog or sound cues.
+
+### Dialog
+
+```text
+Name: [directions] The words to speak,
+on as many lines as you like.
+```
+
+- The name must be listed in `Voices`.
+- The directions are optional, and can only go straight after the colon.
+- Line breaks within a dialog have no effect on the speech. The lines are joined with spaces.
+- A blank line ends the dialog. To continue with the same character, start the next block with their name again.
+- Only the first colon matters, so the text can contain colons of its own.
+- Square brackets and braces always mean directions and sound cues, so they can't be part of the spoken text.
+
+### Directions
+
+Directions say how a dialog is spoken. They go in one pair of square brackets
+and can contain a mood, a speed and a volume:
+
+```text
+[mood; speed=number; volume=number]
+```
+
+Use any of the three, with the mood first. The mood can contain commas, but not
+semicolons. Each one replaces the character's default for the whole of this dialog,
+and anything you leave out keeps its default.
+
+| Directions | Effect |
+|---|---|
+| `[sad]` | Sad, at the character's usual speed and volume |
+| `[slowly, with quiet menace; speed=0.8]` | The mood is `slowly, with quiet menace`, and the speed is 0.8 |
+| `[speed=1.3; volume=150]` | Faster and louder, in the character's default mood |
+
+Speed and volume have the same ranges as in `Voices`.
+
+To change the directions partway through a speech, start a new dialog with the
+same character:
+
+```text
+Mara: [happy] I got the job!
+
+Mara: [sigh] The commute will be rough, though.
+
+Mara: [whispering; volume=70] Don't tell anyone yet.
+```
+
+#### Moods
+
+There are two kinds of mood:
+
+- **Tags** work for every character. They are `[happy]`, `[sad]`, `[angry]`,
+  `[fearful]`, `[disgusted]`, `[surprised]`, `[whispering]`, `[awe]`, `[laugh]`,
+  `[sigh]`, `[yawn]`, `[cough]` and `[breathe]`. TASKAGI_API.md describes the
+  [effect of each one](TASKAGI_API.md#tags-for-any-library-voice).
+- **Descriptive moods** are anything else, written in your own words, such as
+  `[slowly, with quiet menace]`. They are only for characters marked
+  `descriptive` in `Voices`. This applies to default moods too.
+
+Only some voices can be marked `descriptive`. They are the ones listed under
+[directable voices](TASKAGI_API.md#directable-voices) in TASKAGI_API.md, such as
+Nadia and Rupert:
+
+```text
+Mara: Nadia; descriptive [wry and a little tired]
+Radio Operator: Amina [fearful]
+```
+
+### Sound cues
+
+A cue is a sound's name in braces. It can be a block of its own, or go anywhere
+in a dialog's text. One block can hold several cues.
+
+| Cue | Effect |
+|---|---|
+| `{knock}` | Plays the sound once, and the script continues when it ends |
+| `{storm; under}` | Starts the sound, and the script continues over it. It plays once, unless it is stopped first. |
+| `{storm; stop}` | Stops that sound. Any others keep playing. |
+
+These options go after the sound's name, in any order, and can be combined with
+each other, but not with `stop`:
+
+| Option | Effect |
+|---|---|
+| `under` | The script continues over the sound instead of waiting for it |
+| `loop=seconds` | Plays the sound for this long, repeating it as needed, then cuts it off. The number must be above 0 and can have decimals. |
+| `loop` | Repeats the sound until it is stopped. Needs `under`, or the script would wait forever. |
+| `volume=number` | Uses this volume instead of the default, this time only |
+
+For example:
+
+| Cue | Effect |
+|---|---|
+| `{static; loop=5}` | Five seconds of static, then the script continues |
+| `{storm; under; loop=20}` | A storm behind the next 20 seconds of the script |
+| `{storm; under; loop; volume=40}` | A quiet storm that lasts until it is stopped |
+
+Any number of sounds can play at once. Here the storm and the fire play together,
+the knock is heard over both, and the fire carries on after the storm stops:
+
+```text
+{storm; under; loop} {fire; under; loop; volume=40}
+
+Narrator: The storm had not let up since morning.
+
+{knock}
+
+Mara: Come in, quickly, and shut the door. {storm; stop} That's better.
+```
+
+- **Each sound plays one copy at a time.** Cueing a sound that is already playing starts it again from the beginning, with the new cue's options. To overlap a sound with itself, list the file under two names.
+- **Stopping a sound that has already ended does nothing.**
+- **When the script ends,** sounds with a plain `loop` stop. Any others that are still playing carry on to their end.
+
+TaskAGI has no timed pauses. For a pause of an exact length, list a silent audio
+file in `Sounds` and cue it with the length you want, such as `{silence; loop=2.5}`.
+Sounds that are already playing continue through the pause.
+
+## How a script maps to the API
+
+Each dialog becomes one `POST /tts` request. For example, this dialog:
+
+```text
+Old Tom: Victor; descriptive; speed=0.9; language=en      (in Voices)
+
+Old Tom: [sigh] That's better.                            (in Script)
+You've let the fire go down, I see.
+```
+
+is sent as:
+
+```json
+{
+  "text": "[sigh] That's better. You've let the fire go down, I see.",
+  "voice": "Victor",
+  "speed": 0.9,
+  "language": "en"
+}
+```
+
+- **The mood is sent as part of the text**, in square brackets. The speed goes in
+  the `speed` field.
+- **`descriptive` isn't sent.** script2audio uses it to check the script.
+- **The volume isn't sent**, because TaskAGI has no setting for it. script2audio
+  applies it to the audio that comes back.
+- **Cues split a dialog,** including `stop` cues. The text before and after a cue is
+  sent as separate requests, and the sound is mixed in by script2audio. The mood,
+  speed and volume apply to every part, so the mood is sent again after each cue.
+  `[laugh]`, `[sigh]`, `[yawn]`, `[cough]` and `[breathe]` aren't repeated,
+  because the noise would be heard twice.
+- **Each request is limited to 2,000 characters**, including the mood. Split a
+  longer speech into several dialogs.
+- **`format` and `emotion` aren't in the file format**, because TaskAGI accepts
+  them but they have no effect.
+
+## Mistakes to report
+
+script2audio should check the whole file before making any requests, and give
+line numbers for what it finds.
+
+Errors, which stop the run:
+
+- A missing title, a missing `Voices` or `Script` section, or sections out of order
+- A file that isn't valid UTF-8
+- A name listed twice in the same section
+- An unknown setting, or a value out of range
+- A block in the script that starts with neither a listed character nor a cue. This is often a stray blank line in the middle of a dialog.
+- A later line of a dialog that starts with a listed character's name and a colon. This usually means the blank line before it is missing.
+- A cue for a sound that isn't listed, or a sound file that doesn't exist
+- A cue that combines `stop` with another option
+- A cue with a plain `loop` but no `under`
+- A bracket or brace that isn't closed
+- Square brackets anywhere in a dialog except straight after the colon, including a second pair
+- A mood that comes after a speed or volume
+- A comma where a semicolon is needed, as in `[sad, speed=0.8]`, which would otherwise be read as one long mood
+- A dialog with no words to speak
+- More than 2,000 characters in one request
+- A voice that isn't in the `voices` or `clones` lists from `GET /voices`. This includes standard voices.
+- A character marked `descriptive` whose voice `GET /voices` doesn't show as `"directable": true`
+- A descriptive mood, including a default mood, on a character that isn't marked `descriptive`. A misspelled tag, such as `[whispring]`, is caught this way too.
+
+Warnings:
+
+- A character or sound that is listed but never used
+- A `stop` cue that can never have anything to stop, because that sound wasn't started with `under` earlier in the script, or has already been stopped

@@ -1,0 +1,218 @@
+# TaskAGI HyperVoice v5 API
+
+A text-to-speech API. You send text and a voice name, and get back a link to an MP3.
+
+This describes how the live service behaved in December 2026, which differs in
+places from TaskAGI's own documentation. Anything marked *untested* comes from
+TaskAGI and hasn't been tried.
+
+## Quick start
+
+```bash
+curl -X POST https://taskagi.net/api/hypervoice/v5/tts \
+  -H "Authorization: Bearer $HYPERVOICE_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json" \
+  -d '{"text": "[sad] I can not believe you came back.", "voice": "Amina", "speed": 1.0}'
+```
+
+```json
+{
+  "success": true,
+  "audio_url": "https://taskagi.net/public/storage/resources/audio/hypervoice_….mp3",
+  "message": "Audio generated successfully"
+}
+```
+
+## Basics
+
+| | |
+|---|---|
+| Base URL | `https://taskagi.net/api/hypervoice/v5` |
+| Authentication | `Authorization: Bearer <key>` on every call |
+| Get a key | <https://taskagi.net/service/hypervoice/studio/api> |
+| Rate limit | 60 requests, probably per minute. The `X-RateLimit-Remaining` header shows what's left. |
+| Response time | 1 to 2 seconds for a short sentence |
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /voices` | List voices |
+| `POST /tts` | Generate speech |
+| `POST /clone` | Generate speech in the voice of an uploaded recording (*untested*) |
+| `POST /clones` | Save a cloned voice (*untested*) |
+| `DELETE /clones/{id}` | Delete a cloned voice (*untested*) |
+
+## POST /tts
+
+Send JSON.
+
+| Field | Type | Required | Options |
+|---|---|---|---|
+| `text` | string | Yes | Keep to 2,000 characters. Over 5,000 is rejected; in between is *untested*. Can include [directions](#directions). |
+| `voice` | string | Yes | See [Which value to send](#which-value-to-send) |
+| `speed` | number | No | 0.5 to 1.5, default 1.0. Library voices fail above 1.5, although 2.0 is documented. |
+| `language` | string | No | `en`, `fr`, `de`, `es`, `it`, `pt`, `ja`, `zh` or `ko`. TaskAGI says it is detected if left out. |
+| `format` | string | No | `wav`, `mp3` or `webm`, but you always get an MP3 |
+| `emotion` | object | No | Has no measurable effect. Use directions in the text instead. |
+
+About the audio:
+
+- `audio_url` needs no key, so don't send yours when downloading.
+- Download the file straight away, as it isn't known how long the link lasts.
+- It is mono: 48 kHz for library voices, 24 kHz for standard voices.
+- The same request gives a different performance each time. Save the ones you like.
+
+## Directions
+
+Text in square brackets controls how the words are spoken, and isn't read aloud.
+
+### Tags for any library voice
+
+| Tag | Effect |
+|---|---|
+| `[happy]` | Higher pitch |
+| `[sad]` | Slower, quieter and flatter. The strongest effect. |
+| `[angry]` | Higher pitch on some voices, subtle on others |
+| `[fearful]` | Higher pitch, with less variation |
+| `[disgusted]` | Much slower and lower |
+| `[surprised]` | Slower and higher |
+| `[whispering]` | Much quieter and breathier |
+| `[awe]` | Changes the delivery of the whole line |
+| `[laugh]` | Adds a giggle at the start and end |
+| `[sigh]`, `[yawn]`, `[cough]`, `[breathe]` | Makes the sound, then continues normally |
+
+Put the tag at the start of the text. TaskAGI also shows several in one text
+(*untested*):
+
+```text
+[happy] I got the job! [sigh] The commute will be rough, though. [whispering] Don't tell anyone yet.
+```
+
+It mentions the spellings `[whisper]` and `[laughs]` too (*untested*).
+
+### Free-form directions for directable voices
+
+Voices with `"directable": true` also accept a description in your own words,
+which shapes what comes next. For example:
+
+```text
+[slowly, with quiet menace] Sit down.
+```
+
+What other voices do with a free-form description isn't known.
+
+### Limits
+
+- Tags have no strength setting.
+- Standard voices drop tags without acting on them.
+- TaskAGI documents no way to add a timed pause or a sound effect.
+
+## GET /voices
+
+Optional query filters, which can be combined: `language`, `gender` (`male` or
+`female`) and `category`. They don't affect the `standard` list.
+
+| Field in the reply | Contents |
+|---|---|
+| `voices` | The library: 373 voices, 173 of them English |
+| `standard` | 33 simpler, lower-quality voices |
+| `clones` | Your saved cloned voices |
+| `languages`, `formats` | The documented options for `/tts` |
+
+A library voice (shortened):
+
+```json
+{
+  "id": 153,
+  "name": "Amina",
+  "gender": "Female",
+  "language": "en",
+  "age": "Middle Aged",
+  "category": "library",
+  "description": "Warm, inviting West African female voice, …",
+  "sample": "https://taskagi.net/public/storage/resources/voice-samples/Amina.mp3",
+  "avatar": "",
+  "tags": ["warm", "inviting"],
+  "directable": false
+}
+```
+
+- `sample` is a recording of the voice, so you can preview it without generating anything.
+- `age` is `Young`, `Middle Aged` or `Elderly`.
+- `category` is `library` for most voices. For the rest it starts with `generic`.
+- Voices exist in more languages than `/tts` lists: `ar`, `de`, `en`, `es`, `fr`, `he`, `hi`, `it`, `ja`, `ko`, `nl`, `pl`, `pt`, `ro`, `ru`, `sv`, `tr` and `zh`.
+
+Standard voices have only `id`, `name`, `gender`, `language` (in words, such as
+"British English") and `sample`.
+
+### Which value to send
+
+| Kind of voice | Send as `voice` | Example |
+|---|---|---|
+| Library | Its `name`, in upper or lower case. **The numeric `id` gives a 404.** | `"Amina"` |
+| Standard | Its `id` | `"af_alloy"` |
+| Clone | `clone_<id>` or `clone_<name>`. TaskAGI says both in different places (*untested*). | `"clone_42"` |
+
+### Directable voices
+
+| Language | Female | Male |
+|---|---|---|
+| English | Darlene, Luna, Maisie, Mia, Nadia, Sarah, Veronica, Wendy, Zadie, Zoe | Alex, James, Levi, Nate, Ronald, Rupert, Simon, Trevor, Victor |
+| Spanish | Marta, Ximena, Xochitl | Gonzalo, Salvador |
+| Portuguese | Larissa, Patricia | |
+| French | Hélène | |
+| German | Carina | |
+
+### Standard voices
+
+| Language | Female | Male |
+|---|---|---|
+| American English | `af_alloy`, `af_aoede`, `af_bella`, `af_jessica`, `af_kore`, `af_nicole`, `af_nova`, `af_river`, `af_sarah`, `af_sky` | `am_adam`, `am_echo`, `am_eric`, `am_fenrir`, `am_liam`, `am_michael`, `am_onyx`, `am_puck` |
+| British English | `bf_alice`, `bf_emma`, `bf_isabella`, `bf_lily` | `bm_daniel`, `bm_fable`, `bm_george`, `bm_lewis` |
+| French | `ff_siwis` | |
+| Hindi | `hf_alpha`, `hf_beta` | `hm_omega`, `hm_psi` |
+| Italian | `if_sara` | `im_nicola` |
+
+## Voice cloning
+
+Everything in this section is *untested*.
+
+**`POST /clone`** generates speech from a recording without saving the voice.
+Send `multipart/form-data`. The reply has the same fields as for `/tts`.
+
+| Field | Required | Notes |
+|---|---|---|
+| `text` | Yes | Up to 5,000 characters |
+| `speaker_audio` | Yes | The recording to copy |
+| `speed`, `format`, `language` | No | As for `/tts` |
+
+**`POST /clones`** uploads a recording and saves the voice for reuse. It is then
+listed under `clones` in `GET /voices`. The reply has `success`, `clone` and `message`.
+
+| Field | Required | Notes |
+|---|---|---|
+| `name` | Yes | Up to 100 characters |
+| `audio` | Yes | A recording, ideally 5 to 30 seconds long |
+| `description` | No | Up to 500 characters |
+
+**`DELETE /clones/{id}`** deletes a saved voice, using its numeric id.
+
+## Errors
+
+Check the HTTP status first, as not every error reply has a `success` field.
+`message` holds the explanation.
+
+| Status | Meaning | Retry? |
+|---|---|---|
+| 401 | Missing or wrong key | No |
+| 403 | Out of quota (*untested*) | No |
+| 404 | Unknown voice, or a numeric library id | No |
+| 422 | Invalid field. `errors` lists the problems by field name. | No |
+| 429 | Too many requests (*untested*) | Yes, after a wait |
+| 500 | Server error (*untested*) | Yes |
+| 502 | The speech engine failed (`"error": "engine_rejected"`) | Yes, unless the speed is over 1.5 |
+
+## Sources
+
+- [TaskAGI's documentation](https://taskagi.net/documentation#hypervoice)
+- [The HyperVoice product page](https://taskagi.net/hypervoice), which has its own API instructions

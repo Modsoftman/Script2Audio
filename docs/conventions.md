@@ -1,0 +1,59 @@
+# Conventions
+
+How code is written in script2audio. They are adapted from minihax's. The project's own rules, such as which code goes in which project, are in [AGENTS.md](../AGENTS.md). Follow both for every change.
+
+## Principles
+
+- Keep it small and readable. Clarity matters more than features. Don't add abstractions or extra files unless the change needs them.
+- Comments explain why, in plain sentences.
+- When behavior changes, add or update a test, and update the documents that describe it.
+
+## C#
+
+- `ImplicitUsings` and `Nullable` are disabled on purpose. Write explicit `using` lines and don't add nullable annotations.
+- Types go in the global namespace, with no `namespace` line. In a small app that is not a library others build on, a namespace would only be one more thing between the reader and the code. `.editorconfig` turns off the warning (CA1050) about it.
+- Every source file starts with an SPDX license line, `// SPDX-License-Identifier: MIT`. A short comment under it says what the file is for.
+- Indent with 4 spaces.
+- An opening brace goes on the same line as what it opens, whether a type, a method, a statement or an initializer, as in `void Clear() {`. `else`, `catch` and `finally` follow the closing brace: `} else {`.
+- Write `if(`, `for(`, `foreach(`, `while(`, `using(` and `catch(` with no space before the parenthesis.
+- When the body of an `if`, `for`, `foreach` or `while` is a single statement and the whole thing fits on one line (100 characters), write it on that line without braces, as in `if(x) return;` or `while(i < n) i++;`. A body on a line of its own takes braces, and so does an `if` with an `else`, and its `else`.
+- A base class or interface follows the type's name with no space before the colon, as in `class Cache: IDisposable {`, and so does a constructor's call to `base(…)` or `this(…)`, as in `Reader(): this(path) {`.
+- Line up like things in columns when there are several of them together: the types and names of a parameter list that runs over several lines, and the `=` of an initializer's keys.
+- `case` labels line up with their `switch`.
+- Test for null with `is null` and `is not null`, not `== null` and `!= null`. They read as words, and they always mean a null test, since a type cannot change what they do.
+
+## Class and method comments
+
+Every class and every non-trivial method in `api` has a comment of this shape above it. Elsewhere it is welcome but not required.
+
+```csharp
+    (two blank lines)
+    // LOAD SETTINGS
+    // Reads the settings from "path", and sets "found" to whether the file was there. A missing
+    // file is not an error: it gives the defaults, so a first run needs no setup. Returns the
+    // settings. Throws if the file is there but cannot be read or parsed.
+    //
+    Settings LoadSettings(string path, out bool found) {
+```
+
+- Two blank lines go before the comment, except when it comes right after a class's opening brace.
+- The comment starts with the class's or method's name in capitals, its words separated by spaces, on a line of its own, as in `// LOAD SETTINGS`.
+- It ends with an empty `//` line of its own, which leads into the definition.
+- It says what the class or method does and, where it is not obvious, why.
+
+For a method, also:
+
+- It names every parameter, `out` ones too, in double quotes, as in "path", and says what it is for.
+- If the method returns a value, it says what it returns.
+- If the method can throw, it says so, and in what general conditions: not which exception, nor its message.
+
+## Files
+
+- Lines in source files are at most 100 characters. `.vscode/settings.json` shows a guide there in VS Code.
+- Markdown files are the exception: write each paragraph and each list item on one line, and let the editor or viewer wrap it, so it reflows when the window is resized. Code blocks, tables and diagrams keep their own lines.
+- Lines end with LF, in the repository and on disk; `.gitattributes` makes Git keep them so. Files end with a newline and have no trailing spaces.
+- Files are committed as mode 644, and build output (`bin/`, `obj/`) is not committed.
+
+## Formatters
+
+`.editorconfig` holds the C# and file rules above, so VS Code's formatter and `dotnet format whitespace` follow them. Two things have to be kept by hand, because the formatter undoes them: it collapses the columns in parameter lists and `switch` expressions, and it puts back the space in `): base(` and `): this(`. So use `dotnet format whitespace --verify-no-changes` to list what it would change, and fix only the rest. If you let it change files, put those two things back afterwards.

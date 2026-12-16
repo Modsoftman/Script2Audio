@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: MIT
+//
+// Stands in for TaskAGI, so that the tests need no key or network. It records each request and
+// answers as docs/TASKAGI_API.md says the real service does.
+
+using System.Collections.Generic;
+using System.Net;
+using System.Net.Http;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+
+// A request the fake service received. Authorization is null if it had none.
+record SentRequest(string Method, string Url, string Authorization, string Body);
+
+sealed class FakeTaskAgi: HttpMessageHandler {
+    const string VoicesReply = """
+        {
+          "voices": [
+            { "id": 153, "name": "Amina", "directable": false },
+            { "id": 7, "name": "Nadia", "directable": true }
+          ],
+          "standard": [{ "id": "af_alloy", "name": "Alloy" }],
+          "clones": [{ "id": 42, "name": "Dad" }]
+        }
+        """;
+
+    const string TtsReply = """
+        {
+          "success": true,
+          "audio_url": "https://taskagi.net/audio/1.mp3",
+          "message": "OK"
+        }
+        """;
+
+    public List<SentRequest> Requests { get; } = new();
+
+    // Replies to give before the normal ones.
+    public Queue<HttpResponseMessage> FirstReplies { get; } = new();
+
+    // What every audio link downloads.
+    public byte[] Audio { get; set; } = FakeMp3.Clip(frames: 2);
+
+    public static HttpResponseMessage Reply(HttpStatusCode status, string body) {
+        return new HttpResponseMessage(status) {
+            Content = new StringContent(body, Encoding.UTF8, "application/json"),
+        };
+    }
+
+    protected override async Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request, CancellationToken cancellation) {
+        string url = request.RequestUri.ToString();
+        string body = request.Content is null
+            ? ""
+            : await request.Content.ReadAsStringAsync(cancellation);
+        Requests.Add(new SentRequest(request.Method.Method, url,
+                                     request.Headers.Authorization?.ToString(), body));
+
+        if(FirstReplies.TryDequeue(out HttpResponseMessage reply)) return reply;
+        return url switch {
+            "https://taskagi.net/api/hypervoice/v5/voices" => Reply(HttpStatusCode.OK, VoicesReply),
+            "https://taskagi.net/api/hypervoice/v5/tts"    => Reply(HttpStatusCode.OK, TtsReply),
+            "https://taskagi.net/audio/1.mp3"              =>
+                new HttpResponseMessage { Content = new ByteArrayContent(Audio) },
+            _                                              => Reply(HttpStatusCode.NotFound, "{}"),
+        };
+    }
+}

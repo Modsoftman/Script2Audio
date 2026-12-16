@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: MIT
+//
+// Tests that run the whole app on real files, with only TaskAGI replaced.
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net.Http;
+using System.Threading.Tasks;
+using Xunit;
+
+public sealed class AppTests: IDisposable {
+    readonly FakeTaskAgi server = new();
+    readonly string folder = Directory.CreateTempSubdirectory("script2audio").FullName;
+    readonly StringWriter output = new();
+    readonly StringWriter error = new();
+
+    string ScriptPath => Path.Combine(folder, "play.txt");
+    string AudioPath => Path.Combine(folder, "play.mp3");
+
+    public void Dispose() {
+        Directory.Delete(folder, recursive: true);
+    }
+
+    Task<int> RunAsync(params string[] args) {
+        return App.RunAsync(args, new HttpClient(server), "key", output, error);
+    }
+
+    // Writes a script with two dialogs. Tom's voice is on line 6, and his words on line 12.
+    void WriteScript(string voice = "Amina", string words = "Hello.") {
+        File.WriteAllText(ScriptPath,
+            $"Title\n\nVoices\n\nMara: Nadia\nTom: {voice}\n\nScript\n\n" +
+            $"Mara: Who's there?\n\nTom: {words}\n");
+    }
+
+    [Theory]
+    [InlineData("amina")]
+    [InlineData("clone_42")]
+    [InlineData("clone_Dad")]
+    public async Task ConvertsAScript(string voice) {
+        WriteScript(voice);
+
+        Assert.Equal(0, await RunAsync(ScriptPath));
+
+        Assert.Equal("", error.ToString());
+        Assert.Equal(FakeMp3.Clip(frames: 4), File.ReadAllBytes(AudioPath));
+        List<SentRequest> speech = server.Requests.Where(r => r.Method == "POST").ToList();
+        Assert.Equal(2, speech.Count);
+        Assert.Contains("Nadia", speech[0].Body);
+        Assert.Contains(voice, speech[1].Body);
+    }
+
+    [Theory]
+    [InlineData("Nobody", "no library voice or clone")]
+    [InlineData("153", "no library voice or clone")]
+    [InlineData("af_alloy", "standard voices")]
+    public async Task ReportsUnusableVoicesBeforeGenerating(string voice, string message) {
+        WriteScript(voice);
+
+        Assert.Equal(1, await RunAsync(ScriptPath));
+
+        Assert.Contains("line 6: error: ", error.ToString());
+        Assert.Contains(message, error.ToString());
+        Assert.DoesNotContain(server.Requests, r => r.Method == "POST");
+        Assert.False(File.Exists(AudioPath));
+    }
+
+    [Fact]
+    public async Task MakesNoRequestsIfTheFileHasErrors() {
+        WriteScript(words: "[sad] Hello.");
+        Assert.Equal(1, await RunAsync(ScriptPath));
+        Assert.Contains("line 12: error: ", error.ToString());
+        Assert.Empty(server.Requests);
+    }
+
+    [Fact]
+    public async Task NamesTheLineWhenSpeechFails() {
+        WriteScript();
+        server.Audio = "not audio"u8.ToArray();
+        Assert.Equal(1, await RunAsync(ScriptPath));
+        Assert.Contains("line 10: ", error.ToString());
+        Assert.False(File.Exists(AudioPath));
+    }
+
+    [Fact]
+    public async Task ReplacesAudioOnlyWhenForced() {
+        WriteScript();
+        File.WriteAllText(AudioPath, "a favourite take");
+
+        Assert.Equal(1, await RunAsync(ScriptPath));
+        Assert.Equal("a favourite take", File.ReadAllText(AudioPath));
+        Assert.Empty(server.Requests);
+
+        Assert.Equal(0, await RunAsync(ScriptPath, "--force"));
+        Assert.Equal(FakeMp3.Clip(frames: 4), File.ReadAllBytes(AudioPath));
+    }
+
+    [Fact]
+    public async Task NeverReplacesTheScript() {
+        WriteScript();
+        Assert.Equal(1, await RunAsync(ScriptPath, "-o", ScriptPath, "--force"));
+        Assert.StartsWith("Title", File.ReadAllText(ScriptPath));
+    }
+
+    [Theory]
+    [InlineData]
+    [InlineData("a.txt", "b.txt")]
+    [InlineData("a.txt", "-o")]
+    [InlineData("a.txt", "--unknown")]
+    public async Task ShowsUsageForABadCommandLine(params string[] args) {
+        Assert.Equal(2, await RunAsync(args));
+        Assert.Contains("Usage:", error.ToString());
+    }
+}

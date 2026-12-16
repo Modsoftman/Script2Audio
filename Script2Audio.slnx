@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/api/">
+    <Project Path="api/Script2Audio.Api.csproj" />
+  </Folder>
+  <Folder Name="/cli/">
+    <Project Path="cli/Script2Audio.Cli.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Script2Audio.Tests.csproj" />
+  </Folder>
+</Solution>
