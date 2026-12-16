@@ -205,8 +205,8 @@ public static class ScriptParser {
                 continue;
             }
 
-            if(key == "descriptive" && value is null) {
-                character = character with { Descriptive = true };
+            if(key == "directable" && value is null) {
+                character = character with { Directable = true };
             } else if(key == "speed" && value is not null) {
                 character = character with {
                     Speed = ParseNumber(key, value, 0.5, 1.5, line, problems),
@@ -225,15 +225,15 @@ public static class ScriptParser {
                 problems.Add(Error(line, "There is a semicolon with no option after it."));
             } else {
                 problems.Add(Error(line,
-                    $"'{part}' isn't a voice option. They are descriptive, speed=number, " +
+                    $"'{part}' isn't a voice option. They are directable, speed=number, " +
                     "volume=number and language=code."));
             }
         }
 
-        // A misspelled "descriptive" would make a good mood look wrong, so fix options first.
+        // A misspelled "directable" would make a good mood look wrong, so fix options first.
         if(bracket < 0 || problems.Count > errorsBefore) return character;
         return character with {
-            Mood = ParseDefaultMood(entry[bracket..], character.Descriptive, line, problems),
+            Mood = ParseDefaultMood(entry[bracket..], character.Directable, line, problems),
         };
     }
 
@@ -259,12 +259,12 @@ public static class ScriptParser {
 
     // PARSE DEFAULT MOOD
     // Reads "text", the end of a line in the Voices section from its first square bracket.
-    // "descriptive" is whether the character can have moods other than the tags, and "line" is
+    // "directable" is whether the character can have moods other than the tags, and "line" is
     // the line's number. Returns the mood without its brackets, or null after adding an error
     // to "problems".
     //
     static string ParseDefaultMood(string        text,
-                                   bool          descriptive,
+                                   bool          directable,
                                    int           line,
                                    List<Problem> problems) {
         int close = text.IndexOf(']');
@@ -288,10 +288,10 @@ public static class ScriptParser {
                                      "other options before them."));
         } else if(Tags.Contains(tag)) {
             return tag;
-        } else if(!descriptive) {
+        } else if(!directable) {
             problems.Add(Error(line,
                 $"'{mood}' isn't one of the moods every voice has: {string.Join(", ", Tags)}. " +
-                "To use your own words, add '; descriptive' after a directable voice."));
+                "To use your own words, add '; directable' after a directable voice."));
         } else {
             return mood;
         }

@@ -11,7 +11,7 @@ The Visitor
 Voices
 
 Narrator: Amina; speed=0.95
-Mara: Nadia; descriptive [wry and a little tired]
+Mara: Nadia; directable [wry and a little tired]
 
 Sounds
 
@@ -53,21 +53,20 @@ General rules:
 One line for each character. A narrator is a character like any other.
 
 ```text
-Name: voice; descriptive; speed=number; volume=number; language=code [default mood]
+Name: voice; directable; speed=number; volume=number; language=code [default mood]
 ```
 
 | Part | Required | Meaning |
 |---|---|---|
 | Name | Yes | The character's name, as used in the script. It can contain spaces, but not `:` `[` `]` `{` or `}`. |
 | voice | Yes | The TaskAGI voice: a library voice's name (`Amina`) or a clone (`clone_42`). Don't use a library voice's number. TaskAGI's standard voices, such as `af_alloy`, can't be used. |
-| `descriptive` | No | Lets this character's moods be descriptions in your own words. The voice must be one that TaskAGI lists as directable. See [Moods](#moods). |
+| `directable` | No | Lets this character's moods be in your own words. The voice must be one that TaskAGI lists as directable. See [Moods](#moods). |
 | `speed` | No | 0.5 to 1.5. Normal speed is 1.0, which is the default. |
 | `volume` | No | A percentage from 0 to 200. 100 leaves the voice as generated and is the default. |
 | `language` | No | `en`, `fr`, `de`, `es`, `it`, `pt`, `ja`, `zh` or `ko`. If left out, TaskAGI detects it. |
 | default mood | No | Used for any dialog that doesn't give its own. See [Directions](#directions). |
 
-`descriptive`, `speed`, `volume` and `language` can be in any order. The default
-mood always comes last.
+`directable`, `speed`, `volume` and `language` can be in any order. The default mood always comes last.
 
 The speed, volume and mood are only defaults, and any dialog can
 [override them](#directions). Two characters can share a voice.
@@ -107,24 +106,34 @@ on as many lines as you like.
 
 ### Directions
 
-Directions say how a dialog is spoken. They go in one pair of square brackets
-and can contain a mood, a speed and a volume:
+Directions say how a dialog is spoken. They go in one pair of square brackets and can contain a mood, a speed, a volume, a delay and a pause:
 
 ```text
-[mood; speed=number; volume=number]
+[mood; speed=number; volume=number; delay=seconds; pause=seconds]
 ```
 
-Use any of the three, with the mood first. The mood can contain commas, but not
-semicolons. Each one replaces the character's default for the whole of this dialog,
-and anything you leave out keeps its default.
+Use any of the five, with the mood first. The mood can contain commas, but not semicolons. The mood, speed and volume each replace the character's default for the whole of this dialog, and any you leave out keep their defaults.
 
 | Directions | Effect |
 |---|---|
 | `[sad]` | Sad, at the character's usual speed and volume |
 | `[slowly, with quiet menace; speed=0.8]` | The mood is `slowly, with quiet menace`, and the speed is 0.8 |
 | `[speed=1.3; volume=150]` | Faster and louder, in the character's default mood |
+| `[sad; delay=1.5]` | Sad, after an extra silence of a second and a half |
+| `[angry; delay=-0.8]` | Angry, and starting 0.8 seconds early, to [interrupt](#interruptions) |
+| `[pause=0]` | No pause at the end, so whatever comes next follows at once |
+| `[pause=1]` | A pause of one second in total at the end |
 
 Speed and volume have the same ranges as in `Voices`.
+
+The delay and the pause control the timing before and after the dialog:
+
+- **`delay`** adds silence before the dialog starts, on top of any natural pause. Without it, nothing is added. A negative delay starts the dialog early instead, so that it can [interrupt](#interruptions) the one before.
+- **`pause`** sets the total length of the silence after the speech, and after any laugh that ends it. TaskAGI ends its speech with a [natural pause](TASKAGI_API.md#post-tts), which is cut short or extended to this length. Without it, the natural pause is left as it is.
+
+Both are in seconds and can have decimals, such as `delay=0.125`. Only the delay can be negative. They apply to this dialog only, so they can't be set in `Voices`. Sounds that are already playing continue through them.
+
+The next dialog's delay is added to this one's pause, so `pause=1` followed by `delay=0.5` makes a second and a half. Speech also starts with a very short silence of its own, under a tenth of a second, which neither option removes.
 
 To change the directions partway through a speech, start a new dialog with the
 same character:
@@ -137,6 +146,23 @@ Mara: [sigh] The commute will be rough, though.
 Mara: [whispering; volume=70] Don't tell anyone yet.
 ```
 
+#### Interruptions
+
+A negative delay makes a dialog overlap the one before it, as when one person talks over another:
+
+```text
+Mara: [pause=0] I only meant that if we waited until morning
+
+Old Tom: [angry; delay=-0.8] We are not waiting!
+```
+
+- **The overlap is counted back from the end of the pause, not the end of the speech.** A negative delay uses up the pause first, so `delay=-0.3` after a natural pause usually only shortens the gap. Put `pause=0` on the first dialog, as above, to make nearly all of the delay an overlap.
+- **Both are heard in full.** The first speaker isn't cut off or made quieter.
+- **The script continues when both have ended,** including their pauses, even if the first speaker finishes last.
+- **A dialog can overlap a sound too,** if the script was waiting for that sound to end.
+- **A dialog never starts before the dialog or sound it overlaps.** If the delay is longer than that, they start together.
+- **The first dialog can't have a negative delay** unless there is a sound before it to overlap.
+
 #### Moods
 
 There are two kinds of mood:
@@ -145,16 +171,12 @@ There are two kinds of mood:
   `[fearful]`, `[disgusted]`, `[surprised]`, `[whispering]`, `[awe]`, `[laugh]`,
   `[sigh]`, `[yawn]`, `[cough]` and `[breathe]`. TASKAGI_API.md describes the
   [effect of each one](TASKAGI_API.md#tags-for-any-library-voice).
-- **Descriptive moods** are anything else, written in your own words, such as
-  `[slowly, with quiet menace]`. They are only for characters marked
-  `descriptive` in `Voices`. This applies to default moods too.
+- **Free-form moods** are anything else, written in your own words, such as `[slowly, with quiet menace]`. They are only for characters marked `directable` in `Voices`. This applies to default moods too.
 
-Only some voices can be marked `descriptive`. They are the ones listed under
-[directable voices](TASKAGI_API.md#directable-voices) in TASKAGI_API.md, such as
-Nadia and Rupert:
+Only some voices can be marked `directable`. They are the ones listed under [directable voices](TASKAGI_API.md#directable-voices) in TASKAGI_API.md, such as Nadia and Rupert:
 
 ```text
-Mara: Nadia; descriptive [wry and a little tired]
+Mara: Nadia; directable [wry and a little tired]
 Radio Operator: Amina [fearful]
 ```
 
@@ -204,16 +226,14 @@ Mara: Come in, quickly, and shut the door. {storm; stop} That's better.
 - **Stopping a sound that has already ended does nothing.**
 - **When the script ends,** sounds with a plain `loop` stop. Any others that are still playing carry on to their end.
 
-TaskAGI has no timed pauses. For a pause of an exact length, list a silent audio
-file in `Sounds` and cue it with the length you want, such as `{silence; loop=2.5}`.
-Sounds that are already playing continue through the pause.
+To change the silence before or after a dialog, use [`delay` or `pause`](#directions). For a pause anywhere else, such as partway through a dialog, list a silent audio file in `Sounds` and cue it with the length you want, such as `{silence; loop=2.5}`. Sounds that are already playing continue through the pause.
 
 ## How a script maps to the API
 
 Each dialog becomes one `POST /tts` request. For example, this dialog:
 
 ```text
-Old Tom: Victor; descriptive; speed=0.9; language=en      (in Voices)
+Old Tom: Victor; directable; speed=0.9; language=en       (in Voices)
 
 Old Tom: [sigh] That's better.                            (in Script)
 You've let the fire go down, I see.
@@ -232,16 +252,13 @@ is sent as:
 
 - **The mood is sent as part of the text**, in square brackets. The speed goes in
   the `speed` field.
-- **`descriptive` isn't sent.** script2audio uses it to check the script.
+- **`directable` isn't sent.** script2audio uses it to check the script.
 - **The volume isn't sent**, because TaskAGI has no setting for it. script2audio
   applies it to the audio that comes back, to the nearest step of about 1.5 decibels.
   A volume close to 100, from about 92 to 109, therefore changes nothing, and 50 and
   200 are exact.
-- **Cues split a dialog,** including `stop` cues. The text before and after a cue is
-  sent as separate requests, and the sound is mixed in by script2audio. The mood,
-  speed and volume apply to every part, so the mood is sent again after each cue.
-  `[laugh]`, `[sigh]`, `[yawn]`, `[cough]` and `[breathe]` aren't repeated,
-  because the noise would be heard twice.
+- **The delay and pause aren't sent**, because TaskAGI has no timed pauses. script2audio adds the delay before the audio that comes back, and trims or adds silence at its end to make the pause. For a negative delay, it mixes the two overlapping parts together.
+- **Cues split a dialog,** including `stop` cues. The text before and after a cue is sent as separate requests, and the sound is mixed in by script2audio. The mood, speed and volume apply to every part, so the mood is sent again after each cue. `[laugh]`, `[sigh]`, `[yawn]`, `[cough]` and `[breathe]` aren't repeated, because the noise would be heard twice. A delay comes once, at the start of the dialog, before any cue in it. A pause also comes once, after the dialog's last speech and before any cue that follows it. The parts before that keep their natural pauses.
 - **Each request is limited to 2,000 characters**, including the mood. Split a
   longer speech into several dialogs.
 - **`format` and `emotion` aren't in the file format**, because TaskAGI accepts
@@ -260,18 +277,19 @@ Errors, which stop the run:
 - An unknown setting, or a value out of range
 - A block in the script that starts with neither a listed character nor a cue. This is often a stray blank line in the middle of a dialog.
 - A later line of a dialog that starts with a listed character's name and a colon. This usually means the blank line before it is missing.
+- A negative delay on a dialog with no dialog or sound before it to overlap
 - A cue for a sound that isn't listed, or a sound file that doesn't exist
 - A cue that combines `stop` with another option
 - A cue with a plain `loop` but no `under`
 - A bracket or brace that isn't closed
 - Square brackets anywhere in a dialog except straight after the colon, including a second pair
-- A mood that comes after a speed or volume
+- A mood that comes after a speed, volume, delay or pause
 - A comma where a semicolon is needed, as in `[sad, speed=0.8]`, which would otherwise be read as one long mood
 - A dialog with no words to speak
 - More than 2,000 characters in one request
 - A voice that isn't in the `voices` or `clones` lists from `GET /voices`. This includes standard voices.
-- A character marked `descriptive` whose voice `GET /voices` doesn't show as `"directable": true`
-- A descriptive mood, including a default mood, on a character that isn't marked `descriptive`. A misspelled tag, such as `[whispring]`, is caught this way too.
+- A character marked `directable` whose voice `GET /voices` doesn't show as `"directable": true`
+- A free-form mood, including a default mood, on a character that isn't marked `directable`. A misspelled tag, such as `[whispring]`, is caught this way too.
 
 Warnings:
 

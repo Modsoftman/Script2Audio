@@ -83,7 +83,7 @@ public class ScriptParserTests {
     [InlineData("A: ; speed=0.9", "no voice")]
     [InlineData("A: Amina; pitch=2", "'pitch=2' isn't a voice option")]
     [InlineData("A: Amina; speed", "'speed' isn't a voice option")]
-    [InlineData("A: Amina; descriptive=yes", "isn't a voice option")]
+    [InlineData("A: Amina; directable=yes", "isn't a voice option")]
     [InlineData("A: Amina;", "no option after it")]
     [InlineData("A: Amina; speed=1; SPEED=1", "more than once")]
     [InlineData("A: Amina; speed=0.49", "from 0.5 to 1.5, not '0.49'")]
@@ -99,7 +99,7 @@ public class ScriptParserTests {
     [InlineData("A: Amina [sad]; speed=0.9", "must come last")]
     [InlineData("A: Amina [sad", "isn't closed")]
     [InlineData("A: Amina []", "no mood")]
-    [InlineData("A: Amina; descriptive [a [b]", "can't contain")]
+    [InlineData("A: Amina; directable [a [b]", "can't contain")]
     [InlineData("A: Amina [whispring]", "'whispring' isn't one of the moods")]
     public void ReportsVoiceMistakes(string entry, string message) {
         AssertError($"Title\nVoices\nMara: Nadia\n{entry}\nScript\nMara: Hi.", 4, message);
@@ -109,8 +109,8 @@ public class ScriptParserTests {
     public void ReadsVoiceOptions() {
         CheckResult result = Parse(
             "Title\nVoices\n" +
-            "A: Nadia; descriptive; speed=0.95; volume=80; language=en [wry, a little tired]\n" +
-            "B: Nadia;LANGUAGE = FR;Volume=0;speed=1.5;Descriptive[Sad]\n" +
+            "A: Nadia; directable; speed=0.95; volume=80; language=en [wry, a little tired]\n" +
+            "B: Nadia;LANGUAGE = FR;Volume=0;speed=1.5;Directable[Sad]\n" +
             "C: Amina [whispering]\n" +
             "D: Amina\n" +
             "Script\nA: Hi.\n\nB: Hi.\n\nC: Hi.\n\nD: Hi.");
@@ -118,14 +118,14 @@ public class ScriptParserTests {
         Assert.Empty(result.Problems);
         Assert.Equal([
             new Character("A", "Nadia", 3) {
-                Descriptive = true,
+                Directable = true,
                 Speed       = 0.95,
                 Volume      = 80,
                 Language    = "en",
                 Mood        = "wry, a little tired",
             },
             new Character("B", "Nadia", 4) {
-                Descriptive = true,
+                Directable = true,
                 Speed       = 1.5,
                 Volume      = 0,
                 Language    = "fr",

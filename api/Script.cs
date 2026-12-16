@@ -21,7 +21,7 @@ public record Script(string                   Title,
 //
 public record Character(string Name, string Voice, int Line) {
     // Whether moods can be in the writer's own words, rather than only TaskAGI's tags.
-    public bool Descriptive { get; init; }
+    public bool Directable { get; init; }
 
     public double? Speed { get; init; }
 

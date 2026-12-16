@@ -2,9 +2,9 @@ The Keeper of Gull Rock
 
 Voices
 
-Narrator: Rupert; descriptive; speed=0.95 [calm and unhurried, like a bedtime story]
-Mara: Nadia; descriptive [wry and a little tired]
-Old Tom: Victor; descriptive; speed=0.9; language=en
+Narrator: Rupert; directable; speed=0.95 [calm and unhurried, like a bedtime story]
+Mara: Nadia; directable [wry and a little tired]
+Old Tom: Victor; directable; speed=0.9; language=en
 Radio Operator: Amina; speed=1.1; volume=80
 
 Sounds

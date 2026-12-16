@@ -54,7 +54,7 @@ public sealed class AppTests: IDisposable {
     // Nadia speaks first, as generated, and then Tom at half the volume.
     [Fact]
     public async Task AppliesVoiceOptions() {
-        WriteScript("Nadia; descriptive; speed=0.9; volume=50; language=en [wry]");
+        WriteScript("Nadia; directable; speed=0.9; volume=50; language=en [wry]");
 
         Assert.Equal(0, await RunAsync(ScriptPath));
 
@@ -70,8 +70,8 @@ public sealed class AppTests: IDisposable {
     [InlineData("Nobody", "no library voice or clone")]
     [InlineData("153", "no library voice or clone")]
     [InlineData("af_alloy", "standard voices")]
-    [InlineData("Amina; descriptive", "can't be descriptive")]
-    [InlineData("clone_42; descriptive", "can't be descriptive")]
+    [InlineData("Amina; directable", "as directable, so it can't have that option")]
+    [InlineData("clone_42; directable", "as directable, so it can't have that option")]
     public async Task ReportsUnusableVoicesBeforeGenerating(string voice, string message) {
         WriteScript(voice);
 

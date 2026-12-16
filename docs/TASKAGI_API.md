@@ -61,6 +61,7 @@ About the audio:
 - Download the file straight away, as it isn't known how long the link lasts.
 - It is mono: 48 kHz for library voices, 24 kHz for standard voices.
 - The same request gives a different performance each time. Save the ones you like.
+- Each clip has silence at both ends: about 0.05 to 0.1 seconds at the start, and 0.35 to 0.4 at the end. This was measured (below -50 dB) on only three short clips, from Amina and Nadia at normal speed.
 
 ## Directions
 
