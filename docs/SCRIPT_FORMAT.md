@@ -234,7 +234,9 @@ is sent as:
   the `speed` field.
 - **`descriptive` isn't sent.** script2audio uses it to check the script.
 - **The volume isn't sent**, because TaskAGI has no setting for it. script2audio
-  applies it to the audio that comes back.
+  applies it to the audio that comes back, to the nearest step of about 1.5 decibels.
+  A volume close to 100, from about 92 to 109, therefore changes nothing, and 50 and
+  200 are exact.
 - **Cues split a dialog,** including `stop` cues. The text before and after a cue is
   sent as separate requests, and the sound is mixed in by script2audio. The mood,
   speed and volume apply to every part, so the mood is sent again after each cue.

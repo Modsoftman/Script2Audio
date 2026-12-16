@@ -63,8 +63,11 @@ public class ScriptConverter {
             Dialog dialog = script.Dialogs[i];
             onDialogStarting?.Invoke(i + 1, dialog);
             try {
-                audio.Add(await client.GenerateSpeechAsync(dialog.Text, dialog.Character.Voice,
-                                                           cancellation));
+                Character character = dialog.Character;
+                byte[] speech = await client.GenerateSpeechAsync(
+                    dialog.RequestText, character.Voice, character.Speed, character.Language,
+                    cancellation);
+                audio.Add(speech, character.Volume);
             } catch(Exception ex) when(ex is TaskAgiException || ex is InvalidDataException) {
                 throw new TaskAgiException($"line {dialog.Line}: {ex.Message}", ex);
             }
@@ -75,14 +78,19 @@ public class ScriptConverter {
 
     // CHECK VOICE
     // Returns an error if the voice of "character" isn't a library voice or a clone in
-    // "available", or null if it is. TaskAGI takes library names in upper or lower case.
+    // "available", or if the character is descriptive and the voice isn't directable. Returns
+    // null if all is well. TaskAGI takes library names in upper or lower case.
     //
     static Problem CheckVoice(Character character, VoiceList available) {
         string voice = character.Voice;
-        if(available.Voices.Any(v => SameName(v.Name, voice))) return null;
-        if(available.Clones is not null &&
-           available.Clones.Any(c => voice == $"clone_{c.Id}" || voice == $"clone_{c.Name}")) {
-            return null;
+        LibraryVoice library = available.Voices.FirstOrDefault(v => SameName(v.Name, voice));
+        ClonedVoice clone = available.Clones?.FirstOrDefault(
+            c => voice == $"clone_{c.Id}" || voice == $"clone_{c.Name}");
+        if(library is not null || clone is not null) {
+            bool directable = (library is not null ? library.Directable : clone.Directable) == true;
+            if(!character.Descriptive || directable) return null;
+            return new Problem(Severity.Error, character.Line,
+                $"'{voice}' can't be descriptive, because TaskAGI doesn't list it as directable.");
         }
 
         bool isStandard = available.Standard is not null &&

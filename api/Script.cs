@@ -16,15 +16,32 @@ public record Script(string                   Title,
 
 // CHARACTER
 // One line of the Voices section. Voice is written as in the file, and has not been checked
-// against TaskAGI's list.
+// against TaskAGI's list. A setting the line leaves out is null, so that it isn't sent and
+// TaskAGI uses its own default.
 //
-public record Character(string Name, string Voice, int Line);
+public record Character(string Name, string Voice, int Line) {
+    // Whether moods can be in the writer's own words, rather than only TaskAGI's tags.
+    public bool Descriptive { get; init; }
+
+    public double? Speed { get; init; }
+
+    // A percentage. TaskAGI has no setting for it, so it is applied to the audio.
+    public double Volume { get; init; } = 100;
+
+    public string Language { get; init; }
+
+    // The default mood, without its brackets.
+    public string Mood { get; init; }
+}
 
 
 // DIALOG
-// One block of speech, which becomes one request to TaskAGI.
+// One block of speech, which becomes one request to TaskAGI. Text is only the words.
 //
-public record Dialog(Character Character, string Text, int Line);
+public record Dialog(Character Character, string Text, int Line) {
+    // The text to send: the mood goes in front of the words, in square brackets.
+    public string RequestText => Character.Mood is null ? Text : $"[{Character.Mood}] {Text}";
+}
 
 
 // SEVERITY

@@ -51,10 +51,27 @@ public sealed class AppTests: IDisposable {
         Assert.Contains(voice, speech[1].Body);
     }
 
+    // Nadia speaks first, as generated, and then Tom at half the volume.
+    [Fact]
+    public async Task AppliesVoiceOptions() {
+        WriteScript("Nadia; descriptive; speed=0.9; volume=50; language=en [wry]");
+
+        Assert.Equal(0, await RunAsync(ScriptPath));
+
+        Assert.Equal("""{"text":"[wry] Hello.","voice":"Nadia","speed":0.9,"language":"en"}""",
+                     server.Requests.Last(r => r.Method == "POST").Body);
+        var expected = new Mp3Joiner();
+        expected.Add(server.Audio);
+        expected.Add(server.Audio, 50);
+        Assert.Equal(expected.ToArray(), File.ReadAllBytes(AudioPath));
+    }
+
     [Theory]
     [InlineData("Nobody", "no library voice or clone")]
     [InlineData("153", "no library voice or clone")]
     [InlineData("af_alloy", "standard voices")]
+    [InlineData("Amina; descriptive", "can't be descriptive")]
+    [InlineData("clone_42; descriptive", "can't be descriptive")]
     public async Task ReportsUnusableVoicesBeforeGenerating(string voice, string message) {
         WriteScript(voice);
 

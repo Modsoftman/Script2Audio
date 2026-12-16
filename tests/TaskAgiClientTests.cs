@@ -36,6 +36,13 @@ public class TaskAgiClientTests {
     }
 
     [Fact]
+    public async Task SendsSpeedAndLanguage() {
+        await client.GenerateSpeechAsync("Hi.", "Amina", 0.9, "en");
+        Assert.Equal("""{"text":"Hi.","voice":"Amina","speed":0.9,"language":"en"}""",
+                     server.Requests[0].Body);
+    }
+
+    [Fact]
     public async Task SendsTheKeyToTheApiButNotWhenDownloading() {
         await client.GenerateSpeechAsync("Hi.", "Amina");
         Assert.Equal(["Bearer key", null], server.Requests.Select(r => r.Authorization));

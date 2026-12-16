@@ -37,9 +37,10 @@ public record VoiceList(IReadOnlyList<LibraryVoice>  Voices,
 
 
 // LIBRARY VOICE
-// A voice that is chosen by its name.
+// A voice that is chosen by its name. Directable is whether it accepts moods in the writer's
+// own words.
 //
-public record LibraryVoice(string Name);
+public record LibraryVoice(string Name, bool? Directable);
 
 
 // STANDARD VOICE
@@ -49,9 +50,10 @@ public record StandardVoice(string Id);
 
 
 // CLONED VOICE
-// A voice the user has saved. Cloning is untested, so Id may be a number or a string.
+// A voice the user has saved. Cloning is untested, so Id may be a number or a string, and
+// Directable may be missing.
 //
-public record ClonedVoice(JsonElement Id, string Name);
+public record ClonedVoice(JsonElement Id, string Name, bool? Directable);
 
 
 // TASK AGI CLIENT
@@ -62,7 +64,9 @@ public class TaskAgiClient {
     const int MaxAttempts = 4;
 
     static readonly JsonSerializerOptions Json =
-        new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        new JsonSerializerOptions(JsonSerializerDefaults.Web) {
+            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        };
 
     readonly HttpClient http;
     readonly string apiKey;
@@ -97,15 +101,19 @@ public class TaskAgiClient {
 
 
     // GENERATE SPEECH ASYNC
-    // Has "voice" speak "text", and downloads the result. "cancellation" stops the requests.
-    // Returns the MP3 file. Throws if either request fails or the reply has no audio.
+    // Has "voice" speak "text", and downloads the result. "speed" and "language" are left out of
+    // the request if they are null. "cancellation" stops the requests. Returns the MP3 file.
+    // Throws if either request fails or the reply has no audio.
     //
     public async Task<byte[]> GenerateSpeechAsync(string            text,
                                                   string            voice,
+                                                  double?           speed = null,
+                                                  string            language = null,
                                                   CancellationToken cancellation = default) {
         byte[] body = await SendAsync(() => {
             HttpRequestMessage request = ApiRequest(HttpMethod.Post, "/tts");
-            request.Content = JsonContent.Create(new { text, voice });
+            request.Content = JsonContent.Create(new { text, voice, speed, language },
+                                                 options: Json);
             return request;
         }, cancellation);
 

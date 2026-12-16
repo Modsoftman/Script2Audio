@@ -21,10 +21,10 @@ public class Mp3Joiner {
 
 
     // ADD
-    // Adds "mp3", the contents of an MP3 file, to the end. Throws if it isn't an MP3, or if
-    // its format differs from the earlier clips'.
+    // Adds "mp3", the contents of an MP3 file, to the end, at "volume", a percentage of how loud
+    // it is. Throws if it isn't an MP3, or if its format differs from the earlier clips'.
     //
-    public void Add(byte[] mp3) {
+    public void Add(byte[] mp3, double volume = 100) {
         using var input = new MemoryStream(mp3);
         Id3v2Tag.ReadTag(input); // moves past the tag, if there is one
 
@@ -44,6 +44,7 @@ public class Mp3Joiner {
                     $"audio is {Describe(sampleRate, mono)}. Joining different formats isn't " +
                     "supported yet.");
             }
+            Mp3Volume.Change(frame, volume);
             output.Write(frame.RawData, 0, frame.FrameLength);
         }
         if(frames == 0) throw new InvalidDataException("The audio isn't an MP3.");

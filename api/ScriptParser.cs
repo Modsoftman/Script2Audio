@@ -4,14 +4,14 @@
 // supported yet, and are reported as errors rather than ignored:
 //
 // - the Sounds section, and sound cues such as {knock}
-// - anything after the voice in the Voices section: descriptive, speed, volume, language and
-//   the default mood
-// - directions, such as [sad]
+// - directions in a dialog, such as [sad]
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 
 
 // SCRIPT PARSER
@@ -22,6 +22,18 @@ public static class ScriptParser {
     const int MaxRequestCharacters = 2000;
 
     static readonly string[] Headings = ["Voices", "Sounds", "Script"];
+
+    static readonly string[] Languages = ["en", "fr", "de", "es", "it", "pt", "ja", "zh", "ko"];
+
+    // The moods that work for every library voice.
+    static readonly string[] Tags = [
+        "happy", "sad", "angry", "fearful", "disgusted", "surprised", "whispering", "awe",
+        "laugh", "sigh", "yawn", "cough", "breathe",
+    ];
+
+    // A comma where a semicolon was probably meant, as in "Amina, speed=0.9".
+    static readonly Regex CommaBeforeSetting =
+        new Regex(@",\s*(speed|volume|language)\s*=", RegexOptions.IgnoreCase);
 
 
     // PARSE
@@ -149,21 +161,141 @@ public static class ScriptParser {
                 problems.Add(Error(i + 1,
                     "A character's name can't contain square brackets or braces."));
             }
-            if(voice == "") {
-                problems.Add(Error(i + 1, $"'{name}' has no voice."));
-            } else if(voice.IndexOfAny([';', '[', ']']) >= 0) {
-                problems.Add(Error(i + 1, "Voice options and default moods aren't supported " +
-                                          "yet. Use only 'Name: voice'."));
-            }
 
             // Keep the character even if its line has errors, so that its dialogs aren't
             // reported as well.
-            if(!characters.TryAdd(name, new Character(name, voice, i + 1))) {
+            if(!characters.TryAdd(name, ParseCharacter(name, voice, i + 1, problems))) {
                 problems.Add(Error(i + 1,
                     $"'{name}' is already listed on line {characters[name].Line}."));
             }
         }
         return characters;
+    }
+
+
+    // PARSE CHARACTER
+    // Reads "entry", the part of a line in the Voices section after the colon: a voice, then
+    // options in any order, then a default mood in square brackets. "name" is the character's
+    // name, and "line" the line's number. Adds any mistakes to "problems". Returns the
+    // character, which is only good for its name if there were any.
+    //
+    static Character ParseCharacter(string        name,
+                                    string        entry,
+                                    int           line,
+                                    List<Problem> problems) {
+        int bracket = entry.IndexOf('[');
+        string[] parts = (bracket < 0 ? entry : entry[..bracket])
+            .Split(';', StringSplitOptions.TrimEntries);
+        var character = new Character(name, parts[0], line);
+        int errorsBefore = problems.Count;
+
+        if(parts[0] == "") problems.Add(Error(line, $"'{name}' has no voice."));
+        if(CommaBeforeSetting.IsMatch(entry)) {
+            problems.Add(Error(line, "Use a semicolon, not a comma, before each setting."));
+            return character;
+        }
+
+        var seen = new HashSet<string>();
+        foreach(string part in parts.Skip(1)) {
+            string[] setting = part.Split('=', 2, StringSplitOptions.TrimEntries);
+            string key = setting[0].ToLowerInvariant();
+            string value = setting.Length == 2 ? setting[1] : null;
+            if(!seen.Add(key)) {
+                problems.Add(Error(line, $"'{key}' is given more than once."));
+                continue;
+            }
+
+            if(key == "descriptive" && value is null) {
+                character = character with { Descriptive = true };
+            } else if(key == "speed" && value is not null) {
+                character = character with {
+                    Speed = ParseNumber(key, value, 0.5, 1.5, line, problems),
+                };
+            } else if(key == "volume" && value is not null) {
+                character = character with {
+                    Volume = ParseNumber(key, value, 0, 200, line, problems),
+                };
+            } else if(key == "language" && value is not null) {
+                character = character with { Language = value.ToLowerInvariant() };
+                if(!Languages.Contains(character.Language)) {
+                    problems.Add(Error(line, $"The language must be one of " +
+                                             $"{string.Join(", ", Languages)}, not '{value}'."));
+                }
+            } else if(part == "") {
+                problems.Add(Error(line, "There is a semicolon with no option after it."));
+            } else {
+                problems.Add(Error(line,
+                    $"'{part}' isn't a voice option. They are descriptive, speed=number, " +
+                    "volume=number and language=code."));
+            }
+        }
+
+        // A misspelled "descriptive" would make a good mood look wrong, so fix options first.
+        if(bracket < 0 || problems.Count > errorsBefore) return character;
+        return character with {
+            Mood = ParseDefaultMood(entry[bracket..], character.Descriptive, line, problems),
+        };
+    }
+
+
+    // PARSE NUMBER
+    // Reads "value", the number given for the setting "key" on line number "line". Returns it,
+    // after adding an error to "problems" if it isn't a number from "min" to "max".
+    //
+    static double ParseNumber(string        key,
+                              string        value,
+                              double        min,
+                              double        max,
+                              int           line,
+                              List<Problem> problems) {
+        if(!double.TryParse(value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture,
+                            out double number) || number < min || number > max) {
+            problems.Add(Error(line, string.Create(CultureInfo.InvariantCulture,
+                $"The {key} must be a number from {min} to {max}, not '{value}'.")));
+        }
+        return number;
+    }
+
+
+    // PARSE DEFAULT MOOD
+    // Reads "text", the end of a line in the Voices section from its first square bracket.
+    // "descriptive" is whether the character can have moods other than the tags, and "line" is
+    // the line's number. Returns the mood without its brackets, or null after adding an error
+    // to "problems".
+    //
+    static string ParseDefaultMood(string        text,
+                                   bool          descriptive,
+                                   int           line,
+                                   List<Problem> problems) {
+        int close = text.IndexOf(']');
+        if(close < 0) {
+            problems.Add(Error(line, "The square bracket isn't closed."));
+            return null;
+        }
+        if(close < text.Length - 1) {
+            problems.Add(Error(line, "The default mood must come last on the line."));
+            return null;
+        }
+
+        string mood = text[1..close].Trim();
+        string tag = mood.ToLowerInvariant();
+        if(mood == "") {
+            problems.Add(Error(line, "The square brackets have no mood in them."));
+        } else if(mood.IndexOfAny(['[', '{', '}']) >= 0) {
+            problems.Add(Error(line, "A mood can't contain brackets or braces."));
+        } else if(mood.Contains(';')) {
+            problems.Add(Error(line, "Only a mood can go in the square brackets here. Put " +
+                                     "other options before them."));
+        } else if(Tags.Contains(tag)) {
+            return tag;
+        } else if(!descriptive) {
+            problems.Add(Error(line,
+                $"'{mood}' isn't one of the moods every voice has: {string.Join(", ", Tags)}. " +
+                "To use your own words, add '; descriptive' after a directable voice."));
+        } else {
+            return mood;
+        }
+        return null;
     }
 
 
@@ -195,15 +327,16 @@ public static class ScriptParser {
             used.Add(character);
             block[0] = text;
             string words = string.Join(' ', block.Where(line => line != ""));
-            int length = words.EnumerateRunes().Count();
+            var dialog = new Dialog(character, words, first + 1);
+            int length = dialog.RequestText.EnumerateRunes().Count();
             if(!words.EnumerateRunes().Any(Rune.IsLetterOrDigit)) {
                 problems.Add(Error(first + 1, "This dialog has no words to speak."));
             } else if(length > MaxRequestCharacters) {
                 problems.Add(Error(first + 1,
-                    $"This dialog has {length:N0} characters. The limit is " +
+                    $"This dialog has {length:N0} characters, including any mood. The limit is " +
                     $"{MaxRequestCharacters:N0}, so split it into several dialogs."));
             }
-            dialogs.Add(new Dialog(character, words, first + 1));
+            dialogs.Add(dialog);
         }
 
         foreach(Character character in characters.Values.Where(c => !used.Contains(c))) {

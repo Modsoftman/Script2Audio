@@ -3,14 +3,13 @@ The Visitor
 Voices
 
 Narrator: Amina
-Mara: Nadia
-Old Tom: Victor
+Loud Narrator: Amina; volume=150
+Mara: Nadia; descriptive [wry and a little tired]
 
 Script
 
-Narrator: It was a little after midnight, and somebody was knocking.
+Narrator: Somebody was knocking.
+
+Loud Narrator: Loudly!
 
 Mara: Who's there?
-I'm not expecting anyone.
-
-Old Tom: It's Tom! Let me in before I drown standing up!
