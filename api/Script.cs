@@ -26,9 +26,6 @@ public record Script(string                   Title,
 // TaskAGI uses its own default.
 //
 public record Character(string Name, string Voice, int Line) {
-    // Whether moods can be in the writer's own words, rather than only TaskAGI's tags.
-    public bool Directable { get; init; }
-
     public double? Speed { get; init; }
 
     // A percentage. TaskAGI has no setting for it, so it is applied to the audio.
@@ -59,9 +56,11 @@ public abstract record Block(int Line);
 
 
 // DIALOG
-// One block of speech, which becomes one request to TaskAGI. Text is only the words. The mood and
-// speed are the character's, unless the dialog's directions replace them. The volume is the
-// character's multiplied by the one in the directions, so it can be up to 400.
+// One block of speech, which becomes one request to TaskAGI. Text is the words, with any moods
+// that come after its start still among them in square brackets. Mood is the one it starts with, or
+// null if it has none or Text starts with one. That and the speed are the character's, unless the
+// dialog's directions replace them. The volume is the character's multiplied by the one in the
+// directions, so it can be up to 400.
 //
 public record Dialog(Character Character, string Text, int Line): Block(Line) {
     public string Mood { get; init; } = Character.Mood;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 //
 // Chooses voices for characters who don't have one. It works without asking TaskAGI, from the
-// directable voices that docs/TASKAGI_API.md lists.
+// voices that docs/TASKAGI_API.md lists as directable.
 
 using System;
 using System.Collections.Generic;
@@ -59,8 +59,6 @@ public static class VoiceDefaults {
             .Where(v => v.Voice.Trim() == "" && v.Name.Trim() != "").ToList();
         foreach(VoiceEntry character in missing) {
             character.Voice = Choose(character, document.Voices.Select(v => v.Voice));
-            // Every voice in the list is directable, and this lets any mood be used.
-            character.Directable = true;
         }
         return missing;
     }

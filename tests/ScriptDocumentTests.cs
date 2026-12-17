@@ -12,7 +12,7 @@ using Xunit;
 public class ScriptDocumentTests {
     // The start of a good script, before its first dialog.
     const string Header =
-        "Title\n\nVoices\n\nMara: Nadia; directable\n\nSounds\n\ndoor: a.mp3\n\nScript\n\n";
+        "Title\n\nVoices\n\nMara: Nadia\n\nSounds\n\ndoor: a.mp3\n\nScript\n\n";
 
     static ScriptDocument Read(string text) {
         return ScriptDocumentFile.Read(Encoding.UTF8.GetBytes(text));
@@ -39,6 +39,11 @@ public class ScriptDocumentTests {
     [InlineData("Mara: [pich=3] Hi.")]
     [InlineData("Mara: [[sad] Hi.")]
     [InlineData("Mara: [sad] [happy] Hi {there.")]
+    [InlineData("Mara: Hi. [sad] [slowly, with menace] Bye.\n[laugh]")]
+    [InlineData("Mara: [sad; speed=1.2] [sigh] Hi. [happy] Bye.")]
+    [InlineData("Mara: [speed=1.2] Hi. [happy; speed=1] Bye.")]
+    [InlineData("Mara: Hi. [sad; pich=3] Bye. [happy")]
+    [InlineData("Mara: Hi. [pich=3; speed=1] Bye. []")]
     [InlineData("Mara: wait{door}ing {door; stop; volume=4}\nand {door; under; loop} waiting")]
     [InlineData("Mara:")]
     [InlineData("{door; under; loop=2.5; fade}")]
@@ -101,7 +106,7 @@ public class ScriptDocumentTests {
         ScriptDocument document = Read(Header + "Mara: Hi.\n\n{door}");
         document.Voices[0].Name = "Zoé";
         document.Sounds[0].Name = "gate";
-        Assert.Contains("Zoé: Nadia;", Write(document));
+        Assert.Contains("Zoé: Nadia\n", Write(document));
         Assert.Contains("gate: a.mp3", Write(document));
         Assert.Equal(["Zoé: Hi.", "{gate}"], document.Entries.Select(entry => entry.Text));
         Assert.EndsWith("Zoé: Hi.\n\n{gate}\n", Write(document));
@@ -127,16 +132,41 @@ public class ScriptDocumentTests {
         Assert.Equal("{door; under; loop}", document.Entries[1].Text);
     }
 
+    // Only the mood that a dialog starts with is a setting. The others are part of the words.
+    [Fact]
+    public void MoodsCanBeAmongTheWords() {
+        ScriptEntry entry = Read(Header + "Mara: Hi. [sad; speed=0.8] Bye.").Entries[0];
+        AssertSettings("", "0.8", "Hi. [sad] Bye.");
+        Assert.Equal("Mara: Hi. [sad; speed=0.8] Bye.", entry.Text); // until a setting changes
+        entry.Volume = "50";
+        Assert.Equal("Mara: [speed=0.8; volume=50] Hi. [sad] Bye.", entry.Text);
+        AssertSettings("", "0.8", "Hi. [sad] Bye.");
+
+        entry.Text = "Mara: [speed=0.8] [sigh] [sad] Hi.";
+        AssertSettings("sigh", "0.8", "[sad] Hi.");
+        entry.Mood = "happy";
+        Assert.Equal("Mara: [happy; speed=0.8] [sad] Hi.", entry.Text);
+
+        // Without its first mood, it starts with the second.
+        entry.Mood = "";
+        AssertSettings("sad", "0.8", "Hi.");
+        entry.Speed = "";
+        Assert.Equal("Mara: [sad] Hi.", entry.Text);
+
+        void AssertSettings(string mood, string speed, string words) {
+            Assert.Equal((mood, speed, words), (entry.Mood, entry.Speed, entry.Words));
+        }
+    }
+
     [Fact]
     public void VoicesAndSoundsHaveTextTooAndItChangesWithTheirSettings() {
         ScriptDocument document = Read(Header + "{door}");
         VoiceEntry voice = document.Voices[0];
         voice.Text = "Zoé:Hélène; language=fr;speed=1.1 [sad]";
-        Assert.Equal(("Zoé", "Hélène", "fr", "1.1", "sad", false),
-                     (voice.Name, voice.Voice, voice.Language, voice.Speed, voice.Mood,
-                      voice.Directable));
-        voice.Directable = true;
-        Assert.Equal("Zoé: Hélène; directable; speed=1.1; language=fr [sad]", voice.Text);
+        Assert.Equal(("Zoé", "Hélène", "fr", "1.1", "sad"),
+                     (voice.Name, voice.Voice, voice.Language, voice.Speed, voice.Mood));
+        voice.Speed = "1.2";
+        Assert.Equal("Zoé: Hélène; speed=1.2; language=fr [sad]", voice.Text);
 
         SoundEntry sound = document.Sounds[0];
         sound.Text = "gate: b c.wav; volume=20";
@@ -285,8 +315,6 @@ public class ScriptDocumentTests {
         Assert.Equal(["Rupert", "Sarah", "Victor", "Nadia", "Hélène", "James"],
                      document.Voices.Select(v => v.Voice));
         Assert.Equal("0.9", document.Voices[1].Speed);
-        Assert.False(document.Voices[3].Directable); // it had a voice, so it isn't changed
-        Assert.True(document.Voices[5].Directable);
         Assert.Empty(VoiceDefaults.Apply(document));
     }
 
@@ -301,7 +329,8 @@ public class ScriptDocumentTests {
     [Fact]
     public void FindsNoProblemsInAGoodScript() {
         ScriptDocument document = Read(
-            Header + "Mara: [slowly; speed=0.8; delay=-1.5; pause=0] Hi.\n\n{door; under; loop}");
+            Header + "Mara: [slowly; speed=0.8; delay=-1.5; pause=0] [sigh] Hi. [happily] Bye." +
+            "\n\n{door; under; loop}");
         Assert.Empty(ScriptDocumentChecker.Check(document, null));
     }
 
@@ -310,7 +339,13 @@ public class ScriptDocumentTests {
     [InlineData("Mara: [pause=-1] Hi.", "pause must be a number of seconds, 0 or more")]
     [InlineData("Mara: [delay=x] Hi.", "delay must be a number of seconds")]
     [InlineData("Mara: [pich=3; speed=1; tone=2] Hi.", "'pich=3; tone=2' isn't an option")]
-    [InlineData("Mara: Hi] there", "square brackets")]
+    [InlineData("Mara: Hi] there", "square bracket without another")]
+    [InlineData("Mara: Hi [sad there", "square bracket without another")]
+    [InlineData("Mara: [sad] Hi [] there", "no mood in them")]
+    [InlineData("Mara: [sad] Hi [happy; speed=1] there", "can only have a mood")]
+    [InlineData("Mara: Hi [happy; pich=1] there", "can only have a mood")]
+    [InlineData("Mara: Hi [speed=2] there", "speed must be a number from 0.5 to 1.5")]
+    [InlineData("Mara: [sad] [happy]", "no words")]
     [InlineData("Mara: Hi {there", "on a line of its own")]
     [InlineData("Mara: Hi. {door}", "on a line of its own")]
     [InlineData("Mara: Hi.\n{door}", "on a line of its own")]

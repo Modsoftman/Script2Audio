@@ -290,8 +290,7 @@ public class GeneratedMix {
             switch(entry) {
             case VoiceEntry voice:
                 if(voice.Text.Trim() == "") return null;
-                return (voice.Voice, voice.Directable, voice.Speed, voice.Volume, voice.Language,
-                        voice.Mood);
+                return (voice.Voice, voice.Speed, voice.Volume, voice.Language, voice.Mood);
             case SoundEntry sound:
                 SoundSample listed = SoundSampler.Read(sound, folder);
                 return (listed, File.GetLastWriteTimeUtc(listed.Path));

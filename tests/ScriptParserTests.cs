@@ -84,7 +84,7 @@ public class ScriptParserTests {
     [InlineData("A: ; speed=0.9", "no voice")]
     [InlineData("A: Amina; pitch=2", "'pitch=2' isn't a voice option")]
     [InlineData("A: Amina; speed", "'speed' isn't a voice option")]
-    [InlineData("A: Amina; directable=yes", "isn't a voice option")]
+    [InlineData("A: Amina; directable", "isn't a voice option")]
     [InlineData("A: Amina;", "no option after it")]
     [InlineData("A: Amina; speed=1; SPEED=1", "more than once")]
     [InlineData("A: Amina; speed=0.49", "from 0.5 to 1.5, not '0.49'")]
@@ -100,8 +100,8 @@ public class ScriptParserTests {
     [InlineData("A: Amina [sad]; speed=0.9", "must come last")]
     [InlineData("A: Amina [sad", "isn't closed")]
     [InlineData("A: Amina []", "no mood")]
-    [InlineData("A: Amina; directable [a [b]", "can't contain")]
-    [InlineData("A: Amina [whispring]", "'whispring' isn't one of the moods")]
+    [InlineData("A: Amina [a [b]", "can't contain")]
+    [InlineData("A: Amina [speed=1]", "Only a mood")]
     public void ReportsVoiceMistakes(string entry, string message) {
         AssertError($"Title\nVoices\nMara: Nadia\n{entry}\nScript\nMara: Hi.", 4, message);
     }
@@ -110,8 +110,8 @@ public class ScriptParserTests {
     public void ReadsVoiceOptions() {
         CheckResult result = Parse(
             "Title\nVoices\n" +
-            "A: Nadia; directable; speed=0.95; volume=80; language=en [wry, a little tired]\n" +
-            "B: Nadia;LANGUAGE = FR;Volume=0;speed=1.5;Directable[Sad]\n" +
+            "A: Nadia; speed=0.95; volume=80; language=en [wry, a little tired]\n" +
+            "B: Nadia;LANGUAGE = FR;Volume=0;speed=1.5[Sad]\n" +
             "C: Amina [whispering]\n" +
             "D: Amina\n" +
             "Script\nA: Hi.\n\nB: Hi.\n\nC: Hi.\n\nD: Hi.");
@@ -119,18 +119,16 @@ public class ScriptParserTests {
         Assert.Empty(result.Problems);
         Assert.Equal([
             new Character("A", "Nadia", 3) {
-                Directable = true,
-                Speed       = 0.95,
-                Volume      = 80,
-                Language    = "en",
-                Mood        = "wry, a little tired",
+                Speed    = 0.95,
+                Volume   = 80,
+                Language = "en",
+                Mood     = "wry, a little tired",
             },
             new Character("B", "Nadia", 4) {
-                Directable = true,
-                Speed       = 1.5,
-                Volume      = 0,
-                Language    = "fr",
-                Mood        = "sad",
+                Speed    = 1.5,
+                Volume   = 0,
+                Language = "fr",
+                Mood     = "sad",
             },
             new Character("C", "Amina", 5) { Mood = "whispering" },
             new Character("D", "Amina", 6),
@@ -153,11 +151,16 @@ public class ScriptParserTests {
     [InlineData("Mara: Hi.\nold tom: Hello.", 11, "needs a blank line")]
     [InlineData("Mara:", 10, "no words")]
     [InlineData("Mara: ...", 10, "no words")]
-    [InlineData("Mara: [sad] [happy] Hi.", 10, "straight after the colon")]
-    [InlineData("Mara: Hi.\n[sad] Hi.", 11, "straight after the colon")]
+    [InlineData("Mara: [sad] [happy; speed=1] Hi.", 10, "Only the first")]
+    [InlineData("Mara: Hi [sad] there.\nSo [pause=1] hi.", 11, "Only the first")]
+    [InlineData("Mara: [sad] Hi.\n[ ] Hi.", 11, "no mood")]
+    [InlineData("Mara: Hi.\n[speed=2] Hi.", 11, "from 0.5 to 1.5")]
+    [InlineData("Mara: [sad] Hi.\nSo [happy hi.", 11, "isn't closed")]
+    [InlineData("Mara: Hi.\nSo happy] hi.", 11, "closes nothing")]
+    [InlineData("Mara: [a [b] Hi.", 10, "isn't closed")]
+    [InlineData("Mara: [sad] [happy]", 10, "no words")]
     [InlineData("Mara:\n[sad Hi.", 11, "isn't closed")]
     [InlineData("Mara: [] Hi.", 10, "no directions")]
-    [InlineData("Mara: [whispring] Hi.", 10, "'whispring' isn't one of the moods")]
     [InlineData("Mara: [sad, speed=0.8] Hi.", 10, "Use a semicolon")]
     [InlineData("Mara: [sad;] Hi.", 10, "semicolon without")]
     [InlineData("Mara: [; speed=1] Hi.", 10, "semicolon without")]
@@ -185,7 +188,7 @@ public class ScriptParserTests {
     [Fact]
     public void DirectionsReplaceTheDefaultsAndMultiplyTheVolume() {
         CheckResult result = Parse(
-            "Title\nVoices\nA: Nadia; directable; speed=0.9; volume=80 [wry]\nScript\n" +
+            "Title\nVoices\nA: Nadia; speed=0.9; volume=80 [wry]\nScript\n" +
             "A: [SAD] Hi.\n\nA:\n[slowly, with\nmenace; Volume = 50]\nSit\ndown.\n\n" +
             "A: [speed=1.2]Hi.");
         Assert.Empty(result.Problems);
@@ -193,6 +196,23 @@ public class ScriptParserTests {
                      result.Script.Dialogs.Select(d => d.RequestText));
         Assert.Equal([0.9, 0.9, 1.2], result.Script.Dialogs.Select(d => d.Speed.Value));
         Assert.Equal([80, 40, 80], result.Script.Dialogs.Select(d => d.Volume));
+    }
+
+    // The first brackets can have settings wherever they are. The character's mood is only for
+    // dialogs that don't start with one.
+    [Theory]
+    [InlineData("[sad] Hi. [slowly, with menace] Bye.", "[sad] Hi. [slowly, with menace] Bye.")]
+    [InlineData("[sigh][SAD] [ a bit\nhappier ] Hi.", "[sigh] [sad] [a bit happier] Hi.")]
+    [InlineData("Hi. [Sad] Bye. [laugh]", "[wry] Hi. [sad] Bye. [laugh]")]
+    [InlineData("[speed=0.8] [sad] Hi.", "[sad] Hi.", 0.8)]
+    [InlineData("[speed=0.8] Hi. [sad] Bye.", "[wry] Hi. [sad] Bye.", 0.8)]
+    [InlineData("Hi. [sad; speed=0.8] Bye. [happy] So.", "[wry] Hi. [sad] Bye. [happy] So.", 0.8)]
+    [InlineData("Hi.\n[speed=0.8]\nBye.", "[wry] Hi. Bye.", 0.8)]
+    public void MoodsCanBeAnywhere(string words, string sent, double? speed = null) {
+        CheckResult result = Parse($"Title\nVoices\nA: Amina [wry]\nScript\nA: {words}");
+        Assert.Empty(result.Problems);
+        Dialog dialog = Assert.Single(result.Script.Dialogs);
+        Assert.Equal((sent, speed), (dialog.RequestText, dialog.Speed));
     }
 
     // A script with a sound on line 5, and "block" on line 7.
@@ -328,7 +348,7 @@ public class ScriptParserTests {
     [Fact]
     public void ReportsEveryMistakeInLineOrder() {
         CheckResult result =
-            Parse("Title\nVoices\nA: B; speed=9\nScript\nA: [wry] Hi.\n\nNobody: Hi.");
+            Parse("Title\nVoices\nA: B; speed=9\nScript\nA: [] Hi.\n\nNobody: Hi.");
         Assert.Equal([3, 5, 7], result.Problems.Select(p => p.Line));
     }
 

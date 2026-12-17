@@ -36,7 +36,7 @@ public static class ScriptParser {
         "happy", "sad", "angry", "fearful", "disgusted", "surprised", "whispering", "awe",
     ];
 
-    // The moods that work for every library voice.
+    // TaskAGI's own names for moods. Any other words work too.
     public static readonly string[] Tags = [
         .. LastingTags, "laugh", "sigh", "yawn", "cough", "breathe",
     ];
@@ -45,6 +45,9 @@ public static class ScriptParser {
     static readonly Regex CommaBeforeSetting =
         new Regex(@",\s*(speed|volume|language|delay|pause|loop|seconds|trim-start|trim-end)\s*=",
                   RegexOptions.IgnoreCase);
+
+    // A pair of square brackets in a dialog, and what is in them.
+    internal static readonly Regex Direction = new Regex(@"\[([^\[\]]*)\]");
 
 
     // PARSE
@@ -203,7 +206,6 @@ public static class ScriptParser {
         string[] parts = (bracket < 0 ? entry : entry[..bracket])
             .Split(';', StringSplitOptions.TrimEntries);
         var character = new Character(name, parts[0], line);
-        int errorsBefore = problems.Count;
 
         if(parts[0] == "") problems.Add(Error(line, $"'{name}' has no voice."));
         if(CommaBeforeSetting.IsMatch(entry)) {
@@ -221,9 +223,7 @@ public static class ScriptParser {
                 continue;
             }
 
-            if(key == "directable" && value is null) {
-                character = character with { Directable = true };
-            } else if(key == "speed" && value is not null) {
+            if(key == "speed" && value is not null) {
                 character = character with {
                     Speed = ParseNumber(key, value, 0.5, 1.5, line, problems),
                 };
@@ -241,16 +241,13 @@ public static class ScriptParser {
                 problems.Add(Error(line, "There is a semicolon with no option after it."));
             } else {
                 problems.Add(Error(line,
-                    $"'{part}' isn't a voice option. They are directable, speed=number, " +
-                    "volume=number and language=code."));
+                    $"'{part}' isn't a voice option. They are speed=number, volume=number and " +
+                    "language=code."));
             }
         }
 
-        // A misspelled "directable" would make a good mood look wrong, so fix options first.
-        if(bracket < 0 || problems.Count > errorsBefore) return character;
-        return character with {
-            Mood = ParseDefaultMood(entry[bracket..], character.Directable, line, problems),
-        };
+        if(bracket < 0) return character;
+        return character with { Mood = ParseDefaultMood(entry[bracket..], line, problems) };
     }
 
 
@@ -290,14 +287,10 @@ public static class ScriptParser {
 
     // PARSE DEFAULT MOOD
     // Reads "text", the end of a line in the Voices section from its first square bracket.
-    // "directable" is whether the character can have moods other than the tags, and "line" is
-    // the line's number. Returns the mood without its brackets, or null after adding an error
-    // to "problems".
+    // "line" is the line's number. Returns the mood without its brackets, or null after adding
+    // an error to "problems".
     //
-    static string ParseDefaultMood(string        text,
-                                   bool          directable,
-                                   int           line,
-                                   List<Problem> problems) {
+    static string ParseDefaultMood(string text, int line, List<Problem> problems) {
         int close = text.IndexOf(']');
         if(close < 0) {
             problems.Add(Error(line, "The square bracket isn't closed."));
@@ -311,35 +304,36 @@ public static class ScriptParser {
         string mood = text[1..close].Trim();
         if(mood == "") {
             problems.Add(Error(line, "The square brackets have no mood in them."));
-        } else if(mood.Contains(';')) {
+        } else if(!IsOnlyMood(mood)) {
             problems.Add(Error(line, "Only a mood can go in the square brackets here. Put " +
                                      "other options before them."));
         } else {
-            return ParseMood(mood, directable, line, problems);
+            return ParseMood(mood, line, problems);
         }
         return null;
     }
 
 
     // PARSE MOOD
-    // Checks "mood", from line number "line". "directable" is whether the character can have
-    // moods other than the tags. Returns the mood, with a tag in lower case, or null after
+    // Checks "mood", from line number "line". Returns it, with a tag in lower case, or null after
     // adding an error to "problems".
     //
-    static string ParseMood(string mood, bool directable, int line, List<Problem> problems) {
-        string tag = mood.ToLowerInvariant();
+    static string ParseMood(string mood, int line, List<Problem> problems) {
         if(mood.IndexOfAny(['[', '{', '}']) >= 0) {
             problems.Add(Error(line, "A mood can't contain brackets or braces."));
-        } else if(Tags.Contains(tag)) {
-            return tag;
-        } else if(!directable) {
-            problems.Add(Error(line,
-                $"'{mood}' isn't one of the moods every voice has: {string.Join(", ", Tags)}. " +
-                "To use your own words, add '; directable' after a directable voice."));
-        } else {
-            return mood;
+            return null;
         }
-        return null;
+        string tag = mood.ToLowerInvariant();
+        return Tags.Contains(tag) ? tag : mood;
+    }
+
+
+    // IS ONLY MOOD
+    // Returns whether "text", which is what is in a pair of square brackets, is a mood and
+    // nothing else. A setting, or anything that looks like one, isn't a mood.
+    //
+    internal static bool IsOnlyMood(string text) {
+        return text.Trim() != "" && text.IndexOfAny([';', '=']) < 0;
     }
 
 
@@ -499,16 +493,14 @@ public static class ScriptParser {
 
             used.Add(character);
             block[0] = text;
-            string directions = TakeDirections(block, first + 1, problems);
-            string words = string.Join(' ', block.Where(line => line != ""));
-            var dialog = new Dialog(character, words, first + 1);
-            if(directions is not null) dialog = ParseDirections(directions, dialog, problems);
+            Dialog dialog = ParseWords(string.Join('\n', block),
+                                       new Dialog(character, "", first + 1), problems);
             int length = dialog.RequestLength;
-            if(!words.EnumerateRunes().Any(Rune.IsLetterOrDigit)) {
+            if(!HasWords(dialog.Text)) {
                 problems.Add(Error(first + 1, "This dialog has no words to speak."));
             } else if(length > MaxRequestCharacters) {
                 problems.Add(Error(first + 1,
-                    $"This dialog has {length:N0} characters, including any mood. The limit is " +
+                    $"This dialog has {length:N0} characters, including any moods. The limit is " +
                     $"{MaxRequestCharacters:N0}, so split it into several dialogs."));
             }
             if(dialog.Delay < 0 && !canOverlap) {
@@ -641,44 +633,94 @@ public static class ScriptParser {
     }
 
 
-    // TAKE DIRECTIONS
-    // Removes the directions from the start of "block", the lines of a dialog without its
-    // character's name. "firstLine" is the number of the first one. Returns what was in their
-    // square brackets, or null if there are none. Adds an error to "problems" if they aren't
-    // closed, or for each line with other square brackets.
+    // PARSE WORDS
+    // Reads "text", the lines of a dialog without its character's name, into "dialog", which has
+    // no words yet. The first pair of square brackets can have every kind of direction, and the
+    // others only a mood. Adds any mistakes to "problems". Returns the dialog. Its Mood is how it
+    // starts, and the moods that come later stay among the words, for TaskAGI to find there.
     //
-    static string TakeDirections(List<string> block, int firstLine, List<Problem> problems) {
-        string directions = null;
-        int start = block.FindIndex(line => line != "");
-        if(start >= 0 && block[start].StartsWith('[')) {
-            int end = block.FindIndex(start, line => line.Contains(']'));
-            if(end < 0) {
-                problems.Add(Error(firstLine + start, "The square bracket isn't closed."));
-                return null;
-            }
-            string text = string.Join(' ', block.GetRange(start, end - start + 1));
-            int close = text.IndexOf(']');
-            directions = text[1..close];
-            for(int i = start; i < end; i++) block[i] = "";
-            block[end] = text[(close + 1)..].Trim();
+    static Dialog ParseWords(string text, Dialog dialog, List<Problem> problems) {
+        // This leaves only the brackets that aren't in pairs, without moving anything.
+        string[] lines = Direction.Replace(text, " $1 ").Split('\n');
+        bool isPaired = true;
+        for(int i = 0; i < lines.Length; i++) {
+            int stray = lines[i].IndexOfAny(['[', ']']);
+            if(stray < 0) continue;
+            isPaired = false;
+            problems.Add(Error(dialog.Line + i, lines[i][stray] == '['
+                ? "The square bracket isn't closed."
+                : "This square bracket closes nothing. Put a '[' before the directions."));
+        }
+        Match first = Direction.Match(text);
+        if(!isPaired || !first.Success) return dialog with { Text = JoinLines(text) };
+
+        dialog = ParseDirections(first.Groups[1].Value.Replace('\n', ' '), LineAt(first.Index),
+                                 dialog, problems, out string mood);
+        int end = first.Index + first.Length;
+        string before = text[..first.Index];
+        string after = Direction.Replace(text[end..], match => {
+            string later = match.Groups[1].Value.Replace('\n', ' ').Trim();
+            int line = LineAt(end + match.Index);
+            if(IsOnlyMood(later)) return $"[{ParseMood(later, line, problems)}]";
+            problems.Add(Error(line, later == ""
+                ? "The square brackets have no mood in them."
+                : "Only the first square brackets in a dialog can have a speed, volume, delay " +
+                  "or pause. The others can only have a mood."));
+            return match.Value;
+        });
+        if(before.Trim() != "") {
+            return dialog with { Text = JoinLines(JoinAround(before, mood, after)) };
         }
 
-        for(int i = 0; i < block.Count; i++) {
-            if(block[i].IndexOfAny(['[', ']']) < 0) continue;
-            problems.Add(Error(firstLine + i, "Square brackets are only for directions, which " +
-                                              "go in one pair, straight after the colon."));
-        }
-        return directions;
+        // A mood straight after the settings replaces the character's, as one among them would.
+        string words = JoinLines(after);
+        if(mood is not null || words.StartsWith('[')) dialog = dialog with { Mood = mood };
+        return dialog with { Text = words };
+
+        int LineAt(int index) => dialog.Line + text.AsSpan(0, index).Count('\n');
+    }
+
+
+    // JOIN LINES
+    // Returns the lines of "text" with spaces between them instead.
+    //
+    static string JoinLines(string text) {
+        return string.Join(' ', text.Split('\n', StringSplitOptions.TrimEntries |
+                                                 StringSplitOptions.RemoveEmptyEntries));
+    }
+
+
+    // JOIN AROUND
+    // Returns the words "before" and "after" a pair of square brackets with only "mood" left in
+    // them. If that is null or empty, the brackets go too.
+    //
+    internal static string JoinAround(string before, string mood, string after) {
+        return string.IsNullOrEmpty(mood)
+            ? $"{before.TrimEnd()} {after.TrimStart()}"
+            : $"{before}[{mood}]{after}";
+    }
+
+
+    // HAS WORDS
+    // Returns whether "text", from a dialog, has anything to speak apart from its moods.
+    //
+    internal static bool HasWords(string text) {
+        return Direction.Replace(text, " ").EnumerateRunes().Any(Rune.IsLetterOrDigit);
     }
 
 
     // PARSE DIRECTIONS
-    // Reads "text", what is in the square brackets at the start of "dialog": a mood, then
-    // settings in any order. Adds any mistakes to "problems". Returns the dialog with the
-    // directions in place of its character's defaults.
+    // Reads "text", what is in the first square brackets of "dialog", on line number "line": a
+    // mood, then settings in any order. Adds any mistakes to "problems". Returns the dialog with
+    // the settings in place of its character's defaults, and sets "mood" to the mood, or null if
+    // there is none.
     //
-    static Dialog ParseDirections(string text, Dialog dialog, List<Problem> problems) {
-        int line = dialog.Line;
+    static Dialog ParseDirections(string        text,
+                                  int           line,
+                                  Dialog        dialog,
+                                  List<Problem> problems,
+                                  out string    mood) {
+        mood = null;
         if(text.Trim() == "") {
             problems.Add(Error(line, "The square brackets have no directions in them."));
             return dialog;
@@ -690,11 +732,7 @@ public static class ScriptParser {
 
         string[] parts = text.Split(';', StringSplitOptions.TrimEntries);
         bool hasMood = parts[0] != "" && !parts[0].Contains('=');
-        if(hasMood) {
-            dialog = dialog with {
-                Mood = ParseMood(parts[0], dialog.Character.Directable, line, problems),
-            };
-        }
+        if(hasMood) mood = ParseMood(parts[0], line, problems);
 
         var seen = new HashSet<string>();
         foreach(string part in parts.Skip(hasMood ? 1 : 0)) {

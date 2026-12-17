@@ -19,6 +19,9 @@ public static class ScriptDocumentFile {
     // A whole entry that is a sound cue, even if it has no name or closing brace yet.
     static readonly Regex Cue = new Regex(@"^\s*\{([^{}:;\[\]\n]*)(;[^{}\n]*)?\}?\s*$");
 
+    // The settings that can be in the directions of a dialog.
+    static readonly string[] DirectionNames = ["speed", "volume", "delay", "pause"];
+
     // Names that a block of text might start with. Anything longer is probably a sentence with
     // a colon in it, after a stray blank line.
     static readonly Regex LikelyName =
@@ -80,10 +83,9 @@ public static class ScriptDocumentFile {
         if(mood.EndsWith(']')) mood = mood[..^1];
 
         Options options = Options.Read(bracket < 0 ? entry : entry[..bracket],
-                                       "directable", "speed", "volume", "language");
+                                       "speed", "volume", "language");
         voice.Name = name;
         voice.Voice = options.First;
-        voice.Directable = options.TakeFlag("directable");
         voice.Speed = options.Take("speed");
         voice.Volume = options.Take("volume");
         voice.Language = options.Take("language");
@@ -130,42 +132,53 @@ public static class ScriptDocumentFile {
         }
         entry.SetSpeaker(speaker);
 
-        int start = FindWords(text, entry);
-        string directions = "";
+        string directions = "", words = entry.IsDialog ? text : "";
         if(speaker is not null) {
-            directions = text[(text.IndexOf(':') + 1)..start].Trim();
-            if(directions != "") directions = directions[1..^1];
+            (directions, words) = SplitDirections(text[(text.IndexOf(':') + 1)..]);
         }
         ReadDirections(directions, entry);
-        entry.Words = entry.IsDialog ? text[start..].Trim() : "";
+        entry.Words = words.Trim();
     }
 
 
-    // FIND WORDS
-    // Returns where the words start in "text", the text of "entry", whose speaker has been set:
-    // after the name, and the directions if there are any. Brackets that aren't closed count as
-    // words.
+    // SPLIT DIRECTIONS
+    // Divides "text", a dialog without its character's name, into the directions for the whole of
+    // it, without their brackets, and the words, with any other moods still among them. Settings
+    // mean the same wherever the first brackets are, so they are taken out from among the words.
+    // What isn't recognized there stays where it is, and so do brackets that aren't closed.
     //
-    static int FindWords(string text, ScriptEntry entry) {
-        if(entry.Speaker is null) return 0;
-        int start = SkipSpace(text.IndexOf(':') + 1);
-        int close = text.IndexOf(']', start);
-        bool hasDirections = start < text.Length && text[start] == '[' && close > 0;
-        return hasDirections ? SkipSpace(close + 1) : start;
+    static (string Directions, string Words) SplitDirections(string text) {
+        Match first = ScriptParser.Direction.Match(text);
+        if(!first.Success) return ("", text);
+        string before = text[..first.Index], after = text[(first.Index + first.Length)..];
+        string directions = first.Groups[1].Value;
+        Options options = Options.Read(directions, DirectionNames);
+        bool hasMood = options.First != "" && !options.First.Contains('=');
 
-        int SkipSpace(int index) {
-            while(index < text.Length && char.IsWhiteSpace(text[index])) index++;
-            return index;
+        if(before.Trim() == "") {
+            // If the mood is in brackets of its own after the settings, it belongs with them.
+            Match next = ScriptParser.Direction.Match(after);
+            if(hasMood || !next.Success || after[..next.Index].Trim() != "" ||
+               !ScriptParser.IsOnlyMood(next.Groups[1].Value)) {
+                return (directions, after);
+            }
+            return ($"{next.Groups[1].Value}; {directions}", after[(next.Index + next.Length)..]);
         }
+
+        if(ScriptParser.IsOnlyMood(directions)) return ("", text);
+        foreach(string name in DirectionNames) options.Take(name);
+        if(options.Rest != "" || options.First != "" && !hasMood) return ("", text);
+        return (hasMood ? directions[(directions.IndexOf(';') + 1)..] : directions,
+                ScriptParser.JoinAround(before, options.First, after));
     }
 
 
     // READ DIRECTIONS
-    // Sets the directions of "entry" from "text", which is what was in the square brackets.
+    // Sets the directions of "entry" from "text", as SplitDirections returns them.
     //
     static void ReadDirections(string text, ScriptEntry entry) {
         Options options = Options.Read(text.Replace('\n', ' '),
-                                       "speed", "volume", "delay", "pause");
+                                       DirectionNames);
         // A misspelled setting isn't a mood.
         bool isMood = !options.First.Contains('=');
         entry.Mood = isMood ? options.First : "";
@@ -238,8 +251,7 @@ public static class ScriptDocumentFile {
     // in it.
     //
     internal static string WriteVoice(VoiceEntry voice) {
-        string options = WriteOptions(voice.Voice, voice.Directable ? "directable" : "",
-                                      Setting("speed", voice.Speed),
+        string options = WriteOptions(voice.Voice, Setting("speed", voice.Speed),
                                       Setting("volume", voice.Volume),
                                       Setting("language", voice.Language), voice.Unrecognized);
         string mood = OneLine(voice.Mood);
@@ -379,9 +391,8 @@ public static class ScriptDocumentFile {
             string[] parts = text.Split(';', StringSplitOptions.TrimEntries);
             string[] setting = parts[0].Split('=', 2, StringSplitOptions.TrimEntries);
 
-            // "directable" is the only one without a value that can come first. Any other word
-            // on its own could be a mood.
-            bool isOption = (setting.Length == 2 || SameName(parts[0], "directable")) &&
+            // A word on its own could be a mood.
+            bool isOption = setting.Length == 2 &&
                             names.Contains(setting[0], StringComparer.OrdinalIgnoreCase);
             IEnumerable<string> options = isOption ? parts : parts.Skip(1);
             return new Options(options.Where(part => part != "")) {

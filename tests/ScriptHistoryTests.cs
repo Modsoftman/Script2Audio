@@ -84,12 +84,8 @@ public class ScriptHistoryTests {
                      Describe(() => Mara.Volume = ""));
         Assert.Equal("Set volume to “loud” for character “Mara”",
                      Describe(() => Mara.Volume = "loud"));
-        Assert.Equal("Change voice from “Nadia” to “Zoe” for character “Mara”", Describe(() => {
-            Mara.Voice = "Zoe";
-            Mara.Directable = true;
-        }));
-        Assert.Equal("Turn off directable for character “Mara”",
-                     Describe(() => Mara.Directable = false));
+        Assert.Equal("Change voice from “Nadia” to “Zoe” for character “Mara”",
+                     Describe(() => Mara.Voice = "Zoe"));
         Assert.Equal("Rename character “Mara” to “Marah”", Describe(() => Mara.Name = "Marah"));
         Assert.Equal("Set trim start to 1 second for sound “door”",
                      Describe(() => Door.TrimStart = "1"));

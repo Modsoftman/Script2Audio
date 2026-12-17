@@ -84,8 +84,7 @@ Text in square brackets controls how the words are spoken, and isn't read aloud.
 | `[laugh]` | Adds a giggle at the start and end |
 | `[sigh]`, `[yawn]`, `[cough]`, `[breathe]` | Makes the sound, then continues normally |
 
-Put the tag at the start of the text. TaskAGI also shows several in one text
-(*untested*):
+Put the tag at the start of the text, or at the words where it should take effect. TaskAGI shows several in one text, which scripts can have too (*untested* through the API):
 
 ```text
 [happy] I got the job! [sigh] The commute will be rough, though. [whispering] Don't tell anyone yet.
@@ -93,16 +92,15 @@ Put the tag at the start of the text. TaskAGI also shows several in one text
 
 It mentions the spellings `[whisper]` and `[laughs]` too (*untested*).
 
-### Free-form directions for directable voices
+### Free-form directions
 
-Voices with `"directable": true` also accept a description in your own words,
-which shapes what comes next. For example:
+A description in your own words shapes what comes next. For example:
 
 ```text
 [slowly, with quiet menace] Sit down.
 ```
 
-What other voices do with a free-form description isn't known.
+TaskAGI says that this is for voices with `"directable": true`. The other library voices seemed to follow it just as well when they were tried by ear on TaskAGI's website, so script2audio allows it for them all.
 
 ### Limits
 
@@ -146,7 +144,7 @@ A library voice (shortened):
 - `category` is `library` for most voices. For the rest it starts with `generic`.
 - Voices exist in more languages than `/tts` lists: `ar`, `de`, `en`, `es`, `fr`, `he`, `hi`, `it`, `ja`, `ko`, `nl`, `pl`, `pt`, `ro`, `ru`, `sv`, `tr` and `zh`.
 
-The voices that the GUI calls "standard" aren't these: they are the library voices and clones that aren't directable, because scripts can't use TaskAGI's standard voices.
+The voices that the GUI calls "standard" aren't these: they are the library voices and clones that aren't directable, because scripts can't use TaskAGI's standard voices. The GUI only shows that, and filters by it, as it makes no difference to what they can be given.
 
 Standard voices have only `id`, `name`, `gender`, `language` (in words, such as
 "British English") and `sample`.

@@ -128,20 +128,14 @@ public class ScriptConverter {
 
     // CHECK VOICE
     // Returns an error if the voice of "character" isn't a library voice or a clone in
-    // "available", or if the character is marked directable and the voice isn't. Returns null
-    // if all is well. TaskAGI takes library names in upper or lower case.
+    // "available", or null if it is. TaskAGI takes library names in upper or lower case.
     //
     static Problem CheckVoice(Character character, VoiceList available) {
         string voice = character.Voice;
-        LibraryVoice library = available.Voices.FirstOrDefault(v => SameName(v.Name, voice));
-        ClonedVoice clone = available.Clones?.FirstOrDefault(
+        bool isLibrary = available.Voices.Any(v => SameName(v.Name, voice));
+        bool isClone = available.Clones is not null && available.Clones.Any(
             c => voice == $"clone_{c.Id}" || voice == $"clone_{c.Name}");
-        if(library is not null || clone is not null) {
-            bool directable = (library is not null ? library.Directable : clone.Directable) == true;
-            if(!character.Directable || directable) return null;
-            return new Problem(Severity.Error, character.Line,
-                $"TaskAGI doesn't list '{voice}' as directable, so it can't have that option.");
-        }
+        if(isLibrary || isClone) return null;
 
         bool isStandard = available.Standard is not null &&
                           available.Standard.Any(v => SameName(v.Id, voice));

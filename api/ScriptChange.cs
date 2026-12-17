@@ -420,7 +420,6 @@ public class ScriptChange {
             VoiceEntry voice => [
                 new("name", voice.Name),
                 new("voice", voice.Voice),
-                Flag("directable", voice.Directable),
                 new("default mood", voice.Mood),
                 new("speed", voice.Speed, Unit.Number),
                 new("volume", voice.Volume, Unit.Percent),

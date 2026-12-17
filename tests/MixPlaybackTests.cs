@@ -25,7 +25,7 @@ public sealed class MixPlaybackTests: IDisposable {
     public MixPlaybackTests() {
         File.WriteAllBytes(Path.Combine(folder, "storm.mp3"), FakeMp3.Clip(2));
         document = ScriptDocumentFile.Read(Encoding.UTF8.GetBytes(
-            "T\n\nVoices\n\nMara: Nadia; directable [wry]\nTom: Amina\n\nSounds\n\n" +
+            "T\n\nVoices\n\nMara: Nadia [wry]\nTom: Amina\n\nSounds\n\n" +
             "storm: storm.mp3\n\nScript\n\nMara: One.\n\n{storm; under; loop}\n\n" +
             "Tom: [delay=-0.5] Two.\n\n{storm; stop}\n\n{pause; seconds=1}\n\nMara: [sad] Three."));
         playback = new MixPlayback(player);

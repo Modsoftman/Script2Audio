@@ -17,8 +17,9 @@ public record VoiceDetail(string Label, string Value);
 
 // VOICE CHOICE
 // A voice that scripts can use. Voice is what a script calls it, which for a clone isn't its
-// Name. Type is whether it is directable, in a word. Gender, Age and Language are null if they
-// aren't known, as is Sample, the address of a recording.
+// Name. Type is whether TaskAGI calls it directable, in a word. That only describes it, as every
+// voice follows directions. Gender, Age and Language are null if they aren't known, as is Sample,
+// the address of a recording.
 //
 public record VoiceChoice(string                     Voice,
                           string                     Name,
@@ -90,12 +91,10 @@ public record VoiceChoice(string                     Voice,
 
 
     // APPLY TO
-    // Gives this voice to "character", and makes them directable only if the voice is. If they
-    // have the voice already, it stays as it was typed.
+    // Gives this voice to "character". If they have it already, it stays as it was typed.
     //
     public void ApplyTo(VoiceEntry character) {
         if(!IsVoiceOf(character)) character.Voice = Voice;
-        character.Directable = IsDirectable;
     }
 
 

@@ -8,7 +8,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Text;
+using System.Text.RegularExpressions;
 
 
 // DOCUMENT PROBLEM
@@ -133,9 +133,9 @@ public class ScriptDocumentChecker {
             if(language != "" && !ScriptParser.Languages.Contains(language)) {
                 Report($"the language must be one of {string.Join(", ", ScriptParser.Languages)}.");
             }
-            CheckMood(voice.Mood, voice.Directable);
-            if(voice.Mood.AsSpan().IndexOfAny(";[]{}") >= 0) {
-                Report("only a mood can go in the default mood, without brackets or semicolons.");
+            if(voice.Mood.AsSpan().IndexOfAny(";[]{}=") >= 0) {
+                Report("only a mood can go in the default mood, without brackets, semicolons or " +
+                       "'='.");
             }
             CheckUnrecognized(voice.Unrecognized);
         }
@@ -201,19 +201,24 @@ public class ScriptDocumentChecker {
         }
         if(entry.Speaker is null) Report("it doesn't start with a character's name and a colon.");
         CheckCharacters("mood", entry.Mood, ";[]{}=");
-        CheckMood(entry.Mood, entry.Speaker?.Directable == true);
         CheckNumber("speed", entry.Speed, 0.5, 1.5);
         CheckNumber("volume", entry.Volume, 0, 200);
         CheckNumber("delay", entry.Delay, double.MinValue, double.MaxValue);
         CheckNumber("pause", entry.Pause, 0, double.MaxValue);
         CheckUnrecognized(entry.Unrecognized);
 
-        if(!entry.Words.EnumerateRunes().Any(Rune.IsLetterOrDigit)) {
-            Report("it has no words to speak.");
+        if(!ScriptParser.HasWords(entry.Words)) Report("it has no words to speak.");
+        if(ScriptParser.Direction.Replace(entry.Words, "").IndexOfAny(['[', ']']) >= 0) {
+            Report("it has a square bracket without another to match it.");
         }
-        if(entry.Words.IndexOfAny(['[', ']']) >= 0) {
-            Report("the words can't contain square brackets. Directions go in one pair of them, " +
-                   "straight after the colon.");
+        foreach(Match match in ScriptParser.Direction.Matches(entry.Words)) {
+            string mood = match.Groups[1].Value;
+            if(mood.Trim() == "") {
+                Report("it has square brackets with no mood in them.");
+            } else if(!ScriptParser.IsOnlyMood(mood)) {
+                Report($"'{match.Value}' can only have a mood in it. The first square brackets " +
+                       "can also have a speed, volume, delay and pause.");
+            }
         }
     }
 
@@ -265,18 +270,6 @@ public class ScriptDocumentChecker {
             Report("it needs a name.", blocksSaving: true);
         } else if(!names.Add(name.Trim())) {
             Report("the name is used twice.", blocksSaving: true);
-        }
-    }
-
-
-    // CHECK MOOD
-    // Checks "mood". "directable" is whether it can be in the writer's own words.
-    //
-    void CheckMood(string mood, bool directable) {
-        mood = mood.Trim();
-        if(mood != "" && !directable && !ScriptParser.Tags.Contains(mood.ToLowerInvariant())) {
-            Report($"'{mood}' isn't one of the moods every voice has, so the character must be " +
-                   "directable.");
         }
     }
 

@@ -28,7 +28,7 @@ public sealed class GuiTests: IDisposable {
 
         Voices
 
-        Mara: Nadia; directable
+        Mara: Nadia
         Tom:
 
         Sounds
@@ -264,7 +264,7 @@ public sealed class GuiTests: IDisposable {
 
     [Fact]
     public Task VoicesAndSoundsAreEditedAsTextOrInThePanel() => Run(window => {
-        Assert.Equal(["Mara: Nadia; directable", "Tom: Victor; directable"],
+        Assert.Equal(["Mara: Nadia", "Tom: Victor"],
                      LineBoxes<VoiceEntry>(window).Select(b => b.Text));
         TextBox mara = Enter(LineBoxes<VoiceEntry>(window)[0], 4);
         Type(window, "h");
@@ -272,7 +272,7 @@ public sealed class GuiTests: IDisposable {
         Assert.StartsWith("Marah: [sad]", EntryBoxes(window)[0].Text);
         Click(InPanel<ToggleButton>(window, b => b.Content as string == "awe")[0]);
         InPanel<ComboBox>(window)[0].SelectedItem = "0.8";
-        Assert.Equal("Marah: Nadia; directable; speed=0.8 [awe]", mara.Text);
+        Assert.Equal("Marah: Nadia; speed=0.8 [awe]", mara.Text);
 
         TextBox door = Enter(LineBoxes<SoundEntry>(window)[0]);
         InPanel<ComboBox>(window)[0].SelectedItem = "50";
@@ -291,7 +291,7 @@ public sealed class GuiTests: IDisposable {
         Assert.Equal("Mrs Gale", window.Document.Voices[2].Name);
         Press(window, PhysicalKey.ArrowDown);
         Assert.True(LineBoxes<SoundEntry>(window)[0].IsFocused);
-        Assert.Equal("Mrs Gale: Sarah; directable", LineBoxes<VoiceEntry>(window)[2].Text);
+        Assert.Equal("Mrs Gale: Sarah", LineBoxes<VoiceEntry>(window)[2].Text);
 
         Enter(LineBoxes<VoiceEntry>(window)[2]).Text = "";
         Enter(window, 0);
@@ -387,8 +387,8 @@ public sealed class GuiTests: IDisposable {
 
             Voices
 
-            Mara: Nadia; directable
-            Old Tom: Victor; directable
+            Mara: Nadia
+            Old Tom: Victor
 
             Sounds
 
@@ -888,7 +888,7 @@ public sealed class GuiTests: IDisposable {
             Dispatcher.UIThread.RunJobs();
         }
         Assert.False(window.IsModified);
-        Assert.Contains("Tom: Victor; directable\n", File.ReadAllText(ScriptPath));
+        Assert.Contains("Tom: Victor\n", File.ReadAllText(ScriptPath));
         return Task.CompletedTask;
     });
 
@@ -973,7 +973,7 @@ public sealed class GuiTests: IDisposable {
         dialog = OpenVoices(window, 1);
         SelectVoice(dialog, "Rupert");
         Click(ButtonOf(dialog, "Cancel"));
-        Assert.Equal("Tom: Victor; directable", LineBoxes<VoiceEntry>(window)[1].Text);
+        Assert.Equal("Tom: Victor", LineBoxes<VoiceEntry>(window)[1].Text);
         Assert.Single(server.Requests, request => request.Url.EndsWith("/voices"));
         return Task.CompletedTask;
     });
@@ -1055,7 +1055,7 @@ public sealed class GuiTests: IDisposable {
 
         dialog.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
         Dispatcher.UIThread.RunJobs();
-        Assert.Equal("Mara: Rupert; directable", LineBoxes<VoiceEntry>(window)[0].Text);
+        Assert.Equal("Mara: Rupert", LineBoxes<VoiceEntry>(window)[0].Text);
         return Task.CompletedTask;
     });
 
@@ -1722,7 +1722,7 @@ public sealed class GuiTests: IDisposable {
         AssertMistake("Mara: [sad; delay=-1] Who's there? Hello?\nThe delay can't be negative");
         window.Document.Entries[0].Delay = "";
         window.Document.Voices[0].Voice = "Nobody";
-        AssertMistake("Mara: Nobody; directable\nTaskAGI has no library voice");
+        AssertMistake("Mara: Nobody\nTaskAGI has no library voice");
         Assert.Empty(SpeechRequests);
         return Task.CompletedTask;
     });
@@ -2134,18 +2134,14 @@ public sealed class GuiTests: IDisposable {
     }
 
     [Fact]
-    public Task StandardVoicesOnlyHaveTheMoodsOfTheButtons() => Run(window => {
+    public Task AnyVoiceCanHaveAnyMood() => Run(window => {
         TextBox mara = Enter(LineBoxes<VoiceEntry>(window)[0]);
+        mara.Text = "Mara: Amina"; // who isn't directable
+        Dispatcher.UIThread.RunJobs();
         TextBox mood = InPanel<TextBox>(window, b => b.Name == "MoodBox")[0];
-        Assert.True(mood.IsEnabled);
-        mara.Text = "Mara: Nobody [wry]";
-        Dispatcher.UIThread.RunJobs();
-        Assert.True(mood.IsEnabled); // it may be a voice that isn't known about
-
-        mara.Text = "Mara: Amina [wry]";
-        Dispatcher.UIThread.RunJobs();
-        Assert.False(mood.IsEnabled);
-        Assert.Equal("wry", mood.Text); // it isn't lost until another is chosen
+        Assert.True(mood.IsEffectivelyEnabled);
+        mood.Text = "wry";
+        Assert.Equal("Mara: Amina [wry]", mara.Text);
         ToggleButton[] buttons = InPanel<ToggleButton>(window, b => b.DataContext is string);
         Assert.Equal(["happy", "sad", "angry", "fearful", "disgusted", "surprised", "whispering",
                       "awe"], buttons.Select(b => b.Content));
@@ -2155,19 +2151,19 @@ public sealed class GuiTests: IDisposable {
         // The same goes for what she says, though that can have the other tags too.
         TextBox line = Enter(window, 0);
         mood = InPanel<TextBox>(window, b => b.Name == "MoodBox")[0];
-        Assert.False(mood.IsEnabled);
+        Assert.True(mood.IsEffectivelyEnabled);
+        mood.Text = "slowly, with menace";
+        Assert.StartsWith("Mara: [slowly, with menace] Who's", line.Text);
         Click(InPanel<ToggleButton>(window, b => b.Content as string == "laugh")[0]);
         Assert.StartsWith("Mara: [laugh] Who's", line.Text);
 
-        // It follows the speaker, and the voice they have.
-        window.Document.Voices[1].Voice = "Rupert";
-        InPanel<ComboBox>(window, list => !list.IsEditable)[0].SelectedIndex = 1;
+        // Any other moods are among the words, so the panel only has the one it starts with.
+        line.Text = "Mara: [sad] [sigh] Hi. [happy] Bye.";
         Dispatcher.UIThread.RunJobs();
-        Assert.StartsWith("Tom: [laugh]", line.Text);
-        Assert.True(mood.IsEnabled);
-        window.Document.Voices[1].Voice = "Amina";
-        Dispatcher.UIThread.RunJobs();
-        Assert.False(mood.IsEnabled);
+        Assert.Equal("sad", mood.Text);
+        Click(InPanel<ToggleButton>(window, b => b.Content as string == "sad")[0]);
+        Assert.Equal("Mara: [sigh] Hi. [happy] Bye.", line.Text);
+        Assert.Equal("sigh", mood.Text);
         return Task.CompletedTask;
     });
 
@@ -2234,7 +2230,7 @@ public sealed class GuiTests: IDisposable {
             SelectVoice(dialog, "Hélène");
             Assert.StartsWith(ApiKey.Missing, dialog.FindControl<TextBlock>("Status").Text);
             Click(ButtonOf(dialog, "Use This Voice"));
-            Assert.Equal("Mara: Hélène; directable", LineBoxes<VoiceEntry>(window)[0].Text);
+            Assert.Equal("Mara: Hélène", LineBoxes<VoiceEntry>(window)[0].Text);
             Assert.Empty(server.Requests);
             return Task.CompletedTask;
         });

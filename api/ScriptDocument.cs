@@ -345,6 +345,9 @@ public abstract class TextEntry: Editable {
     //
     protected abstract string WriteSettings();
 
+    // Whether the settings say something else once they are written, and have to be read again.
+    protected virtual bool ReadsDifferently => false;
+
 
     // UPDATE TEXT
     // Writes the text again if the settings, or the names they use, have changed.
@@ -357,6 +360,12 @@ public abstract class TextEntry: Editable {
 
         // If there is nothing after the name and directions yet, leave a space to type after.
         text = now.EndsWith(':') || now.EndsWith(']') && this is ScriptEntry ? now + " " : now;
+        if(ReadsDifferently) {
+            isReading = true;
+            ReadSettings(text);
+            isReading = false;
+            written = WriteSettings();
+        }
         Raise(nameof(Text));
     }
 }
@@ -382,11 +391,9 @@ public abstract class SpeechEntry: TextEntry {
 //
 public class VoiceEntry: SpeechEntry {
     string name = "", voice = "", language = "";
-    bool directable;
 
     public string Name { get => name; set => SetText(ref name, value); }
     public string Voice { get => voice; set => SetText(ref voice, value); }
-    public bool Directable { get => directable; set => Set(ref directable, value); }
     public string Language { get => language; set => SetText(ref language, value); }
 
     // Nobody laughs or coughs on every line, so those are only offered for a dialog.
@@ -463,7 +470,7 @@ public class ScriptEntry: SpeechEntry {
     // script: DialogSampler uses it to tell speech that is out of date from speech that never was.
     public bool WasGenerated { get; set; }
 
-    // What is said, which can be on several lines.
+    // What is said, which can be on several lines, with any moods after the one it starts with.
     public string Words { get => words; set => SetText(ref words, value); }
 
     // The sound cue or pause, or null if this is a dialog.
@@ -491,6 +498,10 @@ public class ScriptEntry: SpeechEntry {
     }
 
     protected override string WriteSettings() => ScriptDocumentFile.WriteEntry(this);
+
+    // Without a mood, one that the words start with takes its place.
+    protected override bool ReadsDifferently =>
+        IsDialog && Mood.Trim() == "" && Words.TrimStart().StartsWith('[');
 
 
     // FINISH

@@ -64,7 +64,7 @@ public sealed class AppTests: IDisposable {
     [Fact]
     public async Task AppliesVoiceOptions() {
         server.Audio = Tones.Mp3(1000, 1);
-        WriteScript("Nadia; directable; speed=0.9; volume=50; language=en [wry]");
+        WriteScript("Nadia; speed=0.9; volume=50; language=en [wry]");
 
         Assert.Equal(0, await RunAsync(ScriptPath));
 
@@ -96,8 +96,6 @@ public sealed class AppTests: IDisposable {
     [InlineData("Nobody", "no library voice or clone")]
     [InlineData("153", "no library voice or clone")]
     [InlineData("af_alloy", "standard voices")]
-    [InlineData("Amina; directable", "as directable, so it can't have that option")]
-    [InlineData("clone_42; directable", "as directable, so it can't have that option")]
     public async Task ReportsUnusableVoicesBeforeGenerating(string voice, string message) {
         WriteScript(voice);
 

@@ -11,7 +11,7 @@ The Visitor
 Voices
 
 Narrator: Amina; speed=0.95
-Mara: Nadia; directable [wry and a little tired]
+Mara: Nadia [wry and a little tired]
 
 Sounds
 
@@ -53,20 +53,19 @@ General rules:
 One line for each character. A narrator is a character like any other.
 
 ```text
-Name: voice; directable; speed=number; volume=number; language=code [default mood]
+Name: voice; speed=number; volume=number; language=code [default mood]
 ```
 
 | Part | Required | Meaning |
 |---|---|---|
 | Name | Yes | The character's name, as used in the script. It can contain spaces, but not `:` `[` `]` `{` or `}`. |
 | voice | Yes | The TaskAGI voice: a library voice's name (`Amina`) or a clone (`clone_42`). Don't use a library voice's number. TaskAGI's standard voices, such as `af_alloy`, can't be used. |
-| `directable` | No | Lets this character's moods be in your own words. The voice must be one that TaskAGI lists as directable. See [Moods](#moods). |
 | `speed` | No | 0.5 to 1.5. Normal speed is 1.0, which is the default. |
 | `volume` | No | A percentage from 0 to 200. 100 leaves the voice as generated and is the default. |
 | `language` | No | `en`, `fr`, `de`, `es`, `it`, `pt`, `ja`, `zh` or `ko`. If left out, TaskAGI detects it. |
-| default mood | No | Used for any dialog that doesn't give its own. See [Directions](#directions). |
+| default mood | No | Used for any dialog that doesn't start with its own. See [Directions](#directions). |
 
-`directable`, `speed`, `volume` and `language` can be in any order. The default mood always comes last.
+`speed`, `volume` and `language` can be in any order. The default mood always comes last.
 
 The speed and mood are only defaults, and any dialog can
 [override them](#directions). A dialog's own volume
@@ -103,7 +102,7 @@ on as many lines as you like.
 ```
 
 - The name must be listed in `Voices`.
-- The directions are optional, and can only go straight after the colon.
+- The directions are optional. [Moods](#moods) can go anywhere in the words too.
 - Line breaks within a dialog have no effect on the speech. The lines are joined with spaces.
 - A blank line ends the dialog. To continue with the same character, start the next block with their name again.
 - Only the first colon matters, so the text can contain colons of its own.
@@ -111,13 +110,13 @@ on as many lines as you like.
 
 ### Directions
 
-Directions say how a dialog is spoken. They go in one pair of square brackets and can contain a mood, a speed, a volume, a delay and a pause:
+Directions say how a dialog is spoken. They usually go straight after the colon, in square brackets, and can contain a mood, a speed, a volume, a delay and a pause:
 
 ```text
 [mood; speed=number; volume=number; delay=seconds; pause=seconds]
 ```
 
-Use any of the five, with the mood first. The mood can contain commas, but not semicolons. Directions apply to the whole of this dialog. The mood and speed each replace the character's default, and the volume [multiplies the character's](#volumes). If you leave one out, the character's setting applies.
+Use any of the five, with the mood first. The mood can contain commas, but not semicolons. The four settings apply to the whole of this dialog, and the mood to what comes after it. The mood and speed each replace the character's default, and the volume [multiplies the character's](#volumes). If you leave one out, the character's setting applies.
 
 | Directions | Effect |
 |---|---|
@@ -140,13 +139,20 @@ Both are in seconds and can have decimals, such as `delay=0.125`. Only the delay
 
 The next dialog's delay is added to this one's pause, so `pause=1` followed by `delay=0.5` makes a second and a half. Speech also starts with a very short silence of its own, under a tenth of a second, which neither option removes.
 
-To change the directions partway through a speech, start a new dialog with the
-same character:
+To change the mood partway through a dialog, put another one in square brackets there. Moods can go anywhere, and there can be several in a row:
+
+```text
+Mara: [happy; speed=1.1] I got the job! [sigh] [a little worried] The commute will be rough, though.
+```
+
+- **Only the first pair of square brackets can have the settings.** The others can only have a mood each.
+- **The settings are for the whole dialog, wherever the first pair is.** `Mara: I got the job! [sigh; speed=1.1] Oh well.` is the same as `Mara: [speed=1.1] I got the job! [sigh] Oh well.`, which is how the GUI writes it.
+- **The default mood is for a dialog that doesn't start with a mood.** It applies until the first one among the words.
+
+To change the speed or the volume partway through a speech, start a new dialog with the same character:
 
 ```text
 Mara: [happy] I got the job!
-
-Mara: [sigh] The commute will be rough, though.
 
 Mara: [whispering; volume=70] Don't tell anyone yet.
 ```
@@ -173,17 +179,17 @@ Old Tom: [angry; delay=-0.8] We are not waiting!
 
 There are two kinds of mood:
 
-- **Tags** work for every character. They are `[happy]`, `[sad]`, `[angry]`,
+- **Tags** are TaskAGI's own names for moods. They are `[happy]`, `[sad]`, `[angry]`,
   `[fearful]`, `[disgusted]`, `[surprised]`, `[whispering]`, `[awe]`, `[laugh]`,
   `[sigh]`, `[yawn]`, `[cough]` and `[breathe]`. TASKAGI_API.md describes the
   [effect of each one](TASKAGI_API.md#tags-for-any-library-voice).
-- **Free-form moods** are anything else, written in your own words, such as `[slowly, with quiet menace]`. They are only for characters marked `directable` in `Voices`. This applies to default moods too.
+- **Free-form moods** are anything else, written in your own words, such as `[slowly, with quiet menace]`.
 
-Only some voices can be marked `directable`. They are the ones listed under [directable voices](TASKAGI_API.md#directable-voices) in TASKAGI_API.md, such as Nadia and Rupert:
+Every voice can have both kinds, and so can default moods. TaskAGI lists only some voices as [directable](TASKAGI_API.md#directable-voices), but the others follow free-form moods as well. A misspelled tag, such as `[whispring]`, counts as a free-form mood, so it isn't reported.
 
 ```text
-Mara: Nadia; directable [wry and a little tired]
-Radio Operator: Amina [fearful]
+Mara: Nadia [wry and a little tired]
+Radio Operator: Amina [fearful, through static]
 ```
 
 ### Sound cues
@@ -302,7 +308,7 @@ Each one can be from 0 to 200, so the result can be up to 400%. Changing the vol
 Each dialog becomes one `POST /tts` request. For example, this dialog:
 
 ```text
-Old Tom: Victor; directable; speed=0.9; language=en       (in Voices)
+Old Tom: Victor; speed=0.9; language=en       (in Voices)
 
 Old Tom: [sigh] That's better.                            (in Script)
 You've let the fire go down, I see.
@@ -319,9 +325,8 @@ is sent as:
 }
 ```
 
-- **The mood is sent as part of the text**, in square brackets. The speed goes in
+- **The moods are sent as part of the text**, in square brackets, where they are in the dialog. The speed goes in
   the `speed` field.
-- **`directable` isn't sent.** script2audio uses it to check the script.
 - **The volume isn't sent**, because TaskAGI has no setting for it. script2audio
   applies it when it mixes the script. Play, in the GUI, rounds the volume of a dialog to
   the nearest step of about 1.5 decibels, so there a volume from about 92 to 109 changes nothing.
@@ -329,7 +334,7 @@ is sent as:
   an MP3 can hold, the whole mix gets quieter for that moment, rather than being distorted.
 - **The delay and pause aren't sent**, because TaskAGI has no timed pauses. script2audio adds the delay before the audio that comes back, and trims or adds silence at its end to make the pause. For a negative delay, it mixes the two overlapping parts together.
 - **The speech is kept**, so a dialog is only generated again if something that is sent changes. The volume, delay and pause aren't sent, so changing them costs nothing. What Play generates in the GUI is used for the whole script too.
-- **Each request is limited to 2,000 characters**, including the mood. Split a
+- **Each request is limited to 2,000 characters**, including the moods. Split a
   longer speech into several dialogs.
 - **`format` and `emotion` aren't in the file format**, because TaskAGI accepts
   them but they have no effect.
@@ -357,14 +362,13 @@ Errors, which stop the run:
 - A `wait` cue for a sound that is playing under the script with a plain `loop`, which would never end
 - A cue with a plain `loop` but no `under`
 - A bracket or brace that isn't closed
-- Square brackets anywhere in a dialog except straight after the colon, including a second pair
+- Anything but a mood in square brackets that aren't the first in their dialog
+- Square brackets with nothing in them
 - A mood that comes after a speed, volume, delay or pause
 - A comma where a semicolon is needed, as in `[sad, speed=0.8]`, which would otherwise be read as one long mood
 - A dialog with no words to speak
 - More than 2,000 characters in one request
 - A voice that isn't in the `voices` or `clones` lists from `GET /voices`. This includes standard voices.
-- A character marked `directable` whose voice `GET /voices` doesn't show as `"directable": true`
-- A free-form mood, including a default mood, on a character that isn't marked `directable`. A misspelled tag, such as `[whispring]`, is caught this way too.
 
 Warnings:
 

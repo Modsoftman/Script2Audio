@@ -29,7 +29,7 @@ public sealed class DialogSamplerTests: IDisposable {
         Directory.Delete(folder, recursive: true);
     }
 
-    static ScriptDocument Document(string entry, string voice = "Mara: Nadia; directable [wry]") {
+    static ScriptDocument Document(string entry, string voice = "Mara: Nadia [wry]") {
         return ScriptDocumentFile.Read(
             Encoding.UTF8.GetBytes($"T\n\nVoices\n\n{voice}\n\nScript\n\n{entry}\n"));
     }
@@ -39,7 +39,7 @@ public sealed class DialogSamplerTests: IDisposable {
     [Fact]
     public async Task UsesTheCharactersSettings() {
         var character = new VoiceEntry {
-            Text = "Mara: Nadia; directable; speed=0.8; volume=50; language=en [quite wry]",
+            Text = "Mara: Nadia; speed=0.8; volume=50; language=en [quite wry]",
         };
         byte[] audio = await sampler.GetAsync(character, " Hi:\n there. ");
         Assert.Equal(["""{"text":"[quite wry] Hi: there.","voice":"Nadia","speed":0.8,""" +
@@ -106,6 +106,7 @@ public sealed class DialogSamplerTests: IDisposable {
     [InlineData("Mara: Hi.")]
     [InlineData("MARA:  One:  two;\nthree.  ")]
     [InlineData("Mara: [SAD; speed=0.8; volume=50] Hi.")]
+    [InlineData("Mara: Hi. [SAD; speed=0.8] [sigh]\nBye.")]
     [InlineData("Mara:\n[slow,\nthen fast] Hi.\nCharacter: no.")]
     public async Task TheWholeScriptUsesWhatWasPlayed(string entry) {
         ScriptDocument document = Document(entry);
@@ -228,7 +229,7 @@ public sealed class DialogSamplerTests: IDisposable {
     [Theory]
     [InlineData("Mara: Amina; speed=9", "Hi.", "speed must be a number")]
     [InlineData("Mara: Amina; loud",    "Hi.", "isn't a voice option")]
-    [InlineData("Mara: Amina [wry]",    "Hi.", "isn't one of the moods")]
+    [InlineData("Mara: Amina",          "[",   "isn't closed")]
     [InlineData("Mara:",                "Hi.", "has no voice")]
     [InlineData("Mara: Amina",          " ",   "no words")]
     [InlineData("Mara: Amina",          null,  "no words")]

@@ -349,12 +349,9 @@
                   </ContentControl>
                   <StackPanel Classes="field">
                     <TextBlock Text="Default mood" />
-                    <!-- Standard voices can't have moods in the user's own words. If it isn't
-                         known what the voice is, the user may know better. -->
                     <TextBox x:Name="MoodBox" Text="{Binding Mood}"
-                             IsEnabled="{Binding $parent[m:MainWindow].CurrentVoice.IsDirectable, FallbackValue=True}"
-                             PlaceholderText="Choose one below" ToolTip.ShowOnDisabled="True"
-                             ToolTip.Tip="Choose one below, or use your own words if the voice is directable" />
+                             PlaceholderText="Choose one below, or type your own"
+                             ToolTip.Tip="For any dialog that doesn't start with a mood of its own" />
                     <ContentControl Content="{Binding}"
                                     ContentTemplate="{StaticResource MoodButtons}" />
                   </StackPanel>
@@ -479,10 +476,8 @@
                     <StackPanel Classes="field">
                       <TextBlock Text="Mood" />
                       <TextBox x:Name="MoodBox" Text="{Binding Mood}"
-                               IsEnabled="{Binding $parent[m:MainWindow].CurrentVoice.IsDirectable, FallbackValue=True}"
                                PlaceholderText="{Binding Speaker.Mood, FallbackValue=''}"
-                               ToolTip.ShowOnDisabled="True"
-                               ToolTip.Tip="Choose one below, or use your own words if the voice is directable" />
+                               ToolTip.Tip="How the dialog starts. Choose one below, or use your own words. To change it partway through, type another in square brackets among the words." />
                       <ContentControl Content="{Binding}"
                                       ContentTemplate="{StaticResource MoodButtons}" />
                     </StackPanel>
