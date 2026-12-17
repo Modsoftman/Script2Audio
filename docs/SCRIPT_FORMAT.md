@@ -27,8 +27,8 @@ Mara: [calling out, cautious] Who's there?
 I'm not expecting anyone.
 ```
 
-[example_script.s2a](example_script.s2a) is a longer one that uses nearly every
-feature.
+[example_script.s2a](example_script.s2a) is a longer one, with several characters,
+many kinds of directions, and a sound that loops under the script.
 
 ## Overall layout
 
