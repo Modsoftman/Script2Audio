@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: MIT
+//
+// Tests for laying out a sound to be played: that it lasts as long as it should, and that nothing
+// in it starts, stops or jumps suddenly enough to click.
+
+using System;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using NAudio.Wave;
+using Xunit;
+
+public class SoundQueueTests {
+    const int Rate = 1000, Level = 10000;
+
+    // Returns a WAV of "length" stereo samples that are as far from silence at the ends as in the
+    // middle, so that they would click.
+    static byte[] Wav(int length) {
+        using var output = new MemoryStream();
+        using(var writer = new WaveFileWriter(output, new WaveFormat(Rate, 16, 2))) {
+            for(int i = 0; i < length * 2; i++) writer.WriteSample((Level + 0.5f) / 32768);
+        }
+        return output.ToArray();
+    }
+
+    // Returns the samples of the left channel as they are played, without the silence at the end.
+    static short[] Play(SoundQueue queue) {
+        short[] all = queue.Pieces
+            .SelectMany(piece => Enumerable.Repeat(piece.Samples, piece.Times.Value))
+            .SelectMany(samples => MemoryMarshal.Cast<byte, short>(samples.AsSpan()).ToArray())
+            .ToArray();
+        short[] left = all.Where((_, i) => i % 2 == 0).ToArray();
+        Assert.Equal(left, all.Where((_, i) => i % 2 == 1));
+        Assert.All(left[^100..], sample => Assert.Equal(0, sample));
+        return left[..^100];
+    }
+
+    // The fades are 3 and 10 samples long here.
+    static void AssertOnlyTheEndsFade(short[] samples) {
+        Assert.Equal((0, 0), (samples[0], samples[^1]));
+        Assert.All(samples.Zip(samples.Skip(1)).Take(3),
+                   pair => Assert.True(pair.First < pair.Second));
+        Assert.All(samples.Zip(samples.Skip(1)).TakeLast(9),
+                   pair => Assert.InRange(pair.First - pair.Second, 1, Level / 10 + 1));
+        Assert.All(samples[3..^10], sample => Assert.InRange(sample, Level - 1, Level + 1));
+    }
+
+    [Fact]
+    public void FadesTheEndsOfASound() {
+        short[] samples = Play(new SoundQueue(Wav(200), loop: false, seconds: null));
+        Assert.Equal(200, samples.Length);
+        AssertOnlyTheEndsFade(samples);
+    }
+
+    // An MP3 often has silence after the sound, and a fade there would come after the click.
+    [Fact]
+    public void FadesWhereTheSoundStopsIfSilenceFollows() {
+        byte[] wav = Wav(200);
+        wav.AsSpan(^(50 * 4)).Clear();
+        wav[^4] = 5; // not quite silent
+        short[] samples = Play(new SoundQueue(wav, loop: false, seconds: null));
+        Assert.Equal(200, samples.Length);
+        AssertOnlyTheEndsFade(samples[..150]);
+        Assert.All(samples[150..], sample => Assert.Equal(0, sample));
+    }
+
+    // These end in the first, second, third and later repeats, and just after one has started.
+    [Theory]
+    [InlineData(0.05)]
+    [InlineData(0.15)]
+    [InlineData(0.2)]
+    [InlineData(0.299)]
+    [InlineData(0.301)]
+    [InlineData(1)]
+    [InlineData(1.234)]
+    public void ALoopLastsAsLongAsItSays(double seconds) {
+        short[] samples = Play(new SoundQueue(Wav(100), loop: true, seconds));
+        Assert.Equal(seconds * Rate, samples.Length, 0.001);
+        AssertOnlyTheEndsFade(samples);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(1e300)]
+    public void ALoopCanBeEndless(double? seconds) {
+        var queue = new SoundQueue(Wav(100), loop: true, seconds);
+        Assert.Equal([1, null], queue.Pieces.Select(piece => piece.Times));
+        Assert.Equal(0, queue.Pieces[0].Samples[1]);
+        Assert.NotEqual(0, queue.Pieces[1].Samples[1]);
+    }
+
+    [Fact]
+    public void AVeryShortSoundStillPlays() {
+        Assert.Single(Play(new SoundQueue(Wav(1), loop: false, seconds: null)));
+        Assert.Empty(new SoundQueue(Wav(0), loop: true, seconds: 1).Pieces);
+    }
+}

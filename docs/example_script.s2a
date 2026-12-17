@@ -11,7 +11,7 @@ Sounds
 
 storm: sounds/storm.mp3; volume=30
 knock: sounds/knocking.mp3; volume=100
-door: sounds/door_creak.mp3
+door: sounds/door_creak.mp3; trim-start=0.25; trim-end=1
 static: sounds/radio_static.mp3; volume=50
 
 Script

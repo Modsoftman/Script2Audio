@@ -137,6 +137,12 @@ public class ScriptDocumentTests {
         sound.Text = "gate: b c.wav; volume=20";
         Assert.Equal(("gate", "b c.wav", "20"), (sound.Name, sound.Path, sound.Volume));
         sound.Volume = "";
+        sound.TrimEnd = "1.5";
+        sound.TrimStart = "0.25";
+        Assert.Equal("gate: b c.wav; trim-start=0.25; trim-end=1.5", sound.Text);
+        sound.Text = "gate: b c.wav; Trim-End = 2";
+        Assert.Equal(("", "2", ""), (sound.TrimStart, sound.TrimEnd, sound.Unrecognized));
+        sound.TrimEnd = "";
         Assert.Equal("gate: b c.wav", sound.Text);
         Assert.Equal("{gate}", document.Entries[0].Text);
     }
@@ -315,6 +321,16 @@ public class ScriptDocumentTests {
     [InlineData("Mara: Hi.\nMara: Hi.", "needs a blank line before it")]
     public void FindsMistakes(string entry, string message) {
         Assert.Contains(ScriptDocumentChecker.Check(Read(Header + entry), null),
+                        problem => problem.Message.Contains(message));
+    }
+
+    [Theory]
+    [InlineData("trim-start=-0.1", "trim-start must be a number of seconds, 0 or more")]
+    [InlineData("trim-end=1s", "trim-end must be a number of seconds, 0 or more")]
+    public void FindsMistakesInSounds(string option, string message) {
+        ScriptDocument document = Read(Header + "{door}");
+        document.Sounds[0].Text += "; " + option;
+        Assert.Contains(ScriptDocumentChecker.Check(document, null),
                         problem => problem.Message.Contains(message));
     }
 

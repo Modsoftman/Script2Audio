@@ -6,29 +6,41 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Runtime.InteropServices;
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
+using NLayer;
 
 
 // SOUND SAMPLE
 // What to play: the file at "Path", at "Volume", a percentage that can be up to 400. If "Loop" is
-// true it repeats, for "Seconds" in total, or until it is stopped if that is null.
+// true it repeats, for "Seconds" in total, or until it is stopped if that is null. TrimStart and
+// TrimEnd are the seconds to leave out at each end of the file, every time it repeats.
 //
-public record SoundSample(string Path, double Volume, bool Loop, double? Seconds);
+public record SoundSample(string Path, double Volume, bool Loop, double? Seconds) {
+    public double TrimStart { get; init; }
+    public double TrimEnd { get; init; }
+}
 
 
 // SOUND SAMPLER
 // Works out what a sound or a cue plays, and gets its audio ready. Nothing here uses TaskAGI.
 //
 public static class SoundSampler {
+    // How long the end of a loop takes to fade into its start, which hides the cut between them.
+    const double LoopFadeSeconds = 0.01;
+
     // READ
     // Returns what "sound" plays, at its default volume. Its path is relative to "folder", the
     // script's, which is null if the script has never been saved. Throws if no file is chosen, or
-    // if the volume isn't valid.
+    // if the volume or a trim isn't valid.
     //
     public static SoundSample Read(SoundEntry sound, string folder) {
         return new SoundSample(FindFile(sound, folder), ReadVolume(sound.Volume) ?? 100,
-                               Loop: false, Seconds: null);
+                               Loop: false, Seconds: null) {
+            TrimStart = ReadTrim("trim-start", sound.TrimStart),
+            TrimEnd   = ReadTrim("trim-end", sound.TrimEnd),
+        };
     }
 
 
@@ -40,30 +52,61 @@ public static class SoundSampler {
     //
     public static SoundSample Read(SoundCue cue, string folder) {
         if(cue.Stop) throw new InvalidDataException("The cue stops the sound.");
-        string path = FindFile(cue.Sound, folder);
-        double volume = (ReadVolume(cue.Sound.Volume) ?? 100) *
-                        (ReadVolume(cue.Volume) ?? 100) / 100;
+        SoundSample sound = Read(cue.Sound, folder);
+        double volume = sound.Volume * (ReadVolume(cue.Volume) ?? 100) / 100;
         double? seconds = cue.Loop ? ReadNumber(cue.LoopSeconds) : null;
         if(seconds is not null && !(seconds > 0 && seconds <= double.MaxValue)) {
             throw new InvalidDataException("The loop must be a number of seconds above 0.");
         }
-        return new SoundSample(path, volume, cue.Loop, seconds);
+        return sound with { Volume = volume, Loop = cue.Loop, Seconds = seconds };
     }
 
 
     // LOAD
-    // Returns the audio of "sample" at its volume, as an MP3 or WAV file to play once or repeat.
-    // Throws if its file can't be read, or isn't an MP3 or WAV that can be used.
+    // Returns the audio of "sample", trimmed and at its volume, as a WAV with 16-bit samples, for a
+    // SoundQueue to play once or repeat. If it repeats, its end leads into its start.
+    // Throws if its file can't be read, or isn't an MP3 or WAV that can be used, or if the trims
+    // leave nothing of it.
     //
     public static byte[] Load(SoundSample sample) {
-        if(!File.Exists(sample.Path)) {
-            throw new InvalidDataException($"There is no file '{sample.Path}'.");
+        byte[] file = ReadFile(sample.Path);
+        if(IsWav(file)) {
+            return UseWav(file, wav => WriteWav(wav.ToSampleProvider(), wav.TotalTime.TotalSeconds,
+                                                sample, sample.Volume));
         }
-        byte[] file = File.ReadAllBytes(sample.Path);
-        if(IsWav(file)) return ChangeWav(file, sample.Volume);
         var audio = new Mp3Joiner();
         audio.Add(file, sample.Volume);
-        return audio.ToArray();
+        sample = sample with {
+            TrimStart = Math.Max(sample.TrimStart, audio.Padding.Start),
+            TrimEnd   = Math.Max(sample.TrimEnd, audio.Padding.End),
+        };
+
+        // An MP3 can only be cut between frames, which are about 25 ms long, and a frame can need
+        // data from the ones before it. It can't be faded either. So it is decoded.
+        using var mp3 = new MpegFile(new MemoryStream(audio.ToArray()));
+        return WriteWav(new Mp3Samples(mp3), audio.Seconds, sample, volume: 100);
+    }
+
+
+    // MEASURE
+    // Returns how many seconds long the MP3 or WAV file at "path" is, before any trimming. Throws
+    // if it can't be read, or isn't one that can be used.
+    //
+    public static double Measure(string path) {
+        byte[] file = ReadFile(path);
+        if(IsWav(file)) return UseWav(file, wav => wav.TotalTime.TotalSeconds);
+        var audio = new Mp3Joiner();
+        audio.Add(file);
+        return audio.Seconds;
+    }
+
+
+    // READ FILE
+    // Returns the contents of the file at "path". Throws if there is none, or it can't be read.
+    //
+    static byte[] ReadFile(string path) {
+        if(!File.Exists(path)) throw new InvalidDataException($"There is no file '{path}'.");
+        return File.ReadAllBytes(path);
     }
 
 
@@ -75,19 +118,14 @@ public static class SoundSampler {
     }
 
 
-    // CHANGE WAV
-    // Returns "file", a WAV, with 16-bit samples at "volume", a percentage of how loud it is now.
-    // Anything too loud for a WAV is clipped. Throws if it can't be read.
+    // USE WAV
+    // Returns what "use" makes of "file", a WAV, which it is given opened. Throws if it can't be
+    // read.
     //
-    static byte[] ChangeWav(byte[] file, double volume) {
+    static T UseWav<T>(byte[] file, Func<WaveFileReader, T> use) {
         try {
             using var reader = new WaveFileReader(new MemoryStream(file));
-            var louder = new VolumeSampleProvider(reader.ToSampleProvider()) {
-                Volume = (float)(volume / 100),
-            };
-            using var output = new MemoryStream();
-            WaveFileWriter.WriteWavFileToStream(output, new SampleToWaveProvider16(louder));
-            return output.ToArray();
+            return use(reader);
         } catch(Exception ex) when(ex is FormatException or ArgumentException or
                                    InvalidOperationException or NotSupportedException or
                                    EndOfStreamException) {
@@ -96,11 +134,66 @@ public static class SoundSampler {
     }
 
 
+    // WRITE WAV
+    // Returns "audio", which is "length" seconds long, as a WAV with 16-bit samples. It is trimmed
+    // as "sample" says, and is at "volume", a percentage of how loud it is now. Anything too loud
+    // for a WAV is clipped. If "sample" loops, its ends are joined. Throws if the trims leave
+    // nothing.
+    //
+    static byte[] WriteWav(ISampleProvider audio, double length, SoundSample sample,
+                           double volume) {
+        if(sample.TrimStart > 0 || sample.TrimEnd > 0) {
+            // Anything shorter than a sample would count as none, which means no limit below.
+            double left = length - sample.TrimStart - sample.TrimEnd;
+            if(left * audio.WaveFormat.SampleRate < 1) {
+                throw new InvalidDataException(string.Create(CultureInfo.InvariantCulture,
+                    $"Nothing is left after trimming, because it is only {length:0.00}s long."));
+            }
+            audio = new OffsetSampleProvider(audio) {
+                SkipOver = TimeSpan.FromSeconds(sample.TrimStart),
+                Take     = TimeSpan.FromSeconds(left),
+            };
+        }
+        var louder = new VolumeSampleProvider(audio) { Volume = (float)(volume / 100) };
+        using var output = new MemoryStream();
+        WaveFileWriter.WriteWavFileToStream(output, new SampleToWaveProvider16(louder));
+        return sample.Loop ? JoinEnds(output.ToArray()) : output.ToArray();
+    }
+
+
+    // JOIN ENDS
+    // Returns "wav", which has 16-bit samples, ready to repeat without a click: its end is taken
+    // off and mixed into its start, fading out as the start fades in. That makes it shorter by the
+    // length of the fade.
+    //
+    static byte[] JoinEnds(byte[] wav) {
+        using var reader = new WaveFileReader(new MemoryStream(wav));
+        var bytes = new byte[reader.Length];
+        reader.ReadExactly(bytes);
+        Span<short> samples = MemoryMarshal.Cast<byte, short>(bytes.AsSpan());
+        int channels = reader.WaveFormat.Channels;
+        int count = samples.Length / channels;
+        int fade = Math.Min((int)(LoopFadeSeconds * reader.WaveFormat.SampleRate), count / 2);
+
+        // The end starts at full volume, to follow on from the sample before it.
+        for(int i = 0; i < fade * channels; i++) {
+            double part = (double)(i / channels) / fade;
+            double end = samples[(count - fade) * channels + i];
+            samples[i] = (short)Math.Round(samples[i] * part + end * (1 - part));
+        }
+        using var output = new MemoryStream();
+        using(var writer = new WaveFileWriter(output, reader.WaveFormat)) {
+            writer.Write(bytes, 0, (count - fade) * channels * sizeof(short));
+        }
+        return output.ToArray();
+    }
+
+
     // FIND FILE
     // Returns the full path of the file of "sound", which is relative to "folder". Throws if there
     // is no telling what it is.
     //
-    static string FindFile(SoundEntry sound, string folder) {
+    public static string FindFile(SoundEntry sound, string folder) {
         string path = sound.Path.Trim();
         if(path == "") {
             throw new InvalidDataException(sound.Name.Trim() == ""
@@ -124,15 +217,56 @@ public static class SoundSampler {
     }
 
 
+    // READ TRIM
+    // Returns the seconds in "text", the value of "key", or 0 if it is empty. Throws if it isn't
+    // valid.
+    //
+    static double ReadTrim(string key, string text) {
+        double seconds = ReadNumber(text) ?? 0;
+        if(seconds is >= 0 and <= double.MaxValue) return seconds;
+        throw new InvalidDataException($"The {key} must be a number of seconds, 0 or more.");
+    }
+
+
     // READ NUMBER
     // Returns the number in "text", or null if it is empty. Anything else gives NaN, which is
     // outside every range.
     //
-    static double? ReadNumber(string text) {
+    public static double? ReadNumber(string text) {
         text = text.Trim();
         if(text == "") return null;
         const NumberStyles style = NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign;
         return double.TryParse(text, style, CultureInfo.InvariantCulture, out double number)
             ? number : double.NaN;
+    }
+
+
+    // MP3 SAMPLES
+    // Gives the samples of an MP3 that NLayer is decoding to NAudio.
+    //
+    class Mp3Samples: ISampleProvider {
+        readonly MpegFile mp3;
+
+        public WaveFormat WaveFormat { get; }
+
+
+        // CONSTRUCTOR
+        // Reads from "mp3", which the caller disposes of.
+        //
+        public Mp3Samples(MpegFile mp3) {
+            this.mp3 = mp3;
+            WaveFormat = WaveFormat.CreateIeeeFloatWaveFormat(mp3.SampleRate, mp3.Channels);
+        }
+
+
+        // READ
+        // Puts the next samples into "buffer". Returns how many there were, which is 0 at the end.
+        //
+        public int Read(Span<float> buffer) {
+            var samples = new float[buffer.Length];
+            int count = mp3.ReadSamples(samples, 0, samples.Length);
+            samples.AsSpan(0, count).CopyTo(buffer);
+            return count;
+        }
     }
 }

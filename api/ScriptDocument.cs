@@ -386,11 +386,15 @@ public class VoiceEntry: SpeechEntry {
 // One line of the Sounds section. Path is relative to the script's folder.
 //
 public class SoundEntry: TextEntry {
-    string name = "", path = "", volume = "";
+    string name = "", path = "", volume = "", trimStart = "", trimEnd = "";
 
     public string Name { get => name; set => SetText(ref name, value); }
     public string Path { get => path; set => SetText(ref path, value); }
     public string Volume { get => volume; set => SetText(ref volume, value); }
+
+    // How many seconds to leave out at each end of the file.
+    public string TrimStart { get => trimStart; set => SetText(ref trimStart, value); }
+    public string TrimEnd { get => trimEnd; set => SetText(ref trimEnd, value); }
 
     protected override void ReadSettings(string text) => ScriptDocumentFile.ReadSound(text, this);
 

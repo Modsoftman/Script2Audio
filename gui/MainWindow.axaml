@@ -100,11 +100,19 @@
   </Window.Resources>
 
   <Window.Styles>
-    <!-- In the script, the bar says whether the entry has speech: it is blank if it never had any,
-         blue if it has, and red if it has changed since. The entry that the panel is about has
-         only its background to show it, as a blue bar would say something else. -->
+    <!-- In the script, the bar says whether the entry is ready to be turned into audio. It is blue
+         if its speech has been generated, or it is a cue whose sound can be played. It is red if it
+         has changed since its speech was generated, or has a mistake, and otherwise blank. The entry
+         that the panel is about has only its background to show it, as a blue bar would say
+         something else. The margin covers the line under the entry, so that the bars of several
+         join up. -->
     <Style Selector="ItemsControl#EntriesList ContentPresenter Border.bar">
       <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Margin" Value="0,0,0,-1" />
+    </Style>
+    <Style Selector="ItemsControl#EntriesList ContentPresenter.ready Border.bar">
+      <Setter Property="Background" Value="#2F7DE1" />
+      <Setter Property="ToolTip.Tip" Value="This sound cue is ready" />
     </Style>
     <Style Selector="ItemsControl#EntriesList ContentPresenter.generated Border.bar">
       <Setter Property="Background" Value="#2F7DE1" />
@@ -115,16 +123,42 @@
       <Setter Property="ToolTip.Tip" Value="This has changed since its audio was generated, so it needs to be generated again" />
     </Style>
 
+    <!-- This is for the lists of voices and sounds too. It comes last because a dialog can have
+         speech and a mistake. -->
+    <Style Selector="ItemsControl ContentPresenter.mistake Border.bar">
+      <Setter Property="Background" Value="#D93A3A" />
+      <Setter Property="ToolTip.Tip" Value="This has a mistake, or uses a voice or sound that has one. The problems at the bottom of the window say what it is." />
+    </Style>
+
     <Style Selector="ItemsControl#VoicesList TextBox.line">
       <Setter Property="PlaceholderText" Value="Name: voice; speed=number [default mood]" />
     </Style>
     <Style Selector="ItemsControl#SoundsList TextBox.line">
-      <Setter Property="PlaceholderText" Value="name: path to file; volume=number" />
+      <Setter Property="PlaceholderText" Value="name: path to file; volume=number; trim-start=seconds" />
     </Style>
     <Style Selector="ItemsControl#EntriesList TextBox.line">
       <Setter Property="PlaceholderText" Value="Name: [directions] Words to speak, or { for a sound" />
       <!-- This leaves room for the mark. -->
       <Setter Property="Padding" Value="14,10,34,10" />
+    </Style>
+
+    <!-- The parts of the bar that trims a sound. -->
+    <Style Selector="m|TrimBar:disabled">
+      <Setter Property="Opacity" Value="0.4" />
+    </Style>
+    <Style Selector="m|TrimBar > Border.track">
+      <Setter Property="Background" Value="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+    </Style>
+    <Style Selector="m|TrimBar > Border.kept">
+      <Setter Property="Background" Value="{DynamicResource SystemAccentColor}" />
+    </Style>
+    <Style Selector="m|TrimBar > Border.grip">
+      <Setter Property="Background" Value="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+      <Setter Property="CornerRadius" Value="3" />
+      <Setter Property="Cursor" Value="SizeWestEast" />
+    </Style>
+    <Style Selector="m|TrimBar > Border.grip:focus">
+      <Setter Property="Background" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
     </Style>
 
     <!-- The Play button while it waits for speech: dimmed, with a spinner over its text, which
@@ -376,6 +410,33 @@
                               ItemsSource="{x:Static m:Choices.Volumes}"
                               ToolTip.Tip="0 to 200. 100 plays the file as recorded." />
                   </StackPanel>
+                  <StackPanel Classes="field">
+                    <TextBlock Text="Trim" />
+                    <DockPanel>
+                      <TextBlock DockPanel.Dock="Left" Text="0.00s" FontSize="12"
+                                 VerticalAlignment="Center" Margin="0,0,6,0" />
+                      <TextBlock x:Name="SoundLengthText" DockPanel.Dock="Right" FontSize="12"
+                                 VerticalAlignment="Center" Margin="6,0,0,0"
+                                 Text="{Binding $parent[m:MainWindow].SoundLength, Converter={x:Static m:Choices.Length}}" />
+                      <m:TrimBar x:Name="TrimBar" Height="28"
+                                 Length="{Binding $parent[m:MainWindow].SoundLength}"
+                                 TrimStart="{Binding TrimStart}" TrimEnd="{Binding TrimEnd}"
+                                 ToolTip.Tip="Drag the ends to leave out the start or the end of the file. The arrow keys move them by a hundredth of a second." />
+                    </DockPanel>
+                  </StackPanel>
+                  <WrapPanel>
+                    <StackPanel Classes="field" Width="136">
+                      <TextBlock Text="Trim start (seconds)" />
+                      <TextBox x:Name="TrimStartBox" Text="{Binding TrimStart}"
+                               PlaceholderText="0"
+                               ToolTip.Tip="How much to leave out at the start of the file" />
+                    </StackPanel>
+                    <StackPanel Classes="field" Width="136">
+                      <TextBlock Text="Trim end (seconds)" />
+                      <TextBox x:Name="TrimEndBox" Text="{Binding TrimEnd}" PlaceholderText="0"
+                               ToolTip.Tip="How much to leave out at the end of the file" />
+                    </StackPanel>
+                  </WrapPanel>
                   <ContentControl Content="{Binding}"
                                   ContentTemplate="{StaticResource SoundButtons}" />
                   <ContentControl Content="{Binding}"

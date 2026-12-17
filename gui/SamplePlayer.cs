@@ -14,11 +14,10 @@ using Avalonia.Threading;
 public class SamplePlayer {
     string path;
 
-    // How long to play for, in seconds, or null for no limit. The clock stops during a pause.
-    double? limit;
-    readonly Stopwatch clock = new();
+    // What plays the sample if it is a WAV, or null.
+    QueuePlayer queuePlayer;
 
-    // Windows doesn't say when a sound ends, so this looks, and also keeps to the limit.
+    // Windows doesn't say when a sound ends, so this looks.
     DispatcherTimer timer;
 
     // Raised when a sample comes to its end by itself, after it has been cleared away. Another
@@ -28,22 +27,24 @@ public class SamplePlayer {
     // Whether samples can be paused, repeated and stopped. Another app's can't.
     public virtual bool CanControl => OperatingSystem.IsWindows();
 
-    // Starts playing "audio", the contents of an MP3 or WAV file, in place of anything that is
-    // playing. If "loop" is true it repeats, for "seconds" in total, or until Stop if that is
-    // null. Throws an IOException if it can't be played.
+    // Starts playing "audio", the contents of an MP3 file or a WAV with 16-bit samples, in place of
+    // anything that is playing. If "loop" is true it has to be a WAV, and repeats, for "seconds" in
+    // total, or until Stop if that is null. Throws an IOException if it can't be played.
     public virtual void Play(byte[] audio, bool loop = false, double? seconds = null) {
         Stop();
-        string extension = SoundSampler.IsWav(audio) ? "wav" : "mp3";
+        bool isWav = SoundSampler.IsWav(audio);
+        if(isWav && OperatingSystem.IsWindows()) {
+            queuePlayer = new QueuePlayer(new SoundQueue(audio, loop, seconds));
+            StartTimer();
+            return;
+        }
+        string extension = isWav ? "wav" : "mp3";
         path = Path.Combine(Path.GetTempPath(), $"script2audio-{Guid.NewGuid():N}.{extension}");
         File.WriteAllBytes(path, audio);
         if(OperatingSystem.IsWindows()) {
             Send($"open \"{path}\" type mpegvideo alias sample");
-            Send(loop ? "play sample repeat" : "play sample");
-            limit = loop ? seconds : null;
-            clock.Restart();
-            timer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(30),
-                                          DispatcherPriority.Normal, (_, _) => CheckForEnd());
-            timer.Start();
+            Send("play sample");
+            StartTimer();
             return;
         }
         try {
@@ -53,24 +54,38 @@ public class SamplePlayer {
         }
     }
 
+    void StartTimer() {
+        timer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(30),
+                                      DispatcherPriority.Normal, (_, _) => CheckForEnd());
+        timer.Start();
+    }
+
     // Holds the sample where it is, until Resume. Throws an IOException if it can't.
     public virtual void Pause() {
-        Send("pause sample");
-        clock.Stop();
+        if(queuePlayer is null) {
+            Send("pause sample");
+        } else {
+            queuePlayer.Pause();
+        }
         timer.Stop();
     }
 
     // Goes on from where Pause held the sample. Throws an IOException if it can't.
     public virtual void Resume() {
-        Send("resume sample");
-        clock.Start();
+        if(queuePlayer is null) {
+            Send("resume sample");
+        } else {
+            queuePlayer.Resume();
+        }
         timer.Start();
     }
 
     // Stops the sample, if one is playing or paused, and deletes its file.
     public virtual void Stop() {
-        if(path is null) return;
         timer?.Stop();
+        queuePlayer?.Dispose();
+        queuePlayer = null;
+        if(path is null) return;
         if(OperatingSystem.IsWindows()) mciSendString("close sample", null, 0, 0);
         try {
             File.Delete(path);
@@ -81,7 +96,7 @@ public class SamplePlayer {
     }
 
     void CheckForEnd() {
-        if(!(clock.Elapsed.TotalSeconds >= limit) && Mode() != "stopped") return;
+        if(!(queuePlayer?.HasEnded ?? Mode() == "stopped")) return;
         Stop();
         RaiseFinished();
     }

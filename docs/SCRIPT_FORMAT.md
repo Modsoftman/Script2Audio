@@ -77,7 +77,7 @@ The speed and mood are only defaults, and any dialog can
 This section is optional. It has one line for each audio file.
 
 ```text
-name: path to file; volume=number
+name: path to file; volume=number; trim-start=seconds; trim-end=seconds
 ```
 
 | Part | Required | Meaning |
@@ -85,6 +85,10 @@ name: path to file; volume=number
 | name | Yes | The name used in the script. It can contain spaces, but not `:` `;` `[` `]` `{` or `}`. |
 | path | Yes | An MP3 or WAV file, relative to the folder the script is in. It can contain spaces and commas, but not `;`, and doesn't need quotes. |
 | `volume` | No | A percentage from 0 to 200. 100 plays the file as recorded and is the default. A cue's own volume [multiplies it](#volumes). |
+| `trim-start` | No | How many seconds to leave out at the start of the file. 0 is the default. |
+| `trim-end` | No | How many seconds to leave out at the end of the file. 0 is the default. |
+
+The options can be in any order. The trims can have decimals: with `trim-start=0.5; trim-end=1.25`, a file of 4 seconds plays from 0.5 to 2.75 seconds. They apply to every cue, and a sound that loops repeats only the part that is left. Where it repeats, the last hundredth of a second fades into the start, so that there is no click. The last hundredth of a second before a sound ends fades out for the same reason. The short silence that an encoder adds to each end of an MP3 is left out too, if the file says how long it is. The file itself isn't changed.
 
 ## Script
 
@@ -312,6 +316,7 @@ Errors, which stop the run:
 - A sound cue that isn't on a line of its own with blank lines around it, including one inside a dialog
 - A negative delay on a dialog with no dialog or sound before it to overlap
 - A cue for a sound that isn't listed, or a sound file that doesn't exist
+- Trims that leave nothing of a sound
 - A cue that combines `stop` with another option
 - A cue with a plain `loop` but no `under`
 - A bracket or brace that isn't closed

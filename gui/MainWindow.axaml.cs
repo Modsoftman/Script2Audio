@@ -50,6 +50,10 @@ public class MainWindow: Window {
     public static readonly StyledProperty<bool> IsSoundPlayingProperty =
         AvaloniaProperty.Register<MainWindow, bool>(nameof(IsSoundPlaying));
 
+    // How long the file of the sound in the panel is, in seconds, or null if that isn't known.
+    public static readonly StyledProperty<double?> SoundLengthProperty =
+        AvaloniaProperty.Register<MainWindow, double?>(nameof(SoundLength));
+
     const string GeneratingSpeech = "Generating the speech…";
 
     static readonly FilePickerFileType ScriptFiles = new FilePickerFileType("Scripts") {
@@ -73,6 +77,9 @@ public class MainWindow: Window {
     string path;
     byte[] saved;
     bool isRefreshing;
+
+    // The mistakes in the document when it was last checked.
+    IReadOnlyList<DocumentProblem> problems = [];
 
     // The box that the Edit menu works on.
     TextBox lastTextBox;
@@ -103,6 +110,9 @@ public class MainWindow: Window {
 
     // The sound that was last started with the panel's button, until it stops, or null.
     SoundSample playingSound;
+
+    // The file that SoundLength is for, and when that file was last changed.
+    (string Path, DateTime Changed) measured;
 
     // The voices to look up the characters' in. These are the ones known without asking TaskAGI,
     // until it has listed the rest.
@@ -135,7 +145,10 @@ public class MainWindow: Window {
         AddHandler(TextBox.TextChangedEvent, OnAnyTextChanged, RoutingStrategies.Bubble);
         foreach(ItemsControl list in PageLists) {
             list.AddHandler(KeyDownEvent, OnEntryKeyDown, RoutingStrategies.Tunnel);
-            list.ContainerPrepared += (_, _) => MarkCurrent();
+            list.ContainerPrepared += (_, e) => {
+                MarkCurrent();
+                MarkReadiness(list, e.Container);
+            };
         }
         entriesList.ContainerPrepared += (_, e) => MarkGenerated(e.Container);
         entriesList.AddHandler(TextInputEvent, OnEntryTextInput, RoutingStrategies.Tunnel);
@@ -146,6 +159,8 @@ public class MainWindow: Window {
             _ = GetVoicesAsync();
             ReadUsage();
         };
+        // The files of the sounds may have changed while another app was used.
+        Activated += (_, _) => Refresh();
         Closed += (_, _) => StopPlaying();
     }
 
@@ -181,6 +196,11 @@ public class MainWindow: Window {
     public bool IsSoundPlaying {
         get => GetValue(IsSoundPlayingProperty);
         private set => SetValue(IsSoundPlayingProperty, value);
+    }
+
+    public double? SoundLength {
+        get => GetValue(SoundLengthProperty);
+        private set => SetValue(SoundLengthProperty, value);
     }
 
     public bool IsModified =>
@@ -295,7 +315,7 @@ public class MainWindow: Window {
         ShowTitle();
         StopChangedSound();
 
-        IReadOnlyList<DocumentProblem> problems = ScriptDocumentChecker.Check(Document, Folder);
+        problems = ScriptDocumentChecker.Check(Document, Folder);
         problemsPanel.IsVisible = problems.Count > 0;
         problemsPanel.Header = problems.Count == 1 ? "1 problem" : $"{problems.Count} problems";
         if(problemsList.ItemsSource is not IEnumerable<DocumentProblem> shown ||
@@ -303,6 +323,7 @@ public class MainWindow: Window {
             problemsList.ItemsSource = problems;
         }
         ShowCurrentVoice();
+        ShowSoundLength();
         ShowGenerated();
     }
 
@@ -479,6 +500,7 @@ public class MainWindow: Window {
         entryPanel.IsVisible = entry is not null;
         panelHint.IsVisible = entry is null;
         ShowCurrentVoice();
+        ShowSoundLength();
         IsGenerated = HasSpeech(current);
         MarkCurrent();
     }
@@ -493,9 +515,14 @@ public class MainWindow: Window {
         }
     }
 
-    // Shows which entries have had their speech generated, and which need it again. A change to a
-    // character can change this for everything they say.
+    // Shows which entries are ready or have a mistake, and which have had their speech generated or
+    // need it again. A change to a character or sound can change this for every entry that uses it.
     void ShowGenerated() {
+        foreach(ItemsControl list in PageLists) {
+            foreach(Control container in list.GetRealizedContainers()) {
+                MarkReadiness(list, container);
+            }
+        }
         foreach(Control container in entriesList.GetRealizedContainers()) MarkGenerated(container);
         IsGenerated = HasSpeech(current);
     }
@@ -508,6 +535,14 @@ public class MainWindow: Window {
         if(state == SpeechState.Generated && entry != current) entry.WasGenerated = true;
         container.Classes.Set("generated", state == SpeechState.Generated);
         container.Classes.Set("outofdate", state == SpeechState.OutOfDate);
+    }
+
+    void MarkReadiness(ItemsControl list, Control container) {
+        if(list.ItemFromContainer(container) is not TextEntry entry) return;
+        Readiness readiness =
+            ScriptDocumentChecker.GetReadiness(entry, Document, problems, Folder);
+        container.Classes.Set("ready", readiness == Readiness.Ready);
+        container.Classes.Set("mistake", readiness == Readiness.Mistake);
     }
 
     bool HasSpeech(object item) => item is ScriptEntry entry && sampler.IsGenerated(entry);
@@ -865,6 +900,34 @@ public class MainWindow: Window {
             // Playing speech that was kept uses no minutes.
             if(speeches.RequestCount != requests) ReadUsage();
             ShowGenerated();
+        }
+    }
+
+    // Measures the file of the sound in the panel, if it isn't the one that was measured last.
+    async void ShowSoundLength() {
+        if(current is not SoundEntry sound) return;
+        (string Path, DateTime Changed) file = default;
+        try {
+            string soundPath = SoundSampler.FindFile(sound, Folder);
+            file = (soundPath, File.GetLastWriteTimeUtc(soundPath));
+        } catch(Exception ex) when(IsFileError(ex)) {
+            // There is no file to measure.
+        }
+        if(file == measured) return;
+        measured = file;
+        SoundLength = null;
+        if(file.Path is null) return;
+        double? length = await Task.Run(() => MeasureSound(file.Path));
+        if(file == measured) SoundLength = length;
+    }
+
+    // Returns how many seconds long the file at "soundPath" is, or null if it can't be used. This
+    // runs in the background, as LoadSound does. Play says what is wrong with a file.
+    static double? MeasureSound(string soundPath) {
+        try {
+            return SoundSampler.Measure(soundPath);
+        } catch(Exception ex) when(IsFileError(ex)) {
+            return null;
         }
     }
 

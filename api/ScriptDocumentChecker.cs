@@ -20,6 +20,17 @@ using System.Text;
 public record DocumentProblem(Editable Item, string Message, bool BlocksSaving);
 
 
+// READINESS
+// Whether an entry is ready to be turned into audio. Ready is only for sound cues. A dialog without
+// mistakes is Unknown, because it depends on its speech, which DialogSampler knows about.
+//
+public enum Readiness {
+    Unknown,
+    Ready,
+    Mistake,
+}
+
+
 // SCRIPT DOCUMENT CHECKER
 // Checks the values that the user can type.
 //
@@ -45,6 +56,36 @@ public class ScriptDocumentChecker {
             checker.CheckEntry(document.Entries[i], i + 1, document);
         }
         return checker.problems;
+    }
+
+
+    // GET READINESS
+    // Returns whether "entry", which is in "document", is ready to be turned into audio.
+    // "problems" is what Check returned for the document, and "folder" is as for Check. A mistake
+    // in a character or sound counts for every entry that uses it. A cue that stops a sound is the
+    // same as the one that started it, so that the two can be seen to belong together.
+    //
+    public static Readiness GetReadiness(TextEntry entry, ScriptDocument document,
+                                         IReadOnlyList<DocumentProblem> problems, string folder) {
+        if(HasMistake(entry)) return Readiness.Mistake;
+        if(entry is not ScriptEntry used) return Readiness.Unknown;
+        if(used.Cue is not SoundCue cue) {
+            return HasMistake(used.Speaker) ? Readiness.Mistake : Readiness.Unknown;
+        }
+        if(cue.Stop) {
+            ScriptEntry start = document.Entries.TakeWhile(e => e != entry).LastOrDefault(
+                e => e.Cue is { Stop: false } earlier && earlier.Sound == cue.Sound);
+            if(start is not null) return GetReadiness(start, document, problems, folder);
+        }
+        if(HasMistake(cue.Sound)) return Readiness.Mistake;
+        string path = cue.Sound.Path.Trim();
+        bool isThere = path != "" && (folder is not null || Path.IsPathRooted(path)) &&
+                       File.Exists(Path.Combine(folder ?? "", path));
+        return isThere ? Readiness.Ready : Readiness.Unknown;
+
+        bool HasMistake(Editable item) {
+            return item is not null && problems.Any(problem => problem.Item == item);
+        }
     }
 
 
@@ -102,6 +143,8 @@ public class ScriptDocumentChecker {
             CheckName(sound.Name, ":;[]{}", names);
             CheckCharacters("path", sound.Path, ";");
             CheckNumber("volume", sound.Volume, 0, 200);
+            CheckNumber("trim-start", sound.TrimStart, 0, double.MaxValue);
+            CheckNumber("trim-end", sound.TrimEnd, 0, double.MaxValue);
             CheckUnrecognized(sound.Unrecognized);
 
             string path = sound.Path.Trim();

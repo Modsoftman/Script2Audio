@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: MIT
+//
+// Lays out a sound as the pieces that a player needs, one after another, to play it once or repeat
+// it. A wave that starts or stops suddenly makes a click, so the first and last pieces fade.
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Runtime.InteropServices;
+using NAudio.Wave;
+
+
+// SOUND PIECE
+// Samples in the format of the sound they came from, to play "Times" times, or until the sound is
+// stopped if that is null.
+//
+public record SoundPiece(byte[] Samples, int? Times = 1);
+
+
+// SOUND QUEUE
+// Every piece of a sound, and the format of the samples in them.
+//
+public class SoundQueue {
+    // The fade at the start is short, so that a knock still sounds like one.
+    const double FadeInSeconds = 0.003, FadeOutSeconds = 0.01;
+
+    // Anything this much quieter than the loudest sample counts as silence at the end of a sound.
+    const double Quiet = 0.002;
+
+    // This follows the sound, because a player can say it has finished just before the last of it
+    // is heard, and closing the player then would cut that off.
+    const double SilenceSeconds = 0.1;
+
+    readonly byte[] sound;
+    readonly List<SoundPiece> pieces = new List<SoundPiece>();
+
+    public WaveFormat Format { get; }
+    public IReadOnlyList<SoundPiece> Pieces => pieces;
+
+
+    // CONSTRUCTOR
+    // Lays out "wav", a WAV with 16-bit samples. It plays once, unless "loop" is true: then it
+    // repeats, for "seconds" in total, or until it is stopped if that is null. Throws if "wav"
+    // isn't a WAV.
+    //
+    public SoundQueue(byte[] wav, bool loop, double? seconds) {
+        using var reader = new WaveFileReader(new MemoryStream(wav));
+        Format = reader.WaveFormat;
+        sound = new byte[reader.Length];
+        reader.ReadExactly(sound);
+
+        // These are in samples for each channel. A loop too long to count is as good as endless.
+        long once = sound.Length / Format.BlockAlign;
+        double wanted = !loop ? once : Math.Round((seconds ?? double.MaxValue) * Format.SampleRate);
+        if(once == 0) return;
+        if(wanted / once >= int.MaxValue) {
+            pieces.Add(new SoundPiece(Cut(once, fadeIn: true, fadeOut: false)));
+            pieces.Add(new SoundPiece(sound, Times: null));
+            return;
+        }
+
+        // The last piece has at least one whole repeat in it, so that there is room to fade out.
+        long total = Math.Max(1, (long)wanted);
+        int middle = (int)(total / once) - 2;
+        if(middle > 0) {
+            pieces.Add(new SoundPiece(Cut(once, fadeIn: true, fadeOut: false)));
+            pieces.Add(new SoundPiece(sound, middle));
+            pieces.Add(new SoundPiece(Cut(total - (middle + 1) * once, fadeIn: false,
+                                          fadeOut: true)));
+        } else {
+            pieces.Add(new SoundPiece(Cut(total, fadeIn: true, fadeOut: true)));
+        }
+        int silence = (int)(SilenceSeconds * Format.SampleRate);
+        pieces.Add(new SoundPiece(new byte[silence * Format.BlockAlign]));
+    }
+
+
+    // CUT
+    // Returns the first "length" samples of each channel, repeating the sound if it is shorter than
+    // that. "fadeIn" and "fadeOut" are whether to fade the start and the end. The end is where the
+    // sound stops, which can be before some silence.
+    //
+    byte[] Cut(long length, bool fadeIn, bool fadeOut) {
+        var piece = new byte[length * Format.BlockAlign];
+        for(int i = 0; i < piece.Length; i += sound.Length) {
+            sound.AsSpan(0, Math.Min(sound.Length, piece.Length - i)).CopyTo(piece.AsSpan(i));
+        }
+        Span<short> samples = MemoryMarshal.Cast<byte, short>(piece.AsSpan());
+        int channels = Format.Channels;
+        int start = fadeIn ? (int)Math.Min(length / 2, FadeInSeconds * Format.SampleRate) : 0;
+        for(int i = 0; i < start * channels; i++) {
+            samples[i] = (short)(samples[i] * (i / channels) / start);
+        }
+        if(!fadeOut) return piece;
+
+        int loudest = 0;
+        foreach(short sample in samples) loudest = Math.Max(loudest, Math.Abs((int)sample));
+        int last = samples.Length - 1;
+        while(last > 0 && Math.Abs((int)samples[last]) <= loudest * Quiet) last--;
+        int count = last / channels + 1;
+        samples[(count * channels)..].Clear();
+        int end = (int)Math.Min(count / 2, FadeOutSeconds * Format.SampleRate);
+        for(int i = 0; i < end * channels; i++) {
+            int index = count * channels - 1 - i;
+            samples[index] = (short)(samples[index] * (i / channels) / end);
+        }
+        return piece;
+    }
+}

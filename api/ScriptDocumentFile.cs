@@ -97,10 +97,12 @@ public static class ScriptDocumentFile {
     //
     internal static void ReadSound(string line, SoundEntry sound) {
         (string name, string entry) = ScriptParser.SplitAtColon(line.Trim());
-        Options options = Options.Read(entry ?? "", "volume");
+        Options options = Options.Read(entry ?? "", "volume", "trim-start", "trim-end");
         sound.Name = name;
         sound.Path = options.First;
         sound.Volume = options.Take("volume");
+        sound.TrimStart = options.Take("trim-start");
+        sound.TrimEnd = options.Take("trim-end");
         sound.Unrecognized = options.Rest;
     }
 
@@ -248,7 +250,8 @@ public static class ScriptDocumentFile {
     //
     internal static string WriteSound(SoundEntry sound) {
         string options = WriteOptions(sound.Path, Setting("volume", sound.Volume),
-                                      sound.Unrecognized);
+                                      Setting("trim-start", sound.TrimStart),
+                                      Setting("trim-end", sound.TrimEnd), sound.Unrecognized);
         return WriteNamed(sound.Name, options);
     }
 

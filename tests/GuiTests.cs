@@ -847,7 +847,7 @@ public sealed class GuiTests: IDisposable {
         Enter(LineBoxes<SoundEntry>(window)[0]);
         Assert.Equal(Stopped, SoundState(window));
         PlaySound(window);
-        Assert.Equal(FakeMp3.Clip(2), player.Playing);
+        Assert.True(SoundSampler.IsWav(player.Playing));
         Assert.False(player.Loops);
         Assert.Equal(Playing, SoundState(window));
         Click(SoundButtons(window)[0]);
@@ -887,6 +887,64 @@ public sealed class GuiTests: IDisposable {
     });
 
     [Fact]
+    public Task DraggingTheBarTrimsASound() => Run(window => {
+        // 125 frames of 24 ms are 3 seconds.
+        File.WriteAllBytes(Path.Combine(folder, "door.mp3"), FakeMp3.Clip(125));
+        TextBox door = Enter(LineBoxes<SoundEntry>(window)[0]);
+        WaitFor(() => window.SoundLength is not null);
+        Assert.Equal("3.00s", InPanel<TextBlock>(window, t => t.Name == "SoundLengthText")[0].Text);
+        TrimBar bar = InPanel<TrimBar>(window)[0];
+        Border[] grips = Find<Border>(bar, part => part.Classes.Contains("grip"));
+        TextBox startBox = InPanel<TextBox>(window, b => b.Name == "TrimStartBox")[0];
+        TextBox endBox = InPanel<TextBox>(window, b => b.Name == "TrimEndBox")[0];
+
+        // Moves the pointer from the middle of "grip" by this part of the bar's whole length.
+        void Drag(Border grip, double part) {
+            Dispatcher.UIThread.RunJobs();
+            double track = bar.Bounds.Width - 2 * grip.Bounds.Width;
+            Point from = grip.TranslatePoint(grip.Bounds.WithX(0).Center, window).Value;
+            window.MouseDown(from, MouseButton.Left);
+            window.MouseMove(from + new Point(part * track / 2, 0));
+            window.MouseMove(from + new Point(part * track, 0));
+            window.MouseUp(from + new Point(part * track, 0), MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+        }
+        Drag(grips[0], 0.25);
+        Assert.Equal("door: door.mp3; trim-start=0.75", door.Text);
+        Assert.Equal("0.75", startBox.Text);
+        Drag(grips[1], -0.5);
+        Assert.Equal("door: door.mp3; trim-start=0.75; trim-end=1.5", door.Text);
+        Assert.Equal("1.5", endBox.Text);
+
+        // Neither end can pass the other, or the end of the bar.
+        Drag(grips[1], -0.9);
+        Assert.Equal("2.24", endBox.Text);
+        Drag(grips[1], 2);
+        Assert.Equal("door: door.mp3; trim-start=0.75", door.Text);
+
+        grips[0].Focus();
+        Press(window, PhysicalKey.ArrowRight);
+        Assert.Equal("0.76", startBox.Text);
+        Press(window, PhysicalKey.ArrowLeft);
+        Press(window, PhysicalKey.ArrowLeft);
+        Assert.Equal("0.74", startBox.Text);
+
+        // Typing moves the grip, and a new trim stops the sound.
+        PlaySound(window);
+        Assert.True(SoundSampler.IsWav(player.Playing));
+        startBox.Text = "1.5";
+        Dispatcher.UIThread.RunJobs();
+        Assert.Null(player.Playing);
+        Assert.Equal((bar.Bounds.Width - 2 * grips[0].Bounds.Width) / 2, grips[0].Bounds.X, 1.0);
+
+        // This one's file doesn't exist, so its length isn't known.
+        Enter(LineBoxes<SoundEntry>(window)[1]);
+        Assert.Equal("?", InPanel<TextBlock>(window, t => t.Name == "SoundLengthText")[0].Text);
+        Assert.False(InPanel<TrimBar>(window)[0].IsEnabled);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public Task ACuePlaysItsLoop() => Run(window => {
         File.WriteAllBytes(Path.Combine(folder, "bell.mp3"), FakeMp3.Clip(2));
         SoundCue cue = window.Document.Entries[1].Cue;
@@ -914,47 +972,124 @@ public sealed class GuiTests: IDisposable {
         return Task.CompletedTask;
     });
 
-    // The colors of the bars beside the entries of the script.
-    static string[] Bars(MainWindow window) {
-        return Find<Border>(window, bar => bar.Classes.Contains("bar") &&
-                                           bar.DataContext is ScriptEntry)
-            .Select(bar => ((ISolidColorBrush)bar.Background).Color.ToString()).ToArray();
+    // The colors of the bars beside the entries of the script, or of another section.
+    static string[] Bars(MainWindow window) => Bars<ScriptEntry>(window);
+
+    static string[] Bars<T>(MainWindow window) where T: TextEntry {
+        return Find<Border>(window, bar => bar.Classes.Contains("bar") && bar.DataContext is T)
+            .Select(bar => ((ISolidColorBrush)bar.Background)?.Color.ToString()).ToArray();
     }
 
     [Fact]
     public Task BarsShowWhatNeedsGenerating() => Run(async window => {
         const string Blank = "Transparent", Blue = "#ff2f7de1", Red = "#ffd93a3a";
+        // The cue is always red here, because its file isn't there.
         Enter(window, 0);
-        Assert.Equal([Blank, Blank, Blank], Bars(window));
+        Assert.Equal([Blank, Red, Blank], Bars(window));
         Click(PlayButton(window));
-        Assert.Equal([Blue, Blank, Blank], Bars(window));
+        Assert.Equal([Blue, Red, Blank], Bars(window));
 
         // It is red while it is out of date, whether or not it is the current entry.
         ScriptEntry mara = window.Document.Entries[0];
         mara.Words = "Who is it?";
-        Assert.Equal([Red, Blank, Blank], Bars(window));
+        Assert.Equal([Red, Red, Blank], Bars(window));
         Enter(window, 2);
-        Assert.Equal([Red, Blank, Blank], Bars(window));
+        Assert.Equal([Red, Red, Blank], Bars(window));
         mara.Words = "Who's there? Hello?";
-        Assert.Equal([Blue, Blank, Blank], Bars(window));
+        Assert.Equal([Blue, Red, Blank], Bars(window));
         mara.Speaker.Voice = "Rupert";
-        Assert.Equal([Red, Blank, Blank], Bars(window));
+        Assert.Equal([Red, Red, Blank], Bars(window));
 
         // That is still known when the script is opened again.
         Assert.True(await window.SaveFileAsync(ScriptPath));
         Assert.True(await window.OpenFileAsync(ScriptPath));
-        Assert.Equal([Red, Blank, Blank], Bars(window));
+        Assert.Equal([Red, Red, Blank], Bars(window));
         Enter(window, 0);
         Click(PlayButton(window));
-        Assert.Equal([Blue, Blank, Blank], Bars(window));
+        Assert.Equal([Blue, Red, Blank], Bars(window));
 
         // Words that match other speech on the way to something longer never had their own.
         Enter(window, 2);
         ScriptEntry tom = window.Document.Entries[2];
         tom.Text = mara.Text;
-        Assert.Equal([Blue, Blank, Blue], Bars(window));
+        Assert.Equal([Blue, Red, Blue], Bars(window));
         tom.Text += " You?";
-        Assert.Equal([Blue, Blank, Blank], Bars(window));
+        Assert.Equal([Blue, Red, Blank], Bars(window));
+    });
+
+    const string BlueBar = "#ff2f7de1", RedBar = "#ffd93a3a";
+
+    [Fact]
+    public Task TheBarOfACueShowsWhetherItIsReady() => Run(window => {
+        string CueBar() => Bars(window)[1];
+        Assert.Equal(RedBar, CueBar()); // the file isn't there
+
+        // That is looked at again when the user comes back from another app.
+        File.WriteAllBytes(Path.Combine(folder, "bell.mp3"), FakeMp3.Clip(2));
+        var other = new Window();
+        other.Show();
+        window.Activate();
+        Assert.Equal(BlueBar, CueBar());
+        other.Close();
+
+        // It isn't speech, so it doesn't have the mark for that.
+        Assert.Empty(Find<TextBlock>(window, text => text.Classes.Contains("mark")));
+
+        SoundCue cue = window.Document.Entries[1].Cue;
+        cue.Volume = "loud";
+        Assert.Equal(RedBar, CueBar());
+        cue.Volume = "50";
+        Assert.Equal(BlueBar, CueBar());
+        window.Document.Sounds[1].TrimEnd = "-1";
+        Assert.Equal(RedBar, CueBar());
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task ACueThatStopsASoundHasTheBarOfTheOneThatStartedIt() => Run(window => {
+        File.WriteAllBytes(Path.Combine(folder, "bell.mp3"), FakeMp3.Clip(2));
+        ScriptDocument document = window.Document;
+        document.Entries.Add(new ScriptEntry(document, "{bell; stop}"));
+        document.Entries.Add(new ScriptEntry(document, "{bell; under}"));
+        (string, string) StartAndStop() => (Bars(window)[1], Bars(window)[3]);
+        Assert.Equal((BlueBar, BlueBar), StartAndStop());
+        document.Entries[1].Cue.Volume = "loud";
+        Assert.Equal((RedBar, RedBar), StartAndStop());
+        Assert.Equal(BlueBar, Bars(window)[4]);
+        document.Entries[1].Cue.Volume = "";
+        document.Sounds[1].Path = "other.mp3";
+        Assert.Equal((RedBar, RedBar), StartAndStop());
+
+        // Without a start, only the sound matters.
+        document.Entries.RemoveAt(1);
+        Assert.Equal(RedBar, Bars(window)[2]);
+        document.Sounds[1].Path = "bell.mp3";
+        Assert.Equal(BlueBar, Bars(window)[2]);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task RedBarsShowMistakesInEverySection() => Run(window => {
+        File.WriteAllBytes(Path.Combine(folder, "door.mp3"), FakeMp3.Clip(2));
+        window.Document.Sounds[1].Volume = "50";
+        Assert.NotEqual(RedBar, Bars<SoundEntry>(window)[0]);
+        Assert.Equal(RedBar, Bars<SoundEntry>(window)[1]);
+        // The current line has a bar of its own, but a mistake matters more.
+        Enter(LineBoxes<SoundEntry>(window)[1]);
+        Assert.Equal(RedBar, Bars<SoundEntry>(window)[1]);
+
+        // A character's mistake shows on what they say, even if its speech was generated.
+        Enter(window, 0);
+        Click(PlayButton(window));
+        Assert.Equal(BlueBar, Bars(window)[0]);
+        window.Document.Entries[0].Pause = "-1";
+        Assert.Equal(RedBar, Bars(window)[0]);
+        window.Document.Entries[0].Pause = "";
+        window.Document.Voices[1].Speed = "9";
+        Assert.Equal(RedBar, Bars<VoiceEntry>(window)[1]);
+        string[] bars = Bars(window);
+        Assert.Equal((BlueBar, RedBar), (bars[0], bars[2]));
+        return Task.CompletedTask;
     });
 
     [Fact]
