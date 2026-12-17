@@ -68,8 +68,9 @@ Name: voice; directable; speed=number; volume=number; language=code [default moo
 
 `directable`, `speed`, `volume` and `language` can be in any order. The default mood always comes last.
 
-The speed, volume and mood are only defaults, and any dialog can
-[override them](#directions). Two characters can share a voice.
+The speed and mood are only defaults, and any dialog can
+[override them](#directions). A dialog's own volume
+[multiplies the character's](#volumes) instead. Two characters can share a voice.
 
 ## Sounds
 
@@ -83,7 +84,7 @@ name: path to file; volume=number
 |---|---|---|
 | name | Yes | The name used in the script. It can contain spaces, but not `:` `;` `[` `]` `{` or `}`. |
 | path | Yes | An MP3 or WAV file, relative to the folder the script is in. It can contain spaces and commas, but not `;`, and doesn't need quotes. |
-| `volume` | No | A percentage from 0 to 200. 100 plays the file as recorded and is the default. |
+| `volume` | No | A percentage from 0 to 200. 100 plays the file as recorded and is the default. A cue's own volume [multiplies it](#volumes). |
 
 ## Script
 
@@ -112,13 +113,13 @@ Directions say how a dialog is spoken. They go in one pair of square brackets an
 [mood; speed=number; volume=number; delay=seconds; pause=seconds]
 ```
 
-Use any of the five, with the mood first. The mood can contain commas, but not semicolons. The mood, speed and volume each replace the character's default for the whole of this dialog, and any you leave out keep their defaults.
+Use any of the five, with the mood first. The mood can contain commas, but not semicolons. Directions apply to the whole of this dialog. The mood and speed each replace the character's default, and the volume [multiplies the character's](#volumes). If you leave one out, the character's setting applies.
 
 | Directions | Effect |
 |---|---|
 | `[sad]` | Sad, at the character's usual speed and volume |
 | `[slowly, with quiet menace; speed=0.8]` | The mood is `slowly, with quiet menace`, and the speed is 0.8 |
-| `[speed=1.3; volume=150]` | Faster and louder, in the character's default mood |
+| `[speed=1.3; volume=150]` | At speed 1.3, and half as loud again as the character usually is, in their default mood |
 | `[sad; delay=1.5]` | Sad, after an extra silence of a second and a half |
 | `[angry; delay=-0.8]` | Angry, and starting 0.8 seconds early, to [interrupt](#interruptions) |
 | `[pause=0]` | No pause at the end, so whatever comes next follows at once |
@@ -211,7 +212,7 @@ each other, but not with `stop`:
 | `under` | The script continues over the sound instead of waiting for it |
 | `loop=seconds` | Plays the sound for this long, repeating it as needed, then cuts it off. The number must be above 0 and can have decimals. |
 | `loop` | Repeats the sound until it is stopped. Needs `under`, or the script would wait forever. |
-| `volume=number` | Uses this volume instead of the default, this time only |
+| `volume=number` | Multiplies the sound's own volume by this percentage, this time only. See [Volumes](#volumes). |
 
 For example:
 
@@ -219,7 +220,7 @@ For example:
 |---|---|
 | `{static; loop=5}` | Five seconds of static, then the script continues |
 | `{storm; under; loop=20}` | A storm behind the next 20 seconds of the script |
-| `{storm; under; loop; volume=40}` | A quiet storm that lasts until it is stopped |
+| `{storm; under; loop; volume=40}` | A storm at 40% of its usual volume, which lasts until it is stopped |
 
 Any number of sounds can play at once. Here the storm and the fire play together,
 the knock is heard over both, and the fire carries on after the storm stops:
@@ -245,6 +246,19 @@ Mara: That's better.
 - **When the script ends,** sounds with a plain `loop` stop. Any others that are still playing carry on to their end.
 
 To change the silence before or after a dialog, use [`delay` or `pause`](#directions). For a pause anywhere else, such as between two sounds, list a silent audio file in `Sounds` and cue it with the length you want, such as `{silence; loop=2.5}`. Sounds that are already playing continue through the pause.
+
+### Volumes
+
+The volume of a dialog or a sound cue is a percentage of the volume that its character or sound has in `Voices` or `Sounds`. The two are multiplied:
+
+| In `Voices` or `Sounds` | In the dialog or cue | Result |
+|---|---|---|
+| `volume=80` | none | 80% |
+| none | `volume=50` | 50% |
+| `volume=80` | `volume=50` | 40% |
+| `volume=50` | `volume=200` | 100% |
+
+Each one can be from 0 to 200, so the result can be up to 400%. Changing the volume of a character or sound makes all of their dialogs or cues louder or quieter, and keeps the differences between them.
 
 ## How a script maps to the API
 

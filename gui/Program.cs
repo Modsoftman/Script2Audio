@@ -7,7 +7,8 @@ using System;
 using Avalonia;
 
 static class GuiProgram {
-    // Windows needs a single-threaded apartment for the clipboard and the file dialogs.
+    // Windows needs a single-threaded apartment for the clipboard, the file dialogs and the player
+    // of samples.
     [STAThread]
     static int Main(string[] args) {
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);

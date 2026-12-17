@@ -178,7 +178,7 @@ public class ScriptParserTests {
     }
 
     [Fact]
-    public void DirectionsReplaceTheDefaults() {
+    public void DirectionsReplaceTheDefaultsAndMultiplyTheVolume() {
         CheckResult result = Parse(
             "Title\nVoices\nA: Nadia; directable; speed=0.9; volume=80 [wry]\nScript\n" +
             "A: [SAD] Hi.\n\nA:\n[slowly, with\nmenace; Volume = 50]\nSit\ndown.\n\n" +
@@ -187,7 +187,7 @@ public class ScriptParserTests {
         Assert.Equal(["[sad] Hi.", "[slowly, with menace] Sit down.", "[wry] Hi."],
                      result.Script.Dialogs.Select(d => d.RequestText));
         Assert.Equal([0.9, 0.9, 1.2], result.Script.Dialogs.Select(d => d.Speed.Value));
-        Assert.Equal([80, 50, 80], result.Script.Dialogs.Select(d => d.Volume));
+        Assert.Equal([80, 40, 80], result.Script.Dialogs.Select(d => d.Volume));
     }
 
     [Fact]

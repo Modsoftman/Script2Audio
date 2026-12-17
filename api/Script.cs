@@ -36,8 +36,9 @@ public record Character(string Name, string Voice, int Line) {
 
 
 // DIALOG
-// One block of speech, which becomes one request to TaskAGI. Text is only the words. The mood,
-// speed and volume are the character's, unless the dialog's directions replace them.
+// One block of speech, which becomes one request to TaskAGI. Text is only the words. The mood and
+// speed are the character's, unless the dialog's directions replace them. The volume is the
+// character's multiplied by the one in the directions, so it can be up to 400.
 //
 public record Dialog(Character Character, string Text, int Line) {
     public string Mood { get; init; } = Character.Mood;

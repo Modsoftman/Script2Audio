@@ -1,6 +1,6 @@
 # AGENTS.md
 
-script2audio turns a script, a plain text file with the extension `.s2a`, into audio with the TaskAGI text-to-speech API. It is in C# (.NET 10): a command line app that generates the audio, and an Avalonia GUI that edits scripts, plays samples of the voices and generates single dialogs to play, but doesn't turn whole scripts into audio yet.
+script2audio turns a script, a plain text file with the extension `.s2a`, into audio with the TaskAGI text-to-speech API. It is in C# (.NET 10): a command line app that generates the audio, and an Avalonia GUI that edits scripts, plays samples of the voices and the sounds, and generates single dialogs to play, but doesn't turn whole scripts into audio yet.
 
 ## Use the real TaskAGI API as little as possible
 

@@ -41,6 +41,15 @@ public class MainWindow: Window {
     public static readonly StyledProperty<bool> IsGeneratingProperty =
         AvaloniaProperty.Register<MainWindow, bool>(nameof(IsGenerating));
 
+    // Whether the sound in the panel has been started, and hasn't ended or been stopped. It can be
+    // paused.
+    public static readonly StyledProperty<bool> IsSoundStartedProperty =
+        AvaloniaProperty.Register<MainWindow, bool>(nameof(IsSoundStarted));
+
+    // Whether that sound can be heard now, which turns its Play button into a Pause button.
+    public static readonly StyledProperty<bool> IsSoundPlayingProperty =
+        AvaloniaProperty.Register<MainWindow, bool>(nameof(IsSoundPlaying));
+
     const string GeneratingSpeech = "Generating the speech…";
 
     static readonly FilePickerFileType ScriptFiles = new FilePickerFileType("Scripts") {
@@ -92,6 +101,9 @@ public class MainWindow: Window {
     // that it isn't wanted any more.
     int playNumber;
 
+    // The sound that was last started with the panel's button, until it stops, or null.
+    SoundSample playingSound;
+
     // The voices to look up the characters' in. These are the ones known without asking TaskAGI,
     // until it has listed the rest.
     IReadOnlyList<VoiceChoice> voices = VoiceChoice.KnownVoices();
@@ -107,6 +119,7 @@ public class MainWindow: Window {
         speeches = new SpeechCache(client, speechFolder);
         sampler = new DialogSampler(speeches);
         this.player = player;
+        if(player is not null) player.Finished += StopPlaying;
         AvaloniaXamlLoader.Load(this);
         status = this.FindControl<TextBlock>("Status");
         problemsPanel = this.FindControl<Expander>("ProblemsPanel");
@@ -158,6 +171,16 @@ public class MainWindow: Window {
     public bool IsGenerated {
         get => GetValue(IsGeneratedProperty);
         private set => SetValue(IsGeneratedProperty, value);
+    }
+
+    public bool IsSoundStarted {
+        get => GetValue(IsSoundStartedProperty);
+        private set => SetValue(IsSoundStartedProperty, value);
+    }
+
+    public bool IsSoundPlaying {
+        get => GetValue(IsSoundPlayingProperty);
+        private set => SetValue(IsSoundPlayingProperty, value);
     }
 
     public bool IsModified =>
@@ -270,6 +293,7 @@ public class MainWindow: Window {
     // Updates everything that depends on the whole document.
     void Refresh() {
         ShowTitle();
+        StopChangedSound();
 
         IReadOnlyList<DocumentProblem> problems = ScriptDocumentChecker.Check(Document, Folder);
         problemsPanel.IsVisible = problems.Count > 0;
@@ -844,11 +868,80 @@ public class MainWindow: Window {
         }
     }
 
-    // Stops the speech if it is playing. Any that is still being generated is kept for the next
-    // time, as it is already paid for, but isn't played.
+    // Plays the sound in the panel, or the one that the cue there plays, as the cue plays it. While
+    // it is playing this pauses it instead, and then goes on with it.
+    async void OnPlaySound(object sender, RoutedEventArgs e) {
+        int number = playNumber;
+        try {
+            if(IsSoundStarted) {
+                if(IsSoundPlaying) {
+                    player.Pause();
+                } else {
+                    player.Resume();
+                }
+                IsSoundPlaying = !IsSoundPlaying;
+                return;
+            }
+
+            StopPlaying();
+            number = playNumber;
+            SoundSample sample = ReadSound();
+            playingSound = sample;
+            (byte[] audio, string problem) = await Task.Run(() => LoadSound(sample));
+            if(number != playNumber) return;
+            if(problem is not null) throw new InvalidDataException(problem);
+            player.Play(audio, sample.Loop, sample.Seconds);
+            status.Text = "";
+            IsSoundStarted = IsSoundPlaying = player.CanControl;
+        } catch(Exception ex) when(IsFileError(ex)) {
+            if(number != playNumber) return;
+            StopPlaying();
+            status.Text = $"Couldn't play the sound. {ex.Message}";
+        }
+    }
+
+    // Returns the audio of "sample", or what is wrong with its file. This runs in the background, as
+    // a big file can take a while. An exception that left it would stop the debugger, even though
+    // OnPlaySound would catch it.
+    static (byte[] Audio, string Problem) LoadSound(SoundSample sample) {
+        try {
+            return (SoundSampler.Load(sample), null);
+        } catch(Exception ex) when(IsFileError(ex)) {
+            return (null, ex.Message);
+        }
+    }
+
+    void OnStopSound(object sender, RoutedEventArgs e) => StopPlaying();
+
+    // Returns what the sound or cue in the panel plays. Throws if there is a mistake in it.
+    SoundSample ReadSound() {
+        return current switch {
+            SoundEntry sound                    => SoundSampler.Read(sound, Folder),
+            ScriptEntry { Cue: not null } entry => SoundSampler.Read(entry.Cue, Folder),
+            _                                   =>
+                throw new InvalidDataException("It isn't a sound."),
+        };
+    }
+
+    // Stops the sound if what it plays has been changed, so that the next Play uses the change, and
+    // none is left playing when the cue becomes one that stops it, which has no buttons.
+    void StopChangedSound() {
+        if(playingSound is null) return;
+        try {
+            if(ReadSound() == playingSound) return;
+        } catch(InvalidDataException) {
+            // It can't be played as it is now.
+        }
+        StopPlaying();
+    }
+
+    // Stops the speech or sound if it is playing. Any speech that is still being generated is kept
+    // for the next time, as it is already paid for, but isn't played.
     void StopPlaying() {
         playNumber++;
         player?.Stop();
+        playingSound = null;
+        IsSoundStarted = IsSoundPlaying = false;
         IsGenerating = false;
         if(status.Text == GeneratingSpeech) status.Text = "";
     }

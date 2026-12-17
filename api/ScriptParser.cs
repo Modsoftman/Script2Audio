@@ -446,9 +446,8 @@ public static class ScriptParser {
                     Speed = ParseNumber(key, setting[1], 0.5, 1.5, line, problems),
                 };
             } else if(key == "volume") {
-                dialog = dialog with {
-                    Volume = ParseNumber(key, setting[1], 0, 200, line, problems),
-                };
+                double volume = ParseNumber(key, setting[1], 0, 200, line, problems);
+                dialog = dialog with { Volume = dialog.Character.Volume * volume / 100 };
             } else {
                 problems.Add(Error(line, $"The {key} of a dialog isn't supported yet."));
             }

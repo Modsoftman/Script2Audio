@@ -10,7 +10,7 @@ Radio Operator: Amina; speed=1.1; volume=80
 Sounds
 
 storm: sounds/storm.mp3; volume=30
-knock: sounds/three knocks.wav; volume=80
+knock: sounds/knocking.mp3; volume=100
 door: sounds/door_creak.mp3
 static: sounds/radio_static.mp3; volume=50
 
@@ -34,7 +34,7 @@ Narrator: She lifted the bar from the door.
 
 {door}
 
-{storm; under; loop; volume=60}
+{storm; under; loop; volume=200}
 
 Narrator: The storm came in first,
 and the old man came in after it. Mara pushed the door shut behind him.
@@ -53,12 +53,12 @@ I'll tell you one thing: it didn't take.
 Radio Operator: [fearful] Gull Rock, this is Port Élise. Are you receiving?
 Your light has gone out.
 
-{static; volume=70}
+{static; volume=140}
 
 Radio Operator: [fearful] Repeat, your light is out.
 
 Mara: [whispering; speed=0.8] I lit it myself an hour ago.
 
-{knock; volume=120}
+{knock; volume=150}
 
 Narrator: And somebody knocked on the door again.

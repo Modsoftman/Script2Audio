@@ -51,9 +51,27 @@ public sealed class GuiTests: IDisposable {
     sealed class SilentPlayer: SamplePlayer {
         public byte[] Playing { get; private set; }
 
-        public override void Play(byte[] mp3) => Playing = mp3;
+        public bool IsPaused { get; private set; }
+        public bool Loops { get; private set; }
+        public double? Seconds { get; private set; }
+
+        public override bool CanControl => true;
+
+        public override void Play(byte[] audio, bool loop = false, double? seconds = null) {
+            (Playing, IsPaused, Loops, Seconds) = (audio, false, loop, seconds);
+        }
+
+        public override void Pause() => IsPaused = true;
+
+        public override void Resume() => IsPaused = false;
 
         public override void Stop() => Playing = null;
+
+        // Does what reaching the end of the audio does.
+        public void Finish() {
+            Stop();
+            RaiseFinished();
+        }
     }
 
     readonly FakeTaskAgi server = new();
@@ -800,6 +818,99 @@ public sealed class GuiTests: IDisposable {
         // A sound has nothing to generate.
         Enter(window, 0);
         Assert.Empty(InPanel<Button>(window, b => b.Name == "PlayButton"));
+        return Task.CompletedTask;
+    });
+
+    // The Play and Stop buttons of a sound or a cue.
+    static Button[] SoundButtons(MainWindow window) {
+        return InPanel<Button>(window, b => b.Name is "PlaySoundButton" or "StopSoundButton");
+    }
+
+    // What the first of those says, and whether the second can be used.
+    static (string, bool) SoundState(MainWindow window) {
+        Button[] buttons = SoundButtons(window);
+        return (Find<TextBlock>(buttons[0], text => text.Opacity > 0).Single().Text,
+                buttons[1].IsEnabled);
+    }
+
+    static readonly (string, bool) Stopped = ("▶ Play", false), Playing = ("❚❚ Pause", true),
+                                   Paused = ("▶ Play", true);
+
+    void PlaySound(MainWindow window) {
+        Click(SoundButtons(window)[0]);
+        WaitFor(() => player.Playing is not null);
+    }
+
+    [Fact]
+    public Task ASoundPlaysPausesAndStops() => Run(window => {
+        File.WriteAllBytes(Path.Combine(folder, "door.mp3"), FakeMp3.Clip(2));
+        Enter(LineBoxes<SoundEntry>(window)[0]);
+        Assert.Equal(Stopped, SoundState(window));
+        PlaySound(window);
+        Assert.Equal(FakeMp3.Clip(2), player.Playing);
+        Assert.False(player.Loops);
+        Assert.Equal(Playing, SoundState(window));
+        Click(SoundButtons(window)[0]);
+        Assert.True(player.IsPaused);
+        Assert.Equal(Paused, SoundState(window));
+        Click(SoundButtons(window)[0]);
+        Assert.False(player.IsPaused);
+        Assert.Equal(Playing, SoundState(window));
+        Click(SoundButtons(window)[1]);
+        Assert.Null(player.Playing);
+        Assert.Equal(Stopped, SoundState(window));
+
+        PlaySound(window);
+        player.Finish();
+        Assert.Equal(Stopped, SoundState(window));
+
+        // A new name makes no difference to it, but a new volume does, and so does leaving it.
+        PlaySound(window);
+        window.Document.Sounds[0].Name = "gate";
+        Assert.Equal(Playing, SoundState(window));
+        window.Document.Sounds[0].Volume = "50";
+        Assert.Equal(Stopped, SoundState(window));
+        Assert.Null(player.Playing);
+        PlaySound(window);
+        Enter(LineBoxes<SoundEntry>(window)[1]);
+        Assert.Null(player.Playing);
+        Assert.Equal(Stopped, SoundState(window));
+
+        // This one's file doesn't exist.
+        Click(SoundButtons(window)[0]);
+        TextBlock status = window.FindControl<TextBlock>("Status");
+        WaitFor(() => status.Text.StartsWith("Couldn't play the sound."));
+        Assert.Contains("bell.mp3", status.Text);
+        Assert.Equal(Stopped, SoundState(window));
+        Assert.DoesNotContain(server.Requests, request => request.Url.EndsWith("/tts"));
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task ACuePlaysItsLoop() => Run(window => {
+        File.WriteAllBytes(Path.Combine(folder, "bell.mp3"), FakeMp3.Clip(2));
+        SoundCue cue = window.Document.Entries[1].Cue;
+        Enter(window, 1);
+        PlaySound(window);
+        Assert.False(player.Loops);
+
+        cue.Loop = true;
+        Assert.Equal(Stopped, SoundState(window));
+        PlaySound(window);
+        Assert.Equal((true, null), (player.Loops, player.Seconds));
+        cue.LoopSeconds = "5";
+        Assert.Equal(Stopped, SoundState(window));
+        PlaySound(window);
+        Assert.Equal((true, 5), (player.Loops, player.Seconds));
+
+        // A cue that stops a sound has nothing to play.
+        cue.Stop = true;
+        Assert.Empty(SoundButtons(window));
+        Assert.Null(player.Playing);
+        cue.Stop = false;
+        Assert.Equal(Stopped, SoundState(window));
+        Enter(window, 0);
+        Assert.Empty(SoundButtons(window));
         return Task.CompletedTask;
     });
 

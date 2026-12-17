@@ -62,6 +62,25 @@
       </Button>
     </DataTemplate>
 
+    <!-- Plays a sound, or what a sound cue plays. The texts of the first button are on top of each
+         other, so that it stays the same size. -->
+    <DataTemplate x:Key="SoundButtons" DataType="m:Editable">
+      <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,8,0,0">
+        <Button x:Name="PlaySoundButton" Click="OnPlaySound"
+                AutomationProperties.Name="Play or pause"
+                ToolTip.Tip="Hear this with the settings above">
+          <Panel>
+            <TextBlock Text="▶ Play" HorizontalAlignment="Center"
+                       Classes.hidden="{Binding $parent[m:MainWindow].IsSoundPlaying}" />
+            <TextBlock Text="❚❚ Pause" HorizontalAlignment="Center"
+                       Classes.hidden="{Binding !$parent[m:MainWindow].IsSoundPlaying}" />
+          </Panel>
+        </Button>
+        <Button x:Name="StopSoundButton" Content="■ Stop" Click="OnStopSound"
+                IsEnabled="{Binding $parent[m:MainWindow].IsSoundStarted}" />
+      </StackPanel>
+    </DataTemplate>
+
     <!-- Options that aren't in the format. It is only there when there are some. -->
     <DataTemplate x:Key="UnrecognizedField" DataType="m:TextEntry">
       <StackPanel Classes="field"
@@ -116,6 +135,9 @@
       <Setter Property="IsHitTestVisible" Value="False" />
     </Style>
     <Style Selector="Button.busy TextBlock">
+      <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="TextBlock.hidden">
       <Setter Property="Opacity" Value="0" />
     </Style>
     <Style Selector="Arc.spinner">
@@ -355,6 +377,8 @@
                               ToolTip.Tip="0 to 200. 100 plays the file as recorded." />
                   </StackPanel>
                   <ContentControl Content="{Binding}"
+                                  ContentTemplate="{StaticResource SoundButtons}" />
+                  <ContentControl Content="{Binding}"
                                   ContentTemplate="{StaticResource UnrecognizedField}" />
                   <ContentControl Content="{Binding}"
                                   ContentTemplate="{StaticResource MoveButtons}" />
@@ -384,8 +408,8 @@
                       </DockPanel>
                     </StackPanel>
 
-                    <!-- The placeholders are the character's own settings, which apply when
-                         something is left empty. -->
+                    <!-- The placeholders of the mood and speed are the character's own, which apply
+                         when they are left empty. The volume multiplies the character's. -->
                     <StackPanel Classes="field">
                       <TextBlock Text="Mood" />
                       <TextBox x:Name="MoodBox" Text="{Binding Mood}"
@@ -409,8 +433,8 @@
                         <TextBlock Text="Volume %" />
                         <ComboBox IsEditable="True" Text="{Binding Volume}"
                                   ItemsSource="{x:Static m:Choices.Volumes}"
-                                  PlaceholderText="{Binding Speaker.Volume, FallbackValue=''}"
-                                  ToolTip.Tip="0 to 200. 100 leaves the voice as it is." />
+                                  PlaceholderText="100"
+                                  ToolTip.Tip="0 to 200. This is a percentage of the character's own volume, so 50 is half as loud as they usually are." />
                       </StackPanel>
                       <StackPanel Classes="field" Width="136">
                         <TextBlock Text="Delay before, in seconds" />
@@ -472,7 +496,8 @@
                                 <TextBlock Text="Volume %" />
                                 <ComboBox IsEditable="True" Text="{Binding Volume}"
                                           ItemsSource="{x:Static m:Choices.Volumes}"
-                                          PlaceholderText="{Binding Sound.Volume}" />
+                                          PlaceholderText="100"
+                                          ToolTip.Tip="0 to 200. This is a percentage of the sound's own volume, so 50 is half as loud as it usually is." />
                               </StackPanel>
                             </WrapPanel>
                             <StackPanel Classes="field"
@@ -480,6 +505,8 @@
                               <TextBlock Text="Not recognized" />
                               <TextBox Text="{Binding Unrecognized}" />
                             </StackPanel>
+                            <ContentControl Content="{Binding}" IsVisible="{Binding !Stop}"
+                                            ContentTemplate="{StaticResource SoundButtons}" />
                           </StackPanel>
                         </Border>
                       </DataTemplate>
