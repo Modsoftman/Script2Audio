@@ -17,6 +17,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Xunit;
+using Arc = Avalonia.Controls.Shapes.Arc;
 
 public sealed class GuiTests: IDisposable {
     const string Script = """
@@ -671,6 +672,100 @@ public sealed class GuiTests: IDisposable {
         Assert.Empty(Shown());
         return Task.CompletedTask;
     });
+
+    static Button PlayButton(MainWindow window) {
+        return InPanel<Button>(window, b => b.Name == "PlayButton")[0];
+    }
+
+    [Fact]
+    public Task PlayIsASpinnerWhileTheSpeechIsGenerated() => Run(window => {
+        bool IsSpinner() => Find<Arc>(PlayButton(window)).Length == 1 &&
+                            PlayButton(window).Opacity < 1 && !PlayButton(window).IsHitTestVisible;
+        int Generated() => server.Requests.Count(request => request.Url.EndsWith("/tts"));
+        Enter(LineBoxes<VoiceEntry>(window)[0]);
+        Assert.False(IsSpinner());
+
+        var ready = new TaskCompletionSource();
+        server.Ready = ready.Task;
+        PlayButton(window).Focus();
+        Click(PlayButton(window));
+        Assert.True(IsSpinner());
+        Click(PlayButton(window)); // as Space would
+        Assert.Equal(1, Generated());
+
+        // Another character's button is ready to use, and the first one's speech isn't played.
+        Enter(LineBoxes<VoiceEntry>(window)[1]);
+        Assert.False(IsSpinner());
+        PlayButton(window).Focus();
+        Click(PlayButton(window));
+        Assert.True(IsSpinner());
+        ready.SetResult();
+        for(int i = 0; i < 500 && player.Playing is null; i++) {
+            System.Threading.Thread.Sleep(10);
+            Dispatcher.UIThread.RunJobs();
+        }
+        Assert.NotNull(player.Playing);
+        Assert.False(IsSpinner());
+        Assert.True(PlayButton(window).IsFocused);
+        Assert.Equal(2, Generated());
+
+        // A failure brings the button back too.
+        server.FirstReplies.Enqueue(FakeTaskAgi.Reply(HttpStatusCode.Forbidden, "{}"));
+        window.SampleDialog = "Hello.";
+        Click(PlayButton(window));
+        Assert.False(IsSpinner());
+        Assert.StartsWith("Couldn't play", window.FindControl<TextBlock>("Status").Text);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task PlayGeneratesTheSampleDialogOnce() => Run(window => {
+        int Generated() => server.Requests.Count(request => request.Url.EndsWith("/tts"));
+        void Play() => Click(PlayButton(window));
+        TextBox Words() => InPanel<TextBox>(window, b => b.Name == "SampleBox")[0];
+        string before = Text(window);
+
+        Enter(LineBoxes<VoiceEntry>(window)[0]);
+        Assert.Equal("The quick brown fox jumps over the lazy dog.", Words().Text);
+        Assert.Equal(0, Generated());
+        Play();
+        Assert.Equal(server.Audio, player.Playing);
+        player.Stop();
+        Play();
+        Assert.Equal(server.Audio, player.Playing);
+        Assert.Equal(1, Generated());
+
+        Words().Text = "Hello.";
+        Play();
+        Assert.Equal(2, Generated());
+        Assert.Contains("\"Hello.\"", server.Requests[^2].Body);
+        Assert.Equal(before, Text(window)); // it isn't part of the script
+
+        // Another character has the same words, and leaving this one stops the sound.
+        Enter(LineBoxes<VoiceEntry>(window)[1]);
+        Assert.Null(player.Playing);
+        Assert.Equal("Hello.", Words().Text);
+
+        // A mistake is explained, and isn't sent.
+        window.Document.Voices[1].Speed = "9";
+        Play();
+        Assert.Null(player.Playing);
+        Assert.Contains("speed must be", window.FindControl<TextBlock>("Status").Text);
+        Assert.Equal(2, Generated());
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task PlayNeedsAKey() {
+        apiKey = null;
+        return Run(window => {
+            Enter(LineBoxes<VoiceEntry>(window)[0]);
+            Click(PlayButton(window));
+            Assert.Contains(ApiKey.Missing, window.FindControl<TextBlock>("Status").Text);
+            Assert.Empty(server.Requests);
+            return Task.CompletedTask;
+        });
+    }
 
     [Fact]
     public Task StandardVoicesOnlyHaveTheMoodsOfTheButtons() => Run(window => {

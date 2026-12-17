@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 //
-// Plays the samples of voices. Avalonia can't play sound, so this uses the player that is part of
-// Windows, and elsewhere opens the sample in whatever app plays MP3 files.
+// Plays the samples of voices, and sample dialogs. Avalonia can't play sound, so this uses the
+// player that is part of Windows, and elsewhere opens the sample in whatever app plays MP3 files.
 
 using System;
 using System.Diagnostics;

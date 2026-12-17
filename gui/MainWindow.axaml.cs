@@ -27,6 +27,18 @@ public class MainWindow: Window {
     public static readonly StyledProperty<VoiceChoice> CurrentVoiceProperty =
         AvaloniaProperty.Register<MainWindow, VoiceChoice>(nameof(CurrentVoice));
 
+    // What the Play button in the panel has the character say. It is the same for them all, so that
+    // they can be compared, and isn't part of the script.
+    public static readonly StyledProperty<string> SampleDialogProperty =
+        AvaloniaProperty.Register<MainWindow, string>(
+            nameof(SampleDialog), "The quick brown fox jumps over the lazy dog.");
+
+    // Whether a sample dialog is being generated, which turns the Play button into a spinner.
+    public static readonly StyledProperty<bool> IsGeneratingProperty =
+        AvaloniaProperty.Register<MainWindow, bool>(nameof(IsGenerating));
+
+    const string GeneratingSample = "Generating the sample dialog…";
+
     static readonly FilePickerFileType ScriptFiles = new FilePickerFileType("Scripts") {
         Patterns = ["*" + ScriptParser.FileExtension],
     };
@@ -61,10 +73,15 @@ public class MainWindow: Window {
 
     bool canClose;
 
-    // For choosing voices. The client is null if there is no key.
+    // For choosing and hearing voices. The client and sampler are null if there is no key.
     readonly TaskAgiClient client;
+    readonly DialogSampler sampler;
     readonly SamplePlayer player;
     Task<IReadOnlyList<VoiceChoice>> loadingVoices;
+
+    // Goes up whenever a sample dialog starts or stops, so that one that is still being generated
+    // can tell that it isn't wanted any more.
+    int sampleNumber;
 
     // The voices to look up the characters' in. These are the ones known without asking TaskAGI,
     // until it has listed the rest.
@@ -75,9 +92,10 @@ public class MainWindow: Window {
     }
 
     // Requests go through "http" with the TaskAGI key "apiKey", which is null if there isn't one.
-    // Samples of voices are played with "player".
+    // Voices are played with "player".
     public MainWindow(HttpClient http, string apiKey, SamplePlayer player) {
         client = string.IsNullOrWhiteSpace(apiKey) ? null : new TaskAgiClient(http, apiKey);
+        sampler = client is null ? null : new DialogSampler(client);
         this.player = player;
         AvaloniaXamlLoader.Load(this);
         status = this.FindControl<TextBlock>("Status");
@@ -101,6 +119,7 @@ public class MainWindow: Window {
         // This gets the voices ready for when they are wanted. If it fails, it is only then that
         // the user needs to know.
         Opened += (_, _) => _ = GetVoicesAsync();
+        Closed += (_, _) => StopSample();
     }
 
     ItemsControl[] PageLists => [voicesList, soundsList, entriesList];
@@ -110,6 +129,16 @@ public class MainWindow: Window {
     public VoiceChoice CurrentVoice {
         get => GetValue(CurrentVoiceProperty);
         private set => SetValue(CurrentVoiceProperty, value);
+    }
+
+    public string SampleDialog {
+        get => GetValue(SampleDialogProperty);
+        set => SetValue(SampleDialogProperty, value);
+    }
+
+    public bool IsGenerating {
+        get => GetValue(IsGeneratingProperty);
+        private set => SetValue(IsGeneratingProperty, value);
     }
 
     public bool IsModified =>
@@ -379,6 +408,7 @@ public class MainWindow: Window {
     // Shows the settings of "entry" in the panel, or a hint if it is null.
     void ShowInPanel(TextEntry entry) {
         if(entry == current) return;
+        StopSample();
         if(current is not null) {
             // This can be while the focus is moving, which is no time to take a box away.
             (TextEntry last, string text) = (current, originalText);
@@ -714,10 +744,42 @@ public class MainWindow: Window {
     }
 
     async void OnChangeVoice(object sender, RoutedEventArgs e) {
+        StopSample();
         var character = (VoiceEntry)current;
         var window = new VoiceWindow(character, GetVoicesAsync, client, player);
         VoiceChoice choice = await window.ShowDialog<VoiceChoice>(this);
         choice?.ApplyTo(character);
+    }
+
+    // Plays the sample dialog as the character in the panel would say it. The sampler only
+    // generates it if it is new.
+    async void OnPlaySample(object sender, RoutedEventArgs e) {
+        if(IsGenerating) return;
+        StopSample();
+        int number = sampleNumber;
+        try {
+            if(sampler is null) throw new TaskAgiException(ApiKey.Missing);
+            status.Text = GeneratingSample;
+            IsGenerating = true;
+            byte[] sample = await sampler.GetAsync((VoiceEntry)current, SampleDialog);
+            if(number != sampleNumber) return;
+            IsGenerating = false;
+            status.Text = "";
+            player.Play(sample);
+        } catch(Exception ex) when(ex is TaskAgiException || IsFileError(ex)) {
+            if(number != sampleNumber) return;
+            IsGenerating = false;
+            status.Text = $"Couldn't play the sample dialog. {ex.Message}";
+        }
+    }
+
+    // Stops the sample dialog if it is playing. One that is still being generated is kept for the
+    // next time, as it is already paid for, but isn't played.
+    void StopSample() {
+        sampleNumber++;
+        player?.Stop();
+        IsGenerating = false;
+        if(status.Text == GeneratingSample) status.Text = "";
     }
 
     void OnChooseMood(object sender, RoutedEventArgs e) {

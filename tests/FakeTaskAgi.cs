@@ -48,6 +48,9 @@ sealed class FakeTaskAgi: HttpMessageHandler {
     // Replies to give before the normal ones.
     public Queue<HttpResponseMessage> FirstReplies { get; } = new();
 
+    // Holds back every reply until it is done.
+    public Task Ready { get; set; } = Task.CompletedTask;
+
     // What every audio link downloads.
     public byte[] Audio { get; set; } = FakeMp3.Clip(frames: 2);
 
@@ -66,6 +69,7 @@ sealed class FakeTaskAgi: HttpMessageHandler {
         Requests.Add(new SentRequest(request.Method.Method, url,
                                      request.Headers.Authorization?.ToString(), body));
 
+        await Ready.WaitAsync(cancellation);
         if(FirstReplies.TryDequeue(out HttpResponseMessage reply)) return reply;
         return url switch {
             "https://taskagi.net/api/hypervoice/v5/voices" => Reply(HttpStatusCode.OK, VoicesReply),

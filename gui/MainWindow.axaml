@@ -72,6 +72,38 @@
     <Style Selector="ItemsControl#EntriesList TextBox.line">
       <Setter Property="PlaceholderText" Value="Name: [directions] Words to speak, or { for a sound" />
     </Style>
+
+    <!-- The Play button while it waits for speech: dimmed, with a spinner over its text, which
+         stays there unseen to keep the button the same size. It isn't disabled, because that would
+         take the focus from it, and Space couldn't then play the sample again. -->
+    <Style Selector="Button.busy">
+      <Setter Property="Opacity" Value="0.5" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+    <Style Selector="Button.busy TextBlock">
+      <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="Arc.spinner">
+      <Setter Property="IsVisible" Value="False" />
+      <Setter Property="Width" Value="14" />
+      <Setter Property="Height" Value="14" />
+      <Setter Property="SweepAngle" Value="270" />
+      <Setter Property="StrokeThickness" Value="2" />
+      <Setter Property="Stroke" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+    </Style>
+    <Style Selector="Button.busy Arc.spinner">
+      <Setter Property="IsVisible" Value="True" />
+      <Style.Animations>
+        <Animation Duration="0:0:1" IterationCount="INFINITE">
+          <KeyFrame Cue="0%">
+            <Setter Property="RotateTransform.Angle" Value="0" />
+          </KeyFrame>
+          <KeyFrame Cue="100%">
+            <Setter Property="RotateTransform.Angle" Value="360" />
+          </KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
   </Window.Styles>
 
   <DockPanel>
@@ -246,6 +278,24 @@
                                 ItemsSource="{x:Static m:ScriptParser.Languages}" />
                     </StackPanel>
                   </WrapPanel>
+                  <StackPanel Classes="field">
+                    <TextBlock Text="Sample dialog" />
+                    <DockPanel>
+                      <Button x:Name="PlayButton" DockPanel.Dock="Right" Margin="4,0,0,0"
+                              VerticalAlignment="Top" Click="OnPlaySample"
+                              Classes.busy="{Binding $parent[m:MainWindow].IsGenerating}"
+                              AutomationProperties.Name="Play"
+                              ToolTip.Tip="Hear this with the settings above. It uses your TaskAGI quota the first time, and again only if you change the words or any setting but the volume.">
+                        <Panel>
+                          <TextBlock Text="▶ Play" />
+                          <Arc Classes="spinner" />
+                        </Panel>
+                      </Button>
+                      <TextBox x:Name="SampleBox" TextWrapping="Wrap"
+                               Text="{Binding $parent[m:MainWindow].SampleDialog, Mode=TwoWay}"
+                               ToolTip.Tip="Words to try the voice with. They aren't saved in the script." />
+                    </DockPanel>
+                  </StackPanel>
                   <ContentControl Content="{Binding}"
                                   ContentTemplate="{StaticResource UnrecognizedField}" />
                   <ContentControl Content="{Binding}"
