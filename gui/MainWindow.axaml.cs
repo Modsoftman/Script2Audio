@@ -9,7 +9,9 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Input;
@@ -20,6 +22,11 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 
 public class MainWindow: Window {
+    // What is known about the voice of the character in the panel, or of whoever speaks the dialog
+    // there, or null.
+    public static readonly StyledProperty<VoiceChoice> CurrentVoiceProperty =
+        AvaloniaProperty.Register<MainWindow, VoiceChoice>(nameof(CurrentVoice));
+
     static readonly FilePickerFileType ScriptFiles = new FilePickerFileType("Scripts") {
         Patterns = ["*" + ScriptParser.FileExtension],
     };
@@ -54,7 +61,24 @@ public class MainWindow: Window {
 
     bool canClose;
 
-    public MainWindow() {
+    // For choosing voices. The client is null if there is no key.
+    readonly TaskAgiClient client;
+    readonly SamplePlayer player;
+    Task<IReadOnlyList<VoiceChoice>> loadingVoices;
+
+    // The voices to look up the characters' in. These are the ones known without asking TaskAGI,
+    // until it has listed the rest.
+    IReadOnlyList<VoiceChoice> voices = VoiceChoice.KnownVoices();
+
+    // The XAML loader needs a constructor without parameters.
+    public MainWindow(): this(null, null, null) {
+    }
+
+    // Requests go through "http" with the TaskAGI key "apiKey", which is null if there isn't one.
+    // Samples of voices are played with "player".
+    public MainWindow(HttpClient http, string apiKey, SamplePlayer player) {
+        client = string.IsNullOrWhiteSpace(apiKey) ? null : new TaskAgiClient(http, apiKey);
+        this.player = player;
         AvaloniaXamlLoader.Load(this);
         status = this.FindControl<TextBlock>("Status");
         problemsPanel = this.FindControl<Expander>("ProblemsPanel");
@@ -74,11 +98,19 @@ public class MainWindow: Window {
         }
         entriesList.AddHandler(TextInputEvent, OnEntryTextInput, RoutingStrategies.Tunnel);
         ShowNewDocument();
+        // This gets the voices ready for when they are wanted. If it fails, it is only then that
+        // the user needs to know.
+        Opened += (_, _) => _ = GetVoicesAsync();
     }
 
     ItemsControl[] PageLists => [voicesList, soundsList, entriesList];
 
     public ScriptDocument Document { get; private set; }
+
+    public VoiceChoice CurrentVoice {
+        get => GetValue(CurrentVoiceProperty);
+        private set => SetValue(CurrentVoiceProperty, value);
+    }
 
     public bool IsModified =>
         !ScriptDocumentFile.Write(Document).AsSpan().SequenceEqual(saved);
@@ -191,6 +223,7 @@ public class MainWindow: Window {
            !shown.SequenceEqual(problems)) {
             problemsList.ItemsSource = problems;
         }
+        ShowCurrentVoice();
     }
 
     // Lets the user save any changes before they are lost. Returns false if they cancel.
@@ -362,6 +395,7 @@ public class MainWindow: Window {
         entryPanel.Content = entry;
         entryPanel.IsVisible = entry is not null;
         panelHint.IsVisible = entry is null;
+        ShowCurrentVoice();
         MarkCurrent();
     }
 
@@ -659,6 +693,32 @@ public class MainWindow: Window {
 
 
     // The panel
+
+    // Returns TaskAGI's voices. They are only asked for once, unless that fails.
+    Task<IReadOnlyList<VoiceChoice>> GetVoicesAsync() {
+        if(loadingVoices is null || loadingVoices.IsFaulted) loadingVoices = LoadVoicesAsync();
+        return loadingVoices;
+    }
+
+    async Task<IReadOnlyList<VoiceChoice>> LoadVoicesAsync() {
+        if(client is null) throw new TaskAgiException(ApiKey.Missing);
+        voices = VoiceChoice.FromList(await client.GetVoicesAsync());
+        ShowCurrentVoice();
+        return voices;
+    }
+
+    void ShowCurrentVoice() {
+        VoiceEntry character = current as VoiceEntry ?? (current as ScriptEntry)?.Speaker;
+        CurrentVoice = character is null
+            ? null : voices.FirstOrDefault(voice => voice.IsVoiceOf(character));
+    }
+
+    async void OnChangeVoice(object sender, RoutedEventArgs e) {
+        var character = (VoiceEntry)current;
+        var window = new VoiceWindow(character, GetVoicesAsync, client, player);
+        VoiceChoice choice = await window.ShowDialog<VoiceChoice>(this);
+        choice?.ApplyTo(character);
+    }
 
     void OnChooseMood(object sender, RoutedEventArgs e) {
         var mood = (string)((Control)sender).DataContext;

@@ -31,10 +31,14 @@ public static class ScriptParser {
         "en", "fr", "de", "es", "it", "pt", "ja", "zh", "ko",
     ];
 
+    // The tags that change how a whole line is spoken, rather than adding a sound to it.
+    public static readonly string[] LastingTags = [
+        "happy", "sad", "angry", "fearful", "disgusted", "surprised", "whispering", "awe",
+    ];
+
     // The moods that work for every library voice.
     public static readonly string[] Tags = [
-        "happy", "sad", "angry", "fearful", "disgusted", "surprised", "whispering", "awe",
-        "laugh", "sigh", "yawn", "cough", "breathe",
+        .. LastingTags, "laugh", "sigh", "yawn", "cough", "breathe",
     ];
 
     // A comma where a semicolon was probably meant, as in "Amina, speed=0.9".

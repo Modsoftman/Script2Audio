@@ -138,10 +138,13 @@ A library voice (shortened):
 }
 ```
 
-- `sample` is a recording of the voice, so you can preview it without generating anything.
+- `sample` is a recording of the voice, so you can preview it without generating anything. Like generated audio, it needs no key.
+- Names are unique. `avatar` is empty for most voices, and is only a generic picture for the rest.
 - `age` is `Young`, `Middle Aged` or `Elderly`.
 - `category` is `library` for most voices. For the rest it starts with `generic`.
 - Voices exist in more languages than `/tts` lists: `ar`, `de`, `en`, `es`, `fr`, `he`, `hi`, `it`, `ja`, `ko`, `nl`, `pl`, `pt`, `ro`, `ru`, `sv`, `tr` and `zh`.
+
+The voices that the GUI calls "standard" aren't these: they are the library voices and clones that aren't directable, because scripts can't use TaskAGI's standard voices.
 
 Standard voices have only `id`, `name`, `gender`, `language` (in words, such as
 "British English") and `sample`.

@@ -5,6 +5,8 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.Http;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -43,6 +45,19 @@ public sealed class GuiTests: IDisposable {
     static readonly HeadlessUnitTestSession Session =
         HeadlessUnitTestSession.StartNew(typeof(GuiTests));
 
+    // Remembers what it was asked to play, instead of making a sound.
+    sealed class SilentPlayer: SamplePlayer {
+        public byte[] Playing { get; private set; }
+
+        public override void Play(byte[] mp3) => Playing = mp3;
+
+        public override void Stop() => Playing = null;
+    }
+
+    readonly FakeTaskAgi server = new();
+    readonly SilentPlayer player = new();
+    string apiKey = "key";
+
     readonly string folder = Directory.CreateTempSubdirectory("script2audio-tests-").FullName;
 
     // The session finds this by name.
@@ -60,7 +75,7 @@ public sealed class GuiTests: IDisposable {
     Task Run(Func<MainWindow, Task> test) {
         return Session.Dispatch(async () => {
             File.WriteAllText(ScriptPath, Script.ReplaceLineEndings("\n"));
-            var window = new MainWindow();
+            var window = new MainWindow(new HttpClient(server), apiKey, player);
             window.Show();
             Assert.True(await window.OpenFileAsync(ScriptPath));
             Dispatcher.UIThread.RunJobs();
@@ -227,8 +242,8 @@ public sealed class GuiTests: IDisposable {
         Assert.Equal("Marah", InPanel<TextBox>(window, b => b.Name == "NameBox")[0].Text);
         Assert.StartsWith("Marah: [sad]", EntryBoxes(window)[0].Text);
         Click(InPanel<ToggleButton>(window, b => b.Content as string == "awe")[0]);
-        InPanel<ComboBox>(window)[0].SelectedItem = "Zoe";
-        Assert.Equal("Marah: Zoe; directable [awe]", mara.Text);
+        InPanel<ComboBox>(window)[0].SelectedItem = "0.8";
+        Assert.Equal("Marah: Nadia; directable; speed=0.8 [awe]", mara.Text);
 
         TextBox door = Enter(LineBoxes<SoundEntry>(window)[0]);
         InPanel<ComboBox>(window)[0].SelectedItem = "50";
@@ -511,6 +526,258 @@ public sealed class GuiTests: IDisposable {
         Assert.Contains("Mara: Nadia", File.ReadAllText(ScriptPath));
         return Task.CompletedTask;
     });
+
+    // Presses Change for character number "index", from 0, and returns the dialog.
+    static VoiceWindow OpenVoices(MainWindow window, int index) {
+        Enter(LineBoxes<VoiceEntry>(window)[index]);
+        Click(InPanel<Button>(window, b => b.Content as string == "Change…")[0]);
+        return (VoiceWindow)window.OwnedWindows.Single();
+    }
+
+    static ListBox VoicesOf(VoiceWindow dialog) => dialog.FindControl<ListBox>("VoicesList");
+
+    static string[] Names(VoiceWindow dialog) {
+        return VoicesOf(dialog).Items.Cast<VoiceChoice>().Select(choice => choice.Name).ToArray();
+    }
+
+    static void SelectVoice(VoiceWindow dialog, string name) {
+        VoicesOf(dialog).SelectedItem =
+            VoicesOf(dialog).Items.Cast<VoiceChoice>().Single(choice => choice.Name == name);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    // Chooses "option", as it is shown, in the list called "filter".
+    static void SetFilter(VoiceWindow dialog, string filter, string option) {
+        ComboBox list = dialog.FindControl<ComboBox>(filter);
+        list.SelectedItem = list.Items.Single(item => item.ToString() == option);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    static Button ButtonOf(VoiceWindow dialog, string content) {
+        return Find<Button>(dialog, b => b.Content as string == content).Single();
+    }
+
+    [Fact]
+    public Task ChangeChoosesAVoice() => Run(window => {
+        // The voices are loaded at the start, and not again.
+        Assert.Single(server.Requests);
+        VoiceWindow dialog = OpenVoices(window, 0);
+        Assert.Equal("Nadia", InPanel<TextBlock>(window, t => t.Name == "VoiceName")[0].Text);
+        Assert.Equal(["Amina", "Rupert"], Names(dialog)); // the English ones
+        SetFilter(dialog, "LanguageFilter", "Any");
+        Assert.Equal(["Amina", "Dad", "Nadia", "Rupert"], Names(dialog));
+        Assert.Equal("Nadia", ((VoiceChoice)VoicesOf(dialog).SelectedItem).Name);
+
+        SelectVoice(dialog, "Amina");
+        string[] row = Find<TextBlock>(VoicesOf(dialog).ContainerFromIndex(0))
+            .Select(text => text.Text).ToArray();
+        Assert.Equal(["Standard", "Amina", "Female · Middle Aged · English",
+                      "Warm, inviting West African female voice"], row);
+        Assert.Contains("warm, inviting",
+                        Find<TextBlock>(dialog).Select(text => text.Text));
+
+        Click(ButtonOf(dialog, "Use This Voice"));
+        Assert.Empty(window.OwnedWindows);
+        Assert.Equal("Mara: Amina", LineBoxes<VoiceEntry>(window)[0].Text);
+        Assert.Equal("Amina", InPanel<TextBlock>(window, t => t.Name == "VoiceName")[0].Text);
+
+        // Cancelling changes nothing.
+        dialog = OpenVoices(window, 1);
+        SelectVoice(dialog, "Rupert");
+        Click(ButtonOf(dialog, "Cancel"));
+        Assert.Equal("Tom: Victor; directable", LineBoxes<VoiceEntry>(window)[1].Text);
+        Assert.Single(server.Requests, request => request.Url.EndsWith("/voices"));
+        return Task.CompletedTask;
+    });
+
+    [Theory]
+    [InlineData("Use This Voice")]
+    [InlineData("Cancel")]
+    public Task SelectingAVoicePlaysItsSampleUntilTheDialogCloses(string button) => Run(window => {
+        VoiceWindow dialog = OpenVoices(window, 0);
+        Assert.Null(player.Playing); // the voice the character has is only shown
+        SetFilter(dialog, "LanguageFilter", "Any");
+        SelectVoice(dialog, "Rupert");
+        Assert.Equal(server.Audio, player.Playing);
+        SelectVoice(dialog, "Nadia"); // who has no sample
+        Assert.Null(player.Playing);
+        Assert.False(ButtonOf(dialog, "▶ Play again").IsEffectivelyEnabled);
+
+        // A sample is only downloaded once.
+        SelectVoice(dialog, "Rupert");
+        Click(ButtonOf(dialog, "▶ Play again"));
+        Assert.Equal(server.Audio, player.Playing);
+        Assert.Single(server.Requests, request => request.Url.EndsWith("/Rupert.mp3"));
+
+        Click(ButtonOf(dialog, button));
+        Assert.Null(player.Playing);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task ArrowKeysSelectAndPlayVoicesWhereverTheFocusIs() => Run(window => {
+        VoiceWindow dialog = OpenVoices(window, 0);
+        string Press(PhysicalKey key) {
+            player.Stop();
+            dialog.KeyPressQwerty(key, RawInputModifiers.None);
+            dialog.KeyReleaseQwerty(key, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+            var voice = (VoiceChoice)VoicesOf(dialog).SelectedItem;
+            Assert.Equal(voice.Sample is not null, player.Playing is not null);
+            return voice.Name;
+        }
+
+        // Nadia, the voice at first, isn't listed, as the fake service doesn't say she is English.
+        Assert.Equal("Rupert", Press(PhysicalKey.ArrowUp));
+        SetFilter(dialog, "LanguageFilter", "Any");
+        foreach(string name in new[] { "VoicesList", "SearchBox", "LanguageFilter" }) {
+            dialog.FindControl<Control>(name).Focus();
+            Assert.Equal("Amina", Press(PhysicalKey.ArrowLeft));
+            Assert.Equal("Amina", Press(PhysicalKey.ArrowUp));
+            Assert.Equal("Dad", Press(PhysicalKey.ArrowDown));
+            Assert.Equal("Nadia", Press(PhysicalKey.ArrowDown));
+            Assert.Equal("Dad", Press(PhysicalKey.ArrowUp));
+            Assert.Equal("Rupert", Press(PhysicalKey.ArrowRight));
+            Assert.Equal("Rupert", Press(PhysicalKey.ArrowDown));
+        }
+        Assert.Equal("Any", dialog.FindControl<ComboBox>("LanguageFilter").SelectedItem.ToString());
+
+        // That includes a list of filters that is open.
+        ComboBox filter = dialog.FindControl<ComboBox>("LanguageFilter");
+        filter.Focus();
+        filter.IsDropDownOpen = true;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Amina", Press(PhysicalKey.ArrowLeft));
+        Assert.False(filter.IsDropDownOpen);
+        Assert.Equal("Rupert", Press(PhysicalKey.ArrowRight));
+
+        dialog.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Mara: Rupert; directable", LineBoxes<VoiceEntry>(window)[0].Text);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task ThePanelDescribesTheVoice() => Run(window => {
+        string[] Shown() => InPanel<TextBlock>(window,
+            text => text.Name is "VoiceSummary" or "VoiceDescription")
+            .Select(text => text.Text).ToArray();
+        TextBox mara = Enter(LineBoxes<VoiceEntry>(window)[0]);
+        Assert.Equal(["Directable"], Shown());
+        mara.Text = "Mara: amina";
+        Assert.Equal(["Standard · Female · Middle Aged · English",
+                      "Warm, inviting West African female voice"], Shown());
+        mara.Text = "Mara: Nobody";
+        Assert.Empty(Shown());
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task StandardVoicesOnlyHaveTheMoodsOfTheButtons() => Run(window => {
+        TextBox mara = Enter(LineBoxes<VoiceEntry>(window)[0]);
+        TextBox mood = InPanel<TextBox>(window, b => b.Name == "MoodBox")[0];
+        Assert.True(mood.IsEnabled);
+        mara.Text = "Mara: Nobody [wry]";
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(mood.IsEnabled); // it may be a voice that isn't known about
+
+        mara.Text = "Mara: Amina [wry]";
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(mood.IsEnabled);
+        Assert.Equal("wry", mood.Text); // it isn't lost until another is chosen
+        ToggleButton[] buttons = InPanel<ToggleButton>(window, b => b.DataContext is string);
+        Assert.Equal(["happy", "sad", "angry", "fearful", "disgusted", "surprised", "whispering",
+                      "awe"], buttons.Select(b => b.Content));
+        Click(buttons[1]);
+        Assert.Equal("Mara: Amina [sad]", mara.Text);
+
+        // The same goes for what she says, though that can have the other tags too.
+        TextBox line = Enter(window, 0);
+        mood = InPanel<TextBox>(window, b => b.Name == "MoodBox")[0];
+        Assert.False(mood.IsEnabled);
+        Click(InPanel<ToggleButton>(window, b => b.Content as string == "laugh")[0]);
+        Assert.StartsWith("Mara: [laugh] Who's", line.Text);
+
+        // It follows the speaker, and the voice they have.
+        window.Document.Voices[1].Voice = "Rupert";
+        InPanel<ComboBox>(window, list => !list.IsEditable)[0].SelectedIndex = 1;
+        Dispatcher.UIThread.RunJobs();
+        Assert.StartsWith("Tom: [laugh]", line.Text);
+        Assert.True(mood.IsEnabled);
+        window.Document.Voices[1].Voice = "Amina";
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(mood.IsEnabled);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task TheFiltersComeFromTheVoices() => Run(window => {
+        VoiceWindow dialog = OpenVoices(window, 0);
+        string[] Options(string filter) => dialog.FindControl<ComboBox>(filter).Items
+            .Select(item => item.ToString()).ToArray();
+        Assert.Equal(["Any", "Directable (2)", "Standard (2)"], Options("TypeFilter"));
+        Assert.Equal(["Any", "Female (1)", "Male (1)"], Options("GenderFilter"));
+        Assert.Equal(["Any", "Elderly (1)", "Middle Aged (1)"], Options("AgeFilter"));
+        Assert.Equal(["Any", "English (2)"], Options("LanguageFilter"));
+
+        Assert.Equal(["Amina", "Rupert"], Names(dialog)); // English is the default
+        SetFilter(dialog, "TypeFilter", "Directable (2)");
+        Assert.Equal(["Rupert"], Names(dialog));
+        SetFilter(dialog, "TypeFilter", "Any");
+
+        // The search is of the tags and the description, by the starts of words.
+        TextBox search = dialog.FindControl<TextBox>("SearchBox");
+        void Search(string text) {
+            search.Text = text;
+            Dispatcher.UIThread.RunJobs();
+        }
+        SetFilter(dialog, "LanguageFilter", "Any");
+        Search("INVIT african");
+        Assert.Equal(["Amina"], Names(dialog));
+        search.Focus();
+        dialog.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Assert.True(dialog.IsVisible);
+        Search("male");
+        Assert.Empty(Names(dialog));
+
+        // What was selected still is, though it isn't listed.
+        Assert.True(ButtonOf(dialog, "Use This Voice").IsEnabled);
+        Click(ButtonOf(dialog, "Clear"));
+        Assert.Equal(["Amina", "Rupert"], Names(dialog));
+        Assert.Equal("", search.Text);
+        Assert.Null(player.Playing);
+        Click(ButtonOf(dialog, "Cancel"));
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task TriesAgainIfTheVoicesDidntLoadAtTheStart() {
+        server.FirstReplies.Enqueue(FakeTaskAgi.Reply(HttpStatusCode.Forbidden, "{}"));
+        return Run(window => {
+            VoiceWindow dialog = OpenVoices(window, 0);
+            Assert.Contains("Amina", Names(dialog));
+            Assert.Equal(2, server.Requests.Count);
+            Click(ButtonOf(dialog, "Cancel"));
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public Task WithoutAKeyOnlyTheKnownVoicesAreListed() {
+        apiKey = null;
+        return Run(window => {
+            VoiceWindow dialog = OpenVoices(window, 0);
+            SetFilter(dialog, "LanguageFilter", "Any");
+            Assert.Equal(28, Names(dialog).Length);
+            SetFilter(dialog, "LanguageFilter", "French (1)");
+            SelectVoice(dialog, "Hélène");
+            Assert.StartsWith(ApiKey.Missing, dialog.FindControl<TextBlock>("Status").Text);
+            Click(ButtonOf(dialog, "Use This Voice"));
+            Assert.Equal("Mara: Hélène; directable", LineBoxes<VoiceEntry>(window)[0].Text);
+            Assert.Empty(server.Requests);
+            return Task.CompletedTask;
+        });
+    }
 
     static string Text(MainWindow window) {
         return System.Text.Encoding.UTF8.GetString(ScriptDocumentFile.Write(window.Document));

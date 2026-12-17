@@ -1,0 +1,105 @@
+<!-- The dialog for choosing a character's voice: filters, the voices that pass them, and
+     everything that is known about the one that is selected. -->
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:m="using:"
+        x:Class="VoiceWindow"
+        Width="1000" Height="700" MinWidth="820" MinHeight="420"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+  <DockPanel Margin="16">
+    <!-- VoiceWindow fills the lists from the voices. -->
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,*,*,*,1.6*,Auto" Margin="0,0,0,6">
+      <StackPanel Classes="field">
+        <TextBlock Text="Type" />
+        <ComboBox x:Name="TypeFilter" SelectionChanged="OnFilter" />
+      </StackPanel>
+      <StackPanel Grid.Column="1" Classes="field">
+        <TextBlock Text="Gender" />
+        <ComboBox x:Name="GenderFilter" SelectionChanged="OnFilter" />
+      </StackPanel>
+      <StackPanel Grid.Column="2" Classes="field">
+        <TextBlock Text="Age" />
+        <ComboBox x:Name="AgeFilter" SelectionChanged="OnFilter" />
+      </StackPanel>
+      <StackPanel Grid.Column="3" Classes="field">
+        <TextBlock Text="Language" />
+        <ComboBox x:Name="LanguageFilter" SelectionChanged="OnFilter" />
+      </StackPanel>
+      <StackPanel Grid.Column="4" Classes="field">
+        <TextBlock Text="Search" />
+        <TextBox x:Name="SearchBox" PlaceholderText="Words in the tags or description" />
+      </StackPanel>
+      <Button Grid.Column="5" Content="Clear" Click="OnClearFilters" VerticalAlignment="Bottom"
+              Margin="0,0,0,6" ToolTip.Tip="Go back to all the English voices" />
+    </Grid>
+
+    <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+        <Button x:Name="ChooseButton" Content="Use This Voice" IsDefault="True" IsEnabled="False"
+                Click="OnChoose" />
+        <Button Content="Cancel" IsCancel="True" Click="OnCancel" />
+      </StackPanel>
+      <TextBlock x:Name="Status" TextWrapping="Wrap" VerticalAlignment="Center"
+                 Margin="0,0,16,0" />
+    </DockPanel>
+
+    <Grid ColumnDefinitions="1.5*,*" ColumnSpacing="16">
+      <DockPanel>
+        <TextBlock x:Name="CountText" DockPanel.Dock="Top" FontSize="11" Opacity="0.7"
+                   Margin="0,0,0,4" />
+        <ListBox x:Name="VoicesList" Focusable="True"
+                 SelectionChanged="OnSelect" DoubleTapped="OnDoubleTapped">
+          <ListBox.ItemTemplate>
+            <DataTemplate DataType="m:VoiceChoice">
+              <StackPanel>
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Right" Text="{Binding Type}" FontSize="11"
+                             Opacity="0.7" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                </DockPanel>
+                <TextBlock Text="{Binding Summary}" FontSize="12"
+                           IsVisible="{Binding Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <TextBlock Text="{Binding Description}" FontSize="12" Opacity="0.7"
+                           TextWrapping="Wrap"
+                           IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+
+      <!-- The content is the VoiceChoice that is selected. -->
+      <Panel Grid.Column="1">
+        <TextBlock x:Name="DetailsHint" Opacity="0.7" TextWrapping="Wrap"
+                   Text="Select a voice to hear it and see its details." />
+        <ScrollViewer>
+          <ContentControl x:Name="Details" IsVisible="False"
+                          HorizontalContentAlignment="Stretch">
+            <ContentControl.ContentTemplate>
+              <DataTemplate DataType="m:VoiceChoice">
+                <StackPanel Spacing="12">
+                  <TextBlock Text="{Binding Name}" FontSize="24" FontWeight="SemiBold"
+                             TextWrapping="Wrap" />
+                  <Button Content="▶ Play again" Click="OnPlay"
+                          IsEnabled="{Binding Sample, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  <TextBlock Text="{Binding Description}" TextWrapping="Wrap"
+                             IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  <ItemsControl ItemsSource="{Binding Details}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="m:VoiceDetail">
+                        <StackPanel Classes="field">
+                          <TextBlock Text="{Binding Label}" />
+                          <SelectableTextBlock Text="{Binding Value}" TextWrapping="Wrap" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </DataTemplate>
+            </ContentControl.ContentTemplate>
+          </ContentControl>
+        </ScrollViewer>
+      </Panel>
+    </Grid>
+  </DockPanel>
+</Window>

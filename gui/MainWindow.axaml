@@ -21,9 +21,9 @@
       </Border>
     </DataTemplate>
 
-    <!-- A button for each mood that every voice has. -->
+    <!-- A button for each of the moods that every voice has, as far as they suit the entry. -->
     <DataTemplate x:Key="MoodButtons" DataType="m:SpeechEntry">
-      <ItemsControl ItemsSource="{x:Static m:ScriptParser.Tags}" Margin="0,4,0,0">
+      <ItemsControl ItemsSource="{Binding OfferedTags}" Margin="0,4,0,0">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
             <WrapPanel ItemSpacing="4" LineSpacing="4" />
@@ -192,16 +192,38 @@
                   </StackPanel>
                   <StackPanel Classes="field">
                     <TextBlock Text="Voice" />
-                    <ComboBox IsEditable="True" Text="{Binding Voice}"
-                              ItemsSource="{x:Static m:VoiceDefaults.VoiceNames}"
-                              ToolTip.Tip="Choose one of TaskAGI's directable voices, or type the name of any library voice or clone" />
+                    <DockPanel>
+                      <Button DockPanel.Dock="Right" Content="Change…" Margin="4,0,0,0"
+                              ToolTip.Tip="Compare all the voices, and hear samples of them"
+                              Click="OnChangeVoice" />
+                      <TextBlock x:Name="VoiceName" Text="{Binding Voice}" FontSize="15"
+                                 FontWeight="SemiBold" VerticalAlignment="Center"
+                                 TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
                   </StackPanel>
-                  <CheckBox Content="Directable" IsChecked="{Binding Directable}" Margin="0,0,0,6"
-                            ToolTip.Tip="Lets moods be in your own words. Not every voice can." />
+                  <!-- What TaskAGI says about the voice. There is nothing if it isn't known. -->
+                  <ContentControl Content="{Binding $parent[m:MainWindow].CurrentVoice}"
+                                  Margin="0,0,0,10">
+                    <ContentControl.ContentTemplate>
+                      <DataTemplate DataType="m:VoiceChoice">
+                        <StackPanel>
+                          <TextBlock x:Name="VoiceSummary" Text="{Binding TypeAndSummary}"
+                                     FontSize="12" TextWrapping="Wrap" />
+                          <TextBlock x:Name="VoiceDescription" Text="{Binding Description}"
+                                     FontSize="12" Opacity="0.7" TextWrapping="Wrap"
+                                     IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ContentControl.ContentTemplate>
+                  </ContentControl>
                   <StackPanel Classes="field">
                     <TextBlock Text="Default mood" />
+                    <!-- Standard voices can't have moods in the user's own words. If it isn't
+                         known what the voice is, the user may know better. -->
                     <TextBox x:Name="MoodBox" Text="{Binding Mood}"
-                             ToolTip.Tip="Choose one below, or use your own words if the character is directable" />
+                             IsEnabled="{Binding $parent[m:MainWindow].CurrentVoice.IsDirectable, FallbackValue=True}"
+                             PlaceholderText="Choose one below" ToolTip.ShowOnDisabled="True"
+                             ToolTip.Tip="Choose one below, or use your own words if the voice is directable" />
                     <ContentControl Content="{Binding}"
                                     ContentTemplate="{StaticResource MoodButtons}" />
                   </StackPanel>
@@ -289,8 +311,10 @@
                     <StackPanel Classes="field">
                       <TextBlock Text="Mood" />
                       <TextBox x:Name="MoodBox" Text="{Binding Mood}"
+                               IsEnabled="{Binding $parent[m:MainWindow].CurrentVoice.IsDirectable, FallbackValue=True}"
                                PlaceholderText="{Binding Speaker.Mood, FallbackValue=''}"
-                               ToolTip.Tip="Choose one below, or use your own words if the character is directable" />
+                               ToolTip.ShowOnDisabled="True"
+                               ToolTip.Tip="Choose one below, or use your own words if the voice is directable" />
                       <ContentControl Content="{Binding}"
                                       ContentTemplate="{StaticResource MoodButtons}" />
                     </StackPanel>

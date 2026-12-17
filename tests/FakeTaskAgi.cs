@@ -17,7 +17,17 @@ sealed class FakeTaskAgi: HttpMessageHandler {
     const string VoicesReply = """
         {
           "voices": [
-            { "id": 153, "name": "Amina", "directable": false },
+            {
+              "id": 153, "name": "Amina", "gender": "Female", "language": "en",
+              "age": "Middle Aged", "category": "library",
+              "description": "Warm, inviting West African female voice",
+              "sample": "https://taskagi.net/samples/Amina.mp3", "avatar": "",
+              "tags": ["warm", "inviting"], "directable": false
+            },
+            {
+              "id": 8, "name": "Rupert", "gender": "Male", "language": "en", "age": "Elderly",
+              "sample": "https://taskagi.net/samples/Rupert.mp3", "directable": true
+            },
             { "id": 7, "name": "Nadia", "directable": true }
           ],
           "standard": [{ "id": "af_alloy", "name": "Alloy" }],
@@ -60,7 +70,9 @@ sealed class FakeTaskAgi: HttpMessageHandler {
         return url switch {
             "https://taskagi.net/api/hypervoice/v5/voices" => Reply(HttpStatusCode.OK, VoicesReply),
             "https://taskagi.net/api/hypervoice/v5/tts"    => Reply(HttpStatusCode.OK, TtsReply),
-            "https://taskagi.net/audio/1.mp3"              =>
+            "https://taskagi.net/audio/1.mp3" or
+            "https://taskagi.net/samples/Amina.mp3" or
+            "https://taskagi.net/samples/Rupert.mp3"       =>
                 new HttpResponseMessage { Content = new ByteArrayContent(Audio) },
             _                                              => Reply(HttpStatusCode.NotFound, "{}"),
         };

@@ -355,6 +355,9 @@ public abstract class SpeechEntry: TextEntry {
     public string Mood { get => mood; set => SetText(ref mood, value); }
     public string Speed { get => speed; set => SetText(ref speed, value); }
     public string Volume { get => volume; set => SetText(ref volume, value); }
+
+    // The tags to offer as its mood.
+    public virtual IReadOnlyList<string> OfferedTags => ScriptParser.Tags;
 }
 
 
@@ -369,6 +372,9 @@ public class VoiceEntry: SpeechEntry {
     public string Voice { get => voice; set => SetText(ref voice, value); }
     public bool Directable { get => directable; set => Set(ref directable, value); }
     public string Language { get => language; set => SetText(ref language, value); }
+
+    // Nobody laughs or coughs on every line, so those are only offered for a dialog.
+    public override IReadOnlyList<string> OfferedTags => ScriptParser.LastingTags;
 
     protected override void ReadSettings(string text) => ScriptDocumentFile.ReadVoice(text, this);
 

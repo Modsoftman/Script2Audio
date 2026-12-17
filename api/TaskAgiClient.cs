@@ -38,9 +38,18 @@ public record VoiceList(IReadOnlyList<LibraryVoice>  Voices,
 
 // LIBRARY VOICE
 // A voice that is chosen by its name. Directable is whether it accepts moods in the writer's
-// own words.
+// own words. Language is a code, such as "en", and Sample is the address of a recording. The
+// rest only describe the voice, and are null if the reply leaves them out.
 //
-public record LibraryVoice(string Name, bool? Directable);
+public record LibraryVoice(string                Name,
+                           bool?                 Directable,
+                           string                Gender = null,
+                           string                Language = null,
+                           string                Age = null,
+                           string                Category = null,
+                           string                Description = null,
+                           IReadOnlyList<string> Tags = null,
+                           string                Sample = null);
 
 
 // STANDARD VOICE
@@ -122,10 +131,31 @@ public class TaskAgiClient {
             throw new TaskAgiException(
                 $"TaskAGI didn't return any audio. {reply.Message}".TrimEnd());
         }
+        return await DownloadAsync(audioUrl, cancellation);
+    }
 
-        // The audio needs no key, so this request doesn't include it.
-        return await SendAsync(() => new HttpRequestMessage(HttpMethod.Get, audioUrl),
-                               cancellation);
+
+    // DOWNLOAD SAMPLE ASYNC
+    // Returns the recording of a voice at "address", the Sample in the list of voices, as an
+    // MP3 file. Nothing is generated for this. "cancellation" stops the request. Throws if the
+    // address isn't a web address or the request fails.
+    //
+    public async Task<byte[]> DownloadSampleAsync(string            address,
+                                                  CancellationToken cancellation = default) {
+        if(!Uri.TryCreate(address, UriKind.Absolute, out Uri url) ||
+           url.Scheme != Uri.UriSchemeHttps) {
+            throw new TaskAgiException("TaskAGI has no sample of this voice.");
+        }
+        return await DownloadAsync(url, cancellation);
+    }
+
+
+    // DOWNLOAD ASYNC
+    // Returns the audio file at "url". It needs no key, so the request doesn't include it.
+    // "cancellation" stops the request. Throws if the request fails.
+    //
+    Task<byte[]> DownloadAsync(Uri url, CancellationToken cancellation) {
+        return SendAsync(() => new HttpRequestMessage(HttpMethod.Get, url), cancellation);
     }
 
 

@@ -28,9 +28,6 @@ public static class VoiceDefaults {
         .. Make("de", true, "Carina"),
     ];
 
-    public static readonly IReadOnlyList<string> VoiceNames =
-        Voices.Select(voice => voice.Name).Order().ToList();
-
     const string Narrator = "Rupert";
 
     // Titles, relations and common first names. The voices' own names are used too.

@@ -48,6 +48,16 @@ public class TaskAgiClientTests {
         Assert.Equal(["Bearer key", null], server.Requests.Select(r => r.Authorization));
     }
 
+    [Fact]
+    public async Task DownloadsSamplesWithoutTheKey() {
+        VoiceList voices = await client.GetVoicesAsync();
+        Assert.Equal(server.Audio, await client.DownloadSampleAsync(voices.Voices[0].Sample));
+        Assert.Equal(["Bearer key", null], server.Requests.Select(r => r.Authorization));
+        await Assert.ThrowsAsync<TaskAgiException>(() => client.DownloadSampleAsync(null));
+        await Assert.ThrowsAsync<TaskAgiException>(
+            () => client.DownloadSampleAsync("file:///C:/a.mp3"));
+    }
+
     // The first wait is what the service asks for, and the second is the client's own.
     [Fact]
     public async Task RetriesTemporaryFailures() {
