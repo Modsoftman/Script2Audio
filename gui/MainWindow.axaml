@@ -169,25 +169,6 @@
       <Setter Property="Padding" Value="14,10,34,10" />
     </Style>
 
-    <!-- The parts of the bar that trims a sound. -->
-    <Style Selector="m|TrimBar:disabled">
-      <Setter Property="Opacity" Value="0.4" />
-    </Style>
-    <Style Selector="m|TrimBar > Border.track">
-      <Setter Property="Background" Value="{DynamicResource SystemControlForegroundBaseLowBrush}" />
-    </Style>
-    <Style Selector="m|TrimBar > Border.kept">
-      <Setter Property="Background" Value="{DynamicResource SystemAccentColor}" />
-    </Style>
-    <Style Selector="m|TrimBar > Border.grip">
-      <Setter Property="Background" Value="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
-      <Setter Property="CornerRadius" Value="3" />
-      <Setter Property="Cursor" Value="SizeWestEast" />
-    </Style>
-    <Style Selector="m|TrimBar > Border.grip:focus">
-      <Setter Property="Background" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
-    </Style>
-
   </Window.Styles>
 
   <DockPanel>
@@ -411,26 +392,8 @@
                                ToolTip.Tip="An MP3 or WAV file, relative to the script's folder" />
                     </DockPanel>
                   </StackPanel>
-                  <StackPanel Classes="field" Width="136" HorizontalAlignment="Left">
-                    <TextBlock Text="Volume %" />
-                    <ComboBox IsEditable="True" Text="{Binding Volume}" PlaceholderText="100"
-                              ItemsSource="{x:Static m:Choices.Volumes}"
-                              ToolTip.Tip="0 to 200. 100 plays the file as recorded." />
-                  </StackPanel>
-                  <StackPanel Classes="field">
-                    <TextBlock Text="Trim" />
-                    <DockPanel>
-                      <TextBlock DockPanel.Dock="Left" Text="0.00s" FontSize="12"
-                                 VerticalAlignment="Center" Margin="0,0,6,0" />
-                      <TextBlock x:Name="SoundLengthText" DockPanel.Dock="Right" FontSize="12"
-                                 VerticalAlignment="Center" Margin="6,0,0,0"
-                                 Text="{Binding $parent[m:MainWindow].SoundLength, Converter={x:Static m:Choices.Length}}" />
-                      <m:TrimBar x:Name="TrimBar" Height="28"
-                                 Length="{Binding $parent[m:MainWindow].SoundLength}"
-                                 TrimStart="{Binding TrimStart}" TrimEnd="{Binding TrimEnd}"
-                                 ToolTip.Tip="Drag the ends to leave out the start or the end of the file. The arrow keys move them by a hundredth of a second." />
-                    </DockPanel>
-                  </StackPanel>
+                  <Button x:Name="TrimButton" Content="Trim &amp; Level" Margin="0,4,0,8" Click="OnTrim"
+                          ToolTip.Tip="See the waveform of the file, drag its ends to leave out the start or the end, and set its volume" />
                   <WrapPanel>
                     <StackPanel Classes="field" Width="136">
                       <TextBlock Text="Trim start (seconds)" />
@@ -444,6 +407,12 @@
                                ToolTip.Tip="How much to leave out at the end of the file" />
                     </StackPanel>
                   </WrapPanel>
+                  <StackPanel Classes="field" Width="136" HorizontalAlignment="Left">
+                    <TextBlock Text="Volume %" />
+                    <ComboBox IsEditable="True" Text="{Binding Volume}" PlaceholderText="100"
+                              ItemsSource="{x:Static m:Choices.Volumes}"
+                              ToolTip.Tip="0 to 200. 100 plays the file as recorded." />
+                  </StackPanel>
                   <ContentControl Content="{Binding}"
                                   ContentTemplate="{StaticResource SoundButtons}" />
                   <ContentControl Content="{Binding}"

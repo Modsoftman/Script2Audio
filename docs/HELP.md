@@ -177,9 +177,24 @@ Press **Add sound**, and then **Browse…** in the panel to find an MP3 or WAV f
 
 1. **Name.** This is what the cues call it.
 2. **File.** Its path is relative to the folder of the script, so you can move the whole folder somewhere else.
-3. **Volume,** for every cue that plays this sound.
-4. **Trim.** Drag the ends of the bar to leave out the start or the end, or type how many seconds to leave out. The file itself isn't changed.
+3. **Trim & Level** shows the waveform, to [trim the sound and set its volume](#trim-and-level-a-sound). You can also type how many seconds to leave out at the start and the end. The file itself isn't changed.
+4. **Volume,** for every cue that plays this sound.
 5. **Play** the sound as it is now, or repeat it. Changing a setting stops it, so press **Play** again to hear the change.
+
+### Trim and level a sound
+
+**Trim & Level** shows the waveform of the whole file, as high as its volume makes it. What is faint is left out. The lines above and below are the loudest that audio can be. Anything past the dotted lines, at 95% of that, is too loud, so a limiter turns the sound down for a moment there, rather than letting it distort.
+
+![The dialog that trims a sound and sets its volume](help/trim.png)
+
+1. **The handles,** above the waveform. Drag them, or the lines under them, to where the sound should start and end. The arrow keys move the one that you used last by a hundredth of a second.
+2. **How much** is left out at each end, and how much is kept.
+3. **Volume,** for every cue that plays this sound. It is the same setting as in the panel.
+4. **The limiter.** If it has to turn the sound down, this says so, with the highest volume at which it wouldn't. Going above that volume is fine, but it mostly brings up the quieter parts, as the loudest can't get any louder. What the limiter takes away from the waveform is in red. **Play** has the same limiter as the audio of the script. There, other sounds and speech at the same time, or a cue with a volume of its own, can make the limiter do more.
+5. **Reset** goes back to the trims and the volume that the sound had when you opened this.
+6. **Zoom** out and in, to place the handles more exactly. The mouse wheel does this too, and Shift with the wheel scrolls.
+7. **Play** what is between the handles, go back to its start, or repeat it. A line moves across the waveform to show where the sound has got to. Moving a handle or changing the volume stops it, so press **Play** again to hear the change.
+8. **OK** changes the sound. **Cancel** leaves it as it was.
 
 ### Cue a sound
 

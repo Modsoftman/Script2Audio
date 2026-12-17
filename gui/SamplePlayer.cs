@@ -31,6 +31,11 @@ public class SamplePlayer {
     // Whether samples can be paused, repeated and stopped. Another app's can't.
     public virtual bool CanControl => OperatingSystem.IsWindows();
 
+    // How many seconds of the sample have been played since its start, or null if that isn't known.
+    // It only is for a WAV, on Windows.
+    public virtual double? Position =>
+        queue is null ? null : queuePlayer is null ? 0 : queuePlayer.Position;
+
     // Starts playing "audio", the contents of an MP3 file or a WAV with 16-bit samples, in place of
     // anything that is playing. If "loop" is true it has to be a WAV, and repeats, for "seconds" in
     // total, or until Stop if that is null. Throws an IOException if it can't be played.

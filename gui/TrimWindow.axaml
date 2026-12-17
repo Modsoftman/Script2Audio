@@ -1,0 +1,91 @@
+<!-- The dialog that trims a sound and sets its volume. It shows the waveform of the whole file, with a handle at each end
+     of what is kept. TrimWindow makes the bar wider than the scroller to zoom in. -->
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:m="using:"
+        x:Class="TrimWindow"
+        Width="900" Height="400" MinWidth="560" MinHeight="320"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+  <Window.Styles>
+    <Style Selector="m|WaveformView">
+      <Setter Property="Fill" Value="{DynamicResource SystemAccentColor}" />
+      <Setter Property="OverFill" Value="#F08080" />
+      <Setter Property="CeilingBrush" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+    </Style>
+    <!-- What is trimmed is still there, but faint. -->
+    <Style Selector="m|TrimBar > Border.cut">
+      <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundAltHighBrush}" />
+      <Setter Property="Opacity" Value="0.75" />
+    </Style>
+    <!-- The loudest that audio can be, above and below. -->
+    <Style Selector="m|TrimBar > Border.guide">
+      <Setter Property="Background" Value="{DynamicResource SystemControlForegroundBaseMediumLowBrush}" />
+    </Style>
+    <!-- Where the sound has got to. -->
+    <Style Selector="m|TrimBar > Border.now">
+      <Setter Property="Background" Value="#E8590C" />
+    </Style>
+    <Style Selector="m|TrimBar > Border.grip">
+      <Setter Property="Cursor" Value="SizeWestEast" />
+    </Style>
+    <Style Selector="m|TrimBar > Border.grip Border.line">
+      <Setter Property="Background" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+    </Style>
+    <Style Selector="m|TrimBar > Border.grip Path">
+      <Setter Property="Fill" Value="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+    </Style>
+    <Style Selector="m|TrimBar > Border.grip:focus Path">
+      <Setter Property="Fill" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+    </Style>
+  </Window.Styles>
+
+  <DockPanel Margin="16">
+    <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto,*" Margin="0,20,0,0">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button x:Name="ResetButton" Content="Reset" Click="OnReset"
+                ToolTip.Tip="Go back to the trims and the volume that the sound had when this was opened" />
+        <Button x:Name="ZoomOutButton" Content="−" Click="OnZoomOut"
+                AutomationProperties.Name="Zoom out" ToolTip.Tip="Zoom out" />
+        <Button x:Name="ZoomInButton" Content="+" Click="OnZoomIn"
+                AutomationProperties.Name="Zoom in"
+                ToolTip.Tip="Zoom in, to place the handles more exactly. The mouse wheel does this too." />
+      </StackPanel>
+      <m:PlayButtons x:Name="PlayButtons" Grid.Column="1" IsEnabled="False"
+                     PlayClick="OnPlay" RewindClick="OnRewind"
+                     PlayTip="Hear what is between the handles, or pause it" />
+      <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button x:Name="OkButton" Content="OK" IsDefault="True" Click="OnOk" />
+        <Button Content="Cancel" IsCancel="True" Click="OnCancel" />
+      </StackPanel>
+    </Grid>
+
+    <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+      <TextBlock Text="Volume %" VerticalAlignment="Center" />
+      <ComboBox x:Name="VolumeBox" Width="100" Margin="8,0" IsEditable="True" PlaceholderText="100"
+                ItemsSource="{x:Static m:Choices.Volumes}" AutomationProperties.Name="Volume %"
+                ToolTip.Tip="0 to 200. 100 plays the file as recorded. Anything above the dotted lines is turned down, rather than being distorted." />
+      <TextBlock x:Name="LimitText" TextWrapping="Wrap" HorizontalAlignment="Left"
+                 VerticalAlignment="Center" />
+    </DockPanel>
+
+    <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto,*" Margin="0,8,0,0">
+      <TextBlock x:Name="StartText" />
+      <TextBlock x:Name="KeptText" Grid.Column="1" />
+      <TextBlock x:Name="EndText" Grid.Column="2" HorizontalAlignment="Right" />
+    </Grid>
+
+    <Panel>
+      <!-- Pressing a handle gives it the focus, which must not move it from under the pointer. -->
+      <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Auto"
+                    VerticalScrollBarVisibility="Disabled" AllowAutoHide="False"
+                    BringIntoViewOnFocusChange="False">
+        <m:TrimBar x:Name="TrimBar" HorizontalAlignment="Left" />
+      </ScrollViewer>
+      <!-- This can be on top of the waveform, if the sound can't be played. -->
+      <TextBlock x:Name="Status" Text="Reading the sound…" TextWrapping="Wrap" Padding="8"
+                 Background="{DynamicResource SystemControlBackgroundAltHighBrush}"
+                 IsVisible="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+    </Panel>
+  </DockPanel>
+</Window>

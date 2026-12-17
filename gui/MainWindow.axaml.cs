@@ -49,10 +49,6 @@ public class MainWindow: Window {
     public static readonly StyledProperty<bool> IsSampleLoopingProperty =
         AvaloniaProperty.Register<MainWindow, bool>(nameof(IsSampleLooping));
 
-    // How long the file of the sound in the panel is, in seconds, or null if that isn't known.
-    public static readonly StyledProperty<double?> SoundLengthProperty =
-        AvaloniaProperty.Register<MainWindow, double?>(nameof(SoundLength));
-
     // Whether there is audio of the whole script to play, and whether it can be heard now.
     public static readonly StyledProperty<bool> HasMixProperty =
         AvaloniaProperty.Register<MainWindow, bool>(nameof(HasMix));
@@ -157,9 +153,6 @@ public class MainWindow: Window {
     // Whether the panel is being changed to follow playback, rather than because the user has gone
     // to another entry.
     bool isFollowing;
-
-    // The file that SoundLength is for, and when that file was last changed.
-    (string Path, DateTime Changed) measured;
 
     // The voices to look up the characters' in. These are the ones known without asking TaskAGI,
     // until it has listed the rest.
@@ -282,11 +275,6 @@ public class MainWindow: Window {
     public bool IsSampleLooping {
         get => GetValue(IsSampleLoopingProperty);
         set => SetValue(IsSampleLoopingProperty, value);
-    }
-
-    public double? SoundLength {
-        get => GetValue(SoundLengthProperty);
-        private set => SetValue(SoundLengthProperty, value);
     }
 
     public bool HasMix {
@@ -434,7 +422,6 @@ public class MainWindow: Window {
         playback.Mix?.Update(problems, Folder);
         CanGenerate = playback.Mix?.IsWholeScript != true;
         ShowCurrentVoice();
-        ShowSoundLength();
         ShowGenerated();
     }
 
@@ -839,8 +826,7 @@ public class MainWindow: Window {
     void OnAnyKeyDown(object sender, KeyEventArgs e) {
         bool isMove = e.Key is Key.Left or Key.Right or Key.Up or Key.Down or Key.Home or Key.End or
                                Key.PageUp or Key.PageDown or Key.Tab;
-        // The arrow keys drag the ends of the bar, which is one step.
-        if(isMove && (e.Source as Visual)?.FindAncestorOfType<TrimBar>() is null) history.Break();
+        if(isMove) history.Break();
     }
 
 
@@ -874,7 +860,6 @@ public class MainWindow: Window {
         entryPanel.IsVisible = entry is not null;
         panelHint.IsVisible = entry is null;
         ShowCurrentVoice();
-        ShowSoundLength();
         IsGenerated = HasSpeech(current);
         MarkCurrent();
         MarkAllPlaying();
@@ -1294,6 +1279,19 @@ public class MainWindow: Window {
         if(choice is not null) history.Do(() => choice.ApplyTo(character));
     }
 
+    async void OnTrim(object sender, RoutedEventArgs e) {
+        StopPlaying();
+        PauseMix(goToEntry: false);
+        var sound = (SoundEntry)current;
+        var window = new TrimWindow(sound, Folder, player);
+        if(!await window.ShowDialog<bool>(this)) return;
+        history.Do(() => {
+            sound.TrimStart = window.TrimStart;
+            sound.TrimEnd = window.TrimEnd;
+            sound.Volume = window.Volume;
+        });
+    }
+
     // Plays what is in the panel, or pauses it, and then goes on with it.
     async void OnPlaySample(object sender, RoutedEventArgs e) {
         if(IsGenerating) return;
@@ -1324,7 +1322,7 @@ public class MainWindow: Window {
 
     // Plays "audio" as SamplePlayer.Play does, and shows that.
     void StartSample(byte[] audio, bool loop = false, double? seconds = null) {
-        player.IsLooping = IsSampleLooping; // the dialog for choosing a voice has its own
+        player.IsLooping = IsSampleLooping; // the dialogs have their own
         player.Play(audio, loop, seconds);
         status.Text = "";
         isSampleStarted = IsSamplePlaying = player.CanControl;
@@ -1356,34 +1354,6 @@ public class MainWindow: Window {
         }
     }
 
-    // Measures the file of the sound in the panel, if it isn't the one that was measured last.
-    async void ShowSoundLength() {
-        if(current is not SoundEntry sound) return;
-        (string Path, DateTime Changed) file = default;
-        try {
-            string soundPath = SoundSampler.FindFile(sound, Folder);
-            file = (soundPath, File.GetLastWriteTimeUtc(soundPath));
-        } catch(Exception ex) when(IsFileError(ex)) {
-            // There is no file to measure.
-        }
-        if(file == measured) return;
-        measured = file;
-        SoundLength = null;
-        if(file.Path is null) return;
-        double? length = await Task.Run(() => MeasureSound(file.Path));
-        if(file == measured) SoundLength = length;
-    }
-
-    // Returns how many seconds long the file at "soundPath" is, or null if it can't be used. This
-    // runs in the background, as LoadSound does. Play says what is wrong with a file.
-    static double? MeasureSound(string soundPath) {
-        try {
-            return SoundSampler.Measure(soundPath);
-        } catch(Exception ex) when(IsFileError(ex)) {
-            return null;
-        }
-    }
-
     // Plays the sound in the panel, or the one that the cue there plays, as the cue plays it.
     async Task PlaySoundAsync() {
         int number = playNumber;
@@ -1406,7 +1376,7 @@ public class MainWindow: Window {
     // PlaySoundAsync would catch it.
     static (byte[] Audio, string Problem) LoadSound(SoundSample sample) {
         try {
-            return (SoundSampler.Load(sample), null);
+            return (SoundSampler.LoadToPlay(sample), null);
         } catch(Exception ex) when(IsFileError(ex)) {
             return (null, ex.Message);
         }

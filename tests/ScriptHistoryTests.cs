@@ -259,21 +259,6 @@ public class ScriptHistoryTests {
         Assert.Single(history.Steps);
     }
 
-    [Fact]
-    public void DraggingATrimIsOneStep() {
-        foreach(string seconds in new[] { "0.5", "1.25", "0.75" }) {
-            Door.TrimEnd = seconds;
-            history.Record();
-            clock.Wait(5);
-        }
-        Assert.Equal("Set trim end to 0.75 seconds for sound “door”", Last);
-        Assert.Equal(1, history.Index);
-        history.Break();
-        Door.TrimEnd = "1";
-        history.Record();
-        Assert.Equal("Change trim end from 0.75 seconds to 1 second for sound “door”", Last);
-    }
-
     // The blank line is recorded before the entry is split, which then takes its place.
     [Fact]
     public void ANewLineAndTheEntryItMakesAreOneStep() {

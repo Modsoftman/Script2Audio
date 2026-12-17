@@ -4,7 +4,6 @@
 // can be typed.
 
 using System;
-using System.Globalization;
 using System.Linq;
 using Avalonia.Data.Converters;
 
@@ -26,11 +25,6 @@ public static class Choices {
     // Whether two moods are the same, so that the button of the current one can be shown pressed.
     public static readonly IMultiValueConverter AreSame = new FuncMultiValueConverter<string, bool>(
         values => values.Distinct(StringComparer.OrdinalIgnoreCase).Count() == 1);
-
-    // How long a sound is, as in "3.45s", or a question mark if it isn't known.
-    public static readonly IValueConverter Length = new FuncValueConverter<double?, string>(
-        seconds => seconds is null
-            ? "?" : string.Create(CultureInfo.InvariantCulture, $"{seconds:0.00}s"));
 
     // The name of a cue's sound if it isn't in the list yet, or what to do if it has none.
     public static readonly IValueConverter NameOrHint = new FuncValueConverter<string, string>(

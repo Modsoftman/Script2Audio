@@ -49,10 +49,6 @@ public class ScriptChange {
     // Whether a letter was typed, or could have been, so that the next can be added to it.
     public bool IsTyping { get; }
 
-    // The name of the trim that changed, if nothing else did, or null. Dragging changes one many
-    // times.
-    string Trim => settings is [(_, { Name: TrimStart or TrimEnd } trim)] ? trim.Name : null;
-
 
     // CONSTRUCTOR
     // Compares "before" with "after", which must be of the same document. "moved" is the entry that
@@ -82,7 +78,7 @@ public class ScriptChange {
             subject = changed[0].After.Entry;
             settings = CompareSettings(changed[0].Before, changed[0].After);
         }
-        IsTyping = Trim is not null || isSingle && ListTexts().Any(texts => {
+        IsTyping = isSingle && ListTexts().Any(texts => {
             (_, _, string come) = Compare(texts.Before, texts.After);
             return come.Length <= 1 && come != "\n";
         });
@@ -93,12 +89,11 @@ public class ScriptChange {
     // CONTINUES
     // Returns whether this is more of the same as "last", the change before it, so that they are
     // one step for the user: the next letter in the same place, if it came soon enough after it,
-    // which "isSoon" says, or more dragging of the same trim.
+    // which "isSoon" says.
     //
     public bool Continues(ScriptChange last, bool isSoon) {
-        if(!isSingle || !last.isSingle || subject != last.subject) return false;
-        if(Trim is not null && Trim == last.Trim) return true;
-        return isSoon && ListTexts().Any(texts => {
+        if(!isSoon || !isSingle || !last.isSingle || subject != last.subject) return false;
+        return ListTexts().Any(texts => {
             (_, string gone, string come) = Compare(texts.Before, texts.After);
             return gone.Length + come.Length == 1 && come != "\n";
         });

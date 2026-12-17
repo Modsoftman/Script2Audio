@@ -85,6 +85,9 @@ public sealed class Screenshots: IDisposable {
     sealed class SilentPlayer: SamplePlayer {
         public override bool CanControl => true;
 
+        // This is the middle of a knock.
+        public override double? Position => 0.9;
+
         public override void Play(byte[] audio, bool loop = false, double? seconds = null) { }
 
         public override void Pause() { }
@@ -120,6 +123,7 @@ public sealed class Screenshots: IDisposable {
             MainWindow window = await OpenAsync();
             TakeMainWindow(window);
             TakePanels(window);
+            await TakeTrimAsync(window);
             TakeVoices(window);
             TakeBars(window);
             TakeHistory(window);
@@ -133,7 +137,10 @@ public sealed class Screenshots: IDisposable {
     async Task<MainWindow> OpenAsync() {
         Directory.CreateDirectory(Path.Combine(folder, "sounds"));
         File.WriteAllBytes(Path.Combine(folder, "sounds/storm.wav"), Tones.Wav(200, 6));
-        File.WriteAllBytes(Path.Combine(folder, "sounds/knock.wav"), Tones.Wav(400, 3.2));
+        // The waveform of a steady tone would be a solid block, so this has three knocks.
+        File.WriteAllBytes(Path.Combine(folder, "sounds/knock.wav"), Tones.Wav(
+            400, 3.2, time => time is < 0.6 or > 2.4
+                ? 0.002 : 0.8 * Math.Exp(-9 * ((time - 0.6) % 0.6))));
         string path = Path.Combine(folder, "visitor.s2a");
         File.WriteAllText(path, Script.ReplaceLineEndings("\n"));
 
@@ -212,8 +219,8 @@ public sealed class Screenshots: IDisposable {
                   Field("Speed"), Field("Volume %"), Field("Language"), Field("Sample dialog"),
                   Labeled("✕ Delete"));
         Enter(window, window.Document.Sounds[1]);
-        TakePanel(window, "sound", Field("Name"), Field("File"), Field("Volume %"), Field("Trim"),
-                  LoopButton);
+        TakePanel(window, "sound", Field("Name"), Field("File"),
+                  Labeled("Trim & Level"), Field("Volume %"), LoopButton);
         Enter(window, window.Document.Entries[4]);
         TakePanel(window, "dialog", Field("Character"), Field("Mood"), Field("Speed"),
                   Field("Volume %"), Field("Delay before, in seconds"),
@@ -225,6 +232,34 @@ public sealed class Screenshots: IDisposable {
                   Labeled("Wait for it to end, instead of playing it"),
                   Labeled("Play it under the script"), Labeled("Loop"),
                   Field("Loop for, in seconds"), Field("Volume %"));
+    }
+
+    async Task TakeTrimAsync(MainWindow window) {
+        Enter(window, window.Document.Sounds[1]);
+        Click(Named(window, "TrimButton"));
+        TrimWindow dialog = window.OwnedWindows.OfType<TrimWindow>().Single();
+        var bar = (TrimBar)Named(dialog, "TrimBar");
+        for(int i = 0; i < 1000 && bar.Waveform is null; i++) {
+            await Task.Delay(10);
+            Settle();
+        }
+        // This is loud enough for the limiter.
+        ((ComboBox)Named(dialog, "VolumeBox")).Text = "175";
+        Click(Find<Button>(dialog, button => button.Name == "PlayButton").Single());
+        for(int i = 0; i < 1000 && bar.PlayPosition is null; i++) {
+            await Task.Delay(10);
+            Settle();
+        }
+        Control handle = Find<Avalonia.Controls.Shapes.Path>(bar).First();
+        Take(dialog, "trim", Place(dialog, handle, Side.Right),
+             Place(dialog, Named(dialog, "KeptText"), Side.Right),
+             Place(dialog, Named(dialog, "VolumeBox"), Side.Above),
+             Place(dialog, Named(dialog, "LimitText"), Side.Right),
+             Place(dialog, Named(dialog, "ResetButton"), Side.Above),
+             Place(dialog, Named(dialog, "ZoomInButton"), Side.Right),
+             Place(dialog, dialog, LoopButton),
+             Place(dialog, Named(dialog, "OkButton"), Side.Above));
+        dialog.Close();
     }
 
     void TakeVoices(MainWindow window) {

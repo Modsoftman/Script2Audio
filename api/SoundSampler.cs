@@ -65,16 +65,39 @@ public static class SoundSampler {
 
 
     // LOAD
-    // Returns the audio of "sample", trimmed and at its volume, as a WAV with 16-bit samples, for a
-    // SoundQueue to play once or repeat. If it repeats, its end leads into its start. "rate" is how
-    // many samples a second to have, or null for as many as the file has. Throws if its file can't
-    // be read, or isn't an MP3 or WAV that can be used, or if the trims leave nothing of it.
+    // Returns the audio of "sample", trimmed but as loud as it is in its file, as a WAV with 16-bit
+    // samples, for a SoundQueue to play once or repeat. If it repeats, its end leads into its
+    // start. "rate" is how many samples a second to have, or null for as many as the file has.
+    // Throws if its file can't be read, or isn't an MP3 or WAV that can be used, or if the trims
+    // leave nothing of it.
     //
     public static byte[] Load(SoundSample sample, int? rate = null) {
         byte[] file = ReadFile(sample.Path);
         if(!IsWav(file)) return LoadMp3(file, sample, rate);
         return UseWav(file, wav => WriteWav(wav.ToSampleProvider(), wav.TotalTime.TotalSeconds,
-                                            sample, sample.Volume, rate));
+                                            sample, rate));
+    }
+
+
+    // LOAD TO PLAY
+    // Returns the same at the volume of "sample", to play by itself. Like Mixer, it turns down what
+    // would be too loud. Throws as Load does.
+    //
+    public static byte[] LoadToPlay(SoundSample sample) {
+        using var reader = new WaveFileReader(new MemoryStream(Load(sample)));
+        var bytes = new byte[reader.Length];
+        reader.ReadExactly(bytes);
+        Span<short> samples = MemoryMarshal.Cast<byte, short>(bytes.AsSpan());
+        var louder = new float[samples.Length];
+        float gain = (float)(sample.Volume / 100 / short.MaxValue);
+        for(int i = 0; i < louder.Length; i++) louder[i] = samples[i] * gain;
+        Limiter.LimitAll(louder, reader.WaveFormat.Channels, reader.WaveFormat.SampleRate);
+        for(int i = 0; i < louder.Length; i++) {
+            samples[i] = (short)Math.Round(louder[i] * short.MaxValue);
+        }
+        using var output = new MemoryStream();
+        using(var writer = new WaveFileWriter(output, reader.WaveFormat)) writer.Write(bytes);
+        return output.ToArray();
     }
 
 
@@ -84,7 +107,7 @@ public static class SoundSampler {
     //
     public static byte[] LoadMp3(byte[] file, SoundSample sample, int? rate = null) {
         var audio = new Mp3Joiner();
-        audio.Add(file, sample.Volume);
+        audio.Add(file);
         sample = sample with {
             TrimStart = Math.Max(sample.TrimStart, audio.Padding.Start),
             TrimEnd   = Math.Max(sample.TrimEnd, audio.Padding.End),
@@ -93,7 +116,7 @@ public static class SoundSampler {
         // An MP3 can only be cut between frames, which are about 25 ms long, and a frame can need
         // data from the ones before it. It can't be faded either. So it is decoded.
         using var mp3 = new MpegFile(new MemoryStream(audio.ToArray()));
-        return WriteWav(new Mp3Samples(mp3), audio.Seconds, sample, volume: 100, rate);
+        return WriteWav(new Mp3Samples(mp3), audio.Seconds, sample, rate);
     }
 
 
@@ -107,6 +130,24 @@ public static class SoundSampler {
         var audio = new Mp3Joiner();
         audio.Add(file);
         return audio.Seconds;
+    }
+
+
+    // READ WAVEFORM
+    // Returns the shape of the MP3 or WAV file at "path", before any trimming, with its times the
+    // same as those that the trims count. Throws if it can't be read, or isn't one that can be
+    // used.
+    //
+    public static Waveform ReadWaveform(string path) {
+        byte[] file = ReadFile(path);
+        if(IsWav(file)) {
+            return UseWav(file, wav => new Waveform(wav.ToSampleProvider(),
+                                                    wav.TotalTime.TotalSeconds));
+        }
+        var audio = new Mp3Joiner();
+        audio.Add(file);
+        using var mp3 = new MpegFile(new MemoryStream(audio.ToArray()));
+        return new Waveform(new Mp3Samples(mp3), audio.Seconds, audio.Padding.Start);
     }
 
 
@@ -145,12 +186,11 @@ public static class SoundSampler {
 
     // WRITE WAV
     // Returns "audio", which is "length" seconds long, as a WAV with 16-bit samples. It is trimmed
-    // as "sample" says, and is at "volume", a percentage of how loud it is now. Anything too loud
-    // for a WAV is clipped. "rate" is as for Load. If "sample" loops, its ends are joined. Throws
-    // if the trims leave nothing.
+    // as "sample" says. "rate" is as for Load. If "sample" loops, its ends are joined. Throws if
+    // the trims leave nothing.
     //
     static byte[] WriteWav(ISampleProvider audio, double length, SoundSample sample,
-                           double volume, int? rate) {
+                           int? rate) {
         if(sample.TrimStart > 0 || sample.TrimEnd > 0) {
             // Anything shorter than a sample would count as none, which means no limit below.
             double left = length - sample.TrimStart - sample.TrimEnd;
@@ -165,9 +205,8 @@ public static class SoundSampler {
         if(rate is int wanted && wanted != audio.WaveFormat.SampleRate) {
             audio = new WdlResamplingSampleProvider(audio, wanted);
         }
-        var louder = new VolumeSampleProvider(audio) { Volume = (float)(volume / 100) };
         using var output = new MemoryStream();
-        WaveFileWriter.WriteWavFileToStream(output, new SampleToWaveProvider16(louder));
+        WaveFileWriter.WriteWavFileToStream(output, new SampleToWaveProvider16(audio));
         return sample.Loop ? JoinEnds(output.ToArray()) : output.ToArray();
     }
 

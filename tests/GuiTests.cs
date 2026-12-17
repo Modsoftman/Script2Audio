@@ -59,6 +59,11 @@ public sealed class GuiTests: IDisposable {
 
         public override bool CanControl => true;
 
+        public override double? Position => Played;
+
+        // What Position says, as nothing is really played.
+        public double? Played { get; set; }
+
         public override void Play(byte[] audio, bool loop = false, double? seconds = null) {
             (Playing, IsPaused, Loops, Seconds) = (audio, false, loop, seconds);
             Rewinds = 0;
@@ -163,7 +168,7 @@ public sealed class GuiTests: IDisposable {
         return box;
     }
 
-    static void Press(MainWindow window, PhysicalKey key) {
+    static void Press(Window window, PhysicalKey key) {
         window.KeyPressQwerty(key, RawInputModifiers.None);
         window.KeyReleaseQwerty(key, RawInputModifiers.None);
         Dispatcher.UIThread.RunJobs();
@@ -1308,61 +1313,297 @@ public sealed class GuiTests: IDisposable {
         return Task.CompletedTask;
     });
 
+    // Opens the dialog that trims the sound in the panel.
+    static TrimWindow OpenTrim(MainWindow window) {
+        Click(InPanel<Button>(window, b => b.Name == "TrimButton")[0]);
+        return window.OwnedWindows.OfType<TrimWindow>().Single();
+    }
+
     [Fact]
-    public Task DraggingTheBarTrimsASound() => Run(window => {
+    public Task DraggingTheHandlesTrimsASound() => Run(window => {
         // 125 frames of 24 ms are 3 seconds.
         File.WriteAllBytes(Path.Combine(folder, "door.mp3"), FakeMp3.Clip(125));
         TextBox door = Enter(LineBoxes<SoundEntry>(window)[0]);
-        WaitFor(() => window.SoundLength is not null);
-        Assert.Equal("3.00s", InPanel<TextBlock>(window, t => t.Name == "SoundLengthText")[0].Text);
-        TrimBar bar = InPanel<TrimBar>(window)[0];
+        TrimWindow dialog = OpenTrim(window);
+        TrimBar bar = dialog.FindControl<TrimBar>("TrimBar");
+        Assert.False(bar.IsEnabled);
+        WaitFor(() => bar.IsEnabled);
         Border[] grips = Find<Border>(bar, part => part.Classes.Contains("grip"));
-        TextBox startBox = InPanel<TextBox>(window, b => b.Name == "TrimStartBox")[0];
-        TextBox endBox = InPanel<TextBox>(window, b => b.Name == "TrimEndBox")[0];
+        TextBlock kept = dialog.FindControl<TextBlock>("KeptText");
+        Assert.Equal("3.00s of 3.00s is kept", kept.Text);
 
-        // Moves the pointer from the middle of "grip" by this part of the bar's whole length.
+        // Moves the pointer from the middle of "grip" by this part of the waveform's whole length.
         void Drag(Border grip, double part) {
             Dispatcher.UIThread.RunJobs();
-            double track = bar.Bounds.Width - 2 * grip.Bounds.Width;
-            Point from = grip.TranslatePoint(grip.Bounds.WithX(0).Center, window).Value;
-            window.MouseDown(from, MouseButton.Left);
-            window.MouseMove(from + new Point(part * track / 2, 0));
-            window.MouseMove(from + new Point(part * track, 0));
-            window.MouseUp(from + new Point(part * track, 0), MouseButton.Left);
+            double track = bar.Bounds.Width - grip.Bounds.Width;
+            Point from = grip.TranslatePoint(grip.Bounds.WithX(0).Center, dialog).Value;
+            dialog.MouseDown(from, MouseButton.Left);
+            dialog.MouseMove(from + new Point(part * track / 2, 0));
+            dialog.MouseMove(from + new Point(part * track, 0));
+            dialog.MouseUp(from + new Point(part * track, 0), MouseButton.Left);
             Dispatcher.UIThread.RunJobs();
         }
         Drag(grips[0], 0.25);
-        Assert.Equal("door: door.mp3; trim-start=0.75", door.Text);
-        Assert.Equal("0.75", startBox.Text);
         Drag(grips[1], -0.5);
-        Assert.Equal("door: door.mp3; trim-start=0.75; trim-end=1.5", door.Text);
-        Assert.Equal("1.5", endBox.Text);
+        Assert.Equal(("0.75", "1.5"), (dialog.TrimStart, dialog.TrimEnd));
+        Assert.Equal("0.75s of 3.00s is kept", kept.Text);
 
-        // Neither end can pass the other, or the end of the bar.
+        // Neither end can pass the other, or the end of the waveform.
         Drag(grips[1], -0.9);
-        Assert.Equal("2.24", endBox.Text);
+        Assert.Equal("2.24", dialog.TrimEnd);
         Drag(grips[1], 2);
-        Assert.Equal("door: door.mp3; trim-start=0.75", door.Text);
+        Assert.Equal(("0.75", ""), (dialog.TrimStart, dialog.TrimEnd));
 
         grips[0].Focus();
-        Press(window, PhysicalKey.ArrowRight);
-        Assert.Equal("0.76", startBox.Text);
-        Press(window, PhysicalKey.ArrowLeft);
-        Press(window, PhysicalKey.ArrowLeft);
-        Assert.Equal("0.74", startBox.Text);
+        Press(dialog, PhysicalKey.ArrowRight);
+        Assert.Equal("0.76", dialog.TrimStart);
+        Press(dialog, PhysicalKey.ArrowLeft);
+        Press(dialog, PhysicalKey.ArrowLeft);
+        Assert.Equal("0.74", dialog.TrimStart);
+        Drag(grips[1], -0.5);
 
-        // Typing moves the grip, and a new trim stops the sound.
-        PlaySound(window);
-        Assert.True(SoundSampler.IsWav(player.Playing));
-        startBox.Text = "1.5";
+        // Nothing changes until it is accepted, and then both trims are one step.
+        Assert.Equal("door: door.mp3", door.Text);
+        Click(dialog.FindControl<Button>("OkButton"));
+        Assert.Equal("door: door.mp3; trim-start=0.74; trim-end=1.5", door.Text);
+        window.FindControl<MenuItem>("UndoItem").RaiseEvent(
+            new RoutedEventArgs(MenuItem.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("door: door.mp3", door.Text);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task TheTrimDialogResetsAndCancels() => Run(window => {
+        File.WriteAllBytes(Path.Combine(folder, "door.mp3"), FakeMp3.Clip(125));
+        TextBox door = Enter(LineBoxes<SoundEntry>(window)[0]);
+        string text = "door: door.mp3; volume=80; trim-start=0.5; trim-end=1.5";
+        door.Text = text;
+        TrimWindow dialog = OpenTrim(window);
+        TrimBar bar = dialog.FindControl<TrimBar>("TrimBar");
+        WaitFor(() => bar.IsEnabled);
+        Border[] grips = Find<Border>(bar, part => part.Classes.Contains("grip"));
+        double track = bar.Bounds.Width - grips[0].Bounds.Width;
+        Assert.Equal(track / 6, grips[0].Bounds.X, 1.0);
+        Assert.Equal(track / 2, grips[1].Bounds.X, 1.0);
+
+        // Reset goes back to what the sound has, and not to nothing.
+        ComboBox volume = dialog.FindControl<ComboBox>("VolumeBox");
+        Assert.Equal(("80", 0.8), (volume.Text, bar.Level));
+        (bar.TrimStart, bar.TrimEnd, volume.Text) = ("1", "", "150");
+        Assert.Equal(1.5, bar.Level);
+        Click(dialog.FindControl<Button>("ResetButton"));
+        Assert.Equal(("0.5", "1.5", "80"), (dialog.TrimStart, dialog.TrimEnd, dialog.Volume));
+        Assert.Equal(0.8, bar.Level);
+
+        (bar.TrimStart, volume.Text) = ("1", "150");
+        dialog.Close();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(text, door.Text);
+
+        // Accepting it changes everything in one step, and the panel shows the same.
+        dialog = OpenTrim(window);
+        dialog.FindControl<TrimBar>("TrimBar").TrimStart = "1";
+        dialog.FindControl<ComboBox>("VolumeBox").Text = "150";
+        Click(dialog.FindControl<Button>("OkButton"));
+        Assert.Equal("door: door.mp3; volume=150; trim-start=1; trim-end=1.5", door.Text);
+        Assert.Equal("150", InPanel<ComboBox>(window, _ => true).Single().Text);
+        window.FindControl<MenuItem>("UndoItem").RaiseEvent(
+            new RoutedEventArgs(MenuItem.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(text, door.Text);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task TheTrimDialogZooms() => Run(window => {
+        File.WriteAllBytes(Path.Combine(folder, "door.mp3"), FakeMp3.Clip(125));
+        Enter(LineBoxes<SoundEntry>(window)[0]);
+        TrimWindow dialog = OpenTrim(window);
+        TrimBar bar = dialog.FindControl<TrimBar>("TrimBar");
+        WaitFor(() => bar.IsEnabled);
+        var scroller = dialog.FindControl<ScrollViewer>("Scroller");
+        Button zoomOut = dialog.FindControl<Button>("ZoomOutButton");
+        double room = scroller.Bounds.Width;
+        Assert.Equal(room, bar.Bounds.Width, 0.01);
+        Assert.False(zoomOut.IsEnabled);
+
+        // What is under the pointer stays there.
+        var pointer = new Point(room / 4, 50);
+        dialog.MouseWheel(scroller.TranslatePoint(pointer, dialog).Value, new Vector(0, 1));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(room * 1.5, bar.Bounds.Width, 0.01);
+        Assert.Equal(0.25, (scroller.Offset.X + pointer.X) / bar.Bounds.Width, 0.01);
+
+        // Pressing somewhere brings the nearer handle there, without scrolling.
+        double offset = scroller.Offset.X;
+        Point press = scroller.TranslatePoint(pointer, dialog).Value;
+        dialog.MouseDown(press, MouseButton.Left);
+        dialog.MouseUp(press, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(offset, scroller.Offset.X);
+        Assert.Equal(0.75, bar.StartSeconds, 0.02);
+
+        Click(zoomOut);
+        Assert.Equal(room, bar.Bounds.Width, 0.01);
+        Assert.False(zoomOut.IsEnabled);
+        dialog.Close();
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task TheTrimDialogPlaysWhatIsKept() => Run(window => {
+        File.WriteAllBytes(Path.Combine(folder, "door.mp3"), FakeMp3.Clip(125));
+        TextBox door = Enter(LineBoxes<SoundEntry>(window)[0]);
+        TrimWindow dialog = OpenTrim(window);
+        TrimBar bar = dialog.FindControl<TrimBar>("TrimBar");
+        PlayButtons buttons = dialog.FindControl<PlayButtons>("PlayButtons");
+        Assert.False(buttons.IsEnabled);
+        WaitFor(() => buttons.IsEnabled);
+        Button play = Find<Button>(buttons, b => b.Name == "PlayButton")[0];
+        Button rewind = Find<Button>(buttons, b => b.Name == "RewindSampleButton")[0];
+        void Play() {
+            Click(play);
+            WaitFor(() => player.Playing is not null);
+        }
+
+        // It is the trims in the dialog that count, which the script doesn't have yet.
+        bar.TrimStart = "0.5";
+        bar.TrimEnd = "1.5";
+        Play();
+        using(var wav = new NAudio.Wave.WaveFileReader(new MemoryStream(player.Playing))) {
+            Assert.Equal(1, wav.TotalTime.TotalSeconds, 0.001);
+        }
+        Assert.Equal("door: door.mp3", door.Text);
+        Assert.Equal("❚❚ Pause", Shown(play));
+        Click(play);
+        Assert.True(player.IsPaused);
+        Assert.Equal("▶ Play", Shown(play));
+        Click(play);
+        Assert.False(player.IsPaused);
+        Click(rewind);
+        Assert.Equal(1, player.Rewinds);
+
+        // With Loop down it starts again at its end, and otherwise it stops.
+        buttons.IsLooping = true;
+        player.Finish();
+        Assert.Equal(2, player.Rewinds);
+        Assert.Equal("❚❚ Pause", Shown(play));
+        buttons.IsLooping = false;
+        player.Finish();
+        Assert.Null(player.Playing);
+        Assert.Equal("▶ Play", Shown(play));
+
+        // Moving a handle stops it, and so does closing the dialog.
+        Play();
+        bar.TrimEnd = "1";
+        Assert.Null(player.Playing);
+        Assert.Equal("▶ Play", Shown(play));
+
+        // So does a new volume, which the next Play uses.
+        Play();
+        dialog.FindControl<ComboBox>("VolumeBox").Text = "50";
+        Assert.Null(player.Playing);
+        Assert.Equal("door: door.mp3", door.Text);
+
+        TextBlock status = dialog.FindControl<TextBlock>("Status");
+        bar.TrimStart = "5";
+        Click(play);
+        WaitFor(() => status.Text.StartsWith("Couldn't play the sound."));
+        bar.TrimStart = "";
+        Assert.Equal("", status.Text);
+
+        Play();
+        dialog.Close();
         Dispatcher.UIThread.RunJobs();
         Assert.Null(player.Playing);
-        Assert.Equal((bar.Bounds.Width - 2 * grips[0].Bounds.Width) / 2, grips[0].Bounds.X, 1.0);
+        return Task.CompletedTask;
+    });
 
-        // This one's file doesn't exist, so its length isn't known.
+    [Fact]
+    public Task TheTrimDialogShowsWhereTheSoundIs() => Run(async window => {
+        File.WriteAllBytes(Path.Combine(folder, "door.mp3"), FakeMp3.Clip(125));
+        TextBox door = Enter(LineBoxes<SoundEntry>(window)[0]);
+        door.Text = "door: door.mp3; trim-start=0.5; trim-end=0.5";
+        TrimWindow dialog = OpenTrim(window);
+        TrimBar bar = dialog.FindControl<TrimBar>("TrimBar");
+        WaitFor(() => bar.IsEnabled);
+        Border line = bar.GetVisualDescendants().OfType<Border>()
+                         .Single(part => part.Classes.Contains("now"));
+        Assert.False(line.IsVisible);
+        Button play = Find<Button>(dialog, b => b.Name == "PlayButton")[0];
+
+        async Task WaitForPosition(double seconds) {
+            await WaitForTimer(() => Math.Abs(bar.PlayPosition.Value - seconds) < 1e-6);
+            Assert.Equal(seconds, bar.PlayPosition.Value, 1e-6);
+        }
+        player.Played = 0;
+        Click(play);
+        WaitFor(() => line.IsVisible);
+        Assert.Equal(0.5, bar.PlayPosition);
+        player.Played = 1;
+        await WaitForPosition(1.5);
+        dialog.UpdateLayout();
+        Assert.Equal(bar.Bounds.Width / 2, line.Bounds.Center.X, 1.0);
+
+        // It stays at the end through the silence that follows.
+        player.Played = 2.1;
+        await WaitForPosition(2.5);
+
+        // When it is zoomed in, this follows the line, unless the user scrolls away from it.
+        player.Played = 0;
+        await WaitForPosition(0.5);
+        Button zoomIn = dialog.FindControl<Button>("ZoomInButton");
+        while(zoomIn.IsEnabled && bar.Bounds.Width < 2000) Click(zoomIn);
+        var scroller = dialog.FindControl<ScrollViewer>("Scroller");
+        double X() => bar.FindX(bar.PlayPosition.Value) - scroller.Offset.X;
+        scroller.Offset = default;
+        Dispatcher.UIThread.RunJobs();
+        player.Played = 1.5;
+        await WaitForPosition(2);
+        Assert.InRange(X(), 0, scroller.Bounds.Width);
+        Assert.NotEqual(0, scroller.Offset.X);
+        scroller.Offset = default;
+        player.Played = 1.6;
+        await WaitForPosition(2.1);
+        Assert.Equal(0, scroller.Offset.X);
+
+        player.Finish();
+        Assert.Null(bar.PlayPosition);
+        Assert.False(line.IsVisible);
+        dialog.Close();
+    });
+
+    [Fact]
+    public Task TheTrimDialogSaysWhatVolumeIsTooLoud() => Run(window => {
+        File.WriteAllBytes(Path.Combine(folder, "door.mp3"), Tones.Wav(400, 1, level: 0.8));
+        Enter(LineBoxes<SoundEntry>(window)[0]);
+        TrimWindow dialog = OpenTrim(window);
+        WaitFor(() => dialog.FindControl<TrimBar>("TrimBar").IsEnabled);
+        ComboBox volume = dialog.FindControl<ComboBox>("VolumeBox");
+        TextBlock limit = dialog.FindControl<TextBlock>("LimitText");
+        Assert.Equal("", limit.Text);
+
+        // At 118.75% it would be exactly as loud as the limiter allows.
+        volume.Text = "200";
+        Assert.EndsWith("use a volume of 118% or less.", limit.Text);
+        volume.Text = "119";
+        Assert.EndsWith("use a volume of 118% or less.", limit.Text);
+        volume.Text = "118";
+        Assert.Equal("", limit.Text);
+        dialog.Close();
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task TheTrimDialogSaysWhatIsWrongWithAFile() => Run(window => {
         Enter(LineBoxes<SoundEntry>(window)[1]);
-        Assert.Equal("?", InPanel<TextBlock>(window, t => t.Name == "SoundLengthText")[0].Text);
-        Assert.False(InPanel<TrimBar>(window)[0].IsEnabled);
+        TrimWindow dialog = OpenTrim(window);
+        TextBlock status = dialog.FindControl<TextBlock>("Status");
+        WaitFor(() => status.Text.StartsWith("Couldn't read the sound."));
+        Assert.Contains("bell.mp3", status.Text);
+        Assert.False(dialog.FindControl<TrimBar>("TrimBar").IsEnabled);
+        dialog.Close();
         return Task.CompletedTask;
     });
 

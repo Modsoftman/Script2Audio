@@ -20,7 +20,7 @@ static class Tones {
         using var output = new MemoryStream();
         var format = WaveFormat.CreateIeeeFloatWaveFormat(Rate, 1);
         using(var writer = new LameMP3FileWriter(output, format, Config)) {
-            float[] samples = Samples(format, pitch, seconds, silence, level);
+            float[] samples = Samples(format, pitch, seconds, silence, _ => level);
             writer.Write(MemoryMarshal.AsBytes(samples.AsSpan()).ToArray(), 0, samples.Length * 4);
         }
         return output.ToArray();
@@ -29,10 +29,16 @@ static class Tones {
     // Returns the same as a WAV, with "rate" samples a second and "channels" channels.
     public static byte[] Wav(int pitch, double seconds, double level = 0.25, int rate = 44100,
                              int channels = 1) {
+        return Wav(pitch, seconds, _ => level, rate, channels);
+    }
+
+    // Returns the same, with "levelAt" giving how loud it is at each time.
+    public static byte[] Wav(int pitch, double seconds, Func<double, double> levelAt,
+                             int rate = 44100, int channels = 1) {
         using var output = new MemoryStream();
         var format = new WaveFormat(rate, 16, channels);
         using(var writer = new WaveFileWriter(output, format)) {
-            foreach(float sample in Samples(format, pitch, seconds, 0, level)) {
+            foreach(float sample in Samples(format, pitch, seconds, 0, levelAt)) {
                 writer.WriteSample(sample);
             }
         }
@@ -40,13 +46,13 @@ static class Tones {
     }
 
     static float[] Samples(WaveFormat format, int pitch, double seconds, double silence,
-                           double level) {
+                           Func<double, double> levelAt) {
         int loud = (int)Math.Round(seconds * format.SampleRate) * format.Channels;
         int quiet = (int)Math.Round(silence * format.SampleRate) * format.Channels;
         var samples = new float[loud + quiet];
         for(int i = 0; i < loud; i++) {
             double time = (double)(i / format.Channels) / format.SampleRate;
-            samples[i] = (float)(level * Math.Sin(2 * Math.PI * pitch * time));
+            samples[i] = (float)(levelAt(time) * Math.Sin(2 * Math.PI * pitch * time));
         }
         return samples;
     }

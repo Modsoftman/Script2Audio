@@ -12,10 +12,13 @@ using System.Runtime.InteropServices;
 sealed class QueuePlayer: IDisposable {
     const int DefaultDevice = -1;
     const int Done = 1, BeginLoop = 4, EndLoop = 8;
+    const int Milliseconds = 1, SampleCount = 2, ByteCount = 4;
 
     static readonly Guid PlainSamples = new("00000001-0000-0010-8000-00aa00389b71");
 
     static readonly int HeaderSize = Marshal.SizeOf<Header>();
+
+    readonly int sampleRate, bytesPerSecond;
 
     nint device;
 
@@ -25,6 +28,8 @@ sealed class QueuePlayer: IDisposable {
 
     // Starts playing "queue". Throws an IOException if it can't be played.
     public QueuePlayer(SoundQueue queue) {
+        sampleRate = queue.Format.SampleRate;
+        bytesPerSecond = queue.Format.AverageBytesPerSecond;
         // Windows only takes more than two channels in the longer kind of format.
         var format = new Format {
             Tag            = unchecked((short)0xFFFE),
@@ -52,6 +57,21 @@ sealed class QueuePlayer: IDisposable {
     // Whether everything has been played. A sound that repeats until it is stopped never has.
     public bool HasEnded => blocks.TrueForAll(
         block => (Marshal.PtrToStructure<Header>(block.Header).Flags & Done) != 0);
+
+    // How many seconds have been played, with every repeat, or null if Windows doesn't say. It can
+    // answer in other units than it was asked for.
+    public double? Position {
+        get {
+            var time = new Time { Kind = SampleCount };
+            if(waveOutGetPosition(device, ref time, Marshal.SizeOf<Time>()) != 0) return null;
+            return time.Kind switch {
+                SampleCount  => (double)time.Value / sampleRate,
+                ByteCount    => (double)time.Value / bytesPerSecond,
+                Milliseconds => time.Value / 1000.0,
+                _            => null,
+            };
+        }
+    }
 
     void Add(SoundPiece piece) {
         int length = piece.Samples.Length;
@@ -108,6 +128,16 @@ sealed class QueuePlayer: IDisposable {
         public int Flags, Loops;
         public nint Next, Reserved;
     }
+
+    // Windows calls this MMTIME. Some kinds of time use the last part too.
+    [StructLayout(LayoutKind.Sequential)]
+    struct Time {
+        public int Kind;
+        public uint Value, Rest;
+    }
+
+    [DllImport("winmm.dll")]
+    static extern int waveOutGetPosition(nint device, ref Time time, int size);
 
     [DllImport("winmm.dll")]
     static extern int waveOutOpen(out nint device, int id, ref Format format, nint callback,

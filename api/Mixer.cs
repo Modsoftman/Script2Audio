@@ -40,19 +40,12 @@ public class Mixer {
     // LAME makes everything this much quieter unless it is told to make it louder by as much.
     const float EncoderVolume = 0.95f;
 
-    // The loudest that the mix can be. This leaves a little room, as an MP3 isn't an exact copy.
-    const float Ceiling = 0.95f;
-
-    // The mix is made in steps of this length, a hundredth of a second, which is also how long a
-    // sound that is stopped takes to fade out.
-    const int Step = Rate / 100;
+    // The mix is made in the steps of the limiter, a hundredth of a second, which is also how long
+    // a sound that is stopped takes to fade out.
+    const int Step = Rate / Limiter.StepsPerSecond;
 
     // Anything below -50 decibels is the silence that TaskAGI ends its speech with.
     const double Quiet = 0.00316 * short.MaxValue;
-
-    // After something too loud, this is how much of the volume comes back in each step. All of it
-    // takes half a second, because a faster change can be heard.
-    const float Recovery = 0.02f;
 
     // Decoding the clips takes about this much of the time, going by a script of ten minutes, and
     // encoding the mix the rest.
@@ -297,9 +290,9 @@ public class Mixer {
             var current = new List<Clip>();
             int next = 0;
 
-            // Each step waits for the one after it, which can be what it has to get quieter for.
+            // Each step waits for the one after it, which the limiter has to know.
             float[] step = new float[Step * channels], following = new float[step.Length];
-            float gain = 1, limit = 1;
+            var limiter = new Limiter();
             for(long position = 0; position < length + Step; position += Step) {
                 cancellation.ThrowIfCancellationRequested();
                 onProgress(Math.Min(1, (double)position / length));
@@ -311,41 +304,15 @@ public class Mixer {
                 current.RemoveAll(clip => clip.End <= position);
                 foreach(Clip clip in current) clip.AddTo(following, channels, position);
 
-                float followingLimit = FindLimit(following);
-                float nextGain = Math.Min(Math.Min(limit, followingLimit), gain + Recovery);
+                limiter.Limit(step, following, channels);
                 if(position > 0) {
-                    ChangeVolume(step, channels, gain, nextGain);
                     encoder.Write(MemoryMarshal.AsBytes(step.AsSpan()).ToArray(), 0,
                                   step.Length * sizeof(float));
                 }
-                (gain, limit) = (nextGain, followingLimit);
                 (step, following) = (following, step);
             }
         }
         return output.ToArray();
-    }
-
-
-    // FIND LIMIT
-    // Returns what "samples" have to be multiplied by for none to be louder than the ceiling, which
-    // is 1 if none are.
-    //
-    static float FindLimit(ReadOnlySpan<float> samples) {
-        float loudest = Ceiling;
-        foreach(float sample in samples) loudest = Math.Max(loudest, Math.Abs(sample));
-        return Ceiling / loudest;
-    }
-
-
-    // CHANGE VOLUME
-    // Multiplies "samples", which have "channels" channels, by "from" at their start, changing
-    // steadily to "to" at their end.
-    //
-    static void ChangeVolume(Span<float> samples, int channels, float from, float to) {
-        if(from == 1 && to == 1) return;
-        for(int i = 0; i < samples.Length; i++) {
-            samples[i] *= from + (to - from) * (i / channels) / (samples.Length / channels);
-        }
     }
 
 

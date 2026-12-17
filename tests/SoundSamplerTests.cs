@@ -77,7 +77,7 @@ public sealed class SoundSamplerTests: IDisposable {
     byte[] Load(byte[] file, double volume, double trimStart = 0, double trimEnd = 0) {
         string path = Path.Combine(folder, "a");
         File.WriteAllBytes(path, file);
-        return SoundSampler.Load(new SoundSample(path, volume, false, null) {
+        return SoundSampler.LoadToPlay(new SoundSample(path, volume, false, null) {
             TrimStart = trimStart,
             TrimEnd   = trimEnd,
         });
@@ -114,6 +114,56 @@ public sealed class SoundSamplerTests: IDisposable {
         byte[] wav = Load(FakeMp3.Clip(10), 100, trimStart, trimEnd);
         Assert.Equal(0.24, SoundSampler.Measure(Path.Combine(folder, "a")), 6);
         Assert.Equal(48000 * seconds, Samples(wav).Length, 1.0);
+    }
+
+    // The tone starts and ends with silence, so this shows that the times are right.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ReadsTheWaveform(bool isWav) {
+        string path = Path.Combine(folder, "tone");
+        File.WriteAllBytes(path, isWav
+            ? Tones.Wav(400, 2, time => time < 1 ? 0.2 : 0, rate: 44100, channels: 2)
+            : Tones.Mp3(400, 1, silence: 1, level: 0.2));
+        Waveform waveform = SoundSampler.ReadWaveform(path);
+        Assert.Equal(2, waveform.Seconds, 0.1);
+
+        (double low, double high) = waveform.FindRange(0.2, 0.8);
+        Assert.Equal(-0.2, low, 0.02);
+        Assert.Equal(0.2, high, 0.02);
+        (low, high) = waveform.FindRange(1.2, 1.8);
+        Assert.InRange(high - low, 0, 0.004);
+        Assert.Equal((0, 0), waveform.FindRange(5, 6));
+    }
+
+    // At 200%, a tone at 0.9 would be far too loud. Clipping it would add others. It is quieter
+    // before and after, so this also shows that the limiter lets go again.
+    [Fact]
+    public void ALoudSoundIsTurnedDownAsTheWaveformShows() {
+        string path = Path.Combine(folder, "a");
+        File.WriteAllBytes(path, Tones.Wav(400, 3, time => time is > 1 and < 1.5 ? 0.9 : 0.1,
+                                           rate: 48000));
+        const double start = 0.25, end = 2.75;
+        float[] samples = Samples(SoundSampler.LoadToPlay(new SoundSample(path, 200, false, null) {
+            TrimStart = start,
+            TrimEnd   = 3 - end,
+        }));
+        Assert.InRange(samples.Max(Math.Abs), 0.94, 0.951);
+        Assert.InRange(Tones.Level(samples, 1200, 1), 0, 0.01);
+        Assert.Equal(0.2, Tones.Level(samples, 400, 0.3), 0.01);
+        Assert.Equal(0.2, Tones.Level(samples, 400, 2.3), 0.01);
+
+        Waveform waveform = SoundSampler.ReadWaveform(path);
+        LimiterCurve limiting = waveform.FindLimiting(start, end, level: 2);
+        Assert.Equal(0.95 / 1.8, limiting.Lowest, 0.01);
+        Assert.Equal(1, limiting.FindGain(0.1));
+        for(double time = start; time < end - 0.1; time += 0.05) {
+            (double low, double high) = waveform.FindRange(time, time + 0.05, limiting);
+            int first = (int)((time - start) * 48000);
+            float loudest = samples.AsSpan(first, 2400).ToArray().Max(Math.Abs);
+            Assert.Equal(loudest, 2 * Math.Max(-low, high), 0.02);
+        }
+        Assert.Equal(1, waveform.FindLimiting(start, end, level: 1).Lowest);
     }
 
     byte[] LoadLoop(byte[] file, double trimEnd = 0) {
@@ -194,7 +244,8 @@ public sealed class SoundSamplerTests: IDisposable {
         }
         AssertSamples(100, 0, 0.25f, -0.75f);
         AssertSamples(50, 0, 0.125f, -0.375f);
-        AssertSamples(200, 0, 0.5f, -1); // clipped, not wrapped around
+        // This would be 0.5 and -1.5, so the limiter turns both down.
+        AssertSamples(200, 0, 0.5f * 0.95f / 1.5f, -0.95f);
         AssertSamples(0, 0, 0, 0);
     }
 

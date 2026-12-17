@@ -1,59 +1,89 @@
 // SPDX-License-Identifier: MIT
 //
-// A bar that stands for the whole of a sound file, with a grip at each end to drag inwards. What is
-// between the grips is played, and the rest is trimmed. The arrow keys move a grip too.
+// The waveform of a whole sound file, with a grip at each end to drag inwards. A grip is a thin
+// line down the waveform, with a handle above it. What is between the lines is played, and the rest
+// is trimmed. The arrow keys move a grip too.
 
 using System;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Data;
 using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Path = Avalonia.Controls.Shapes.Path;
 
 public class TrimBar: Panel {
-    // How long the file is, in seconds, or null if it isn't known. The bar can't be used then.
-    public static readonly StyledProperty<double?> LengthProperty =
-        AvaloniaProperty.Register<TrimBar, double?>(nameof(Length));
+    // What the file sounds like, or null if it isn't known. The bar can't be used then.
+    public static readonly StyledProperty<Waveform> WaveformProperty =
+        AvaloniaProperty.Register<TrimBar, Waveform>(nameof(Waveform));
 
     // The two trims, as they are in the script: in seconds, and empty if there is none.
     public static readonly StyledProperty<string> TrimStartProperty =
-        AvaloniaProperty.Register<TrimBar, string>(
-            nameof(TrimStart), "", defaultBindingMode: BindingMode.TwoWay);
+        AvaloniaProperty.Register<TrimBar, string>(nameof(TrimStart), "");
     public static readonly StyledProperty<string> TrimEndProperty =
-        AvaloniaProperty.Register<TrimBar, string>(
-            nameof(TrimEnd), "", defaultBindingMode: BindingMode.TwoWay);
+        AvaloniaProperty.Register<TrimBar, string>(nameof(TrimEnd), "");
 
-    const double GripWidth = 10, TrackHeight = 8;
+    // Where in the file the sound has got to, in seconds, or null if it isn't playing.
+    public static readonly StyledProperty<double?> PlayPositionProperty =
+        AvaloniaProperty.Register<TrimBar, double?>(nameof(PlayPosition));
+
+    // The size of a handle, which is a square with a triangle under it that points at the line. The
+    // grip is as wide all the way down, so that the line is easy to catch.
+    const double GripWidth = 13, HandleHeight = 20;
+
+    const double PlayLineWidth = 2;
 
     // Trims are set in steps of this many seconds, and at least one step of the sound is kept.
     const double Step = 0.01;
 
-    readonly Border track = MakePart("track"), kept = MakePart("kept");
-    readonly Border startGrip = MakePart("grip"), endGrip = MakePart("grip");
+    readonly WaveformView view = new();
+
+    // These cover what is trimmed.
+    readonly Border startCut = MakePart("cut"), endCut = MakePart("cut");
+    readonly Border playLine = MakePart("now");
+
+    // These show the loudest that audio can be.
+    readonly Border topGuide = MakePart("guide"), bottomGuide = MakePart("guide");
+    readonly Border startGrip = MakeGrip(), endGrip = MakeGrip();
 
     // The grip being dragged, or null, and how far the pointer is from the cut that it makes.
     Border dragged;
     double dragOffset;
 
     static TrimBar() {
-        AffectsArrange<TrimBar>(LengthProperty, TrimStartProperty, TrimEndProperty);
+        AffectsArrange<TrimBar>(WaveformProperty, TrimStartProperty, TrimEndProperty,
+                                PlayPositionProperty);
     }
 
     public TrimBar() {
         // Without a background, only the parts would notice the pointer.
-        Background = Avalonia.Media.Brushes.Transparent;
+        Background = Brushes.Transparent;
         startGrip.Focusable = endGrip.Focusable = true;
         AutomationProperties.SetName(startGrip, "Trim start");
         AutomationProperties.SetName(endGrip, "Trim end");
-        Children.AddRange([track, kept, startGrip, endGrip]);
-        IsEnabled = false;
+        Children.AddRange([view, startCut, endCut, topGuide, bottomGuide, playLine,
+                           startGrip, endGrip]);
+        playLine.IsVisible = IsEnabled = false;
     }
 
-    public double? Length {
-        get => GetValue(LengthProperty);
-        set => SetValue(LengthProperty, value);
+    public Waveform Waveform {
+        get => GetValue(WaveformProperty);
+        set => SetValue(WaveformProperty, value);
     }
+
+    // What the volume of the sound multiplies it by, which is how high the waveform is drawn.
+    public double Level {
+        get => view.Level;
+        set {
+            view.Level = value;
+            UpdateLimiting();
+        }
+    }
+
+    // What the limiter does to what is between the grips, or null until there is a waveform.
+    public LimiterCurve Limiting => view.Limiting;
 
     public string TrimStart {
         get => GetValue(TrimStartProperty);
@@ -65,8 +95,29 @@ public class TrimBar: Panel {
         set => SetValue(TrimEndProperty, value);
     }
 
-    // The room between the grips when nothing is trimmed.
-    double TrackWidth => Math.Max(1, Bounds.Width - 2 * GripWidth);
+    public double? PlayPosition {
+        get => GetValue(PlayPositionProperty);
+        set => SetValue(PlayPositionProperty, value);
+    }
+
+    // Where in the file the sound starts. Any silence that an encoder added is never played.
+    public double SoundStart => Math.Max(StartSeconds, Waveform?.Padding ?? 0);
+
+    // The trims as they are shown. Both are 0 until there is a waveform.
+    public double StartSeconds => Read(TrimStart, Length ?? 0);
+    public double EndSeconds => Read(TrimEnd, Length ?? 0);
+
+    // How long the file is, in seconds, or null if it isn't known.
+    double? Length => Waveform?.Seconds;
+
+    // How wide the waveform is. There is room for half a handle on each side of it.
+    double TrackWidth => Math.Max(1, Bounds.Width - GripWidth);
+
+    // Returns how far across the bar the place "seconds" into the file is.
+    public double FindX(double seconds) {
+        double part = Length is double length and > 0 ? seconds / length : 0;
+        return GripWidth / 2 + part * TrackWidth;
+    }
 
     static Border MakePart(string name) {
         var part = new Border();
@@ -74,24 +125,56 @@ public class TrimBar: Panel {
         return part;
     }
 
-    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change) {
-        base.OnPropertyChanged(change);
-        if(change.Property == LengthProperty) IsEnabled = Length > 0;
+    static Border MakeGrip() {
+        Border grip = MakePart("grip"), line = MakePart("line");
+        line.Width = 1;
+        line.HorizontalAlignment = HorizontalAlignment.Center;
+        line.Margin = new Thickness(0, HandleHeight, 0, 0);
+        var handle = new Path {
+            Data              = Geometry.Parse("M0,0 H13 V13 L6.5,20 L0,13 Z"),
+            VerticalAlignment = VerticalAlignment.Top,
+        };
+        grip.Background = Brushes.Transparent;
+        grip.Child = new Panel { Children = { line, handle } };
+        return grip;
     }
 
-    // The grips are outside what is kept, so that they never cover each other.
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change) {
+        base.OnPropertyChanged(change);
+        if(change.Property == PlayPositionProperty) playLine.IsVisible = PlayPosition is not null;
+        if(change.Property == WaveformProperty) {
+            view.Waveform = Waveform;
+            IsEnabled = Length > 0;
+        }
+        if(change.Property == WaveformProperty || change.Property == TrimStartProperty ||
+           change.Property == TrimEndProperty) {
+            UpdateLimiting();
+        }
+    }
+
+    void UpdateLimiting() {
+        view.Limiting = Waveform?.FindLimiting(SoundStart, Waveform.Seconds - EndSeconds, Level);
+    }
+
+    // The line of each grip is exactly where it cuts.
     protected override Size ArrangeOverride(Size size) {
-        double width = Math.Max(1, size.Width - 2 * GripWidth);
+        double width = Math.Max(1, size.Width - GripWidth), margin = GripWidth / 2;
+        double height = Math.Max(0, size.Height - HandleHeight);
         double left = 0, right = width;
         if(Length is double length and > 0) {
-            left = Read(TrimStart, length) / length * width;
-            right = width - Read(TrimEnd, length) / length * width;
+            left = StartSeconds / length * width;
+            right = width - EndSeconds / length * width;
         }
-        double top = (size.Height - TrackHeight) / 2;
-        track.Arrange(new Rect(GripWidth, top, width, TrackHeight));
-        kept.Arrange(new Rect(GripWidth + left, top, Math.Max(0, right - left), TrackHeight));
+        view.Arrange(new Rect(margin, HandleHeight, width, height));
+        startCut.Arrange(new Rect(margin, HandleHeight, left, height));
+        endCut.Arrange(new Rect(margin + right, HandleHeight, width - right, height));
+        topGuide.Arrange(new Rect(margin, HandleHeight, width, 1));
+        bottomGuide.Arrange(new Rect(margin, Math.Max(HandleHeight, size.Height - 1), width, 1));
+        double played = Length > 0 ? (PlayPosition ?? 0) / Length.Value * width : 0;
+        playLine.Arrange(new Rect(margin + played - PlayLineWidth / 2, HandleHeight,
+                                  PlayLineWidth, height));
         startGrip.Arrange(new Rect(left, 0, GripWidth, size.Height));
-        endGrip.Arrange(new Rect(GripWidth + right, 0, GripWidth, size.Height));
+        endGrip.Arrange(new Rect(right, 0, GripWidth, size.Height));
         return size;
     }
 
@@ -113,12 +196,13 @@ public class TrimBar: Panel {
         SetCurrentValue(grip == startGrip ? TrimStartProperty : TrimEndProperty, text);
     }
 
-    // A press anywhere on the bar brings the nearer grip there, as it does on a slider.
+    // A press anywhere on the bar brings the nearer grip there, as it does on a slider. Grips that
+    // overlap can still be told apart, by the side of them that is pressed.
     protected override void OnPointerPressed(PointerPressedEventArgs e) {
         base.OnPointerPressed(e);
         if(!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
         double x = e.GetPosition(this).X;
-        double fromStart = x - startGrip.Bounds.Right, fromEnd = x - endGrip.Bounds.Left;
+        double fromStart = x - startGrip.Bounds.Center.X, fromEnd = x - endGrip.Bounds.Center.X;
         dragged = Math.Abs(fromStart) <= Math.Abs(fromEnd) ? startGrip : endGrip;
         bool isOnGrip = dragged.Bounds.Contains(e.GetPosition(this));
         dragOffset = !isOnGrip ? 0 : dragged == startGrip ? fromStart : fromEnd;
@@ -145,7 +229,7 @@ public class TrimBar: Panel {
     }
 
     void Drag(double x) {
-        double seconds = (x - dragOffset - GripWidth) / TrackWidth * (Length ?? 0);
+        double seconds = (x - dragOffset - GripWidth / 2) / TrackWidth * (Length ?? 0);
         Trim(dragged, dragged == startGrip ? seconds : (Length ?? 0) - seconds);
     }
 
@@ -156,6 +240,9 @@ public class TrimBar: Panel {
         bool isStart = grip == startGrip;
         double now = Read(isStart ? TrimStart : TrimEnd, length);
         Trim(grip, (e.Key == Key.Right) == isStart ? now + Step : now - Step);
+        // It can be out of sight when the waveform is zoomed in.
+        UpdateLayout();
+        grip.BringIntoView();
         e.Handled = true;
     }
 }
