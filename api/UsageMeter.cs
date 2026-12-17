@@ -7,10 +7,9 @@ using System.Globalization;
 
 
 // ACCOUNT USAGE
-// What TaskAGI says about the account: the minutes of speech used and remaining this month, and
-// when the account was created, which is null if the reply leaves it out.
+// What TaskAGI says about the account: the minutes of speech used and remaining this month.
 //
-public record AccountUsage(double MinutesUsed, double MinutesRemaining, DateTimeOffset? Created);
+public record AccountUsage(double MinutesUsed, double MinutesRemaining);
 
 
 // USAGE METER
@@ -52,39 +51,36 @@ public class UsageMeter {
 
 
     // DESCRIBE
-    // Returns the minutes used and left, and when they reset, as text. "now" is the time to
-    // count the days from, and the dates are in its time zone. Returns null if there has been
-    // no report yet.
+    // Returns the minutes used and left, and when they reset, as text. "today" is the day to
+    // count from, and "rolloverDay" is the day of the month that they reset. Returns null if
+    // there has been no report yet.
     //
-    public string Describe(DateTimeOffset now) {
+    public string Describe(DateTime today, int rolloverDay) {
         if(latest is null) return null;
-        string text = $"{Minutes(sessionMinutes)} min used this session, " +
-                      $"{Minutes(latest.MinutesUsed)} this month, " +
-                      $"{Minutes(latest.MinutesRemaining)} left";
-        if(latest.Created is not DateTimeOffset created) return text;
-
-        DateTime reset = NextReset(created, now).ToOffset(now.Offset).Date;
-        int days = (reset - now.Date).Days;
-        string when = days switch {
-            0 => "today",
-            1 => "in 1 day",
-            _ => $"in {days} days",
-        };
-        return $"{text}, resets {when} on " +
+        DateTime reset = NextReset(today, rolloverDay);
+        int days = (reset - today.Date).Days;
+        return $"{Minutes(sessionMinutes)} min used this session, " +
+               $"{Minutes(latest.MinutesUsed)} this month, " +
+               $"{Minutes(latest.MinutesRemaining)} left, " +
+               $"resets in {(days == 1 ? "1 day" : $"{days} days")} on " +
                reset.ToString("MMM d, yyyy", CultureInfo.InvariantCulture);
     }
 
 
     // NEXT RESET
-    // Returns the first time after "now" that is a whole number of months after "created", when
-    // the account was created. TaskAGI doesn't report when the minutes reset, so this is an
-    // assumption: docs/TASKAGI_API.md says more.
+    // Returns the first day after "today" that the minutes reset. "rolloverDay" is the day of the
+    // month that they do. In a month that is too short to have it, that is the last day. TaskAGI
+    // doesn't report this, so the user sets it.
     //
-    public static DateTimeOffset NextReset(DateTimeOffset created, DateTimeOffset now) {
-        // Each is counted from the start, so that the 31st comes back after a shorter month.
-        int months = 1;
-        while(created.AddMonths(months) <= now) months++;
-        return created.AddMonths(months);
+    public static DateTime NextReset(DateTime today, int rolloverDay) {
+        var month = new DateTime(today.Year, today.Month, 1);
+        DateTime reset = InMonth(month);
+        return reset > today.Date ? reset : InMonth(month.AddMonths(1));
+
+        DateTime InMonth(DateTime first) {
+            int length = DateTime.DaysInMonth(first.Year, first.Month);
+            return first.AddDays(Math.Min(rolloverDay, length) - 1);
+        }
     }
 
 

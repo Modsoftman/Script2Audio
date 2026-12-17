@@ -1,0 +1,30 @@
+<!-- The dialog that sets the TaskAGI key, and the day of the month that its minutes reset. -->
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="SetKeyWindow"
+        Title="Set TaskAGI Key" Width="440" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+  <StackPanel Margin="20" Spacing="8">
+    <TextBlock Text="Your TaskAGI key, which is needed to generate speech:"
+               TextWrapping="Wrap" />
+    <TextBox x:Name="KeyBox" PasswordChar="•" AutomationProperties.Name="TaskAGI key" />
+    <!-- This keeps its place when there is nothing to say, so that the window stays the same. -->
+    <TextBlock x:Name="InvalidText" Text="A key can't have spaces or special characters in it."
+               FontSize="12" />
+    <HyperlinkButton x:Name="GetKeyLink" Content="Get a key from TaskAGI" Padding="0"
+                     NavigateUri="https://taskagi.net/service/hypervoice/studio/api" />
+    <TextBlock Text="It is saved on this computer, for you only. To remove it, leave this empty."
+               FontSize="12" TextWrapping="Wrap" />
+    <TextBlock x:Name="EnvironmentText" FontSize="12" TextWrapping="Wrap" />
+    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+      <TextBlock Text="Usage rolls over on this day of the month:" VerticalAlignment="Center" />
+      <ComboBox x:Name="DayBox" MinWidth="70"
+                AutomationProperties.Name="Rollover day of the month" />
+    </StackPanel>
+    <TextBlock Text="In a shorter month, it is the last day." FontSize="12" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+      <Button x:Name="SaveButton" Content="Save" IsDefault="True" Click="OnSave" />
+      <Button Content="Cancel" IsCancel="True" Click="OnCancel" />
+    </StackPanel>
+  </StackPanel>
+</Window>

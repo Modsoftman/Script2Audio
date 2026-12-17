@@ -21,7 +21,6 @@ using System.Threading.Tasks;
 // a time.
 //
 public class SpeechCache {
-    readonly TaskAgiClient client;
     readonly string folder;
 
     // The speech used so far, by the name of its file. These are tasks so that asking again while
@@ -34,6 +33,10 @@ public class SpeechCache {
                                   Environment.SpecialFolderOption.Create),
         "script2audio", "speech");
 
+    // What reaches TaskAGI. It is replaced when the key changes. If it is null, because there is no
+    // key, only speech that was kept before can be had.
+    public TaskAgiClient Client { private get; set; }
+
     // How many times TaskAGI has been asked for speech.
     public int RequestCount { get; private set; }
 
@@ -43,12 +46,11 @@ public class SpeechCache {
 
 
     // CONSTRUCTOR
-    // Uses "client" to reach TaskAGI. If it is null, because there is no key, only speech that
-    // was kept before can be had. "folder" is where the speech is kept. It is made when there is
-    // something to put in it.
+    // Uses "client" to reach TaskAGI, which is null if there is no key. "folder" is where the
+    // speech is kept. It is made when there is something to put in it.
     //
     public SpeechCache(TaskAgiClient client, string folder) {
-        this.client = client;
+        Client = client;
         this.folder = folder;
     }
 
@@ -120,10 +122,10 @@ public class SpeechCache {
     //
     async Task<byte[]> LoadAsync(Dialog dialog, string path) {
         if(Read(path) is byte[] kept) return kept;
-        if(client is null) throw new TaskAgiException(ApiKey.Missing);
+        if(Client is null) throw new TaskAgiException(ApiKey.Missing);
 
         RequestCount++;
-        byte[] speech = await client.GenerateSpeechAsync(
+        byte[] speech = await Client.GenerateSpeechAsync(
             dialog.RequestText, dialog.Character.Voice, dialog.Speed, dialog.Character.Language);
         // Anything else would be kept for good, and would never play.
         if(!IsMp3(speech)) throw new TaskAgiException("The audio isn't an MP3.");

@@ -125,14 +125,17 @@ public class MainWindow: Window {
     bool canClose;
 
     // For choosing and hearing voices. The client is null if there is no key.
-    readonly TaskAgiClient client;
+    readonly HttpClient http;
+    readonly ApiKey apiKey;
+    TaskAgiClient client;
     readonly SpeechCache speeches;
     readonly DialogSampler sampler;
     readonly SamplePlayer player;
     Task<IReadOnlyList<VoiceChoice>> loadingVoices;
 
     // The minutes of the TaskAGI plan, for the title bar.
-    readonly UsageMeter usage = new();
+    UsageMeter usage = new();
+    int rolloverDay;
     Task readingUsage = Task.CompletedTask;
 
     // Goes up whenever speech starts or stops, so that some that is still being generated can tell
@@ -166,12 +169,15 @@ public class MainWindow: Window {
     public MainWindow(): this(null, null, null, null, SpeechCache.DefaultFolder) {
     }
 
-    // Requests go through "http" with the TaskAGI key "apiKey", which is null if there isn't one.
+    // Requests go through "http" with the TaskAGI key that "apiKey" finds, if there is one.
     // Voices are played with "player" and the whole script with "mixPlayer", and speech is kept in
     // "speechFolder".
-    public MainWindow(HttpClient http, string apiKey, SamplePlayer player, IMixPlayer mixPlayer,
+    public MainWindow(HttpClient http, ApiKey apiKey, SamplePlayer player, IMixPlayer mixPlayer,
                       string speechFolder) {
-        client = string.IsNullOrWhiteSpace(apiKey) ? null : new TaskAgiClient(http, apiKey);
+        this.http = http;
+        this.apiKey = apiKey;
+        client = CreateClient();
+        rolloverDay = FindRolloverDay();
         speeches = new SpeechCache(client, speechFolder);
         sampler = new DialogSampler(speeches);
         // This can be while a dialog covers the window, which still shows it.
@@ -403,7 +409,7 @@ public class MainWindow: Window {
     void ShowTitle() {
         string name = path is null ? "Untitled" : Path.GetFileName(path);
         Title = $"{(IsModified ? "*" : "")}{name} - script2audio";
-        if(usage.Describe(DateTimeOffset.Now) is string minutes) Title += $" - {minutes}";
+        if(usage.Describe(DateTime.Now, rolloverDay) is string minutes) Title += $" - {minutes}";
     }
 
     // Updates everything that depends on the whole document.
@@ -1241,18 +1247,23 @@ public class MainWindow: Window {
 
     async Task<IReadOnlyList<VoiceChoice>> LoadVoicesAsync() {
         if(client is null) throw new TaskAgiException(ApiKey.Missing);
-        voices = VoiceChoice.FromList(await client.GetVoicesAsync());
+        TaskAgiClient asked = client;
+        IReadOnlyList<VoiceChoice> found = VoiceChoice.FromList(await asked.GetVoicesAsync());
+        // If the key has changed since, the voices of the new one are on their way.
+        if(asked != client) return found;
+        voices = found;
         ShowCurrentVoice();
         return voices;
     }
 
     // Asks TaskAGI for the minutes used, and shows them in the title bar.
     void ReadUsage() {
-        if(client is not null) readingUsage = ReadUsageAsync(readingUsage);
+        if(client is not null) readingUsage = ReadUsageAsync(readingUsage, client, usage);
     }
 
-    // Waits for "previous", the last reading, because the meter needs them in order.
-    async Task ReadUsageAsync(Task previous) {
+    // Waits for "previous", the last reading, because the meter needs them in order. The key may
+    // change meanwhile, so the account to ask and its meter are "client" and "usage".
+    async Task ReadUsageAsync(Task previous, TaskAgiClient client, UsageMeter usage) {
         await previous;
         try {
             usage.Add(await client.GetUsageAsync());
@@ -1626,6 +1637,67 @@ public class MainWindow: Window {
             GoToEntry(entry, 0);
         } else {
             this.FindControl<TextBox>("TitleBox").Focus();
+        }
+    }
+
+    // The key and the rollover day aren't part of the script, so this has nothing to do with the
+    // history.
+    async void OnSetKey(object sender, RoutedEventArgs e) {
+        PauseMix(goToEntry: false);
+        string saved = null;
+        SetKeyWindow window;
+        try {
+            try {
+                saved = apiKey.FindSaved();
+            } catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+                // Setting another one may still work.
+            }
+            window = new SetKeyWindow(saved, rolloverDay, apiKey.IsFromEnvironment);
+            if(!await window.ShowDialog<bool>(this)) return;
+            apiKey.Save(window.Key, window.RolloverDay);
+        } catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+            await MessageWindow.ShowAsync(this, $"This couldn't be saved: {ex.Message}", "OK");
+            return;
+        }
+        rolloverDay = window.RolloverDay;
+        ShowTitle();
+        if(window.Key == (saved ?? "")) {
+            // The session's minutes go on being counted, as it is still the same account.
+            status.Text = "Saved the rollover day";
+            return;
+        }
+        UseKey();
+        status.Text = window.Key == "" ? "Removed the saved TaskAGI key"
+                                       : "Saved the TaskAGI key";
+    }
+
+    // Starts using the key that there is now, which can be for another account.
+    void UseKey() {
+        client = speeches.Client = CreateClient();
+        usage = new UsageMeter();
+        voices = VoiceChoice.KnownVoices();
+        loadingVoices = null;
+        ShowTitle();
+        ShowCurrentVoice();
+        _ = GetVoicesAsync();
+        ReadUsage();
+    }
+
+    // Returns what reaches TaskAGI with the key that there is now, or null if there isn't one.
+    TaskAgiClient CreateClient() {
+        try {
+            return apiKey?.Find() is string key ? new TaskAgiClient(http, key) : null;
+        } catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+            // Scripts can be edited without a key, and the list of voices says there is none.
+            return null;
+        }
+    }
+
+    int FindRolloverDay() {
+        try {
+            return apiKey?.FindRolloverDay() ?? 1;
+        } catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+            return 1;
         }
     }
 

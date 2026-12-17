@@ -95,13 +95,16 @@ public sealed class GuiTests: IDisposable {
         Directory.Delete(folder, recursive: true);
     }
 
+    // The key comes from the environment variable, except in tests that set apiKey to null.
+    ApiKey Keys => new ApiKey(apiKey, Path.Combine(folder, "settings"), folder);
+
     string ScriptPath => Path.Combine(folder, "a.s2a");
 
     // Runs "test" in the GUI's thread, with a window showing Script.
     Task Run(Func<MainWindow, Task> test) {
         return Session.Dispatch(async () => {
             File.WriteAllText(ScriptPath, Script.ReplaceLineEndings("\n"));
-            var window = new MainWindow(new HttpClient(server), apiKey, player, mixPlayer,
+            var window = new MainWindow(new HttpClient(server), Keys, player, mixPlayer,
                                         Path.Combine(folder, "speech"));
             window.Show();
             Assert.True(await window.OpenFileAsync(ScriptPath));
@@ -2235,6 +2238,93 @@ public sealed class GuiTests: IDisposable {
             return Task.CompletedTask;
         });
     }
+
+    static SetKeyWindow OpenSetKey(MainWindow window) {
+        ClickMenu(window, "Set TaskAGI _Key…");
+        return window.OwnedWindows.OfType<SetKeyWindow>().Single();
+    }
+
+    static void SetKey(MainWindow window, string key) {
+        SetKeyWindow dialog = OpenSetKey(window);
+        dialog.FindControl<TextBox>("KeyBox").Text = key;
+        Dispatcher.UIThread.RunJobs();
+        Click(dialog.FindControl<Button>("SaveButton"));
+    }
+
+    [Fact]
+    public Task TheKeyCanBeSetAndRemoved() {
+        apiKey = null;
+        return Run(window => {
+            var undo = window.FindControl<MenuItem>("UndoItem");
+            Assert.False(undo.IsEnabled);
+            bool wasModified = window.Title.StartsWith('*');
+            string text = Text(window);
+            SetKey(window, " secret\n");
+            Assert.Equal("Saved the TaskAGI key", window.FindControl<TextBlock>("Status").Text);
+            Assert.Equal("secret", Keys.Find());
+            Assert.False(undo.IsEnabled);
+            Assert.Equal(wasModified, window.Title.StartsWith('*'));
+            Assert.Equal(text, Text(window));
+
+            // It is used at once, for the voices, the minutes and the speech.
+            WaitFor(() => server.Requests.Count == 2);
+            Assert.Equal(2, server.Requests.Count);
+            Enter(LineBoxes<VoiceEntry>(window)[0]);
+            Click(PlayButton(window));
+            WaitFor(() => player.Playing is not null);
+            Assert.NotNull(player.Playing);
+
+            SetKeyWindow dialog = OpenSetKey(window);
+            var box = dialog.FindControl<TextBox>("KeyBox");
+            Assert.Equal("secret", box.Text);
+            Assert.NotEqual('\0', box.PasswordChar);
+            Assert.False(dialog.FindControl<TextBlock>("EnvironmentText").IsVisible);
+            box.Text = "two words";
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(dialog.FindControl<Button>("SaveButton").IsEnabled);
+            dialog.Close(false);
+            Assert.Equal("secret", Keys.Find());
+
+            SetKey(window, "");
+            Assert.Null(Keys.Find());
+            Assert.EndsWith("script2audio", window.Title);
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public Task SaysWhenTheEnvironmentVariableIsUsedInstead() => Run(window => {
+        SetKeyWindow dialog = OpenSetKey(window);
+        Assert.True(dialog.FindControl<TextBlock>("EnvironmentText").IsVisible);
+        Assert.Equal("", dialog.FindControl<TextBox>("KeyBox").Text ?? "");
+        dialog.Close(false);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task TheRolloverDayCanBeSet() => Run(window => {
+        string Reset(int day) => " on " + UsageMeter.NextReset(DateTime.Now, day)
+            .ToString("MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture);
+        WaitFor(() => window.Title.Contains("resets"));
+        Assert.EndsWith(Reset(1), window.Title);
+        int requests = server.Requests.Count;
+
+        SetKeyWindow dialog = OpenSetKey(window);
+        var days = dialog.FindControl<ComboBox>("DayBox");
+        Assert.Equal(31, days.ItemCount);
+        Assert.Equal(1, days.SelectedItem);
+        days.SelectedItem = 16;
+        Click(dialog.FindControl<Button>("SaveButton"));
+        Assert.EndsWith(Reset(16), window.Title);
+        Assert.Equal("Saved the rollover day", window.FindControl<TextBlock>("Status").Text);
+        Assert.Equal(16, Keys.FindRolloverDay());
+        Assert.Equal(requests, server.Requests.Count); // it is still the same account
+
+        dialog = OpenSetKey(window);
+        Assert.Equal(16, dialog.FindControl<ComboBox>("DayBox").SelectedItem);
+        dialog.Close(false);
+        return Task.CompletedTask;
+    });
 
     static string Text(MainWindow window) {
         return System.Text.Encoding.UTF8.GetString(ScriptDocumentFile.Write(window.Document));

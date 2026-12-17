@@ -238,6 +238,8 @@
         <MenuItem Header="_Pause" Click="OnInsertPause" />
       </MenuItem>
       <MenuItem Header="_Help">
+        <MenuItem Header="Set TaskAGI _Key…" Click="OnSetKey" />
+        <Separator />
         <MenuItem Header="_About script2audio" Click="OnAbout" />
       </MenuItem>
     </Menu>

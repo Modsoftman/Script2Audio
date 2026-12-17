@@ -121,7 +121,7 @@ public class TaskAgiClient {
            reply.Usage.RemainingMinutes is not double remaining) {
             throw new TaskAgiException("TaskAGI's reply didn't have the minutes used.");
         }
-        return new AccountUsage(used, remaining, reply.User?.CreatedAt);
+        return new AccountUsage(used, remaining);
     }
 
 
@@ -284,9 +284,7 @@ public class TaskAgiClient {
     // The parts of the reply from GET /account that are used. The rest, such as the user's
     // name, isn't read. Any of it is null if the reply leaves it out.
     //
-    record AccountReply(AccountUser User, AccountMinutes Usage);
-
-    record AccountUser([property: JsonPropertyName("created_at")] DateTimeOffset? CreatedAt);
+    record AccountReply(AccountMinutes Usage);
 
     record AccountMinutes(
         [property: JsonPropertyName("minutes_used")]      double? MinutesUsed,

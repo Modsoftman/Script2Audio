@@ -22,8 +22,9 @@ public static class App {
           -o, --output   Where to save the audio. The default is the script's name with .mp3.
           --force        Replace the output file if it already exists.
 
-        Your TaskAGI key goes in a file named env.dev in the folder you run this from, as
-        HYPERVOICE_KEY=<your key>. An environment variable of that name is used instead if set.
+        Set your TaskAGI key in the Help menu of the GUI. Without one there, it is read from a
+        file named env.dev in the folder you run this from, as HYPERVOICE_KEY=<your key>. An
+        environment variable of that name is used instead of either if set.
 
         Speech is kept once it is generated, here or by Play in the GUI, so only what is new or
         has changed uses your quota.
