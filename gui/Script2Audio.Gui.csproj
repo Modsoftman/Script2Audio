@@ -21,6 +21,15 @@
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
   </ItemGroup>
 
+  <!-- The documents that HelpPages makes the online help of. -->
+  <ItemGroup>
+    <Content Include="..\docs\*.md;..\docs\example_script.s2a"
+             Exclude="..\docs\conventions.md" LinkBase="docs"
+             CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\docs\help\*.png" LinkBase="docs\help"
+             CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\api\Script2Audio.Api.csproj" />
   </ItemGroup>

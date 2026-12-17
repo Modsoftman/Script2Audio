@@ -1,0 +1,325 @@
+# script2audio Help
+
+## Concepts
+
+script2audio turns a written script into an MP3. You write who speaks and what they say, and where the sounds go. TaskAGI, an online service, speaks the words, and script2audio mixes the speech and the sounds together.
+
+### A script is a text file
+
+A script is one plain text file, whose name ends in `.s2a`. It has a title and three sections:
+
+| Section | What is in it |
+|---|---|
+| **Voices** | The characters, and the voice that each one has. A narrator is a character too. |
+| **Sounds** | The audio files that the script plays, each with a short name |
+| **Script** | What is heard, in order: dialogs, sound cues and pauses |
+
+Each character, sound, dialog, cue or pause is an **entry**. You can write a script in any text editor, but you don't need to know the format to use the app. [Script file format](SCRIPT_FORMAT.md) describes all of it.
+
+### The text and the panel are the same thing
+
+The left of the window shows the script as text, and the panel on the right shows the settings of the entry that you are in. They are two views of the same thing. Choose `sad` in the panel, and `[sad]` appears in the text. Type `[sad]` in the text, and the panel shows it. Use whichever is quicker.
+
+### From script to audio
+
+1. **Generate the speech.** Each dialog is sent to TaskAGI, which returns a recording of it. This needs an internet connection and a [TaskAGI key](#set-your-taskagi-key), and uses the minutes of your TaskAGI plan.
+2. **Mix.** Your computer puts the speech, sounds and pauses together. This costs nothing.
+3. **Listen and change.** Play the result in the app, edit the script, and generate it again.
+4. **Export.** Save the finished audio as an MP3.
+
+### Speech is only paid for once
+
+script2audio keeps all the speech that it generates. A dialog is only generated again if something that TaskAGI is sent has changed:
+
+| Changing this uses minutes | Changing this is free |
+|---|---|
+| The words | The volume |
+| The mood | The delay and the pause |
+| The speed | Sounds, cues and pauses |
+| The voice or the language | The order of the script, and the names of characters |
+
+- **A change to a character counts for all their dialogs.** A different voice means generating everything that they say again. A different speed or default mood only affects the dialogs that don't have their own.
+- **Going back is free.** If you undo a change, the speech from before it is still there.
+- **What you hear is what you get.** TaskAGI performs the same words differently each time. The performance that you hear when you play a dialog is the one that goes in the whole script.
+
+### Defaults and exceptions
+
+A character has a default mood and speed, which apply to everything they say. A dialog can have its own mood or speed, which is used instead.
+
+Volumes are different, because they multiply. A dialog at 50% is half as loud as its character usually is, and a cue at 50% is half as loud as its sound usually is. So you can make a character or sound louder everywhere, and keep the differences between its dialogs or cues.
+
+### Time runs down the page
+
+Each entry of the script starts when the one before it ends. There are two ways to overlap them:
+
+- **A sound can play under the script.** The script goes on while it plays, so rain can fall behind a whole conversation.
+- **A dialog can start early.** A negative delay makes one character interrupt another.
+
+### The audio and the script can differ
+
+The audio of the whole script is a snapshot of when you generated it. You can go on editing, and still play the parts that haven't changed. The [colored bars](#what-the-colors-mean) beside the script show what is up to date and what isn't.
+
+## Get started
+
+### Set your TaskAGI key
+
+You need a key to generate speech and to hear samples of the voices. You can write and edit scripts without one.
+
+![The Set TaskAGI Key window](help/key.png)
+
+Choose **Help > Set TaskAGI Key**.
+
+1. Paste your key here. It is saved on this computer, for you only.
+2. If you don't have a key, this opens the page where TaskAGI gives you one.
+3. Choose the day of the month that your TaskAGI minutes start again. TaskAGI doesn't tell the app, so it is the 1st until you change it.
+
+The title bar then shows how many minutes you have used in this session and this month, how many are left, and when they reset.
+
+### Make your first audio
+
+1. Choose **File > New**. The script starts with a narrator, and an empty dialog for them.
+2. Click after `Narrator:` under **Script**, and type what they say, such as `Somebody was knocking.`
+3. Press Enter twice, and type a name, a colon and some words, such as `Mara: Who's there?`
+4. Click somewhere else. Anyone new is added to **Voices**, with a voice that suits their name.
+5. Click a dialog, and press **Play** in the panel to hear it.
+6. Press **Generate…** at the bottom right. The app says what it will cost. Press **Proceed**.
+7. Press **Play**, next to it, to hear the whole script.
+8. Choose **File > Export Audio** to save it as an MP3.
+
+## The main window
+
+![The main window, with its parts numbered](help/main-window.png)
+
+1. **The menus.** Anything that has a keyboard shortcut shows it there. They are all [listed below](#keyboard-shortcuts).
+2. **The title** of the script.
+3. **Voices:** a line for each character.
+4. **Sounds:** a line for each audio file.
+5. **The script itself.** The note (♪) means that the speech of a dialog has been generated.
+6. **The panel,** with the settings of the entry that you are in. Click any entry to see its settings.
+7. **The controls for the whole script.** See [Play the whole script](#play-the-whole-script).
+8. **Messages** about what has just happened.
+
+If there are mistakes in the script, a list of [problems](#fix-problems) appears above the messages. Drag the bar between the script and the panel to resize them.
+
+## Write the script
+
+The script works like one page of text, and the arrow keys go from one entry to the next.
+
+| To do this | Do this |
+|---|---|
+| Start a new entry | Press Enter twice. In **Voices** and **Sounds**, press it once. |
+| Split a dialog in two | Press Enter twice in the middle of it |
+| Join an entry to the one before | Press Backspace at its start |
+| Add a sound cue | Type `{` at the start of a line, and then the name of the sound |
+| Add a pause | Type `{pause; seconds=2}`, or choose **Insert > Pause** |
+| Add an entry after the one that you are in | Use the **Insert** menu |
+| Add an entry at the end | Press a button below the script, such as **Add dialog** |
+| Move or delete an entry | Use the buttons at the bottom of the panel |
+
+A character or sound that the script uses can't be deleted. Delete what uses it first, or change that to use another.
+
+## Characters and voices
+
+Click a line in **Voices** to see the character's settings. They apply to everything that the character says.
+
+![The panel for a character](help/character.png)
+
+1. **Name.** If you change it here, it changes throughout the script.
+2. **Voice,** and what is known about it. **Change…** lets you [compare all the voices](#choose-a-voice).
+3. **Default mood,** for dialogs that don't start with a mood of their own. Press one of the buttons, or type your own words. Press the button again to remove the mood.
+4. **Speed,** from 0.5 to 1.5. Normal speed is 1.
+5. **Volume,** from 0 to 200%.
+6. **Language.** Leave it empty for TaskAGI to detect it.
+7. **Sample dialog.** Type anything here, and press **Play** to hear the character say it. It isn't part of the script, but it uses your minutes like any other speech.
+8. **Move or delete** the character.
+
+### Choose a voice
+
+Press **Change…** to compare the voices. Listening to the samples doesn't use any of your minutes.
+
+![The window for choosing a voice](help/voices.png)
+
+1. **Filters** for the type, gender, age and language of the voices. Only English voices are listed at first.
+2. **Search** for words that describe the voice, such as `warm`. **Clear** goes back to all the English voices.
+3. **The voices.** Click one to hear it, or go through them with the up and down arrow keys. There are usually many more than in this picture.
+4. **Play the sample again,** pause it, or repeat it.
+5. **Use This Voice** gives it to the character. So does double-clicking a voice, or pressing Enter.
+
+Directable and standard are TaskAGI's own labels. Both types of voice can be given any mood. The voices that you have cloned at TaskAGI are listed too.
+
+## Dialogs
+
+Click a dialog to see its directions, which say how it is spoken.
+
+![The panel for a dialog](help/dialog.png)
+
+1. **Character.** **Edit** goes to the settings of the character.
+2. **Mood.** Press a button, or describe it in your own words, such as `slowly, with quiet menace`. If this is empty, the character's default mood applies.
+3. **Speed.** The gray number is the character's own speed, which applies if you leave this empty.
+4. **Volume,** as a percentage of the character's own.
+5. **Delay before:** extra silence before the dialog. A negative number starts it early, to [interrupt](SCRIPT_FORMAT.md#interruptions) whoever is speaking.
+6. **Pause after:** the length of the silence after the dialog. If this is empty, there is a short, natural pause.
+7. **Play** this dialog. If its speech hasn't been generated, that happens first, and uses your minutes. **♪ Audio generated** means that it is free to play.
+
+To change the mood partway through a dialog, type another one in square brackets among the words: `Mara: [happy] You're soaked. [sigh] Come in, then.`
+
+[Directions](SCRIPT_FORMAT.md#directions) in the file format has the details, and [the tags](TASKAGI_API.md#tags-for-any-library-voice) lists what each of the moods on the buttons does.
+
+## Sounds
+
+A sound takes two things: a line in **Sounds**, which names the audio file, and a cue in the script for each time that it is heard.
+
+### Add a sound
+
+Press **Add sound**, and then **Browse…** in the panel to find an MP3 or WAV file.
+
+![The panel for a sound](help/sound.png)
+
+1. **Name.** This is what the cues call it.
+2. **File.** Its path is relative to the folder of the script, so you can move the whole folder somewhere else.
+3. **Volume,** for every cue that plays this sound.
+4. **Trim.** Drag the ends of the bar to leave out the start or the end, or type how many seconds to leave out. The file itself isn't changed.
+5. **Play** the sound as it is now, or repeat it. Changing a setting stops it, so press **Play** again to hear the change.
+
+### Cue a sound
+
+A cue is the name of a sound in braces, such as `{knock}`. Normally the script waits until the sound ends. The panel has the other choices:
+
+![The panel for a sound cue](help/cue.png)
+
+1. **Which sound** to play. **Edit** goes to its settings.
+2. **Stop it:** end a sound that was started earlier.
+3. **Wait for it to end:** hold the script until a sound that was started earlier has finished.
+4. **Play it under the script:** go on with the script while it plays.
+5. **Loop:** repeat it.
+6. **Loop for** this many seconds. If this is empty, it repeats until another cue stops it, or the script ends.
+7. **Volume,** as a percentage of the sound's own.
+
+For example, this plays a storm quietly behind two dialogs:
+
+```text
+{storm; under; loop; volume=50}
+
+Narrator: Nobody had visited the lighthouse since October.
+
+Mara: Who's there?
+
+{storm; stop}
+```
+
+[Sound cues](SCRIPT_FORMAT.md#sound-cues) in the file format has more examples.
+
+### Pauses
+
+Choose **Insert > Pause** for a silence between two entries, and set its length in the panel. Sounds that are playing under the script go on through it.
+
+## Generate the whole script
+
+Press **Generate…** at the bottom right, or choose **File > Generate Audio**. The app works out which dialogs have no speech yet, and about how many minutes they will use. Nothing is sent until you press **Proceed**.
+
+![The window that says what generating will cost](help/generate.png)
+
+- If nothing new has to be spoken, it doesn't ask, and goes straight on to mixing.
+- If you cancel, or something goes wrong, the speech that has already been generated is kept. Trying again costs less.
+- The button says **Regenerate…** once there is audio, and is dimmed while that is up to date.
+
+### What the colors mean
+
+The bar on the left of each entry shows whether it is in the audio:
+
+![Entries with a yellow bar, a blue bar, a red bar and no bar](help/bars.png)
+
+1. **Yellow:** in the generated audio, just as it is now.
+2. **Blue:** ready, but not in the audio as it is now. Generating again won't use any minutes for it. Here, only the volume was changed.
+3. **Red:** changed since its speech was generated, so it needs new speech. Red also marks a [mistake](#fix-problems). Point at the bar to see which it is.
+4. **No bar:** its speech has never been generated.
+
+A line in **Voices** or **Sounds** can have a yellow bar too, or a red one for a mistake. The line that you are in can also have a bar that only shows that you are there.
+
+### Play the whole script
+
+![The controls for the whole script](help/transport.png)
+
+1. **Generate or regenerate** the audio.
+2. Go to the **start of the script**.
+3. Go to the **start of this entry**.
+4. **Play** from the entry that you are in, or **pause**.
+5. **Repeat** this entry until you turn this off.
+6. Go to the **next entry**.
+7. Go to the **last entry**.
+
+While it plays, the script shows where it has got to:
+
+![The script while it plays](help/playing.png)
+
+1. A **sound** (♫) that can be heard under the script.
+2. The **entry** (▶) that is playing.
+
+Click another entry to go on from there. The audio pauses when it gets to an entry that has changed since it was generated. Edit that one, or press **Play** to go on after it.
+
+### Export the audio
+
+Choose **File > Export Audio** to save the generated audio as an MP3. Until you do, it is only kept while the script is open. If the script has changed since, the app asks whether to export the audio without the changes.
+
+## Undo and the history
+
+**Edit > Undo** takes back one change at a time, whether you typed it or made it in the panel. **Edit > History** lists all of the changes since you opened the script:
+
+![The History window](help/history.png)
+
+1. A **checkpoint** (⚑): a name for how the script was at that time. Add one with **Edit > Checkpoints > Add Checkpoint** before you try something. The same menu takes you back to it.
+2. **Where the script is now.**
+3. **A change that has been undone.** Click it to do it again.
+
+Click any step to go to how the script was just after it. If you go back and then change something, the steps after that are lost, and so are their checkpoints.
+
+The history isn't saved with the script, so it starts again whenever you open one.
+
+## Fix problems
+
+The app checks the script as you edit it, and lists what is wrong at the bottom of the window. Click a problem to go to it.
+
+![The list of problems](help/problems.png)
+
+| Problem | What to do |
+|---|---|
+| The audio can't be generated | Fix everything in the list first. The entries with mistakes have red bars. |
+| The script can't be saved | Some mistakes would make the file read back as something else. The message says which ones to fix. |
+| A sound file isn't found | Click the sound, and find the file with **Browse…** |
+| No TaskAGI key was found | Choose [**Help > Set TaskAGI Key**](#set-your-taskagi-key) |
+| There may not be enough minutes | Wait until they reset, or generate the script in parts. What you have generated is kept. |
+| A dialog sounds wrong | Try another mood, or write the words another way. Playing it again without a change gives the same performance. |
+| You deleted something by mistake | Use **Edit > Undo**, or **Edit > Restore Deleted Entry** if you have changed other things since |
+
+## Keyboard shortcuts
+
+| Keys | What they do |
+|---|---|
+| F1 | Open this help |
+| Ctrl+N | New script |
+| Ctrl+O | Open a script |
+| Ctrl+S | Save |
+| Ctrl+Shift+S | Save as |
+| Ctrl+G | Generate the audio |
+| Ctrl+E | Export the audio |
+| Ctrl+Z | Undo |
+| Ctrl+Y or Ctrl+Shift+Z | Redo |
+| Ctrl+H | History |
+| Ctrl+X, Ctrl+C, Ctrl+V | Cut, copy and paste |
+| Ctrl+A | Select all the text of the entry |
+
+## The command line
+
+There is also a command line app, which turns a script into audio without opening a window:
+
+```text
+script2audio visitor.s2a -o visitor.mp3
+```
+
+It uses the same key and the same speech as this app, so nothing is paid for twice. Unlike this app, it doesn't ask before it uses your minutes. Run `script2audio --help` for its options.
+
+## More information
+
+- [Script file format](SCRIPT_FORMAT.md) describes everything that a script can have in it. It is also in the **Help** menu.
+- [TaskAGI HyperVoice v5 API](TASKAGI_API.md) describes how the service behaves, including what each mood does.
+- [example_script.s2a](example_script.s2a) is a longer script to learn from.

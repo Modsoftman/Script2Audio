@@ -192,9 +192,9 @@
 
   <DockPanel>
 
-    <!-- MainWindow.OnKeyDown handles the shortcuts of the File menu, and of undo, redo and the
-         history. The text boxes have their own for the rest of the Edit menu. An InputGesture is
-         only shown. -->
+    <!-- MainWindow.OnKeyDown handles the shortcuts of the File and Help menus, and of undo, redo
+         and the history. The text boxes have their own for the rest of the Edit menu. An
+         InputGesture is only shown. -->
     <Menu DockPanel.Dock="Top">
       <MenuItem Header="_File">
         <MenuItem Header="_New" InputGesture="Ctrl+N" Click="OnNew" />
@@ -238,6 +238,9 @@
         <MenuItem Header="_Pause" Click="OnInsertPause" />
       </MenuItem>
       <MenuItem Header="_Help">
+        <MenuItem Header="script2audio _Help" InputGesture="F1" Click="OnHelp" />
+        <MenuItem Header="Script _File Format" Click="OnScriptFormat" />
+        <Separator />
         <MenuItem Header="Set TaskAGI _Key…" Click="OnSetKey" />
         <Separator />
         <MenuItem Header="_About script2audio" Click="OnAbout" />

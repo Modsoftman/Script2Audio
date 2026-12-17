@@ -31,6 +31,7 @@ A: Hi.
 Read what the task needs, when it needs it:
 
 - [docs/conventions.md](docs/conventions.md): how code is written (C# style, class and method comments, files, formatters). Read it before you write or change any code.
+- [docs/HELP.md](docs/HELP.md): the online help, for users. Read the part about whatever you change in the GUI, and keep it right.
 - [docs/SCRIPT_FORMAT.md](docs/SCRIPT_FORMAT.md): the script file format, and the mistakes to report. All of it can be edited in the GUI and turned into audio.
 - [docs/TASKAGI_API.md](docs/TASKAGI_API.md): how the TaskAGI API behaves. Read it before you change `api/TaskAgiClient.cs`.
 
@@ -44,5 +45,7 @@ Read what the task needs, when it needs it:
 - `Mixer` puts the speech and sounds together, and encodes the MP3 with LAME, from the NAudio.Lame package. That only comes with LAME for Windows, so nothing can be mixed on other systems.
 - `Mixer` also says where each block of the script is in the mix. `GeneratedMix` keeps that for the audio that the GUI last generated, in a temporary file, along with what each entry was then. An entry whose bar is yellow is still the same, with the same sounds under it, and `MixPlayback` only plays those, so if something new can be heard in the audio, add it to `GeneratedMix.ReadContents`.
 - All speech is generated through `SpeechCache`, which keeps it in files that the command line app and the GUI share, so that nothing is paid for twice. Its key is everything that TaskAGI is sent, so if a request gains a field, add it to the key.
+- The Help menu shows `docs/HELP.md` and `docs/SCRIPT_FORMAT.md` in the browser. The build copies them next to the GUI, with the documents that they link to, and `HelpPages` makes them into web pages with a table of contents. A document that they link to has to be in its list, and in `gui/Script2Audio.Gui.csproj`.
+- `tests/Screenshots.cs` takes the screenshots in `docs/help`, without a screen or the real API. After a change to how a window looks, take them again, in PowerShell: `$env:SCREENSHOTS = "$pwd/docs/help"; dotnet test --filter Screenshots; $env:SCREENSHOTS = $null`. Look at them, and check that the numbers on them still match the lists in the help.
 - After a change, run `dotnet test`. The tests replace only the network, with `tests/FakeTaskAgi.cs`, and the players of voice samples and of whole scripts, so they need no key and make no sound. They run the GUI's real windows without a screen.
 - `ApiKey` finds the TaskAGI key: in the `HYPERVOICE_KEY` environment variable, then where Help > Set TaskAGI Key saves it, which is `script2audio/env.dev` in the user's local application data folder, and then in `env.dev` in the folder that the app is run from, such as the top folder, where Git ignores it. The rollover day, when the account's minutes reset, is saved with it. Don't print the key or put it in any other file. Tests must give `ApiKey` temporary folders, so that they never see or change the real one.

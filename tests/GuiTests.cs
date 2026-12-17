@@ -2326,6 +2326,30 @@ public sealed class GuiTests: IDisposable {
         return Task.CompletedTask;
     });
 
+    [Fact]
+    public Task TheHelpMenuOpensThePages() => Run(window => {
+        var opened = new List<string>();
+        bool canOpen = true;
+        window.OpenPage = page => {
+            Assert.True(File.Exists(page));
+            opened.Add(Path.GetFileName(page));
+            return Task.FromResult(canOpen);
+        };
+        ClickMenu(window, "script2audio _Help");
+        ClickMenu(window, "Script _File Format");
+        Press(window, PhysicalKey.F1);
+        Assert.Equal(["HELP.html", "SCRIPT_FORMAT.html", "HELP.html"], opened);
+        Assert.Empty(window.OwnedWindows);
+
+        // Without a browser, it says where the page is.
+        canOpen = false;
+        Press(window, PhysicalKey.F1);
+        var message = (MessageWindow)window.OwnedWindows.Single();
+        Assert.Contains(Find<TextBlock>(message), text => text.Text.Contains("HELP.html"));
+        Click(Find<Button>(message)[0]);
+        return Task.CompletedTask;
+    });
+
     static string Text(MainWindow window) {
         return System.Text.Encoding.UTF8.GetString(ScriptDocumentFile.Write(window.Document));
     }

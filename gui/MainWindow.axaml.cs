@@ -223,6 +223,7 @@ public class MainWindow: Window {
         // Moving the cursor scrolls too, so this stops whatever asks for it.
         ((Control)this.FindControl<ScrollViewer>("ScriptScroller").Content).AddHandler(
             RequestBringIntoViewEvent, (_, e) => e.Handled |= IsScrollBarHeld);
+        OpenPage = page => Launcher.LaunchFileInfoAsync(new FileInfo(page));
         ShowNewDocument();
         // This gets the voices ready for when they are wanted. If it fails, it is only then that
         // the user needs to know.
@@ -246,6 +247,10 @@ public class MainWindow: Window {
     }
 
     ItemsControl[] PageLists => [voicesList, soundsList, entriesList];
+
+    // Shows the page at a path in the user's browser, and returns whether it could. The tests
+    // replace it.
+    public Func<string, Task<bool>> OpenPage { get; set; }
 
     public ScriptDocument Document { get; private set; }
 
@@ -621,6 +626,7 @@ public class MainWindow: Window {
             (KeyModifiers.Control, Key.Y)                      => Run(Redo),
             (KeyModifiers.Control | KeyModifiers.Shift, Key.Z) => Run(Redo),
             (KeyModifiers.Control, Key.H)                      => Run(OpenHistory),
+            (KeyModifiers.None, Key.F1)                        => HelpAsync,
             _                                                  => null,
         };
         e.Handled = action is not null;
@@ -1637,6 +1643,29 @@ public class MainWindow: Window {
             GoToEntry(entry, 0);
         } else {
             this.FindControl<TextBox>("TitleBox").Focus();
+        }
+    }
+
+    async void OnHelp(object sender, RoutedEventArgs e) => await HelpAsync();
+
+    Task HelpAsync() => ShowHelpAsync(HelpPages.Help);
+
+    async void OnScriptFormat(object sender, RoutedEventArgs e) {
+        await ShowHelpAsync(HelpPages.ScriptFormat);
+    }
+
+    // Shows the page of "document", one of those in HelpPages, in the user's browser. The pages are
+    // made each time, because the temporary folder can be emptied, and the app updated.
+    async Task ShowHelpAsync(string document) {
+        try {
+            string page = HelpPages.Write(Path.Combine(AppContext.BaseDirectory, "docs"),
+                                          Path.Combine(Path.GetTempPath(), "script2audio-help"),
+                                          document);
+            if(await OpenPage(page)) return;
+            await MessageWindow.ShowAsync(this,
+                $"The help couldn't be opened in a browser. It is in this file:\n\n{page}", "OK");
+        } catch(Exception ex) when(IsFileError(ex)) {
+            await MessageWindow.ShowAsync(this, $"Couldn't show the help.\n\n{ex.Message}", "OK");
         }
     }
 

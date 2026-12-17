@@ -16,7 +16,7 @@ using System.Threading.Tasks;
 record SentRequest(string Method, string Url, string Authorization, string Body);
 
 sealed class FakeTaskAgi: HttpMessageHandler {
-    const string VoicesReply = """
+    const string DefaultVoices = """
         {
           "voices": [
             {
@@ -71,6 +71,9 @@ sealed class FakeTaskAgi: HttpMessageHandler {
     // Called with each request when it arrives, before it is held back.
     public Action<SentRequest> Sent { get; set; }
 
+    // The reply to /voices.
+    public string Voices { get; set; } = DefaultVoices;
+
     // What every audio link downloads.
     public byte[] Audio { get; set; } = FakeMp3.Clip(frames: 2);
 
@@ -93,7 +96,7 @@ sealed class FakeTaskAgi: HttpMessageHandler {
         await Ready.WaitAsync(cancellation);
         if(FirstReplies.TryDequeue(out HttpResponseMessage reply)) return reply;
         return url switch {
-            "https://taskagi.net/api/hypervoice/v5/voices" => Reply(HttpStatusCode.OK, VoicesReply),
+            "https://taskagi.net/api/hypervoice/v5/voices" => Reply(HttpStatusCode.OK, Voices),
             "https://taskagi.net/api/hypervoice/v5/tts"    => Reply(HttpStatusCode.OK, TtsReply),
             "https://taskagi.net/api/hypervoice/v5/account" =>
                 Reply(HttpStatusCode.OK, AccountReply),

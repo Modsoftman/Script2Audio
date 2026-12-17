@@ -24,4 +24,9 @@
     <PackageReference Include="NAudio.Lame" Version="2.1.0" />
   </ItemGroup>
 
+  <!-- Turns the documents into the pages of the online help. -->
+  <ItemGroup>
+    <PackageReference Include="Markdig" Version="1.6.0" />
+  </ItemGroup>
+
 </Project>
