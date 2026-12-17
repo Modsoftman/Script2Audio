@@ -3,15 +3,21 @@
 // What a script file becomes once it is read: the script itself, and the mistakes found in it.
 // Line numbers count from 1, as editors show them.
 
+using System;
 using System.Collections.Generic;
+using System.Linq;
 
 
 // SCRIPT
-// A whole script, ready to turn into audio.
+// A whole script, ready to turn into audio. Blocks are the dialogs and cues of the Script section,
+// in order.
 //
 public record Script(string                   Title,
                      IReadOnlyList<Character> Characters,
-                     IReadOnlyList<Dialog>    Dialogs);
+                     IReadOnlyList<Sound>     Sounds,
+                     IReadOnlyList<Block>     Blocks) {
+    public IReadOnlyList<Dialog> Dialogs { get; } = Blocks.OfType<Dialog>().ToList();
+}
 
 
 // CHARACTER
@@ -35,18 +41,58 @@ public record Character(string Name, string Voice, int Line) {
 }
 
 
+// SOUND
+// One line of the Sounds section. Path is as in the file, so it can be relative to the script's
+// folder. Volume is a percentage, and the trims are in seconds.
+//
+public record Sound(string Name, string Path, int Line) {
+    public double Volume { get; init; } = 100;
+    public double TrimStart { get; init; }
+    public double TrimEnd { get; init; }
+}
+
+
+// BLOCK
+// One part of the Script section: a Dialog or a Cue.
+//
+public abstract record Block(int Line);
+
+
 // DIALOG
 // One block of speech, which becomes one request to TaskAGI. Text is only the words. The mood and
 // speed are the character's, unless the dialog's directions replace them. The volume is the
 // character's multiplied by the one in the directions, so it can be up to 400.
 //
-public record Dialog(Character Character, string Text, int Line) {
+public record Dialog(Character Character, string Text, int Line): Block(Line) {
     public string Mood { get; init; } = Character.Mood;
     public double? Speed { get; init; } = Character.Speed;
     public double Volume { get; init; } = Character.Volume;
 
+    // The seconds of silence to add before it, or if it is negative, how much sooner to start.
+    public double Delay { get; init; }
+
+    // The seconds of silence after the words, or null to leave the pause that TaskAGI made.
+    public double? Pause { get; init; }
+
     // The text to send: the mood goes in front of the words, in square brackets.
     public string RequestText => Mood is null ? Text : $"[{Mood}] {Text}";
+
+    // How many characters that is. An emoji is one, though it takes two chars.
+    public int RequestLength => RequestText.EnumerateRunes().Count();
+}
+
+
+// CUE
+// One sound cue. It either stops its sound, or plays it with the rest of these. If it loops, that
+// is for LoopSeconds, or until it is stopped if that is null. The volume is the sound's multiplied
+// by the one in the cue, so it can be up to 400.
+//
+public record Cue(Sound Sound, int Line): Block(Line) {
+    public bool Stop { get; init; }
+    public bool Under { get; init; }
+    public bool Loop { get; init; }
+    public double? LoopSeconds { get; init; }
+    public double Volume { get; init; } = Sound.Volume;
 }
 
 
@@ -71,3 +117,22 @@ public record Problem(Severity Severity, int Line, string Message) {
 // if any of them is an error.
 //
 public record CheckResult(Script Script, IReadOnlyList<Problem> Problems);
+
+
+// SCRIPT EXCEPTION
+// What went wrong while a script without mistakes was being turned into audio. Line is where it
+// was, which the message starts with, and Reason is the message without that.
+//
+public class ScriptException: Exception {
+    public int Line { get; }
+    public string Reason => InnerException.Message;
+
+
+    // CONSTRUCTOR
+    // "line" is the line of the script that "reason", the exception that stopped it, is about.
+    //
+    public ScriptException(int line, Exception reason): base($"line {line}: {reason.Message}",
+                                                             reason) {
+        Line = line;
+    }
+}

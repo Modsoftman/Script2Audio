@@ -37,6 +37,10 @@ public class SoundQueue {
     public WaveFormat Format { get; }
     public IReadOnlyList<SoundPiece> Pieces => pieces;
 
+    // How many samples of each channel the sound lasts for, without the silence after it, or null
+    // if it repeats until it is stopped.
+    public long? Length { get; private set; } = 0;
+
 
     // CONSTRUCTOR
     // Lays out "wav", a WAV with 16-bit samples. It plays once, unless "loop" is true: then it
@@ -56,11 +60,13 @@ public class SoundQueue {
         if(wanted / once >= int.MaxValue) {
             pieces.Add(new SoundPiece(Cut(once, fadeIn: true, fadeOut: false)));
             pieces.Add(new SoundPiece(sound, Times: null));
+            Length = null;
             return;
         }
 
         // The last piece has at least one whole repeat in it, so that there is room to fade out.
         long total = Math.Max(1, (long)wanted);
+        Length = total;
         int middle = (int)(total / once) - 2;
         if(middle > 0) {
             pieces.Add(new SoundPiece(Cut(once, fadeIn: true, fadeOut: false)));

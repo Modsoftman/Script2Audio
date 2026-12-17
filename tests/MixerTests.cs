@@ -1,0 +1,219 @@
+// SPDX-License-Identifier: MIT
+//
+// Tests for mixing a script: that everything in it is heard when it should be, and how loud. Each
+// character and sound is a tone of its own.
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading;
+using Xunit;
+
+public sealed class MixerTests: IDisposable {
+    // The pitches. Each is a whole number of waves in what Tones.Level measures.
+    const int Mara = 1000, Tom = 1500, Storm = 2000, Knock = 3000;
+
+    const double Full = 0.25; // how loud each of them is
+
+    readonly string folder = Directory.CreateTempSubdirectory("script2audio-tests-").FullName;
+
+    public MixerTests() {
+        File.WriteAllBytes(Path.Combine(folder, "storm.wav"), Tones.Wav(Storm, 1));
+        File.WriteAllBytes(Path.Combine(folder, "knock.mp3"), Tones.Mp3(Knock, 0.5));
+    }
+
+    public void Dispose() {
+        Directory.Delete(folder, recursive: true);
+    }
+
+    Script Read(string blocks) {
+        CheckResult check = ScriptParser.Parse(Encoding.UTF8.GetBytes(
+            "Title\nVoices\nMara: Nadia\nTom: Amina\nSounds\nstorm: storm.wav\n" +
+            $"knock: knock.mp3; volume=50\nScript\n{blocks}"), folder);
+        Assert.NotNull(check.Script);
+        return check.Script;
+    }
+
+    // Mixes "blocks", the Script section. Each dialog has a second of its character's tone and then
+    // 0.4 seconds of silence.
+    float[] Mix(string blocks, double level = Full) {
+        Script script = Read(blocks);
+        return Tones.Decode(Mixer.Mix(script, Speech(script, level), folder)).Samples;
+    }
+
+    static IReadOnlyList<byte[]> Speech(Script script, double level = Full) {
+        return script.Dialogs.Select(dialog => Tones.Mp3(
+            dialog.Character.Name == "Mara" ? Mara : Tom, 1, 0.4, level)).ToList();
+    }
+
+    // Checks that "pitch" is heard from "start" to "end" at "level", and not outside them.
+    static void AssertHeard(float[] mix, int pitch, double start, double end, double level = Full) {
+        const double near = 0.08;
+        for(double time = 0.03; time < Tones.Length(mix) - 0.03; time += 0.02) {
+            if(Math.Abs(time - start) < near || Math.Abs(time - end) < near) continue;
+            double expected = time > start && time < end ? level : 0;
+            Assert.InRange(Tones.Level(mix, pitch, time), expected - 0.02, expected + 0.02);
+        }
+        Assert.True(Tones.Length(mix) > end - near);
+    }
+
+    static void AssertLength(double seconds, float[] mix) {
+        Assert.Equal(seconds, Tones.Length(mix), 0.06);
+    }
+
+    [Fact]
+    public void DialogsAndSoundsFollowEachOther() {
+        float[] mix = Mix("Mara: Hi.\n\n{knock}\n\nTom: [volume=200] Hi.");
+        AssertHeard(mix, Mara, 0, 1);
+        AssertHeard(mix, Knock, 1.4, 1.9, Full / 2);
+        AssertHeard(mix, Tom, 1.9, 2.9, Full * 2);
+        AssertLength(3.3, mix);
+    }
+
+    [Fact]
+    public void ASoundPlaysUnderTheScriptUntilItIsStopped() {
+        float[] mix = Mix("{storm; under; loop; volume=50}\n\nMara: Hi.\n\n{storm; stop}\n\n" +
+                          "Tom: Hi.");
+        AssertHeard(mix, Storm, 0, 1.4, Full / 2);
+        AssertHeard(mix, Mara, 0, 1);
+        AssertHeard(mix, Tom, 1.4, 2.4);
+    }
+
+    // The storm is a second long, so these repeat it, cut it off, and play it as it is.
+    [Theory]
+    [InlineData("{storm; under; loop=2.5}", 2.5, 2.5)]
+    [InlineData("{storm; under; loop=0.5}", 0.5, 1.4)]
+    [InlineData("{storm; under}", 1, 1.4)]
+    [InlineData("{storm; under; loop}", 1.4, 1.4)]
+    public void OnlyPlainLoopsStopWithTheScript(string cue, double end, double length) {
+        float[] mix = Mix($"{cue}\n\nMara: Hi.");
+        AssertHeard(mix, Storm, 0, end);
+        AssertHeard(mix, Mara, 0, 1);
+        AssertLength(length, mix);
+    }
+
+    [Fact]
+    public void ScriptWaitsForATimedLoop() {
+        float[] mix = Mix("{storm; loop=2.5}\n\nMara: Hi.");
+        AssertHeard(mix, Storm, 0, 2.5);
+        AssertHeard(mix, Mara, 2.5, 3.5);
+    }
+
+    // If both copies of the storm played, it would be louder or quieter.
+    [Fact]
+    public void StartingASoundAgainReplacesIt() {
+        float[] mix = Mix("{storm; under; loop}\n\nMara: Hi.\n\n{storm; volume=50}\n\nTom: Hi.");
+        for(double time = 0.1; time < 1.3; time += 0.1) {
+            Assert.Equal(Full, Tones.Level(mix, Storm, time), 0.02);
+        }
+        for(double time = 1.5; time < 2.3; time += 0.1) {
+            Assert.Equal(Full / 2, Tones.Level(mix, Storm, time), 0.02);
+        }
+        AssertHeard(mix, Tom, 2.4, 3.4);
+        Assert.Equal(0, Tones.Level(mix, Storm, 2.6), 0.02);
+    }
+
+    [Fact]
+    public void DifferentSoundsPlayTogether() {
+        float[] mix = Mix("{storm; under}\n\n{knock; under}\n\nMara: Hi.");
+        AssertHeard(mix, Storm, 0, 1);
+        AssertHeard(mix, Knock, 0, 0.5, Full / 2);
+        AssertHeard(mix, Mara, 0, 1);
+    }
+
+    [Theory]
+    [InlineData("pause=0", "volume=100", 1)]
+    [InlineData("pause=0.2", "volume=100", 1.2)]
+    [InlineData("pause=2", "volume=100", 3)]
+    [InlineData("volume=100", "delay=0.5", 1.9)]
+    [InlineData("pause=1", "delay=0.5", 2.5)]
+    [InlineData("volume=100", "delay=-0.2", 1.2)]
+    [InlineData("pause=0", "delay=-0.6", 0.4)]
+    [InlineData("pause=0", "delay=-9", 0)]
+    public void DelayAndPauseMoveTheNextDialog(string first, string second, double start) {
+        float[] mix = Mix($"Mara: [{first}] Hi.\n\nTom: [{second}] Hi.");
+        AssertHeard(mix, Mara, 0, 1);
+        AssertHeard(mix, Tom, start, start + 1);
+        AssertLength(start + 1.4, mix);
+    }
+
+    // Tom interrupts and stops first, so the script goes on when Mara has finished.
+    [Fact]
+    public void ContinuesWhenBothHaveFinished() {
+        float[] mix = Mix("Mara: [pause=1] Hi.\n\nTom: [delay=-9; pause=0] Hi.\n\n{knock}");
+        AssertHeard(mix, Tom, 0, 1);
+        AssertHeard(mix, Knock, 2, 2.5, Full / 2);
+    }
+
+    [Fact]
+    public void ADialogCanOverlapASound() {
+        float[] mix = Mix("{storm}\n\nMara: [delay=-0.5] Hi.");
+        AssertHeard(mix, Storm, 0, 1);
+        AssertHeard(mix, Mara, 0.5, 1.5);
+    }
+
+    // Four tones at 0.9 would be far too loud together. Clipping them would add other tones.
+    [Fact]
+    public void GetsQuieterInsteadOfClipping() {
+        float[] mix = Mix("{storm; under; volume=200}\n\nMara: [pause=0; volume=200] Hi.\n\n" +
+                          "Tom: [delay=-9; volume=200] Hi.", level: 0.9);
+        Assert.InRange(mix.Max(Math.Abs), 0.8, 1.0);
+        for(double time = 0.2; time < 0.9; time += 0.1) {
+            Assert.InRange(Tones.Level(mix, 2500, time), 0, 0.01);
+            Assert.Equal(Tones.Level(mix, Mara, time), Tones.Level(mix, Tom, time), 0.03);
+        }
+    }
+
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(2, 2)]
+    public void IsOnlyStereoIfASoundIs(int soundChannels, int expected) {
+        File.WriteAllBytes(Path.Combine(folder, "storm.wav"),
+                           Tones.Wav(Storm, 1, rate: 22050, channels: soundChannels));
+        Script script = Read("{storm}\n\nMara: Hi.");
+        (float[] mix, int channels) =
+            Tones.Decode(Mixer.Mix(script, Speech(script), folder));
+        Assert.Equal(expected, channels);
+        AssertHeard(mix, Storm, 0, 1);
+        AssertHeard(mix, Mara, 1, 2);
+    }
+
+    [Fact]
+    public void ReportsProgress() {
+        Script script = Read("{storm}\n\nMara: Hi.");
+        var reports = new List<double>();
+        Mixer.Mix(script, Speech(script), folder, reports.Add);
+        Assert.Equal(reports.Order(), reports);
+        Assert.Equal((0, 1), (reports[0], reports[^1]));
+        Assert.Contains(reports, part => part is > 0.6 and < 0.9);
+    }
+
+    [Theory]
+    [InlineData(0.2)]
+    [InlineData(0.7)]
+    public void CanBeCancelledAtAnyTime(double at) {
+        Script script = Read("{storm}\n\nMara: Hi.\n\nMara: Hi.\n\nMara: Hi.");
+        using var cancellation = new CancellationTokenSource();
+        double last = 0;
+        Assert.ThrowsAny<OperationCanceledException>(
+            () => Mixer.Mix(script, Speech(script), folder, part => {
+                last = part;
+                if(part >= at) cancellation.Cancel();
+            }, cancellation.Token));
+        Assert.InRange(last, at, at + 0.2);
+    }
+
+    [Fact]
+    public void NamesTheLineOfWhatCantBeUsed() {
+        Script script = Read("Mara: Hi.\n\n{knock}");
+        var ex = Assert.Throws<ScriptException>(
+            () => Mixer.Mix(script, ["not audio"u8.ToArray()], folder));
+        Assert.Equal(9, ex.Line);
+        File.Delete(Path.Combine(folder, "knock.mp3"));
+        ex = Assert.Throws<ScriptException>(() => Mixer.Mix(script, Speech(script), folder));
+        Assert.Equal(7, ex.Line);
+        Assert.Contains("There is no file", ex.Reason);
+    }
+}

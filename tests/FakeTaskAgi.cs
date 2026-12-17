@@ -3,6 +3,7 @@
 // Stands in for TaskAGI, so that the tests need no key or network. It records each request and
 // answers as docs/TASKAGI_API.md says the real service does.
 
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Net;
@@ -67,6 +68,9 @@ sealed class FakeTaskAgi: HttpMessageHandler {
     // Holds back every reply until it is done.
     public Task Ready { get; set; } = Task.CompletedTask;
 
+    // Called with each request when it arrives, before it is held back.
+    public Action<SentRequest> Sent { get; set; }
+
     // What every audio link downloads.
     public byte[] Audio { get; set; } = FakeMp3.Clip(frames: 2);
 
@@ -84,6 +88,7 @@ sealed class FakeTaskAgi: HttpMessageHandler {
             : await request.Content.ReadAsStringAsync(cancellation);
         Requests.Add(new SentRequest(request.Method.Method, url,
                                      request.Headers.Authorization?.ToString(), body));
+        Sent?.Invoke(Requests[^1]);
 
         await Ready.WaitAsync(cancellation);
         if(FirstReplies.TryDequeue(out HttpResponseMessage reply)) return reply;

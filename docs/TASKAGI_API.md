@@ -197,7 +197,7 @@ The reply also has the user's name and email address, so don't print or store it
 
 - Asking uses no minutes.
 - The minutes are up to date as soon as `/tts` replies, and are rounded to two decimals, so a word or two may not change them.
-- They seem to be charged by the length of the text, at about 750 characters a minute, rather than the length of the audio: 278 characters, which gave 18.7 seconds of audio, used 0.37 minutes. This was measured once.
+- They seem to be charged by the length of the text, at about 750 characters a minute, rather than the length of the audio: 278 characters, which gave 18.7 seconds of audio, used 0.37 minutes. This was measured once. The GUI uses it to estimate what a script will cost, in `api/UsageMeter.cs`, and counts the directions too, though it isn't known whether TaskAGI does.
 - Nothing says when the minutes reset. TaskAGI's website only says that they renew every month and that unused ones aren't carried over. The GUI assumes that it is on the day of the month that the account was created (`created_at`), in `api/UsageMeter.cs`. If that turns out to be wrong, change `NextReset` there.
 
 ## Voice cloning

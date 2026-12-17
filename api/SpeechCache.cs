@@ -8,9 +8,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text.Json;
-using System.Threading;
 using System.Threading.Tasks;
 
 
@@ -37,6 +37,10 @@ public class SpeechCache {
     // How many times TaskAGI has been asked for speech.
     public int RequestCount { get; private set; }
 
+    // Raised when speech has been generated and kept, which can be after whoever asked for it has
+    // stopped waiting.
+    public event Action Generated;
+
 
     // CONSTRUCTOR
     // Uses "client" to reach TaskAGI. If it is null, because there is no key, only speech that
@@ -58,6 +62,15 @@ public class SpeechCache {
             return true;
         }
         return File.Exists(Path.Combine(folder, name));
+    }
+
+
+    // FIND MISSING
+    // Returns those of "dialogs" that have to be generated, in order. Dialogs that send the same
+    // request share their speech, so only the first of them is included.
+    //
+    public IReadOnlyList<Dialog> FindMissing(IEnumerable<Dialog> dialogs) {
+        return dialogs.Where(dialog => !Contains(dialog)).DistinctBy(FileName).ToList();
     }
 
 
@@ -87,14 +100,14 @@ public class SpeechCache {
 
     // GET ASYNC
     // Returns the speech for "dialog" as an MP3 file, at the volume it was generated with.
-    // "cancellation" stops any requests this starts. Throws if it isn't kept and can't be
-    // generated.
+    // Throws if it isn't kept and can't be generated. This can't be cancelled, because a request
+    // may already have been paid for, but the caller can stop waiting.
     //
-    public Task<byte[]> GetAsync(Dialog dialog, CancellationToken cancellation = default) {
+    public Task<byte[]> GetAsync(Dialog dialog) {
         string name = FileName(dialog);
         if(!speeches.TryGetValue(name, out Task<byte[]> speech) ||
            speech.IsFaulted || speech.IsCanceled) {
-            speech = LoadAsync(dialog, Path.Combine(folder, name), cancellation);
+            speech = LoadAsync(dialog, Path.Combine(folder, name));
             speeches[name] = speech;
         }
         return speech;
@@ -103,19 +116,19 @@ public class SpeechCache {
 
     // LOAD ASYNC
     // Returns the speech for "dialog" from the file at "path", or generates it and puts it there.
-    // "cancellation" stops the requests. Throws if it can't be generated.
+    // Throws if it can't be generated.
     //
-    async Task<byte[]> LoadAsync(Dialog dialog, string path, CancellationToken cancellation) {
+    async Task<byte[]> LoadAsync(Dialog dialog, string path) {
         if(Read(path) is byte[] kept) return kept;
         if(client is null) throw new TaskAgiException(ApiKey.Missing);
 
         RequestCount++;
         byte[] speech = await client.GenerateSpeechAsync(
-            dialog.RequestText, dialog.Character.Voice, dialog.Speed, dialog.Character.Language,
-            cancellation);
+            dialog.RequestText, dialog.Character.Voice, dialog.Speed, dialog.Character.Language);
         // Anything else would be kept for good, and would never play.
         if(!IsMp3(speech)) throw new TaskAgiException("The audio isn't an MP3.");
         Write(path, speech);
+        Generated?.Invoke();
         return speech;
     }
 

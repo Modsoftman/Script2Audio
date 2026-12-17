@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 //
 // Finds mistakes in a ScriptDocument while it is being edited. ScriptParser has the last word on
-// whether a file can be turned into audio. This is for what is easy to get wrong in the GUI,
-// and for the parts of the format that ScriptParser doesn't support yet.
+// whether a file can be turned into audio. This is for what is easy to get wrong in the GUI.
 
 using System;
 using System.Collections.Generic;
@@ -260,13 +259,7 @@ public class ScriptDocumentChecker {
         bool isNumber = double.TryParse(value, style, CultureInfo.InvariantCulture,
                                         out double number);
         if(value == "" || (isNumber && number >= min && number <= max)) return;
-
-        string range = max < double.MaxValue
-            ? string.Create(CultureInfo.InvariantCulture, $"from {min} to {max}")
-            : min == 0 ? "of seconds, 0 or more"
-            : min > 0  ? "of seconds above 0"
-            : "of seconds";
-        Report($"the {key} must be a number {range}.");
+        Report($"the {key} must be a number {ScriptParser.DescribeRange(min, max)}.");
     }
 
 

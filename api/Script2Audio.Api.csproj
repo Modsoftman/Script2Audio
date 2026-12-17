@@ -9,7 +9,7 @@
     <Nullable>disable</Nullable>
   </PropertyGroup>
 
-  <!-- Reads MP3 frames, for joining the clips. -->
+  <!-- Reads MP3 frames and WAVs, and changes their sample rate. -->
   <ItemGroup>
     <PackageReference Include="NAudio.Core" Version="3.3.0" />
   </ItemGroup>
@@ -17,6 +17,11 @@
   <!-- Decodes MP3s, for trimming and fading them. NAudio can only do that on Windows. -->
   <ItemGroup>
     <PackageReference Include="NLayer" Version="1.16.0" />
+  </ItemGroup>
+
+  <!-- Encodes the mix as an MP3. It comes with LAME for Windows only. -->
+  <ItemGroup>
+    <PackageReference Include="NAudio.Lame" Version="2.1.0" />
   </ItemGroup>
 
 </Project>

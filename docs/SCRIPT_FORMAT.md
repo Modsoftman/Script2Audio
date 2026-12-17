@@ -1,6 +1,6 @@
 # Script file format
 
-A script is a plain text file that script2audio will turn into audio, using the
+A script is a plain text file that script2audio turns into audio, using the
 TaskAGI API described in [TASKAGI_API.md](TASKAGI_API.md).
 
 A short but complete script:
@@ -290,9 +290,10 @@ is sent as:
   the `speed` field.
 - **`directable` isn't sent.** script2audio uses it to check the script.
 - **The volume isn't sent**, because TaskAGI has no setting for it. script2audio
-  applies it to the audio that comes back, to the nearest step of about 1.5 decibels.
-  A volume close to 100, from about 92 to 109, therefore changes nothing, and 50 and
-  200 are exact.
+  applies it when it mixes the script. Play, in the GUI, rounds the volume of a dialog to
+  the nearest step of about 1.5 decibels, so there a volume from about 92 to 109 changes nothing.
+- **What would be too loud is turned down.** If everything that is playing at once is louder than
+  an MP3 can hold, the whole mix gets quieter for that moment, rather than being distorted.
 - **The delay and pause aren't sent**, because TaskAGI has no timed pauses. script2audio adds the delay before the audio that comes back, and trims or adds silence at its end to make the pause. For a negative delay, it mixes the two overlapping parts together.
 - **The speech is kept**, so a dialog is only generated again if something that is sent changes. The volume, delay and pause aren't sent, so changing them costs nothing. What Play generates in the GUI is used for the whole script too.
 - **Each request is limited to 2,000 characters**, including the mood. Split a

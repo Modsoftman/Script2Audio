@@ -116,8 +116,11 @@ public sealed class DialogSamplerTests: IDisposable {
 
         // This is another program, which only has the files.
         var converter = new ScriptConverter(client, new SpeechCache(client, folder));
-        CheckResult check = await converter.CheckAsync(ScriptDocumentFile.Write(document));
-        Assert.Equal(played, await converter.GenerateAsync(check.Script));
+        CheckResult check = await converter.CheckAsync(ScriptDocumentFile.Write(document), folder);
+        var audio = new Mp3Joiner();
+        audio.Add(Assert.Single(await converter.GenerateAsync(check.Script)),
+                  check.Script.Dialogs[0].Volume);
+        Assert.Equal(played, audio.ToArray());
         Assert.Single(Sent);
     }
 

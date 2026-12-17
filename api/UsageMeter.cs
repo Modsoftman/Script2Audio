@@ -18,8 +18,23 @@ public record AccountUsage(double MinutesUsed, double MinutesRemaining, DateTime
 // counts for the whole account, so anything else that uses the account meanwhile is included.
 //
 public class UsageMeter {
+    // This was measured: docs/TASKAGI_API.md says how.
+    const double CharactersPerMinute = 750;
+
     AccountUsage latest;
     double sessionMinutes;
+
+    // The minutes left this month, or null if there has been no report yet.
+    public double? MinutesRemaining => latest?.MinutesRemaining;
+
+
+    // ESTIMATE MINUTES
+    // Returns about how many minutes of the plan it takes to generate speech from "characters"
+    // characters of text.
+    //
+    public static double EstimateMinutes(int characters) {
+        return characters / CharactersPerMinute;
+    }
 
 
     // ADD

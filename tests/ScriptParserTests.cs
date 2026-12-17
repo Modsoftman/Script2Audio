@@ -3,6 +3,7 @@
 // Tests for reading script files: what a good one becomes, and that each mistake is reported
 // on the right line.
 
+using System.IO;
 using System.Linq;
 using System.Text;
 using Xunit;
@@ -165,10 +166,14 @@ public class ScriptParserTests {
     [InlineData("Mara: [speed=1; speed=1] Hi.", 10, "more than once")]
     [InlineData("Mara: [speed=2] Hi.", 10, "from 0.5 to 1.5")]
     [InlineData("Mara: [volume=201] Hi.", 10, "from 0 to 200")]
-    [InlineData("Mara: [delay=-1] Hi.", 10, "delay of a dialog isn't supported yet")]
-    [InlineData("Mara: [sad; pause=1] Hi.", 10, "pause of a dialog isn't supported yet")]
+    [InlineData("Mara: [speed=NaN] Hi.", 10, "from 0.5 to 1.5")]
+    [InlineData("Mara: [delay=soon] Hi.", 10, "The delay must be a number of seconds")]
+    [InlineData("Mara: [sad; pause=-1] Hi.", 10, "of seconds, 0 or more")]
+    [InlineData("Mara: [delay=-1] Hi.", 10, "no dialog or sound before")]
     [InlineData("Mara: [sad]", 10, "no words")]
-    [InlineData("{knock}", 10, "aren't supported yet")]
+    [InlineData("{knock}", 10, "'knock' isn't listed in Sounds")]
+    [InlineData("{}", 10, "no sound in them")]
+    [InlineData("{knock", 10, "isn't closed")]
     [InlineData("Mara: Hi.\nCome {knock} in.", 11, "on a line of its own")]
     [InlineData("Mara: Hi.\n{knock}", 11, "on a line of its own")]
     [InlineData("{knock}\nHi.", 10, "on a line of its own")]
@@ -190,10 +195,103 @@ public class ScriptParserTests {
         Assert.Equal([80, 40, 80], result.Script.Dialogs.Select(d => d.Volume));
     }
 
+    // A script with a sound on line 5, and "block" on line 7.
+    static string WithSound(string sound, string block) {
+        return $"Title\nVoices\nA: B\nSounds\n{sound}\nScript\n{block}\n\nA: Hi.";
+    }
+
+    [Theory]
+    [InlineData("knock", "Expected 'name: path to file'")]
+    [InlineData("knock:", "no file")]
+    [InlineData("a;b: k.mp3", "can't contain")]
+    [InlineData("knock: k.mp3; loud", "'loud' isn't a sound option")]
+    [InlineData("knock: k.mp3; speed=1", "'speed=1' isn't a sound option")]
+    [InlineData("knock: k.mp3;", "no option after it")]
+    [InlineData("knock: k.mp3, volume=50", "Use a semicolon")]
+    [InlineData("knock: k.mp3; volume=50; volume=50", "more than once")]
+    [InlineData("knock: k.mp3; volume=201", "from 0 to 200")]
+    [InlineData("knock: k.mp3; trim-start=-1", "of seconds, 0 or more")]
+    [InlineData("knock: k.mp3\nKNOCK: k.mp3", "already listed on line 5")]
+    public void ReportsSoundMistakes(string sound, string message) {
+        AssertError(WithSound(sound, ""), sound.Contains('\n') ? 6 : 5, message);
+    }
+
+    [Theory]
+    [InlineData("{knock; loud}", "'loud' isn't a cue option")]
+    [InlineData("{knock; under=1}", "isn't a cue option")]
+    [InlineData("{knock;}", "no option after it")]
+    [InlineData("{knock; under; under}", "more than once")]
+    [InlineData("{knock, volume=50}", "Use a semicolon")]
+    [InlineData("{knock; volume=201}", "from 0 to 200")]
+    [InlineData("{knock; loop=0}", "of seconds above 0")]
+    [InlineData("{knock; loop}", "loop forever")]
+    [InlineData("{knock; stop; volume=50}", "can't have other options")]
+    // The sound plays under the script, so nothing waits for it to end.
+    [InlineData("{knock; under}\n\nA: [delay=-1] Hi.", "no dialog or sound before")]
+    public void ReportsCueMistakes(string block, string message) {
+        AssertError(WithSound("knock: k.mp3", block), block.Contains('\n') ? 9 : 7, message);
+    }
+
     [Fact]
-    public void ReportsTheSoundsSectionOnce() {
-        AssertError("Title\nVoices\nA: B\nSounds\nknock: k.mp3\nScript\nA: Hi.", 4,
-                    "Sounds section isn't supported");
+    public void ReadsSoundsCuesAndTiming() {
+        CheckResult result = Parse(WithSound(
+            "Big Storm: my sounds/a, b.wav; trim-end=1.5; VOLUME=80; trim-start=0.25",
+            "{big storm; loop; under; volume=50}\n\nA: [pause=0; delay=1.5] Hi.\n\n" +
+            "{BIG STORM; stop}\n\n{big storm; loop=2.5}\n\nA: [delay=-0.5] Hi."));
+        Assert.Empty(result.Problems);
+        var sound = new Sound("Big Storm", "my sounds/a, b.wav", 5) {
+            Volume    = 80,
+            TrimStart = 0.25,
+            TrimEnd   = 1.5,
+        };
+        Character a = result.Script.Characters[0];
+        Assert.Equal([sound], result.Script.Sounds);
+        Assert.Equal([
+            new Cue(sound, 7) { Under = true, Loop = true, Volume = 40 },
+            new Dialog(a, "Hi.", 9) { Delay = 1.5, Pause = 0 },
+            new Cue(sound, 11) { Stop = true },
+            new Cue(sound, 13) { Loop = true, LoopSeconds = 2.5 },
+            new Dialog(a, "Hi.", 15) { Delay = -0.5 },
+            new Dialog(a, "Hi.", 17),
+        ], result.Script.Blocks);
+    }
+
+    [Theory]
+    [InlineData("{knock; stop}", 7)]
+    [InlineData("{knock}\n\n{knock; stop}", 9)]
+    [InlineData("{knock; under}\n\n{knock; stop}\n\n{knock; stop}", 11)]
+    public void WarnsIfThereIsNothingToStop(string blocks, int line) {
+        CheckResult result = Parse(WithSound("knock: k.mp3", blocks));
+        Assert.NotNull(result.Script);
+        Problem warning = Assert.Single(result.Problems);
+        Assert.Equal((Severity.Warning, line), (warning.Severity, warning.Line));
+        Assert.Contains("nothing to stop", warning.Message);
+    }
+
+    [Fact]
+    public void ChecksTheFilesOfSounds() {
+        string folder = Directory.CreateTempSubdirectory("script2audio-tests-").FullName;
+        try {
+            File.WriteAllBytes(Path.Combine(folder, "k.mp3"), FakeMp3.Clip(10)); // 0.24 seconds
+            File.WriteAllText(Path.Combine(folder, "text.mp3"), "This is text.");
+            void Check(string sound, string message) {
+                byte[] file = Encoding.UTF8.GetBytes(WithSound("knock: " + sound, "{knock}"));
+                CheckResult result = ScriptParser.Parse(file, folder);
+                if(message is null) {
+                    Assert.Empty(result.Problems);
+                    return;
+                }
+                Problem error = Assert.Single(result.Problems);
+                Assert.Equal((Severity.Error, 5), (error.Severity, error.Line));
+                Assert.Contains(message, error.Message);
+            }
+            Check("k.mp3; trim-start=0.1; trim-end=0.1", null);
+            Check("k.mp3; trim-start=0.2; trim-end=0.1", "Nothing is left");
+            Check("other.mp3", "There is no file");
+            Check("text.mp3", "isn't an MP3");
+        } finally {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     [Fact]
@@ -217,5 +315,7 @@ public class ScriptParserTests {
         Assert.NotNull(result.Script);
         Assert.Equal(new Problem(Severity.Warning, 6, "'Old Tom' is never used in the script."),
                      Assert.Single(result.Problems));
+        Assert.Equal(new Problem(Severity.Warning, 5, "'knock' is never used in the script."),
+                     Assert.Single(Parse(WithSound("knock: k.mp3", "")).Problems));
     }
 }

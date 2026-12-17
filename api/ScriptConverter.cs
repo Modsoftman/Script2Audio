@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 //
-// The whole job, from a script file to its audio. This is what the front ends use: they call
-// CheckAsync, show the problems, and if there is a script, pass it to GenerateAsync.
+// From a script file to its speech. This is what the front ends use: they call CheckAsync, show
+// the problems, and if there is a script, pass it to GenerateAsync, and then to Mixer.
 
 using System;
 using System.Collections.Generic;
@@ -11,8 +11,16 @@ using System.Threading;
 using System.Threading.Tasks;
 
 
+// SPEECH PROGRESS
+// How far GenerateAsync has got: it is about to generate "Next", which is number "Number" of the
+// "Count" dialogs that need it, or has finished if that is null. Done is the part of the work that
+// is behind it, from 0 to 1, going by how much text there is.
+//
+public record SpeechProgress(Dialog Next, int Number, int Count, double Done);
+
+
 // SCRIPT CONVERTER
-// Checks scripts and turns them into audio. Checking is separate from generating, so that
+// Checks scripts and gets their speech. Checking is separate from generating, so that
 // mistakes are found before any speech is paid for.
 //
 public class ScriptConverter {
@@ -21,7 +29,8 @@ public class ScriptConverter {
 
 
     // CONSTRUCTOR
-    // Uses "client" to look up the voices, and "speeches" to get the speech.
+    // Uses "client" to look up the voices, and "speeches" to get the speech. "client" is null if
+    // there is no key, and then every dialog must have speech already.
     //
     public ScriptConverter(TaskAgiClient client, SpeechCache speeches) {
         this.client = client;
@@ -30,15 +39,20 @@ public class ScriptConverter {
 
 
     // CHECK ASYNC
-    // Checks "file", the bytes of a script file, without generating any speech. The voices are
-    // looked up only if there are no other errors. "cancellation" stops the request. Returns
-    // the script and its problems. Throws if TaskAGI can't list its voices.
+    // Checks "file", the bytes of a script file, without generating any speech. The paths of its
+    // sounds are relative to "folder". The voices are looked up only if there are no other errors,
+    // and there is something to generate. "cancellation" stops the request. Returns the script and
+    // its problems. Throws if TaskAGI can't list its voices.
     //
     public async Task<CheckResult> CheckAsync(byte[]            file,
+                                              string            folder,
                                               CancellationToken cancellation = default) {
-        CheckResult result = ScriptParser.Parse(file);
-        if(result.Script is null) return result;
+        CheckResult result = ScriptParser.Parse(file, folder);
+        if(result.Script is null || speeches.FindMissing(result.Script.Dialogs).Count == 0) {
+            return result;
+        }
 
+        if(client is null) throw new TaskAgiException(ApiKey.Missing);
         VoiceList available = await client.GetVoicesAsync(cancellation);
         List<Problem> voiceProblems = result.Script.Characters
             .Select(character => CheckVoice(character, available))
@@ -51,27 +65,59 @@ public class ScriptConverter {
 
 
     // GENERATE ASYNC
-    // Joins the speech for every dialog in "script", which must have passed CheckAsync. Only
-    // speech that hasn't been generated before, here or in the GUI, is paid for.
-    // "onDialogStarting" is called before each one, with its number, from 1, so that a front
-    // end can show progress; it may be null. "cancellation" stops the requests. Returns the
-    // contents of one MP3 file. Throws if the speech for any dialog can't be generated or
-    // joined to the rest, and the message starts with the dialog's line number.
+    // Gets the speech for every dialog in "script", which must have passed CheckAsync. Only speech
+    // that hasn't been generated before, here or in the GUI, is paid for. "onProgress" is called
+    // before each dialog that is, and at the end; it may be null. "cancellation" stops this at
+    // once, but not a request that has been sent: that is already paid for, so its speech is still
+    // kept when it arrives. Returns an MP3 for each dialog, in order, as Mixer needs. Throws if any
+    // can't be generated, and the message starts with the dialog's line number.
     //
-    public async Task<byte[]> GenerateAsync(Script              script,
-                                            Action<int, Dialog> onDialogStarting = null,
-                                            CancellationToken   cancellation = default) {
-        var audio = new Mp3Joiner();
-        for(int i = 0; i < script.Dialogs.Count; i++) {
-            Dialog dialog = script.Dialogs[i];
-            onDialogStarting?.Invoke(i + 1, dialog);
-            try {
-                audio.Add(await speeches.GetAsync(dialog, cancellation), dialog.Volume);
-            } catch(Exception ex) when(ex is TaskAgiException || ex is InvalidDataException) {
-                throw new TaskAgiException($"line {dialog.Line}: {ex.Message}", ex);
-            }
+    public async Task<IReadOnlyList<byte[]>> GenerateAsync(
+        Script                 script,
+        Action<SpeechProgress> onProgress = null,
+        CancellationToken      cancellation = default) {
+        IReadOnlyList<Dialog> missing = speeches.FindMissing(script.Dialogs);
+        double total = missing.Sum(dialog => dialog.RequestLength), done = 0;
+        for(int i = 0; i < missing.Count; i++) {
+            onProgress?.Invoke(new SpeechProgress(missing[i], i + 1, missing.Count, done / total));
+            await GetSpeechAsync(missing[i], cancellation);
+            done += missing[i].RequestLength;
         }
-        return audio.ToArray();
+        onProgress?.Invoke(new SpeechProgress(null, missing.Count, missing.Count, 1));
+
+        var speech = new List<byte[]>();
+        foreach(Dialog dialog in script.Dialogs) {
+            speech.Add(await GetSpeechAsync(dialog, cancellation));
+        }
+        return speech;
+    }
+
+
+    // GET SPEECH ASYNC
+    // Returns the speech for "dialog". "cancellation" is as for GenerateAsync, and so is what it
+    // throws.
+    //
+    async Task<byte[]> GetSpeechAsync(Dialog dialog, CancellationToken cancellation) {
+        cancellation.ThrowIfCancellationRequested();
+        try {
+            return await speeches.GetAsync(dialog).WaitAsync(cancellation);
+        } catch(TaskAgiException ex) {
+            throw new ScriptException(dialog.Line, ex);
+        }
+    }
+
+
+    // CHECK AUDIO PATH
+    // Throws if "audioPath", where the audio is to go, is the file of one of the sounds of
+    // "script", which would be lost. Their paths are relative to "folder".
+    //
+    public static void CheckAudioPath(Script script, string folder, string audioPath) {
+        audioPath = Path.GetFullPath(audioPath);
+        Sound sound = script.Sounds.FirstOrDefault(
+            sound => SameName(Path.GetFullPath(Path.Combine(folder, sound.Path)), audioPath));
+        if(sound is null) return;
+        throw new IOException($"{audioPath} is the file of the sound '{sound.Name}'. Choose " +
+                              "another name for the audio.");
     }
 
 

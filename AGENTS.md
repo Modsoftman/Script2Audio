@@ -1,6 +1,6 @@
 # AGENTS.md
 
-script2audio turns a script, a plain text file with the extension `.s2a`, into audio with the TaskAGI text-to-speech API. It is in C# (.NET 10): a command line app that generates the audio, and an Avalonia GUI that edits scripts, plays samples of the voices and the sounds, and generates single dialogs to play, but doesn't turn whole scripts into audio yet.
+script2audio turns a script, a plain text file with the extension `.s2a`, into audio with the TaskAGI text-to-speech API. It is in C# (.NET 10): a command line app that generates the audio, and an Avalonia GUI that edits scripts, plays samples of the voices and the sounds, and generates single dialogs to play or the audio of the whole script.
 
 ## Use the real TaskAGI API as little as possible
 
@@ -31,7 +31,7 @@ A: Hi.
 Read what the task needs, when it needs it:
 
 - [docs/conventions.md](docs/conventions.md): how code is written (C# style, class and method comments, files, formatters). Read it before you write or change any code.
-- [docs/SCRIPT_FORMAT.md](docs/SCRIPT_FORMAT.md): the script file format, and the mistakes to report. It describes the whole format; the comment at the top of `api/ScriptParser.cs` says what can't be turned into audio yet. The GUI can edit all of it.
+- [docs/SCRIPT_FORMAT.md](docs/SCRIPT_FORMAT.md): the script file format, and the mistakes to report. All of it can be edited in the GUI and turned into audio.
 - [docs/TASKAGI_API.md](docs/TASKAGI_API.md): how the TaskAGI API behaves. Read it before you change `api/TaskAgiClient.cs`.
 
 ## Rules
@@ -39,7 +39,8 @@ Read what the task needs, when it needs it:
 - All the logic goes in `api`, which targets plain `net10.0` and has no console or window code, so that `cli` and `gui` can share it. `cli` only handles arguments, files and messages, and `gui` only windows, files and messages.
 - A script is read in two ways. `ScriptParser` is strict, and gives a `Script` to turn into audio. `ScriptDocumentFile` is forgiving, and gives a `ScriptDocument` to edit and write back. It must never lose anything that is in a file, so after a change to the format, change both.
 - In a `TextEntry` (a character, a sound or a block of the script), the text and the settings always say the same thing, and changing either one changes the other. The main window shows the text on the left and the settings in the panel on the right, so keep that link in `api`, not in the window.
-- A part of the script format that isn't supported yet is reported by `ScriptParser` as an error with its line number, never ignored.
+- If a part of the script format isn't supported, `ScriptParser` reports it as an error with its line number, and never ignores it.
+- `Mixer` puts the speech and sounds together, and encodes the MP3 with LAME, from the NAudio.Lame package. That only comes with LAME for Windows, so nothing can be mixed on other systems.
 - All speech is generated through `SpeechCache`, which keeps it in files that the command line app and the GUI share, so that nothing is paid for twice. Its key is everything that TaskAGI is sent, so if a request gains a field, add it to the key.
 - After a change, run `dotnet test`. The tests replace only the network, with `tests/FakeTaskAgi.cs`, and the player of voice samples, so they need no key and make no sound. They run the GUI's real windows without a screen.
 - The TaskAGI key is in `env.dev` in the top folder, which Git ignores, or in the `HYPERVOICE_KEY` environment variable, which wins if both are set. Don't print the key or put it in any other file.

@@ -1,14 +1,11 @@
 // SPDX-License-Identifier: MIT
 //
-// Reads the script format that docs/SCRIPT_FORMAT.md describes. These parts of it aren't
-// supported yet, and are reported as errors rather than ignored:
-//
-// - the Sounds section, and sound cues such as {knock}
-// - the delay and pause in a dialog's directions, such as [pause=1]
+// Reads the script format that docs/SCRIPT_FORMAT.md describes, all of which is supported.
 
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -43,17 +40,22 @@ public static class ScriptParser {
 
     // A comma where a semicolon was probably meant, as in "Amina, speed=0.9".
     static readonly Regex CommaBeforeSetting =
-        new Regex(@",\s*(speed|volume|language|delay|pause)\s*=", RegexOptions.IgnoreCase);
+        new Regex(@",\s*(speed|volume|language|delay|pause|loop|trim-start|trim-end)\s*=",
+                  RegexOptions.IgnoreCase);
 
 
     // PARSE
-    // Reads a script from "file", the bytes of the whole file. Returns the script and every
-    // problem found, in line order. Mistakes in the file never throw.
+    // Reads a script from "file", the bytes of the whole file. "folder" is the one the script is
+    // in, which the paths of its sounds are relative to; if it is null, their files aren't checked.
+    // Returns the script and every problem found, in line order. Mistakes in the file never throw.
     //
-    public static CheckResult Parse(byte[] file) {
+    public static CheckResult Parse(byte[] file, string folder = null) {
         var problems = new List<Problem>();
         List<string> lines = DecodeLines(file, problems);
         Script script = lines is null ? null : ParseLines(lines, problems);
+        if(script is not null && folder is not null) {
+            foreach(Sound sound in script.Sounds) CheckFile(sound, folder, problems);
+        }
 
         if(problems.Any(p => p.Severity == Severity.Error)) script = null;
         return new CheckResult(script, problems.OrderBy(p => p.Line).ToList());
@@ -107,19 +109,19 @@ public static class ScriptParser {
 
         Dictionary<string, Character> characters =
             ParseVoices(lines, voices + 1, voicesEnd, problems);
-        if(voicesEnd < lines.Count && IsHeading(lines[voicesEnd], "Sounds")) {
-            problems.Add(Error(voicesEnd + 1, "The Sounds section isn't supported yet."));
-        }
+        Dictionary<string, Sound> sounds =
+            ParseSounds(lines, voicesEnd + 1, script < 0 ? lines.Count : script, problems);
         if(script < 0) {
             problems.Add(Error(lines.Count, "The Script section is missing."));
             return null;
         }
 
-        List<Dialog> dialogs = ParseDialogs(lines, script + 1, characters, problems);
-        if(dialogs.Count == 0 && problems.All(p => p.Severity != Severity.Error)) {
+        List<Block> blocks = ParseBlocks(lines, script + 1, characters, sounds, problems);
+        if(!blocks.OfType<Dialog>().Any() && problems.All(p => p.Severity != Severity.Error)) {
             problems.Add(Error(script + 1, "The Script section has no dialog."));
         }
-        return new Script(lines[0], characters.Values.OrderBy(c => c.Line).ToList(), dialogs);
+        return new Script(lines[0], characters.Values.OrderBy(c => c.Line).ToList(),
+                          sounds.Values.OrderBy(s => s.Line).ToList(), blocks);
     }
 
 
@@ -141,7 +143,8 @@ public static class ScriptParser {
         }
         if(lines.Take(voices).Skip(1).Any(IsAnyHeading)) {
             return Error(voices + 1,
-                "The sections are out of order. They must be Voices, then Script.");
+                "The sections are out of order. They must be Voices, then Sounds if there are " +
+                "any, then Script.");
         }
         return Error(firstContent + 1,
             "Only blank lines can come between the title and the Voices section.");
@@ -258,12 +261,27 @@ public static class ScriptParser {
                               double        max,
                               int           line,
                               List<Problem> problems) {
-        if(!double.TryParse(value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture,
-                            out double number) || number < min || number > max) {
-            problems.Add(Error(line, string.Create(CultureInfo.InvariantCulture,
-                $"The {key} must be a number from {min} to {max}, not '{value}'.")));
+        const NumberStyles style = NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign;
+        // NaN is read as a number, but isn't in any range.
+        if(!double.TryParse(value, style, CultureInfo.InvariantCulture, out double number) ||
+           !(number >= min && number <= max)) {
+            problems.Add(Error(line,
+                $"The {key} must be a number {DescribeRange(min, max)}, not '{value}'."));
         }
         return number;
+    }
+
+
+    // DESCRIBE RANGE
+    // Returns the numbers from "min" to "max" in words, to follow "a number". Only times have no
+    // largest value.
+    //
+    internal static string DescribeRange(double min, double max) {
+        return max < double.MaxValue
+            ? string.Create(CultureInfo.InvariantCulture, $"from {min} to {max}")
+            : min == 0 ? "of seconds, 0 or more"
+            : min > 0  ? "of seconds above 0"
+            : "of seconds";
     }
 
 
@@ -322,17 +340,113 @@ public static class ScriptParser {
     }
 
 
-    // PARSE DIALOGS
-    // Reads the Script section: "lines" from index "start" to the end of the file.
-    // "characters" are those the Voices section lists. Adds any mistakes to "problems", and a
-    // warning for each character who never speaks. Returns the dialogs, in order.
+    // PARSE SOUNDS
+    // Reads the Sounds section: the part of "lines" from index "start" up to, but not including,
+    // "end", which has nothing in it if the script has no such section. Adds any mistakes to
+    // "problems". Returns the sounds by name, in upper or lower case.
     //
-    static List<Dialog> ParseDialogs(List<string>                  lines,
-                                     int                           start,
-                                     Dictionary<string, Character> characters,
-                                     List<Problem>                 problems) {
-        var dialogs = new List<Dialog>();
-        var used = new HashSet<Character>();
+    static Dictionary<string, Sound> ParseSounds(List<string>  lines,
+                                                 int           start,
+                                                 int           end,
+                                                 List<Problem> problems) {
+        var sounds = new Dictionary<string, Sound>(StringComparer.OrdinalIgnoreCase);
+        for(int i = start; i < end; i++) {
+            if(lines[i] == "") continue;
+
+            (string name, string entry) = SplitAtColon(lines[i]);
+            if(entry is null || name == "") {
+                problems.Add(Error(i + 1, "Expected 'name: path to file'."));
+                continue;
+            }
+            if(name.IndexOfAny([';', '[', ']', '{', '}']) >= 0) {
+                problems.Add(Error(i + 1,
+                    "A sound's name can't contain semicolons, square brackets or braces."));
+            }
+
+            // It is kept even if there are errors, for the same reason as a character.
+            if(!sounds.TryAdd(name, ParseSound(name, entry, i + 1, problems))) {
+                problems.Add(Error(i + 1,
+                    $"'{name}' is already listed on line {sounds[name].Line}."));
+            }
+        }
+        return sounds;
+    }
+
+
+    // PARSE SOUND
+    // Reads "entry", the part of a line in the Sounds section after the colon: a path, then options
+    // in any order. "name" is the sound's name, and "line" the line's number. Adds any mistakes to
+    // "problems". Returns the sound, which is only good for its name if there were any.
+    //
+    static Sound ParseSound(string name, string entry, int line, List<Problem> problems) {
+        string[] parts = entry.Split(';', StringSplitOptions.TrimEntries);
+        var sound = new Sound(name, parts[0], line);
+        if(parts[0] == "") problems.Add(Error(line, $"'{name}' has no file."));
+        if(CommaBeforeSetting.IsMatch(entry)) {
+            problems.Add(Error(line, "Use a semicolon, not a comma, before each setting."));
+            return sound;
+        }
+
+        var seen = new HashSet<string>();
+        foreach(string part in parts.Skip(1)) {
+            string[] setting = part.Split('=', 2, StringSplitOptions.TrimEntries);
+            string key = setting[0].ToLowerInvariant();
+            if(part == "") {
+                problems.Add(Error(line, "There is a semicolon with no option after it."));
+            } else if(setting.Length < 2 || key is not ("volume" or "trim-start" or "trim-end")) {
+                problems.Add(Error(line,
+                    $"'{part}' isn't a sound option. They are volume=number, trim-start=seconds " +
+                    "and trim-end=seconds."));
+            } else if(!seen.Add(key)) {
+                problems.Add(Error(line, $"'{key}' is given more than once."));
+            } else {
+                double max = key == "volume" ? 200 : double.MaxValue;
+                double number = ParseNumber(key, setting[1], 0, max, line, problems);
+                sound = key switch {
+                    "volume"     => sound with { Volume = number },
+                    "trim-start" => sound with { TrimStart = number },
+                    _            => sound with { TrimEnd = number },
+                };
+            }
+        }
+        return sound;
+    }
+
+
+    // CHECK FILE
+    // Adds an error to "problems" if the file of "sound" isn't there or can't be used, or if the
+    // trims leave nothing of it. Its path is relative to "folder".
+    //
+    static void CheckFile(Sound sound, string folder, List<Problem> problems) {
+        if(sound.Path == "") return; // this has been reported
+        try {
+            double length = SoundSampler.Measure(Path.Combine(folder, sound.Path));
+            if(sound.TrimStart + sound.TrimEnd < length) return;
+            problems.Add(Error(sound.Line, SoundSampler.NothingLeft(length)));
+        } catch(Exception ex) when(ex is IOException or InvalidDataException or
+                                   UnauthorizedAccessException) {
+            problems.Add(Error(sound.Line, $"'{sound.Name}' can't be played. {ex.Message}"));
+        }
+    }
+
+
+    // PARSE BLOCKS
+    // Reads the Script section: "lines" from index "start" to the end of the file. "characters"
+    // and "sounds" are those the other sections list. Adds any mistakes to "problems", and a
+    // warning for each character or sound that is never used, and each cue that has nothing to
+    // stop. Returns the dialogs and cues, in order.
+    //
+    static List<Block> ParseBlocks(List<string>                  lines,
+                                   int                           start,
+                                   Dictionary<string, Character> characters,
+                                   Dictionary<string, Sound>     sounds,
+                                   List<Problem>                 problems) {
+        var blocks = new List<Block>();
+        var used = new HashSet<object>();
+        // The sounds that can be playing under the script.
+        var playing = new HashSet<Sound>();
+        // Whether there is something that a dialog can overlap.
+        bool canOverlap = false;
         for(int i = start; i < lines.Count; i++) {
             if(lines[i] == "") continue;
 
@@ -345,6 +459,22 @@ public static class ScriptParser {
                                 problems);
             }
 
+            if(IsCue(block[0]) && block.Count == 1) {
+                Cue cue = ParseCue(block[0][1..^1], first + 1, sounds, problems);
+                if(cue is null) continue;
+                used.Add(cue.Sound);
+                if(cue.Stop && !playing.Contains(cue.Sound)) {
+                    problems.Add(new Problem(Severity.Warning, cue.Line,
+                        $"'{cue.Sound.Name}' isn't playing under the script here, so there is " +
+                        "nothing to stop."));
+                }
+                playing.Remove(cue.Sound);
+                if(cue.Under) playing.Add(cue.Sound);
+                canOverlap |= !cue.Stop && !cue.Under;
+                blocks.Add(cue);
+                continue;
+            }
+
             (string name, string text) = SplitAtColon(block[0]);
             if(text is null || !characters.TryGetValue(name, out Character character)) continue;
 
@@ -354,7 +484,7 @@ public static class ScriptParser {
             string words = string.Join(' ', block.Where(line => line != ""));
             var dialog = new Dialog(character, words, first + 1);
             if(directions is not null) dialog = ParseDirections(directions, dialog, problems);
-            int length = dialog.RequestText.EnumerateRunes().Count();
+            int length = dialog.RequestLength;
             if(!words.EnumerateRunes().Any(Rune.IsLetterOrDigit)) {
                 problems.Add(Error(first + 1, "This dialog has no words to speak."));
             } else if(length > MaxRequestCharacters) {
@@ -362,14 +492,93 @@ public static class ScriptParser {
                     $"This dialog has {length:N0} characters, including any mood. The limit is " +
                     $"{MaxRequestCharacters:N0}, so split it into several dialogs."));
             }
-            dialogs.Add(dialog);
+            if(dialog.Delay < 0 && !canOverlap) {
+                problems.Add(Error(first + 1,
+                    "The delay can't be negative, because there is no dialog or sound before " +
+                    "this one to overlap."));
+            }
+            canOverlap = true;
+            blocks.Add(dialog);
         }
 
-        foreach(Character character in characters.Values.Where(c => !used.Contains(c))) {
-            problems.Add(new Problem(Severity.Warning, character.Line,
-                $"'{character.Name}' is never used in the script."));
+        IEnumerable<(string Name, int Line)> unused =
+            characters.Values.Where(c => !used.Contains(c)).Select(c => (c.Name, c.Line))
+                .Concat(sounds.Values.Where(s => !used.Contains(s)).Select(s => (s.Name, s.Line)));
+        foreach((string name, int line) in unused) {
+            problems.Add(new Problem(Severity.Warning, line,
+                                     $"'{name}' is never used in the script."));
         }
-        return dialogs;
+        return blocks;
+    }
+
+
+    // IS CUE
+    // Returns whether "line" is a sound cue and nothing else.
+    //
+    static bool IsCue(string line) {
+        return line.StartsWith('{') && line.IndexOf('}') == line.Length - 1;
+    }
+
+
+    // PARSE CUE
+    // Reads "text", what is in the braces of the cue on line number "line": the name of one of
+    // "sounds", then options in any order. Adds any mistakes to "problems". Returns the cue, or
+    // null if there is no such sound.
+    //
+    static Cue ParseCue(string                    text,
+                        int                       line,
+                        Dictionary<string, Sound> sounds,
+                        List<Problem>             problems) {
+        string[] parts = text.Split(';', StringSplitOptions.TrimEntries);
+        if(CommaBeforeSetting.IsMatch(text)) {
+            problems.Add(Error(line, "Use a semicolon, not a comma, before each setting."));
+            return null;
+        }
+        if(!sounds.TryGetValue(parts[0], out Sound sound)) {
+            problems.Add(Error(line, parts[0] == ""
+                ? "The braces have no sound in them."
+                : $"'{parts[0]}' isn't listed in Sounds."));
+            return null;
+        }
+
+        var cue = new Cue(sound, line);
+        var seen = new HashSet<string>();
+        foreach(string part in parts.Skip(1)) {
+            string[] setting = part.Split('=', 2, StringSplitOptions.TrimEntries);
+            string key = setting[0].ToLowerInvariant();
+            string value = setting.Length == 2 ? setting[1] : null;
+            if(!seen.Add(key)) {
+                problems.Add(Error(line, $"'{key}' is given more than once."));
+            } else if(key == "stop" && value is null) {
+                cue = cue with { Stop = true };
+            } else if(key == "under" && value is null) {
+                cue = cue with { Under = true };
+            } else if(key == "loop") {
+                cue = cue with {
+                    Loop        = true,
+                    LoopSeconds = value is null ? null : ParseNumber(
+                        key, value, double.Epsilon, double.MaxValue, line, problems),
+                };
+            } else if(key == "volume" && value is not null) {
+                double volume = ParseNumber(key, value, 0, 200, line, problems);
+                cue = cue with { Volume = sound.Volume * volume / 100 };
+            } else if(part == "") {
+                problems.Add(Error(line, "There is a semicolon with no option after it."));
+            } else {
+                problems.Add(Error(line,
+                    $"'{part}' isn't a cue option. They are under, loop, loop=seconds, " +
+                    "volume=number and stop."));
+            }
+        }
+
+        if(cue.Stop && seen.Count > 1) {
+            problems.Add(Error(line, "A cue that stops a sound can't have other options."));
+        } else if(cue.Loop && cue.LoopSeconds is null && !cue.Under) {
+            problems.Add(Error(line,
+                "This would loop forever. Give it a number of seconds, as in loop=5, or add " +
+                "'under' to play it under the script."));
+        }
+        return cue;
     }
 
 
@@ -448,8 +657,15 @@ public static class ScriptParser {
             } else if(key == "volume") {
                 double volume = ParseNumber(key, setting[1], 0, 200, line, problems);
                 dialog = dialog with { Volume = dialog.Character.Volume * volume / 100 };
+            } else if(key == "delay") {
+                dialog = dialog with {
+                    Delay = ParseNumber(key, setting[1], double.MinValue, double.MaxValue, line,
+                                        problems),
+                };
             } else {
-                problems.Add(Error(line, $"The {key} of a dialog isn't supported yet."));
+                dialog = dialog with {
+                    Pause = ParseNumber(key, setting[1], 0, double.MaxValue, line, problems),
+                };
             }
         }
         return dialog;
@@ -468,10 +684,9 @@ public static class ScriptParser {
                                 bool                          isAlone,
                                 Dictionary<string, Character> characters,
                                 List<Problem>                 problems) {
-        if(line.IndexOfAny(['{', '}']) >= 0) {
-            bool isCue = isAlone && line[0] == '{' && line.IndexOf('}') == line.Length - 1;
-            problems.Add(Error(lineNumber, isCue
-                ? "Sound cues in braces aren't supported yet."
+        if(line.IndexOfAny(['{', '}']) >= 0 && !(isAlone && IsCue(line))) {
+            problems.Add(Error(lineNumber, isAlone && line[0] == '{' && !line.Contains('}')
+                ? "The brace isn't closed."
                 : "A sound cue in braces must be on a line of its own, with a blank line before " +
                   "and after it."));
         }

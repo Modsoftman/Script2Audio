@@ -128,6 +128,8 @@ public class MainWindow: Window {
         client = string.IsNullOrWhiteSpace(apiKey) ? null : new TaskAgiClient(http, apiKey);
         speeches = new SpeechCache(client, speechFolder);
         sampler = new DialogSampler(speeches);
+        // This can be while a dialog covers the window, which still shows it.
+        speeches.Generated += () => Dispatcher.UIThread.Post(ShowGenerated);
         this.player = player;
         if(player is not null) player.Finished += StopPlaying;
         AvaloniaXamlLoader.Load(this);
@@ -380,6 +382,41 @@ public class MainWindow: Window {
         if(await ConfirmLosingChangesAsync()) ShowNewDocument();
     }
 
+    // Turns the whole script into audio, in a dialog that first says what it will cost.
+    async Task GenerateAsync() {
+        StopPlaying();
+        foreach(ScriptEntry entry in Document.Entries.ToList()) entry.Finish();
+        FillIn();
+        Refresh();
+        if(problems.Count > 0) {
+            problemsPanel.IsExpanded = true;
+            await MessageWindow.ShowAsync(this,
+                "The audio can't be generated until the problems at the bottom of the window are " +
+                "put right.", "OK");
+            return;
+        }
+        if(path is null) {
+            string answer = await MessageWindow.ShowAsync(this,
+                "The script has to be saved first, because the audio goes in the same folder.",
+                "Save", "Cancel");
+            if(answer != "Save" || !await SaveAsync()) return;
+        }
+
+        int requests = speeches.RequestCount;
+        var window = new GenerateWindow(ScriptDocumentFile.Write(Document), path,
+                                        new ScriptConverter(client, speeches), speeches,
+                                        usage.MinutesRemaining);
+        string result = await window.ShowDialog<string>(this);
+        if(result is not null) status.Text = result;
+        if(speeches.RequestCount != requests) ReadUsage();
+
+        // Nothing is being typed now, so any speech belongs to its entry, even the current one.
+        foreach(ScriptEntry entry in Document.Entries) {
+            if(sampler.IsGenerated(entry)) entry.WasGenerated = true;
+        }
+        ShowGenerated();
+    }
+
     async Task<IStorageFolder> StartFolderAsync() {
         return Folder is null ? null : await StorageProvider.TryGetFolderFromPathAsync(Folder);
     }
@@ -410,6 +447,7 @@ public class MainWindow: Window {
             (KeyModifiers.Control, Key.O)                      => OpenAsync,
             (KeyModifiers.Control, Key.S)                      => SaveAsync,
             (KeyModifiers.Control | KeyModifiers.Shift, Key.S) => SaveAsAsync,
+            (KeyModifiers.Control, Key.G)                      => GenerateAsync,
             _                                                  => null,
         };
         e.Handled = action is not null;
@@ -424,6 +462,8 @@ public class MainWindow: Window {
     async void OnSave(object sender, RoutedEventArgs e) => await SaveAsync();
 
     async void OnSaveAs(object sender, RoutedEventArgs e) => await SaveAsAsync();
+
+    async void OnGenerate(object sender, RoutedEventArgs e) => await GenerateAsync();
 
     void OnExit(object sender, RoutedEventArgs e) => Close();
 
@@ -1056,7 +1096,6 @@ public class MainWindow: Window {
 
     async void OnAbout(object sender, RoutedEventArgs e) {
         await MessageWindow.ShowAsync(this,
-            "script2audio\n\nEdits scripts to be turned into audio. The script2audio command " +
-            "generates the audio.", "OK");
+            "script2audio\n\nEdits scripts and turns them into audio.", "OK");
     }
 }

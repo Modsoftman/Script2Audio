@@ -1131,6 +1131,193 @@ public sealed class GuiTests: IDisposable {
         return Task.CompletedTask;
     });
 
+    // Gives the script's sounds files and Tom a voice that TaskAGI has, and opens the dialog that
+    // generates the audio.
+    GenerateWindow OpenGenerate(MainWindow window) {
+        foreach(string name in new[] { "door.mp3", "bell.mp3" }) {
+            File.WriteAllBytes(Path.Combine(folder, name), FakeMp3.Clip(2));
+        }
+        window.Document.Voices[1].Voice = "Rupert";
+        ClickMenu(window, "_Generate Audio…");
+        return window.OwnedWindows.OfType<GenerateWindow>().Single();
+    }
+
+    static string TextOf(GenerateWindow dialog, string name) {
+        return dialog.FindControl<TextBlock>(name).Text;
+    }
+
+    static Button ButtonOf(GenerateWindow dialog, string name) {
+        return dialog.FindControl<Button>(name);
+    }
+
+    static string[] ProblemsOf(GenerateWindow dialog) {
+        return Find<ItemsControl>(dialog, list => list.Name == "ProblemsList")
+            .SelectMany(list => list.Items.Cast<string>()).ToArray();
+    }
+
+    string[] SpeechRequests => server.Requests.Where(request => request.Method == "POST")
+                                              .Select(request => request.Body).ToArray();
+
+    string AudioPath => Path.Combine(folder, "a.mp3");
+
+    [Fact]
+    public Task GeneratesTheWholeScript() => Run(window => {
+        GenerateWindow dialog = OpenGenerate(window);
+        // The moods count too, so this is "[sad] Who's there? Hello?" and "Me."
+        Assert.Equal("2 dialogs must be generated, with 28 characters. That will use about 0.04 " +
+                     "minutes of your TaskAGI quota. You have 282.75 minutes left this month.",
+                     TextOf(dialog, "Summary"));
+        Assert.Equal(["door: door.mp3\n'door' is never used in the script."], ProblemsOf(dialog));
+        Assert.Equal(("Save as", AudioPath),
+                     (TextOf(dialog, "FileLabel"), TextOf(dialog, "FileText")));
+        Assert.Empty(SpeechRequests);
+
+        Click(ButtonOf(dialog, "ProceedButton"));
+        WaitFor(() => !ButtonOf(dialog, "ProceedButton").IsVisible);
+        Assert.Equal("The audio is finished.", TextOf(dialog, "Summary"));
+        Assert.Equal(2, SpeechRequests.Length);
+        Assert.Equal([BlueBar, BlueBar, BlueBar], Bars(window));
+        Assert.Equal(4 * 0.024, Tones.Length(Tones.Decode(File.ReadAllBytes(AudioPath)).Samples),
+                     0.01);
+        Click(ButtonOf(dialog, "CancelButton"));
+        Assert.False(dialog.IsVisible);
+        Assert.Equal($"Saved {AudioPath}", window.FindControl<TextBlock>("Status").Text);
+
+        // Only what has changed is generated the next time.
+        window.Document.Entries[2].Words = "Only me.";
+        Assert.Equal(RedBar, Bars(window)[2]);
+        dialog = OpenGenerate(window);
+        Assert.StartsWith("1 dialog must be generated, with 8 characters.",
+                          TextOf(dialog, "Summary"));
+        Assert.Contains("replaces", TextOf(dialog, "FileLabel"));
+        Click(ButtonOf(dialog, "ProceedButton"));
+        WaitFor(() => !ButtonOf(dialog, "ProceedButton").IsVisible);
+        Assert.Equal(3, SpeechRequests.Length);
+        Click(ButtonOf(dialog, "CancelButton"));
+        dialog = OpenGenerate(window);
+        Assert.Contains("won't use any", TextOf(dialog, "Summary"));
+        Click(ButtonOf(dialog, "CancelButton"));
+        return Task.CompletedTask;
+    });
+
+    // The bar goes by how much text there is: the first dialog has 25 of the 38 characters. The
+    // request that has been sent when it is cancelled is paid for, so its speech is kept.
+    [Fact]
+    public Task CancellingKeepsWhatWasGenerated() => Run(window => {
+        window.Document.Entries.Add(new ScriptEntry(window.Document, "Tom: Let me in."));
+        GenerateWindow dialog = OpenGenerate(window);
+        ProgressBar bar = dialog.FindControl<ProgressBar>("Bar");
+
+        var first = new TaskCompletionSource();
+        var second = new TaskCompletionSource();
+        server.Ready = first.Task;
+        Click(ButtonOf(dialog, "ProceedButton"));
+        Assert.Equal("Step 1 of 2: generating the speech, 1 of 3 (Mara)",
+                     TextOf(dialog, "StageText"));
+        Assert.Equal(0, bar.Value);
+        Assert.NotEqual(BlueBar, Bars(window)[0]);
+
+        // The second request is held back too, from when it is sent.
+        server.Sent = request => {
+            if(request.Body.Contains("Me.")) server.Ready = second.Task;
+        };
+        first.SetResult();
+        WaitFor(() => bar.Value > 0);
+        Assert.Equal("Step 1 of 2: generating the speech, 2 of 3 (Tom)",
+                     TextOf(dialog, "StageText"));
+        Assert.Equal(25 / 38.0, bar.Value, 6);
+        Assert.Equal("65%", TextOf(dialog, "PercentText"));
+        string[] bars = Bars(window);
+        Assert.Equal(BlueBar, bars[0]);
+        Assert.NotEqual(BlueBar, bars[2]);
+
+        Click(ButtonOf(dialog, "CancelButton"));
+        Assert.False(dialog.IsVisible);
+        Assert.Contains("cancelled", window.FindControl<TextBlock>("Status").Text);
+        second.SetResult();
+        WaitFor(() => Bars(window)[2] == BlueBar);
+        bars = Bars(window);
+        Assert.Equal([BlueBar, BlueBar, BlueBar], bars[..3]);
+        Assert.NotEqual(BlueBar, bars[3]);
+        Assert.Equal(2, SpeechRequests.Length);
+        Assert.False(File.Exists(AudioPath));
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task CanTryAgainWhenGeneratingFails() => Run(window => {
+        GenerateWindow dialog = OpenGenerate(window);
+        server.FirstReplies.Enqueue(
+            FakeTaskAgi.Reply(HttpStatusCode.Forbidden, """{ "message": "No minutes." }"""));
+        Click(ButtonOf(dialog, "ProceedButton"));
+        WaitFor(() => ButtonOf(dialog, "ProceedButton").IsEnabled);
+        string problem = Assert.Single(ProblemsOf(dialog));
+        Assert.StartsWith("Mara: [sad] Who's there? Hello?\n", problem);
+        Assert.Contains("No minutes.", problem);
+
+        Click(ButtonOf(dialog, "ProceedButton"));
+        WaitFor(() => !ButtonOf(dialog, "ProceedButton").IsVisible);
+        Assert.Empty(ProblemsOf(dialog));
+        Assert.True(File.Exists(AudioPath));
+        Click(ButtonOf(dialog, "CancelButton"));
+        return Task.CompletedTask;
+    });
+
+    // The first of these is found by the main window, and the others only by reading the script as
+    // the command line app does.
+    [Fact]
+    public Task WontGenerateAScriptWithMistakes() => Run(window => {
+        window.Document.Voices[0].Speed = "9";
+        ClickMenu(window, "_Generate Audio…");
+        MessageWindow message = window.OwnedWindows.OfType<MessageWindow>().Single();
+        Click(Find<Button>(message)[0]);
+        Assert.Empty(window.OwnedWindows);
+        window.Document.Voices[0].Speed = "";
+
+        void AssertMistake(string expected) {
+            GenerateWindow dialog = OpenGenerate(window);
+            Assert.Contains("until these are put right", TextOf(dialog, "Summary"));
+            Assert.Contains(expected, Assert.Single(ProblemsOf(dialog)));
+            Assert.False(ButtonOf(dialog, "ProceedButton").IsEnabled);
+            Click(ButtonOf(dialog, "CancelButton"));
+        }
+        window.Document.Entries[0].Delay = "-1";
+        AssertMistake("Mara: [sad; delay=-1] Who's there? Hello?\nThe delay can't be negative");
+        window.Document.Entries[0].Delay = "";
+        window.Document.Voices[0].Voice = "Nobody";
+        AssertMistake("Mara: Nobody; directable\nTaskAGI has no library voice");
+        Assert.Empty(SpeechRequests);
+        return Task.CompletedTask;
+    });
+
+    // The whole of one dialog's speech is there, and nothing else is needed from TaskAGI.
+    [Fact]
+    public async Task MixesWithoutAKeyIfAllTheSpeechIsThere() {
+        await Run(window => {
+            GenerateWindow dialog = OpenGenerate(window);
+            Click(ButtonOf(dialog, "ProceedButton"));
+            WaitFor(() => !ButtonOf(dialog, "ProceedButton").IsVisible);
+            Click(ButtonOf(dialog, "CancelButton"));
+            return Task.CompletedTask;
+        });
+        File.Delete(AudioPath);
+        apiKey = null;
+        await Run(window => {
+            GenerateWindow dialog = OpenGenerate(window);
+            Click(ButtonOf(dialog, "ProceedButton"));
+            WaitFor(() => !ButtonOf(dialog, "ProceedButton").IsVisible);
+            Assert.True(File.Exists(AudioPath));
+            Click(ButtonOf(dialog, "CancelButton"));
+
+            window.Document.Entries[2].Words = "Only me.";
+            dialog = OpenGenerate(window);
+            Assert.Contains(ApiKey.Missing, TextOf(dialog, "Summary"));
+            Assert.False(ButtonOf(dialog, "ProceedButton").IsEnabled);
+            Click(ButtonOf(dialog, "CancelButton"));
+            return Task.CompletedTask;
+        });
+    }
+
     // Lets the window work until "condition" is true, or it has had long enough.
     static void WaitFor(Func<bool> condition) {
         for(int i = 0; i < 500 && !condition(); i++) {

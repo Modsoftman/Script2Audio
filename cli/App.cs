@@ -5,6 +5,7 @@
 // whole.
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Net.Http;
 using System.Threading.Tasks;
@@ -68,6 +69,7 @@ public static class App {
                                       audioPath ?? Path.ChangeExtension(scriptPath, ".mp3"),
                                       force, http, apiKey, speechFolder, output, error);
         } catch(Exception ex) when(ex is TaskAgiException || ex is IOException ||
+                                   ex is InvalidDataException || ex is ScriptException ||
                                    ex is UnauthorizedAccessException) {
             error.WriteLine(ex.Message);
             return 1;
@@ -79,7 +81,7 @@ public static class App {
     // Turns the script at "scriptPath" into an MP3 at "audioPath", replacing a file that is
     // already there only if "force" is true. The other parameters are as for RunAsync. Returns
     // the exit code. Throws if the script's name has the wrong extension, a file can't be used,
-    // there is no key, or TaskAGI fails.
+    // there is no key, TaskAGI fails, or the audio can't be mixed.
     //
     static async Task<int> ConvertAsync(string     scriptPath,
                                         string     audioPath,
@@ -95,23 +97,29 @@ public static class App {
                                   $"{ScriptParser.FileExtension}.");
         }
         byte[] file = await File.ReadAllBytesAsync(scriptPath);
+        string folder = Path.GetDirectoryName(Path.GetFullPath(scriptPath));
         CheckAudioPath(scriptPath, audioPath, force);
 
         if(string.IsNullOrWhiteSpace(apiKey)) {
             // The file can still be checked for most mistakes without a key.
-            WriteProblems(ScriptParser.Parse(file), scriptPath, error);
+            WriteProblems(ScriptParser.Parse(file, folder), scriptPath, error);
             throw new TaskAgiException(ApiKey.Missing);
         }
 
         var client = new TaskAgiClient(http, apiKey);
         var converter = new ScriptConverter(client, new SpeechCache(client, speechFolder));
-        CheckResult check = await converter.CheckAsync(file);
+        CheckResult check = await converter.CheckAsync(file, folder);
         WriteProblems(check, scriptPath, error);
         if(check.Script is null) return 1;
+        ScriptConverter.CheckAudioPath(check.Script, folder, audioPath);
 
-        int count = check.Script.Dialogs.Count;
-        byte[] audio = await converter.GenerateAsync(check.Script, (number, dialog) =>
-            output.WriteLine($"[{number}/{count}] {dialog.Character.Name}"));
+        IReadOnlyList<byte[]> speech = await converter.GenerateAsync(check.Script, progress => {
+            if(progress.Next is null) return;
+            output.WriteLine($"[{progress.Number}/{progress.Count}] " +
+                             progress.Next.Character.Name);
+        });
+        output.WriteLine("Mixing");
+        byte[] audio = Mixer.Mix(check.Script, speech, folder);
         await File.WriteAllBytesAsync(audioPath, audio);
         output.WriteLine($"Saved {audioPath}");
         return 0;

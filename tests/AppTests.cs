@@ -35,6 +35,15 @@ public sealed class AppTests: IDisposable {
             $"Mara: Who's there?\n\nTom: {words}\n");
     }
 
+    // Returns the samples of the audio that was saved.
+    float[] Audio() => Tones.Decode(File.ReadAllBytes(AudioPath)).Samples;
+
+    // Checks that Nadia speaks at full volume, and then Tom at half of it.
+    void AssertTomIsHalfAsLoud() {
+        Assert.Equal(0.25, Tones.Level(Audio(), 1000, 0.5), 0.01);
+        Assert.Equal(0.125, Tones.Level(Audio(), 1000, 1.5), 0.01);
+    }
+
     [Theory]
     [InlineData("amina")]
     [InlineData("clone_42")]
@@ -45,32 +54,30 @@ public sealed class AppTests: IDisposable {
         Assert.Equal(0, await RunAsync(ScriptPath));
 
         Assert.Equal("", error.ToString());
-        Assert.Equal(FakeMp3.Clip(frames: 4), File.ReadAllBytes(AudioPath));
+        Assert.Equal(4 * 0.024, Tones.Length(Audio()), 0.01);
         List<SentRequest> speech = server.Requests.Where(r => r.Method == "POST").ToList();
         Assert.Equal(2, speech.Count);
         Assert.Contains("Nadia", speech[0].Body);
         Assert.Contains(voice, speech[1].Body);
     }
 
-    // Nadia speaks first, as generated, and then Tom at half the volume.
     [Fact]
     public async Task AppliesVoiceOptions() {
+        server.Audio = Tones.Mp3(1000, 1);
         WriteScript("Nadia; directable; speed=0.9; volume=50; language=en [wry]");
 
         Assert.Equal(0, await RunAsync(ScriptPath));
 
         Assert.Equal("""{"text":"[wry] Hello.","voice":"Nadia","speed":0.9,"language":"en"}""",
                      server.Requests.Last(r => r.Method == "POST").Body);
-        var expected = new Mp3Joiner();
-        expected.Add(server.Audio);
-        expected.Add(server.Audio, 50);
-        Assert.Equal(expected.ToArray(), File.ReadAllBytes(AudioPath));
+        AssertTomIsHalfAsLoud();
     }
 
     [Fact]
     public async Task OnlyGeneratesWhatHasChanged() {
         string[] Sent() => server.Requests.Where(r => r.Method == "POST").Select(r => r.Body)
                                           .ToArray();
+        server.Audio = Tones.Mp3(1000, 1);
         WriteScript();
         Assert.Equal(0, await RunAsync(ScriptPath));
         WriteScript(words: "[sad; speed=0.8] Hello.");
@@ -82,10 +89,7 @@ public sealed class AppTests: IDisposable {
         WriteScript(words: "[sad; speed=0.8; volume=50] Hello.");
         Assert.Equal(0, await RunAsync(ScriptPath, "--force"));
         Assert.Equal(3, Sent().Length);
-        var expected = new Mp3Joiner();
-        expected.Add(server.Audio);
-        expected.Add(server.Audio, 50);
-        Assert.Equal(expected.ToArray(), File.ReadAllBytes(AudioPath));
+        AssertTomIsHalfAsLoud();
     }
 
     [Theory]
@@ -107,7 +111,7 @@ public sealed class AppTests: IDisposable {
 
     [Fact]
     public async Task MakesNoRequestsIfTheFileHasErrors() {
-        WriteScript(words: "[sad; delay=1] Hello.");
+        WriteScript(words: "[sad; delay=soon] Hello.");
         Assert.Equal(1, await RunAsync(ScriptPath));
         Assert.Contains("line 12: error: ", error.ToString());
         Assert.Empty(server.Requests);
@@ -132,7 +136,32 @@ public sealed class AppTests: IDisposable {
         Assert.Empty(server.Requests);
 
         Assert.Equal(0, await RunAsync(ScriptPath, "--force"));
-        Assert.Equal(FakeMp3.Clip(frames: 4), File.ReadAllBytes(AudioPath));
+        Assert.Equal(4 * 0.024, Tones.Length(Audio()), 0.01);
+    }
+
+    [Fact]
+    public async Task MixesSoundsWithTheSpeech() {
+        server.Audio = Tones.Mp3(1000, 1);
+        File.WriteAllBytes(Path.Combine(folder, "bell.wav"), Tones.Wav(2000, 1));
+        File.WriteAllText(ScriptPath, "Title\nVoices\nMara: Nadia\nSounds\nbell: bell.wav\n" +
+                                      "Script\n{bell}\n\nMara: [delay=0.5] Hi.");
+        Assert.Equal(0, await RunAsync(ScriptPath));
+        Assert.Equal(0.25, Tones.Level(Audio(), 2000, 0.5), 0.02);
+        Assert.Equal(0.25, Tones.Level(Audio(), 1000, 2), 0.02);
+        Assert.Equal(2.5, Tones.Length(Audio()), 0.05);
+    }
+
+    // The audio has the script's name unless another is given, and so could one of its sounds.
+    [Fact]
+    public async Task NeverReplacesASound() {
+        byte[] sound = FakeMp3.Clip(2);
+        File.WriteAllBytes(AudioPath, sound);
+        File.WriteAllText(ScriptPath, "Title\nVoices\nMara: Nadia\nSounds\nbell: play.mp3\n" +
+                                      "Script\n{bell}\n\nMara: Hi.");
+        Assert.Equal(1, await RunAsync(ScriptPath, "--force"));
+        Assert.Contains("the sound 'bell'", error.ToString());
+        Assert.Equal(sound, File.ReadAllBytes(AudioPath));
+        Assert.DoesNotContain(server.Requests, r => r.Method == "POST");
     }
 
     [Fact]

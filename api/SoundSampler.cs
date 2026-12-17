@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 //
-// Lets a writer hear a sound before the whole script is turned into audio: as it is listed, or as
-// one of the script's cues plays it.
+// Gets sounds ready to be played or mixed. It lets a writer hear one before the whole script is
+// turned into audio: as it is listed, or as one of the script's cues plays it.
 
 using System;
 using System.Globalization;
@@ -64,16 +64,23 @@ public static class SoundSampler {
 
     // LOAD
     // Returns the audio of "sample", trimmed and at its volume, as a WAV with 16-bit samples, for a
-    // SoundQueue to play once or repeat. If it repeats, its end leads into its start.
-    // Throws if its file can't be read, or isn't an MP3 or WAV that can be used, or if the trims
-    // leave nothing of it.
+    // SoundQueue to play once or repeat. If it repeats, its end leads into its start. "rate" is how
+    // many samples a second to have, or null for as many as the file has. Throws if its file can't
+    // be read, or isn't an MP3 or WAV that can be used, or if the trims leave nothing of it.
     //
-    public static byte[] Load(SoundSample sample) {
+    public static byte[] Load(SoundSample sample, int? rate = null) {
         byte[] file = ReadFile(sample.Path);
-        if(IsWav(file)) {
-            return UseWav(file, wav => WriteWav(wav.ToSampleProvider(), wav.TotalTime.TotalSeconds,
-                                                sample, sample.Volume));
-        }
+        if(!IsWav(file)) return LoadMp3(file, sample, rate);
+        return UseWav(file, wav => WriteWav(wav.ToSampleProvider(), wav.TotalTime.TotalSeconds,
+                                            sample, sample.Volume, rate));
+    }
+
+
+    // LOAD MP3
+    // Returns the audio of "file", the contents of an MP3, with the rest of "sample" and "rate" as
+    // for Load. Throws if it isn't an MP3, or if the trims leave nothing of it.
+    //
+    public static byte[] LoadMp3(byte[] file, SoundSample sample, int? rate = null) {
         var audio = new Mp3Joiner();
         audio.Add(file, sample.Volume);
         sample = sample with {
@@ -84,7 +91,7 @@ public static class SoundSampler {
         // An MP3 can only be cut between frames, which are about 25 ms long, and a frame can need
         // data from the ones before it. It can't be faded either. So it is decoded.
         using var mp3 = new MpegFile(new MemoryStream(audio.ToArray()));
-        return WriteWav(new Mp3Samples(mp3), audio.Seconds, sample, volume: 100);
+        return WriteWav(new Mp3Samples(mp3), audio.Seconds, sample, volume: 100, rate);
     }
 
 
@@ -137,27 +144,38 @@ public static class SoundSampler {
     // WRITE WAV
     // Returns "audio", which is "length" seconds long, as a WAV with 16-bit samples. It is trimmed
     // as "sample" says, and is at "volume", a percentage of how loud it is now. Anything too loud
-    // for a WAV is clipped. If "sample" loops, its ends are joined. Throws if the trims leave
-    // nothing.
+    // for a WAV is clipped. "rate" is as for Load. If "sample" loops, its ends are joined. Throws
+    // if the trims leave nothing.
     //
     static byte[] WriteWav(ISampleProvider audio, double length, SoundSample sample,
-                           double volume) {
+                           double volume, int? rate) {
         if(sample.TrimStart > 0 || sample.TrimEnd > 0) {
             // Anything shorter than a sample would count as none, which means no limit below.
             double left = length - sample.TrimStart - sample.TrimEnd;
             if(left * audio.WaveFormat.SampleRate < 1) {
-                throw new InvalidDataException(string.Create(CultureInfo.InvariantCulture,
-                    $"Nothing is left after trimming, because it is only {length:0.00}s long."));
+                throw new InvalidDataException(NothingLeft(length));
             }
             audio = new OffsetSampleProvider(audio) {
                 SkipOver = TimeSpan.FromSeconds(sample.TrimStart),
                 Take     = TimeSpan.FromSeconds(left),
             };
         }
+        if(rate is int wanted && wanted != audio.WaveFormat.SampleRate) {
+            audio = new WdlResamplingSampleProvider(audio, wanted);
+        }
         var louder = new VolumeSampleProvider(audio) { Volume = (float)(volume / 100) };
         using var output = new MemoryStream();
         WaveFileWriter.WriteWavFileToStream(output, new SampleToWaveProvider16(louder));
         return sample.Loop ? JoinEnds(output.ToArray()) : output.ToArray();
+    }
+
+
+    // NOTHING LEFT
+    // Returns the message for trims that leave nothing of a sound that is "length" seconds long.
+    //
+    internal static string NothingLeft(double length) {
+        return string.Create(CultureInfo.InvariantCulture,
+            $"Nothing is left after trimming, because it is only {length:0.00}s long.");
     }
 
 

@@ -209,6 +209,8 @@
         <MenuItem Header="_Save" InputGesture="Ctrl+S" Click="OnSave" />
         <MenuItem Header="Save _As…" InputGesture="Ctrl+Shift+S" Click="OnSaveAs" />
         <Separator />
+        <MenuItem Header="_Generate Audio…" InputGesture="Ctrl+G" Click="OnGenerate" />
+        <Separator />
         <MenuItem Header="E_xit" InputGesture="Alt+F4" Click="OnExit" />
       </MenuItem>
       <MenuItem Header="_Edit">
