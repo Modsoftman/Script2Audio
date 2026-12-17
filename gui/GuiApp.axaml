@@ -45,7 +45,7 @@
     </Style>
 
     <!-- One entry, with a line under it, and a bar at the side of the one that the
-         panel is about. -->
+         panel is about. MainWindow uses the bar for something else in the script. -->
     <Style Selector="Border.entry">
       <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseLowBrush}" />
       <Setter Property="BorderThickness" Value="0,0,0,1" />
@@ -58,6 +58,16 @@
     </Style>
     <Style Selector="ContentPresenter.current Border.entry">
       <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundListLowBrush}" />
+    </Style>
+
+    <!-- A mark in the corner of an entry, only there if its speech has been generated. -->
+    <Style Selector="TextBlock.mark">
+      <Setter Property="IsVisible" Value="False" />
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="Foreground" Value="{DynamicResource SystemAccentColor}" />
+    </Style>
+    <Style Selector="ContentPresenter.generated TextBlock.mark">
+      <Setter Property="IsVisible" Value="True" />
     </Style>
 
     <!-- The lists of voices and sounds are closer together, as they are in a file. -->

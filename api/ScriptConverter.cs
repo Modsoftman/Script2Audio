@@ -17,13 +17,15 @@ using System.Threading.Tasks;
 //
 public class ScriptConverter {
     readonly TaskAgiClient client;
+    readonly SpeechCache speeches;
 
 
     // CONSTRUCTOR
-    // Uses "client" to reach TaskAGI.
+    // Uses "client" to look up the voices, and "speeches" to get the speech.
     //
-    public ScriptConverter(TaskAgiClient client) {
+    public ScriptConverter(TaskAgiClient client, SpeechCache speeches) {
         this.client = client;
+        this.speeches = speeches;
     }
 
 
@@ -49,7 +51,8 @@ public class ScriptConverter {
 
 
     // GENERATE ASYNC
-    // Generates the speech for every dialog in "script", which must have passed CheckAsync.
+    // Joins the speech for every dialog in "script", which must have passed CheckAsync. Only
+    // speech that hasn't been generated before, here or in the GUI, is paid for.
     // "onDialogStarting" is called before each one, with its number, from 1, so that a front
     // end can show progress; it may be null. "cancellation" stops the requests. Returns the
     // contents of one MP3 file. Throws if the speech for any dialog can't be generated or
@@ -63,11 +66,7 @@ public class ScriptConverter {
             Dialog dialog = script.Dialogs[i];
             onDialogStarting?.Invoke(i + 1, dialog);
             try {
-                Character character = dialog.Character;
-                byte[] speech = await client.GenerateSpeechAsync(
-                    dialog.RequestText, character.Voice, character.Speed, character.Language,
-                    cancellation);
-                audio.Add(speech, character.Volume);
+                audio.Add(await speeches.GetAsync(dialog, cancellation), dialog.Volume);
             } catch(Exception ex) when(ex is TaskAgiException || ex is InvalidDataException) {
                 throw new TaskAgiException($"line {dialog.Line}: {ex.Message}", ex);
             }

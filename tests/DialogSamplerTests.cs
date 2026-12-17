@@ -1,22 +1,37 @@
 // SPDX-License-Identifier: MIT
 //
-// Tests for sample dialogs: what is sent, and when nothing is, because speech is paid for.
+// Tests for playing single dialogs: what is sent, and when nothing is, because speech is paid
+// for.
 
+using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Text;
 using System.Threading.Tasks;
 using Xunit;
 
-public class DialogSamplerTests {
+public sealed class DialogSamplerTests: IDisposable {
     readonly FakeTaskAgi server = new();
     readonly TaskCompletionSource wait = new(); // what a retry waits for
+    readonly string folder = Directory.CreateTempSubdirectory("script2audio-tests-").FullName;
+    readonly TaskAgiClient client;
     readonly DialogSampler sampler;
 
     public DialogSamplerTests() {
-        sampler = new DialogSampler(
-            new TaskAgiClient(new HttpClient(server), "key", (_, _) => wait.Task));
+        client = new TaskAgiClient(new HttpClient(server), "key", (_, _) => wait.Task);
+        sampler = new DialogSampler(new SpeechCache(client, folder));
+    }
+
+    public void Dispose() {
+        Directory.Delete(folder, recursive: true);
+    }
+
+    static ScriptDocument Document(string entry, string voice = "Mara: Nadia; directable [wry]") {
+        return ScriptDocumentFile.Read(
+            Encoding.UTF8.GetBytes($"T\n\nVoices\n\n{voice}\n\nScript\n\n{entry}\n"));
     }
 
     IEnumerable<string> Sent => server.Requests.Where(r => r.Method == "POST").Select(r => r.Body);
@@ -84,6 +99,127 @@ public class DialogSamplerTests {
         var character = new VoiceEntry { Text = "Mara: Amina" };
         await Assert.ThrowsAsync<TaskAgiException>(() => sampler.GetAsync(character, "Hi."));
         Assert.NotEmpty(await sampler.GetAsync(character, "Hi."));
+    }
+
+    // What is played has to be what the whole script would send, or it would be paid for twice.
+    [Theory]
+    [InlineData("Mara: Hi.")]
+    [InlineData("MARA:  One:  two;\nthree.  ")]
+    [InlineData("Mara: [SAD; speed=0.8; volume=50] Hi.")]
+    [InlineData("Mara:\n[slow,\nthen fast] Hi.\nCharacter: no.")]
+    public async Task TheWholeScriptUsesWhatWasPlayed(string entry) {
+        ScriptDocument document = Document(entry);
+        Assert.False(sampler.IsGenerated(document.Entries[0]));
+        byte[] played = await sampler.GetAsync(document.Entries[0]);
+        Assert.True(sampler.IsGenerated(document.Entries[0]));
+        Assert.Single(Sent);
+
+        // This is another program, which only has the files.
+        var converter = new ScriptConverter(client, new SpeechCache(client, folder));
+        CheckResult check = await converter.CheckAsync(ScriptDocumentFile.Write(document));
+        Assert.Equal(played, await converter.GenerateAsync(check.Script));
+        Assert.Single(Sent);
+    }
+
+    [Fact]
+    public async Task KnowsWhetherTheSpeechIsStillRight() {
+        ScriptDocument document = Document("Mara: Hi.");
+        (VoiceEntry mara, ScriptEntry entry) = (document.Voices[0], document.Entries[0]);
+        await sampler.GetAsync(entry);
+
+        void Check(bool isRight, Action change) {
+            (string voice, string text) = (mara.Text, entry.Text);
+            change();
+            Assert.Equal(isRight, sampler.IsGenerated(entry));
+            (mara.Text, entry.Text) = (voice, text);
+            Assert.True(sampler.IsGenerated(entry));
+        }
+        Check(false, () => entry.Words = "Hi!");
+        Check(false, () => entry.Mood = "sad");
+        Check(false, () => entry.Speed = "0.8");
+        Check(false, () => entry.Speed = "9");
+        Check(false, () => entry.Unrecognized = "pitch=1");
+        Check(false, () => mara.Voice = "Rupert");
+        Check(false, () => mara.Mood = "");
+        Check(false, () => mara.Language = "en");
+        Check(false, () => entry.Text = "{bell}");
+        Check(false, () => entry.Text = "Hi.");
+        Check(true, () => entry.Volume = "50");
+        Check(true, () => entry.Delay = "-1");
+        Check(true, () => entry.Pause = "1");
+        Check(true, () => entry.Mood = "wry"); // what it was already
+        Check(true, () => mara.Name = "Tom");
+        Assert.Single(Sent);
+    }
+
+    [Fact]
+    public async Task RemembersWhatIsOutOfDate() {
+        ScriptDocument document = Document("Mara: Hi.\n\nMara: Bye.\n\n{bell}");
+        SpeechState[] States(ScriptDocument d) => d.Entries.Select(sampler.GetState).ToArray();
+        ScriptDocument Reopen() {
+            sampler.KeepStates(document);
+            ScriptDocument opened = ScriptDocumentFile.Read(ScriptDocumentFile.Write(document));
+            sampler.RestoreStates(opened);
+            return opened;
+        }
+        Assert.Equal([SpeechState.None, SpeechState.None, SpeechState.None], States(document));
+        await sampler.GetAsync(document.Entries[0]);
+        Assert.Equal([SpeechState.Generated, SpeechState.None, SpeechState.None],
+                     States(document));
+
+        document.Entries[0].Words = "Hi!";
+        Assert.Equal([SpeechState.OutOfDate, SpeechState.None, SpeechState.None],
+                     States(document));
+        document = Reopen();
+        Assert.Equal([SpeechState.OutOfDate, SpeechState.None, SpeechState.None],
+                     States(document));
+
+        // Generating it again leaves nothing behind.
+        await sampler.GetAsync(document.Entries[0]);
+        Assert.Equal(SpeechState.Generated, States(Reopen())[0]);
+        Assert.All(Directory.GetFiles(folder), file => Assert.EndsWith(".mp3", file));
+    }
+
+    [Fact]
+    public async Task AChangeWhileItIsGeneratedLeavesItOutOfDate() {
+        server.FirstReplies.Enqueue(FakeTaskAgi.Reply(HttpStatusCode.BadGateway, "{}"));
+        ScriptEntry entry = Document("Mara: Hi.").Entries[0];
+        Task<byte[]> speech = sampler.GetAsync(entry);
+        entry.Words = "Hi!";
+        Assert.Equal(SpeechState.None, sampler.GetState(entry));
+        wait.SetResult();
+        await speech;
+        Assert.Equal(SpeechState.OutOfDate, sampler.GetState(entry));
+    }
+
+    [Fact]
+    public async Task KeptSpeechNeedsNoKey() {
+        ScriptEntry entry = Document("Mara: Hi.").Entries[0];
+        byte[] played = await sampler.GetAsync(entry);
+        var keyless = new DialogSampler(new SpeechCache(null, folder));
+        Assert.Equal(played, await keyless.GetAsync(entry));
+        entry.Words = "Bye.";
+        var ex = await Assert.ThrowsAsync<TaskAgiException>(() => keyless.GetAsync(entry));
+        Assert.Equal(ApiKey.Missing, ex.Message);
+    }
+
+    [Fact]
+    public async Task OnlyKeepsWhatCanBePlayed() {
+        ScriptEntry entry = Document("Mara: Hi.").Entries[0];
+        byte[] audio = server.Audio;
+        server.Audio = "not audio"u8.ToArray();
+        await Assert.ThrowsAsync<TaskAgiException>(() => sampler.GetAsync(entry));
+        Assert.False(sampler.IsGenerated(entry));
+        Assert.Empty(Directory.GetFiles(folder));
+
+        // A file that has been damaged is replaced.
+        server.Audio = audio;
+        await sampler.GetAsync(entry);
+        string file = Assert.Single(Directory.GetFiles(folder));
+        File.WriteAllText(file, "damaged");
+        Assert.Equal(audio,
+                     await new DialogSampler(new SpeechCache(client, folder)).GetAsync(entry));
+        Assert.Equal(audio, File.ReadAllBytes(file));
     }
 
     [Theory]

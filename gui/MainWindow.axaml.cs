@@ -33,11 +33,15 @@ public class MainWindow: Window {
         AvaloniaProperty.Register<MainWindow, string>(
             nameof(SampleDialog), "The quick brown fox jumps over the lazy dog.");
 
-    // Whether a sample dialog is being generated, which turns the Play button into a spinner.
+    // Whether the speech of the dialog in the panel has been generated, as the dialog is now.
+    public static readonly StyledProperty<bool> IsGeneratedProperty =
+        AvaloniaProperty.Register<MainWindow, bool>(nameof(IsGenerated));
+
+    // Whether speech is being generated to play, which turns the Play button into a spinner.
     public static readonly StyledProperty<bool> IsGeneratingProperty =
         AvaloniaProperty.Register<MainWindow, bool>(nameof(IsGenerating));
 
-    const string GeneratingSample = "Generating the sample dialog…";
+    const string GeneratingSpeech = "Generating the speech…";
 
     static readonly FilePickerFileType ScriptFiles = new FilePickerFileType("Scripts") {
         Patterns = ["*" + ScriptParser.FileExtension],
@@ -73,29 +77,35 @@ public class MainWindow: Window {
 
     bool canClose;
 
-    // For choosing and hearing voices. The client and sampler are null if there is no key.
+    // For choosing and hearing voices. The client is null if there is no key.
     readonly TaskAgiClient client;
+    readonly SpeechCache speeches;
     readonly DialogSampler sampler;
     readonly SamplePlayer player;
     Task<IReadOnlyList<VoiceChoice>> loadingVoices;
 
-    // Goes up whenever a sample dialog starts or stops, so that one that is still being generated
-    // can tell that it isn't wanted any more.
-    int sampleNumber;
+    // The minutes of the TaskAGI plan, for the title bar.
+    readonly UsageMeter usage = new();
+    Task readingUsage = Task.CompletedTask;
+
+    // Goes up whenever speech starts or stops, so that some that is still being generated can tell
+    // that it isn't wanted any more.
+    int playNumber;
 
     // The voices to look up the characters' in. These are the ones known without asking TaskAGI,
     // until it has listed the rest.
     IReadOnlyList<VoiceChoice> voices = VoiceChoice.KnownVoices();
 
     // The XAML loader needs a constructor without parameters.
-    public MainWindow(): this(null, null, null) {
+    public MainWindow(): this(null, null, null, SpeechCache.DefaultFolder) {
     }
 
     // Requests go through "http" with the TaskAGI key "apiKey", which is null if there isn't one.
-    // Voices are played with "player".
-    public MainWindow(HttpClient http, string apiKey, SamplePlayer player) {
+    // Voices are played with "player", and speech is kept in "speechFolder".
+    public MainWindow(HttpClient http, string apiKey, SamplePlayer player, string speechFolder) {
         client = string.IsNullOrWhiteSpace(apiKey) ? null : new TaskAgiClient(http, apiKey);
-        sampler = client is null ? null : new DialogSampler(client);
+        speeches = new SpeechCache(client, speechFolder);
+        sampler = new DialogSampler(speeches);
         this.player = player;
         AvaloniaXamlLoader.Load(this);
         status = this.FindControl<TextBlock>("Status");
@@ -114,12 +124,16 @@ public class MainWindow: Window {
             list.AddHandler(KeyDownEvent, OnEntryKeyDown, RoutingStrategies.Tunnel);
             list.ContainerPrepared += (_, _) => MarkCurrent();
         }
+        entriesList.ContainerPrepared += (_, e) => MarkGenerated(e.Container);
         entriesList.AddHandler(TextInputEvent, OnEntryTextInput, RoutingStrategies.Tunnel);
         ShowNewDocument();
         // This gets the voices ready for when they are wanted. If it fails, it is only then that
         // the user needs to know.
-        Opened += (_, _) => _ = GetVoicesAsync();
-        Closed += (_, _) => StopSample();
+        Opened += (_, _) => {
+            _ = GetVoicesAsync();
+            ReadUsage();
+        };
+        Closed += (_, _) => StopPlaying();
     }
 
     ItemsControl[] PageLists => [voicesList, soundsList, entriesList];
@@ -139,6 +153,11 @@ public class MainWindow: Window {
     public bool IsGenerating {
         get => GetValue(IsGeneratingProperty);
         private set => SetValue(IsGeneratingProperty, value);
+    }
+
+    public bool IsGenerated {
+        get => GetValue(IsGeneratedProperty);
+        private set => SetValue(IsGeneratedProperty, value);
     }
 
     public bool IsModified =>
@@ -204,6 +223,7 @@ public class MainWindow: Window {
             await File.WriteAllBytesAsync(newPath, contents);
             path = newPath;
             saved = contents;
+            sampler.KeepStates(Document);
         } catch(Exception ex) when(IsFileError(ex)) {
             await MessageWindow.ShowAsync(this, $"Couldn't save {newPath}.\n\n{ex.Message}", "OK");
             return false;
@@ -223,6 +243,7 @@ public class MainWindow: Window {
         deleted.Clear();
         restoreItem.IsEnabled = false;
 
+        sampler.RestoreStates(document);
         DataContext = document;
         document.Changed += RefreshSoon;
         status.Text = message;
@@ -240,10 +261,15 @@ public class MainWindow: Window {
         });
     }
 
-    // Updates everything that depends on the whole document.
-    void Refresh() {
+    void ShowTitle() {
         string name = path is null ? "Untitled" : Path.GetFileName(path);
         Title = $"{(IsModified ? "*" : "")}{name} - script2audio";
+        if(usage.Describe(DateTimeOffset.Now) is string minutes) Title += $" - {minutes}";
+    }
+
+    // Updates everything that depends on the whole document.
+    void Refresh() {
+        ShowTitle();
 
         IReadOnlyList<DocumentProblem> problems = ScriptDocumentChecker.Check(Document, Folder);
         problemsPanel.IsVisible = problems.Count > 0;
@@ -253,6 +279,7 @@ public class MainWindow: Window {
             problemsList.ItemsSource = problems;
         }
         ShowCurrentVoice();
+        ShowGenerated();
     }
 
     // Lets the user save any changes before they are lost. Returns false if they cancel.
@@ -408,7 +435,9 @@ public class MainWindow: Window {
     // Shows the settings of "entry" in the panel, or a hint if it is null.
     void ShowInPanel(TextEntry entry) {
         if(entry == current) return;
-        StopSample();
+        StopPlaying();
+        // This notes whether "entry" has speech, before it can be changed.
+        ShowGenerated();
         if(current is not null) {
             // This can be while the focus is moving, which is no time to take a box away.
             (TextEntry last, string text) = (current, originalText);
@@ -426,6 +455,7 @@ public class MainWindow: Window {
         entryPanel.IsVisible = entry is not null;
         panelHint.IsVisible = entry is null;
         ShowCurrentVoice();
+        IsGenerated = HasSpeech(current);
         MarkCurrent();
     }
 
@@ -438,6 +468,25 @@ public class MainWindow: Window {
             }
         }
     }
+
+    // Shows which entries have had their speech generated, and which need it again. A change to a
+    // character can change this for everything they say.
+    void ShowGenerated() {
+        foreach(Control container in entriesList.GetRealizedContainers()) MarkGenerated(container);
+        IsGenerated = HasSpeech(current);
+    }
+
+    void MarkGenerated(Control container) {
+        if(entriesList.ItemFromContainer(container) is not ScriptEntry entry) return;
+        SpeechState state = sampler.GetState(entry);
+        // The entry being typed in can match other speech for a moment, on the way to something
+        // longer. That isn't speech of its own.
+        if(state == SpeechState.Generated && entry != current) entry.WasGenerated = true;
+        container.Classes.Set("generated", state == SpeechState.Generated);
+        container.Classes.Set("outofdate", state == SpeechState.OutOfDate);
+    }
+
+    bool HasSpeech(object item) => item is ScriptEntry entry && sampler.IsGenerated(entry);
 
     // Tidies up "entry" after another is clicked. A line of the lists that has been emptied is
     // taken away, unless the script needs it: then it gets back "text", what it was before.
@@ -737,6 +786,22 @@ public class MainWindow: Window {
         return voices;
     }
 
+    // Asks TaskAGI for the minutes used, and shows them in the title bar.
+    void ReadUsage() {
+        if(client is not null) readingUsage = ReadUsageAsync(readingUsage);
+    }
+
+    // Waits for "previous", the last reading, because the meter needs them in order.
+    async Task ReadUsageAsync(Task previous) {
+        await previous;
+        try {
+            usage.Add(await client.GetUsageAsync());
+            ShowTitle();
+        } catch(TaskAgiException) {
+            // It isn't worth interrupting the user for. The title keeps what it had.
+        }
+    }
+
     void ShowCurrentVoice() {
         VoiceEntry character = current as VoiceEntry ?? (current as ScriptEntry)?.Speaker;
         CurrentVoice = character is null
@@ -744,42 +809,48 @@ public class MainWindow: Window {
     }
 
     async void OnChangeVoice(object sender, RoutedEventArgs e) {
-        StopSample();
+        StopPlaying();
         var character = (VoiceEntry)current;
         var window = new VoiceWindow(character, GetVoicesAsync, client, player);
         VoiceChoice choice = await window.ShowDialog<VoiceChoice>(this);
         choice?.ApplyTo(character);
     }
 
-    // Plays the sample dialog as the character in the panel would say it. The sampler only
-    // generates it if it is new.
-    async void OnPlaySample(object sender, RoutedEventArgs e) {
+    // Plays the dialog in the panel, or the sample dialog as the character there would say it. It
+    // is only generated if it is new.
+    async void OnPlay(object sender, RoutedEventArgs e) {
         if(IsGenerating) return;
-        StopSample();
-        int number = sampleNumber;
+        StopPlaying();
+        int number = playNumber;
+        int requests = speeches.RequestCount;
         try {
-            if(sampler is null) throw new TaskAgiException(ApiKey.Missing);
-            status.Text = GeneratingSample;
+            status.Text = GeneratingSpeech;
             IsGenerating = true;
-            byte[] sample = await sampler.GetAsync((VoiceEntry)current, SampleDialog);
-            if(number != sampleNumber) return;
+            byte[] speech = await (current is ScriptEntry entry
+                ? sampler.GetAsync(entry)
+                : sampler.GetAsync((VoiceEntry)current, SampleDialog));
+            if(number != playNumber) return;
             IsGenerating = false;
             status.Text = "";
-            player.Play(sample);
+            player.Play(speech);
         } catch(Exception ex) when(ex is TaskAgiException || IsFileError(ex)) {
-            if(number != sampleNumber) return;
+            if(number != playNumber) return;
             IsGenerating = false;
-            status.Text = $"Couldn't play the sample dialog. {ex.Message}";
+            status.Text = $"Couldn't play the dialog. {ex.Message}";
+        } finally {
+            // Playing speech that was kept uses no minutes.
+            if(speeches.RequestCount != requests) ReadUsage();
+            ShowGenerated();
         }
     }
 
-    // Stops the sample dialog if it is playing. One that is still being generated is kept for the
-    // next time, as it is already paid for, but isn't played.
-    void StopSample() {
-        sampleNumber++;
+    // Stops the speech if it is playing. Any that is still being generated is kept for the next
+    // time, as it is already paid for, but isn't played.
+    void StopPlaying() {
+        playNumber++;
         player?.Stop();
         IsGenerating = false;
-        if(status.Text == GeneratingSample) status.Text = "";
+        if(status.Text == GeneratingSpeech) status.Text = "";
     }
 
     void OnChooseMood(object sender, RoutedEventArgs e) {

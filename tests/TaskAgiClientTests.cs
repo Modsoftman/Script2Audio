@@ -24,6 +24,17 @@ public class TaskAgiClientTests {
     }
 
     [Fact]
+    public async Task ReadsTheUsage() {
+        AccountUsage usage = await client.GetUsageAsync();
+        Assert.Equal(17.25, usage.MinutesUsed);
+        Assert.Equal(282.75, usage.MinutesRemaining);
+        Assert.Equal(new DateTimeOffset(2026, 12, 16, 12, 53, 47, TimeSpan.Zero), usage.Created);
+
+        server.FirstReplies.Enqueue(FakeTaskAgi.Reply(HttpStatusCode.OK, "{}"));
+        await Assert.ThrowsAsync<TaskAgiException>(() => client.GetUsageAsync());
+    }
+
+    [Fact]
     public async Task GeneratesAndDownloadsSpeech() {
         byte[] audio = await client.GenerateSpeechAsync("Où es-tu?", "Hélène");
 

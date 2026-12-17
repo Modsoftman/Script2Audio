@@ -15,8 +15,13 @@
       <Border Classes="entry">
         <DockPanel>
           <Border Classes="bar" DockPanel.Dock="Left" />
-          <TextBox Classes="page line" Text="{Binding Text}" AcceptsReturn="True" NewLine="&#10;"
-                   TextWrapping="Wrap" />
+          <Panel>
+            <TextBox Classes="page line" Text="{Binding Text}" AcceptsReturn="True" NewLine="&#10;"
+                     TextWrapping="Wrap" />
+            <TextBlock Classes="mark" Text="♪" HorizontalAlignment="Right" VerticalAlignment="Top"
+                       Margin="0,10,12,0" AutomationProperties.Name="Audio generated"
+                       ToolTip.Tip="The audio of this has been generated. Playing it, or generating the whole script, won't use your TaskAGI quota for it again." />
+          </Panel>
         </DockPanel>
       </Border>
     </DataTemplate>
@@ -44,6 +49,19 @@
       </ItemsControl>
     </DataTemplate>
 
+    <!-- Plays what the character says, in the sample dialog or in the script. -->
+    <DataTemplate x:Key="PlayButton" DataType="m:SpeechEntry">
+      <Button x:Name="PlayButton" Click="OnPlay"
+              Classes.busy="{Binding $parent[m:MainWindow].IsGenerating}"
+              AutomationProperties.Name="Play"
+              ToolTip.Tip="Hear this with the settings above. It uses your TaskAGI quota the first time, and again only if you change the words, voice, mood, speed or language.">
+        <Panel>
+          <TextBlock Text="▶ Play" />
+          <Arc Classes="spinner" />
+        </Panel>
+      </Button>
+    </DataTemplate>
+
     <!-- Options that aren't in the format. It is only there when there are some. -->
     <DataTemplate x:Key="UnrecognizedField" DataType="m:TextEntry">
       <StackPanel Classes="field"
@@ -63,6 +81,21 @@
   </Window.Resources>
 
   <Window.Styles>
+    <!-- In the script, the bar says whether the entry has speech: it is blank if it never had any,
+         blue if it has, and red if it has changed since. The entry that the panel is about has
+         only its background to show it, as a blue bar would say something else. -->
+    <Style Selector="ItemsControl#EntriesList ContentPresenter Border.bar">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ItemsControl#EntriesList ContentPresenter.generated Border.bar">
+      <Setter Property="Background" Value="#2F7DE1" />
+      <Setter Property="ToolTip.Tip" Value="The audio has been generated" />
+    </Style>
+    <Style Selector="ItemsControl#EntriesList ContentPresenter.outofdate Border.bar">
+      <Setter Property="Background" Value="#D93A3A" />
+      <Setter Property="ToolTip.Tip" Value="This has changed since its audio was generated, so it needs to be generated again" />
+    </Style>
+
     <Style Selector="ItemsControl#VoicesList TextBox.line">
       <Setter Property="PlaceholderText" Value="Name: voice; speed=number [default mood]" />
     </Style>
@@ -71,6 +104,8 @@
     </Style>
     <Style Selector="ItemsControl#EntriesList TextBox.line">
       <Setter Property="PlaceholderText" Value="Name: [directions] Words to speak, or { for a sound" />
+      <!-- This leaves room for the mark. -->
+      <Setter Property="Padding" Value="14,10,34,10" />
     </Style>
 
     <!-- The Play button while it waits for speech: dimmed, with a spinner over its text, which
@@ -281,16 +316,9 @@
                   <StackPanel Classes="field">
                     <TextBlock Text="Sample dialog" />
                     <DockPanel>
-                      <Button x:Name="PlayButton" DockPanel.Dock="Right" Margin="4,0,0,0"
-                              VerticalAlignment="Top" Click="OnPlaySample"
-                              Classes.busy="{Binding $parent[m:MainWindow].IsGenerating}"
-                              AutomationProperties.Name="Play"
-                              ToolTip.Tip="Hear this with the settings above. It uses your TaskAGI quota the first time, and again only if you change the words or any setting but the volume.">
-                        <Panel>
-                          <TextBlock Text="▶ Play" />
-                          <Arc Classes="spinner" />
-                        </Panel>
-                      </Button>
+                      <ContentControl DockPanel.Dock="Right" Margin="4,0,0,0"
+                                      VerticalAlignment="Top" Content="{Binding}"
+                                      ContentTemplate="{StaticResource PlayButton}" />
                       <TextBox x:Name="SampleBox" TextWrapping="Wrap"
                                Text="{Binding $parent[m:MainWindow].SampleDialog, Mode=TwoWay}"
                                ToolTip.Tip="Words to try the voice with. They aren't saved in the script." />
@@ -399,6 +427,13 @@
                     </WrapPanel>
                     <ContentControl Content="{Binding}"
                                     ContentTemplate="{StaticResource UnrecognizedField}" />
+                    <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,8,0,0">
+                      <ContentControl Content="{Binding}"
+                                      ContentTemplate="{StaticResource PlayButton}" />
+                      <TextBlock x:Name="GeneratedText" Text="♪ Audio generated" FontSize="12"
+                                 VerticalAlignment="Center"
+                                 IsVisible="{Binding $parent[m:MainWindow].IsGenerated}" />
+                    </StackPanel>
                   </StackPanel>
 
                   <TextBlock Classes="heading" Text="Sound Cue" IsVisible="{Binding !IsDialog}" />

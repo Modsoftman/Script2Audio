@@ -66,7 +66,8 @@ public record ClonedVoice(JsonElement Id, string Name, bool? Directable);
 
 
 // TASK AGI CLIENT
-// Lists the voices and generates speech, retrying the failures that are likely to pass.
+// Lists the voices, generates speech and reads the account's usage, retrying the failures that
+// are likely to pass.
 //
 public class TaskAgiClient {
     const string BaseUrl = "https://taskagi.net/api/hypervoice/v5";
@@ -106,6 +107,21 @@ public class TaskAgiClient {
             throw new TaskAgiException("TaskAGI's reply had no list of voices.");
         }
         return list;
+    }
+
+
+    // GET USAGE ASYNC
+    // Returns how much of the account's plan is used. Asking uses none of it. "cancellation"
+    // stops the request. Throws if the request fails or the reply doesn't have the minutes.
+    //
+    public async Task<AccountUsage> GetUsageAsync(CancellationToken cancellation = default) {
+        byte[] body = await SendAsync(() => ApiRequest(HttpMethod.Get, "/account"), cancellation);
+        AccountReply reply = Deserialize<AccountReply>(body);
+        if(reply.Usage?.MinutesUsed is not double used ||
+           reply.Usage.RemainingMinutes is not double remaining) {
+            throw new TaskAgiException("TaskAGI's reply didn't have the minutes used.");
+        }
+        return new AccountUsage(used, remaining, reply.User?.CreatedAt);
     }
 
 
@@ -262,6 +278,19 @@ public class TaskAgiClient {
     // The reply from POST /tts. AudioUrl is null if there is no audio.
     //
     record TtsReply([property: JsonPropertyName("audio_url")] string AudioUrl, string Message);
+
+
+    // ACCOUNT REPLY
+    // The parts of the reply from GET /account that are used. The rest, such as the user's
+    // name, isn't read. Any of it is null if the reply leaves it out.
+    //
+    record AccountReply(AccountUser User, AccountMinutes Usage);
+
+    record AccountUser([property: JsonPropertyName("created_at")] DateTimeOffset? CreatedAt);
+
+    record AccountMinutes(
+        [property: JsonPropertyName("minutes_used")]      double? MinutesUsed,
+        [property: JsonPropertyName("remaining_minutes")] double? RemainingMinutes);
 
 
     // ERROR REPLY

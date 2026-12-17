@@ -152,7 +152,22 @@ public class ScriptParserTests {
     [InlineData("Mara: Hi.\nold tom: Hello.", 11, "needs a blank line")]
     [InlineData("Mara:", 10, "no words")]
     [InlineData("Mara: ...", 10, "no words")]
-    [InlineData("Mara: [sad] Hi.", 10, "Directions")]
+    [InlineData("Mara: [sad] [happy] Hi.", 10, "straight after the colon")]
+    [InlineData("Mara: Hi.\n[sad] Hi.", 11, "straight after the colon")]
+    [InlineData("Mara:\n[sad Hi.", 11, "isn't closed")]
+    [InlineData("Mara: [] Hi.", 10, "no directions")]
+    [InlineData("Mara: [whispring] Hi.", 10, "'whispring' isn't one of the moods")]
+    [InlineData("Mara: [sad, speed=0.8] Hi.", 10, "Use a semicolon")]
+    [InlineData("Mara: [sad;] Hi.", 10, "semicolon without")]
+    [InlineData("Mara: [; speed=1] Hi.", 10, "semicolon without")]
+    [InlineData("Mara: [speed=1; sad] Hi.", 10, "a mood, which comes first")]
+    [InlineData("Mara: [pitch=1] Hi.", 10, "'pitch=1' isn't a direction")]
+    [InlineData("Mara: [speed=1; speed=1] Hi.", 10, "more than once")]
+    [InlineData("Mara: [speed=2] Hi.", 10, "from 0.5 to 1.5")]
+    [InlineData("Mara: [volume=201] Hi.", 10, "from 0 to 200")]
+    [InlineData("Mara: [delay=-1] Hi.", 10, "delay of a dialog isn't supported yet")]
+    [InlineData("Mara: [sad; pause=1] Hi.", 10, "pause of a dialog isn't supported yet")]
+    [InlineData("Mara: [sad]", 10, "no words")]
     [InlineData("{knock}", 10, "aren't supported yet")]
     [InlineData("Mara: Hi.\nCome {knock} in.", 11, "on a line of its own")]
     [InlineData("Mara: Hi.\n{knock}", 11, "on a line of its own")]
@@ -160,6 +175,19 @@ public class ScriptParserTests {
     [InlineData("{knock} {knock}", 10, "on a line of its own")]
     public void ReportsDialogMistakes(string block, int line, string message) {
         AssertError(Header + block, line, message);
+    }
+
+    [Fact]
+    public void DirectionsReplaceTheDefaults() {
+        CheckResult result = Parse(
+            "Title\nVoices\nA: Nadia; directable; speed=0.9; volume=80 [wry]\nScript\n" +
+            "A: [SAD] Hi.\n\nA:\n[slowly, with\nmenace; Volume = 50]\nSit\ndown.\n\n" +
+            "A: [speed=1.2]Hi.");
+        Assert.Empty(result.Problems);
+        Assert.Equal(["[sad] Hi.", "[slowly, with menace] Sit down.", "[wry] Hi."],
+                     result.Script.Dialogs.Select(d => d.RequestText));
+        Assert.Equal([0.9, 0.9, 1.2], result.Script.Dialogs.Select(d => d.Speed.Value));
+        Assert.Equal([80, 50, 80], result.Script.Dialogs.Select(d => d.Volume));
     }
 
     [Fact]
@@ -171,7 +199,7 @@ public class ScriptParserTests {
     [Fact]
     public void ReportsEveryMistakeInLineOrder() {
         CheckResult result =
-            Parse("Title\nVoices\nA: B; speed=9\nScript\nA: [sad] Hi.\n\nNobody: Hi.");
+            Parse("Title\nVoices\nA: B; speed=9\nScript\nA: [wry] Hi.\n\nNobody: Hi.");
         Assert.Equal([3, 5, 7], result.Problems.Select(p => p.Line));
     }
 

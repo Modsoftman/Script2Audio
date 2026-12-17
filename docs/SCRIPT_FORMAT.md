@@ -276,6 +276,7 @@ is sent as:
   A volume close to 100, from about 92 to 109, therefore changes nothing, and 50 and
   200 are exact.
 - **The delay and pause aren't sent**, because TaskAGI has no timed pauses. script2audio adds the delay before the audio that comes back, and trims or adds silence at its end to make the pause. For a negative delay, it mixes the two overlapping parts together.
+- **The speech is kept**, so a dialog is only generated again if something that is sent changes. The volume, delay and pause aren't sent, so changing them costs nothing. What Play generates in the GUI is used for the whole script too.
 - **Each request is limited to 2,000 characters**, including the mood. Split a
   longer speech into several dialogs.
 - **`format` and `emotion` aren't in the file format**, because TaskAGI accepts

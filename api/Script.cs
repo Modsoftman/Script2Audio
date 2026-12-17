@@ -36,11 +36,16 @@ public record Character(string Name, string Voice, int Line) {
 
 
 // DIALOG
-// One block of speech, which becomes one request to TaskAGI. Text is only the words.
+// One block of speech, which becomes one request to TaskAGI. Text is only the words. The mood,
+// speed and volume are the character's, unless the dialog's directions replace them.
 //
 public record Dialog(Character Character, string Text, int Line) {
+    public string Mood { get; init; } = Character.Mood;
+    public double? Speed { get; init; } = Character.Speed;
+    public double Volume { get; init; } = Character.Volume;
+
     // The text to send: the mood goes in front of the words, in square brackets.
-    public string RequestText => Character.Mood is null ? Text : $"[{Character.Mood}] {Text}";
+    public string RequestText => Mood is null ? Text : $"[{Mood}] {Text}";
 }
 
 

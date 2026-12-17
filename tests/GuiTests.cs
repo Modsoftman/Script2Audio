@@ -14,6 +14,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Xunit;
@@ -76,7 +77,8 @@ public sealed class GuiTests: IDisposable {
     Task Run(Func<MainWindow, Task> test) {
         return Session.Dispatch(async () => {
             File.WriteAllText(ScriptPath, Script.ReplaceLineEndings("\n"));
-            var window = new MainWindow(new HttpClient(server), apiKey, player);
+            var window = new MainWindow(new HttpClient(server), apiKey, player,
+                                        Path.Combine(folder, "speech"));
             window.Show();
             Assert.True(await window.OpenFileAsync(ScriptPath));
             Dispatcher.UIThread.RunJobs();
@@ -561,7 +563,7 @@ public sealed class GuiTests: IDisposable {
     [Fact]
     public Task ChangeChoosesAVoice() => Run(window => {
         // The voices are loaded at the start, and not again.
-        Assert.Single(server.Requests);
+        Assert.Single(server.Requests, request => request.Url.EndsWith("/voices"));
         VoiceWindow dialog = OpenVoices(window, 0);
         Assert.Equal("Nadia", InPanel<TextBlock>(window, t => t.Name == "VoiceName")[0].Text);
         Assert.Equal(["Amina", "Rupert"], Names(dialog)); // the English ones
@@ -700,10 +702,7 @@ public sealed class GuiTests: IDisposable {
         Click(PlayButton(window));
         Assert.True(IsSpinner());
         ready.SetResult();
-        for(int i = 0; i < 500 && player.Playing is null; i++) {
-            System.Threading.Thread.Sleep(10);
-            Dispatcher.UIThread.RunJobs();
-        }
+        WaitFor(() => player.Playing is not null);
         Assert.NotNull(player.Playing);
         Assert.False(IsSpinner());
         Assert.True(PlayButton(window).IsFocused);
@@ -738,7 +737,7 @@ public sealed class GuiTests: IDisposable {
         Words().Text = "Hello.";
         Play();
         Assert.Equal(2, Generated());
-        Assert.Contains("\"Hello.\"", server.Requests[^2].Body);
+        Assert.Contains("\"Hello.\"", server.Requests.Last(r => r.Url.EndsWith("/tts")).Body);
         Assert.Equal(before, Text(window)); // it isn't part of the script
 
         // Another character has the same words, and leaving this one stops the sound.
@@ -756,12 +755,152 @@ public sealed class GuiTests: IDisposable {
     });
 
     [Fact]
+    public Task PlayGeneratesAnEntryAndMarksIt() => Run(window => {
+        int Generated() => server.Requests.Count(request => request.Url.EndsWith("/tts"));
+        object[] Marked() => Find<TextBlock>(window, text => text.Classes.Contains("mark"))
+            .Select(text => text.DataContext).ToArray();
+        bool PanelSaysSo() => InPanel<TextBlock>(window, t => t.Name == "GeneratedText").Length > 0;
+        ScriptEntry mara = window.Document.Entries[0], tom = window.Document.Entries[2];
+        string before = Text(window);
+
+        Enter(window, 0);
+        Assert.Empty(Marked());
+        Assert.False(PanelSaysSo());
+        Click(PlayButton(window));
+        Assert.Equal(server.Audio, player.Playing);
+        Assert.Contains("[sad] Who's there? Hello?",
+                        System.Text.RegularExpressions.Regex.Unescape(
+                            server.Requests.Last(r => r.Url.EndsWith("/tts")).Body));
+        Assert.Equal([mara], Marked());
+        Assert.True(PanelSaysSo());
+        Assert.Equal(before, Text(window));
+        Click(PlayButton(window));
+        Assert.Equal(1, Generated());
+
+        // The mark goes when the speech is out of date, and comes back if the change is undone.
+        mara.Mood = "happy";
+        Assert.Empty(Marked());
+        Assert.False(PanelSaysSo());
+        mara.Mood = "sad";
+        Assert.Equal([mara], Marked());
+        mara.Speaker.Voice = "Rupert";
+        Assert.Empty(Marked());
+        mara.Speaker.Voice = "Nadia";
+
+        // It stays with its entry, and leaving an entry stops its sound.
+        Click(InPanel<Button>(window, b => b.Content as string == "↓ Move down")[0]);
+        Assert.Equal([mara], Marked());
+        Enter(window, 2);
+        Assert.Null(player.Playing);
+        Assert.False(PanelSaysSo());
+        Click(PlayButton(window));
+        Assert.Equal([mara, tom], Marked());
+        Assert.Equal(2, Generated());
+
+        // A sound has nothing to generate.
+        Enter(window, 0);
+        Assert.Empty(InPanel<Button>(window, b => b.Name == "PlayButton"));
+        return Task.CompletedTask;
+    });
+
+    // The colors of the bars beside the entries of the script.
+    static string[] Bars(MainWindow window) {
+        return Find<Border>(window, bar => bar.Classes.Contains("bar") &&
+                                           bar.DataContext is ScriptEntry)
+            .Select(bar => ((ISolidColorBrush)bar.Background).Color.ToString()).ToArray();
+    }
+
+    [Fact]
+    public Task BarsShowWhatNeedsGenerating() => Run(async window => {
+        const string Blank = "Transparent", Blue = "#ff2f7de1", Red = "#ffd93a3a";
+        Enter(window, 0);
+        Assert.Equal([Blank, Blank, Blank], Bars(window));
+        Click(PlayButton(window));
+        Assert.Equal([Blue, Blank, Blank], Bars(window));
+
+        // It is red while it is out of date, whether or not it is the current entry.
+        ScriptEntry mara = window.Document.Entries[0];
+        mara.Words = "Who is it?";
+        Assert.Equal([Red, Blank, Blank], Bars(window));
+        Enter(window, 2);
+        Assert.Equal([Red, Blank, Blank], Bars(window));
+        mara.Words = "Who's there? Hello?";
+        Assert.Equal([Blue, Blank, Blank], Bars(window));
+        mara.Speaker.Voice = "Rupert";
+        Assert.Equal([Red, Blank, Blank], Bars(window));
+
+        // That is still known when the script is opened again.
+        Assert.True(await window.SaveFileAsync(ScriptPath));
+        Assert.True(await window.OpenFileAsync(ScriptPath));
+        Assert.Equal([Red, Blank, Blank], Bars(window));
+        Enter(window, 0);
+        Click(PlayButton(window));
+        Assert.Equal([Blue, Blank, Blank], Bars(window));
+
+        // Words that match other speech on the way to something longer never had their own.
+        Enter(window, 2);
+        ScriptEntry tom = window.Document.Entries[2];
+        tom.Text = mara.Text;
+        Assert.Equal([Blue, Blank, Blue], Bars(window));
+        tom.Text += " You?";
+        Assert.Equal([Blue, Blank, Blank], Bars(window));
+    });
+
+    [Fact]
+    public Task MarksWhatWasGeneratedBefore() => Run(async window => {
+        Enter(window, 2);
+        Click(PlayButton(window));
+        Assert.True(await window.OpenFileAsync(ScriptPath));
+        Assert.Equal([window.Document.Entries[2]],
+                     Find<TextBlock>(window, text => text.Classes.Contains("mark"))
+                         .Select(text => text.DataContext));
+    });
+
+    [Fact]
+    public Task TheTitleShowsTheMinutes() => Run(window => {
+        int Read() => server.Requests.Count(request => request.Url.EndsWith("/account"));
+        // The reset is compared without its days, which depend on when the test runs.
+        void AssertTitle(string minutes) {
+            WaitFor(() => window.Title.Contains(minutes));
+            Assert.StartsWith($"*a.s2a - script2audio - {minutes}, resets ", window.Title);
+        }
+        AssertTitle("0.00 min used this session, 17.25 this month, 282.75 left");
+
+        Enter(LineBoxes<VoiceEntry>(window)[0]);
+        server.MinutesUsed = 17.5;
+        Click(PlayButton(window));
+        AssertTitle("0.25 min used this session, 17.50 this month, 282.50 left");
+
+        // Playing it again uses nothing, so there is nothing to ask.
+        Click(PlayButton(window));
+        Assert.Equal(2, Read());
+
+        // If the minutes can't be read, the last ones stay.
+        server.FirstReplies.Enqueue(FakeTaskAgi.Reply(HttpStatusCode.Forbidden, "{}"));
+        server.FirstReplies.Enqueue(FakeTaskAgi.Reply(HttpStatusCode.Forbidden, "{}"));
+        window.SampleDialog = "Hello.";
+        Click(PlayButton(window));
+        WaitFor(() => Read() == 3);
+        AssertTitle("0.25 min used this session, 17.50 this month, 282.50 left");
+        return Task.CompletedTask;
+    });
+
+    // Lets the window work until "condition" is true, or it has had long enough.
+    static void WaitFor(Func<bool> condition) {
+        for(int i = 0; i < 500 && !condition(); i++) {
+            System.Threading.Thread.Sleep(10);
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [Fact]
     public Task PlayNeedsAKey() {
         apiKey = null;
         return Run(window => {
             Enter(LineBoxes<VoiceEntry>(window)[0]);
             Click(PlayButton(window));
             Assert.Contains(ApiKey.Missing, window.FindControl<TextBlock>("Status").Text);
+            Assert.EndsWith("script2audio", window.Title);
             Assert.Empty(server.Requests);
             return Task.CompletedTask;
         });
@@ -851,7 +990,7 @@ public sealed class GuiTests: IDisposable {
         return Run(window => {
             VoiceWindow dialog = OpenVoices(window, 0);
             Assert.Contains("Amina", Names(dialog));
-            Assert.Equal(2, server.Requests.Count);
+            Assert.Equal(2, server.Requests.Count(request => request.Url.EndsWith("/voices")));
             Click(ButtonOf(dialog, "Cancel"));
             return Task.CompletedTask;
         });

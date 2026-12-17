@@ -4,7 +4,7 @@
 // supported yet, and are reported as errors rather than ignored:
 //
 // - the Sounds section, and sound cues such as {knock}
-// - directions in a dialog, such as [sad]
+// - the delay and pause in a dialog's directions, such as [pause=1]
 
 using System;
 using System.Collections.Generic;
@@ -43,7 +43,7 @@ public static class ScriptParser {
 
     // A comma where a semicolon was probably meant, as in "Amina, speed=0.9".
     static readonly Regex CommaBeforeSetting =
-        new Regex(@",\s*(speed|volume|language)\s*=", RegexOptions.IgnoreCase);
+        new Regex(@",\s*(speed|volume|language|delay|pause)\s*=", RegexOptions.IgnoreCase);
 
 
     // PARSE
@@ -288,14 +288,27 @@ public static class ScriptParser {
         }
 
         string mood = text[1..close].Trim();
-        string tag = mood.ToLowerInvariant();
         if(mood == "") {
             problems.Add(Error(line, "The square brackets have no mood in them."));
-        } else if(mood.IndexOfAny(['[', '{', '}']) >= 0) {
-            problems.Add(Error(line, "A mood can't contain brackets or braces."));
         } else if(mood.Contains(';')) {
             problems.Add(Error(line, "Only a mood can go in the square brackets here. Put " +
                                      "other options before them."));
+        } else {
+            return ParseMood(mood, directable, line, problems);
+        }
+        return null;
+    }
+
+
+    // PARSE MOOD
+    // Checks "mood", from line number "line". "directable" is whether the character can have
+    // moods other than the tags. Returns the mood, with a tag in lower case, or null after
+    // adding an error to "problems".
+    //
+    static string ParseMood(string mood, bool directable, int line, List<Problem> problems) {
+        string tag = mood.ToLowerInvariant();
+        if(mood.IndexOfAny(['[', '{', '}']) >= 0) {
+            problems.Add(Error(line, "A mood can't contain brackets or braces."));
         } else if(Tags.Contains(tag)) {
             return tag;
         } else if(!directable) {
@@ -337,8 +350,10 @@ public static class ScriptParser {
 
             used.Add(character);
             block[0] = text;
+            string directions = TakeDirections(block, first + 1, problems);
             string words = string.Join(' ', block.Where(line => line != ""));
             var dialog = new Dialog(character, words, first + 1);
+            if(directions is not null) dialog = ParseDirections(directions, dialog, problems);
             int length = dialog.RequestText.EnumerateRunes().Count();
             if(!words.EnumerateRunes().Any(Rune.IsLetterOrDigit)) {
                 problems.Add(Error(first + 1, "This dialog has no words to speak."));
@@ -355,6 +370,90 @@ public static class ScriptParser {
                 $"'{character.Name}' is never used in the script."));
         }
         return dialogs;
+    }
+
+
+    // TAKE DIRECTIONS
+    // Removes the directions from the start of "block", the lines of a dialog without its
+    // character's name. "firstLine" is the number of the first one. Returns what was in their
+    // square brackets, or null if there are none. Adds an error to "problems" if they aren't
+    // closed, or for each line with other square brackets.
+    //
+    static string TakeDirections(List<string> block, int firstLine, List<Problem> problems) {
+        string directions = null;
+        int start = block.FindIndex(line => line != "");
+        if(start >= 0 && block[start].StartsWith('[')) {
+            int end = block.FindIndex(start, line => line.Contains(']'));
+            if(end < 0) {
+                problems.Add(Error(firstLine + start, "The square bracket isn't closed."));
+                return null;
+            }
+            string text = string.Join(' ', block.GetRange(start, end - start + 1));
+            int close = text.IndexOf(']');
+            directions = text[1..close];
+            for(int i = start; i < end; i++) block[i] = "";
+            block[end] = text[(close + 1)..].Trim();
+        }
+
+        for(int i = 0; i < block.Count; i++) {
+            if(block[i].IndexOfAny(['[', ']']) < 0) continue;
+            problems.Add(Error(firstLine + i, "Square brackets are only for directions, which " +
+                                              "go in one pair, straight after the colon."));
+        }
+        return directions;
+    }
+
+
+    // PARSE DIRECTIONS
+    // Reads "text", what is in the square brackets at the start of "dialog": a mood, then
+    // settings in any order. Adds any mistakes to "problems". Returns the dialog with the
+    // directions in place of its character's defaults.
+    //
+    static Dialog ParseDirections(string text, Dialog dialog, List<Problem> problems) {
+        int line = dialog.Line;
+        if(text.Trim() == "") {
+            problems.Add(Error(line, "The square brackets have no directions in them."));
+            return dialog;
+        }
+        if(CommaBeforeSetting.IsMatch(text)) {
+            problems.Add(Error(line, "Use a semicolon, not a comma, before each setting."));
+            return dialog;
+        }
+
+        string[] parts = text.Split(';', StringSplitOptions.TrimEntries);
+        bool hasMood = parts[0] != "" && !parts[0].Contains('=');
+        if(hasMood) {
+            dialog = dialog with {
+                Mood = ParseMood(parts[0], dialog.Character.Directable, line, problems),
+            };
+        }
+
+        var seen = new HashSet<string>();
+        foreach(string part in parts.Skip(hasMood ? 1 : 0)) {
+            string[] setting = part.Split('=', 2, StringSplitOptions.TrimEntries);
+            string key = setting[0].ToLowerInvariant();
+            if(part == "") {
+                problems.Add(Error(line, "There is a semicolon without a direction on each side."));
+            } else if(setting.Length < 2 ||
+                      key is not ("speed" or "volume" or "delay" or "pause")) {
+                problems.Add(Error(line,
+                    $"'{part}' isn't a direction. They are a mood, which comes first, " +
+                    "speed=number, volume=number, delay=seconds and pause=seconds."));
+            } else if(!seen.Add(key)) {
+                problems.Add(Error(line, $"'{key}' is given more than once."));
+            } else if(key == "speed") {
+                dialog = dialog with {
+                    Speed = ParseNumber(key, setting[1], 0.5, 1.5, line, problems),
+                };
+            } else if(key == "volume") {
+                dialog = dialog with {
+                    Volume = ParseNumber(key, setting[1], 0, 200, line, problems),
+                };
+            } else {
+                problems.Add(Error(line, $"The {key} of a dialog isn't supported yet."));
+            }
+        }
+        return dialog;
     }
 
 
@@ -376,10 +475,6 @@ public static class ScriptParser {
                 ? "Sound cues in braces aren't supported yet."
                 : "A sound cue in braces must be on a line of its own, with a blank line before " +
                   "and after it."));
-        }
-        if(line.IndexOfAny(['[', ']']) >= 0) {
-            problems.Add(Error(lineNumber,
-                "Directions in square brackets aren't supported yet."));
         }
 
         (string name, string text) = SplitAtColon(line);

@@ -4,6 +4,7 @@
 // answers as docs/TASKAGI_API.md says the real service does.
 
 using System.Collections.Generic;
+using System.Globalization;
 using System.Net;
 using System.Net.Http;
 using System.Text;
@@ -43,6 +44,21 @@ sealed class FakeTaskAgi: HttpMessageHandler {
         }
         """;
 
+    // What the account has used, in the reply from /account.
+    public double MinutesUsed { get; set; } = 17.25;
+
+    string AccountReply => string.Create(CultureInfo.InvariantCulture, $$"""
+        {
+          "success": true,
+          "user": { "id": 1, "name": "A", "created_at": "2026-12-16T12:53:47.000000Z" },
+          "plan": { "id": 9, "name": "Lifetime", "minutes_limit": 300 },
+          "usage": {
+            "minutes_used": {{MinutesUsed}}, "remaining_minutes": {{300 - MinutesUsed}},
+            "usage_percentage": 6
+          }
+        }
+        """);
+
     public List<SentRequest> Requests { get; } = new();
 
     // Replies to give before the normal ones.
@@ -74,6 +90,8 @@ sealed class FakeTaskAgi: HttpMessageHandler {
         return url switch {
             "https://taskagi.net/api/hypervoice/v5/voices" => Reply(HttpStatusCode.OK, VoicesReply),
             "https://taskagi.net/api/hypervoice/v5/tts"    => Reply(HttpStatusCode.OK, TtsReply),
+            "https://taskagi.net/api/hypervoice/v5/account" =>
+                Reply(HttpStatusCode.OK, AccountReply),
             "https://taskagi.net/audio/1.mp3" or
             "https://taskagi.net/samples/Amina.mp3" or
             "https://taskagi.net/samples/Rupert.mp3"       =>

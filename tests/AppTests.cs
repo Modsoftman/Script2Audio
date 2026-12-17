@@ -24,7 +24,8 @@ public sealed class AppTests: IDisposable {
     }
 
     Task<int> RunAsync(params string[] args) {
-        return App.RunAsync(args, new HttpClient(server), "key", output, error);
+        return App.RunAsync(args, new HttpClient(server), "key", Path.Combine(folder, "speech"),
+                            output, error);
     }
 
     // Writes a script with two dialogs. Tom's voice is on line 6, and his words on line 12.
@@ -66,6 +67,27 @@ public sealed class AppTests: IDisposable {
         Assert.Equal(expected.ToArray(), File.ReadAllBytes(AudioPath));
     }
 
+    [Fact]
+    public async Task OnlyGeneratesWhatHasChanged() {
+        string[] Sent() => server.Requests.Where(r => r.Method == "POST").Select(r => r.Body)
+                                          .ToArray();
+        WriteScript();
+        Assert.Equal(0, await RunAsync(ScriptPath));
+        WriteScript(words: "[sad; speed=0.8] Hello.");
+        Assert.Equal(0, await RunAsync(ScriptPath, "--force"));
+        Assert.Equal(3, Sent().Length);
+        Assert.Equal("""{"text":"[sad] Hello.","voice":"Amina","speed":0.8}""", Sent()[2]);
+
+        // The volume is changed afterwards, so it isn't a reason to generate it again.
+        WriteScript(words: "[sad; speed=0.8; volume=50] Hello.");
+        Assert.Equal(0, await RunAsync(ScriptPath, "--force"));
+        Assert.Equal(3, Sent().Length);
+        var expected = new Mp3Joiner();
+        expected.Add(server.Audio);
+        expected.Add(server.Audio, 50);
+        Assert.Equal(expected.ToArray(), File.ReadAllBytes(AudioPath));
+    }
+
     [Theory]
     [InlineData("Nobody", "no library voice or clone")]
     [InlineData("153", "no library voice or clone")]
@@ -85,7 +107,7 @@ public sealed class AppTests: IDisposable {
 
     [Fact]
     public async Task MakesNoRequestsIfTheFileHasErrors() {
-        WriteScript(words: "[sad] Hello.");
+        WriteScript(words: "[sad; delay=1] Hello.");
         Assert.Equal(1, await RunAsync(ScriptPath));
         Assert.Contains("line 12: error: ", error.ToString());
         Assert.Empty(server.Requests);

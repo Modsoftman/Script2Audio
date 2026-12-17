@@ -22,18 +22,22 @@ public static class App {
 
         Your TaskAGI key goes in a file named env.dev in the folder you run this from, as
         HYPERVOICE_KEY=<your key>. An environment variable of that name is used instead if set.
+
+        Speech is kept once it is generated, here or by Play in the GUI, so only what is new or
+        has changed uses your quota.
         """;
 
 
     // RUN ASYNC
     // Runs the app with the command line "args". Requests go through "http" with the TaskAGI
-    // key "apiKey", which is null if there isn't one. Progress is written to "output", and
-    // mistakes and failures to "error". Returns the exit code: 0 if it worked, 1 if it failed,
-    // or 2 if the command line was wrong.
+    // key "apiKey", which is null if there isn't one. Speech is kept in "speechFolder". Progress
+    // is written to "output", and mistakes and failures to "error". Returns the exit code: 0 if
+    // it worked, 1 if it failed, or 2 if the command line was wrong.
     //
     public static async Task<int> RunAsync(string[]   args,
                                            HttpClient http,
                                            string     apiKey,
+                                           string     speechFolder,
                                            TextWriter output,
                                            TextWriter error) {
         if(args is ["-h" or "--help"]) {
@@ -62,7 +66,7 @@ public static class App {
         try {
             return await ConvertAsync(scriptPath,
                                       audioPath ?? Path.ChangeExtension(scriptPath, ".mp3"),
-                                      force, http, apiKey, output, error);
+                                      force, http, apiKey, speechFolder, output, error);
         } catch(Exception ex) when(ex is TaskAgiException || ex is IOException ||
                                    ex is UnauthorizedAccessException) {
             error.WriteLine(ex.Message);
@@ -82,6 +86,7 @@ public static class App {
                                         bool       force,
                                         HttpClient http,
                                         string     apiKey,
+                                        string     speechFolder,
                                         TextWriter output,
                                         TextWriter error) {
         if(!Path.GetExtension(scriptPath).Equals(ScriptParser.FileExtension,
@@ -98,7 +103,8 @@ public static class App {
             throw new TaskAgiException(ApiKey.Missing);
         }
 
-        var converter = new ScriptConverter(new TaskAgiClient(http, apiKey));
+        var client = new TaskAgiClient(http, apiKey);
+        var converter = new ScriptConverter(client, new SpeechCache(client, speechFolder));
         CheckResult check = await converter.CheckAsync(file);
         WriteProblems(check, scriptPath, error);
         if(check.Script is null) return 1;

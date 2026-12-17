@@ -439,6 +439,10 @@ public class ScriptEntry: SpeechEntry {
     public string Delay { get => delay; set => SetText(ref delay, value); }
     public string Pause { get => pause; set => SetText(ref pause, value); }
 
+    // True once the entry has had speech, even if it has changed since. It isn't part of the
+    // script: DialogSampler uses it to tell speech that is out of date from speech that never was.
+    public bool WasGenerated { get; set; }
+
     // What is said, which can be on several lines.
     public string Words { get => words; set => SetText(ref words, value); }
 

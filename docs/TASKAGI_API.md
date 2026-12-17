@@ -41,6 +41,8 @@ curl -X POST https://taskagi.net/api/hypervoice/v5/tts \
 | `POST /clone` | Generate speech in the voice of an uploaded recording (*untested*) |
 | `POST /clones` | Save a cloned voice (*untested*) |
 | `DELETE /clones/{id}` | Delete a cloned voice (*untested*) |
+| `GET /account` | The minutes used and left. TaskAGI doesn't document this. |
+| `GET /usage` | The same minutes, without the rest of the account. Also undocumented. |
 
 ## POST /tts
 
@@ -178,6 +180,25 @@ The GUI chooses default voices from this list, so `api/VoiceDefaults.cs` has a c
 | French | `ff_siwis` | |
 | Hindi | `hf_alpha`, `hf_beta` | `hm_omega`, `hm_psi` |
 | Italian | `if_sara` | `im_nicola` |
+
+## GET /account
+
+The reply also has the user's name and email address, so don't print or store it. Shortened:
+
+```json
+{
+  "success": true,
+  "user": { "created_at": "2026-12-16T12:53:47.000000Z" },
+  "plan": { "id": 9, "name": "Lifetime", "minutes_limit": 300 },
+  "usage": { "minutes_used": 17.25, "remaining_minutes": 282.75, "usage_percentage": 6 },
+  "stats": { "clone_count": 0, "total_generations": 256 }
+}
+```
+
+- Asking uses no minutes.
+- The minutes are up to date as soon as `/tts` replies, and are rounded to two decimals, so a word or two may not change them.
+- They seem to be charged by the length of the text, at about 750 characters a minute, rather than the length of the audio: 278 characters, which gave 18.7 seconds of audio, used 0.37 minutes. This was measured once.
+- Nothing says when the minutes reset. TaskAGI's website only says that they renew every month and that unused ones aren't carried over. The GUI assumes that it is on the day of the month that the account was created (`created_at`), in `api/UsageMeter.cs`. If that turns out to be wrong, change `NextReset` there.
 
 ## Voice cloning
 

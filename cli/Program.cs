@@ -11,4 +11,4 @@ Console.OutputEncoding = Encoding.UTF8; // names can have accents
 using var http = new HttpClient();
 string key = ApiKey.Find(Environment.GetEnvironmentVariable(ApiKey.Variable),
                          Environment.CurrentDirectory);
-return await App.RunAsync(args, http, key, Console.Out, Console.Error);
+return await App.RunAsync(args, http, key, SpeechCache.DefaultFolder, Console.Out, Console.Error);
