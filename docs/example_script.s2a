@@ -22,7 +22,7 @@ Mara: The wind doesn't usually knock three times.
 
 Mara: [calling out, cautious] Who's there?
 
-Old Tom: [hoarse, shouting over the wind; speed=1.1; volume=130] It's Tom! Tom Brennan!
+Old Tom: [hoarse, shouting over the wind; speed=1.1; volume=130; delay=-1] It's Tom! Tom Brennan!
 Let me in before I drown standing up!
 
 Narrator: She lifted the bar from the door.
@@ -32,9 +32,9 @@ Narrator: She lifted the bar from the door.
 Narrator: The storm came in first,
 and the old man came in after it. Mara pushed the door shut behind him.
 
-Old Tom: [sigh] That's better. You've let the fire go down, I see.
+Old Tom: [sigh; delay=3] That's better. You've let the fire go down, I see.
 
-Mara: [flat disbelief] Tom. They buried you in the spring.
+Mara: [flat disbelief; pause=3] Tom. They buried you in the spring.
 
 Old Tom: [slowly, with quiet amusement] Did they? Well.
 I'll tell you one thing: it didn't take.
@@ -48,6 +48,10 @@ Radio Operator: [fearful] Repeat, your light is out.
 
 Mara: [whispering; speed=0.8] I lit it myself an hour ago.
 
-{knock; volume=150}
+{knock; under; loop=20; volume=150}
 
 Narrator: And somebody knocked on the door again.
+
+{knock; wait}
+
+Narrator: The End

@@ -972,6 +972,32 @@ public sealed class GuiTests: IDisposable {
         return Task.CompletedTask;
     });
 
+    [Fact]
+    public Task WaitsAndPausesHaveSettings() => Run(window => {
+        TextBox cue = Enter(window, 1);
+        InPanel<CheckBox>(window, b => b.Content as string == "Play it under the script")[0]
+            .IsChecked = false;
+        InPanel<CheckBox>(window, b => (b.Content as string).StartsWith("Wait"))[0]
+            .IsChecked = true;
+        Assert.Equal("{bell; wait}", cue.Text);
+        Assert.Empty(SoundButtons(window));
+
+        Click(Find<Button>(window, b => b.Content as string == "Add pause")[0]);
+        ScriptEntry pause = window.Document.Entries[^1];
+        Assert.Equal("{pause; seconds=1}", pause.Text);
+        ComboBox seconds = InPanel<ComboBox>(window, b => b.Name == "PauseSeconds")[0];
+        Assert.Equal("1", seconds.Text);
+        seconds.Text = "12.38";
+        Assert.Equal("{pause; seconds=12.38}", pause.Text);
+        Assert.Empty(SoundButtons(window));
+        Assert.Equal(BlueBar, Bars(window)[^1]);
+
+        // Leaving it doesn't list it as a sound.
+        Enter(window, 0);
+        Assert.Equal(["door", "bell"], window.Document.Sounds.Select(sound => sound.Name));
+        return Task.CompletedTask;
+    });
+
     // The colors of the bars beside the entries of the script, or of another section.
     static string[] Bars(MainWindow window) => Bars<ScriptEntry>(window);
 

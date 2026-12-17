@@ -9,8 +9,8 @@ using System.Linq;
 
 
 // SCRIPT
-// A whole script, ready to turn into audio. Blocks are the dialogs and cues of the Script section,
-// in order.
+// A whole script, ready to turn into audio. Blocks are the dialogs, cues and pauses of the Script
+// section, in order.
 //
 public record Script(string                   Title,
                      IReadOnlyList<Character> Characters,
@@ -53,7 +53,7 @@ public record Sound(string Name, string Path, int Line) {
 
 
 // BLOCK
-// One part of the Script section: a Dialog or a Cue.
+// One part of the Script section: a Dialog, a Cue or a PauseCue.
 //
 public abstract record Block(int Line);
 
@@ -83,17 +83,24 @@ public record Dialog(Character Character, string Text, int Line): Block(Line) {
 
 
 // CUE
-// One sound cue. It either stops its sound, or plays it with the rest of these. If it loops, that
-// is for LoopSeconds, or until it is stopped if that is null. The volume is the sound's multiplied
-// by the one in the cue, so it can be up to 400.
+// One sound cue. It either stops its sound, waits for it to end, or plays it with the rest of
+// these. If it loops, that is for LoopSeconds, or until it is stopped if that is null. The volume
+// is the sound's multiplied by the one in the cue, so it can be up to 400.
 //
 public record Cue(Sound Sound, int Line): Block(Line) {
     public bool Stop { get; init; }
+    public bool Wait { get; init; }
     public bool Under { get; init; }
     public bool Loop { get; init; }
     public double? LoopSeconds { get; init; }
     public double Volume { get; init; } = Sound.Volume;
 }
+
+
+// PAUSE CUE
+// Silence before the script continues, for this many seconds. Sounds under the script play on.
+//
+public record PauseCue(double Seconds, int Line): Block(Line);
 
 
 // SEVERITY

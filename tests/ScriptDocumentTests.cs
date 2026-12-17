@@ -42,6 +42,11 @@ public class ScriptDocumentTests {
     [InlineData("Mara: wait{door}ing {door; stop; volume=4}\nand {door; under; loop} waiting")]
     [InlineData("Mara:")]
     [InlineData("{door; under; loop=2.5; fade}")]
+    [InlineData("{door; wait}")]
+    [InlineData("{door; wait; under; seconds=3}")]
+    [InlineData("{pause; seconds=12.38}")]
+    [InlineData("{Pause; seconds=x; under; loop=3; volume=20}")]
+    [InlineData("{pause}")]
     [InlineData("{door} {door}\n{door; loop}")]
     [InlineData("Mara: Hi.\n{door}")]
     [InlineData("This line, after a stray blank one, has a colon: here.")]
@@ -316,12 +321,46 @@ public class ScriptDocumentTests {
     [InlineData("{door; loop}", "loop forever")]
     [InlineData("{door; loop=0}", "above 0")]
     [InlineData("{door; stop; under}", "can't have other options")]
+    [InlineData("{door; wait; under}", "can't have other options")]
+    [InlineData("{door; stop; wait}", "can't have other options")]
+    [InlineData("{door; under; loop}\n\n{door; wait}", "Entry 2: this would wait forever")]
+    [InlineData("{door; seconds=3}", "'seconds=3' isn't an option")]
+    [InlineData("{pause}", "needs a number of seconds")]
+    [InlineData("{pause; seconds=-1}", "seconds must be a number of seconds, 0 or more")]
+    [InlineData("{pause; seconds=1; under}", "'under' isn't an option")]
     [InlineData("Bob: Hi.", "no voice is chosen")]
     [InlineData("{bell}", "no file is chosen")]
     [InlineData("Mara: Hi.\nMara: Hi.", "needs a blank line before it")]
     public void FindsMistakes(string entry, string message) {
         Assert.Contains(ScriptDocumentChecker.Check(Read(Header + entry), null),
                         problem => problem.Message.Contains(message));
+    }
+
+    [Theory]
+    [InlineData("{door; under; loop=3}\n\n{door; wait}")]
+    [InlineData("{door; under; loop}\n\n{door; stop}\n\n{door; wait}")]
+    [InlineData("{pause; seconds=12.38}")]
+    public void FindsNoProblemsInGoodWaitsAndPauses(string entries) {
+        Assert.Empty(ScriptDocumentChecker.Check(Read(Header + entries), null));
+    }
+
+    // A pause isn't a sound, so it is never listed, even if a sound has its name by mistake.
+    [Fact]
+    public void APauseIsNotASound() {
+        ScriptDocument document = Read(Header + "{pause; seconds=2}");
+        SoundCue pause = document.Entries[0].Cue;
+        Assert.Equal((true, false, "2"), (pause.IsPause, pause.PlaysSound, pause.Seconds));
+        Assert.Equal(["door"], document.Sounds.Select(sound => sound.Name));
+        pause.Seconds = "3.5";
+        Assert.Equal("{pause; seconds=3.5}", document.Entries[0].Text);
+
+        document.Sounds[0].Name = "Pause";
+        document.Entries[0].Text = "{pause; seconds=4}";
+        Assert.False(document.IsUsed(document.Sounds[0]));
+        DocumentProblem problem =
+            Assert.Single(ScriptDocumentChecker.Check(document, null));
+        Assert.Equal((document.Sounds[0], false), (problem.Item, problem.BlocksSaving));
+        Assert.Contains("is for pauses", problem.Message);
     }
 
     [Theory]
@@ -353,6 +392,10 @@ public class ScriptDocumentTests {
         AssertBlocks(document => document.Voices[0].Voice = "Nadia [sad]");
         AssertBlocks(document => document.Sounds[0].Name = "a;b");
         AssertBlocks(document => document.Sounds[0].Path = "a;b.mp3");
+        AssertBlocks(document => {
+            document.Entries.Add(new ScriptEntry(document, "{door}"));
+            document.Sounds[0].Name = "pause";
+        });
         AssertBlocks(document => document.Entries[0].Mood = "sad; happy");
         AssertBlocks(document => document.Entries[0].Mood = "speed=1");
         AssertBlocks(document => document.Entries[0].Speed = "1]");

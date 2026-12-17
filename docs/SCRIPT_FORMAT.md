@@ -82,7 +82,7 @@ name: path to file; volume=number; trim-start=seconds; trim-end=seconds
 
 | Part | Required | Meaning |
 |---|---|---|
-| name | Yes | The name used in the script. It can contain spaces, but not `:` `;` `[` `]` `{` or `}`. |
+| name | Yes | The name used in the script. It can contain spaces, but not `:` `;` `[` `]` `{` or `}`. It can't be `pause`, in upper or lower case, because that is for [pauses](#pauses). |
 | path | Yes | An MP3 or WAV file, relative to the folder the script is in. It can contain spaces and commas, but not `;`, and doesn't need quotes. |
 | `volume` | No | A percentage from 0 to 200. 100 plays the file as recorded and is the default. A cue's own volume [multiplies it](#volumes). |
 | `trim-start` | No | How many seconds to leave out at the start of the file. 0 is the default. |
@@ -93,7 +93,7 @@ The options can be in any order. The trims can have decimals: with `trim-start=0
 ## Script
 
 The script is a series of blocks with a blank line between them. A block is
-either a dialog or a sound cue.
+a dialog, a sound cue or a [pause](#pauses).
 
 ### Dialog
 
@@ -107,7 +107,7 @@ on as many lines as you like.
 - Line breaks within a dialog have no effect on the speech. The lines are joined with spaces.
 - A blank line ends the dialog. To continue with the same character, start the next block with their name again.
 - Only the first colon matters, so the text can contain colons of its own.
-- Square brackets are only for directions, and braces only for sound cues, so neither can be part of the spoken text.
+- Square brackets are only for directions, and braces only for sound cues and pauses, so neither can be part of the spoken text.
 
 ### Directions
 
@@ -164,8 +164,9 @@ Old Tom: [angry; delay=-0.8] We are not waiting!
 - **The overlap is counted back from the end of the pause, not the end of the speech.** A negative delay uses up the pause first, so `delay=-0.3` after a natural pause usually only shortens the gap. Put `pause=0` on the first dialog, as above, to make nearly all of the delay an overlap.
 - **Both are heard in full.** The first speaker isn't cut off or made quieter.
 - **The script continues when both have ended,** including their pauses, even if the first speaker finishes last.
-- **A dialog can overlap a sound too,** if the script was waiting for that sound to end.
-- **A dialog never starts before the dialog or sound it overlaps.** If the delay is longer than that, they start together.
+- **A dialog can overlap a sound too,** if the script was waiting for that sound to end, with or without a `wait` cue.
+- **A [pause](#pauses) between the two is used up first,** like the silence at the end of a dialog.
+- **A dialog never starts before the dialog or sound it overlaps.** If the delay is longer than that, they start together. After a `wait` cue, it never starts before the last dialog either.
 - **The first dialog can't have a negative delay** unless there is a sound before it to overlap.
 
 #### Moods
@@ -207,9 +208,10 @@ Mara: I said, who's there?
 | `{knock}` | Plays the sound once, and the script continues when it ends |
 | `{storm; under}` | Starts the sound, and the script continues over it. It plays once, unless it is stopped first. |
 | `{storm; stop}` | Stops that sound. Any others keep playing. |
+| `{storm; wait}` | Waits for that sound, which was started with `under`, to end. Then the script continues. |
 
 These options go after the sound's name, in any order, and can be combined with
-each other, but not with `stop`:
+each other, but not with `stop` or `wait`:
 
 | Option | Effect |
 |---|---|
@@ -246,10 +248,41 @@ Mara: That's better.
 ```
 
 - **Each sound plays one copy at a time.** Cueing a sound that is already playing starts it again from the beginning, with the new cue's options. To overlap a sound with itself, list the file under two names.
-- **Stopping a sound that has already ended does nothing.**
+- **Stopping a sound that has already ended does nothing,** and neither does waiting for it.
+- **A sound that loops until it is stopped can't be waited for,** because it would never end. One with a number of seconds, such as `loop=20`, can be.
+- **Waiting is only for the sound that is named.** Any others keep playing. Without a `wait`, the script never waits for a sound that was started with `under`.
 - **When the script ends,** sounds with a plain `loop` stop. Any others that are still playing carry on to their end.
 
-To change the silence before or after a dialog, use [`delay` or `pause`](#directions). For a pause anywhere else, such as between two sounds, list a silent audio file in `Sounds` and cue it with the length you want, such as `{silence; loop=2.5}`. Sounds that are already playing continue through the pause.
+Here the fire crackles behind Mara's words, and the narrator only goes on when it has burned out:
+
+```text
+{fire; under; loop=20}
+
+Mara: I'll just sit here until it goes out.
+
+{fire; wait}
+
+Narrator: And she did.
+```
+
+### Pauses
+
+A pause is written like a sound cue, with the name `pause` and how many seconds of silence to add:
+
+```text
+{knock}
+
+{pause; seconds=12.38}
+
+{knock}
+```
+
+- The number of seconds is required. It must be 0 or more, and can have decimals.
+- A pause has no other options.
+- Like a cue, it is always on a line of its own, with a blank line before and after it.
+- Sounds that are already playing under the script continue through it.
+- After a dialog, it is added to the silence that the dialog ends with. To set the whole length of that silence, use the [`pause` direction](#directions) instead.
+- `pause` is a reserved name, so no sound in `Sounds` can have it.
 
 ### Volumes
 
@@ -314,11 +347,14 @@ Errors, which stop the run:
 - An unknown setting, or a value out of range
 - A block in the script that starts with neither a listed character nor a brace. This is often a stray blank line in the middle of a dialog.
 - A later line of a dialog that starts with a listed character's name and a colon. This usually means the blank line before it is missing.
-- A sound cue that isn't on a line of its own with blank lines around it, including one inside a dialog
+- A sound cue or pause that isn't on a line of its own with blank lines around it, including one inside a dialog
 - A negative delay on a dialog with no dialog or sound before it to overlap
 - A cue for a sound that isn't listed, or a sound file that doesn't exist
 - Trims that leave nothing of a sound
-- A cue that combines `stop` with another option
+- A sound called `pause`
+- A pause without a number of seconds, or with any other option
+- A cue that combines `stop` or `wait` with another option
+- A `wait` cue for a sound that is playing under the script with a plain `loop`, which would never end
 - A cue with a plain `loop` but no `under`
 - A bracket or brace that isn't closed
 - Square brackets anywhere in a dialog except straight after the colon, including a second pair
@@ -333,4 +369,4 @@ Errors, which stop the run:
 Warnings:
 
 - A character or sound that is listed but never used
-- A `stop` cue that can never have anything to stop, because that sound wasn't started with `under` earlier in the script, or has already been stopped
+- A `stop` or `wait` cue that can never have anything to stop or wait for, because that sound wasn't started with `under` earlier in the script, or has already been stopped or waited for

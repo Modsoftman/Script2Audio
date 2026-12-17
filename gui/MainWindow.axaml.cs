@@ -772,9 +772,13 @@ public class MainWindow: Window {
 
     void OnInsertCue(object sender, RoutedEventArgs e) => InsertCue(IndexAfterCurrent());
 
+    void OnInsertPause(object sender, RoutedEventArgs e) => InsertPause(IndexAfterCurrent());
+
     void OnAppendDialog(object sender, RoutedEventArgs e) => InsertDialog(Document.Entries.Count);
 
     void OnAppendCue(object sender, RoutedEventArgs e) => InsertCue(Document.Entries.Count);
+
+    void OnAppendPause(object sender, RoutedEventArgs e) => InsertPause(Document.Entries.Count);
 
     int IndexAfterCurrent() {
         int index = current is ScriptEntry entry ? Document.Entries.IndexOf(entry) : -1;
@@ -792,6 +796,10 @@ public class MainWindow: Window {
 
     void InsertCue(int index) {
         InsertEntry(index, new ScriptEntry(Document, "{" + FirstSound().Name + "}"));
+    }
+
+    void InsertPause(int index) {
+        InsertEntry(index, new ScriptEntry(Document, "{pause; seconds=1}"));
     }
 
     void InsertEntry(int index, TextEntry entry) {

@@ -20,6 +20,9 @@ public static class ScriptParser {
     // contents, so the front ends check the name.
     public const string FileExtension = ".s2a";
 
+    // The name in the braces of a pause, which no sound can have.
+    const string PauseName = "pause";
+
     const int MaxRequestCharacters = 2000;
 
     static readonly string[] Headings = ["Voices", "Sounds", "Script"];
@@ -40,7 +43,7 @@ public static class ScriptParser {
 
     // A comma where a semicolon was probably meant, as in "Amina, speed=0.9".
     static readonly Regex CommaBeforeSetting =
-        new Regex(@",\s*(speed|volume|language|delay|pause|loop|trim-start|trim-end)\s*=",
+        new Regex(@",\s*(speed|volume|language|delay|pause|loop|seconds|trim-start|trim-end)\s*=",
                   RegexOptions.IgnoreCase);
 
 
@@ -362,6 +365,10 @@ public static class ScriptParser {
                 problems.Add(Error(i + 1,
                     "A sound's name can't contain semicolons, square brackets or braces."));
             }
+            if(IsPause(name)) {
+                problems.Add(Error(i + 1,
+                    $"A sound can't be called '{name}', because that name is for pauses."));
+            }
 
             // It is kept even if there are errors, for the same reason as a character.
             if(!sounds.TryAdd(name, ParseSound(name, entry, i + 1, problems))) {
@@ -434,7 +441,7 @@ public static class ScriptParser {
     // Reads the Script section: "lines" from index "start" to the end of the file. "characters"
     // and "sounds" are those the other sections list. Adds any mistakes to "problems", and a
     // warning for each character or sound that is never used, and each cue that has nothing to
-    // stop. Returns the dialogs and cues, in order.
+    // stop or wait for. Returns the dialogs, cues and pauses, in order.
     //
     static List<Block> ParseBlocks(List<string>                  lines,
                                    int                           start,
@@ -443,8 +450,8 @@ public static class ScriptParser {
                                    List<Problem>                 problems) {
         var blocks = new List<Block>();
         var used = new HashSet<object>();
-        // The sounds that can be playing under the script.
-        var playing = new HashSet<Sound>();
+        // The sounds that can be playing under the script, and the cues that started them.
+        var playing = new Dictionary<Sound, Cue>();
         // Whether there is something that a dialog can overlap.
         bool canOverlap = false;
         for(int i = start; i < lines.Count; i++) {
@@ -460,17 +467,29 @@ public static class ScriptParser {
             }
 
             if(IsCue(block[0]) && block.Count == 1) {
-                Cue cue = ParseCue(block[0][1..^1], first + 1, sounds, problems);
+                string content = block[0][1..^1];
+                if(IsPause(content.Split(';')[0].Trim())) {
+                    blocks.Add(ParsePause(content, first + 1, problems));
+                    continue;
+                }
+                Cue cue = ParseCue(content, first + 1, sounds, problems);
                 if(cue is null) continue;
                 used.Add(cue.Sound);
-                if(cue.Stop && !playing.Contains(cue.Sound)) {
+                bool wasPlaying = playing.Remove(cue.Sound, out Cue started);
+                if((cue.Stop || cue.Wait) && !wasPlaying) {
                     problems.Add(new Problem(Severity.Warning, cue.Line,
                         $"'{cue.Sound.Name}' isn't playing under the script here, so there is " +
-                        "nothing to stop."));
+                        $"nothing to {(cue.Stop ? "stop" : "wait for")}."));
+                } else if(cue.Wait && started.Loop && started.LoopSeconds is null) {
+                    problems.Add(Error(cue.Line,
+                        $"This would wait forever, because the cue on line {started.Line} loops " +
+                        $"'{cue.Sound.Name}' until it is stopped. Give that a number of " +
+                        "seconds, as in loop=5, or stop the sound here instead."));
+                    // It is still playing, so a later cue can stop it.
+                    playing.Add(cue.Sound, started);
                 }
-                playing.Remove(cue.Sound);
-                if(cue.Under) playing.Add(cue.Sound);
-                canOverlap |= !cue.Stop && !cue.Under;
+                if(cue.Under) playing[cue.Sound] = cue;
+                canOverlap |= cue.Wait ? wasPlaying : !cue.Stop && !cue.Under;
                 blocks.Add(cue);
                 continue;
             }
@@ -513,10 +532,47 @@ public static class ScriptParser {
 
 
     // IS CUE
-    // Returns whether "line" is a sound cue and nothing else.
+    // Returns whether "line" is a sound cue or a pause, and nothing else.
     //
     static bool IsCue(string line) {
         return line.StartsWith('{') && line.IndexOf('}') == line.Length - 1;
+    }
+
+
+    // IS PAUSE
+    // Returns whether "name", from the braces of a cue, makes it a pause, in upper or lower case.
+    //
+    internal static bool IsPause(string name) {
+        return name.Equals(PauseName, StringComparison.OrdinalIgnoreCase);
+    }
+
+
+    // PARSE PAUSE
+    // Reads "text", what is in the braces of the pause on line number "line": its name, then how
+    // many seconds it lasts. Adds any mistakes to "problems". Returns the pause, which is only good
+    // if there were none.
+    //
+    static PauseCue ParsePause(string text, int line, List<Problem> problems) {
+        double? seconds = null;
+        foreach(string part in text.Split(';', StringSplitOptions.TrimEntries).Skip(1)) {
+            string[] setting = part.Split('=', 2, StringSplitOptions.TrimEntries);
+            string key = setting[0].ToLowerInvariant();
+            if(part == "") {
+                problems.Add(Error(line, "There is a semicolon with no option after it."));
+            } else if(key != "seconds" || setting.Length < 2) {
+                problems.Add(Error(line,
+                    $"'{part}' isn't a pause option. The only one is seconds=number."));
+            } else if(seconds is not null) {
+                problems.Add(Error(line, $"'{key}' is given more than once."));
+            } else {
+                seconds = ParseNumber(key, setting[1], 0, double.MaxValue, line, problems);
+            }
+        }
+        if(seconds is null) {
+            problems.Add(Error(line,
+                "A pause needs a number of seconds, as in {pause; seconds=2.5}."));
+        }
+        return new PauseCue(seconds ?? 0, line);
     }
 
 
@@ -551,6 +607,8 @@ public static class ScriptParser {
                 problems.Add(Error(line, $"'{key}' is given more than once."));
             } else if(key == "stop" && value is null) {
                 cue = cue with { Stop = true };
+            } else if(key == "wait" && value is null) {
+                cue = cue with { Wait = true };
             } else if(key == "under" && value is null) {
                 cue = cue with { Under = true };
             } else if(key == "loop") {
@@ -567,12 +625,13 @@ public static class ScriptParser {
             } else {
                 problems.Add(Error(line,
                     $"'{part}' isn't a cue option. They are under, loop, loop=seconds, " +
-                    "volume=number and stop."));
+                    "volume=number, stop and wait."));
             }
         }
 
-        if(cue.Stop && seen.Count > 1) {
-            problems.Add(Error(line, "A cue that stops a sound can't have other options."));
+        if((cue.Stop || cue.Wait) && seen.Count > 1) {
+            problems.Add(Error(line,
+                "A cue that stops a sound or waits for it can't have other options."));
         } else if(cue.Loop && cue.LoopSeconds is null && !cue.Under) {
             problems.Add(Error(line,
                 "This would loop forever. Give it a number of seconds, as in loop=5, or add " +

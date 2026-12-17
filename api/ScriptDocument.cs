@@ -140,7 +140,8 @@ public class ScriptDocument: Editable {
                 if(listed is null) Voices.Add(entry.Speaker);
                 entry.Speaker = listed ?? entry.Speaker;
             }
-            if(entry.Cue is SoundCue cue && cue.Sound.Name != "" && !Sounds.Contains(cue.Sound)) {
+            if(entry.Cue is SoundCue { IsPause: false } cue && cue.Sound.Name != "" &&
+               !Sounds.Contains(cue.Sound)) {
                 SoundEntry listed = FindSound(cue.Sound.Name);
                 if(listed is null) Sounds.Add(cue.Sound);
                 cue.Sound = listed ?? cue.Sound;
@@ -403,7 +404,7 @@ public class SoundEntry: TextEntry {
 
 
 // SCRIPT ENTRY
-// One block of the Script section: a dialog, with its directions, or a sound cue.
+// One block of the Script section: a dialog, with its directions, or a sound cue or pause.
 //
 public class ScriptEntry: SpeechEntry {
     readonly ScriptDocument document;
@@ -427,7 +428,7 @@ public class ScriptEntry: SpeechEntry {
     // True for a cue that is still being typed, and hasn't got its closing brace.
     public bool IsUnfinished => !IsDialog && !Text.TrimEnd().EndsWith('}');
 
-    // False if the entry is a sound cue.
+    // False if the entry is a sound cue or a pause.
     public bool IsDialog => Cue is null;
 
     // Who speaks. This is null in a sound cue, and in text that isn't given to anyone. Setting it
@@ -450,7 +451,7 @@ public class ScriptEntry: SpeechEntry {
     // What is said, which can be on several lines.
     public string Words { get => words; set => SetText(ref words, value); }
 
-    // The sound cue, or null if this is a dialog.
+    // The sound cue or pause, or null if this is a dialog.
     public SoundCue Cue {
         get => cue;
         internal set {
@@ -488,23 +489,49 @@ public class ScriptEntry: SpeechEntry {
 
 // SOUND CUE
 // What a cue such as {storm; under; loop=20} says. LoopSeconds is empty if it loops until stopped.
+// A pause, such as {pause; seconds=2}, is one too, as it is written the same way. Its sound is only
+// a name, which is never listed, and Seconds is its only option. Nothing else has that.
 //
 public class SoundCue: Editable {
     SoundEntry sound;
-    bool stop, under, loop;
-    string loopSeconds = "", volume = "", unrecognized = "";
+    bool stop, wait, under, loop;
+    string loopSeconds = "", seconds = "", volume = "", unrecognized = "";
 
     // Setting this to null does nothing, for the same reason as ScriptEntry.Speaker.
     public SoundEntry Sound {
         get => sound;
         set {
-            if(value is not null) Set(ref sound, value);
+            if(value is null) return;
+            Set(ref sound, value);
+            Raise(nameof(IsPause));
+            Raise(nameof(PlaysSound));
         }
     }
 
-    public bool Stop { get => stop; set => Set(ref stop, value); }
+    public bool IsPause => ScriptParser.IsPause(Sound.Name);
+
+    // Whether it starts its sound, rather than stopping it, waiting for it, or being a pause.
+    public bool PlaysSound => !Stop && !Wait && !IsPause;
+
+    public bool Stop {
+        get => stop;
+        set {
+            Set(ref stop, value);
+            Raise(nameof(PlaysSound));
+        }
+    }
+
+    public bool Wait {
+        get => wait;
+        set {
+            Set(ref wait, value);
+            Raise(nameof(PlaysSound));
+        }
+    }
+
     public bool Under { get => under; set => Set(ref under, value); }
     public bool Loop { get => loop; set => Set(ref loop, value); }
+    public string Seconds { get => seconds; set => SetText(ref seconds, value); }
     public string LoopSeconds { get => loopSeconds; set => SetText(ref loopSeconds, value); }
     public string Volume { get => volume; set => SetText(ref volume, value); }
     public string Unrecognized { get => unrecognized; set => SetText(ref unrecognized, value); }

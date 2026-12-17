@@ -181,19 +181,23 @@ public static class ScriptDocumentFile {
 
     // READ CUE
     // Sets everything in "cue" from "match", which is what Cue found. Its sound is a new one if
-    // "document" doesn't list it.
+    // "document" doesn't list it, or if it is a pause. What a pause can't have isn't recognized,
+    // and nor are seconds in anything else.
     //
     static void ReadCue(Match match, SoundCue cue, ScriptDocument document) {
         Options options = Options.Read(match.Groups[2].Value);
         string name = match.Groups[1].Value.Trim();
-        string loopSeconds = options.Take("loop");
-        cue.Sound = (name == "" ? null : document.FindSound(name)) ??
+        bool isPause = ScriptParser.IsPause(name);
+        string loopSeconds = isPause ? "" : options.Take("loop");
+        cue.Sound = (name == "" || isPause ? null : document.FindSound(name)) ??
                     new SoundEntry { Name = name };
-        cue.Stop = options.TakeFlag("stop");
-        cue.Under = options.TakeFlag("under");
-        cue.Loop = loopSeconds != "" || options.TakeFlag("loop");
+        cue.Seconds = isPause ? options.Take("seconds") : "";
+        cue.Stop = !isPause && options.TakeFlag("stop");
+        cue.Wait = !isPause && options.TakeFlag("wait");
+        cue.Under = !isPause && options.TakeFlag("under");
+        cue.Loop = !isPause && (loopSeconds != "" || options.TakeFlag("loop"));
         cue.LoopSeconds = loopSeconds;
-        cue.Volume = options.Take("volume");
+        cue.Volume = isPause ? "" : options.Take("volume");
         cue.Unrecognized = options.Rest;
     }
 
@@ -292,7 +296,8 @@ public static class ScriptDocumentFile {
     static string WriteCue(SoundCue cue) {
         string seconds = OneLine(cue.LoopSeconds);
         string loop = !cue.Loop ? "" : seconds == "" ? "loop" : $"loop={seconds}";
-        return "{" + WriteOptions(cue.Sound.Name, cue.Stop ? "stop" : "",
+        return "{" + WriteOptions(cue.Sound.Name, Setting("seconds", cue.Seconds),
+                                  cue.Stop ? "stop" : "", cue.Wait ? "wait" : "",
                                   cue.Under ? "under" : "", loop,
                                   Setting("volume", cue.Volume), cue.Unrecognized) + "}";
     }

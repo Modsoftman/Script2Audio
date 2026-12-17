@@ -112,7 +112,7 @@
     </Style>
     <Style Selector="ItemsControl#EntriesList ContentPresenter.ready Border.bar">
       <Setter Property="Background" Value="#2F7DE1" />
-      <Setter Property="ToolTip.Tip" Value="This sound cue is ready" />
+      <Setter Property="ToolTip.Tip" Value="This is ready" />
     </Style>
     <Style Selector="ItemsControl#EntriesList ContentPresenter.generated Border.bar">
       <Setter Property="Background" Value="#2F7DE1" />
@@ -137,7 +137,7 @@
       <Setter Property="PlaceholderText" Value="name: path to file; volume=number; trim-start=seconds" />
     </Style>
     <Style Selector="ItemsControl#EntriesList TextBox.line">
-      <Setter Property="PlaceholderText" Value="Name: [directions] Words to speak, or { for a sound" />
+      <Setter Property="PlaceholderText" Value="Name: [directions] Words to speak, or { for a sound or pause" />
       <!-- This leaves room for the mark. -->
       <Setter Property="Padding" Value="14,10,34,10" />
     </Style>
@@ -231,6 +231,7 @@
         <Separator />
         <MenuItem Header="_Dialog" Click="OnInsertDialog" />
         <MenuItem Header="_Sound Cue" Click="OnInsertCue" />
+        <MenuItem Header="_Pause" Click="OnInsertPause" />
       </MenuItem>
       <MenuItem Header="_Help">
         <MenuItem Header="_About script2audio" Click="OnAbout" />
@@ -292,6 +293,7 @@
           <StackPanel Orientation="Horizontal" Spacing="8" Margin="18,12">
             <Button Content="Add dialog" FontSize="12" Click="OnAppendDialog" />
             <Button Content="Add sound cue" FontSize="12" Click="OnAppendCue" />
+            <Button Content="Add pause" FontSize="12" Click="OnAppendPause" />
           </StackPanel>
         </StackPanel>
       </ScrollViewer>
@@ -523,55 +525,72 @@
                     </StackPanel>
                   </StackPanel>
 
-                  <TextBlock Classes="heading" Text="Sound Cue" IsVisible="{Binding !IsDialog}" />
                   <ContentControl Content="{Binding Cue}" HorizontalContentAlignment="Stretch">
                     <ContentControl.ContentTemplate>
                       <DataTemplate DataType="m:SoundCue">
-                        <Border Classes="card">
-                          <StackPanel>
-                            <DockPanel Margin="0,0,0,6">
-                              <Button DockPanel.Dock="Right" Content="Edit" Margin="4,0,0,0"
-                                      ToolTip.Tip="Go to this sound" Click="OnEditSound" />
-                              <ComboBox HorizontalAlignment="Stretch"
-                                  ItemsSource="{Binding $parent[Window].((m:ScriptDocument)DataContext).Sounds}"
-                                  SelectedItem="{Binding Sound}"
-                                  PlaceholderText="{Binding Sound.Name, Converter={x:Static m:Choices.NameOrHint}}">
-                                <ComboBox.ItemTemplate>
-                                  <DataTemplate DataType="m:SoundEntry">
-                                    <TextBlock Text="{Binding Name}" />
-                                  </DataTemplate>
-                                </ComboBox.ItemTemplate>
-                              </ComboBox>
-                            </DockPanel>
-                            <CheckBox Content="Stop it, instead of playing it"
-                                      IsChecked="{Binding Stop}" />
-                            <CheckBox Content="Play it under the script" IsChecked="{Binding Under}"
-                                      ToolTip.Tip="The script continues over the sound, instead of waiting for it" />
-                            <CheckBox Content="Loop" IsChecked="{Binding Loop}" />
-                            <WrapPanel Margin="0,4,0,0">
-                              <StackPanel Classes="field" Width="122" IsVisible="{Binding Loop}">
-                                <TextBlock Text="Loop for, in seconds" />
-                                <ComboBox IsEditable="True" Text="{Binding LoopSeconds}"
-                                          ItemsSource="{x:Static m:Choices.LoopSeconds}"
-                                          PlaceholderText="until stopped" />
+                        <StackPanel>
+                          <TextBlock Classes="heading" Text="Sound Cue"
+                                     IsVisible="{Binding !IsPause}" />
+                          <TextBlock Classes="heading" Text="Pause" IsVisible="{Binding IsPause}" />
+                          <Border Classes="card">
+                            <StackPanel>
+                              <StackPanel Classes="field" Width="122" HorizontalAlignment="Left"
+                                          IsVisible="{Binding IsPause}">
+                                <TextBlock Text="Length, in seconds" />
+                                <ComboBox x:Name="PauseSeconds" IsEditable="True"
+                                          Text="{Binding Seconds}"
+                                          ItemsSource="{x:Static m:Choices.PauseSeconds}"
+                                          ToolTip.Tip="Silence before the script continues. Sounds that are playing under it carry on." />
                               </StackPanel>
-                              <StackPanel Classes="field" Width="122">
-                                <TextBlock Text="Volume %" />
-                                <ComboBox IsEditable="True" Text="{Binding Volume}"
-                                          ItemsSource="{x:Static m:Choices.Volumes}"
-                                          PlaceholderText="100"
-                                          ToolTip.Tip="0 to 200. This is a percentage of the sound's own volume, so 50 is half as loud as it usually is." />
+                              <StackPanel IsVisible="{Binding !IsPause}">
+                                <DockPanel Margin="0,0,0,6">
+                                  <Button DockPanel.Dock="Right" Content="Edit" Margin="4,0,0,0"
+                                          ToolTip.Tip="Go to this sound" Click="OnEditSound" />
+                                  <ComboBox HorizontalAlignment="Stretch"
+                                      ItemsSource="{Binding $parent[Window].((m:ScriptDocument)DataContext).Sounds}"
+                                      SelectedItem="{Binding Sound}"
+                                      PlaceholderText="{Binding Sound.Name, Converter={x:Static m:Choices.NameOrHint}}">
+                                    <ComboBox.ItemTemplate>
+                                      <DataTemplate DataType="m:SoundEntry">
+                                        <TextBlock Text="{Binding Name}" />
+                                      </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                  </ComboBox>
+                                </DockPanel>
+                                <CheckBox Content="Stop it, instead of playing it"
+                                          IsChecked="{Binding Stop}" />
+                                <CheckBox Content="Wait for it to end, instead of playing it"
+                                          IsChecked="{Binding Wait}"
+                                          ToolTip.Tip="For a sound that was started under the script. It can't be one that loops until it is stopped." />
+                                <CheckBox Content="Play it under the script" IsChecked="{Binding Under}"
+                                          ToolTip.Tip="The script continues over the sound, instead of waiting for it" />
+                                <CheckBox Content="Loop" IsChecked="{Binding Loop}" />
+                                <WrapPanel Margin="0,4,0,0">
+                                  <StackPanel Classes="field" Width="122" IsVisible="{Binding Loop}">
+                                    <TextBlock Text="Loop for, in seconds" />
+                                    <ComboBox IsEditable="True" Text="{Binding LoopSeconds}"
+                                              ItemsSource="{x:Static m:Choices.LoopSeconds}"
+                                              PlaceholderText="until stopped" />
+                                  </StackPanel>
+                                  <StackPanel Classes="field" Width="122">
+                                    <TextBlock Text="Volume %" />
+                                    <ComboBox IsEditable="True" Text="{Binding Volume}"
+                                              ItemsSource="{x:Static m:Choices.Volumes}"
+                                              PlaceholderText="100"
+                                              ToolTip.Tip="0 to 200. This is a percentage of the sound's own volume, so 50 is half as loud as it usually is." />
+                                  </StackPanel>
+                                </WrapPanel>
                               </StackPanel>
-                            </WrapPanel>
-                            <StackPanel Classes="field"
-                                        IsVisible="{Binding Unrecognized, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                              <TextBlock Text="Not recognized" />
-                              <TextBox Text="{Binding Unrecognized}" />
+                              <StackPanel Classes="field"
+                                          IsVisible="{Binding Unrecognized, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                <TextBlock Text="Not recognized" />
+                                <TextBox Text="{Binding Unrecognized}" />
+                              </StackPanel>
+                              <ContentControl Content="{Binding}" IsVisible="{Binding PlaysSound}"
+                                              ContentTemplate="{StaticResource SoundButtons}" />
                             </StackPanel>
-                            <ContentControl Content="{Binding}" IsVisible="{Binding !Stop}"
-                                            ContentTemplate="{StaticResource SoundButtons}" />
-                          </StackPanel>
-                        </Border>
+                          </Border>
+                        </StackPanel>
                       </DataTemplate>
                     </ContentControl.ContentTemplate>
                   </ContentControl>

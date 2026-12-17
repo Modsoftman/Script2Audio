@@ -211,6 +211,7 @@ public class ScriptParserTests {
     [InlineData("knock: k.mp3; volume=50; volume=50", "more than once")]
     [InlineData("knock: k.mp3; volume=201", "from 0 to 200")]
     [InlineData("knock: k.mp3; trim-start=-1", "of seconds, 0 or more")]
+    [InlineData("Pause: k.mp3", "can't be called 'Pause'")]
     [InlineData("knock: k.mp3\nKNOCK: k.mp3", "already listed on line 5")]
     public void ReportsSoundMistakes(string sound, string message) {
         AssertError(WithSound(sound, ""), sound.Contains('\n') ? 6 : 5, message);
@@ -226,6 +227,17 @@ public class ScriptParserTests {
     [InlineData("{knock; loop=0}", "of seconds above 0")]
     [InlineData("{knock; loop}", "loop forever")]
     [InlineData("{knock; stop; volume=50}", "can't have other options")]
+    [InlineData("{knock; wait; volume=50}", "can't have other options")]
+    [InlineData("{knock; stop; wait}", "can't have other options")]
+    [InlineData("{knock; wait=1}", "isn't a cue option")]
+    [InlineData("{knock; seconds=1}", "isn't a cue option")]
+    [InlineData("{knock; under; loop}\n\n{knock; wait}", "wait forever, because the cue on line 7")]
+    [InlineData("{pause}", "needs a number of seconds")]
+    [InlineData("{pause; seconds=-1}", "of seconds, 0 or more")]
+    [InlineData("{pause; seconds=1; under}", "'under' isn't a pause option")]
+    [InlineData("{pause; seconds=1; seconds=2}", "more than once")]
+    [InlineData("{pause, seconds=1}", "Use a semicolon")]
+    [InlineData("{pause; seconds=1}\n\nA: [delay=-1] Hi.", "no dialog or sound before")]
     // The sound plays under the script, so nothing waits for it to end.
     [InlineData("{knock; under}\n\nA: [delay=-1] Hi.", "no dialog or sound before")]
     public void ReportsCueMistakes(string block, string message) {
@@ -260,12 +272,31 @@ public class ScriptParserTests {
     [InlineData("{knock; stop}", 7)]
     [InlineData("{knock}\n\n{knock; stop}", 9)]
     [InlineData("{knock; under}\n\n{knock; stop}\n\n{knock; stop}", 11)]
-    public void WarnsIfThereIsNothingToStop(string blocks, int line) {
+    [InlineData("{knock; wait}", 7, "nothing to wait for")]
+    [InlineData("{knock; under; loop}\n\n{knock; stop}\n\n{knock; wait}", 11,
+                "nothing to wait for")]
+    [InlineData("{knock; under}\n\n{knock; wait}\n\n{knock; stop}", 11)]
+    public void WarnsIfThereIsNothingToStopOrWaitFor(string blocks, int line,
+                                                     string message = "nothing to stop") {
         CheckResult result = Parse(WithSound("knock: k.mp3", blocks));
         Assert.NotNull(result.Script);
         Problem warning = Assert.Single(result.Problems);
         Assert.Equal((Severity.Warning, line), (warning.Severity, warning.Line));
-        Assert.Contains("nothing to stop", warning.Message);
+        Assert.Contains(message, warning.Message);
+    }
+
+    [Fact]
+    public void ReadsWaitsAndPauses() {
+        CheckResult result = Parse(WithSound("knock: k.mp3",
+            "{knock; under; loop=3}\n\n{KNOCK; Wait}\n\nA: [delay=-1] Hi.\n\n" +
+            "{Pause; Seconds = 12.38}"));
+        Assert.Empty(result.Problems);
+        Sound knock = result.Script.Sounds[0];
+        Assert.Equal([
+            new Cue(knock, 7) { Under = true, Loop = true, LoopSeconds = 3 },
+            new Cue(knock, 9) { Wait = true },
+            new PauseCue(12.38, 13),
+        ], result.Script.Blocks.Where(block => block is not Dialog));
     }
 
     [Fact]

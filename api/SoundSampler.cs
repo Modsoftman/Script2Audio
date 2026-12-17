@@ -47,11 +47,13 @@ public static class SoundSampler {
     // READ
     // Returns what "cue" plays, with "folder" as for a sound. Its volume multiplies the sound's. A
     // loop without a length is allowed even if the script would wait for it forever, because here
-    // it can be stopped by hand. Throws if the cue stops its sound instead of playing it, or has a
-    // mistake in what it would play.
+    // it can be stopped by hand. Throws if the cue doesn't play its sound, or has a mistake in
+    // what it would play.
     //
     public static SoundSample Read(SoundCue cue, string folder) {
+        if(cue.IsPause) throw new InvalidDataException("A pause has no sound.");
         if(cue.Stop) throw new InvalidDataException("The cue stops the sound.");
+        if(cue.Wait) throw new InvalidDataException("The cue waits for the sound to end.");
         SoundSample sound = Read(cue.Sound, folder);
         double volume = sound.Volume * (ReadVolume(cue.Volume) ?? 100) / 100;
         double? seconds = cue.Loop ? ReadNumber(cue.LoopSeconds) : null;

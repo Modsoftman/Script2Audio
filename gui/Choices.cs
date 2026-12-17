@@ -19,6 +19,8 @@ public static class Choices {
 
     public static readonly string[] Pauses = ["0", "0.25", "0.5", "1", "1.5", "2", "3"];
 
+    public static readonly string[] PauseSeconds = ["0.5", "1", "1.5", "2", "3", "5", "10"];
+
     public static readonly string[] LoopSeconds = ["5", "10", "15", "20", "30", "60"];
 
     // Whether two moods are the same, so that the button of the current one can be shown pressed.

@@ -129,6 +129,8 @@ public class Mixer {
             try {
                 if(block is Dialog dialog) {
                     mixer.Add(dialog, speech[dialogs++]);
+                } else if(block is PauseCue pause) {
+                    mixer.now += Samples(pause.Seconds);
                 } else {
                     var cue = (Cue)block;
                     // If the file is no good, it is the sound's line that needs changing.
@@ -179,6 +181,14 @@ public class Mixer {
     // "folder". Throws if the file can't be used.
     //
     void Add(Cue cue, string folder) {
+        if(cue.Wait) {
+            if(!playing.TryGetValue(cue.Sound, out Clip awaited)) return;
+            // A dialog can now overlap the sound, but still can't start before the last dialog.
+            lastStart = Math.Max(lastStart, awaited.Start);
+            now = Math.Max(now, awaited.End);
+            return;
+        }
+
         // A sound only plays one copy at a time, so starting it again stops it too.
         if(playing.Remove(cue.Sound, out Clip earlier)) StopAt(now, earlier);
         if(cue.Stop) return;

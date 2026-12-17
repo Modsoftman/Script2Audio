@@ -154,6 +154,36 @@ public sealed class MixerTests: IDisposable {
         AssertHeard(mix, Mara, 0.5, 1.5);
     }
 
+    // The storm lasts 2.5 seconds, and the dialog before the wait ends after 1.4.
+    [Theory]
+    [InlineData("", 2.5)]
+    [InlineData("[delay=-0.5] ", 2)]
+    [InlineData("[delay=-9] ", 0)]
+    public void WaitsForASoundUnderTheScript(string directions, double start) {
+        float[] mix = Mix("{storm; under; loop=2.5}\n\nMara: Hi.\n\n{storm; wait}\n\n" +
+                          $"Tom: {directions}Hi.");
+        AssertHeard(mix, Storm, 0, 2.5);
+        AssertHeard(mix, Mara, 0, 1);
+        AssertHeard(mix, Tom, start, start + 1);
+    }
+
+    // The storm is over before Mara is.
+    [Fact]
+    public void WaitingForASoundThatHasEndedDoesNothing() {
+        float[] mix = Mix("{storm; under}\n\nMara: Hi.\n\n{storm; wait}\n\nTom: Hi.");
+        AssertHeard(mix, Storm, 0, 1);
+        AssertHeard(mix, Tom, 1.4, 2.4);
+    }
+
+    [Fact]
+    public void PausesWhileSoundsPlayOn() {
+        float[] mix = Mix("{storm; under; loop}\n\nMara: [pause=0] Hi.\n\n" +
+                          "{pause; seconds=0.75}\n\nTom: Hi.\n\n{pause; seconds=1}");
+        AssertHeard(mix, Storm, 0, 4.15);
+        AssertHeard(mix, Tom, 1.75, 2.75);
+        AssertLength(4.15, mix);
+    }
+
     // Four tones at 0.9 would be far too loud together. Clipping them would add other tones.
     [Fact]
     public void GetsQuieterInsteadOfClipping() {

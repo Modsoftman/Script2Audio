@@ -20,8 +20,8 @@ public record DocumentProblem(Editable Item, string Message, bool BlocksSaving);
 
 
 // READINESS
-// Whether an entry is ready to be turned into audio. Ready is only for sound cues. A dialog without
-// mistakes is Unknown, because it depends on its speech, which DialogSampler knows about.
+// Whether an entry is ready to be turned into audio. Ready is only for cues and pauses. A dialog
+// without mistakes is Unknown, because it depends on its speech, which DialogSampler knows about.
 //
 public enum Readiness {
     Unknown,
@@ -61,8 +61,9 @@ public class ScriptDocumentChecker {
     // GET READINESS
     // Returns whether "entry", which is in "document", is ready to be turned into audio.
     // "problems" is what Check returned for the document, and "folder" is as for Check. A mistake
-    // in a character or sound counts for every entry that uses it. A cue that stops a sound is the
-    // same as the one that started it, so that the two can be seen to belong together.
+    // in a character or sound counts for every entry that uses it. A cue that stops a sound or
+    // waits for it is the same as the one that started it, so that they can be seen to belong
+    // together.
     //
     public static Readiness GetReadiness(TextEntry entry, ScriptDocument document,
                                          IReadOnlyList<DocumentProblem> problems, string folder) {
@@ -71,9 +72,10 @@ public class ScriptDocumentChecker {
         if(used.Cue is not SoundCue cue) {
             return HasMistake(used.Speaker) ? Readiness.Mistake : Readiness.Unknown;
         }
-        if(cue.Stop) {
+        if(cue.IsPause) return Readiness.Ready;
+        if(cue.Stop || cue.Wait) {
             ScriptEntry start = document.Entries.TakeWhile(e => e != entry).LastOrDefault(
-                e => e.Cue is { Stop: false } earlier && earlier.Sound == cue.Sound);
+                e => e.Cue is { PlaysSound: true } earlier && earlier.Sound == cue.Sound);
             if(start is not null) return GetReadiness(start, document, problems, folder);
         }
         if(HasMistake(cue.Sound)) return Readiness.Mistake;
@@ -140,6 +142,10 @@ public class ScriptDocumentChecker {
             if(sound.Text.Trim() == "" && !document.IsUsed(sound)) continue;
             (item, label) = (sound, $"Sound '{sound.Name}'");
             CheckName(sound.Name, ":;[]{}", names);
+            if(ScriptParser.IsPause(sound.Name.Trim())) {
+                // Its cues would be read back as pauses.
+                Report("that name is for pauses.", blocksSaving: document.IsUsed(sound));
+            }
             CheckCharacters("path", sound.Path, ";");
             CheckNumber("volume", sound.Volume, 0, 200);
             CheckNumber("trim-start", sound.TrimStart, 0, double.MaxValue);
@@ -175,7 +181,7 @@ public class ScriptDocumentChecker {
             }
         }
         if(entry.Cue is not null) {
-            CheckCue(entry.Cue);
+            CheckCue(entry, document);
             return;
         }
 
@@ -204,13 +210,31 @@ public class ScriptDocumentChecker {
 
 
     // CHECK CUE
-    // Checks "cue", which is in the current entry.
+    // Checks the sound cue or pause in "entry", which is in "document".
     //
-    void CheckCue(SoundCue cue) {
+    void CheckCue(ScriptEntry entry, ScriptDocument document) {
+        SoundCue cue = entry.Cue;
         string name = cue.Sound.Name;
+        if(cue.IsPause) {
+            if(cue.Seconds.Trim() == "") Report("the pause needs a number of seconds.");
+            CheckNumber("seconds", cue.Seconds, 0, double.MaxValue);
+            CheckUnrecognized(cue.Unrecognized);
+            return;
+        }
         if(name == "") Report("no sound is chosen.");
-        if(cue.Stop && (cue.Under || cue.Loop || cue.Volume.Trim() != "")) {
+        bool hasOptions = cue.Under || cue.Loop || cue.Volume.Trim() != "";
+        if(cue.Stop && (hasOptions || cue.Wait)) {
             Report($"the cue that stops '{name}' can't have other options.");
+        } else if(cue.Wait && hasOptions) {
+            Report($"the cue that waits for '{name}' can't have other options.");
+        }
+        if(cue.Wait) {
+            SoundCue last = document.Entries.TakeWhile(e => e != entry).Select(e => e.Cue)
+                .LastOrDefault(e => e is { Wait: false } && e.Sound == cue.Sound);
+            if(last is { Stop: false, Under: true, Loop: true } && last.LoopSeconds.Trim() == "") {
+                Report($"this would wait forever, because '{name}' loops until it is stopped. " +
+                       "Give its loop a number of seconds, or stop it here instead.");
+            }
         }
         if(cue.Loop && cue.LoopSeconds.Trim() == "" && !cue.Under) {
             Report($"'{name}' would loop forever. Give it a number of seconds, or play it under " +
