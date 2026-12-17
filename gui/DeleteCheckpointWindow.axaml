@@ -1,0 +1,27 @@
+<!-- The dialog for choosing checkpoints to delete. -->
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="DeleteCheckpointWindow"
+        x:DataType="x:String"
+        Title="Delete Checkpoints" Width="380" Height="360" MinWidth="260" MinHeight="220"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+  <DockPanel Margin="20">
+    <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,0,0,8"
+               Text="Click the checkpoints to delete. The script and the rest of its history stay as they are." />
+    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right"
+                Spacing="8" Margin="0,12,0,0">
+      <Button x:Name="DeleteButton" Content="Delete" IsDefault="True" IsEnabled="False"
+              Click="OnDelete" />
+      <Button Content="Cancel" IsCancel="True" Click="OnCancel" />
+    </StackPanel>
+    <!-- With Toggle, a click is enough to select several. -->
+    <ListBox x:Name="CheckpointList" SelectionMode="Multiple,Toggle"
+             AutomationProperties.Name="Checkpoints">
+      <ListBox.ItemTemplate>
+        <DataTemplate DataType="x:String">
+          <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding}" />
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </DockPanel>
+</Window>

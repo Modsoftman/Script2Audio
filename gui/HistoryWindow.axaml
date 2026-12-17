@@ -1,0 +1,45 @@
+<!-- The history of the script: every step, with the oldest at the top. The one that the script is at
+     is selected, and those that have been undone are dimmed below it. The checkpoints that were put
+     after a step are under it, and are part of the same item. -->
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:m="using:"
+        x:Class="HistoryWindow"
+        x:DataType="m:HistoryStep"
+        Title="History" Width="420" Height="480" MinWidth="260" MinHeight="200"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+  <Window.Styles>
+    <Style Selector="StackPanel.undone">
+      <Setter Property="Opacity" Value="0.45" />
+      <Setter Property="TextElement.FontStyle" Value="Italic" />
+    </Style>
+  </Window.Styles>
+
+  <DockPanel Margin="12">
+    <TextBlock DockPanel.Dock="Top" FontSize="12" Opacity="0.7" TextWrapping="Wrap" Margin="0,0,0,8"
+               Text="Click a step or a checkpoint (⚑) to go back to how the script was just after it. Dimmed steps have been undone, and clicking one does them again." />
+    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,10,0,0">
+      <Button x:Name="UndoButton" Content="Undo" Click="OnUndo" ToolTip.Tip="Ctrl+Z" />
+      <Button x:Name="RedoButton" Content="Redo" Click="OnRedo" ToolTip.Tip="Ctrl+Y" />
+    </StackPanel>
+    <ListBox x:Name="StepList" SelectionMode="AlwaysSelected" AutomationProperties.Name="Steps">
+      <ListBox.ItemTemplate>
+        <DataTemplate DataType="m:HistoryStep">
+          <StackPanel Classes.undone="{Binding IsUndone}">
+            <TextBlock Text="{Binding Description}" TextTrimming="CharacterEllipsis"
+                       ToolTip.Tip="{Binding Description}" />
+            <ItemsControl ItemsSource="{Binding Checkpoints}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="x:String">
+                  <TextBlock Classes="checkpoint" Text="{Binding StringFormat='⚑ {0}'}"
+                             FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                             Margin="0,4,0,0" ToolTip.Tip="{Binding}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </DockPanel>
+</Window>

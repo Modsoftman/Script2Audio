@@ -180,6 +180,22 @@ public class ScriptDocument: Editable {
     }
 
 
+    // ENDS OF
+    // Returns what finds the places in the text of "entry" where the file format would end it.
+    //
+    static Regex EndsOf(TextEntry entry) {
+        return entry is ScriptEntry { IsDialog: true } ? BlankLines : LineBreaks;
+    }
+
+
+    // CAN SPLIT
+    // Returns whether Split would divide "entry".
+    //
+    public static bool CanSplit(TextEntry entry) {
+        return EndsOf(entry).IsMatch(entry.Text);
+    }
+
+
     // SPLIT
     // Divides "entry" where the file format would, if its text has got that far: at a blank line
     // after a dialog, or at any new line after a sound cue or in the lists. "entry" itself
@@ -190,8 +206,7 @@ public class ScriptDocument: Editable {
         string text = entry.Text;
         var pieces = new List<(string Text, int Start)>();
         int start = 0;
-        Regex ends = entry is ScriptEntry { IsDialog: true } ? BlankLines : LineBreaks;
-        foreach(Match match in ends.Matches(text)) {
+        foreach(Match match in EndsOf(entry).Matches(text)) {
             pieces.Add((text[start..match.Index], start));
             start = match.Index + match.Length;
         }

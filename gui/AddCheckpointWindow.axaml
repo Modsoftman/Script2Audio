@@ -1,0 +1,19 @@
+<!-- The dialog that asks for the name of a new checkpoint. -->
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="AddCheckpointWindow"
+        Title="Add Checkpoint" Width="380" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+  <StackPanel Margin="20" Spacing="8">
+    <TextBlock Text="Name the script as it is now, to be able to come back to it:"
+               TextWrapping="Wrap" />
+    <TextBox x:Name="NameBox" MaxLength="80" AutomationProperties.Name="Name" />
+    <!-- This keeps its place when there is nothing to say, so that the window stays the same. -->
+    <TextBlock x:Name="TakenText" Text="There is already a checkpoint with this name."
+               FontSize="12" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+      <Button x:Name="AddButton" Content="Add" IsDefault="True" Click="OnAdd" />
+      <Button Content="Cancel" IsCancel="True" Click="OnCancel" />
+    </StackPanel>
+  </StackPanel>
+</Window>

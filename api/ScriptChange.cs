@@ -1,0 +1,464 @@
+// SPDX-License-Identifier: MIT
+//
+// The difference between a document at two moments: what to call it in the history, and where in
+// the document it is.
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+
+
+// SCRIPT CHANGE
+// Compares two states of one document.
+//
+public class ScriptChange {
+    const string TrimStart = "trim start", TrimEnd = "trim end";
+    const int LongestQuote = 40;
+
+    // How a setting is written in a description.
+    enum Unit { Text, Number, Percent, Seconds, Flag, Words }
+
+    // One setting of an entry. Flags are empty if they are off.
+    record Setting(string Name, string Value, Unit Unit = Unit.Text);
+
+    readonly DocumentState before, after;
+
+    // The entries that are only in one of the states, and those that are in both but have changed,
+    // as they are in both.
+    readonly List<EntryState> added, removed;
+    readonly List<(EntryState Before, EntryState After)> changed;
+
+    bool IsTitleChanged => before.Title != after.Title;
+
+    // Whether only one thing changed, and what: an entry, or null for the title.
+    readonly bool isSingle;
+    readonly TextEntry subject;
+
+    // The entry that the user moved, or null if that isn't known. Swapping two entries looks the
+    // same whichever of them it was.
+    readonly TextEntry moved;
+
+    // The settings of the subject that changed, as they are in both states. This is null if it
+    // changed from a dialog to a cue, or back.
+    readonly List<(Setting Before, Setting After)> settings;
+
+    // What to call it, as in "Change volume from 50% to 75% for character “Mara”".
+    public string Description { get; }
+
+    // Whether a letter was typed, or could have been, so that the next can be added to it.
+    public bool IsTyping { get; }
+
+    // The name of the trim that changed, if nothing else did, or null. Dragging changes one many
+    // times.
+    string Trim => settings is [(_, { Name: TrimStart or TrimEnd } trim)] ? trim.Name : null;
+
+
+    // CONSTRUCTOR
+    // Compares "before" with "after", which must be of the same document. "moved" is the entry that
+    // the user moved, or null if that isn't known or none was.
+    //
+    public ScriptChange(DocumentState before, DocumentState after, TextEntry moved = null) {
+        this.before = before;
+        this.after = after;
+        this.moved = moved;
+        Dictionary<TextEntry, EntryState> old = before.All.ToDictionary(state => state.Entry);
+        HashSet<TextEntry> now = after.All.Select(state => state.Entry).ToHashSet();
+        added = after.All.Where(state => !old.ContainsKey(state.Entry)).ToList();
+        removed = before.All.Where(state => !now.Contains(state.Entry)).ToList();
+        changed = after.All.Where(state => old.TryGetValue(state.Entry, out EntryState last) &&
+                                           last.Text != state.Text)
+                           .Select(state => (old[state.Entry], state)).ToList();
+
+        // Changing a name changes it in the script too, which doesn't need to be said.
+        HashSet<TextEntry> lines = changed.Select(pair => pair.After.Entry)
+                                          .Where(entry => entry is not ScriptEntry).ToHashSet();
+        changed.RemoveAll(pair => lines.Contains(pair.After.Speaker) ||
+                                  lines.Contains(pair.After.Sound));
+
+        isSingle = added.Count == 0 && removed.Count == 0 &&
+                   changed.Count + (IsTitleChanged ? 1 : 0) == 1;
+        if(isSingle && !IsTitleChanged) {
+            subject = changed[0].After.Entry;
+            settings = CompareSettings(changed[0].Before, changed[0].After);
+        }
+        IsTyping = Trim is not null || isSingle && ListTexts().Any(texts => {
+            (_, _, string come) = Compare(texts.Before, texts.After);
+            return come.Length <= 1 && come != "\n";
+        });
+        Description = Describe();
+    }
+
+
+    // CONTINUES
+    // Returns whether this is more of the same as "last", the change before it, so that they are
+    // one step for the user: the next letter in the same place, if it came soon enough after it,
+    // which "isSoon" says, or more dragging of the same trim.
+    //
+    public bool Continues(ScriptChange last, bool isSoon) {
+        if(!isSingle || !last.isSingle || subject != last.subject) return false;
+        if(Trim is not null && Trim == last.Trim) return true;
+        return isSoon && ListTexts().Any(texts => {
+            (_, string gone, string come) = Compare(texts.Before, texts.After);
+            return gone.Length + come.Length == 1 && come != "\n";
+        });
+    }
+
+
+    // LIST TEXTS
+    // Returns the texts that could have been typed in for a single change: the whole text of the
+    // entry or the title, and the setting if only one changed. A letter in the box of a setting can
+    // change more than a letter of the text.
+    //
+    List<(string Before, string After)> ListTexts() {
+        if(IsTitleChanged) return [(before.Title, after.Title)];
+        var texts = new List<(string, string)> { (changed[0].Before.Text, changed[0].After.Text) };
+        if(settings is [({ Unit: not Unit.Flag } old, Setting now)]) {
+            texts.Add((old.Value, now.Value));
+        }
+        return texts;
+    }
+
+
+    // PLACE
+    // Where the document changed, for the user to look at now that it is "after": in the first
+    // entry that changed or was added, or next to one that was removed.
+    //
+    public HistoryPlace Place {
+        get {
+            // A sound or character that was added along with a change to part of the script is only
+            // there for it.
+            bool isForScript = added.TrueForAll(state => state.Entry is not ScriptEntry) &&
+                               changed.Exists(pair => pair.After.Entry is ScriptEntry);
+            if(added.Count > 0 && !isForScript) {
+                EntryState shown = added.Find(state => state.Entry is ScriptEntry) ?? added[0];
+                return new HistoryPlace(shown.Entry, shown.Text.Length);
+            }
+            if(changed.Count > 0) {
+                (EntryState Before, EntryState After) shown = changed[^1];
+                return new HistoryPlace(shown.After.Entry,
+                                        FindEnd(shown.Before.Text, shown.After.Text));
+            }
+            if(removed.Count > 0) {
+                EntryState gone = removed.Find(state => state.Entry is ScriptEntry) ?? removed[0];
+                IReadOnlyList<EntryState> old = ListOf(before, gone), now = ListOf(after, gone);
+                int index = Math.Min(old.ToList().IndexOf(gone), now.Count - 1);
+                return new HistoryPlace(index < 0 ? null : now[index].Entry, 0);
+            }
+            if(IsTitleChanged) {
+                return new HistoryPlace(null, FindEnd(before.Title, after.Title));
+            }
+            EntryState moved = before.All.Zip(after.All)
+                .FirstOrDefault(pair => pair.First.Entry != pair.Second.Entry).Second;
+            return new HistoryPlace(moved?.Entry, 0);
+
+            static int FindEnd(string old, string now) {
+                (int start, _, string come) = Compare(old, now);
+                return start + come.Length;
+            }
+        }
+    }
+
+
+    // LIST OF
+    // Returns the section of "document" that "state" is for.
+    //
+    static IReadOnlyList<EntryState> ListOf(DocumentState document, EntryState state) {
+        return state.Entry switch {
+            VoiceEntry => document.Voices,
+            SoundEntry => document.Sounds,
+            _          => document.Entries,
+        };
+    }
+
+
+    // COMPARE
+    // Returns the one part that differs between the texts "old" and "now": where it starts, what
+    // was there and what is there instead.
+    //
+    static (int Start, string Removed, string Added) Compare(string old, string now) {
+        int start = old.AsSpan().CommonPrefixLength(now);
+        int end = 0, most = Math.Min(old.Length, now.Length) - start;
+        while(end < most && old[^(end + 1)] == now[^(end + 1)]) end++;
+        return (start, old[start..^end], now[start..^end]);
+    }
+
+
+    // DESCRIBE
+    // Returns the description.
+    //
+    string Describe() {
+        if(added.Count > 0 && removed.Count > 0) return "Change several entries";
+        if(added.Count > 0) return DescribeAdded();
+        if(removed.Count > 0) return DescribeRemoved();
+        if(changed.Count == 0 && !IsTitleChanged) return DescribeMove();
+        if(!isSingle) return "Change several entries";
+        return IsTitleChanged
+            ? DescribeSetting(new Setting("title", before.Title), new Setting("title", after.Title))
+            : DescribeChanged();
+    }
+
+
+    // DESCRIBE ADDED
+    // Returns the description if there are new entries.
+    //
+    string DescribeAdded() {
+        // A cue or dialog can be added along with a sound or character for it.
+        List<EntryState> main = added.Where(state => state.Entry is ScriptEntry).ToList();
+        if(main.Count == 0) main = added;
+        List<EntryState> written = main.Where(state => state.Text.Trim() != "").ToList();
+        if(written.Count == 0) {
+            return main[0].Entry switch {
+                VoiceEntry => "Start a new character",
+                SoundEntry => "Start a new sound",
+                _          => "Start a new entry",
+            };
+        }
+        bool isSplit = changed.Count == 1 &&
+                       written.All(state => changed[0].Before.Text.Contains(state.Text.Trim()));
+        if(isSplit) return $"Split {Name(changed[0].Before, before)}";
+        return written.Count == 1 ? $"Add {Name(written[0], after)}"
+                                  : $"Add {written.Count} entries";
+    }
+
+
+    // DESCRIBE REMOVED
+    // Returns the description if entries have gone.
+    //
+    string DescribeRemoved() {
+        List<EntryState> written = removed.Where(state => state.Text.Trim() != "").ToList();
+        if(written.Count == 0 || changed.Count == 1 && changed[0].Before.Text.Trim() == "") {
+            return "Delete an empty entry";
+        }
+        if(written.Count > 1) return $"Delete {written.Count} entries";
+        bool isJoined = changed.Count == 1 &&
+                        changed[0].After.Text.Contains(written[0].Text.Trim());
+        return isJoined
+            ? $"Join {Name(written[0], before)} to {Name(changed[0].Before, before)}"
+            : $"Delete {Name(written[0], before)}";
+    }
+
+
+    // DESCRIBE MOVE
+    // Returns the description if the entries are the same, but in another order.
+    //
+    string DescribeMove() {
+        EntryState state = before.All.FirstOrDefault(state => state.Entry == moved);
+        if(state is null) return "Change the order";
+        int from = before.All.ToList().FindIndex(state => state.Entry == moved);
+        int to = after.All.ToList().FindIndex(state => state.Entry == moved);
+        return $"Move {Name(state, before)} {(to < from ? "up" : "down")}";
+    }
+
+
+    // DESCRIBE CHANGED
+    // Returns the description if one entry has changed.
+    //
+    string DescribeChanged() {
+        (EntryState old, EntryState now) = changed[0];
+        if(old.Text.Trim() == "") return $"Add {Name(now, after)}";
+        if(now.Text.Trim() == "") return $"Clear {Name(old, before)}";
+        if(settings is null) return $"Change {Quote(old.Text)} to {Quote(now.Text)}";
+
+        string name = Name(now, after);
+        if(settings.Count == 0) {
+            bool hasNewLine = now.Text.Count(c => c == '\n') > old.Text.Count(c => c == '\n');
+            return hasNewLine ? $"Add a new line to {name}" : $"Change the spacing of {name}";
+        }
+
+        // Choosing a voice also sets what the voice can do.
+        List<(Setting Before, Setting After)> shown =
+            settings.Where(pair => pair.After.Name == "voice").ToList();
+        if(shown.Count == 0) shown = settings;
+
+        (Setting first, Setting second) = shown[0];
+        if(shown.Count == 1 && first.Unit == Unit.Words) {
+            return DescribeWords(first.Value, second.Value, name);
+        }
+        if(shown.Count == 1 && first is { Name: "name", Value: not "" } && second.Value != "") {
+            return $"Rename {Name(old, before)} to {Quote(second.Value)}";
+        }
+        if(shown.Count > 2 || shown.Count > 1 && shown.Any(pair => pair.After.Unit == Unit.Words)) {
+            return $"Edit {name}";
+        }
+        string description = string.Join(" and ", shown.Select((pair, i) => {
+            string part = DescribeSetting(pair.Before, pair.After);
+            return i == 0 ? part : char.ToLowerInvariant(part[0]) + part[1..];
+        }));
+        return $"{description} for {name}";
+    }
+
+
+    // DESCRIBE SETTING
+    // Returns what happened to a setting that was "old" and is "now", without saying whose it is.
+    //
+    static string DescribeSetting(Setting old, Setting now) {
+        if(now.Unit == Unit.Flag) return $"Turn {(now.Value == "" ? "off" : "on")} {now.Name}";
+        if(old.Value == "") return $"Set {now.Name} to {Write(now)}";
+        if(now.Value == "") return $"Clear {now.Name} (it was {Write(old)})";
+        return $"Change {now.Name} from {Write(old)} to {Write(now)}";
+    }
+
+
+    // WRITE
+    // Returns the value of "setting", with its unit if it is a number.
+    //
+    static string Write(Setting setting) {
+        string value = setting.Value;
+        double number = SoundSampler.ReadNumber(value) ?? double.NaN;
+        if(setting.Unit == Unit.Text || double.IsNaN(number)) return Quote(value);
+        return setting.Unit switch {
+            Unit.Percent => $"{value}%",
+            Unit.Seconds => number == 1 ? $"{value} second" : $"{value} seconds",
+            _            => value,
+        };
+    }
+
+
+    // DESCRIBE WORDS
+    // Returns what happened to the words of a dialog that were "old" and are "now". "name" is what
+    // to call the dialog.
+    //
+    static string DescribeWords(string old, string now, string name) {
+        (int start, string gone, string come) = Compare(old, now);
+        if(gone == "") return $"Add {WriteText(come)} to {name}";
+        if(come == "") return $"Delete {WriteText(gone)} from {name}";
+
+        // Part of a word says little, so this takes in the rest of it.
+        int end = old.Length - start - gone.Length;
+        while(start > 0 && !char.IsWhiteSpace(now[start - 1])) start--;
+        while(end > 0 && !char.IsWhiteSpace(now[^end])) end--;
+        return $"Change {Quote(old[start..^end])} to {Quote(now[start..^end])} in {name}";
+
+        static string WriteText(string text) {
+            if(text.Trim() != "") return Quote(text);
+            return text.Contains('\n') ? "a new line" : "a space";
+        }
+    }
+
+
+    // NAME
+    // Returns what to call the entry of "state", which is in "document", such as
+    // "Mara's dialog “Who's there?”".
+    //
+    static string Name(EntryState state, DocumentState document) {
+        switch(Parse(state, document)) {
+        case VoiceEntry voice:
+            return voice.Name == "" ? "a character" : $"character {Quote(voice.Name)}";
+        case SoundEntry sound:
+            return sound.Name == "" ? "a sound" : $"sound {Quote(sound.Name)}";
+        case ScriptEntry { Cue: SoundCue cue }:
+            if(cue.IsPause) return "a pause";
+            return cue.Sound.Name == "" ? "a sound cue" : $"sound cue {Quote(cue.Sound.Name)}";
+        case ScriptEntry entry:
+            string name = entry.Speaker is null ? "the text" : $"{entry.Speaker.Name}'s dialog";
+            return entry.Words == "" ? name : $"{name} {Quote(entry.Words)}";
+        default:
+            throw new ArgumentException("It isn't from any section.", nameof(state));
+        }
+    }
+
+
+    // QUOTE
+    // Returns "text" on one line, in quotation marks, and without its end if it is long.
+    //
+    static string Quote(string text) {
+        text = string.Join(' ', text.Split((char[])null, StringSplitOptions.RemoveEmptyEntries));
+        if(text.Length > LongestQuote) {
+            // This doesn't cut a character in two, as some, such as emoji, take several chars.
+            int length = 0, next = StringInfo.GetNextTextElementLength(text);
+            while(length + next < LongestQuote) {
+                length += next;
+                next = StringInfo.GetNextTextElementLength(text, length);
+            }
+            text = text[..length].TrimEnd() + "…";
+        }
+        return $"“{text}”";
+    }
+
+
+    // PARSE
+    // Returns a copy of the entry of "state", as it was in "document", to read the settings from.
+    //
+    static TextEntry Parse(EntryState state, DocumentState document) {
+        switch(state.Entry) {
+        case VoiceEntry:
+            return new VoiceEntry { Text = state.Text };
+        case SoundEntry:
+            return new SoundEntry { Text = state.Text };
+        default:
+            // An unusual name only counts as one if it is listed.
+            var copy = new ScriptDocument();
+            foreach(EntryState voice in document.Voices) {
+                copy.Voices.Add(new VoiceEntry { Text = voice.Text });
+            }
+            return new ScriptEntry(copy, state.Text);
+        }
+    }
+
+
+    // COMPARE SETTINGS
+    // Returns the settings that differ between "old", which is in "before", and "now", which is in
+    // "after", and are of the same entry. This is null if they don't have the same ones.
+    //
+    List<(Setting Before, Setting After)> CompareSettings(EntryState old, EntryState now) {
+        TextEntry first = Parse(old, before), second = Parse(now, after);
+        if(first is ScriptEntry a && second is ScriptEntry b && a.IsDialog != b.IsDialog) {
+            return null;
+        }
+        return ReadSettings(first).Zip(ReadSettings(second))
+                                  .Where(pair => pair.First != pair.Second).ToList();
+    }
+
+
+    // READ SETTINGS
+    // Returns all the settings of "entry". Entries of the same kind have them in the same order.
+    //
+    static Setting[] ReadSettings(TextEntry entry) {
+        const string Unrecognized = "what isn't recognized";
+        return entry switch {
+            VoiceEntry voice => [
+                new("name", voice.Name),
+                new("voice", voice.Voice),
+                Flag("directable", voice.Directable),
+                new("default mood", voice.Mood),
+                new("speed", voice.Speed, Unit.Number),
+                new("volume", voice.Volume, Unit.Percent),
+                new("language", voice.Language),
+                new(Unrecognized, voice.Unrecognized),
+            ],
+            SoundEntry sound => [
+                new("name", sound.Name),
+                new("file", sound.Path),
+                new("volume", sound.Volume, Unit.Percent),
+                new(TrimStart, sound.TrimStart, Unit.Seconds),
+                new(TrimEnd, sound.TrimEnd, Unit.Seconds),
+                new(Unrecognized, sound.Unrecognized),
+            ],
+            ScriptEntry { Cue: SoundCue cue } => [
+                new("sound", cue.Sound.Name),
+                Flag("“stop”", cue.Stop),
+                Flag("“wait”", cue.Wait),
+                Flag("“under”", cue.Under),
+                Flag("“loop”", cue.Loop),
+                new("loop length", cue.LoopSeconds, Unit.Seconds),
+                new("volume", cue.Volume, Unit.Percent),
+                new("length", cue.Seconds, Unit.Seconds),
+                new(Unrecognized, cue.Unrecognized),
+            ],
+            ScriptEntry dialog => [
+                new("character", dialog.Speaker?.Name ?? ""),
+                new("mood", dialog.Mood),
+                new("speed", dialog.Speed, Unit.Number),
+                new("volume", dialog.Volume, Unit.Percent),
+                new("delay", dialog.Delay, Unit.Seconds),
+                new("pause", dialog.Pause, Unit.Seconds),
+                new(Unrecognized, dialog.Unrecognized),
+                new("words", dialog.Words, Unit.Words),
+            ],
+            _ => [],
+        };
+
+        static Setting Flag(string name, bool isOn) => new(name, isOn ? "on" : "", Unit.Flag);
+    }
+}

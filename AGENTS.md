@@ -1,6 +1,6 @@
 # AGENTS.md
 
-script2audio turns a script, a plain text file with the extension `.s2a`, into audio with the TaskAGI text-to-speech API. It is in C# (.NET 10): a command line app that generates the audio, and an Avalonia GUI that edits scripts, plays samples of the voices and the sounds, and generates single dialogs or the whole script to play. It exports the audio of the whole script as a separate step.
+script2audio turns a script, a plain text file with the extension `.s2a`, into audio with the TaskAGI text-to-speech API. It is in C# (.NET 10): a command line app that generates the audio, and an Avalonia GUI that edits scripts, with undo, redo and a history, plays samples of the voices and the sounds, and generates single dialogs or the whole script to play. It exports the audio of the whole script as a separate step.
 
 ## Use the real TaskAGI API as little as possible
 
@@ -39,6 +39,7 @@ Read what the task needs, when it needs it:
 - All the logic goes in `api`, which targets plain `net10.0` and has no console or window code, so that `cli` and `gui` can share it. `cli` only handles arguments, files and messages, and `gui` only windows, files and messages.
 - A script is read in two ways. `ScriptParser` is strict, and gives a `Script` to turn into audio. `ScriptDocumentFile` is forgiving, and gives a `ScriptDocument` to edit and write back. It must never lose anything that is in a file, so after a change to the format, change both.
 - In a `TextEntry` (a character, a sound or a block of the script), the text and the settings always say the same thing, and changing either one changes the other. The main window shows the text on the left and the settings in the panel on the right, so keep that link in `api`, not in the window.
+- `ScriptHistory` is undo and redo, for the whole document. It compares the document with how it last was, so a change doesn't have to say what it is, and `ScriptChange` describes the difference for the menu and the History window. A checkpoint is a name on one of its steps, so it goes when the step does. If an entry gains a setting, add it to `ScriptChange.ReadSettings`. In `MainWindow`, wrap a change of several things in `history.Do`, to be undone in one step, and anything that only tidies up after the user in `history.Amend`, or it would wipe out what can be redone.
 - If a part of the script format isn't supported, `ScriptParser` reports it as an error with its line number, and never ignores it.
 - `Mixer` puts the speech and sounds together, and encodes the MP3 with LAME, from the NAudio.Lame package. That only comes with LAME for Windows, so nothing can be mixed on other systems.
 - `Mixer` also says where each block of the script is in the mix. `GeneratedMix` keeps that for the audio that the GUI last generated, in a temporary file, along with what each entry was then. An entry whose bar is green is still the same, with the same sounds under it, and `MixPlayback` only plays those, so if something new can be heard in the audio, add it to `GeneratedMix.ReadContents`.

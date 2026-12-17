@@ -3,6 +3,7 @@
 // Tests for the GUI, which run its real windows without a screen.
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -510,13 +511,372 @@ public sealed class GuiTests: IDisposable {
     [Fact]
     public Task EditMenuUsesTheLastTextBox() => Run(window => {
         TextBox words = Enter(window, 2);
+        words.CaretIndex = 5;
         window.KeyTextInput("Yes. ");
-        Assert.StartsWith("Yes. ", words.Text);
+        Assert.Equal("Tom: Yes. Me.", words.Text);
         window.GetVisualDescendants().OfType<Button>().First().Focus();
-        ClickMenu(window, "_Undo Typing");
+        ClickMenu(window, "_Undo: Add “Yes.” to Tom's dialog “Yes. Me.”");
         Assert.Equal("Tom: Me.", words.Text);
         ClickMenu(window, "Select _All");
         Assert.Equal("Tom: Me.", words.SelectedText);
+        return Task.CompletedTask;
+    });
+
+    static void PressControl(TopLevel window, PhysicalKey key,
+                             RawInputModifiers more = RawInputModifiers.None) {
+        window.KeyPressQwerty(key, RawInputModifiers.Control | more);
+        window.KeyReleaseQwerty(key, RawInputModifiers.Control | more);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    static ListBox StepList(HistoryWindow history) => history.FindControl<ListBox>("StepList");
+
+    static string[] Steps(HistoryWindow history) {
+        Dispatcher.UIThread.RunJobs();
+        return StepList(history).Items.Cast<HistoryStep>().Select(s => s.Description).ToArray();
+    }
+
+    static HistoryWindow OpenHistory(MainWindow window) {
+        PressControl(window, PhysicalKey.H);
+        return window.OwnedWindows.OfType<HistoryWindow>().Single();
+    }
+
+    [Fact]
+    public Task TheKeysUndoAndRedoEveryKindOfChange() => Run(window => {
+        var texts = new List<string> { Text(window) };
+        void Did() {
+            Dispatcher.UIThread.RunJobs();
+            Assert.NotEqual(texts[^1], Text(window));
+            texts.Add(Text(window));
+        }
+
+        TextBox box = Enter(window, 0, 31);
+        Type(window, " No?");
+        Did();
+        InPanel<ComboBox>(window, list => list.IsEditable)[1].SelectedItem = "50";
+        Did();
+        InPanel<ComboBox>(window, list => list.IsEditable)[1].SelectedItem = "75";
+        Did();
+        InPanel<ComboBox>(window, list => !list.IsEditable)[0].SelectedIndex = 1;
+        Did();
+        Click(InPanel<Button>(window, b => b.Content as string == "↓ Move down")[0]);
+        Did();
+        Click(InPanel<Button>(window, b => b.Content as string == "✕ Delete")[0]);
+        Did();
+        ClickMenu(window, "S_ound");
+        Did();
+        TextBox name = InPanel<TextBox>(window, b => b.Name == "NameBox")[0];
+        name.Focus();
+        name.CaretIndex = name.Text.Length;
+        Type(window, "23");
+        Did();
+        window.FindControl<TextBox>("TitleBox").Focus();
+        Type(window, "x");
+        Did();
+
+        // The controls must not change anything by themselves, or there would be nothing to redo.
+        for(int times = 0; times < 2; times++) {
+            foreach(string text in Enumerable.Reverse(texts).Skip(1)) {
+                PressControl(window, PhysicalKey.Z);
+                Assert.Equal(text, Text(window));
+            }
+            PressControl(window, PhysicalKey.Z);
+            Assert.False(window.FindControl<MenuItem>("UndoItem").IsEnabled);
+            foreach(string text in texts.Skip(1)) {
+                if(times == 0) PressControl(window, PhysicalKey.Y);
+                if(times == 1) PressControl(window, PhysicalKey.Z, RawInputModifiers.Shift);
+                Assert.Equal(text, Text(window));
+            }
+            Assert.False(window.FindControl<MenuItem>("RedoItem").IsEnabled);
+        }
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task UndoGoesToWhatItChanged() => Run(window => {
+        Enter(window, 2, 8);
+        Type(window, " Hello.");
+        Enter(window, 0, 3);
+        PressControl(window, PhysicalKey.Z);
+        TextBox box = EntryBoxes(window)[2];
+        Assert.True(box.IsFocused);
+        Assert.Equal(8, box.CaretIndex);
+        Assert.Equal("Undone: Add “Hello.” to Tom's dialog “Me. Hello.”",
+                     window.FindControl<TextBlock>("Status").Text);
+
+        // In the panel, the focus stays there, and typing goes on.
+        TextBox mood = InPanel<TextBox>(window, b => b.Name == "MoodBox")[0];
+        mood.Focus();
+        Type(window, "sad");
+        Assert.Equal("Tom: [sad] Me.", box.Text);
+        PressControl(window, PhysicalKey.Z);
+        Assert.Equal("Tom: Me.", box.Text);
+        Assert.True(mood.IsFocused);
+        Type(window, "awe");
+        Assert.Equal("Tom: [awe] Me.", box.Text);
+
+        // The list has the character again after it was taken out and put back.
+        Enter(window, 2, 0).Text = "Grandma: Me.";
+        Enter(window, 0);
+        Assert.Equal(3, window.Document.Voices.Count);
+        PressControl(window, PhysicalKey.Z);
+        Assert.Equal(2, window.Document.Voices.Count);
+        PressControl(window, PhysicalKey.Y);
+        Assert.Equal("Grandma", ((VoiceEntry)InPanel<ComboBox>(window)[0].SelectedItem).Name);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task NewLinesCanBeUndone() => Run(window => {
+        string before = Text(window);
+        Enter(window, 0, 31);
+        Press(window, PhysicalKey.Enter);
+        Press(window, PhysicalKey.Enter);
+        Assert.Equal(4, EntryBoxes(window).Length);
+        Type(window, "Tom: Hi.");
+        // Leaving it must not add a step.
+        Enter(window, 0);
+        HistoryWindow history = OpenHistory(window);
+        Assert.Equal(["Opened a.s2a",
+                      "Add a new line to Mara's dialog “Who's there? Hello?”",
+                      "Start a new entry", "Add Tom's dialog “Hi.”"], Steps(history));
+        history.Close();
+        for(int i = 0; i < 3; i++) PressControl(window, PhysicalKey.Z);
+        Assert.Equal(before, Text(window));
+        for(int i = 0; i < 3; i++) PressControl(window, PhysicalKey.Y);
+        Assert.Equal(["Mara: [sad] Who's there? Hello?", "Tom: Hi.", "{bell; under}", "Tom: Me."],
+                     EntryBoxes(window).Select(box => box.Text));
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task TheHistoryGoesToTheStepThatIsClicked() => Run(async window => {
+        HistoryWindow history = OpenHistory(window);
+        Assert.Equal(["Opened a.s2a"], Steps(history));
+        Assert.Same(history, OpenHistory(window));
+
+        // It follows what is done in the main window.
+        string before = Text(window);
+        Enter(window, 0);
+        InPanel<ComboBox>(window, list => list.IsEditable)[1].SelectedItem = "50";
+        Dispatcher.UIThread.RunJobs();
+        InPanel<ComboBox>(window, list => list.IsEditable)[1].SelectedItem = "75";
+        Click(InPanel<Button>(window, b => b.Content as string == "↓ Move down")[0]);
+        string after = Text(window);
+        const string Dialog = "Mara's dialog “Who's there? Hello?”";
+        Assert.Equal(["Opened a.s2a", $"Set volume to 50% for {Dialog}",
+                      $"Change volume from 50% to 75% for {Dialog}", $"Move {Dialog} down"],
+                     Steps(history));
+        Assert.Equal(3, StepList(history).SelectedIndex);
+
+        void ClickStep(int index) {
+            Control item = StepList(history).ContainerFromIndex(index);
+            Point middle = item.TranslatePoint(new Point(20, 8), history).Value;
+            history.MouseDown(middle, MouseButton.Left);
+            history.MouseUp(middle, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+        }
+        ClickStep(1);
+        Assert.Equal("50", window.Document.Entries[0].Volume);
+        Assert.Equal(4, Steps(history).Length);
+        Assert.Equal([1.0, 1.0, 0.45, 0.45],
+                     Find<StackPanel>(StepList(history), panel =>
+                         panel.Children is [TextBlock, ..] && panel.DataContext is HistoryStep)
+                         .Select(panel => panel.Opacity));
+        ClickStep(0);
+        Assert.Equal(before, Text(window));
+        Assert.False(history.FindControl<Button>("UndoButton").IsEnabled);
+        ClickStep(3);
+        Assert.Equal(after, Text(window));
+
+        Click(history.FindControl<Button>("UndoButton"));
+        Assert.Equal(2, StepList(history).SelectedIndex);
+        PressControl(history, PhysicalKey.Z);
+        Assert.Equal(1, StepList(history).SelectedIndex);
+        PressControl(history, PhysicalKey.Y);
+        Assert.Equal(2, StepList(history).SelectedIndex);
+
+        // It does nothing while a dialog is open, which may be about the script.
+        ClickMenu(window, "_About script2audio");
+        ClickStep(0);
+        Assert.Equal(2, StepList(history).SelectedIndex);
+        window.OwnedWindows.OfType<MessageWindow>().Single().Close();
+
+        // Another script has a history of its own.
+        Assert.True(await window.OpenFileAsync(ScriptPath));
+        Assert.Equal(["Opened a.s2a"], Steps(history));
+
+        history.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Assert.Empty(window.OwnedWindows);
+    });
+
+    // The items of the Checkpoints menu: the two that are always there, and then the checkpoints.
+    static MenuItem[] CheckpointItems(MainWindow window) {
+        Dispatcher.UIThread.RunJobs();
+        return window.FindControl<MenuItem>("CheckpointsItem").Items.OfType<MenuItem>().ToArray();
+    }
+
+    static string[] CheckpointNames(MainWindow window) {
+        return CheckpointItems(window).Skip(2).Select(item => (string)item.Header).ToArray();
+    }
+
+    static void ClickItem(MenuItem item) {
+        item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    static void AddCheckpoint(MainWindow window, string name) {
+        ClickItem(CheckpointItems(window)[0]);
+        var dialog = window.OwnedWindows.OfType<AddCheckpointWindow>().Single();
+        dialog.FindControl<TextBox>("NameBox").Text = name;
+        Dispatcher.UIThread.RunJobs();
+        Click(dialog.FindControl<Button>("AddButton"));
+    }
+
+    static void SetTitle(MainWindow window, string title) {
+        window.Document.Title = title;
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    [Fact]
+    public Task CheckpointsAreInTheMenuAndTheHistory() => Run(window => {
+        Assert.Empty(CheckpointNames(window));
+        Assert.False(CheckpointItems(window)[1].IsEnabled);
+        Assert.False(window.FindControl<Separator>("CheckpointsSeparator").IsVisible);
+
+        SetTitle(window, "One");
+        AddCheckpoint(window, "first_draft");
+        SetTitle(window, "Two");
+        SetTitle(window, "Three");
+        AddCheckpoint(window, "Third");
+        // This is earlier in the history, though it is added later.
+        PressControl(window, PhysicalKey.Z);
+        AddCheckpoint(window, " Second ");
+        Assert.Equal(["first__draft", "Second", "Third"], CheckpointNames(window));
+        Assert.True(window.FindControl<Separator>("CheckpointsSeparator").IsVisible);
+
+        ClickItem(CheckpointItems(window)[2]);
+        Assert.Equal("One", window.Document.Title);
+        Assert.Equal("At the checkpoint “first_draft”",
+                     window.FindControl<TextBlock>("Status").Text);
+        ClickItem(CheckpointItems(window)[4]);
+        Assert.Equal("Three", window.Document.Title);
+
+        HistoryWindow history = OpenHistory(window);
+        TextBlock[] shown = Find<TextBlock>(history, text => text.Classes.Contains("checkpoint"));
+        Assert.Equal(["⚑ first_draft", "⚑ Second", "⚑ Third"], shown.Select(text => text.Text));
+        Point middle = shown[1].TranslatePoint(new Point(10, 5), history).Value;
+        history.MouseDown(middle, MouseButton.Left);
+        history.MouseUp(middle, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Two", window.Document.Title);
+
+        // Doing something else takes away what was after it.
+        SetTitle(window, "Other");
+        Assert.Equal(["first__draft", "Second"], CheckpointNames(window));
+        Assert.Equal(["⚑ first_draft", "⚑ Second"],
+                     Find<TextBlock>(history, text => text.Classes.Contains("checkpoint"))
+                         .Select(text => text.Text));
+        history.Close();
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task ACheckpointNeedsANameOfItsOwn() => Run(window => {
+        ClickItem(CheckpointItems(window)[0]);
+        var dialog = window.OwnedWindows.OfType<AddCheckpointWindow>().Single();
+        var name = dialog.FindControl<TextBox>("NameBox");
+        var add = dialog.FindControl<Button>("AddButton");
+        Assert.True(name.IsFocused);
+        Assert.Equal("Checkpoint 1", name.SelectedText);
+        dialog.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(["Checkpoint 1"], CheckpointNames(window));
+
+        ClickItem(CheckpointItems(window)[0]);
+        dialog = window.OwnedWindows.OfType<AddCheckpointWindow>().Single();
+        name = dialog.FindControl<TextBox>("NameBox");
+        add = dialog.FindControl<Button>("AddButton");
+        var taken = dialog.FindControl<TextBlock>("TakenText");
+        Assert.Equal("Checkpoint 2", name.Text);
+        Assert.Equal(0, taken.Opacity);
+        name.Text = "checkpoint 1";
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(add.IsEnabled);
+        Assert.Equal(1, taken.Opacity);
+        name.Text = " ";
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(add.IsEnabled);
+        Assert.Equal(0, taken.Opacity);
+        dialog.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(["Checkpoint 1"], CheckpointNames(window));
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task DeletesTheCheckpointsThatAreSelected() => Run(window => {
+        foreach(string name in new[] { "A", "B", "C" }) {
+            SetTitle(window, name);
+            AddCheckpoint(window, name);
+        }
+        ClickItem(CheckpointItems(window)[1]);
+        var dialog = window.OwnedWindows.OfType<DeleteCheckpointWindow>().Single();
+        var list = dialog.FindControl<ListBox>("CheckpointList");
+        var delete = dialog.FindControl<Button>("DeleteButton");
+        Assert.Equal(["A", "B", "C"], list.Items.Cast<string>());
+        Assert.False(delete.IsEnabled);
+        foreach(int index in new[] { 2, 0 }) {
+            Control item = list.ContainerFromIndex(index);
+            Point middle = item.TranslatePoint(new Point(40, 8), dialog).Value;
+            dialog.MouseDown(middle, MouseButton.Left);
+            dialog.MouseUp(middle, MouseButton.Left);
+        }
+        Dispatcher.UIThread.RunJobs();
+        Click(delete);
+        Assert.Equal(["B"], CheckpointNames(window));
+        Assert.Equal("Deleted 2 checkpoints", window.FindControl<TextBlock>("Status").Text);
+        // The steps are still there.
+        Assert.Equal("C", window.Document.Title);
+        PressControl(window, PhysicalKey.Z);
+        Assert.Equal("B", window.Document.Title);
+        return Task.CompletedTask;
+    });
+
+    // An entry can be brought back in two ways, but there must only ever be one of it.
+    [Fact]
+    public Task RestoreLeavesOutWhatWasUndone() => Run(window => {
+        MenuItem restore = window.FindControl<MenuItem>("RestoreItem");
+        Enter(window, 0);
+        Click(InPanel<Button>(window, b => b.Content as string == "✕ Delete")[0]);
+        Assert.True(restore.IsEnabled);
+        PressControl(window, PhysicalKey.Z);
+        Assert.False(restore.IsEnabled);
+        ClickMenu(window, "Restore _Deleted Entry");
+        Assert.Equal(3, window.Document.Entries.Count);
+        PressControl(window, PhysicalKey.Y);
+        Assert.True(restore.IsEnabled);
+        ClickMenu(window, "Restore _Deleted Entry");
+        Assert.Equal(3, window.Document.Entries.Count);
+        return Task.CompletedTask;
+    });
+
+    // It goes with the entry, so undo makes it right again.
+    [Fact]
+    public Task UndoBringsBackTheGreenBars() => Run(window => {
+        File.WriteAllBytes(Path.Combine(folder, "bell.mp3"), Tones.Mp3(440, 0.1));
+        File.WriteAllBytes(Path.Combine(folder, "door.mp3"), Tones.Mp3(440, 0.1));
+        Generate(window);
+        string[] green = [GreenBar, GreenBar, GreenBar];
+        Assert.Equal(green, Bars(window));
+        Enter(window, 2);
+        Click(InPanel<Button>(window, b => b.Content as string == "✕ Delete")[0]);
+        Enter(window, 0, 31);
+        Type(window, " No?");
+        Assert.NotEqual(GreenBar, Bars(window)[0]);
+        PressControl(window, PhysicalKey.Z);
+        PressControl(window, PhysicalKey.Z);
+        Assert.Equal(green, Bars(window));
         return Task.CompletedTask;
     });
 

@@ -68,6 +68,9 @@ public class MainWindow: Window {
     // How much of the script to show above and below the entry that is playing, if there is room.
     const double ScrollMargin = 80;
 
+    // How much of a step or a checkpoint's name fits in the menu. The history shows it all.
+    const int LongestMenuText = 45;
+
     const string GeneratingSpeech = "Generating the speech…";
     const string PausedAtChange = "Paused, because this has changed since the audio was " +
                                   "generated. Play goes on after it.";
@@ -88,10 +91,18 @@ public class MainWindow: Window {
     readonly ItemsControl problemsList, voicesList, soundsList, entriesList;
     readonly ContentControl entryPanel;
     readonly TextBlock panelHint;
-    readonly MenuItem restoreItem;
+    readonly MenuItem undoItem, redoItem, checkpointsItem, deleteCheckpointItem, restoreItem;
+    readonly Separator checkpointsSeparator;
 
-    // The entries that have been deleted, and where they were.
-    readonly Stack<(TextEntry Entry, int Index)> deleted = new();
+    // The entries that have been deleted, and where they were. Some may be back in the document.
+    readonly List<(TextEntry Entry, int Index)> deleted = new();
+
+    // What can be undone and redone, and the window that lists it, or null if that isn't open.
+    ScriptHistory history;
+    HistoryWindow historyWindow;
+
+    // The checkpoints that the menu lists.
+    IReadOnlyList<Checkpoint> shownCheckpoints = [];
 
     // The file being edited, or null if it has never been saved, and what is in it.
     string path;
@@ -177,12 +188,20 @@ public class MainWindow: Window {
         voicesList = this.FindControl<ItemsControl>("VoicesList");
         soundsList = this.FindControl<ItemsControl>("SoundsList");
         entriesList = this.FindControl<ItemsControl>("EntriesList");
+        undoItem = this.FindControl<MenuItem>("UndoItem");
+        redoItem = this.FindControl<MenuItem>("RedoItem");
+        checkpointsItem = this.FindControl<MenuItem>("CheckpointsItem");
+        deleteCheckpointItem = this.FindControl<MenuItem>("DeleteCheckpointItem");
+        checkpointsSeparator = this.FindControl<Separator>("CheckpointsSeparator");
         restoreItem = this.FindControl<MenuItem>("RestoreItem");
         entryPanel = this.FindControl<ContentControl>("EntryPanel");
         panelHint = this.FindControl<TextBlock>("PanelHint");
         AddHandler(GotFocusEvent, OnAnyGotFocus, RoutingStrategies.Bubble);
         AddHandler(LostFocusEvent, OnAnyLostFocus, RoutingStrategies.Bubble);
         AddHandler(TextBox.TextChangedEvent, OnAnyTextChanged, RoutingStrategies.Bubble);
+        // What is typed after going somewhere else is another step to undo.
+        AddHandler(PointerPressedEvent, (_, _) => history.Break(), RoutingStrategies.Tunnel);
+        AddHandler(KeyDownEvent, OnAnyKeyDown, RoutingStrategies.Tunnel);
         foreach(ItemsControl list in PageLists) {
             list.AddHandler(KeyDownEvent, OnEntryKeyDown, RoutingStrategies.Tunnel);
             list.ContainerPrepared += (_, e) => {
@@ -321,8 +340,7 @@ public class MainWindow: Window {
     // Saves the script as "newPath". Returns false, after telling the user why, if it can't be
     // saved.
     public async Task<bool> SaveFileAsync(string newPath) {
-        foreach(ScriptEntry entry in Document.Entries.ToList()) entry.Finish();
-        FillIn();
+        FinishEntries();
         List<string> blocking = ScriptDocumentChecker.Check(Document, Folder)
             .Where(problem => problem.BlocksSaving).Select(problem => problem.Message).ToList();
         if(blocking.Count > 0) {
@@ -353,12 +371,16 @@ public class MainWindow: Window {
             UseMix(null);
         }
         Document = document;
+        history = new ScriptHistory(
+            document, newPath is null ? "New script" : $"Opened {Path.GetFileName(newPath)}");
+        history.Changed += ShowHistory;
         path = newPath;
         saved = contents;
         lastTextBox = null;
         ShowInPanel(null);
         deleted.Clear();
-        restoreItem.IsEnabled = false;
+        ShowHistory();
+        historyWindow?.Follow(history);
 
         sampler.RestoreStates(document);
         DataContext = document;
@@ -386,6 +408,8 @@ public class MainWindow: Window {
 
     // Updates everything that depends on the whole document.
     void Refresh() {
+        history.Record();
+        restoreItem.IsEnabled = FindDeleted() >= 0;
         ShowTitle();
         StopChangedSample();
 
@@ -461,8 +485,7 @@ public class MainWindow: Window {
     async Task GenerateAsync() {
         StopPlaying();
         PauseMix(goToEntry: true);
-        foreach(ScriptEntry entry in Document.Entries.ToList()) entry.Finish();
-        FillIn();
+        FinishEntries();
         Refresh();
         if(problems.Count > 0) {
             problemsPanel.IsExpanded = true;
@@ -588,11 +611,20 @@ public class MainWindow: Window {
             (KeyModifiers.Control | KeyModifiers.Shift, Key.S) => SaveAsAsync,
             (KeyModifiers.Control, Key.G)                      => GenerateAsync,
             (KeyModifiers.Control, Key.E)                      => ExportAsync,
+            (KeyModifiers.Control, Key.Z)                      => Run(Undo),
+            (KeyModifiers.Control, Key.Y)                      => Run(Redo),
+            (KeyModifiers.Control | KeyModifiers.Shift, Key.Z) => Run(Redo),
+            (KeyModifiers.Control, Key.H)                      => Run(OpenHistory),
             _                                                  => null,
         };
         e.Handled = action is not null;
         base.OnKeyDown(e);
         if(action is not null) await action();
+
+        static Func<Task> Run(Action action) => () => {
+            action();
+            return Task.CompletedTask;
+        };
     }
 
     async void OnNew(object sender, RoutedEventArgs e) => await NewAsync();
@@ -627,9 +659,11 @@ public class MainWindow: Window {
         }
     }
 
-    void OnUndo(object sender, RoutedEventArgs e) => EditText(box => box.Undo());
+    void OnUndo(object sender, RoutedEventArgs e) => Undo();
 
-    void OnRedo(object sender, RoutedEventArgs e) => EditText(box => box.Redo());
+    void OnRedo(object sender, RoutedEventArgs e) => Redo();
+
+    void OnHistory(object sender, RoutedEventArgs e) => OpenHistory();
 
     void OnCut(object sender, RoutedEventArgs e) => EditText(box => box.Cut());
 
@@ -647,14 +681,154 @@ public class MainWindow: Window {
     }
 
     void OnRestoreEntry(object sender, RoutedEventArgs e) {
-        if(deleted.Count == 0) return;
-        (TextEntry entry, int index) = deleted.Pop();
-        restoreItem.IsEnabled = deleted.Count > 0;
+        int last = FindDeleted();
+        if(last < 0) return;
+        (TextEntry entry, int index) = deleted[last];
+        history.Do(() => {
+            // What it names may have been renamed or deleted since.
+            entry.UpdateText();
+            InsertEntry(Math.Min(index, Document.ListOf(entry).Count), entry);
+            FillIn();
+        });
+    }
 
-        // What it names may have been renamed or deleted since.
-        entry.UpdateText();
-        InsertEntry(Math.Min(index, Document.ListOf(entry).Count), entry);
-        FillIn();
+    // Returns which of the deleted entries was the last, leaving out those that are back in the
+    // document, or -1 if there are none.
+    int FindDeleted() {
+        return deleted.FindLastIndex(item => !Document.ListOf(item.Entry).Contains(item.Entry));
+    }
+
+
+    // Undo, redo and the history
+
+    void Undo() {
+        // This has to come first, as it can add a step.
+        history.Break();
+        GoToStep(history.Index - 1);
+    }
+
+    void Redo() {
+        history.Break();
+        GoToStep(history.Index + 1);
+    }
+
+    void OpenHistory() {
+        if(historyWindow is null) {
+            historyWindow = new HistoryWindow();
+            historyWindow.StepChosen += GoToStep;
+            historyWindow.Closed += (_, _) => historyWindow = null;
+            historyWindow.Follow(history);
+            historyWindow.Show(this);
+        } else {
+            historyWindow.Activate();
+        }
+    }
+
+    // Makes the document what it was after step "index" of the history, and goes to what that
+    // changed.
+    void GoToStep(int index) {
+        // The history's window can still be used while a dialog is open, which may be about the
+        // document as it is.
+        if(OwnedWindows.Any(window => window != historyWindow)) return;
+        PauseMix(goToEntry: false);
+        string undone = history.Steps[history.Index].Description;
+        int distance = index - history.Index;
+        if(history.GoTo(index) is not HistoryPlace place) return;
+        status.Text = distance == -1 ? $"Undone: {undone}"
+            : distance == 1 ? $"Redone: {history.Steps[index].Description}"
+            : $"Went {(distance < 0 ? "back" : "forward")} to: {history.Steps[index].Description}";
+
+        if(current is not null && !Document.ListOf(current).Contains(current)) ShowInPanel(null);
+        SelectInPanel();
+        currentText = originalText = current?.Text ?? "";
+
+        // Someone who is using the panel or the history stays there.
+        bool canFocus = historyWindow?.IsActive != true &&
+                        !(place.Entry == current && entryPanel.IsKeyboardFocusWithin);
+        if(place.Entry is not null) {
+            GoToEntry(place.Entry, place.Position, canFocus: canFocus);
+        } else if(canFocus) {
+            TextBox titleBox = this.FindControl<TextBox>("TitleBox");
+            titleBox.Focus();
+            titleBox.CaretIndex = place.Position;
+        }
+    }
+
+    async void OnAddCheckpoint(object sender, RoutedEventArgs e) {
+        PauseMix(goToEntry: false);
+        // This can add a step, which the checkpoint is then for.
+        history.Break();
+        string name = await new AddCheckpointWindow(history).ShowDialog<string>(this);
+        if(name is null) return;
+        history.AddCheckpoint(name);
+        status.Text = $"Added the checkpoint “{name}”";
+    }
+
+    async void OnDeleteCheckpoint(object sender, RoutedEventArgs e) {
+        PauseMix(goToEntry: false);
+        history.Break();
+        string[] names = await new DeleteCheckpointWindow(history).ShowDialog<string[]>(this);
+        if(names is null) return;
+        history.DeleteCheckpoints(names);
+        status.Text = names.Length == 1 ? $"Deleted the checkpoint “{names[0]}”"
+                                        : $"Deleted {names.Length} checkpoints";
+    }
+
+    void GoToCheckpoint(string name) {
+        // This has to come first, as it can take away the checkpoints that are after here.
+        history.Break();
+        if(history.FindCheckpoint(name) is not Checkpoint checkpoint) return;
+        GoToStep(checkpoint.Index);
+        if(history.Index == checkpoint.Index) status.Text = $"At the checkpoint “{name}”";
+    }
+
+    // Lists the checkpoints in their menu, if they have changed.
+    void ShowCheckpoints() {
+        IReadOnlyList<Checkpoint> checkpoints = history.Checkpoints;
+        deleteCheckpointItem.IsEnabled = checkpointsSeparator.IsVisible = checkpoints.Count > 0;
+        if(checkpoints.SequenceEqual(shownCheckpoints)) return;
+        shownCheckpoints = checkpoints;
+
+        int first = checkpointsItem.Items.IndexOf(checkpointsSeparator) + 1;
+        while(checkpointsItem.Items.Count > first) checkpointsItem.Items.RemoveAt(first);
+        foreach(Checkpoint checkpoint in checkpoints) {
+            var item = new MenuItem { Header = MenuText(checkpoint.Name) };
+            item.Click += (_, _) => GoToCheckpoint(checkpoint.Name);
+            checkpointsItem.Items.Add(item);
+        }
+    }
+
+    // Returns as much of "text" as fits in a menu.
+    static string MenuText(string text) {
+        if(text.Length > LongestMenuText) {
+            // This doesn't leave half of a character that takes two chars, such as an emoji.
+            int length = LongestMenuText - 1;
+            if(char.IsHighSurrogate(text[length - 1])) length--;
+            text = text[..length].TrimEnd() + "…";
+        }
+        // A single underscore would mark the next letter as the key for the item.
+        return text.Replace("_", "__");
+    }
+
+    // Shows in the Edit menu what can be undone and redone, and the checkpoints.
+    void ShowHistory() {
+        undoItem.IsEnabled = history.CanUndo;
+        undoItem.Header = history.CanUndo ? Describe("_Undo", history.Index) : "_Undo";
+        redoItem.IsEnabled = history.CanRedo;
+        redoItem.Header = history.CanRedo ? Describe("_Redo", history.Index + 1) : "_Redo";
+
+        ShowCheckpoints();
+
+        string Describe(string action, int index) {
+            return $"{action}: {MenuText(history.Steps[index].Description)}";
+        }
+    }
+
+    void OnAnyKeyDown(object sender, KeyEventArgs e) {
+        bool isMove = e.Key is Key.Left or Key.Right or Key.Up or Key.Down or Key.Home or Key.End or
+                               Key.PageUp or Key.PageDown or Key.Tab;
+        // The arrow keys drag the ends of the bar, which is one step.
+        if(isMove && (e.Source as Visual)?.FindAncestorOfType<TrimBar>() is null) history.Break();
     }
 
 
@@ -742,17 +916,29 @@ public class MainWindow: Window {
     // Tidies up "entry" after another is clicked. A line of the lists that has been emptied is
     // taken away, unless the script needs it: then it gets back "text", what it was before.
     void FinishLine(TextEntry entry, string text) {
-        if(entry is ScriptEntry { IsUnfinished: true } cue && entry != current) {
-            cue.Finish();
-            FillIn();
+        // Undo can have taken it away.
+        if(entry == current || !Document.ListOf(entry).Contains(entry)) return;
+        if(entry is ScriptEntry { IsUnfinished: true } cue) {
+            history.Amend(() => {
+                cue.Finish();
+                FillIn();
+            });
         }
-        if(entry is ScriptEntry || entry == current || entry.Text.Trim() != "") return;
+        if(entry is ScriptEntry || entry.Text.Trim() != "") return;
         if(Document.IsUsed(entry)) {
-            entry.Text = text;
+            history.Amend(() => entry.Text = text);
             status.Text = $"'{text}' was put back, because the script uses it.";
         } else {
-            Document.ListOf(entry).Remove(entry);
+            history.Amend(() => Document.ListOf(entry).Remove(entry));
         }
+    }
+
+    // Closes the cues that are still being typed, and lists what is new.
+    void FinishEntries() {
+        history.Amend(() => {
+            foreach(ScriptEntry entry in Document.Entries.ToList()) entry.Finish();
+            FillIn();
+        });
     }
 
     // Names are only listed once the user has finished typing them, which is when they leave.
@@ -769,15 +955,22 @@ public class MainWindow: Window {
     // Lists any new characters and sounds that the script names, and gives the characters voices.
     void FillIn() {
         int sounds = Document.Sounds.Count;
-        Document.AddMissing();
-        List<string> added = VoiceDefaults.Apply(Document)
-            .Select(voice => $"{voice.Name} has the voice {voice.Voice}")
-            .Concat(Document.Sounds.Skip(sounds).Select(sound => $"{sound.Name} needs a file"))
-            .ToList();
+        List<string> added = [];
+        history.Amend(() => {
+            Document.AddMissing();
+            added = VoiceDefaults.Apply(Document)
+                .Select(voice => $"{voice.Name} has the voice {voice.Voice}")
+                .Concat(Document.Sounds.Skip(sounds).Select(sound => $"{sound.Name} needs a file"))
+                .ToList();
+        });
         if(added.Count == 0) return;
         status.Text = "Added: " + string.Join(", ", added);
+        SelectInPanel();
+    }
 
-        // The panel's lists couldn't select these before.
+    // Selects the character or sound of the current entry in the panel's list, which couldn't do
+    // that before it was listed.
+    void SelectInPanel() {
         foreach(ComboBox list in entryPanel.GetVisualDescendants().OfType<ComboBox>()) {
             if(list.IsEditable) continue;
             list.SetCurrentValue(ComboBox.SelectedItemProperty,
@@ -821,7 +1014,8 @@ public class MainWindow: Window {
         string before = entry.Text[..box.CaretIndex];
         if(before[(before.LastIndexOf('\n') + 1)..].Trim() != "") return;
 
-        ScriptEntry cue = Document.StartCue(entry, box.CaretIndex);
+        ScriptEntry cue = null;
+        history.Do(() => cue = Document.StartCue(entry, box.CaretIndex));
         if(cue is null) return;
         e.Handled = true;
         GoToEntry(cue, cue.Text.Length);
@@ -835,12 +1029,9 @@ public class MainWindow: Window {
         // Pasted text can have Windows line endings, which the entry's text doesn't.
         string beforeCaret = (box.Text ?? "")[..box.CaretIndex];
         int caret = beforeCaret.ReplaceLineEndings("\n").Length;
-        IReadOnlyList<(TextEntry Entry, int Start)> pieces = Document.Split(entry);
-        if(pieces.Count == 1) return;
-
-        // Undoing the new line here would only split the entry again.
-        box.IsUndoEnabled = false;
-        box.IsUndoEnabled = true;
+        if(!ScriptDocument.CanSplit(entry)) return;
+        IReadOnlyList<(TextEntry Entry, int Start)> pieces = [];
+        history.Do(() => pieces = Document.Split(entry));
         (TextEntry piece, int start) = pieces.Last(p => p.Start <= caret);
         GoToEntry(piece, caret - start);
     }
@@ -889,7 +1080,7 @@ public class MainWindow: Window {
         if(first.GetType() != second.GetType()) return;
         if(first.Text.Trim() == "" && first is not ScriptEntry && !Document.IsUsed(first)) {
             // Keep the one that the script may use.
-            Document.ListOf(first).Remove(first);
+            history.Do(() => Document.ListOf(first).Remove(first));
             GoToEntry(second, 0);
             return;
         }
@@ -912,8 +1103,10 @@ public class MainWindow: Window {
         if(first is ScriptEntry && start.Trim() != "" && second.Text.Trim() != "") {
             start = start.TrimEnd() + "\n";
         }
-        Document.ListOf(second).Remove(second);
-        first.Text = start + second.Text;
+        history.Do(() => {
+            Document.ListOf(second).Remove(second);
+            first.Text = start + second.Text;
+        });
         GoToEntry(first, start.Length);
     }
 
@@ -937,22 +1130,22 @@ public class MainWindow: Window {
         return index < 0 ? Document.Entries.Count : index + 1;
     }
 
-    void InsertDialog(int index) {
+    void InsertDialog(int index) => history.Do(() => {
         // In a conversation, the next to speak is usually whoever spoke before the last one.
         List<VoiceEntry> speakers = Document.Entries.Take(index).Select(entry => entry.Speaker)
                                             .Where(speaker => speaker is not null).ToList();
         VoiceEntry speaker = speakers.Count > 1 ? speakers[^2]
             : Document.Voices.FirstOrDefault(voice => voice.Name != "") ?? Document.AddVoice();
         InsertEntry(index, new ScriptEntry(Document, speaker.Name + ": "));
-    }
+    });
 
-    void InsertCue(int index) {
+    void InsertCue(int index) => history.Do(() => {
         InsertEntry(index, new ScriptEntry(Document, "{" + FirstSound().Name + "}"));
-    }
+    });
 
-    void InsertPause(int index) {
+    void InsertPause(int index) => history.Do(() => {
         InsertEntry(index, new ScriptEntry(Document, "{pause; seconds=1}"));
-    }
+    });
 
     void InsertEntry(int index, TextEntry entry) {
         Document.ListOf(entry).Insert(index, entry);
@@ -960,18 +1153,21 @@ public class MainWindow: Window {
     }
 
     void OnAddVoice(object sender, RoutedEventArgs e) {
-        VoiceEntry voice = Document.AddVoice();
+        VoiceEntry voice = null;
+        history.Do(() => voice = Document.AddVoice());
         GoToEntry(voice, voice.Name.Length, voice.Name.Length);
     }
 
     void OnAddSound(object sender, RoutedEventArgs e) {
-        SoundEntry sound = Document.AddSound();
+        SoundEntry sound = null;
+        history.Do(() => sound = Document.AddSound());
         GoToEntry(sound, sound.Name.Length, sound.Name.Length);
     }
 
     // Shows "entry" in the panel, scrolls to it and puts the cursor at "position" in its text,
-    // once its box has been made. The "selected" characters before that are selected.
-    void GoToEntry(TextEntry entry, int position, int selected = 0) {
+    // once its box has been made. The "selected" characters before that are selected. If "canFocus"
+    // is false, the focus stays where it is.
+    void GoToEntry(TextEntry entry, int position, int selected = 0, bool canFocus = true) {
         ShowInPanel(entry);
         currentPosition = position;
         Dispatcher.UIThread.Post(() => {
@@ -982,7 +1178,7 @@ public class MainWindow: Window {
             TextBox box = container?.GetVisualDescendants().OfType<TextBox>().FirstOrDefault();
             if(box is null) return;
             container.BringIntoView();
-            box.Focus();
+            if(canFocus) box.Focus();
             box.ClearSelection();
             box.CaretIndex = position;
             if(selected > 0) {
@@ -1008,10 +1204,11 @@ public class MainWindow: Window {
         IList list = Document.ListOf(current);
         int index = list.IndexOf(current);
         if(index < 0) return;
-        deleted.Push((current, index));
-        list.RemoveAt(index);
-        restoreItem.IsEnabled = true;
-        status.Text = "Deleted an entry. Edit > Restore Deleted Entry brings it back.";
+        TextEntry entry = current;
+        deleted.RemoveAll(item => item.Entry == entry);
+        deleted.Add((entry, index));
+        history.Do(() => list.RemoveAt(index));
+        status.Text = "Deleted an entry. Edit > Undo or Restore Deleted Entry brings it back.";
 
         ShowInPanel(null);
         if(list.Count > 0) GoToEntry((TextEntry)list[Math.Min(index, list.Count - 1)], 0);
@@ -1026,8 +1223,10 @@ public class MainWindow: Window {
         IList list = Document.ListOf(entry);
         int from = list.IndexOf(entry), to = from + distance, position = currentPosition;
         if(from < 0 || to < 0 || to >= list.Count) return;
-        list.RemoveAt(from);
-        list.Insert(to, entry);
+        history.Do(() => {
+            list.RemoveAt(from);
+            list.Insert(to, entry);
+        }, moved: entry);
         GoToEntry(entry, position);
     }
 
@@ -1075,7 +1274,7 @@ public class MainWindow: Window {
         var character = (VoiceEntry)current;
         var window = new VoiceWindow(character, GetVoicesAsync, client, player);
         VoiceChoice choice = await window.ShowDialog<VoiceChoice>(this);
-        choice?.ApplyTo(character);
+        if(choice is not null) history.Do(() => choice.ApplyTo(character));
     }
 
     // Plays what is in the panel, or pauses it, and then goes on with it.

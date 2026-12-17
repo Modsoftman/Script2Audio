@@ -87,6 +87,11 @@
   </Window.Resources>
 
   <Window.Styles>
+    <!-- The history of the whole document takes the place of what each box can undo. -->
+    <Style Selector="TextBox">
+      <Setter Property="IsUndoEnabled" Value="False" />
+    </Style>
+
     <!-- The bar is green if the entry is in the audio that was last generated, just as it is now,
          with the same sounds under it.
          Otherwise, in the script, it says whether the entry is ready to be turned into audio. It is
@@ -187,8 +192,9 @@
 
   <DockPanel>
 
-    <!-- MainWindow.OnKeyDown handles the File menu's shortcuts. The text boxes have their own
-         for the Edit menu. An InputGesture is only shown. -->
+    <!-- MainWindow.OnKeyDown handles the shortcuts of the File menu, and of undo, redo and the
+         history. The text boxes have their own for the rest of the Edit menu. An InputGesture is
+         only shown. -->
     <Menu DockPanel.Dock="Top">
       <MenuItem Header="_File">
         <MenuItem Header="_New" InputGesture="Ctrl+N" Click="OnNew" />
@@ -203,8 +209,17 @@
         <MenuItem Header="E_xit" InputGesture="Alt+F4" Click="OnExit" />
       </MenuItem>
       <MenuItem Header="_Edit">
-        <MenuItem Header="_Undo Typing" InputGesture="Ctrl+Z" Click="OnUndo" />
-        <MenuItem Header="_Redo Typing" InputGesture="Ctrl+Y" Click="OnRedo" />
+        <!-- MainWindow.ShowHistory adds what each of these would do. -->
+        <MenuItem x:Name="UndoItem" Header="_Undo" InputGesture="Ctrl+Z" Click="OnUndo" />
+        <MenuItem x:Name="RedoItem" Header="_Redo" InputGesture="Ctrl+Y" Click="OnRedo" />
+        <MenuItem Header="_History…" InputGesture="Ctrl+H" Click="OnHistory" />
+        <!-- MainWindow.ShowCheckpoints lists them after the separator. -->
+        <MenuItem x:Name="CheckpointsItem" Header="Check_points">
+          <MenuItem Header="_Add Checkpoint…" Click="OnAddCheckpoint" />
+          <MenuItem x:Name="DeleteCheckpointItem" Header="_Delete Checkpoint…"
+                    Click="OnDeleteCheckpoint" />
+          <Separator x:Name="CheckpointsSeparator" />
+        </MenuItem>
         <Separator />
         <MenuItem Header="Cu_t" InputGesture="Ctrl+X" Click="OnCut" />
         <MenuItem Header="_Copy" InputGesture="Ctrl+C" Click="OnCopy" />
@@ -364,7 +379,7 @@
                   </WrapPanel>
                   <StackPanel Classes="field">
                     <TextBlock Text="Sample dialog" />
-                    <TextBox x:Name="SampleBox" TextWrapping="Wrap"
+                    <TextBox x:Name="SampleBox" TextWrapping="Wrap" IsUndoEnabled="True"
                              Text="{Binding $parent[m:MainWindow].SampleDialog, Mode=TwoWay}"
                              ToolTip.Tip="Words to try the voice with. They aren't saved in the script." />
                     <ContentControl Content="{Binding}" Margin="0,4,0,0"
