@@ -9,9 +9,17 @@ Radio Operator: Amina; speed=1.1; volume=80
 
 Sounds
 
-knock: sounds/knocking.mp3; volume=100
+storm: sounds/storm.mp3; volume=60
+knock: sounds/knocking.mp3; volume=60; trim-start=0.7; trim-end=0.2
+pounding: sounds/knocking.mp3; volume=70
+door: sounds/opendoor.mp3; volume=80
+static: sounds/static.mp3; volume=150; trim-end=1.1
 
 Script
+
+{storm; under; loop}
+
+{pause; seconds=6}
 
 Narrator: Nobody had visited the lighthouse at Gull Rock since October.
 So when the knocking came, a little after midnight, Mara took it for the wind.
@@ -20,38 +28,60 @@ So when the knocking came, a little after midnight, Mara took it for the wind.
 
 Mara: The wind doesn't usually knock three times.
 
-Mara: [calling out, cautious] Who's there?
+{pounding}
 
-Old Tom: [hoarse, shouting over the wind; speed=1.1; volume=130; delay=-1] It's Tom! Tom Brennan!
+Mara: [calling out, cautious; pause=0] Who's there?
+
+Old Tom: [hoarse, shouting over the wind; speed=1.1; volume=130; delay=-0.3] It's Tom! Tom Brennan!
 Let me in before I drown standing up!
 
 Narrator: She lifted the bar from the door.
 
-{knock; under; loop}
+{door}
+
+{storm; under; loop; volume=130}
+
+{pause; seconds=5}
 
 Narrator: The storm came in first,
 and the old man came in after it. Mara pushed the door shut behind him.
 
-Old Tom: [sigh; delay=3] That's better. You've let the fire go down, I see.
+{storm; under; loop; volume=40}
 
-Mara: [flat disbelief; pause=3] Tom. They buried you in the spring.
+Old Tom: [sigh; delay=1.5] That's better. You've let the fire go down, I see.
+
+Mara: [flat disbelief; pause=2] Tom. They buried you in the spring.
 
 Old Tom: [slowly, with quiet amusement] Did they? Well.
 I'll tell you one thing: it didn't take.
 
+{static; loop=2}
+
+{static; under; loop; volume=40}
+
 Radio Operator: [fearful] Gull Rock, this is Port Élise. Are you receiving?
 Your light has gone out.
 
-{knock; stop}
+Mara: [brisk and professional] Port Élise, this is Gull Rock. [a little worried] Say that again?
 
 Radio Operator: [fearful] Repeat, your light is out.
 
+{static; stop}
+
 Mara: [whispering; speed=0.8] I lit it myself an hour ago.
 
-{knock; under; loop=20; volume=150}
+{pause; seconds=1.5}
+
+{pounding; under; loop=8; volume=35}
 
 Narrator: And somebody knocked on the door again.
 
-{knock; wait}
+{pounding; wait}
+
+{door; volume=150}
+
+{storm; stop}
+
+{pause; seconds=1}
 
 Narrator: The End

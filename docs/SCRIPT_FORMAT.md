@@ -28,7 +28,7 @@ I'm not expecting anyone.
 ```
 
 [example_script.s2a](example_script.s2a) is a longer one, with several characters,
-many kinds of directions, and a sound that loops under the script.
+many kinds of directions, and sounds that play between the dialogs and under them.
 
 ## Overall layout
 
