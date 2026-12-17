@@ -20,15 +20,6 @@
       </ItemsControl>
     </ScrollViewer>
 
-    <DockPanel x:Name="FilePanel">
-      <Button x:Name="ChangeButton" DockPanel.Dock="Right" Content="Change…" Margin="8,0,0,0"
-              VerticalAlignment="Center" Click="OnChangeFile" />
-      <StackPanel Classes="field">
-        <TextBlock x:Name="FileLabel" />
-        <TextBlock x:Name="FileText" TextWrapping="Wrap" />
-      </StackPanel>
-    </DockPanel>
-
     <StackPanel x:Name="ProgressPanel" Spacing="6" IsVisible="False">
       <DockPanel>
         <TextBlock x:Name="PercentText" DockPanel.Dock="Right" Margin="8,0,0,0" />

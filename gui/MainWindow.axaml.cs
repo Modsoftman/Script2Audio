@@ -14,6 +14,7 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
@@ -41,26 +42,45 @@ public class MainWindow: Window {
     public static readonly StyledProperty<bool> IsGeneratingProperty =
         AvaloniaProperty.Register<MainWindow, bool>(nameof(IsGenerating));
 
-    // Whether the sound in the panel has been started, and hasn't ended or been stopped. It can be
-    // paused.
-    public static readonly StyledProperty<bool> IsSoundStartedProperty =
-        AvaloniaProperty.Register<MainWindow, bool>(nameof(IsSoundStarted));
-
-    // Whether that sound can be heard now, which turns its Play button into a Pause button.
-    public static readonly StyledProperty<bool> IsSoundPlayingProperty =
-        AvaloniaProperty.Register<MainWindow, bool>(nameof(IsSoundPlaying));
+    // Whether the speech or sound in the panel can be heard now, which turns its Play button into a
+    // Pause button, and whether it is to be repeated.
+    public static readonly StyledProperty<bool> IsSamplePlayingProperty =
+        AvaloniaProperty.Register<MainWindow, bool>(nameof(IsSamplePlaying));
+    public static readonly StyledProperty<bool> IsSampleLoopingProperty =
+        AvaloniaProperty.Register<MainWindow, bool>(nameof(IsSampleLooping));
 
     // How long the file of the sound in the panel is, in seconds, or null if that isn't known.
     public static readonly StyledProperty<double?> SoundLengthProperty =
         AvaloniaProperty.Register<MainWindow, double?>(nameof(SoundLength));
 
+    // Whether there is audio of the whole script to play, and whether it can be heard now.
+    public static readonly StyledProperty<bool> HasMixProperty =
+        AvaloniaProperty.Register<MainWindow, bool>(nameof(HasMix));
+    public static readonly StyledProperty<bool> IsMixPlayingProperty =
+        AvaloniaProperty.Register<MainWindow, bool>(nameof(IsMixPlaying));
+
+    const string AudioExtension = ".mp3";
+
+    // Whether generating the audio of the whole script would make any difference.
+    public static readonly StyledProperty<bool> CanGenerateProperty =
+        AvaloniaProperty.Register<MainWindow, bool>(nameof(CanGenerate), true);
+
+    // How much of the script to show above and below the entry that is playing, if there is room.
+    const double ScrollMargin = 80;
+
     const string GeneratingSpeech = "Generating the speech…";
+    const string PausedAtChange = "Paused, because this has changed since the audio was " +
+                                  "generated. Play goes on after it.";
 
     static readonly FilePickerFileType ScriptFiles = new FilePickerFileType("Scripts") {
         Patterns = ["*" + ScriptParser.FileExtension],
     };
     static readonly FilePickerFileType SoundFiles = new FilePickerFileType("Sounds") {
         Patterns = ["*.mp3", "*.wav"],
+    };
+
+    static readonly FilePickerFileType AudioFiles = new FilePickerFileType("MP3 audio") {
+        Patterns = ["*" + AudioExtension],
     };
 
     readonly TextBlock status;
@@ -108,8 +128,21 @@ public class MainWindow: Window {
     // that it isn't wanted any more.
     int playNumber;
 
-    // The sound that was last started with the panel's button, until it stops, or null.
-    SoundSample playingSound;
+    // What was last started with the panel's buttons, as ReadSample gave it, until it stops, or
+    // null. Once there is audio it has started, though it can be paused.
+    object playingSample;
+    bool isSampleStarted;
+
+    // The audio of the whole script, and what looks at how far it has got while it plays.
+    readonly MixPlayback playback;
+    readonly DispatcherTimer playbackTimer;
+
+    // The entry that playback was last shown to be at, or null.
+    ScriptEntry shownEntry;
+
+    // Whether the panel is being changed to follow playback, rather than because the user has gone
+    // to another entry.
+    bool isFollowing;
 
     // The file that SoundLength is for, and when that file was last changed.
     (string Path, DateTime Changed) measured;
@@ -119,12 +152,14 @@ public class MainWindow: Window {
     IReadOnlyList<VoiceChoice> voices = VoiceChoice.KnownVoices();
 
     // The XAML loader needs a constructor without parameters.
-    public MainWindow(): this(null, null, null, SpeechCache.DefaultFolder) {
+    public MainWindow(): this(null, null, null, null, SpeechCache.DefaultFolder) {
     }
 
     // Requests go through "http" with the TaskAGI key "apiKey", which is null if there isn't one.
-    // Voices are played with "player", and speech is kept in "speechFolder".
-    public MainWindow(HttpClient http, string apiKey, SamplePlayer player, string speechFolder) {
+    // Voices are played with "player" and the whole script with "mixPlayer", and speech is kept in
+    // "speechFolder".
+    public MainWindow(HttpClient http, string apiKey, SamplePlayer player, IMixPlayer mixPlayer,
+                      string speechFolder) {
         client = string.IsNullOrWhiteSpace(apiKey) ? null : new TaskAgiClient(http, apiKey);
         speeches = new SpeechCache(client, speechFolder);
         sampler = new DialogSampler(speeches);
@@ -132,6 +167,9 @@ public class MainWindow: Window {
         speeches.Generated += () => Dispatcher.UIThread.Post(ShowGenerated);
         this.player = player;
         if(player is not null) player.Finished += StopPlaying;
+        playback = new MixPlayback(mixPlayer);
+        playbackTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(30) };
+        playbackTimer.Tick += (_, _) => FollowMix();
         AvaloniaXamlLoader.Load(this);
         status = this.FindControl<TextBlock>("Status");
         problemsPanel = this.FindControl<Expander>("ProblemsPanel");
@@ -152,8 +190,14 @@ public class MainWindow: Window {
                 MarkReadiness(list, e.Container);
             };
         }
-        entriesList.ContainerPrepared += (_, e) => MarkGenerated(e.Container);
+        entriesList.ContainerPrepared += (_, e) => {
+            MarkGenerated(e.Container);
+            MarkPlaying(e.Container);
+        };
         entriesList.AddHandler(TextInputEvent, OnEntryTextInput, RoutingStrategies.Tunnel);
+        // Moving the cursor scrolls too, so this stops whatever asks for it.
+        ((Control)this.FindControl<ScrollViewer>("ScriptScroller").Content).AddHandler(
+            RequestBringIntoViewEvent, (_, e) => e.Handled |= IsScrollBarHeld);
         ShowNewDocument();
         // This gets the voices ready for when they are wanted. If it fails, it is only then that
         // the user needs to know.
@@ -163,7 +207,17 @@ public class MainWindow: Window {
         };
         // The files of the sounds may have changed while another app was used.
         Activated += (_, _) => Refresh();
-        Closed += (_, _) => StopPlaying();
+        Closed += (_, _) => {
+            StopPlaying();
+            UseMix(null);
+        };
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change) {
+        base.OnPropertyChanged(change);
+        if(change.Property == IsSampleLoopingProperty) player.IsLooping = IsSampleLooping;
+        // The sample dialog isn't part of the document, so Refresh isn't called for it.
+        if(change.Property == SampleDialogProperty) StopChangedSample();
     }
 
     ItemsControl[] PageLists => [voicesList, soundsList, entriesList];
@@ -190,19 +244,34 @@ public class MainWindow: Window {
         private set => SetValue(IsGeneratedProperty, value);
     }
 
-    public bool IsSoundStarted {
-        get => GetValue(IsSoundStartedProperty);
-        private set => SetValue(IsSoundStartedProperty, value);
+    public bool IsSamplePlaying {
+        get => GetValue(IsSamplePlayingProperty);
+        private set => SetValue(IsSamplePlayingProperty, value);
     }
 
-    public bool IsSoundPlaying {
-        get => GetValue(IsSoundPlayingProperty);
-        private set => SetValue(IsSoundPlayingProperty, value);
+    public bool IsSampleLooping {
+        get => GetValue(IsSampleLoopingProperty);
+        set => SetValue(IsSampleLoopingProperty, value);
     }
 
     public double? SoundLength {
         get => GetValue(SoundLengthProperty);
         private set => SetValue(SoundLengthProperty, value);
+    }
+
+    public bool HasMix {
+        get => GetValue(HasMixProperty);
+        private set => SetValue(HasMixProperty, value);
+    }
+
+    public bool CanGenerate {
+        get => GetValue(CanGenerateProperty);
+        private set => SetValue(CanGenerateProperty, value);
+    }
+
+    public bool IsMixPlaying {
+        get => GetValue(IsMixPlayingProperty);
+        private set => SetValue(IsMixPlayingProperty, value);
     }
 
     public bool IsModified =>
@@ -279,7 +348,10 @@ public class MainWindow: Window {
     }
 
     void ShowDocument(ScriptDocument document, string newPath, byte[] contents, string message) {
-        if(Document is not null) Document.Changed -= RefreshSoon;
+        if(Document is not null) {
+            Document.Changed -= RefreshSoon;
+            UseMix(null);
+        }
         Document = document;
         path = newPath;
         saved = contents;
@@ -315,7 +387,7 @@ public class MainWindow: Window {
     // Updates everything that depends on the whole document.
     void Refresh() {
         ShowTitle();
-        StopChangedSound();
+        StopChangedSample();
 
         problems = ScriptDocumentChecker.Check(Document, Folder);
         problemsPanel.IsVisible = problems.Count > 0;
@@ -324,6 +396,8 @@ public class MainWindow: Window {
            !shown.SequenceEqual(problems)) {
             problemsList.ItemsSource = problems;
         }
+        playback.Mix?.Update(problems, Folder);
+        CanGenerate = playback.Mix?.IsWholeScript != true;
         ShowCurrentVoice();
         ShowSoundLength();
         ShowGenerated();
@@ -382,9 +456,11 @@ public class MainWindow: Window {
         if(await ConfirmLosingChangesAsync()) ShowNewDocument();
     }
 
-    // Turns the whole script into audio, in a dialog that first says what it will cost.
+    // Turns the whole script into audio to play or export, in a dialog that first says what it will
+    // cost.
     async Task GenerateAsync() {
         StopPlaying();
+        PauseMix(goToEntry: true);
         foreach(ScriptEntry entry in Document.Entries.ToList()) entry.Finish();
         FillIn();
         Refresh();
@@ -395,15 +471,15 @@ public class MainWindow: Window {
                 "put right.", "OK");
             return;
         }
-        if(path is null) {
+        if(path is null && Document.Sounds.Any(s => !Path.IsPathRooted(s.Path.Trim()))) {
             string answer = await MessageWindow.ShowAsync(this,
-                "The script has to be saved first, because the audio goes in the same folder.",
+                "The script has to be saved first, because its sounds are found from its folder.",
                 "Save", "Cancel");
             if(answer != "Save" || !await SaveAsync()) return;
         }
 
         int requests = speeches.RequestCount;
-        var window = new GenerateWindow(ScriptDocumentFile.Write(Document), path,
+        var window = new GenerateWindow(ScriptDocumentFile.Write(Document), Folder,
                                         new ScriptConverter(client, speeches), speeches,
                                         usage.MinutesRemaining);
         string result = await window.ShowDialog<string>(this);
@@ -414,7 +490,70 @@ public class MainWindow: Window {
         foreach(ScriptEntry entry in Document.Entries) {
             if(sampler.IsGenerated(entry)) entry.WasGenerated = true;
         }
-        ShowGenerated();
+        if(window.AudioPath is not null) {
+            UseMix(new GeneratedMix(Document, Folder, window.AudioPath, window.Parts));
+        }
+        Refresh();
+    }
+
+    // Has "mix" be what is played and exported, and deletes the last one. It can be null.
+    void UseMix(GeneratedMix mix) {
+        string last = playback.Mix?.AudioPath;
+        playback.Load(mix);
+        ShowPlayback();
+        if(last is null) return;
+        try {
+            File.Delete(last);
+        } catch(Exception ex) when(IsFileError(ex)) {
+            // It is in the temporary folder, so it does no harm there.
+        }
+    }
+
+    // Copies the audio that was last generated to where the user chooses.
+    async Task ExportAsync() {
+        if(playback.Mix is null) {
+            await MessageWindow.ShowAsync(this,
+                "There is no audio to export yet. Use File > Generate Audio first.", "OK");
+            return;
+        }
+        if(!playback.Mix.IsWholeScript) {
+            string answer = await MessageWindow.ShowAsync(this,
+                "The script has changed since the audio was generated. Do you want to export the " +
+                "audio without the changes?", "Export", "Cancel");
+            if(answer != "Export") return;
+        }
+        IStorageFile file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions {
+            Title                  = "Export Audio",
+            SuggestedFileName      = path is null ? "Untitled"
+                                                  : Path.GetFileNameWithoutExtension(path),
+            SuggestedStartLocation = await StartFolderAsync(),
+            DefaultExtension       = AudioExtension[1..],
+            FileTypeChoices        = [AudioFiles],
+            ShowOverwritePrompt    = true,
+        });
+        string audioPath = file?.TryGetLocalPath();
+        if(audioPath is not null) await ExportFileAsync(audioPath);
+    }
+
+    // Copies the audio that was last generated to "audioPath". Returns false, after telling the
+    // user why, if it can't be copied.
+    public async Task<bool> ExportFileAsync(string audioPath) {
+        try {
+            // Adding the extension here could replace a file that the dialog didn't ask about.
+            if(!Path.GetExtension(audioPath).Equals(AudioExtension,
+                                                    StringComparison.OrdinalIgnoreCase)) {
+                throw new IOException($"The audio's name must end in {AudioExtension}.");
+            }
+            ScriptConverter.CheckAudioPath(Document.Sounds.Select(s => (s.Name, s.Path.Trim())),
+                                           Folder, audioPath);
+            File.Copy(playback.Mix.AudioPath, audioPath, overwrite: true);
+        } catch(Exception ex) when(IsFileError(ex)) {
+            await MessageWindow.ShowAsync(
+                this, $"Couldn't export the audio.\n\n{ex.Message}", "OK");
+            return false;
+        }
+        status.Text = $"Exported {audioPath}";
+        return true;
     }
 
     async Task<IStorageFolder> StartFolderAsync() {
@@ -448,6 +587,7 @@ public class MainWindow: Window {
             (KeyModifiers.Control, Key.S)                      => SaveAsync,
             (KeyModifiers.Control | KeyModifiers.Shift, Key.S) => SaveAsAsync,
             (KeyModifiers.Control, Key.G)                      => GenerateAsync,
+            (KeyModifiers.Control, Key.E)                      => ExportAsync,
             _                                                  => null,
         };
         e.Handled = action is not null;
@@ -465,6 +605,8 @@ public class MainWindow: Window {
 
     async void OnGenerate(object sender, RoutedEventArgs e) => await GenerateAsync();
 
+    async void OnExport(object sender, RoutedEventArgs e) => await ExportAsync();
+
     void OnExit(object sender, RoutedEventArgs e) => Close();
 
 
@@ -476,6 +618,12 @@ public class MainWindow: Window {
             if(box != lastTextBox) lastTextBox?.ClearSelection();
             lastTextBox = box;
             if(IsEntryBox(box)) ShowInPanel((TextEntry)box.DataContext);
+        }
+
+        // Playback would take the focus away from these when it gets to the next entry.
+        if(entryPanel.IsVisualAncestorOf(control) || control is MenuItem ||
+           control == this.FindControl<TextBox>("TitleBox")) {
+            PauseMix(goToEntry: false);
         }
     }
 
@@ -543,6 +691,8 @@ public class MainWindow: Window {
         ShowSoundLength();
         IsGenerated = HasSpeech(current);
         MarkCurrent();
+        MarkAllPlaying();
+        if(entry is not null && !isFollowing) MoveMix(entry);
     }
 
     void MarkCurrent() {
@@ -555,8 +705,9 @@ public class MainWindow: Window {
         }
     }
 
-    // Shows which entries are ready or have a mistake, and which have had their speech generated or
-    // need it again. A change to a character or sound can change this for every entry that uses it.
+    // Shows which entries are in the audio, are ready or have a mistake, and which have had their
+    // speech generated or need it again. A change to a character or sound can change this for every
+    // entry that uses it.
     void ShowGenerated() {
         foreach(ItemsControl list in PageLists) {
             foreach(Control container in list.GetRealizedContainers()) {
@@ -583,6 +734,7 @@ public class MainWindow: Window {
             ScriptDocumentChecker.GetReadiness(entry, Document, problems, Folder);
         container.Classes.Set("ready", readiness == Readiness.Ready);
         container.Classes.Set("mistake", readiness == Readiness.Mistake);
+        container.Classes.Set("mixed", playback.Mix?.IsUpToDate(entry) == true);
     }
 
     bool HasSpeech(object item) => item is ScriptEntry entry && sampler.IsGenerated(entry);
@@ -823,6 +975,8 @@ public class MainWindow: Window {
         ShowInPanel(entry);
         currentPosition = position;
         Dispatcher.UIThread.Post(() => {
+            // The user, or playback, may have gone somewhere else since.
+            if(entry != current) return;
             Control container = PageLists.Select(list => list.ContainerFromItem(entry))
                                          .FirstOrDefault(found => found is not null);
             TextBox box = container?.GetVisualDescendants().OfType<TextBox>().FirstOrDefault();
@@ -917,32 +1071,67 @@ public class MainWindow: Window {
 
     async void OnChangeVoice(object sender, RoutedEventArgs e) {
         StopPlaying();
+        PauseMix(goToEntry: false);
         var character = (VoiceEntry)current;
         var window = new VoiceWindow(character, GetVoicesAsync, client, player);
         VoiceChoice choice = await window.ShowDialog<VoiceChoice>(this);
         choice?.ApplyTo(character);
     }
 
+    // Plays what is in the panel, or pauses it, and then goes on with it.
+    async void OnPlaySample(object sender, RoutedEventArgs e) {
+        if(IsGenerating) return;
+        if(isSampleStarted) {
+            ControlSample(IsSamplePlaying ? player.Pause : player.Resume);
+            IsSamplePlaying = isSampleStarted && !IsSamplePlaying;
+            return;
+        }
+        StopPlaying();
+        PauseMix(goToEntry: false);
+        await (current is SoundEntry or ScriptEntry { Cue: not null } ? PlaySoundAsync()
+                                                                      : PlaySpeechAsync());
+    }
+
+    void OnRewindSample(object sender, RoutedEventArgs e) {
+        if(isSampleStarted) ControlSample(player.Rewind);
+    }
+
+    // Does "action", which is one of those of the player, to what is playing.
+    void ControlSample(Action action) {
+        try {
+            action();
+        } catch(IOException ex) {
+            StopPlaying();
+            status.Text = $"Couldn't play it. {ex.Message}";
+        }
+    }
+
+    // Plays "audio" as SamplePlayer.Play does, and shows that.
+    void StartSample(byte[] audio, bool loop = false, double? seconds = null) {
+        player.IsLooping = IsSampleLooping; // the dialog for choosing a voice has its own
+        player.Play(audio, loop, seconds);
+        status.Text = "";
+        isSampleStarted = IsSamplePlaying = player.CanControl;
+    }
+
     // Plays the dialog in the panel, or the sample dialog as the character there would say it. It
     // is only generated if it is new.
-    async void OnPlay(object sender, RoutedEventArgs e) {
-        if(IsGenerating) return;
-        StopPlaying();
+    async Task PlaySpeechAsync() {
         int number = playNumber;
         int requests = speeches.RequestCount;
         try {
             status.Text = GeneratingSpeech;
             IsGenerating = true;
+            playingSample = ReadSample();
             byte[] speech = await (current is ScriptEntry entry
                 ? sampler.GetAsync(entry)
                 : sampler.GetAsync((VoiceEntry)current, SampleDialog));
             if(number != playNumber) return;
             IsGenerating = false;
-            status.Text = "";
-            player.Play(speech);
+            StartSample(speech);
         } catch(Exception ex) when(ex is TaskAgiException || IsFileError(ex)) {
             if(number != playNumber) return;
-            IsGenerating = false;
+            StopPlaying();
             status.Text = $"Couldn't play the dialog. {ex.Message}";
         } finally {
             // Playing speech that was kept uses no minutes.
@@ -979,31 +1168,16 @@ public class MainWindow: Window {
         }
     }
 
-    // Plays the sound in the panel, or the one that the cue there plays, as the cue plays it. While
-    // it is playing this pauses it instead, and then goes on with it.
-    async void OnPlaySound(object sender, RoutedEventArgs e) {
+    // Plays the sound in the panel, or the one that the cue there plays, as the cue plays it.
+    async Task PlaySoundAsync() {
         int number = playNumber;
         try {
-            if(IsSoundStarted) {
-                if(IsSoundPlaying) {
-                    player.Pause();
-                } else {
-                    player.Resume();
-                }
-                IsSoundPlaying = !IsSoundPlaying;
-                return;
-            }
-
-            StopPlaying();
-            number = playNumber;
-            SoundSample sample = ReadSound();
-            playingSound = sample;
+            var sample = (SoundSample)ReadSample();
+            playingSample = sample;
             (byte[] audio, string problem) = await Task.Run(() => LoadSound(sample));
             if(number != playNumber) return;
             if(problem is not null) throw new InvalidDataException(problem);
-            player.Play(audio, sample.Loop, sample.Seconds);
-            status.Text = "";
-            IsSoundStarted = IsSoundPlaying = player.CanControl;
+            StartSample(audio, sample.Loop, sample.Seconds);
         } catch(Exception ex) when(IsFileError(ex)) {
             if(number != playNumber) return;
             StopPlaying();
@@ -1011,9 +1185,9 @@ public class MainWindow: Window {
         }
     }
 
-    // Returns the audio of "sample", or what is wrong with its file. This runs in the background, as
-    // a big file can take a while. An exception that left it would stop the debugger, even though
-    // OnPlaySound would catch it.
+    // Returns the audio of "sample", or what is wrong with its file. This runs in the background,
+    // as a big file can take a while. An exception that left it would stop the debugger, even though
+    // PlaySoundAsync would catch it.
     static (byte[] Audio, string Problem) LoadSound(SoundSample sample) {
         try {
             return (SoundSampler.Load(sample), null);
@@ -1022,24 +1196,25 @@ public class MainWindow: Window {
         }
     }
 
-    void OnStopSound(object sender, RoutedEventArgs e) => StopPlaying();
-
-    // Returns what the sound or cue in the panel plays. Throws if there is a mistake in it.
-    SoundSample ReadSound() {
+    // Returns everything about what Play would play that can be heard, as something to compare.
+    // This is null for speech with a mistake in it. Throws if there is a mistake in a sound.
+    object ReadSample() {
         return current switch {
             SoundEntry sound                    => SoundSampler.Read(sound, Folder),
             ScriptEntry { Cue: not null } entry => SoundSampler.Read(entry.Cue, Folder),
-            _                                   =>
-                throw new InvalidDataException("It isn't a sound."),
+            ScriptEntry entry                   => DialogSampler.ReadContents(entry),
+            VoiceEntry character                =>
+                DialogSampler.ReadContents(character, SampleDialog),
+            _                                   => null,
         };
     }
 
-    // Stops the sound if what it plays has been changed, so that the next Play uses the change, and
-    // none is left playing when the cue becomes one that stops it, which has no buttons.
-    void StopChangedSound() {
-        if(playingSound is null) return;
+    // Stops what is playing, or is paused or being generated, if it has been changed, so that the
+    // next Play uses the change. A cue that becomes one that stops a sound has no buttons either.
+    void StopChangedSample() {
+        if(playingSample is null) return;
         try {
-            if(ReadSound() == playingSound) return;
+            if(playingSample.Equals(ReadSample())) return;
         } catch(InvalidDataException) {
             // It can't be played as it is now.
         }
@@ -1051,8 +1226,8 @@ public class MainWindow: Window {
     void StopPlaying() {
         playNumber++;
         player?.Stop();
-        playingSound = null;
-        IsSoundStarted = IsSoundPlaying = false;
+        playingSample = null;
+        isSampleStarted = IsSamplePlaying = false;
         IsGenerating = false;
         if(status.Text == GeneratingSpeech) status.Text = "";
     }
@@ -1089,6 +1264,159 @@ public class MainWindow: Window {
         // Scripts use forward slashes, which work on every system.
         if(Folder is not null) soundPath = Path.GetRelativePath(Folder, soundPath);
         sound.Path = soundPath.Replace(Path.DirectorySeparatorChar, '/');
+    }
+
+
+    // The audio of the whole script
+
+    // Plays it from the entry that the user has gone to, or pauses it.
+    void OnPlayMix(object sender, RoutedEventArgs e) {
+        if(IsMixPlaying) {
+            PauseMix(goToEntry: true);
+            return;
+        }
+        StopPlaying();
+        shownEntry = null; // so that this goes there, even if it is where it was paused
+        ControlMix(() => {
+            bool isPlaying = playback.Play(current as ScriptEntry);
+            status.Text = isPlaying ? "" : "Everything from here on has changed since the audio " +
+                                           "was generated. Generate it again to hear it.";
+        });
+    }
+
+    void OnLoop(object sender, RoutedEventArgs e) {
+        ControlMix(() => playback.SetLooping(((ToggleButton)sender).IsChecked == true));
+    }
+
+    // These go to another part of the script, and take the audio along. They are as useful for
+    // editing when there is nothing to play.
+
+    void OnRewindToStart(object sender, RoutedEventArgs e) => SkipTo(parts => parts[0]);
+
+    void OnRewind(object sender, RoutedEventArgs e) {
+        SkipTo(parts => parts[Math.Max(0, parts.IndexOf(PlaceInScript))]);
+    }
+
+    void OnForward(object sender, RoutedEventArgs e) {
+        SkipTo(parts => parts[Math.Min(parts.Count - 1, parts.IndexOf(PlaceInScript) + 1)]);
+    }
+
+    void OnForwardToEnd(object sender, RoutedEventArgs e) => SkipTo(parts => parts[^1]);
+
+    // The entry of the script that the user is in, or where the audio is if they aren't in any.
+    ScriptEntry PlaceInScript => current as ScriptEntry ?? playback.Entry;
+
+    // Goes to the start of the entry that "choose" picks from those that aren't blank. If the audio
+    // is playing, it goes on from there, or pauses if that has changed.
+    void SkipTo(Func<List<ScriptEntry>, ScriptEntry> choose) {
+        List<ScriptEntry> parts = Document.Entries.Where(part => part.Text.Trim() != "").ToList();
+        if(parts.Count == 0) return;
+        ScriptEntry entry = choose(parts);
+        StopPlaying();
+        // GoToEntry only moves the audio if it is playing and this is another entry.
+        if(entry == current || !IsMixPlaying) ControlMix(() => playback.GoTo(entry));
+        GoToEntry(entry, 0);
+    }
+
+    // Pauses the audio, if it is playing. If "goToEntry" is true, the cursor goes to the entry that
+    // it had got to, to edit it.
+    void PauseMix(bool goToEntry) {
+        if(!IsMixPlaying) return;
+        ControlMix(playback.Pause);
+        if(goToEntry) GoToPlaying();
+    }
+
+    // Moves the audio to "entry", which the user has gone to, if it is playing. It pauses if it
+    // can't play that: a part that has changed, or a character or sound, which the user wants to
+    // look at.
+    void MoveMix(TextEntry entry) {
+        if(!IsMixPlaying) return;
+        if(entry is not ScriptEntry part) {
+            PauseMix(goToEntry: false);
+            return;
+        }
+        ControlMix(() => {
+            playback.GoTo(part);
+            // The user is there already. Scrolling would move the text under the pointer.
+            shownEntry = playback.Entry;
+        });
+        if(playback.State == PlaybackState.Paused) status.Text = PausedAtChange;
+    }
+
+    // Shows how far the audio has got. It pauses by itself at anything that has changed.
+    void FollowMix() {
+        // A button that loses the focus while it is held down isn't clicked.
+        if(this.FindControl<Border>("Transport").GetVisualDescendants().OfType<Button>()
+               .Any(button => button.IsPressed)) {
+            return;
+        }
+        ControlMix(playback.Update);
+        if(playback.State != PlaybackState.Paused) return;
+        status.Text = PausedAtChange;
+        GoToPlaying();
+    }
+
+    // Puts the cursor in the entry that the audio has got to.
+    void GoToPlaying() {
+        if(playback.Entry is not ScriptEntry entry || !Document.Entries.Contains(entry)) return;
+        // Someone who is typing there needs the cursor to stay where it is.
+        if(FocusManager.GetFocusedElement() is TextBox box && IsEntryBox(box) &&
+           box.DataContext == entry) {
+            return;
+        }
+        isFollowing = true;
+        GoToEntry(entry, entry == current ? currentPosition : 0);
+        isFollowing = false;
+    }
+
+    // Does "action", which is one of those of playback, and shows what came of it.
+    void ControlMix(Action action) {
+        try {
+            action();
+        } catch(IOException ex) {
+            playback.Stop();
+            status.Text = $"Couldn't play the audio. {ex.Message}";
+        }
+        ShowPlayback();
+    }
+
+    // Shows what playback is doing, in the buttons and the script. While it plays, the cursor goes
+    // with it, and the script scrolls to it.
+    void ShowPlayback() {
+        HasMix = playback.Mix is not null;
+        IsMixPlaying = playback.State == PlaybackState.Playing;
+        playbackTimer.IsEnabled = IsMixPlaying;
+        MarkAllPlaying();
+
+        if(playback.Entry == shownEntry) return;
+        shownEntry = playback.Entry;
+        if(shownEntry is null || !IsMixPlaying) return;
+        GoToPlaying();
+        Control shown = entriesList.ContainerFromItem(shownEntry);
+        shown?.BringIntoView(new Rect(shown.Bounds.Size).Inflate(new Thickness(0, ScrollMargin)));
+    }
+
+    // Whether the user is holding the scroll bar of the script with the mouse. Nothing else may
+    // scroll it then, so that they can look around while the audio plays. It scrolls again when the
+    // audio gets to the next entry after that.
+    bool IsScrollBarHeld => this.FindControl<ScrollViewer>("ScriptScroller")
+        .GetVisualDescendants().OfType<ScrollBar>().SelectMany(bar => bar.GetVisualDescendants())
+        .Any(part => part is Thumb thumb && thumb.Classes.Contains(":pressed") ||
+                     part is Button { IsPressed: true });
+
+    void MarkAllPlaying() {
+        foreach(Control container in entriesList.GetRealizedContainers()) MarkPlaying(container);
+    }
+
+    // Marks the entry that the audio has got to, and the sounds there. During a pause that is only
+    // while Play would go on from there, and not once the user has gone to another entry.
+    void MarkPlaying(Control container) {
+        object entry = entriesList.ItemFromContainer(container);
+        bool isShown = IsMixPlaying || current is not ScriptEntry || current == playback.Entry;
+        bool isPlaying = isShown && entry is not null && entry == playback.Entry;
+        container.Classes.Set("playing", isPlaying);
+        container.Classes.Set("sounding",
+                              isShown && !isPlaying && playback.Sounds.Contains(entry));
     }
 
 

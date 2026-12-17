@@ -74,8 +74,7 @@ public class ScriptDocumentChecker {
         }
         if(cue.IsPause) return Readiness.Ready;
         if(cue.Stop || cue.Wait) {
-            ScriptEntry start = document.Entries.TakeWhile(e => e != entry).LastOrDefault(
-                e => e.Cue is { PlaysSound: true } earlier && earlier.Sound == cue.Sound);
+            ScriptEntry start = FindStart(used, document);
             if(start is not null) return GetReadiness(start, document, problems, folder);
         }
         if(HasMistake(cue.Sound)) return Readiness.Mistake;
@@ -87,6 +86,16 @@ public class ScriptDocumentChecker {
         bool HasMistake(Editable item) {
             return item is not null && problems.Any(problem => problem.Item == item);
         }
+    }
+
+
+    // FIND START
+    // Returns the entry of "document" that starts the sound that "entry", a cue, stops or waits
+    // for, or null if there is none.
+    //
+    internal static ScriptEntry FindStart(ScriptEntry entry, ScriptDocument document) {
+        return document.Entries.TakeWhile(e => e != entry).LastOrDefault(
+            e => e.Cue is { PlaysSound: true } earlier && earlier.Sound == entry.Cue.Sound);
     }
 
 

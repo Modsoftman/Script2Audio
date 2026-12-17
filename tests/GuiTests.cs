@@ -14,6 +14,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -59,23 +60,27 @@ public sealed class GuiTests: IDisposable {
 
         public override void Play(byte[] audio, bool loop = false, double? seconds = null) {
             (Playing, IsPaused, Loops, Seconds) = (audio, false, loop, seconds);
+            Rewinds = 0;
         }
 
         public override void Pause() => IsPaused = true;
 
         public override void Resume() => IsPaused = false;
 
+        // How many times it has gone back to the start of what is playing.
+        public int Rewinds { get; private set; }
+
+        public override void Rewind() => Rewinds++;
+
         public override void Stop() => Playing = null;
 
         // Does what reaching the end of the audio does.
-        public void Finish() {
-            Stop();
-            RaiseFinished();
-        }
+        public void Finish() => End();
     }
 
     readonly FakeTaskAgi server = new();
     readonly SilentPlayer player = new();
+    readonly FakeMixPlayer mixPlayer = new();
     string apiKey = "key";
 
     readonly string folder = Directory.CreateTempSubdirectory("script2audio-tests-").FullName;
@@ -95,12 +100,14 @@ public sealed class GuiTests: IDisposable {
     Task Run(Func<MainWindow, Task> test) {
         return Session.Dispatch(async () => {
             File.WriteAllText(ScriptPath, Script.ReplaceLineEndings("\n"));
-            var window = new MainWindow(new HttpClient(server), apiKey, player,
+            var window = new MainWindow(new HttpClient(server), apiKey, player, mixPlayer,
                                         Path.Combine(folder, "speech"));
             window.Show();
             Assert.True(await window.OpenFileAsync(ScriptPath));
             Dispatcher.UIThread.RunJobs();
             await test(window);
+            // This deletes any audio that was generated, without asking about changes.
+            Assert.True(await window.OpenFileAsync(ScriptPath));
             return true;
         }, default);
     }
@@ -622,12 +629,26 @@ public sealed class GuiTests: IDisposable {
         Assert.Equal(server.Audio, player.Playing);
         SelectVoice(dialog, "Nadia"); // who has no sample
         Assert.Null(player.Playing);
-        Assert.False(ButtonOf(dialog, "▶ Play again").IsEffectivelyEnabled);
+        Assert.False(PlayButton(dialog).IsEffectivelyEnabled);
 
         // A sample is only downloaded once.
         SelectVoice(dialog, "Rupert");
-        Click(ButtonOf(dialog, "▶ Play again"));
+        Assert.Equal("❚❚ Pause", Shown(PlayButton(dialog)));
+        Click(PlayButton(dialog));
+        Assert.True(player.IsPaused);
+        Assert.Equal("▶ Play", Shown(PlayButton(dialog)));
+        Click(PlayButton(dialog));
+        Assert.False(player.IsPaused);
+        Click(SampleButton(dialog, "RewindSampleButton"));
+        Assert.Equal(1, player.Rewinds);
+        player.Finish();
+        Assert.Equal("▶ Play", Shown(PlayButton(dialog)));
+        Click(PlayButton(dialog));
         Assert.Equal(server.Audio, player.Playing);
+        Toggle(SampleButton(dialog, "LoopSampleButton"));
+        player.Finish();
+        Assert.Equal(server.Audio, player.Playing);
+        Assert.Equal("❚❚ Pause", Shown(PlayButton(dialog)));
         Assert.Single(server.Requests, request => request.Url.EndsWith("/Rupert.mp3"));
 
         Click(ButtonOf(dialog, button));
@@ -693,8 +714,21 @@ public sealed class GuiTests: IDisposable {
         return Task.CompletedTask;
     });
 
-    static Button PlayButton(MainWindow window) {
-        return InPanel<Button>(window, b => b.Name == "PlayButton")[0];
+    // The buttons that play what is in the panel, or the voice in the dialog for choosing one.
+    static Button SampleButton(Window window, string name) {
+        return Find<Button>(window, b => b.Name == name && b.IsEffectivelyVisible).Single();
+    }
+
+    static Button PlayButton(Window window) => SampleButton(window, "PlayButton");
+
+    // What a button with more than one text says.
+    static string Shown(Button button) {
+        return Find<TextBlock>(button, text => text.Opacity > 0).Single().Text;
+    }
+
+    static void Toggle(Button button) {
+        ((ToggleButton)button).IsChecked = !((ToggleButton)button).IsChecked;
+        Dispatcher.UIThread.RunJobs();
     }
 
     [Fact]
@@ -747,12 +781,13 @@ public sealed class GuiTests: IDisposable {
         Assert.Equal(0, Generated());
         Play();
         Assert.Equal(server.Audio, player.Playing);
-        player.Stop();
+        player.Finish();
         Play();
         Assert.Equal(server.Audio, player.Playing);
         Assert.Equal(1, Generated());
 
         Words().Text = "Hello.";
+        Assert.Null(player.Playing);
         Play();
         Assert.Equal(2, Generated());
         Assert.Contains("\"Hello.\"", server.Requests.Last(r => r.Url.EndsWith("/tts")).Body);
@@ -792,8 +827,34 @@ public sealed class GuiTests: IDisposable {
         Assert.Equal([mara], Marked());
         Assert.True(PanelSaysSo());
         Assert.Equal(before, Text(window));
+
+        // It can be paused, repeated and played again for nothing.
+        Click(PlayButton(window));
+        Assert.True(player.IsPaused);
+        Click(SampleButton(window, "RewindSampleButton"));
+        Assert.Equal((true, 1), (player.IsPaused, player.Rewinds));
+        Click(PlayButton(window));
+        Assert.Equal("❚❚ Pause", Shown(PlayButton(window)));
+        Toggle(SampleButton(window, "LoopSampleButton"));
+        player.Finish();
+        Assert.Equal("❚❚ Pause", Shown(PlayButton(window)));
+        Assert.Equal(2, player.Rewinds);
+        Toggle(SampleButton(window, "LoopSampleButton"));
+        player.Finish();
+        Assert.Equal("▶ Play", Shown(PlayButton(window)));
+        Click(SampleButton(window, "RewindSampleButton")); // which has nothing to do
+        Assert.Null(player.Playing);
         Click(PlayButton(window));
         Assert.Equal(1, Generated());
+
+        // A change that can't be heard leaves it playing.
+        mara.Speaker.Name = "Maria";
+        Assert.Equal("❚❚ Pause", Shown(PlayButton(window)));
+        mara.Volume = "50";
+        Assert.Equal("▶ Play", Shown(PlayButton(window)));
+        Assert.Null(player.Playing);
+        mara.Volume = "";
+        mara.Speaker.Name = "Mara";
 
         // The mark goes when the speech is out of date, and comes back if the change is undone.
         mara.Mood = "happy";
@@ -815,73 +876,53 @@ public sealed class GuiTests: IDisposable {
         Assert.Equal([mara, tom], Marked());
         Assert.Equal(2, Generated());
 
-        // A sound has nothing to generate.
-        Enter(window, 0);
-        Assert.Empty(InPanel<Button>(window, b => b.Name == "PlayButton"));
         return Task.CompletedTask;
     });
 
-    // The Play and Stop buttons of a sound or a cue.
-    static Button[] SoundButtons(MainWindow window) {
-        return InPanel<Button>(window, b => b.Name is "PlaySoundButton" or "StopSoundButton");
-    }
-
-    // What the first of those says, and whether the second can be used.
-    static (string, bool) SoundState(MainWindow window) {
-        Button[] buttons = SoundButtons(window);
-        return (Find<TextBlock>(buttons[0], text => text.Opacity > 0).Single().Text,
-                buttons[1].IsEnabled);
-    }
-
-    static readonly (string, bool) Stopped = ("▶ Play", false), Playing = ("❚❚ Pause", true),
-                                   Paused = ("▶ Play", true);
-
     void PlaySound(MainWindow window) {
-        Click(SoundButtons(window)[0]);
+        Click(PlayButton(window));
         WaitFor(() => player.Playing is not null);
     }
 
     [Fact]
-    public Task ASoundPlaysPausesAndStops() => Run(window => {
+    public Task ASoundPlaysAndPauses() => Run(window => {
         File.WriteAllBytes(Path.Combine(folder, "door.mp3"), FakeMp3.Clip(2));
         Enter(LineBoxes<SoundEntry>(window)[0]);
-        Assert.Equal(Stopped, SoundState(window));
+        Assert.Equal("▶ Play", Shown(PlayButton(window)));
         PlaySound(window);
         Assert.True(SoundSampler.IsWav(player.Playing));
         Assert.False(player.Loops);
-        Assert.Equal(Playing, SoundState(window));
-        Click(SoundButtons(window)[0]);
+        Assert.Equal("❚❚ Pause", Shown(PlayButton(window)));
+        Click(PlayButton(window));
         Assert.True(player.IsPaused);
-        Assert.Equal(Paused, SoundState(window));
-        Click(SoundButtons(window)[0]);
+        Assert.Equal("▶ Play", Shown(PlayButton(window)));
+        Click(PlayButton(window));
         Assert.False(player.IsPaused);
-        Assert.Equal(Playing, SoundState(window));
-        Click(SoundButtons(window)[1]);
-        Assert.Null(player.Playing);
-        Assert.Equal(Stopped, SoundState(window));
-
-        PlaySound(window);
+        Assert.Equal("❚❚ Pause", Shown(PlayButton(window)));
+        Click(SampleButton(window, "RewindSampleButton"));
+        Assert.Equal((false, 1), (player.IsPaused, player.Rewinds));
         player.Finish();
-        Assert.Equal(Stopped, SoundState(window));
+        Assert.Null(player.Playing);
+        Assert.Equal("▶ Play", Shown(PlayButton(window)));
 
         // A new name makes no difference to it, but a new volume does, and so does leaving it.
         PlaySound(window);
         window.Document.Sounds[0].Name = "gate";
-        Assert.Equal(Playing, SoundState(window));
+        Assert.Equal("❚❚ Pause", Shown(PlayButton(window)));
         window.Document.Sounds[0].Volume = "50";
-        Assert.Equal(Stopped, SoundState(window));
+        Assert.Equal("▶ Play", Shown(PlayButton(window)));
         Assert.Null(player.Playing);
         PlaySound(window);
         Enter(LineBoxes<SoundEntry>(window)[1]);
         Assert.Null(player.Playing);
-        Assert.Equal(Stopped, SoundState(window));
+        Assert.Equal("▶ Play", Shown(PlayButton(window)));
 
         // This one's file doesn't exist.
-        Click(SoundButtons(window)[0]);
+        Click(PlayButton(window));
         TextBlock status = window.FindControl<TextBlock>("Status");
         WaitFor(() => status.Text.StartsWith("Couldn't play the sound."));
         Assert.Contains("bell.mp3", status.Text);
-        Assert.Equal(Stopped, SoundState(window));
+        Assert.Equal("▶ Play", Shown(PlayButton(window)));
         Assert.DoesNotContain(server.Requests, request => request.Url.EndsWith("/tts"));
         return Task.CompletedTask;
     });
@@ -953,22 +994,20 @@ public sealed class GuiTests: IDisposable {
         Assert.False(player.Loops);
 
         cue.Loop = true;
-        Assert.Equal(Stopped, SoundState(window));
+        Assert.Equal("▶ Play", Shown(PlayButton(window)));
         PlaySound(window);
         Assert.Equal((true, null), (player.Loops, player.Seconds));
         cue.LoopSeconds = "5";
-        Assert.Equal(Stopped, SoundState(window));
+        Assert.Equal("▶ Play", Shown(PlayButton(window)));
         PlaySound(window);
         Assert.Equal((true, 5), (player.Loops, player.Seconds));
 
         // A cue that stops a sound has nothing to play.
         cue.Stop = true;
-        Assert.Empty(SoundButtons(window));
+        Assert.Empty(InPanel<Button>(window, b => b.Name == "PlayButton"));
         Assert.Null(player.Playing);
         cue.Stop = false;
-        Assert.Equal(Stopped, SoundState(window));
-        Enter(window, 0);
-        Assert.Empty(SoundButtons(window));
+        Assert.Equal("▶ Play", Shown(PlayButton(window)));
         return Task.CompletedTask;
     });
 
@@ -980,7 +1019,7 @@ public sealed class GuiTests: IDisposable {
         InPanel<CheckBox>(window, b => (b.Content as string).StartsWith("Wait"))[0]
             .IsChecked = true;
         Assert.Equal("{bell; wait}", cue.Text);
-        Assert.Empty(SoundButtons(window));
+        Assert.Empty(InPanel<Button>(window, b => b.Name == "PlayButton"));
 
         Click(Find<Button>(window, b => b.Content as string == "Add pause")[0]);
         ScriptEntry pause = window.Document.Entries[^1];
@@ -989,7 +1028,7 @@ public sealed class GuiTests: IDisposable {
         Assert.Equal("1", seconds.Text);
         seconds.Text = "12.38";
         Assert.Equal("{pause; seconds=12.38}", pause.Text);
-        Assert.Empty(SoundButtons(window));
+        Assert.Empty(InPanel<Button>(window, b => b.Name == "PlayButton"));
         Assert.Equal(BlueBar, Bars(window)[^1]);
 
         // Leaving it doesn't list it as a sound.
@@ -1043,7 +1082,7 @@ public sealed class GuiTests: IDisposable {
         Assert.Equal([Blue, Red, Blank], Bars(window));
     });
 
-    const string BlueBar = "#ff2f7de1", RedBar = "#ffd93a3a";
+    const string BlueBar = "#ff2f7de1", RedBar = "#ffd93a3a", GreenBar = "#ff2da44e";
 
     [Fact]
     public Task TheBarOfACueShowsWhetherItIsReady() => Run(window => {
@@ -1158,14 +1197,15 @@ public sealed class GuiTests: IDisposable {
     });
 
     // Gives the script's sounds files and Tom a voice that TaskAGI has, and opens the dialog that
-    // generates the audio.
+    // generates the audio. If there is nothing to ask, that may have closed already, and then this
+    // returns null.
     GenerateWindow OpenGenerate(MainWindow window) {
         foreach(string name in new[] { "door.mp3", "bell.mp3" }) {
             File.WriteAllBytes(Path.Combine(folder, name), FakeMp3.Clip(2));
         }
         window.Document.Voices[1].Voice = "Rupert";
         ClickMenu(window, "_Generate Audio…");
-        return window.OwnedWindows.OfType<GenerateWindow>().Single();
+        return window.OwnedWindows.OfType<GenerateWindow>().SingleOrDefault();
     }
 
     static string TextOf(GenerateWindow dialog, string name) {
@@ -1186,6 +1226,16 @@ public sealed class GuiTests: IDisposable {
 
     string AudioPath => Path.Combine(folder, "a.mp3");
 
+    // Generates the audio of the whole script, as it is now.
+    void Generate(MainWindow window) {
+        GenerateWindow dialog = OpenGenerate(window);
+        if(dialog is not null && ButtonOf(dialog, "ProceedButton").IsEnabled) {
+            Click(ButtonOf(dialog, "ProceedButton"));
+        }
+        WaitFor(() => dialog?.IsVisible != true);
+        Dispatcher.UIThread.RunJobs();
+    }
+
     [Fact]
     public Task GeneratesTheWholeScript() => Run(window => {
         GenerateWindow dialog = OpenGenerate(window);
@@ -1194,20 +1244,18 @@ public sealed class GuiTests: IDisposable {
                      "minutes of your TaskAGI quota. You have 282.75 minutes left this month.",
                      TextOf(dialog, "Summary"));
         Assert.Equal(["door: door.mp3\n'door' is never used in the script."], ProblemsOf(dialog));
-        Assert.Equal(("Save as", AudioPath),
-                     (TextOf(dialog, "FileLabel"), TextOf(dialog, "FileText")));
         Assert.Empty(SpeechRequests);
 
         Click(ButtonOf(dialog, "ProceedButton"));
-        WaitFor(() => !ButtonOf(dialog, "ProceedButton").IsVisible);
-        Assert.Equal("The audio is finished.", TextOf(dialog, "Summary"));
-        Assert.Equal(2, SpeechRequests.Length);
-        Assert.Equal([BlueBar, BlueBar, BlueBar], Bars(window));
-        Assert.Equal(4 * 0.024, Tones.Length(Tones.Decode(File.ReadAllBytes(AudioPath)).Samples),
-                     0.01);
-        Click(ButtonOf(dialog, "CancelButton"));
+        WaitFor(() => !dialog.IsVisible);
         Assert.False(dialog.IsVisible);
-        Assert.Equal($"Saved {AudioPath}", window.FindControl<TextBlock>("Status").Text);
+        Assert.Equal(2, SpeechRequests.Length);
+        Assert.StartsWith("The audio has been generated.",
+                          window.FindControl<TextBlock>("Status").Text);
+        Assert.False(File.Exists(AudioPath)); // that is only for when it is exported
+        Assert.Equal([GreenBar, GreenBar, GreenBar], Bars(window));
+        Assert.Equal([GreenBar, GreenBar], Bars<VoiceEntry>(window));
+        Assert.Equal([GreenBar, GreenBar], Bars<SoundEntry>(window));
 
         // Only what has changed is generated the next time.
         window.Document.Entries[2].Words = "Only me.";
@@ -1215,14 +1263,19 @@ public sealed class GuiTests: IDisposable {
         dialog = OpenGenerate(window);
         Assert.StartsWith("1 dialog must be generated, with 8 characters.",
                           TextOf(dialog, "Summary"));
-        Assert.Contains("replaces", TextOf(dialog, "FileLabel"));
         Click(ButtonOf(dialog, "ProceedButton"));
-        WaitFor(() => !ButtonOf(dialog, "ProceedButton").IsVisible);
+        WaitFor(() => !dialog.IsVisible);
         Assert.Equal(3, SpeechRequests.Length);
-        Click(ButtonOf(dialog, "CancelButton"));
+        Assert.Equal([GreenBar, GreenBar, GreenBar], Bars(window));
+
+        // If it costs nothing, there is nothing to ask.
+        window.Document.Entries[2].Pause = "1";
+        Assert.Equal([GreenBar, GreenBar, BlueBar], Bars(window));
         dialog = OpenGenerate(window);
-        Assert.Contains("won't use any", TextOf(dialog, "Summary"));
-        Click(ButtonOf(dialog, "CancelButton"));
+        WaitFor(() => dialog?.IsVisible != true);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(3, SpeechRequests.Length);
+        Assert.Equal([GreenBar, GreenBar, GreenBar], Bars(window));
         return Task.CompletedTask;
     });
 
@@ -1266,7 +1319,7 @@ public sealed class GuiTests: IDisposable {
         Assert.Equal([BlueBar, BlueBar, BlueBar], bars[..3]);
         Assert.NotEqual(BlueBar, bars[3]);
         Assert.Equal(2, SpeechRequests.Length);
-        Assert.False(File.Exists(AudioPath));
+        Assert.False(window.HasMix);
         return Task.CompletedTask;
     });
 
@@ -1282,10 +1335,8 @@ public sealed class GuiTests: IDisposable {
         Assert.Contains("No minutes.", problem);
 
         Click(ButtonOf(dialog, "ProceedButton"));
-        WaitFor(() => !ButtonOf(dialog, "ProceedButton").IsVisible);
-        Assert.Empty(ProblemsOf(dialog));
-        Assert.True(File.Exists(AudioPath));
-        Click(ButtonOf(dialog, "CancelButton"));
+        WaitFor(() => !dialog.IsVisible);
+        Assert.True(window.HasMix);
         return Task.CompletedTask;
     });
 
@@ -1320,29 +1371,386 @@ public sealed class GuiTests: IDisposable {
     [Fact]
     public async Task MixesWithoutAKeyIfAllTheSpeechIsThere() {
         await Run(window => {
-            GenerateWindow dialog = OpenGenerate(window);
-            Click(ButtonOf(dialog, "ProceedButton"));
-            WaitFor(() => !ButtonOf(dialog, "ProceedButton").IsVisible);
-            Click(ButtonOf(dialog, "CancelButton"));
+            Generate(window);
             return Task.CompletedTask;
         });
-        File.Delete(AudioPath);
         apiKey = null;
         await Run(window => {
-            GenerateWindow dialog = OpenGenerate(window);
-            Click(ButtonOf(dialog, "ProceedButton"));
-            WaitFor(() => !ButtonOf(dialog, "ProceedButton").IsVisible);
-            Assert.True(File.Exists(AudioPath));
-            Click(ButtonOf(dialog, "CancelButton"));
+            Generate(window);
+            Assert.True(window.HasMix);
 
             window.Document.Entries[2].Words = "Only me.";
-            dialog = OpenGenerate(window);
+            GenerateWindow dialog = OpenGenerate(window);
             Assert.Contains(ApiKey.Missing, TextOf(dialog, "Summary"));
             Assert.False(ButtonOf(dialog, "ProceedButton").IsEnabled);
             Click(ButtonOf(dialog, "CancelButton"));
             return Task.CompletedTask;
         });
     }
+
+    [Fact]
+    public Task ExportsTheAudioThatWasGenerated() => Run(async window => {
+        ClickMenu(window, "_Export Audio…");
+        MessageWindow message = window.OwnedWindows.OfType<MessageWindow>().Single();
+        Click(Find<Button>(message)[0]);
+
+        Generate(window);
+        Assert.True(await window.ExportFileAsync(AudioPath));
+        Assert.Equal($"Exported {AudioPath}", window.FindControl<TextBlock>("Status").Text);
+        Assert.Equal(4 * 0.024, Tones.Length(Tones.Decode(File.ReadAllBytes(AudioPath)).Samples),
+                     0.01);
+
+        // Neither the script nor one of its sounds is replaced.
+        foreach(string name in new[] { "a.s2a", "bell.mp3" }) {
+            byte[] before = File.ReadAllBytes(Path.Combine(folder, name));
+            Task<bool> exporting = window.ExportFileAsync(Path.Combine(folder, name));
+            Dispatcher.UIThread.RunJobs();
+            Click(Find<Button>(window.OwnedWindows.OfType<MessageWindow>().Single())[0]);
+            Assert.False(await exporting);
+            Assert.Equal(before, File.ReadAllBytes(Path.Combine(folder, name)));
+        }
+
+        // It asks before leaving changes out.
+        window.Document.Entries[2].Words = "Only me.";
+        Dispatcher.UIThread.RunJobs();
+        ClickMenu(window, "_Export Audio…");
+        message = window.OwnedWindows.OfType<MessageWindow>().Single();
+        Click(Find<Button>(message, button => button.Content as string == "Cancel")[0]);
+
+        // The temporary file goes with the script.
+        Click(Transport(window)[0]);
+        string temporary = mixPlayer.Path;
+        Assert.True(File.Exists(temporary));
+        Assert.True(await window.OpenFileAsync(ScriptPath));
+        Assert.False(File.Exists(temporary));
+        Assert.False(window.HasMix);
+        Assert.False(Transport(window)[0].IsEnabled);
+    });
+
+    // The button that plays the whole script, or pauses it.
+    static Button[] Transport(MainWindow window) {
+        return Find<Button>(window, b => b.Name == "PlayMixButton");
+    }
+
+    // The numbers of the entries that have "style".
+    static int[] WithStyle(MainWindow window, string style) {
+        Dispatcher.UIThread.RunJobs();
+        ItemsControl list = window.FindControl<ItemsControl>("EntriesList");
+        return Enumerable.Range(0, window.Document.Entries.Count)
+            .Where(i => list.ContainerFromIndex(i).Classes.Contains(style)).ToArray();
+    }
+
+    // Returns the number of the entry whose box has the focus, or -1.
+    static int FocusedEntry(MainWindow window) {
+        Dispatcher.UIThread.RunJobs();
+        return window.FocusManager.GetFocusedElement() is TextBox { DataContext: ScriptEntry entry }
+            ? window.Document.Entries.IndexOf(entry) : -1;
+    }
+
+    // Does the same as WaitFor for something that a timer does. Timers only run when nothing else
+    // is.
+    static async Task WaitForTimer(Func<bool> condition) {
+        for(int i = 0; i < 500 && !condition(); i++) await Task.Delay(10);
+    }
+
+    // The bell starts after 0.048 seconds, with Tom, and lasts as long as he does.
+    [Fact]
+    public Task ThePlaybackIsShownInTheScript() => Run(async window => {
+        Assert.All(Transport(window), button => Assert.False(button.IsEnabled));
+        Generate(window);
+        ScriptEntry mara = window.Document.Entries[0], tom = window.Document.Entries[2];
+        Click(Transport(window)[0]);
+        Assert.Equal(0, mixPlayer.Position);
+        Assert.Equal([0], WithStyle(window, "playing"));
+        Assert.True(window.IsMixPlaying);
+        mixPlayer.Position = 0.06;
+        await WaitForTimer(() => WithStyle(window, "playing") is [2]);
+        Assert.Equal([2], WithStyle(window, "playing"));
+        Assert.Equal([1], WithStyle(window, "sounding"));
+
+        // Pausing goes to what is playing. Going on is from the same place if nobody moves.
+        Click(Transport(window)[0]);
+        Assert.True(mixPlayer.IsPaused);
+        Assert.Equal(2, FocusedEntry(window));
+        Click(Transport(window)[0]);
+        Assert.Equal((false, 0.06), (mixPlayer.IsPaused, mixPlayer.Position));
+        Click(Transport(window)[0]);
+        Enter(window, 0);
+        Click(Transport(window)[0]);
+        Assert.Equal(0, mixPlayer.Position);
+
+        // During a pause, the place is only marked while Play would go on from there.
+        mixPlayer.Position = 0.06;
+        Click(Transport(window)[0]);
+        Assert.Equal([2], WithStyle(window, "playing"));
+        Assert.Equal([1], WithStyle(window, "sounding"));
+        Enter(window, 0);
+        Assert.Empty(WithStyle(window, "playing"));
+        Assert.Empty(WithStyle(window, "sounding"));
+        Enter(LineBoxes<VoiceEntry>(window)[0]);
+        Assert.Equal([2], WithStyle(window, "playing"));
+        Enter(window, 2);
+        Assert.Equal([2], WithStyle(window, "playing"));
+        Enter(window, 0);
+        Click(Transport(window)[0]);
+        Assert.Equal([0], WithStyle(window, "playing"));
+
+        // The cursor goes with it.
+        Assert.Equal(0, FocusedEntry(window));
+        Transport(window)[0].Focus();
+        mixPlayer.Position = 0.06;
+        await WaitForTimer(() => WithStyle(window, "playing") is [2]);
+        Assert.Equal(2, FocusedEntry(window));
+        Assert.Equal([2], WithStyle(window, "current"));
+        Assert.Equal(tom, window.FindControl<ContentControl>("EntryPanel").Content);
+
+        // If someone moves the cursor, it goes there instead.
+        Enter(window, 0, position: 4);
+        Assert.Equal((false, 0), (mixPlayer.IsPaused, mixPlayer.Position));
+        Assert.Equal([0], WithStyle(window, "playing"));
+        Assert.Equal(4, EntryBoxes(window)[0].CaretIndex);
+
+        // This is with a real mouse. A button can be held down while it gets to another entry.
+        Point At(Control control) {
+            return control.TranslatePoint(new Point(20, 12), window).Value;
+        }
+        void Hold(Control control) => window.MouseDown(At(control), MouseButton.Left);
+        void Release(Control control) => window.MouseUp(At(control), MouseButton.Left);
+        Hold(EntryBoxes(window)[2]);
+        Release(EntryBoxes(window)[2]);
+        Assert.Equal([2], WithStyle(window, "playing"));
+        Enter(window, 0);
+        Hold(Transport(window)[0]);
+        mixPlayer.Position = 0.06;
+        await Task.Delay(150);
+        Release(Transport(window)[0]);
+        Assert.True(mixPlayer.IsPaused);
+        Assert.Equal(2, FocusedEntry(window));
+        Enter(window, 0);
+        Click(Transport(window)[0]);
+
+        // It pauses when it gets to a change, or if someone goes to one.
+        tom.Words = "Only me.";
+        Assert.Equal([GreenBar, GreenBar, RedBar], Bars(window));
+        mixPlayer.Position = 0.06;
+        await WaitForTimer(() => mixPlayer.IsPaused);
+        Assert.Equal(2, FocusedEntry(window));
+        Assert.Contains("Paused", window.FindControl<TextBlock>("Status").Text);
+        Click(Transport(window)[0]);
+        Assert.True(mixPlayer.IsPaused);
+        Assert.Contains("has changed", window.FindControl<TextBlock>("Status").Text);
+        Enter(window, 0);
+        Click(Transport(window)[0]);
+        Assert.False(mixPlayer.IsPaused);
+        Enter(window, 2);
+        Assert.True(mixPlayer.IsPaused);
+        Assert.Equal(2, FocusedEntry(window));
+        Assert.Contains("Paused", window.FindControl<TextBlock>("Status").Text);
+
+        // Typing in what is playing is a change too, and doesn't move the cursor.
+        Enter(window, 0);
+        Click(Transport(window)[0]);
+        EntryBoxes(window)[0].CaretIndex = 6;
+        Type(window, "x");
+        await WaitForTimer(() => mixPlayer.IsPaused);
+        Assert.Equal(0, FocusedEntry(window));
+        Assert.Equal(7, EntryBoxes(window)[0].CaretIndex);
+        mara.Text = "Mara: [sad] Who's there? Hello?";
+
+        // So that nobody loses their place, it pauses when they go to anything else.
+        TextBox[] others = [
+            LineBoxes<VoiceEntry>(window)[0], window.FindControl<TextBox>("TitleBox"),
+        ];
+        foreach(TextBox other in others) {
+            Enter(window, 0);
+            Click(Transport(window)[0]);
+            Assert.False(mixPlayer.IsPaused);
+            other.Focus();
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(mixPlayer.IsPaused);
+            Assert.True(other.IsFocused);
+        }
+        Enter(window, 0);
+        Click(Transport(window)[0]);
+        InPanel<TextBox>(window, box => box.Name == "MoodBox")[0].Focus();
+        Assert.True(mixPlayer.IsPaused);
+
+        // After it is generated again, it goes on from the cursor too.
+        Enter(window, 2);
+        Generate(window);
+        Click(Transport(window)[0]);
+        Assert.Equal([2], WithStyle(window, "playing"));
+        mixPlayer.HasEnded = true;
+        await WaitForTimer(() => !window.IsMixPlaying);
+        Assert.Empty(WithStyle(window, "playing"));
+        Assert.Empty(WithStyle(window, "sounding"));
+
+        // Only one thing plays at a time.
+        Click(Transport(window)[0]);
+        Enter(window, 0);
+        Click(PlayButton(window));
+        Assert.NotNull(player.Playing);
+        Assert.True(mixPlayer.IsPaused);
+        Click(Transport(window)[0]);
+        Assert.Null(player.Playing);
+        Assert.False(mixPlayer.IsPaused);
+    });
+
+    // Clicks one of the buttons that go to another part of the script.
+    static void Skip(MainWindow window, string button) {
+        Click(Find<Button>(window, b => b.Name == button && b.IsEnabled).Single());
+    }
+
+    [Fact]
+    public Task SkipsWithNothingToPlay() => Run(window => {
+        window.Document.Entries.Add(new ScriptEntry(window.Document, ""));
+        Skip(window, "ForwardButton");
+        Assert.Equal(0, FocusedEntry(window));
+        Skip(window, "ForwardButton");
+        Assert.Equal(1, FocusedEntry(window));
+        Skip(window, "ForwardToEndButton");
+        Assert.Equal(2, FocusedEntry(window)); // the one after it is blank
+        Skip(window, "ForwardButton");
+        Assert.Equal(2, FocusedEntry(window));
+        EntryBoxes(window)[2].CaretIndex = 3;
+        Skip(window, "RewindButton");
+        Assert.Equal((2, 0), (FocusedEntry(window), EntryBoxes(window)[2].CaretIndex));
+        Skip(window, "RewindToStartButton");
+        Assert.Equal(0, FocusedEntry(window));
+        window.Document.Entries.Clear();
+        Skip(window, "RewindToStartButton");
+        Skip(window, "ForwardToEndButton");
+        return Task.CompletedTask;
+    });
+
+    // Mara speaks first, for 0.048 seconds.
+    [Fact]
+    public Task SkippingTakesTheAudioAlong() => Run(async window => {
+        Generate(window);
+        Click(Transport(window)[0]);
+        mixPlayer.Position = 0.03;
+        Skip(window, "RewindButton");
+        Assert.Equal((false, 0), (mixPlayer.IsPaused, mixPlayer.Position));
+        Skip(window, "ForwardToEndButton");
+        Assert.Equal(0.048, mixPlayer.Position, 0.001);
+        Assert.Equal([2], WithStyle(window, "playing"));
+        Skip(window, "RewindToStartButton");
+        Assert.Equal((false, 0), (mixPlayer.IsPaused, mixPlayer.Position));
+
+        // During a pause, it is Play that starts there.
+        mixPlayer.Position = 0.03;
+        Click(Transport(window)[0]);
+        Skip(window, "RewindButton");
+        Assert.True(mixPlayer.IsPaused);
+        Click(Transport(window)[0]);
+        Assert.Equal((false, 0), (mixPlayer.IsPaused, mixPlayer.Position));
+
+        // It pauses if it can't play what it goes to.
+        window.Document.Entries[2].Words = "Only me.";
+        Dispatcher.UIThread.RunJobs();
+        Skip(window, "ForwardToEndButton");
+        await WaitForTimer(() => mixPlayer.IsPaused);
+        Assert.True(mixPlayer.IsPaused);
+        Assert.Equal(2, FocusedEntry(window));
+    });
+
+    [Fact]
+    public Task RepeatsWhatIsPlaying() => Run(async window => {
+        ToggleButton loop = Find<ToggleButton>(window, b => b.Name == "LoopButton").Single();
+        window.MouseDown(loop.TranslatePoint(new Point(8, 8), window).Value, MouseButton.Left);
+        window.MouseUp(loop.TranslatePoint(new Point(8, 8), window).Value, MouseButton.Left);
+        Assert.True(loop.IsChecked);
+        Generate(window);
+        Click(Transport(window)[0]);
+        mixPlayer.Position = 0.06;
+        await WaitForTimer(() => mixPlayer.Position == 0);
+        Assert.Equal(0, mixPlayer.Position);
+        Assert.Equal([0], WithStyle(window, "playing"));
+        Skip(window, "ForwardToEndButton");
+        mixPlayer.HasEnded = true;
+        await WaitForTimer(() => !mixPlayer.HasEnded);
+        Assert.Equal([2], WithStyle(window, "playing"));
+        Assert.Equal(0.048, mixPlayer.Position, 0.001);
+    });
+
+    [Fact]
+    public Task TheGenerateButtonSaysWhatItWouldDo() => Run(window => {
+        (string, bool) State() {
+            Button button = Find<Button>(window, b => b.Name == "GenerateButton").Single();
+            return (Find<TextBlock>(button, text => text.Opacity > 0).Single().Text,
+                    button.IsEnabled);
+        }
+        Assert.Equal(("Generate…", true), State());
+        window.Document.Entries[1].Text = "{bell; under; loop}";
+        Generate(window);
+        Assert.Equal(("Regenerate…", false), State());
+        ScriptEntry bell = window.Document.Entries[1];
+        window.Document.Entries.Remove(bell);
+        Assert.Equal([GreenBar, BlueBar], Bars(window));
+        Assert.Equal(("Regenerate…", true), State());
+        window.Document.Entries.Insert(1, bell);
+        Assert.Equal(("Regenerate…", false), State());
+
+        window.Document.Entries.Remove(bell);
+        Dispatcher.UIThread.RunJobs();
+        Click(Find<Button>(window, b => b.Name == "GenerateButton").Single());
+        WaitFor(() => !State().Item2);
+        Assert.Equal(("Regenerate…", false), State());
+        Assert.Equal([GreenBar, GreenBar], Bars(window));
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task ScrollsToWhatIsPlaying() => Run(async window => {
+        for(int i = 0; i < 30; i++) {
+            window.Document.Entries.Add(new ScriptEntry(window.Document, "Tom: Me."));
+        }
+        Generate(window);
+        bool IsInView(int index) {
+            TextBox box = EntryBoxes(window)[index];
+            double top = box.TranslatePoint(default, window).Value.Y;
+            return top >= 0 && top + box.Bounds.Height <= window.Bounds.Height;
+        }
+        Click(Transport(window)[0]);
+        Assert.True(IsInView(0));
+        Assert.False(IsInView(32));
+        mixPlayer.Position = 32 * 0.048 - 0.02;
+        await WaitForTimer(() => WithStyle(window, "playing") is [32]);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(IsInView(32));
+        Skip(window, "RewindToStartButton");
+        Assert.True(IsInView(0));
+        Assert.Equal([0], WithStyle(window, "playing"));
+
+        // Nothing scrolls while the scroll bar is held, and then it waits for the next entry.
+        var scroller = window.FindControl<ScrollViewer>("ScriptScroller");
+        async Task PlayTo(int index) {
+            mixPlayer.Position = index * 0.048 - 0.02;
+            await WaitForTimer(() => WithStyle(window, "playing") is [int at] && at == index);
+            Dispatcher.UIThread.RunJobs();
+        }
+        await PlayTo(30);
+        Assert.True(IsInView(30));
+        Thumb thumb = Find<Thumb>(scroller, t => t.FindAncestorOfType<ScrollBar>() is
+            { Orientation: Orientation.Vertical }).Single();
+        Point middle = thumb.TranslatePoint(
+            new Point(thumb.Bounds.Width / 2, thumb.Bounds.Height / 2), window).Value;
+        window.MouseDown(middle, MouseButton.Left);
+        window.MouseMove(middle.WithY(0));
+        Dispatcher.UIThread.RunJobs();
+        double held = scroller.Offset.Y;
+        Assert.True(IsInView(0));
+        await PlayTo(31);
+        Assert.Equal(held, scroller.Offset.Y);
+        Assert.Equal(31, FocusedEntry(window));
+        window.MouseUp(middle.WithY(0), MouseButton.Left);
+        await Task.Delay(100);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(held, scroller.Offset.Y);
+        Assert.False(mixPlayer.IsPaused);
+        await PlayTo(32);
+        Assert.True(IsInView(32));
+    });
 
     // Lets the window work until "condition" is true, or it has had long enough.
     static void WaitFor(Func<bool> condition) {

@@ -40,7 +40,7 @@ public sealed class MixerTests: IDisposable {
     // 0.4 seconds of silence.
     float[] Mix(string blocks, double level = Full) {
         Script script = Read(blocks);
-        return Tones.Decode(Mixer.Mix(script, Speech(script, level), folder)).Samples;
+        return Tones.Decode(Mixer.Mix(script, Speech(script, level), folder).Audio).Samples;
     }
 
     static IReadOnlyList<byte[]> Speech(Script script, double level = Full) {
@@ -204,10 +204,32 @@ public sealed class MixerTests: IDisposable {
                            Tones.Wav(Storm, 1, rate: 22050, channels: soundChannels));
         Script script = Read("{storm}\n\nMara: Hi.");
         (float[] mix, int channels) =
-            Tones.Decode(Mixer.Mix(script, Speech(script), folder));
+            Tones.Decode(Mixer.Mix(script, Speech(script), folder).Audio);
         Assert.Equal(expected, channels);
         AssertHeard(mix, Storm, 0, 1);
         AssertHeard(mix, Mara, 1, 2);
+    }
+
+    // Every block is listed with when it starts, when the script goes on, and when its sound ends.
+    [Fact]
+    public void SaysWhereEverythingIs() {
+        Script script = Read("{storm; under; loop}\n\nMara: [delay=0.5; pause=0] Hi.\n\n" +
+                             "{knock; under}\n\nTom: [delay=-0.2; pause=0] Hi.\n\n" +
+                             "{pause; seconds=0.25}\n\n{storm; stop}\n\n{knock}\n\n" +
+                             "{storm; under; loop=3}");
+        MixPart[] expected = [
+            new(0, 0, 2.55), new(0, 1.5, null), new(1.5, 1.5, 2), new(1.3, 2.3, null),
+            new(2.3, 2.55, null), new(2.55, 2.55, null), new(2.55, 3.05, 3.05),
+            new(3.05, 3.05, 6.05),
+        ];
+        IReadOnlyList<MixPart> parts = Mixer.Mix(script, Speech(script), folder).Parts;
+        Assert.Equal(expected.Length, parts.Count);
+        for(int i = 0; i < expected.Length; i++) {
+            Assert.Equal(expected[i].Start, parts[i].Start, 0.03);
+            Assert.Equal(expected[i].Next, parts[i].Next, 0.03);
+            Assert.Equal(expected[i].SoundEnd is null, parts[i].SoundEnd is null);
+            Assert.Equal(expected[i].SoundEnd ?? 0, parts[i].SoundEnd ?? 0, 0.03);
+        }
     }
 
     [Fact]

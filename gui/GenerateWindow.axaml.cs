@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 //
-// The dialog for turning the whole script into audio. It says what that will cost, and then
-// generates the speech that is missing and mixes everything. It closes with a message about what
-// was done, or null if nothing was.
+// The dialog for turning the whole script into audio. It says what that will cost, unless that is
+// nothing, and then generates the speech that is missing and mixes everything, into a temporary
+// file. It closes when that is done, with a message about it, or null if nothing was generated.
 
 using System;
 using System.Collections.Generic;
@@ -15,28 +15,20 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
-using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 
 public class GenerateWindow: Window {
-    static readonly FilePickerFileType AudioFiles = new FilePickerFileType("MP3 audio") {
-        Patterns = ["*.mp3"],
-    };
-
     readonly byte[] file;
     readonly string folder;
     readonly ScriptConverter converter;
     readonly SpeechCache speeches;
     readonly double? minutesRemaining;
-    readonly TextBlock summary, fileLabel, fileText, percentText, stageText;
-    readonly Control problemsPanel, filePanel, progressPanel;
+    readonly TextBlock summary, percentText, stageText;
+    readonly Control problemsPanel, progressPanel;
     readonly ItemsControl problemsList;
     readonly ProgressBar bar;
-    readonly Button changeButton, proceedButton, cancelButton;
+    readonly Button proceedButton;
     readonly CancellationTokenSource closing = new();
-
-    // Where the audio goes.
-    string audioPath;
 
     // The script, once it has been checked, or null if it has mistakes.
     Script script;
@@ -44,44 +36,46 @@ public class GenerateWindow: Window {
     // What to say in the main window.
     string result;
 
+    // The file that the audio is in, which whoever opened the dialog has to delete, or null if none
+    // was generated.
+    public string AudioPath { get; private set; }
+
+    // Where each block of the script is in it.
+    public IReadOnlyList<MixPart> Parts { get; private set; }
+
     // The XAML loader needs a constructor without parameters.
-    public GenerateWindow(): this([], "", null, null, null) {
+    public GenerateWindow(): this([], null, null, null, null) {
     }
 
-    // Generates the audio of "file", the contents of the script that is saved at "scriptPath", with
-    // "converter". "speeches" is where that gets the speech, and "minutesRemaining" is how much is
-    // left of the TaskAGI plan, or null if that isn't known.
-    public GenerateWindow(byte[] file, string scriptPath, ScriptConverter converter,
+    // Generates the audio of "file", the contents of a script, with "converter". The paths of its
+    // sounds are relative to "folder", which can be null. "speeches" is where the converter gets
+    // the speech, and "minutesRemaining" is how much is left of the TaskAGI plan, or null if that
+    // isn't known.
+    public GenerateWindow(byte[] file, string folder, ScriptConverter converter,
                           SpeechCache speeches, double? minutesRemaining) {
         this.file = file;
         this.converter = converter;
         this.speeches = speeches;
         this.minutesRemaining = minutesRemaining;
-        folder = Path.GetDirectoryName(scriptPath);
-        audioPath = Path.ChangeExtension(scriptPath, ".mp3");
+        this.folder = folder;
 
         AvaloniaXamlLoader.Load(this);
         summary = this.FindControl<TextBlock>("Summary");
-        fileLabel = this.FindControl<TextBlock>("FileLabel");
-        fileText = this.FindControl<TextBlock>("FileText");
         percentText = this.FindControl<TextBlock>("PercentText");
         stageText = this.FindControl<TextBlock>("StageText");
         problemsPanel = this.FindControl<Control>("ProblemsPanel");
-        filePanel = this.FindControl<Control>("FilePanel");
         progressPanel = this.FindControl<Control>("ProgressPanel");
         problemsList = this.FindControl<ItemsControl>("ProblemsList");
         bar = this.FindControl<ProgressBar>("Bar");
-        changeButton = this.FindControl<Button>("ChangeButton");
         proceedButton = this.FindControl<Button>("ProceedButton");
-        cancelButton = this.FindControl<Button>("CancelButton");
 
-        ShowFile();
         Opened += async (_, _) => await CheckAsync();
         // This is also how Cancel stops whatever is being done.
         Closed += (_, _) => closing.Cancel();
     }
 
-    // Finds the mistakes that the main window can't, and then shows the cost.
+    // Finds the mistakes that the main window can't, and then shows the cost. If there is none,
+    // there is nothing to ask, so this goes straight on.
     async Task CheckAsync() {
         summary.Text = "Checking the script…";
         try {
@@ -90,15 +84,17 @@ public class GenerateWindow: Window {
             ShowProblems(check.Problems);
             if(script is null) {
                 summary.Text = "The audio can't be generated until these are put right:";
-                filePanel.IsVisible = false;
                 return;
             }
             ShowCost();
+            if(speeches.FindMissing(script.Dialogs).Count == 0) {
+                await ProceedAsync();
+                return;
+            }
             proceedButton.IsEnabled = true;
             proceedButton.Focus();
         } catch(TaskAgiException ex) {
             summary.Text = $"The script couldn't be checked. {ex.Message}";
-            filePanel.IsVisible = false;
         } catch(OperationCanceledException) {
             // The dialog was closed.
         }
@@ -150,49 +146,27 @@ public class GenerateWindow: Window {
                              $"{number:N0} {noun}{(number == 1 ? "" : "s")}");
     }
 
-    void ShowFile() {
-        fileText.Text = audioPath;
-        fileLabel.Text = File.Exists(audioPath) ? "Save as (this replaces the file)" : "Save as";
-    }
+    async void OnProceed(object sender, RoutedEventArgs e) => await ProceedAsync();
 
-    async void OnChangeFile(object sender, RoutedEventArgs e) {
-        IStorageFile chosen = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions {
-            Title                  = "Save Audio As",
-            SuggestedFileName      = Path.GetFileName(audioPath),
-            SuggestedStartLocation = await StorageProvider.TryGetFolderFromPathAsync(
-                Path.GetDirectoryName(audioPath)),
-            DefaultExtension       = "mp3",
-            FileTypeChoices        = [AudioFiles],
-            ShowOverwritePrompt    = false, // the dialog says so instead
-        });
-        string newPath = chosen?.TryGetLocalPath();
-        if(newPath is null) return;
-        // Any other name could be a file that isn't audio, such as the script.
-        audioPath = Path.GetExtension(newPath).Equals(".mp3", StringComparison.OrdinalIgnoreCase)
-            ? newPath : newPath + ".mp3";
-        ShowFile();
-    }
-
-    async void OnProceed(object sender, RoutedEventArgs e) {
+    async Task ProceedAsync() {
         SetWorking(true);
         ShowProblems([]);
         result = "Generating the audio was cancelled. Any speech that was generated is kept.";
         try {
-            ScriptConverter.CheckAudioPath(script, folder, audioPath);
             IReadOnlyList<byte[]> speech =
                 await converter.GenerateAsync(script, ShowSpeechProgress, closing.Token);
             ShowProgress("Step 2 of 2: mixing", 0);
-            (byte[] audio, Exception problem) = await Task.Run(() => Mix(speech));
+            string path = Path.Combine(Path.GetTempPath(),
+                                       $"script2audio-{Guid.NewGuid():N}.mp3");
+            (IReadOnlyList<MixPart> parts, Exception problem) =
+                await Task.Run(() => Mix(speech, path));
+            if(closing.IsCancellationRequested) File.Delete(path);
             if(problem is not null) throw problem;
             closing.Token.ThrowIfCancellationRequested();
-            await File.WriteAllBytesAsync(audioPath, audio);
-
-            result = $"Saved {audioPath}";
-            summary.Text = "The audio is finished.";
-            fileLabel.Text = "Saved as";
-            progressPanel.IsVisible = proceedButton.IsVisible = false;
-            cancelButton.Content = "Close";
-            cancelButton.Focus();
+            (AudioPath, Parts) = (path, parts);
+            result = "The audio has been generated. Play it at the bottom right, or use File > " +
+                     "Export Audio to save it.";
+            Close(result);
         } catch(OperationCanceledException) {
             // The dialog was closed.
         } catch(Exception ex) when(IsExpected(ex)) {
@@ -200,7 +174,6 @@ public class GenerateWindow: Window {
             result = null;
             SetWorking(false);
             ShowCost();
-            ShowFile();
             problemsList.ItemsSource = new[] {
                 ex is ScriptException failure ? Describe(failure.Line, failure.Reason) : ex.Message,
             };
@@ -211,12 +184,14 @@ public class GenerateWindow: Window {
 
     void SetWorking(bool isWorking) {
         progressPanel.IsVisible = isWorking;
-        proceedButton.IsEnabled = changeButton.IsVisible = !isWorking;
+        proceedButton.IsEnabled = !isWorking;
     }
 
-    // Returns the mix of the script and "speech", or what went wrong. This runs in the background.
-    // An exception that left it would stop the debugger, even though OnProceed would catch it.
-    (byte[] Audio, Exception Problem) Mix(IReadOnlyList<byte[]> speech) {
+    // Mixes the script and "speech" into a file at "path". Returns where its blocks are, or what
+    // went wrong. This runs in the background. An exception that left it would stop the debugger,
+    // even though ProceedAsync would catch it.
+    (IReadOnlyList<MixPart> Parts, Exception Problem) Mix(IReadOnlyList<byte[]> speech,
+                                                          string path) {
         // There are far more reports than the bar can show.
         int shown = 0;
         void OnProgress(double done) {
@@ -226,7 +201,9 @@ public class GenerateWindow: Window {
             Dispatcher.UIThread.Post(() => ShowProgress("Step 2 of 2: mixing", done));
         }
         try {
-            return (Mixer.Mix(script, speech, folder, OnProgress, closing.Token), null);
+            MixedScript mix = Mixer.Mix(script, speech, folder, OnProgress, closing.Token);
+            File.WriteAllBytes(path, mix.Audio);
+            return (mix.Parts, null);
         } catch(Exception ex) when(IsExpected(ex) || ex is OperationCanceledException) {
             return (null, ex);
         }

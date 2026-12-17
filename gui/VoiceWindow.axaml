@@ -80,8 +80,12 @@
                 <StackPanel Spacing="12">
                   <TextBlock Text="{Binding Name}" FontSize="24" FontWeight="SemiBold"
                              TextWrapping="Wrap" />
-                  <Button Content="▶ Play again" Click="OnPlay"
-                          IsEnabled="{Binding Sample, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  <m:PlayButtons PlayClick="OnPlay" RewindClick="OnRewind"
+                                 IsPlaying="{Binding $parent[m:VoiceWindow].IsSamplePlaying}"
+                                 IsBusy="{Binding $parent[m:VoiceWindow].IsSampleLoading}"
+                                 IsLooping="{Binding $parent[m:VoiceWindow].IsSampleLooping}"
+                                 IsEnabled="{Binding Sample, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                 PlayTip="Hear a sample of this voice, or pause it" />
                   <TextBlock Text="{Binding Description}" TextWrapping="Wrap"
                              IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                   <ItemsControl ItemsSource="{Binding Details}">

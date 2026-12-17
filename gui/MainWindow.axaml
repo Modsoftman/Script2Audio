@@ -21,6 +21,8 @@
             <TextBlock Classes="mark" Text="♪" HorizontalAlignment="Right" VerticalAlignment="Top"
                        Margin="0,10,12,0" AutomationProperties.Name="Audio generated"
                        ToolTip.Tip="The audio of this has been generated. Playing it, or generating the whole script, won't use your TaskAGI quota for it again." />
+            <TextBlock Classes="now" HorizontalAlignment="Right" VerticalAlignment="Top"
+                       Margin="0,10,12,0" />
           </Panel>
         </DockPanel>
       </Border>
@@ -50,35 +52,20 @@
     </DataTemplate>
 
     <!-- Plays what the character says, in the sample dialog or in the script. -->
-    <DataTemplate x:Key="PlayButton" DataType="m:SpeechEntry">
-      <Button x:Name="PlayButton" Click="OnPlay"
-              Classes.busy="{Binding $parent[m:MainWindow].IsGenerating}"
-              AutomationProperties.Name="Play"
-              ToolTip.Tip="Hear this with the settings above. It uses your TaskAGI quota the first time, and again only if you change the words, voice, mood, speed or language.">
-        <Panel>
-          <TextBlock Text="▶ Play" />
-          <Arc Classes="spinner" />
-        </Panel>
-      </Button>
+    <DataTemplate x:Key="SpeechButtons" DataType="m:SpeechEntry">
+      <m:PlayButtons PlayClick="OnPlaySample" RewindClick="OnRewindSample"
+                     IsPlaying="{Binding $parent[m:MainWindow].IsSamplePlaying}"
+                     IsBusy="{Binding $parent[m:MainWindow].IsGenerating}"
+                     IsLooping="{Binding $parent[m:MainWindow].IsSampleLooping}"
+                     PlayTip="Hear this with the settings above, or pause it. It uses your TaskAGI quota the first time, and again only if you change the words, voice, mood, speed or language." />
     </DataTemplate>
 
-    <!-- Plays a sound, or what a sound cue plays. The texts of the first button are on top of each
-         other, so that it stays the same size. -->
+    <!-- Plays a sound, or what a sound cue plays. -->
     <DataTemplate x:Key="SoundButtons" DataType="m:Editable">
-      <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,8,0,0">
-        <Button x:Name="PlaySoundButton" Click="OnPlaySound"
-                AutomationProperties.Name="Play or pause"
-                ToolTip.Tip="Hear this with the settings above">
-          <Panel>
-            <TextBlock Text="▶ Play" HorizontalAlignment="Center"
-                       Classes.hidden="{Binding $parent[m:MainWindow].IsSoundPlaying}" />
-            <TextBlock Text="❚❚ Pause" HorizontalAlignment="Center"
-                       Classes.hidden="{Binding !$parent[m:MainWindow].IsSoundPlaying}" />
-          </Panel>
-        </Button>
-        <Button x:Name="StopSoundButton" Content="■ Stop" Click="OnStopSound"
-                IsEnabled="{Binding $parent[m:MainWindow].IsSoundStarted}" />
-      </StackPanel>
+      <m:PlayButtons PlayClick="OnPlaySample" RewindClick="OnRewindSample" Margin="0,8,0,0"
+                     IsPlaying="{Binding $parent[m:MainWindow].IsSamplePlaying}"
+                     IsLooping="{Binding $parent[m:MainWindow].IsSampleLooping}"
+                     PlayTip="Hear this with the settings above, or pause it" />
     </DataTemplate>
 
     <!-- Options that aren't in the format. It is only there when there are some. -->
@@ -100,9 +87,12 @@
   </Window.Resources>
 
   <Window.Styles>
-    <!-- In the script, the bar says whether the entry is ready to be turned into audio. It is blue
-         if its speech has been generated, or it is a cue whose sound can be played. It is red if it
-         has changed since its speech was generated, or has a mistake, and otherwise blank. The entry
+    <!-- The bar is green if the entry is in the audio that was last generated, just as it is now,
+         with the same sounds under it.
+         Otherwise, in the script, it says whether the entry is ready to be turned into audio. It is
+         blue if its speech has been generated, or it is a cue whose sound can be played. It is red
+         if it has changed since its speech was generated, and blank if it never had any. In every
+         section it is red if there is a mistake. The entry
          that the panel is about has only its background to show it, as a blue bar would say
          something else. The margin covers the line under the entry, so that the bars of several
          join up. -->
@@ -123,11 +113,43 @@
       <Setter Property="ToolTip.Tip" Value="This has changed since its audio was generated, so it needs to be generated again" />
     </Style>
 
-    <!-- This is for the lists of voices and sounds too. It comes last because a dialog can have
-         speech and a mistake. -->
+    <!-- These are for the lists of voices and sounds too. They come last because a dialog can have
+         speech as well. Nothing with a mistake is in the audio as it is now. -->
+    <Style Selector="ItemsControl ContentPresenter.mixed Border.bar">
+      <Setter Property="Background" Value="#2DA44E" />
+      <Setter Property="ToolTip.Tip" Value="This is in the generated audio, as it is now" />
+    </Style>
     <Style Selector="ItemsControl ContentPresenter.mistake Border.bar">
       <Setter Property="Background" Value="#D93A3A" />
       <Setter Property="ToolTip.Tip" Value="This has a mistake, or uses a voice or sound that has one. The problems at the bottom of the window say what it is." />
+    </Style>
+
+    <!-- Where the audio of the whole script has got to, and the sounds that can be heard there. The
+         marks take the place of the one for generated speech. -->
+    <Style Selector="TextBlock.now">
+      <Setter Property="IsVisible" Value="False" />
+      <Setter Property="FontSize" Value="15" />
+    </Style>
+    <Style Selector="ContentPresenter.sounding Border.entry">
+      <Setter Property="Background" Value="#38E3A008" />
+    </Style>
+    <Style Selector="ContentPresenter.sounding TextBlock.now">
+      <Setter Property="IsVisible" Value="True" />
+      <Setter Property="Text" Value="♫" />
+      <Setter Property="AutomationProperties.Name" Value="This sound is playing" />
+      <Setter Property="ToolTip.Tip" Value="This sound is playing" />
+    </Style>
+    <Style Selector="ContentPresenter.playing Border.entry">
+      <Setter Property="Background" Value="#482DA44E" />
+    </Style>
+    <Style Selector="ContentPresenter.playing TextBlock.now">
+      <Setter Property="IsVisible" Value="True" />
+      <Setter Property="Text" Value="▶" />
+      <Setter Property="AutomationProperties.Name" Value="The audio has got to here" />
+      <Setter Property="ToolTip.Tip" Value="The audio has got to here" />
+    </Style>
+    <Style Selector="ContentPresenter.playing TextBlock.mark">
+      <Setter Property="IsVisible" Value="False" />
     </Style>
 
     <Style Selector="ItemsControl#VoicesList TextBox.line">
@@ -161,40 +183,6 @@
       <Setter Property="Background" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
     </Style>
 
-    <!-- The Play button while it waits for speech: dimmed, with a spinner over its text, which
-         stays there unseen to keep the button the same size. It isn't disabled, because that would
-         take the focus from it, and Space couldn't then play the sample again. -->
-    <Style Selector="Button.busy">
-      <Setter Property="Opacity" Value="0.5" />
-      <Setter Property="IsHitTestVisible" Value="False" />
-    </Style>
-    <Style Selector="Button.busy TextBlock">
-      <Setter Property="Opacity" Value="0" />
-    </Style>
-    <Style Selector="TextBlock.hidden">
-      <Setter Property="Opacity" Value="0" />
-    </Style>
-    <Style Selector="Arc.spinner">
-      <Setter Property="IsVisible" Value="False" />
-      <Setter Property="Width" Value="14" />
-      <Setter Property="Height" Value="14" />
-      <Setter Property="SweepAngle" Value="270" />
-      <Setter Property="StrokeThickness" Value="2" />
-      <Setter Property="Stroke" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
-    </Style>
-    <Style Selector="Button.busy Arc.spinner">
-      <Setter Property="IsVisible" Value="True" />
-      <Style.Animations>
-        <Animation Duration="0:0:1" IterationCount="INFINITE">
-          <KeyFrame Cue="0%">
-            <Setter Property="RotateTransform.Angle" Value="0" />
-          </KeyFrame>
-          <KeyFrame Cue="100%">
-            <Setter Property="RotateTransform.Angle" Value="360" />
-          </KeyFrame>
-        </Animation>
-      </Style.Animations>
-    </Style>
   </Window.Styles>
 
   <DockPanel>
@@ -210,6 +198,7 @@
         <MenuItem Header="Save _As…" InputGesture="Ctrl+Shift+S" Click="OnSaveAs" />
         <Separator />
         <MenuItem Header="_Generate Audio…" InputGesture="Ctrl+G" Click="OnGenerate" />
+        <MenuItem Header="_Export Audio…" InputGesture="Ctrl+E" Click="OnExport" />
         <Separator />
         <MenuItem Header="E_xit" InputGesture="Alt+F4" Click="OnExit" />
       </MenuItem>
@@ -257,8 +246,8 @@
       </ScrollViewer>
     </Expander>
 
-    <Grid ColumnDefinitions="*,5,330">
-      <ScrollViewer Grid.Column="0">
+    <Grid ColumnDefinitions="*,5,330" RowDefinitions="*,Auto">
+      <ScrollViewer x:Name="ScriptScroller" Grid.Column="0" Grid.RowSpan="2">
         <StackPanel>
           <Border Classes="entry">
             <TextBox x:Name="TitleBox" Classes="page" Text="{Binding Title}" Margin="4,0,0,0"
@@ -298,7 +287,7 @@
         </StackPanel>
       </ScrollViewer>
 
-      <GridSplitter Grid.Column="1" ResizeDirection="Columns"
+      <GridSplitter Grid.Column="1" Grid.RowSpan="2" ResizeDirection="Columns"
                     Background="{DynamicResource SystemControlForegroundBaseLowBrush}" />
 
       <!-- The settings of the current entry. MainWindow.ShowInPanel sets the content. -->
@@ -375,14 +364,11 @@
                   </WrapPanel>
                   <StackPanel Classes="field">
                     <TextBlock Text="Sample dialog" />
-                    <DockPanel>
-                      <ContentControl DockPanel.Dock="Right" Margin="4,0,0,0"
-                                      VerticalAlignment="Top" Content="{Binding}"
-                                      ContentTemplate="{StaticResource PlayButton}" />
-                      <TextBox x:Name="SampleBox" TextWrapping="Wrap"
-                               Text="{Binding $parent[m:MainWindow].SampleDialog, Mode=TwoWay}"
-                               ToolTip.Tip="Words to try the voice with. They aren't saved in the script." />
-                    </DockPanel>
+                    <TextBox x:Name="SampleBox" TextWrapping="Wrap"
+                             Text="{Binding $parent[m:MainWindow].SampleDialog, Mode=TwoWay}"
+                             ToolTip.Tip="Words to try the voice with. They aren't saved in the script." />
+                    <ContentControl Content="{Binding}" Margin="0,4,0,0"
+                                    ContentTemplate="{StaticResource SpeechButtons}" />
                   </StackPanel>
                   <ContentControl Content="{Binding}"
                                   ContentTemplate="{StaticResource UnrecognizedField}" />
@@ -518,7 +504,7 @@
                                     ContentTemplate="{StaticResource UnrecognizedField}" />
                     <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,8,0,0">
                       <ContentControl Content="{Binding}"
-                                      ContentTemplate="{StaticResource PlayButton}" />
+                                      ContentTemplate="{StaticResource SpeechButtons}" />
                       <TextBlock x:Name="GeneratedText" Text="♪ Audio generated" FontSize="12"
                                  VerticalAlignment="Center"
                                  IsVisible="{Binding $parent[m:MainWindow].IsGenerated}" />
@@ -603,6 +589,65 @@
           </ContentControl>
         </Panel>
       </ScrollViewer>
+
+      <!-- Plays the audio of the whole script. As in PlayButtons, the texts of the first button are
+           on top of each other. -->
+      <Border x:Name="Transport" Grid.Column="2" Grid.Row="1" Padding="14,10,18,10"
+              BorderThickness="0,1,0,0"
+              BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
+        <StackPanel Spacing="6">
+          <TextBlock Text="Whole script" FontSize="12" Opacity="0.7" />
+          <WrapPanel ItemSpacing="3" LineSpacing="4">
+            <Button x:Name="GenerateButton" Click="OnGenerate" ToolTip.ShowOnDisabled="True"
+                    IsEnabled="{Binding $parent[m:MainWindow].CanGenerate}"
+                    AutomationProperties.Name="Generate the audio of the whole script"
+                    ToolTip.Tip="Generate the audio of the whole script, after showing what it will cost. This is dimmed while the audio is up to date.">
+              <Panel>
+                <TextBlock Text="Generate…" HorizontalAlignment="Center"
+                           Classes.hidden="{Binding $parent[m:MainWindow].HasMix}" />
+                <TextBlock Text="Regenerate…" HorizontalAlignment="Center"
+                           Classes.hidden="{Binding !$parent[m:MainWindow].HasMix}" />
+              </Panel>
+            </Button>
+            <Button x:Name="RewindToStartButton" Classes="skip" Click="OnRewindToStart"
+                    AutomationProperties.Name="Go to the start of the script"
+                    ToolTip.Tip="Go to the start of the script">
+              <Path Data="M0,0 H2 V10 H0 Z M4,0 H6 V10 H4 Z M15,0 V10 L7,5 Z" />
+            </Button>
+            <Button x:Name="RewindButton" Classes="skip" Click="OnRewind"
+                    AutomationProperties.Name="Go to the start of this part"
+                    ToolTip.Tip="Go to the start of this part">
+              <Path Data="{StaticResource RewindIcon}" />
+            </Button>
+            <Button x:Name="PlayMixButton" Click="OnPlayMix" ToolTip.ShowOnDisabled="True"
+                    IsEnabled="{Binding $parent[m:MainWindow].HasMix}"
+                    AutomationProperties.Name="Play or pause the whole script"
+                    ToolTip.Tip="Play the generated audio from the entry that you are in, or pause it. Generate it first.">
+              <Panel>
+                <TextBlock Text="▶ Play" HorizontalAlignment="Center"
+                           Classes.hidden="{Binding $parent[m:MainWindow].IsMixPlaying}" />
+                <TextBlock Text="❚❚ Pause" HorizontalAlignment="Center"
+                           Classes.hidden="{Binding !$parent[m:MainWindow].IsMixPlaying}" />
+              </Panel>
+            </Button>
+            <ToggleButton x:Name="LoopButton" Classes="skip" Click="OnLoop"
+                          AutomationProperties.Name="Repeat this part"
+                          ToolTip.Tip="Play the same part again and again, until this is turned off">
+              <Path Data="{StaticResource LoopIcon}" />
+            </ToggleButton>
+            <Button x:Name="ForwardButton" Classes="skip" Click="OnForward"
+                    AutomationProperties.Name="Go to the next part"
+                    ToolTip.Tip="Go to the start of the next part">
+              <Path Data="M0,0 V10 L8,5 Z M9,0 H11 V10 H9 Z" />
+            </Button>
+            <Button x:Name="ForwardToEndButton" Classes="skip" Click="OnForwardToEnd"
+                    AutomationProperties.Name="Go to the last part"
+                    ToolTip.Tip="Go to the start of the last part">
+              <Path Data="M0,0 V10 L8,5 Z M9,0 H11 V10 H9 Z M13,0 H15 V10 H13 Z" />
+            </Button>
+          </WrapPanel>
+        </StackPanel>
+      </Border>
     </Grid>
   </DockPanel>
 </Window>

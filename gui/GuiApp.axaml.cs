@@ -25,7 +25,7 @@ public class GuiApp: Application {
                 // Scripts can be edited without a key, and the list of voices says there is none.
             }
             var window = new MainWindow(new HttpClient(), key, new SamplePlayer(),
-                                        SpeechCache.DefaultFolder);
+                                        new MixPlayer(), SpeechCache.DefaultFolder);
             desktop.MainWindow = window;
             if(desktop.Args is [string path, ..]) {
                 window.Opened += async (_, _) => await window.OpenFileAsync(path);

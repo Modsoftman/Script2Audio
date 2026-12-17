@@ -6,7 +6,6 @@
 using System;
 using System.Diagnostics;
 using System.IO;
-using System.Runtime.InteropServices;
 using Avalonia.Threading;
 
 // The tests replace this, so that they make no sound. Everything in it must be called from the
@@ -14,11 +13,16 @@ using Avalonia.Threading;
 public class SamplePlayer {
     string path;
 
-    // What plays the sample if it is a WAV, or null.
+    // What the sample is if it is a WAV, or null, and what plays that. There is no player after
+    // Rewind during a pause.
+    SoundQueue queue;
     QueuePlayer queuePlayer;
 
     // Windows doesn't say when a sound ends, so this looks.
     DispatcherTimer timer;
+
+    // Whether a sample starts again when it comes to its end, until this is changed.
+    public bool IsLooping { get; set; }
 
     // Raised when a sample comes to its end by itself, after it has been cleared away. Another
     // app's sample never raises this.
@@ -34,7 +38,8 @@ public class SamplePlayer {
         Stop();
         bool isWav = SoundSampler.IsWav(audio);
         if(isWav && OperatingSystem.IsWindows()) {
-            queuePlayer = new QueuePlayer(new SoundQueue(audio, loop, seconds));
+            queue = new SoundQueue(audio, loop, seconds);
+            queuePlayer = new QueuePlayer(queue);
             StartTimer();
             return;
         }
@@ -42,8 +47,8 @@ public class SamplePlayer {
         path = Path.Combine(Path.GetTempPath(), $"script2audio-{Guid.NewGuid():N}.{extension}");
         File.WriteAllBytes(path, audio);
         if(OperatingSystem.IsWindows()) {
-            Send($"open \"{path}\" type mpegvideo alias sample");
-            Send("play sample");
+            Mci.Send($"open \"{path}\" type mpegvideo alias sample");
+            Mci.Send("play sample");
             StartTimer();
             return;
         }
@@ -62,8 +67,8 @@ public class SamplePlayer {
 
     // Holds the sample where it is, until Resume. Throws an IOException if it can't.
     public virtual void Pause() {
-        if(queuePlayer is null) {
-            Send("pause sample");
+        if(queue is null) {
+            Mci.Send("pause sample");
         } else {
             queuePlayer.Pause();
         }
@@ -72,21 +77,37 @@ public class SamplePlayer {
 
     // Goes on from where Pause held the sample. Throws an IOException if it can't.
     public virtual void Resume() {
-        if(queuePlayer is null) {
-            Send("resume sample");
+        if(queue is null) {
+            Mci.Send("play sample"); // "resume" wouldn't do after Rewind
+        } else if(queuePlayer is null) {
+            queuePlayer = new QueuePlayer(queue);
         } else {
             queuePlayer.Resume();
         }
         timer.Start();
     }
 
+    // Goes back to the start of the sample, which has been started. If it is paused, it stays so.
+    // Throws an IOException if it can't.
+    public virtual void Rewind() {
+        bool isPlaying = timer.IsEnabled;
+        if(queue is null) {
+            Mci.Send("seek sample to start");
+            if(isPlaying) Mci.Send("play sample");
+            return;
+        }
+        queuePlayer?.Dispose();
+        queuePlayer = null;
+        if(isPlaying) queuePlayer = new QueuePlayer(queue);
+    }
+
     // Stops the sample, if one is playing or paused, and deletes its file.
     public virtual void Stop() {
         timer?.Stop();
         queuePlayer?.Dispose();
-        queuePlayer = null;
+        (queue, queuePlayer) = (null, null);
         if(path is null) return;
-        if(OperatingSystem.IsWindows()) mciSendString("close sample", null, 0, 0);
+        if(OperatingSystem.IsWindows()) Mci.Ask("close sample");
         try {
             File.Delete(path);
         } catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
@@ -96,26 +117,20 @@ public class SamplePlayer {
     }
 
     void CheckForEnd() {
-        if(!(queuePlayer?.HasEnded ?? Mode() == "stopped")) return;
+        if(queuePlayer?.HasEnded ?? Mci.Ask("status sample mode") == "stopped") End();
+    }
+
+    // Does what has to happen at the end of the sample.
+    protected void End() {
+        try {
+            if(IsLooping) {
+                Rewind();
+                return;
+            }
+        } catch(IOException) {
+            // It can't be played any more, so this is the end of it after all.
+        }
         Stop();
-        RaiseFinished();
+        Finished?.Invoke();
     }
-
-    protected void RaiseFinished() => Finished?.Invoke();
-
-    // Returns what Windows says the sample is doing, such as "playing".
-    static string Mode() {
-        var reply = new char[64];
-        mciSendString("status sample mode", reply, reply.Length, 0);
-        return new string(reply).TrimEnd('\0');
-    }
-
-    static void Send(string command) {
-        int error = mciSendString(command, null, 0, 0);
-        if(error != 0) throw new IOException($"Windows couldn't play the sample (error {error}).");
-    }
-
-    [DllImport("winmm.dll", CharSet = CharSet.Unicode)]
-    static extern int mciSendString(string command, [Out] char[] reply, int replyLength,
-                                    nint window);
 }

@@ -108,16 +108,21 @@ public class ScriptConverter {
 
 
     // CHECK AUDIO PATH
-    // Throws if "audioPath", where the audio is to go, is the file of one of the sounds of
-    // "script", which would be lost. Their paths are relative to "folder".
+    // Throws if "audioPath", where the audio is to go, is the file of one of "sounds", those of the
+    // script, which would be lost. Their paths are relative to "folder", which can be null, and one
+    // without a path is ignored.
     //
-    public static void CheckAudioPath(Script script, string folder, string audioPath) {
+    public static void CheckAudioPath(IEnumerable<(string Name, string Path)> sounds,
+                                      string folder, string audioPath) {
         audioPath = Path.GetFullPath(audioPath);
-        Sound sound = script.Sounds.FirstOrDefault(
-            sound => SameName(Path.GetFullPath(Path.Combine(folder, sound.Path)), audioPath));
-        if(sound is null) return;
-        throw new IOException($"{audioPath} is the file of the sound '{sound.Name}'. Choose " +
-                              "another name for the audio.");
+        foreach((string name, string path) in sounds) {
+            if(path == "" ||
+               !SameName(Path.GetFullPath(Path.Combine(folder ?? "", path)), audioPath)) {
+                continue;
+            }
+            throw new IOException($"{audioPath} is the file of the sound '{name}'. Choose " +
+                                  "another name for the audio.");
+        }
     }
 
 

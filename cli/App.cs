@@ -7,6 +7,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net.Http;
 using System.Threading.Tasks;
 
@@ -111,7 +112,8 @@ public static class App {
         CheckResult check = await converter.CheckAsync(file, folder);
         WriteProblems(check, scriptPath, error);
         if(check.Script is null) return 1;
-        ScriptConverter.CheckAudioPath(check.Script, folder, audioPath);
+        ScriptConverter.CheckAudioPath(check.Script.Sounds.Select(s => (s.Name, s.Path)), folder,
+                                       audioPath);
 
         IReadOnlyList<byte[]> speech = await converter.GenerateAsync(check.Script, progress => {
             if(progress.Next is null) return;
@@ -119,8 +121,8 @@ public static class App {
                              progress.Next.Character.Name);
         });
         output.WriteLine("Mixing");
-        byte[] audio = Mixer.Mix(check.Script, speech, folder);
-        await File.WriteAllBytesAsync(audioPath, audio);
+        MixedScript mix = Mixer.Mix(check.Script, speech, folder);
+        await File.WriteAllBytesAsync(audioPath, mix.Audio);
         output.WriteLine($"Saved {audioPath}");
         return 0;
     }

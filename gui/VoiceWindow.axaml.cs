@@ -9,6 +9,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -16,6 +17,14 @@ using Avalonia.Markup.Xaml;
 using Avalonia.VisualTree;
 
 public class VoiceWindow: Window {
+    // Whether the sample can be heard now, is being downloaded, and is to be repeated.
+    public static readonly StyledProperty<bool> IsSamplePlayingProperty =
+        AvaloniaProperty.Register<VoiceWindow, bool>(nameof(IsSamplePlaying));
+    public static readonly StyledProperty<bool> IsSampleLoadingProperty =
+        AvaloniaProperty.Register<VoiceWindow, bool>(nameof(IsSampleLoading));
+    public static readonly StyledProperty<bool> IsSampleLoopingProperty =
+        AvaloniaProperty.Register<VoiceWindow, bool>(nameof(IsSampleLooping));
+
     // The language that is listed at first.
     const string DefaultLanguage = "English";
 
@@ -37,6 +46,9 @@ public class VoiceWindow: Window {
 
     // Stops the sample that is being downloaded.
     CancellationTokenSource playing = new();
+
+    // Whether the sample has been started, and hasn't ended. It can be paused.
+    bool isSampleStarted;
 
     IReadOnlyList<VoiceChoice> choices = [];
     VoiceChoice selected;
@@ -87,7 +99,31 @@ public class VoiceWindow: Window {
         AddHandler(KeyDownEvent, OnArrowKey, RoutingStrategies.Tunnel);
         voicesList.AddHandler(KeyDownEvent, OnListKey, RoutingStrategies.Tunnel);
         Opened += async (_, _) => await LoadAsync();
-        Closed += (_, _) => StopSample();
+        if(player is not null) player.Finished += StopSample;
+        Closed += (_, _) => {
+            if(player is not null) player.Finished -= StopSample;
+            StopSample();
+        };
+    }
+
+    public bool IsSamplePlaying {
+        get => GetValue(IsSamplePlayingProperty);
+        private set => SetValue(IsSamplePlayingProperty, value);
+    }
+
+    public bool IsSampleLoading {
+        get => GetValue(IsSampleLoadingProperty);
+        private set => SetValue(IsSampleLoadingProperty, value);
+    }
+
+    public bool IsSampleLooping {
+        get => GetValue(IsSampleLoopingProperty);
+        set => SetValue(IsSampleLoopingProperty, value);
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change) {
+        base.OnPropertyChanged(change);
+        if(change.Property == IsSampleLoopingProperty) player.IsLooping = IsSampleLooping;
     }
 
     async Task LoadAsync() {
@@ -217,7 +253,30 @@ public class VoiceWindow: Window {
         Close(selected);
     }
 
-    async void OnPlay(object sender, RoutedEventArgs e) => await PlaySampleAsync();
+    // Plays the sample, or pauses it, and then goes on with it.
+    async void OnPlay(object sender, RoutedEventArgs e) {
+        if(IsSampleLoading) return;
+        if(!isSampleStarted) {
+            await PlaySampleAsync();
+            return;
+        }
+        ControlSample(IsSamplePlaying ? player.Pause : player.Resume);
+        IsSamplePlaying = isSampleStarted && !IsSamplePlaying;
+    }
+
+    void OnRewind(object sender, RoutedEventArgs e) {
+        if(isSampleStarted) ControlSample(player.Rewind);
+    }
+
+    // Does "action", which is one of those of the player, to the sample.
+    void ControlSample(Action action) {
+        try {
+            action();
+        } catch(IOException ex) {
+            StopSample();
+            status.Text = $"Couldn't play the sample. {ex.Message}";
+        }
+    }
 
     // Plays the sample of the selected voice, if it has one, in place of any other.
     async Task PlaySampleAsync() {
@@ -229,17 +288,22 @@ public class VoiceWindow: Window {
         try {
             if(!samples.TryGetValue(choice.Sample, out byte[] sample)) {
                 status.Text = $"Loading the sample of {choice.Name}…";
+                IsSampleLoading = true;
                 sample = await client.DownloadSampleAsync(choice.Sample, stopped);
                 samples[choice.Sample] = sample;
             }
             if(stopped.IsCancellationRequested) return;
             status.Text = loadProblem;
+            IsSampleLoading = false;
+            player.IsLooping = IsSampleLooping;
             player.Play(sample);
+            isSampleStarted = IsSamplePlaying = player.CanControl;
         } catch(OperationCanceledException) {
             // Another voice was selected, or the window was closed.
         } catch(Exception ex) when(ex is TaskAgiException || ex is IOException ||
                                    ex is UnauthorizedAccessException) {
             if(!stopped.IsCancellationRequested) {
+                StopSample();
                 status.Text = $"Couldn't play the sample. {ex.Message}";
             }
         }
@@ -250,6 +314,7 @@ public class VoiceWindow: Window {
         playing.Cancel();
         playing = new CancellationTokenSource();
         player?.Stop();
+        isSampleStarted = IsSamplePlaying = IsSampleLoading = false;
         status.Text = loadProblem;
     }
 

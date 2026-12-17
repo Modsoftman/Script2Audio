@@ -1,6 +1,6 @@
 # AGENTS.md
 
-script2audio turns a script, a plain text file with the extension `.s2a`, into audio with the TaskAGI text-to-speech API. It is in C# (.NET 10): a command line app that generates the audio, and an Avalonia GUI that edits scripts, plays samples of the voices and the sounds, and generates single dialogs to play or the audio of the whole script.
+script2audio turns a script, a plain text file with the extension `.s2a`, into audio with the TaskAGI text-to-speech API. It is in C# (.NET 10): a command line app that generates the audio, and an Avalonia GUI that edits scripts, plays samples of the voices and the sounds, and generates single dialogs or the whole script to play. It exports the audio of the whole script as a separate step.
 
 ## Use the real TaskAGI API as little as possible
 
@@ -41,6 +41,7 @@ Read what the task needs, when it needs it:
 - In a `TextEntry` (a character, a sound or a block of the script), the text and the settings always say the same thing, and changing either one changes the other. The main window shows the text on the left and the settings in the panel on the right, so keep that link in `api`, not in the window.
 - If a part of the script format isn't supported, `ScriptParser` reports it as an error with its line number, and never ignores it.
 - `Mixer` puts the speech and sounds together, and encodes the MP3 with LAME, from the NAudio.Lame package. That only comes with LAME for Windows, so nothing can be mixed on other systems.
+- `Mixer` also says where each block of the script is in the mix. `GeneratedMix` keeps that for the audio that the GUI last generated, in a temporary file, along with what each entry was then. An entry whose bar is green is still the same, with the same sounds under it, and `MixPlayback` only plays those, so if something new can be heard in the audio, add it to `GeneratedMix.ReadContents`.
 - All speech is generated through `SpeechCache`, which keeps it in files that the command line app and the GUI share, so that nothing is paid for twice. Its key is everything that TaskAGI is sent, so if a request gains a field, add it to the key.
-- After a change, run `dotnet test`. The tests replace only the network, with `tests/FakeTaskAgi.cs`, and the player of voice samples, so they need no key and make no sound. They run the GUI's real windows without a screen.
+- After a change, run `dotnet test`. The tests replace only the network, with `tests/FakeTaskAgi.cs`, and the players of voice samples and of whole scripts, so they need no key and make no sound. They run the GUI's real windows without a screen.
 - The TaskAGI key is in `env.dev` in the top folder, which Git ignores, or in the `HYPERVOICE_KEY` environment variable, which wins if both are set. Don't print the key or put it in any other file.

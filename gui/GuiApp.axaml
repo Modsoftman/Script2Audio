@@ -4,6 +4,11 @@
              x:Class="GuiApp"
              Name="script2audio"
              RequestedThemeVariant="Default">
+  <Application.Resources>
+    <StreamGeometry x:Key="RewindIcon">M0,0 H2 V10 H0 Z M11,0 V10 L3,5 Z</StreamGeometry>
+    <StreamGeometry x:Key="LoopIcon">M0,5.5 V2 H9.5 V0 L13.5,2.9 L9.5,5.8 V3.7 H1.7 V5.5 Z M13.5,6.5 V10 H4 V12 L0,9.1 L4,6.2 V8.3 H11.8 V6.5 Z</StreamGeometry>
+  </Application.Resources>
+
   <Application.Styles>
     <FluentTheme DensityStyle="Compact" />
 
@@ -101,6 +106,51 @@
     </Style>
     <Style Selector="StackPanel.field > ComboBox">
       <Setter Property="HorizontalAlignment" Value="Stretch" />
+    </Style>
+
+    <!-- The buttons for playing that only have an icon. -->
+    <Style Selector=":is(Button).skip">
+      <Setter Property="VerticalAlignment" Value="Stretch" />
+      <Setter Property="Padding" Value="4,5" />
+    </Style>
+    <Style Selector=":is(Button).skip > Path">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Fill" Value="{Binding $self.(TextElement.Foreground)}" />
+    </Style>
+
+    <!-- The Play button while it waits for speech: dimmed, with a spinner over its text, which
+         stays there unseen to keep the button the same size. It isn't disabled, because that would
+         take the focus from it, and Space couldn't then play the sample again. -->
+    <Style Selector="Button.busy">
+      <Setter Property="Opacity" Value="0.5" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+    <Style Selector="Button.busy TextBlock">
+      <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="TextBlock.hidden">
+      <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="Arc.spinner">
+      <Setter Property="IsVisible" Value="False" />
+      <Setter Property="Width" Value="14" />
+      <Setter Property="Height" Value="14" />
+      <Setter Property="SweepAngle" Value="270" />
+      <Setter Property="StrokeThickness" Value="2" />
+      <Setter Property="Stroke" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+    </Style>
+    <Style Selector="Button.busy Arc.spinner">
+      <Setter Property="IsVisible" Value="True" />
+      <Style.Animations>
+        <Animation Duration="0:0:1" IterationCount="INFINITE">
+          <KeyFrame Cue="0%">
+            <Setter Property="RotateTransform.Angle" Value="0" />
+          </KeyFrame>
+          <KeyFrame Cue="100%">
+            <Setter Property="RotateTransform.Angle" Value="360" />
+          </KeyFrame>
+        </Animation>
+      </Style.Animations>
     </Style>
   </Application.Styles>
 </Application>

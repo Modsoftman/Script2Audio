@@ -41,9 +41,7 @@ public class DialogSampler {
     // can't be generated.
     //
     public Task<byte[]> GetAsync(VoiceEntry character, string words) {
-        string line = string.Join(' ', (words ?? "").Split(
-            (char[])null, StringSplitOptions.RemoveEmptyEntries));
-        return GetAsync(Read(character, document => new ScriptEntry(document, $"{Name}: {line}")));
+        return GetAsync(Read(character, words));
     }
 
 
@@ -68,8 +66,7 @@ public class DialogSampler {
     // it nor generating the script pays for it. A sound cue never has any.
     //
     public bool IsGenerated(ScriptEntry entry) {
-        return entry.IsDialog && entry.Speaker is not null &&
-               Read(entry).Script is Script script && speeches.Contains(script.Dialogs.Single());
+        return ReadDialog(entry) is Dialog dialog && speeches.Contains(dialog);
     }
 
 
@@ -88,9 +85,8 @@ public class DialogSampler {
     //
     public void KeepStates(ScriptDocument document) {
         foreach(ScriptEntry entry in document.Entries) {
-            if(GetState(entry) == SpeechState.OutOfDate && entry.Speaker is not null &&
-               Read(entry).Script is Script script) {
-                speeches.MarkOutOfDate(script.Dialogs.Single());
+            if(GetState(entry) == SpeechState.OutOfDate && ReadDialog(entry) is Dialog dialog) {
+                speeches.MarkOutOfDate(dialog);
             }
         }
     }
@@ -102,10 +98,8 @@ public class DialogSampler {
     //
     public void RestoreStates(ScriptDocument document) {
         foreach(ScriptEntry entry in document.Entries) {
-            entry.WasGenerated = entry.IsDialog && entry.Speaker is not null &&
-                                 Read(entry).Script is Script script &&
-                                 (speeches.Contains(script.Dialogs.Single()) ||
-                                  speeches.IsOutOfDate(script.Dialogs.Single()));
+            entry.WasGenerated = ReadDialog(entry) is Dialog dialog &&
+                                 (speeches.Contains(dialog) || speeches.IsOutOfDate(dialog));
         }
     }
 
@@ -130,6 +124,44 @@ public class DialogSampler {
     }
 
 
+    // READ CONTENTS
+    // Returns everything that can be heard in what GetAsync gives for "entry", as something to
+    // compare, or null if that would throw because of a mistake.
+    //
+    public static object ReadContents(ScriptEntry entry) {
+        return ReadDialog(entry) is Dialog dialog ? ReadContents(dialog) : null;
+    }
+
+
+    // READ CONTENTS
+    // Does the same for "character" saying "words".
+    //
+    public static object ReadContents(VoiceEntry character, string words) {
+        Script script = Read(character, words).Script;
+        return script is null ? null : ReadContents(script.Dialogs.Single());
+    }
+
+
+    // READ CONTENTS
+    // Returns everything about "dialog" that can be heard, apart from its delay and pause, as
+    // something to compare.
+    //
+    internal static object ReadContents(Dialog dialog) {
+        return (dialog.RequestText, dialog.Character.Voice, dialog.Speed,
+                dialog.Character.Language, dialog.Volume);
+    }
+
+
+    // READ DIALOG
+    // Returns "entry" as it would be generated, without its delay and pause, or null if it isn't a
+    // dialog or there is a mistake in it or its character.
+    //
+    internal static Dialog ReadDialog(ScriptEntry entry) {
+        if(!entry.IsDialog || entry.Speaker is null) return null;
+        return Read(entry).Script?.Dialogs.Single();
+    }
+
+
     // READ
     // Reads "entry", which has a speaker, as a script of its own. Returns that script, with one
     // dialog, or the mistakes in it.
@@ -146,6 +178,16 @@ public class DialogSampler {
             Unrecognized = entry.Unrecognized,
             Words        = words,
         });
+    }
+
+
+    // READ
+    // Reads a script in which "character" says "words". Returns it, or the mistakes in it.
+    //
+    static CheckResult Read(VoiceEntry character, string words) {
+        string line = string.Join(' ', (words ?? "").Split(
+            (char[])null, StringSplitOptions.RemoveEmptyEntries));
+        return Read(character, document => new ScriptEntry(document, $"{Name}: {line}"));
     }
 
 

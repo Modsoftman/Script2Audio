@@ -1,0 +1,31 @@
+<!-- The buttons that play one thing: a voice, a dialog or a sound. They work as those for the whole
+     script do, in MainWindow. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:"
+             x:Class="PlayButtons">
+  <StackPanel Orientation="Horizontal" Spacing="3">
+    <Button x:Name="RewindSampleButton" Classes="skip" Click="OnRewind"
+            AutomationProperties.Name="Go to the start of this" ToolTip.Tip="Go to the start of this">
+      <Path Data="{StaticResource RewindIcon}" />
+    </Button>
+    <!-- The texts are on top of each other, so that the button stays the same size. -->
+    <Button x:Name="PlayButton" Click="OnPlay" AutomationProperties.Name="Play or pause"
+            Classes.busy="{Binding $parent[m:PlayButtons].IsBusy}"
+            ToolTip.Tip="{Binding $parent[m:PlayButtons].PlayTip}">
+      <Panel>
+        <TextBlock Text="▶ Play" HorizontalAlignment="Center"
+                   Classes.hidden="{Binding $parent[m:PlayButtons].IsPlaying}" />
+        <TextBlock Text="❚❚ Pause" HorizontalAlignment="Center"
+                   Classes.hidden="{Binding !$parent[m:PlayButtons].IsPlaying}" />
+        <Arc Classes="spinner" />
+      </Panel>
+    </Button>
+    <ToggleButton x:Name="LoopSampleButton" Classes="skip"
+                  IsChecked="{Binding $parent[m:PlayButtons].IsLooping, Mode=TwoWay}"
+                  AutomationProperties.Name="Repeat this"
+                  ToolTip.Tip="Play this again and again, until this is turned off">
+      <Path Data="{StaticResource LoopIcon}" />
+    </ToggleButton>
+  </StackPanel>
+</UserControl>

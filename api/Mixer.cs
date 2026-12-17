@@ -14,6 +14,20 @@ using NAudio.Lame;
 using NAudio.Wave;
 
 
+// MIX PART
+// Where one block of a script is in its mix, in seconds. It begins at Start, which is before any
+// delay that it has, and the script goes on at Next. SoundEnd is when the sound that it starts
+// ends or is stopped, which can be long after Next, or null if it doesn't start one.
+//
+public record MixPart(double Start, double Next, double? SoundEnd);
+
+
+// MIXED SCRIPT
+// A whole script as audio: the contents of an MP3 file, and where each of its blocks is, in order.
+//
+public record MixedScript(byte[] Audio, IReadOnlyList<MixPart> Parts);
+
+
 // MIXER
 // Mixes one script. The places and lengths in here are counted in samples of each channel.
 //
@@ -108,24 +122,26 @@ public class Mixer {
 
 
     // MIX
-    // Returns "script" as the contents of an MP3 file. "speech" is the MP3 for each of its dialogs,
-    // in order, and "folder" is what the paths of its sounds are relative to. "onProgress" is
-    // called often, with how much is done, from 0 to 1; it may be null. "cancellation" stops the
-    // work. Throws if the speech or a sound can't be used, and the message starts with its line
-    // number, or if there is no MP3 encoder for this system.
+    // Returns "script" as audio, and where everything is in it. "speech" is the MP3 for
+    // each of its dialogs, in order, and "folder" is what the paths of its sounds are relative to.
+    // "onProgress" is called often, with how much is done, from 0 to 1; it may be null.
+    // "cancellation" stops the work. Throws if the speech or a sound can't be used, and the message
+    // starts with its line number, or if there is no MP3 encoder for this system.
     //
-    public static byte[] Mix(Script                script,
-                             IReadOnlyList<byte[]> speech,
-                             string                folder,
-                             Action<double>        onProgress = null,
-                             CancellationToken     cancellation = default) {
+    public static MixedScript Mix(Script                script,
+                                  IReadOnlyList<byte[]> speech,
+                                  string                folder,
+                                  Action<double>        onProgress = null,
+                                  CancellationToken     cancellation = default) {
         var mixer = new Mixer();
+        var places = new List<(long Start, long Next, Clip Sound)>();
         int dialogs = 0;
         for(int i = 0; i < script.Blocks.Count; i++) {
             cancellation.ThrowIfCancellationRequested();
             onProgress?.Invoke(DecodingPart * i / script.Blocks.Count);
             Block block = script.Blocks[i];
-            int line = block.Line;
+            int line = block.Line, clipCount = mixer.clips.Count;
+            long start = mixer.now;
             try {
                 if(block is Dialog dialog) {
                     mixer.Add(dialog, speech[dialogs++]);
@@ -141,9 +157,18 @@ public class Mixer {
                                        UnauthorizedAccessException) {
                 throw new ScriptException(line, ex);
             }
+            // A dialog that interrupts begins before the script had got to it.
+            Clip clip = mixer.clips.Count > clipCount ? mixer.clips[^1] : null;
+            if(clip is not null) start = Math.Min(start, clip.Start);
+            places.Add((start, mixer.now, block is Cue ? clip : null));
         }
-        return mixer.Encode(part => onProgress?.Invoke(DecodingPart + (1 - DecodingPart) * part),
-                            cancellation);
+        byte[] audio = mixer.Encode(
+            part => onProgress?.Invoke(DecodingPart + (1 - DecodingPart) * part), cancellation);
+
+        // Only now is it known when every sound is stopped.
+        return new MixedScript(audio, places.Select(place => new MixPart(
+            Seconds(place.Start), Seconds(place.Next),
+            place.Sound is null ? null : Seconds(place.Sound.End))).ToList());
     }
 
 
@@ -245,6 +270,14 @@ public class Mixer {
     //
     static long Samples(double seconds) {
         return (long)Math.Round(seconds * Rate);
+    }
+
+
+    // SECONDS
+    // Returns how many seconds "samples" of each channel last for.
+    //
+    static double Seconds(long samples) {
+        return (double)samples / Rate;
     }
 
 
