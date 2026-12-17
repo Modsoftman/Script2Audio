@@ -27,10 +27,12 @@ public static class ScriptParser {
 
     static readonly string[] Headings = ["Voices", "Sounds", "Script"];
 
-    static readonly string[] Languages = ["en", "fr", "de", "es", "it", "pt", "ja", "zh", "ko"];
+    public static readonly string[] Languages = [
+        "en", "fr", "de", "es", "it", "pt", "ja", "zh", "ko",
+    ];
 
     // The moods that work for every library voice.
-    static readonly string[] Tags = [
+    public static readonly string[] Tags = [
         "happy", "sad", "angry", "fearful", "disgusted", "surprised", "whispering", "awe",
         "laugh", "sigh", "yawn", "cough", "breathe",
     ];
@@ -59,7 +61,7 @@ public static class ScriptParser {
     // separately, so that invalid UTF-8 can be reported with its line number. Returns null if
     // there is any, after adding the error to "problems".
     //
-    static List<string> DecodeLines(byte[] file, List<Problem> problems) {
+    internal static List<string> DecodeLines(byte[] file, List<Problem> problems) {
         var utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false,
                                     throwOnInvalidBytes: true);
         ReadOnlySpan<byte> bytes = file;
@@ -322,7 +324,8 @@ public static class ScriptParser {
             while(i + 1 < lines.Count && lines[i + 1] != "") i++;
             List<string> block = lines.GetRange(first, i - first + 1);
             for(int j = 0; j < block.Count; j++) {
-                CheckDialogLine(block[j], first + j + 1, j == 0, characters, problems);
+                CheckDialogLine(block[j], first + j + 1, j == 0, block.Count == 1, characters,
+                                problems);
             }
 
             (string name, string text) = SplitAtColon(block[0]);
@@ -354,15 +357,21 @@ public static class ScriptParser {
     // CHECK DIALOG LINE
     // Checks "line", one line of a block in the Script section, and adds any mistakes to
     // "problems". "lineNumber" is its place in the file, "isFirst" is whether it starts the
-    // block, and "characters" are those the Voices section lists.
+    // block, "isAlone" is whether it is the whole block, and "characters" are those the Voices
+    // section lists.
     //
     static void CheckDialogLine(string                        line,
                                 int                           lineNumber,
                                 bool                          isFirst,
+                                bool                          isAlone,
                                 Dictionary<string, Character> characters,
                                 List<Problem>                 problems) {
         if(line.IndexOfAny(['{', '}']) >= 0) {
-            problems.Add(Error(lineNumber, "Sound cues in braces aren't supported yet."));
+            bool isCue = isAlone && line[0] == '{' && line.IndexOf('}') == line.Length - 1;
+            problems.Add(Error(lineNumber, isCue
+                ? "Sound cues in braces aren't supported yet."
+                : "A sound cue in braces must be on a line of its own, with a blank line before " +
+                  "and after it."));
         }
         if(line.IndexOfAny(['[', ']']) >= 0) {
             problems.Add(Error(lineNumber,
@@ -389,7 +398,7 @@ public static class ScriptParser {
     // Returns the parts of "line" before and after its first colon, without the spaces around
     // them. The second is null if there is no colon.
     //
-    static (string Before, string After) SplitAtColon(string line) {
+    internal static (string Before, string After) SplitAtColon(string line) {
         int colon = line.IndexOf(':');
         return colon < 0 ? (line, null) : (line[..colon].Trim(), line[(colon + 1)..].Trim());
     }
@@ -398,7 +407,7 @@ public static class ScriptParser {
     // IS HEADING
     // Returns true if "line" is the section heading "heading", in upper or lower case.
     //
-    static bool IsHeading(string line, string heading) {
+    internal static bool IsHeading(string line, string heading) {
         return line.Equals(heading, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -406,7 +415,7 @@ public static class ScriptParser {
     // IS ANY HEADING
     // Returns true if "line" is the heading of any section.
     //
-    static bool IsAnyHeading(string line) {
+    internal static bool IsAnyHeading(string line) {
         return Headings.Any(heading => IsHeading(line, heading));
     }
 

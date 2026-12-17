@@ -88,7 +88,7 @@ name: path to file; volume=number
 ## Script
 
 The script is a series of blocks with a blank line between them. A block is
-either dialog or sound cues.
+either a dialog or a sound cue.
 
 ### Dialog
 
@@ -102,7 +102,7 @@ on as many lines as you like.
 - Line breaks within a dialog have no effect on the speech. The lines are joined with spaces.
 - A blank line ends the dialog. To continue with the same character, start the next block with their name again.
 - Only the first colon matters, so the text can contain colons of its own.
-- Square brackets and braces always mean directions and sound cues, so they can't be part of the spoken text.
+- Square brackets are only for directions, and braces only for sound cues, so neither can be part of the spoken text.
 
 ### Directions
 
@@ -182,8 +182,20 @@ Radio Operator: Amina [fearful]
 
 ### Sound cues
 
-A cue is a sound's name in braces. It can be a block of its own, or go anywhere
-in a dialog's text. One block can hold several cues.
+A cue is a sound's name in braces. It is always on a line of its own, with a blank
+line before and after it:
+
+```text
+Mara: Who's there?
+
+{knock}
+
+Mara: I said, who's there?
+```
+
+- The line starts with `{` and ends with `}`, and has nothing else on it.
+- Each cue needs its own line, so two cues in a row have a blank line between them too.
+- A cue can't go inside a dialog. To play a sound partway through a speech, end the dialog, cue the sound, and start another dialog with the same character. Directions only apply to one dialog, so give them again if they should carry on.
 
 | Cue | Effect |
 |---|---|
@@ -213,20 +225,26 @@ Any number of sounds can play at once. Here the storm and the fire play together
 the knock is heard over both, and the fire carries on after the storm stops:
 
 ```text
-{storm; under; loop} {fire; under; loop; volume=40}
+{storm; under; loop}
+
+{fire; under; loop; volume=40}
 
 Narrator: The storm had not let up since morning.
 
 {knock}
 
-Mara: Come in, quickly, and shut the door. {storm; stop} That's better.
+Mara: Come in, quickly, and shut the door.
+
+{storm; stop}
+
+Mara: That's better.
 ```
 
 - **Each sound plays one copy at a time.** Cueing a sound that is already playing starts it again from the beginning, with the new cue's options. To overlap a sound with itself, list the file under two names.
 - **Stopping a sound that has already ended does nothing.**
 - **When the script ends,** sounds with a plain `loop` stop. Any others that are still playing carry on to their end.
 
-To change the silence before or after a dialog, use [`delay` or `pause`](#directions). For a pause anywhere else, such as partway through a dialog, list a silent audio file in `Sounds` and cue it with the length you want, such as `{silence; loop=2.5}`. Sounds that are already playing continue through the pause.
+To change the silence before or after a dialog, use [`delay` or `pause`](#directions). For a pause anywhere else, such as between two sounds, list a silent audio file in `Sounds` and cue it with the length you want, such as `{silence; loop=2.5}`. Sounds that are already playing continue through the pause.
 
 ## How a script maps to the API
 
@@ -258,7 +276,6 @@ is sent as:
   A volume close to 100, from about 92 to 109, therefore changes nothing, and 50 and
   200 are exact.
 - **The delay and pause aren't sent**, because TaskAGI has no timed pauses. script2audio adds the delay before the audio that comes back, and trims or adds silence at its end to make the pause. For a negative delay, it mixes the two overlapping parts together.
-- **Cues split a dialog,** including `stop` cues. The text before and after a cue is sent as separate requests, and the sound is mixed in by script2audio. The mood, speed and volume apply to every part, so the mood is sent again after each cue. `[laugh]`, `[sigh]`, `[yawn]`, `[cough]` and `[breathe]` aren't repeated, because the noise would be heard twice. A delay comes once, at the start of the dialog, before any cue in it. A pause also comes once, after the dialog's last speech and before any cue that follows it. The parts before that keep their natural pauses.
 - **Each request is limited to 2,000 characters**, including the mood. Split a
   longer speech into several dialogs.
 - **`format` and `emotion` aren't in the file format**, because TaskAGI accepts
@@ -275,8 +292,9 @@ Errors, which stop the run:
 - A file that isn't valid UTF-8
 - A name listed twice in the same section
 - An unknown setting, or a value out of range
-- A block in the script that starts with neither a listed character nor a cue. This is often a stray blank line in the middle of a dialog.
+- A block in the script that starts with neither a listed character nor a brace. This is often a stray blank line in the middle of a dialog.
 - A later line of a dialog that starts with a listed character's name and a colon. This usually means the blank line before it is missing.
+- A sound cue that isn't on a line of its own with blank lines around it, including one inside a dialog
 - A negative delay on a dialog with no dialog or sound before it to overlap
 - A cue for a sound that isn't listed, or a sound file that doesn't exist
 - A cue that combines `stop` with another option

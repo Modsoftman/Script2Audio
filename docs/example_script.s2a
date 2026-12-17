@@ -30,8 +30,16 @@ Mara: [calling out, cautious] Who's there?
 Old Tom: [hoarse, shouting over the wind; speed=1.1; volume=130] It's Tom! Tom Brennan!
 Let me in before I drown standing up!
 
-Narrator: She lifted the bar from the door. {door} {storm; under; loop; volume=60} The storm came in first,
-and the old man came in after it. Mara pushed the door shut behind him. {storm; stop}
+Narrator: She lifted the bar from the door.
+
+{door}
+
+{storm; under; loop; volume=60}
+
+Narrator: The storm came in first,
+and the old man came in after it. Mara pushed the door shut behind him.
+
+{storm; stop}
 
 Old Tom: [sigh] That's better. You've let the fire go down, I see.
 
@@ -43,7 +51,11 @@ I'll tell you one thing: it didn't take.
 {static; loop=4}
 
 Radio Operator: [fearful] Gull Rock, this is Port Élise. Are you receiving?
-Your light has gone out. {static; volume=70} Repeat, your light is out.
+Your light has gone out.
+
+{static; volume=70}
+
+Radio Operator: [fearful] Repeat, your light is out.
 
 Mara: [whispering; speed=0.8] I lit it myself an hour ago.
 

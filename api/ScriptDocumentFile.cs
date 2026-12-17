@@ -1,0 +1,407 @@
+// SPDX-License-Identifier: MIT
+//
+// Turns a script file into a ScriptDocument, and back. Reading is forgiving, so that a file
+// with mistakes in it can be opened and put right: what it doesn't recognize, it keeps. What is
+// written is laid out as in docs/SCRIPT_FORMAT.md, with a blank line between blocks.
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+
+
+// SCRIPT DOCUMENT FILE
+// Reads and writes the bytes of script files.
+//
+public static class ScriptDocumentFile {
+    // A whole entry that is a sound cue, even if it has no name or closing brace yet.
+    static readonly Regex Cue = new Regex(@"^\s*\{([^{}:;\[\]\n]*)(;[^{}\n]*)?\}?\s*$");
+
+    // Names that a block of text might start with. Anything longer is probably a sentence with
+    // a colon in it, after a stray blank line.
+    static readonly Regex LikelyName =
+        new Regex(@"^[^\s,;!?""\[\]{}]+( [^\s,;!?""\[\]{}]+){0,3}$");
+
+
+    // READ
+    // Returns the document in "file", the bytes of a script file. Characters who speak and
+    // sounds that are cued, but aren't listed, are added to the lists, without a voice or a
+    // path. Throws if the file isn't valid UTF-8.
+    //
+    public static ScriptDocument Read(byte[] file) {
+        var problems = new List<Problem>();
+        List<string> lines = ScriptParser.DecodeLines(file, problems);
+        if(lines is null) throw new InvalidDataException(problems[0].ToString());
+
+        var document = new ScriptDocument {
+            NewLine          = file.AsSpan().IndexOf("\r\n"u8) >= 0 ? "\r\n" : "\n",
+            HasByteOrderMark = file.AsSpan().StartsWith(Encoding.UTF8.Preamble),
+        };
+        bool hasTitle = !ScriptParser.IsAnyHeading(lines[0]);
+        if(hasTitle) document.Title = lines[0];
+
+        // The lists have to be complete before the script is read, so collect its blocks first.
+        // Text that comes before any heading is treated as part of the script.
+        string section = "Script";
+        var blocks = new List<List<string>>();
+        for(int i = hasTitle ? 1 : 0; i < lines.Count; i++) {
+            if(lines[i] == "") continue;
+            if(ScriptParser.IsAnyHeading(lines[i])) {
+                section = lines[i];
+            } else if(ScriptParser.IsHeading(section, "Voices")) {
+                document.Voices.Add(new VoiceEntry { Text = lines[i] });
+            } else if(ScriptParser.IsHeading(section, "Sounds")) {
+                document.Sounds.Add(new SoundEntry { Text = lines[i] });
+            } else {
+                int first = i;
+                while(i + 1 < lines.Count && lines[i + 1] != "") i++;
+                blocks.Add(lines.GetRange(first, i - first + 1));
+            }
+        }
+        foreach(List<string> block in blocks) {
+            document.Entries.Add(new ScriptEntry(document, string.Join('\n', block)));
+        }
+        foreach(ScriptEntry entry in document.Entries) entry.Finish();
+        document.AddMissing();
+        return document;
+    }
+
+
+    // READ VOICE
+    // Sets everything in "voice" from "line", a line of the Voices section.
+    //
+    internal static void ReadVoice(string line, VoiceEntry voice) {
+        (string name, string entry) = ScriptParser.SplitAtColon(line.Trim());
+        entry ??= "";
+        int bracket = entry.IndexOf('[');
+        string mood = bracket < 0 ? "" : entry[(bracket + 1)..];
+        if(mood.EndsWith(']')) mood = mood[..^1];
+
+        Options options = Options.Read(bracket < 0 ? entry : entry[..bracket],
+                                       "directable", "speed", "volume", "language");
+        voice.Name = name;
+        voice.Voice = options.First;
+        voice.Directable = options.TakeFlag("directable");
+        voice.Speed = options.Take("speed");
+        voice.Volume = options.Take("volume");
+        voice.Language = options.Take("language");
+        voice.Mood = mood.Trim();
+        voice.Unrecognized = options.Rest;
+    }
+
+
+    // READ SOUND
+    // Sets everything in "sound" from "line", a line of the Sounds section.
+    //
+    internal static void ReadSound(string line, SoundEntry sound) {
+        (string name, string entry) = ScriptParser.SplitAtColon(line.Trim());
+        Options options = Options.Read(entry ?? "", "volume");
+        sound.Name = name;
+        sound.Path = options.First;
+        sound.Volume = options.Take("volume");
+        sound.Unrecognized = options.Rest;
+    }
+
+
+    // READ ENTRY
+    // Sets everything in "entry" from "text", one block of the Script section. A speaker or sound
+    // that isn't listed in "document" is made, but not added to it.
+    //
+    internal static void ReadEntry(string text, ScriptEntry entry, ScriptDocument document) {
+        // The same cue is kept while it is typed, so that the GUI's controls for it are too.
+        Match match = Cue.Match(text);
+        SoundCue cue = match.Success ? entry.Cue ?? new SoundCue() : null;
+        if(cue is not null) ReadCue(match, cue, document);
+        entry.Cue = cue;
+
+        (string name, string firstWords) = ScriptParser.SplitAtColon(
+            text.TrimStart().Split('\n')[0]);
+        VoiceEntry speaker = document.FindVoice(name);
+        if(firstWords is null || name == "") {
+            speaker = null;
+        } else if(speaker is null && LikelyName.IsMatch(name)) {
+            // While the rest of the entry is typed, keep the one made before.
+            bool isSame = entry.Speaker is not null && SameName(entry.Speaker.Name, name);
+            speaker = isSame ? entry.Speaker : new VoiceEntry { Name = name };
+        }
+        entry.SetSpeaker(speaker);
+
+        int start = FindWords(text, entry);
+        string directions = "";
+        if(speaker is not null) {
+            directions = text[(text.IndexOf(':') + 1)..start].Trim();
+            if(directions != "") directions = directions[1..^1];
+        }
+        ReadDirections(directions, entry);
+        entry.Words = entry.IsDialog ? text[start..].Trim() : "";
+    }
+
+
+    // FIND WORDS
+    // Returns where the words start in "text", the text of "entry", whose speaker has been set:
+    // after the name, and the directions if there are any. Brackets that aren't closed count as
+    // words.
+    //
+    static int FindWords(string text, ScriptEntry entry) {
+        if(entry.Speaker is null) return 0;
+        int start = SkipSpace(text.IndexOf(':') + 1);
+        int close = text.IndexOf(']', start);
+        bool hasDirections = start < text.Length && text[start] == '[' && close > 0;
+        return hasDirections ? SkipSpace(close + 1) : start;
+
+        int SkipSpace(int index) {
+            while(index < text.Length && char.IsWhiteSpace(text[index])) index++;
+            return index;
+        }
+    }
+
+
+    // READ DIRECTIONS
+    // Sets the directions of "entry" from "text", which is what was in the square brackets.
+    //
+    static void ReadDirections(string text, ScriptEntry entry) {
+        Options options = Options.Read(text.Replace('\n', ' '),
+                                       "speed", "volume", "delay", "pause");
+        // A misspelled setting isn't a mood.
+        bool isMood = !options.First.Contains('=');
+        entry.Mood = isMood ? options.First : "";
+        entry.Speed = options.Take("speed");
+        entry.Volume = options.Take("volume");
+        entry.Delay = options.Take("delay");
+        entry.Pause = options.Take("pause");
+        entry.Unrecognized = isMood || options.Rest == ""
+            ? (isMood ? options.Rest : options.First)
+            : $"{options.First}; {options.Rest}";
+    }
+
+
+    // READ CUE
+    // Sets everything in "cue" from "match", which is what Cue found. Its sound is a new one if
+    // "document" doesn't list it.
+    //
+    static void ReadCue(Match match, SoundCue cue, ScriptDocument document) {
+        Options options = Options.Read(match.Groups[2].Value);
+        string name = match.Groups[1].Value.Trim();
+        string loopSeconds = options.Take("loop");
+        cue.Sound = (name == "" ? null : document.FindSound(name)) ??
+                    new SoundEntry { Name = name };
+        cue.Stop = options.TakeFlag("stop");
+        cue.Under = options.TakeFlag("under");
+        cue.Loop = loopSeconds != "" || options.TakeFlag("loop");
+        cue.LoopSeconds = loopSeconds;
+        cue.Volume = options.Take("volume");
+        cue.Unrecognized = options.Rest;
+    }
+
+
+    // WRITE
+    // Returns "document" as the bytes of a script file. Entries with nothing in them are left
+    // out. ScriptDocumentChecker finds the values that can't be written without being read back
+    // as something else.
+    //
+    public static byte[] Write(ScriptDocument document) {
+        var blocks = new List<string> {
+            "Voices",
+            WriteLines(document.Voices.Select(WriteVoice)),
+        };
+        string sounds = WriteLines(document.Sounds.Select(WriteSound));
+        if(sounds != "") blocks.AddRange(["Sounds", sounds]);
+        blocks.Add("Script");
+        blocks.AddRange(document.Entries.Select(WriteEntry));
+
+        // Line 1 is the title's, even if it is missing.
+        string text = OneLine(document.Title) + "\n\n" +
+                      string.Join("\n\n", blocks.Where(block => block != "")) + "\n";
+        byte[] bytes = Encoding.UTF8.GetBytes(text.Replace("\n", document.NewLine));
+        return document.HasByteOrderMark ? [.. Encoding.UTF8.Preamble, .. bytes] : bytes;
+    }
+
+
+    // WRITE LINES
+    // Returns "lines" joined together, without any that are empty.
+    //
+    static string WriteLines(IEnumerable<string> lines) {
+        return string.Join('\n', lines.Where(line => line != ""));
+    }
+
+
+    // WRITE VOICE
+    // Returns the line of the Voices section for "voice", or an empty string if it has nothing
+    // in it.
+    //
+    internal static string WriteVoice(VoiceEntry voice) {
+        string options = WriteOptions(voice.Voice, voice.Directable ? "directable" : "",
+                                      Setting("speed", voice.Speed),
+                                      Setting("volume", voice.Volume),
+                                      Setting("language", voice.Language), voice.Unrecognized);
+        string mood = OneLine(voice.Mood);
+        if(mood != "") options += $" [{mood}]";
+        return WriteNamed(voice.Name, options);
+    }
+
+
+    // WRITE SOUND
+    // Returns the line of the Sounds section for "sound", or an empty string if it has nothing in
+    // it.
+    //
+    internal static string WriteSound(SoundEntry sound) {
+        string options = WriteOptions(sound.Path, Setting("volume", sound.Volume),
+                                      sound.Unrecognized);
+        return WriteNamed(sound.Name, options);
+    }
+
+
+    // WRITE NAMED
+    // Returns "name", a colon and "options", or an empty string if both are empty.
+    //
+    static string WriteNamed(string name, string options) {
+        name = OneLine(name);
+        return name == "" && options == "" ? "" : $"{name}: {options}".TrimEnd();
+    }
+
+
+    // WRITE ENTRY
+    // Returns the block of the Script section for "entry", or an empty string if it has nothing
+    // in it.
+    //
+    internal static string WriteEntry(ScriptEntry entry) {
+        if(entry.Cue is not null) return WriteCue(entry.Cue);
+        string words = WriteWords(entry.Words);
+        if(entry.Speaker is null) return words;
+
+        // An empty mood is left out here, unlike a missing voice or path, which has to keep its
+        // place in front of the options.
+        string directions = string.Join("; ", new[] {
+            OneLine(entry.Mood), Setting("speed", entry.Speed), Setting("volume", entry.Volume),
+            Setting("delay", entry.Delay), Setting("pause", entry.Pause),
+            OneLine(entry.Unrecognized),
+        }.Where(option => option != ""));
+        if(directions != "") directions = $"[{directions}] ";
+        return $"{OneLine(entry.Speaker.Name)}: {directions}{words}".TrimEnd();
+    }
+
+
+    // WRITE CUE
+    // Returns "cue" as it is written in a script, in braces.
+    //
+    static string WriteCue(SoundCue cue) {
+        string seconds = OneLine(cue.LoopSeconds);
+        string loop = !cue.Loop ? "" : seconds == "" ? "loop" : $"loop={seconds}";
+        return "{" + WriteOptions(cue.Sound.Name, cue.Stop ? "stop" : "",
+                                  cue.Under ? "under" : "", loop,
+                                  Setting("volume", cue.Volume), cue.Unrecognized) + "}";
+    }
+
+
+    // WRITE WORDS
+    // Returns "words" without blank lines, which would end the dialog. Line breaks make no
+    // difference to the speech, so that doesn't change it.
+    //
+    static string WriteWords(string words) {
+        return string.Join('\n', words.ReplaceLineEndings("\n")
+            .Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
+    }
+
+
+    // WRITE OPTIONS
+    // Returns "first", which is written even if it is empty, and then each of "options" that
+    // isn't empty, with semicolons between them.
+    //
+    static string WriteOptions(string first, params string[] options) {
+        return string.Join("; ", options.Select(OneLine).Where(option => option != "")
+                                        .Prepend(OneLine(first)));
+    }
+
+
+    // SETTING
+    // Returns the option that gives "key" the value "value", or an empty string if it has none.
+    //
+    static string Setting(string key, string value) {
+        value = OneLine(value);
+        return value == "" ? "" : $"{key}={value}";
+    }
+
+
+    // ONE LINE
+    // Returns "text" without the spaces around it, and with any line breaks made into spaces.
+    //
+    static string OneLine(string text) {
+        return text.ReplaceLineEndings(" ").Trim();
+    }
+
+
+    // SAME NAME
+    // Returns true if "a" and "b" are the same but for upper and lower case.
+    //
+    static bool SameName(string a, string b) {
+        return a.Equals(b, StringComparison.OrdinalIgnoreCase);
+    }
+
+
+    // OPTIONS
+    // A list of options separated by semicolons. Each one is removed as it is taken, which
+    // leaves the ones that aren't in the format.
+    //
+    class Options {
+        readonly List<string> parts;
+
+        // What comes before the options: a voice, a path or a mood.
+        public string First { get; private init; }
+
+        // What hasn't been taken, as it was written.
+        public string Rest => string.Join("; ", parts);
+
+
+        // CONSTRUCTOR
+        // Holds "parts", the text of each option.
+        //
+        Options(IEnumerable<string> parts) {
+            this.parts = parts.ToList();
+        }
+
+
+        // READ
+        // Returns the options in "text". "names" are the options it can have: if the first thing
+        // in it is one of those, then what should come before them has been left out, and First
+        // is empty.
+        //
+        public static Options Read(string text, params string[] names) {
+            string[] parts = text.Split(';', StringSplitOptions.TrimEntries);
+            string[] setting = parts[0].Split('=', 2, StringSplitOptions.TrimEntries);
+
+            // "directable" is the only one without a value that can come first. Any other word
+            // on its own could be a mood.
+            bool isOption = (setting.Length == 2 || SameName(parts[0], "directable")) &&
+                            names.Contains(setting[0], StringComparer.OrdinalIgnoreCase);
+            IEnumerable<string> options = isOption ? parts : parts.Skip(1);
+            return new Options(options.Where(part => part != "")) {
+                First = isOption ? "" : parts[0],
+            };
+        }
+
+
+        // TAKE
+        // Removes the first setting called "key" and returns its value, or an empty string if
+        // there isn't one. A setting without a value stays, to be reported.
+        //
+        public string Take(string key) {
+            foreach(string part in parts) {
+                string[] setting = part.Split('=', 2, StringSplitOptions.TrimEntries);
+                if(setting.Length < 2 || setting[1] == "" || !SameName(setting[0], key)) continue;
+                parts.Remove(part);
+                return setting[1];
+            }
+            return "";
+        }
+
+
+        // TAKE FLAG
+        // Removes the option "flag", which has no value. Returns whether it was there.
+        //
+        public bool TakeFlag(string flag) {
+            return parts.RemoveAll(part => SameName(part, flag)) > 0;
+        }
+    }
+}

@@ -5,6 +5,9 @@
   <Folder Name="/cli/">
     <Project Path="cli/Script2Audio.Cli.csproj" />
   </Folder>
+  <Folder Name="/gui/">
+    <Project Path="gui/Script2Audio.Gui.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Script2Audio.Tests.csproj" />
   </Folder>

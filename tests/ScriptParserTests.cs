@@ -153,8 +153,11 @@ public class ScriptParserTests {
     [InlineData("Mara:", 10, "no words")]
     [InlineData("Mara: ...", 10, "no words")]
     [InlineData("Mara: [sad] Hi.", 10, "Directions")]
-    [InlineData("Mara: Hi.\nCome {knock} in.", 11, "Sound cues")]
-    [InlineData("{knock}", 10, "Sound cues")]
+    [InlineData("{knock}", 10, "aren't supported yet")]
+    [InlineData("Mara: Hi.\nCome {knock} in.", 11, "on a line of its own")]
+    [InlineData("Mara: Hi.\n{knock}", 11, "on a line of its own")]
+    [InlineData("{knock}\nHi.", 10, "on a line of its own")]
+    [InlineData("{knock} {knock}", 10, "on a line of its own")]
     public void ReportsDialogMistakes(string block, int line, string message) {
         AssertError(Header + block, line, message);
     }

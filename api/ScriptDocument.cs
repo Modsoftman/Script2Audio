@@ -1,0 +1,497 @@
+// SPDX-License-Identifier: MIT
+//
+// A script file as something to edit. Unlike Script, which is only for scripts that are ready
+// to turn into audio, this holds the whole format that docs/SCRIPT_FORMAT.md describes, and
+// anything written wrongly is kept for the user to put right. Values are text, exactly as in
+// the file, and are empty rather than null when the file leaves them out. Every change raises
+// an event, so that a GUI can show these objects directly.
+
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using System.ComponentModel;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
+
+
+// EDITABLE
+// Something in a document that tells the GUI when one of its properties changes.
+//
+public abstract class Editable: INotifyPropertyChanged {
+    public event PropertyChangedEventHandler PropertyChanged;
+
+
+    // SET
+    // Gives "field" the new "value", and tells any listeners if that changed it. "name" is the
+    // property's name, which the compiler fills in.
+    //
+    protected void Set<T>(ref T field, T value, [CallerMemberName] string name = null) {
+        if(EqualityComparer<T>.Default.Equals(field, value)) return;
+        field = value;
+        Raise(name);
+    }
+
+
+    // SET TEXT
+    // Does the same as Set for text, where a null "value", which an empty text box can give,
+    // counts as empty. "field" and "name" are as for Set.
+    //
+    protected void SetText(ref string field, string value, [CallerMemberName] string name = null) {
+        Set(ref field, value ?? "", name);
+    }
+
+
+    // RAISE
+    // Tells any listeners that the property called "name" has changed.
+    //
+    protected void Raise(string name) {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+    }
+}
+
+
+// EDITABLE LIST
+// A list that also reports changes to the things in it.
+//
+public class EditableList<T>: ObservableCollection<T> where T: Editable {
+    // Raised when the list changes, or anything in it does.
+    public event Action Changed;
+
+
+    // CLEAR ITEMS
+    // Empties the list. The event for this doesn't say what was removed, so it is done here.
+    //
+    protected override void ClearItems() {
+        foreach(T item in this) item.PropertyChanged -= OnItemChanged;
+        base.ClearItems();
+    }
+
+
+    // ON COLLECTION CHANGED
+    // Starts or stops listening to the items that "e" says were added or removed.
+    //
+    protected override void OnCollectionChanged(NotifyCollectionChangedEventArgs e) {
+        foreach(T item in e.OldItems ?? Array.Empty<T>()) item.PropertyChanged -= OnItemChanged;
+        foreach(T item in e.NewItems ?? Array.Empty<T>()) item.PropertyChanged += OnItemChanged;
+        base.OnCollectionChanged(e);
+        Changed?.Invoke();
+    }
+
+    void OnItemChanged(object sender, PropertyChangedEventArgs e) {
+        Changed?.Invoke();
+    }
+}
+
+
+// SCRIPT DOCUMENT
+// A whole script file.
+//
+public class ScriptDocument: Editable {
+    static readonly Regex BlankLines = new Regex(@"\n([ \t]*\n)+");
+    static readonly Regex LineBreaks = new Regex(@"[ \t]*\n\s*");
+
+    string title = "";
+
+    // Raised when anything in the document changes.
+    public event Action Changed;
+
+    public string Title { get => title; set => SetText(ref title, value); }
+
+    public EditableList<VoiceEntry> Voices { get; } = new();
+    public EditableList<SoundEntry> Sounds { get; } = new();
+    public EditableList<ScriptEntry> Entries { get; } = new();
+
+    // How the file was written, so that saving it doesn't change every line.
+    public string NewLine { get; init; } = "\n";
+    public bool HasByteOrderMark { get; init; }
+
+
+    // CONSTRUCTOR
+    // Makes an empty document.
+    //
+    public ScriptDocument() {
+        PropertyChanged += (_, _) => Changed?.Invoke();
+        Voices.Changed += OnListChanged;
+        Sounds.Changed += OnListChanged;
+        Entries.Changed += () => Changed?.Invoke();
+    }
+
+
+    // ON LIST CHANGED
+    // Puts any new name of a character or sound into the text of the entries that use it.
+    //
+    void OnListChanged() {
+        foreach(ScriptEntry entry in Entries) entry.UpdateText();
+        Changed?.Invoke();
+    }
+
+
+    // ADD MISSING
+    // Lists the characters and sounds that the entries name but the document doesn't list. This
+    // isn't done as an entry is typed, or it would list every half-typed name.
+    //
+    public void AddMissing() {
+        foreach(ScriptEntry entry in Entries.Where(entry => !entry.IsUnfinished).ToList()) {
+            if(entry.Speaker is not null && !Voices.Contains(entry.Speaker)) {
+                VoiceEntry listed = FindVoice(entry.Speaker.Name);
+                if(listed is null) Voices.Add(entry.Speaker);
+                entry.Speaker = listed ?? entry.Speaker;
+            }
+            if(entry.Cue is SoundCue cue && cue.Sound.Name != "" && !Sounds.Contains(cue.Sound)) {
+                SoundEntry listed = FindSound(cue.Sound.Name);
+                if(listed is null) Sounds.Add(cue.Sound);
+                cue.Sound = listed ?? cue.Sound;
+            }
+        }
+    }
+
+
+    // FIND VOICE
+    // Returns the first character called "name", in upper or lower case, or null.
+    //
+    public VoiceEntry FindVoice(string name) {
+        return Voices.FirstOrDefault(
+            voice => voice.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+    }
+
+
+    // FIND SOUND
+    // Returns the first sound called "name", in upper or lower case, or null.
+    //
+    public SoundEntry FindSound(string name) {
+        return Sounds.FirstOrDefault(
+            sound => sound.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+    }
+
+
+    // LIST OF
+    // Returns the list that "entry" belongs in, whether or not it is there.
+    //
+    public IList ListOf(TextEntry entry) {
+        return entry switch {
+            VoiceEntry => Voices,
+            SoundEntry => Sounds,
+            _          => Entries,
+        };
+    }
+
+
+    // SPLIT
+    // Divides "entry" where the file format would, if its text has got that far: at a blank line
+    // after a dialog, or at any new line after a sound cue or in the lists. "entry" itself
+    // becomes the first piece that isn't blank, so that whatever uses a character or sound still
+    // does. Returns the entries it became, in order, and where each one started in its text.
+    //
+    public IReadOnlyList<(TextEntry Entry, int Start)> Split(TextEntry entry) {
+        string text = entry.Text;
+        var pieces = new List<(string Text, int Start)>();
+        int start = 0;
+        Regex ends = entry is ScriptEntry { IsDialog: true } ? BlankLines : LineBreaks;
+        foreach(Match match in ends.Matches(text)) {
+            pieces.Add((text[start..match.Index], start));
+            start = match.Index + match.Length;
+        }
+        pieces.Add((text[start..], start));
+        if(pieces.Count == 1) return [(entry, 0)];
+
+        IList list = ListOf(entry);
+        int index = list.IndexOf(entry);
+        int kept = Math.Max(0, pieces.FindIndex(piece => piece.Text.Trim() != ""));
+        var entries = new List<(TextEntry Entry, int Start)>();
+        for(int i = 0; i < pieces.Count; i++) {
+            TextEntry piece = i == kept ? entry : entry switch {
+                VoiceEntry => new VoiceEntry(),
+                SoundEntry => new SoundEntry(),
+                _          => new ScriptEntry(this, ""),
+            };
+            piece.Text = pieces[i].Text;
+            if(i != kept) list.Insert(index + i, piece);
+            entries.Add((piece, pieces[i].Start));
+        }
+        return entries;
+    }
+
+
+    // START CUE
+    // Adds a sound cue, with only an opening brace in it, before or after "entry", depending on
+    // whether "position" is at the start or the end of its text. Returns the cue, or null if
+    // there are words on both sides, because a cue can't go inside a dialog.
+    //
+    public ScriptEntry StartCue(ScriptEntry entry, int position) {
+        bool isBefore = entry.Text[..position].Trim() == "";
+        if(!isBefore && entry.Text[position..].Trim() != "") return null;
+
+        var cue = new ScriptEntry(this, "{");
+        Entries.Insert(Entries.IndexOf(entry) + (isBefore ? 0 : 1), cue);
+        // This leaves out the new line that the brace was typed on.
+        if(!isBefore) entry.Text = entry.Text.TrimEnd();
+        return cue;
+    }
+
+
+    // IS USED
+    // Returns true if "entry" is a character who speaks in the script, or a sound that it cues.
+    //
+    public bool IsUsed(TextEntry entry) {
+        return Entries.Any(e => e.Speaker == entry || e.Cue?.Sound == entry);
+    }
+
+
+    // ADD VOICE
+    // Adds a character with a name that isn't taken and a default voice. Returns it.
+    //
+    public VoiceEntry AddVoice() {
+        var voice = new VoiceEntry {
+            Name = Voices.Count == 0
+                ? "Narrator"
+                : UnusedName("Character", Voices.Select(v => v.Name)),
+        };
+        Voices.Add(voice);
+        VoiceDefaults.Apply(this);
+        return voice;
+    }
+
+
+    // ADD SOUND
+    // Adds a sound with a name that isn't taken, and no file yet. Returns it.
+    //
+    public SoundEntry AddSound() {
+        var sound = new SoundEntry { Name = UnusedName("sound", Sounds.Select(s => s.Name)) };
+        Sounds.Add(sound);
+        return sound;
+    }
+
+
+    // UNUSED NAME
+    // Returns "start" followed by the lowest number that makes a name not in "taken".
+    //
+    static string UnusedName(string start, IEnumerable<string> taken) {
+        var names = new HashSet<string>(taken, StringComparer.OrdinalIgnoreCase);
+        int number = 1;
+        while(names.Contains($"{start} {number}")) number++;
+        return $"{start} {number}";
+    }
+}
+
+
+// TEXT ENTRY
+// One entry of any section. It can be changed as text, exactly as it is in the file, or through
+// the settings that are in that text. Changing either one changes the other. Unrecognized holds
+// any options that aren't in the format, so that they aren't lost.
+//
+public abstract class TextEntry: Editable {
+    string text = "", unrecognized = "";
+
+    // What the settings were last written as. Text can be laid out differently from this, so it
+    // is only replaced when this changes.
+    string written = "";
+    bool isReading;
+
+
+    // CONSTRUCTOR
+    // Makes an empty entry.
+    //
+    protected TextEntry() {
+        PropertyChanged += (_, e) => {
+            if(e.PropertyName != nameof(Text)) UpdateText();
+        };
+    }
+
+    // The whole entry, with lines that end in "\n".
+    public string Text {
+        get => text;
+        set {
+            value = (value ?? "").ReplaceLineEndings("\n");
+            if(value == text) return;
+            text = value;
+            isReading = true;
+            ReadSettings(text);
+            isReading = false;
+            written = WriteSettings();
+            Raise(nameof(Text));
+        }
+    }
+
+    public string Unrecognized { get => unrecognized; set => SetText(ref unrecognized, value); }
+
+
+    // READ SETTINGS
+    // Sets all the settings from "text".
+    //
+    protected abstract void ReadSettings(string text);
+
+
+    // WRITE SETTINGS
+    // Returns the entry as it is written in a file.
+    //
+    protected abstract string WriteSettings();
+
+
+    // UPDATE TEXT
+    // Writes the text again if the settings, or the names they use, have changed.
+    //
+    public void UpdateText() {
+        if(isReading) return;
+        string now = WriteSettings();
+        if(now == written) return;
+        written = now;
+
+        // If there is nothing after the name and directions yet, leave a space to type after.
+        text = now.EndsWith(':') || now.EndsWith(']') && this is ScriptEntry ? now + " " : now;
+        Raise(nameof(Text));
+    }
+}
+
+
+// SPEECH ENTRY
+// An entry that says how words are spoken: for a character, or for one dialog.
+//
+public abstract class SpeechEntry: TextEntry {
+    string mood = "", speed = "", volume = "";
+
+    public string Mood { get => mood; set => SetText(ref mood, value); }
+    public string Speed { get => speed; set => SetText(ref speed, value); }
+    public string Volume { get => volume; set => SetText(ref volume, value); }
+}
+
+
+// VOICE ENTRY
+// One line of the Voices section: a character, and how they sound.
+//
+public class VoiceEntry: SpeechEntry {
+    string name = "", voice = "", language = "";
+    bool directable;
+
+    public string Name { get => name; set => SetText(ref name, value); }
+    public string Voice { get => voice; set => SetText(ref voice, value); }
+    public bool Directable { get => directable; set => Set(ref directable, value); }
+    public string Language { get => language; set => SetText(ref language, value); }
+
+    protected override void ReadSettings(string text) => ScriptDocumentFile.ReadVoice(text, this);
+
+    protected override string WriteSettings() => ScriptDocumentFile.WriteVoice(this);
+}
+
+
+// SOUND ENTRY
+// One line of the Sounds section. Path is relative to the script's folder.
+//
+public class SoundEntry: TextEntry {
+    string name = "", path = "", volume = "";
+
+    public string Name { get => name; set => SetText(ref name, value); }
+    public string Path { get => path; set => SetText(ref path, value); }
+    public string Volume { get => volume; set => SetText(ref volume, value); }
+
+    protected override void ReadSettings(string text) => ScriptDocumentFile.ReadSound(text, this);
+
+    protected override string WriteSettings() => ScriptDocumentFile.WriteSound(this);
+}
+
+
+// SCRIPT ENTRY
+// One block of the Script section: a dialog, with its directions, or a sound cue.
+//
+public class ScriptEntry: SpeechEntry {
+    readonly ScriptDocument document;
+    VoiceEntry speaker;
+    string delay = "", pause = "", words = "";
+    SoundCue cue;
+
+
+    // CONSTRUCTOR
+    // Makes an entry with "text" as it would be in a file. The names in it are looked up in
+    // "document", but the entry isn't added to that.
+    //
+    public ScriptEntry(ScriptDocument document, string text) {
+        this.document = document;
+        PropertyChanged += (_, e) => {
+            if(e.PropertyName == nameof(Text)) Raise(nameof(IsDialog));
+        };
+        Text = text;
+    }
+
+    // True for a cue that is still being typed, and hasn't got its closing brace.
+    public bool IsUnfinished => !IsDialog && !Text.TrimEnd().EndsWith('}');
+
+    // False if the entry is a sound cue.
+    public bool IsDialog => Cue is null;
+
+    // Who speaks. This is null in a sound cue, and in text that isn't given to anyone. Setting it
+    // to null does nothing, because a list box does that when it is taken off screen, or when the
+    // character isn't listed yet.
+    public VoiceEntry Speaker {
+        get => speaker;
+        set {
+            if(value is not null) Set(ref speaker, value);
+        }
+    }
+
+    public string Delay { get => delay; set => SetText(ref delay, value); }
+    public string Pause { get => pause; set => SetText(ref pause, value); }
+
+    // What is said, which can be on several lines.
+    public string Words { get => words; set => SetText(ref words, value); }
+
+    // The sound cue, or null if this is a dialog.
+    public SoundCue Cue {
+        get => cue;
+        internal set {
+            if(cue is not null) cue.PropertyChanged -= OnCueChanged;
+            if(value is not null) value.PropertyChanged += OnCueChanged;
+            Set(ref cue, value);
+        }
+    }
+
+    void OnCueChanged(object sender, PropertyChangedEventArgs e) => Raise(nameof(Cue));
+
+
+    // SET SPEAKER
+    // Sets Speaker to "value", which can be null, as the text is read.
+    //
+    internal void SetSpeaker(VoiceEntry value) {
+        Set(ref speaker, value, nameof(Speaker));
+    }
+
+    protected override void ReadSettings(string text) {
+        ScriptDocumentFile.ReadEntry(text, this, document);
+    }
+
+    protected override string WriteSettings() => ScriptDocumentFile.WriteEntry(this);
+
+
+    // FINISH
+    // Closes a cue that was left without its closing brace.
+    //
+    public void Finish() {
+        if(IsUnfinished) Text = WriteSettings();
+    }
+}
+
+
+// SOUND CUE
+// What a cue such as {storm; under; loop=20} says. LoopSeconds is empty if it loops until stopped.
+//
+public class SoundCue: Editable {
+    SoundEntry sound;
+    bool stop, under, loop;
+    string loopSeconds = "", volume = "", unrecognized = "";
+
+    // Setting this to null does nothing, for the same reason as ScriptEntry.Speaker.
+    public SoundEntry Sound {
+        get => sound;
+        set {
+            if(value is not null) Set(ref sound, value);
+        }
+    }
+
+    public bool Stop { get => stop; set => Set(ref stop, value); }
+    public bool Under { get => under; set => Set(ref under, value); }
+    public bool Loop { get => loop; set => Set(ref loop, value); }
+    public string LoopSeconds { get => loopSeconds; set => SetText(ref loopSeconds, value); }
+    public string Volume { get => volume; set => SetText(ref volume, value); }
+    public string Unrecognized { get => unrecognized; set => SetText(ref unrecognized, value); }
+}

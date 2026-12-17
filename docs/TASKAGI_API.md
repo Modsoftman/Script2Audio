@@ -156,6 +156,8 @@ Standard voices have only `id`, `name`, `gender`, `language` (in words, such as
 
 ### Directable voices
 
+The GUI chooses default voices from this list, so `api/VoiceDefaults.cs` has a copy of it.
+
 | Language | Female | Male |
 |---|---|---|
 | English | Darlene, Luna, Maisie, Mia, Nadia, Sarah, Veronica, Wendy, Zadie, Zoe | Alex, James, Levi, Nate, Ronald, Rupert, Simon, Trevor, Victor |

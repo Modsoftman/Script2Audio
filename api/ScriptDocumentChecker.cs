@@ -1,0 +1,255 @@
+// SPDX-License-Identifier: MIT
+//
+// Finds mistakes in a ScriptDocument while it is being edited. ScriptParser has the last word on
+// whether a file can be turned into audio. This is for what is easy to get wrong in the GUI,
+// and for the parts of the format that ScriptParser doesn't support yet.
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+
+
+// DOCUMENT PROBLEM
+// A mistake in a document. Item is the VoiceEntry, SoundEntry or ScriptEntry it is in, or the
+// document itself for the title. BlocksSaving is true if the file would be read back as
+// something else, so that saving it would lose work.
+//
+public record DocumentProblem(Editable Item, string Message, bool BlocksSaving);
+
+
+// SCRIPT DOCUMENT CHECKER
+// Checks the values that the user can type.
+//
+public class ScriptDocumentChecker {
+    readonly List<DocumentProblem> problems = new();
+
+    // What the next messages are about, and how they start.
+    Editable item;
+    string label;
+
+
+    // CHECK
+    // Returns the mistakes in "document", in order. Paths are relative to "folder", where the
+    // script is; if that is null, because it hasn't been saved yet, relative paths aren't
+    // checked.
+    //
+    public static IReadOnlyList<DocumentProblem> Check(ScriptDocument document, string folder) {
+        var checker = new ScriptDocumentChecker();
+        checker.CheckTitle(document);
+        checker.CheckVoices(document);
+        checker.CheckSounds(document, folder);
+        for(int i = 0; i < document.Entries.Count; i++) {
+            checker.CheckEntry(document.Entries[i], i + 1, document);
+        }
+        return checker.problems;
+    }
+
+
+    // CHECK TITLE
+    // Checks the title of "document".
+    //
+    void CheckTitle(ScriptDocument document) {
+        (item, label) = (document, "Title");
+        if(document.Title.Trim() == "") Report("it is missing.");
+        if(ScriptParser.IsAnyHeading(document.Title.Trim())) {
+            Report("it can't be the name of a section.", blocksSaving: true);
+        }
+    }
+
+
+    // CHECK VOICES
+    // Checks the characters in "document".
+    //
+    void CheckVoices(ScriptDocument document) {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach(VoiceEntry voice in document.Voices) {
+            // An empty line isn't saved, so it only matters if the script needs it.
+            if(voice.Text.Trim() == "" && !document.IsUsed(voice)) continue;
+            (item, label) = (voice, $"Voice '{voice.Name}'");
+            CheckName(voice.Name, ":[]{}", names);
+            CheckCharacters("voice", voice.Voice, ";[]");
+            if(voice.Voice.Trim() == "") Report("no voice is chosen.");
+            if(voice.Voice.Contains('=')) {
+                Report("the voice can't contain '='. Use the other boxes for its options.");
+            }
+            CheckNumber("speed", voice.Speed, 0.5, 1.5);
+            CheckNumber("volume", voice.Volume, 0, 200);
+            string language = voice.Language.Trim().ToLowerInvariant();
+            CheckCharacters("language", language, ";[]");
+            if(language != "" && !ScriptParser.Languages.Contains(language)) {
+                Report($"the language must be one of {string.Join(", ", ScriptParser.Languages)}.");
+            }
+            CheckMood(voice.Mood, voice.Directable);
+            if(voice.Mood.AsSpan().IndexOfAny(";[]{}") >= 0) {
+                Report("only a mood can go in the default mood, without brackets or semicolons.");
+            }
+            CheckUnrecognized(voice.Unrecognized);
+        }
+    }
+
+
+    // CHECK SOUNDS
+    // Checks the sounds in "document", with paths relative to "folder", as for Check.
+    //
+    void CheckSounds(ScriptDocument document, string folder) {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach(SoundEntry sound in document.Sounds) {
+            if(sound.Text.Trim() == "" && !document.IsUsed(sound)) continue;
+            (item, label) = (sound, $"Sound '{sound.Name}'");
+            CheckName(sound.Name, ":;[]{}", names);
+            CheckCharacters("path", sound.Path, ";");
+            CheckNumber("volume", sound.Volume, 0, 200);
+            CheckUnrecognized(sound.Unrecognized);
+
+            string path = sound.Path.Trim();
+            bool canCheck = Path.IsPathRooted(path) || folder is not null;
+            if(path == "") {
+                Report("no file is chosen.");
+            } else if(canCheck && !File.Exists(Path.Combine(folder ?? "", path))) {
+                Report($"there is no file '{path}'.");
+            }
+        }
+    }
+
+
+    // CHECK ENTRY
+    // Checks "entry", which is number "number" in "document", counting from 1. An empty entry
+    // isn't a mistake, as it isn't saved.
+    //
+    void CheckEntry(ScriptEntry entry, int number, ScriptDocument document) {
+        if(entry.Text.Trim() == "") return;
+        (item, label) = (entry, $"Entry {number}");
+        string[] lines = entry.Text.Split('\n', StringSplitOptions.TrimEntries);
+        if(ScriptParser.IsAnyHeading(lines.First(line => line != ""))) {
+            Report("it can't start with the name of a section.", blocksSaving: true);
+        }
+        foreach(string line in lines.Skip(1)) {
+            (string name, string words) = ScriptParser.SplitAtColon(line);
+            if(words is not null && document.FindVoice(name) is not null) {
+                Report($"a new dialog for '{name}' needs a blank line before it.");
+            }
+        }
+        if(entry.Cue is not null) {
+            CheckCue(entry.Cue);
+            return;
+        }
+
+        if(entry.Words.IndexOfAny(['{', '}']) >= 0) {
+            Report("a sound must be on a line of its own, with a blank line before and after it.");
+            // Without a speaker, this is more likely to be a sound than a dialog.
+            if(entry.Speaker is null) return;
+        }
+        if(entry.Speaker is null) Report("it doesn't start with a character's name and a colon.");
+        CheckCharacters("mood", entry.Mood, ";[]{}=");
+        CheckMood(entry.Mood, entry.Speaker?.Directable == true);
+        CheckNumber("speed", entry.Speed, 0.5, 1.5);
+        CheckNumber("volume", entry.Volume, 0, 200);
+        CheckNumber("delay", entry.Delay, double.MinValue, double.MaxValue);
+        CheckNumber("pause", entry.Pause, 0, double.MaxValue);
+        CheckUnrecognized(entry.Unrecognized);
+
+        if(!entry.Words.EnumerateRunes().Any(Rune.IsLetterOrDigit)) {
+            Report("it has no words to speak.");
+        }
+        if(entry.Words.IndexOfAny(['[', ']']) >= 0) {
+            Report("the words can't contain square brackets. Directions go in one pair of them, " +
+                   "straight after the colon.");
+        }
+    }
+
+
+    // CHECK CUE
+    // Checks "cue", which is in the current entry.
+    //
+    void CheckCue(SoundCue cue) {
+        string name = cue.Sound.Name;
+        if(name == "") Report("no sound is chosen.");
+        if(cue.Stop && (cue.Under || cue.Loop || cue.Volume.Trim() != "")) {
+            Report($"the cue that stops '{name}' can't have other options.");
+        }
+        if(cue.Loop && cue.LoopSeconds.Trim() == "" && !cue.Under) {
+            Report($"'{name}' would loop forever. Give it a number of seconds, or play it under " +
+                   "the script.");
+        }
+        if(cue.Loop) CheckNumber("loop", cue.LoopSeconds, double.Epsilon, double.MaxValue);
+        CheckNumber("volume", cue.Volume, 0, 200);
+        CheckUnrecognized(cue.Unrecognized);
+    }
+
+
+    // CHECK NAME
+    // Checks "name", which can't contain any of "forbidden" or be in "names", those already
+    // listed. Adds it to them.
+    //
+    void CheckName(string name, string forbidden, HashSet<string> names) {
+        CheckCharacters("name", name, forbidden);
+        if(name.Trim() == "") {
+            Report("it needs a name.", blocksSaving: true);
+        } else if(!names.Add(name.Trim())) {
+            Report("the name is used twice.", blocksSaving: true);
+        }
+    }
+
+
+    // CHECK MOOD
+    // Checks "mood". "directable" is whether it can be in the writer's own words.
+    //
+    void CheckMood(string mood, bool directable) {
+        mood = mood.Trim();
+        if(mood != "" && !directable && !ScriptParser.Tags.Contains(mood.ToLowerInvariant())) {
+            Report($"'{mood}' isn't one of the moods every voice has, so the character must be " +
+                   "directable.");
+        }
+    }
+
+
+    // CHECK NUMBER
+    // Checks "value", the number given for "key", which must be from "min" to "max". It can be
+    // left empty.
+    //
+    void CheckNumber(string key, string value, double min, double max) {
+        value = value.Trim();
+        CheckCharacters(key, value, ";[]{}");
+        const NumberStyles style = NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign;
+        bool isNumber = double.TryParse(value, style, CultureInfo.InvariantCulture,
+                                        out double number);
+        if(value == "" || (isNumber && number >= min && number <= max)) return;
+
+        string range = max < double.MaxValue
+            ? string.Create(CultureInfo.InvariantCulture, $"from {min} to {max}")
+            : min == 0 ? "of seconds, 0 or more"
+            : min > 0  ? "of seconds above 0"
+            : "of seconds";
+        Report($"the {key} must be a number {range}.");
+    }
+
+
+    // CHECK CHARACTERS
+    // Checks that "value", the text given for "key", has none of the characters in "forbidden",
+    // which would change its meaning when the file is read.
+    //
+    void CheckCharacters(string key, string value, string forbidden) {
+        int index = value.AsSpan().IndexOfAny(forbidden);
+        if(index >= 0) Report($"the {key} can't contain '{value[index]}'.", blocksSaving: true);
+    }
+
+
+    // CHECK UNRECOGNIZED
+    // Reports "options", the ones that aren't in the format, if there are any.
+    //
+    void CheckUnrecognized(string options) {
+        if(options.Trim() != "") Report($"'{options.Trim()}' isn't an option.");
+    }
+
+
+    // REPORT
+    // Adds a problem with the current item, with "message" to show the user. "blocksSaving" is
+    // as for DocumentProblem.
+    //
+    void Report(string message, bool blocksSaving = false) {
+        problems.Add(new DocumentProblem(item, $"{label}: {message}", blocksSaving));
+    }
+}

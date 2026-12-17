@@ -1,0 +1,351 @@
+// SPDX-License-Identifier: MIT
+//
+// Tests for editing scripts without the GUI: reading and writing the whole format, choosing
+// default voices, and checking what the user types.
+
+using System;
+using System.IO;
+using System.Linq;
+using System.Text;
+using Xunit;
+
+public class ScriptDocumentTests {
+    // The start of a good script, before its first dialog.
+    const string Header =
+        "Title\n\nVoices\n\nMara: Nadia; directable\n\nSounds\n\ndoor: a.mp3\n\nScript\n\n";
+
+    static ScriptDocument Read(string text) {
+        return ScriptDocumentFile.Read(Encoding.UTF8.GetBytes(text));
+    }
+
+    static string Write(ScriptDocument document) {
+        return Encoding.UTF8.GetString(ScriptDocumentFile.Write(document));
+    }
+
+    [Theory]
+    [InlineData("example_script.s2a")]
+    [InlineData("simple_script.s2a")]
+    public void WritesTheExamplesBackUnchanged(string name) {
+        byte[] file = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, name));
+        ScriptDocument document = ScriptDocumentFile.Read(file);
+        Assert.Equal(file, ScriptDocumentFile.Write(document));
+    }
+
+    // Mistakes are kept, so that opening and saving a file never loses any of it.
+    [Theory]
+    [InlineData("Mara: [sad; speed=1.2; volume=50; delay=-0.5; pause=0] Hi.")]
+    [InlineData("Mara: [speed=1.2; pich=3] Hi.")]
+    [InlineData("Mara: [sad Hi.")]
+    [InlineData("Mara: [pich=3] Hi.")]
+    [InlineData("Mara: [[sad] Hi.")]
+    [InlineData("Mara: [sad] [happy] Hi {there.")]
+    [InlineData("Mara: wait{door}ing {door; stop; volume=4}\nand {door; under; loop} waiting")]
+    [InlineData("Mara:")]
+    [InlineData("{door; under; loop=2.5; fade}")]
+    [InlineData("{door} {door}\n{door; loop}")]
+    [InlineData("Mara: Hi.\n{door}")]
+    [InlineData("This line, after a stray blank one, has a colon: here.")]
+    [InlineData("{door} Nobody says this.")]
+    [InlineData("{} {;under}")]
+    public void WritesEntriesBackUnchanged(string entry) {
+        Assert.Equal(Header + entry + "\n", Write(Read(Header + entry + "\n")));
+    }
+
+    [Theory]
+    [InlineData("Mara: Nadia, speed=0.9")]
+    [InlineData("Mara: Nadia; pich=3; speed")]
+    [InlineData("Mara: Nadia [sad; speed=2]")]
+    [InlineData("Mara:")]
+    public void WritesVoicesBackUnchanged(string voice) {
+        string text = $"Title\n\nVoices\n\n{voice}\n\nScript\n\nMara: Hi.\n";
+        ScriptDocument document = Read(text);
+        Assert.Equal("Mara", Assert.Single(document.Voices).Name);
+        string written = Write(document);
+        // The order of the options isn't kept.
+        Assert.Equal(text.Length, written.Length);
+        Assert.Equal(written, Write(Read(written)));
+    }
+
+    [Fact]
+    public void KeepsLineEndingsAndTheByteOrderMark() {
+        byte[] file = [.. Encoding.UTF8.Preamble,
+                       .. Encoding.UTF8.GetBytes(Header.Replace("\n", "\r\n") + "Mara: Zoé\r\n")];
+        Assert.Equal(file, ScriptDocumentFile.Write(ScriptDocumentFile.Read(file)));
+    }
+
+    [Fact]
+    public void RejectsInvalidUtf8() {
+        Assert.Throws<InvalidDataException>(() => ScriptDocumentFile.Read([65, 10, 0xE9, 10]));
+    }
+
+    [Fact]
+    public void ReadsAnEmptyFile() {
+        Assert.Equal("\n\nVoices\n\nScript\n", Write(Read("")));
+    }
+
+    // A blank line would end the dialog, and what came after it would be nobody's.
+    [Fact]
+    public void LeavesOutBlankLinesInDialogs() {
+        ScriptDocument document = Read(Header + "Mara: Hi.");
+        document.Entries[0].Text = "\nMara: One.\r\n\r\n  Two.\n";
+        Assert.Equal(Header + "Mara: One.\nTwo.\n", Write(document));
+    }
+
+    [Fact]
+    public void RenamingACharacterOrSoundChangesTheScriptToo() {
+        ScriptDocument document = Read(Header + "Mara: Hi.\n\n{door}");
+        document.Voices[0].Name = "Zoé";
+        document.Sounds[0].Name = "gate";
+        Assert.Contains("Zoé: Nadia;", Write(document));
+        Assert.Contains("gate: a.mp3", Write(document));
+        Assert.Equal(["Zoé: Hi.", "{gate}"], document.Entries.Select(entry => entry.Text));
+        Assert.EndsWith("Zoé: Hi.\n\n{gate}\n", Write(document));
+    }
+
+    [Fact]
+    public void ChangingASettingChangesTheText() {
+        ScriptDocument document = Read(Header + "Mara: Hi.\n\n{door}");
+        ScriptEntry entry = document.Entries[0];
+        entry.Mood = "sad";
+        Assert.Equal("Mara: [sad] Hi.", entry.Text);
+        entry.Delay = "-1";
+        entry.Speed = "0.8";
+        Assert.Equal("Mara: [sad; speed=0.8; delay=-1] Hi.", entry.Text);
+        entry.Mood = entry.Speed = entry.Delay = "";
+        Assert.Equal("Mara: Hi.", entry.Text);
+        entry.Speaker = document.AddVoice();
+        Assert.Equal("Character 1: Hi.", entry.Text);
+
+        SoundCue cue = document.Entries[1].Cue;
+        cue.Under = true;
+        cue.Loop = true;
+        Assert.Equal("{door; under; loop}", document.Entries[1].Text);
+    }
+
+    [Fact]
+    public void VoicesAndSoundsHaveTextTooAndItChangesWithTheirSettings() {
+        ScriptDocument document = Read(Header + "{door}");
+        VoiceEntry voice = document.Voices[0];
+        voice.Text = "Zoé:Hélène; language=fr;speed=1.1 [sad]";
+        Assert.Equal(("Zoé", "Hélène", "fr", "1.1", "sad", false),
+                     (voice.Name, voice.Voice, voice.Language, voice.Speed, voice.Mood,
+                      voice.Directable));
+        voice.Directable = true;
+        Assert.Equal("Zoé: Hélène; directable; speed=1.1; language=fr [sad]", voice.Text);
+
+        SoundEntry sound = document.Sounds[0];
+        sound.Text = "gate: b c.wav; volume=20";
+        Assert.Equal(("gate", "b c.wav", "20"), (sound.Name, sound.Path, sound.Volume));
+        sound.Volume = "";
+        Assert.Equal("gate: b c.wav", sound.Text);
+        Assert.Equal("{gate}", document.Entries[0].Text);
+    }
+
+    [Fact]
+    public void LeavesOutEmptyLinesAndAnEmptySoundsSection() {
+        ScriptDocument document = Read("T\n\nVoices\n\nMara: Nadia\n\nScript\n\nMara: Hi.\n");
+        string before = Write(document);
+        document.Voices.Insert(0, new VoiceEntry());
+        document.Sounds.Add(new SoundEntry());
+        Assert.Equal(before, Write(document));
+        Assert.Empty(VoiceDefaults.Apply(document));
+        Assert.Empty(ScriptDocumentChecker.Check(document, null));
+    }
+
+    // Whatever uses a line has to go on using the same one.
+    [Fact]
+    public void SplitsLinesOfTheListsAtNewLines() {
+        ScriptDocument document = Read(Header + "Mara: Hi.");
+        VoiceEntry mara = document.Voices[0];
+        mara.Text = "\nMara: Nadia\n\nBob: Alex";
+        document.Split(mara);
+        Assert.Equal(["", "Mara: Nadia", "Bob: Alex"], document.Voices.Select(v => v.Text));
+        Assert.Same(mara, document.Voices[1]);
+        Assert.Equal("Mara: Hi.", document.Entries[0].Text);
+    }
+
+    [Fact]
+    public void ChangingTheTextChangesTheSettings() {
+        ScriptDocument document = Read(Header + "Mara: Hi.");
+        ScriptEntry entry = document.Entries[0];
+        entry.Text = "mara:[sad;speed = 0.8]  Hi";
+        Assert.Same(document.Voices[0], entry.Speaker);
+        Assert.Equal(("sad", "0.8", "Hi"), (entry.Mood, entry.Speed, entry.Words));
+        // It stays as it was typed, until a setting changes.
+        Assert.Equal("mara:[sad;speed = 0.8]  Hi", entry.Text);
+
+        entry.Text = "{door;loop=3}";
+        Assert.False(entry.IsDialog);
+        Assert.Null(entry.Speaker);
+        Assert.Equal(("", ""), (entry.Mood, entry.Words));
+        Assert.Same(document.Sounds[0], entry.Cue.Sound);
+        Assert.Equal((true, "3"), (entry.Cue.Loop, entry.Cue.LoopSeconds));
+
+        entry.Text = "Mara: {door}";
+        Assert.True(entry.IsDialog);
+    }
+
+    // Otherwise every letter typed in a name would add another character.
+    [Fact]
+    public void ListsNewNamesOnlyWhenAsked() {
+        ScriptDocument document = Read(Header + "Mara: Hi.");
+        document.Entries[0].Text = "Bo: Hi.";
+        document.Entries[0].Text = "Bob: Hi.";
+        document.Entries.Add(new ScriptEntry(document, "BOB: Me too."));
+        document.Entries.Add(new ScriptEntry(document, "{bell}"));
+        Assert.Single(document.Voices);
+        Assert.Single(document.Sounds);
+
+        document.AddMissing();
+        Assert.Equal(["Mara", "Bob"], document.Voices.Select(v => v.Name));
+        Assert.Equal(["door", "bell"], document.Sounds.Select(v => v.Name));
+        Assert.All(document.Entries.Take(2),
+                   entry => Assert.Same(document.Voices[1], entry.Speaker));
+    }
+
+    [Fact]
+    public void SplitsEntriesAtBlankLines() {
+        ScriptDocument document = Read(Header + "Mara: One.\n\nMara: Last.");
+        document.Entries[0].Text = "Mara: One.\n \n\nMara: Two.\nThree.\n\n";
+        var pieces = document.Split(document.Entries[0]);
+        Assert.Equal([0, 14, 33], pieces.Select(piece => piece.Start));
+        Assert.Equal(["Mara: One.", "Mara: Two.\nThree.", "", "Mara: Last."],
+                     document.Entries.Select(entry => entry.Text));
+    }
+
+    // Only one sound can go in an entry, so it doesn't need a blank line to end it.
+    [Fact]
+    public void SplitsSoundsAtNewLines() {
+        ScriptDocument document = Read(Header + "{door}");
+        ScriptEntry door = document.Entries[0];
+        door.Text = "{door}\n";
+        document.Split(door);
+        Assert.Equal(["{door}", ""], document.Entries.Select(entry => entry.Text));
+        Assert.Same(door, document.Entries[0]);
+    }
+
+    // "|" is between entries.
+    [Theory]
+    [InlineData(0, "{|Mara: Hi.\nBye.")]
+    [InlineData(14, "Mara: Hi.\nBye.|{")]
+    [InlineData(10, null)]
+    public void StartsSoundsBeforeOrAfterADialogButNotInIt(int position, string expected) {
+        ScriptDocument document = Read(Header + "Mara: Hi.\nBye.");
+        ScriptEntry cue = document.StartCue(document.Entries[0], position);
+        Assert.Equal(expected is null, cue is null);
+        Assert.Equal((expected ?? "Mara: Hi.\nBye.").Split('|'),
+                     document.Entries.Select(entry => entry.Text));
+    }
+
+    [Fact]
+    public void ReportsEveryChange() {
+        ScriptDocument document = Read(Header + "Mara: Hi.\n\n{door}");
+        ScriptEntry entry = document.Entries[0];
+        int changes = 0;
+        document.Changed += () => changes++;
+
+        AssertChanges(() => document.Title = "New");
+        AssertChanges(() => document.Voices[0].Speed = "1.1");
+        AssertChanges(() => document.Sounds[0].Volume = "50");
+        AssertChanges(() => entry.Text = "Mara: Hello.");
+        AssertChanges(() => document.Entries[1].Cue.Under = true);
+        AssertChanges(() => document.Entries.Clear());
+        changes = 0;
+        entry.Mood = "sad"; // no longer in the document
+        Assert.Equal(0, changes);
+
+        void AssertChanges(Action change) {
+            changes = 0;
+            change();
+            Assert.NotEqual(0, changes);
+        }
+    }
+
+    // Covers a character with no voice, one with only options, one with no colon, and one who
+    // speaks without being listed.
+    [Fact]
+    public void ChoosesVoicesForCharactersWithoutOne() {
+        ScriptDocument document = Read(
+            "T\n\nVoices\n\nNarrator:\nMara: speed=0.9\nOld Tom\nAda: Nadia\n" +
+            "Zoé: ; language=fr\n\nScript\n\nMr. Grey: [slowly, with menace] Hi.");
+        Assert.Equal(["Narrator", "Mara", "Old Tom", "Zoé", "Mr. Grey"],
+                     VoiceDefaults.Apply(document).Select(v => v.Name));
+
+        Assert.Equal(["Rupert", "Sarah", "Victor", "Nadia", "Hélène", "James"],
+                     document.Voices.Select(v => v.Voice));
+        Assert.Equal("0.9", document.Voices[1].Speed);
+        Assert.False(document.Voices[3].Directable); // it had a voice, so it isn't changed
+        Assert.True(document.Voices[5].Directable);
+        Assert.Empty(VoiceDefaults.Apply(document));
+    }
+
+    [Fact]
+    public void ManyCharactersCanShareVoices() {
+        var document = new ScriptDocument();
+        for(int i = 0; i < 50; i++) document.AddVoice();
+        Assert.Equal(50, document.Voices.Select(v => v.Name).Distinct().Count());
+        Assert.Equal(19, document.Voices.Select(v => v.Voice).Distinct().Count());
+    }
+
+    [Fact]
+    public void FindsNoProblemsInAGoodScript() {
+        ScriptDocument document = Read(
+            Header + "Mara: [slowly; speed=0.8; delay=-1.5; pause=0] Hi.\n\n{door; under; loop}");
+        Assert.Empty(ScriptDocumentChecker.Check(document, null));
+    }
+
+    [Theory]
+    [InlineData("Mara: [speed=2] Hi.", "speed must be a number from 0.5 to 1.5")]
+    [InlineData("Mara: [pause=-1] Hi.", "pause must be a number of seconds, 0 or more")]
+    [InlineData("Mara: [delay=x] Hi.", "delay must be a number of seconds")]
+    [InlineData("Mara: [pich=3; speed=1; tone=2] Hi.", "'pich=3; tone=2' isn't an option")]
+    [InlineData("Mara: Hi] there", "square brackets")]
+    [InlineData("Mara: Hi {there", "on a line of its own")]
+    [InlineData("Mara: Hi. {door}", "on a line of its own")]
+    [InlineData("Mara: Hi.\n{door}", "on a line of its own")]
+    [InlineData("{door} {door}", "on a line of its own")]
+    [InlineData("{door}\nMara: Hi.", "on a line of its own")]
+    [InlineData("Mara:", "no words")]
+    [InlineData("No, nobody says this.", "doesn't start with a character's name")]
+    [InlineData("{door; loop}", "loop forever")]
+    [InlineData("{door; loop=0}", "above 0")]
+    [InlineData("{door; stop; under}", "can't have other options")]
+    [InlineData("Bob: Hi.", "no voice is chosen")]
+    [InlineData("{bell}", "no file is chosen")]
+    [InlineData("Mara: Hi.\nMara: Hi.", "needs a blank line before it")]
+    public void FindsMistakes(string entry, string message) {
+        Assert.Contains(ScriptDocumentChecker.Check(Read(Header + entry), null),
+                        problem => problem.Message.Contains(message));
+    }
+
+    [Fact]
+    public void FindsMissingSoundFiles() {
+        ScriptDocument document = Read(Header + "Mara: Hi.");
+        DocumentProblem problem =
+            Assert.Single(ScriptDocumentChecker.Check(document, AppContext.BaseDirectory));
+        Assert.Equal("Sound 'door': there is no file 'a.mp3'.", problem.Message);
+    }
+
+    // Each of these would be read back as something other than what was typed.
+    [Fact]
+    public void FindsWhatCantBeSaved() {
+        AssertBlocks(document => document.Title = "Script");
+        AssertBlocks(document => document.Voices[0].Name = "");
+        AssertBlocks(document => document.Voices[0].Text = "");
+        AssertBlocks(document => document.Voices[0].Name = "A: B");
+        AssertBlocks(document => document.AddVoice().Name = "MARA");
+        AssertBlocks(document => document.Voices[0].Voice = "Nadia [sad]");
+        AssertBlocks(document => document.Sounds[0].Name = "a;b");
+        AssertBlocks(document => document.Sounds[0].Path = "a;b.mp3");
+        AssertBlocks(document => document.Entries[0].Mood = "sad; happy");
+        AssertBlocks(document => document.Entries[0].Mood = "speed=1");
+        AssertBlocks(document => document.Entries[0].Speed = "1]");
+        AssertBlocks(document => document.Entries[0].Text = "Voices");
+
+        static void AssertBlocks(Action<ScriptDocument> edit) {
+            ScriptDocument document = Read(Header + "Mara: Hi.");
+            edit(document);
+            Assert.Contains(ScriptDocumentChecker.Check(document, null), p => p.BlocksSaving);
+        }
+    }
+}

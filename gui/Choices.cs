@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: MIT
+//
+// The values that the main window's panel offers. They are only suggestions, and any other value
+// can be typed.
+
+using System;
+using System.Linq;
+using Avalonia.Data.Converters;
+
+public static class Choices {
+    public static readonly string[] Speeds =
+        ["0.5", "0.6", "0.7", "0.8", "0.9", "1", "1.1", "1.2", "1.3", "1.4", "1.5"];
+
+    public static readonly string[] Volumes =
+        ["0", "25", "50", "75", "100", "125", "150", "175", "200"];
+
+    public static readonly string[] Delays = ["-1", "-0.5", "0.5", "1", "1.5", "2", "3"];
+
+    public static readonly string[] Pauses = ["0", "0.25", "0.5", "1", "1.5", "2", "3"];
+
+    public static readonly string[] LoopSeconds = ["5", "10", "15", "20", "30", "60"];
+
+    // Whether two moods are the same, so that the button of the current one can be shown pressed.
+    public static readonly IMultiValueConverter AreSame = new FuncMultiValueConverter<string, bool>(
+        values => values.Distinct(StringComparer.OrdinalIgnoreCase).Count() == 1);
+
+    // The name of a cue's sound if it isn't in the list yet, or what to do if it has none.
+    public static readonly IValueConverter NameOrHint = new FuncValueConverter<string, string>(
+        name => string.IsNullOrEmpty(name) ? "Choose a sound" : name);
+}

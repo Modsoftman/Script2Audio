@@ -21,6 +21,15 @@
             "args": ["${file}"],
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal"
+        },
+        {
+            "name": "GUI: example script",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build",
+            "program": "${workspaceFolder}/gui/bin/Debug/net10.0/script2audio-gui.dll",
+            "args": ["docs/example_script.s2a"],
+            "cwd": "${workspaceFolder}"
         }
     ]
 }

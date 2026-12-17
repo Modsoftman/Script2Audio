@@ -1,0 +1,96 @@
+<!-- The look that all the windows share. -->
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="GuiApp"
+             Name="script2audio"
+             RequestedThemeVariant="Default">
+  <Application.Styles>
+    <FluentTheme DensityStyle="Compact" />
+
+    <!-- The Edit menu needs the selection after the box has lost the focus to the menu.
+         MainWindow clears it when another box is used. -->
+    <Style Selector="TextBox">
+      <Setter Property="ClearSelectionOnLostFocus" Value="False" />
+    </Style>
+
+    <!-- A box around one cue in the panel. -->
+    <Style Selector="Border.card">
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+      <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundAltHighBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Padding" Value="10" />
+      <Setter Property="Margin" Value="0,0,0,10" />
+    </Style>
+
+    <!-- Text that is edited in place: it looks like text on a page, rather than a box. -->
+    <Style Selector="TextBox.page">
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="Padding" Value="14,10" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="TextBox.page /template/ Border#PART_BorderElement">
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="TextBox.page:focus /template/ Border#PART_BorderElement">
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="TextBox.page:pointerover /template/ Border#PART_BorderElement">
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+
+    <!-- One entry, with a line under it, and a bar at the side of the one that the
+         panel is about. -->
+    <Style Selector="Border.entry">
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+    </Style>
+    <Style Selector="Border.bar">
+      <Setter Property="Width" Value="4" />
+    </Style>
+    <Style Selector="ContentPresenter.current Border.bar">
+      <Setter Property="Background" Value="{DynamicResource SystemAccentColor}" />
+    </Style>
+    <Style Selector="ContentPresenter.current Border.entry">
+      <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundListLowBrush}" />
+    </Style>
+
+    <!-- The lists of voices and sounds are closer together, as they are in a file. -->
+    <Style Selector="ItemsControl.lines TextBox.page">
+      <Setter Property="Padding" Value="14,4" />
+    </Style>
+    <Style Selector="ItemsControl.lines Border.entry">
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="TextBlock.section">
+      <Setter Property="FontSize" Value="17" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="18,12,0,6" />
+    </Style>
+
+    <!-- A heading in the panel. -->
+    <Style Selector="TextBlock.heading">
+      <Setter Property="FontSize" Value="16" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="0,0,0,8" />
+    </Style>
+
+    <!-- A control with its label above it. -->
+    <Style Selector="StackPanel.field">
+      <Setter Property="Spacing" Value="2" />
+      <Setter Property="Margin" Value="0,0,8,6" />
+    </Style>
+    <Style Selector="StackPanel.field > TextBlock">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="Opacity" Value="0.7" />
+    </Style>
+    <Style Selector="StackPanel.field > ComboBox">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+    </Style>
+  </Application.Styles>
+</Application>

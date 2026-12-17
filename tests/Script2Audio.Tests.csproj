@@ -9,15 +9,22 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Avalonia.Headless" Version="12.2.2" />
     <PackageReference Include="coverlet.collector" Version="6.0.4" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
   </ItemGroup>
 
+  <!-- The example script, for testing that the whole format can be read and written. -->
+  <ItemGroup>
+    <Content Include="..\docs\*.s2a" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\api\Script2Audio.Api.csproj" />
     <ProjectReference Include="..\cli\Script2Audio.Cli.csproj" />
+    <ProjectReference Include="..\gui\Script2Audio.Gui.csproj" />
   </ItemGroup>
 
 </Project>

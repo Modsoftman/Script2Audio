@@ -1,0 +1,390 @@
+<!-- The main window. On the left is the whole file, as text: the title, voices, sounds and script.
+     On the right is a panel with the settings of the entry that was last clicked. The DataContext
+     is the ScriptDocument being edited. Both sides are bound to the same TextEntry, which keeps
+     its text and its settings the same. -->
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:m="using:"
+        x:Class="MainWindow"
+        x:DataType="m:ScriptDocument"
+        Width="1060" Height="740" MinWidth="620" MinHeight="320">
+  <Window.Resources>
+    <!-- One entry on the left. NewLine is what Enter types, and has to be what TextEntry.Text
+         uses. -->
+    <DataTemplate x:Key="EntryText" DataType="m:TextEntry">
+      <Border Classes="entry">
+        <DockPanel>
+          <Border Classes="bar" DockPanel.Dock="Left" />
+          <TextBox Classes="page line" Text="{Binding Text}" AcceptsReturn="True" NewLine="&#10;"
+                   TextWrapping="Wrap" />
+        </DockPanel>
+      </Border>
+    </DataTemplate>
+
+    <!-- A button for each mood that every voice has. -->
+    <DataTemplate x:Key="MoodButtons" DataType="m:SpeechEntry">
+      <ItemsControl ItemsSource="{x:Static m:ScriptParser.Tags}" Margin="0,4,0,0">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <WrapPanel ItemSpacing="4" LineSpacing="4" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate DataType="x:String">
+            <ToggleButton Content="{Binding}" FontSize="12" Click="OnChooseMood">
+              <ToggleButton.IsChecked>
+                <MultiBinding Converter="{x:Static m:Choices.AreSame}" Mode="OneWay">
+                  <Binding />
+                  <Binding Path="$parent[ItemsControl].((m:SpeechEntry)DataContext).Mood" />
+                </MultiBinding>
+              </ToggleButton.IsChecked>
+            </ToggleButton>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </DataTemplate>
+
+    <!-- Options that aren't in the format. It is only there when there are some. -->
+    <DataTemplate x:Key="UnrecognizedField" DataType="m:TextEntry">
+      <StackPanel Classes="field"
+                  IsVisible="{Binding Unrecognized, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+        <TextBlock Text="Not recognized" />
+        <TextBox Text="{Binding Unrecognized}" />
+      </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate x:Key="MoveButtons" DataType="m:TextEntry">
+      <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,24,0,0">
+        <Button Content="↑ Move up" Click="OnMoveUp" />
+        <Button Content="↓ Move down" Click="OnMoveDown" />
+        <Button Content="✕ Delete" Click="OnDeleteEntry" />
+      </StackPanel>
+    </DataTemplate>
+  </Window.Resources>
+
+  <Window.Styles>
+    <Style Selector="ItemsControl#VoicesList TextBox.line">
+      <Setter Property="PlaceholderText" Value="Name: voice; speed=number [default mood]" />
+    </Style>
+    <Style Selector="ItemsControl#SoundsList TextBox.line">
+      <Setter Property="PlaceholderText" Value="name: path to file; volume=number" />
+    </Style>
+    <Style Selector="ItemsControl#EntriesList TextBox.line">
+      <Setter Property="PlaceholderText" Value="Name: [directions] Words to speak, or { for a sound" />
+    </Style>
+  </Window.Styles>
+
+  <DockPanel>
+
+    <!-- MainWindow.OnKeyDown handles the File menu's shortcuts. The text boxes have their own
+         for the Edit menu. An InputGesture is only shown. -->
+    <Menu DockPanel.Dock="Top">
+      <MenuItem Header="_File">
+        <MenuItem Header="_New" InputGesture="Ctrl+N" Click="OnNew" />
+        <MenuItem Header="_Open…" InputGesture="Ctrl+O" Click="OnOpen" />
+        <Separator />
+        <MenuItem Header="_Save" InputGesture="Ctrl+S" Click="OnSave" />
+        <MenuItem Header="Save _As…" InputGesture="Ctrl+Shift+S" Click="OnSaveAs" />
+        <Separator />
+        <MenuItem Header="E_xit" InputGesture="Alt+F4" Click="OnExit" />
+      </MenuItem>
+      <MenuItem Header="_Edit">
+        <MenuItem Header="_Undo Typing" InputGesture="Ctrl+Z" Click="OnUndo" />
+        <MenuItem Header="_Redo Typing" InputGesture="Ctrl+Y" Click="OnRedo" />
+        <Separator />
+        <MenuItem Header="Cu_t" InputGesture="Ctrl+X" Click="OnCut" />
+        <MenuItem Header="_Copy" InputGesture="Ctrl+C" Click="OnCopy" />
+        <MenuItem Header="_Paste" InputGesture="Ctrl+V" Click="OnPaste" />
+        <MenuItem Header="Select _All" InputGesture="Ctrl+A" Click="OnSelectAll" />
+        <Separator />
+        <MenuItem x:Name="RestoreItem" Header="Restore _Deleted Entry" IsEnabled="False"
+                  Click="OnRestoreEntry" />
+      </MenuItem>
+      <MenuItem Header="_Insert">
+        <MenuItem Header="_Character" Click="OnAddVoice" />
+        <MenuItem Header="S_ound" Click="OnAddSound" />
+        <Separator />
+        <MenuItem Header="_Dialog" Click="OnInsertDialog" />
+        <MenuItem Header="_Sound Cue" Click="OnInsertCue" />
+      </MenuItem>
+      <MenuItem Header="_Help">
+        <MenuItem Header="_About script2audio" Click="OnAbout" />
+      </MenuItem>
+    </Menu>
+
+    <TextBlock x:Name="Status" DockPanel.Dock="Bottom" Margin="12,4" FontSize="12"
+               TextWrapping="Wrap" />
+
+    <Expander x:Name="ProblemsPanel" DockPanel.Dock="Bottom" Margin="12,4,12,0"
+              HorizontalAlignment="Stretch">
+      <ScrollViewer MaxHeight="130">
+        <ItemsControl x:Name="ProblemsList">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="m:DocumentProblem">
+              <Button Background="Transparent" HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Left" Click="OnGoToProblem">
+                <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Expander>
+
+    <Grid ColumnDefinitions="*,5,330">
+      <ScrollViewer Grid.Column="0">
+        <StackPanel>
+          <Border Classes="entry">
+            <TextBox x:Name="TitleBox" Classes="page" Text="{Binding Title}" Margin="4,0,0,0"
+                     FontSize="22" FontWeight="SemiBold" PlaceholderText="Title" />
+          </Border>
+
+          <Border Classes="entry">
+            <StackPanel>
+              <TextBlock Classes="section" Text="Voices" />
+              <ItemsControl x:Name="VoicesList" Classes="lines" ItemsSource="{Binding Voices}"
+                            ItemTemplate="{StaticResource EntryText}" />
+              <Button Content="Add character" FontSize="12" Margin="18,6,0,12"
+                      Click="OnAddVoice" />
+            </StackPanel>
+          </Border>
+
+          <!-- This is here even if there are no sounds, although a file then leaves it out. -->
+          <Border Classes="entry">
+            <StackPanel>
+              <TextBlock Classes="section" Text="Sounds" />
+              <ItemsControl x:Name="SoundsList" Classes="lines" ItemsSource="{Binding Sounds}"
+                            ItemTemplate="{StaticResource EntryText}" />
+              <Button Content="Add sound" FontSize="12" Margin="18,6,0,12" Click="OnAddSound" />
+            </StackPanel>
+          </Border>
+
+          <Border Classes="entry">
+            <TextBlock Classes="section" Text="Script" />
+          </Border>
+          <ItemsControl x:Name="EntriesList" ItemsSource="{Binding Entries}"
+                        ItemTemplate="{StaticResource EntryText}" />
+          <StackPanel Orientation="Horizontal" Spacing="8" Margin="18,12">
+            <Button Content="Add dialog" FontSize="12" Click="OnAppendDialog" />
+            <Button Content="Add sound cue" FontSize="12" Click="OnAppendCue" />
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+
+      <GridSplitter Grid.Column="1" ResizeDirection="Columns"
+                    Background="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+
+      <!-- The settings of the current entry. MainWindow.ShowInPanel sets the content. -->
+      <ScrollViewer Grid.Column="2">
+        <Panel Margin="14,12,18,12">
+          <TextBlock x:Name="PanelHint" TextWrapping="Wrap" Opacity="0.7"
+                     Text="Click a voice, a sound or any part of the script to see its settings." />
+          <ContentControl x:Name="EntryPanel" IsVisible="False"
+                          HorizontalContentAlignment="Stretch">
+            <ContentControl.DataTemplates>
+              <DataTemplate DataType="m:VoiceEntry">
+                <StackPanel>
+                  <TextBlock Classes="heading" Text="Character" />
+                  <StackPanel Classes="field">
+                    <TextBlock Text="Name" />
+                    <TextBox x:Name="NameBox" Text="{Binding Name}"
+                             ToolTip.Tip="Changing this changes it in the script too" />
+                  </StackPanel>
+                  <StackPanel Classes="field">
+                    <TextBlock Text="Voice" />
+                    <ComboBox IsEditable="True" Text="{Binding Voice}"
+                              ItemsSource="{x:Static m:VoiceDefaults.VoiceNames}"
+                              ToolTip.Tip="Choose one of TaskAGI's directable voices, or type the name of any library voice or clone" />
+                  </StackPanel>
+                  <CheckBox Content="Directable" IsChecked="{Binding Directable}" Margin="0,0,0,6"
+                            ToolTip.Tip="Lets moods be in your own words. Not every voice can." />
+                  <StackPanel Classes="field">
+                    <TextBlock Text="Default mood" />
+                    <TextBox x:Name="MoodBox" Text="{Binding Mood}"
+                             ToolTip.Tip="Choose one below, or use your own words if the character is directable" />
+                    <ContentControl Content="{Binding}"
+                                    ContentTemplate="{StaticResource MoodButtons}" />
+                  </StackPanel>
+                  <WrapPanel>
+                    <StackPanel Classes="field" Width="136">
+                      <TextBlock Text="Speed" />
+                      <ComboBox IsEditable="True" Text="{Binding Speed}" PlaceholderText="1"
+                                ItemsSource="{x:Static m:Choices.Speeds}"
+                                ToolTip.Tip="0.5 to 1.5. Normal speed is 1." />
+                    </StackPanel>
+                    <StackPanel Classes="field" Width="136">
+                      <TextBlock Text="Volume %" />
+                      <ComboBox IsEditable="True" Text="{Binding Volume}" PlaceholderText="100"
+                                ItemsSource="{x:Static m:Choices.Volumes}"
+                                ToolTip.Tip="0 to 200. 100 leaves the voice as it is." />
+                    </StackPanel>
+                    <StackPanel Classes="field" Width="136">
+                      <TextBlock Text="Language" />
+                      <ComboBox IsEditable="True" Text="{Binding Language}" PlaceholderText="detected"
+                                ItemsSource="{x:Static m:ScriptParser.Languages}" />
+                    </StackPanel>
+                  </WrapPanel>
+                  <ContentControl Content="{Binding}"
+                                  ContentTemplate="{StaticResource UnrecognizedField}" />
+                  <ContentControl Content="{Binding}"
+                                  ContentTemplate="{StaticResource MoveButtons}" />
+                </StackPanel>
+              </DataTemplate>
+
+              <DataTemplate DataType="m:SoundEntry">
+                <StackPanel>
+                  <TextBlock Classes="heading" Text="Sound" />
+                  <StackPanel Classes="field">
+                    <TextBlock Text="Name" />
+                    <TextBox x:Name="NameBox" Text="{Binding Name}"
+                             ToolTip.Tip="Changing this changes it in the script too" />
+                  </StackPanel>
+                  <StackPanel Classes="field">
+                    <TextBlock Text="File" />
+                    <DockPanel>
+                      <Button DockPanel.Dock="Right" Content="Browse…" Margin="4,0,0,0"
+                              Click="OnBrowse" />
+                      <TextBox Text="{Binding Path}"
+                               ToolTip.Tip="An MP3 or WAV file, relative to the script's folder" />
+                    </DockPanel>
+                  </StackPanel>
+                  <StackPanel Classes="field" Width="136" HorizontalAlignment="Left">
+                    <TextBlock Text="Volume %" />
+                    <ComboBox IsEditable="True" Text="{Binding Volume}" PlaceholderText="100"
+                              ItemsSource="{x:Static m:Choices.Volumes}"
+                              ToolTip.Tip="0 to 200. 100 plays the file as recorded." />
+                  </StackPanel>
+                  <ContentControl Content="{Binding}"
+                                  ContentTemplate="{StaticResource UnrecognizedField}" />
+                  <ContentControl Content="{Binding}"
+                                  ContentTemplate="{StaticResource MoveButtons}" />
+                </StackPanel>
+              </DataTemplate>
+
+              <DataTemplate DataType="m:ScriptEntry">
+                <StackPanel>
+                  <StackPanel IsVisible="{Binding IsDialog}">
+                    <TextBlock Classes="heading" Text="Directions" />
+
+                    <StackPanel Classes="field">
+                      <TextBlock Text="Character" />
+                      <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="Edit" Margin="4,0,0,0"
+                                ToolTip.Tip="Go to this character's voice" Click="OnEditSpeaker" />
+                        <ComboBox HorizontalAlignment="Stretch"
+                            ItemsSource="{Binding $parent[Window].((m:ScriptDocument)DataContext).Voices}"
+                            SelectedItem="{Binding Speaker}"
+                            PlaceholderText="{Binding Speaker.Name, FallbackValue='Nobody'}">
+                          <ComboBox.ItemTemplate>
+                            <DataTemplate DataType="m:VoiceEntry">
+                              <TextBlock Text="{Binding Name}" />
+                            </DataTemplate>
+                          </ComboBox.ItemTemplate>
+                        </ComboBox>
+                      </DockPanel>
+                    </StackPanel>
+
+                    <!-- The placeholders are the character's own settings, which apply when
+                         something is left empty. -->
+                    <StackPanel Classes="field">
+                      <TextBlock Text="Mood" />
+                      <TextBox x:Name="MoodBox" Text="{Binding Mood}"
+                               PlaceholderText="{Binding Speaker.Mood, FallbackValue=''}"
+                               ToolTip.Tip="Choose one below, or use your own words if the character is directable" />
+                      <ContentControl Content="{Binding}"
+                                      ContentTemplate="{StaticResource MoodButtons}" />
+                    </StackPanel>
+
+                    <WrapPanel>
+                      <StackPanel Classes="field" Width="136">
+                        <TextBlock Text="Speed" />
+                        <ComboBox IsEditable="True" Text="{Binding Speed}"
+                                  ItemsSource="{x:Static m:Choices.Speeds}"
+                                  PlaceholderText="{Binding Speaker.Speed, FallbackValue=''}"
+                                  ToolTip.Tip="0.5 to 1.5. Normal speed is 1." />
+                      </StackPanel>
+                      <StackPanel Classes="field" Width="136">
+                        <TextBlock Text="Volume %" />
+                        <ComboBox IsEditable="True" Text="{Binding Volume}"
+                                  ItemsSource="{x:Static m:Choices.Volumes}"
+                                  PlaceholderText="{Binding Speaker.Volume, FallbackValue=''}"
+                                  ToolTip.Tip="0 to 200. 100 leaves the voice as it is." />
+                      </StackPanel>
+                      <StackPanel Classes="field" Width="136">
+                        <TextBlock Text="Delay before, in seconds" />
+                        <ComboBox IsEditable="True" Text="{Binding Delay}"
+                                  ItemsSource="{x:Static m:Choices.Delays}"
+                                  ToolTip.Tip="Extra silence before the dialog. A negative number starts it early, to interrupt." />
+                      </StackPanel>
+                      <StackPanel Classes="field" Width="136">
+                        <TextBlock Text="Pause after, in seconds" />
+                        <ComboBox IsEditable="True" Text="{Binding Pause}"
+                                  ItemsSource="{x:Static m:Choices.Pauses}"
+                                  ToolTip.Tip="Silence after the dialog, in place of its natural pause" />
+                      </StackPanel>
+                    </WrapPanel>
+                    <ContentControl Content="{Binding}"
+                                    ContentTemplate="{StaticResource UnrecognizedField}" />
+                  </StackPanel>
+
+                  <TextBlock Classes="heading" Text="Sound Cue" IsVisible="{Binding !IsDialog}" />
+                  <ContentControl Content="{Binding Cue}" HorizontalContentAlignment="Stretch">
+                    <ContentControl.ContentTemplate>
+                      <DataTemplate DataType="m:SoundCue">
+                        <Border Classes="card">
+                          <StackPanel>
+                            <DockPanel Margin="0,0,0,6">
+                              <Button DockPanel.Dock="Right" Content="Edit" Margin="4,0,0,0"
+                                      ToolTip.Tip="Go to this sound" Click="OnEditSound" />
+                              <ComboBox HorizontalAlignment="Stretch"
+                                  ItemsSource="{Binding $parent[Window].((m:ScriptDocument)DataContext).Sounds}"
+                                  SelectedItem="{Binding Sound}"
+                                  PlaceholderText="{Binding Sound.Name, Converter={x:Static m:Choices.NameOrHint}}">
+                                <ComboBox.ItemTemplate>
+                                  <DataTemplate DataType="m:SoundEntry">
+                                    <TextBlock Text="{Binding Name}" />
+                                  </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                              </ComboBox>
+                            </DockPanel>
+                            <CheckBox Content="Stop it, instead of playing it"
+                                      IsChecked="{Binding Stop}" />
+                            <CheckBox Content="Play it under the script" IsChecked="{Binding Under}"
+                                      ToolTip.Tip="The script continues over the sound, instead of waiting for it" />
+                            <CheckBox Content="Loop" IsChecked="{Binding Loop}" />
+                            <WrapPanel Margin="0,4,0,0">
+                              <StackPanel Classes="field" Width="122" IsVisible="{Binding Loop}">
+                                <TextBlock Text="Loop for, in seconds" />
+                                <ComboBox IsEditable="True" Text="{Binding LoopSeconds}"
+                                          ItemsSource="{x:Static m:Choices.LoopSeconds}"
+                                          PlaceholderText="until stopped" />
+                              </StackPanel>
+                              <StackPanel Classes="field" Width="122">
+                                <TextBlock Text="Volume %" />
+                                <ComboBox IsEditable="True" Text="{Binding Volume}"
+                                          ItemsSource="{x:Static m:Choices.Volumes}"
+                                          PlaceholderText="{Binding Sound.Volume}" />
+                              </StackPanel>
+                            </WrapPanel>
+                            <StackPanel Classes="field"
+                                        IsVisible="{Binding Unrecognized, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                              <TextBlock Text="Not recognized" />
+                              <TextBox Text="{Binding Unrecognized}" />
+                            </StackPanel>
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate>
+                    </ContentControl.ContentTemplate>
+                  </ContentControl>
+
+                  <ContentControl Content="{Binding}"
+                                  ContentTemplate="{StaticResource MoveButtons}" />
+                </StackPanel>
+              </DataTemplate>
+            </ContentControl.DataTemplates>
+          </ContentControl>
+        </Panel>
+      </ScrollViewer>
+    </Grid>
+  </DockPanel>
+</Window>

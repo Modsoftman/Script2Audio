@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- All of script2audio's logic, as a class library for the command line app and, later, the
-       GUI. It targets plain net10.0, so it cannot use any Windows-only API. -->
+  <!-- All of script2audio's logic, as a class library for the command line app and the GUI.
+       It targets plain net10.0, so it cannot use any Windows-only API. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <!-- Explicit `using` lines show what the code depends on. -->
