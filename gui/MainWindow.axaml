@@ -92,8 +92,8 @@
       <Setter Property="IsUndoEnabled" Value="False" />
     </Style>
 
-    <!-- The bar is green if the entry is in the audio that was last generated, just as it is now,
-         with the same sounds under it.
+    <!-- The bar is yellow if the entry is in the audio that was last generated, just as it is now,
+         with the same sounds under it. It isn't green, which some people can't tell from red.
          Otherwise, in the script, it says whether the entry is ready to be turned into audio. It is
          blue if its speech has been generated, or it is a cue whose sound can be played. It is red
          if it has changed since its speech was generated, and blank if it never had any. In every
@@ -121,7 +121,7 @@
     <!-- These are for the lists of voices and sounds too. They come last because a dialog can have
          speech as well. Nothing with a mistake is in the audio as it is now. -->
     <Style Selector="ItemsControl ContentPresenter.mixed Border.bar">
-      <Setter Property="Background" Value="#2DA44E" />
+      <Setter Property="Background" Value="#FFD600" />
       <Setter Property="ToolTip.Tip" Value="This is in the generated audio, as it is now" />
     </Style>
     <Style Selector="ItemsControl ContentPresenter.mistake Border.bar">

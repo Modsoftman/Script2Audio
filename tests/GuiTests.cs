@@ -863,20 +863,20 @@ public sealed class GuiTests: IDisposable {
 
     // It goes with the entry, so undo makes it right again.
     [Fact]
-    public Task UndoBringsBackTheGreenBars() => Run(window => {
+    public Task UndoBringsBackTheYellowBars() => Run(window => {
         File.WriteAllBytes(Path.Combine(folder, "bell.mp3"), Tones.Mp3(440, 0.1));
         File.WriteAllBytes(Path.Combine(folder, "door.mp3"), Tones.Mp3(440, 0.1));
         Generate(window);
-        string[] green = [GreenBar, GreenBar, GreenBar];
-        Assert.Equal(green, Bars(window));
+        string[] yellow = [YellowBar, YellowBar, YellowBar];
+        Assert.Equal(yellow, Bars(window));
         Enter(window, 2);
         Click(InPanel<Button>(window, b => b.Content as string == "✕ Delete")[0]);
         Enter(window, 0, 31);
         Type(window, " No?");
-        Assert.NotEqual(GreenBar, Bars(window)[0]);
+        Assert.NotEqual(YellowBar, Bars(window)[0]);
         PressControl(window, PhysicalKey.Z);
         PressControl(window, PhysicalKey.Z);
-        Assert.Equal(green, Bars(window));
+        Assert.Equal(yellow, Bars(window));
         return Task.CompletedTask;
     });
 
@@ -1442,7 +1442,7 @@ public sealed class GuiTests: IDisposable {
         Assert.Equal([Blue, Red, Blank], Bars(window));
     });
 
-    const string BlueBar = "#ff2f7de1", RedBar = "#ffd93a3a", GreenBar = "#ff2da44e";
+    const string BlueBar = "#ff2f7de1", RedBar = "#ffd93a3a", YellowBar = "#ffffd600";
 
     [Fact]
     public Task TheBarOfACueShowsWhetherItIsReady() => Run(window => {
@@ -1613,9 +1613,9 @@ public sealed class GuiTests: IDisposable {
         Assert.StartsWith("The audio has been generated.",
                           window.FindControl<TextBlock>("Status").Text);
         Assert.False(File.Exists(AudioPath)); // that is only for when it is exported
-        Assert.Equal([GreenBar, GreenBar, GreenBar], Bars(window));
-        Assert.Equal([GreenBar, GreenBar], Bars<VoiceEntry>(window));
-        Assert.Equal([GreenBar, GreenBar], Bars<SoundEntry>(window));
+        Assert.Equal([YellowBar, YellowBar, YellowBar], Bars(window));
+        Assert.Equal([YellowBar, YellowBar], Bars<VoiceEntry>(window));
+        Assert.Equal([YellowBar, YellowBar], Bars<SoundEntry>(window));
 
         // Only what has changed is generated the next time.
         window.Document.Entries[2].Words = "Only me.";
@@ -1626,16 +1626,16 @@ public sealed class GuiTests: IDisposable {
         Click(ButtonOf(dialog, "ProceedButton"));
         WaitFor(() => !dialog.IsVisible);
         Assert.Equal(3, SpeechRequests.Length);
-        Assert.Equal([GreenBar, GreenBar, GreenBar], Bars(window));
+        Assert.Equal([YellowBar, YellowBar, YellowBar], Bars(window));
 
         // If it costs nothing, there is nothing to ask.
         window.Document.Entries[2].Pause = "1";
-        Assert.Equal([GreenBar, GreenBar, BlueBar], Bars(window));
+        Assert.Equal([YellowBar, YellowBar, BlueBar], Bars(window));
         dialog = OpenGenerate(window);
         WaitFor(() => dialog?.IsVisible != true);
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(3, SpeechRequests.Length);
-        Assert.Equal([GreenBar, GreenBar, GreenBar], Bars(window));
+        Assert.Equal([YellowBar, YellowBar, YellowBar], Bars(window));
         return Task.CompletedTask;
     });
 
@@ -1891,7 +1891,7 @@ public sealed class GuiTests: IDisposable {
 
         // It pauses when it gets to a change, or if someone goes to one.
         tom.Words = "Only me.";
-        Assert.Equal([GreenBar, GreenBar, RedBar], Bars(window));
+        Assert.Equal([YellowBar, YellowBar, RedBar], Bars(window));
         mixPlayer.Position = 0.06;
         await WaitForTimer(() => mixPlayer.IsPaused);
         Assert.Equal(2, FocusedEntry(window));
@@ -2046,7 +2046,7 @@ public sealed class GuiTests: IDisposable {
         Assert.Equal(("Regenerate…", false), State());
         ScriptEntry bell = window.Document.Entries[1];
         window.Document.Entries.Remove(bell);
-        Assert.Equal([GreenBar, BlueBar], Bars(window));
+        Assert.Equal([YellowBar, BlueBar], Bars(window));
         Assert.Equal(("Regenerate…", true), State());
         window.Document.Entries.Insert(1, bell);
         Assert.Equal(("Regenerate…", false), State());
@@ -2056,7 +2056,7 @@ public sealed class GuiTests: IDisposable {
         Click(Find<Button>(window, b => b.Name == "GenerateButton").Single());
         WaitFor(() => !State().Item2);
         Assert.Equal(("Regenerate…", false), State());
-        Assert.Equal([GreenBar, GreenBar], Bars(window));
+        Assert.Equal([YellowBar, YellowBar], Bars(window));
         return Task.CompletedTask;
     });
 
