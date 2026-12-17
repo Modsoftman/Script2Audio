@@ -48,6 +48,7 @@ public sealed class HelpPagesTests: IDisposable {
             .ToDictionary(Path.GetFileName, File.ReadAllText);
         Assert.Equal(4, pages.Count);
         foreach((string name, string page) in pages) {
+            Assert.Contains("src=\"help/logo.svg\"", page);
             foreach(string link in FindAll(page, "(?:href|src)=\"([^\"]*)\"")) {
                 if(link.StartsWith("https://")) continue;
                 string[] parts = link.Split('#');

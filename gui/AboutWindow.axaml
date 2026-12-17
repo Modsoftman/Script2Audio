@@ -1,0 +1,18 @@
+<!-- The dialog that says what the app is and who made it. -->
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="AboutWindow"
+        Title="About script2audio" Width="360" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+  <StackPanel Margin="20" Spacing="8">
+    <Image Source="/logo.ico" Width="128" Height="128"
+           RenderOptions.BitmapInterpolationMode="HighQuality" />
+    <TextBlock Text="script2audio" FontSize="22" FontWeight="SemiBold"
+               HorizontalAlignment="Center" />
+    <TextBlock Text="Edits scripts and turns them into audio." TextWrapping="Wrap"
+               TextAlignment="Center" />
+    <TextBlock x:Name="CreditText" Text="Created by David A. Penny" TextAlignment="Center" />
+    <Button Content="OK" MinWidth="80" Margin="0,12,0,0" HorizontalAlignment="Center"
+            HorizontalContentAlignment="Center" IsDefault="True" IsCancel="True" Click="OnOk" />
+  </StackPanel>
+</Window>

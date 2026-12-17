@@ -31,8 +31,11 @@ public static class HelpPages {
     static readonly string[] Documents =
         [Help, ScriptFormat, "TASKAGI_API.md", "example_script.s2a"];
 
-    // Where the screenshots are, in both folders.
+    // Where the screenshots and the logo are, in both folders.
     const string ImageFolder = "help";
+
+    // The logo, which is at the top of every page.
+    const string Logo = "logo.svg";
 
     // The headings that the table of contents has. The title of the document is level 1.
     const int FirstLevel = 2, LastLevel = 3;
@@ -64,6 +67,7 @@ public static class HelpPages {
         h3 { margin-top: 1.8em; }
         h1, h2, h3, h4 { line-height: 1.25; scroll-margin-top: 16px; }
         img { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; }
+        .logo { display: block; width: 96px; margin-bottom: 12px; border: 0; border-radius: 0; }
         code { font: 0.9em Consolas, monospace; background: var(--soft); padding: 1px 4px;
                border-radius: 3px; }
         pre { background: var(--soft); border: 1px solid var(--line); border-radius: 6px;
@@ -160,6 +164,7 @@ public static class HelpPages {
             {list}</ul>
             </nav>
             <main>
+            <img class="logo" src="{ImageFolder}/{Logo}" alt="script2audio">
             {contents.ToHtml(Pipeline)}</main>
             </body>
             </html>

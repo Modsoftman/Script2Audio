@@ -1731,7 +1731,6 @@ public class MainWindow: Window {
     }
 
     async void OnAbout(object sender, RoutedEventArgs e) {
-        await MessageWindow.ShowAsync(this,
-            "script2audio\n\nEdits scripts and turns them into audio.", "OK");
+        await new AboutWindow().ShowDialog(this);
     }
 }

@@ -1,0 +1,19 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!-- The logo: a script, and a head that speaks it. logo.ico is made from this and, for its
+     smallest sizes, from logo-small.svg, so after a change to either, make that again. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-12 10 240 240">
+  <title>script2audio</title>
+  <!-- The page, and its folded corner. -->
+  <g stroke="#14305C" stroke-width="10" stroke-linejoin="round">
+    <path fill="#FFFFFF" d="M60 16H158L208 66V232Q208 244 196 244H60Q48 244 48 232V28Q48 16 60 16Z"/>
+    <path fill="#A9C8F2" d="M158 16V58Q158 66 166 66H208Z"/>
+  </g>
+  <path stroke="#A9C8F2" stroke-width="12" stroke-linecap="round" d="M78 56H126M78 82H176"/>
+  <!-- The head, with a white edge to part it from the page. -->
+  <path transform="translate(10 104) scale(1.15)" fill="#2F7DE1"
+        stroke="#FFFFFF" stroke-width="12.2" stroke-linejoin="round" paint-order="stroke"
+        d="M20 120V98C7 86 0 69 0 50C0 20 22 0 50 0C76 0 92 15 94 37Q94 43 97 48L107 64Q109 70 103 71L97 72L99 80L76 85L96 93Q97 96 95 99C96 107 91 111 83 111H68V120Z"/>
+  <!-- The speech. -->
+  <path fill="none" stroke="#D93A3A" stroke-width="9.5" stroke-linecap="round"
+        d="M143.2 186A28 28 0 0 1 143.2 214M158 177.5A45 45 0 0 1 158 222.5M172.7 169A62 62 0 0 1 172.7 231"/>
+</svg>

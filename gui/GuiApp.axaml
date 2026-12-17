@@ -12,6 +12,10 @@
   <Application.Styles>
     <FluentTheme DensityStyle="Compact" />
 
+    <Style Selector="Window">
+      <Setter Property="Icon" Value="/logo.ico" />
+    </Style>
+
     <!-- The Edit menu needs the selection after the box has lost the focus to the menu.
          MainWindow clears it when another box is used. -->
     <Style Selector="TextBox">

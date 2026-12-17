@@ -6,6 +6,8 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>script2audio-gui</AssemblyName>
+    <!-- The icon of the program file. GuiApp.axaml gives the windows theirs. -->
+    <ApplicationIcon>logo.ico</ApplicationIcon>
     <!-- Explicit `using` lines show what the code depends on. -->
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>disable</Nullable>
@@ -21,12 +23,18 @@
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
   </ItemGroup>
 
+  <ItemGroup>
+    <AvaloniaResource Include="logo.ico" />
+  </ItemGroup>
+
   <!-- The documents that HelpPages makes the online help of. -->
   <ItemGroup>
     <Content Include="..\docs\*.md;..\docs\example_script.s2a"
              Exclude="..\docs\conventions.md" LinkBase="docs"
              CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\docs\help\*.png" LinkBase="docs\help"
+             CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="logo.svg" Link="docs\help\logo.svg"
              CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

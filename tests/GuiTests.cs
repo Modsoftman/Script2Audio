@@ -185,6 +185,24 @@ public sealed class GuiTests: IDisposable {
     });
 
     [Fact]
+    public Task EveryWindowHasTheLogo() => Run(window => {
+        Assert.NotNull(window.Icon);
+        Assert.NotNull(OpenHistory(window).Icon);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task AboutCreditsTheAuthor() => Run(window => {
+        ClickMenu(window, "_About script2audio");
+        var about = (AboutWindow)Assert.Single(window.OwnedWindows);
+        Assert.NotNull(Assert.Single(Find<Image>(about)).Source);
+        Assert.Contains("David A. Penny", about.FindControl<TextBlock>("CreditText").Text);
+        Click(Assert.Single(Find<Button>(about)));
+        Assert.Empty(window.OwnedWindows);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public Task ClickingAnEntryShowsItInThePanel() => Run(window => {
         Point middle = EntryBoxes(window)[0].TranslatePoint(new Point(60, 20), window).Value;
         window.MouseDown(middle, MouseButton.Left);
@@ -703,7 +721,7 @@ public sealed class GuiTests: IDisposable {
         ClickMenu(window, "_About script2audio");
         ClickStep(0);
         Assert.Equal(2, StepList(history).SelectedIndex);
-        window.OwnedWindows.OfType<MessageWindow>().Single().Close();
+        window.OwnedWindows.OfType<AboutWindow>().Single().Close();
 
         // Another script has a history of its own.
         Assert.True(await window.OpenFileAsync(ScriptPath));
