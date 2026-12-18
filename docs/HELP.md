@@ -18,7 +18,9 @@ Each character, sound, dialog, cue or pause is an **entry**. You can write a scr
 
 ### The text and the panel are the same thing
 
-The left of the window shows the script as text, and the panel on the right shows the settings of the entry that you are in. They are two views of the same thing. Choose `sad` in the panel, and `[sad]` appears in the text. Type `[sad]` in the text, and the panel shows it. Use whichever is quicker.
+The left of the window shows the script as text, and the panel on the right shows the settings of the entry that you are in. They are two views of the same thing. Choose `happy` in the panel (2), and `[happy]` appears in the text (1). Type `[happy]` in the text, and the panel shows it. Use whichever is quicker.
+
+![A dialog that starts with [happy], and the panel with the mood happy](help/same-thing.png)
 
 ### From script to audio
 

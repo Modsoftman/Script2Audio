@@ -123,6 +123,7 @@ public sealed class Screenshots: IDisposable {
             MainWindow window = await OpenAsync();
             TakeMainWindow(window);
             TakePanels(window);
+            TakeSameThing(window);
             await TakeTrimAsync(window);
             TakeVoices(window);
             TakeBars(window);
@@ -241,6 +242,25 @@ public sealed class Screenshots: IDisposable {
                   Labeled("Wait for it to end, instead of playing it"),
                   Labeled("Play it under the script"), Labeled("Loop"),
                   Field("Loop for, in seconds"), Field("Volume %"));
+    }
+
+    // Has a dialog's mood in the text and in the panel, with a line around each. The window is
+    // made shorter, so that the dialog is scrolled up to beside the panel.
+    void TakeSameThing(MainWindow window) {
+        double height = window.Height;
+        window.Height = 430;
+        Enter(window, window.Document.Entries[6]);
+        Control panel = Named(window, "EntryPanel");
+        Rect text = AreaOf(window, Container(window, window.Document.Entries[6])).Deflate(1.5);
+        Rect mood = AreaOf(window, Find(panel, Field("Mood").Matches).Single()).Inflate(6);
+        Rect area = new Rect(0, AreaOf(window, panel).Y - 12, window.ClientSize.Width, 0)
+            .Union(text.Inflate(12)).Union(mood.Inflate(12))
+            .Intersect(new Rect(window.ClientSize));
+        Save(window, "same-thing", area, default,
+             new Callout(text.TopRight + new Point(-40, 0), text),
+             new Callout(mood.BottomRight + new Point(-BadgeSize, 0), mood));
+        window.Height = height;
+        Settle();
     }
 
     async Task TakeTrimAsync(MainWindow window) {
