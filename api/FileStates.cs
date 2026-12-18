@@ -26,7 +26,8 @@ public sealed class FileStates: IDisposable {
     int generation;
     bool isDisposed;
 
-    // Raised, on another thread, when a file may have changed since it was looked at.
+    // Raised, on another thread, when a file may have changed since it was looked at. It is never
+    // raised once Dispose has returned, so a handler must be quick and mustn't wait for anything.
     public event Action Changed;
 
 
@@ -134,13 +135,16 @@ public sealed class FileStates: IDisposable {
 
     // ON CHANGE
     // Forgets everything, and says so, when something has changed in a folder that is watched.
+    // That is done with the lock held, because a watcher can still report a change after it has
+    // been disposed of, and by then whoever handles Changed may be gone. In the GUI, that is the
+    // thread that it would post to, and posting to it would crash the app.
     //
     void OnChange() {
         lock(locker) {
-            // A watcher can still report a change that it saw before it was disposed of.
             if(isDisposed) return;
+            states.Clear();
+            generation++;
+            Changed?.Invoke();
         }
-        Forget();
-        Changed?.Invoke();
     }
 }

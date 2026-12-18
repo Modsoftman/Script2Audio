@@ -117,6 +117,16 @@ public sealed class GuiTests: IDisposable {
             await test(window);
             // This deletes any audio that was generated, without asking about changes.
             Assert.True(await window.OpenFileAsync(ScriptPath));
+            // That stops it watching for changes to the files of sounds, which would otherwise be
+            // reported after this test has finished, when nothing can handle them. Opening the
+            // script chose a voice for Tom, so it asks about that change first.
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+            if(window.OwnedWindows.OfType<MessageWindow>().SingleOrDefault() is MessageWindow
+                   question) {
+                Click(Find<Button>(question, b => b.Content as string == "Don't Save")[0]);
+            }
+            Assert.False(window.IsVisible);
             return true;
         }, default);
     }

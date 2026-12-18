@@ -130,6 +130,14 @@ public sealed class Screenshots: IDisposable {
             TakeProblems(window);
             TakeKey(window);
             await window.OpenFileAsync(Path.Combine(folder, "visitor.s2a"));
+            // That stops it watching for changes to the files of sounds, as for GuiTests.
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+            if(window.OwnedWindows.OfType<MessageWindow>().SingleOrDefault() is MessageWindow
+                   question) {
+                Click(Find<Button>(question, b => b.Content as string == "Don't Save")[0]);
+            }
+            Assert.False(window.IsVisible);
             return true;
         }, CancellationToken.None);
     }
