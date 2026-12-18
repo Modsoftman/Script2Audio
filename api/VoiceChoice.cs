@@ -95,10 +95,13 @@ public record VoiceChoice(string                     Voice,
 
 
     // APPLY TO
-    // Gives this voice to "character". If they have it already, it stays as it was typed.
+    // Gives this voice to "character". If they have it already, it stays as it was typed. A
+    // clone would read a default mood out, so the character loses theirs. The moods of their
+    // dialogs are left for the user to see as mistakes, as they may be worth keeping.
     //
     public void ApplyTo(VoiceEntry character) {
         if(!IsVoiceOf(character)) character.Voice = Voice;
+        if(!character.TakesMoods) character.Mood = "";
     }
 
 
@@ -122,7 +125,7 @@ public record VoiceChoice(string                     Voice,
 
     // FROM CLONE
     // Returns the choice of "clone", one of the user's own voices. TaskAGI says little about one.
-    // Whether it is directable is shown with the rest, as the type says that it is a clone.
+    // Whatever it says about directions, a clone reads moods out, so that is what is shown.
     //
     static VoiceChoice FromClone(ClonedVoice clone) {
         string voice = clone.Voice;
@@ -131,7 +134,7 @@ public record VoiceChoice(string                     Voice,
         return new VoiceChoice(voice, clone.Name ?? voice, CloneType,
                                null, null, language, [], "", clone.Sample,
                                Known(("Type", CloneType),
-                                     ("Directable", clone.Directable == true ? "Yes" : "No"),
+                                     ("Moods", "Read out, not followed"),
                                      ("Language", language ?? "Any"),
                                      ("Tier", clone.Tier),
                                      ("In scripts", voice)));

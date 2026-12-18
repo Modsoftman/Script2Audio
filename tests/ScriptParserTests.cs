@@ -137,6 +137,29 @@ public class ScriptParserTests {
                      result.Script.Dialogs.Select(d => d.RequestText));
     }
 
+    // A clone reads out what is in square brackets, so it can't have a mood anywhere, but the
+    // settings in the first brackets aren't sent, so it can have those.
+    [Theory]
+    [InlineData("Dad: clone_Dad [sad]", "Dad: Hi.", 3, "'Dad' has a cloned voice, so can't")]
+    [InlineData("Dad: CLONE_42 [sad]", "Dad: Hi.", 3, "can't have a default mood")]
+    [InlineData("Dad: clone_Dad", "Dad: [sad] Hi.", 5, "this dialog can't have a mood")]
+    [InlineData("Dad: clone_Dad", "Dad: [sad; speed=0.9] Hi.", 5, "can still have a speed")]
+    [InlineData("Dad: clone_Dad", "Dad: Hi. [laugh]", 5, "reads out whatever")]
+    [InlineData("Dad: clone_Dad", "Dad: [speed=0.9]\nHi. [sigh]", 5, "can't have a mood")]
+    public void ReportsMoodsForAClone(string voice, string block, int line, string message) {
+        AssertError($"Title\nVoices\n{voice}\nScript\n{block}", line, message);
+    }
+
+    [Fact]
+    public void AClonesDialogCanHaveSettings() {
+        CheckResult result = Parse(
+            "Title\nVoices\nDad: clone_Dad; speed=0.9\nScript\n" +
+            "Dad: [speed=1.2; volume=50; delay=1; pause=0] Hi.");
+        Assert.Empty(result.Problems);
+        Dialog dialog = Assert.Single(result.Script.Dialogs);
+        Assert.Equal(("Hi.", 1.2, 50.0), (dialog.RequestText, dialog.Speed, dialog.Volume));
+    }
+
     // The limit is on what is sent, which here starts with "[sad] ", 6 characters.
     [Fact]
     public void CountsTheMoodInTheLengthLimit() {

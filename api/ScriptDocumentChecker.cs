@@ -141,6 +141,10 @@ public class ScriptDocumentChecker {
                 Report("only a mood can go in the default mood, without brackets, semicolons or " +
                        "'='.");
             }
+            if(!voice.TakesMoods && voice.Mood.Trim() != "") {
+                Report($"the voice is a clone, so it can't have a default mood. " +
+                       ScriptParser.CloneMoodReason);
+            }
             CheckUnrecognized(voice.Unrecognized);
         }
     }
@@ -213,6 +217,11 @@ public class ScriptDocumentChecker {
         CheckNumber("pause", entry.Pause, 0, double.MaxValue);
         CheckUnrecognized(entry.Unrecognized);
 
+        if(!entry.TakesMoods &&
+           (entry.Mood.Trim() != "" || ScriptParser.Direction.IsMatch(entry.Words))) {
+            Report($"'{entry.Speaker.Name}' has a cloned voice, so this dialog can't have a " +
+                   $"mood. {ScriptParser.CloneMoodReason}");
+        }
         if(!ScriptParser.HasWords(entry.Words)) Report("it has no words to speak.");
         if(ScriptParser.Direction.Replace(entry.Words, "").IndexOfAny(['[', ']']) >= 0) {
             Report("it has a square bracket without another to match it.");

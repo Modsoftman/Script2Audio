@@ -407,6 +407,9 @@ public abstract class SpeechEntry: TextEntry {
 
     // The tags to offer as its mood.
     public virtual IReadOnlyList<string> OfferedTags => ScriptParser.Tags;
+
+    // False if its voice is a clone, which reads moods out instead of following them.
+    public abstract bool TakesMoods { get; }
 }
 
 
@@ -416,9 +419,17 @@ public abstract class SpeechEntry: TextEntry {
 public class VoiceEntry: SpeechEntry {
     string name = "", voice = "", language = "";
 
+    public VoiceEntry() {
+        PropertyChanged += (_, e) => {
+            if(e.PropertyName == nameof(Voice)) Raise(nameof(TakesMoods));
+        };
+    }
+
     public string Name { get => name; set => SetText(ref name, value); }
     public string Voice { get => voice; set => SetText(ref voice, value); }
     public string Language { get => language; set => SetText(ref language, value); }
+
+    public override bool TakesMoods => !ScriptParser.IsClone(Voice);
 
     // Nobody laughs or coughs on every line, so those are only offered for a dialog.
     public override IReadOnlyList<string> OfferedTags => ScriptParser.LastingTags;
@@ -470,6 +481,9 @@ public class ScriptEntry: SpeechEntry {
         };
         Text = text;
     }
+
+    // This isn't raised when the speaker's voice changes, so bind to Speaker.TakesMoods instead.
+    public override bool TakesMoods => speaker is null || speaker.TakesMoods;
 
     // True for a cue that is still being typed, and hasn't got its closing brace.
     public bool IsUnfinished => !IsDialog && !Text.TrimEnd().EndsWith('}');

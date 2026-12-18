@@ -4,6 +4,7 @@
 // default voices, and checking what the user types.
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -389,6 +390,35 @@ public class ScriptDocumentTests {
     public void FindsMistakes(string entry, string message) {
         Assert.Contains(ScriptDocumentChecker.Check(Read(Header + entry), null),
                         problem => problem.Message.Contains(message));
+    }
+
+    // A clone reads moods out, so they are mistakes for it, and the panel dims them.
+    [Theory]
+    [InlineData("Dad: clone_Dad [sad]", "Dad: Hi.", "Voice 'Dad': the voice is a clone")]
+    [InlineData("Dad: clone_Dad", "Dad: [sad] Hi.", "Entry 1: 'Dad' has a cloned voice")]
+    [InlineData("Dad: clone_Dad", "Dad: [speed=1] Hi. [laugh]", "'Dad' has a cloned voice")]
+    public void FindsMoodsForAClone(string voice, string entry, string message) {
+        ScriptDocument document = Read($"Title\n\nVoices\n\n{voice}\n\nScript\n\n{entry}");
+        Assert.Contains(message,
+                        Assert.Single(ScriptDocumentChecker.Check(document, null)).Message);
+    }
+
+    [Fact]
+    public void AClonesMoodsAreDimmed() {
+        ScriptDocument document = Read(
+            "Title\n\nVoices\n\nDad: clone_Dad\n\nScript\n\nDad: [speed=1] Hi.");
+        VoiceEntry dad = document.Voices[0];
+        ScriptEntry entry = document.Entries[0];
+        Assert.False(dad.TakesMoods);
+        Assert.False(entry.TakesMoods);
+        Assert.Empty(ScriptDocumentChecker.Check(document, null));
+
+        var changes = new List<string>();
+        dad.PropertyChanged += (_, e) => changes.Add(e.PropertyName);
+        dad.Voice = "Amina";
+        Assert.Contains(nameof(VoiceEntry.TakesMoods), changes);
+        Assert.True(dad.TakesMoods);
+        Assert.True(entry.TakesMoods);
     }
 
     [Theory]

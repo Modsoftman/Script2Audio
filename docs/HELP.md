@@ -133,7 +133,7 @@ Click a line in **Voices** to see the character's settings. They apply to everyt
 
 1. **Name.** If you change it here, it changes throughout the script.
 2. **Voice,** and what is known about it. **Change…** lets you [compare all the voices](#choose-a-voice).
-3. **Default mood,** for dialogs that don't start with a mood of their own. Press one of the buttons, or type your own words. Press the button again to remove the mood.
+3. **Default mood,** for dialogs that don't start with a mood of their own. Press one of the buttons, or type your own words. Press the button again to remove the mood. A character with a cloned voice can't have one, so it is dimmed for them.
 4. **Speed,** from 0.5 to 1.5. Normal speed is 1.
 5. **Volume,** from 0 to 200%.
 6. **Language.** Leave it empty for TaskAGI to detect it.
@@ -154,6 +154,8 @@ Press **Change…** to compare the voices. Listening to the samples doesn't use 
 
 Directable and standard are TaskAGI's own labels. Both types of voice can be given any mood. The voices that you have cloned at TaskAGI are listed too, as the type **Clone**, under every language, as they can speak any of them. A clone's sample is the recording that it was made from.
 
+A clone doesn't follow moods: it reads out whatever is in square brackets as if it were part of the words. So giving a character a clone takes away their default mood, and the mood is dimmed for them and their dialogs. A mood that one of their dialogs already has is reported as a mistake, for you to take out. Their dialogs can still have a speed, volume, delay and pause.
+
 ## Dialogs
 
 Click a dialog to see its directions, which say how it is spoken.
@@ -161,7 +163,7 @@ Click a dialog to see its directions, which say how it is spoken.
 ![The panel for a dialog](help/dialog.png)
 
 1. **Character.** **Edit** goes to the settings of the character.
-2. **Mood.** Press a button, or describe it in your own words, such as `slowly, with quiet menace`. If this is empty, the character's default mood applies.
+2. **Mood.** Press a button, or describe it in your own words, such as `slowly, with quiet menace`. If this is empty, the character's default mood applies. It is dimmed for a character with a cloned voice, who would read it out.
 3. **Speed.** The gray number is the character's own speed, which applies if you leave this empty.
 4. **Volume,** as a percentage of the character's own.
 5. **Delay before:** extra silence before the dialog. A negative number starts it early, to [interrupt](SCRIPT_FORMAT.md#interruptions) whoever is speaking.

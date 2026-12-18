@@ -2675,6 +2675,49 @@ public sealed class GuiTests: IDisposable {
         return Task.CompletedTask;
     });
 
+    // A clone reads out what is in square brackets, so its moods are dimmed and are mistakes.
+    [Fact]
+    public Task AClonesMoodsAreDimmed() => Run(window => {
+        TextBox mara = Enter(LineBoxes<VoiceEntry>(window)[0]);
+        mara.Text = "Mara: Nadia [wry]";
+        Dispatcher.UIThread.RunJobs();
+        // Only what can be seen is found, so the note is either there or not.
+        bool HasNote() => InPanel<TextBlock>(window, t => t.Name == "CloneMoodNote").Length == 1;
+        TextBox Mood() => InPanel<TextBox>(window, b => b.Name == "MoodBox")[0];
+        Assert.False(HasNote());
+
+        // Choosing the clone drops the default mood, which it would read out.
+        VoiceWindow dialog = OpenVoices(window, 0);
+        SelectVoice(dialog, "Dad");
+        Assert.Contains("Read out, not followed", Find<TextBlock>(dialog).Select(t => t.Text));
+        Click(ButtonOf(dialog, "Use This Voice"));
+        Assert.Equal("Mara: clone_Dad", mara.Text);
+        Assert.False(Mood().IsEffectivelyEnabled);
+        Assert.True(HasNote());
+
+        // Her dialog's mood can still be taken away, and then it is dimmed too.
+        Enter(window, 0);
+        Assert.True(Mood().IsEffectivelyEnabled);
+        Assert.Contains(window.FindControl<ItemsControl>("ProblemsList").Items
+                              .Cast<DocumentProblem>(),
+                        problem => problem.Message.Contains("'Mara' has a cloned voice"));
+        Mood().Text = "";
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Mara: Who's there? Hello?", EntryBoxes(window)[0].Text);
+        Assert.False(Mood().IsEffectivelyEnabled);
+        Assert.True(HasNote());
+        Assert.DoesNotContain(window.FindControl<ItemsControl>("ProblemsList").Items
+                                    .Cast<DocumentProblem>(),
+                              problem => problem.Message.Contains("cloned voice"));
+
+        // With another voice, she can have moods again.
+        mara.Text = "Mara: Amina";
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(Mood().IsEffectivelyEnabled);
+        Assert.False(HasNote());
+        return Task.CompletedTask;
+    });
+
     [Fact]
     public Task TheFiltersComeFromTheVoices() => Run(window => {
         VoiceWindow dialog = OpenVoices(window, 0);

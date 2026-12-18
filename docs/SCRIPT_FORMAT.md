@@ -63,7 +63,7 @@ Name: voice; speed=number; volume=number; language=code [default mood]
 | `speed` | No | 0.5 to 1.5. Normal speed is 1.0, which is the default. |
 | `volume` | No | A percentage from 0 to 200. 100 leaves the voice as generated and is the default. |
 | `language` | No | `en`, `fr`, `de`, `es`, `it`, `pt`, `ja`, `zh` or `ko`. If left out, TaskAGI detects it. |
-| default mood | No | Used for any dialog that doesn't start with its own. See [Directions](#directions). |
+| default mood | No | Used for any dialog that doesn't start with its own. See [Directions](#directions). A clone can't have one. |
 
 `speed`, `volume` and `language` can be in any order. The default mood always comes last.
 
@@ -185,7 +185,9 @@ There are two kinds of mood:
   [effect of each one](TASKAGI_API.md#tags-for-any-library-voice).
 - **Free-form moods** are anything else, written in your own words, such as `[slowly, with quiet menace]`.
 
-Every voice can have both kinds, and so can default moods. TaskAGI lists only some voices as [directable](TASKAGI_API.md#directable-voices), but the others follow free-form moods as well. A misspelled tag, such as `[whispring]`, counts as a free-form mood, so it isn't reported.
+Every library voice can have both kinds, and so can default moods. TaskAGI lists only some voices as [directable](TASKAGI_API.md#directable-voices), but the others follow free-form moods as well. A misspelled tag, such as `[whispring]`, counts as a free-form mood, so it isn't reported.
+
+**A clone can't have any mood.** It reads out whatever is in square brackets instead of following it, so a mood for a clone, whether a default mood or one in a dialog, is a mistake. A clone's dialogs can still have the settings in their first square brackets, such as `[speed=0.9; pause=0]`, as those aren't sent as words.
 
 ```text
 Mara: Nadia [wry and a little tired]
@@ -365,6 +367,7 @@ Errors, which stop the run:
 - A cue with a plain `loop` but no `under`
 - A bracket or brace that isn't closed
 - Anything but a mood in square brackets that aren't the first in their dialog
+- A mood for a character with a cloned voice, as a default mood or in one of their dialogs
 - Square brackets with nothing in them
 - A mood that comes after a speed, volume, delay or pause
 - A comma where a semicolon is needed, as in `[sad, speed=0.8]`, which would otherwise be read as one long mood

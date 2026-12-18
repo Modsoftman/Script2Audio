@@ -176,6 +176,15 @@
       <Setter Property="Padding" Value="14,10,34,10" />
     </Style>
 
+    <!-- Why the mood is dimmed for a character with a cloned voice, and their dialogs. -->
+    <Style Selector="TextBlock.cloneNote">
+      <Setter Property="Text" Value="A cloned voice reads out whatever is in square brackets, so it can't have a mood." />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Opacity" Value="0.7" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Margin" Value="0,-4,0,8" />
+    </Style>
+
   </Window.Styles>
 
   <DockPanel>
@@ -376,7 +385,15 @@
                       </DataTemplate>
                     </ContentControl.ContentTemplate>
                   </ContentControl>
+                  <!-- A clone reads moods out, so they are dimmed for one, with a note why, unless
+                       there is one to take away. -->
                   <StackPanel Classes="field">
+                    <StackPanel.IsEnabled>
+                      <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                        <Binding Path="TakesMoods" />
+                        <Binding Path="Mood" Converter="{x:Static StringConverters.IsNotNullOrEmpty}" />
+                      </MultiBinding>
+                    </StackPanel.IsEnabled>
                     <TextBlock Text="Default mood" />
                     <TextBox x:Name="MoodBox" Text="{Binding Mood}"
                              PlaceholderText="Choose one below, or type your own"
@@ -384,6 +401,8 @@
                     <ContentControl Content="{Binding}"
                                     ContentTemplate="{StaticResource MoodButtons}" />
                   </StackPanel>
+                  <TextBlock x:Name="CloneMoodNote" Classes="cloneNote"
+                             IsVisible="{Binding !TakesMoods}" />
                   <WrapPanel>
                     <StackPanel Classes="field" Width="136">
                       <TextBlock Text="Speed" />
@@ -491,6 +510,12 @@
                     <!-- The placeholders of the mood and speed are the character's own, which apply
                          when they are left empty. The volume multiplies the character's. -->
                     <StackPanel Classes="field">
+                      <StackPanel.IsEnabled>
+                        <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                          <Binding Path="Speaker.TakesMoods" FallbackValue="True" />
+                          <Binding Path="Mood" Converter="{x:Static StringConverters.IsNotNullOrEmpty}" />
+                        </MultiBinding>
+                      </StackPanel.IsEnabled>
                       <TextBlock Text="Mood" />
                       <TextBox x:Name="MoodBox" Text="{Binding Mood}"
                                PlaceholderText="{Binding Speaker.Mood, FallbackValue=''}"
@@ -498,6 +523,8 @@
                       <ContentControl Content="{Binding}"
                                       ContentTemplate="{StaticResource MoodButtons}" />
                     </StackPanel>
+                    <TextBlock x:Name="CloneMoodNote" Classes="cloneNote"
+                               IsVisible="{Binding !Speaker.TakesMoods, FallbackValue=False}" />
 
                     <WrapPanel>
                       <StackPanel Classes="field" Width="136">

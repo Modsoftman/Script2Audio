@@ -49,6 +49,10 @@ public static class ScriptParser {
     // A pair of square brackets in a dialog, and what is in them.
     internal static readonly Regex Direction = new Regex(@"\[([^\[\]]*)\]");
 
+    // Why a clone can't be given a mood, for the messages that report one.
+    public const string CloneMoodReason =
+        "A clone reads out whatever is in square brackets, instead of following it.";
+
 
     // PARSE
     // Reads a script from "file", the bytes of the whole file. "folder" is the one the script is
@@ -247,7 +251,21 @@ public static class ScriptParser {
         }
 
         if(bracket < 0) return character;
-        return character with { Mood = ParseDefaultMood(entry[bracket..], line, problems) };
+        character = character with { Mood = ParseDefaultMood(entry[bracket..], line, problems) };
+        if(character.Mood is not null && IsClone(character.Voice)) {
+            problems.Add(Error(line, $"'{name}' has a cloned voice, so can't have a default " +
+                                     $"mood. {CloneMoodReason}"));
+        }
+        return character;
+    }
+
+
+    // IS CLONE
+    // Returns whether "voice", as a script gives it, is one of the user's cloned voices, which
+    // TaskAGI names with "clone_" in front. A clone doesn't follow moods, but reads them out.
+    //
+    public static bool IsClone(string voice) {
+        return (voice ?? "").Trim().StartsWith("clone_", StringComparison.OrdinalIgnoreCase);
     }
 
 
@@ -497,6 +515,15 @@ public static class ScriptParser {
             Dialog dialog = ParseWords(string.Join('\n', block),
                                        new Dialog(character, "", first + 1), problems);
             int length = dialog.RequestLength;
+            // A mood that is the character's own default is reported on its own line.
+            bool hasMood = Direction.IsMatch(dialog.Text) ||
+                           (dialog.Mood is not null && dialog.Mood != character.Mood);
+            if(hasMood && IsClone(character.Voice)) {
+                problems.Add(Error(first + 1,
+                    $"'{character.Name}' has a cloned voice, so this dialog can't have a mood. " +
+                    $"{CloneMoodReason} Its first square brackets can still have a speed, " +
+                    "volume, delay and pause."));
+            }
             if(!HasWords(dialog.Text)) {
                 problems.Add(Error(first + 1, "This dialog has no words to speak."));
             } else if(length > MaxRequestCharacters) {
