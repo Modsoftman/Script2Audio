@@ -1645,11 +1645,11 @@ public sealed class GuiTests: IDisposable {
 
         Click(Find<Button>(window, b => b.Content as string == "Add pause")[0]);
         ScriptEntry pause = window.Document.Entries[^1];
-        Assert.Equal("{pause; seconds=1}", pause.Text);
+        Assert.Equal("{pause 1}", pause.Text);
         ComboBox seconds = InPanel<ComboBox>(window, b => b.Name == "PauseSeconds")[0];
         Assert.Equal("1", seconds.Text);
         seconds.Text = "12.38";
-        Assert.Equal("{pause; seconds=12.38}", pause.Text);
+        Assert.Equal("{pause 12.38}", pause.Text);
         Assert.Empty(InPanel<Button>(window, b => b.Name == "PlayButton"));
         Assert.Equal(BlueBar, Bars(window)[^1]);
 

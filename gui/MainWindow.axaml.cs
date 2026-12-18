@@ -1141,7 +1141,7 @@ public class MainWindow: Window {
     });
 
     void InsertPause(int index) => history.Do(() => {
-        InsertEntry(index, new ScriptEntry(Document, "{pause; seconds=1}"));
+        InsertEntry(index, new ScriptEntry(Document, "{pause 1}"));
     });
 
     void InsertEntry(int index, TextEntry entry) {

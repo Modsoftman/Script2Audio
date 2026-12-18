@@ -49,8 +49,8 @@ public class ScriptDocumentTests {
     [InlineData("{door; under; loop=2.5; fade}")]
     [InlineData("{door; wait}")]
     [InlineData("{door; wait; under; seconds=3}")]
-    [InlineData("{pause; seconds=12.38}")]
-    [InlineData("{Pause; seconds=x; under; loop=3; volume=20}")]
+    [InlineData("{pause 12.38}")]
+    [InlineData("{Pause x; under; loop=3; volume=20}")]
     [InlineData("{pause}")]
     [InlineData("{door} {door}\n{door; loop}")]
     [InlineData("Mara: Hi.\n{door}")]
@@ -361,8 +361,8 @@ public class ScriptDocumentTests {
     [InlineData("{door; under; loop}\n\n{door; wait}", "Entry 2: this would wait forever")]
     [InlineData("{door; seconds=3}", "'seconds=3' isn't an option")]
     [InlineData("{pause}", "needs a number of seconds")]
-    [InlineData("{pause; seconds=-1}", "seconds must be a number of seconds, 0 or more")]
-    [InlineData("{pause; seconds=1; under}", "'under' isn't an option")]
+    [InlineData("{pause -1}", "seconds must be a number of seconds, 0 or more")]
+    [InlineData("{pause 1; under}", "'under' isn't an option")]
     [InlineData("Bob: Hi.", "no voice is chosen")]
     [InlineData("{bell}", "no file is chosen")]
     [InlineData("Mara: Hi.\nMara: Hi.", "needs a blank line before it")]
@@ -374,7 +374,7 @@ public class ScriptDocumentTests {
     [Theory]
     [InlineData("{door; under; loop=3}\n\n{door; wait}")]
     [InlineData("{door; under; loop}\n\n{door; stop}\n\n{door; wait}")]
-    [InlineData("{pause; seconds=12.38}")]
+    [InlineData("{pause 12.38}")]
     public void FindsNoProblemsInGoodWaitsAndPauses(string entries) {
         Assert.Empty(ScriptDocumentChecker.Check(Read(Header + entries), null));
     }
@@ -382,15 +382,15 @@ public class ScriptDocumentTests {
     // A pause isn't a sound, so it is never listed, even if a sound has its name by mistake.
     [Fact]
     public void APauseIsNotASound() {
-        ScriptDocument document = Read(Header + "{pause; seconds=2}");
+        ScriptDocument document = Read(Header + "{pause 2}");
         SoundCue pause = document.Entries[0].Cue;
         Assert.Equal((true, false, "2"), (pause.IsPause, pause.PlaysSound, pause.Seconds));
         Assert.Equal(["door"], document.Sounds.Select(sound => sound.Name));
         pause.Seconds = "3.5";
-        Assert.Equal("{pause; seconds=3.5}", document.Entries[0].Text);
+        Assert.Equal("{pause 3.5}", document.Entries[0].Text);
 
         document.Sounds[0].Name = "Pause";
-        document.Entries[0].Text = "{pause; seconds=4}";
+        document.Entries[0].Text = "{pause 4}";
         Assert.False(document.IsUsed(document.Sounds[0]));
         DocumentProblem problem =
             Assert.Single(ScriptDocumentChecker.Check(document, null));

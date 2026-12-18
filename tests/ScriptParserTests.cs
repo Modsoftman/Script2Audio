@@ -232,6 +232,7 @@ public class ScriptParserTests {
     [InlineData("knock: k.mp3; volume=201", "from 0 to 200")]
     [InlineData("knock: k.mp3; trim-start=-1", "of seconds, 0 or more")]
     [InlineData("Pause: k.mp3", "can't be called 'Pause'")]
+    [InlineData("pause 2: k.mp3", "can't be called 'pause 2'")]
     [InlineData("knock: k.mp3\nKNOCK: k.mp3", "already listed on line 5")]
     public void ReportsSoundMistakes(string sound, string message) {
         AssertError(WithSound(sound, ""), sound.Contains('\n') ? 6 : 5, message);
@@ -253,11 +254,11 @@ public class ScriptParserTests {
     [InlineData("{knock; seconds=1}", "isn't a cue option")]
     [InlineData("{knock; under; loop}\n\n{knock; wait}", "wait forever, because the cue on line 7")]
     [InlineData("{pause}", "needs a number of seconds")]
-    [InlineData("{pause; seconds=-1}", "of seconds, 0 or more")]
-    [InlineData("{pause; seconds=1; under}", "'under' isn't a pause option")]
-    [InlineData("{pause; seconds=1; seconds=2}", "more than once")]
+    [InlineData("{pause -1}", "of seconds, 0 or more")]
+    [InlineData("{pause 1; under}", "'under' isn't a pause option")]
+    [InlineData("{pause 1; seconds=2}", "'seconds=2' isn't a pause option")]
     [InlineData("{pause, seconds=1}", "Use a semicolon")]
-    [InlineData("{pause; seconds=1}\n\nA: [delay=-1] Hi.", "no dialog or sound before")]
+    [InlineData("{pause 1}\n\nA: [delay=-1] Hi.", "no dialog or sound before")]
     // The sound plays under the script, so nothing waits for it to end.
     [InlineData("{knock; under}\n\nA: [delay=-1] Hi.", "no dialog or sound before")]
     public void ReportsCueMistakes(string block, string message) {
@@ -309,7 +310,7 @@ public class ScriptParserTests {
     public void ReadsWaitsAndPauses() {
         CheckResult result = Parse(WithSound("knock: k.mp3",
             "{knock; under; loop=3}\n\n{KNOCK; Wait}\n\nA: [delay=-1] Hi.\n\n" +
-            "{Pause; Seconds = 12.38}"));
+            "{ Pause  12.38 }"));
         Assert.Empty(result.Problems);
         Sound knock = result.Script.Sounds[0];
         Assert.Equal([

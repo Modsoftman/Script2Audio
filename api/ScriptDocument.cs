@@ -515,8 +515,8 @@ public class ScriptEntry: SpeechEntry {
 
 // SOUND CUE
 // What a cue such as {storm; under; loop=20} says. LoopSeconds is empty if it loops until stopped.
-// A pause, such as {pause; seconds=2}, is one too, as it is written the same way. Its sound is only
-// a name, which is never listed, and Seconds is its only option. Nothing else has that.
+// A pause, such as {pause 2}, is one too, as it is written the same way. Its sound is only the word
+// pause, which is never listed, and all it has is Seconds, which follows that. Nothing else has it.
 //
 public class SoundCue: Editable {
     SoundEntry sound;

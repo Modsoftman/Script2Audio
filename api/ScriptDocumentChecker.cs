@@ -153,7 +153,8 @@ public class ScriptDocumentChecker {
             CheckName(sound.Name, ":;[]{}", names);
             if(ScriptParser.IsPause(sound.Name.Trim())) {
                 // Its cues would be read back as pauses.
-                Report("that name is for pauses.", blocksSaving: document.IsUsed(sound));
+                Report("a name that starts with 'pause' is for pauses.",
+                       blocksSaving: document.IsUsed(sound));
             }
             CheckCharacters("path", sound.Path, ";");
             CheckNumber("volume", sound.Volume, 0, 200);

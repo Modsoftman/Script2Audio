@@ -194,17 +194,20 @@ public static class ScriptDocumentFile {
 
     // READ CUE
     // Sets everything in "cue" from "match", which is what Cue found. Its sound is a new one if
-    // "document" doesn't list it, or if it is a pause. What a pause can't have isn't recognized,
-    // and nor are seconds in anything else.
+    // "document" doesn't list it, or if it is a pause. A pause has only its seconds, which come
+    // straight after the word pause, so none of its options are recognized, and nor are seconds
+    // in anything else.
     //
     static void ReadCue(Match match, SoundCue cue, ScriptDocument document) {
         Options options = Options.Read(match.Groups[2].Value);
         string name = match.Groups[1].Value.Trim();
-        bool isPause = ScriptParser.IsPause(name);
+        (string Word, string Seconds)? pause = ScriptParser.SplitPause(name);
+        bool isPause = pause is not null;
         string loopSeconds = isPause ? "" : options.Take("loop");
-        cue.Sound = (name == "" || isPause ? null : document.FindSound(name)) ??
-                    new SoundEntry { Name = name };
-        cue.Seconds = isPause ? options.Take("seconds") : "";
+        cue.Sound = isPause ? new SoundEntry { Name = pause.Value.Word }
+                            : (name == "" ? null : document.FindSound(name)) ??
+                              new SoundEntry { Name = name };
+        cue.Seconds = isPause ? pause.Value.Seconds : "";
         cue.Stop = !isPause && options.TakeFlag("stop");
         cue.Wait = !isPause && options.TakeFlag("wait");
         cue.Under = !isPause && options.TakeFlag("under");
@@ -306,10 +309,13 @@ public static class ScriptDocumentFile {
     // Returns "cue" as it is written in a script, in braces.
     //
     static string WriteCue(SoundCue cue) {
+        if(cue.IsPause) {
+            string pause = $"{OneLine(cue.Sound.Name)} {OneLine(cue.Seconds)}".TrimEnd();
+            return "{" + WriteOptions(pause, cue.Unrecognized) + "}";
+        }
         string seconds = OneLine(cue.LoopSeconds);
         string loop = !cue.Loop ? "" : seconds == "" ? "loop" : $"loop={seconds}";
-        return "{" + WriteOptions(cue.Sound.Name, Setting("seconds", cue.Seconds),
-                                  cue.Stop ? "stop" : "", cue.Wait ? "wait" : "",
+        return "{" + WriteOptions(cue.Sound.Name, cue.Stop ? "stop" : "", cue.Wait ? "wait" : "",
                                   cue.Under ? "under" : "", loop,
                                   Setting("volume", cue.Volume), cue.Unrecognized) + "}";
     }

@@ -128,7 +128,7 @@ public class ScriptHistoryTests {
     [Fact]
     public void DescribesEntries() {
         Assert.Equal("Add a pause", Describe(() => history.Do(
-            () => document.Entries.Add(new ScriptEntry(document, "{pause; seconds=1}")))));
+            () => document.Entries.Add(new ScriptEntry(document, "{pause 1}")))));
         Assert.Equal("Delete sound cue “door”",
                      Describe(() => document.Entries.RemoveAt(1)));
         Assert.Equal("Move Tom's dialog “Me.” up", Describe(() => {

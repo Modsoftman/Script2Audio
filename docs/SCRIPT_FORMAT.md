@@ -81,7 +81,7 @@ name: path to file; volume=number; trim-start=seconds; trim-end=seconds
 
 | Part | Required | Meaning |
 |---|---|---|
-| name | Yes | The name used in the script. It can contain spaces, but not `:` `;` `[` `]` `{` or `}`. It can't be `pause`, in upper or lower case, because that is for [pauses](#pauses). |
+| name | Yes | The name used in the script. It can contain spaces, but not `:` `;` `[` `]` `{` or `}`. It can't be `pause`, or start with the word `pause`, in upper or lower case, because that is for [pauses](#pauses). |
 | path | Yes | An MP3 or WAV file, relative to the folder the script is in. It can contain spaces and commas, but not `;`, and doesn't need quotes. |
 | `volume` | No | A percentage from 0 to 200. 100 plays the file as recorded and is the default. A cue's own volume [multiplies it](#volumes). |
 | `trim-start` | No | How many seconds to leave out at the start of the file. 0 is the default. |
@@ -273,12 +273,12 @@ Narrator: And she did.
 
 ### Pauses
 
-A pause is written like a sound cue, with the name `pause` and how many seconds of silence to add:
+A pause is written in braces like a sound cue: the word `pause`, a space, and how many seconds of silence to add:
 
 ```text
 {knock}
 
-{pause; seconds=12.38}
+{pause 12.38}
 
 {knock}
 ```
@@ -288,7 +288,7 @@ A pause is written like a sound cue, with the name `pause` and how many seconds 
 - Like a cue, it is always on a line of its own, with a blank line before and after it.
 - Sounds that are already playing under the script continue through it.
 - After a dialog, it is added to the silence that the dialog ends with. To set the whole length of that silence, use the [`pause` direction](#directions) instead.
-- `pause` is a reserved name, so no sound in `Sounds` can have it.
+- `pause` is reserved, so no sound in `Sounds` can be called `pause`, or have a name that starts with the word `pause`.
 
 ### Volumes
 

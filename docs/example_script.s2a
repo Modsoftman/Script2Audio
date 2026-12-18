@@ -19,7 +19,7 @@ Script
 
 {storm; under; loop}
 
-{pause; seconds=6}
+{pause 6}
 
 Narrator: Nobody had visited the lighthouse at Gull Rock since October.
 So when the knocking came, a little after midnight, Mara took it for the wind.
@@ -41,7 +41,7 @@ Narrator: She lifted the bar from the door.
 
 {storm; under; loop; volume=130}
 
-{pause; seconds=5}
+{pause 5}
 
 Narrator: The storm came in first,
 and the old man came in after it. Mara pushed the door shut behind him.
@@ -70,7 +70,7 @@ Radio Operator: [fearful] Repeat, your light is out.
 
 Mara: [whispering; speed=0.8] I lit it myself an hour ago.
 
-{pause; seconds=1.5}
+{pause 1.5}
 
 {pounding; under; loop=8; volume=35}
 
@@ -82,6 +82,6 @@ Narrator: And somebody knocked on the door again.
 
 {storm; stop}
 
-{pause; seconds=1}
+{pause 1}
 
 Narrator: The End

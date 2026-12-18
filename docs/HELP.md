@@ -111,7 +111,7 @@ The script works like one page of text, and the arrow keys go from one entry to 
 | Split a dialog in two | Press Enter twice in the middle of it |
 | Join an entry to the one before | Press Backspace at its start |
 | Add a sound cue | Type `{` at the start of a line, and then the name of the sound |
-| Add a pause | Type `{pause; seconds=2}`, or choose **Insert > Pause** |
+| Add a pause | Type `{pause 2}`, or choose **Insert > Pause** |
 | Add an entry after the one that you are in | Use the **Insert** menu |
 | Add an entry at the end | Press a button below the script, such as **Add dialog** |
 | Move or delete an entry | Use the buttons at the bottom of the panel |

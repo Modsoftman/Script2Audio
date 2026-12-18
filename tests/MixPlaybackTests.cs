@@ -27,7 +27,7 @@ public sealed class MixPlaybackTests: IDisposable {
         document = ScriptDocumentFile.Read(Encoding.UTF8.GetBytes(
             "T\n\nVoices\n\nMara: Nadia [wry]\nTom: Amina\n\nSounds\n\n" +
             "storm: storm.mp3\n\nScript\n\nMara: One.\n\n{storm; under; loop}\n\n" +
-            "Tom: [delay=-0.5] Two.\n\n{storm; stop}\n\n{pause; seconds=1}\n\nMara: [sad] Three."));
+            "Tom: [delay=-0.5] Two.\n\n{storm; stop}\n\n{pause 1}\n\nMara: [sad] Three."));
         playback = new MixPlayback(player);
         playback.Load(new GeneratedMix(document, folder, "a.mp3", Parts));
     }
@@ -126,7 +126,7 @@ public sealed class MixPlaybackTests: IDisposable {
         document.Title = "Other";
         document.Voices[0].Name = "Maria";
         Entries[0].Text = "Maria:  One.\n";
-        Entries[4].Text = "{ pause; seconds=1.0 }";
+        Entries[4].Text = "{ pause 1.0 }";
         Assert.Equal([0, 1, 2, 3, 4, 5], UpToDate());
 
         // The last dialog has a mood of its own.

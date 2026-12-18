@@ -48,7 +48,7 @@ public sealed class SoundSamplerTests: IDisposable {
     [Theory]
     [InlineData("a: a.mp3", "{a; stop}", "stops")]
     [InlineData("a: a.mp3", "{a; wait}", "waits")]
-    [InlineData("a: a.mp3", "{pause; seconds=1}", "no sound")]
+    [InlineData("a: a.mp3", "{pause 1}", "no sound")]
     [InlineData("a:", "{a}", "No file is chosen for 'a'")]
     [InlineData("a: a.mp3; volume=201", "{a}", "volume")]
     [InlineData("a: a.mp3", "{a; volume=loud}", "volume")]

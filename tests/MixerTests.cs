@@ -178,7 +178,7 @@ public sealed class MixerTests: IDisposable {
     [Fact]
     public void PausesWhileSoundsPlayOn() {
         float[] mix = Mix("{storm; under; loop}\n\nMara: [pause=0] Hi.\n\n" +
-                          "{pause; seconds=0.75}\n\nTom: Hi.\n\n{pause; seconds=1}");
+                          "{pause 0.75}\n\nTom: Hi.\n\n{pause 1}");
         AssertHeard(mix, Storm, 0, 4.15);
         AssertHeard(mix, Tom, 1.75, 2.75);
         AssertLength(4.15, mix);
@@ -215,7 +215,7 @@ public sealed class MixerTests: IDisposable {
     public void SaysWhereEverythingIs() {
         Script script = Read("{storm; under; loop}\n\nMara: [delay=0.5; pause=0] Hi.\n\n" +
                              "{knock; under}\n\nTom: [delay=-0.2; pause=0] Hi.\n\n" +
-                             "{pause; seconds=0.25}\n\n{storm; stop}\n\n{knock}\n\n" +
+                             "{pause 0.25}\n\n{storm; stop}\n\n{knock}\n\n" +
                              "{storm; under; loop=3}");
         MixPart[] expected = [
             new(0, 0, 2.55), new(0, 1.5, null), new(1.5, 1.5, 2), new(1.3, 2.3, null),

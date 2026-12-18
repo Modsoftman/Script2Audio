@@ -20,7 +20,7 @@ public static class ScriptParser {
     // contents, so the front ends check the name.
     public const string FileExtension = ".s2a";
 
-    // The name in the braces of a pause, which no sound can have.
+    // The word that starts the braces of a pause, which no sound's name can start with.
     const string PauseName = "pause";
 
     const int MaxRequestCharacters = 2000;
@@ -361,7 +361,8 @@ public static class ScriptParser {
             }
             if(IsPause(name)) {
                 problems.Add(Error(i + 1,
-                    $"A sound can't be called '{name}', because that name is for pauses."));
+                    $"A sound can't be called '{name}', because a name that starts with " +
+                    $"'{PauseName}' is for pauses."));
             }
 
             // It is kept even if there are errors, for the same reason as a character.
@@ -462,7 +463,7 @@ public static class ScriptParser {
 
             if(IsCue(block[0]) && block.Count == 1) {
                 string content = block[0][1..^1];
-                if(IsPause(content.Split(';')[0].Trim())) {
+                if(IsPause(content.Split(';')[0])) {
                     blocks.Add(ParsePause(content, first + 1, problems));
                     continue;
                 }
@@ -532,39 +533,47 @@ public static class ScriptParser {
 
 
     // IS PAUSE
-    // Returns whether "name", from the braces of a cue, makes it a pause, in upper or lower case.
+    // Returns whether "name", the first part of the braces of a cue, makes it a pause.
     //
     internal static bool IsPause(string name) {
-        return name.Equals(PauseName, StringComparison.OrdinalIgnoreCase);
+        return SplitPause(name) is not null;
+    }
+
+
+    // SPLIT PAUSE
+    // Returns the word pause at the start of "name", in upper or lower case as it is written, and
+    // the seconds after it, which are empty if there are none. Returns null if "name" isn't a
+    // pause.
+    //
+    internal static (string Word, string Seconds)? SplitPause(string name) {
+        name = name.Trim();
+        if(!name.StartsWith(PauseName, StringComparison.OrdinalIgnoreCase)) return null;
+        string seconds = name[PauseName.Length..];
+        if(seconds != "" && !char.IsWhiteSpace(seconds[0])) return null;
+        return (name[..PauseName.Length], seconds.Trim());
     }
 
 
     // PARSE PAUSE
-    // Reads "text", what is in the braces of the pause on line number "line": its name, then how
-    // many seconds it lasts. Adds any mistakes to "problems". Returns the pause, which is only good
-    // if there were none.
+    // Reads "text", what is in the braces of the pause on line number "line": the word pause and
+    // how many seconds it lasts. Adds any mistakes to "problems". Returns the pause, which is only
+    // good if there were none.
     //
     static PauseCue ParsePause(string text, int line, List<Problem> problems) {
-        double? seconds = null;
-        foreach(string part in text.Split(';', StringSplitOptions.TrimEntries).Skip(1)) {
-            string[] setting = part.Split('=', 2, StringSplitOptions.TrimEntries);
-            string key = setting[0].ToLowerInvariant();
-            if(part == "") {
-                problems.Add(Error(line, "There is a semicolon with no option after it."));
-            } else if(key != "seconds" || setting.Length < 2) {
-                problems.Add(Error(line,
-                    $"'{part}' isn't a pause option. The only one is seconds=number."));
-            } else if(seconds is not null) {
-                problems.Add(Error(line, $"'{key}' is given more than once."));
-            } else {
-                seconds = ParseNumber(key, setting[1], 0, double.MaxValue, line, problems);
-            }
+        string[] parts = text.Split(';', StringSplitOptions.TrimEntries);
+        foreach(string part in parts.Skip(1)) {
+            problems.Add(Error(line, part == ""
+                ? "There is a semicolon with no option after it."
+                : $"'{part}' isn't a pause option. A pause has only a number of seconds, as in " +
+                  "{pause 2.5}."));
         }
-        if(seconds is null) {
-            problems.Add(Error(line,
-                "A pause needs a number of seconds, as in {pause; seconds=2.5}."));
+        string seconds = SplitPause(parts[0]).Value.Seconds;
+        if(seconds == "") {
+            problems.Add(Error(line, "A pause needs a number of seconds, as in {pause 2.5}."));
+            return new PauseCue(0, line);
         }
-        return new PauseCue(seconds ?? 0, line);
+        return new PauseCue(ParseNumber("seconds", seconds, 0, double.MaxValue, line, problems),
+                            line);
     }
 
 
