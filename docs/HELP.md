@@ -108,7 +108,8 @@ The script works like one page of text, and the arrow keys go from one entry to 
 | To do this | Do this |
 |---|---|
 | Start a new entry | Press Enter twice. In **Voices** and **Sounds**, press it once. |
-| Start an entry with a character, a sound or a pause | In a new entry of the script, a list of them appears, which gets shorter as you type. Press the up and down arrows to choose one and Tab to use it, or click one. Press Escape to close the list. |
+| Start an entry with a character, a sound or a pause | In a new entry of the script, a list of them appears, which gets shorter as you type. Press the up and down arrows to choose one and Tab or Enter to use it, or click one. Press Escape to close the list. |
+| Change who says a dialog | Change the name before the colon. While it isn't the name of a character, a list of the characters appears, as for a new entry, and the rest of the dialog is kept. |
 | Split a dialog in two | Press Enter twice in the middle of it. The second part is given the same name, which goes again if you join them. |
 | Join an entry to the one before | Press Backspace at its start |
 | Add a sound cue | Type `{` at the start of a line, and then the name of the sound |

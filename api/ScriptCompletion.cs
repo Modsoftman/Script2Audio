@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 //
-// What a new block of the script can start with, for the list that the GUI shows as it is typed:
+// What a block of the script can start with, for the list that the GUI shows as its name is typed:
 // the characters, the sounds and a pause.
 
 using System;
@@ -9,7 +9,7 @@ using System.Linq;
 
 
 // SCRIPT COMPLETION
-// One thing that a new block can be. "Name" is what the list shows, and "Kind" what it is.
+// One thing that a block can start with. "Name" is what the list shows, and "Kind" what it is.
 // Choosing it makes "Text" the whole text of the block, with the cursor at "Position" and the
 // "Selected" characters before it selected, ready to be typed over.
 //
@@ -18,34 +18,68 @@ public record ScriptCompletion(string Name, string Kind, string Text, int Positi
 
 
     // FIND
-    // Returns what "typed", all the text of a block of the script in "document" so far, can
-    // become, in the order of the file: the characters, the sounds and then a pause. Each one's
-    // name starts with what was typed, in upper or lower case, after an opening brace if there is
-    // one, which leaves only the sounds and the pause. Nothing is returned once the block is more
-    // than a name, as when it has a colon, a line break or a closing brace, or when nothing fits.
+    // Returns what the block of the script in "document" whose text is "text" can start with,
+    // when the cursor is at "position" in it, in the order of the file: the characters, the
+    // sounds and then a pause. Each one's name starts with what comes before the cursor, in upper
+    // or lower case. After an opening brace, that leaves only the sounds and the pause. Only the
+    // characters are offered while the name of a dialog is being changed, which is when the block
+    // has a colon or anything else after the name, and that is kept. Nothing is offered once the
+    // cursor is past the name, nor for the name of a character who is listed, as it is already
+    // right, nor when nothing fits.
     //
-    public static IReadOnlyList<ScriptCompletion> Find(ScriptDocument document, string typed) {
-        string start = typed.TrimStart();
-        bool isCue = start.StartsWith('{');
-        if(isCue) start = start[1..];
-        if(start.IndexOfAny([':', '\n', '[', ']', '{', '}', ';']) >= 0) return [];
-
-        var found = new List<ScriptCompletion>();
-        if(!isCue) {
-            found.AddRange(document.Voices.Select(voice => voice.Name.Trim())
-                .Select(name => new ScriptCompletion(name, "character", name + ": ",
-                                                     name.Length + 2, 0)));
+    public static IReadOnlyList<ScriptCompletion> Find(ScriptDocument document, string text,
+                                                       int position) {
+        string start = text[..position].TrimStart(), after = text[position..];
+        if(start.StartsWith('{')) {
+            start = start[1..];
+            if(after.Trim() != "" || start.IndexOfAny(Stops) >= 0) return [];
+            return Matching([.. Sounds(document), Pause], start);
         }
-        found.AddRange(document.Sounds.Select(sound => sound.Name.Trim())
+        if(start.IndexOfAny(Stops) >= 0) return [];
+
+        // The name goes on to a colon, if there is one before any directions. Without one, what
+        // comes after the cursor is what the name is to go in front of.
+        int colon = after.IndexOf(':'), stop = after.IndexOfAny(Stops[1..]);
+        bool hasColon = colon >= 0 && (stop < 0 || colon < stop);
+        int end = hasColon ? colon + 1 : 0;
+        string name = (start + after[..end]).TrimEnd(':').Trim();
+        string rest = after[end..].TrimStart();
+        if(hasColon && name != "" && document.FindVoice(name) is not null) return [];
+
+        IEnumerable<ScriptCompletion> characters = document.Voices
+            .Select(voice => voice.Name.Trim())
+            .Select(n => new ScriptCompletion(n, "character", n + ": " + rest, n.Length + 2, 0));
+        if(hasColon || rest != "") return Matching(characters, start);
+        return Matching([.. characters, .. Sounds(document), Pause], start);
+    }
+
+    // What ends a name, the colon first, or comes before the end of one.
+    static readonly char[] Stops = [':', '\n', '[', ']', '{', '}', ';'];
+
+    // A pause, with the number of seconds selected, to be typed over.
+    static readonly ScriptCompletion Pause = new("pause", "pause", "{pause 1}", 8, 1);
+
+
+    // SOUNDS
+    // Returns a cue for each of the sounds of "document".
+    //
+    static IEnumerable<ScriptCompletion> Sounds(ScriptDocument document) {
+        return document.Sounds.Select(sound => sound.Name.Trim())
             .Where(name => !ScriptParser.IsPause(name))
             .Select(name => new ScriptCompletion(name, "sound", "{" + name + "}",
-                                                 name.Length + 2, 0)));
-        // The number of seconds is selected, to be typed over.
-        found.Add(new ScriptCompletion("pause", "pause", "{pause 1}", 8, 1));
+                                                 name.Length + 2, 0));
+    }
 
-        return found.Where(c => c.Name != "")
-                    .Where(c => c.Name.StartsWith(start, StringComparison.OrdinalIgnoreCase))
-                    .DistinctBy(c => (c.Name.ToUpperInvariant(), c.Kind))
-                    .ToList();
+
+    // MATCHING
+    // Returns those of "completions" whose names start with "start", in upper or lower case, once
+    // each.
+    //
+    static List<ScriptCompletion> Matching(IEnumerable<ScriptCompletion> completions,
+                                           string start) {
+        return completions.Where(c => c.Name != "")
+                          .Where(c => c.Name.StartsWith(start, StringComparison.OrdinalIgnoreCase))
+                          .DistinctBy(c => (c.Name.ToUpperInvariant(), c.Kind))
+                          .ToList();
     }
 }

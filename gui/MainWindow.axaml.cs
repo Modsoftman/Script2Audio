@@ -229,6 +229,11 @@ public class MainWindow: Window {
             MarkPlaying(e.Container);
         };
         entriesList.AddHandler(TextInputEvent, OnEntryTextInput, RoutingStrategies.Tunnel);
+        // What a block can start with depends on where the cursor is in it, and the box moves it
+        // after these.
+        entriesList.AddHandler(KeyUpEvent, (_, _) => ShowCompletions(), handledEventsToo: true);
+        entriesList.AddHandler(PointerReleasedEvent, (_, _) => ShowCompletions(),
+                               handledEventsToo: true);
         // Moving the cursor scrolls too, so this stops whatever asks for it.
         ((Control)this.FindControl<ScrollViewer>("ScriptScroller").Content).AddHandler(
             RequestBringIntoViewEvent, (_, e) => e.Handled |= IsScrollBarHeld);
@@ -1105,15 +1110,16 @@ public class MainWindow: Window {
         e.Handled = true;
     }
 
-    // Shows what the block of the script that has the focus can start with, in a list under its
-    // box, or hides the list if that is nothing. If "isMoved" is true, it is opened again, to go
+    // Shows what the block of the script that has the focus can start with, where its cursor is,
+    // in a list under its box, or hides the list if that is nothing. If "isMoved" is true, it is opened again, to go
     // where the box is now.
     void ShowCompletions(bool isMoved = false) {
         IReadOnlyList<ScriptCompletion> found = [];
         var box = FocusManager?.GetFocusedElement() as TextBox;
         if(IsActive && IsEntryBox(box) && box.DataContext is ScriptEntry entry &&
            dismissed != (entry, entry.Text) && Document.Entries.Contains(entry)) {
-            found = ScriptCompletion.Find(Document, entry.Text);
+            found = ScriptCompletion.Find(Document, entry.Text,
+                                          Math.Min(box.CaretIndex, entry.Text.Length));
         }
         if(found.Count == 0) {
             completionPopup.IsOpen = false;
@@ -1143,6 +1149,7 @@ public class MainWindow: Window {
             completionList.ScrollIntoView(completionList.SelectedIndex);
             return true;
         case Key.Tab:
+        case Key.Enter:
             if(completionList.SelectedItem is not ScriptCompletion chosen) return false;
             Complete(chosen);
             return true;

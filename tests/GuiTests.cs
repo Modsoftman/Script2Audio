@@ -558,6 +558,45 @@ public sealed class GuiTests: IDisposable {
     });
 
     [Fact]
+    public Task EnterChoosesACompletionToo() => Run(window => {
+        Enter(window, 2, 8);
+        Press(window, PhysicalKey.Enter);
+        Press(window, PhysicalKey.Enter);
+        Type(window, "{b");
+        Press(window, PhysicalKey.Enter);
+        Assert.Equal(["Tom: Me.", "{bell}"], EntryBoxes(window).Skip(2).Select(b => b.Text));
+        Assert.Null(Completions(window));
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task ChangingANameOffersOnlyTheCharacters() => Run(window => {
+        // A name that is listed is already right.
+        TextBox box = Enter(window, 2, 3);
+        Assert.Null(Completions(window));
+        Press(window, PhysicalKey.Backspace);
+        Press(window, PhysicalKey.Backspace);
+        Press(window, PhysicalKey.Backspace);
+        Assert.Equal(": Me.", box.Text);
+        Assert.Equal(["Mara", "Tom"], Completions(window));
+        Type(window, "m");
+        Assert.Equal(["Mara"], Completions(window));
+        Press(window, PhysicalKey.Tab);
+        Assert.Equal("Mara: Me.", box.Text);
+        Assert.Equal(6, box.CaretIndex);
+        Assert.Null(Completions(window));
+
+        // Moving the cursor past the name closes the list.
+        box.Text = "Ma: Me.";
+        Enter(box, 2);
+        Assert.Equal(["Mara"], Completions(window));
+        Press(window, PhysicalKey.ArrowRight);
+        Press(window, PhysicalKey.ArrowRight);
+        Assert.Null(Completions(window));
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public Task ClickingACompletionChoosesIt() => Run(window => {
         Enter(window, 2, 8);
         Press(window, PhysicalKey.Enter);

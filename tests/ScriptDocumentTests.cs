@@ -477,10 +477,34 @@ public class ScriptDocumentTests {
     [InlineData("{door}", "")]
     [InlineData("{door;", "")]
     public void OffersWhatANewBlockCanStartWith(string typed, string names) {
-        ScriptDocument document = Read("T\n\nVoices\n\nMara: Nadia\nOld Tom: Victor\n\n" +
-                                       "Sounds\n\ndoor: a.mp3\ndoorbell: b.mp3\n\nScript\n\n");
-        Assert.Equal(names, string.Join(" ", ScriptCompletion.Find(document, typed)
+        Assert.Equal(names, string.Join(" ", ScriptCompletion.Find(Names, typed, typed.Length)
                                                   .Select(c => c.Name)));
+    }
+
+    static readonly ScriptDocument Names = Read(
+        "T\n\nVoices\n\nMara: Nadia\nOld Tom: Victor\n\n" +
+        "Sounds\n\ndoor: a.mp3\ndoorbell: b.mp3\n\nScript\n\n");
+
+    // The cursor is at the bar, which isn't part of the text. Only the characters are offered
+    // while there is more to the dialog, which is kept.
+    [Theory]
+    [InlineData("|", "Mara: ; Old Tom: ; {door}; {doorbell}; {pause 1}")]
+    [InlineData("M|: Hi.", "Mara: Hi.")]
+    [InlineData("m|a: [sad] Hi.", "Mara: [sad] Hi.")]
+    [InlineData("|: Hi.", "Mara: Hi.; Old Tom: Hi.")]
+    [InlineData("|[sad] Hi.", "Mara: [sad] Hi.; Old Tom: [sad] Hi.")]
+    [InlineData("o|ld:", "Old Tom: ")]
+    [InlineData("Old|", "Old Tom: ")]
+    [InlineData("d|", "{door}; {doorbell}")]
+    [InlineData("Ma|ra: Hi.", "")]
+    [InlineData("Mara: H|i.", "")]
+    [InlineData("Mara: Hi.\nM|", "")]
+    [InlineData("{d|oor}", "")]
+    public void OffersNamesWhereTheCursorIs(string typed, string texts) {
+        int position = typed.IndexOf('|');
+        string text = typed.Remove(position, 1);
+        Assert.Equal(texts, string.Join("; ", ScriptCompletion.Find(Names, text, position)
+                                                  .Select(c => c.Text)));
     }
 
     [Fact]
@@ -489,6 +513,6 @@ public class ScriptDocumentTests {
         Assert.Equal([new ScriptCompletion("Mara", "character", "Mara: ", 6, 0),
                       new ScriptCompletion("door", "sound", "{door}", 6, 0),
                       new ScriptCompletion("pause", "pause", "{pause 1}", 8, 1)],
-                     ScriptCompletion.Find(document, ""));
+                     ScriptCompletion.Find(document, "", 0));
     }
 }
