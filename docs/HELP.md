@@ -213,7 +213,7 @@ A cue is the name of a sound in braces, such as `{knock}`. Normally the script w
 2. **Stop it:** end a sound that was started earlier.
 3. **Wait for it to end:** hold the script until a sound that was started earlier has finished.
 4. **Play it under the script:** go on with the script while it plays.
-5. **Loop:** repeat it.
+5. **Loop:** repeat it. If the same sound's loop is playing or has just ended, it carries on from where that got to, and changes gradually to its new volume. A cue that doesn't loop always starts the sound from the beginning, at its new volume straight away.
 6. **Loop for** this many seconds. If this is empty, it repeats until another cue stops it, or the script ends.
 7. **Volume,** as a percentage of the sound's own.
 
