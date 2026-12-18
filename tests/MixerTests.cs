@@ -120,6 +120,7 @@ public sealed class MixerTests: IDisposable {
     [InlineData("{storm; loop=0.7}\n\n{storm; loop=0.7}\n\n{storm; loop=0.7}")]
     [InlineData("{storm; under; loop=0.7}\n\n{pause 0.7}\n\n{storm; loop=1.4}")]
     [InlineData("{storm; under; loop}\n\n{pause 0.7}\n\n{storm; stop}\n\n{storm; loop=1.4}")]
+    [InlineData("{storm; under; loop=2}\n\n{pause 0.7}\n\n{storm; loop=1.4}")]
     public void ALoopThatFollowsOnCarriesOn(string blocks) {
         float[] joined = Mix($"{blocks}\n\nMara: Hi.");
         float[] whole = Mix("{storm; loop=2.1}\n\nMara: Hi.");
@@ -127,10 +128,13 @@ public sealed class MixerTests: IDisposable {
         for(int i = 0; i < whole.Length; i++) Assert.Equal(whole[i], joined[i], 0.001);
     }
 
-    // Going down by 20 decibels takes 4/3 of a second, and is 10 decibels down halfway.
-    [Fact]
-    public void ALoopThatFollowsOnChangesVolumeGradually() {
-        float[] mix = Mix("{storm; loop=1}\n\n{storm; loop=3; volume=10}\n\nMara: Hi.");
+    // Going down by 20 decibels takes 4/3 of a second, and is 10 decibels down halfway. It is the
+    // same whether the first loop has ended or is still playing.
+    [Theory]
+    [InlineData("{storm; loop=1}")]
+    [InlineData("{storm; under; loop=5}\n\n{pause 1}")]
+    public void ALoopThatFollowsOnChangesVolumeGradually(string first) {
+        float[] mix = Mix($"{first}\n\n{{storm; loop=3; volume=10}}\n\nMara: Hi.");
         Assert.Equal(Full, Tones.Level(mix, Storm, 0.9), 0.02);
         Assert.Equal(Full * Math.Pow(10, -3.0 / 20), Tones.Level(mix, Storm, 1.2), 0.02);
         Assert.Equal(Full * Math.Pow(10, -10.0 / 20), Tones.Level(mix, Storm, 1 + 2.0 / 3), 0.02);

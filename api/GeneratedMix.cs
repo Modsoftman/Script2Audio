@@ -159,7 +159,7 @@ public class GeneratedMix {
                 // A loop that carries on from the last, as Mixer does it, sounds as that did.
                 if(cue is { PlaysSound: true, Loop: true } &&
                    started.TryGetValue(cue.Sound, out ScriptEntry last) &&
-                   last.Cue.Loop && Math.Abs(ends[last] - now) < ShortestOverlap) {
+                   last.Cue.Loop && ends[last] > now - ShortestOverlap) {
                     heard[entry].Add(last);
                 }
 

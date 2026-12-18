@@ -253,8 +253,8 @@ Mara: Come in, quickly, and shut the door.
 Mara: That's better.
 ```
 
-- **Each sound plays one copy at a time.** Cueing a sound that is already playing starts it again from the beginning, with the new cue's options. To overlap a sound with itself, list the file under two names.
-- **A loop that is cued just as the same sound's loop ends, or right after a cue stops it, carries on from where that got to,** without a break, so `{storm; loop=1}` twice is the same as `{storm; loop=2}`. If its volume is different, the sound changes to it gradually, at 15 decibels a second, which takes from a hundredth of a second to two seconds: going from 100 to 40 takes about half a second, and from 100 to 10 about one and a third.
+- **Each sound plays one copy at a time.** Cueing a sound that is already playing starts it again from the beginning, with the new cue's options, unless both cues loop. To overlap a sound with itself, list the file under two names.
+- **A loop that is cued while the same sound's loop is playing, just as it ends, or right after a cue stops it, carries on from where that got to,** with the new cue's options, without a break, so `{storm; loop=1}` twice is the same as `{storm; loop=2}`. If its volume is different, the sound changes to it gradually, at 15 decibels a second, which takes from a hundredth of a second to two seconds: going from 100 to 40 takes about half a second, and from 100 to 10 about one and a third.
 - **Stopping a sound that has already ended does nothing,** and neither does waiting for it.
 - **A sound that loops until it is stopped can't be waited for,** because it would never end. One with a number of seconds, such as `loop=20`, can be.
 - **Waiting is only for the sound that is named.** Any others keep playing. Without a `wait`, the script never waits for a sound that was started with `under`.

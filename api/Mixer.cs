@@ -240,12 +240,11 @@ public class Mixer {
         }
 
         // A sound only plays one copy at a time, so starting it again while it plays stops it
-        // too, and it starts from the beginning. What a stop ends is kept, as a loop can carry on.
+        // too. What a stop ends is kept, as a loop can carry on from it.
         stopped.Remove(cue.Sound, out Clip earlier);
         if(playing.Remove(cue.Sound, out Clip last)) {
-            bool restarts = !cue.Stop && last.End > now;
             StopAt(now, last);
-            earlier = restarts ? null : last;
+            earlier = last;
         }
         if(cue.Stop) {
             if(earlier is not null) stopped[cue.Sound] = earlier;
@@ -261,8 +260,9 @@ public class Mixer {
             loaded[sample] = wav = SoundSampler.Load(sample, Rate);
         }
 
-        // A loop that is cued just as the same loop ends or is stopped carries on from where that
-        // got to, with no fade between them, so that it doesn't break off and start again.
+        // A loop that is cued while the same loop plays, just as it ends or just after it is
+        // stopped, carries on from where that got to, with no fade between them, so that it
+        // doesn't break off and start again. Anything else starts from the beginning.
         long offset = 0;
         bool joins = cue.Loop && earlier is { Cue.Loop: true } && earlier.End == now &&
                      earlier.Wav == wav;
