@@ -2400,9 +2400,21 @@ public sealed class GuiTests: IDisposable {
         InPanel<TextBox>(window, box => box.Name == "MoodBox")[0].Focus();
         Assert.True(mixPlayer.IsPaused);
 
-        // After it is generated again, it goes on from the cursor too.
+        // Just after it is generated again, it plays from the top, wherever the cursor is.
         Enter(window, 2);
         Generate(window);
+        Click(Transport(window)[0]);
+        Assert.Equal([0], WithStyle(window, "playing"));
+        Assert.Equal(0, mixPlayer.Position);
+
+        // But once the user clicks in the script, it plays from there.
+        Click(Transport(window)[0]);
+        Enter(window, 2);
+        Generate(window);
+        Point middle = EntryBoxes(window)[2].TranslatePoint(new Point(60, 10), window).Value;
+        window.MouseDown(middle, MouseButton.Left);
+        window.MouseUp(middle, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
         Click(Transport(window)[0]);
         Assert.Equal([2], WithStyle(window, "playing"));
         mixPlayer.HasEnded = true;

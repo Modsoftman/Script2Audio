@@ -78,8 +78,7 @@ public class MixPlayback {
 
     // LOAD
     // Uses "mix" from now on. If it was playing or paused, it is then paused at the start of the
-    // same entry, so that a writer who generates the audio again can go on from there. If "mix" is
-    // null, there is nothing to play.
+    // same entry. If "mix" is null, there is nothing to play.
     //
     public void Load(GeneratedMix mix) {
         player.Close();
