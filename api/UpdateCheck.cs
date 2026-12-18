@@ -36,7 +36,7 @@ public class UpdateCheck {
     public const string ReleasesPage = "https://github.com/" + Repository + "/releases";
     const string LatestUrl = "https://api.github.com/repos/" + Repository + "/releases/latest";
 
-    // The setup that the build makes is named Script2Audio-Setup-<version>.exe.
+    // The setup that the build makes is named Script2Audio-Setup-<version>-win-x64.exe.
     const string SetupPrefix = "Script2Audio-Setup-";
     const string SetupExtension = ".exe";
 

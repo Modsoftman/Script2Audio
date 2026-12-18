@@ -33,7 +33,7 @@ public sealed class UpdateCheckTests: IDisposable {
         Assert.Equal("https://github.com/Modsoftman/Script2Audio/releases/tag/v9.1.0",
                      update.Page);
         Assert.Equal(FakeGitHub.SetupUrl, update.SetupUrl);
-        Assert.Equal("Script2Audio-Setup-9.1.0.exe", update.SetupName);
+        Assert.Equal("Script2Audio-Setup-9.1.0-win-x64.exe", update.SetupName);
     }
 
     [Theory]
@@ -120,7 +120,8 @@ public sealed class UpdateCheckTests: IDisposable {
         var reports = new List<double>();
         string setup = await Check().DownloadAsync(update, Path.Combine(folder, "download"),
                                                    new Progress(reports));
-        Assert.Equal(Path.Combine(folder, "download", "Script2Audio-Setup-9.1.0.exe"), setup);
+        Assert.Equal(Path.Combine(folder, "download", "Script2Audio-Setup-9.1.0-win-x64.exe"),
+                     setup);
         Assert.Equal(gitHub.Setup, File.ReadAllBytes(setup));
         Assert.Equal(1, reports[^1]);
         Assert.Single(Directory.GetFiles(Path.Combine(folder, "download")));

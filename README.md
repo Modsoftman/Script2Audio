@@ -30,7 +30,7 @@ It has a window to write scripts in, hear the voices and generate the audio, and
 
 ## Install
 
-Download `Script2Audio-Setup-<version>.exe` from the [latest release](https://github.com/Modsoftman/Script2Audio/releases/latest), and run it. It installs the window and the command line app for 64-bit Windows 10 or 11, with everything they need, makes `.s2a` files open in the window, and can put `script2audio` on the PATH. The app then tells you when there is a newer version, and installs it for you.
+Download `Script2Audio-Setup-<version>-win-x64.exe` from the [latest release](https://github.com/Modsoftman/Script2Audio/releases/latest), and run it. It installs the window and the command line app for 64-bit Windows 10 or 11, with everything they need, makes `.s2a` files open in the window, and can put `script2audio` on the PATH. The app then tells you when there is a newer version, and installs it for you.
 
 The setup isn't signed, so Windows may warn about it. Choose **More info**, then **Run anyway**.
 

@@ -3082,7 +3082,7 @@ public sealed class GuiTests: IDisposable {
             question = window.OwnedWindows.OfType<MessageWindow>().Single();
             Click(Find<Button>(question, b => b.Content as string == "Don't Save")[0]);
             string setup = Assert.Single(started);
-            Assert.Equal("Script2Audio-Setup-9.1.0.exe", Path.GetFileName(setup));
+            Assert.Equal("Script2Audio-Setup-9.1.0-win-x64.exe", Path.GetFileName(setup));
             Assert.Equal(gitHub.Setup, File.ReadAllBytes(setup));
             // The setup couldn't be started here, so the window stays open.
             Assert.StartsWith("The setup couldn't be started.", Message(window));

@@ -65,7 +65,7 @@ The audio of the whole script is a snapshot of when you generated it. You can go
 
 ### Install script2audio
 
-Download `Script2Audio-Setup-<version>.exe` from the [releases on GitHub](https://github.com/Modsoftman/Script2Audio/releases/latest), and run it. It installs this app and the [command line app](#the-command-line), and needs nothing else on your computer.
+Download `Script2Audio-Setup-<version>-win-x64.exe` from the [releases on GitHub](https://github.com/Modsoftman/Script2Audio/releases/latest), and run it. It installs this app and the [command line app](#the-command-line), and needs nothing else on your computer.
 
 - **Install for me only,** the default, needs no administrator. **Install for all users** puts it in Program Files for everyone on the computer.
 - **Add the command line app to the PATH,** ticked by default, lets you type `script2audio` in any terminal that you open afterwards.

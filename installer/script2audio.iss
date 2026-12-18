@@ -48,7 +48,7 @@ UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName=script2audio
 WizardStyle=modern
 OutputDir=out
-OutputBaseFilename=Script2Audio-Setup-{#AppVersion}
+OutputBaseFilename=Script2Audio-Setup-{#AppVersion}-win-x64
 Compression=lzma2/max
 SolidCompression=yes
 

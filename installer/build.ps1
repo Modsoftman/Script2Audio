@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: LicenseRef-MIT-modified
 #
-# Builds the Windows setup, installer/out/Script2Audio-Setup-<version>.exe, from the version in
-# VERSION. It runs the tests, publishes the GUI and the command line app into one folder with
-# their own .NET runtime, and has Inno Setup 6 make the setup from script2audio.iss.
+# Builds the Windows setup, installer/out/Script2Audio-Setup-<version>-win-x64.exe, from the
+# version in VERSION. It runs the tests, publishes the GUI and the command line app into one
+# folder with their own .NET runtime, and has Inno Setup 6 make the setup from script2audio.iss.
 #
 #   powershell -File installer/build.ps1 [-SkipTests]
 
@@ -42,4 +42,4 @@ foreach ($project in 'gui', 'cli') {
 }
 
 Invoke-Checked $iscc /Q "/DAppVersion=$version" (Join-Path $PSScriptRoot 'script2audio.iss')
-Write-Host "Made $(Join-Path $out "Script2Audio-Setup-$version.exe")"
+Write-Host "Made $(Join-Path $out "Script2Audio-Setup-$version-win-x64.exe")"

@@ -383,7 +383,7 @@ public sealed class Screenshots: IDisposable {
         var update = new Update(new Version(1, 1, 0),
                                 "- Plays sounds in a loop under several dialogs.\n" +
                                 "- Opens scripts faster.", "", "https://example.com/setup.exe",
-                                "Script2Audio-Setup-1.1.0.exe");
+                                "Script2Audio-Setup-1.1.0-win-x64.exe");
         var check = new UpdateCheck(null, new Version(1, 0, 0), Path.GetTempPath());
         var dialog = new UpdateWindow(update, check, isInstalled: true);
         dialog.Show(window);

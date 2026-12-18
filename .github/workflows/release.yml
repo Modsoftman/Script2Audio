@@ -48,6 +48,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $version = (Get-Content VERSION -Raw).Trim()
+          # What follows the # is the label that the release page shows instead of the file name.
+          $label = "Script2Audio $version setup for Windows 10 and 11 (x64)"
           gh release create "${{ github.ref_name }}" `
-            "installer/out/Script2Audio-Setup-$version.exe" `
-            --title "script2audio $version" --generate-notes
+            "installer/out/Script2Audio-Setup-$version-win-x64.exe#$label" `
+            --title "script2audio $version" --generate-notes `
+            --notes "For Windows 10 or 11 on a 64-bit Intel or AMD computer (x64)."

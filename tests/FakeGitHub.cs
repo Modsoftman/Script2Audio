@@ -13,7 +13,7 @@ using System.Threading.Tasks;
 sealed class FakeGitHub: HttpMessageHandler {
     public const string SetupUrl =
         "https://github.com/Modsoftman/Script2Audio/releases/download/v9.1.0/" +
-        "Script2Audio-Setup-9.1.0.exe";
+        "Script2Audio-Setup-9.1.0-win-x64.exe";
 
     // What the latest release's tag is, or null if there is no release.
     public string Tag { get; set; } = "v9.1.0";
@@ -53,7 +53,7 @@ sealed class FakeGitHub: HttpMessageHandler {
         }
         string asset = HasSetup ? $$"""
             {
-              "name": "Script2Audio-Setup-9.1.0.exe",
+              "name": "Script2Audio-Setup-9.1.0-win-x64.exe",
               "browser_download_url": "{{SetupUrl}}"
             }
             """ : """{ "name": "notes.txt", "browser_download_url": "https://x/notes.txt" }""";
