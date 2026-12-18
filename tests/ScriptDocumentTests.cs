@@ -500,6 +500,13 @@ public class ScriptDocumentTests {
     [InlineData("Mara: H|i.", "")]
     [InlineData("Mara: Hi.\nM|", "")]
     [InlineData("{d|oor}", "")]
+    [InlineData("{d|}", "{door}; {doorbell}")]
+    [InlineData("{|}", "{door}; {doorbell}; {pause 1}")]
+    [InlineData("{do|r; under; loop}", "{door; under; loop}; {doorbell; under; loop}")]
+    [InlineData("{|; stop}", "{door; stop}; {doorbell; stop}")]
+    [InlineData("{d|oorbel; volume=50}", "{door; volume=50}; {doorbell; volume=50}")]
+    [InlineData("{pause 3|}", "")]
+    [InlineData("{door; un|der}", "")]
     public void OffersNamesWhereTheCursorIs(string typed, string texts) {
         int position = typed.IndexOf('|');
         string text = typed.Remove(position, 1);

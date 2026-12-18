@@ -597,6 +597,25 @@ public sealed class GuiTests: IDisposable {
     });
 
     [Fact]
+    public Task ChangingASoundOffersTheSounds() => Run(window => {
+        TextBox box = Enter(window, 1, 5);
+        Assert.Null(Completions(window));
+        Press(window, PhysicalKey.Backspace);
+        Press(window, PhysicalKey.Backspace);
+        Press(window, PhysicalKey.Backspace);
+        Assert.Equal("{b; under}", box.Text);
+        Assert.Equal(["bell"], Completions(window));
+        Press(window, PhysicalKey.Backspace);
+        Assert.Equal(["door", "bell"], Completions(window));
+        Type(window, "d");
+        Press(window, PhysicalKey.Enter);
+        Assert.Equal("{door; under}", box.Text);
+        Assert.Equal(5, box.CaretIndex);
+        Assert.Null(Completions(window));
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public Task ClickingACompletionChoosesIt() => Run(window => {
         Enter(window, 2, 8);
         Press(window, PhysicalKey.Enter);

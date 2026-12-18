@@ -21,20 +21,16 @@ public record ScriptCompletion(string Name, string Kind, string Text, int Positi
     // Returns what the block of the script in "document" whose text is "text" can start with,
     // when the cursor is at "position" in it, in the order of the file: the characters, the
     // sounds and then a pause. Each one's name starts with what comes before the cursor, in upper
-    // or lower case. After an opening brace, that leaves only the sounds and the pause. Only the
-    // characters are offered while the name of a dialog is being changed, which is when the block
-    // has a colon or anything else after the name, and that is kept. Nothing is offered once the
-    // cursor is past the name, nor for the name of a character who is listed, as it is already
-    // right, nor when nothing fits.
+    // or lower case. After an opening brace, that leaves only the sounds and the pause, and the
+    // options of a cue are kept. Only the characters are offered while the name of a dialog is
+    // being changed, which is when the block has a colon or anything else after the name, and
+    // that is kept. Nothing is offered once the cursor is past the name, nor for the name of a
+    // character or sound that is listed, as it is already right, nor when nothing fits.
     //
     public static IReadOnlyList<ScriptCompletion> Find(ScriptDocument document, string text,
                                                        int position) {
         string start = text[..position].TrimStart(), after = text[position..];
-        if(start.StartsWith('{')) {
-            start = start[1..];
-            if(after.Trim() != "" || start.IndexOfAny(Stops) >= 0) return [];
-            return Matching([.. Sounds(document), Pause], start);
-        }
+        if(start.StartsWith('{')) return FindSounds(document, start[1..], after);
         if(start.IndexOfAny(Stops) >= 0) return [];
 
         // The name goes on to a colon, if there is one before any directions. Without one, what
@@ -51,6 +47,32 @@ public record ScriptCompletion(string Name, string Kind, string Text, int Positi
             .Select(n => new ScriptCompletion(n, "character", n + ": " + rest, n.Length + 2, 0));
         if(hasColon || rest != "") return Matching(characters, start);
         return Matching([.. characters, .. Sounds(document), Pause], start);
+    }
+
+    // FIND SOUNDS
+    // Returns the sounds that a cue can be, from "start", which is what comes between its opening
+    // brace and the cursor, and "after", which is the rest of the block. A pause is only offered
+    // when the cue has nothing else in it, as a pause can't have options. The options are kept.
+    //
+    static List<ScriptCompletion> FindSounds(ScriptDocument document, string start,
+                                             string after) {
+        if(start.IndexOfAny(Stops) >= 0) return [];
+        int end = after.IndexOfAny([';', '}']);
+        if(end < 0) end = after.Length;
+        if(after[..end].IndexOfAny(Stops) >= 0) return [];
+        string name = (start + after[..end]).Trim();
+        string rest = after[end..];
+        bool isWhole = rest.Trim() == "" || rest.Trim() == "}";
+        bool isListed = document.FindSound(name) is not null || ScriptParser.IsPause(name);
+        if(rest != "" && name != "" && isListed) return [];
+
+        IEnumerable<ScriptCompletion> sounds = Sounds(document);
+        if(!isWhole) {
+            sounds = sounds.Select(c => c with {
+                Text = "{" + c.Name + rest, Position = c.Name.Length + 1,
+            });
+        }
+        return Matching(isWhole ? [.. sounds, Pause] : sounds, start);
     }
 
     // What ends a name, the colon first, or comes before the end of one.
