@@ -9,6 +9,7 @@
            RenderOptions.BitmapInterpolationMode="HighQuality" />
     <TextBlock Text="script2audio" FontSize="22" FontWeight="SemiBold"
                HorizontalAlignment="Center" />
+    <TextBlock x:Name="VersionText" HorizontalAlignment="Center" />
     <TextBlock Text="Edits scripts and turns them into audio." TextWrapping="Wrap"
                TextAlignment="Center" />
     <TextBlock x:Name="CreditText" Text="Created by David A. Penny" TextAlignment="Center" />

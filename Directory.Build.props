@@ -1,0 +1,8 @@
+<Project>
+
+  <!-- Every project takes its version from VERSION, so that it is kept in one place. -->
+  <PropertyGroup>
+    <Version>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)VERSION').Trim())</Version>
+  </PropertyGroup>
+
+</Project>

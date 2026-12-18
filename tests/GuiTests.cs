@@ -207,11 +207,16 @@ public sealed class GuiTests: IDisposable {
     });
 
     [Fact]
-    public Task AboutCreditsTheAuthor() => Run(window => {
+    public Task AboutCreditsTheAuthorAndGivesTheVersion() => Run(window => {
         ClickMenu(window, "_About script2audio");
         var about = (AboutWindow)Assert.Single(window.OwnedWindows);
         Assert.NotNull(Assert.Single(Find<Image>(about)).Source);
         Assert.Contains("David A. Penny", about.FindControl<TextBlock>("CreditText").Text);
+        // VERSION is at the top of the repository, above the folder the tests are built in.
+        var folder = new DirectoryInfo(AppContext.BaseDirectory);
+        while(!File.Exists(Path.Combine(folder.FullName, "VERSION"))) folder = folder.Parent;
+        var version = File.ReadAllText(Path.Combine(folder.FullName, "VERSION")).Trim();
+        Assert.Equal($"Version {version}", about.FindControl<TextBlock>("VersionText").Text);
         Click(Assert.Single(Find<Button>(about)));
         Assert.Empty(window.OwnedWindows);
         return Task.CompletedTask;
