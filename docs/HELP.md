@@ -69,7 +69,7 @@ Download `Script2Audio-Setup-<version>.exe` from the [releases on GitHub](https:
 
 - **Install for me only,** the default, needs no administrator. **Install for all users** puts it in Program Files for everyone on the computer.
 - **Add the command line app to the PATH,** ticked by default, lets you type `script2audio` in any terminal that you open afterwards.
-- **Script files open in script2audio.** Double-click any `.s2a` file to edit it.
+- **Script files open in script2audio.** Double-click any `.s2a` file to edit it. If you had already chosen another app for them, such as a text editor, Windows keeps that choice. To change it, right-click a script, choose **Open with > Choose another app**, pick **script2audio** and choose **Always**, or set it in **Settings > Apps > Default apps > script2audio**.
 
 Windows may warn that the setup is from an unknown publisher, as it isn't signed. Choose **More info**, then **Run anyway**.
 

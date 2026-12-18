@@ -82,8 +82,25 @@ Root: HKA; Subkey: "Software\Classes\{#ProgId}\DefaultIcon"; ValueType: string; 
     ValueName: ""; ValueData: "{app}\{#AppExe},0"
 Root: HKA; Subkey: "Software\Classes\{#ProgId}\shell\open\command"; ValueType: string; \
     ValueName: ""; ValueData: """{app}\{#AppExe}"" ""%1"""
+Root: HKA; Subkey: "Software\Classes\Applications\{#AppExe}"; ValueType: string; \
+    ValueName: "FriendlyAppName"; ValueData: "script2audio"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\Applications\{#AppExe}\SupportedTypes"; \
-    ValueType: string; ValueName: ".s2a"; ValueData: ""; Flags: uninsdeletekey
+    ValueType: string; ValueName: ".s2a"; ValueData: ""
+; Windows doesn't let a setup override a default app that the user chose before, such as an
+; editor that they opened scripts in. This puts script2audio in Settings > Apps > Default apps,
+; so that it is easy to choose there.
+Root: HKA; Subkey: "Software\RegisteredApplications"; ValueType: string; \
+    ValueName: "script2audio"; ValueData: "Software\script2audio\Capabilities"; \
+    Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\script2audio"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\script2audio\Capabilities"; ValueType: string; \
+    ValueName: "ApplicationName"; ValueData: "script2audio"
+Root: HKA; Subkey: "Software\script2audio\Capabilities"; ValueType: string; \
+    ValueName: "ApplicationDescription"; ValueData: "Edits scripts and turns them into audio."
+Root: HKA; Subkey: "Software\script2audio\Capabilities"; ValueType: string; \
+    ValueName: "ApplicationIcon"; ValueData: "{app}\{#AppExe},0"
+Root: HKA; Subkey: "Software\script2audio\Capabilities\FileAssociations"; \
+    ValueType: string; ValueName: ".s2a"; ValueData: "{#ProgId}"
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,script2audio}"; \
