@@ -8,9 +8,9 @@
     <TextBlock Text="Your TaskAGI key, which is needed to generate speech:"
                TextWrapping="Wrap" />
     <TextBox x:Name="KeyBox" PasswordChar="•" AutomationProperties.Name="TaskAGI key" />
-    <!-- This keeps its place when there is nothing to say, so that the window stays the same. -->
-    <TextBlock x:Name="InvalidText" Text="A key can't have spaces or special characters in it."
-               FontSize="12" />
+    <!-- What is wrong with the key, or that it is being checked. This keeps its place when there
+         is nothing to say, so that the window stays the same. -->
+    <TextBlock x:Name="KeyStatus" Text=" " FontSize="12" TextWrapping="Wrap" />
     <TextBlock Text="It is saved on this computer, for you only. To remove it, leave this empty."
                FontSize="12" TextWrapping="Wrap" />
     <TextBlock x:Name="EnvironmentText" FontSize="12" TextWrapping="Wrap" />

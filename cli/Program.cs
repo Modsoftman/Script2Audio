@@ -9,5 +9,5 @@ using System.Text;
 
 Console.OutputEncoding = Encoding.UTF8; // names can have accents
 using var http = new HttpClient();
-return await App.RunAsync(args, http, ApiKey.Default.Find(), SpeechCache.DefaultFolder,
-                          Console.Out, Console.Error);
+return await App.RunAsync(args, http, ApiKey.Default, SpeechCache.DefaultFolder,
+                          Console.In, Console.Out, Console.Error);

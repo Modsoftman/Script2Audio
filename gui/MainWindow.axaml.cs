@@ -1816,7 +1816,9 @@ public class MainWindow: Window {
             } catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
                 // Setting another one may still work.
             }
-            window = new SetKeyWindow(saved, rolloverDay, apiKey.IsFromEnvironment);
+            window = new SetKeyWindow(saved, rolloverDay, apiKey.IsFromEnvironment,
+                                      (key, cancellation) =>
+                                          ApiKey.CheckAsync(http, key, cancellation));
             if(!await window.ShowDialog<bool>(this)) return;
             apiKey.Save(window.Key, window.RolloverDay);
         } catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {

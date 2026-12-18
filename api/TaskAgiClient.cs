@@ -26,6 +26,9 @@ public class TaskAgiException: Exception {
     //
     public TaskAgiException(string message, Exception inner = null): base(message, inner) {
     }
+
+    // Whether it failed because TaskAGI doesn't accept the key.
+    public bool IsWrongKey { get; init; }
 }
 
 
@@ -229,7 +232,9 @@ public class TaskAgiClient {
                 if(response.IsSuccessStatusCode) return body;
 
                 if(attempt == MaxAttempts || !CanRetry(response.StatusCode)) {
-                    throw new TaskAgiException(DescribeFailure(response.StatusCode, body));
+                    throw new TaskAgiException(DescribeFailure(response.StatusCode, body)) {
+                        IsWrongKey = response.StatusCode == HttpStatusCode.Unauthorized,
+                    };
                 }
                 await delay(RetryDelay(response, attempt), cancellation);
             }

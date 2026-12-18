@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // The dialog that sets the TaskAGI key, and the day of the month that the account's minutes start
-// again. It closes with true if the user saves them, and false if they cancel.
+// again. A new key is checked with TaskAGI first, and the window stays open if it doesn't work. It
+// closes with true if the user saves them, and false if they cancel.
 
+using System;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
@@ -11,21 +15,32 @@ using Avalonia.Markup.Xaml;
 public class SetKeyWindow: Window {
     readonly TextBox keyBox;
     readonly ComboBox dayBox;
+    readonly Button saveButton;
+    readonly TextBlock keyStatus;
+    readonly string saved;
+    readonly Func<string, CancellationToken, Task> checkKey;
+    readonly CancellationTokenSource closing = new();
 
     // The XAML loader needs a constructor without parameters.
-    public SetKeyWindow(): this("", 1, false) {
+    public SetKeyWindow(): this("", 1, false, null) {
     }
 
     // Starts with "saved", the key that is saved now, or null, and "rolloverDay". "isOverridden" is
-    // whether the environment variable is used instead of the key.
-    public SetKeyWindow(string saved, int rolloverDay, bool isOverridden) {
+    // whether the environment variable is used instead of the key. "checkKey" throws a
+    // TaskAgiException if a key doesn't work.
+    public SetKeyWindow(string                                saved,
+                        int                                   rolloverDay,
+                        bool                                  isOverridden,
+                        Func<string, CancellationToken, Task> checkKey) {
+        this.saved = saved;
+        this.checkKey = checkKey;
         AvaloniaXamlLoader.Load(this);
         keyBox = this.FindControl<TextBox>("KeyBox");
         dayBox = this.FindControl<ComboBox>("DayBox");
         dayBox.ItemsSource = Enumerable.Range(1, 31).ToArray();
         dayBox.SelectedItem = rolloverDay;
-        var saveButton = this.FindControl<Button>("SaveButton");
-        var invalidText = this.FindControl<TextBlock>("InvalidText");
+        saveButton = this.FindControl<Button>("SaveButton");
+        keyStatus = this.FindControl<TextBlock>("KeyStatus");
         var environmentText = this.FindControl<TextBlock>("EnvironmentText");
         environmentText.Text = $"The environment variable {ApiKey.Variable} is set, and is used " +
                                "instead of this key.";
@@ -37,10 +52,11 @@ public class SetKeyWindow: Window {
             keyBox.Focus();
             keyBox.SelectAll();
         };
+        Closing += (_, _) => closing.Cancel();
 
         void Check() {
             bool isValid = Key == "" || ApiKey.IsValid(Key);
-            invalidText.Opacity = isValid ? 0 : 1;
+            keyStatus.Text = isValid ? " " : "A key can't have spaces or special characters in it.";
             saveButton.IsEnabled = isValid;
         }
     }
@@ -51,7 +67,27 @@ public class SetKeyWindow: Window {
 
     public int RolloverDay => (int)dayBox.SelectedItem;
 
-    void OnSave(object sender, RoutedEventArgs e) => Close(true);
+    // The key that is already saved isn't checked again, so that the day can be changed without a
+    // connection.
+    async void OnSave(object sender, RoutedEventArgs e) {
+        if(Key != "" && Key != saved) {
+            keyBox.IsEnabled = dayBox.IsEnabled = saveButton.IsEnabled = false;
+            keyStatus.Text = "Checking the key…";
+            try {
+                await checkKey(Key, closing.Token);
+            } catch(TaskAgiException ex) {
+                if(closing.IsCancellationRequested) return;
+                keyBox.IsEnabled = dayBox.IsEnabled = saveButton.IsEnabled = true;
+                keyStatus.Text = ex.Message;
+                keyBox.Focus();
+                return;
+            } catch(OperationCanceledException) {
+                return; // the window was closed
+            }
+            if(closing.IsCancellationRequested) return;
+        }
+        Close(true);
+    }
 
     void OnCancel(object sender, RoutedEventArgs e) => Close(false);
 }

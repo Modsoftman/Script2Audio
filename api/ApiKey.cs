@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
-// Finds the TaskAGI key, and saves the one that is set in the GUI, along with the day of the month
-// that the account's minutes start again, its rollover day. Keys are kept in files named
-// env.dev, as a line such as HYPERVOICE_KEY=abc123. The saved one is in the user's own folder for
-// application data. There can be another in the folder that script2audio is run from, which Git
-// ignores.
+// Finds the TaskAGI key, and saves the one that is set in the GUI or with --set-key, along with
+// the day of the month that the account's minutes start again, its rollover day. Keys are kept in
+// files named env.dev, as a line such as HYPERVOICE_KEY=abc123. The saved one is in the user's own
+// folder for application data. There can be another in the folder that script2audio is run from,
+// which Git ignores.
 
 using System;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
 
 
 // API KEY
@@ -25,9 +28,8 @@ public class ApiKey {
 
     // What to tell the user when there is no key.
     public const string Missing =
-        "No TaskAGI key was found. Choose Set TaskAGI Key in the Help menu of the GUI, or put " +
-        $"{Variable}=<your key> in a file named {FileName} in the folder you run script2audio " +
-        "from.";
+        "No TaskAGI key was found. Choose Set TaskAGI Key in the Help menu of the GUI, or run " +
+        "script2audio --set-key.";
 
     readonly string fromEnvironment, savedPath, localPath;
 
@@ -91,10 +93,32 @@ public class ApiKey {
     }
 
 
+    // CHECK ASYNC
+    // Makes sure that "key" works, by asking TaskAGI about its account through "http", which uses
+    // none of its minutes. Front ends do this before they save a key that the user gives them, so
+    // that one that doesn't work is never saved. "cancellation" stops the request. Throws if
+    // TaskAGI doesn't accept the key, or can't be asked.
+    //
+    public static async Task CheckAsync(HttpClient        http,
+                                        string            key,
+                                        CancellationToken cancellation = default) {
+        try {
+            await new TaskAgiClient(http, key).GetUsageAsync(cancellation);
+        } catch(TaskAgiException ex) {
+            throw new TaskAgiException(ex.IsWrongKey
+                ? "TaskAGI doesn't accept this key, so it wasn't saved."
+                : $"The key couldn't be checked, so it wasn't saved. {ex.Message}", ex) {
+                IsWrongKey = ex.IsWrongKey,
+            };
+        }
+    }
+
+
     // SAVE
     // Keeps "key" and "rolloverDay", the day of the month that the account's minutes start again,
-    // for this and later runs. If "key" is empty, the saved one is forgotten. Throws if either
-    // isn't valid, or the file can't be changed.
+    // for this and later runs. If "key" is empty, the saved one is forgotten. It doesn't find
+    // out whether the key works: CheckAsync does. Throws if either isn't valid, or the file can't
+    // be changed.
     //
     public void Save(string key, int rolloverDay) {
         if(key != "" && !IsValid(key)) {

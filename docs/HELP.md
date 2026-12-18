@@ -99,7 +99,7 @@ script2audio doesn't speak the words itself. TaskAGI HyperVoice, an online AI se
 
 Choose **Help > Set TaskAGI Key**.
 
-1. Paste your key here. It is saved on this computer, for you only.
+1. Paste your key here. It is saved on this computer, for you only. **Save** checks a new key with TaskAGI first, which needs an internet connection but uses none of your minutes. If the key doesn't work, or can't be checked, the window says why and nothing is saved.
 2. If you don't have a TaskAGI account, this signs you up for TaskAGI HyperVoice with the author's affiliate link. The line under it says where to find your key once you have one.
 3. Choose the day of the month that your TaskAGI minutes start again. TaskAGI doesn't tell the app, so it is the 1st until you change it.
 
@@ -369,6 +369,18 @@ script2audio visitor.s2a -o visitor.mp3
 ```
 
 It uses the same key and the same speech as this app, so nothing is paid for twice. Unlike this app, it doesn't ask before it uses your minutes. Run `script2audio --help` for its options.
+
+You can set the key there too, for both apps. It asks for the key, saves it only if it works, and checks with you before it replaces another one that works:
+
+```powershell
+script2audio --set-key
+```
+
+To check that TaskAGI can be reached and accepts your key, without using any of your minutes:
+
+```powershell
+script2audio --test-key
+```
 
 ## More information
 

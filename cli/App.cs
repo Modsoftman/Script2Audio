@@ -18,13 +18,19 @@ using System.Threading.Tasks;
 public static class App {
     const string Usage = """
         Usage: script2audio <script.s2a> [-o <output.mp3>] [--force]
+               script2audio --set-key [<key>]
+               script2audio --test-key
 
           -o, --output   Where to save the audio. The default is the script's name with .mp3.
           --force        Replace the output file if it already exists.
+          --set-key      Save your TaskAGI key, or ask for it if you leave it out. It is only
+                         saved if it works, and you are asked before it replaces another key
+                         that works.
+          --test-key     Check that TaskAGI can be reached and accepts your key. This uses none
+                         of your quota.
 
-        Set your TaskAGI key in the Help menu of the GUI. Without one there, it is read from a
-        file named env.dev in the folder you run this from, as HYPERVOICE_KEY=<your key>. An
-        environment variable of that name is used instead of either if set.
+        The key is shared with the GUI, so you can also set it there, in the Help menu. If the
+        environment variable HYPERVOICE_KEY is set, it is used instead.
 
         Speech is kept once it is generated, here or by Play in the GUI, so only what is new or
         has changed uses your quota.
@@ -33,19 +39,37 @@ public static class App {
 
     // RUN ASYNC
     // Runs the app with the command line "args". Requests go through "http" with the TaskAGI
-    // key "apiKey", which is null if there isn't one. Speech is kept in "speechFolder". Progress
-    // is written to "output", and mistakes and failures to "error". Returns the exit code: 0 if
-    // it worked, 1 if it failed, or 2 if the command line was wrong.
+    // key that "apiKey" finds. Speech is kept in "speechFolder". Answers to questions are read
+    // from "input". Progress and questions are written to "output", and mistakes and failures to
+    // "error". Returns the exit code: 0 if it worked, 1 if it failed or the user said no, or 2 if
+    // the command line was wrong.
     //
     public static async Task<int> RunAsync(string[]   args,
                                            HttpClient http,
-                                           string     apiKey,
+                                           ApiKey     apiKey,
                                            string     speechFolder,
+                                           TextReader input,
                                            TextWriter output,
                                            TextWriter error) {
         if(args is ["-h" or "--help"]) {
             output.WriteLine(Usage);
             return 0;
+        }
+
+        try {
+            if(args is ["--test-key"]) return await TestKeyAsync(http, apiKey, output);
+            if(args is ["--set-key"]) {
+                output.Write("TaskAGI key: ");
+                return await SetKeyAsync(input.ReadLine() ?? "", http, apiKey, input, output,
+                                         error);
+            }
+            // A key that starts with a dash is more likely to be another option.
+            if(args is ["--set-key", string key] && !key.StartsWith('-')) {
+                return await SetKeyAsync(key, http, apiKey, input, output, error);
+            }
+        } catch(Exception ex) when(IsExpected(ex)) {
+            error.WriteLine(ex.Message);
+            return 1;
         }
 
         string scriptPath = null, audioPath = null;
@@ -69,21 +93,103 @@ public static class App {
         try {
             return await ConvertAsync(scriptPath,
                                       audioPath ?? Path.ChangeExtension(scriptPath, ".mp3"),
-                                      force, http, apiKey, speechFolder, output, error);
-        } catch(Exception ex) when(ex is TaskAgiException || ex is IOException ||
-                                   ex is InvalidDataException || ex is ScriptException ||
-                                   ex is UnauthorizedAccessException) {
+                                      force, http, apiKey.Find(), speechFolder, output, error);
+        } catch(Exception ex) when(IsExpected(ex)) {
             error.WriteLine(ex.Message);
             return 1;
         }
     }
 
 
+    // IS EXPECTED
+    // Returns true if "ex" is a failure whose message is for the user, and not a bug.
+    //
+    static bool IsExpected(Exception ex) {
+        return ex is TaskAgiException or IOException or InvalidDataException or ScriptException
+                  or UnauthorizedAccessException;
+    }
+
+
+    // TEST KEY ASYNC
+    // Asks TaskAGI about the account, with "http" and the key that "apiKey" finds, and writes to
+    // "output" that it worked. Returns the exit code. Throws if there is no key, TaskAGI can't be
+    // reached or it refuses the key.
+    //
+    static async Task<int> TestKeyAsync(HttpClient http, ApiKey apiKey, TextWriter output) {
+        string key = apiKey.Find() ?? throw new TaskAgiException(ApiKey.Missing);
+        await new TaskAgiClient(http, key).GetUsageAsync();
+        output.WriteLine("TaskAGI was reached, and the key works.");
+        return 0;
+    }
+
+
+    // SET KEY ASYNC
+    // Saves "key" with "apiKey", where the GUI finds it too, if TaskAGI, asked through "http",
+    // accepts it. If another one is saved, and TaskAGI doesn't say that it is wrong, the user has
+    // to agree first. The other parameters are as for RunAsync. Returns the exit code. Throws if
+    // the key doesn't work or can't be checked, or the file of the saved key can't be read or
+    // changed.
+    //
+    static async Task<int> SetKeyAsync(string     key,
+                                       HttpClient http,
+                                       ApiKey     apiKey,
+                                       TextReader input,
+                                       TextWriter output,
+                                       TextWriter error) {
+        key = key.Trim();
+        if(!ApiKey.IsValid(key)) {
+            error.WriteLine("That isn't a key. It can't be empty, or have spaces, quotes or " +
+                            "special characters in it.");
+            return 1;
+        }
+        await ApiKey.CheckAsync(http, key);
+
+        string saved = apiKey.FindSaved();
+        if(saved is not null && saved != key) {
+            string question = await DescribeSavedKeyAsync(new TaskAgiClient(http, saved));
+            if(question is not null) {
+                output.Write($"{question} Replace it? [y/N] ");
+                string answer = (input.ReadLine() ?? "").Trim().ToLowerInvariant();
+                if(answer is not ("y" or "yes")) {
+                    output.WriteLine("The key wasn't changed.");
+                    return 1;
+                }
+            }
+        }
+
+        apiKey.Save(key, apiKey.FindRolloverDay());
+        output.WriteLine("The key works, and is saved.");
+        if(apiKey.IsFromEnvironment) {
+            output.WriteLine($"The environment variable {ApiKey.Variable} is set, and is used " +
+                             "instead of this key.");
+        }
+        return 0;
+    }
+
+
+    // DESCRIBE SAVED KEY ASYNC
+    // Returns what to tell the user about the saved key, which "client" uses, before it is
+    // replaced, or null if TaskAGI says that it is wrong, so that nothing would be lost. If that
+    // can't be found out, such as without a connection, the key may still be a good one.
+    //
+    static async Task<string> DescribeSavedKeyAsync(TaskAgiClient client) {
+        try {
+            await client.GetUsageAsync();
+            return "A key that works is already saved.";
+        } catch(TaskAgiException ex) {
+            return ex.IsWrongKey
+                ? null
+                : $"A key is already saved, and may work, but it couldn't be checked. {ex.Message}";
+        }
+    }
+
+
     // CONVERT ASYNC
     // Turns the script at "scriptPath" into an MP3 at "audioPath", replacing a file that is
-    // already there only if "force" is true. The other parameters are as for RunAsync. Returns
-    // the exit code. Throws if the script's name has the wrong extension, a file can't be used,
-    // there is no key, TaskAGI fails, or the audio can't be mixed.
+    // already there only if "force" is true. "apiKey" is the TaskAGI key, or null if
+    // there isn't one. The other parameters are as for RunAsync. Returns the exit code. Throws if
+    // the script's name has the wrong extension, a file can't be used, there is no key, TaskAGI
+    // fails, or the audio can't be mixed.
     //
     static async Task<int> ConvertAsync(string     scriptPath,
                                         string     audioPath,

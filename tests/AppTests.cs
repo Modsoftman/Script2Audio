@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Threading.Tasks;
 using Xunit;
@@ -23,9 +24,17 @@ public sealed class AppTests: IDisposable {
         Directory.Delete(folder, recursive: true);
     }
 
+    // What the user types.
+    string input = "";
+
+    // The key in the environment variable.
+    string environmentKey = "key";
+
+    ApiKey Keys => new ApiKey(environmentKey, Path.Combine(folder, "settings"), folder);
+
     Task<int> RunAsync(params string[] args) {
-        return App.RunAsync(args, new HttpClient(server), "key", Path.Combine(folder, "speech"),
-                            output, error);
+        return App.RunAsync(args, new HttpClient(server), Keys, Path.Combine(folder, "speech"),
+                            new StringReader(input), output, error);
     }
 
     // Writes a script with two dialogs. Tom's voice is on line 6, and his words on line 12.
@@ -200,8 +209,93 @@ public sealed class AppTests: IDisposable {
     [InlineData("a.s2a", "b.s2a")]
     [InlineData("a.s2a", "-o")]
     [InlineData("a.s2a", "--unknown")]
+    [InlineData("--set-key", "--test-key")]
+    [InlineData("a.s2a", "--test-key")]
     public async Task ShowsUsageForABadCommandLine(params string[] args) {
         Assert.Equal(2, await RunAsync(args));
         Assert.Contains("Usage:", error.ToString());
+    }
+
+    [Fact]
+    public async Task TestsTheKeyWithoutGenerating() {
+        Assert.Equal(0, await RunAsync("--test-key"));
+        Assert.Contains("the key works", output.ToString());
+        SentRequest request = Assert.Single(server.Requests);
+        Assert.Equal("Bearer key", request.Authorization);
+        Assert.EndsWith("/account", request.Url);
+
+        server.FirstReplies.Enqueue(FakeTaskAgi.Reply(HttpStatusCode.Unauthorized, "{}"));
+        Assert.Equal(1, await RunAsync("--test-key"));
+        Assert.Contains("missing or wrong", error.ToString());
+
+        environmentKey = null;
+        Assert.Equal(1, await RunAsync("--test-key"));
+        Assert.Contains(ApiKey.Missing, error.ToString());
+        Assert.Equal(2, server.Requests.Count);
+    }
+
+    [Fact]
+    public async Task SavesAKeyThatIsGivenOrTyped() {
+        environmentKey = null;
+        Assert.Equal(0, await RunAsync("--set-key", "first"));
+        Assert.Equal("first", Keys.Find());
+        Assert.Equal("Bearer first", Assert.Single(server.Requests).Authorization);
+
+        Keys.Save("", 16);
+        input = " typed \n";
+        Assert.Equal(0, await RunAsync("--set-key"));
+        Assert.Equal("typed", Keys.Find());
+        Assert.Equal(16, Keys.FindRolloverDay());
+        Assert.DoesNotContain("environment variable", output.ToString());
+
+        environmentKey = "key";
+        Assert.Equal(0, await RunAsync("--set-key", "typed"));
+        Assert.Contains("environment variable", output.ToString());
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.OK, "y", "new")]
+    [InlineData(HttpStatusCode.OK, "n", "old")]
+    [InlineData(HttpStatusCode.OK, "", "old")]
+    [InlineData(HttpStatusCode.Forbidden, "", "old")] // it may still work
+    [InlineData(HttpStatusCode.Unauthorized, "", "new")]
+    public async Task AsksBeforeReplacingAKeyThatWorks(HttpStatusCode status, string answer,
+                                                       string expected) {
+        Keys.Save("old", 1);
+        // The new key is checked first, and it works.
+        const string Account = """{"usage":{"minutes_used":1,"remaining_minutes":2}}""";
+        server.FirstReplies.Enqueue(FakeTaskAgi.Reply(HttpStatusCode.OK, Account));
+        server.FirstReplies.Enqueue(FakeTaskAgi.Reply(status, Account));
+        input = answer;
+
+        Assert.Equal(expected == "new" ? 0 : 1, await RunAsync("--set-key", "new"));
+
+        Assert.Equal(expected, Keys.FindSaved());
+        Assert.Equal(["Bearer new", "Bearer old"], server.Requests.Select(r => r.Authorization));
+        Assert.Equal(status != HttpStatusCode.Unauthorized,
+                     output.ToString().Contains("Replace it?"));
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized, "doesn't accept this key")]
+    [InlineData(HttpStatusCode.Forbidden, "couldn't be checked")]
+    public async Task NeverSavesAKeyThatDoesntWork(HttpStatusCode status, string message) {
+        Keys.Save("old", 1);
+        server.FirstReplies.Enqueue(FakeTaskAgi.Reply(status, "{}"));
+        input = "y";
+        Assert.Equal(1, await RunAsync("--set-key", "bad"));
+        Assert.Contains(message, error.ToString());
+        Assert.Equal("", output.ToString()); // it doesn't ask
+        Assert.Equal("old", Keys.FindSaved());
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("a b")]
+    public async Task RefusesWhatCantBeAKey(string key) {
+        Keys.Save("old", 1);
+        Assert.Equal(1, await RunAsync("--set-key", key));
+        Assert.Contains("isn't a key", error.ToString());
+        Assert.Equal("old", Keys.FindSaved());
     }
 }

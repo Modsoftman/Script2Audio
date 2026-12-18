@@ -2814,6 +2814,61 @@ public sealed class GuiTests: IDisposable {
         dialog.FindControl<TextBox>("KeyBox").Text = key;
         Dispatcher.UIThread.RunJobs();
         Click(dialog.FindControl<Button>("SaveButton"));
+        WaitFor(() => window.OwnedWindows.Count == 0); // once the key is checked
+        Assert.Empty(window.OwnedWindows);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized, "doesn't accept this key")]
+    [InlineData(HttpStatusCode.Forbidden, "couldn't be checked")]
+    public Task AKeyThatDoesntWorkIsNotSaved(HttpStatusCode status, string message) {
+        apiKey = null;
+        return Run(window => {
+            Keys.Save("old", 1);
+            server.FirstReplies.Enqueue(FakeTaskAgi.Reply(status, "{}"));
+            SetKeyWindow dialog = OpenSetKey(window);
+            var box = dialog.FindControl<TextBox>("KeyBox");
+            var save = dialog.FindControl<Button>("SaveButton");
+            var keyStatus = dialog.FindControl<TextBlock>("KeyStatus");
+            box.Text = "bad";
+            Dispatcher.UIThread.RunJobs();
+            Click(save);
+            WaitFor(() => keyStatus.Text.Contains(message));
+            Assert.Contains(message, keyStatus.Text);
+            Assert.True(dialog.IsVisible);
+            Assert.Equal("Bearer bad", server.Requests.Last().Authorization);
+            Assert.Equal("old", Keys.FindSaved());
+
+            // Another one can be tried in the same window.
+            box.Text = "good";
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(" ", keyStatus.Text);
+            Click(save);
+            WaitFor(() => window.OwnedWindows.Count == 0);
+            Assert.Equal("good", Keys.FindSaved());
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public Task CancellingWhileAKeyIsCheckedDoesntSaveIt() {
+        apiKey = null;
+        return Run(window => {
+            var reply = new TaskCompletionSource();
+            server.Ready = reply.Task;
+            SetKeyWindow dialog = OpenSetKey(window);
+            dialog.FindControl<TextBox>("KeyBox").Text = "new";
+            Dispatcher.UIThread.RunJobs();
+            var save = dialog.FindControl<Button>("SaveButton");
+            Click(save);
+            Assert.False(save.IsEnabled);
+            Click(Find<Button>(dialog).Single(b => "Cancel".Equals(b.Content)));
+            reply.SetResult();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Empty(window.OwnedWindows);
+            Assert.Null(Keys.FindSaved());
+            return Task.CompletedTask;
+        });
     }
 
     [Fact]
@@ -2832,8 +2887,8 @@ public sealed class GuiTests: IDisposable {
             Assert.Equal(text, Text(window));
 
             // It is used at once, for the voices, the minutes and the speech.
-            WaitFor(() => server.Requests.Count == 2);
-            Assert.Equal(2, server.Requests.Count);
+            WaitFor(() => server.Requests.Count == 3); // with the one that checked it
+            Assert.Equal(3, server.Requests.Count);
             Enter(LineBoxes<VoiceEntry>(window)[0]);
             Click(PlayButton(window));
             WaitFor(() => player.Playing is not null);

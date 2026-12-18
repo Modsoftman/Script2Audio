@@ -368,7 +368,7 @@ public sealed class Screenshots: IDisposable {
     }
 
     void TakeKey(MainWindow window) {
-        var dialog = new SetKeyWindow("not-a-real-key", 1, false);
+        var dialog = new SetKeyWindow("not-a-real-key", 1, false, null);
         dialog.Show(window);
         Settle();
         Take(dialog, "key",
