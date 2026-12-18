@@ -254,6 +254,26 @@ public class ScriptDocumentTests {
                      document.Entries.Select(entry => entry.Text));
     }
 
+    // Words split off a dialog are still the same character's, but a blank line at the end
+    // starts an empty entry, for anything.
+    [Fact]
+    public void GivesASplitDialogThePreviousName() {
+        ScriptDocument document = Read(Header + "Mara: One.");
+        document.Entries[0].Text = "Mara: One.\n\nTwo.\n\nBob: Three.\n\n[sad] Four.\n\n{door}\n\n";
+        var pieces = document.Split(document.Entries[0]);
+        Assert.Equal(["Mara: One.", "Mara: Two.", "Bob: Three.", "Bob: [sad] Four.", "{door}", ""],
+                     document.Entries.Select(entry => entry.Text));
+        Assert.Equal([0, 6, 0, 5, 0, 0], pieces.Select(piece => piece.Added));
+        Assert.Same(document.Voices[0], document.Entries[1].Speaker);
+
+        // Joined back, the name isn't said twice.
+        ScriptEntry[] e = [.. document.Entries];
+        Assert.Equal("Two.", ScriptDocument.TextToJoin(e[0], e[1]));
+        Assert.Equal("Bob: Three.", ScriptDocument.TextToJoin(e[1], e[2]));
+        Assert.Equal("[sad] Four.", ScriptDocument.TextToJoin(e[2], e[3]));
+        Assert.Equal("{door}", ScriptDocument.TextToJoin(e[3], e[4]));
+    }
+
     // Only one sound can go in an entry, so it doesn't need a blank line to end it.
     [Fact]
     public void SplitsSoundsAtNewLines() {

@@ -1031,18 +1031,18 @@ public class MainWindow: Window {
     }
 
     // A blank line ends an entry of the script, and a new line ends one of the lists or a sound.
-    // So typing or pasting one in "box" makes a new entry of what comes after it, and moves the
-    // cursor there.
+    // So typing or pasting one in "box" makes a new entry of what comes after it, with the
+    // character's name if it is a dialog, and moves the cursor there.
     void SplitEntry(TextBox box, TextEntry entry) {
         if(!Document.ListOf(entry).Contains(entry)) return;
         // Pasted text can have Windows line endings, which the entry's text doesn't.
         string beforeCaret = (box.Text ?? "")[..box.CaretIndex];
         int caret = beforeCaret.ReplaceLineEndings("\n").Length;
         if(!ScriptDocument.CanSplit(entry)) return;
-        IReadOnlyList<(TextEntry Entry, int Start)> pieces = [];
+        IReadOnlyList<(TextEntry Entry, int Start, int Added)> pieces = [];
         history.Do(() => pieces = Document.Split(entry));
-        (TextEntry piece, int start) = pieces.Last(p => p.Start <= caret);
-        GoToEntry(piece, caret - start);
+        (TextEntry piece, int start, int added) = pieces.Last(p => p.Start <= caret);
+        GoToEntry(piece, caret - start + added);
     }
 
     // Makes the keys that would cross a blank line in a page of text cross from one entry to the
@@ -1112,9 +1112,10 @@ public class MainWindow: Window {
         if(first is ScriptEntry && start.Trim() != "" && second.Text.Trim() != "") {
             start = start.TrimEnd() + "\n";
         }
+        string rest = ScriptDocument.TextToJoin(first, second);
         history.Do(() => {
             Document.ListOf(second).Remove(second);
-            first.Text = start + second.Text;
+            first.Text = start + rest;
         });
         GoToEntry(first, start.Length);
     }

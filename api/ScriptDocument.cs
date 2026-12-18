@@ -200,9 +200,11 @@ public class ScriptDocument: Editable {
     // Divides "entry" where the file format would, if its text has got that far: at a blank line
     // after a dialog, or at any new line after a sound cue or in the lists. "entry" itself
     // becomes the first piece that isn't blank, so that whatever uses a character or sound still
-    // does. Returns the entries it became, in order, and where each one started in its text.
+    // does. A dialog that is split off with words but no character's name is given the name of
+    // the dialog before it. Returns the entries it became, in order, where each one started in
+    // its text, and how much was added in front of it.
     //
-    public IReadOnlyList<(TextEntry Entry, int Start)> Split(TextEntry entry) {
+    public IReadOnlyList<(TextEntry Entry, int Start, int Added)> Split(TextEntry entry) {
         string text = entry.Text;
         var pieces = new List<(string Text, int Start)>();
         int start = 0;
@@ -211,12 +213,13 @@ public class ScriptDocument: Editable {
             start = match.Index + match.Length;
         }
         pieces.Add((text[start..], start));
-        if(pieces.Count == 1) return [(entry, 0)];
+        if(pieces.Count == 1) return [(entry, 0, 0)];
 
         IList list = ListOf(entry);
         int index = list.IndexOf(entry);
         int kept = Math.Max(0, pieces.FindIndex(piece => piece.Text.Trim() != ""));
-        var entries = new List<(TextEntry Entry, int Start)>();
+        var entries = new List<(TextEntry Entry, int Start, int Added)>();
+        VoiceEntry speaker = null;
         for(int i = 0; i < pieces.Count; i++) {
             TextEntry piece = i == kept ? entry : entry switch {
                 VoiceEntry => new VoiceEntry(),
@@ -224,10 +227,31 @@ public class ScriptDocument: Editable {
                 _          => new ScriptEntry(this, ""),
             };
             piece.Text = pieces[i].Text;
+            string name = "";
+            if(piece is ScriptEntry { IsDialog: true } dialog && dialog.Text.Trim() != "") {
+                if(dialog.Speaker is null && speaker is not null) {
+                    name = speaker.Name + ": ";
+                    dialog.Text = name + dialog.Text;
+                }
+                speaker = dialog.Speaker;
+            }
             if(i != kept) list.Insert(index + i, piece);
-            entries.Add((piece, pieces[i].Start));
+            entries.Add((piece, pieces[i].Start, name.Length));
         }
         return entries;
+    }
+
+
+    // TEXT TO JOIN
+    // Returns the text of "second" to add to the end of "first": without the character's name if
+    // both are the same character's dialogs, as Split gives them.
+    //
+    public static string TextToJoin(TextEntry first, TextEntry second) {
+        bool isSame = first is ScriptEntry { IsDialog: true, Speaker: not null } a &&
+                      second is ScriptEntry { IsDialog: true, Speaker: not null } b &&
+                      b.Speaker.Name.Equals(a.Speaker.Name, StringComparison.OrdinalIgnoreCase);
+        string text = second.Text;
+        return isSame ? text[(text.IndexOf(':') + 1)..].TrimStart() : text;
     }
 
 

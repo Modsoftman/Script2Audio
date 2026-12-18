@@ -210,10 +210,20 @@ public class ScriptChange {
             };
         }
         bool isSplit = changed.Count == 1 &&
-                       written.All(state => changed[0].Before.Text.Contains(state.Text.Trim()));
+                       written.All(state => changed[0].Before.Text.Contains(Unnamed(state)));
         if(isSplit) return $"Split {Name(changed[0].Before, before)}";
         return written.Count == 1 ? $"Add {Name(written[0], after)}"
                                   : $"Add {written.Count} entries";
+    }
+
+
+    // UNNAMED
+    // Returns the text of "state" without its character's name, which a dialog split off another
+    // is given, and loses when it is joined back.
+    //
+    static string Unnamed(EntryState state) {
+        string text = state.Text;
+        return (state.Speaker is null ? text : text[(text.IndexOf(':') + 1)..]).Trim();
     }
 
 
@@ -227,7 +237,7 @@ public class ScriptChange {
         }
         if(written.Count > 1) return $"Delete {written.Count} entries";
         bool isJoined = changed.Count == 1 &&
-                        changed[0].After.Text.Contains(written[0].Text.Trim());
+                        changed[0].After.Text.Contains(Unnamed(written[0]));
         return isJoined
             ? $"Join {Name(written[0], before)} to {Name(changed[0].Before, before)}"
             : $"Delete {Name(written[0], before)}";
