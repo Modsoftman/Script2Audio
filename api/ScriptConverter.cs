@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // From a script file to its speech. This is what the front ends use: they call CheckAsync, show
 // the problems, and if there is a script, pass it to GenerateAsync, and then to Mixer.

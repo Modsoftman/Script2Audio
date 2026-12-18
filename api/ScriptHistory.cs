@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Undo and redo for a document. It doesn't need to be told what each change is: it compares the
 // document with what it last was, and ScriptChange describes the difference.

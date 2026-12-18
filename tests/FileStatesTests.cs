@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Tests for remembering what is known about the files of sounds.
 

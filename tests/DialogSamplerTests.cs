@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Tests for playing single dialogs: what is sent, and when nothing is, because speech is paid
 // for.

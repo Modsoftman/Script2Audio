@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Finds out whether a newer version of script2audio has been released on GitHub, and downloads
 // its setup, which upgrades the installed copy in place. It remembers when it last looked, so

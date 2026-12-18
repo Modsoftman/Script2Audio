@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Stands in for the player of whole scripts, so that the tests make no sound. They say how far it
 // has got.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Keeps track of how much of the TaskAGI plan is used, and puts it in words for the GUI.
 

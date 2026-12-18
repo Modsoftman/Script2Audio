@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // What a block of the script can start with, for the list that the GUI shows as its name is typed:
 // the characters, the sounds and a pause.

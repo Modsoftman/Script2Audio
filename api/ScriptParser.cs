@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Reads the script format that docs/SCRIPT_FORMAT.md describes, all of which is supported.
 

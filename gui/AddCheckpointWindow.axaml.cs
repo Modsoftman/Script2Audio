@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // The dialog that asks for the name of a new checkpoint. It closes with the name, or null if the
 // user cancels.

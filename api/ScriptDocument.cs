@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // A script file as something to edit. Unlike Script, which is only for scripts that are ready
 // to turn into audio, this holds the whole format that docs/SCRIPT_FORMAT.md describes, and

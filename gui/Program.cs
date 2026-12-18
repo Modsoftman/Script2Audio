@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // The entry point of the GUI. A script file named on the command line is opened at the start,
 // which is also how Windows opens one that is dropped on the program.

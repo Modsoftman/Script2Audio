@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Gets sounds ready to be played or mixed. It lets a writer hear one before the whole script is
 // turned into audio: as it is listed, or as one of the script's cues plays it.

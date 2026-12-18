@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Chooses voices for characters who don't have one. It works without asking TaskAGI, from the
 // voices that docs/TASKAGI_API.md lists as directable.

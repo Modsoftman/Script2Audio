@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // The dialog that sets the TaskAGI key, and the day of the month that the account's minutes start
 // again. It closes with true if the user saves them, and false if they cancel.

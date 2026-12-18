@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // The voices that a character can be given, for a front end to list: what to show about each
 // one, what to filter them by, and what choosing one changes.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Starts the GUI: shows the main window, with the script named on the command line if there is
 // one, and has it look for a newer version.

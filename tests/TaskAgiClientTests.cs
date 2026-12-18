@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Tests for calling TaskAGI: what is sent, and how failures are retried and reported.
 

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Turns audio down for a moment where it would be too loud, as clipping it would distort it. The
 // mix of a script goes through this, and so does a sound that is played by itself, so that it is

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Plays the samples of voices, sample dialogs and sounds. Avalonia can't play sound, so this uses
 // the player that is part of Windows, and elsewhere opens the sample in whatever app plays it.

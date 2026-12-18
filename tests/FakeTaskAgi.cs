@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Stands in for TaskAGI, so that the tests need no key or network. It records each request and
 // answers as docs/TASKAGI_API.md says the real service does.

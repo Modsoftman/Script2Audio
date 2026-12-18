@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Puts the speech and the sounds of a script together as one MP3. It first works out when each of
 // them starts and ends, as docs/SCRIPT_FORMAT.md describes, and then adds together whatever is

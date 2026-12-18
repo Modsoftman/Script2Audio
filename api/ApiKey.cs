@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Finds the TaskAGI key, and saves the one that is set in the GUI, along with the day of the month
 // that the account's minutes start again, its rollover day. Keys are kept in files named

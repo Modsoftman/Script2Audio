@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // The dialog for choosing checkpoints to delete. It closes with an array of their names, or null if
 // the user cancels.

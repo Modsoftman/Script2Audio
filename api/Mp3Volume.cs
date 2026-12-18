@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Changes how loud an MP3 is without decoding it. Every frame says, in a value called the
 // global gain, how much to multiply its audio by: each step of it is a quarter of a doubling,

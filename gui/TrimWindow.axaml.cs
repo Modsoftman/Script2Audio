@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // The dialog that trims a sound, by dragging handles on its waveform, and sets its volume. It plays
 // what is between the handles. It closes with true if the user wants the settings that it has then,

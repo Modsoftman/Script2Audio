@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // The waveform of a whole sound file, with a grip at each end to drag inwards. A grip is a thin
 // line down the waveform, with a handle above it. What is between the lines is played, and the rest

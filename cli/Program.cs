@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // The entry point of the command line app. App does the work; this gives it the real console,
 // network and environment.

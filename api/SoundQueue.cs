@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Lays out a sound as the pieces that a player needs, one after another, to play it once or repeat
 // it. A wave that starts or stops suddenly makes a click, so the first and last pieces fade.

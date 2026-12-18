@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // What a whole document was at one moment, so that it can be put back. It refers to the entries
 // themselves instead of copying them, so that an entry that comes back is still the one that the

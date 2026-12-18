@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: LicenseRef-MIT-modified
 #
 # Builds the Windows setup, installer/out/Script2Audio-Setup-<version>.exe, from the version in
 # VERSION. It runs the tests, publishes the GUI and the command line app into one folder with

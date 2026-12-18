@@ -12,7 +12,7 @@ How code is written in script2audio. They are adapted from minihax's. The projec
 
 - `ImplicitUsings` and `Nullable` are disabled on purpose. Write explicit `using` lines and don't add nullable annotations.
 - Types go in the global namespace, with no `namespace` line. In a small app that is not a library others build on, a namespace would only be one more thing between the reader and the code. `.editorconfig` turns off the warning (CA1050) about it.
-- Every source file starts with an SPDX license line, `// SPDX-License-Identifier: MIT`. A short comment under it says what the file is for.
+- Every source file starts with an SPDX license line, `// SPDX-License-Identifier: LicenseRef-MIT-modified`, which stands for the terms in `LICENSE`. A short comment under it says what the file is for.
 - Indent with 4 spaces.
 - An opening brace goes on the same line as what it opens, whether a type, a method, a statement or an initializer, as in `void Clear() {`. `else`, `catch` and `finally` follow the closing brace: `} else {`.
 - Write `if(`, `for(`, `foreach(`, `while(`, `using(` and `catch(` with no space before the parenthesis.

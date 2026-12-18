@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // The Rewind, Play or Pause, and Loop buttons for one thing. The window that they are in does the
 // work, and says what to show.

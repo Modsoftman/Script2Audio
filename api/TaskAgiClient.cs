@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Calls TaskAGI's text-to-speech API. docs/TASKAGI_API.md describes how it behaves, and is
 // where the limits, the statuses worth retrying and the shape of each reply come from.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Takes the screenshots of the online help, docs/help/*.png, from the GUI's real windows without a
 // screen, and numbers full-window.png, which was taken by hand. The numbers on them are explained

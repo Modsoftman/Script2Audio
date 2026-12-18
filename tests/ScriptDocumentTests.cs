@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Tests for editing scripts without the GUI: reading and writing the whole format, choosing
 // default voices, and checking what the user types.

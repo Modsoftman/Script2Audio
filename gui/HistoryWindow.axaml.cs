@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // The window that lists the history of the script. It stays open while the script is edited, and
 // only says which step was chosen: the main window goes there.

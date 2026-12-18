@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Keeps the speech that TaskAGI generates, because it is paid for. It is kept in files, so that
 // what is heard in the GUI is also what goes in the audio of the whole script, which another

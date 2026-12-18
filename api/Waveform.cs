@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // The shape of a sound, for drawing it. It only keeps how far the sound goes in each short part of
 // it, as a drawing has far fewer points than a sound has samples.

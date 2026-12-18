@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Finds mistakes in a ScriptDocument while it is being edited. ScriptParser has the last word on
 // whether a file can be turned into audio. This is for what is easy to get wrong in the GUI.

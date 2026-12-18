@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Plays the audio of a script while keeping track of where in the script it is. The script can be
 // edited at the same time: what hasn't changed still plays, and this pauses at anything that has.

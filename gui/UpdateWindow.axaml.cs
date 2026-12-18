@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // The dialog that offers a newer version of script2audio. An installed copy downloads the new
 // setup here, and closes with Install and its path, for the main window to run it. A copy that

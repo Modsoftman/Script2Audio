@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Tests for reading script files: what a good one becomes, and that each mistake is reported
 // on the right line.

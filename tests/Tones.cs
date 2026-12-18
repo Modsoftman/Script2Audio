@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Makes audio out of steady tones, and finds out how loud each of them is at any time in a mix.
 // With a tone of its own for each clip, a test can tell what is playing when.

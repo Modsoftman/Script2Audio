@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // What a script file becomes once it is read: the script itself, and the mistakes found in it.
 // Line numbers count from 1, as editors show them.

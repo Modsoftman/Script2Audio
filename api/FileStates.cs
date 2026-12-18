@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Remembers what is known about the files of sounds, so that checking a document after every
 // letter that is typed doesn't have to look at the disk each time.

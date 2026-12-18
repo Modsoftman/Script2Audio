@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Tests for changing the volume of MP3 frames: that each gain changes by the right number of
 // steps, and nothing else does.

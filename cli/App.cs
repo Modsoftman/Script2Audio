@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // The command line app: reads the arguments and the script, has the api project do the work,
 // and saves the audio. Everything it needs from outside is passed in, so the tests can run it

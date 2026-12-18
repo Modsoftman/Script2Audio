@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Turns a script file into a ScriptDocument, and back. Reading is forgiving, so that a file
 // with mistakes in it can be opened and put right: what it doesn't recognize, it keeps. What is

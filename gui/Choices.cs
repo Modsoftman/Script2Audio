@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // The values that the main window's panel offers. They are only suggestions, and any other value
 // can be typed.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // The difference between a document at two moments: what to call it in the history, and where in
 // the document it is.

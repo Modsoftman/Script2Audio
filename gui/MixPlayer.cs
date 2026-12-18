@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Plays the audio of the whole script, from any place in it. Mixes can only be made on Windows, so
 // this only has to work there.

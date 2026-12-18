@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Lets a writer hear one dialog before the whole script is turned into audio: one from the
 // script, or a sample of how a character sounds.

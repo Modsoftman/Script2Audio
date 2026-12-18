@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // The audio that was last generated for a document that is still being edited. It knows where each
 // entry is in the audio, and which entries are still as they were, so that those can be played

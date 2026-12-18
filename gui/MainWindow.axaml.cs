@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // The main window: opens, edits and saves one script. The controls change the document directly,
 // so this handles the files, the menus and buttons, and what makes the separate text boxes of the

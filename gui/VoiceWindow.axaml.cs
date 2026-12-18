@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // The dialog for choosing a character's voice. Selecting a voice plays its sample. It closes with
 // the VoiceChoice, or null if it was cancelled.

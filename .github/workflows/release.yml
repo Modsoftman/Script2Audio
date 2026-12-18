@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: LicenseRef-MIT-modified
 #
 # Publishes a release when a tag such as v1.2.0 is pushed: it runs the tests, builds the Windows
 # setup with installer/build.ps1, and attaches it to a new GitHub release, which is what the GUI's

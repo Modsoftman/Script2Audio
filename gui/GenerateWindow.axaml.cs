@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // The dialog for turning the whole script into audio. It says what that will cost, unless that is
 // nothing, and then generates the speech that is missing and mixes everything, into a temporary

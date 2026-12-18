@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: MIT
+; SPDX-License-Identifier: LicenseRef-MIT-modified
 ;
 ; The Windows setup of script2audio, for Inno Setup 6. It installs the GUI and the command line
 ; app, which installer/build.ps1 publishes into out\app, makes .s2a files open in the GUI, and can

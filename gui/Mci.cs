@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // The player that is part of Windows, which takes commands as text. SamplePlayer and MixPlayer use
 // it for MP3s. Only the thread that opened a file can control it.

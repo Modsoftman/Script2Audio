@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Tests for mixing a script: that everything in it is heard when it should be, and how loud. Each
 // character and sound is a tone of its own.

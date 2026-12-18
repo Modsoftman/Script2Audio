@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Joins the clips TaskAGI returns into one MP3. An MP3 is a series of short frames of audio,
 // so clips in the same format can be joined by copying their frames one after another, which

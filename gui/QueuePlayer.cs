@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Plays a sound on Windows without gaps or clicks. The player that SamplePlayer uses for speech is
 // silent for about a tenth of a second each time it goes back to the start. This hands all the

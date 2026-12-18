@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Makes MP3s for the tests: silent 128 kbps MPEG-1 Layer III audio at 48 kHz.
 

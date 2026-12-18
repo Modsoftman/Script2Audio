@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Tests for undo and redo without the GUI: what becomes one step, what each is called, and that
 // going to any of them gives back exactly what there was.

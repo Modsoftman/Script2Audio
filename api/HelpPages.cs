@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Makes the online help: web pages of the documents that users read, each with a table of contents
 // on its left. The documents are Markdown, so that they can be read in the repository as well, and

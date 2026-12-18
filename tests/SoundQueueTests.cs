@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Tests for laying out a sound to be played: that it lasts as long as it should, and that nothing
 // in it starts, stops or jumps suddenly enough to click.
