@@ -115,6 +115,13 @@ public class MainWindow: Window {
     // The box that the Edit menu works on.
     TextBox lastTextBox;
 
+    // The list of what a new block of the script can start with, the box that it is for, and the
+    // block and text that Escape last closed it on, so that it stays closed until they change.
+    Popup completionPopup;
+    ListBox completionList;
+    TextBox completionBox;
+    (TextEntry Entry, string Text) dismissed;
+
     // The entry that the panel shows, and where the cursor was last in its text. The text is kept
     // as well, to work out where that is after the panel changes it. OriginalText is what it was
     // when the entry was clicked.
@@ -199,6 +206,11 @@ public class MainWindow: Window {
         restoreItem = this.FindControl<MenuItem>("RestoreItem");
         entryPanel = this.FindControl<ContentControl>("EntryPanel");
         panelHint = this.FindControl<TextBlock>("PanelHint");
+        completionPopup = this.FindControl<Popup>("CompletionPopup");
+        completionList = this.FindControl<ListBox>("CompletionList");
+        // This is before the list box selects what was pressed, which is the same thing.
+        completionList.AddHandler(PointerPressedEvent, OnCompletionPressed,
+                                  RoutingStrategies.Tunnel);
         AddHandler(GotFocusEvent, OnAnyGotFocus, RoutingStrategies.Bubble);
         AddHandler(LostFocusEvent, OnAnyLostFocus, RoutingStrategies.Bubble);
         AddHandler(TextBox.TextChangedEvent, OnAnyTextChanged, RoutingStrategies.Bubble);
@@ -220,6 +232,12 @@ public class MainWindow: Window {
         // Moving the cursor scrolls too, so this stops whatever asks for it.
         ((Control)this.FindControl<ScrollViewer>("ScriptScroller").Content).AddHandler(
             RequestBringIntoViewEvent, (_, e) => e.Handled |= IsScrollBarHeld);
+        // The list stays where it was opened, so it has to be opened again under its box.
+        this.FindControl<ScrollViewer>("ScriptScroller").ScrollChanged += (_, _) => {
+            if(completionPopup.IsOpen) Dispatcher.UIThread.Post(() => ShowCompletions(true));
+        };
+        // A popup is a window of its own, which would stay in front of other apps.
+        Deactivated += (_, _) => completionPopup.IsOpen = false;
         OpenPage = page => Launcher.LaunchFileInfoAsync(new FileInfo(page));
         ShowNewDocument();
         // This gets the voices ready for when they are wanted. If it fails, it is only then that
@@ -232,6 +250,7 @@ public class MainWindow: Window {
         Activated += (_, _) => {
             files.Forget();
             Refresh();
+            ShowCompletions();
         };
         // Or while this one was, by something in the background, such as a folder that syncs.
         files.Changed += () => Dispatcher.UIThread.Post(RefreshSoon);
@@ -662,6 +681,8 @@ public class MainWindow: Window {
             lastTextBox = box;
             if(IsEntryBox(box)) ShowInPanel((TextEntry)box.DataContext);
         }
+        // This is once the cursor has been put where it goes.
+        Dispatcher.UIThread.Post(() => ShowCompletions());
 
         // Playback would take the focus away from these when it gets to the next entry.
         if(entryPanel.IsVisualAncestorOf(control) || control is MenuItem ||
@@ -959,6 +980,7 @@ public class MainWindow: Window {
             currentPosition = box.CaretIndex;
         }
         FillIn();
+        Dispatcher.UIThread.Post(() => ShowCompletions());
     }
 
     // Lists any new characters and sounds that the script names, and gives the characters voices.
@@ -994,7 +1016,10 @@ public class MainWindow: Window {
         var box = (TextBox)e.Source;
         var entry = (TextEntry)box.DataContext;
         if(box.IsFocused) {
-            Dispatcher.UIThread.Post(() => SplitEntry(box, entry));
+            Dispatcher.UIThread.Post(() => {
+                SplitEntry(box, entry);
+                ShowCompletions();
+            });
         } else if(entry == current) {
             currentPosition = MovePosition(currentText, entry.Text, currentPosition);
             currentText = entry.Text;
@@ -1049,6 +1074,10 @@ public class MainWindow: Window {
     // next.
     void OnEntryKeyDown(object sender, KeyEventArgs e) {
         if(e.KeyModifiers != KeyModifiers.None || !IsEntryBox(e.Source)) return;
+        if(completionPopup.IsOpen && e.Source == completionBox && UseCompletionKey(e.Key)) {
+            e.Handled = true;
+            return;
+        }
         var box = (TextBox)e.Source;
         var entry = (TextEntry)box.DataContext;
         List<TextEntry> page = [.. Document.Voices, .. Document.Sounds, .. Document.Entries];
@@ -1074,6 +1103,73 @@ public class MainWindow: Window {
             return;
         }
         e.Handled = true;
+    }
+
+    // Shows what the block of the script that has the focus can start with, in a list under its
+    // box, or hides the list if that is nothing. If "isMoved" is true, it is opened again, to go
+    // where the box is now.
+    void ShowCompletions(bool isMoved = false) {
+        IReadOnlyList<ScriptCompletion> found = [];
+        var box = FocusManager?.GetFocusedElement() as TextBox;
+        if(IsActive && IsEntryBox(box) && box.DataContext is ScriptEntry entry &&
+           dismissed != (entry, entry.Text) && Document.Entries.Contains(entry)) {
+            found = ScriptCompletion.Find(Document, entry.Text);
+        }
+        if(found.Count == 0) {
+            completionPopup.IsOpen = false;
+            return;
+        }
+
+        if(completionList.ItemsSource is not IEnumerable<ScriptCompletion> shown ||
+           !shown.SequenceEqual(found)) {
+            completionList.ItemsSource = found;
+            completionList.SelectedIndex = 0;
+        }
+        if(box != completionBox || isMoved) completionPopup.IsOpen = false;
+        completionBox = box;
+        completionPopup.PlacementTarget = box;
+        completionPopup.IsOpen = true;
+    }
+
+    // Moves through the list of what a block can start with, and chooses from it, when "key" is
+    // one that does that. Returns whether it was.
+    bool UseCompletionKey(Key key) {
+        int count = completionList.ItemCount;
+        switch(key) {
+        case Key.Up:
+        case Key.Down:
+            int index = completionList.SelectedIndex + (key == Key.Up ? -1 : 1);
+            completionList.SelectedIndex = Math.Clamp(index, 0, count - 1);
+            completionList.ScrollIntoView(completionList.SelectedIndex);
+            return true;
+        case Key.Tab:
+            if(completionList.SelectedItem is not ScriptCompletion chosen) return false;
+            Complete(chosen);
+            return true;
+        case Key.Escape:
+            var entry = (TextEntry)completionBox.DataContext;
+            dismissed = (entry, entry.Text);
+            completionPopup.IsOpen = false;
+            return true;
+        default:
+            return false;
+        }
+    }
+
+    void OnCompletionPressed(object sender, PointerPressedEventArgs e) {
+        var item = (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true);
+        if(item?.DataContext is not ScriptCompletion chosen) return;
+        e.Handled = true;
+        Complete(chosen);
+    }
+
+    // Makes the block that the list is for into "chosen", and puts the cursor where the rest of it
+    // is typed.
+    void Complete(ScriptCompletion chosen) {
+        completionPopup.IsOpen = false;
+        var entry = (TextEntry)completionBox.DataContext;
+        history.Do(() => entry.Text = chosen.Text);
+        GoToEntry(entry, chosen.Position, chosen.Selected);
     }
 
     // Returns whether the cursor is on line "line" of "box", as they are wrapped on screen.

@@ -492,6 +492,103 @@ public sealed class GuiTests: IDisposable {
         return Task.CompletedTask;
     });
 
+    // The names in the list of what a new block can start with, or null if it isn't open.
+    static string[] Completions(MainWindow window) {
+        Dispatcher.UIThread.RunJobs();
+        if(!window.FindControl<Popup>("CompletionPopup").IsOpen) return null;
+        return window.FindControl<ListBox>("CompletionList").Items
+                     .Cast<ScriptCompletion>().Select(c => c.Name).ToArray();
+    }
+
+    static string ChosenCompletion(MainWindow window) {
+        return ((ScriptCompletion)window.FindControl<ListBox>("CompletionList").SelectedItem).Name;
+    }
+
+    [Fact]
+    public Task ANewBlockOffersTheCharactersSoundsAndPause() => Run(window => {
+        Assert.Null(Completions(window));
+        Enter(window, 2, 8);
+        Assert.Null(Completions(window));
+        Press(window, PhysicalKey.Enter);
+        Press(window, PhysicalKey.Enter);
+        Assert.Equal(["Mara", "Tom", "door", "bell", "pause"], Completions(window));
+        Assert.Equal("Mara", ChosenCompletion(window));
+
+        // Typing narrows it down, and Tab chooses.
+        Type(window, "t");
+        Assert.Equal(["Tom"], Completions(window));
+        Press(window, PhysicalKey.Tab);
+        TextBox box = EntryBoxes(window)[3];
+        Assert.Equal("Tom: ", box.Text);
+        Assert.True(box.IsFocused);
+        Assert.Equal(5, box.CaretIndex);
+        Assert.Null(Completions(window));
+        Type(window, "Hi.");
+        Assert.Equal("Tom: Hi.", box.Text);
+
+        // Choosing is a step of its own to undo.
+        window.KeyPressQwerty(PhysicalKey.Z, RawInputModifiers.Control);
+        window.KeyPressQwerty(PhysicalKey.Z, RawInputModifiers.Control);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("t", EntryBoxes(window)[3].Text);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task ArrowKeysChooseACompletion() => Run(window => {
+        Enter(window, 2, 8);
+        Press(window, PhysicalKey.Enter);
+        Press(window, PhysicalKey.Enter);
+        Type(window, "{");
+        Assert.Equal(["door", "bell", "pause"], Completions(window));
+        Press(window, PhysicalKey.ArrowDown);
+        Press(window, PhysicalKey.ArrowDown);
+        Press(window, PhysicalKey.ArrowDown);
+        Assert.Equal("pause", ChosenCompletion(window));
+        Press(window, PhysicalKey.ArrowUp);
+        Assert.Equal("bell", ChosenCompletion(window));
+        Assert.True(EntryBoxes(window)[3].IsFocused);
+        Press(window, PhysicalKey.ArrowDown);
+
+        // The seconds of a pause are selected, to be typed over.
+        Press(window, PhysicalKey.Tab);
+        Type(window, "3");
+        Assert.Equal("{pause 3}", EntryBoxes(window)[3].Text);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task ClickingACompletionChoosesIt() => Run(window => {
+        Enter(window, 2, 8);
+        Press(window, PhysicalKey.Enter);
+        Press(window, PhysicalKey.Enter);
+        ListBoxItem bell = Find<ListBoxItem>(window.FindControl<ListBox>("CompletionList"))
+            .Single(item => ((ScriptCompletion)item.DataContext).Name == "bell");
+        TopLevel popup = TopLevel.GetTopLevel(bell);
+        Point middle = bell.TranslatePoint(new Point(10, 5), popup).Value;
+        popup.MouseDown(middle, MouseButton.Left);
+        popup.MouseUp(middle, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("{bell}", EntryBoxes(window)[3].Text);
+        Assert.True(EntryBoxes(window)[3].IsFocused);
+        Assert.Null(Completions(window));
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task EscapeClosesTheCompletionsUntilMoreIsTyped() => Run(window => {
+        Enter(window, 2, 8);
+        Press(window, PhysicalKey.Enter);
+        Press(window, PhysicalKey.Enter);
+        Press(window, PhysicalKey.Escape);
+        Assert.Null(Completions(window));
+        Type(window, "M");
+        Assert.Equal(["Mara"], Completions(window));
+        Type(window, "x");
+        Assert.Null(Completions(window));
+        return Task.CompletedTask;
+    });
+
     [Fact]
     public Task ABraceInAnEmptyEntryCanBeFinishedInThePanel() => Run(window => {
         TextBox box = Enter(window, 2);

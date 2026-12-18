@@ -462,4 +462,33 @@ public class ScriptDocumentTests {
             Assert.Contains(ScriptDocumentChecker.Check(document, null), p => p.BlocksSaving);
         }
     }
+
+    [Theory]
+    [InlineData("", "Mara Old Tom door doorbell pause")]
+    [InlineData("  d", "door doorbell")]
+    [InlineData("DOOR", "door doorbell")]
+    [InlineData("o", "Old Tom")]
+    [InlineData("{", "door doorbell pause")]
+    [InlineData("{P", "pause")]
+    [InlineData("{m", "")]
+    [InlineData("x", "")]
+    [InlineData("Mara:", "")]
+    [InlineData("Mara\n", "")]
+    [InlineData("{door}", "")]
+    [InlineData("{door;", "")]
+    public void OffersWhatANewBlockCanStartWith(string typed, string names) {
+        ScriptDocument document = Read("T\n\nVoices\n\nMara: Nadia\nOld Tom: Victor\n\n" +
+                                       "Sounds\n\ndoor: a.mp3\ndoorbell: b.mp3\n\nScript\n\n");
+        Assert.Equal(names, string.Join(" ", ScriptCompletion.Find(document, typed)
+                                                  .Select(c => c.Name)));
+    }
+
+    [Fact]
+    public void ACompletionIsTheWholeStartOfTheBlock() {
+        ScriptDocument document = Read(Header);
+        Assert.Equal([new ScriptCompletion("Mara", "character", "Mara: ", 6, 0),
+                      new ScriptCompletion("door", "sound", "{door}", 6, 0),
+                      new ScriptCompletion("pause", "pause", "{pause 1}", 8, 1)],
+                     ScriptCompletion.Find(document, ""));
+    }
 }
