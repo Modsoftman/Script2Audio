@@ -514,6 +514,21 @@ public class ScriptDocumentTests {
                                                   .Select(c => c.Text)));
     }
 
+    // When the user asks for the list, a name that is listed can be changed for another.
+    [Theory]
+    [InlineData("|Mara: Hi.", "Mara: Hi.; Old Tom: Hi.")]
+    [InlineData("Ma|ra: Hi.", "Mara: Hi.")]
+    [InlineData("{d|oor}", "{door}; {doorbell}")]
+    [InlineData("{|door; under}", "{door; under}; {doorbell; under}")]
+    [InlineData("Mara: H|i.", "")]
+    [InlineData("x|", "")]
+    public void OffersAListedNameWhenAsked(string typed, string texts) {
+        int position = typed.IndexOf('|');
+        string text = typed.Remove(position, 1);
+        Assert.Equal(texts, string.Join("; ", ScriptCompletion.Find(Names, text, position, true)
+                                                  .Select(c => c.Text)));
+    }
+
     [Fact]
     public void ACompletionIsTheWholeStartOfTheBlock() {
         ScriptDocument document = Read(Header);

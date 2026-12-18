@@ -597,6 +597,25 @@ public sealed class GuiTests: IDisposable {
     });
 
     [Fact]
+    public Task TabOffersAnotherForANameThatIsRight() => Run(window => {
+        TextBox box = Enter(window, 2, 0);
+        Assert.Null(Completions(window));
+        Press(window, PhysicalKey.Tab);
+        Assert.Equal(["Mara", "Tom"], Completions(window));
+        Assert.True(box.IsFocused);
+        Press(window, PhysicalKey.Tab);
+        Assert.Equal("Mara: Me.", box.Text);
+        Assert.Null(Completions(window));
+
+        // Past the name, Tab has nothing to offer, and does what it would anyway.
+        Enter(box, 7);
+        Press(window, PhysicalKey.Tab);
+        Assert.Null(Completions(window));
+        Assert.False(box.IsFocused);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public Task ChangingASoundOffersTheSounds() => Run(window => {
         TextBox box = Enter(window, 1, 5);
         Assert.Null(Completions(window));

@@ -116,11 +116,12 @@ public class MainWindow: Window {
     TextBox lastTextBox;
 
     // The list of what a new block of the script can start with, the box that it is for, and the
-    // block and text that Escape last closed it on, so that it stays closed until they change.
+    // block and text that Escape last closed it on, so that it stays closed until they change. Tab
+    // asks for it, and then it offers a name that is already right too, until the text changes.
     Popup completionPopup;
     ListBox completionList;
     TextBox completionBox;
-    (TextEntry Entry, string Text) dismissed;
+    (TextEntry Entry, string Text) dismissed, asked;
 
     // The entry that the panel shows, and where the cursor was last in its text. The text is kept
     // as well, to work out where that is after the panel changes it. OriginalText is what it was
@@ -1083,16 +1084,18 @@ public class MainWindow: Window {
             e.Handled = true;
             return;
         }
-        // Tab opens the list if it would be open but for Escape, or playback.
+        // Tab opens the list if it has anything to offer, even after Escape or playback has closed
+        // it, or where the name is already right.
         if(e.Key == Key.Tab && !completionPopup.IsOpen) {
-            var dismissedBefore = dismissed;
-            dismissed = default;
+            var (dismissedBefore, askedBefore) = (dismissed, asked);
+            var tabbed = (TextEntry)((TextBox)e.Source).DataContext;
+            (dismissed, asked) = (default, (tabbed, tabbed.Text));
             ShowCompletions();
             if(completionPopup.IsOpen) {
                 e.Handled = true;
                 return;
             }
-            dismissed = dismissedBefore;
+            (dismissed, asked) = (dismissedBefore, askedBefore);
         }
         var box = (TextBox)e.Source;
         var entry = (TextEntry)box.DataContext;
@@ -1130,7 +1133,8 @@ public class MainWindow: Window {
         if(IsActive && IsEntryBox(box) && box.DataContext is ScriptEntry entry &&
            dismissed != (entry, entry.Text) && Document.Entries.Contains(entry)) {
             found = ScriptCompletion.Find(Document, entry.Text,
-                                          Math.Min(box.CaretIndex, entry.Text.Length));
+                                          Math.Min(box.CaretIndex, entry.Text.Length),
+                                          asked == (entry, entry.Text));
         }
         if(found.Count == 0) {
             completionPopup.IsOpen = false;

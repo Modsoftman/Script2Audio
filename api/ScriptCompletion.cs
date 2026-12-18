@@ -25,12 +25,14 @@ public record ScriptCompletion(string Name, string Kind, string Text, int Positi
     // options of a cue are kept. Only the characters are offered while the name of a dialog is
     // being changed, which is when the block has a colon or anything else after the name, and
     // that is kept. Nothing is offered once the cursor is past the name, nor for the name of a
-    // character or sound that is listed, as it is already right, nor when nothing fits.
+    // character or sound that is listed, as it is already right, nor when nothing fits. If
+    // "isAsked" is true, the user has asked for the list, so a name that is listed is offered
+    // too, to be changed for another.
     //
     public static IReadOnlyList<ScriptCompletion> Find(ScriptDocument document, string text,
-                                                       int position) {
+                                                       int position, bool isAsked = false) {
         string start = text[..position].TrimStart(), after = text[position..];
-        if(start.StartsWith('{')) return FindSounds(document, start[1..], after);
+        if(start.StartsWith('{')) return FindSounds(document, start[1..], after, isAsked);
         if(start.IndexOfAny(Stops) >= 0) return [];
 
         // The name goes on to a colon, if there is one before any directions. Without one, what
@@ -40,7 +42,8 @@ public record ScriptCompletion(string Name, string Kind, string Text, int Positi
         int end = hasColon ? colon + 1 : 0;
         string name = (start + after[..end]).TrimEnd(':').Trim();
         string rest = after[end..].TrimStart();
-        if(hasColon && name != "" && document.FindVoice(name) is not null) return [];
+        bool isListed = hasColon && name != "" && document.FindVoice(name) is not null;
+        if(isListed && !isAsked) return [];
 
         IEnumerable<ScriptCompletion> characters = document.Voices
             .Select(voice => voice.Name.Trim())
@@ -53,9 +56,10 @@ public record ScriptCompletion(string Name, string Kind, string Text, int Positi
     // Returns the sounds that a cue can be, from "start", which is what comes between its opening
     // brace and the cursor, and "after", which is the rest of the block. A pause is only offered
     // when the cue has nothing else in it, as a pause can't have options. The options are kept.
+    // A sound that is listed is only offered if "isAsked" is true.
     //
     static List<ScriptCompletion> FindSounds(ScriptDocument document, string start,
-                                             string after) {
+                                             string after, bool isAsked) {
         if(start.IndexOfAny(Stops) >= 0) return [];
         int end = after.IndexOfAny([';', '}']);
         if(end < 0) end = after.Length;
@@ -64,7 +68,7 @@ public record ScriptCompletion(string Name, string Kind, string Text, int Positi
         string rest = after[end..];
         bool isWhole = rest.Trim() == "" || rest.Trim() == "}";
         bool isListed = document.FindSound(name) is not null || ScriptParser.IsPause(name);
-        if(rest != "" && name != "" && isListed) return [];
+        if(rest != "" && name != "" && isListed && !isAsked) return [];
 
         IEnumerable<ScriptCompletion> sounds = Sounds(document);
         if(!isWhole) {
