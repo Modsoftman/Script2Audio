@@ -64,7 +64,7 @@ Run the tests, which need no key and never use the network:
 dotnet test
 ```
 
-Build the setup, in `installer/out`. It needs [Inno Setup 6](https://jrsoftware.org/isinfo.php), which `winget install JRSoftware.InnoSetup` installs:
+GitHub builds the setup for each release, so you only need to build it yourself to try out a change to the installer. That needs [Inno Setup 6](https://jrsoftware.org/isinfo.php), which `winget install JRSoftware.InnoSetup` installs, and puts the setup in `installer/out`:
 
 ```powershell
 ./installer/build.ps1
