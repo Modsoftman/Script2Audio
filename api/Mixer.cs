@@ -44,6 +44,11 @@ public class Mixer {
     // a sound that is stopped takes to fade out.
     const int Step = Rate / Limiter.StepsPerSecond;
 
+    // Where a loop carries on at another volume, it changes at this many decibels a second, which
+    // sounds as even for a small change as for a large one. It takes at least long enough not to
+    // click, and at most long enough that a change to or from almost nothing doesn't drag on.
+    const double DecibelsPerSecond = 15, ShortestChange = 0.01, LongestChange = 2;
+
     // Anything below -50 decibels is the silence that TaskAGI ends its speech with.
     const double Quiet = 0.00316 * short.MaxValue;
 
@@ -59,24 +64,50 @@ public class Mixer {
     // The last clip that each sound started, which is the only one that can still be playing.
     readonly Dictionary<Sound, Clip> playing = new();
 
+    // The clip of each sound that a cue last stopped, which a loop can still carry on from.
+    readonly Dictionary<Sound, Clip> stopped = new();
+
     // Where the script continues, and the start of what it last waited for.
     long now, lastStart;
 
 
     // CLIP
     // Some speech or a sound, at its place in the mix. Pieces are its samples, and Gain is what to
-    // multiply them by. It stops at End, even if there is more of it.
+    // multiply them by. It starts at FromGain, though, and changes to Gain over its first Change
+    // samples. It stops at End, even if there is more of it.
     //
     class Clip {
-        public IReadOnlyList<SoundPiece> Pieces { get; init; }
+        public IReadOnlyList<SoundPiece> Pieces { get; set; }
         public int Channels { get; init; }
         public float Gain { get; init; }
+        public float FromGain { get; init; }
+        public long Change { get; init; }
         public long Start { get; init; }
         public long End { get; set; }
         public bool IsEndless { get; init; }
 
         // Whether it was stopped early, so that it has to fade.
         public bool IsCut { get; set; }
+
+        // For a sound, what it was made from, so that a loop that follows on can join it: the WAV
+        // and the cue, how far into the sound it began, and whether it joined one before it.
+        public byte[] Wav { get; init; }
+        public Cue Cue { get; init; }
+        public long Offset { get; init; }
+        public bool Joins { get; init; }
+
+
+        // GAIN AT
+        // Returns what to multiply the sample at "position" by, before any fade for a cut. It
+        // changes evenly in decibels, so that it sounds even, unless one end is silence.
+        //
+        public float GainAt(long position) {
+            long into = position - Start;
+            if(into >= Change) return Gain;
+            float part = (float)into / Change;
+            if(FromGain <= 0 || Gain <= 0) return FromGain + (Gain - FromGain) * part;
+            return FromGain * MathF.Pow(Gain / FromGain, part);
+        }
 
 
         // ADD TO
@@ -96,7 +127,8 @@ public class Mixer {
                 for(; first < Math.Min(last, pieceEnd); first++) {
                     int from = (int)((first - pieceStart) % length) * Channels;
                     int to = (int)(first - position) * channels;
-                    float gain = IsCut ? Gain * Math.Min(1, (float)(End - first) / Step) : Gain;
+                    float gain = GainAt(first);
+                    if(IsCut) gain *= Math.Min(1, (float)(End - first) / Step);
                     for(int c = 0; c < channels; c++) {
                         mix[to + c] += samples[from + Math.Min(c, Channels - 1)] * gain;
                     }
@@ -207,9 +239,18 @@ public class Mixer {
             return;
         }
 
-        // A sound only plays one copy at a time, so starting it again stops it too.
-        if(playing.Remove(cue.Sound, out Clip earlier)) StopAt(now, earlier);
-        if(cue.Stop) return;
+        // A sound only plays one copy at a time, so starting it again while it plays stops it
+        // too, and it starts from the beginning. What a stop ends is kept, as a loop can carry on.
+        stopped.Remove(cue.Sound, out Clip earlier);
+        if(playing.Remove(cue.Sound, out Clip last)) {
+            bool restarts = !cue.Stop && last.End > now;
+            StopAt(now, last);
+            earlier = restarts ? null : last;
+        }
+        if(cue.Stop) {
+            if(earlier is not null) stopped[cue.Sound] = earlier;
+            return;
+        }
 
         var sample = new SoundSample(Path.Combine(folder ?? "", cue.Sound.Path), 100, cue.Loop,
                                      Seconds: null) {
@@ -219,14 +260,38 @@ public class Mixer {
         if(!loaded.TryGetValue(sample, out byte[] wav)) {
             loaded[sample] = wav = SoundSampler.Load(sample, Rate);
         }
-        var queue = new SoundQueue(wav, cue.Loop, cue.LoopSeconds);
+
+        // A loop that is cued just as the same loop ends or is stopped carries on from where that
+        // got to, with no fade between them, so that it doesn't break off and start again.
+        long offset = 0;
+        bool joins = cue.Loop && earlier is { Cue.Loop: true } && earlier.End == now &&
+                     earlier.Wav == wav;
+        if(joins) {
+            earlier.IsCut = false;
+            offset = earlier.Offset + (earlier.End - earlier.Start);
+            earlier.Pieces = new SoundQueue(wav, loop: true, earlier.Cue.LoopSeconds,
+                                            earlier.Offset, fadeIn: !earlier.Joins,
+                                            fadeOut: false).Pieces;
+        }
+        var queue = new SoundQueue(wav, cue.Loop, cue.LoopSeconds, offset, fadeIn: !joins);
+
+        // A loop that carries on goes from the volume that the last had got to, which may still
+        // have been changing.
+        float gain = (float)(cue.Volume / 100 / short.MaxValue);
+        float from = joins ? earlier.GainAt(earlier.End) : gain;
         var clip = new Clip {
             Pieces    = queue.Pieces,
             Channels  = queue.Format.Channels,
-            Gain      = (float)(cue.Volume / 100 / short.MaxValue),
+            Gain      = gain,
+            FromGain  = from,
+            Change    = Samples(ChangeSeconds(from, gain)),
             Start     = now,
             End       = queue.Length is long length ? now + length : long.MaxValue,
             IsEndless = queue.Length is null,
+            Wav       = wav,
+            Cue       = cue,
+            Offset    = offset,
+            Joins     = joins,
         };
         clips.Add(clip);
         playing[cue.Sound] = clip;
@@ -243,6 +308,18 @@ public class Mixer {
         if(clip.End <= position) return;
         clip.End = position;
         clip.IsCut = true;
+    }
+
+
+    // CHANGE SECONDS
+    // Returns how long a change of volume from "from" to "to" takes, which is none if they are the
+    // same.
+    //
+    static double ChangeSeconds(float from, float to) {
+        if(from == to) return 0;
+        if(from <= 0 || to <= 0) return LongestChange;
+        double decibels = Math.Abs(20 * Math.Log10(to / from));
+        return Math.Clamp(decibels / DecibelsPerSecond, ShortestChange, LongestChange);
     }
 
 

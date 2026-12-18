@@ -133,8 +133,9 @@ public class GeneratedMix {
         var heard = new Dictionary<ScriptEntry, HashSet<ScriptEntry>>();
         var ends = new Dictionary<ScriptEntry, double>();
 
-        // The last cue that each sound started.
+        // The last cue that each sound started, and the same even once it has been stopped.
         var playing = new Dictionary<SoundEntry, ScriptEntry>();
+        var started = new Dictionary<SoundEntry, ScriptEntry>();
         double now = 0;
         foreach(ScriptEntry entry in entries) {
             SoundCue cue = entry.Cue is { IsPause: false } sound ? sound : null;
@@ -155,12 +156,20 @@ public class GeneratedMix {
                                .Select(end => end.Key).ToHashSet();
 
             if(cue is { Wait: false }) {
+                // A loop that carries on from the last, as Mixer does it, sounds as that did.
+                if(cue is { PlaysSound: true, Loop: true } &&
+                   started.TryGetValue(cue.Sound, out ScriptEntry last) &&
+                   last.Cue.Loop && Math.Abs(ends[last] - now) < ShortestOverlap) {
+                    heard[entry].Add(last);
+                }
+
                 // Starting a sound again stops it too.
                 if(playing.Remove(cue.Sound, out ScriptEntry earlier)) {
                     ends[earlier] = Math.Min(ends[earlier], now);
                 }
                 if(cue.PlaysSound) {
                     playing[cue.Sound] = entry;
+                    started[cue.Sound] = entry;
                     ends[entry] = now + length;
                 }
             }

@@ -44,10 +44,13 @@ public class SoundQueue {
 
     // CONSTRUCTOR
     // Lays out "wav", a WAV with 16-bit samples. It plays once, unless "loop" is true: then it
-    // repeats, for "seconds" in total, or until it is stopped if that is null. Throws if "wav"
-    // isn't a WAV.
+    // repeats, for "seconds" in total, or until it is stopped if that is null. "start" is how many
+    // samples of each channel into the sound it begins, which lets a loop carry on where another
+    // left off. "fadeIn" and "fadeOut" are whether it fades at its start and its end, which it
+    // doesn't where it joins another loop. Throws if "wav" isn't a WAV.
     //
-    public SoundQueue(byte[] wav, bool loop, double? seconds) {
+    public SoundQueue(byte[] wav, bool loop, double? seconds, long start = 0, bool fadeIn = true,
+                      bool fadeOut = true) {
         using var reader = new WaveFileReader(new MemoryStream(wav));
         Format = reader.WaveFormat;
         sound = new byte[reader.Length];
@@ -57,8 +60,12 @@ public class SoundQueue {
         long once = sound.Length / Format.BlockAlign;
         double wanted = !loop ? once : Math.Round((seconds ?? double.MaxValue) * Format.SampleRate);
         if(once == 0) return;
+
+        // Starting partway in is the same as repeating the sound from there.
+        int skip = (int)(start % once * Format.BlockAlign);
+        if(skip > 0) sound = [..sound.AsSpan(skip), ..sound.AsSpan(0, skip)];
         if(wanted / once >= int.MaxValue) {
-            pieces.Add(new SoundPiece(Cut(once, fadeIn: true, fadeOut: false)));
+            pieces.Add(new SoundPiece(Cut(once, fadeIn, fadeOut: false)));
             pieces.Add(new SoundPiece(sound, Times: null));
             Length = null;
             return;
@@ -69,12 +76,11 @@ public class SoundQueue {
         Length = total;
         int middle = (int)(total / once) - 2;
         if(middle > 0) {
-            pieces.Add(new SoundPiece(Cut(once, fadeIn: true, fadeOut: false)));
+            pieces.Add(new SoundPiece(Cut(once, fadeIn, fadeOut: false)));
             pieces.Add(new SoundPiece(sound, middle));
-            pieces.Add(new SoundPiece(Cut(total - (middle + 1) * once, fadeIn: false,
-                                          fadeOut: true)));
+            pieces.Add(new SoundPiece(Cut(total - (middle + 1) * once, fadeIn: false, fadeOut)));
         } else {
-            pieces.Add(new SoundPiece(Cut(total, fadeIn: true, fadeOut: true)));
+            pieces.Add(new SoundPiece(Cut(total, fadeIn, fadeOut)));
         }
         int silence = (int)(SilenceSeconds * Format.SampleRate);
         pieces.Add(new SoundPiece(new byte[silence * Format.BlockAlign]));

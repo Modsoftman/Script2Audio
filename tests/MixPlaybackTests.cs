@@ -181,6 +181,18 @@ public sealed class MixPlaybackTests: IDisposable {
         Assert.Equal([0, 1, 2, 3], UpToDate());
     }
 
+    // A loop that carries on from the storm where it is stopped starts from what the storm was.
+    [Fact]
+    public void ALoopThatCarriesOnChangesWithWhatItCarriesOn() {
+        Entries.Insert(4, new ScriptEntry(document, "{storm; loop=1}"));
+        MixPart[] parts = [.. Parts[..4], new(2, 3, 3), .. Parts[4..].Select(part =>
+            part with { Start = part.Start + 1, Next = part.Next + 1 })];
+        playback.Load(new GeneratedMix(document, folder, "a.mp3", parts));
+        Assert.Equal([0, 1, 2, 3, 4, 5, 6], UpToDate());
+        Entries[1].Cue.Volume = "50";
+        Assert.Equal([0, 5, 6], UpToDate());
+    }
+
     // A sound that isn't a plain loop ends by itself, in the middle of the pause here.
     [Fact]
     public void ATimedSoundChangesWhatItIsUnderUntilItEnds() {
