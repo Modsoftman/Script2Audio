@@ -1,0 +1,71 @@
+<img src="gui/logo.svg" alt="The script2audio logo: a script, and a head that speaks it" width="128">
+
+# script2audio
+
+script2audio turns a written script into an MP3, like a radio play. You write who speaks and what they say, and where the sounds go. [TaskAGI HyperVoice](https://taskagi.net/go/modsoftman), an online AI service, speaks the words, and script2audio mixes the speech and the sounds together.
+
+It has a window to write scripts in, hear the voices and generate the audio, and a command line app that turns a script into audio without opening a window.
+
+![The main window of script2audio, with its parts numbered](docs/help/main-window.png)
+
+1. **The menus.** File, Edit, Insert and Help.
+2. **The title** of the script.
+3. **Voices:** a line for each character, with the voice that speaks for them, and their default speed and mood.
+4. **Sounds:** a line for each audio file, such as a storm or a knock, with its volume and how much of it to leave out.
+5. **The script itself:** dialogs, sound cues in braces, and pauses, in the order that they are heard. A mood such as `[calling out, cautious]` says how a line is spoken. The note (♪) means that the speech of a dialog has been generated.
+6. **The panel,** with the settings of the entry that you are in. The text and the panel are two views of the same thing, so choosing a mood here puts it in the text, and typing it in the text shows it here.
+7. **The controls for the whole script:** generate the audio, and play it from any entry.
+8. **Messages** about what has just happened.
+
+## What it does
+
+- **Write a script as text, or with the panel.** A script is one plain text file, whose name ends in `.s2a`, with a title and three sections: Voices, Sounds and Script.
+- **Choose a voice for each character,** from TaskAGI's library or your own cloned voices, and hear a sample of each one for free.
+- **Direct each line** with a mood, in your own words or from the buttons, and a speed, a volume, a delay and a pause. A negative delay makes one character interrupt another.
+- **Add sounds,** trim them and set their volume on a waveform, and play them once, under the script, or in a loop.
+- **Pay for speech only once.** Every recording is kept, so playing a line again, undoing a change or changing only a volume uses none of your minutes. Before it generates anything, the app says about how many minutes it will use.
+- **See what is up to date.** Colored bars beside the script show which entries are in the audio, which have changed, and which have mistakes.
+- **Undo anything,** go back to any step in the History window, and name checkpoints to go back to.
+- **Export** the whole script as an MP3.
+
+## What you need
+
+- **Windows.** The audio is mixed and encoded with LAME, which only comes for Windows.
+- **The [.NET 10 SDK](https://dotnet.microsoft.com/download),** to build it.
+- **A TaskAGI account and its key,** to generate speech. You can write and edit scripts without one. If you don't have an account yet, the author would appreciate it if you signed up with [the author's affiliate link](https://taskagi.net/go/modsoftman). TaskAGI then pays the author a share of what you pay in your first year, which helps keep script2audio going. Then choose **Help > Set TaskAGI Key** in the app, and paste your key there.
+
+## Build and run
+
+```powershell
+dotnet build
+```
+
+Run the window:
+
+```powershell
+dotnet run --project gui
+```
+
+Or turn a script into audio from the command line. Unlike the window, it doesn't ask before it uses your minutes:
+
+```powershell
+dotnet run --project cli -- docs/example_script.s2a -o example_script.mp3
+```
+
+Run the tests, which need no key and never use the network:
+
+```powershell
+dotnet test
+```
+
+## Learn more
+
+- [Help](docs/HELP.md): how to use the app. It is also in its **Help** menu.
+- [Script file format](docs/SCRIPT_FORMAT.md): everything that a script can have in it.
+- [example_script.s2a](docs/example_script.s2a): a longer script to learn from, and [what it sounds like](docs/example_script.mp3).
+- [TaskAGI HyperVoice v5 API](docs/TASKAGI_API.md): how the service behaves, including what each mood does.
+- [AGENTS.md](AGENTS.md) and [conventions](docs/conventions.md): how the code is organized and written.
+
+## License
+
+[MIT License (modified)](LICENSE). Copies and changed versions must keep the author's TaskAGI affiliate link wherever the app shows it, and add no other.
