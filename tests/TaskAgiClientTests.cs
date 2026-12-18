@@ -68,6 +68,22 @@ public class TaskAgiClientTests {
             () => client.DownloadSampleAsync("file:///C:/a.mp3"));
     }
 
+    // TaskAGI gives a clone's id as what to send, and its number separately. A script may use
+    // either, or its name.
+    [Fact]
+    public async Task ReadsAClone() {
+        VoiceList voices = await client.GetVoicesAsync();
+        ClonedVoice dad = Assert.Single(voices.Clones);
+        Assert.Equal("clone_Dad", dad.Voice);
+        Assert.All(new[] { "clone_Dad", "clone_42" }, voice => Assert.True(dad.IsCalled(voice)));
+        Assert.False(dad.IsCalled("clone_clone_Dad"));
+
+        VoiceChoice choice = VoiceChoice.FromList(voices).Single(c => c.Name == "Dad");
+        Assert.Equal(("clone_Dad", "Clone", "https://taskagi.net/samples/Dad.wav"),
+                     (choice.Voice, choice.Type, choice.Sample));
+        Assert.True(choice.SpeaksAnyLanguage);
+    }
+
     // The first wait is what the service asks for, and the second is the client's own.
     [Fact]
     public async Task RetriesTemporaryFailures() {

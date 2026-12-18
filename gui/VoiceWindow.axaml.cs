@@ -38,8 +38,11 @@ public class VoiceWindow: Window {
     readonly ContentControl details;
     readonly Button chooseButton;
 
-    // Each list of filters, and what it filters by.
-    readonly (ComboBox List, Func<VoiceChoice, string> ValueOf)[] filters;
+    // Each list of filters, what it filters by, and which voices it lets through whatever is
+    // chosen.
+    readonly (ComboBox                  List,
+              Func<VoiceChoice, string> ValueOf,
+              Func<VoiceChoice, bool>   PassesAny)[] filters;
 
     // The samples that have been downloaded, by address, so that they replay at once.
     readonly Dictionary<string, byte[]> samples = new();
@@ -83,10 +86,11 @@ public class VoiceWindow: Window {
         details = this.FindControl<ContentControl>("Details");
         chooseButton = this.FindControl<Button>("ChooseButton");
         filters = [
-            (this.FindControl<ComboBox>("TypeFilter"),     choice => choice.Type),
-            (this.FindControl<ComboBox>("GenderFilter"),   choice => choice.Gender),
-            (this.FindControl<ComboBox>("AgeFilter"),      choice => choice.Age),
-            (this.FindControl<ComboBox>("LanguageFilter"), choice => choice.Language),
+            (this.FindControl<ComboBox>("TypeFilter"),     choice => choice.Type,     _ => false),
+            (this.FindControl<ComboBox>("GenderFilter"),   choice => choice.Gender,   _ => false),
+            (this.FindControl<ComboBox>("AgeFilter"),      choice => choice.Age,      _ => false),
+            (this.FindControl<ComboBox>("LanguageFilter"), choice => choice.Language,
+             choice => choice.SpeaksAnyLanguage),
         ];
 
         Title = character.Name.Trim() == "" ? "Choose a Voice"
@@ -151,7 +155,7 @@ public class VoiceWindow: Window {
     // Offers the values that the voices have.
     void ShowFilters() {
         isUpdating = true;
-        foreach((ComboBox list, Func<VoiceChoice, string> valueOf) in filters) {
+        foreach((ComboBox list, Func<VoiceChoice, string> valueOf, _) in filters) {
             list.ItemsSource = FilterOption.FromValues(choices.Select(valueOf))
                                            .Prepend(FilterOption.Any).ToList();
         }
@@ -161,7 +165,7 @@ public class VoiceWindow: Window {
 
     // Goes back to the default language, if there are voices in it, and any value for the rest.
     void ResetFilters() {
-        foreach((ComboBox list, _) in filters) {
+        foreach((ComboBox list, _, _) in filters) {
             list.SelectedItem = list.Name == "LanguageFilter"
                 ? list.Items.Cast<FilterOption>().FirstOrDefault(
                       option => option.Value == DefaultLanguage, FilterOption.Any)
@@ -201,11 +205,13 @@ public class VoiceWindow: Window {
     // Counts each list's options among the voices that pass the other filters and the search,
     // so that a number says how many voices choosing it would list. What is chosen stays so.
     void CountOptions() {
-        foreach((ComboBox list, Func<VoiceChoice, string> valueOf) in filters) {
+        foreach((ComboBox list, Func<VoiceChoice, string> valueOf,
+                 Func<VoiceChoice, bool> passesAny) in filters) {
             string chosen = ((FilterOption)list.SelectedItem)?.Value;
+            List<VoiceChoice> counted = choices.Where(choice => Passes(choice, list)).ToList();
             List<FilterOption> options = FilterOption
-                .FromValues(choices.Select(valueOf),
-                            choices.Where(choice => Passes(choice, list)).Select(valueOf))
+                .FromValues(choices.Select(valueOf), counted.Select(valueOf),
+                            counted.Count(passesAny))
                 .Prepend(FilterOption.Any).ToList();
             list.ItemsSource = options;
             list.SelectedItem = options.First(option => option.Value == chosen);
@@ -217,6 +223,7 @@ public class VoiceWindow: Window {
     bool Passes(VoiceChoice choice, ComboBox except) {
         return choice.Matches(searchBox.Text)
             && filters.All(filter => filter.List == except
+                || filter.PassesAny(choice)
                 || ((FilterOption)filter.List.SelectedItem).Allows(filter.ValueOf(choice)));
     }
 
@@ -259,7 +266,7 @@ public class VoiceWindow: Window {
         isUpdating = false;
         voicesList.ScrollIntoView(target.Value);
         // Enter then chooses the voice, and a list of filters that is open closes.
-        foreach((ComboBox list, _) in filters) list.IsDropDownOpen = false;
+        foreach((ComboBox list, _, _) in filters) list.IsDropDownOpen = false;
         voicesList.Focus();
         Select((VoiceChoice)voicesList.SelectedItem);
         await PlaySampleAsync();

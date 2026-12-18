@@ -17,13 +17,13 @@ public record VoiceDetail(string Label, string Value);
 
 // VOICE CHOICE
 // A voice that scripts can use. Voice is what a script calls it, which for a clone isn't its
-// Name. Type is whether TaskAGI calls it directable, in a word. That only describes it, as every
-// voice follows directions. Gender, Age and Language are null if they aren't known, as is Sample,
-// the address of a recording.
+// Name. Type is "Clone" for one of the user's own voices, and otherwise whether TaskAGI calls it
+// directable, in a word. That only describes it, as every voice follows directions. Gender, Age
+// and Language are null if they aren't known, as is Sample, the address of a recording.
 //
 public record VoiceChoice(string                     Voice,
                           string                     Name,
-                          bool                       IsDirectable,
+                          string                     Type,
                           string                     Gender,
                           string                     Age,
                           string                     Language,
@@ -31,7 +31,11 @@ public record VoiceChoice(string                     Voice,
                           string                     Description,
                           string                     Sample,
                           IReadOnlyList<VoiceDetail> Details) {
-    public string Type => TypeOf(IsDirectable);
+    public const string CloneType = "Clone";
+
+    // A clone can speak whatever it is given, unless TaskAGI names its languages, so it is
+    // listed whichever language is chosen.
+    public bool SpeaksAnyLanguage => Type == CloneType && Language is null;
 
     // What to show on a line under the name, without the type and with it.
     public string Summary => string.Join(" · ", new[] { Gender, Age, Language }.Where(IsKnown));
@@ -104,7 +108,7 @@ public record VoiceChoice(string                     Voice,
     static VoiceChoice FromLibrary(LibraryVoice voice) {
         string language = LanguageName(voice.Language);
         return new VoiceChoice(
-            voice.Name, voice.Name, voice.Directable == true,
+            voice.Name, voice.Name, TypeOf(voice.Directable),
             voice.Gender, voice.Age, language, voice.Tags ?? [], voice.Description ?? "",
             voice.Sample,
             Known(("Type", TypeOf(voice.Directable)),
@@ -117,14 +121,19 @@ public record VoiceChoice(string                     Voice,
 
 
     // FROM CLONE
-    // Returns the choice of "clone". Little is known about what TaskAGI says of one.
+    // Returns the choice of "clone", one of the user's own voices. TaskAGI says little about one.
+    // Whether it is directable is shown with the rest, as the type says that it is a clone.
     //
     static VoiceChoice FromClone(ClonedVoice clone) {
-        string voice = $"clone_{clone.Id}";
-        return new VoiceChoice(voice, clone.Name ?? voice, clone.Directable == true,
-                               null, null, null, [], "", null,
-                               Known(("Type", TypeOf(clone.Directable)),
-                                     ("Category", "Your clone"),
+        string voice = clone.Voice;
+        string language = clone.Languages is { Count: > 0 }
+            ? string.Join(", ", clone.Languages.Select(LanguageName)) : null;
+        return new VoiceChoice(voice, clone.Name ?? voice, CloneType,
+                               null, null, language, [], "", clone.Sample,
+                               Known(("Type", CloneType),
+                                     ("Directable", clone.Directable == true ? "Yes" : "No"),
+                                     ("Language", language ?? "Any"),
+                                     ("Tier", clone.Tier),
                                      ("In scripts", voice)));
     }
 
@@ -184,12 +193,14 @@ public record FilterOption(string Value, int Count) {
 
     // FROM VALUES
     // Returns an option for each different one of "values", in alphabetical order, with how many
-    // of "counted" have it. A front end counts the voices that pass its other filters, so that
-    // each number says how many choosing that option would list. An option that none of them has
-    // is still offered, with 0, so that one that is chosen doesn't go from its list.
+    // of "counted" have it, plus "inEvery", the number that any option would list. A front end
+    // counts the voices that pass its other filters, so that each number says how many choosing
+    // that option would list. An option that none of them has is still offered, with 0, so that
+    // one that is chosen doesn't go from its list.
     //
     public static IReadOnlyList<FilterOption> FromValues(IEnumerable<string> values,
-                                                         IEnumerable<string> counted) {
+                                                         IEnumerable<string> counted,
+                                                         int                 inEvery = 0) {
         Dictionary<string, int> counts = counted
             .Where(value => !string.IsNullOrWhiteSpace(value))
             .GroupBy(value => value, StringComparer.OrdinalIgnoreCase)
@@ -197,7 +208,8 @@ public record FilterOption(string Value, int Count) {
                           StringComparer.OrdinalIgnoreCase);
         return values.Where(value => !string.IsNullOrWhiteSpace(value))
                      .Distinct(StringComparer.OrdinalIgnoreCase)
-                     .Select(value => new FilterOption(value, counts.GetValueOrDefault(value)))
+                     .Select(value => new FilterOption(value,
+                                                       counts.GetValueOrDefault(value) + inEvery))
                      .OrderBy(option => option.Value, StringComparer.InvariantCultureIgnoreCase)
                      .ToList();
     }

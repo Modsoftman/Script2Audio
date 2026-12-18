@@ -1174,7 +1174,8 @@ public sealed class GuiTests: IDisposable {
         Assert.Single(server.Requests, request => request.Url.EndsWith("/voices"));
         VoiceWindow dialog = OpenVoices(window, 0);
         Assert.Equal("Nadia", InPanel<TextBlock>(window, t => t.Name == "VoiceName")[0].Text);
-        Assert.Equal(["Amina", "Rupert"], Names(dialog)); // the English ones
+        // The English ones, and the clone, which speaks any language.
+        Assert.Equal(["Amina", "Dad", "Rupert"], Names(dialog));
         SetFilter(dialog, "LanguageFilter", "Any");
         Assert.Equal(["Amina", "Dad", "Nadia", "Rupert"], Names(dialog));
         Assert.Equal("Nadia", ((VoiceChoice)VoicesOf(dialog).SelectedItem).Name);
@@ -2680,19 +2681,26 @@ public sealed class GuiTests: IDisposable {
         string[] Options(string filter) => dialog.FindControl<ComboBox>(filter).Items
             .Select(item => item.ToString()).ToArray();
         // Each list counts the voices that pass the other filters, and English is the default.
-        Assert.Equal(["Any", "Directable (1)", "Standard (1)"], Options("TypeFilter"));
+        // The clone is counted in every language, as it can speak any.
+        Assert.Equal(["Any", "Clone (1)", "Directable (1)", "Standard (1)"],
+                     Options("TypeFilter"));
         Assert.Equal(["Any", "Female (1)", "Male (1)"], Options("GenderFilter"));
         Assert.Equal(["Any", "Elderly (1)", "Middle Aged (1)"], Options("AgeFilter"));
-        Assert.Equal(["Any", "English (2)"], Options("LanguageFilter"));
+        Assert.Equal(["Any", "English (3)"], Options("LanguageFilter"));
 
-        Assert.Equal(["Amina", "Rupert"], Names(dialog));
+        Assert.Equal(["Amina", "Dad", "Rupert"], Names(dialog));
+        SetFilter(dialog, "TypeFilter", "Clone (1)");
+        Assert.Equal(["Dad"], Names(dialog));
+        Assert.Equal(["Any", "English (1)"], Options("LanguageFilter"));
         SetFilter(dialog, "TypeFilter", "Directable (1)");
         Assert.Equal(["Rupert"], Names(dialog));
-        Assert.Equal(["Any", "Directable (1)", "Standard (1)"], Options("TypeFilter"));
+        Assert.Equal(["Any", "Clone (1)", "Directable (1)", "Standard (1)"],
+                     Options("TypeFilter"));
         Assert.Equal(["Any", "Female (0)", "Male (1)"], Options("GenderFilter"));
         Assert.Equal(["Any", "English (1)"], Options("LanguageFilter"));
         SetFilter(dialog, "LanguageFilter", "Any");
-        Assert.Equal(["Any", "Directable (2)", "Standard (2)"], Options("TypeFilter"));
+        Assert.Equal(["Any", "Clone (1)", "Directable (2)", "Standard (1)"],
+                     Options("TypeFilter"));
         Assert.Equal(["Any", "Female (0)", "Male (1)"], Options("GenderFilter"));
         Assert.Equal(["Any", "English (1)"], Options("LanguageFilter"));
         SetFilter(dialog, "TypeFilter", "Any");
@@ -2715,7 +2723,7 @@ public sealed class GuiTests: IDisposable {
         // What was selected still is, though it isn't listed.
         Assert.True(ButtonOf(dialog, "Use This Voice").IsEnabled);
         Click(ButtonOf(dialog, "Clear"));
-        Assert.Equal(["Amina", "Rupert"], Names(dialog));
+        Assert.Equal(["Amina", "Dad", "Rupert"], Names(dialog));
         Assert.Equal("", search.Text);
         Assert.Null(player.Playing);
         Click(ButtonOf(dialog, "Cancel"));

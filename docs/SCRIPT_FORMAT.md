@@ -59,7 +59,7 @@ Name: voice; speed=number; volume=number; language=code [default mood]
 | Part | Required | Meaning |
 |---|---|---|
 | Name | Yes | The character's name, as used in the script. It can contain spaces, but not `:` `[` `]` `{` or `}`. |
-| voice | Yes | The TaskAGI voice: a library voice's name (`Amina`) or a clone (`clone_42`). Don't use a library voice's number. TaskAGI's standard voices, such as `af_alloy`, can't be used. |
+| voice | Yes | The TaskAGI voice: a library voice's name (`Amina`) or a clone (`clone_Dad`, its name after `clone_`). Don't use a library voice's number. TaskAGI's standard voices, such as `af_alloy`, can't be used. |
 | `speed` | No | 0.5 to 1.5. Normal speed is 1.0, which is the default. |
 | `volume` | No | A percentage from 0 to 200. 100 leaves the voice as generated and is the default. |
 | `language` | No | `en`, `fr`, `de`, `es`, `it`, `pt`, `ja`, `zh` or `ko`. If left out, TaskAGI detects it. |

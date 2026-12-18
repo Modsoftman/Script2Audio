@@ -133,8 +133,8 @@ public class ScriptConverter {
     static Problem CheckVoice(Character character, VoiceList available) {
         string voice = character.Voice;
         bool isLibrary = available.Voices.Any(v => SameName(v.Name, voice));
-        bool isClone = available.Clones is not null && available.Clones.Any(
-            c => voice == $"clone_{c.Id}" || voice == $"clone_{c.Name}");
+        bool isClone = available.Clones is not null &&
+                       available.Clones.Any(clone => clone.IsCalled(voice));
         if(isLibrary || isClone) return null;
 
         bool isStandard = available.Standard is not null &&

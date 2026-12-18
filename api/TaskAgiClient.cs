@@ -5,6 +5,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -59,10 +60,35 @@ public record StandardVoice(string Id);
 
 
 // CLONED VOICE
-// A voice the user has saved. Cloning is untested, so Id may be a number or a string, and
-// Directable may be missing.
+// A voice the user has saved. TaskAGI gives an Id such as "clone_DAP", which is what to send, but
+// its documents say a number, so Id may be either. CloneId is the number that deletes it. Sample
+// is the address of the recording it was made from, and Languages are codes, such as "en", which
+// are empty when it can speak any. The rest may be missing.
 //
-public record ClonedVoice(JsonElement Id, string Name, bool? Directable);
+public record ClonedVoice(JsonElement           Id,
+                          string                Name,
+                          bool?                 Directable,
+                          [property: JsonPropertyName("clone_id")]
+                          JsonElement           CloneId = default,
+                          string                Tier = null,
+                          IReadOnlyList<string> Languages = null,
+                          string                Sample = null) {
+
+    // VOICE
+    // Returns what a script calls this voice, which is what TaskAGI is sent: the Id if it is a
+    // string, and otherwise "clone_" and the number.
+    //
+    public string Voice => Id.ValueKind == JsonValueKind.String ? Id.GetString() : $"clone_{Id}";
+
+
+    // IS CALLED
+    // Returns true if "voice", from a script, names this clone: as its Voice, or as "clone_" and
+    // its name or either of its numbers.
+    //
+    public bool IsCalled(string voice) {
+        return new[] { Voice, $"clone_{Name}", $"clone_{CloneId}" }.Contains(voice);
+    }
+}
 
 
 // TASK AGI CLIENT

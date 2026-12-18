@@ -152,7 +152,7 @@ Press **Change…** to compare the voices. Listening to the samples doesn't use 
 4. **Play the sample again,** pause it, or repeat it.
 5. **Use This Voice** gives it to the character. So does double-clicking a voice, or pressing Enter.
 
-Directable and standard are TaskAGI's own labels. Both types of voice can be given any mood. The voices that you have cloned at TaskAGI are listed too.
+Directable and standard are TaskAGI's own labels. Both types of voice can be given any mood. The voices that you have cloned at TaskAGI are listed too, as the type **Clone**, under every language, as they can speak any of them. A clone's sample is the recording that it was made from.
 
 ## Dialogs
 

@@ -149,13 +149,33 @@ The voices that the GUI calls "standard" aren't these: they are the library voic
 Standard voices have only `id`, `name`, `gender`, `language` (in words, such as
 "British English") and `sample`.
 
+A clone, which is saved at TaskAGI's website or with `POST /clones`:
+
+```json
+{
+  "id": "clone_Dad",
+  "clone_id": 42,
+  "name": "Dad",
+  "type": "clone",
+  "tier": "instant",
+  "directable": false,
+  "languages": [],
+  "sample": "https://taskagi.net/public/storage/hypervoice/clones/clone_…_dad_….wav",
+  "created_at": "2026-12-18 17:02:48"
+}
+```
+
+- `id` is what to send as `voice`, and `clone_id` is the number that deletes it.
+- `sample` is the recording it was made from, a WAV file rather than an MP3.
+- `languages` was empty for both of the clones seen, which the GUI takes to mean any language.
+
 ### Which value to send
 
 | Kind of voice | Send as `voice` | Example |
 |---|---|---|
 | Library | Its `name`, in upper or lower case. **The numeric `id` gives a 404.** | `"Amina"` |
 | Standard | Its `id` | `"af_alloy"` |
-| Clone | `clone_<id>` or `clone_<name>`. TaskAGI says both in different places (*untested*). | `"clone_42"` |
+| Clone | Its `id`, which `GET /voices` gives as `clone_` and its name. TaskAGI's documents say `clone_` and its number instead, and script2audio accepts both. The `id` works with `/tts`; the number is *untested*. | `"clone_Dad"` |
 
 ### Directable voices
 

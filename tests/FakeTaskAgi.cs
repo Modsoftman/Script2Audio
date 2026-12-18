@@ -33,7 +33,13 @@ sealed class FakeTaskAgi: HttpMessageHandler {
             { "id": 7, "name": "Nadia", "directable": true }
           ],
           "standard": [{ "id": "af_alloy", "name": "Alloy" }],
-          "clones": [{ "id": 42, "name": "Dad" }]
+          "clones": [
+            {
+              "id": "clone_Dad", "clone_id": 42, "name": "Dad", "type": "clone",
+              "tier": "instant", "directable": false, "languages": [],
+              "sample": "https://taskagi.net/samples/Dad.wav"
+            }
+          ]
         }
         """;
 
@@ -104,6 +110,9 @@ sealed class FakeTaskAgi: HttpMessageHandler {
             "https://taskagi.net/samples/Amina.mp3" or
             "https://taskagi.net/samples/Rupert.mp3"       =>
                 new HttpResponseMessage { Content = new ByteArrayContent(Audio) },
+            // A clone's sample is the recording it was made from, which is a WAV file.
+            "https://taskagi.net/samples/Dad.wav"          =>
+                new HttpResponseMessage { Content = new ByteArrayContent(Tones.Wav(400, 1)) },
             _                                              => Reply(HttpStatusCode.NotFound, "{}"),
         };
     }
