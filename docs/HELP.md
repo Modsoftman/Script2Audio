@@ -69,7 +69,7 @@ You need a key to generate speech and to hear samples of the voices. You can wri
 
 script2audio doesn't speak the words itself. TaskAGI, an online AI service, turns text into natural-sounding speech, with a wide choice of voices and moods that you describe in your own words. script2audio sends it each dialog, with the character's voice, mood and speed, and TaskAGI sends back the recording. So you need your own TaskAGI account, and its key, and the speech uses the minutes of your TaskAGI plan.
 
-**If you don't have an account yet,** the author would appreciate it if you signed up with [the author's affiliate link](https://taskagi.net/r/60286). TaskAGI then pays the author a share of what you pay in your first year, which helps keep script2audio going. Once you have an account, sign in at taskagi.net, open the Studio, and create a key on its API page.
+**If you don't have an account yet,** the author would appreciate it if you signed up with [the author's affiliate link](https://taskagi.net/go/modsoftman). TaskAGI then pays the author a share of what you pay in your first year, which helps keep script2audio going. Once you have an account, sign in at taskagi.net, open the Studio, and create a key on its API page.
 
 ![The Set TaskAGI Key window](help/key.png)
 

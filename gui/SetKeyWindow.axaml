@@ -19,7 +19,7 @@
     <TextBlock Text="No TaskAGI account yet?" Margin="0,8,0,0" />
     <HyperlinkButton x:Name="SignUpLink" Padding="0"
                      Content="Sign up for TaskAGI using the author's affiliate link"
-                     NavigateUri="https://taskagi.net/r/60286" />
+                     NavigateUri="https://taskagi.net/go/modsoftman" />
     <TextBlock x:Name="AfterSignUpText" FontSize="12" TextWrapping="Wrap">
       Once you have an account, sign in at taskagi.net, open the Studio, and create a key on
       its API page. Then paste it above.

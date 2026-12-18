@@ -30,7 +30,7 @@ curl -X POST https://taskagi.net/api/hypervoice/v5/tts \
 |---|---|
 | Base URL | `https://taskagi.net/api/hypervoice/v5` |
 | Authentication | `Authorization: Bearer <key>` on every call |
-| Get a key | <https://taskagi.net/service/hypervoice/studio/api> (the app doesn't link here: it links to the author's affiliate sign-up, <https://taskagi.net/r/60286>, and says where the key is) |
+| Get a key | <https://taskagi.net/service/hypervoice/studio/api> (the app doesn't link here: it links to the author's affiliate sign-up, <https://taskagi.net/go/modsoftman>, and says where the key is) |
 | Rate limit | 60 requests, probably per minute. The `X-RateLimit-Remaining` header shows what's left. |
 | Response time | 1 to 2 seconds for a short sentence |
 

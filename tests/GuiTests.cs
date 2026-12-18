@@ -2871,7 +2871,7 @@ public sealed class GuiTests: IDisposable {
         SetKeyWindow dialog = OpenSetKey(window);
         var links = dialog.GetVisualDescendants().OfType<HyperlinkButton>().ToList();
         var link = Assert.Single(links);
-        Assert.Equal(new Uri("https://taskagi.net/r/60286"), link.NavigateUri);
+        Assert.Equal(new Uri("https://taskagi.net/go/modsoftman"), link.NavigateUri);
         Assert.Contains("affiliate link", (string)link.Content);
         Assert.Contains("API page", dialog.FindControl<TextBlock>("AfterSignUpText").Text);
         dialog.Close(false);
