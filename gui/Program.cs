@@ -11,10 +11,17 @@ static class GuiProgram {
     // of samples.
     [STAThread]
     static int Main(string[] args) {
-        return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        CrashHandler.Default.Attach();
+        try {
+            return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        } catch(Exception ex) {
+            CrashHandler.Default.Handle(ex);
+            return 1;
+        }
     }
 
     static AppBuilder BuildAvaloniaApp() {
-        return AppBuilder.Configure<GuiApp>().UsePlatformDetect();
+        return AppBuilder.Configure<GuiApp>().UsePlatformDetect()
+            .AfterSetup(_ => CrashHandler.Default.AttachToDispatcher());
     }
 }

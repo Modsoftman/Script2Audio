@@ -3098,6 +3098,169 @@ public sealed class GuiTests: IDisposable {
         });
     }
 
+    string RecoveryFolder => Path.Combine(folder, "recovery");
+
+    string[] RecoveryFiles => Directory.Exists(RecoveryFolder)
+        ? Directory.GetFiles(RecoveryFolder, "*.s2a") : [];
+
+    // Leaves a copy of unsaved changes behind, as an app that crashes does.
+    void LeaveBehind(string scriptPath, string script) {
+        using var store = new RecoveryStore(RecoveryFolder);
+        Assert.True(store.Keep(scriptPath, System.Text.Encoding.UTF8.GetBytes(script)));
+    }
+
+    // Answers the question about what was left behind.
+    static bool Answer(MainWindow window, string button) {
+        Task<bool> offer = window.OfferRecoveryAsync();
+        Dispatcher.UIThread.RunJobs();
+        var question = (MessageWindow)Assert.Single(window.OwnedWindows);
+        Click(Find<Button>(question, b => b.Content as string == button)[0]);
+        Assert.Empty(window.OwnedWindows);
+        return offer.Result;
+    }
+
+    void UseRecovery(MainWindow window) {
+        window.Recovery = new RecoveryStore(RecoveryFolder);
+        window.RecoveryDelay = TimeSpan.FromMilliseconds(50);
+    }
+
+    [Fact]
+    public Task UnsavedChangesAreKeptUntilTheyAreSaved() => Run(async window => {
+        Task<bool> save = window.SaveFileAsync(ScriptPath);
+        WaitFor(() => save.IsCompleted);
+        Assert.Empty(RecoveryFiles);
+
+        Enter(window, 2, 8);
+        Type(window, " Yes.");
+        // Timers only go off while the GUI's thread isn't held up, so WaitFor won't do.
+        for(int i = 0; i < 500 && RecoveryFiles.Length == 0; i++) await Task.Delay(10);
+        Assert.Contains("Yes.", File.ReadAllText(RecoveryFiles.Single()));
+        Assert.DoesNotContain("Yes.", File.ReadAllText(ScriptPath));
+
+        Assert.True(await window.SaveFileAsync(ScriptPath));
+        Assert.Empty(RecoveryFiles);
+    }, UseRecovery);
+
+    [Fact]
+    public async Task ChangesThatAreNotWantedAreNotKept() {
+        await Run(window => {
+            // Opening the script chose a voice for Tom, which is a change.
+            Assert.Single(RecoveryFiles);
+            return Task.CompletedTask;
+        }, UseRecovery);
+        // Run closed the window with Don't Save.
+        Assert.Empty(RecoveryFiles);
+    }
+
+    [Fact]
+    public Task RecoveredChangesAreNotSavedYet() => Run(window => {
+        string script = Text(window).Replace("Me.", "Recovered.");
+        LeaveBehind(ScriptPath, script);
+        Assert.True(Answer(window, "Recover"));
+        Assert.Equal(script, Text(window));
+        Assert.True(window.IsModified);
+        Assert.StartsWith("*a.s2a", window.Title);
+        Assert.DoesNotContain("Recovered.", File.ReadAllText(ScriptPath));
+        // The window now has the only copy.
+        Assert.Equal(script, File.ReadAllText(Assert.Single(RecoveryFiles)));
+        return Task.CompletedTask;
+    }, UseRecovery);
+
+    [Fact]
+    public Task ANewScriptIsRecoveredWithItsMistakes() => Run(window => {
+        LeaveBehind(null, "T\n\nVoices\n\nA: Amina; speed=fast\n\nScript\n\nB: {Hi\n");
+        Assert.True(Answer(window, "Recover"));
+        Assert.Contains("speed=fast", Text(window));
+        Assert.StartsWith("*Untitled", window.Title);
+        Assert.Null(window.Folder);
+        return Task.CompletedTask;
+    }, UseRecovery);
+
+    [Fact]
+    public Task DiscardDeletesTheCopyAndLaterKeepsIt() => Run(window => {
+        string before = Text(window);
+        LeaveBehind(ScriptPath, "T\n");
+        Assert.Equal(2, RecoveryFiles.Length);
+        Assert.False(Answer(window, "Later"));
+        Assert.Equal(2, RecoveryFiles.Length);
+        Assert.False(Answer(window, "Discard"));
+        Assert.Single(RecoveryFiles);
+        Assert.False(window.OfferRecoveryAsync().Result);
+        Assert.Equal(before, Text(window));
+        return Task.CompletedTask;
+    }, UseRecovery);
+
+    [Fact]
+    public Task ADamagedCopyIsReportedAndKept() => Run(window => {
+        using(var store = new RecoveryStore(RecoveryFolder)) store.Keep(null, [0xFF, 0xFE, 0xFF]);
+        Task<bool> offer = window.OfferRecoveryAsync();
+        Dispatcher.UIThread.RunJobs();
+        Click(Find<Button>((MessageWindow)window.OwnedWindows.Single())[0]);
+        Assert.StartsWith("The changes couldn't be recovered.", Message(window));
+        Assert.False(offer.Result);
+        Assert.Equal(2, RecoveryFiles.Length);
+        return Task.CompletedTask;
+    }, UseRecovery);
+
+    [Fact]
+    public Task ACrashKeepsTheChangesAndSaysSo() => Run(async window => {
+        var messages = new List<string>();
+        int exits = 0;
+        CrashHandler crashes = null;
+        crashes = new CrashHandler(Path.Combine(folder, "crashes"), message => {
+            messages.Add(message);
+            // What goes wrong while the message is shown doesn't show another.
+            crashes.Handle(new InvalidOperationException("again"));
+        }, () => exits++) { KeepChanges = window.KeepChanges };
+        window.Document.Title = "Changed just now";
+        // An error on another thread is reported by this one.
+        await Task.Run(() => crashes.Handle(new InvalidOperationException("boom")));
+        string message = Assert.Single(messages);
+        Assert.Contains("Your unsaved changes were kept.", message);
+        Assert.Contains("boom", message);
+        Assert.Contains(Assert.Single(Directory.GetFiles(Path.Combine(folder, "crashes"))),
+                        message);
+        Assert.Equal(1, exits);
+        Assert.StartsWith("Changed just now", File.ReadAllText(Assert.Single(RecoveryFiles)));
+    }, UseRecovery);
+
+    [Fact]
+    public Task AnErrorWhileClosingDoesNotLoseTheChanges() => Run(_ => {
+        // Run couldn't close its own window a second time.
+        var window = new MainWindow(new HttpClient(server), Keys, player, mixPlayer,
+                                    Path.Combine(folder, "speech"));
+        UseRecovery(window);
+        window.Show();
+        window.Document.Title = "Changed just now";
+        // It has to come out of Close, for Main to catch, rather than be put off until later.
+        window.Closing += (_, _) => throw new Exception("boom");
+        Assert.Throws<Exception>(window.Close);
+        // Then the crash handler does this, even though the window may have closed by now.
+        Assert.True(window.KeepChanges());
+        Assert.StartsWith("Changed just now", File.ReadAllText(Assert.Single(RecoveryFiles)));
+        window.Recovery.Remove();
+        return Task.CompletedTask;
+    });
+
+    [Theory]
+    [InlineData(false, "Your latest changes couldn't be kept.")]
+    [InlineData(null, "You had no unsaved changes.")]
+    public Task ACrashSaysWhatHappenedToTheChanges(bool? isKept, string expected) =>
+        Run(window => {
+            string shown = null;
+            new CrashHandler(folder, message => shown = message, () => { }) {
+                KeepChanges = () => isKept,
+            }.Handle(new Exception("boom"));
+            Assert.Contains(expected, shown);
+
+            // Keeping them can go wrong as well.
+            new CrashHandler(folder, message => shown = message, () => { }) {
+                KeepChanges = () => throw new Exception("too"),
+            }.Handle(new Exception("boom"));
+            Assert.Contains("Your latest changes couldn't be kept.", shown);
+            return Task.CompletedTask;
+        });
+
     static string Text(MainWindow window) {
         return System.Text.Encoding.UTF8.GetString(ScriptDocumentFile.Write(window.Document));
     }

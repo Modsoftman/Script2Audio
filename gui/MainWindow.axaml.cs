@@ -134,6 +134,9 @@ public class MainWindow: Window {
 
     bool canClose;
 
+    // Makes the copy of changes that haven't been saved, a while after the first that isn't in it.
+    readonly DispatcherTimer recoveryTimer;
+
     // For choosing and hearing voices. The client is null if there is no key.
     readonly HttpClient http;
     readonly ApiKey apiKey;
@@ -199,6 +202,8 @@ public class MainWindow: Window {
         playback = new MixPlayback(mixPlayer);
         playbackTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(30) };
         playbackTimer.Tick += (_, _) => FollowMix();
+        recoveryTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        recoveryTimer.Tick += (_, _) => KeepChanges();
         AvaloniaXamlLoader.Load(this);
         status = this.FindControl<TextBlock>("Status");
         problemsPanel = this.FindControl<Expander>("ProblemsPanel");
@@ -276,6 +281,9 @@ public class MainWindow: Window {
             StopPlaying();
             UseMix(null);
             files.Dispose();
+            // By now the changes have been saved, or the user doesn't want them.
+            recoveryTimer.Stop();
+            Recovery?.Remove();
         };
     }
 
@@ -298,6 +306,16 @@ public class MainWindow: Window {
 
     // Looks for a newer release, or null for no checks, as in tests about other things.
     public UpdateCheck Updates { get; set; }
+
+    // Keeps a copy of changes that haven't been saved, or null to keep none, as in tests about
+    // other things.
+    public RecoveryStore Recovery { get; set; }
+
+    // How long after a change its copy is made.
+    public TimeSpan RecoveryDelay {
+        get => recoveryTimer.Interval;
+        set => recoveryTimer.Interval = value;
+    }
 
     // Starts the setup at a path to update the app, and returns whether it could. The tests
     // replace it.
@@ -422,6 +440,7 @@ public class MainWindow: Window {
         }
         status.Text = $"Saved {newPath}";
         Refresh();
+        KeepChanges();
         return true;
     }
 
@@ -447,6 +466,74 @@ public class MainWindow: Window {
         document.Changed += RefreshSoon;
         status.Text = message;
         Refresh();
+        KeepChanges();
+    }
+
+    // Makes the copy of the changes that haven't been saved, to recover if the app stops
+    // unexpectedly, or deletes it if there are none. Returns whether it could be made, or null if
+    // there are none.
+    public bool? KeepChanges() {
+        recoveryTimer.Stop();
+        byte[] contents = ScriptDocumentFile.Write(Document);
+        if(contents.AsSpan().SequenceEqual(saved)) {
+            Recovery?.Remove();
+            return null;
+        }
+        return Recovery?.Keep(path, contents) ?? false;
+    }
+
+    // Offers the changes that were left behind when the app last stopped unexpectedly, if there
+    // are any, one script at a time until the user recovers one. Returns whether they did. The
+    // rest are offered the next time that the app is opened.
+    public async Task<bool> OfferRecoveryAsync() {
+        if(Recovery is null) return false;
+        IReadOnlyList<RecoveryCopy> copies = Recovery.FindLeftBehind();
+        try {
+            foreach(RecoveryCopy copy in copies) {
+                string name = copy.ScriptPath is null
+                    ? "a new script" : Path.GetFileName(copy.ScriptPath);
+                string answer = await MessageWindow.ShowAsync(this,
+                    "script2audio closed unexpectedly. Do you want to recover your changes to " +
+                    $"{name} from {copy.KeptAt:g}?\n\nDiscard deletes them for good.",
+                    "Recover", "Discard", "Later");
+                if(answer == "Discard") RecoveryStore.Discard(copy);
+                if(answer == "Recover" && await RecoverAsync(copy)) return true;
+            }
+            return false;
+        } finally {
+            foreach(RecoveryCopy copy in copies) copy.Dispose();
+        }
+    }
+
+    // Opens "copy" as changes to its script that haven't been saved, so that the script's own file
+    // stays as it is until the user saves it. Returns false, after telling the user why, if it
+    // can't be opened.
+    async Task<bool> RecoverAsync(RecoveryCopy copy) {
+        try {
+            ScriptDocument document = ScriptDocumentFile.Read(File.ReadAllBytes(copy.File));
+            ShowDocument(document, copy.ScriptPath, ReadSaved(copy.ScriptPath),
+                         "Recovered your changes, which aren't saved yet");
+        } catch(Exception ex) when(IsFileError(ex)) {
+            await MessageWindow.ShowAsync(this,
+                $"The changes couldn't be recovered.\n\n{ex.Message}\n\n" +
+                $"They are in this file:\n{copy.File}", "OK");
+            return false;
+        }
+        // This window has a copy of its own by now, unless it couldn't be made.
+        if(KeepChanges() != false) RecoveryStore.Discard(copy);
+        return true;
+    }
+
+    // Returns what would be written for the script at "scriptPath" as it is now, or nothing if it
+    // can't be read or was never saved, so that whatever is recovered counts as a change to it.
+    static byte[] ReadSaved(string scriptPath) {
+        if(scriptPath is null) return [];
+        try {
+            return ScriptDocumentFile.Write(
+                ScriptDocumentFile.Read(File.ReadAllBytes(scriptPath)));
+        } catch(Exception ex) when(IsFileError(ex)) {
+            return [];
+        }
     }
 
     // Calls Refresh once the document has stopped changing. Typing one letter can change several
@@ -484,6 +571,8 @@ public class MainWindow: Window {
         CanGenerate = playback.Mix?.IsWholeScript != true;
         ShowCurrentVoice();
         ShowGenerated();
+        // Starting it again doesn't put it off, so a copy is made while the user goes on typing.
+        if(Recovery is not null) recoveryTimer.Start();
     }
 
     // Lets the user save any changes before they are lost. Returns false if they cancel.
@@ -654,12 +743,18 @@ public class MainWindow: Window {
         return ex is IOException or UnauthorizedAccessException or InvalidDataException;
     }
 
-    protected override async void OnClosing(WindowClosingEventArgs e) {
+    // This isn't async, because an error in it would then only be reported after the window had
+    // closed, when the copy of the changes has been deleted.
+    protected override void OnClosing(WindowClosingEventArgs e) {
         base.OnClosing(e);
         if(canClose || !IsModified) return;
 
         // The window has to stay open while the question is asked, and is then closed again.
         e.Cancel = true;
+        AskAndClose();
+    }
+
+    async void AskAndClose() {
         if(!await ConfirmLosingChangesAsync()) return;
         canClose = true;
         Close();

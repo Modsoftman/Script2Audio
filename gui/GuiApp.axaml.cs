@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Starts the GUI: shows the main window, with the script named on the command line if there is
-// one, and has it look for a newer version.
+// one and nothing to recover, and has it look for a newer version.
 
 using System.Net.Http;
 using Avalonia;
@@ -18,12 +18,15 @@ public class GuiApp: Application {
             var http = new HttpClient();
             var window = new MainWindow(http, ApiKey.Default, new SamplePlayer(),
                                         new MixPlayer(), SpeechCache.DefaultFolder) {
-                Updates = UpdateCheck.Default(http),
+                Updates  = UpdateCheck.Default(http),
+                Recovery = new RecoveryStore(RecoveryStore.DefaultFolder),
             };
+            CrashHandler.Default.KeepChanges = window.KeepChanges;
             desktop.MainWindow = window;
-            if(desktop.Args is [string path, ..]) {
-                window.Opened += async (_, _) => await window.OpenFileAsync(path);
-            }
+            window.Opened += async (_, _) => {
+                if(await window.OfferRecoveryAsync()) return;
+                if(desktop.Args is [string path, ..]) await window.OpenFileAsync(path);
+            };
         }
         base.OnFrameworkInitializationCompleted();
     }

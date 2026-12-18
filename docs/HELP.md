@@ -327,6 +327,16 @@ Click any step to go to how the script was just after it. If you go back and the
 
 The history isn't saved with the script, so it starts again whenever you open one.
 
+## Recover unsaved changes
+
+While a script has changes that you haven't saved, script2audio keeps a copy of it, at most a few seconds old, apart from the script's own file. If the app or the computer stops unexpectedly, it asks about those changes the next time you open it:
+
+- **Recover** opens the script with the changes in it. They still aren't saved, so your file stays as it was until you choose **File > Save**.
+- **Discard** deletes the copy for good.
+- **Later** asks again the next time.
+
+If something goes wrong in the app itself, it says so, and then closes. The message gives the file that has the details of the error, which help to find out what happened if you report it. Your script isn't in it. The undo history and any generated audio that you haven't exported aren't recovered, but the speech is kept, so generating the audio again doesn't use more minutes.
+
 ## Fix problems
 
 The app checks the script as you edit it, and lists what is wrong at the bottom of the window. Click a problem to go to it.
@@ -341,6 +351,7 @@ The app checks the script as you edit it, and lists what is wrong at the bottom 
 | No TaskAGI key was found | Choose [**Help > Set TaskAGI Key**](#set-your-taskagi-key) |
 | There may not be enough minutes | Wait until they reset, or generate the script in parts. What you have generated is kept. |
 | A dialog sounds wrong | Try another mood, or write the words another way. Playing it again without a change gives the same performance. |
+| The app closed unexpectedly | Open it again, and [recover your changes](#recover-unsaved-changes) |
 | You deleted something by mistake | Use **Edit > Undo**, or **Edit > Restore Deleted Entry** if you have changed other things since |
 
 ## Keyboard shortcuts
