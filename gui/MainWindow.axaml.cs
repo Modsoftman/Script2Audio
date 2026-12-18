@@ -108,6 +108,10 @@ public class MainWindow: Window {
     // The mistakes in the document when it was last checked.
     IReadOnlyList<DocumentProblem> problems = [];
 
+    // What is known about the files of sounds, so that the disk isn't looked at after every letter
+    // that is typed.
+    readonly FileStates files = new(watch: true);
+
     // The box that the Edit menu works on.
     TextBox lastTextBox;
 
@@ -225,10 +229,16 @@ public class MainWindow: Window {
             ReadUsage();
         };
         // The files of the sounds may have changed while another app was used.
-        Activated += (_, _) => Refresh();
+        Activated += (_, _) => {
+            files.Forget();
+            Refresh();
+        };
+        // Or while this one was, by something in the background, such as a folder that syncs.
+        files.Changed += () => Dispatcher.UIThread.Post(RefreshSoon);
         Closed += (_, _) => {
             StopPlaying();
             UseMix(null);
+            files.Dispose();
         };
     }
 
@@ -340,7 +350,7 @@ public class MainWindow: Window {
     // saved.
     public async Task<bool> SaveFileAsync(string newPath) {
         FinishEntries();
-        List<string> blocking = ScriptDocumentChecker.Check(Document, Folder)
+        List<string> blocking = ScriptDocumentChecker.Check(Document, Folder, files)
             .Where(problem => problem.BlocksSaving).Select(problem => problem.Message).ToList();
         if(blocking.Count > 0) {
             await MessageWindow.ShowAsync(this,
@@ -412,14 +422,14 @@ public class MainWindow: Window {
         ShowTitle();
         StopChangedSample();
 
-        problems = ScriptDocumentChecker.Check(Document, Folder);
+        problems = ScriptDocumentChecker.Check(Document, Folder, files);
         problemsPanel.IsVisible = problems.Count > 0;
         problemsPanel.Header = problems.Count == 1 ? "1 problem" : $"{problems.Count} problems";
         if(problemsList.ItemsSource is not IEnumerable<DocumentProblem> shown ||
            !shown.SequenceEqual(problems)) {
             problemsList.ItemsSource = problems;
         }
-        playback.Mix?.Update(problems, Folder);
+        playback.Mix?.Update(problems, Folder, files);
         CanGenerate = playback.Mix?.IsWholeScript != true;
         ShowCurrentVoice();
         ShowGenerated();
@@ -512,7 +522,9 @@ public class MainWindow: Window {
             if(sampler.IsGenerated(entry)) entry.WasGenerated = true;
         }
         if(window.AudioPath is not null) {
-            UseMix(new GeneratedMix(Document, Folder, window.AudioPath, window.Parts));
+            // The mix has to remember its sounds as they were when they were mixed.
+            files.Forget();
+            UseMix(new GeneratedMix(Document, Folder, window.AudioPath, window.Parts, files));
         }
         Refresh();
     }
@@ -902,7 +914,7 @@ public class MainWindow: Window {
     void MarkReadiness(ItemsControl list, Control container) {
         if(list.ItemFromContainer(container) is not TextEntry entry) return;
         Readiness readiness =
-            ScriptDocumentChecker.GetReadiness(entry, Document, problems, Folder);
+            ScriptDocumentChecker.GetReadiness(entry, Document, problems, Folder, files);
         container.Classes.Set("ready", readiness == Readiness.Ready);
         container.Classes.Set("mistake", readiness == Readiness.Mistake);
         container.Classes.Set("mixed", playback.Mix?.IsUpToDate(entry) == true);
@@ -1336,7 +1348,7 @@ public class MainWindow: Window {
         try {
             status.Text = GeneratingSpeech;
             IsGenerating = true;
-            playingSample = ReadSample();
+            playingSample = ReadSample(out _);
             byte[] speech = await (current is ScriptEntry entry
                 ? sampler.GetAsync(entry)
                 : sampler.GetAsync((VoiceEntry)current, SampleDialog));
@@ -1358,7 +1370,8 @@ public class MainWindow: Window {
     async Task PlaySoundAsync() {
         int number = playNumber;
         try {
-            var sample = (SoundSample)ReadSample();
+            var sample = (SoundSample)ReadSample(out string mistake) ??
+                         throw new InvalidDataException(mistake);
             playingSample = sample;
             (byte[] audio, string problem) = await Task.Run(() => LoadSound(sample));
             if(number != playNumber) return;
@@ -1383,11 +1396,14 @@ public class MainWindow: Window {
     }
 
     // Returns everything about what Play would play that can be heard, as something to compare.
-    // This is null for speech with a mistake in it. Throws if there is a mistake in a sound.
-    object ReadSample() {
+    // This is null if there is a mistake in it, and "problem" is then what is wrong with a sound.
+    // It doesn't throw, as it is called after every letter that is typed.
+    object ReadSample(out string problem) {
+        problem = null;
         return current switch {
-            SoundEntry sound                    => SoundSampler.Read(sound, Folder),
-            ScriptEntry { Cue: not null } entry => SoundSampler.Read(entry.Cue, Folder),
+            SoundEntry sound                    => SoundSampler.TryRead(sound, Folder, out problem),
+            ScriptEntry { Cue: not null } entry =>
+                SoundSampler.TryRead(entry.Cue, Folder, out problem),
             ScriptEntry entry                   => DialogSampler.ReadContents(entry),
             VoiceEntry character                =>
                 DialogSampler.ReadContents(character, SampleDialog),
@@ -1398,12 +1414,7 @@ public class MainWindow: Window {
     // Stops what is playing, or is paused or being generated, if it has been changed, so that the
     // next Play uses the change. A cue that becomes one that stops a sound has no buttons either.
     void StopChangedSample() {
-        if(playingSample is null) return;
-        try {
-            if(playingSample.Equals(ReadSample())) return;
-        } catch(InvalidDataException) {
-            // It can't be played as it is now.
-        }
+        if(playingSample is null || playingSample.Equals(ReadSample(out _))) return;
         StopPlaying();
     }
 

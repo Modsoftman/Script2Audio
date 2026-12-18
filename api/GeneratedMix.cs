@@ -63,13 +63,15 @@ public class GeneratedMix {
     // CONSTRUCTOR
     // Is for the mix of "document" in the file at "audioPath". "parts" is where its entries are, as
     // Mixer gave them, and "folder" is what the paths of its sounds are relative to, which can be
-    // null. The document must not have changed since it was mixed. Throws if "parts" can't be of
-    // that document.
+    // null. "files" is what is known about those files, or null to look at them. The document must
+    // not have changed since it was mixed. Throws if "parts" can't be of that document.
     //
     public GeneratedMix(ScriptDocument         document,
                         string                 folder,
                         string                 audioPath,
-                        IReadOnlyList<MixPart> parts) {
+                        IReadOnlyList<MixPart> parts,
+                        FileStates             files = null) {
+        files ??= new FileStates();
         this.document = document;
         this.parts = parts;
         AudioPath = audioPath;
@@ -78,22 +80,27 @@ public class GeneratedMix {
             throw new ArgumentException("The mix isn't of this document.", nameof(parts));
         }
         for(int i = 0; i < mixedEntries.Count; i++) places[mixedEntries[i]] = i;
-        foreach(TextEntry entry in ListAll()) mixedContents[entry] = ReadContents(entry, folder);
-        mixedSounds = FindSounds(mixedEntries, folder);
-        Update(ScriptDocumentChecker.Check(document, folder), folder);
+        foreach(TextEntry entry in ListAll()) {
+            mixedContents[entry] = ReadContents(entry, folder, files);
+        }
+        mixedSounds = FindSounds(mixedEntries, folder, files);
+        Update(ScriptDocumentChecker.Check(document, folder, files), folder, files);
     }
 
 
     // UPDATE
     // Finds out what has changed since the mix was made. "problems" are the mistakes that are in
-    // the document now, and "folder" is where its script is now, or null.
+    // the document now, and "folder" is where its script is now, or null. "files" is what is
+    // known about the files of sounds, or null to look at them.
     //
-    public void Update(IReadOnlyList<DocumentProblem> problems, string folder) {
+    public void Update(IReadOnlyList<DocumentProblem> problems, string folder,
+                       FileStates files = null) {
+        files ??= new FileStates();
         entries = FindEntries(document);
         upToDate = ListAll().Where(entry =>
             mixedContents.TryGetValue(entry, out object mixed) && mixed is not null &&
-            mixed.Equals(ReadContents(entry, folder)) &&
-            ScriptDocumentChecker.GetReadiness(entry, document, problems, folder) !=
+            mixed.Equals(ReadContents(entry, folder, files)) &&
+            ScriptDocumentChecker.GetReadiness(entry, document, problems, folder, files) !=
                 Readiness.Mistake).ToHashSet();
 
         // A cue that stops a sound or waits for it goes with the one that started it, as it does in
@@ -105,7 +112,7 @@ public class GeneratedMix {
 
         // This is worked out for them all before any is removed, as a sound is still the same if
         // it is only what was under it that has changed.
-        Dictionary<ScriptEntry, HashSet<ScriptEntry>> sounds = FindSounds(entries, folder);
+        Dictionary<ScriptEntry, HashSet<ScriptEntry>> sounds = FindSounds(entries, folder, files);
         List<ScriptEntry> changed = entries.Where(entry => upToDate.Contains(entry) &&
             !(sounds[entry].SetEquals(mixedSounds[entry]) &&
               sounds[entry].All(upToDate.Contains))).ToList();
@@ -117,10 +124,12 @@ public class GeneratedMix {
     // Returns, for each of "entries", the cues before it whose sounds can be heard during it. They
     // don't have to be in the mix, so this works out when everything would happen, as Mixer does.
     // Entries that were mixed take as long as they did then, and speech that wasn't takes no time,
-    // as nobody knows yet how long it is. "folder" is what the paths of sounds are relative to.
+    // as nobody knows yet how long it is. "folder" is what the paths of sounds are relative to,
+    // and "files" is what is known about those files.
     //
     Dictionary<ScriptEntry, HashSet<ScriptEntry>> FindSounds(List<ScriptEntry> entries,
-                                                             string            folder) {
+                                                             string            folder,
+                                                             FileStates        files) {
         var heard = new Dictionary<ScriptEntry, HashSet<ScriptEntry>>();
         var ends = new Dictionary<ScriptEntry, double>();
 
@@ -129,7 +138,7 @@ public class GeneratedMix {
         double now = 0;
         foreach(ScriptEntry entry in entries) {
             SoundCue cue = entry.Cue is { IsPause: false } sound ? sound : null;
-            double length = cue?.PlaysSound == true ? FindLength(cue, folder) : 0;
+            double length = cue?.PlaysSound == true ? FindLength(cue, folder, files) : 0;
 
             // A dialog that interrupts starts before the script has got to it.
             double start = now, next = now;
@@ -163,23 +172,28 @@ public class GeneratedMix {
 
     // FIND LENGTH
     // Returns how many seconds "cue" plays its sound for if nothing stops it, which can be
-    // infinite, or 0 if it can't be played. "folder" is what the path of the sound is relative to.
+    // infinite, or 0 if it can't be played. "folder" is what the path of the sound is relative to,
+    // and "files" is what is known about the file.
     //
-    double FindLength(SoundCue cue, string folder) {
-        try {
-            SoundSample sample = SoundSampler.Read(cue, folder);
-            if(cue.Loop) return sample.Seconds ?? double.PositiveInfinity;
+    double FindLength(SoundCue cue, string folder, FileStates files) {
+        SoundSample sample = SoundSampler.TryRead(cue, folder, out _);
+        if(sample is null) return 0;
+        if(cue.Loop) return sample.Seconds ?? double.PositiveInfinity;
+        if(files.GetChanged(sample.Path) is not DateTime changed) return 0;
 
-            // This is called after every letter that is typed, so each file is only read once.
-            var file = (sample.Path, File.GetLastWriteTimeUtc(sample.Path));
-            if(!fileLengths.TryGetValue(file, out double length)) {
-                fileLengths[file] = length = SoundSampler.Measure(sample.Path);
+        // This is called after every letter that is typed, so each file is only read once, even
+        // one that can't be measured.
+        var file = (sample.Path, changed);
+        if(!fileLengths.TryGetValue(file, out double length)) {
+            try {
+                length = SoundSampler.Measure(sample.Path);
+            } catch(Exception ex) when(ex is IOException or InvalidDataException or
+                                       UnauthorizedAccessException) {
+                length = 0;
             }
-            return Math.Max(0, length - sample.TrimStart - sample.TrimEnd);
-        } catch(Exception ex) when(ex is IOException or InvalidDataException or
-                                   UnauthorizedAccessException) {
-            return 0;
+            fileLengths[file] = length;
         }
+        return Math.Max(0, length - sample.TrimStart - sample.TrimEnd);
     }
 
 
@@ -283,22 +297,25 @@ public class GeneratedMix {
     // READ CONTENTS
     // Returns everything about "entry" that can be heard, as something to compare, or null if there
     // is a mistake in it or nothing in it. A name can't be heard, and neither can a setting of a
-    // character that the dialog replaces. "folder" is what the paths of sounds are relative to.
+    // character that the dialog replaces. "folder" is what the paths of sounds are relative to,
+    // and "files" is what is known about those files.
     //
-    static object ReadContents(TextEntry entry, string folder) {
+    static object ReadContents(TextEntry entry, string folder, FileStates files) {
         try {
             switch(entry) {
             case VoiceEntry voice:
                 if(voice.Text.Trim() == "") return null;
                 return (voice.Voice, voice.Speed, voice.Volume, voice.Language, voice.Mood);
             case SoundEntry sound:
-                SoundSample listed = SoundSampler.Read(sound, folder);
-                return (listed, File.GetLastWriteTimeUtc(listed.Path));
+                SoundSample listed = SoundSampler.TryRead(sound, folder, out _);
+                if(listed is null) return null;
+                return (listed, files.GetChanged(listed.Path));
             case ScriptEntry { Cue: SoundCue cue }:
                 if(cue.IsPause) return SoundSampler.ReadNumber(cue.Seconds);
                 if(!cue.PlaysSound) return (cue.Stop, cue.Wait, cue.Sound);
-                SoundSample sample = SoundSampler.Read(cue, folder);
-                return (cue.Under, sample, File.GetLastWriteTimeUtc(sample.Path));
+                SoundSample sample = SoundSampler.TryRead(cue, folder, out _);
+                if(sample is null) return null;
+                return (cue.Under, sample, files.GetChanged(sample.Path));
             case ScriptEntry dialogEntry:
                 Dialog dialog = DialogSampler.ReadDialog(dialogEntry);
                 if(dialog is null) return null;

@@ -44,13 +44,14 @@ public class ScriptDocumentChecker {
     // CHECK
     // Returns the mistakes in "document", in order. Paths are relative to "folder", where the
     // script is; if that is null, because it hasn't been saved yet, relative paths aren't
-    // checked.
+    // checked. "files" is what is known about the files of sounds, or null to look at them all.
     //
-    public static IReadOnlyList<DocumentProblem> Check(ScriptDocument document, string folder) {
+    public static IReadOnlyList<DocumentProblem> Check(ScriptDocument document, string folder,
+                                                       FileStates files = null) {
         var checker = new ScriptDocumentChecker();
         checker.CheckTitle(document);
         checker.CheckVoices(document);
-        checker.CheckSounds(document, folder);
+        checker.CheckSounds(document, folder, files ?? new FileStates());
         for(int i = 0; i < document.Entries.Count; i++) {
             checker.CheckEntry(document.Entries[i], i + 1, document);
         }
@@ -60,13 +61,16 @@ public class ScriptDocumentChecker {
 
     // GET READINESS
     // Returns whether "entry", which is in "document", is ready to be turned into audio.
-    // "problems" is what Check returned for the document, and "folder" is as for Check. A mistake
-    // in a character or sound counts for every entry that uses it. A cue that stops a sound or
-    // waits for it is the same as the one that started it, so that they can be seen to belong
-    // together.
+    // "problems" is what Check returned for the document, and "folder" and "files" are as for
+    // Check. A mistake in a character or sound counts for every entry that uses it. A cue that
+    // stops a sound or waits for it is the same as the one that started it, so that they can be
+    // seen to belong together.
     //
-    public static Readiness GetReadiness(TextEntry entry, ScriptDocument document,
-                                         IReadOnlyList<DocumentProblem> problems, string folder) {
+    public static Readiness GetReadiness(TextEntry                      entry,
+                                         ScriptDocument                 document,
+                                         IReadOnlyList<DocumentProblem> problems,
+                                         string                         folder,
+                                         FileStates                     files = null) {
         if(HasMistake(entry)) return Readiness.Mistake;
         if(entry is not ScriptEntry used) return Readiness.Unknown;
         if(used.Cue is not SoundCue cue) {
@@ -75,12 +79,12 @@ public class ScriptDocumentChecker {
         if(cue.IsPause) return Readiness.Ready;
         if(cue.Stop || cue.Wait) {
             ScriptEntry start = FindStart(used, document);
-            if(start is not null) return GetReadiness(start, document, problems, folder);
+            if(start is not null) return GetReadiness(start, document, problems, folder, files);
         }
         if(HasMistake(cue.Sound)) return Readiness.Mistake;
         string path = cue.Sound.Path.Trim();
         bool isThere = path != "" && (folder is not null || Path.IsPathRooted(path)) &&
-                       File.Exists(Path.Combine(folder ?? "", path));
+                       (files ?? new FileStates()).Exists(Path.Combine(folder ?? "", path));
         return isThere ? Readiness.Ready : Readiness.Unknown;
 
         bool HasMistake(Editable item) {
@@ -143,9 +147,10 @@ public class ScriptDocumentChecker {
 
 
     // CHECK SOUNDS
-    // Checks the sounds in "document", with paths relative to "folder", as for Check.
+    // Checks the sounds in "document", with paths relative to "folder", and "files" to look them
+    // up in.
     //
-    void CheckSounds(ScriptDocument document, string folder) {
+    void CheckSounds(ScriptDocument document, string folder, FileStates files) {
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach(SoundEntry sound in document.Sounds) {
             if(sound.Text.Trim() == "" && !document.IsUsed(sound)) continue;
@@ -166,7 +171,7 @@ public class ScriptDocumentChecker {
             bool canCheck = Path.IsPathRooted(path) || folder is not null;
             if(path == "") {
                 Report("no file is chosen.");
-            } else if(canCheck && !File.Exists(Path.Combine(folder ?? "", path))) {
+            } else if(canCheck && !files.Exists(Path.Combine(folder ?? "", path))) {
                 Report($"there is no file '{path}'.");
             }
         }

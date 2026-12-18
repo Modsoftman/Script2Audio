@@ -36,11 +36,8 @@ public static class SoundSampler {
     // if the volume or a trim isn't valid.
     //
     public static SoundSample Read(SoundEntry sound, string folder) {
-        return new SoundSample(FindFile(sound, folder), ReadVolume(sound.Volume) ?? 100,
-                               Loop: false, Seconds: null) {
-            TrimStart = ReadTrim("trim-start", sound.TrimStart),
-            TrimEnd   = ReadTrim("trim-end", sound.TrimEnd),
-        };
+        return TryRead(sound, folder, out string problem) ??
+               throw new InvalidDataException(problem);
     }
 
 
@@ -51,16 +48,53 @@ public static class SoundSampler {
     // what it would play.
     //
     public static SoundSample Read(SoundCue cue, string folder) {
-        if(cue.IsPause) throw new InvalidDataException("A pause has no sound.");
-        if(cue.Stop) throw new InvalidDataException("The cue stops the sound.");
-        if(cue.Wait) throw new InvalidDataException("The cue waits for the sound to end.");
-        SoundSample sound = Read(cue.Sound, folder);
-        double volume = sound.Volume * (ReadVolume(cue.Volume) ?? 100) / 100;
+        return TryRead(cue, folder, out string problem) ??
+               throw new InvalidDataException(problem);
+    }
+
+
+    // TRY READ
+    // Does the same as Read for "sound" and "folder", but returns null instead of throwing, and
+    // sets "problem" to what Read would have said, or to null if there is nothing wrong. The GUI
+    // asks this after every letter that is typed, when a mistake is only to be expected, and an
+    // exception each time would be slow and would get in the way of debugging.
+    //
+    public static SoundSample TryRead(SoundEntry sound, string folder, out string problem) {
+        string path = FindFile(sound, folder, out problem);
+        double? volume = ReadVolume(sound.Volume, ref problem);
+        double trimStart = ReadTrim("trim-start", sound.TrimStart, ref problem);
+        double trimEnd = ReadTrim("trim-end", sound.TrimEnd, ref problem);
+        if(problem is not null) return null;
+        return new SoundSample(path, volume ?? 100, Loop: false, Seconds: null) {
+            TrimStart = trimStart,
+            TrimEnd   = trimEnd,
+        };
+    }
+
+
+    // TRY READ
+    // Does the same for "cue", with "folder" and "problem" as for a sound.
+    //
+    public static SoundSample TryRead(SoundCue cue, string folder, out string problem) {
+        problem = cue switch {
+            { IsPause: true } => "A pause has no sound.",
+            { Stop: true }    => "The cue stops the sound.",
+            { Wait: true }    => "The cue waits for the sound to end.",
+            _                 => null,
+        };
+        if(problem is not null) return null;
+        SoundSample sound = TryRead(cue.Sound, folder, out problem);
+        double? volume = ReadVolume(cue.Volume, ref problem);
         double? seconds = cue.Loop ? ReadNumber(cue.LoopSeconds) : null;
         if(seconds is not null && !(seconds > 0 && seconds <= double.MaxValue)) {
-            throw new InvalidDataException("The loop must be a number of seconds above 0.");
+            problem ??= "The loop must be a number of seconds above 0.";
         }
-        return sound with { Volume = volume, Loop = cue.Loop, Seconds = seconds };
+        if(problem is not null) return null;
+        return sound with {
+            Volume  = sound.Volume * (volume ?? 100) / 100,
+            Loop    = cue.Loop,
+            Seconds = seconds,
+        };
     }
 
 
@@ -253,37 +287,52 @@ public static class SoundSampler {
     // is no telling what it is.
     //
     public static string FindFile(SoundEntry sound, string folder) {
+        return FindFile(sound, folder, out string problem) ??
+               throw new InvalidDataException(problem);
+    }
+
+
+    // FIND FILE
+    // Does the same, but returns null instead of throwing, and sets "problem" to what is wrong, or
+    // to null if nothing is.
+    //
+    static string FindFile(SoundEntry sound, string folder, out string problem) {
         string path = sound.Path.Trim();
         if(path == "") {
-            throw new InvalidDataException(sound.Name.Trim() == ""
-                ? "No sound is chosen." : $"No file is chosen for '{sound.Name.Trim()}'.");
+            problem = sound.Name.Trim() == ""
+                ? "No sound is chosen." : $"No file is chosen for '{sound.Name.Trim()}'.";
+            return null;
         }
         if(folder is null && !Path.IsPathRooted(path)) {
-            throw new InvalidDataException(
-                $"Save the script first, because '{path}' is relative to its folder.");
+            problem = $"Save the script first, because '{path}' is relative to its folder.";
+            return null;
         }
+        problem = null;
         return Path.Combine(folder ?? "", path);
     }
 
 
     // READ VOLUME
-    // Returns the percentage in "text", or null if it is empty. Throws if it isn't valid.
+    // Returns the percentage in "text", or null if it is empty or isn't valid. If it isn't, and
+    // "problem" is null, sets that to what is wrong, so that it keeps the first mistake found.
     //
-    static double? ReadVolume(string text) {
+    static double? ReadVolume(string text, ref string problem) {
         double? volume = ReadNumber(text);
         if(volume is null or (>= 0 and <= 200)) return volume;
-        throw new InvalidDataException("The volume must be a number from 0 to 200.");
+        problem ??= "The volume must be a number from 0 to 200.";
+        return null;
     }
 
 
     // READ TRIM
-    // Returns the seconds in "text", the value of "key", or 0 if it is empty. Throws if it isn't
-    // valid.
+    // Returns the seconds in "text", the value of "key", or 0 if it is empty or isn't valid. Sets
+    // "problem" as ReadVolume does.
     //
-    static double ReadTrim(string key, string text) {
+    static double ReadTrim(string key, string text, ref string problem) {
         double seconds = ReadNumber(text) ?? 0;
         if(seconds is >= 0 and <= double.MaxValue) return seconds;
-        throw new InvalidDataException($"The {key} must be a number of seconds, 0 or more.");
+        problem ??= $"The {key} must be a number of seconds, 0 or more.";
+        return 0;
     }
 
 

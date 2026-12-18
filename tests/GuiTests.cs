@@ -890,8 +890,8 @@ public sealed class GuiTests: IDisposable {
     // It goes with the entry, so undo makes it right again.
     [Fact]
     public Task UndoBringsBackTheYellowBars() => Run(window => {
-        File.WriteAllBytes(Path.Combine(folder, "bell.mp3"), Tones.Mp3(440, 0.1));
-        File.WriteAllBytes(Path.Combine(folder, "door.mp3"), Tones.Mp3(440, 0.1));
+        WriteSound(window, "bell.mp3", Tones.Mp3(440, 0.1));
+        WriteSound(window, "door.mp3", Tones.Mp3(440, 0.1));
         Generate(window);
         string[] yellow = [YellowBar, YellowBar, YellowBar];
         Assert.Equal(yellow, Bars(window));
@@ -1272,7 +1272,7 @@ public sealed class GuiTests: IDisposable {
 
     [Fact]
     public Task ASoundPlaysAndPauses() => Run(window => {
-        File.WriteAllBytes(Path.Combine(folder, "door.mp3"), FakeMp3.Clip(2));
+        WriteSound(window, "door.mp3", FakeMp3.Clip(2));
         Enter(LineBoxes<SoundEntry>(window)[0]);
         Assert.Equal("▶ Play", Shown(PlayButton(window)));
         PlaySound(window);
@@ -1322,7 +1322,7 @@ public sealed class GuiTests: IDisposable {
     [Fact]
     public Task DraggingTheHandlesTrimsASound() => Run(window => {
         // 125 frames of 24 ms are 3 seconds.
-        File.WriteAllBytes(Path.Combine(folder, "door.mp3"), FakeMp3.Clip(125));
+        WriteSound(window, "door.mp3", FakeMp3.Clip(125));
         TextBox door = Enter(LineBoxes<SoundEntry>(window)[0]);
         TrimWindow dialog = OpenTrim(window);
         TrimBar bar = dialog.FindControl<TrimBar>("TrimBar");
@@ -1375,7 +1375,7 @@ public sealed class GuiTests: IDisposable {
 
     [Fact]
     public Task TheTrimDialogResetsAndCancels() => Run(window => {
-        File.WriteAllBytes(Path.Combine(folder, "door.mp3"), FakeMp3.Clip(125));
+        WriteSound(window, "door.mp3", FakeMp3.Clip(125));
         TextBox door = Enter(LineBoxes<SoundEntry>(window)[0]);
         string text = "door: door.mp3; volume=80; trim-start=0.5; trim-end=1.5";
         door.Text = text;
@@ -1417,7 +1417,7 @@ public sealed class GuiTests: IDisposable {
 
     [Fact]
     public Task TheTrimDialogZooms() => Run(window => {
-        File.WriteAllBytes(Path.Combine(folder, "door.mp3"), FakeMp3.Clip(125));
+        WriteSound(window, "door.mp3", FakeMp3.Clip(125));
         Enter(LineBoxes<SoundEntry>(window)[0]);
         TrimWindow dialog = OpenTrim(window);
         TrimBar bar = dialog.FindControl<TrimBar>("TrimBar");
@@ -1453,7 +1453,7 @@ public sealed class GuiTests: IDisposable {
 
     [Fact]
     public Task TheTrimDialogPlaysWhatIsKept() => Run(window => {
-        File.WriteAllBytes(Path.Combine(folder, "door.mp3"), FakeMp3.Clip(125));
+        WriteSound(window, "door.mp3", FakeMp3.Clip(125));
         TextBox door = Enter(LineBoxes<SoundEntry>(window)[0]);
         TrimWindow dialog = OpenTrim(window);
         TrimBar bar = dialog.FindControl<TrimBar>("TrimBar");
@@ -1522,7 +1522,7 @@ public sealed class GuiTests: IDisposable {
 
     [Fact]
     public Task TheTrimDialogShowsWhereTheSoundIs() => Run(async window => {
-        File.WriteAllBytes(Path.Combine(folder, "door.mp3"), FakeMp3.Clip(125));
+        WriteSound(window, "door.mp3", FakeMp3.Clip(125));
         TextBox door = Enter(LineBoxes<SoundEntry>(window)[0]);
         door.Text = "door: door.mp3; trim-start=0.5; trim-end=0.5";
         TrimWindow dialog = OpenTrim(window);
@@ -1576,7 +1576,7 @@ public sealed class GuiTests: IDisposable {
 
     [Fact]
     public Task TheTrimDialogSaysWhatVolumeIsTooLoud() => Run(window => {
-        File.WriteAllBytes(Path.Combine(folder, "door.mp3"), Tones.Wav(400, 1, level: 0.8));
+        WriteSound(window, "door.mp3", Tones.Wav(400, 1, level: 0.8));
         Enter(LineBoxes<SoundEntry>(window)[0]);
         TrimWindow dialog = OpenTrim(window);
         WaitFor(() => dialog.FindControl<TrimBar>("TrimBar").IsEnabled);
@@ -1609,7 +1609,7 @@ public sealed class GuiTests: IDisposable {
 
     [Fact]
     public Task ACuePlaysItsLoop() => Run(window => {
-        File.WriteAllBytes(Path.Combine(folder, "bell.mp3"), FakeMp3.Clip(2));
+        WriteSound(window, "bell.mp3", FakeMp3.Clip(2));
         SoundCue cue = window.Document.Entries[1].Cue;
         Enter(window, 1);
         PlaySound(window);
@@ -1734,7 +1734,7 @@ public sealed class GuiTests: IDisposable {
 
     [Fact]
     public Task ACueThatStopsASoundHasTheBarOfTheOneThatStartedIt() => Run(window => {
-        File.WriteAllBytes(Path.Combine(folder, "bell.mp3"), FakeMp3.Clip(2));
+        WriteSound(window, "bell.mp3", FakeMp3.Clip(2));
         ScriptDocument document = window.Document;
         document.Entries.Add(new ScriptEntry(document, "{bell; stop}"));
         document.Entries.Add(new ScriptEntry(document, "{bell; under}"));
@@ -1757,7 +1757,7 @@ public sealed class GuiTests: IDisposable {
 
     [Fact]
     public Task RedBarsShowMistakesInEverySection() => Run(window => {
-        File.WriteAllBytes(Path.Combine(folder, "door.mp3"), FakeMp3.Clip(2));
+        WriteSound(window, "door.mp3", FakeMp3.Clip(2));
         window.Document.Sounds[1].Volume = "50";
         Assert.NotEqual(RedBar, Bars<SoundEntry>(window)[0]);
         Assert.Equal(RedBar, Bars<SoundEntry>(window)[1]);
@@ -1823,11 +1823,22 @@ public sealed class GuiTests: IDisposable {
     // returns null.
     GenerateWindow OpenGenerate(MainWindow window) {
         foreach(string name in new[] { "door.mp3", "bell.mp3" }) {
-            File.WriteAllBytes(Path.Combine(folder, name), FakeMp3.Clip(2));
+            WriteSound(window, name, FakeMp3.Clip(2));
         }
         window.Document.Voices[1].Voice = "Rupert";
         ClickMenu(window, "_Generate Audio…");
         return window.OwnedWindows.OfType<GenerateWindow>().SingleOrDefault();
+    }
+
+    // Writes "contents" to the sound file "name", as another app would, and comes back to
+    // "window", which is when it looks at the files of sounds again.
+    void WriteSound(MainWindow window, string name, byte[] contents) {
+        File.WriteAllBytes(Path.Combine(folder, name), contents);
+        var other = new Window();
+        other.Show();
+        window.Activate();
+        other.Close();
+        Dispatcher.UIThread.RunJobs();
     }
 
     static string TextOf(GenerateWindow dialog, string name) {

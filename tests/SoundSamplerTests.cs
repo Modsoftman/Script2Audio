@@ -59,6 +59,31 @@ public sealed class SoundSamplerTests: IDisposable {
     public void ExplainsMistakes(string sound, string cue, string message) {
         Assert.Contains(message, Assert.Throws<InvalidDataException>(
             () => ReadCue(sound, cue)).Message);
+
+        // TryRead says the same without throwing.
+        var document = new ScriptDocument();
+        document.Sounds.Add(new SoundEntry { Text = sound });
+        Assert.Null(SoundSampler.TryRead(new ScriptEntry(document, cue).Cue, folder,
+                                         out string problem));
+        Assert.Contains(message, problem);
+    }
+
+    [Fact]
+    public void TryReadGivesTheFirstMistake() {
+        var sound = new SoundEntry { Text = "a:; volume=201; trim-end=x" };
+        Assert.Null(SoundSampler.TryRead(sound, folder, out string problem));
+        Assert.Equal("No file is chosen for 'a'.", problem);
+        sound = new SoundEntry { Text = "a: a.mp3; volume=201; trim-end=x" };
+        Assert.Null(SoundSampler.TryRead(sound, folder, out problem));
+        Assert.Contains("volume", problem);
+    }
+
+    [Fact]
+    public void TryReadSaysNothingIsWrong() {
+        var sound = new SoundEntry { Text = "a: a.mp3; volume=80" };
+        Assert.Equal(SoundSampler.Read(sound, folder),
+                     SoundSampler.TryRead(sound, folder, out string problem));
+        Assert.Null(problem);
     }
 
     [Fact]
