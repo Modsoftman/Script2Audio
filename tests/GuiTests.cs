@@ -2679,14 +2679,22 @@ public sealed class GuiTests: IDisposable {
         VoiceWindow dialog = OpenVoices(window, 0);
         string[] Options(string filter) => dialog.FindControl<ComboBox>(filter).Items
             .Select(item => item.ToString()).ToArray();
-        Assert.Equal(["Any", "Directable (2)", "Standard (2)"], Options("TypeFilter"));
+        // Each list counts the voices that pass the other filters, and English is the default.
+        Assert.Equal(["Any", "Directable (1)", "Standard (1)"], Options("TypeFilter"));
         Assert.Equal(["Any", "Female (1)", "Male (1)"], Options("GenderFilter"));
         Assert.Equal(["Any", "Elderly (1)", "Middle Aged (1)"], Options("AgeFilter"));
         Assert.Equal(["Any", "English (2)"], Options("LanguageFilter"));
 
-        Assert.Equal(["Amina", "Rupert"], Names(dialog)); // English is the default
-        SetFilter(dialog, "TypeFilter", "Directable (2)");
+        Assert.Equal(["Amina", "Rupert"], Names(dialog));
+        SetFilter(dialog, "TypeFilter", "Directable (1)");
         Assert.Equal(["Rupert"], Names(dialog));
+        Assert.Equal(["Any", "Directable (1)", "Standard (1)"], Options("TypeFilter"));
+        Assert.Equal(["Any", "Female (0)", "Male (1)"], Options("GenderFilter"));
+        Assert.Equal(["Any", "English (1)"], Options("LanguageFilter"));
+        SetFilter(dialog, "LanguageFilter", "Any");
+        Assert.Equal(["Any", "Directable (2)", "Standard (2)"], Options("TypeFilter"));
+        Assert.Equal(["Any", "Female (0)", "Male (1)"], Options("GenderFilter"));
+        Assert.Equal(["Any", "English (1)"], Options("LanguageFilter"));
         SetFilter(dialog, "TypeFilter", "Any");
 
         // The search is of the tags and the description, by the starts of words.

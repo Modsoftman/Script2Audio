@@ -187,18 +187,37 @@ public class VoiceWindow: Window {
     // Lists the voices that pass every filter and match the search. The selected one stays
     // selected, even if it isn't among them.
     void ShowVoices() {
-        List<VoiceChoice> shown = choices
-            .Where(choice => filters.All(
-                filter => ((FilterOption)filter.List.SelectedItem).Allows(filter.ValueOf(choice))))
-            .Where(choice => choice.Matches(searchBox.Text))
-            .ToList();
+        List<VoiceChoice> shown = choices.Where(choice => Passes(choice, null)).ToList();
 
         isUpdating = true;
+        CountOptions();
         voicesList.ItemsSource = shown;
         voicesList.SelectedItem = shown.Contains(selected) ? selected : null;
         isUpdating = false;
         countText.Text = shown.Count == choices.Count
             ? $"{shown.Count} voices" : $"{shown.Count} of {choices.Count} voices";
+    }
+
+    // Counts each list's options among the voices that pass the other filters and the search,
+    // so that a number says how many voices choosing it would list. What is chosen stays so.
+    void CountOptions() {
+        foreach((ComboBox list, Func<VoiceChoice, string> valueOf) in filters) {
+            string chosen = ((FilterOption)list.SelectedItem)?.Value;
+            List<FilterOption> options = FilterOption
+                .FromValues(choices.Select(valueOf),
+                            choices.Where(choice => Passes(choice, list)).Select(valueOf))
+                .Prepend(FilterOption.Any).ToList();
+            list.ItemsSource = options;
+            list.SelectedItem = options.First(option => option.Value == chosen);
+        }
+    }
+
+    // Returns true if "choice" matches the search and passes every filter but "except", which
+    // is null to apply them all.
+    bool Passes(VoiceChoice choice, ComboBox except) {
+        return choice.Matches(searchBox.Text)
+            && filters.All(filter => filter.List == except
+                || ((FilterOption)filter.List.SelectedItem).Allows(filter.ValueOf(choice)));
     }
 
 

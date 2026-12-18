@@ -178,9 +178,26 @@ public record FilterOption(string Value, int Count) {
     // are missing are left out.
     //
     public static IReadOnlyList<FilterOption> FromValues(IEnumerable<string> values) {
+        return FromValues(values, values);
+    }
+
+
+    // FROM VALUES
+    // Returns an option for each different one of "values", in alphabetical order, with how many
+    // of "counted" have it. A front end counts the voices that pass its other filters, so that
+    // each number says how many choosing that option would list. An option that none of them has
+    // is still offered, with 0, so that one that is chosen doesn't go from its list.
+    //
+    public static IReadOnlyList<FilterOption> FromValues(IEnumerable<string> values,
+                                                         IEnumerable<string> counted) {
+        Dictionary<string, int> counts = counted
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .GroupBy(value => value, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.Count(),
+                          StringComparer.OrdinalIgnoreCase);
         return values.Where(value => !string.IsNullOrWhiteSpace(value))
-                     .GroupBy(value => value, StringComparer.OrdinalIgnoreCase)
-                     .Select(group => new FilterOption(group.Key, group.Count()))
+                     .Distinct(StringComparer.OrdinalIgnoreCase)
+                     .Select(value => new FilterOption(value, counts.GetValueOrDefault(value)))
                      .OrderBy(option => option.Value, StringComparer.InvariantCultureIgnoreCase)
                      .ToList();
     }

@@ -146,7 +146,7 @@ Press **Change…** to compare the voices. Listening to the samples doesn't use 
 
 ![The window for choosing a voice](help/voices.png)
 
-1. **Filters** for the type, gender, age and language of the voices. Only English voices are listed at first.
+1. **Filters** for the type, gender, age and language of the voices. Only English voices are listed at first. The number beside each choice is how many voices it would list, with the other filters and the search as they are.
 2. **Search** for words that describe the voice, such as `warm`. **Clear** goes back to all the English voices.
 3. **The voices.** Click one to hear it, or go through them with the up and down arrow keys. There are usually many more than in this picture.
 4. **Play the sample again,** pause it, or repeat it.
