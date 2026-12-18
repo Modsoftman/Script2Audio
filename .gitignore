@@ -2,6 +2,7 @@ bin/
 obj/
 .env
 env.dev
-# Generated audio, but not the sounds that the example script plays.
+# Generated audio, but not the sounds that the example script plays, nor its audio.
 *.mp3
 !docs/sounds/*.mp3
+!docs/example_script.mp3
