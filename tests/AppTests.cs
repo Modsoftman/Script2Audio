@@ -13,6 +13,7 @@ using Xunit;
 
 public sealed class AppTests: IDisposable {
     readonly FakeTaskAgi server = new();
+    readonly FakeGitHub gitHub = new();
     readonly string folder = Directory.CreateTempSubdirectory("script2audio").FullName;
     readonly StringWriter output = new();
     readonly StringWriter error = new();
@@ -32,9 +33,17 @@ public sealed class AppTests: IDisposable {
 
     ApiKey Keys => new ApiKey(environmentKey, Path.Combine(folder, "settings"), folder);
 
+    // What looks for a newer version, which most tests don't.
+    UpdateCheck updates;
+
+    UpdateCheck Updates(bool isCli = true) {
+        return new UpdateCheck(new HttpClient(gitHub), new Version(9, 0, 0),
+                               Path.Combine(folder, "settings"), isCli);
+    }
+
     Task<int> RunAsync(params string[] args) {
-        return App.RunAsync(args, new HttpClient(server), Keys, Path.Combine(folder, "speech"),
-                            new StringReader(input), output, error);
+        return App.RunAsync(args, new HttpClient(server), Keys, updates,
+                            Path.Combine(folder, "speech"), new StringReader(input), output, error);
     }
 
     // Writes a script with two dialogs. Tom's voice is on line 6, and his words on line 12.
@@ -68,6 +77,42 @@ public sealed class AppTests: IDisposable {
         Assert.Equal(2, speech.Count);
         Assert.Contains("Nadia", speech[0].Body);
         Assert.Contains(voice, speech[1].Body);
+    }
+
+    [Fact]
+    public async Task TellsOnceADayOfANewerVersionAndCarriesOn() {
+        updates = Updates();
+        WriteScript();
+        Assert.Equal(0, await RunAsync(ScriptPath));
+        Assert.StartsWith("script2audio 9.1.0 is available. You have 9.0.0. Get it from " +
+                          "https://github.com/Modsoftman/Script2Audio/releases/tag/v9.1.0",
+                          output.ToString());
+        Assert.Equal("", error.ToString());
+        Assert.True(File.Exists(AudioPath));
+
+        Assert.Equal(0, await RunAsync(ScriptPath, "--force"));
+        // It only looked, and didn't download the setup.
+        Assert.Single(gitHub.Requests);
+        // The GUI still looks for itself.
+        Assert.True(Updates(isCli: false).IsDue(DateTime.UtcNow));
+    }
+
+    [Theory]
+    [InlineData("v9.0.0", null, false)]
+    [InlineData("v9.1.0", null, true)] // skipped in the GUI
+    [InlineData("v9.1.0", HttpStatusCode.Forbidden, false)]
+    public async Task SaysNothingWithoutANewerVersion(string tag, HttpStatusCode? status,
+                                                      bool skipped) {
+        gitHub.Tag = tag;
+        gitHub.Status = status;
+        updates = Updates();
+        if(skipped) {
+            Updates(isCli: false).Skip(new Update(new Version(9, 1, 0), "", "", null, null));
+        }
+        Assert.Equal(0, await RunAsync("--test-key"));
+        Assert.Single(gitHub.Requests);
+        Assert.DoesNotContain("available", output.ToString());
+        Assert.Equal("", error.ToString());
     }
 
     [Fact]

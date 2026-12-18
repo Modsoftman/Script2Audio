@@ -2,7 +2,8 @@
 //
 // Finds out whether a newer version of script2audio has been released on GitHub, and downloads
 // its setup, which upgrades the installed copy in place. It remembers when it last looked, so
-// that the GUI looks at most once a day, and a version that the user chose to skip.
+// that the GUI and the command line app each look at most once a day, and a version that the user
+// chose to skip.
 
 using System;
 using System.Globalization;
@@ -43,33 +44,41 @@ public class UpdateCheck {
     const string Uninstaller = "unins000.exe";
 
     const string FileName = "update.txt";
-    const string CheckedVariable = "CHECKED";
+    const string GuiCheckedVariable = "CHECKED";
+    const string CliCheckedVariable = "CLI_CHECKED";
     const string SkippedVariable = "SKIPPED";
 
-    // How often the GUI looks by itself.
+    // How often each app looks by itself.
     public static readonly TimeSpan Interval = TimeSpan.FromDays(1);
 
     readonly HttpClient http;
     readonly string path;
+    readonly string checkedVariable;
 
 
     // CONSTRUCTOR
     // Asks GitHub through "http" whether there is a version newer than "current", and keeps what
-    // it remembers in "settingsFolder".
+    // it remembers in "settingsFolder". "isCli" is whether it is for the command line app, which
+    // remembers when it last looked apart from the GUI. Otherwise, using it every day would keep
+    // the GUI from ever offering to install an update.
     //
-    public UpdateCheck(HttpClient http, Version current, string settingsFolder) {
+    public UpdateCheck(HttpClient http,
+                       Version    current,
+                       string     settingsFolder,
+                       bool       isCli = false) {
         this.http = http;
         Current = Normalize(current);
         path = Path.Combine(settingsFolder, FileName);
+        checkedVariable = isCli ? CliCheckedVariable : GuiCheckedVariable;
     }
 
     // The real one, for the version that is running, in the folder that ApiKey.Default saves the
-    // key in.
-    public static UpdateCheck Default(HttpClient http) => new UpdateCheck(
+    // key in. "isCli" is as for the constructor.
+    public static UpdateCheck Default(HttpClient http, bool isCli = false) => new UpdateCheck(
         http, typeof(UpdateCheck).Assembly.GetName().Version,
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData,
                                                Environment.SpecialFolderOption.Create),
-                     "script2audio"));
+                     "script2audio"), isCli);
 
     // The version that is running, as major.minor.patch.
     public Version Current { get; }
@@ -95,11 +104,11 @@ public class UpdateCheck {
 
 
     // IS DUE
-    // Returns whether a day has passed since GitHub was last asked, as of "now", or it never was.
-    // A time in the future means the clock has been changed, so it is due then too.
+    // Returns whether a day has passed since this app last asked GitHub, as of "now", or it never
+    // did. A time in the future means the clock has been changed, so it is due then too.
     //
     public bool IsDue(DateTime now) {
-        string text = Read(CheckedVariable);
+        string text = Read(checkedVariable);
         if(!DateTime.TryParse(text, CultureInfo.InvariantCulture,
                               DateTimeStyles.RoundtripKind, out DateTime last)) {
             return true;
@@ -139,7 +148,7 @@ public class UpdateCheck {
         using HttpResponseMessage response = await http.SendAsync(request, cancel);
         // There is no release yet.
         if(response.StatusCode == HttpStatusCode.NotFound) {
-            Write(CheckedVariable, now.ToUniversalTime().ToString("o"));
+            Write(checkedVariable, now.ToUniversalTime().ToString("o"));
             return null;
         }
         if(!response.IsSuccessStatusCode) {
@@ -148,7 +157,7 @@ public class UpdateCheck {
         }
         string json = await response.Content.ReadAsStringAsync(cancel);
         Update latest = Parse(json);
-        Write(CheckedVariable, now.ToUniversalTime().ToString("o"));
+        Write(checkedVariable, now.ToUniversalTime().ToString("o"));
         return latest.Version > Current ? latest : null;
     }
 

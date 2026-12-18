@@ -381,6 +381,8 @@ script2audio visitor.s2a -o visitor.mp3
 
 It uses the same key and the same speech as this app, so nothing is paid for twice. Unlike this app, it doesn't ask before it uses your minutes. Run `script2audio --help` for its options.
 
+Once a day, it also looks on GitHub for a newer version. If there is one that you haven't skipped in this app, it says where to get it and carries on. It never installs it.
+
 You can set the key there too, for both apps. It asks for the key, saves it only if it works, and checks with you before it replaces another one that works:
 
 ```powershell

@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
+using System.Threading;
 using System.Threading.Tasks;
 
 
@@ -34,27 +35,35 @@ public static class App {
 
         Speech is kept once it is generated, here or by Play in the GUI, so only what is new or
         has changed uses your quota.
+
+        Once a day, this looks on GitHub for a newer version, and tells you where to get it.
         """;
+
+    // How long to wait for GitHub, so that a bad connection doesn't hold up the user's work.
+    static readonly TimeSpan UpdateTimeout = TimeSpan.FromSeconds(3);
 
 
     // RUN ASYNC
     // Runs the app with the command line "args". Requests go through "http" with the TaskAGI
-    // key that "apiKey" finds. Speech is kept in "speechFolder". Answers to questions are read
-    // from "input". Progress and questions are written to "output", and mistakes and failures to
+    // key that "apiKey" finds. "updates" looks for a newer version, or is null not to look.
+    // Speech is kept in "speechFolder". Answers to questions are read from "input". Progress,
+    // questions and news of an update are written to "output", and mistakes and failures to
     // "error". Returns the exit code: 0 if it worked, 1 if it failed or the user said no, or 2 if
     // the command line was wrong.
     //
-    public static async Task<int> RunAsync(string[]   args,
-                                           HttpClient http,
-                                           ApiKey     apiKey,
-                                           string     speechFolder,
-                                           TextReader input,
-                                           TextWriter output,
-                                           TextWriter error) {
+    public static async Task<int> RunAsync(string[]    args,
+                                           HttpClient  http,
+                                           ApiKey      apiKey,
+                                           UpdateCheck updates,
+                                           string      speechFolder,
+                                           TextReader  input,
+                                           TextWriter  output,
+                                           TextWriter  error) {
         if(args is ["-h" or "--help"]) {
             output.WriteLine(Usage);
             return 0;
         }
+        await ReportUpdateAsync(updates, output);
 
         try {
             if(args is ["--test-key"]) return await TestKeyAsync(http, apiKey, output);
@@ -97,6 +106,25 @@ public static class App {
         } catch(Exception ex) when(IsExpected(ex)) {
             error.WriteLine(ex.Message);
             return 1;
+        }
+    }
+
+
+    // REPORT UPDATE ASYNC
+    // Writes to "output" where to get a newer version, if "updates" isn't null, hasn't looked
+    // today and finds one that the user didn't skip in the GUI. Not being able to look is no
+    // reason to bother the user, so it says nothing then.
+    //
+    static async Task ReportUpdateAsync(UpdateCheck updates, TextWriter output) {
+        if(updates is null || !updates.IsDue(DateTime.UtcNow)) return;
+        try {
+            using var timeout = new CancellationTokenSource(UpdateTimeout);
+            Update update = await updates.CheckAsync(DateTime.UtcNow, timeout.Token);
+            if(update is null || updates.IsSkipped(update)) return;
+            output.WriteLine($"script2audio {update.Version.ToString(3)} is available. You have " +
+                             $"{updates.Current.ToString(3)}. Get it from {update.Page}");
+        } catch(Exception ex) when(UpdateCheck.IsFailure(ex) || ex is OperationCanceledException) {
+            // It looks again the next time.
         }
     }
 
