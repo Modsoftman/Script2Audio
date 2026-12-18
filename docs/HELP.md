@@ -119,6 +119,8 @@ The script works like one page of text, and the arrow keys go from one entry to 
 | Add an entry at the end | Press a button below the script, such as **Add dialog** |
 | Move or delete an entry | Use the buttons at the bottom of the panel |
 
+![The list of what a new entry can start with](help/completions.png)
+
 A character or sound that the script uses can't be deleted. Delete what uses it first, or change that to use another.
 
 ## Characters and voices

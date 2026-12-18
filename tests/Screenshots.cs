@@ -129,6 +129,7 @@ public sealed class Screenshots: IDisposable {
             TakeHistory(window);
             TakeProblems(window);
             TakeKey(window);
+            TakeCompletions(window);
             await window.OpenFileAsync(Path.Combine(folder, "visitor.s2a"));
             // That stops it watching for changes to the files of sounds, as for GuiTests.
             window.Close();
@@ -341,6 +342,25 @@ public sealed class Screenshots: IDisposable {
              Place(dialog, Named(dialog, "GetKeyLink"), Side.Right),
              Place(dialog, Named(dialog, "DayBox"), Side.Right));
         dialog.Close();
+    }
+
+    // Has the list of what a new block of the script can start with.
+    void TakeCompletions(MainWindow window) {
+        ScriptDocument document = window.Document;
+        // This puts right the problems that were made for their screenshot.
+        document.Sounds[1].Path = "sounds/knock.wav";
+        document.Entries[3].Speed = "";
+        window.FindControl<Expander>("ProblemsPanel").IsExpanded = false;
+        document.Entries.Insert(1, new ScriptEntry(document, ""));
+        // A popup is a window of its own, which isn't drawn with this one unless it is put in it.
+        var popup = window.FindControl<Popup>("CompletionPopup");
+        popup.ShouldUseOverlayLayer = true;
+        Enter(window, document.Entries[1]);
+        Assert.True(popup.IsOpen);
+        Rect area = AreaOf(window, Container(window, document.Entries[0]))
+            .Union(AreaOf(window, window.FindControl<ListBox>("CompletionList")).Inflate(12))
+            .Intersect(AreaOf(window, Named(window, "ScriptScroller")));
+        Save(window, "completions", area, default);
     }
 
 
