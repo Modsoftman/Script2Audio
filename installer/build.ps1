@@ -2,7 +2,8 @@
 #
 # Builds the Windows setup, installer/out/Script2Audio-Setup-<version>-win-x64.exe, from the
 # version in VERSION. It runs the tests, publishes the GUI and the command line app into one
-# folder with their own .NET runtime, and has Inno Setup 6 make the setup from script2audio.iss.
+# folder with their own .NET runtime, adds the licenses, and has Inno Setup 6 make
+# the setup from script2audio.iss.
 #
 #   powershell -File installer/build.ps1 [-SkipTests]
 
@@ -39,6 +40,31 @@ if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 foreach ($project in 'gui', 'cli') {
     Invoke-Checked dotnet publish (Join-Path $root $project) -c Release -r win-x64 `
         --self-contained -p:SatelliteResourceLanguages=en -o $app
+}
+
+# The licenses: ours, the ones kept in the repository because their packages leave them out, and
+# those that come with the packages that were published, including the .NET runtime.
+$licenses = Join-Path $app 'licenses'
+New-Item -ItemType Directory $licenses | Out-Null
+Copy-Item (Join-Path $root 'LICENSE') (Join-Path $licenses 'script2audio.txt')
+Copy-Item (Join-Path $root 'licenses/*') $licenses
+$packages = (dotnet nuget locals global-packages --list) -replace '^global-packages: ', ''
+$libraries = (Get-Content (Join-Path $app 'script2audio-gui.deps.json') -Raw |
+    ConvertFrom-Json).libraries.PSObject.Properties.Name
+foreach ($library in $libraries) {
+    $name, $number = ($library -replace '^runtimepack\.', '') -split '/'
+    $package = Join-Path $packages "$($name.ToLowerInvariant())/$number"
+    if (-not (Test-Path $package)) { continue }
+    Get-ChildItem $package -File |
+        Where-Object { $_.Name -match '^(LICENSE|THIRD-?PARTY-?NOTICES)(\.txt)?$' } |
+        ForEach-Object { Copy-Item $_.FullName (Join-Path $licenses "$name-$($_.BaseName).txt") }
+}
+# The notices say that these are there.
+foreach ($name in 'LAME', 'Microsoft.NETCore.App.Runtime.win-x64-THIRD-PARTY-NOTICES',
+                  'SkiaSharp.NativeAssets.Win32-THIRD-PARTY-NOTICES',
+                  'HarfBuzzSharp.NativeAssets.Win32-THIRD-PARTY-NOTICES',
+                  'Avalonia.Angle.Windows.Natives-LICENSE') {
+    if (-not (Test-Path (Join-Path $licenses "$name.txt"))) { throw "No license: $name.txt" }
 }
 
 Invoke-Checked $iscc /Q "/DAppVersion=$version" (Join-Path $PSScriptRoot 'script2audio.iss')

@@ -94,6 +94,12 @@ git push origin v1.1.0
 - [TaskAGI HyperVoice v5 API](docs/TASKAGI_API.md): how the service behaves, including what each mood does.
 - [AGENTS.md](AGENTS.md) and [conventions](docs/conventions.md): how the code is organized and written.
 
+## Report a problem
+
+[Open an issue](https://github.com/Modsoftman/Script2Audio/issues) for a bug or a suggestion. Anyone can read it, so leave out your TaskAGI key.
+
 ## License
 
 [MIT License (modified)](LICENSE). Copies and changed versions must keep the author's TaskAGI affiliate link wherever the app shows it, and add no other.
+
+LAME, Avalonia, .NET and the other components that script2audio is built with keep [their own licenses](docs/THIRD_PARTY_NOTICES.md).

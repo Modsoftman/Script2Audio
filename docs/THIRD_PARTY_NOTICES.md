@@ -1,0 +1,50 @@
+# Third-party licenses
+
+script2audio has [its own license](https://github.com/Modsoftman/Script2Audio/blob/main/LICENSE). It is built with the work of others, listed here, which keeps its own licenses. The affiliate link condition in script2audio's license doesn't apply to any of it.
+
+The setup installs the full text of each license that isn't below in the `licenses` folder, inside the folder of the app.
+
+## Components
+
+| Component | What it does | Copyright | License |
+|---|---|---|---|
+| [LAME](https://lame.sourceforge.io/) 3.100 | Encodes MP3s | © 1999-2011 The L.A.M.E. Team | LGPL 2 or later: see [LAME](#lame) |
+| [NAudio.Lame](https://github.com/Corey-M/NAudio.Lame) | Connects the app to LAME | © 2013-2022 Corey Murtagh | [MIT](#mit-license) |
+| [NAudio](https://github.com/naudio/NAudio) | Reads and resamples audio | © Mark Heath | [MIT](#mit-license) |
+| [NLayer](https://github.com/naudio/NLayer) | Decodes MP3s | © Mark Heath, Andrew Ward | [MIT](#mit-license) |
+| [Markdig](https://github.com/xoofx/markdig) | Makes the help pages | © Alexandre Mutel | [BSD 2-Clause](#bsd-2-clause-license) |
+| [Avalonia](https://github.com/AvaloniaUI/Avalonia) | The windows | © 2013-2026 The AvaloniaUI Project | [MIT](#mit-license) |
+| [MicroCom](https://github.com/kekekeks/MicroCom) | Used by Avalonia | © 2021 Nikita Tsukanov | [MIT](#mit-license) |
+| [Tmds.DBus](https://github.com/tmds/Tmds.DBus) | Used by Avalonia | © Tom Deseyn | [MIT](#mit-license) |
+| [ANGLE](https://chromium.googlesource.com/angle/angle) | Draws the windows | © 2018 The ANGLE Project Authors | BSD 3-Clause, in `licenses` |
+| [SkiaSharp and HarfBuzzSharp](https://github.com/mono/SkiaSharp), with Skia and HarfBuzz | Draw the windows and their text | © 2015-2016 Xamarin, Inc., © 2017-2018 Microsoft Corporation, and others | MIT and others, in `licenses` |
+| [.NET](https://github.com/dotnet/runtime) | Runs the app | © .NET Foundation and Contributors | MIT and others, in `licenses` |
+
+## LAME
+
+script2audio uses LAME, unchanged, to encode MP3s. LAME is free software under the GNU Library General Public License, version 2 or, if you prefer, any later version. The text is in `licenses/LAME.txt`, and [in the repository](https://github.com/Modsoftman/Script2Audio/blob/main/licenses/LAME.txt).
+
+LAME is in files of its own, `libmp3lame.64.dll` and `libmp3lame.32.dll`, so you can replace it with another version of it. Nothing in script2audio's license stops you from changing LAME, or from reverse engineering script2audio to find out why a changed LAME doesn't work with it.
+
+Its source code is [lame-3.100.tar.gz](https://sourceforge.net/projects/lame/files/lame/3.100/), from the LAME project.
+
+## MIT License
+
+This applies to each component that the table links here, with its copyright.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+## BSD 2-Clause License
+
+This applies to Markdig, with its copyright. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

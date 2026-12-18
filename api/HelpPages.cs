@@ -26,10 +26,13 @@ public static class HelpPages {
     public const string Help = "HELP.md";
     public const string ScriptFormat = "SCRIPT_FORMAT.md";
 
-    // Every document, in the order that the pages list them. The last two are there because the
-    // script format links to them.
+    // The one that the About window opens.
+    public const string Notices = "THIRD_PARTY_NOTICES.md";
+
+    // Every document, in the order that the pages list them. The API and the example are there
+    // because the script format links to them.
     static readonly string[] Documents =
-        [Help, ScriptFormat, "TASKAGI_API.md", "example_script.s2a"];
+        [Help, ScriptFormat, "TASKAGI_API.md", "example_script.s2a", Notices];
 
     // Where the screenshots and the logo are, in both folders.
     const string ImageFolder = "help";

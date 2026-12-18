@@ -1963,7 +1963,7 @@ public class MainWindow: Window {
     }
 
     async void OnAbout(object sender, RoutedEventArgs e) {
-        await new AboutWindow().ShowDialog(this);
+        await new AboutWindow(async () => await ShowHelpAsync(HelpPages.Notices)).ShowDialog(this);
     }
 
     async void OnCheckForUpdates(object sender, RoutedEventArgs e) {

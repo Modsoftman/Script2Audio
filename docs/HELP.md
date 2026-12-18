@@ -335,7 +335,7 @@ While a script has changes that you haven't saved, script2audio keeps a copy of 
 - **Discard** deletes the copy for good.
 - **Later** asks again the next time.
 
-If something goes wrong in the app itself, it says so, and then closes. The message gives the file that has the details of the error, which help to find out what happened if you report it. Your script isn't in it. The undo history and any generated audio that you haven't exported aren't recovered, but the speech is kept, so generating the audio again doesn't use more minutes.
+If something goes wrong in the app itself, it says so, and then closes. The message gives the file that has the details of the error, which help to find out what happened if you [report it](#report-a-problem). Your script isn't in it. The undo history and any generated audio that you haven't exported aren't recovered, but the speech is kept, so generating the audio again doesn't use more minutes.
 
 ## Fix problems
 
@@ -353,6 +353,10 @@ The app checks the script as you edit it, and lists what is wrong at the bottom 
 | A dialog sounds wrong | Try another mood, or write the words another way. Playing it again without a change gives the same performance. |
 | The app closed unexpectedly | Open it again, and [recover your changes](#recover-unsaved-changes) |
 | You deleted something by mistake | Use **Edit > Undo**, or **Edit > Restore Deleted Entry** if you have changed other things since |
+
+### Report a problem
+
+If something doesn't work as this help says, or you have a suggestion, [open an issue on GitHub](https://github.com/Modsoftman/Script2Audio/issues). Say what you did, what happened, and which version you have, which is in **Help > About script2audio**. Anyone can read it, so don't include your TaskAGI key, or a script that you want to keep private.
 
 ## Keyboard shortcuts
 
@@ -407,3 +411,4 @@ script2audio gathers no information about you or your computer. It has no analyt
 - [Script file format](SCRIPT_FORMAT.md) describes everything that a script can have in it. It is also in the **Help** menu.
 - [TaskAGI HyperVoice v5 API](TASKAGI_API.md) describes how the service behaves, including what each mood does.
 - [example_script.s2a](example_script.s2a) is a longer script to learn from.
+- [Third-party licenses](THIRD_PARTY_NOTICES.md) lists what script2audio is built with. It is also in **Help > About script2audio**.

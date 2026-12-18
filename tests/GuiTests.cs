@@ -219,7 +219,14 @@ public sealed class GuiTests: IDisposable {
         while(!File.Exists(Path.Combine(folder.FullName, "VERSION"))) folder = folder.Parent;
         var version = File.ReadAllText(Path.Combine(folder.FullName, "VERSION")).Trim();
         Assert.Equal($"Version {version}", about.FindControl<TextBlock>("VersionText").Text);
-        Click(Assert.Single(Find<Button>(about)));
+        string opened = null;
+        window.OpenPage = page => {
+            opened = Path.GetFileName(page);
+            return Task.FromResult(true);
+        };
+        Click(about.FindControl<HyperlinkButton>("LicensesLink"));
+        Assert.Equal("THIRD_PARTY_NOTICES.html", opened);
+        Click(about.FindControl<Button>("OkButton"));
         Assert.Empty(window.OwnedWindows);
         return Task.CompletedTask;
     });
