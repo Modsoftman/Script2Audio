@@ -23,6 +23,7 @@ using Avalonia.Headless;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -244,23 +245,16 @@ public sealed class Screenshots: IDisposable {
                   Field("Loop for, in seconds"), Field("Volume %"));
     }
 
-    // Has a dialog's mood in the text and in the panel, with a line around each. The window is
-    // made shorter, so that the dialog is scrolled up to beside the panel.
+    // Has the whole window, with its frame, and a dialog's mood in the text and in the panel,
+    // with a line around each.
     void TakeSameThing(MainWindow window) {
-        double height = window.Height;
-        window.Height = 430;
         Enter(window, window.Document.Entries[6]);
         Control panel = Named(window, "EntryPanel");
         Rect text = AreaOf(window, Container(window, window.Document.Entries[6])).Deflate(1.5);
         Rect mood = AreaOf(window, Find(panel, Field("Mood").Matches).Single()).Inflate(6);
-        Rect area = new Rect(0, AreaOf(window, panel).Y - 12, window.ClientSize.Width, 0)
-            .Union(text.Inflate(12)).Union(mood.Inflate(12))
-            .Intersect(new Rect(window.ClientSize));
-        Save(window, "same-thing", area, default,
-             new Callout(text.TopRight + new Point(-40, 0), text),
-             new Callout(mood.BottomRight + new Point(-BadgeSize, 0), mood));
-        window.Height = height;
-        Settle();
+        SaveFramed(window, "same-thing",
+                   new Callout(text.TopRight + new Point(-40, 0), text),
+                   new Callout(mood.BottomRight + new Point(-BadgeSize, 0), mood));
     }
 
     async Task TakeTrimAsync(MainWindow window) {
@@ -543,6 +537,58 @@ public sealed class Screenshots: IDisposable {
                     DrawBadge(drawing, i + 1, callouts[i].Badge);
                 }
             }
+        }
+        image.Save(Path.Combine(target, name + ".png"), new PngBitmapEncoderOptions());
+    }
+
+    // Saves the whole of "window" as the screenshot "name", in a frame like the one that Windows 11
+    // gives it, which a window without a screen doesn't have. Each of "callouts" has its number
+    // drawn, starting with 1.
+    void SaveFramed(Window window, string name, params Callout[] callouts) {
+        const double bar = 32, button = 46, corner = 8;
+        Settle();
+        Vector dpi = new Vector(96, 96) * Scale;
+        Size client = window.ClientSize;
+        using var frame = new RenderTargetBitmap(PixelSize.FromSize(client, Scale), dpi);
+        frame.Render(window);
+        var all = new Rect(0, 0, client.Width + 2, client.Height + bar + 2);
+        using var icon =
+            new Bitmap(AssetLoader.Open(new Uri("avares://script2audio-gui/logo.ico")));
+        using var image = new RenderTargetBitmap(PixelSize.FromSize(all.Size, Scale), dpi);
+        using(DrawingContext drawing = image.CreateDrawingContext()) {
+            using(drawing.PushGeometryClip(new RectangleGeometry(all, corner, corner))) {
+                drawing.FillRectangle(Brushes.White, all);
+                drawing.DrawImage(icon, new Rect(12, (bar - 16) / 2 + 1, 16, 16));
+                // The minutes that the title goes on to give depend on the day it was taken.
+                string caption = window.Title[..(window.Title.IndexOf("script2audio") + 12)];
+                var title = new FormattedText(
+                    caption, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+                    new Typeface(FontFamily.Default), 12, Brushes.Black);
+                drawing.DrawText(title, new Point(40, 1 + (bar - title.Height) / 2));
+
+                // The buttons to minimize, maximize and close it.
+                var pen = new Pen(Brushes.Black, 1);
+                Point middle(int i) => new Point(all.Width - 1 - button * (i + 0.5), 1 + bar / 2);
+                drawing.DrawLine(pen, middle(2) + new Point(-5, 0), middle(2) + new Point(5, 0));
+                drawing.DrawRectangle(null, pen, new Rect(middle(1) - new Point(5, 5),
+                                                          new Size(10, 10)), 1.5, 1.5);
+                drawing.DrawLine(pen, middle(0) + new Point(-5, -5), middle(0) + new Point(5, 5));
+                drawing.DrawLine(pen, middle(0) + new Point(-5, 5), middle(0) + new Point(5, -5));
+
+                using(drawing.PushTransform(Matrix.CreateTranslation(1, 1 + bar))) {
+                    drawing.DrawImage(frame, new Rect(client * Scale), new Rect(client));
+                    foreach(Callout callout in callouts) {
+                        if(callout.Outline is Rect line) {
+                            drawing.DrawRectangle(new Pen(Highlight, 2), line, 4);
+                        }
+                    }
+                    for(int i = 0; i < callouts.Length; i++) {
+                        DrawBadge(drawing, i + 1, callouts[i].Badge);
+                    }
+                }
+            }
+            drawing.DrawRectangle(null, new Pen(new SolidColorBrush(Color.Parse("#9A9A9A")), 1),
+                                  all.Deflate(0.5), corner, corner);
         }
         image.Save(Path.Combine(target, name + ".png"), new PngBitmapEncoderOptions());
     }
