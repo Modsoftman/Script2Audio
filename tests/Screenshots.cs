@@ -131,6 +131,7 @@ public sealed class Screenshots: IDisposable {
             TakeHistory(window);
             TakeProblems(window);
             TakeKey(window);
+            TakeUpdate(window);
             TakeCompletions(window);
             await window.OpenFileAsync(Path.Combine(folder, "visitor.s2a"));
             // That stops it watching for changes to the files of sounds, as for GuiTests.
@@ -374,6 +375,20 @@ public sealed class Screenshots: IDisposable {
              Place(dialog, Named(dialog, "KeyBox"), Side.Corner),
              Place(dialog, Named(dialog, "SignUpLink"), Side.Right),
              Place(dialog, Named(dialog, "DayBox"), Side.Right));
+        dialog.Close();
+    }
+
+    // The check is never made: the window only shows what it is given.
+    void TakeUpdate(MainWindow window) {
+        var update = new Update(new Version(1, 1, 0),
+                                "- Plays sounds in a loop under several dialogs.\n" +
+                                "- Opens scripts faster.", "", "https://example.com/setup.exe",
+                                "Script2Audio-Setup-1.1.0.exe");
+        var check = new UpdateCheck(null, new Version(1, 0, 0), Path.GetTempPath());
+        var dialog = new UpdateWindow(update, check, isInstalled: true);
+        dialog.Show(window);
+        Settle();
+        Take(dialog, "update");
         dialog.Close();
     }
 

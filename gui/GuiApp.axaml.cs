@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 //
 // Starts the GUI: shows the main window, with the script named on the command line if there is
-// one.
+// one, and has it look for a newer version.
 
 using System.Net.Http;
 using Avalonia;
@@ -15,8 +15,11 @@ public class GuiApp: Application {
 
     public override void OnFrameworkInitializationCompleted() {
         if(ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop) {
-            var window = new MainWindow(new HttpClient(), ApiKey.Default, new SamplePlayer(),
-                                        new MixPlayer(), SpeechCache.DefaultFolder);
+            var http = new HttpClient();
+            var window = new MainWindow(http, ApiKey.Default, new SamplePlayer(),
+                                        new MixPlayer(), SpeechCache.DefaultFolder) {
+                Updates = UpdateCheck.Default(http),
+            };
             desktop.MainWindow = window;
             if(desktop.Args is [string path, ..]) {
                 window.Opened += async (_, _) => await window.OpenFileAsync(path);

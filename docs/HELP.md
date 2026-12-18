@@ -63,6 +63,30 @@ The audio of the whole script is a snapshot of when you generated it. You can go
 
 ## Get started
 
+### Install script2audio
+
+Download `Script2Audio-Setup-<version>.exe` from the [releases on GitHub](https://github.com/Modsoftman/Script2Audio/releases/latest), and run it. It installs this app and the [command line app](#the-command-line), and needs nothing else on your computer.
+
+- **Install for me only,** the default, needs no administrator. **Install for all users** puts it in Program Files for everyone on the computer.
+- **Add the command line app to the PATH,** ticked by default, lets you type `script2audio` in any terminal that you open afterwards.
+- **Script files open in script2audio.** Double-click any `.s2a` file to edit it.
+
+Windows may warn that the setup is from an unknown publisher, as it isn't signed. Choose **More info**, then **Run anyway**.
+
+To uninstall, use **Settings > Apps > Installed apps**. Your TaskAGI key and the speech you have generated stay on your computer, for if you install it again.
+
+### Update script2audio
+
+Once a day, when it opens, script2audio looks on GitHub for a newer version. If there is one, it says what is new in it.
+
+![The Update script2audio window, offering version 1.1.0](help/update.png)
+
+- **Install Now** downloads the new setup, closes script2audio, installs the new version and opens it again. If your script has changes, you can save them first.
+- **Skip This Version** doesn't offer that version again by itself. A later one still is.
+- **Later** asks again tomorrow.
+
+Choose **Help > Check for Updates** to look straight away, whether or not you skipped a version. A copy that you built yourself, rather than installed, opens the release page instead of installing.
+
 ### Set your TaskAGI key
 
 You need a key to generate speech and to hear samples of the voices. You can write and edit scripts without one.
@@ -338,7 +362,7 @@ The app checks the script as you edit it, and lists what is wrong at the bottom 
 
 ## The command line
 
-There is also a command line app, which turns a script into audio without opening a window:
+There is also a command line app, which turns a script into audio without opening a window. The setup installs it next to this app, and can put it on the PATH:
 
 ```text
 script2audio visitor.s2a -o visitor.mp3

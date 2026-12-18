@@ -1,0 +1,23 @@
+<!-- The dialog that offers a newer version of script2audio, and downloads its setup. -->
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="UpdateWindow"
+        Title="Update script2audio" Width="480" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+  <StackPanel Margin="20" Spacing="8">
+    <TextBlock x:Name="HeadingText" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+    <TextBlock x:Name="CurrentText" TextWrapping="Wrap" />
+    <TextBlock Text="What's new:" Margin="0,8,0,0" />
+    <TextBox x:Name="NotesBox" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True"
+             Height="160" AutomationProperties.Name="Release notes" />
+    <TextBlock x:Name="ExplanationText" FontSize="12" TextWrapping="Wrap" />
+    <ProgressBar x:Name="DownloadBar" Minimum="0" Maximum="1" IsVisible="False" />
+    <TextBlock x:Name="ErrorText" FontSize="12" TextWrapping="Wrap" IsVisible="False" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8"
+                Margin="0,8,0,0">
+      <Button x:Name="InstallButton" IsDefault="True" Click="OnInstall" />
+      <Button x:Name="SkipButton" Content="Skip This Version" Click="OnSkip" />
+      <Button x:Name="LaterButton" Content="Later" IsCancel="True" Click="OnLater" />
+    </StackPanel>
+  </StackPanel>
+</Window>

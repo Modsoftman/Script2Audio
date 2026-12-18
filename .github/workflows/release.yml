@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: MIT
+#
+# Publishes a release when a tag such as v1.2.0 is pushed: it runs the tests, builds the Windows
+# setup with installer/build.ps1, and attaches it to a new GitHub release, which is what the GUI's
+# update check finds. The tag has to match VERSION.
+
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Check that the tag matches VERSION
+        shell: pwsh
+        run: |
+          $version = (Get-Content VERSION -Raw).Trim()
+          if ("${{ github.ref_name }}" -ne "v$version") {
+            throw "The tag ${{ github.ref_name }} doesn't match VERSION, which is $version."
+          }
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --no-progress -y
+          }
+
+      - name: Build the setup
+        shell: pwsh
+        run: ./installer/build.ps1
+
+      - name: Publish the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Content VERSION -Raw).Trim()
+          gh release create "${{ github.ref_name }}" `
+            "installer/out/Script2Audio-Setup-$version.exe" `
+            --title "script2audio $version" --generate-notes

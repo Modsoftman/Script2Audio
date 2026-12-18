@@ -6,3 +6,4 @@ env.dev
 *.mp3
 !docs/sounds/*.mp3
 !docs/example_script.mp3
+installer/out/

@@ -105,12 +105,14 @@ public sealed class GuiTests: IDisposable {
 
     string ScriptPath => Path.Combine(folder, "a.s2a");
 
-    // Runs "test" in the GUI's thread, with a window showing Script.
-    Task Run(Func<MainWindow, Task> test) {
+    // Runs "test" in the GUI's thread, with a window showing Script. "prepare", if it isn't null,
+    // is given the window before it opens.
+    Task Run(Func<MainWindow, Task> test, Action<MainWindow> prepare = null) {
         return Session.Dispatch(async () => {
             File.WriteAllText(ScriptPath, Script.ReplaceLineEndings("\n"));
             var window = new MainWindow(new HttpClient(server), Keys, player, mixPlayer,
                                         Path.Combine(folder, "speech"));
+            prepare?.Invoke(window);
             window.Show();
             Assert.True(await window.OpenFileAsync(ScriptPath));
             Dispatcher.UIThread.RunJobs();
@@ -2926,6 +2928,120 @@ public sealed class GuiTests: IDisposable {
         Click(Find<Button>(message)[0]);
         return Task.CompletedTask;
     });
+
+    readonly FakeGitHub gitHub = new();
+
+    // Looks for updates on the fake GitHub, as version "current" would.
+    UpdateCheck Updates(string current = "9.0.0") {
+        return new UpdateCheck(new HttpClient(gitHub), Version.Parse(current),
+                               Path.Combine(folder, "settings"));
+    }
+
+    static UpdateWindow WaitForUpdateWindow(MainWindow window) {
+        WaitFor(() => window.OwnedWindows.Count > 0);
+        return Assert.IsType<UpdateWindow>(Assert.Single(window.OwnedWindows));
+    }
+
+    static string Message(MainWindow window) {
+        WaitFor(() => window.OwnedWindows.Count > 0);
+        var message = (MessageWindow)Assert.Single(window.OwnedWindows);
+        string text = Find<TextBlock>(message)[0].Text;
+        Click(Find<Button>(message)[0]);
+        return text;
+    }
+
+    [Fact]
+    public Task CheckForUpdatesSaysWhatItFound() => Run(window => {
+        window.Updates = Updates("9.1.0");
+        ClickMenu(window, "Check for _Updates…");
+        Assert.Equal("You have the latest version of script2audio, 9.1.0.", Message(window));
+
+        gitHub.Status = HttpStatusCode.ServiceUnavailable;
+        ClickMenu(window, "Check for _Updates…");
+        Assert.StartsWith("Couldn't check for a newer version.\n\nGitHub answered 503",
+                          Message(window));
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task AnUpdateIsOfferedWhenTheWindowOpens() {
+        var opened = new List<string>();
+        return Run(window => {
+            UpdateWindow offer = WaitForUpdateWindow(window);
+            Assert.Equal("script2audio 9.1.0 is available.",
+                         offer.FindControl<TextBlock>("HeadingText").Text);
+            Assert.Equal("You have version 9.0.0.",
+                         offer.FindControl<TextBlock>("CurrentText").Text);
+            Assert.Equal("Plays faster.", offer.FindControl<TextBox>("NotesBox").Text);
+            // This copy wasn't installed, so the setup wouldn't replace it.
+            Button install = offer.FindControl<Button>("InstallButton");
+            Assert.Equal("Open Release Page", install.Content);
+            Click(install);
+            Assert.Empty(window.OwnedWindows);
+            WaitFor(() => opened.Count > 0);
+            Assert.Equal(["https://github.com/Modsoftman/Script2Audio/releases/tag/v9.1.0"],
+                         opened);
+            Assert.Single(gitHub.Requests);
+            return Task.CompletedTask;
+        }, window => {
+            window.Updates = Updates();
+            window.OpenLink = url => {
+                opened.Add(url);
+                return Task.FromResult(true);
+            };
+        });
+    }
+
+    [Fact]
+    public Task ASkippedUpdateIsOfferedOnlyWhenAskedFor() => Run(window => {
+        Click(WaitForUpdateWindow(window).FindControl<Button>("SkipButton"));
+        Assert.Empty(window.OwnedWindows);
+        // It isn't due again today, and is skipped anyway.
+        window.Updates = Updates();
+        Assert.True(Updates().IsSkipped(new Update(new Version(9, 1, 0), "", "", null, null)));
+
+        ClickMenu(window, "Check for _Updates…");
+        Click(WaitForUpdateWindow(window).FindControl<Button>("LaterButton"));
+        Assert.Empty(window.OwnedWindows);
+        return Task.CompletedTask;
+    }, window => window.Updates = Updates());
+
+    [Fact]
+    public Task InstallNowDownloadsAndRunsTheSetup() {
+        var started = new List<string>();
+        bool canStart = false;
+        return Run(window => {
+            UpdateWindow offer = WaitForUpdateWindow(window);
+            Button install = offer.FindControl<Button>("InstallButton");
+            Assert.Equal("Install Now", install.Content);
+            Click(install);
+            // Opening the script chose a voice for Tom, so it asks about that first.
+            WaitFor(() => window.OwnedWindows.OfType<MessageWindow>().Any());
+            var question = window.OwnedWindows.OfType<MessageWindow>().Single();
+            Click(Find<Button>(question, b => b.Content as string == "Cancel")[0]);
+            Assert.Empty(started);
+
+            ClickMenu(window, "Check for _Updates…");
+            Click(WaitForUpdateWindow(window).FindControl<Button>("InstallButton"));
+            WaitFor(() => window.OwnedWindows.OfType<MessageWindow>().Any());
+            question = window.OwnedWindows.OfType<MessageWindow>().Single();
+            Click(Find<Button>(question, b => b.Content as string == "Don't Save")[0]);
+            string setup = Assert.Single(started);
+            Assert.Equal("Script2Audio-Setup-9.1.0.exe", Path.GetFileName(setup));
+            Assert.Equal(gitHub.Setup, File.ReadAllBytes(setup));
+            // The setup couldn't be started here, so the window stays open.
+            Assert.StartsWith("The setup couldn't be started.", Message(window));
+            Assert.True(window.IsVisible);
+            return Task.CompletedTask;
+        }, window => {
+            window.Updates = Updates();
+            window.IsInstalled = true;
+            window.StartSetup = setup => {
+                started.Add(setup);
+                return canStart;
+            };
+        });
+    }
 
     static string Text(MainWindow window) {
         return System.Text.Encoding.UTF8.GetString(ScriptDocumentFile.Write(window.Document));

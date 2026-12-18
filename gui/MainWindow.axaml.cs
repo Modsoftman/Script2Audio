@@ -7,6 +7,8 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -252,12 +254,15 @@ public class MainWindow: Window {
         // A popup is a window of its own, which would stay in front of other apps.
         Deactivated += (_, _) => completionPopup.IsOpen = false;
         OpenPage = page => Launcher.LaunchFileInfoAsync(new FileInfo(page));
+        OpenLink = url => Launcher.LaunchUriAsync(new Uri(url));
+        StartSetup = StartProcess;
         ShowNewDocument();
         // This gets the voices ready for when they are wanted. If it fails, it is only then that
-        // the user needs to know.
+        // the user needs to know. The same goes for looking for a newer version.
         Opened += (_, _) => {
             _ = GetVoicesAsync();
             ReadUsage();
+            _ = CheckForUpdatesAsync(quietly: true);
         };
         // The files of the sounds may have changed while another app was used.
         Activated += (_, _) => {
@@ -286,6 +291,20 @@ public class MainWindow: Window {
     // Shows the page at a path in the user's browser, and returns whether it could. The tests
     // replace it.
     public Func<string, Task<bool>> OpenPage { get; set; }
+
+    // Shows the web page at a URL in the user's browser, and returns whether it could. The tests
+    // replace it.
+    public Func<string, Task<bool>> OpenLink { get; set; }
+
+    // Looks for a newer release, or null for no checks, as in tests about other things.
+    public UpdateCheck Updates { get; set; }
+
+    // Starts the setup at a path to update the app, and returns whether it could. The tests
+    // replace it.
+    public Func<string, bool> StartSetup { get; set; }
+
+    // Whether this copy was installed by the setup, so that a newer setup can replace it.
+    public bool IsInstalled { get; set; } = UpdateCheck.IsInstalled(AppContext.BaseDirectory);
 
     public ScriptDocument Document { get; private set; }
 
@@ -1848,5 +1867,82 @@ public class MainWindow: Window {
 
     async void OnAbout(object sender, RoutedEventArgs e) {
         await new AboutWindow().ShowDialog(this);
+    }
+
+    async void OnCheckForUpdates(object sender, RoutedEventArgs e) {
+        await CheckForUpdatesAsync(quietly: false);
+    }
+
+    // Asks GitHub whether there is a newer version, and offers it. "quietly" is for the check when
+    // the window opens: it is at most once a day, says nothing unless there is a version that the
+    // user hasn't skipped, and waits for another time if a dialog is open. Otherwise it says what
+    // it found, or why it couldn't look.
+    async Task CheckForUpdatesAsync(bool quietly) {
+        if(Updates is null) return;
+        if(quietly && !Updates.IsDue(DateTime.UtcNow)) return;
+        Update update;
+        try {
+            update = await Updates.CheckAsync(DateTime.UtcNow);
+        } catch(Exception ex) when(UpdateCheck.IsFailure(ex)) {
+            if(!quietly) {
+                await MessageWindow.ShowAsync(this,
+                    $"Couldn't check for a newer version.\n\n{ex.Message}", "OK");
+            }
+            return;
+        }
+        if(update is null) {
+            if(!quietly) {
+                await MessageWindow.ShowAsync(this,
+                    $"You have the latest version of script2audio, {Updates.Current.ToString(3)}.",
+                    "OK");
+            }
+            return;
+        }
+        if(quietly && (Updates.IsSkipped(update) || OwnedWindows.Count > 0)) return;
+
+        PauseMix(goToEntry: false);
+        var window = new UpdateWindow(update, Updates, IsInstalled);
+        switch(await window.ShowDialog<UpdateAction>(this)) {
+        case UpdateAction.Skip:
+            Updates.Skip(update);
+            break;
+        case UpdateAction.OpenPage:
+            if(!await OpenLink(update.Page)) {
+                await MessageWindow.ShowAsync(this,
+                    $"The page couldn't be opened in a browser. It is at:\n\n{update.Page}", "OK");
+            }
+            break;
+        case UpdateAction.Install:
+            await InstallAsync(window.SetupPath);
+            break;
+        }
+    }
+
+    // Closes the app, letting the user save their changes first, and runs the setup at "setup",
+    // which installs the new version and opens it again. Nothing happens if the user cancels.
+    async Task InstallAsync(string setup) {
+        if(!await ConfirmLosingChangesAsync()) return;
+        if(!StartSetup(setup)) {
+            await MessageWindow.ShowAsync(this,
+                $"The setup couldn't be started. It is in this file:\n\n{setup}", "OK");
+            return;
+        }
+        canClose = true;
+        Close();
+    }
+
+    // Starts the setup quietly, closing any other copy of the app, and has it open the new
+    // version when it is done.
+    static bool StartProcess(string setup) {
+        try {
+            Process.Start(new ProcessStartInfo(setup) {
+                Arguments       = "/SILENT /SP- /SUPPRESSMSGBOXES /NORESTART " +
+                                  "/CLOSEAPPLICATIONS /RELAUNCH",
+                UseShellExecute = true,
+            });
+            return true;
+        } catch(Exception ex) when(ex is Win32Exception or InvalidOperationException) {
+            return false;
+        }
     }
 }

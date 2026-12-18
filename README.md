@@ -28,10 +28,16 @@ It has a window to write scripts in, hear the voices and generate the audio, and
 - **Undo anything,** go back to any step in the History window, and name checkpoints to go back to.
 - **Export** the whole script as an MP3.
 
+## Install
+
+Download `Script2Audio-Setup-<version>.exe` from the [latest release](https://github.com/Modsoftman/Script2Audio/releases/latest), and run it. It installs the window and the command line app for 64-bit Windows 10 or 11, with everything they need, makes `.s2a` files open in the window, and can put `script2audio` on the PATH. The app then tells you when there is a newer version, and installs it for you.
+
+The setup isn't signed, so Windows may warn about it. Choose **More info**, then **Run anyway**.
+
 ## What you need
 
 - **Windows.** The audio is mixed and encoded with LAME, which only comes for Windows.
-- **The [.NET 10 SDK](https://dotnet.microsoft.com/download),** to build it.
+- **The [.NET 10 SDK](https://dotnet.microsoft.com/download),** only to build it yourself.
 - **A TaskAGI account and its key,** to generate speech. You can write and edit scripts without one. If you don't have an account yet, the author would appreciate it if you signed up with [the author's affiliate link](https://taskagi.net/go/modsoftman). TaskAGI then pays the author a share of what you pay in your first year, which helps keep script2audio going. Then choose **Help > Set TaskAGI Key** in the app, and paste your key there.
 
 ## Build and run
@@ -56,6 +62,21 @@ Run the tests, which need no key and never use the network:
 
 ```powershell
 dotnet test
+```
+
+Build the setup, in `installer/out`. It needs [Inno Setup 6](https://jrsoftware.org/isinfo.php), which `winget install JRSoftware.InnoSetup` installs:
+
+```powershell
+./installer/build.ps1
+```
+
+## Release
+
+Change the version in `VERSION`, commit it, and push a tag of the same version. GitHub then runs the tests, builds the setup and publishes the release, which the app finds when it looks for updates:
+
+```powershell
+git tag v1.1.0
+git push origin v1.1.0
 ```
 
 ## Learn more
