@@ -395,6 +395,13 @@ To check that TaskAGI can be reached and accepts your key, without using any of 
 script2audio --test-key
 ```
 
+## Privacy
+
+script2audio gathers no information about you or your computer. It has no analytics or tracking, and the author never sees your scripts, your audio or your key. It only connects to two services:
+
+- **TaskAGI,** to list its voices and generate speech, using your own private account and [key](#set-your-taskagi-key). It is sent the words of each dialog, with the voice, mood, speed and language to say them in.
+- **GitHub,** once a day, to look for a [newer version](#update-script2audio), and to download it if you choose to install it. Nothing from your scripts or your computer is sent.
+
 ## More information
 
 - [Script file format](SCRIPT_FORMAT.md) describes everything that a script can have in it. It is also in the **Help** menu.
