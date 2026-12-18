@@ -1076,12 +1076,23 @@ public class MainWindow: Window {
     }
 
     // Makes the keys that would cross a blank line in a page of text cross from one entry to the
-    // next.
+    // next, and the keys of the list of what a block can start with work.
     void OnEntryKeyDown(object sender, KeyEventArgs e) {
         if(e.KeyModifiers != KeyModifiers.None || !IsEntryBox(e.Source)) return;
         if(completionPopup.IsOpen && e.Source == completionBox && UseCompletionKey(e.Key)) {
             e.Handled = true;
             return;
+        }
+        // Tab opens the list if it would be open but for Escape, or playback.
+        if(e.Key == Key.Tab && !completionPopup.IsOpen) {
+            var dismissedBefore = dismissed;
+            dismissed = default;
+            ShowCompletions();
+            if(completionPopup.IsOpen) {
+                e.Handled = true;
+                return;
+            }
+            dismissed = dismissedBefore;
         }
         var box = (TextBox)e.Source;
         var entry = (TextEntry)box.DataContext;
@@ -1666,6 +1677,9 @@ public class MainWindow: Window {
             return;
         }
         isFollowing = true;
+        // The cursor is put there for the user to see, not to type, so the list of what the entry
+        // can start with stays closed, as if they had pressed Escape. Tab opens it.
+        dismissed = (entry, entry.Text);
         GoToEntry(entry, entry == current ? currentPosition : 0);
         isFollowing = false;
     }

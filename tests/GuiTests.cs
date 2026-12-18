@@ -644,6 +644,14 @@ public sealed class GuiTests: IDisposable {
         Assert.Equal(["Mara"], Completions(window));
         Type(window, "x");
         Assert.Null(Completions(window));
+
+        // Tab opens it again, where it would be.
+        Press(window, PhysicalKey.Backspace);
+        Press(window, PhysicalKey.Escape);
+        Assert.Null(Completions(window));
+        Press(window, PhysicalKey.Tab);
+        Assert.Equal(["Mara"], Completions(window));
+        Assert.Equal(3, FocusedEntry(window));
         return Task.CompletedTask;
     });
 
@@ -2419,6 +2427,31 @@ public sealed class GuiTests: IDisposable {
         Skip(window, "RewindToStartButton");
         Skip(window, "ForwardToEndButton");
         return Task.CompletedTask;
+    });
+
+    // The cursor that playback puts at the start of each entry isn't the user's, so it doesn't
+    // open the list of what the entry can start with. Tab opens it.
+    [Fact]
+    public Task PlaybackDoesntOpenTheCompletions() => Run(async window => {
+        // A character's name could go before a cue.
+        window.Document.Entries[2].Text = "{door}";
+        Generate(window);
+        Click(Transport(window)[0]);
+        mixPlayer.Position = 0.06;
+        await WaitForTimer(() => FocusedEntry(window) == 2);
+        Assert.Equal(0, EntryBoxes(window)[2].CaretIndex);
+        Assert.Null(Completions(window));
+
+        // Pausing leaves the cursor there, still without the list.
+        Click(Transport(window)[0]);
+        Assert.True(mixPlayer.IsPaused);
+        Assert.Equal(2, FocusedEntry(window));
+        Assert.Null(Completions(window));
+        Press(window, PhysicalKey.Tab);
+        Assert.Equal(["Mara", "Tom"], Completions(window));
+        Assert.Equal(2, FocusedEntry(window));
+        Press(window, PhysicalKey.Tab);
+        Assert.Equal("Mara: {door}", EntryBoxes(window)[2].Text);
     });
 
     // Mara speaks first, for 0.048 seconds.
