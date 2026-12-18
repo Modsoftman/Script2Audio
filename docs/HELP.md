@@ -67,12 +67,16 @@ The audio of the whole script is a snapshot of when you generated it. You can go
 
 You need a key to generate speech and to hear samples of the voices. You can write and edit scripts without one.
 
+script2audio doesn't speak the words itself. TaskAGI, an online AI service, turns text into natural-sounding speech, with a wide choice of voices and moods that you describe in your own words. script2audio sends it each dialog, with the character's voice, mood and speed, and TaskAGI sends back the recording. So you need your own TaskAGI account, and its key, and the speech uses the minutes of your TaskAGI plan.
+
+**If you don't have an account yet,** the author would appreciate it if you signed up with [the author's affiliate link](https://taskagi.net/r/60286). TaskAGI then pays the author a share of what you pay in your first year, which helps keep script2audio going. Once you have an account, sign in at taskagi.net, open the Studio, and create a key on its API page.
+
 ![The Set TaskAGI Key window](help/key.png)
 
 Choose **Help > Set TaskAGI Key**.
 
 1. Paste your key here. It is saved on this computer, for you only.
-2. If you don't have a key, this opens the page where TaskAGI gives you one.
+2. If you don't have a TaskAGI account, this signs you up with the author's affiliate link. The line under it says where to find your key once you have one.
 3. Choose the day of the month that your TaskAGI minutes start again. TaskAGI doesn't tell the app, so it is the 1st until you change it.
 
 The title bar then shows how many minutes you have used in this session and this month, how many are left, and when they reset.

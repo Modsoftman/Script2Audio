@@ -372,7 +372,7 @@ public sealed class Screenshots: IDisposable {
         Settle();
         Take(dialog, "key",
              Place(dialog, Named(dialog, "KeyBox"), Side.Corner),
-             Place(dialog, Named(dialog, "GetKeyLink"), Side.Right),
+             Place(dialog, Named(dialog, "SignUpLink"), Side.Right),
              Place(dialog, Named(dialog, "DayBox"), Side.Right));
         dialog.Close();
     }

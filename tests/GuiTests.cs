@@ -2864,6 +2864,20 @@ public sealed class GuiTests: IDisposable {
         return Task.CompletedTask;
     });
 
+    // The only link to TaskAGI signs up through the author's affiliate link, and says that it is
+    // one, before it says where the key is.
+    [Fact]
+    public Task SignsUpThroughTheAffiliateLink() => Run(window => {
+        SetKeyWindow dialog = OpenSetKey(window);
+        var links = dialog.GetVisualDescendants().OfType<HyperlinkButton>().ToList();
+        var link = Assert.Single(links);
+        Assert.Equal(new Uri("https://taskagi.net/r/60286"), link.NavigateUri);
+        Assert.Contains("affiliate link", (string)link.Content);
+        Assert.Contains("API page", dialog.FindControl<TextBlock>("AfterSignUpText").Text);
+        dialog.Close(false);
+        return Task.CompletedTask;
+    });
+
     [Fact]
     public Task TheRolloverDayCanBeSet() => Run(window => {
         string Reset(int day) => " on " + UsageMeter.NextReset(DateTime.Now, day)
