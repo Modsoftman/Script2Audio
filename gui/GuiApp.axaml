@@ -5,8 +5,165 @@
              Name="script2audio"
              RequestedThemeVariant="Default">
   <Application.Resources>
-    <StreamGeometry x:Key="RewindIcon">M0,0 H2 V10 H0 Z M11,0 V10 L3,5 Z</StreamGeometry>
-    <StreamGeometry x:Key="LoopIcon">M0,5.5 V2 H9.5 V0 L13.5,2.9 L9.5,5.8 V3.7 H1.7 V5.5 Z M13.5,6.5 V10 H4 V12 L0,9.1 L4,6.2 V8.3 H11.8 V6.5 Z</StreamGeometry>
+    <ResourceDictionary>
+      <StreamGeometry x:Key="RewindIcon">M0,0 H2 V10 H0 Z M11,0 V10 L3,5 Z</StreamGeometry>
+      <StreamGeometry x:Key="LoopIcon">M0,5.5 V2 H9.5 V0 L13.5,2.9 L9.5,5.8 V3.7 H1.7 V5.5 Z M13.5,6.5 V10 H4 V12 L0,9.1 L4,6.2 V8.3 H11.8 V6.5 Z</StreamGeometry>
+
+      <!-- The "manuscript" look: warm paper, brown ink and one amber accent, in place of
+           Fluent's greys and blue. The accent of the system is left alone, as it also colours
+           the text of the script, which keeps the look it had. -->
+      <FontFamily x:Key="HeadingFont">Georgia, Cambria, serif</FontFamily>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="PaperBrush" Color="#FBF8F2" />
+          <SolidColorBrush x:Key="PanelBrush" Color="#F4EFE5" />
+          <SolidColorBrush x:Key="TransportBrush" Color="#EFE8DA" />
+          <SolidColorBrush x:Key="TransportButtonBrush" Color="#FBF8F2" />
+          <SolidColorBrush x:Key="RuleBrush" Color="#E3DBCC" />
+          <SolidColorBrush x:Key="OnAmberBrush" Color="#FBF8F2" />
+          <SolidColorBrush x:Key="MutedBrush" Color="#857A6A" />
+          <SolidColorBrush x:Key="BrownBrush" Color="#5E4720" />
+          <SolidColorBrush x:Key="AmberBrush" Color="#B8893E" />
+          <SolidColorBrush x:Key="AmberHoverBrush" Color="#A67A33" />
+          <SolidColorBrush x:Key="ChipBrush" Color="#EADFC9" />
+          <SolidColorBrush x:Key="ChipHoverBrush" Color="#E0D2B6" />
+          <SolidColorBrush x:Key="FieldBrush" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="FieldBorderBrush" Color="#DCD2C0" />
+          <SolidColorBrush x:Key="ButtonHoverBrush" Color="#E0D2B6" />
+          <SolidColorBrush x:Key="ButtonPressedBrush" Color="#D6C5A3" />
+          <SolidColorBrush x:Key="DangerBrush" Color="#A3402D" />
+          <!-- Fluent's own, for the controls. A button that can be used is filled, with a darker
+               outline, and one that can't is only outlined, with faint text. -->
+          <SolidColorBrush x:Key="ButtonBackground" Color="#ECE3D1" />
+          <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#E0D2B6" />
+          <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#D6C5A3" />
+          <SolidColorBrush x:Key="ButtonForeground" Color="#5E4720" />
+          <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#5E4720" />
+          <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#5E4720" />
+          <SolidColorBrush x:Key="ButtonBorderBrush" Color="#C9B896" />
+          <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#C9B896" />
+          <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#C9B896" />
+          <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="Transparent" />
+          <SolidColorBrush x:Key="ButtonForegroundDisabled" Color="#B3A894" />
+          <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="#E3DBCC" />
+          <SolidColorBrush x:Key="ToggleButtonBackground" Color="#ECE3D1" />
+          <SolidColorBrush x:Key="ToggleButtonBackgroundPointerOver" Color="#E0D2B6" />
+          <SolidColorBrush x:Key="ToggleButtonBackgroundPressed" Color="#D6C5A3" />
+          <SolidColorBrush x:Key="ToggleButtonForeground" Color="#5E4720" />
+          <SolidColorBrush x:Key="ToggleButtonForegroundPointerOver" Color="#5E4720" />
+          <SolidColorBrush x:Key="ToggleButtonForegroundPressed" Color="#5E4720" />
+          <SolidColorBrush x:Key="ToggleButtonBorderBrush" Color="#C9B896" />
+          <SolidColorBrush x:Key="ToggleButtonBorderBrushPointerOver" Color="#C9B896" />
+          <SolidColorBrush x:Key="ToggleButtonBorderBrushPressed" Color="#C9B896" />
+          <SolidColorBrush x:Key="ToggleButtonBackgroundDisabled" Color="Transparent" />
+          <SolidColorBrush x:Key="ToggleButtonForegroundDisabled" Color="#B3A894" />
+          <SolidColorBrush x:Key="ToggleButtonBorderBrushDisabled" Color="#E3DBCC" />
+          <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="#B8893E" />
+          <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="#A67A33" />
+          <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="#A67A33" />
+          <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="#FBF8F2" />
+          <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="#FBF8F2" />
+          <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="#FBF8F2" />
+          <SolidColorBrush x:Key="ToggleButtonBorderBrushChecked" Color="#B8893E" />
+          <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPointerOver" Color="#A67A33" />
+          <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPressed" Color="#A67A33" />
+          <SolidColorBrush x:Key="TextControlBackground" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="TextControlBorderBrush" Color="#DCD2C0" />
+          <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#B8893E" />
+          <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#B8893E" />
+          <SolidColorBrush x:Key="ComboBoxBackground" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#DCD2C0" />
+          <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#B8893E" />
+          <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="#B8893E" />
+          <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#B8893E" />
+          <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="#A67A33" />
+          <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPressed" Color="#A67A33" />
+          <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeChecked" Color="#B8893E" />
+          <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPointerOver"
+                           Color="#A67A33" />
+          <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="#FBF8F2" />
+          <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="#FBF8F2" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="PaperBrush" Color="#1E1B17" />
+          <SolidColorBrush x:Key="PanelBrush" Color="#24201B" />
+          <SolidColorBrush x:Key="TransportBrush" Color="#2A251F" />
+          <SolidColorBrush x:Key="TransportButtonBrush" Color="#3A3229" />
+          <SolidColorBrush x:Key="RuleBrush" Color="#3A332A" />
+          <SolidColorBrush x:Key="OnAmberBrush" Color="#1E1B17" />
+          <SolidColorBrush x:Key="MutedBrush" Color="#A89C88" />
+          <SolidColorBrush x:Key="BrownBrush" Color="#D9C7A3" />
+          <SolidColorBrush x:Key="AmberBrush" Color="#C99A4E" />
+          <SolidColorBrush x:Key="AmberHoverBrush" Color="#D7AA5E" />
+          <SolidColorBrush x:Key="ChipBrush" Color="#3A3229" />
+          <SolidColorBrush x:Key="ChipHoverBrush" Color="#463C30" />
+          <SolidColorBrush x:Key="FieldBrush" Color="#2A251F" />
+          <SolidColorBrush x:Key="FieldBorderBrush" Color="#4A4236" />
+          <SolidColorBrush x:Key="ButtonHoverBrush" Color="#463C30" />
+          <SolidColorBrush x:Key="ButtonPressedBrush" Color="#52463A" />
+          <SolidColorBrush x:Key="DangerBrush" Color="#E08A74" />
+          <!-- Fluent's own, for the controls. A button that can be used is filled, with a darker
+               outline, and one that can't is only outlined, with faint text. -->
+          <SolidColorBrush x:Key="ButtonBackground" Color="#3A3229" />
+          <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#463C30" />
+          <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#52463A" />
+          <SolidColorBrush x:Key="ButtonForeground" Color="#D9C7A3" />
+          <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#D9C7A3" />
+          <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#D9C7A3" />
+          <SolidColorBrush x:Key="ButtonBorderBrush" Color="#5C5040" />
+          <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#5C5040" />
+          <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#5C5040" />
+          <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="Transparent" />
+          <SolidColorBrush x:Key="ButtonForegroundDisabled" Color="#6E6456" />
+          <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="#3A332A" />
+          <SolidColorBrush x:Key="ToggleButtonBackground" Color="#3A3229" />
+          <SolidColorBrush x:Key="ToggleButtonBackgroundPointerOver" Color="#463C30" />
+          <SolidColorBrush x:Key="ToggleButtonBackgroundPressed" Color="#52463A" />
+          <SolidColorBrush x:Key="ToggleButtonForeground" Color="#D9C7A3" />
+          <SolidColorBrush x:Key="ToggleButtonForegroundPointerOver" Color="#D9C7A3" />
+          <SolidColorBrush x:Key="ToggleButtonForegroundPressed" Color="#D9C7A3" />
+          <SolidColorBrush x:Key="ToggleButtonBorderBrush" Color="#5C5040" />
+          <SolidColorBrush x:Key="ToggleButtonBorderBrushPointerOver" Color="#5C5040" />
+          <SolidColorBrush x:Key="ToggleButtonBorderBrushPressed" Color="#5C5040" />
+          <SolidColorBrush x:Key="ToggleButtonBackgroundDisabled" Color="Transparent" />
+          <SolidColorBrush x:Key="ToggleButtonForegroundDisabled" Color="#6E6456" />
+          <SolidColorBrush x:Key="ToggleButtonBorderBrushDisabled" Color="#3A332A" />
+          <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="#C99A4E" />
+          <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="#D7AA5E" />
+          <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="#D7AA5E" />
+          <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="#1E1B17" />
+          <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="#1E1B17" />
+          <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="#1E1B17" />
+          <SolidColorBrush x:Key="ToggleButtonBorderBrushChecked" Color="#C99A4E" />
+          <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPointerOver" Color="#D7AA5E" />
+          <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPressed" Color="#D7AA5E" />
+          <SolidColorBrush x:Key="TextControlBackground" Color="#2A251F" />
+          <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#2A251F" />
+          <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#2A251F" />
+          <SolidColorBrush x:Key="TextControlBorderBrush" Color="#4A4236" />
+          <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#C99A4E" />
+          <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#C99A4E" />
+          <SolidColorBrush x:Key="ComboBoxBackground" Color="#2A251F" />
+          <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#2A251F" />
+          <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#2A251F" />
+          <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#4A4236" />
+          <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#C99A4E" />
+          <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="#C99A4E" />
+          <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#C99A4E" />
+          <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="#D7AA5E" />
+          <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPressed" Color="#D7AA5E" />
+          <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeChecked" Color="#C99A4E" />
+          <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPointerOver"
+                           Color="#D7AA5E" />
+          <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="#1E1B17" />
+          <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="#1E1B17" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
   </Application.Resources>
 
   <Application.Styles>
@@ -14,6 +171,35 @@
 
     <Style Selector="Window">
       <Setter Property="Icon" Value="/logo.ico" />
+      <Setter Property="Background" Value="{DynamicResource PaperBrush}" />
+    </Style>
+    <Style Selector="Menu">
+      <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
+    </Style>
+    <Style Selector="GridSplitter">
+      <Setter Property="Background" Value="{DynamicResource RuleBrush}" />
+    </Style>
+
+    <!-- The buttons have an outline, and one that deletes is red. -->
+    <Style Selector="Button.danger">
+      <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+    </Style>
+    <Style Selector="Button.danger:pointerover /template/ ContentPresenter">
+      <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+    </Style>
+
+    <!-- A choice among several, such as a mood: a pill, filled in amber when it is chosen. -->
+    <Style Selector="ToggleButton.chip">
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="10,2" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Background" Value="{DynamicResource ChipBrush}" />
+    </Style>
+    <Style Selector="ToggleButton.chip:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource ChipHoverBrush}" />
+    </Style>
+    <Style Selector="ToggleButton.chip:checked /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AmberBrush}" />
     </Style>
 
     <!-- The Edit menu needs the selection after the box has lost the focus to the menu.
@@ -24,8 +210,8 @@
 
     <!-- A box around one cue in the panel. -->
     <Style Selector="Border.card">
-      <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseLowBrush}" />
-      <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundAltHighBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource RuleBrush}" />
+      <Setter Property="Background" Value="{DynamicResource PaperBrush}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="6" />
       <Setter Property="Padding" Value="10" />
@@ -87,15 +273,15 @@
       <Setter Property="BorderThickness" Value="0" />
     </Style>
     <Style Selector="TextBlock.section">
-      <Setter Property="FontSize" Value="17" />
-      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}" />
+      <Setter Property="FontSize" Value="18" />
       <Setter Property="Margin" Value="18,12,0,6" />
     </Style>
 
     <!-- A heading in the panel. -->
     <Style Selector="TextBlock.heading">
-      <Setter Property="FontSize" Value="16" />
-      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}" />
+      <Setter Property="FontSize" Value="18" />
       <Setter Property="Margin" Value="0,0,0,8" />
     </Style>
 
@@ -106,7 +292,7 @@
     </Style>
     <Style Selector="StackPanel.field > TextBlock">
       <Setter Property="FontSize" Value="11" />
-      <Setter Property="Opacity" Value="0.7" />
+      <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
     </Style>
     <Style Selector="StackPanel.field > ComboBox">
       <Setter Property="HorizontalAlignment" Value="Stretch" />

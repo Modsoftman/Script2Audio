@@ -10,7 +10,8 @@
       <Path Data="{StaticResource RewindIcon}" />
     </Button>
     <!-- The texts are on top of each other, so that the button stays the same size. -->
-    <Button x:Name="PlayButton" Click="OnPlay" AutomationProperties.Name="Play or pause"
+    <Button x:Name="PlayButton" Click="OnPlay"
+            AutomationProperties.Name="Play or pause"
             Classes.busy="{Binding $parent[m:PlayButtons].IsBusy}"
             ToolTip.Tip="{Binding $parent[m:PlayButtons].PlayTip}">
       <Panel>
