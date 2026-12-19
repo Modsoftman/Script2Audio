@@ -19,6 +19,14 @@ public class PlayButtons: UserControl {
     public static readonly StyledProperty<bool> IsBusyProperty =
         AvaloniaProperty.Register<PlayButtons, bool>(nameof(IsBusy));
 
+    // Whether pressing Play while it waits does something, which is to stop waiting.
+    public static readonly StyledProperty<bool> CanCancelProperty =
+        AvaloniaProperty.Register<PlayButtons, bool>(nameof(CanCancel));
+
+    // Whether there is anything to play. If not, Play is dimmed, and PlayTip should say why.
+    public static readonly StyledProperty<bool> CanPlayProperty =
+        AvaloniaProperty.Register<PlayButtons, bool>(nameof(CanPlay), true);
+
     // Whether the Loop button is down.
     public static readonly StyledProperty<bool> IsLoopingProperty =
         AvaloniaProperty.Register<PlayButtons, bool>(
@@ -43,6 +51,16 @@ public class PlayButtons: UserControl {
     public bool IsBusy {
         get => GetValue(IsBusyProperty);
         set => SetValue(IsBusyProperty, value);
+    }
+
+    public bool CanCancel {
+        get => GetValue(CanCancelProperty);
+        set => SetValue(CanCancelProperty, value);
+    }
+
+    public bool CanPlay {
+        get => GetValue(CanPlayProperty);
+        set => SetValue(CanPlayProperty, value);
     }
 
     public bool IsLooping {

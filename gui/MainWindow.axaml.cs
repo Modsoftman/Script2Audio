@@ -45,6 +45,17 @@ public class MainWindow: Window {
     public static readonly StyledProperty<bool> IsGeneratingProperty =
         AvaloniaProperty.Register<MainWindow, bool>(nameof(IsGenerating));
 
+    // Whether a sound is being read to play, which does the same.
+    public static readonly StyledProperty<bool> IsReadingSoundProperty =
+        AvaloniaProperty.Register<MainWindow, bool>(nameof(IsReadingSound));
+
+    // Whether the sound in the panel, or the one of the cue there, can be played, and the tooltip
+    // of its Play button, which says why if it can't.
+    public static readonly StyledProperty<bool> CanPlaySoundProperty =
+        AvaloniaProperty.Register<MainWindow, bool>(nameof(CanPlaySound));
+    public static readonly StyledProperty<string> PlaySoundTipProperty =
+        AvaloniaProperty.Register<MainWindow, string>(nameof(PlaySoundTip));
+
     // Whether the speech or sound in the panel can be heard now, which turns its Play button into a
     // Pause button, and whether it is to be repeated.
     public static readonly StyledProperty<bool> IsSamplePlayingProperty =
@@ -345,6 +356,21 @@ public class MainWindow: Window {
     public bool IsGenerating {
         get => GetValue(IsGeneratingProperty);
         private set => SetValue(IsGeneratingProperty, value);
+    }
+
+    public bool IsReadingSound {
+        get => GetValue(IsReadingSoundProperty);
+        private set => SetValue(IsReadingSoundProperty, value);
+    }
+
+    public bool CanPlaySound {
+        get => GetValue(CanPlaySoundProperty);
+        private set => SetValue(CanPlaySoundProperty, value);
+    }
+
+    public string PlaySoundTip {
+        get => GetValue(PlaySoundTipProperty);
+        private set => SetValue(PlaySoundTipProperty, value);
     }
 
     public bool IsGenerated {
@@ -1013,6 +1039,7 @@ public class MainWindow: Window {
             Dispatcher.UIThread.Post(() => FinishLine(last, text));
         }
         current = entry;
+        ShowPlayable();
         originalText = entry?.Text ?? "";
         currentText = entry?.Text ?? "";
         currentPosition = currentText.Length;
@@ -1053,6 +1080,20 @@ public class MainWindow: Window {
         }
         foreach(Control container in entriesList.GetRealizedContainers()) MarkGenerated(container);
         IsGenerated = HasSpeech(current);
+        ShowPlayable();
+    }
+
+    // Shows whether the sound in the panel, or the one of the cue there, can be played. One that
+    // has been started can always be paused, even if its file has gone.
+    void ShowPlayable() {
+        if(current is not (SoundEntry or ScriptEntry { Cue: not null })) return;
+        var sample = (SoundSample)ReadSample(out string problem);
+        if(sample is not null && !files.Exists(sample.Path)) {
+            problem = $"There is no file '{sample.Path}'.";
+        }
+        CanPlaySound = problem is null || isSampleStarted;
+        PlaySoundTip = CanPlaySound ? "Hear this with the settings above, or pause it"
+                                    : $"This can't be played. {problem}";
     }
 
     void MarkGenerated(Control container) {
@@ -1557,9 +1598,14 @@ public class MainWindow: Window {
         });
     }
 
-    // Plays what is in the panel, or pauses it, and then goes on with it.
+    // Plays what is in the panel, or pauses it, and then goes on with it. If it is a sound that is
+    // still being read, it stops waiting for that.
     async void OnPlaySample(object sender, RoutedEventArgs e) {
         if(IsGenerating) return;
+        if(IsReadingSound) {
+            StopPlaying();
+            return;
+        }
         if(isSampleStarted) {
             ControlSample(IsSamplePlaying ? player.Pause : player.Resume);
             IsSamplePlaying = isSampleStarted && !IsSamplePlaying;
@@ -1623,8 +1669,10 @@ public class MainWindow: Window {
             var sample = (SoundSample)ReadSample(out string mistake) ??
                          throw new InvalidDataException(mistake);
             playingSample = sample;
+            IsReadingSound = true;
             (byte[] audio, string problem) = await Task.Run(() => LoadSound(sample));
             if(number != playNumber) return;
+            IsReadingSound = false;
             if(problem is not null) throw new InvalidDataException(problem);
             StartSample(audio, sample.Loop, sample.Seconds);
         } catch(Exception ex) when(IsFileError(ex)) {
@@ -1675,7 +1723,7 @@ public class MainWindow: Window {
         player?.Stop();
         playingSample = null;
         isSampleStarted = IsSamplePlaying = false;
-        IsGenerating = false;
+        IsGenerating = IsReadingSound = false;
         if(status.Text == GeneratingSpeech) status.Text = "";
     }
 

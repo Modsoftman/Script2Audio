@@ -308,12 +308,16 @@
       <Setter Property="Fill" Value="{Binding $self.(TextElement.Foreground)}" />
     </Style>
 
-    <!-- The Play button while it waits for speech: dimmed, with a spinner over its text, which
+    <!-- The Play button while it waits for its audio: dimmed, with a spinner over its text, which
          stays there unseen to keep the button the same size. It isn't disabled, because that would
          take the focus from it, and Space couldn't then play the sample again. -->
     <Style Selector="Button.busy">
       <Setter Property="Opacity" Value="0.5" />
       <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+    <!-- A sound that is being read can be stopped with it, unlike speech that is paid for. -->
+    <Style Selector="Button.busy.cancels">
+      <Setter Property="IsHitTestVisible" Value="True" />
     </Style>
     <Style Selector="Button.busy TextBlock">
       <Setter Property="Opacity" Value="0" />

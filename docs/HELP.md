@@ -216,7 +216,7 @@ Press **Add sound**, and then **Browse…** in the panel to find an MP3, Ogg Vor
 2. **File.** Its path is relative to the folder of the script, so you can move the whole folder somewhere else.
 3. **Trim & Level** shows the waveform, to [trim the sound and set its volume](#trim-and-level-a-sound). You can also type how many seconds to leave out at the start and the end. The file itself isn't changed.
 4. **Volume,** for every cue that plays this sound.
-5. **Play** the sound as it is now, or repeat it. Changing a setting stops it, so press **Play** again to hear the change.
+5. **Play** the sound as it is now, or repeat it. Changing a setting stops it, so press **Play** again to hear the change. If the button is dimmed, hold the pointer over it to see why. A long sound can take a few seconds to read, which the button shows, and pressing it again stops that.
 
 ### Trim and level a sound
 

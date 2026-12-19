@@ -64,8 +64,10 @@
     <DataTemplate x:Key="SoundButtons" DataType="m:Editable">
       <m:PlayButtons PlayClick="OnPlaySample" RewindClick="OnRewindSample" Margin="0,8,0,0"
                      IsPlaying="{Binding $parent[m:MainWindow].IsSamplePlaying}"
+                     IsBusy="{Binding $parent[m:MainWindow].IsReadingSound}" CanCancel="True"
                      IsLooping="{Binding $parent[m:MainWindow].IsSampleLooping}"
-                     PlayTip="Hear this with the settings above, or pause it" />
+                     CanPlay="{Binding $parent[m:MainWindow].CanPlaySound}"
+                     PlayTip="{Binding $parent[m:MainWindow].PlaySoundTip}" />
     </DataTemplate>
 
     <!-- Options that aren't in the format. It is only there when there are some. -->

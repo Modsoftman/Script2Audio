@@ -1508,13 +1508,79 @@ public sealed class GuiTests: IDisposable {
         Assert.Null(player.Playing);
         Assert.Equal("▶ Play", Shown(PlayButton(window)));
 
-        // This one's file doesn't exist.
+        // This one's file isn't a sound.
+        WriteSound(window, "bell.mp3", "no sound"u8.ToArray());
         Click(PlayButton(window));
         TextBlock status = window.FindControl<TextBlock>("Status");
         WaitFor(() => status.Text.StartsWith("Couldn't play the sound."));
-        Assert.Contains("bell.mp3", status.Text);
         Assert.Equal("▶ Play", Shown(PlayButton(window)));
+        Assert.DoesNotContain(PlayButton(window).Classes, name => name == "busy");
         Assert.DoesNotContain(server.Requests, request => request.Url.EndsWith("/tts"));
+        return Task.CompletedTask;
+    });
+
+    // The same goes for a cue that plays the sound.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task ASoundWithoutAFileCantBePlayed(bool isCue) => Run(window => {
+        SoundEntry bell = window.Document.Sounds[1];
+        if(isCue) {
+            Enter(window, 1);
+        } else {
+            Enter(LineBoxes<SoundEntry>(window)[1]);
+        }
+        void AssertCantPlay(string why) {
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(PlayButton(window).IsEnabled);
+            Assert.Contains(why, (string)ToolTip.GetTip(PlayButton(window)));
+        }
+        AssertCantPlay("There is no file");
+        WriteSound(window, "bell.mp3", FakeMp3.Clip(2));
+        Assert.True(PlayButton(window).IsEnabled);
+        Assert.StartsWith("Hear this", (string)ToolTip.GetTip(PlayButton(window)));
+        bell.Volume = "loud";
+        AssertCantPlay("volume");
+        bell.Volume = "";
+        bell.Path = "";
+        AssertCantPlay("No file is chosen");
+        bell.Path = "bell.mp3";
+        Dispatcher.UIThread.RunJobs();
+        PlaySound(window);
+        return Task.CompletedTask;
+    });
+
+    // A long sound takes a while to read, and nothing is heard until then.
+    [Fact]
+    public Task PlayShowsThatASoundIsBeingReadAndStopsThat() => Run(window => {
+        WriteSound(window, "door.mp3", Tones.Wav(400, 20));
+        Enter(LineBoxes<SoundEntry>(window)[0]);
+        Button play = PlayButton(window);
+        Click(play);
+        Assert.Contains("busy", play.Classes);
+        Click(play);
+        Assert.DoesNotContain("busy", play.Classes);
+        System.Threading.Thread.Sleep(1000);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Null(player.Playing);
+        PlaySound(window);
+        Assert.DoesNotContain("busy", play.Classes);
+        Click(play);
+        Assert.True(player.IsPaused);
+
+        TrimWindow dialog = OpenTrim(window);
+        PlayButtons buttons = dialog.FindControl<PlayButtons>("PlayButtons");
+        WaitFor(() => buttons.IsEnabled);
+        play = Find<Button>(buttons, b => b.Name == "PlayButton")[0];
+        play.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.True(buttons.IsBusy);
+        play.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.False(buttons.IsBusy);
+        Assert.Null(player.Playing);
+        Click(play);
+        WaitFor(() => player.Playing is not null);
+        Assert.False(buttons.IsBusy);
+        dialog.Close();
         return Task.CompletedTask;
     });
 

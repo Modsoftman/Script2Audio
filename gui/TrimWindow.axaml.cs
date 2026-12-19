@@ -203,15 +203,19 @@ public class TrimWindow: Window {
 
     // Playing what is between the handles
 
-    // Plays it from its start, or pauses it, and then goes on with it.
+    // Plays it from its start, or pauses it, and then goes on with it. If it is still being read,
+    // this stops waiting for that.
     async void OnPlay(object sender, RoutedEventArgs e) {
         if(isStarted) {
             ControlSound(playButtons.IsPlaying ? player.Pause : player.Resume);
             playButtons.IsPlaying = isStarted && !playButtons.IsPlaying;
             return;
         }
+        bool isWaiting = playButtons.IsBusy;
         StopSound();
+        if(isWaiting) return;
         int number = playNumber;
+        playButtons.IsBusy = true;
         // The sound itself keeps the settings that it has until the dialog closes.
         var trimmed = new SoundEntry {
             Name      = sound.Name,
@@ -222,6 +226,7 @@ public class TrimWindow: Window {
         };
         (byte[] audio, string problem) = await Task.Run(() => LoadSound(trimmed));
         if(number != playNumber) return;
+        playButtons.IsBusy = false;
         if(problem is not null) {
             ShowPlayProblem(problem);
             return;
@@ -285,7 +290,7 @@ public class TrimWindow: Window {
         playNumber++;
         player?.Stop();
         timer.Stop();
-        isStarted = playButtons.IsPlaying = false;
+        isStarted = playButtons.IsPlaying = playButtons.IsBusy = false;
         ShowPosition();
         if(bar.Waveform is not null) status.Text = ""; // or it says why there is none
     }

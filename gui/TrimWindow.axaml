@@ -51,7 +51,7 @@
                 ToolTip.Tip="Zoom in, to place the handles more exactly. The mouse wheel does this too." />
       </StackPanel>
       <m:PlayButtons x:Name="PlayButtons" Grid.Column="1" IsEnabled="False"
-                     PlayClick="OnPlay" RewindClick="OnRewind"
+                     PlayClick="OnPlay" RewindClick="OnRewind" CanCancel="True"
                      PlayTip="Hear what is between the handles, or pause it" />
       <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
         <Button x:Name="OkButton" Content="OK" IsDefault="True" Click="OnOk" />

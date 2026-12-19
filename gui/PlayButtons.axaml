@@ -13,6 +13,8 @@
     <Button x:Name="PlayButton" Click="OnPlay"
             AutomationProperties.Name="Play or pause"
             Classes.busy="{Binding $parent[m:PlayButtons].IsBusy}"
+            Classes.cancels="{Binding $parent[m:PlayButtons].CanCancel}"
+            IsEnabled="{Binding $parent[m:PlayButtons].CanPlay}" ToolTip.ShowOnDisabled="True"
             ToolTip.Tip="{Binding $parent[m:PlayButtons].PlayTip}">
       <Panel>
         <TextBlock Text="▶ Play" HorizontalAlignment="Center"
