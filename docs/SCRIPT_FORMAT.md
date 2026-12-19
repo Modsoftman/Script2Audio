@@ -113,7 +113,7 @@ name: path to file; tempo=number; volume=number; trim-start=seconds; trim-end=se
 | Part | Required | Meaning |
 |---|---|---|
 | name | Yes | The name used in the script. It can contain spaces, but not `:` `;` `[` `]` `{` or `}`. It can't be `pause`, or start with the word `pause`, in upper or lower case, because that is for [pauses](#pauses). |
-| path | Yes | An MP3, Ogg Vorbis or WAV file, relative to the folder the script is in. It can contain spaces and commas, but not `;`, and doesn't need quotes. |
+| path | Yes | An MP3, Ogg Vorbis, FLAC or WAV file, relative to the folder the script is in. It can contain spaces and commas, but not `;`, and doesn't need quotes. |
 | `tempo` | No | 0.5 to 2. [How many times faster](#tempo) to play it, at the same pitch. 1 is the default. The tempos of the script and of all the sounds multiply it. |
 | `volume` | No | [How loud it sounds](#volumes), as a percentage from 0 to 200. 100 plays the file as recorded and is the default. The volumes of the script, of all the sounds and of a cue [multiply it](#volumes). |
 | `trim-start` | No | How many seconds to leave out at the start of the file, whatever the tempo. 0 is the default. |

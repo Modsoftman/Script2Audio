@@ -110,7 +110,7 @@ public class MainWindow: Window {
         Patterns = ["*" + ScriptParser.FileExtension],
     };
     static readonly FilePickerFileType SoundFiles = new FilePickerFileType("Sounds") {
-        Patterns = ["*.mp3", "*.ogg", "*.wav"],
+        Patterns = ["*.mp3", "*.ogg", "*.flac", "*.wav"],
     };
 
     readonly TextBlock status;

@@ -157,9 +157,9 @@ sealed class FlacEncoder: AudioEncoder {
 
 
     // CHECKSUM
-    // Returns the checksum of "bytes" that has "size" bits, 8 or 16.
+    // Returns the checksum of "bytes" that has "size" bits, 8 or 16. FlacDecoder uses it too.
     //
-    static uint Checksum(ReadOnlySpan<byte> bytes, int size) {
+    internal static uint Checksum(ReadOnlySpan<byte> bytes, int size) {
         uint[] table = size == 8 ? Table8 : Table16;
         uint result = 0;
         foreach(byte value in bytes) {

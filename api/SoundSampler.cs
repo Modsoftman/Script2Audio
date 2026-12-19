@@ -151,8 +151,8 @@ public static class SoundSampler {
     // WAV with 16-bit samples, for a SoundQueue to play once or repeat. If it repeats, its end leads
     // into its start. "rate" is how many samples a second to have, or null for as many as the file
     // has.
-    // Throws if its file can't be read, or isn't an MP3, Ogg Vorbis file or WAV that can be used,
-    // or if the trims leave nothing of it.
+    // Throws if its file can't be read, or isn't an MP3, Ogg Vorbis file, FLAC or WAV that can be
+    // used, or if the trims leave nothing of it.
     //
     public static byte[] Load(SoundSample sample, int? rate = null) {
         byte[] file = ReadSound(sample.Path);
@@ -315,14 +315,16 @@ public static class SoundSampler {
 
 
     // READ SOUND
-    // Returns the contents of the file at "path", as a WAV if it is an Ogg file, so that only MP3s
-    // and WAVs have to be handled from there. Throws if there is none, it can't be read, or it is
-    // an Ogg file that can't be used.
+    // Returns the contents of the file at "path", as a WAV if it is an Ogg file or a FLAC, so that
+    // only MP3s and WAVs have to be handled from there. Throws if there is none, it can't be read,
+    // or it is an Ogg file or a FLAC that can't be used.
     //
     static byte[] ReadSound(string path) {
         if(!File.Exists(path)) throw new InvalidDataException($"There is no file '{path}'.");
         byte[] file = File.ReadAllBytes(path);
-        return file.AsSpan().StartsWith("OggS"u8) ? DecodeOgg(file) : file;
+        if(file.AsSpan().StartsWith("OggS"u8)) return DecodeOgg(file);
+        int flac = FlacDecoder.FindStart(file);
+        return flac >= 0 ? FlacDecoder.Decode(file, flac) : file;
     }
 
 

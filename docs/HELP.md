@@ -257,7 +257,7 @@ A sound takes two things: a line in **Sounds**, which names the audio file, and 
 
 ### Add a sound
 
-Press **Add sound**, and then **Browse…** in the panel to find an MP3, Ogg Vorbis or WAV file.
+Press **Add sound**, and then **Browse…** in the panel to find an MP3, Ogg Vorbis, FLAC or WAV file.
 
 ![The panel for a sound](help/sound.png)
 

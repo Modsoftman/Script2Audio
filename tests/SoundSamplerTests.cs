@@ -122,6 +122,8 @@ public sealed class SoundSamplerTests: IDisposable {
     [InlineData("mp3", 0.3, 0.2, true)]
     [InlineData("ogg", 0, 0, true)]
     [InlineData("ogg", 0.3, 0.2, false)]
+    [InlineData("flac", 0, 0, true)]
+    [InlineData("flac", 0.3, 0.2, false)]
     [InlineData("wav", 0, 0, true)]
     [InlineData("wav", 0.3, 0.2, true)]
     [InlineData("float", 0.3, 0.2, false)]
@@ -131,6 +133,7 @@ public sealed class SoundSamplerTests: IDisposable {
         File.WriteAllBytes(path, kind switch {
             "mp3"   => Tones.Mp3(400, 1, level: 0.5),
             "ogg"   => Ogg(wav),
+            "flac"  => Encode(wav, AudioFormat.Flac),
             "float" => FloatWav(wav),
             _       => wav,
         });
@@ -225,20 +228,25 @@ public sealed class SoundSamplerTests: IDisposable {
     // Returns "wav", which has 48000 samples a second, as an Ogg Vorbis file. "damaged" is which of
     // its bytes to change, if any.
     static byte[] Ogg(byte[] wav, int damaged = -1) {
+        byte[] file = Encode(wav, AudioFormat.Ogg);
+        if(damaged >= 0) file[damaged] ^= 255;
+        return file;
+    }
+
+    // Returns "wav", which has 48000 samples a second, as a file of "format".
+    static byte[] Encode(byte[] wav, AudioFormat format) {
         using var reader = new WaveFileReader(new MemoryStream(wav));
         int channels = reader.WaveFormat.Channels;
         var samples = new float[reader.Length / sizeof(short)];
         int count = reader.ToSampleProvider().Read(samples);
         using var output = new MemoryStream();
-        var options = new ExportOptions(AudioFormat.Ogg);
+        var options = new ExportOptions(format);
         using(var encoder = AudioEncoder.Create(output, options, channels, count / channels,
                                                 default)) {
             encoder.Write(samples.AsSpan(0, count));
             encoder.Finish();
         }
-        byte[] file = output.ToArray();
-        if(damaged >= 0) file[damaged] ^= 255;
-        return file;
+        return output.ToArray();
     }
 
     [Theory]
@@ -268,17 +276,80 @@ public sealed class SoundSamplerTests: IDisposable {
         Assert.Contains("has to be Ogg Vorbis", Problem([.. "OggSomething else"u8]));
     }
 
+    // Made by ffmpeg, as FlacEncoder doesn't make any like it. It has 24 bits, weights for each
+    // prediction, and zeros that are left out of one channel. The test has the same samples.
+    static readonly byte[] OtherFlac = Convert.FromBase64String(
+        "ZkxhQwAAACISABIAAAOnAAOnCsRDcAAAASxDU2wlIZOV+LdGaMZLLeZ1hAAADgYAAABmZm1wZWcAAAAA//h5" +
+        "HAABK5pPEAAA9xWe7WTnQh4FkNobHUiEz6CeYyNohijreLsGhPjGCff4KkjxXCIT++6vi8/j6/C0mCWLpKk8" +
+        "hiBPgghnAAAANbhElsUnsmd3NLh1YyG453S4mmu00juB+6+kVN+LyFHHcAAAB0gdM+yZ26x+TLTCS2nO73m8" +
+        "3c5WvphmPqoyTsEnL8d8UgAs0DT38fPZUNwLcc3wfIE/VZZFpWZWVESdAUt2XpfuqBZu/1d4AEqSJcUfw5Ld" +
+        "LV9KUEynRtZ2XZ9h1LOsZw9QF7b4hRXjeCRGRgAR+dYufMJrmq36Vi+JkzVT1gWhaFfU1MkPRzUOO9SkVert" +
+        "ShwO6AUgTGhy3YqgW6J2hSO57qmxbPsmsaHk2AZcsrTPcUAzR/TQAAfHidIxBBssUXX8owVKlHVtZlpWNVE9" +
+        "RxC893fuqDVatvI7TwABURuKDtJPbrX3s5NJDZ83vebzd3l7HHZ1okcagoh8hsgwgAGpAAG7DkFH+Uzinnus" +
+        "Tnl81XG6XM2mMqUGq/FUV1S7iVj4jBgAAAsz6USDQCn4TiVaC1HE7Pk8/h6e7zeMXz4JwAAAH0wp3qCLff09" +
+        "PWIm3M9UfETSO8KH3MZPUSFRj/DEDwHwjBBX9vSV6LCkeakQZzvEBBehun0Y8d8TTrznx9MerafdPcM8niTG" +
+        "uxtoLUS4QYRS8k/MpYXULvFuBXwf9AAAAAAAPEqSAZvjd8OGkYb/6njxHiVOZMWTYR2nMkt4jFCSX3sDIvdw" +
+        "rN4zNkMl10THydRd2Ay/2N7t418gpMfL2LqktnuAAkMAAawIwysiPm6Cu27Ch6HGhKnWGCWO1mWOm3HmjOxH" +
+        "OubHYWfewfEeZue+0WEmHGZWlqMO4Cyapzfzl7cBLkn+TINdFZoAAAW1xgC4ekTS+LaI2dmsmHaHCLGyCD26" +
+        "RdZEzmHF2lB2TV71A2kUh2HVVEY1Vkukc8dkQdiMttiO6NzqJflNGWuVVLstwAciAACSJhqZ7R/zpQ01mQ+U" +
+        "HRQTnwJSX22ys0147y3660M2t5m0p1t4wzLz52kw5VuyaRUQJ2NWlU8b8cpbZKJvjGKTHz8kAAAfhqanAqTM" +
+        "5LGLkU7x7TphfvDFcI7dE3pYBDz2mDlXK9Jsd6uV+LbkstdV6nDbbb8N8mpZ9PULfraZJHnnzP4lOAAAILAA" +
+        "AAACRgVDAtJ0fh1A99Rsw5Ki483PGyXx6gjf3c6aebeWpz5P26jLNlFuPtO8UzSALiA=");
+
+    static int OtherSample(int i) {
+        (int time, bool isRight) = (i / 2, i % 2 == 1);
+        int x = time * (isRight ? 23 : 37) % 2048 - 1024;
+        return x * (1024 - Math.Abs(x)) * 16 + (isRight ? time * 7919 % 97 : 0);
+    }
+
+    // Some programs put a tag before it, and some put one after it.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void LoadsAFlacFromAnotherProgram(bool hasTags) {
+        byte[] file = hasTags ? [.. "ID3"u8, 4, 0, 0, 0, 0, 1, 2, .. new byte[130], .. OtherFlac,
+                                 .. "TAG"u8, .. new byte[125]]
+                              : OtherFlac;
+        float[] samples = Samples(Load(file, 100));
+        Assert.Equal(600, samples.Length);
+        Assert.Equal(300 / 44100.0, SoundSampler.Measure(Path.Combine(folder, "a")), 6);
+        for(int i = 0; i < samples.Length; i++) {
+            Assert.Equal(OtherSample(i) / 256.0, samples[i] * 32768.0, 1.01);
+        }
+    }
+
+    [Fact]
+    public void RefusesAFlacThatItCantPlayAllOf() {
+        string Problem(byte[] file) {
+            return Assert.Throws<InvalidDataException>(() => Load(file, 100)).Message;
+        }
+        Assert.Contains("several", Problem([.. OtherFlac, .. OtherFlac]));
+        // Wherever it is cut off after its name, or damaged in its last frame, it says so.
+        for(int i = 4; i < OtherFlac.Length; i++) {
+            Assert.Contains("isn't complete", Problem(OtherFlac[..i]));
+        }
+        int frame = OtherFlac.AsSpan().IndexOf([(byte)0xFF, (byte)0xF8]);
+        for(int i = frame; i < OtherFlac.Length; i++) {
+            byte[] file = [.. OtherFlac];
+            file[i] ^= 0x55;
+            Assert.Contains("The FLAC file can't be used", Problem(file));
+        }
+    }
+
     // The tone starts and ends with silence, so this shows that the times are right.
     [Theory]
     [InlineData("mp3")]
     [InlineData("ogg")]
+    [InlineData("flac")]
     [InlineData("wav")]
     public void ReadsTheWaveform(string kind) {
         string path = Path.Combine(folder, "tone");
         File.WriteAllBytes(path, kind switch {
-            "mp3" => Tones.Mp3(400, 1, silence: 1, level: 0.2),
-            "ogg" => Ogg(Tones.Wav(400, 2, time => time < 1 ? 0.2 : 0, rate: 48000)),
-            _     => Tones.Wav(400, 2, time => time < 1 ? 0.2 : 0, rate: 44100, channels: 2),
+            "mp3"  => Tones.Mp3(400, 1, silence: 1, level: 0.2),
+            "ogg"  => Ogg(Tones.Wav(400, 2, time => time < 1 ? 0.2 : 0, rate: 48000)),
+            "flac" => Encode(Tones.Wav(400, 2, time => time < 1 ? 0.2 : 0, rate: 48000),
+                             AudioFormat.Flac),
+            _      => Tones.Wav(400, 2, time => time < 1 ? 0.2 : 0, rate: 44100, channels: 2),
         });
         Waveform waveform = new SoundCache().Get(path).Waveform;
         Assert.Equal(2, waveform.Seconds, 0.1);
