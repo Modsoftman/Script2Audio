@@ -262,6 +262,8 @@ public static class ScriptDocumentFile {
         cue.Loop = !isPause && (loopSeconds != "" || options.TakeFlag("loop"));
         cue.LoopSeconds = loopSeconds;
         cue.Volume = isPause ? "" : options.Take("volume");
+        cue.RampStart = isPause ? "" : options.Take("ramp-start");
+        cue.RampEnd = isPause ? "" : options.Take("ramp-end");
         cue.Unrecognized = options.Rest;
     }
 
@@ -427,7 +429,9 @@ public static class ScriptDocumentFile {
         string loop = !cue.Loop ? "" : seconds == "" ? "loop" : $"loop={seconds}";
         return "{" + WriteOptions(cue.Sound.Name, cue.Stop ? "stop" : "", cue.Wait ? "wait" : "",
                                   cue.Under ? "under" : "", loop,
-                                  Setting("volume", cue.Volume), cue.Unrecognized) + "}";
+                                  Setting("volume", cue.Volume),
+                                  Setting("ramp-start", cue.RampStart),
+                                  Setting("ramp-end", cue.RampEnd), cue.Unrecognized) + "}";
     }
 
 

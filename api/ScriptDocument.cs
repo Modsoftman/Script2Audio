@@ -622,6 +622,7 @@ public class SoundCue: Editable {
     SoundEntry sound;
     bool stop, wait, under, loop;
     string loopSeconds = "", seconds = "", volume = "", unrecognized = "";
+    string rampStart = "", rampEnd = "";
 
     // Setting this to null does nothing, for the same reason as ScriptEntry.Speaker.
     public SoundEntry Sound {
@@ -660,5 +661,7 @@ public class SoundCue: Editable {
     public string Seconds { get => seconds; set => SetText(ref seconds, value); }
     public string LoopSeconds { get => loopSeconds; set => SetText(ref loopSeconds, value); }
     public string Volume { get => volume; set => SetText(ref volume, value); }
+    public string RampStart { get => rampStart; set => SetText(ref rampStart, value); }
+    public string RampEnd { get => rampEnd; set => SetText(ref rampEnd, value); }
     public string Unrecognized { get => unrecognized; set => SetText(ref unrecognized, value); }
 }

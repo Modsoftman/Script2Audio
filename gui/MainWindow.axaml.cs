@@ -1911,9 +1911,10 @@ public class MainWindow: Window {
     }
 
     // Plays "audio" as SamplePlayer.Play does, and shows that.
-    void StartSample(byte[] audio, bool loop = false, double? seconds = null) {
+    void StartSample(byte[] audio, bool loop = false, double? seconds = null,
+                     double rampStart = 0, double rampEnd = 0) {
         player.IsLooping = IsSampleLooping; // the dialogs have their own
-        player.Play(audio, loop, seconds);
+        player.Play(audio, loop, seconds, rampStart, rampEnd);
         status.Text = "";
         isSampleStarted = IsSamplePlaying = true;
     }
@@ -1953,7 +1954,8 @@ public class MainWindow: Window {
             if(number != playNumber) return;
             IsReadingSound = false;
             if(problem is not null) throw new InvalidDataException(problem);
-            StartSample(audio, sample.Loop, sample.Seconds);
+            StartSample(audio, sample.Loop, sample.Seconds, sample.RampStart,
+                        sample.RampEnd);
         } catch(Exception ex) when(IsFileError(ex)) {
             if(number != playNumber) return;
             StopPlaying();

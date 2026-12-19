@@ -87,7 +87,8 @@ public sealed class Screenshots: IDisposable {
         // This is the middle of a knock.
         public override double? Position => 0.9;
 
-        public override void Play(byte[] audio, bool loop = false, double? seconds = null) { }
+        public override void Play(byte[] audio, bool loop = false, double? seconds = null,
+                                  double rampStart = 0, double rampEnd = 0) { }
 
         public override void Pause() { }
 
@@ -261,7 +262,8 @@ public sealed class Screenshots: IDisposable {
                   Labeled("Stop it, instead of playing it"),
                   Labeled("Wait for it to end, instead of playing it"),
                   Labeled("Play it under the script"), Labeled("Loop"),
-                  Field("Loop for, in seconds"), Field("Volume %"));
+                  Field("Loop for, in seconds"), Field("Volume %"),
+                  Field("Start ramp, seconds"), Field("End ramp, seconds"));
     }
 
     // Numbers full-window.png, a screenshot of the real window that was taken by hand, as

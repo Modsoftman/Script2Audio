@@ -68,7 +68,7 @@ public static class ScriptParser {
     // A comma where a semicolon was probably meant, as in "Amina, speed=0.9".
     static readonly Regex CommaBeforeSetting =
         new Regex(@",\s*(speed|tempo|volume|language|delay|pause|loop|seconds|trim-start|" +
-                  @"trim-end)\s*=", RegexOptions.IgnoreCase);
+                  @"trim-end|ramp-start|ramp-end)\s*=", RegexOptions.IgnoreCase);
 
     // A pair of square brackets in a dialog, and what is in them.
     internal static readonly Regex Direction = new Regex(@"\[([^\[\]]*)\]");
@@ -685,8 +685,10 @@ public static class ScriptParser {
                     // It is still playing, so a later cue can stop it.
                     playing.Add(cue.Sound, started);
                 }
-                if(cue.Under) playing[cue.Sound] = cue;
-                canOverlap |= cue.Wait ? wasPlaying : !cue.Stop && !cue.Under;
+                // A sound that a ramp stops can be waited for, and stopped again, until that ends.
+                if(cue.Under && (wasPlaying || !cue.Stop)) playing[cue.Sound] = cue;
+                bool isHeard = wasPlaying || !cue.Stop && !cue.Wait;
+                canOverlap |= isHeard && !cue.Under && !(cue.Stop && !(cue.RampStart > 0));
                 blocks.Add(cue);
                 continue;
             }
@@ -728,6 +730,7 @@ public static class ScriptParser {
             blocks.Add(dialog);
         }
 
+        WarnOfLoneMoments(blocks, problems);
         IEnumerable<(string Name, int Line)> unused =
             characters.Values.Where(c => !used.Contains(c)).Select(c => (c.Name, c.Line))
                 .Concat(sounds.Values.Where(s => !used.Contains(s)).Select(s => (s.Name, s.Line)));
@@ -736,6 +739,28 @@ public static class ScriptParser {
                                      $"'{name}' is never used in the script."));
         }
         return blocks;
+    }
+
+
+    // WARN OF LONE MOMENTS
+    // Adds a warning to "problems" for each cue of "blocks" with loop=0 that does nothing, because
+    // its sound has no other loop just before or after it.
+    //
+    static void WarnOfLoneMoments(List<Block> blocks, List<Problem> problems) {
+        foreach(IGrouping<Sound, Cue> group in blocks.OfType<Cue>().GroupBy(cue => cue.Sound)) {
+            List<Cue> cues = group.Where(cue => !cue.Wait).ToList();
+            for(int i = 0; i < cues.Count; i++) {
+                if(cues[i].LoopSeconds != 0) continue;
+                // The fade of one that stops it can still be under way.
+                bool hasBefore = i > 0 && (cues[i - 1].Loop || cues[i - 1] is
+                                               { Stop: true, Under: true });
+                bool hasAfter = i + 1 < cues.Count && cues[i + 1].Loop;
+                if(hasBefore || hasAfter) continue;
+                problems.Add(new Problem(Severity.Warning, cues[i].Line,
+                    $"A loop of 0 seconds does nothing here, because it only sets the volume " +
+                    $"between two loops of '{group.Key.Name}'."));
+            }
+        }
     }
 
 
@@ -831,8 +856,12 @@ public static class ScriptParser {
                 cue = cue with {
                     Loop        = true,
                     LoopSeconds = value is null ? null : ParseNumber(
-                        key, value, double.Epsilon, double.MaxValue, line, problems),
+                        key, value, 0, double.MaxValue, line, problems),
                 };
+            } else if(key is "ramp-start" or "ramp-end" && value is not null) {
+                double ramp = ParseNumber(key, value, 0, double.MaxValue, line, problems);
+                cue = key == "ramp-start" ? cue with { RampStart = ramp }
+                                          : cue with { RampEnd = ramp };
             } else if(key == "volume" && value is not null) {
                 double volume = ParseNumber(key, value, 0, 200, line, problems);
                 cue = cue with { Volume = sound.Volume * volume / 100 };
@@ -841,19 +870,56 @@ public static class ScriptParser {
             } else {
                 problems.Add(Error(line,
                     $"'{part}' isn't a cue option. They are under, loop, loop=seconds, " +
-                    "volume=number, stop and wait."));
+                    "volume=number, ramp-start=seconds, ramp-end=seconds, stop and wait."));
             }
         }
 
-        if((cue.Stop || cue.Wait) && seen.Count > 1) {
-            problems.Add(Error(line,
-                "A cue that stops a sound or waits for it can't have other options."));
+        string mistake = DescribeRampMistake(cue.Stop, cue.Loop, cue.LoopSeconds, cue.RampStart,
+                                             cue.RampEnd);
+        if(cue.Wait && seen.Count > 1) {
+            problems.Add(Error(line, "A cue that waits for a sound can't have other options."));
+        } else if(cue.Stop && seen.Except(["stop", "under", "ramp-start", "ramp-end"]).Any()) {
+            problems.Add(Error(line, "A cue that stops a sound can't have other options, except " +
+                                     "ramp-start and under."));
+        } else if(mistake is not null) {
+            problems.Add(Error(line, char.ToUpperInvariant(mistake[0]) + mistake[1..]));
+        } else if(cue.Stop && cue.Under && cue.RampStart is null) {
+            problems.Add(Error(line, $"To stop the sound under the script, {UnderNeedsRamp}"));
         } else if(cue.Loop && cue.LoopSeconds is null && !cue.Under) {
             problems.Add(Error(line,
                 "This would loop forever. Give it a number of seconds, as in loop=5, or add " +
                 "'under' to play it under the script."));
         }
         return cue;
+    }
+
+
+    // What is missing from a cue that stops its sound under the script.
+    internal const string UnderNeedsRamp =
+        "the cue needs a ramp-start, as in {storm; stop; under; ramp-start=3}. Without one, it " +
+        "stops at once.";
+
+
+    // DESCRIBE RAMP MISTAKE
+    // Returns what is wrong with the ramps of a cue, as a sentence without a capital letter, or
+    // null if nothing is. "stop" and "loop" are whether it has those, "loopSeconds" how long it
+    // loops for, and "rampStart" and "rampEnd" how long the ramps are, each null if it isn't given.
+    //
+    internal static string DescribeRampMistake(bool stop, bool loop, double? loopSeconds,
+                                               double? rampStart, double? rampEnd) {
+        if(stop) {
+            return rampEnd is null ? null
+                : "a cue that stops a sound can't have a ramp-end. Use ramp-start, as the ramp " +
+                  "comes after the cue.";
+        }
+        double ramps = (rampStart ?? 0) + (rampEnd ?? 0);
+        // A length or a ramp below 0 is a mistake of its own.
+        if(!loop || loopSeconds is not double seconds || seconds < 0) return null;
+        if(!(ramps > seconds)) return null;
+        return seconds == 0
+            ? "a loop of 0 seconds has no time for a ramp. Put it on the loop before or after."
+            : string.Create(CultureInfo.InvariantCulture,
+                            $"the ramps take {ramps} seconds, but the loop only {seconds}.");
     }
 
 

@@ -102,6 +102,7 @@ public class ScriptHistoryTests {
         Assert.Equal("Change character from “Marah” to “Tom” for Tom's dialog “Who's there?”",
                      Describe(() => Dialog.Speaker = document.Voices[1]));
         Assert.Equal("Turn on “loop” for sound cue “door”", Describe(() => Cue.Loop = true));
+        Assert.Contains("start ramp", Describe(() => Cue.RampStart = "2"));
         Assert.Equal("Change title from “The Visitor” to “Night”",
                      Describe(() => document.Title = "Night"));
     }

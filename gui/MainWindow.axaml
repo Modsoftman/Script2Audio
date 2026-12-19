@@ -747,6 +747,22 @@
                                               PlaceholderText="100"
                                               ToolTip.Tip="0 to 200. This is a percentage of the sound's own volume, so 50 is half as loud as it usually is." />
                                   </StackPanel>
+                                  <StackPanel Classes="field" Width="122">
+                                    <TextBlock Text="Start ramp, seconds" />
+                                    <ComboBox x:Name="RampStart" IsEditable="True"
+                                              Text="{Binding RampStart}"
+                                              ItemsSource="{x:Static m:Choices.Ramps}"
+                                              PlaceholderText="none"
+                                              ToolTip.Tip="How long the sound takes to get to this volume, or to silence if the cue stops it. It comes from silence, or from the volume of its loop that is already playing." />
+                                  </StackPanel>
+                                  <StackPanel Classes="field" Width="122">
+                                    <TextBlock Text="End ramp, seconds" />
+                                    <ComboBox x:Name="RampEnd" IsEditable="True"
+                                              Text="{Binding RampEnd}"
+                                              ItemsSource="{x:Static m:Choices.Ramps}"
+                                              PlaceholderText="none"
+                                              ToolTip.Tip="How long before the sound ends it starts to fall to silence, or to the volume of the same loop if another cue carries it on" />
+                                  </StackPanel>
                                 </WrapPanel>
                               </StackPanel>
                               <StackPanel Classes="field"

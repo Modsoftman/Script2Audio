@@ -18,12 +18,15 @@ using NVorbis;
 // What to play: the file at "Path", at "Volume", a percentage that can be up to 400. If "Loop" is
 // true it repeats, for "Seconds" in total, or until it is stopped if that is null. TrimStart and
 // TrimEnd are the seconds to leave out at each end of the file, every time it repeats. What is left
-// is played Tempo times faster, at the same pitch.
+// is played Tempo times faster, at the same pitch. RampStart and RampEnd are the seconds that it
+// takes, with every repeat, to rise from silence and to fall to it. Its player has to do that.
 //
 public record SoundSample(string Path, double Volume, bool Loop, double? Seconds) {
     public double Tempo { get; init; } = 1;
     public double TrimStart { get; init; }
     public double TrimEnd { get; init; }
+    public double RampStart { get; init; }
+    public double RampEnd { get; init; }
 }
 
 
@@ -105,7 +108,7 @@ public static class SoundSampler {
 
     // TRY READ
     // Does the same for "cue", with the other parameters as for a sound. The tempo of the script
-    // makes a loop with a length shorter or longer too.
+    // makes a loop with a length, and the ramps, shorter or longer too.
     //
     public static SoundSample TryRead(SoundCue cue, string folder, out string problem,
                                       ScriptDocument document = null) {
@@ -119,14 +122,26 @@ public static class SoundSampler {
         SoundSample sound = TryRead(cue.Sound, folder, out problem, document);
         double? volume = ReadVolume(cue.Volume, ref problem);
         double? seconds = cue.Loop ? ReadNumber(cue.LoopSeconds) : null;
-        if(seconds is not null && !(seconds > 0 && seconds <= double.MaxValue)) {
-            problem ??= "The loop must be a number of seconds above 0.";
+        if(seconds is not null && !(seconds >= 0 && seconds <= double.MaxValue)) {
+            problem ??= "The loop must be a number of seconds, 0 or more.";
+        }
+        double rampStart = ReadTrim("ramp-start", cue.RampStart, ref problem);
+        double rampEnd = ReadTrim("ramp-end", cue.RampEnd, ref problem);
+        if(ScriptParser.DescribeRampMistake(stop: false, cue.Loop, seconds, rampStart,
+                                            rampEnd) is string mistake) {
+            problem ??= "There is a mistake: " + mistake;
+        }
+        if(seconds == 0) {
+            problem ??= "A loop of 0 seconds only sets the volume, so there is nothing to play.";
         }
         if(problem is not null) return null;
+        double tempo = ScriptParser.ReadTempo(document?.Options.Tempo ?? "") ?? 1;
         return sound with {
-            Volume  = sound.Volume * (volume ?? 100) / 100,
-            Loop    = cue.Loop,
-            Seconds = seconds / (ScriptParser.ReadTempo(document?.Options.Tempo ?? "") ?? 1),
+            Volume    = sound.Volume * (volume ?? 100) / 100,
+            Loop      = cue.Loop,
+            Seconds   = seconds / tempo,
+            RampStart = rampStart / tempo,
+            RampEnd   = rampEnd / tempo,
         };
     }
 

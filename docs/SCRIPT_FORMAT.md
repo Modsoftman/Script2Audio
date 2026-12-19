@@ -61,7 +61,7 @@ They can be in any order. Leave the line out if you don't need it.
 
 | Option | Description |
 |---|---|
-| `tempo` | 0.5 to 2. [How many times faster](#tempo) to make the whole script: the speech, the sounds, and the seconds of delays, pauses and loops. All the other tempos multiply it. |
+| `tempo` | 0.5 to 2. [How many times faster](#tempo) to make the whole script: the speech, the sounds, and the seconds of delays, pauses, loops and ramps. All the other tempos multiply it. |
 | `volume` | 0 to 200. [How loud](#volumes) to make the whole script, as a percentage. All the other volumes multiply it. |
 
 ## Voices
@@ -262,18 +262,20 @@ Mara: I said, who's there?
 |---|---|
 | `{knock}` | Plays the sound once, and the script continues when it ends |
 | `{storm; under}` | Starts the sound, and the script continues over it. It plays once, unless it is stopped first. |
-| `{storm; stop}` | Stops that sound. Any others keep playing. |
+| `{storm; stop}` | Stops that sound. Any others keep playing. It can stop gradually, with a [ramp](#ramps). |
 | `{storm; wait}` | Waits for that sound, which was started with `under`, to end. Then the script continues. |
 
 These options go after the sound's name, in any order, and can be combined with
-each other, but not with `stop` or `wait`:
+each other, but not with `wait`. With `stop`, only `ramp-start` and `under` can be used:
 
 | Option | Effect |
 |---|---|
 | `under` | The script continues over the sound instead of waiting for it |
-| `loop=seconds` | Plays the sound for this long, repeating it as needed, then cuts it off. The number must be above 0 and can have decimals. The [tempo](#tempo) of the whole script makes it shorter or longer. |
+| `loop=seconds` | Plays the sound for this long, repeating it as needed, then cuts it off. The number must be 0 or more and can have decimals. The [tempo](#tempo) of the whole script makes it shorter or longer. 0 only [sets the volume](#ramps) between two loops. |
 | `loop` | Repeats the sound until it is stopped. Needs `under`, or the script would wait forever. |
 | `volume=number` | Multiplies the sound's own volume by this percentage, this time only. See [Volumes](#volumes). |
+| `ramp-start=seconds` | How long after this cue the sound takes to get to the cue's volume, or to silence with `stop`. It starts from silence, or from the volume that the sound's loop already has if this cue carries it on. See [Ramps](#ramps). |
+| `ramp-end=seconds` | How long before the sound ends, or another cue takes it over, its volume starts to change. It goes to silence, or to the volume of the next cue if that carries on the same loop. Can't be used with `stop`. See [Ramps](#ramps). |
 
 For example:
 
@@ -303,12 +305,12 @@ Mara: That's better.
 ```
 
 - **Each sound plays one copy at a time.** Cueing a sound that is already playing starts it again from the beginning, with the new cue's options, unless both cues loop. To overlap a sound with itself, list the file under two names.
-- **A loop that is cued while the same sound's loop is playing, just as it ends, or right after a cue stops it, carries on from where that got to,** with the new cue's options, without a break, so `{storm; loop=1}` twice is the same as `{storm; loop=2}`. If its volume is different, the sound changes to it gradually, at 15 decibels a second, which takes from a hundredth of a second to two seconds: going from 100 to 40 takes about half a second, and from 100 to 10 about one and a third.
-- **Any other cue starts the sound from the beginning, at its new volume straight away.** That includes a cue without `loop` right after the same sound's loop, so `{storm; loop=1; volume=150}` then `{storm; volume=20}` plays a second of loud storm, then the whole storm quietly from its start. Only a loop that carries on changes its volume gradually.
+- **A loop that is cued while the same sound's loop is playing, or just as it ends, carries on from where that got to,** with the new cue's options, without a break, so `{storm; loop=1}` twice is the same as `{storm; loop=2}`. If its volume is different and neither has a [ramp](#ramps), the sound changes to it gradually, at 15 decibels a second, which takes from a hundredth of a second to two seconds: going from 100 to 40 takes about half a second, and from 100 to 10 about one and a third.
+- **Any other cue starts the sound from the beginning, at its new volume straight away unless it has a [ramp](#ramps).** That includes a loop after a `stop`, and a cue without `loop` right after the same sound's loop, so `{storm; loop=1; volume=150}` then `{storm; volume=20}` plays a second of loud storm, then the whole storm quietly from its start. Only a loop that carries on changes its volume gradually by itself.
 - **Stopping a sound that has already ended does nothing,** and neither does waiting for it.
 - **A sound that loops until it is stopped can't be waited for,** because it would never end. One with a number of seconds, such as `loop=20`, can be.
 - **Waiting is only for the sound that is named.** Any others keep playing. Without a `wait`, the script never waits for a sound that was started with `under`.
-- **When the script ends,** sounds with a plain `loop` stop. Any others that are still playing carry on to their end.
+- **A sound with a plain `loop` that is never stopped plays until the last block of the script has finished,** whether that is a dialog, a pause or a sound that the script waits for. Any other sound that is still playing then isn't cut off: it plays until the sound itself is over.
 
 Here the fire crackles behind Mara's words, and the narrator only goes on when it has burned out:
 
@@ -321,6 +323,63 @@ Mara: I'll just sit here until it goes out.
 
 Narrator: And she did.
 ```
+
+#### Ramps
+
+A ramp changes the volume of a sound gradually, up or down:
+
+| Option | Meaning |
+|---|---|
+| `ramp-start=seconds` | How long after this cue the sound takes to get to the cue's volume, or to silence if the cue is a `stop` |
+| `ramp-end=seconds` | How long before the sound ends, or another cue takes it over, its volume starts to change |
+
+For example:
+
+| Cue | Effect |
+|---|---|
+| `{music; ramp-start=2; ramp-end=3}` | Plays the music once. It rises from silence for 2 seconds, and falls to silence for the last 3. |
+| `{music; loop=10; ramp-start=2; ramp-end=3}` | The same for 10 seconds of music, with 5 at full volume |
+| `{storm; stop; ramp-start=4}` | Stops the storm by falling to silence over 4 seconds. Then the script continues. |
+| `{storm; stop; under; ramp-start=4}` | The same, but the script continues over it |
+
+- **Both are in seconds,** 0 or more, and can have decimals. The [tempo](#tempo) of the whole script makes them shorter or longer.
+- **A ramp is part of the sound's length,** and doesn't add to it.
+- **It is even in [volume](#volumes),** so it sounds even. A ramp from 100 to silence is at 50 halfway.
+- **With `stop`, only `ramp-start` can be used,** because the ramp comes after the cue. `stop` with `under` needs one.
+
+**Loops in a row** are one continuous sound, so a ramp between them goes straight from one volume to the other. The `ramp-end` of the first and the `ramp-start` of the second make one ramp. Here the storm is at 100 for 3 seconds, takes 5 seconds to change to 50, and stays there for 2:
+
+```text
+{storm; loop=5; ramp-end=2; volume=100}
+
+{storm; loop=5; ramp-start=3; volume=50}
+```
+
+It is the same for a loop that plays under the script until another cue takes it over. Here the change starts 2 seconds before the second cue, behind the end of Mara's words, and ends 3 seconds after it:
+
+```text
+{storm; under; loop; ramp-end=2}
+
+Mara: I think it's passing.
+
+{storm; under; loop; volume=50; ramp-start=3}
+```
+
+**A loop of 0 seconds** sets the volume at a single moment. Between two loops, it lets the sound go through silence, or any other volume, without starting again. It can't have a ramp of its own, as it has no time for one:
+
+```text
+{storm; loop=5; ramp-end=2}
+
+{storm; loop=0; volume=0}
+
+{storm; loop=5; volume=50; ramp-start=3}
+```
+
+- **After a `stop`, a sound starts again from the beginning.** While the ramp of the `stop` is still going on, though, a loop of it carries on from there, and from the volume that it has got to.
+- **Another `stop` during that ramp takes over from it,** and `wait` waits for it to finish.
+- **A ramp that stops a sound finishes even if the script ends first.**
+- **Before a plain `stop` or the end of the script,** a loop with a `ramp-end` has reached silence just as it stops.
+- **The ramps of a loop with a number of seconds have to fit in it.** Any others that don't fit are shortened, both by as much. That can happen if a sound is short, or is stopped or taken over early.
 
 ### Pauses
 
@@ -390,13 +449,11 @@ Mara: [tempo=0.8] Who's there?
 - **They are multiplied,** like [volumes](#volumes). Mara usually has a tempo of 1.1 × 1.25 = 1.375 here, and 1.1 × 1.25 × 0.8 = 1.1 in this dialog. So a change to the tempo of the script keeps the differences between the characters.
 - **Each one can be from 0.5 to 2, and so must the result** for each dialog and each sound. Speech is usually fine up to about 1.5, and starts to break up towards 2. Laughs, sighs and breaths suffer first.
 - **Changing it costs nothing,** because it isn't sent to TaskAGI.
-- **Only the tempo of the whole script changes its timing.** Every number of seconds in the `Script` section is divided by it: a `delay`, a `pause`, a [pause](#pauses) of its own and the length of a `loop`. So at `[tempo=2]`, `{pause 3}` lasts a second and a half, and an [interruption](#interruptions) still comes in at about the same word. The numbers in the file are what they would be at a tempo of 1.
+- **Only the tempo of the whole script changes its timing.** Every number of seconds in the `Script` section is divided by it: a `delay`, a `pause`, a [pause](#pauses) of its own, the length of a `loop` and the [ramps](#ramps) of a cue. So at `[tempo=2]`, `{pause 3}` lasts a second and a half, and an [interruption](#interruptions) still comes in at about the same word. The numbers in the file are what they would be at a tempo of 1.
 - **To change only the timing,** set the tempo of the script, and undo it for the voices and the sounds. With `[tempo=2]` under the title and `[tempo=0.5]` under both `Voices` and `Sounds`, speech and sounds are as they were, and every number of seconds is halved.
 - **The tempo of the voices, a character or a dialog is only for their speech.** The natural pause after a dialog is part of that, but the seconds in its directions aren't changed.
 - **`trim-start` and `trim-end` are seconds of the file as it is,** so no tempo changes them. The number of seconds of a `loop` is how long it is heard for, so only the tempo of the whole script changes that.
 - **Voices and steady sounds take it best.** A sharp sound, such as a knock, can lose its edge, and music can sound rough, the more so the further the tempo is from 1.
-
-**How it works.** Playing a recording faster would squeeze its sound waves, which raises the pitch. Instead, script2audio cuts the audio into overlapping pieces, a few hundredths of a second long, and puts them closer together or further apart, each fading into the next. So there are fewer or more waves, but each keeps its shape. Each piece is taken from close to its place, wherever its waves best carry on from the piece before, so that the joins are hard to hear. This method is called WSOLA, for waveform similarity overlap-add. Werner Verhelst and Marc Roelands published it in "An overlap-add technique based on waveform similarity (WSOLA) for high quality time-scale modification of speech", Proc. IEEE ICASSP-93, vol. 2, pp. 554–557, 1993.
 
 ## How a script maps to the API
 
@@ -456,7 +513,9 @@ Errors, which stop the run:
 - Trims that leave nothing of a sound
 - A sound called `pause`
 - A pause without a number of seconds, or with any other option
-- A cue that combines `stop` or `wait` with another option
+- A cue that combines `wait` with another option, or `stop` with any but `ramp-start` and `under`
+- A cue with `stop` and `under` but no `ramp-start`
+- Ramps that add up to more than the number of seconds of their `loop`
 - A `wait` cue for a sound that is playing under the script with a plain `loop`, which would never end
 - A cue with a plain `loop` but no `under`
 - A bracket or brace that isn't closed
@@ -473,3 +532,4 @@ Warnings:
 
 - A character or sound that is listed but never used
 - A `stop` or `wait` cue that can never have anything to stop or wait for, because that sound wasn't started with `under` earlier in the script, or has already been stopped or waited for
+- A cue with `loop=0` that has no other loop of the same sound before or after it, so that it does nothing

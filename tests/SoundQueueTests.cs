@@ -94,4 +94,23 @@ public class SoundQueueTests {
         Assert.Single(Play(new SoundQueue(Wav(1), loop: false, seconds: null)));
         Assert.Empty(new SoundQueue(Wav(0), loop: true, seconds: 1).Pieces);
     }
+
+    // An endless loop has no end to fall to silence at.
+    [Fact]
+    public void HasRampsOverAllOfItsRepeats() {
+        var queue = new SoundQueue(Wav(100), loop: true, seconds: 10);
+        int rate = queue.Format.SampleRate;
+        queue.AddRamps(4, 2);
+        Assert.Equal(Loudness.ToGain(50), queue.Ramp.At(2 * rate).Value, 1e-6);
+        Assert.Equal(1, queue.Ramp.At(6 * rate));
+        Assert.Equal(Loudness.ToGain(50), queue.Ramp.At(9 * rate).Value, 1e-6);
+        Assert.Equal(3 * rate, queue.Ramp.SteadyUntil(3 * rate));
+        Assert.Equal(8 * rate, queue.Ramp.SteadyUntil(4 * rate));
+
+        var endless = new SoundQueue(Wav(100), loop: true, seconds: null);
+        endless.AddRamps(0, 2);
+        Assert.Null(endless.Ramp);
+        endless.AddRamps(2, 2);
+        Assert.Equal(1, endless.Ramp.At(100 * rate));
+    }
 }

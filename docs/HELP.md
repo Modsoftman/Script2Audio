@@ -63,15 +63,17 @@ There are two ways to make speech faster or slower:
 | Changing it | Generates the speech again, which uses your minutes | Is free, and you hear it at once |
 | Where it goes | A character or a dialog | The whole script, all the voices, a character, a dialog, all the sounds or a sound |
 
-For the tempo of the whole script, click the line under its title. Type it there, as in `[tempo=1.1]`, or set it in the panel. It is for everything: the speech, the sounds and the timing. At 2, a delay, a pause or a timed loop lasts half as many seconds as it says, so everything keeps its place.
+For the tempo of the whole script, click the line under its title. Type it there, as in `[tempo=1.1]`, or set it in the panel. It is for everything: the speech, the sounds and the timing. At 2, a delay, a pause, a ramp or a timed loop lasts half as many seconds as it says, so everything keeps its place.
 
 The line under the **Voices** heading is only for the speech, and the one under **Sounds** only for the sounds. Each character, dialog and sound can have a tempo too.
 
 Tempos multiply, so if the script is at 1.1 and a character at 1.2, the character is at 1.32. For any dialog or sound, they can't go below 0.5 or above 2 together. Speech usually sounds fine up to about 1.5.
 
-To change only the timing, set the tempo of the script to 2, say, and those of the voices and the sounds to 0.5. Speech and sounds are then as they were, and only the delays, pauses and timed loops are shorter.
+To change only the timing, set the tempo of the script to 2, say, and those of the voices and the sounds to 0.5. Speech and sounds are then as they were, and only the delays, pauses, ramps and timed loops are shorter.
 
 Try the tempo first if speech that you like is only a little slow. It keeps the performance that you heard.
+
+**How the tempo works.** Playing a recording faster would squeeze its sound waves, which raises the pitch. Instead, script2audio cuts the audio into overlapping pieces, a few hundredths of a second long, and puts them closer together or further apart, each fading into the next. So there are fewer or more waves, but each keeps its shape. Each piece is taken from close to its place, wherever its waves best carry on from the piece before, so that the joins are hard to hear. This method is called WSOLA, for waveform similarity overlap-add. Werner Verhelst and Marc Roelands published it in "An overlap-add technique based on waveform similarity (WSOLA) for high quality time-scale modification of speech", Proc. IEEE ICASSP-93, vol. 2, pp. 554–557, 1993.
 
 ### Time runs down the page
 
@@ -288,12 +290,16 @@ A cue is the name of a sound in braces, such as `{knock}`. Normally the script w
 ![The panel for a sound cue](help/cue.png)
 
 1. **Which sound** to play. **Edit** goes to its settings.
-2. **Stop it:** end a sound that was started earlier.
+2. **Stop it:** end a sound that was started earlier. To fade it out, give it a start ramp too.
 3. **Wait for it to end:** hold the script until a sound that was started earlier has finished.
-4. **Play it under the script:** go on with the script while it plays.
+4. **Play it under the script:** go on with the script while it plays, or while it fades out.
 5. **Loop:** repeat it. If the same sound's loop is playing or has just ended, it carries on from where that got to, and changes gradually to its new volume. A cue that doesn't loop always starts the sound from the beginning, at its new volume straight away.
 6. **Loop for** this many seconds. If this is empty, it repeats until another cue stops it, or the script ends.
 7. **Volume,** as a percentage of the sound's own.
+8. **Start ramp:** how many seconds the sound takes to get to this volume, up from silence. If its loop is already playing, it goes there from the volume that it has. If the cue stops the sound, this is how long it takes to fade out.
+9. **End ramp:** how many seconds before its end the sound starts to fall to silence. If the same loop is cued again, it goes to the volume of that cue instead.
+
+**Play** plays the cue by itself, with its ramps. How two loops run into each other can only be heard by playing the script.
 
 For example, this plays a storm quietly behind two dialogs:
 
@@ -307,7 +313,9 @@ Mara: Who's there?
 {storm; stop}
 ```
 
-[Sound cues](SCRIPT_FORMAT.md#sound-cues) in the file format has more examples.
+To fade the storm in and out, use `{storm; under; loop; volume=50; ramp-start=3}` and `{storm; stop; ramp-start=4}`. The script waits for a sound to fade out, unless the cue also has `under`.
+
+[Sound cues](SCRIPT_FORMAT.md#sound-cues) and [Ramps](SCRIPT_FORMAT.md#ramps) in the file format have more examples.
 
 ### Pauses
 

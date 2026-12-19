@@ -5,6 +5,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -168,7 +169,6 @@ public sealed class MixerTests: IDisposable {
     [Theory]
     [InlineData("{storm; loop=0.7}\n\n{storm; loop=0.7}\n\n{storm; loop=0.7}")]
     [InlineData("{storm; under; loop=0.7}\n\n{pause 0.7}\n\n{storm; loop=1.4}")]
-    [InlineData("{storm; under; loop}\n\n{pause 0.7}\n\n{storm; stop}\n\n{storm; loop=1.4}")]
     [InlineData("{storm; under; loop=2}\n\n{pause 0.7}\n\n{storm; loop=1.4}")]
     public void ALoopThatFollowsOnCarriesOn(string blocks) {
         float[] joined = Mix($"{blocks}\n\nMara: Hi.");
@@ -198,6 +198,131 @@ public sealed class MixerTests: IDisposable {
         float[] whole = Mix("{storm; loop=1}\n\n{storm; loop=3; volume=25}\n\nMara: Hi.");
         Assert.Equal(whole.Length, joined.Length);
         for(int i = 0; i < whole.Length; i++) Assert.Equal(whole[i], joined[i], 0.001);
+    }
+
+    // Checks how loud the storm is, as a percentage, at each of the times in "levels", written as
+    // "time:volume".
+    static void AssertVolumes(float[] mix, string levels) {
+        foreach(string level in levels.Split(' ')) {
+            double[] pair = level.Split(':').Select(
+                text => double.Parse(text, CultureInfo.InvariantCulture)).ToArray();
+            double expected = Full * Loudness.ToGain(pair[1]);
+            double actual = Tones.Level(mix, Storm, pair[0]);
+            Assert.True(Math.Abs(expected - actual) < 0.012,
+                        $"At {pair[0]} seconds it is {actual}, not {expected}.");
+        }
+    }
+
+    // A ramp is even in volume, so it is at half of it halfway.
+    [Theory]
+    // At both ends of a loop, and of a sound that plays once, which is a second long.
+    [InlineData("{storm; loop=5; ramp-start=2; ramp-end=1}",
+                "0.1:5 1:50 1.8:90 2.5:100 3.9:100 4.5:50 4.9:10")]
+    [InlineData("{storm; ramp-start=0.4; ramp-end=0.4}", "0.2:50 0.5:100 0.8:50")]
+    // They are shortened by as much if they don't fit.
+    [InlineData("{storm; ramp-start=3; ramp-end=1}", "0.375:50 0.6:80 0.875:50")]
+    // Two loops make one ramp, from either side of where they join, or both.
+    [InlineData("{storm; loop=5; ramp-end=2}\n\n{storm; loop=5; ramp-start=3; volume=50}",
+                "2.9:100 4:90 5:80 6:70 7:60 8.1:50 9.8:50")]
+    [InlineData("{storm; loop=2; ramp-end=1}\n\n{storm; loop=2; volume=50}",
+                "0.9:100 1.5:75 2.1:50 3.8:50")]
+    [InlineData("{storm; loop=2}\n\n{storm; loop=2; volume=50; ramp-start=1}",
+                "1.9:100 2.5:75 3.1:50")]
+    [InlineData("{storm; loop=1}\n\n{storm; loop=1; volume=50; ramp-start=0}", "0.9:100 1.1:50")]
+    // That is the same for one that is taken over while it plays, which hadn't got to its end.
+    [InlineData("{storm; under; loop; ramp-end=1}\n\n{pause 2}\n\n" +
+                "{storm; loop=3; volume=50; ramp-start=1}",
+                "0.9:100 1.5:87.5 2:75 2.5:62.5 3.1:50")]
+    [InlineData("{storm; under; loop=9; ramp-end=1}\n\n{pause 2}\n\n{storm; loop=1; volume=50}",
+                "0.9:100 1.5:75 2.1:50")]
+    // A loop of no length sets the volume at one moment.
+    [InlineData("{storm; loop=3; ramp-end=2}\n\n{storm; loop=0; volume=0}\n\n" +
+                "{storm; loop=3; volume=50; ramp-start=2}", "0.9:100 2:50 3:0 4:25 5.1:50")]
+    [InlineData("{storm; loop=2}\n\n{storm; loop=0; volume=0}\n\n" +
+                "{storm; loop=3; volume=50; ramp-start=2}", "1.9:100 2.1:2.5 3:25 4.1:50")]
+    [InlineData("{storm; under; loop; ramp-end=1}\n\n{pause 2}\n\n{storm; loop=0; volume=50}",
+                "0.9:100 1.5:75 1.9:55")]
+    [InlineData("{storm; loop=0; volume=0}\n\n{storm; loop=3; ramp-start=2}", "1:50 2.1:100")]
+    // Before a stop or the end of the script, it goes to silence.
+    [InlineData("{storm; under; loop; ramp-end=1}\n\n{pause 2}\n\n{storm; stop}\n\n{pause 1}",
+                "0.9:100 1.5:50 1.9:10 2.1:0")]
+    // A stop can have a ramp, which joins the one before it.
+    [InlineData("{storm; under; loop}\n\n{pause 1}\n\n{storm; stop; ramp-start=2}",
+                "0.9:100 2:50 2.9:5")]
+    [InlineData("{storm; under; loop; ramp-end=1}\n\n{pause 2}\n\n{storm; stop; ramp-start=1}",
+                "0.9:100 1.5:75 2:50 2.5:25")]
+    // It can't make a sound any longer.
+    [InlineData("{storm; under}\n\n{pause 0.5}\n\n{storm; stop; ramp-start=5}\n\n{pause 1}",
+                "0.4:100 0.75:50 1.1:0")]
+    // Until it ends, the sound can be stopped again, or go on.
+    [InlineData("{storm; under; loop}\n\n{storm; stop; under; ramp-start=4}\n\n{pause 2}\n\n" +
+                "{storm; stop; ramp-start=1}\n\n{pause 1}", "1:75 2:50 2.5:25 3.1:0")]
+    [InlineData("{storm; under; loop}\n\n{storm; stop; under; ramp-start=4}\n\n{pause 2}\n\n" +
+                "{storm; loop=3; ramp-start=2}", "1:75 2:50 3:75 4.1:100")]
+    public void RampsChangeTheVolumeEvenly(string blocks, string levels) {
+        AssertVolumes(Mix(blocks + "\n\nMara: Hi."), levels);
+    }
+
+    // The script waits for a ramp that stops a sound, or goes on over it, or waits for it later.
+    [Theory]
+    [InlineData("{storm; stop; ramp-start=2}", "", 3)]
+    [InlineData("{storm; stop; ramp-start=2}", "[delay=-0.5] ", 2.5)]
+    [InlineData("{storm; stop; ramp-start=2}", "[delay=-9] ", 1)]
+    [InlineData("{storm; stop; under; ramp-start=2}", "", 1)]
+    [InlineData("{storm; stop; under; ramp-start=2}\n\n{storm; wait}", "", 3)]
+    [InlineData("{storm; stop}", "", 1)]
+    public void AStopWithARampTakesTime(string stop, string directions, double start) {
+        float[] mix = Mix("{storm; under; loop}\n\n{pause 1}\n\n" +
+                          $"{stop}\n\nMara: {directions}Hi.");
+        AssertHeard(mix, Mara, start, start + 1);
+    }
+
+    [Fact]
+    public void ARampGoesOnAfterTheScript() {
+        float[] mix = Mix("{storm; under; loop}\n\nMara: [pause=0] Hi.\n\n" +
+                          "{storm; stop; under; ramp-start=2}");
+        AssertLength(3, mix);
+        AssertVolumes(mix, "0.9:100 2:50 2.8:10");
+    }
+
+    // A loop that nothing stops falls to silence before the script ends.
+    [Fact]
+    public void ALoopCanEndWithTheScript() {
+        float[] mix = Mix("Mara: [pause=0] Hi.\n\n{storm; under; loop; ramp-end=1}\n\n{pause 2}");
+        AssertLength(3, mix);
+        AssertVolumes(mix, "1.9:100 2.5:50 2.9:10");
+    }
+
+    // The storm gets louder as it goes on, so that where it is in its file can be heard.
+    [Theory]
+    [InlineData("{storm; stop}", 2)]
+    [InlineData("{storm; stop; ramp-start=0.5}", 2.5)]
+    public void AStoppedSoundStartsFromTheBeginning(string stop, double start) {
+        File.WriteAllBytes(Path.Combine(folder, "storm.wav"),
+                           Tones.Wav(Storm, 5, time => 0.1 * time));
+        float[] mix = Mix($"{{storm; under; loop}}\n\n{{pause 2}}\n\n{stop}\n\n" +
+                          "{storm; loop=3}\n\nMara: Hi.");
+        Assert.Equal(0.1, Tones.Level(mix, Storm, start + 1), 0.01);
+        Assert.Equal(0.25, Tones.Level(mix, Storm, start + 2.5), 0.01);
+    }
+
+    // One that a loop of no length comes between carries on from the same place.
+    [Fact]
+    public void AMomentOfSilenceDoesNotStartASoundAgain() {
+        float[] joined = Mix("{storm; loop=0.7}\n\n{storm; loop=0}\n\n{storm; loop=1.4}\n\n" +
+                             "Mara: Hi.");
+        float[] whole = Mix("{storm; loop=2.1}\n\nMara: Hi.");
+        Assert.Equal(whole.Length, joined.Length);
+        for(int i = 0; i < whole.Length; i++) Assert.Equal(whole[i], joined[i], 0.001);
+    }
+
+    // The tempo of the script makes ramps shorter too.
+    [Fact]
+    public void TheTempoIsForRampsToo() {
+        Script script = Read("{storm; loop=6; ramp-start=4}\n\nMara: [pause=0] Hi.", "[tempo=2]\n");
+        float[] mix = Tones.Decode(MakeMp3(script, Speech(script))).Samples;
+        AssertHeard(mix, Mara, 3, 3.5);
+        AssertVolumes(mix, "0.5:25 1:50 2.1:100");
     }
 
     [Fact]
@@ -366,7 +491,7 @@ public sealed class MixerTests: IDisposable {
     [InlineData(1)]
     [InlineData(2)]
     public void RendersTheSameFromAnywhere(int channels) {
-        Script script = Read("{storm; under; loop=1.3; volume=200}\n\n" +
+        Script script = Read("{storm; under; loop=1.3; volume=200; ramp-start=0.5}\n\n" +
                              "Mara: [pause=0.1; volume=200] Hi.\n\n" +
                              "Tom: [delay=-0.3; volume=200] Hi.\n\n{storm; under}\n\n{pause 1}");
         IReadOnlyList<byte[]> speech = Speech(script, 0.9);

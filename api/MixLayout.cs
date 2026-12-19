@@ -158,19 +158,19 @@ public class ClipAudio {
 
 // MIX CLIP
 // Some speech or a sound, at its place in the mix. The places and lengths are counted in samples
-// of each channel. Pieces are its samples, and Gain is what to multiply them by. It starts at
-// FromGain, though, and changes to Gain over its first Change samples. It stops at End, even if
-// there is more of it. Two are equal if they sound the same.
+// of each channel. Pieces are its samples, and Gain is what to multiply them by, except where Ramp
+// changes that. It stops at End, even if there is more of it. Two are equal if they sound the same.
 //
 record MixClip {
     public IReadOnlyList<SoundPiece> Pieces { get; set; }
     public int Channels { get; init; }
     public float Gain { get; init; }
-    public float FromGain { get; init; }
-    public long Change { get; init; }
+    public Ramp Ramp { get; set; }
     public long Start { get; init; }
     public long End { get; set; }
-    public bool IsEndless { get; init; }
+
+    // At least the most that any of it is multiplied by. If this is 0, all of it is silent.
+    public float MostGain => Math.Max(Gain, Ramp?.Most ?? 0);
 
     // Whether it was stopped early, so that it has to fade.
     public bool IsCut { get; set; }
@@ -187,16 +187,9 @@ record MixClip {
 
 
     // GAIN AT
-    // Returns what to multiply the sample at "position" by, before any fade for a cut. It
-    // changes evenly in decibels, so that it sounds even, unless one end is silence.
+    // Returns what to multiply the sample at "position" by, before any fade for a cut.
     //
-    public float GainAt(long position) {
-        long into = position - Start;
-        if(into >= Change) return Gain;
-        float part = (float)into / Change;
-        if(FromGain <= 0 || Gain <= 0) return FromGain + (Gain - FromGain) * part;
-        return FromGain * MathF.Pow(Gain / FromGain, part);
-    }
+    public float GainAt(long position) => Ramp?.At(position) ?? Gain;
 
 
     // ADD TO
@@ -219,10 +212,10 @@ record MixClip {
                 int from = (int)((first - pieceStart) % length);
                 long end = Math.Min(Math.Min(last, pieceEnd), first + length - from);
                 if(IsCut) end = Math.Min(end, End - MixLayout.Step + 1);
-                float gain = Gain;
-                if(first < Start + Change || end <= first) {
+                if(Ramp is not null) end = Math.Min(end, Ramp.SteadyUntil(first));
+                float gain = GainAt(first);
+                if(end <= first) {
                     end = first + 1;
-                    gain = GainAt(first);
                     if(IsCut) gain *= Math.Min(1, (float)(End - first) / MixLayout.Step);
                 }
                 int count = (int)(end - first);
@@ -265,18 +258,40 @@ public class MixLayout {
     // a sound that is stopped takes to fade out.
     internal const int Step = Rate / Limiter.StepsPerSecond;
 
-    // Where a loop carries on at another volume, it changes at this many decibels a second, which
-    // sounds as even for a small change as for a large one. It takes at least long enough not to
-    // click, and at most long enough that a change to or from almost nothing doesn't drag on.
+    // Where a loop carries on at another volume, with no ramp to say how, it changes at this many
+    // decibels a second, which sounds as even for a small change as for a large one. It takes at
+    // least long enough not to click, and at most long enough that a change to or from almost
+    // nothing doesn't drag on.
     const double DecibelsPerSecond = 15, ShortestChange = 0.01, LongestChange = 2;
 
     readonly List<MixClip> clips = new();
 
-    // The last clip that each sound started, which is the only one that can still be playing.
-    readonly Dictionary<Sound, MixClip> playing = new();
+    // SOUND PLAY
+    // What a cue that plays its sound has started. Before and After are the loops that it carries
+    // on from and that carry on from it, if any. Stops is where each cue that stops it with a ramp
+    // is, and where that ramp ends.
+    //
+    class SoundPlay {
+        public Cue Cue { get; init; }
+        public MixClip Clip { get; init; }
+        public SoundPlay Before { get; init; }
+        public SoundPlay After { get; set; }
+        public List<(long At, long End)> Stops { get; } = new();
 
-    // The clip of each sound that a cue last stopped, which a loop can still carry on from.
-    readonly Dictionary<Sound, MixClip> stopped = new();
+        // How long its ramps are, once they fit, and how much of the change to the volume of After
+        // comes before that starts.
+        public long StartLength { get; set; }
+        public long EndLength { get; set; }
+        public long Handover { get; set; }
+
+        // Whether it only sets the volume that its loop has at that moment, with loop=0.
+        public bool IsMoment => Cue.LoopSeconds == 0;
+    }
+
+    // Everything that the cues have started, in order, and the last of each sound, which is the
+    // only one that can still be playing.
+    readonly List<SoundPlay> plays = new();
+    readonly Dictionary<Sound, SoundPlay> playing = new();
 
     // The script's tempo, which its seconds are for.
     readonly double tempo;
@@ -339,7 +354,10 @@ public class MixLayout {
         }
 
         // Sounds that repeat until they are stopped end with the script. Others finish.
-        foreach(MixClip clip in clips.Where(clip => clip.IsEndless)) StopAt(now, clip);
+        foreach(MixClip clip in clips.Where(clip => clip.End == long.MaxValue)) StopAt(now, clip);
+        // Where a ramp is can depend on what comes after it.
+        foreach(SoundPlay play in plays) FitRamps(play);
+        foreach(SoundPlay play in plays) AddRamps(play);
         Length = clips.Select(clip => clip.End).Append(now).Max();
         Channels = clips.Any(clip => clip.Channels > 1) ? 2 : 1;
         Clips = clips.OrderBy(clip => clip.Start).ToList();
@@ -361,7 +379,7 @@ public class MixLayout {
         foreach((Block block, MixClip clip) in script.Blocks.Zip(BlockClips)
                                                      .Where(pair => pair.Second is not null)
                                                      .OrderBy(pair => pair.Second.Start)) {
-            if(clip.End <= clip.Start || clip.Gain == 0 && clip.FromGain == 0) continue;
+            if(clip.End <= clip.Start || clip.MostGain == 0) continue;
             (bool, string) owner = block is Dialog dialog ? (true, dialog.Character.Name)
                                                           : (false, ((Cue)block).Sound.Name);
             if(!owners.ContainsKey(owner)) owners[owner] = new List<MixClip>();
@@ -410,66 +428,154 @@ public class MixLayout {
     // if it doesn't play any.
     //
     void Add(Cue cue, ClipAudio sound) {
+        playing.TryGetValue(cue.Sound, out SoundPlay last);
         if(cue.Wait) {
-            if(!playing.TryGetValue(cue.Sound, out MixClip awaited)) return;
+            if(last is null) return;
             // A dialog can now overlap the sound, but still can't start before the last dialog.
-            lastStart = Math.Max(lastStart, awaited.Start);
-            now = Math.Max(now, awaited.End);
+            lastStart = Math.Max(lastStart, last.Clip.Start);
+            now = Math.Max(now, last.Clip.End);
             return;
-        }
-
-        // A sound only plays one copy at a time, so starting it again while it plays stops it
-        // too. What a stop ends is kept, as a loop can carry on from it.
-        stopped.Remove(cue.Sound, out MixClip earlier);
-        if(playing.Remove(cue.Sound, out MixClip last)) {
-            StopAt(now, last);
-            earlier = last;
         }
         if(cue.Stop) {
-            if(earlier is not null) stopped[cue.Sound] = earlier;
+            if(last is not null) Stop(cue, last);
             return;
         }
 
-        // A loop that is cued while the same loop plays, just as it ends or just after it is
-        // stopped, carries on from where that got to, with no fade between them, so that it
-        // doesn't break off and start again. Anything else starts from the beginning.
+        // A loop that is cued while the same loop plays, or just as it ends, carries on from where
+        // that got to, with no fade between them, so that it doesn't break off and start again.
+        // Once a ramp has stopped it, it is over, though. Anything else starts from the beginning.
+        bool isOver = last is null || last.Clip.End < now ||
+                      last.Clip.End == now && last.Stops.Count > 0;
+        bool joins = !isOver && cue.Loop && last.Clip.Loop && last.Clip.Audio == sound;
+
+        // A sound only plays one copy at a time, so starting it again while it plays stops it too.
+        if(last is not null) StopAt(now, last.Clip);
         long offset = 0;
         double? loopSeconds = cue.LoopSeconds / tempo;
-        bool joins = cue.Loop && earlier is { Loop: true } && earlier.End == now &&
-                     earlier.Audio == sound;
+        bool fadesIn = true;
         if(joins) {
+            MixClip earlier = last.Clip;
             earlier.IsCut = false;
             offset = earlier.Offset + (earlier.End - earlier.Start);
             earlier.Pieces = sound.GetQueue(loop: true, earlier.LoopSeconds, earlier.Offset,
                                             fadeIn: !earlier.Joins, fadeOut: false).Pieces;
+            // After one that only sets the volume, it can still be the first that is heard.
+            fadesIn = !earlier.Joins && earlier.End == earlier.Start;
         }
-        SoundQueue queue = sound.GetQueue(cue.Loop, loopSeconds, offset, fadeIn: !joins,
-                                          fadeOut: true);
-
-        // A loop that carries on goes from the volume that the last had got to, which may still
-        // have been changing.
-        float gain = (float)(Loudness.ToGain(cue.Volume) / short.MaxValue);
-        float from = joins ? earlier.GainAt(earlier.End) : gain;
-        var clip = new MixClip {
-            Pieces      = queue.Pieces,
-            Channels    = queue.Format.Channels,
-            Gain        = gain,
-            FromGain    = from,
-            Change      = Samples(ChangeSeconds(from, gain)),
-            Start       = now,
-            End         = queue.Length is long length ? now + length : long.MaxValue,
-            IsEndless   = queue.Length is null,
-            Audio       = sound,
-            Loop        = cue.Loop,
-            LoopSeconds = loopSeconds,
-            Offset      = offset,
-            Joins       = joins,
+        SoundQueue queue = sound.GetQueue(cue.Loop, loopSeconds, offset, fadesIn, fadeOut: true);
+        long end = queue.Length is long length ? now + length : long.MaxValue;
+        var play = new SoundPlay {
+            Cue    = cue,
+            Before = joins ? last : null,
+            Clip   = new MixClip {
+                Pieces      = queue.Pieces,
+                Channels    = queue.Format.Channels,
+                Gain        = (float)(Loudness.ToGain(cue.Volume) / short.MaxValue),
+                Start       = now,
+                End         = cue.LoopSeconds == 0 ? now : end,
+                Audio       = sound,
+                Loop        = cue.Loop,
+                LoopSeconds = loopSeconds,
+                Offset      = offset,
+                Joins       = !fadesIn,
+            },
         };
-        clips.Add(clip);
-        playing[cue.Sound] = clip;
+        if(joins) last.After = play;
+        plays.Add(play);
+        clips.Add(play.Clip);
+        playing[cue.Sound] = play;
+        if(cue.Under) return;
+        lastStart = now;
+        now = play.Clip.End;
+    }
+
+
+    // STOP
+    // Stops "last", what its sound last played, where the script has got to, as "cue" says. With a
+    // ramp, it plays on until that ends, if it is as long as that, and the script waits for it
+    // unless it is under the script.
+    //
+    void Stop(Cue cue, SoundPlay last) {
+        MixClip clip = last.Clip;
+        if(clip.End <= now || !(cue.RampStart > 0)) {
+            StopAt(now, clip);
+            playing.Remove(cue.Sound);
+            return;
+        }
+        long length = Samples(cue.RampStart.Value / tempo);
+        if(length < clip.End - now) StopAt(now + length, clip);
+        last.Stops.Add((now, clip.End));
         if(cue.Under) return;
         lastStart = now;
         now = clip.End;
+    }
+
+
+    // FIT RAMPS
+    // Works out how long the ramps of "play" are, now that it is known when it ends.
+    //
+    void FitRamps(SoundPlay play) {
+        MixClip clip = play.Clip;
+        bool isStopped = play.Stops.Count > 0;
+        bool leadsToMoment = play.After is { IsMoment: true };
+        double start = (play.Cue.RampStart ?? 0) / tempo * Rate;
+        double end = (play.Cue.RampEnd ?? 0) / tempo * Rate;
+        // A loop that only sets the volume has no time to change it, so that has to happen before.
+        if(leadsToMoment && !isStopped) end = Math.Max(end, Step);
+        long until = isStopped ? play.Stops[0].At : clip.End;
+        (play.StartLength, play.EndLength) = Ramp.Shorten(start, end, until - clip.Start);
+        if(!isStopped) {
+            play.Handover = play.EndLength;
+        } else if(leadsToMoment) {
+            play.Handover = Math.Min(Step, clip.End - play.Stops[^1].At);
+        }
+
+        // If nothing carries on from one that only sets the volume, what came before it ends there.
+        if(play.IsMoment && play.After is null) {
+            SoundPlay heard = play.Before;
+            while(heard is { IsMoment: true }) heard = heard.Before;
+            if(heard is not null) heard.Clip.IsCut = true;
+        }
+    }
+
+
+    // ADD RAMPS
+    // Gives the clip of "play" its ramps, and the one after it the ramp that it starts with. What
+    // came before it must have been done.
+    //
+    void AddRamps(SoundPlay play) {
+        MixClip clip = play.Clip;
+        if(play.Before is null && play.StartLength > 0) {
+            clip.Ramp = new Ramp(null, clip.Start, play.StartLength, 0, clip.Gain);
+        }
+
+        // The sound's own ramp and that of the first cue that stops it are one.
+        bool isStopped = play.Stops.Count > 0;
+        long place = (isStopped ? play.Stops[0].At : clip.End) - play.EndLength;
+        foreach((long at, long end) in play.Stops) {
+            place = Math.Min(place, at);
+            clip.Ramp = new Ramp(clip.Ramp, place, end - place, clip.GainAt(place), 0);
+            place = long.MaxValue;
+        }
+        if(play.After is null) {
+            if(!isStopped && play.EndLength > 0) {
+                clip.Ramp = new Ramp(clip.Ramp, place, play.EndLength, clip.GainAt(place), 0);
+            }
+            return;
+        }
+
+        // It goes from the volume that this has got to, which may still have been changing.
+        MixClip after = play.After.Clip;
+        place = clip.End - play.Handover;
+        float from = play.IsMoment ? clip.Gain : clip.GainAt(place);
+        if(from == after.Gain) return;
+        bool hasRamp = play.Handover > 0 || !isStopped && play.Cue.RampEnd is not null ||
+                       play.After.Cue.RampStart is not null;
+        long length = hasRamp ? Math.Max(Step, play.Handover + play.After.StartLength)
+                              : Samples(ChangeSeconds(from, after.Gain));
+        var ramp = new Ramp(null, place, length, from, after.Gain, IsInDecibels: !hasRamp);
+        if(play.Handover > 0) clip.Ramp = ramp with { Before = clip.Ramp };
+        if(!play.After.IsMoment && place + length > clip.End) after.Ramp = ramp;
     }
 
 

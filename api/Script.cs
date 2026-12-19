@@ -101,7 +101,9 @@ public record Dialog(Character Character, string Text, int Line): Block(Line) {
 // CUE
 // One sound cue. It either stops its sound, waits for it to end, or plays it with the rest of
 // these. If it loops, that is for LoopSeconds, or until it is stopped if that is null. The volume
-// is the sound's multiplied by the one in the cue, so it can be up to 400.
+// is the sound's multiplied by the one in the cue, so it can be up to 400. RampStart is how many
+// seconds the sound takes to get to that after the cue, or to silence if the cue stops it, and
+// RampEnd how long before its end its volume starts to change. They are null if they aren't given.
 //
 public record Cue(Sound Sound, int Line): Block(Line) {
     public bool Stop { get; init; }
@@ -110,6 +112,8 @@ public record Cue(Sound Sound, int Line): Block(Line) {
     public bool Loop { get; init; }
     public double? LoopSeconds { get; init; }
     public double Volume { get; init; } = Sound.Volume;
+    public double? RampStart { get; init; }
+    public double? RampEnd { get; init; }
 }
 
 

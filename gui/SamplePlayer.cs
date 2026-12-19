@@ -30,15 +30,22 @@ public class SamplePlayer {
 
     // Starts playing "audio", the contents of an MP3 file or a WAV with 16-bit samples, in place of
     // anything that is playing. If "loop" is true it has to be a WAV, and repeats, for "seconds" in
-    // total, or until Stop if that is null. Throws an IOException if it can't be played.
-    public virtual void Play(byte[] audio, bool loop = false, double? seconds = null) {
+    // total, or until Stop if that is null. A WAV can also rise from silence for its first
+    // "rampStart" seconds, and fall to it for its last "rampEnd". Throws an IOException if it can't
+    // be played.
+    public virtual void Play(byte[] audio, bool loop = false, double? seconds = null,
+                             double rampStart = 0, double rampEnd = 0) {
         Stop();
         if(SoundSampler.IsWav(audio)) {
             using(var wav = new WaveFileReader(new MemoryStream(audio))) {
                 (channels, rate) = (wav.WaveFormat.Channels, wav.WaveFormat.SampleRate);
             }
             // This can take a while for a long one, so the player does it in the background.
-            queue = new Lazy<SoundQueue>(() => new SoundQueue(audio, loop, seconds));
+            queue = new Lazy<SoundQueue>(() => {
+                var sound = new SoundQueue(audio, loop, seconds);
+                sound.AddRamps(rampStart, rampEnd);
+                return sound;
+            });
         } else {
             // So can decoding this. Looking through it doesn't, and finds whether it is an MP3 at
             // all.

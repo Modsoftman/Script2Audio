@@ -65,7 +65,10 @@ public sealed class SoundSamplerTests: IDisposable {
     [InlineData("a: a.mp3", "{a; volume=loud}", "volume")]
     [InlineData("a: a.mp3; trim-start=-1", "{a}", "trim-start")]
     [InlineData("a: a.mp3; trim-end=1s", "{a}", "trim-end")]
-    [InlineData("a: a.mp3", "{a; loop=0}", "loop")]
+    [InlineData("a: a.mp3", "{a; loop=0}", "nothing to play")]
+    [InlineData("a: a.mp3", "{a; loop=-1}", "loop")]
+    [InlineData("a: a.mp3", "{a; ramp-start=x}", "ramp-start")]
+    [InlineData("a: a.mp3", "{a; loop=1; ramp-end=2}", "take 2 seconds")]
     [InlineData("a: a.mp3", "{a; loop=NaN}", "loop")]
     public void ExplainsMistakes(string sound, string cue, string message) {
         Assert.Contains(message, Assert.Throws<InvalidDataException>(

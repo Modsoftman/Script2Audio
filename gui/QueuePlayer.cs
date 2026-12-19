@@ -16,6 +16,9 @@ public sealed class QueuePlayer: IDisposable {
     readonly int channels, rate;
     bool isPaused, isFinished, isClosing;
 
+    // How many samples of each channel the output has been given.
+    long place;
+
     // Whether the device has been closed.
     bool isClosed;
 
@@ -90,7 +93,7 @@ public sealed class QueuePlayer: IDisposable {
             try {
                 if(failure is not null) throw new IOException(failure.Message, failure);
                 if(!isPaused && !isClosing) output.Resume();
-                foreach(SoundPiece piece in sound.Pieces) Add(piece, sound.Format.Channels);
+                foreach(SoundPiece piece in sound.Pieces) Add(piece, sound);
                 if(!isClosing) output.Finish();
                 isFinished = true;
             } catch(IOException ex) {
@@ -102,9 +105,10 @@ public sealed class QueuePlayer: IDisposable {
         }
     }
 
-    // Gives the output all the samples of "piece", which has "count" channels, as it needs them.
+    // Gives the output all the samples of "piece", which is the next of "sound", as it needs them.
     // This must be called with the lock held, and lets others use it while it waits.
-    void Add(SoundPiece piece, int count) {
+    void Add(SoundPiece piece, SoundQueue sound) {
+        int count = sound.Format.Channels;
         // A fifth of a second, in pieces of a twentieth.
         int ahead = rate / 5, size = rate / 20;
         var samples = new float[size * channels];
@@ -122,7 +126,13 @@ public sealed class QueuePlayer: IDisposable {
                     int channel = Math.Min(i % channels, count - 1);
                     samples[i] = source[(start + i / channels) * count + channel] / 32768f;
                 }
+                if(sound.Ramp is Ramp ramp) {
+                    for(int i = 0; i < frames * channels; i++) {
+                        samples[i] *= ramp.At(place + i / channels) ?? 1;
+                    }
+                }
                 output.Add(samples.AsSpan(0, frames * channels));
+                place += frames;
             }
         }
     }

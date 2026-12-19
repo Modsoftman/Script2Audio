@@ -234,7 +234,7 @@ class MixLimits {
             foreach(MixClip clip in target.Blocks.Select(block => layout.BlockClips[block])
                                                  .OrderBy(clip => clip.Start)) {
                 // A lower volume can't help with what is silent anyway.
-                if(clip.Gain == 0 && clip.FromGain == 0) continue;
+                if(clip.MostGain == 0) continue;
                 // Where several play at once, the time only counts once.
                 tally.Length += Math.Max(0, clip.End - Math.Max(clip.Start, until));
                 until = Math.Max(until, clip.End);
@@ -304,7 +304,7 @@ class MixLimits {
     // Adds at least as much to each step of "most" as "clip" goes from silence in it.
     //
     static void AddPeaks(MixClip clip, float[] most) {
-        float gain = Math.Max(clip.Gain, clip.FromGain);
+        float gain = clip.MostGain;
         long place = clip.Start, pieceStart = clip.Start, step = -1;
         float highest = 0;
         foreach(SoundPiece piece in clip.Pieces) {

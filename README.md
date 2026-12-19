@@ -22,7 +22,7 @@ It has a window to write scripts in, hear the voices and generate the audio, and
 - **Write a script as text, or with the panel.** A script is one plain text file, whose name ends in `.s2a`, with a title and three sections: Voices, Sounds and Script.
 - **Choose a voice for each character,** from TaskAGI's library or your own cloned voices, and hear a sample of each one for free.
 - **Direct each line** with a mood, in your own words or from the buttons, and a speed, a tempo, a volume, a delay and a pause. A negative delay makes one character interrupt another.
-- **Add sounds,** trim them and set their volume on a waveform, and play them once, under the script, or in a loop.
+- **Add sounds,** trim them and set their volume on a waveform, and play them once, under the script, or in a loop, with ramps to fade them in and out.
 - **Pay for speech only once.** Every recording is kept, so playing a line again, undoing a change or changing only a volume or a tempo uses none of your minutes. Before it generates anything, the app says about how many minutes it will use.
 - **Hear changes as you make them.** Change a volume, a tempo, a pause or the order of the script while it plays, and you hear it almost at once.
 - **See what is ready.** Colored bars beside the script show which entries can be heard, which need new speech, and which have mistakes.

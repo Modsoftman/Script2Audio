@@ -9,7 +9,7 @@ using Avalonia.Data.Converters;
 
 public static class Choices {
     // Each list has the lowest and the highest value that can be used, if there is one. Delays can
-    // be anything, pauses have no longest, and a loop only has to be longer than nothing.
+    // be anything, and pauses, loops and ramps have no longest.
     public static readonly string[] Speeds =
         ["0.5", "0.6", "0.7", "0.8", "0.9", "1", "1.1", "1.2", "1.3", "1.4", "1.5"];
 
@@ -26,6 +26,8 @@ public static class Choices {
     public static readonly string[] PauseSeconds = ["0", "0.5", "1", "1.5", "2", "3", "5", "10"];
 
     public static readonly string[] LoopSeconds = ["5", "10", "15", "20", "30", "60"];
+
+    public static readonly string[] Ramps = ["0", "0.5", "1", "2", "3", "4", "5", "10"];
 
     // Whether two moods are the same, so that the button of the current one can be shown pressed.
     public static readonly IMultiValueConverter AreSame = new FuncMultiValueConverter<string, bool>(

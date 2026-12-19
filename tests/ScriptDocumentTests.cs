@@ -219,7 +219,11 @@ public class ScriptDocumentTests {
         SoundCue cue = document.Entries[1].Cue;
         cue.Under = true;
         cue.Loop = true;
-        Assert.Equal("{door; under; loop}", document.Entries[1].Text);
+        cue.RampEnd = "2";
+        cue.RampStart = "0.5";
+        Assert.Equal("{door; under; loop; ramp-start=0.5; ramp-end=2}", document.Entries[1].Text);
+        document.Entries[1].Text = "{door; Ramp-Start = 3}";
+        Assert.Equal(("3", "", ""), (cue.RampStart, cue.RampEnd, cue.Unrecognized));
     }
 
     // Only the mood that a dialog starts with is a setting. The others are part of the words.
@@ -464,8 +468,14 @@ public class ScriptDocumentTests {
     [InlineData("Mara:", "no words")]
     [InlineData("No, nobody says this.", "doesn't start with a character's name")]
     [InlineData("{door; loop}", "loop forever")]
-    [InlineData("{door; loop=0}", "above 0")]
-    [InlineData("{door; stop; under}", "can't have other options")]
+    [InlineData("{door; loop=-1}", "0 or more")]
+    [InlineData("{door; ramp-start=soon}", "ramp-start must be a number")]
+    [InlineData("{door; wait; ramp-start=1}", "can't have other options")]
+    [InlineData("{door; stop; ramp-end=1}", "can't have a ramp-end")]
+    [InlineData("{door; loop=0; ramp-end=1}", "no time for a ramp")]
+    [InlineData("{door; loop=1; ramp-end=2}", "take 2 seconds, but the loop only 1.")]
+    [InlineData("{door; stop; under}", "needs a ramp-start")]
+    [InlineData("{door; stop; loop=1}", "can't have other options")]
     [InlineData("{door; wait; under}", "can't have other options")]
     [InlineData("{door; stop; wait}", "can't have other options")]
     [InlineData("{door; under; loop}\n\n{door; wait}", "Entry 2: this would wait forever")]
@@ -513,6 +523,9 @@ public class ScriptDocumentTests {
     [Theory]
     [InlineData("{door; under; loop=3}\n\n{door; wait}")]
     [InlineData("{door; under; loop}\n\n{door; stop}\n\n{door; wait}")]
+    [InlineData("{door; under; loop; ramp-end=2}\n\n{door; stop; under; ramp-start=4}\n\n" +
+                "{door; wait}")]
+    [InlineData("{door; loop=0}\n\n{door; loop=3; ramp-start=2; ramp-end=1}")]
     [InlineData("{pause 12.38}")]
     public void FindsNoProblemsInGoodWaitsAndPauses(string entries) {
         Assert.Empty(ScriptDocumentChecker.Check(Read(Header + entries), null));

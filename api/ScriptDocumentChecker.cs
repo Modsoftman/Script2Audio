@@ -284,11 +284,21 @@ public class ScriptDocumentChecker {
             return;
         }
         if(name == "") Report("no sound is chosen.");
-        bool hasOptions = cue.Under || cue.Loop || cue.Volume.Trim() != "";
-        if(cue.Stop && (hasOptions || cue.Wait)) {
-            Report($"the cue that stops '{name}' can't have other options.");
-        } else if(cue.Wait && hasOptions) {
+        double? rampStart = SoundSampler.ReadNumber(cue.RampStart);
+        double? rampEnd = SoundSampler.ReadNumber(cue.RampEnd);
+        bool hasPlayOptions = cue.Loop || cue.Volume.Trim() != "";
+        bool hasRamps = rampStart is not null || rampEnd is not null;
+        if(cue.Stop && (hasPlayOptions || cue.Wait)) {
+            Report($"the cue that stops '{name}' can't have other options, except ramp-start " +
+                   "and under.");
+        } else if(cue.Wait && (hasPlayOptions || cue.Under || hasRamps)) {
             Report($"the cue that waits for '{name}' can't have other options.");
+        } else if(ScriptParser.DescribeRampMistake(
+                      cue.Stop, cue.Loop, SoundSampler.ReadNumber(cue.LoopSeconds), rampStart,
+                      rampEnd) is string mistake) {
+            Report(mistake);
+        } else if(cue.Stop && cue.Under && rampStart is null) {
+            Report($"to stop '{name}' under the script, {ScriptParser.UnderNeedsRamp}");
         }
         if(cue.Wait) {
             SoundCue last = document.Entries.TakeWhile(e => e != entry).Select(e => e.Cue)
@@ -302,8 +312,10 @@ public class ScriptDocumentChecker {
             Report($"'{name}' would loop forever. Give it a number of seconds, or play it under " +
                    "the script.");
         }
-        if(cue.Loop) CheckNumber("loop", cue.LoopSeconds, double.Epsilon, double.MaxValue);
+        if(cue.Loop) CheckNumber("loop", cue.LoopSeconds, 0, double.MaxValue);
         CheckNumber("volume", cue.Volume, 0, ScriptParser.MaxVolume);
+        CheckNumber("ramp-start", cue.RampStart, 0, double.MaxValue);
+        CheckNumber("ramp-end", cue.RampEnd, 0, double.MaxValue);
         CheckUnrecognized(cue.Unrecognized);
     }
 

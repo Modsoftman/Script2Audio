@@ -472,6 +472,8 @@ public class ScriptChange {
                 Flag("“loop”", cue.Loop),
                 new("loop length", cue.LoopSeconds, Unit.Seconds),
                 new("volume", cue.Volume, Unit.Percent),
+                new("start ramp", cue.RampStart, Unit.Seconds),
+                new("end ramp", cue.RampEnd, Unit.Seconds),
                 new("length", cue.Seconds, Unit.Seconds),
                 new(Unrecognized, cue.Unrecognized),
             ],

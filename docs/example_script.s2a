@@ -70,7 +70,7 @@ Mara: [brisk and professional] Port Élise, this is Gull Rock. [a little worried
 
 Radio Operator: [fearful] Repeat, your light is out.
 
-{static; loop=1; volume=0}
+{static; stop; ramp-start=1}
 
 Mara: [whispering; speed=0.8] I lit it myself an hour ago.
 
@@ -86,10 +86,6 @@ Narrator: And somebody knocked on the door again.
 
 Narrator: [delay=0; pause=1] The End
 
-{pounding; loop=1; volume=75}
+{pounding; stop; under; ramp-start=2}
 
-{storm; under; loop=1; volume=30}
-
-{pounding; loop=2; volume=0}
-
-{storm; under; loop=1; volume=0}
+{storm; stop; ramp-start=4}

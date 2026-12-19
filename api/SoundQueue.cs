@@ -37,6 +37,9 @@ public class SoundQueue {
     public WaveFormat Format { get; }
     public IReadOnlyList<SoundPiece> Pieces => pieces;
 
+    // How its volume changes, or null if it doesn't. The pieces are as they are without it.
+    public Ramp Ramp { get; private set; }
+
     // How many samples of each channel the sound lasts for, without the silence after it, or null
     // if it repeats until it is stopped.
     public long? Length { get; private set; } = 0;
@@ -84,6 +87,19 @@ public class SoundQueue {
         }
         int silence = (int)(SilenceSeconds * Format.SampleRate);
         pieces.Add(new SoundPiece(new byte[silence * Format.BlockAlign]));
+    }
+
+
+    // ADD RAMPS
+    // Has it rise from silence for its first "start" seconds, and fall to silence for its last
+    // "end" seconds, if it has an end. If it is too short for both, they are shortened.
+    //
+    public void AddRamps(double start, double end) {
+        (long first, long last) = Ramp.Shorten(start * Format.SampleRate,
+                                               Length is null ? 0 : end * Format.SampleRate,
+                                               Length ?? long.MaxValue);
+        if(first > 0) Ramp = new Ramp(null, 0, first, 0, 1);
+        if(last > 0) Ramp = new Ramp(Ramp, Length.Value - last, last, 1, 0);
     }
 
 

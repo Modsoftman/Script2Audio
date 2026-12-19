@@ -63,7 +63,11 @@ public sealed class GuiTests: IDisposable {
         // What Position says, as nothing is really played.
         public double? Played { get; set; }
 
-        public override void Play(byte[] audio, bool loop = false, double? seconds = null) {
+        public (double Start, double End) Ramps { get; private set; }
+
+        public override void Play(byte[] audio, bool loop = false, double? seconds = null,
+                                  double rampStart = 0, double rampEnd = 0) {
+            Ramps = (rampStart, rampEnd);
             (Playing, IsPaused, Loops, Seconds) = (audio, false, loop, seconds);
             Rewinds = 0;
         }
@@ -2104,6 +2108,12 @@ public sealed class GuiTests: IDisposable {
         Assert.Equal("▶ Play", Shown(PlayButton(window)));
         PlaySound(window);
         Assert.Equal((true, 5), (player.Loops, player.Seconds));
+        InPanel<ComboBox>(window, b => b.Name == "RampStart")[0].Text = "2";
+        InPanel<ComboBox>(window, b => b.Name == "RampEnd")[0].Text = "1";
+        Assert.EndsWith("ramp-start=2; ramp-end=1}", window.Document.Entries[1].Text);
+        Assert.Equal("▶ Play", Shown(PlayButton(window)));
+        PlaySound(window);
+        Assert.Equal((2, 1), player.Ramps);
 
         // A cue that stops a sound has nothing to play.
         cue.Stop = true;

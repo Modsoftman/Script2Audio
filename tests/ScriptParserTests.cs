@@ -340,7 +340,16 @@ public class ScriptParserTests {
     [InlineData("{knock; under; under}", "more than once")]
     [InlineData("{knock, volume=50}", "Use a semicolon")]
     [InlineData("{knock; volume=201}", "from 0 to 200")]
-    [InlineData("{knock; loop=0}", "of seconds above 0")]
+    [InlineData("{knock; loop=-1}", "of seconds, 0 or more")]
+    [InlineData("{knock; ramp-start}", "isn't a cue option")]
+    [InlineData("{knock; ramp-end=-1}", "ramp-end must be a number of seconds, 0 or more")]
+    [InlineData("{knock, ramp-start=1}", "Use a semicolon")]
+    [InlineData("{knock; wait; ramp-start=1}", "can't have other options")]
+    [InlineData("{knock; stop; ramp-end=1}", "can't have a ramp-end. Use ramp-start")]
+    [InlineData("{knock; stop; under}", "needs a ramp-start")]
+    [InlineData("{knock; loop=0; ramp-end=1}", "no time for a ramp")]
+    [InlineData("{knock; loop=3; ramp-start=2; ramp-end=1.5}",
+                "take 3.5 seconds, but the loop only 3.")]
     [InlineData("{knock; loop}", "loop forever")]
     [InlineData("{knock; stop; volume=50}", "can't have other options")]
     [InlineData("{knock; wait; volume=50}", "can't have other options")]
@@ -399,6 +408,39 @@ public class ScriptParserTests {
         Problem warning = Assert.Single(result.Problems);
         Assert.Equal((Severity.Warning, line), (warning.Severity, warning.Line));
         Assert.Contains(message, warning.Message);
+    }
+
+    [Fact]
+    public void ReadsRamps() {
+        CheckResult result = Parse(WithSound("knock: k.mp3",
+            "{knock; loop=3; ramp-start=1.5; Ramp-End = 1.5}\n\n{knock; loop=0}\n\n" +
+            "{knock; under; loop; ramp-end=2}\n\n{knock; stop; under; ramp-start=4}\n\n" +
+            "{knock; stop; ramp-start=2}\n\nA: [delay=-1] Hi."));
+        Assert.Empty(result.Problems);
+        Sound knock = result.Script.Sounds[0];
+        Assert.Equal([
+            new Cue(knock, 7) { Loop = true, LoopSeconds = 3, RampStart = 1.5, RampEnd = 1.5 },
+            new Cue(knock, 9) { Loop = true, LoopSeconds = 0 },
+            new Cue(knock, 11) { Under = true, Loop = true, RampEnd = 2 },
+            new Cue(knock, 13) { Stop = true, Under = true, RampStart = 4 },
+            new Cue(knock, 15) { Stop = true, RampStart = 2 },
+        ], result.Script.Blocks.Where(block => block is not Dialog));
+    }
+
+    // A sound can be waited for while a ramp stops it, but not after that.
+    [Theory]
+    [InlineData("{knock; under; loop}\n\n{knock; stop; under; ramp-start=1}\n\n{knock; wait}", 0)]
+    [InlineData("{knock; under; loop}\n\n{knock; stop; ramp-start=1}\n\n{knock; wait}", 11,
+                "nothing to wait for")]
+    [InlineData("{knock; stop; under; ramp-start=1}\n\n{knock; stop}", 9, "nothing to stop")]
+    [InlineData("{knock; loop=0}", 7, "does nothing")]
+    [InlineData("{knock}\n\n{knock; loop=0}\n\n{knock}", 9, "does nothing")]
+    [InlineData("{knock; loop=0}\n\n{knock; loop=1}", 0)]
+    public void WarnsAboutRampsAndMoments(string blocks, int line, string message = "") {
+        CheckResult result = Parse(WithSound("knock: k.mp3", blocks));
+        Assert.NotNull(result.Script);
+        Assert.Equal(line, result.Problems.LastOrDefault()?.Line ?? 0);
+        Assert.Contains(message, result.Problems.LastOrDefault()?.Message ?? "");
     }
 
     [Fact]
