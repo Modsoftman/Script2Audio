@@ -463,7 +463,7 @@ public sealed class Screenshots: IDisposable {
             Thread.Sleep(10);
             Settle();
         }
-        Assert.True(dialog.IsDone);
+        Assert.False(dialog.IsVisible);
     }
 
     // Waits until nothing is being prepared, so that the bars don't depend on how long it takes.

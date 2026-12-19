@@ -35,9 +35,6 @@ public class GenerateWindow: Window {
     // What to say in the main window.
     string result;
 
-    // Whether all of the speech is there.
-    public bool IsDone { get; private set; }
-
     // The XAML loader needs a constructor without parameters.
     public GenerateWindow(): this([], null, null, null, null) {
     }
@@ -149,7 +146,6 @@ public class GenerateWindow: Window {
         result = "Generating the speech was cancelled. Any that was generated is kept.";
         try {
             await converter.GenerateAsync(script, ShowProgress, closing.Token);
-            IsDone = true;
             result = "All the speech has been generated. Play the script at the bottom right, or " +
                      "use File > Export Audio to save it.";
             Close(result);

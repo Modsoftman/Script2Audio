@@ -295,7 +295,7 @@ A line in **Voices** or **Sounds** can have a yellow bar too, or a red one for a
 1. **Generate** the speech that is missing.
 2. Go to the **start of the script**.
 3. Go to the **start of this entry**.
-4. **Play** from the entry that you are in, or **pause**. Just after you generate the speech, it plays from the start of the script, until you click in the script or go somewhere else in it with these buttons.
+4. **Play** from the entry that you are in, or **pause**.
 5. **Repeat** this entry until you turn this off.
 6. Go to the **next entry**.
 7. Go to the **last entry**.

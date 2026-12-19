@@ -176,11 +176,6 @@ public class MainWindow: Window {
     // Whether UpdateMix is about to run because something has been decoded, as 1 or 0.
     int isMixDue;
 
-    // Whether Play starts from the top of the script, rather than from the entry that the user is
-    // in. It does just after the speech is generated, until the user clicks in the script or goes
-    // somewhere else in it with the buttons.
-    bool playsFromStart;
-
     // Whether the panel is being changed to follow playback, rather than because the user has gone
     // to another entry.
     bool isFollowing;
@@ -249,8 +244,6 @@ public class MainWindow: Window {
                 MarkReadiness(list, e.Container);
             };
         }
-        entriesList.AddHandler(PointerPressedEvent, (_, _) => playsFromStart = false,
-                               RoutingStrategies.Tunnel);
         entriesList.ContainerPrepared += (_, e) => {
             MarkGenerated(e.Container);
             MarkPlaying(e.Container);
@@ -656,7 +649,6 @@ public class MainWindow: Window {
         foreach(ScriptEntry entry in Document.Entries) {
             if(sampler.IsGenerated(entry)) entry.WasGenerated = true;
         }
-        if(window.IsDone) playsFromStart = true;
         Refresh();
     }
 
@@ -1735,8 +1727,7 @@ public class MainWindow: Window {
         });
     }
 
-    // Plays it from the entry that the user has gone to, or from the top just after its speech is
-    // generated, or pauses it.
+    // Plays it from the entry that the user has gone to, or pauses it.
     void OnPlayMix(object sender, RoutedEventArgs e) {
         if(IsMixPlaying) {
             PauseMix(goToEntry: true);
@@ -1744,11 +1735,8 @@ public class MainWindow: Window {
         }
         StopPlaying();
         shownEntry = null; // so that this goes there, even if it is where it was paused
-        ScriptEntry chosen = playsFromStart ? Document.Entries.FirstOrDefault()
-                                            : current as ScriptEntry;
-        playsFromStart = false;
         ControlMix(() => {
-            bool isPlaying = playback.Play(chosen);
+            bool isPlaying = playback.Play(current as ScriptEntry);
             status.Text = isPlaying ? "" : "Nothing from here on can be played yet. Generate its " +
                                            "speech to hear it.";
         });
@@ -1782,7 +1770,6 @@ public class MainWindow: Window {
         List<ScriptEntry> parts = Document.Entries.Where(part => part.Text.Trim() != "").ToList();
         if(parts.Count == 0) return;
         ScriptEntry entry = choose(parts);
-        playsFromStart = false;
         StopPlaying();
         // GoToEntry only moves the audio if it is playing and this is another entry.
         if(entry == current || !IsMixPlaying) ControlMix(() => playback.GoTo(entry));
