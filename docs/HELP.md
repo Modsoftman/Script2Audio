@@ -325,7 +325,7 @@ Choose **File > Export Audio** to save the whole script as one file, as it is no
 3. **Quality,** for an MP3 or an Ogg Vorbis file. The better it is, the bigger the file.
 4. **How long the audio is, and about how big the file will be.**
 
-Press **Export…** to choose where to save it. The app remembers the options for the next time. Making the file of a long script takes a few seconds or more, and you can cancel it. If there was already a file with that name, it stays as it was until the new one is finished.
+Press **Export…** to choose where to save it. The app remembers the options for the next time. Making the file of a long script can take from a few seconds to a few minutes. The app shows how much is done and about how long is left, and you can cancel it. If there was already a file with that name, it stays as it was until the new one is finished.
 
 ## Undo and the history
 

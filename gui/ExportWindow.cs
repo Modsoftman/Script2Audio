@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
-// The dialog that shows how far exporting the audio has got, and lets the user cancel it.
+// The dialog that shows how far exporting the audio has got and how long it still needs, and lets
+// the user cancel it.
 
 using System;
 using System.IO;
@@ -16,6 +17,8 @@ public class ExportWindow: Window {
     readonly string audioPath;
     readonly ExportOptions options;
     readonly ProgressBar bar = new() { Maximum = 1 };
+    readonly ProgressEstimate estimate = new();
+    readonly TextBlock progress = new();
     readonly CancellationTokenSource closing = new();
 
     // Writes the mix of "live" to a file at "audioPath", made as "options" says. ShowDialog returns
@@ -36,10 +39,11 @@ public class ExportWindow: Window {
             HorizontalAlignment = HorizontalAlignment.Right,
         };
         cancel.Click += (_, _) => Close();
+        progress.Text = estimate.Text;
         Content = new StackPanel {
             Margin   = new Thickness(20),
             Spacing  = 16,
-            Children = { new TextBlock { Text = "Making the audio…" }, bar, cancel },
+            Children = { new TextBlock { Text = "Making the audio…" }, bar, progress, cancel },
         };
         Opened += async (_, _) => await ExportAsync();
         // This is also how Cancel stops it.
@@ -68,6 +72,10 @@ public class ExportWindow: Window {
         // There are far more reports than the bar can show.
         int shown = 0;
         void OnProgress(double done) {
+            if(estimate.Report(done)) {
+                string text = estimate.Text;
+                Dispatcher.UIThread.Post(() => progress.Text = text);
+            }
             int part = (int)(done * 200);
             if(part == shown) return;
             shown = part;
