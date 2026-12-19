@@ -1,6 +1,8 @@
 The Keeper of Gull Rock
+[volume=69]
 
 Voices
+[volume=150]
 
 Narrator: Rupert; speed=0.95 [calm and unhurried, like a bedtime story]
 Mara: Nadia [wry and a little tired]
@@ -9,7 +11,7 @@ Radio Operator: Amina; speed=1.1; volume=87
 
 Sounds
 
-storm: sounds/storm.mp3; volume=74; trim-start=0.07; trim-end=2.89
+storm: sounds/storm.mp3; volume=114; trim-start=0.07; trim-end=2.89
 knock: sounds/knocking.mp3; volume=74; trim-start=0.7; trim-end=0.2
 pounding: sounds/knocking.mp3; volume=81; trim-end=0.3
 door: sounds/opendoor.mp3; volume=87; trim-start=0.03; trim-end=0.29
@@ -17,7 +19,7 @@ static: sounds/static.mp3; volume=128; trim-start=0.18; trim-end=3.67
 
 Script
 
-{storm; under; loop}
+{storm; under; loop; volume=60}
 
 {pause 6}
 
@@ -39,11 +41,11 @@ Narrator: She lifted the bar from the door.
 
 {door}
 
-{storm; under; loop; volume=120}
+{storm; under; loop; volume=150}
 
 {pause 5}
 
-Narrator: The storm came in first,
+Narrator: [volume=150] The storm came in first,
 and the old man came in after it. Mara pushed the door shut behind him.
 
 {storm; under; loop; volume=60}
@@ -74,17 +76,17 @@ Mara: [whispering; speed=0.8] I lit it myself an hour ago.
 
 {pause 1.5}
 
-{pounding; under; loop=7; volume=50}
+{pounding; under; loop=7; volume=150}
 
 Narrator: And somebody knocked on the door again.
 
 {pounding; wait}
 
-{pounding; under; loop; volume=50}
+{pounding; under; loop; volume=150}
 
 Narrator: [delay=0; pause=1] The End
 
-{pounding; loop=1; volume=25}
+{pounding; loop=1; volume=75}
 
 {storm; under; loop=1; volume=30}
 
