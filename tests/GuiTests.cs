@@ -57,8 +57,6 @@ public sealed class GuiTests: IDisposable {
         public bool Loops { get; private set; }
         public double? Seconds { get; private set; }
 
-        public override bool CanControl => true;
-
         public override double? Position => Played;
 
         // What Position says, as nothing is really played.

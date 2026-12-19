@@ -229,7 +229,7 @@ public class TrimWindow: Window {
         ControlSound(() => {
             player.IsLooping = playButtons.IsLooping; // the main window has its own
             player.Play(audio);
-            isStarted = playButtons.IsPlaying = player.CanControl;
+            isStarted = playButtons.IsPlaying = true;
             ShowPosition();
             if(isStarted) timer.Start();
         });

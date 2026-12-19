@@ -50,6 +50,10 @@ public sealed unsafe class AudioOutput: IDisposable {
         added += samples.Length * sizeof(float) / frameSize;
     }
 
+    // Says that nothing more is coming for now. A device with another rate would otherwise never take
+    // the last few samples, as it waits for those that follow.
+    public void Finish() => Check(SDL3.SDL_FlushAudioStream(stream));
+
     // Forgets whatever hasn't been played.
     public void Clear() {
         Check(SDL3.SDL_ClearAudioStream(stream));

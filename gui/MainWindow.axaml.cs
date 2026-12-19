@@ -1589,7 +1589,7 @@ public class MainWindow: Window {
         player.IsLooping = IsSampleLooping; // the dialogs have their own
         player.Play(audio, loop, seconds);
         status.Text = "";
-        isSampleStarted = IsSamplePlaying = player.CanControl;
+        isSampleStarted = IsSamplePlaying = true;
     }
 
     // Plays the dialog in the panel, or the sample dialog as the character there would say it. It

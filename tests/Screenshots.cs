@@ -84,8 +84,6 @@ public sealed class Screenshots: IDisposable {
 
     // Makes no sound, but can be paused like the real one, so that its buttons look the same.
     sealed class SilentPlayer: SamplePlayer {
-        public override bool CanControl => true;
-
         // This is the middle of a knock.
         public override double? Position => 0.9;
 

@@ -323,7 +323,7 @@ public class VoiceWindow: Window {
             IsSampleLoading = false;
             player.IsLooping = IsSampleLooping;
             player.Play(sample);
-            isSampleStarted = IsSamplePlaying = player.CanControl;
+            isSampleStarted = IsSamplePlaying = true;
         } catch(OperationCanceledException) {
             // Another voice was selected, or the window was closed.
         } catch(Exception ex) when(ex is TaskAgiException || ex is IOException ||

@@ -185,6 +185,7 @@ public sealed class MixPlayer: IMixPlayer {
                 samples = FadeIn(samples);
             }
             output.Add(samples);
+            if(isFinished) output.Finish();
             added += samples.Length / Channels;
             queued += samples.Length / Channels;
         }

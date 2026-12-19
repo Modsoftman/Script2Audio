@@ -33,10 +33,6 @@ public class PlayButtons: UserControl {
 
     public PlayButtons() {
         AvaloniaXamlLoader.Load(this);
-        // Elsewhere another app plays it, which these can't control.
-        foreach(string name in new[] { "RewindSampleButton", "LoopSampleButton" }) {
-            this.FindControl<Button>(name).IsVisible = OperatingSystem.IsWindows();
-        }
     }
 
     public bool IsPlaying {
