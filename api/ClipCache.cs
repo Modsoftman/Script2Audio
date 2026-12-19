@@ -5,7 +5,9 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 
@@ -22,7 +24,9 @@ public record ClipSource(object Key, Func<ClipAudio> Load);
 //
 public sealed class ClipCache: IDisposable {
     // Decoding keeps a processor busy, and the rest of the app needs some too.
-    static readonly int DefaultWorkers = Math.Clamp(Environment.ProcessorCount / 2, 1, 4);
+    static readonly int DefaultWorkers = Math.Clamp(Environment.ProcessorCount / 2, 1, 16);
+
+    static readonly TimeSpan DefaultGap = TimeSpan.FromMilliseconds(250);
 
     readonly int mostWorkers;
     readonly object locker = new();
@@ -36,16 +40,33 @@ public sealed class ClipCache: IDisposable {
     HashSet<object> wanted = new();
     bool isDisposed;
 
-    // Raised, on another thread, each time that something has been decoded. It is never raised once
-    // Dispose has returned, so a handler must be quick and mustn't wait for anything.
+    // Raises Decoded for what was decoded too soon after the last time.
+    readonly TimeSpan gap;
+    readonly Timer timer;
+    readonly Stopwatch sinceRaised = new();
+    bool isRaiseDue;
+
+    // Raised, on another thread, when something has been decoded. A long script has hundreds of
+    // things to decode, and laying it out again after each of them would keep the window from doing
+    // anything else. So while there is more to do, this is only raised now and then, for all that
+    // has been decoded since. It is never raised once Dispose has returned, so a handler must be
+    // quick and mustn't wait for anything.
     public event Action Decoded;
 
 
     // CONSTRUCTOR
     // Decodes "mostWorkers" things at a time, or as many as suits the computer if that is null.
+    // "gap" is the least time between raising Decoded twice while there is more to do, or null for
+    // the usual one.
     //
-    public ClipCache(int? mostWorkers = null) {
+    public ClipCache(int? mostWorkers = null, TimeSpan? gap = null) {
         this.mostWorkers = mostWorkers ?? DefaultWorkers;
+        this.gap = gap ?? DefaultGap;
+        timer = new Timer(_ => {
+            lock(locker) {
+                if(isRaiseDue) Raise();
+            }
+        });
     }
 
 
@@ -84,6 +105,8 @@ public sealed class ClipCache: IDisposable {
     public void Dispose() {
         lock(locker) {
             isDisposed = true;
+            isRaiseDue = false;
+            timer.Dispose();
             waiting.Clear();
             clips.Clear();
         }
@@ -119,7 +142,23 @@ public sealed class ClipCache: IDisposable {
             if(isDisposed) return;
             if(wanted.Contains(source.Key)) clips[source.Key] = audio;
             StartWorkers();
-            Decoded?.Invoke();
+            TimeSpan left = gap - sinceRaised.Elapsed;
+            if(working.Count == 0 || !sinceRaised.IsRunning || left <= TimeSpan.Zero) {
+                Raise();
+            } else if(!isRaiseDue) {
+                isRaiseDue = true;
+                timer.Change(left, Timeout.InfiniteTimeSpan);
+            }
         }
+    }
+
+
+    // RAISE
+    // Raises Decoded. This must be called with the lock held.
+    //
+    void Raise() {
+        isRaiseDue = false;
+        sinceRaised.Restart();
+        Decoded?.Invoke();
     }
 }

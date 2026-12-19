@@ -23,6 +23,10 @@
                        ToolTip.Tip="The audio of this has been generated. Playing it, or generating the whole script, won't use your TaskAGI quota for it again." />
             <TextBlock Classes="now" HorizontalAlignment="Right" VerticalAlignment="Top"
                        Margin="0,10,12,0" />
+            <TextBlock Classes="loudness" HorizontalAlignment="Right" VerticalAlignment="Top"
+                       Margin="0,5,18,0"
+                       Text="{Binding $parent[ContentPresenter].(m:MainWindow.LoudnessText)}"
+                       ToolTip.Tip="{Binding $parent[ContentPresenter].(m:MainWindow.LoudnessTip)}" />
           </Panel>
         </DockPanel>
       </Border>
@@ -251,8 +255,14 @@
 
     <Border DockPanel.Dock="Bottom" Background="{DynamicResource PanelBrush}"
             BorderThickness="0,1,0,0" BorderBrush="{DynamicResource RuleBrush}">
-      <TextBlock x:Name="Status" Margin="12,4" FontSize="12" TextWrapping="Wrap"
-                 Foreground="{DynamicResource MutedBrush}" />
+      <DockPanel>
+        <!-- How much of a long script has been shown, while it opens. -->
+        <ProgressBar x:Name="OpeningBar" DockPanel.Dock="Right" IsVisible="False" Maximum="1"
+                     Width="160" Margin="12,0" VerticalAlignment="Center"
+                     AutomationProperties.Name="Opening the script" />
+        <TextBlock x:Name="Status" Margin="12,4" FontSize="12" TextWrapping="Wrap"
+                   Foreground="{DynamicResource MutedBrush}" />
+      </DockPanel>
     </Border>
 
     <Expander x:Name="ProblemsPanel" DockPanel.Dock="Bottom" Margin="12,4,12,0"
@@ -303,8 +313,8 @@
           <Border Classes="entry">
             <TextBlock Classes="section" Text="Script" />
           </Border>
-          <ItemsControl x:Name="EntriesList" ItemsSource="{Binding Entries}"
-                        ItemTemplate="{StaticResource EntryText}" />
+          <!-- MainWindow.ShowRows gives it the entries, a few at a time. -->
+          <ItemsControl x:Name="EntriesList" ItemTemplate="{StaticResource EntryText}" />
           <StackPanel Orientation="Horizontal" Spacing="8" Margin="18,12">
             <Button Content="Add dialog" FontSize="12" Click="OnAppendDialog" />
             <Button Content="Add sound cue" FontSize="12" Click="OnAppendCue" />

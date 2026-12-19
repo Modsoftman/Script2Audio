@@ -95,7 +95,20 @@ public sealed class GuiTests: IDisposable {
     }
 
     public void Dispose() {
-        Directory.Delete(folder, recursive: true);
+        OnceUnused(() => Directory.Delete(folder, recursive: true));
+    }
+
+    // Does "change" to the files of sounds once the window isn't reading any of them in the
+    // background, which closing it doesn't wait for either.
+    static void OnceUnused(Action change) {
+        Assert.True(System.Threading.SpinWait.SpinUntil(() => {
+            try {
+                change();
+                return true;
+            } catch(IOException) {
+                return false;
+            }
+        }, 10000));
     }
 
     // The key comes from the environment variable, except in tests that set apiKey to null.
@@ -1088,6 +1101,40 @@ public sealed class GuiTests: IDisposable {
         Assert.True(restore.IsEnabled);
         ClickMenu(window, "Restore _Deleted Entry");
         Assert.Equal(3, window.Document.Entries.Count);
+        return Task.CompletedTask;
+    });
+
+    // The figures beside the voices and the sounds.
+    static string[] LoudnessTexts(MainWindow window) {
+        return [.. Find<TextBlock>(window, text => text.Classes.Contains("loudness") &&
+                                                   text.IsVisible).Select(text => text.Text)];
+    }
+
+    [Fact]
+    public Task ShowsHowLoudTheVoicesAndSoundsAre() => Run(window => {
+        Assert.Equal(["–", "–", "–", "–"], LoudnessTexts(window));
+        server.Audio = Tones.Mp3(1000, 1, level: 0.1);
+        Generate(window); // with silent sounds
+        WriteSound(window, "bell.mp3", server.Audio);
+        WriteSound(window, "door.mp3", server.Audio);
+        string[] same = ["100%", "100%", "100%", "100%"];
+        WaitFor(() => LoudnessTexts(window).SequenceEqual(same));
+        Assert.Equal(same, LoudnessTexts(window));
+
+        window.Document.Sounds[0].Volume = "50";
+        Assert.Equal(["100%", "100%", "50%", "100%"], LoudnessTexts(window));
+        string[] tips = [.. Find<TextBlock>(window, text => text.Classes.Contains("loudness"))
+                                .Select(text => (string)ToolTip.GetTip(text))];
+        Assert.StartsWith("This character speaks the most", tips[0]);
+        Assert.StartsWith("This sounds 50% as loud as Mara, who speaks the most.", tips[2]);
+
+        // One that has some speech is fainter, and one that has none has no figure.
+        window.Document.Entries[2].Words = "You.";
+        window.Document.Entries.Add(new ScriptEntry(window.Document, "Mara: Oh."));
+        Assert.Equal(["100%", "–", "50%", "100%"], LoudnessTexts(window));
+        TextBlock mara = Find<TextBlock>(window, text => text.Classes.Contains("loudness"))[0];
+        Assert.InRange(mara.Opacity, 0.1, 0.9);
+        Assert.EndsWith("1 dialog without speech is left out.", (string)ToolTip.GetTip(mara));
         return Task.CompletedTask;
     });
 
@@ -2119,7 +2166,7 @@ public sealed class GuiTests: IDisposable {
     // Writes "contents" to the sound file "name", as another app would, and comes back to
     // "window", which is when it looks at the files of sounds again.
     void WriteSound(MainWindow window, string name, byte[] contents) {
-        File.WriteAllBytes(Path.Combine(folder, name), contents);
+        OnceUnused(() => File.WriteAllBytes(Path.Combine(folder, name), contents));
         var other = new Window();
         other.Show();
         window.Activate();
@@ -2432,6 +2479,92 @@ public sealed class GuiTests: IDisposable {
         Click(dialog.FindControl<Button>("CancelButton"));
         return Task.CompletedTask;
     }, window => window.ExportSettings = new ExportSettings(Path.Combine(folder, "settings")));
+
+    // Writes a script of "count" dialogs, and returns its path.
+    string WriteLongScript(int count) {
+        string longPath = Path.Combine(folder, "long.s2a");
+        File.WriteAllText(longPath, "Long\n\nVoices\n\nTom: Victor\n\nScript\n\n" + string.Concat(
+            Enumerable.Range(0, count).Select(i => $"Tom: This is line {i}.\n\n")));
+        return longPath;
+    }
+
+    // How many entries have a row. This doesn't let the window add any more first.
+    static int CountRows(MainWindow window) {
+        return window.FindControl<ItemsControl>("EntriesList").GetRealizedContainers().Count();
+    }
+
+    [Fact]
+    public Task ALongScriptAppearsBitByBit() => Run(async window => {
+        TextBlock status = window.FindControl<TextBlock>("Status");
+        ProgressBar bar = window.FindControl<ProgressBar>("OpeningBar");
+        var scroller = window.FindControl<ScrollViewer>("ScriptScroller");
+        string longPath = WriteLongScript(300);
+        Assert.True(await window.OpenFileAsync(longPath));
+
+        // There is enough to fill the window, and nothing of the last script.
+        Assert.InRange(CountRows(window), 5, 100);
+        Assert.True(scroller.Extent.Height > scroller.Viewport.Height);
+        Assert.Equal(1, scroller.Opacity);
+        Assert.True(bar.IsVisible);
+        Assert.Equal("Opening long.s2a…", status.Text);
+
+        // The window does other things in between.
+        int rows = CountRows(window);
+        await Dispatcher.UIThread.InvokeAsync(() => {}, DispatcherPriority.Background);
+        await Dispatcher.UIThread.InvokeAsync(() => {}, DispatcherPriority.Input);
+        Assert.InRange(CountRows(window), rows + 1, 299);
+
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(300, CountRows(window));
+        Assert.Equal(window.Document.Entries, EntryBoxes(window).Select(box => box.DataContext));
+        Assert.False(bar.IsVisible);
+        Assert.Equal($"Opened {longPath}", status.Text);
+        Assert.False(window.IsModified);
+    });
+
+    // The last script is hidden while another is read, and has to come back.
+    [Fact]
+    public Task AScriptThatCannotBeOpenedLeavesTheLastOne() => Run(async window => {
+        string bad = Path.Combine(folder, "bad.s2a");
+        File.WriteAllBytes(bad, [0xff, 0xfe, 0xff]);
+        Task<bool> opening = window.OpenFileAsync(bad);
+        await WaitForTimer(() => window.OwnedWindows.Count > 0);
+        Assert.Equal(1, window.FindControl<ScrollViewer>("ScriptScroller").Opacity);
+        Assert.StartsWith($"Opened {ScriptPath}",
+                          window.FindControl<TextBlock>("Status").Text);
+        Click(Find<Button>(window.OwnedWindows.OfType<MessageWindow>().Single())[0]);
+        Assert.False(await opening);
+        Assert.Equal(3, CountRows(window));
+    });
+
+    // What is done before all the rows are there must work as it does afterwards.
+    [Fact]
+    public Task ALongScriptCanBeUsedWhileItOpens() => Run(async window => {
+        Assert.True(await window.OpenFileAsync(WriteLongScript(300)));
+        Assert.InRange(CountRows(window), 5, 100);
+        window.Document.Entries.RemoveAt(250);
+        window.Document.Entries.RemoveAt(1);
+        Click(Find<Button>(window, b => b.Content as string == "Add dialog")[0]);
+        Assert.Equal(298, FocusedEntry(window));
+        Assert.Equal(window.Document.Entries, EntryBoxes(window).Select(box => box.DataContext));
+
+        // Going to a row that isn't there yet makes it at once, with all of those before it.
+        Assert.True(await window.OpenFileAsync(Path.Combine(folder, "long.s2a")));
+        Assert.InRange(CountRows(window), 5, 100);
+        window.FindControl<Button>("ForwardToEndButton").RaiseEvent(
+            new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal(300, CountRows(window));
+        Assert.Equal(299, FocusedEntry(window));
+
+        // Another script takes its place, and gets none of its rows.
+        Assert.True(await window.OpenFileAsync(Path.Combine(folder, "long.s2a")));
+        Assert.True(await window.OpenFileAsync(ScriptPath));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(3, CountRows(window));
+        Assert.False(window.FindControl<ProgressBar>("OpeningBar").IsVisible);
+        Assert.StartsWith($"Opened {ScriptPath}",
+                          window.FindControl<TextBlock>("Status").Text);
+    });
 
     // The speech that is kept is enough to play a script that has just been opened.
     [Fact]
@@ -3412,6 +3545,8 @@ public sealed class GuiTests: IDisposable {
         Assert.True(window.KeepChanges());
         Assert.StartsWith("Changed just now", File.ReadAllText(Assert.Single(RecoveryFiles)));
         window.Recovery.Remove();
+        // The app would end now. Here the window is still there, and mustn't make another copy.
+        window.Recovery = null;
         return Task.CompletedTask;
     });
 

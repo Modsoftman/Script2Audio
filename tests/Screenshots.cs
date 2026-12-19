@@ -156,6 +156,13 @@ public sealed class Screenshots: IDisposable {
         File.WriteAllText(path, Script.ReplaceLineEndings("\n"));
 
         var server = new FakeTaskAgi { Audio = Tones.Mp3(300, 2), Voices = MakeVoices() };
+        // The voices aren't equally loud, as with the real ones.
+        server.Sent = request => {
+            if(request.Method != "POST") return;
+            double level = request.Body.Contains("Rupert") ? 0.17
+                         : request.Body.Contains("Nadia")  ? 0.25 : 0.32;
+            server.Audio = Tones.Mp3(300, 2, level: level);
+        };
         var window = new MainWindow(
             new HttpClient(server), new ApiKey("key", Path.Combine(folder, "settings"), folder),
             new SilentPlayer(), new FakeMixPlayer(), Path.Combine(folder, "speech"));

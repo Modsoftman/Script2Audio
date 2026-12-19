@@ -9,6 +9,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -69,6 +70,21 @@ public class MainWindow: Window {
     public static readonly StyledProperty<bool> IsMixPlayingProperty =
         AvaloniaProperty.Register<MainWindow, bool>(nameof(IsMixPlaying));
 
+    // What the row of a voice or sound says about how loud it is, and what that means.
+    public static readonly AttachedProperty<string> LoudnessTextProperty =
+        AvaloniaProperty.RegisterAttached<MainWindow, Control, string>("LoudnessText");
+    public static readonly AttachedProperty<string> LoudnessTipProperty =
+        AvaloniaProperty.RegisterAttached<MainWindow, Control, string>("LoudnessTip");
+
+    public static string GetLoudnessText(Control row) => row.GetValue(LoudnessTextProperty);
+    public static void SetLoudnessText(Control row, string text) {
+        row.SetValue(LoudnessTextProperty, text);
+    }
+    public static string GetLoudnessTip(Control row) => row.GetValue(LoudnessTipProperty);
+    public static void SetLoudnessTip(Control row, string tip) {
+        row.SetValue(LoudnessTipProperty, tip);
+    }
+
     // Whether any speech has to be generated.
     public static readonly StyledProperty<bool> CanGenerateProperty =
         AvaloniaProperty.Register<MainWindow, bool>(nameof(CanGenerate), true);
@@ -91,12 +107,21 @@ public class MainWindow: Window {
     };
 
     readonly TextBlock status;
+    readonly ProgressBar openingBar;
+    readonly ScrollViewer scroller;
     readonly Expander problemsPanel;
     readonly ItemsControl problemsList, voicesList, soundsList, entriesList;
     readonly ContentControl entryPanel;
     readonly TextBlock panelHint;
     readonly MenuItem undoItem, redoItem, checkpointsItem, deleteCheckpointItem, restoreItem;
     readonly Separator checkpointsSeparator;
+
+    // The entries of the script that have a row so far, or null once the window has closed. Making a
+    // row takes some milliseconds, so those of a long script are made a few at a time, for about
+    // SliceTime, and the window does whatever else there is to do in between.
+    RowList<ScriptEntry> rows;
+    const int RowsAtOnce = 4;
+    static readonly TimeSpan SliceTime = TimeSpan.FromMilliseconds(30);
 
     // The entries that have been deleted, and where they were. Some may be back in the document.
     readonly List<(TextEntry Entry, int Index)> deleted = new();
@@ -221,6 +246,8 @@ public class MainWindow: Window {
         recoveryTimer.Tick += (_, _) => KeepChanges();
         AvaloniaXamlLoader.Load(this);
         status = this.FindControl<TextBlock>("Status");
+        openingBar = this.FindControl<ProgressBar>("OpeningBar");
+        scroller = this.FindControl<ScrollViewer>("ScriptScroller");
         problemsPanel = this.FindControl<Expander>("ProblemsPanel");
         problemsList = this.FindControl<ItemsControl>("ProblemsList");
         voicesList = this.FindControl<ItemsControl>("VoicesList");
@@ -248,7 +275,7 @@ public class MainWindow: Window {
         foreach(ItemsControl list in PageLists) {
             list.AddHandler(KeyDownEvent, OnEntryKeyDown, RoutingStrategies.Tunnel);
             list.ContainerPrepared += (_, e) => {
-                MarkCurrent();
+                MarkCurrent(list, e.Container);
                 MarkReadiness(list, e.Container);
             };
         }
@@ -263,10 +290,10 @@ public class MainWindow: Window {
         entriesList.AddHandler(PointerReleasedEvent, (_, _) => ShowCompletions(),
                                handledEventsToo: true);
         // Moving the cursor scrolls too, so this stops whatever asks for it.
-        ((Control)this.FindControl<ScrollViewer>("ScriptScroller").Content).AddHandler(
+        ((Control)scroller.Content).AddHandler(
             RequestBringIntoViewEvent, (_, e) => e.Handled |= IsScrollBarHeld);
         // The list stays where it was opened, so it has to be opened again under its box.
-        this.FindControl<ScrollViewer>("ScriptScroller").ScrollChanged += (_, _) => {
+        scroller.ScrollChanged += (_, _) => {
             if(completionPopup.IsOpen) Dispatcher.UIThread.Post(() => ShowCompletions(true));
         };
         // A popup is a window of its own, which would stay in front of other apps.
@@ -291,6 +318,7 @@ public class MainWindow: Window {
         // Or while this one was, by something in the background, such as a folder that syncs.
         files.Changed += () => Dispatcher.UIThread.Post(RefreshSoon);
         Closed += (_, _) => {
+            rows = null;
             StopPlaying();
             live.Dispose();
             ControlMix(() => playback.Load(null));
@@ -427,6 +455,7 @@ public class MainWindow: Window {
     // Opens the script at "newPath" in place of the current one. Returns false, after telling the
     // user why, if it can't be opened.
     public async Task<bool> OpenFileAsync(string newPath) {
+        string lastStatus = status.Text;
         try {
             if(!HasScriptExtension(newPath)) {
                 throw new InvalidDataException(
@@ -434,6 +463,12 @@ public class MainWindow: Window {
             }
             newPath = Path.GetFullPath(newPath);
             byte[] file = await File.ReadAllBytesAsync(newPath);
+
+            // Reading a long script takes a moment. The last one mustn't look as if it could still
+            // be used then, so this hides it, and waits until that can be seen.
+            status.Text = DescribeOpening(newPath);
+            scroller.Opacity = 0;
+            await Dispatcher.UIThread.InvokeAsync(() => {}, DispatcherPriority.Background);
             ScriptDocument document = ScriptDocumentFile.Read(file);
 
             // This is compared with what would be written, rather than with the file itself, so
@@ -446,8 +481,11 @@ public class MainWindow: Window {
                            string.Join(", ", chosen.Select(v => $"{v.Name} ({v.Voice})"));
             }
             ShowDocument(document, newPath, contents, message);
+            scroller.Opacity = 1;
             return true;
         } catch(Exception ex) when(IsFileError(ex)) {
+            scroller.Opacity = 1;
+            status.Text = lastStatus;
             await MessageWindow.ShowAsync(this, $"Couldn't open {newPath}.\n\n{ex.Message}", "OK");
             return false;
         }
@@ -502,9 +540,59 @@ public class MainWindow: Window {
         sampler.RestoreStates(document);
         DataContext = document;
         document.Changed += RefreshSoon;
-        status.Text = message;
+        ShowRows(message);
         Refresh();
         KeepChanges();
+    }
+
+    static string DescribeOpening(string path) {
+        return $"Opening {(path is null ? "the script" : Path.GetFileName(path))}…";
+    }
+
+    // Shows the entries of a document that has just been opened: enough to fill the window now, and
+    // the rest bit by bit. Once they are all there, the status is "message".
+    void ShowRows(string message) {
+        rows = new RowList<ScriptEntry>(Document.Entries);
+        entriesList.ItemsSource = rows;
+        scroller.Offset = default;
+        // Before the window has been laid out, there is no telling how many fill it.
+        do {
+            AddRows();
+        } while(!rows.IsComplete && rows.Count < 60 &&
+                scroller.Extent.Height < scroller.Viewport.Height + 200);
+
+        if(rows.IsComplete) {
+            openingBar.IsVisible = false;
+            status.Text = message;
+            return;
+        }
+        status.Text = DescribeOpening(path);
+        openingBar.Value = rows.Progress;
+        openingBar.IsVisible = true;
+        ShowMoreRowsSoon(rows, message);
+    }
+
+    // Goes on adding to "added", unless another script has been opened by then. What the user does
+    // goes first.
+    void ShowMoreRowsSoon(RowList<ScriptEntry> added, string message) {
+        Dispatcher.UIThread.Post(() => {
+            if(added != rows) return;
+            var time = Stopwatch.StartNew();
+            while(!rows.IsComplete && time.Elapsed < SliceTime) AddRows();
+            openingBar.Value = rows.Progress;
+            if(!rows.IsComplete) {
+                ShowMoreRowsSoon(added, message);
+                return;
+            }
+            openingBar.IsVisible = false;
+            // Something else may have happened in the meantime.
+            if(status.Text == DescribeOpening(path)) status.Text = message;
+        }, DispatcherPriority.Background);
+    }
+
+    void AddRows() {
+        rows.Grow(RowsAtOnce);
+        scroller.UpdateLayout(); // which is what takes the time
     }
 
     // Makes the copy of the changes that haven't been saved, to recover if the app stops
@@ -1064,12 +1152,13 @@ public class MainWindow: Window {
 
     void MarkCurrent() {
         foreach(ItemsControl list in PageLists) {
-            foreach(ContentPresenter container in
-                    list.GetRealizedContainers().OfType<ContentPresenter>()) {
-                container.Classes.Set("current",
-                    current is not null && list.ItemFromContainer(container) == current);
-            }
+            foreach(Control container in list.GetRealizedContainers()) MarkCurrent(list, container);
         }
+    }
+
+    void MarkCurrent(ItemsControl list, Control container) {
+        container.Classes.Set("current",
+            current is not null && list.ItemFromContainer(container) == current);
     }
 
     // Shows which entries can be heard, are being prepared or have a mistake, and which have had
@@ -1118,6 +1207,43 @@ public class MainWindow: Window {
         container.Classes.Set("mistake", readiness == Readiness.Mistake ||
             entry is ScriptEntry block && live.StateOf(block) == MixState.Mistake);
         container.Classes.Set("mixed", live.IsReady(entry));
+        if(entry is not ScriptEntry) MarkLoudness(container, entry);
+    }
+
+    // Shows how loud "entry", a voice or a sound, is, next to the character who speaks
+    // the most.
+    void MarkLoudness(Control container, TextEntry entry) {
+        EntryLoudness loudness = live.LoudnessOf(entry);
+        container.Classes.Set("partial", loudness?.Missing > 0);
+        if(loudness is null) {
+            SetLoudnessText(container, entry.Text.Trim() == "" ? "" : "–");
+            SetLoudnessTip(container, entry is VoiceEntry
+                ? "This will show how loud the voice is, once its dialogs have speech"
+                : "This will show how loud the sound is, once it can be played and a dialog has " +
+                  "speech to compare it with");
+            return;
+        }
+        SetLoudnessText(container, Percent(loudness.Percent));
+        string tip = loudness.Main == entry
+            ? "This character speaks the most, so the other voices and the sounds are compared " +
+              "with it."
+            : $"This sounds {Percent(loudness.Percent)} as loud as " +
+              $"{((VoiceEntry)loudness.Main).Name}, who speaks the most.";
+        tip += " The volumes of single dialogs and cues aren't counted.";
+        if(entry is VoiceEntry && Percent(loudness.Quietest) != Percent(loudness.Loudest)) {
+            tip += $" Its dialogs go from {Percent(loudness.Quietest)} to " +
+                   $"{Percent(loudness.Loudest)}.";
+        }
+        if(loudness.Missing > 0) {
+            tip += loudness.Missing == 1
+                ? " 1 dialog without speech is left out."
+                : $" {loudness.Missing} dialogs without speech are left out.";
+        }
+        SetLoudnessTip(container, tip);
+
+        static string Percent(double value) {
+            return Math.Round(value).ToString(CultureInfo.InvariantCulture) + "%";
+        }
     }
 
     bool HasSpeech(object item) => item is ScriptEntry entry && sampler.IsGenerated(entry);
@@ -1471,6 +1597,8 @@ public class MainWindow: Window {
     void GoToEntry(TextEntry entry, int position, int selected = 0, bool canFocus = true) {
         ShowInPanel(entry);
         currentPosition = position;
+        // While a long script opens, its row may not be there yet.
+        if(entry is ScriptEntry part) rows?.GrowTo(Document.Entries.IndexOf(part) + 1);
         Dispatcher.UIThread.Post(() => {
             // The user, or playback, may have gone somewhere else since.
             if(entry != current) return;
@@ -1776,7 +1904,8 @@ public class MainWindow: Window {
         if(wasPlaying && playback.State == PlaybackState.Paused) ShowGap();
     }
 
-    // Does that once, however often this is called before then. It can be called on any thread.
+    // Does that once, however often this is called before then. It can be called on any thread. What
+    // the user does in the meantime goes first.
     void UpdateMixSoon() {
         if(Interlocked.Exchange(ref isMixDue, 1) == 1) return;
         Dispatcher.UIThread.Post(() => {
@@ -1784,7 +1913,7 @@ public class MainWindow: Window {
             if(!IsVisible) return;
             UpdateMix();
             ShowGenerated();
-        });
+        }, DispatcherPriority.Background);
     }
 
     // Plays it from the entry that the user has gone to, or pauses it.
@@ -1924,7 +2053,7 @@ public class MainWindow: Window {
     // Whether the user is holding the scroll bar of the script with the mouse. Nothing else may
     // scroll it then, so that they can look around while the audio plays. It scrolls again when the
     // audio gets to the next entry after that.
-    bool IsScrollBarHeld => this.FindControl<ScrollViewer>("ScriptScroller")
+    bool IsScrollBarHeld => scroller
         .GetVisualDescendants().OfType<ScrollBar>().SelectMany(bar => bar.GetVisualDescendants())
         .Any(part => part is Thumb thumb && thumb.Classes.Contains(":pressed") ||
                      part is Button { IsPressed: true });

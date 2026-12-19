@@ -122,14 +122,23 @@ The title bar then shows how many minutes you have used in this session and this
 
 1. **The menus.** Anything that has a keyboard shortcut shows it there. They are all [listed below](#keyboard-shortcuts).
 2. **The title** of the script.
-3. **Voices:** a line for each character.
-4. **Sounds:** a line for each audio file.
+3. **Voices:** a line for each character. The blue figure is [how loud they are](#compare-how-loud-things-are).
+4. **Sounds:** a line for each audio file, with the same figure.
 5. **The script itself.** The note (♪) means that the speech of a dialog has been generated.
 6. **The panel,** with the settings of the entry that you are in. Click any entry to see its settings.
 7. **The controls for the whole script.** See [Play the whole script](#play-the-whole-script).
 8. **Messages** about what has just happened.
 
 If there are mistakes in the script, a list of [problems](#fix-problems) appears above the messages. Drag the bar between the script and the panel to resize them.
+
+### Compare how loud things are
+
+The blue figure at the end of each line in **Voices** and **Sounds** is how loud it sounds, compared with the character who speaks the most, who is always at 100%. Anything else at 100% is as loud as they are, and at 50% about half as loud. If one character is hard to hear next to the others, or a sound drowns them, the figures show it, and by how much.
+
+- **It counts the volume on that line,** but not those of single dialogs and cues. Change the volume, and the figure follows. The character who speaks the most stays at 100%, so a change to their volume moves all the other figures instead.
+- **Voices aren't equally loud to begin with.** TaskAGI makes some quieter than others, and a whisper much quieter than a shout, so a character's figure depends on their moods too. Hold the mouse over the figure to see how far their dialogs go from quiet to loud.
+- **Only speech that has been generated counts.** The figure is fainter while some of a character's dialogs have none. A dash means that there is nothing to measure yet.
+- **100% isn't a target.** A storm behind a conversation is usually better well below it, and a sudden knock can be above.
 
 ## Write the script
 

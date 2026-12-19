@@ -34,6 +34,11 @@ public class ClipAudio {
     readonly Dictionary<(bool, double?, long, bool, bool), SoundQueue> queues = new();
 
     readonly byte[] wav;
+    readonly Lazy<ClipLoudness> measured;
+
+    // How loud it is, as it was decoded. Measuring a long sound takes a while, which the first to
+    // ask for this waits for. It can be asked from any thread.
+    public ClipLoudness Measured => measured.Value;
 
     // For speech, all of its samples, how many there are of each channel, and how many of those
     // come before the silence at its end.
@@ -49,6 +54,7 @@ public class ClipAudio {
     //
     ClipAudio(byte[] wav, byte[] samples, int channels) {
         this.wav = wav;
+        measured = new Lazy<ClipLoudness>(Measure);
         if(samples is null) return;
         Pieces = [new SoundPiece(samples)];
         Channels = channels;
@@ -92,6 +98,26 @@ public class ClipAudio {
             queues[key] = queue = new SoundQueue(wav, loop, seconds, start, fadeIn, fadeOut);
         }
         return queue;
+    }
+
+
+    // MEASURE
+    // Returns how loud all of it is.
+    //
+    ClipLoudness Measure() {
+        if(wav is null) {
+            var speech = new LoudnessMeter(Channels);
+            speech.Add(MemoryMarshal.Cast<byte, short>(Pieces[0].Samples));
+            return speech.Measure();
+        }
+        using var reader = new WaveFileReader(new MemoryStream(wav));
+        var meter = new LoudnessMeter(reader.WaveFormat.Channels);
+        var buffer = new byte[MixLayout.Rate * reader.WaveFormat.BlockAlign];
+        int count;
+        while((count = reader.Read(buffer, 0, buffer.Length)) > 0) {
+            meter.Add(MemoryMarshal.Cast<byte, short>(buffer.AsSpan(0, count)));
+        }
+        return meter.Measure();
     }
 
 

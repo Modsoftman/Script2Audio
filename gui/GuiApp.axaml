@@ -22,6 +22,7 @@
           <SolidColorBrush x:Key="RuleBrush" Color="#E3DBCC" />
           <SolidColorBrush x:Key="OnAmberBrush" Color="#FBF8F2" />
           <SolidColorBrush x:Key="MutedBrush" Color="#857A6A" />
+          <SolidColorBrush x:Key="LoudnessBrush" Color="#1F63B5" />
           <SolidColorBrush x:Key="BrownBrush" Color="#5E4720" />
           <SolidColorBrush x:Key="AmberBrush" Color="#B8893E" />
           <SolidColorBrush x:Key="AmberHoverBrush" Color="#A67A33" />
@@ -96,6 +97,7 @@
           <SolidColorBrush x:Key="RuleBrush" Color="#3A332A" />
           <SolidColorBrush x:Key="OnAmberBrush" Color="#1E1B17" />
           <SolidColorBrush x:Key="MutedBrush" Color="#A89C88" />
+          <SolidColorBrush x:Key="LoudnessBrush" Color="#7DB4F5" />
           <SolidColorBrush x:Key="BrownBrush" Color="#D9C7A3" />
           <SolidColorBrush x:Key="AmberBrush" Color="#C99A4E" />
           <SolidColorBrush x:Key="AmberHoverBrush" Color="#D7AA5E" />
@@ -265,9 +267,22 @@
       <Setter Property="IsVisible" Value="True" />
     </Style>
 
-    <!-- The lists of voices and sounds are closer together, as they are in a file. -->
+    <!-- How loud a voice or sound is. It is fainter if some of its dialogs have no speech. -->
+    <Style Selector="TextBlock.loudness">
+      <Setter Property="IsVisible" Value="False" />
+      <Setter Property="Foreground" Value="{DynamicResource LoudnessBrush}" />
+    </Style>
+    <Style Selector="ItemsControl.lines TextBlock.loudness">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="ContentPresenter.partial TextBlock.loudness">
+      <Setter Property="Opacity" Value="0.55" />
+    </Style>
+
+    <!-- The lists of voices and sounds are closer together, as they are in a file. There is room
+         on the right for how loud they are. -->
     <Style Selector="ItemsControl.lines TextBox.page">
-      <Setter Property="Padding" Value="14,4" />
+      <Setter Property="Padding" Value="14,4,66,4" />
     </Style>
     <Style Selector="ItemsControl.lines Border.entry">
       <Setter Property="BorderThickness" Value="0" />

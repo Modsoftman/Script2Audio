@@ -6,6 +6,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 
 
@@ -25,6 +26,13 @@ public class DialogSampler {
     const string Name = "Character";
 
     readonly SpeechCache speeches;
+
+    // What IsGenerated last read each entry as, and the texts that it was read from. Everything
+    // that is sent is in those. The GUI asks about every entry after each letter that is typed, and
+    // reading all of a long script again each time would be slow.
+    readonly ConditionalWeakTable<ScriptEntry, ReadEntry> read = new();
+
+    record ReadEntry(string Text, VoiceEntry Speaker, string SpeakerText, Dialog Dialog);
 
 
     // CONSTRUCTOR
@@ -66,7 +74,14 @@ public class DialogSampler {
     // it nor generating the script pays for it. A sound cue never has any.
     //
     public bool IsGenerated(ScriptEntry entry) {
-        return ReadDialog(entry) is Dialog dialog && speeches.Contains(dialog);
+        (string text, VoiceEntry speaker) = (entry.Text, entry.Speaker);
+        if(!entry.IsDialog || speaker is null) return false;
+        if(!read.TryGetValue(entry, out ReadEntry last) || last.Text != text ||
+           last.Speaker != speaker || last.SpeakerText != speaker.Text) {
+            last = new ReadEntry(text, speaker, speaker.Text, ReadDialog(entry));
+            read.AddOrUpdate(entry, last);
+        }
+        return last.Dialog is not null && speeches.Contains(last.Dialog);
     }
 
 

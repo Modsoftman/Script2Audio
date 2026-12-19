@@ -23,6 +23,9 @@ public sealed class LiveMix: IDisposable {
     // What is known about each entry of the script that isn't blank, as of the last change.
     Dictionary<ScriptEntry, MixState> states = new();
 
+    // How loud the characters and the sounds are, as far as that is known.
+    Dictionary<TextEntry, EntryLoudness> loudness = new();
+
     // The document that all of this is about.
     ScriptDocument document;
 
@@ -92,6 +95,13 @@ public sealed class LiveMix: IDisposable {
     }
 
 
+    // LOUDNESS OF
+    // Returns how loud "entry", a character or a sound, is, or null if that isn't known. While
+    // any speech is being decoded, this is what it was before.
+    //
+    public EntryLoudness LoudnessOf(TextEntry entry) => loudness.GetValueOrDefault(entry);
+
+
     // UPDATE
     // Brings the mix up to date with "document". "problems" are the mistakes that are in it, and
     // "folder" is where its script is, or null. "files" is what is known about the files of sounds.
@@ -100,7 +110,10 @@ public sealed class LiveMix: IDisposable {
     //
     public ScriptMix Update(ScriptDocument document, IReadOnlyList<DocumentProblem> problems,
                             string folder, FileStates files, ScriptEntry place = null) {
-        if(document != this.document) Mix = null;
+        if(document != this.document) {
+            Mix = null;
+            loudness = new();
+        }
         this.document = document;
         List<ScriptEntry> entries = document.Entries
             .Where(entry => ScriptDocumentFile.WriteEntry(entry) != "").ToList();
@@ -109,6 +122,7 @@ public sealed class LiveMix: IDisposable {
         if(script is null) {
             // Nobody knows which of them the mistake is in.
             states = entries.ToDictionary(entry => entry, _ => MixState.NoSpeech);
+            loudness = new();
             return Mix;
         }
 
@@ -118,8 +132,12 @@ public sealed class LiveMix: IDisposable {
             (states[read[i]], sources[i]) = Find(script.Blocks[i], folder, files);
         }
         int first = Math.Max(0, read.IndexOf(place));
+        List<(SoundEntry Sound, double Volume, ClipSource Source)> sounds =
+            FindSounds(sources, folder, files);
         clips.Want(sources.Skip(first).Concat(sources.Take(first))
+                          .Concat(sounds.Select(sound => sound.Source))
                           .Where(source => source is not null).ToList());
+        CompareLoudness(entries, read, script, sources, sounds);
 
         // What was playing goes on as it was while something in it is decoded again.
         if(Mix is not null && read.Exists(entry => StateOf(entry) == MixState.Preparing &&
@@ -198,7 +216,7 @@ public sealed class LiveMix: IDisposable {
             if(files.GetChanged(sample.Path) is not DateTime changed) {
                 return (MixState.Mistake, null);
             }
-            source = new ClipSource((sample, changed), () => ClipAudio.LoadSound(sample));
+            source = SoundSource(sample, changed);
         } else {
             return (MixState.Ready, null);
         }
@@ -216,6 +234,75 @@ public sealed class LiveMix: IDisposable {
         // If it has been decoded, there is no need to look for its file.
         if(clips.TryGet(key, out _)) return new ClipSource(key, null);
         Func<byte[]> read = speeches.Find(dialog);
-        return read is null ? null : new ClipSource(key, () => ClipAudio.LoadSpeech(read()));
+        return read is null ? null
+                            : new ClipSource(key, () => Measure(ClipAudio.LoadSpeech(read())));
+    }
+
+
+    // SOUND SOURCE
+    // Returns how to get the audio of "sample", whose file was last written at "changed".
+    //
+    static ClipSource SoundSource(SoundSample sample, DateTime changed) {
+        return new ClipSource((sample, changed), () => Measure(ClipAudio.LoadSound(sample)));
+    }
+
+
+    // MEASURE
+    // Returns "audio" once it has been measured, so that nothing has to wait for that later.
+    //
+    static ClipAudio Measure(ClipAudio audio) {
+        _ = audio.Measured;
+        return audio;
+    }
+
+
+    // FIND SOUNDS
+    // Returns the sounds in the document that can be measured, with their volumes and how to get
+    // their audio. That is what a cue plays, if it is among "sources", so that nothing is decoded
+    // twice, but a sound can be measured before anything uses it. "folder" and "files" are as for
+    // Update.
+    //
+    List<(SoundEntry, double, ClipSource)> FindSounds(IReadOnlyList<ClipSource> sources,
+                                                      string folder, FileStates files) {
+        var keys = sources.Where(source => source is not null).Select(s => s.Key).ToHashSet();
+        var sounds = new List<(SoundEntry, double, ClipSource)>();
+        foreach(SoundEntry sound in document.Sounds) {
+            SoundSample sample = SoundSampler.TryRead(sound, folder, out _);
+            if(sample is null || files.GetChanged(sample.Path) is not DateTime changed) continue;
+            SoundSample once = sample with { Volume = 100 }, loop = once with { Loop = true };
+            bool isLoop = keys.Contains((loop, changed)) && !keys.Contains((once, changed));
+            sounds.Add((sound, sample.Volume, SoundSource(isLoop ? loop : once, changed)));
+        }
+        return sounds;
+    }
+
+
+    // COMPARE LOUDNESS
+    // Works out how loud the characters and "sounds" are, once all the speech there is has been
+    // decoded. "read" are those of "entries" that are the blocks of "script", and "sources" is how
+    // to get the audio of each of them.
+    //
+    void CompareLoudness(
+            List<ScriptEntry> entries, List<ScriptEntry> read, Script script, ClipSource[] sources,
+            List<(SoundEntry Sound, double Volume, ClipSource Source)> sounds) {
+        // The figures, and who speaks the most, would jump about until then.
+        if(read.Exists(entry => entry.IsDialog && StateOf(entry) == MixState.Preparing)) return;
+
+        ClipLoudness Find(ClipSource source) {
+            return source is not null && clips.TryGet(source.Key, out ClipAudio audio)
+                ? audio?.Measured : null;
+        }
+        var dialogs = new List<MeasuredEntry>();
+        int next = 0;
+        foreach(ScriptEntry entry in entries) {
+            // Those that were read are in the same order.
+            int i = next < read.Count && read[next] == entry ? next++ : -1;
+            if(!entry.IsDialog || entry.Speaker is null) continue;
+            dialogs.Add(i >= 0 && script.Blocks[i] is Dialog dialog
+                ? new MeasuredEntry(entry.Speaker, dialog.Character.Volume, Find(sources[i]))
+                : new MeasuredEntry(entry.Speaker, 100, null));
+        }
+        loudness = ScriptLoudness.Compare(dialogs, sounds.Select(
+            sound => new MeasuredEntry(sound.Sound, sound.Volume, Find(sound.Source))));
     }
 }
