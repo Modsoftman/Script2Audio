@@ -209,6 +209,30 @@ public sealed class MixPlaybackTests: IDisposable {
         Assert.Equal([0, 2, 3, 5], Ready());
     }
 
+    // No speech has to be generated again for it, which Dispose checks too.
+    [Fact]
+    public void TheTempoChangesTheMixAtOnce() {
+        double seconds = live.Mix.Layout.Parts[0].Next;
+        document.Tempo = "1.5";
+        Settle();
+        Assert.True(live.IsComplete);
+        Assert.Equal(seconds / 1.5, live.Mix.Layout.Parts[0].Next, 0.001);
+        document.Voices[0].Tempo = "0.5";
+        Settle();
+        Assert.Equal(seconds / 0.75, live.Mix.Layout.Parts[0].Next, 0.001);
+
+        // A mistake in the script's is left out, and one in a dialog only leaves that out.
+        document.Voices[0].Tempo = "";
+        document.Tempo = "9";
+        Settle();
+        Assert.True(live.IsComplete);
+        Assert.Equal(seconds, live.Mix.Layout.Parts[0].Next, 0.001);
+        document.Tempo = "1.5";
+        Entries[0].Tempo = "1.5";
+        Assert.Equal([1, 3, 4, 5], Ready().Except([2]));
+        Assert.Equal(MixState.Mistake, live.StateOf(Entries[0]));
+    }
+
     [Fact]
     public void PlaysWithoutAnyDialog() {
         foreach(ScriptEntry entry in Entries.Where(entry => entry.IsDialog).ToList()) {
@@ -353,8 +377,8 @@ public sealed class MixPlaybackTests: IDisposable {
             "T\n\nVoices\n\nTom: Amina\n\nScript\n" +
             string.Concat(Enumerable.Range(0, 8).Select(i => $"\nTom: Number {i}.\n"))));
         foreach(ScriptEntry entry in lines.Entries) Speak(entry);
-        string[] keys = [.. lines.Entries.Select(
-            entry => SpeechCache.FileName(DialogSampler.ReadDialog(entry)))];
+        object[] keys = [.. lines.Entries.Select(
+            entry => (object)(SpeechCache.FileName(DialogSampler.ReadDialog(entry)), 1.0))];
         void Update(int place) => mix.Update(lines, ScriptDocumentChecker.Check(lines, folder),
                                              folder, new FileStates(), lines.Entries[place]);
 

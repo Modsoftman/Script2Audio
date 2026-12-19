@@ -10,12 +10,14 @@ using System.Linq;
 
 // SCRIPT
 // A whole script, ready to turn into audio. Blocks are the dialogs, cues and pauses of the Script
-// section, in order.
+// section, in order. Tempo is what the Tempo of each character has been multiplied by.
 //
 public record Script(string                   Title,
                      IReadOnlyList<Character> Characters,
                      IReadOnlyList<Sound>     Sounds,
                      IReadOnlyList<Block>     Blocks) {
+    public double Tempo { get; init; } = 1;
+
     public IReadOnlyList<Dialog> Dialogs { get; } = Blocks.OfType<Dialog>().ToList();
 }
 
@@ -27,6 +29,10 @@ public record Script(string                   Title,
 //
 public record Character(string Name, string Voice, int Line) {
     public double? Speed { get; init; }
+
+    // How many times faster to make the speech once it has been generated, with its pitch as it
+    // was. Like the volume, this isn't sent. It is the one on the line multiplied by the script's.
+    public double Tempo { get; init; } = 1;
 
     // A percentage, as Loudness describes. TaskAGI has no setting for it, so it is applied to the audio.
     public double Volume { get; init; } = 100;
@@ -60,11 +66,12 @@ public abstract record Block(int Line);
 // that come after its start still among them in square brackets. Mood is the one it starts with, or
 // null if it has none or Text starts with one. That and the speed are the character's, unless the
 // dialog's directions replace them. The volume is the character's multiplied by the one in the
-// directions, so it can be up to 400.
+// directions, so it can be up to 400. The tempo is multiplied too.
 //
 public record Dialog(Character Character, string Text, int Line): Block(Line) {
     public string Mood { get; init; } = Character.Mood;
     public double? Speed { get; init; } = Character.Speed;
+    public double Tempo { get; init; } = Character.Tempo;
     public double Volume { get; init; } = Character.Volume;
 
     // The seconds of silence to add before it, or if it is negative, how much sooner to start.

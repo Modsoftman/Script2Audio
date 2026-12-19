@@ -295,12 +295,53 @@ public sealed class GuiTests: IDisposable {
     [Fact]
     public Task TypingInTheTextChangesThePanel() => Run(window => {
         TextBox box = Enter(window, 2, 5);
-        Type(window, "[Sad; speed=1.25; pause=1] ");
-        Assert.Equal("Tom: [Sad; speed=1.25; pause=1] Me.", box.Text);
+        Type(window, "[Sad; speed=1.25; tempo=1.5; pause=1] ");
+        Assert.Equal("Tom: [Sad; speed=1.25; tempo=1.5; pause=1] Me.", box.Text);
         Assert.Equal("Sad", InPanel<TextBox>(window, b => b.Name == "MoodBox")[0].Text);
-        Assert.Equal(["1.25", "", "", "1"], InPanel<ComboBox>(window, list => list.IsEditable)
-                                                .Select(list => list.Text ?? ""));
+        Assert.Equal(["1.25", "1.5", "", "", "1"],
+                     InPanel<ComboBox>(window, list => list.IsEditable)
+                         .Select(list => list.Text ?? ""));
         return Task.CompletedTask;
+    });
+
+    // The tempo under the title is for the whole script, and changing it isn't paid for.
+    [Fact]
+    public Task TheScriptsTempoChangesWhatIsPlayed() => Run(async window => {
+        server.Audio = Tones.Mp3(1000, 1);
+        Enter(window, 0);
+        Click(InPanel<Button>(window, b => b.Name == "PlayButton")[0]);
+        await Until(() => player.Playing is not null);
+        Assert.False(SoundSampler.IsWav(player.Playing)); // it is as it was generated
+
+        var tempo = window.FindControl<ComboBox>("TempoBox");
+        tempo.Text = "2";
+        Dispatcher.UIThread.RunJobs();
+        Assert.StartsWith("The Visitor\ntempo=2\n\nVoices\n", Text(window));
+        Assert.Null(player.Playing); // it has changed
+        Click(InPanel<Button>(window, b => b.Name == "PlayButton")[0]);
+        await Until(() => player.Playing is not null);
+        Assert.Equal(0.5, Tones.Length(Tones.DecodeWav(player.Playing).Samples), 0.03);
+        Assert.Single(server.Requests, request => request.Method == "POST");
+
+        tempo.Text = "9";
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains(window.FindControl<ItemsControl>("ProblemsList").Items.Cast<DocumentProblem>(),
+                        problem => problem.Message.Contains("the tempo must be"));
+
+        Enter(window, 2);
+        PressControl(window, PhysicalKey.Z);
+        Assert.Equal("2", tempo.Text);
+        Assert.True(tempo.IsKeyboardFocusWithin);
+        PressControl(window, PhysicalKey.Z);
+        Assert.Equal("", tempo.Text ?? "");
+
+        async Task Until(Func<bool> isDone) {
+            for(int i = 0; i < 1000 && !isDone(); i++) {
+                await Task.Delay(10);
+                Dispatcher.UIThread.RunJobs();
+            }
+            Assert.True(isDone());
+        }
     });
 
     [Fact]
@@ -796,9 +837,9 @@ public sealed class GuiTests: IDisposable {
         TextBox box = Enter(window, 0, 31);
         Type(window, " No?");
         Did();
-        InPanel<ComboBox>(window, list => list.IsEditable)[1].SelectedItem = "50";
+        InPanel<ComboBox>(window, list => list.IsEditable)[2].SelectedItem = "50";
         Did();
-        InPanel<ComboBox>(window, list => list.IsEditable)[1].SelectedItem = "75";
+        InPanel<ComboBox>(window, list => list.IsEditable)[2].SelectedItem = "75";
         Did();
         InPanel<ComboBox>(window, list => !list.IsEditable)[0].SelectedIndex = 1;
         Did();
@@ -901,9 +942,9 @@ public sealed class GuiTests: IDisposable {
         // It follows what is done in the main window.
         string before = Text(window);
         Enter(window, 0);
-        InPanel<ComboBox>(window, list => list.IsEditable)[1].SelectedItem = "50";
+        InPanel<ComboBox>(window, list => list.IsEditable)[2].SelectedItem = "50";
         Dispatcher.UIThread.RunJobs();
-        InPanel<ComboBox>(window, list => list.IsEditable)[1].SelectedItem = "75";
+        InPanel<ComboBox>(window, list => list.IsEditable)[2].SelectedItem = "75";
         Click(InPanel<Button>(window, b => b.Content as string == "↓ Move down")[0]);
         string after = Text(window);
         const string Dialog = "Mara's dialog “Who's there? Hello?”";

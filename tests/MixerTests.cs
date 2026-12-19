@@ -59,10 +59,13 @@ public sealed class MixerTests: IDisposable {
             dialog.Character.Name == "Mara" ? Mara : Tom, 1, 0.4, level)).ToList();
     }
 
-    // Checks that "pitch" is heard from "start" to "end" at "level", and not outside them.
-    static void AssertHeard(float[] mix, int pitch, double start, double end, double level = Full) {
+    // Checks that "pitch" is heard from "start" to "end" at "level", and not outside them, looking
+    // only at the times between "from" and "until".
+    static void AssertHeard(float[] mix, int pitch, double start, double end, double level = Full,
+                            double from = 0, double until = double.MaxValue) {
         const double near = 0.08;
         for(double time = 0.03; time < Tones.Length(mix) - 0.03; time += 0.02) {
+            if(time < from || time > until) continue;
             if(Math.Abs(time - start) < near || Math.Abs(time - end) < near) continue;
             double expected = time > start && time < end ? level : 0;
             Assert.InRange(Tones.Level(mix, pitch, time), expected - 0.02, expected + 0.02);
@@ -81,6 +84,19 @@ public sealed class MixerTests: IDisposable {
         AssertHeard(mix, Knock, 1.4, 1.9, Half);
         AssertHeard(mix, Tom, 1.9, 2.9, Twice);
         AssertLength(3.3, mix);
+    }
+
+    // The natural pause gets shorter with the words, but a pause that was asked for doesn't, and
+    // neither do the sounds.
+    [Fact]
+    public void TheTempoIsOnlyForSpeech() {
+        float[] mix = Mix("Mara: [tempo=2] Hi.\n\n{knock}\n\nTom: [tempo=0.8; pause=0.5] Hi." +
+                          "\n\nMara: Hi.");
+        AssertHeard(mix, Mara, 0, 0.5, until: 2);
+        AssertHeard(mix, Knock, 0.7, 1.2, Half);
+        AssertHeard(mix, Tom, 1.2, 2.45);
+        AssertHeard(mix, Mara, 2.95, 3.95, from: 1);
+        AssertLength(4.35, mix);
     }
 
     [Fact]

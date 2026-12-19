@@ -18,10 +18,11 @@ public record EntryState(TextEntry Entry, string Text, VoiceEntry Speaker, Sound
 
 
 // DOCUMENT STATE
-// The title and all the entries.
+// The title, the script's tempo and all the entries.
 //
 public class DocumentState {
     public string Title { get; private init; }
+    public string Tempo { get; private init; }
 
     public IReadOnlyList<EntryState> Voices { get; private init; }
     public IReadOnlyList<EntryState> Sounds { get; private init; }
@@ -54,6 +55,7 @@ public class DocumentState {
         HashSet<TextEntry> listed = [.. document.Voices, .. document.Sounds];
         return new DocumentState {
             Title     = document.Title,
+            Tempo     = document.Tempo,
             Voices    = document.Voices.Select(ReadEntry).ToList(),
             Sounds    = document.Sounds.Select(ReadEntry).ToList(),
             Entries   = entries,
@@ -76,6 +78,7 @@ public class DocumentState {
     //
     public void Restore(ScriptDocument document) {
         document.Title = Title;
+        document.Tempo = Tempo;
 
         // The script's entries follow the names of these, and look them up, so they come first.
         foreach(EntryState state in Unlisted.Concat(Voices).Concat(Sounds)) {
@@ -127,7 +130,7 @@ public class DocumentState {
     // Returns whether the user would see the same document in "other" as in this.
     //
     public bool IsSame(DocumentState other) {
-        return Title == other.Title && AreSame(Voices, other.Voices) &&
+        return Title == other.Title && Tempo == other.Tempo && AreSame(Voices, other.Voices) &&
                AreSame(Sounds, other.Sounds) && AreSame(Entries, other.Entries);
 
         static bool AreSame(IReadOnlyList<EntryState> a, IReadOnlyList<EntryState> b) {

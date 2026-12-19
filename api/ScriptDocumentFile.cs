@@ -20,7 +20,7 @@ public static class ScriptDocumentFile {
     static readonly Regex Cue = new Regex(@"^\s*\{([^{}:;\[\]\n]*)(;[^{}\n]*)?\}?\s*$");
 
     // The settings that can be in the directions of a dialog.
-    static readonly string[] DirectionNames = ["speed", "volume", "delay", "pause"];
+    static readonly string[] DirectionNames = ["speed", "tempo", "volume", "delay", "pause"];
 
     // Names that a block of text might start with. Anything longer is probably a sentence with
     // a colon in it, after a stray blank line.
@@ -49,7 +49,16 @@ public static class ScriptDocumentFile {
         // Text that comes before any heading is treated as part of the script.
         string section = "Script";
         var blocks = new List<List<string>>();
-        for(int i = hasTitle ? 1 : 0; i < lines.Count; i++) {
+        int start = hasTitle ? 1 : 0;
+
+        // The tempo can only come straight after the title. Anywhere else it is a mistake to keep.
+        int second = lines.FindIndex(start, line => line != "");
+        if(hasTitle && second > 0 &&
+           ScriptParser.TempoLine.Match(lines[second]) is { Success: true } match) {
+            document.Tempo = match.Groups[1].Value;
+            start = second + 1;
+        }
+        for(int i = start; i < lines.Count; i++) {
             if(lines[i] == "") continue;
             if(ScriptParser.IsAnyHeading(lines[i])) {
                 section = lines[i];
@@ -83,10 +92,11 @@ public static class ScriptDocumentFile {
         if(mood.EndsWith(']')) mood = mood[..^1];
 
         Options options = Options.Read(bracket < 0 ? entry : entry[..bracket],
-                                       "speed", "volume", "language");
+                                       "speed", "tempo", "volume", "language");
         voice.Name = name;
         voice.Voice = options.First;
         voice.Speed = options.Take("speed");
+        voice.Tempo = options.Take("tempo");
         voice.Volume = options.Take("volume");
         voice.Language = options.Take("language");
         voice.Mood = mood.Trim();
@@ -183,6 +193,7 @@ public static class ScriptDocumentFile {
         bool isMood = !options.First.Contains('=');
         entry.Mood = isMood ? options.First : "";
         entry.Speed = options.Take("speed");
+        entry.Tempo = options.Take("tempo");
         entry.Volume = options.Take("volume");
         entry.Delay = options.Take("delay");
         entry.Pause = options.Take("pause");
@@ -234,7 +245,9 @@ public static class ScriptDocumentFile {
         blocks.AddRange(document.Entries.Select(WriteEntry));
 
         // Line 1 is the title's, even if it is missing.
-        string text = OneLine(document.Title) + "\n\n" +
+        string tempo = Setting("tempo", document.Tempo);
+        if(tempo != "") tempo += "\n";
+        string text = OneLine(document.Title) + "\n" + tempo + "\n" +
                       string.Join("\n\n", blocks.Where(block => block != "")) + "\n";
         byte[] bytes = Encoding.UTF8.GetBytes(text.Replace("\n", document.NewLine));
         return document.HasByteOrderMark ? [.. Encoding.UTF8.Preamble, .. bytes] : bytes;
@@ -244,11 +257,14 @@ public static class ScriptDocumentFile {
     // WRITE SOME
     // Returns a script file with only the entries of "document" that "include" returns true for,
     // from any section, and the numbers of the lines that those start on. The title doesn't matter
-    // here, so the file has another.
+    // here, so the file has another. The script's tempo is left out if it has a mistake.
     //
     internal static (byte[] File, SortedList<int, TextEntry> Lines) WriteSome(
         ScriptDocument document, Func<TextEntry, bool> include) {
-        var lines = new List<string> { "Untitled", "" };
+        bool hasTempo = ScriptParser.ReadTempo(document.Tempo) is not null;
+        var lines = new List<string> {
+            "Untitled", hasTempo ? Setting("tempo", document.Tempo) : "",
+        };
         var starts = new SortedList<int, TextEntry>();
         void Add(TextEntry entry, string text) {
             if(text == "" || !include(entry)) return;
@@ -282,6 +298,7 @@ public static class ScriptDocumentFile {
     //
     internal static string WriteVoice(VoiceEntry voice) {
         string options = WriteOptions(voice.Voice, Setting("speed", voice.Speed),
+                                      Setting("tempo", voice.Tempo),
                                       Setting("volume", voice.Volume),
                                       Setting("language", voice.Language), voice.Unrecognized);
         string mood = OneLine(voice.Mood);
@@ -323,8 +340,9 @@ public static class ScriptDocumentFile {
         // An empty mood is left out here, unlike a missing voice or path, which has to keep its
         // place in front of the options.
         string directions = string.Join("; ", new[] {
-            OneLine(entry.Mood), Setting("speed", entry.Speed), Setting("volume", entry.Volume),
-            Setting("delay", entry.Delay), Setting("pause", entry.Pause),
+            OneLine(entry.Mood), Setting("speed", entry.Speed), Setting("tempo", entry.Tempo),
+            Setting("volume", entry.Volume), Setting("delay", entry.Delay),
+            Setting("pause", entry.Pause),
             OneLine(entry.Unrecognized),
         }.Where(option => option != ""));
         if(directions != "") directions = $"[{directions}] ";

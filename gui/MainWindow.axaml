@@ -291,6 +291,15 @@
           </Border>
 
           <Border Classes="entry">
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="18,2,0,8">
+              <TextBlock Text="Tempo of all speech" FontSize="12" VerticalAlignment="Center" />
+              <ComboBox x:Name="TempoBox" IsEditable="True" Width="90" Text="{Binding Tempo}"
+                        PlaceholderText="1" ItemsSource="{x:Static m:Choices.Tempos}"
+                        ToolTip.Tip="0.5 to 2. Makes the speech of the whole script this many times faster, at the same pitch. It multiplies the tempos of the characters and dialogs, and changing it uses none of your minutes." />
+            </StackPanel>
+          </Border>
+
+          <Border Classes="entry">
             <StackPanel>
               <TextBlock Classes="section" Text="Voices" />
               <ItemsControl x:Name="VoicesList" Classes="lines" ItemsSource="{Binding Voices}"
@@ -420,7 +429,13 @@
                       <TextBlock Text="Speed" />
                       <ComboBox IsEditable="True" Text="{Binding Speed}" PlaceholderText="1"
                                 ItemsSource="{x:Static m:Choices.Speeds}"
-                                ToolTip.Tip="0.5 to 1.5. Normal speed is 1." />
+                                ToolTip.Tip="0.5 to 1.5. Normal speed is 1. This is how fast TaskAGI speaks the words, so a change has to be generated." />
+                    </StackPanel>
+                    <StackPanel Classes="field" Width="136">
+                      <TextBlock Text="Tempo" />
+                      <ComboBox IsEditable="True" Text="{Binding Tempo}" PlaceholderText="1"
+                                ItemsSource="{x:Static m:Choices.Tempos}"
+                                ToolTip.Tip="0.5 to 2. Makes the speech this many times faster once it has been generated, at the same pitch. Changing it uses none of your minutes." />
                     </StackPanel>
                     <StackPanel Classes="field" Width="136">
                       <TextBlock Text="Volume %" />
@@ -520,7 +535,8 @@
                     </StackPanel>
 
                     <!-- The placeholders of the mood and speed are the character's own, which apply
-                         when they are left empty. The volume multiplies the character's. -->
+                         when they are left empty. The tempo and the volume multiply the
+                         character's. -->
                     <StackPanel Classes="field">
                       <StackPanel.IsEnabled>
                         <MultiBinding Converter="{x:Static BoolConverters.Or}">
@@ -544,7 +560,13 @@
                         <ComboBox IsEditable="True" Text="{Binding Speed}"
                                   ItemsSource="{x:Static m:Choices.Speeds}"
                                   PlaceholderText="{Binding Speaker.Speed, FallbackValue=''}"
-                                  ToolTip.Tip="0.5 to 1.5. Normal speed is 1." />
+                                  ToolTip.Tip="0.5 to 1.5. Normal speed is 1. This is how fast TaskAGI speaks the words, so a change has to be generated." />
+                      </StackPanel>
+                      <StackPanel Classes="field" Width="136">
+                        <TextBlock Text="Tempo" />
+                        <ComboBox IsEditable="True" Text="{Binding Tempo}" PlaceholderText="1"
+                                  ItemsSource="{x:Static m:Choices.Tempos}"
+                                  ToolTip.Tip="0.5 to 2. This multiplies the character's own tempo, so 1.2 is a fifth faster than they usually are. Changing it uses none of your minutes." />
                       </StackPanel>
                       <StackPanel Classes="field" Width="136">
                         <TextBlock Text="Volume %" />

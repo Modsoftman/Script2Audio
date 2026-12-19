@@ -11,6 +11,9 @@ public static class Choices {
     public static readonly string[] Speeds =
         ["0.5", "0.6", "0.7", "0.8", "0.9", "1", "1.1", "1.2", "1.3", "1.4", "1.5"];
 
+    public static readonly string[] Tempos =
+        ["0.75", "0.8", "0.9", "1", "1.1", "1.2", "1.25", "1.3", "1.4", "1.5"];
+
     public static readonly string[] Volumes =
         ["0", "25", "50", "75", "100", "125", "150", "175", "200"];
 

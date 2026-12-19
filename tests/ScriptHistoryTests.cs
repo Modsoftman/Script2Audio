@@ -285,6 +285,34 @@ public class ScriptHistoryTests {
         Assert.Null(history.GoTo(-1));
     }
 
+    [Fact]
+    public void TheTempoCanBeUndone() {
+        string text = Text();
+        Assert.Equal("Set the script's tempo to 1.2", Describe(() => document.Tempo = "1.2"));
+        Assert.Equal("Change the script's tempo from 1.2 to 1.5",
+                     Describe(() => document.Tempo = "1.5"));
+        Assert.Equal("Set tempo to 1.1 for character “Mara”", Describe(() => Mara.Tempo = "1.1"));
+        Assert.Equal("Set tempo to 0.9 for Mara's dialog “Who's there?”",
+                     Describe(() => Dialog.Tempo = "0.9"));
+        history.GoTo(2);
+        Assert.Equal(new HistoryPlace(null, 3, IsTempo: true), history.GoTo(1));
+        Assert.Equal("1.2", document.Tempo);
+        history.GoTo(0);
+        Assert.Equal(text, Text());
+
+        // Typing it is one step, but it doesn't go on from typing the title.
+        document.Title += "s";
+        history.Record();
+        document.Tempo = "1";
+        history.Record();
+        document.Tempo = "1.";
+        history.Record();
+        document.Tempo = "1.3";
+        history.Record();
+        Assert.Equal(3, history.Steps.Count);
+        Assert.Equal("Set the script's tempo to 1.3", Last);
+    }
+
     // Leaving an entry can list a new character, even just after undo has gone there.
     [Fact]
     public void TidyingUpIsNoStepAndKeepsWhatWasUndone() {

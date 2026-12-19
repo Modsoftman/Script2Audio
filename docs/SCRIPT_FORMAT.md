@@ -32,7 +32,7 @@ many kinds of directions, and sounds that play between the dialogs and under the
 
 ## Overall layout
 
-1. Line 1 is the title.
+1. Line 1 is the title. A line under it can give the [tempo](#tempo) of the whole script, such as `tempo=1.2`.
 2. Next come the sections `Voices`, `Sounds` and `Script`, in that order. Each
    starts with its name alone on a line.
 
@@ -53,23 +53,24 @@ General rules:
 One line for each character. A narrator is a character like any other.
 
 ```text
-Name: voice; speed=number; volume=number; language=code [default mood]
+Name: voice; speed=number; tempo=number; volume=number; language=code [default mood]
 ```
 
 | Part | Required | Meaning |
 |---|---|---|
 | Name | Yes | The character's name, as used in the script. It can contain spaces, but not `:` `[` `]` `{` or `}`. |
 | voice | Yes | The TaskAGI voice: a library voice's name (`Amina`) or a clone (`clone_Dad`, its name after `clone_`). Don't use a library voice's number. TaskAGI's standard voices, such as `af_alloy`, can't be used. |
-| `speed` | No | 0.5 to 1.5. Normal speed is 1.0, which is the default. |
+| `speed` | No | 0.5 to 1.5. Normal speed is 1.0, which is the default. This is how fast the voice speaks the words. |
+| `tempo` | No | 0.5 to 2. [How many times faster](#tempo) to make the speech once it has been generated. 1 leaves it as it was and is the default. |
 | `volume` | No | [How loud it sounds](#volumes), as a percentage from 0 to 200. 100 leaves the voice as generated and is the default. |
 | `language` | No | `en`, `fr`, `de`, `es`, `it`, `pt`, `ja`, `zh` or `ko`. If left out, TaskAGI detects it. |
 | default mood | No | Used for any dialog that doesn't start with its own. See [Directions](#directions). A clone can't have one. |
 
-`speed`, `volume` and `language` can be in any order. The default mood always comes last.
+`speed`, `tempo`, `volume` and `language` can be in any order. The default mood always comes last.
 
 The speed and mood are only defaults, and any dialog can
-[override them](#directions). A dialog's own volume
-[multiplies the character's](#volumes) instead. Two characters can share a voice.
+[override them](#directions). A dialog's own [tempo](#tempo) and [volume](#volumes)
+multiply the character's instead. Two characters can share a voice.
 
 ## Sounds
 
@@ -110,25 +111,26 @@ on as many lines as you like.
 
 ### Directions
 
-Directions say how a dialog is spoken. They usually go straight after the colon, in square brackets, and can contain a mood, a speed, a volume, a delay and a pause:
+Directions say how a dialog is spoken. They usually go straight after the colon, in square brackets, and can contain a mood, a speed, a tempo, a volume, a delay and a pause:
 
 ```text
-[mood; speed=number; volume=number; delay=seconds; pause=seconds]
+[mood; speed=number; tempo=number; volume=number; delay=seconds; pause=seconds]
 ```
 
-Use any of the five, with the mood first. The mood can contain commas, but not semicolons. The four settings apply to the whole of this dialog, and the mood to what comes after it. The mood and speed each replace the character's default, and the volume [multiplies the character's](#volumes). If you leave one out, the character's setting applies.
+Use any of the six, with the mood first. The mood can contain commas, but not semicolons. The five settings apply to the whole of this dialog, and the mood to what comes after it. The mood and speed each replace the character's default, and the [tempo](#tempo) and the [volume](#volumes) multiply the character's. If you leave one out, the character's setting applies.
 
 | Directions | Effect |
 |---|---|
 | `[sad]` | Sad, at the character's usual speed and volume |
 | `[slowly, with quiet menace; speed=0.8]` | The mood is `slowly, with quiet menace`, and the speed is 0.8 |
 | `[speed=1.3; volume=150]` | At speed 1.3, and half as loud again as the character usually is, in their default mood |
+| `[tempo=1.2]` | A fifth faster than the character usually is, without generating anything again |
 | `[sad; delay=1.5]` | Sad, after an extra silence of a second and a half |
 | `[angry; delay=-0.8]` | Angry, and starting 0.8 seconds early, to [interrupt](#interruptions) |
 | `[pause=0]` | No pause at the end, so whatever comes next follows at once |
 | `[pause=1]` | A pause of one second in total at the end |
 
-Speed and volume have the same ranges as in `Voices`.
+Speed, tempo and volume have the same ranges as in `Voices`.
 
 The delay and the pause control the timing before and after the dialog:
 
@@ -149,7 +151,7 @@ Mara: [happy; speed=1.1] I got the job! [sigh] [a little worried] The commute wi
 - **The settings are for the whole dialog, wherever the first pair is.** `Mara: I got the job! [sigh; speed=1.1] Oh well.` is the same as `Mara: [speed=1.1] I got the job! [sigh] Oh well.`, which is how the GUI writes it.
 - **The default mood is for a dialog that doesn't start with a mood.** It applies until the first one among the words.
 
-To change the speed or the volume partway through a speech, start a new dialog with the same character:
+To change the speed, the tempo or the volume partway through a speech, start a new dialog with the same character:
 
 ```text
 Mara: [happy] I got the job!
@@ -309,6 +311,30 @@ The volume of a dialog or a sound cue is a percentage of the volume that its cha
 
 Each one can be from 0 to 200, so the result can be up to 400%. Changing the volume of a character or sound makes all of their dialogs or cues louder or quieter, and keeps the differences between them.
 
+### Tempo
+
+The tempo makes speech faster or slower after it has been generated: 1.25 is a quarter faster, and 0.8 a fifth slower. The pitch of the voice stays the same. It is separate from the `speed`, which TaskAGI is sent, and which changes how the words are spoken. Both can be used together.
+
+There can be a tempo in three places: for the whole script, on a line of its own between the title and `Voices`, for a character and for a dialog.
+
+```text
+The Visitor
+tempo=1.1
+
+Voices
+
+Mara: Nadia; speed=1.2; tempo=1.25
+
+Script
+
+Mara: [tempo=0.8] Who's there?
+```
+
+- **They are multiplied,** like [volumes](#volumes). Mara usually has a tempo of 1.1 × 1.25 = 1.375 here, and 1.1 × 1.25 × 0.8 = 1.1 in this dialog. So a change to the tempo of the script keeps the differences between the characters.
+- **Each one can be from 0.5 to 2, and so must the result.** Speech is usually fine up to about 1.5, and starts to break up towards 2. Laughs, sighs and breaths suffer first.
+- **Changing it costs nothing,** because it isn't sent to TaskAGI.
+- **It is only for speech.** Sounds, [pauses](#pauses) and delays stay as they are. The natural pause after a dialog is part of its speech, so it gets shorter or longer too, but a `pause` in the directions is exactly as long as it says.
+
 ## How a script maps to the API
 
 Each dialog becomes one `POST /tts` request. For example, this dialog:
@@ -333,13 +359,14 @@ is sent as:
 
 - **The moods are sent as part of the text**, in square brackets, where they are in the dialog. The speed goes in
   the `speed` field.
+- **The tempo isn't sent.** script2audio changes the speech that comes back.
 - **The volume isn't sent**, because TaskAGI has no setting for it. script2audio
   applies it when it mixes the script. Play, in the GUI, rounds the volume of a dialog to
   the nearest step of about 1.5 decibels, so there a volume from about 95 to 105 changes nothing.
 - **What would be too loud is turned down.** If everything that is playing at once is louder than
   an audio file can hold, it gets quieter for that moment, rather than being distorted. The sounds are turned down first, by up to half, to leave room for the speech. Only if that isn't enough does the whole mix get quieter, speech included. Play, in the GUI, turns down a sound or a cue that is too loud by itself.
 - **The delay and pause aren't sent**, because TaskAGI has no timed pauses. script2audio adds the delay before the audio that comes back, and trims or adds silence at its end to make the pause. For a negative delay, it mixes the two overlapping parts together.
-- **The speech is kept**, so a dialog is only generated again if something that is sent changes. The volume, delay and pause aren't sent, so changing them costs nothing. What Play generates in the GUI is used for the whole script too.
+- **The speech is kept**, so a dialog is only generated again if something that is sent changes. The tempo, volume, delay and pause aren't sent, so changing them costs nothing. What Play generates in the GUI is used for the whole script too.
 - **Each request is limited to 2,000 characters**, including the moods. Split a
   longer speech into several dialogs.
 - **`format` and `emotion` aren't in the file format**, because TaskAGI accepts
@@ -356,6 +383,8 @@ Errors, which stop the run:
 - A file that isn't valid UTF-8
 - A name listed twice in the same section
 - An unknown setting, or a value out of range
+- Tempos of the script, a character and a dialog that multiply to less than 0.5 or more than 2
+- Anything but one tempo between the title and `Voices`
 - A block in the script that starts with neither a listed character nor a brace. This is often a stray blank line in the middle of a dialog.
 - A later line of a dialog that starts with a listed character's name and a colon. This usually means the blank line before it is missing.
 - A sound cue or pause that isn't on a line of its own with blank lines around it, including one inside a dialog
@@ -371,7 +400,7 @@ Errors, which stop the run:
 - Anything but a mood in square brackets that aren't the first in their dialog
 - A mood for a character with a cloned voice, as a default mood or in one of their dialogs
 - Square brackets with nothing in them
-- A mood that comes after a speed, volume, delay or pause
+- A mood that comes after a speed, tempo, volume, delay or pause
 - A comma where a semicolon is needed, as in `[sad, speed=0.8]`, which would otherwise be read as one long mood
 - A dialog with no words to speak
 - More than 2,000 characters in one request

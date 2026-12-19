@@ -35,6 +35,7 @@ public class ScriptDocumentTests {
     // Mistakes are kept, so that opening and saving a file never loses any of it.
     [Theory]
     [InlineData("Mara: [sad; speed=1.2; volume=50; delay=-0.5; pause=0] Hi.")]
+    [InlineData("Mara: [speed=1.2; tempo=1.1; volume=50] Hi.")]
     [InlineData("Mara: [speed=1.2; pich=3] Hi.")]
     [InlineData("Mara: [sad Hi.")]
     [InlineData("Mara: [pich=3] Hi.")]
@@ -75,6 +76,46 @@ public class ScriptDocumentTests {
         // The order of the options isn't kept.
         Assert.Equal(text.Length, written.Length);
         Assert.Equal(written, Write(Read(written)));
+    }
+
+    [Theory]
+    [InlineData("tempo=1.2", "1.2")]
+    [InlineData("tempo=fast; or slow", "fast; or slow")]
+    public void KeepsTheScriptsTempo(string line, string tempo) {
+        string text = Header.Replace("Title\n", $"Title\n{line}\n") + "Mara: Hi.\n";
+        ScriptDocument document = Read(text);
+        Assert.Equal(tempo, document.Tempo);
+        Assert.Equal(text, Write(document));
+        document.Tempo = "";
+        Assert.Equal(Header + "Mara: Hi.\n", Write(document));
+    }
+
+    // Anywhere else it is a mistake, which is kept like any other.
+    [Theory]
+    [InlineData("Title\ntempo=1\n\ntempo=2\n\nVoices\n\nMara: Nadia\n\nScript\n\nMara: Hi.\n")]
+    [InlineData("Title\ntempo=\n\nVoices\n\nMara: Nadia\n\nScript\n\nMara: Hi.\n")]
+    [InlineData("Title\n\nVoices\n\nMara: Nadia\n\nScript\n\ntempo=1.2\n\nMara: Hi.\n")]
+    public void KeepsAMisplacedTempo(string text) {
+        static IEnumerable<string> Lines(string file) {
+            return file.Split('\n').Where(line => line != "").Order();
+        }
+        Assert.Equal(Lines(text), Lines(Write(Read(text))));
+    }
+
+    [Theory]
+    [InlineData("fast", "", "", "Script: the tempo must be a number from 0.5 to 2.")]
+    [InlineData("1.5", "3", "", "Voice 'Mara': the tempo must be a number from 0.5 to 2.")]
+    [InlineData("1.5", "", "0", "Entry 1: the tempo must be a number from 0.5 to 2.")]
+    [InlineData("1.5", "1.2", "1.2", "Entry 1: the tempos of the script, the character and the " +
+                                     "dialog multiply to 2.16, which must be from 0.5 to 2.")]
+    public void FindsTempoMistakes(string script, string voice, string entry, string message) {
+        ScriptDocument document = Read(Header + "Mara: Hi.\n\n{door}");
+        Assert.Empty(ScriptDocumentChecker.Check(document, null));
+        document.Tempo = script;
+        document.Voices[0].Tempo = voice;
+        document.Entries[0].Tempo = entry;
+        DocumentProblem problem = Assert.Single(ScriptDocumentChecker.Check(document, null));
+        Assert.Equal((message, false), (problem.Message, problem.BlocksSaving));
     }
 
     [Fact]

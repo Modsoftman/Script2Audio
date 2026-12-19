@@ -50,6 +50,34 @@ public sealed class DialogSamplerTests: IDisposable {
         Assert.Equal(expected.ToArray(), audio);
     }
 
+    // The tempos of the script, the character and the dialog are multiplied, and none is sent.
+    [Fact]
+    public async Task PlaysAtTheTempoWithoutSendingIt() {
+        server.Audio = Tones.Mp3(1000, 1.5);
+        ScriptDocument document = Document("Mara: [tempo=1.25; volume=50] Hi.",
+                                           "Mara: Nadia; tempo=0.8");
+        document.Tempo = "1.5";
+        async Task AssertPlays(double seconds, Task<byte[]> playing, double level) {
+            (float[] samples, _) = Tones.DecodeWav(await playing);
+            Assert.Equal(seconds, Tones.Length(samples), 0.03);
+            Assert.Equal(level, Tones.Level(samples, 1000, 0.5), 0.01);
+        }
+        await AssertPlays(1, sampler.GetAsync(document.Entries[0]), 0.0791);
+        await AssertPlays(1.25, sampler.GetAsync(document.Voices[0], "Hi.", document.Tempo), 0.25);
+        Assert.Equal(["""{"text":"Hi.","voice":"Nadia"}"""], Sent);
+
+        // What is wrong with the script's isn't the dialog's fault.
+        document.Tempo = "fast";
+        document.Entries[0].Tempo = "";
+        await AssertPlays(1.875, sampler.GetAsync(document.Entries[0]), 0.0791);
+        document.Tempo = "2";
+        document.Voices[0].Tempo = "1.5";
+        var ex = await Assert.ThrowsAsync<TaskAgiException>(
+            () => sampler.GetAsync(document.Entries[0]));
+        Assert.Contains("multiply to 3,", ex.Message);
+        Assert.Single(Sent);
+    }
+
     [Fact]
     public async Task OnlyGeneratesWhatIsNew() {
         var character = new VoiceEntry { Text = "Mara: Amina" };
@@ -149,6 +177,9 @@ public sealed class DialogSamplerTests: IDisposable {
         Check(false, () => entry.Text = "{bell}");
         Check(false, () => entry.Text = "Hi.");
         Check(true, () => entry.Volume = "50");
+        Check(true, () => entry.Tempo = "1.5");
+        Check(true, () => mara.Tempo = "1.5");
+        Check(false, () => entry.Tempo = "9");
         Check(true, () => entry.Delay = "-1");
         Check(true, () => entry.Pause = "1");
         Check(true, () => entry.Mood = "wry"); // what it was already

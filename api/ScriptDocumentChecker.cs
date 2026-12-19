@@ -50,6 +50,7 @@ public class ScriptDocumentChecker {
                                                        FileStates files = null) {
         var checker = new ScriptDocumentChecker();
         checker.CheckTitle(document);
+        checker.CheckTempo(document);
         checker.CheckVoices(document);
         checker.CheckSounds(document, folder, files ?? new FileStates());
         for(int i = 0; i < document.Entries.Count; i++) {
@@ -115,6 +116,19 @@ public class ScriptDocumentChecker {
     }
 
 
+    // CHECK TEMPO
+    // Checks the tempo of the whole of "document". It has a line of its own, so no character in it
+    // can change the meaning of anything else.
+    //
+    void CheckTempo(ScriptDocument document) {
+        (item, label) = (document, "Script");
+        if(document.Tempo.Trim() == "") return;
+        if(ScriptParser.ReadTempo(document.Tempo) is not null) return;
+        Report($"the tempo must be a number " +
+               $"{ScriptParser.DescribeRange(ScriptParser.MinTempo, ScriptParser.MaxTempo)}.");
+    }
+
+
     // CHECK VOICES
     // Checks the characters in "document".
     //
@@ -131,6 +145,7 @@ public class ScriptDocumentChecker {
                 Report("the voice can't contain '='. Use the other boxes for its options.");
             }
             CheckNumber("speed", voice.Speed, 0.5, 1.5);
+            CheckNumber("tempo", voice.Tempo, ScriptParser.MinTempo, ScriptParser.MaxTempo);
             CheckNumber("volume", voice.Volume, 0, 200);
             string language = voice.Language.Trim().ToLowerInvariant();
             CheckCharacters("language", language, ";[]");
@@ -212,6 +227,10 @@ public class ScriptDocumentChecker {
         if(entry.Speaker is null) Report("it doesn't start with a character's name and a colon.");
         CheckCharacters("mood", entry.Mood, ";[]{}=");
         CheckNumber("speed", entry.Speed, 0.5, 1.5);
+        CheckNumber("tempo", entry.Tempo, ScriptParser.MinTempo, ScriptParser.MaxTempo);
+        double tempo = new[] { document.Tempo, entry.Speaker?.Tempo ?? "", entry.Tempo }
+            .Aggregate(1.0, (product, text) => product * (ScriptParser.ReadTempo(text) ?? 1));
+        if(!ScriptParser.IsTempo(tempo)) Report(ScriptParser.DescribeTempo(tempo));
         CheckNumber("volume", entry.Volume, 0, 200);
         CheckNumber("delay", entry.Delay, double.MinValue, double.MaxValue);
         CheckNumber("pause", entry.Pause, 0, double.MaxValue);
@@ -232,7 +251,7 @@ public class ScriptDocumentChecker {
                 Report("it has square brackets with no mood in them.");
             } else if(!ScriptParser.IsOnlyMood(mood)) {
                 Report($"'{match.Value}' can only have a mood in it. The first square brackets " +
-                       "can also have a speed, volume, delay and pause.");
+                       "can also have a speed, tempo, volume, delay and pause.");
             }
         }
     }

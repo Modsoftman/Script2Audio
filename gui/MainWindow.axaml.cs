@@ -934,7 +934,8 @@ public class MainWindow: Window {
 
         // Playback would take the focus away from these when it gets to the next entry.
         if(entryPanel.IsVisualAncestorOf(control) || control is MenuItem ||
-           control == this.FindControl<TextBox>("TitleBox")) {
+           control == this.FindControl<TextBox>("TitleBox") ||
+           this.FindControl<ComboBox>("TempoBox").IsVisualAncestorOf(control)) {
             PauseMix(goToEntry: false);
         }
     }
@@ -1027,6 +1028,8 @@ public class MainWindow: Window {
                         !(place.Entry == current && entryPanel.IsKeyboardFocusWithin);
         if(place.Entry is not null) {
             GoToEntry(place.Entry, place.Position, canFocus: canFocus);
+        } else if(canFocus && place.IsTempo) {
+            this.FindControl<ComboBox>("TempoBox").Focus();
         } else if(canFocus) {
             TextBox titleBox = this.FindControl<TextBox>("TitleBox");
             titleBox.Focus();
@@ -1780,7 +1783,7 @@ public class MainWindow: Window {
             playingSample = ReadSample(out _);
             byte[] speech = await (current is ScriptEntry entry
                 ? sampler.GetAsync(entry)
-                : sampler.GetAsync((VoiceEntry)current, SampleDialog));
+                : sampler.GetAsync((VoiceEntry)current, SampleDialog, Document.Tempo));
             if(number != playNumber) return;
             IsGenerating = false;
             StartSample(speech);
@@ -1835,7 +1838,7 @@ public class MainWindow: Window {
                 SoundSampler.TryRead(entry.Cue, Folder, out problem),
             ScriptEntry entry                   => DialogSampler.ReadContents(entry),
             VoiceEntry character                =>
-                DialogSampler.ReadContents(character, SampleDialog),
+                DialogSampler.ReadContents(character, SampleDialog, Document.Tempo),
             _                                   => null,
         };
     }

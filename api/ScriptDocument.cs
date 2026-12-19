@@ -93,12 +93,15 @@ public class ScriptDocument: Editable {
     static readonly Regex BlankLines = new Regex(@"\n([ \t]*\n)+");
     static readonly Regex LineBreaks = new Regex(@"[ \t]*\n\s*");
 
-    string title = "";
+    string title = "", tempo = "";
 
     // Raised when anything in the document changes.
     public event Action Changed;
 
     public string Title { get => title; set => SetText(ref title, value); }
+
+    // What every character's tempo is multiplied by.
+    public string Tempo { get => tempo; set => SetText(ref tempo, value); }
 
     public EditableList<VoiceEntry> Voices { get; } = new();
     public EditableList<SoundEntry> Sounds { get; } = new();
@@ -399,10 +402,11 @@ public abstract class TextEntry: Editable {
 // An entry that says how words are spoken: for a character, or for one dialog.
 //
 public abstract class SpeechEntry: TextEntry {
-    string mood = "", speed = "", volume = "";
+    string mood = "", speed = "", tempo = "", volume = "";
 
     public string Mood { get => mood; set => SetText(ref mood, value); }
     public string Speed { get => speed; set => SetText(ref speed, value); }
+    public string Tempo { get => tempo; set => SetText(ref tempo, value); }
     public string Volume { get => volume; set => SetText(ref volume, value); }
 
     // The tags to offer as its mood.
@@ -481,6 +485,9 @@ public class ScriptEntry: SpeechEntry {
         };
         Text = text;
     }
+
+    // The document that the names are looked up in.
+    internal ScriptDocument Document => document;
 
     // This isn't raised when the speaker's voice changes, so bind to Speaker.TakesMoods instead.
     public override bool TakesMoods => speaker is null || speaker.TakesMoods;

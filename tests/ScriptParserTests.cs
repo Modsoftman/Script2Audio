@@ -66,6 +66,10 @@ public class ScriptParserTests {
     [InlineData("Title\nScript\nA: Hi.", 2, "Voices section is missing")]
     [InlineData("Title\nScript\nA: Hi.\n\nVoices\nA: B", 5, "out of order")]
     [InlineData("Title\nBy me\nVoices\nA: B\nScript\nA: Hi.", 2, "Only blank lines")]
+    [InlineData("Title\ntempo=1\ntempo=1\nVoices\nA: B\nScript\nA: Hi.", 3, "one tempo")]
+    [InlineData("Title\ntempo=2.1\nVoices\nA: B\nScript\nA: Hi.", 2, "tempo must be a number from")]
+    [InlineData("Title\ntempo=x\nVoices\nA: B\nScript\nA: Hi.", 2, "from 0.5 to 2, not 'x'")]
+    [InlineData("Title\ntempo=\nVoices\nA: B\nScript\nA: Hi.", 2, "Only blank lines")]
     [InlineData("Title\nVoices\nA: B", 3, "Script section is missing")]
     [InlineData("Title\nVoices\nA: B\nScript\n", 4, "no dialog")]
     [InlineData("Title\nVoices\nA: B\nScript\nA: Hi.\n\nVoices", 7, "out of order")]
@@ -104,6 +108,30 @@ public class ScriptParserTests {
     [InlineData("A: Amina [speed=1]", "Only a mood")]
     public void ReportsVoiceMistakes(string entry, string message) {
         AssertError($"Title\nVoices\nMara: Nadia\n{entry}\nScript\nMara: Hi.", 4, message);
+    }
+
+    [Fact]
+    public void MultipliesTheTempos() {
+        CheckResult result = Parse(
+            "Title\n\nTempo = 1.25\n\nVoices\nA: Nadia; tempo=1.2; speed=1.1\nB: Amina\nScript\n" +
+            "A: Hi.\n\nA: [sad; tempo=0.5] Hi.\n\nB: Hi.\n\nB: [TEMPO=1.6] Hi.");
+        Assert.Empty(result.Problems);
+        Assert.Equal(1.25, result.Script.Tempo);
+        Assert.Equal([1.5, 0.75, 1.25, 2], result.Script.Dialogs.Select(d => d.Tempo));
+        Assert.Equal(1.1, result.Script.Dialogs[0].Speed);
+        Assert.Equal(1, Parse(Header + "Mara: Hi.\n\nOld Tom: Hi.").Script.Dialogs[0].Tempo);
+    }
+
+    // Only what is really wrong is reported, and where it is.
+    [Theory]
+    [InlineData("", "tempo=3", 5, "tempo must be a number from 0.5 to 2, not '3'")]
+    [InlineData("tempo=0.4", "", 3, "tempo must be a number from 0.5 to 2, not '0.4'")]
+    [InlineData("tempo=1.5", "tempo=1.5", 5,
+                "The tempos of the script, the character and the dialog multiply to 2.25, which " +
+                "must be from 0.5 to 2.")]
+    public void ReportsTempoMistakes(string voice, string dialog, int line, string message) {
+        AssertError($"Title\nVoices\nA: B{(voice == "" ? "" : "; " + voice)}\nScript\n" +
+                    $"A: {(dialog == "" ? "" : $"[{dialog}] ")}Hi.", line, message);
     }
 
     [Fact]

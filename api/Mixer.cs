@@ -37,7 +37,9 @@ public static class Mixer {
         var loaded = new Dictionary<SoundSample, ClipAudio>();
         int dialogs = 0;
         ClipAudio Load(Block block) {
-            if(block is Dialog) return ClipAudio.LoadSpeech(speech[dialogs++]);
+            if(block is Dialog dialog) {
+                return ClipAudio.LoadSpeech(speech[dialogs++], dialog.Tempo);
+            }
             SoundSample sample = ReadSample((Cue)block, folder);
             if(!loaded.TryGetValue(sample, out ClipAudio sound)) {
                 loaded[sample] = sound = ClipAudio.LoadSound(sample);

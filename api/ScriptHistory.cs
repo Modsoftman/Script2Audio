@@ -40,7 +40,7 @@ public record Checkpoint(string Name, int Index);
 // Where undo or redo changed something: an entry and a position in its text. Entry is null if it
 // was the title.
 //
-public record HistoryPlace(TextEntry Entry, int Position);
+public record HistoryPlace(TextEntry Entry, int Position, bool IsTempo = false);
 
 
 // SCRIPT HISTORY

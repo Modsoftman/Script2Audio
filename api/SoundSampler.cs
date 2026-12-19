@@ -151,6 +151,19 @@ public static class SoundSampler {
     }
 
 
+    // LOAD TO PLAY
+    // Returns "speech", an MP3, at "tempo" times its speed and at "volume", a percentage, as a WAV
+    // to play by itself, as for a sound. Throws if it can't be used.
+    //
+    public static byte[] LoadToPlay(byte[] speech, double tempo, double volume) {
+        ClipAudio clip = ClipAudio.LoadSpeech(speech, tempo);
+        var format = new WaveFormat(MixLayout.Rate, 16, clip.Channels);
+        var sound = new DecodedSound(clip.Pieces[0].Samples, format,
+                                     MixLayout.ToSeconds(clip.Length), default);
+        return LoadToPlay(sound, new SoundSample(null, volume, Loop: false, Seconds: null));
+    }
+
+
     // LOAD MP3
     // Returns the audio of "file", the contents of an MP3, with the rest of "sample" and "rate" as
     // for Load. Throws if it isn't an MP3, or if the trims leave nothing of it.

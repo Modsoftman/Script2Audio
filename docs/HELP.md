@@ -35,7 +35,7 @@ script2audio keeps all the speech that it generates. A dialog is only generated 
 
 | Changing this uses minutes | Changing this is free |
 |---|---|
-| The words | The volume |
+| The words | The volume and the tempo |
 | The mood | The delay and the pause |
 | The speed | Sounds, cues and pauses |
 | The voice or the language | The order of the script, and the names of characters |
@@ -48,7 +48,22 @@ script2audio keeps all the speech that it generates. A dialog is only generated 
 
 A character has a default mood and speed, which apply to everything they say. A dialog can have its own mood or speed, which is used instead.
 
-Volumes are different, because they multiply. They say how loud something sounds, so a dialog at 50% is about half as loud as its character usually is, and a cue at 50% is about half as loud as its sound usually is. So you can make a character or sound louder everywhere, and keep the differences between its dialogs or cues.
+Volumes and tempos are different, because they multiply. A volume says how loud something sounds, so a dialog at 50% is about half as loud as its character usually is, and a cue at 50% is about half as loud as its sound usually is. So you can make a character or sound louder everywhere, and keep the differences between its dialogs or cues.
+
+### Speed and tempo
+
+There are two ways to make speech faster or slower:
+
+| | Speed | Tempo |
+|---|---|---|
+| What it does | Asks the voice to speak faster or slower | Makes the finished recording faster or slower, at the same pitch |
+| Range | 0.5 to 1.5 | 0.5 to 2 |
+| Changing it | Generates the speech again, which uses your minutes | Is free, and you hear it at once |
+| Where it goes | A character or a dialog | The whole script, a character or a dialog |
+
+The tempo of the whole script is in the box under its title. The three tempos multiply, so if the script is at 1.1 and a character at 1.2, the character is at 1.32. Together they can't go below 0.5 or above 2. Speech usually sounds fine up to about 1.5. Sounds aren't changed, and neither are the pauses that you set yourself.
+
+Try the tempo first if speech that you like is only a little slow. It keeps the performance that you heard.
 
 ### Time runs down the page
 
@@ -59,7 +74,7 @@ Each entry of the script starts when the one before it ends. There are two ways 
 
 ### The audio follows the script
 
-There is nothing to generate again after a change that is free, such as to a volume, a pause or the order of the script. You hear it the next time you press **Play**, or almost at once if the script is playing. The [colored bars](#what-the-colors-mean) beside the script show what can be heard, and what needs new speech first.
+There is nothing to generate again after a change that is free, such as to a volume, a tempo, a pause or the order of the script. You hear it the next time you press **Play**, or almost at once if the script is playing. The [colored bars](#what-the-colors-mean) beside the script show what can be heard, and what needs new speech first.
 
 ## Get started
 
@@ -121,7 +136,7 @@ The title bar then shows how many minutes you have used in this session and this
 ![The main window, with its parts numbered](help/main-window.png)
 
 1. **The menus.** Anything that has a keyboard shortcut shows it there. They are all [listed below](#keyboard-shortcuts).
-2. **The title** of the script.
+2. **The title** of the script, and under it the [tempo](#speed-and-tempo) of all its speech.
 3. **Voices:** a line for each character. The blue figure is [how loud they are](#compare-how-loud-things-are).
 4. **Sounds:** a line for each audio file, with the same figure.
 5. **The script itself.** The note (♪) means that the speech of a dialog has been generated.
@@ -172,10 +187,11 @@ Click a line in **Voices** to see the character's settings. They apply to everyt
 2. **Voice,** and what is known about it. **Change…** lets you [compare all the voices](#choose-a-voice).
 3. **Default mood,** for dialogs that don't start with a mood of their own. Press one of the buttons, or type your own words. Press the button again to remove the mood. A character with a cloned voice can't have one, so it is dimmed for them.
 4. **Speed,** from 0.5 to 1.5. Normal speed is 1.
-5. **Volume,** from 0 to 200%.
-6. **Language.** Leave it empty for TaskAGI to detect it.
-7. **Sample dialog.** Type anything here, and press **Play** to hear the character say it. It isn't part of the script, but it uses your minutes like any other speech.
-8. **Move or delete** the character.
+5. **Tempo,** from 0.5 to 2. It makes the speech faster or slower [after it has been generated](#speed-and-tempo).
+6. **Volume,** from 0 to 200%.
+7. **Language.** Leave it empty for TaskAGI to detect it.
+8. **Sample dialog.** Type anything here, and press **Play** to hear the character say it. It isn't part of the script, but it uses your minutes like any other speech.
+9. **Move or delete** the character.
 
 ### Choose a voice
 
@@ -191,7 +207,7 @@ Press **Change…** to compare the voices. Listening to the samples doesn't use 
 
 Directable and standard are TaskAGI's own labels. Both types of voice can be given any mood. The voices that you have cloned at TaskAGI are listed too, as the type **Clone**, under every language, as they can speak any of them. A clone's sample is the recording that it was made from.
 
-A clone doesn't follow moods: it reads out whatever is in square brackets as if it were part of the words. So giving a character a clone takes away their default mood, and the mood is dimmed for them and their dialogs. A mood that one of their dialogs already has is reported as a mistake, for you to take out. Their dialogs can still have a speed, volume, delay and pause.
+A clone doesn't follow moods: it reads out whatever is in square brackets as if it were part of the words. So giving a character a clone takes away their default mood, and the mood is dimmed for them and their dialogs. A mood that one of their dialogs already has is reported as a mistake, for you to take out. Their dialogs can still have a speed, tempo, volume, delay and pause.
 
 ## Dialogs
 
@@ -202,10 +218,11 @@ Click a dialog to see its directions, which say how it is spoken.
 1. **Character.** **Edit** goes to the settings of the character.
 2. **Mood.** Press a button, or describe it in your own words, such as `slowly, with quiet menace`. If this is empty, the character's default mood applies. It is dimmed for a character with a cloned voice, who would read it out.
 3. **Speed.** The gray number is the character's own speed, which applies if you leave this empty.
-4. **Volume,** as a percentage of the character's own.
-5. **Delay before:** extra silence before the dialog. A negative number starts it early, to [interrupt](SCRIPT_FORMAT.md#interruptions) whoever is speaking.
-6. **Pause after:** the length of the silence after the dialog. If this is empty, there is a short, natural pause.
-7. **Play** this dialog. If its speech hasn't been generated, that happens first, and uses your minutes. **♪ Audio generated** means that it is free to play.
+4. **Tempo,** which [multiplies the character's own](#speed-and-tempo). Changing it uses none of your minutes.
+5. **Volume,** as a percentage of the character's own.
+6. **Delay before:** extra silence before the dialog. A negative number starts it early, to [interrupt](SCRIPT_FORMAT.md#interruptions) whoever is speaking.
+7. **Pause after:** the length of the silence after the dialog. If this is empty, there is a short, natural pause.
+8. **Play** this dialog. If its speech hasn't been generated, that happens first, and uses your minutes. **♪ Audio generated** means that it is free to play.
 
 To change the mood partway through a dialog, type another one in square brackets among the words: `Mara: [happy] You're soaked. [sigh] Come in, then.`
 

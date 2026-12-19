@@ -25,6 +25,11 @@ public static class ScriptParser {
 
     const int MaxRequestCharacters = 2000;
 
+    // How much faster or slower speech can be made after it is generated. The tempos that apply to
+    // a dialog are multiplied, and the result has to be in this range too. Beyond it, speech
+    // breaks up.
+    public const double MinTempo = 0.5, MaxTempo = 2;
+
     static readonly string[] Headings = ["Voices", "Sounds", "Script"];
 
     public static readonly string[] Languages = [
@@ -43,8 +48,12 @@ public static class ScriptParser {
 
     // A comma where a semicolon was probably meant, as in "Amina, speed=0.9".
     static readonly Regex CommaBeforeSetting =
-        new Regex(@",\s*(speed|volume|language|delay|pause|loop|seconds|trim-start|trim-end)\s*=",
-                  RegexOptions.IgnoreCase);
+        new Regex(@",\s*(speed|tempo|volume|language|delay|pause|loop|seconds|trim-start|" +
+                  @"trim-end)\s*=", RegexOptions.IgnoreCase);
+
+    // The line after the title that gives the tempo of the whole script.
+    internal static readonly Regex TempoLine =
+        new Regex(@"^tempo\s*=\s*(.+)$", RegexOptions.IgnoreCase);
 
     // A pair of square brackets in a dialog, and what is in them.
     internal static readonly Regex Direction = new Regex(@"\[([^\[\]]*)\]");
@@ -110,6 +119,11 @@ public static class ScriptParser {
 
         // These are indexes into lines, so line numbers are one higher.
         int voices = lines.FindIndex(1, line => line != "");
+        double tempo = 1;
+        if(voices > 0 && TempoLine.Match(lines[voices]) is { Success: true } match) {
+            tempo = ParseTempo(match.Groups[1].Value, voices + 1, problems);
+            voices = lines.FindIndex(voices + 1, line => line != "");
+        }
         if(voices < 0 || !IsHeading(lines[voices], "Voices")) {
             problems.Add(DescribeMissingVoices(lines, voices));
             return null;
@@ -120,7 +134,7 @@ public static class ScriptParser {
         if(voicesEnd < 0) voicesEnd = lines.Count;
 
         Dictionary<string, Character> characters =
-            ParseVoices(lines, voices + 1, voicesEnd, problems);
+            ParseVoices(lines, voices + 1, voicesEnd, tempo, problems);
         Dictionary<string, Sound> sounds =
             ParseSounds(lines, voicesEnd + 1, script < 0 ? lines.Count : script, problems);
         if(script < 0) {
@@ -134,14 +148,16 @@ public static class ScriptParser {
             problems.Add(Error(script + 1, "The Script section has no dialog."));
         }
         return new Script(lines[0], characters.Values.OrderBy(c => c.Line).ToList(),
-                          sounds.Values.OrderBy(s => s.Line).ToList(), blocks);
+                          sounds.Values.OrderBy(s => s.Line).ToList(), blocks) {
+            Tempo = tempo,
+        };
     }
 
 
     // DESCRIBE MISSING VOICES
     // Works out why the Voices section isn't straight after the title. "lines" is the whole
-    // file, and "firstContent" is the index of the first line after the title that isn't
-    // blank, or negative if there is none. Returns the error that best explains it.
+    // file, and "firstContent" is the index of the first line after the title and the tempo that
+    // isn't blank, or negative if there is none. Returns the error that best explains it.
     //
     static Problem DescribeMissingVoices(List<string> lines, int firstContent) {
         if(IsHeading(lines[0], "Voices")) {
@@ -160,18 +176,20 @@ public static class ScriptParser {
                 "any, then Script.");
         }
         return Error(firstContent + 1,
-            "Only blank lines can come between the title and the Voices section.");
+            "Only blank lines and one tempo, as in tempo=1.2, can come between the title and the " +
+            "Voices section.");
     }
 
 
     // PARSE VOICES
     // Reads the Voices section: the part of "lines" from index "start" up to, but not
-    // including, "end". Adds any mistakes to "problems". Returns the characters by name, in
-    // upper or lower case.
+    // including, "end". "tempo" is the script's. Adds any mistakes to "problems". Returns the
+    // characters by name, in upper or lower case.
     //
     static Dictionary<string, Character> ParseVoices(List<string>  lines,
                                                      int           start,
                                                      int           end,
+                                                     double        tempo,
                                                      List<Problem> problems) {
         var characters = new Dictionary<string, Character>(StringComparer.OrdinalIgnoreCase);
         for(int i = start; i < end; i++) {
@@ -190,7 +208,7 @@ public static class ScriptParser {
 
             // Keep the character even if its line has errors, so that its dialogs aren't
             // reported as well.
-            if(!characters.TryAdd(name, ParseCharacter(name, voice, i + 1, problems))) {
+            if(!characters.TryAdd(name, ParseCharacter(name, voice, i + 1, tempo, problems))) {
                 problems.Add(Error(i + 1,
                     $"'{name}' is already listed on line {characters[name].Line}."));
             }
@@ -202,17 +220,18 @@ public static class ScriptParser {
     // PARSE CHARACTER
     // Reads "entry", the part of a line in the Voices section after the colon: a voice, then
     // options in any order, then a default mood in square brackets. "name" is the character's
-    // name, and "line" the line's number. Adds any mistakes to "problems". Returns the
-    // character, which is only good for its name if there were any.
+    // name, "line" the line's number, and "tempo" the script's. Adds any mistakes to "problems".
+    // Returns the character, which is only good for its name if there were any.
     //
     static Character ParseCharacter(string        name,
                                     string        entry,
                                     int           line,
+                                    double        tempo,
                                     List<Problem> problems) {
         int bracket = entry.IndexOf('[');
         string[] parts = (bracket < 0 ? entry : entry[..bracket])
             .Split(';', StringSplitOptions.TrimEntries);
-        var character = new Character(name, parts[0], line);
+        var character = new Character(name, parts[0], line) { Tempo = tempo };
 
         if(parts[0] == "") problems.Add(Error(line, $"'{name}' has no voice."));
         if(CommaBeforeSetting.IsMatch(entry)) {
@@ -234,6 +253,8 @@ public static class ScriptParser {
                 character = character with {
                     Speed = ParseNumber(key, value, 0.5, 1.5, line, problems),
                 };
+            } else if(key == "tempo" && value is not null) {
+                character = character with { Tempo = tempo * ParseTempo(value, line, problems) };
             } else if(key == "volume" && value is not null) {
                 character = character with {
                     Volume = ParseNumber(key, value, 0, 200, line, problems),
@@ -248,8 +269,8 @@ public static class ScriptParser {
                 problems.Add(Error(line, "There is a semicolon with no option after it."));
             } else {
                 problems.Add(Error(line,
-                    $"'{part}' isn't a voice option. They are speed=number, volume=number and " +
-                    "language=code."));
+                    $"'{part}' isn't a voice option. They are speed=number, tempo=number, " +
+                    "volume=number and language=code."));
             }
         }
 
@@ -290,6 +311,42 @@ public static class ScriptParser {
                 $"The {key} must be a number {DescribeRange(min, max)}, not '{value}'."));
         }
         return number;
+    }
+
+
+    // PARSE TEMPO
+    // Does the same for "value", a tempo, but returns 1 if it isn't a good one, so that nothing
+    // that it is multiplied by is reported as well.
+    //
+    static double ParseTempo(string value, int line, List<Problem> problems) {
+        ParseNumber("tempo", value, MinTempo, MaxTempo, line, problems);
+        return ReadTempo(value) ?? 1;
+    }
+
+
+    // READ TEMPO
+    // Returns the tempo that "text" gives, or null if it is empty or isn't one that can be used.
+    //
+    internal static double? ReadTempo(string text) {
+        return SoundSampler.ReadNumber(text) is double tempo && IsTempo(tempo) ? tempo : null;
+    }
+
+
+    // IS TEMPO
+    // Returns whether "tempo" is in range. Multiplying can leave it a tiny bit outside.
+    //
+    internal static bool IsTempo(double tempo) {
+        return tempo >= MinTempo - 1e-9 && tempo <= MaxTempo + 1e-9;
+    }
+
+
+    // DESCRIBE TEMPO
+    // Returns what is wrong with "tempo", which a dialog has once all of them are multiplied.
+    //
+    internal static string DescribeTempo(double tempo) {
+        return string.Create(CultureInfo.InvariantCulture,
+            $"the tempos of the script, the character and the dialog multiply to {tempo:0.###}, " +
+            $"which must be from {MinTempo} to {MaxTempo}.");
     }
 
 
@@ -525,7 +582,7 @@ public static class ScriptParser {
                 problems.Add(Error(first + 1,
                     $"'{character.Name}' has a cloned voice, so this dialog can't have a mood. " +
                     $"{CloneMoodReason} Its first square brackets can still have a speed, " +
-                    "volume, delay and pause."));
+                    "tempo, volume, delay and pause."));
             }
             if(!HasWords(dialog.Text)) {
                 problems.Add(Error(first + 1, "This dialog has no words to speak."));
@@ -533,6 +590,10 @@ public static class ScriptParser {
                 problems.Add(Error(first + 1,
                     $"This dialog has {length:N0} characters, including any moods. The limit is " +
                     $"{MaxRequestCharacters:N0}, so split it into several dialogs."));
+            }
+            if(!IsTempo(dialog.Tempo)) {
+                string message = DescribeTempo(dialog.Tempo);
+                problems.Add(Error(first + 1, char.ToUpperInvariant(message[0]) + message[1..]));
             }
             if(dialog.Delay < 0 && !canOverlap) {
                 problems.Add(Error(first + 1,
@@ -703,8 +764,8 @@ public static class ScriptParser {
             if(IsOnlyMood(later)) return $"[{ParseMood(later, line, problems)}]";
             problems.Add(Error(line, later == ""
                 ? "The square brackets have no mood in them."
-                : "Only the first square brackets in a dialog can have a speed, volume, delay " +
-                  "or pause. The others can only have a mood."));
+                : "Only the first square brackets in a dialog can have a speed, tempo, volume, " +
+                  "delay or pause. The others can only have a mood."));
             return match.Value;
         });
         if(before.Trim() != "") {
@@ -780,16 +841,20 @@ public static class ScriptParser {
             if(part == "") {
                 problems.Add(Error(line, "There is a semicolon without a direction on each side."));
             } else if(setting.Length < 2 ||
-                      key is not ("speed" or "volume" or "delay" or "pause")) {
+                      key is not ("speed" or "tempo" or "volume" or "delay" or "pause")) {
                 problems.Add(Error(line,
                     $"'{part}' isn't a direction. They are a mood, which comes first, " +
-                    "speed=number, volume=number, delay=seconds and pause=seconds."));
+                    "speed=number, tempo=number, volume=number, delay=seconds and " +
+                    "pause=seconds."));
             } else if(!seen.Add(key)) {
                 problems.Add(Error(line, $"'{key}' is given more than once."));
             } else if(key == "speed") {
                 dialog = dialog with {
                     Speed = ParseNumber(key, setting[1], 0.5, 1.5, line, problems),
                 };
+            } else if(key == "tempo") {
+                double tempo = ParseTempo(setting[1], line, problems);
+                dialog = dialog with { Tempo = dialog.Character.Tempo * tempo };
             } else if(key == "volume") {
                 double volume = ParseNumber(key, setting[1], 0, 200, line, problems);
                 dialog = dialog with { Volume = dialog.Character.Volume * volume / 100 };
