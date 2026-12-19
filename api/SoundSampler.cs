@@ -75,9 +75,12 @@ public static class SoundSampler {
 
 
     // TRY READ
-    // Does the same for "cue", with "folder" and "problem" as for a sound.
+    // Does the same for "cue", with "folder" and "problem" as for a sound. "tempo" is the script's,
+    // as it is written there, which makes a loop with a length shorter or longer. It is left out if
+    // it has a mistake.
     //
-    public static SoundSample TryRead(SoundCue cue, string folder, out string problem) {
+    public static SoundSample TryRead(SoundCue cue, string folder, out string problem,
+                                      string tempo = "") {
         problem = cue switch {
             { IsPause: true } => "A pause has no sound.",
             { Stop: true }    => "The cue stops the sound.",
@@ -95,7 +98,7 @@ public static class SoundSampler {
         return sound with {
             Volume  = sound.Volume * (volume ?? 100) / 100,
             Loop    = cue.Loop,
-            Seconds = seconds,
+            Seconds = seconds / (ScriptParser.ReadTempo(tempo) ?? 1),
         };
     }
 

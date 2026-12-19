@@ -237,6 +237,9 @@ public class MixLayout {
     // The clip of each sound that a cue last stopped, which a loop can still carry on from.
     readonly Dictionary<Sound, MixClip> stopped = new();
 
+    // The script's tempo, which its seconds are for.
+    readonly double tempo;
+
     // Where the script continues, and the start of what it last waited for.
     long now, lastStart;
 
@@ -261,6 +264,7 @@ public class MixLayout {
     //
     public MixLayout(Script script, Func<Block, ClipAudio> findAudio,
                      Action<int> beforeBlock = null) {
+        tempo = script.Tempo;
         var places = new List<(long Start, long Next, MixClip Sound)>();
         for(int i = 0; i < script.Blocks.Count; i++) {
             beforeBlock?.Invoke(i);
@@ -270,7 +274,7 @@ public class MixLayout {
             if(block is Dialog dialog) {
                 if(findAudio(dialog) is ClipAudio speech) Add(dialog, speech);
             } else if(block is PauseCue pause) {
-                now += Samples(pause.Seconds);
+                now += Samples(pause.Seconds / tempo);
             } else {
                 var cue = (Cue)block;
                 ClipAudio sound = cue.Stop || cue.Wait ? null : findAudio(cue);
@@ -309,10 +313,12 @@ public class MixLayout {
     //
     void Add(Dialog dialog, ClipAudio speech) {
         long length = speech.Length;
-        if(dialog.Pause is double pause) length = speech.SpokenLength + Samples(pause);
+        if(dialog.Pause is double pause) {
+            length = speech.SpokenLength + Samples(pause / tempo);
+        }
 
         // A long interruption starts with what it interrupts, and not before.
-        long start = now + Samples(dialog.Delay);
+        long start = now + Samples(dialog.Delay / tempo);
         if(dialog.Delay < 0) start = Math.Max(start, lastStart);
         clips.Add(new MixClip {
             Pieces   = speech.Pieces,
@@ -355,6 +361,7 @@ public class MixLayout {
         // stopped, carries on from where that got to, with no fade between them, so that it
         // doesn't break off and start again. Anything else starts from the beginning.
         long offset = 0;
+        double? loopSeconds = cue.LoopSeconds / tempo;
         bool joins = cue.Loop && earlier is { Loop: true } && earlier.End == now &&
                      earlier.Audio == sound;
         if(joins) {
@@ -363,7 +370,7 @@ public class MixLayout {
             earlier.Pieces = sound.GetQueue(loop: true, earlier.LoopSeconds, earlier.Offset,
                                             fadeIn: !earlier.Joins, fadeOut: false).Pieces;
         }
-        SoundQueue queue = sound.GetQueue(cue.Loop, cue.LoopSeconds, offset, fadeIn: !joins,
+        SoundQueue queue = sound.GetQueue(cue.Loop, loopSeconds, offset, fadeIn: !joins,
                                           fadeOut: true);
 
         // A loop that carries on goes from the volume that the last had got to, which may still
@@ -381,7 +388,7 @@ public class MixLayout {
             IsEndless   = queue.Length is null,
             Audio       = sound,
             Loop        = cue.Loop,
-            LoopSeconds = cue.LoopSeconds,
+            LoopSeconds = loopSeconds,
             Offset      = offset,
             Joins       = joins,
         };

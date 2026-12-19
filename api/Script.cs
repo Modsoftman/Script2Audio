@@ -16,6 +16,8 @@ public record Script(string                   Title,
                      IReadOnlyList<Character> Characters,
                      IReadOnlyList<Sound>     Sounds,
                      IReadOnlyList<Block>     Blocks) {
+    // How many times faster to make it. The speech has this in its own tempos. MixLayout applies it
+    // to the delays, the pauses and the lengths of loops, which are here as they are in the file.
     public double Tempo { get; init; } = 1;
 
     public IReadOnlyList<Dialog> Dialogs { get; } = Blocks.OfType<Dialog>().ToList();

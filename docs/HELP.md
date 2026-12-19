@@ -61,7 +61,9 @@ There are two ways to make speech faster or slower:
 | Changing it | Generates the speech again, which uses your minutes | Is free, and you hear it at once |
 | Where it goes | A character or a dialog | The whole script, a character or a dialog |
 
-For the tempo of the whole script, click the line under its title. Type it there, as in `[tempo=1.1]`, or set it in the panel. The three tempos multiply, so if the script is at 1.1 and a character at 1.2, the character is at 1.32. Together they can't go below 0.5 or above 2. Speech usually sounds fine up to about 1.5. Sounds aren't changed, and neither are the pauses that you set yourself.
+For the tempo of the whole script, click the line under its title. Type it there, as in `[tempo=1.1]`, or set it in the panel. The three tempos multiply, so if the script is at 1.1 and a character at 1.2, the character is at 1.32. Together they can't go below 0.5 or above 2. Speech usually sounds fine up to about 1.5.
+
+The tempo of the whole script also changes its timing. At 2, a delay, a pause or a timed loop lasts half as many seconds as it says, so everything keeps its place. The tempo of a character or a dialog only changes their speech. Sounds always play at their own speed.
 
 Try the tempo first if speech that you like is only a little slow. It keeps the performance that you heard.
 

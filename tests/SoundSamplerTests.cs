@@ -22,6 +22,17 @@ public sealed class SoundSamplerTests: IDisposable {
         return SoundSampler.Read(new ScriptEntry(document, text).Cue, folder);
     }
 
+    [Theory]
+    [InlineData("1.25", 4)]
+    [InlineData("9", 5)]
+    public void TheScriptsTempoShortensATimedLoop(string tempo, double seconds) {
+        var document = new ScriptDocument();
+        document.Sounds.Add(new SoundEntry { Text = "a: a.mp3; trim-start=1" });
+        SoundSample sample = SoundSampler.TryRead(new ScriptEntry(document, "{a; loop=5}").Cue,
+                                                  folder, out _, tempo);
+        Assert.Equal((seconds, 1), (sample.Seconds, sample.TrimStart));
+    }
+
     [Fact]
     public void ASoundPlaysOnceAtItsOwnVolume() {
         string path = Path.Combine(folder, "a.mp3");

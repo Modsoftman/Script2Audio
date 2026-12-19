@@ -1843,7 +1843,7 @@ public class MainWindow: Window {
         return current switch {
             SoundEntry sound                    => SoundSampler.TryRead(sound, Folder, out problem),
             ScriptEntry { Cue: not null } entry =>
-                SoundSampler.TryRead(entry.Cue, Folder, out problem),
+                SoundSampler.TryRead(entry.Cue, Folder, out problem, Document.Options.Tempo),
             ScriptEntry entry                   => DialogSampler.ReadContents(entry),
             VoiceEntry character                =>
                 DialogSampler.ReadContents(character, SampleDialog, Document.Options.Tempo),

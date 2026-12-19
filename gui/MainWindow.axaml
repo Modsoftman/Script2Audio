@@ -380,7 +380,7 @@
                     <TextBlock Text="Tempo" />
                     <ComboBox IsEditable="True" Text="{Binding Tempo}" PlaceholderText="1"
                               ItemsSource="{x:Static m:Choices.Tempos}"
-                              ToolTip.Tip="0.5 to 2. Makes the speech of the whole script this many times faster, at the same pitch. It multiplies the tempos of the characters and dialogs, and changing it uses none of your minutes." />
+                              ToolTip.Tip="0.5 to 2. Makes the whole script this many times faster: the speech, at the same pitch, and the delays, pauses and timed loops. Sounds play at their own speed. It multiplies the tempos of the characters and dialogs, and changing it uses none of your minutes." />
                   </StackPanel>
                   <ContentControl Content="{Binding}"
                                   ContentTemplate="{StaticResource UnrecognizedField}" />

@@ -61,7 +61,7 @@ There is only one for now. Leave the line out if you don't need it.
 
 | Option | Description |
 |---|---|
-| `tempo` | 0.5 to 2. [How many times faster](#tempo) to make all the speech. The tempos of the characters and dialogs multiply it. |
+| `tempo` | 0.5 to 2. [How many times faster](#tempo) to make the whole script: the speech, and the seconds of delays, pauses and loops. The tempos of the characters and dialogs multiply it. |
 
 ## Voices
 
@@ -152,7 +152,7 @@ The delay and the pause control the timing before and after the dialog:
 - **`delay`** adds silence before the dialog starts, on top of any natural pause. Without it, nothing is added. A negative delay starts the dialog early instead, so that it can [interrupt](#interruptions) the one before.
 - **`pause`** sets the total length of the silence after the speech, and after any laugh that ends it. TaskAGI ends its speech with a [natural pause](TASKAGI_API.md#post-tts), which is cut short or extended to this length. Without it, the natural pause is left as it is.
 
-Both are in seconds and can have decimals, such as `delay=0.125`. Only the delay can be negative. They apply to this dialog only, so they can't be set in `Voices`. Sounds that are already playing continue through them.
+Both are in seconds and can have decimals, such as `delay=0.125`. The [tempo](#tempo) of the whole script makes them shorter or longer. Only the delay can be negative. They apply to this dialog only, so they can't be set in `Voices`. Sounds that are already playing continue through them.
 
 The next dialog's delay is added to this one's pause, so `pause=1` followed by `delay=0.5` makes a second and a half. Speech also starts with a very short silence of its own, under a tenth of a second, which neither option removes.
 
@@ -241,7 +241,7 @@ each other, but not with `stop` or `wait`:
 | Option | Effect |
 |---|---|
 | `under` | The script continues over the sound instead of waiting for it |
-| `loop=seconds` | Plays the sound for this long, repeating it as needed, then cuts it off. The number must be above 0 and can have decimals. |
+| `loop=seconds` | Plays the sound for this long, repeating it as needed, then cuts it off. The number must be above 0 and can have decimals. The [tempo](#tempo) of the whole script makes it shorter or longer. |
 | `loop` | Repeats the sound until it is stopped. Needs `under`, or the script would wait forever. |
 | `volume=number` | Multiplies the sound's own volume by this percentage, this time only. See [Volumes](#volumes). |
 
@@ -304,7 +304,7 @@ A pause is written in braces like a sound cue: the word `pause`, a space, and ho
 {knock}
 ```
 
-- The number of seconds is required. It must be 0 or more, and can have decimals.
+- The number of seconds is required. It must be 0 or more, and can have decimals. The [tempo](#tempo) of the whole script makes the pause shorter or longer.
 - A pause has no other options.
 - Like a cue, it is always on a line of its own, with a blank line before and after it.
 - Sounds that are already playing under the script continue through it.
@@ -348,7 +348,9 @@ Mara: [tempo=0.8] Who's there?
 - **They are multiplied,** like [volumes](#volumes). Mara usually has a tempo of 1.1 × 1.25 = 1.375 here, and 1.1 × 1.25 × 0.8 = 1.1 in this dialog. So a change to the tempo of the script keeps the differences between the characters.
 - **Each one can be from 0.5 to 2, and so must the result.** Speech is usually fine up to about 1.5, and starts to break up towards 2. Laughs, sighs and breaths suffer first.
 - **Changing it costs nothing,** because it isn't sent to TaskAGI.
-- **It is only for speech.** Sounds, [pauses](#pauses) and delays stay as they are. The natural pause after a dialog is part of its speech, so it gets shorter or longer too, but a `pause` in the directions is exactly as long as it says.
+- **The tempo of the whole script is for its timing too.** Every number of seconds in the `Script` section is divided by it: a `delay`, a `pause`, a [pause](#pauses) of its own and the length of a `loop`. So at `[tempo=2]`, `{pause 3}` lasts a second and a half, and an [interruption](#interruptions) still comes in at about the same word. The numbers in the file are what they would be at a tempo of 1.
+- **The tempo of a character or a dialog is only for their speech.** The natural pause after a dialog is part of that, but the seconds in its directions aren't changed.
+- **Sounds play at their own speed.** `trim-start` and `trim-end` aren't changed either, as they are places in the sound's file.
 
 ## How a script maps to the API
 

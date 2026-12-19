@@ -31,9 +31,9 @@ public sealed class MixerTests: IDisposable {
         Directory.Delete(folder, recursive: true);
     }
 
-    Script Read(string blocks) {
+    Script Read(string blocks, string options = "") {
         CheckResult check = ScriptParser.Parse(Encoding.UTF8.GetBytes(
-            "Title\nVoices\nMara: Nadia\nTom: Amina\nSounds\nstorm: storm.wav\n" +
+            $"Title\n{options}Voices\nMara: Nadia\nTom: Amina\nSounds\nstorm: storm.wav\n" +
             $"knock: knock.mp3; volume=50\nScript\n{blocks}"), folder);
         Assert.NotNull(check.Script);
         return check.Script;
@@ -89,7 +89,7 @@ public sealed class MixerTests: IDisposable {
     // The natural pause gets shorter with the words, but a pause that was asked for doesn't, and
     // neither do the sounds.
     [Fact]
-    public void TheTempoIsOnlyForSpeech() {
+    public void ADialogsTempoIsOnlyForItsSpeech() {
         float[] mix = Mix("Mara: [tempo=2] Hi.\n\n{knock}\n\nTom: [tempo=0.8; pause=0.5] Hi." +
                           "\n\nMara: Hi.");
         AssertHeard(mix, Mara, 0, 0.5, until: 2);
@@ -97,6 +97,27 @@ public sealed class MixerTests: IDisposable {
         AssertHeard(mix, Tom, 1.2, 2.45);
         AssertHeard(mix, Mara, 2.95, 3.95, from: 1);
         AssertLength(4.35, mix);
+    }
+
+    // All the seconds in the script get shorter with it, but a sound that isn't cut off doesn't.
+    [Fact]
+    public void TheScriptsTempoIsForEverySecond() {
+        Script script = Read("Mara: [pause=1] Hi.\n\n{pause 2}\n\nTom: [delay=0.5; pause=0] Hi." +
+                             "\n\nMara: [delay=-0.4] Hi.\n\n{storm; loop=3}\n\n{storm; loop=1}" +
+                             "\n\n{knock}", "[tempo=2]\n");
+        byte[] speech = Tones.Mp3(Mara, 1);
+        var layout = new MixLayout(script, block => block is Cue cue
+            ? ClipAudio.LoadSound(new SoundSample(Path.Combine(folder, cue.Sound.Path), 100,
+                                                  Loop: false, Seconds: null))
+            : ClipAudio.LoadSpeech(speech, 2));
+        // The speech is half a second long, with no pause of its own.
+        // A part starts before any delay of its own, unless that is negative.
+        double[] starts = [0, 1, 2, 2.55, 3.05, 4.55, 5.05];
+        Assert.Equal(starts.Length, layout.Parts.Count);
+        for(int i = 0; i < starts.Length; i++) {
+            Assert.Equal(starts[i], layout.Parts[i].Start, 0.06);
+        }
+        Assert.Equal(5.55, layout.Seconds, 0.12);
     }
 
     [Fact]
