@@ -62,13 +62,15 @@ public static class SoundSampler {
     // sets "problem" to what Read would have said, or to null if there is nothing wrong. The GUI
     // asks this after every letter that is typed, when a mistake is only to be expected, and an
     // exception each time would be slow and would get in the way of debugging. "document" has the
-    // tempo for all the sounds, which is left out if it has a mistake or that is null.
+    // tempos of the script and of all the sounds. Each is left out if it has a mistake, and both
+    // are if that is null.
     //
     public static SoundSample TryRead(SoundEntry sound, string folder, out string problem,
                                       ScriptDocument document = null) {
         string path = FindFile(sound, folder, out problem);
         double? own = ReadNumber(sound.Tempo);
-        double tempo = (ScriptParser.ReadTempo(document?.SoundOptions.Tempo ?? "") ?? 1) *
+        double tempo = (ScriptParser.ReadTempo(document?.Options.Tempo ?? "") ?? 1) *
+                       (ScriptParser.ReadTempo(document?.SoundOptions.Tempo ?? "") ?? 1) *
                        (own ?? 1);
         if(own is not null && ScriptParser.ReadTempo(sound.Tempo) is null) {
             problem ??= "The tempo must be a number " +
@@ -91,7 +93,7 @@ public static class SoundSampler {
 
     // TRY READ
     // Does the same for "cue", with the other parameters as for a sound. The tempo of the script
-    // makes a loop with a length shorter or longer. It is left out if it has a mistake.
+    // makes a loop with a length shorter or longer too.
     //
     public static SoundSample TryRead(SoundCue cue, string folder, out string problem,
                                       ScriptDocument document = null) {

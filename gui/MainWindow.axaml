@@ -169,7 +169,7 @@
       <Setter Property="IsVisible" Value="False" />
     </Style>
 
-    <Style Selector="ItemsControl#OptionsList TextBox.line, ItemsControl#SoundOptionsList TextBox.line">
+    <Style Selector="ItemsControl#OptionsList TextBox.line, ItemsControl#VoiceOptionsList TextBox.line, ItemsControl#SoundOptionsList TextBox.line">
       <Setter Property="PlaceholderText" Value="[tempo=number]" />
     </Style>
     <Style Selector="ItemsControl#VoicesList TextBox.line">
@@ -303,6 +303,10 @@
           <Border Classes="entry">
             <StackPanel>
               <TextBlock Classes="section" Text="Voices" />
+              <!-- This is here even if it is empty, as for the options under the title. -->
+              <ItemsControl x:Name="VoiceOptionsList" Classes="lines" Margin="0,0,0,8"
+                            ItemsSource="{Binding VoiceOptionsList}"
+                            ItemTemplate="{StaticResource EntryText}" />
               <ItemsControl x:Name="VoicesList" Classes="lines" ItemsSource="{Binding Voices}"
                             ItemTemplate="{StaticResource EntryText}" />
               <Button Content="Add character" FontSize="12" Margin="18,6,0,12"
@@ -377,7 +381,20 @@
           <ContentControl x:Name="EntryPanel" IsVisible="False"
                           HorizontalContentAlignment="Stretch">
             <ContentControl.DataTemplates>
-              <!-- This is an OptionsEntry too, so it has to come first. -->
+              <!-- These two are OptionsEntry too, so they have to come first. -->
+              <DataTemplate DataType="m:VoiceOptionsEntry">
+                <StackPanel>
+                  <TextBlock Classes="heading" Text="Options of all voices" />
+                  <StackPanel Classes="field" Width="136" HorizontalAlignment="Left">
+                    <TextBlock Text="Tempo" />
+                    <ComboBox IsEditable="True" Text="{Binding Tempo}" PlaceholderText="1"
+                              ItemsSource="{x:Static m:Choices.Tempos}"
+                              ToolTip.Tip="0.5 to 2. Makes all the speech this many times faster, at the same pitch, but not the sounds, delays, pauses or timed loops. It multiplies the tempos of the script, the characters and the dialogs, and changing it uses none of your minutes." />
+                  </StackPanel>
+                  <ContentControl Content="{Binding}"
+                                  ContentTemplate="{StaticResource UnrecognizedField}" />
+                </StackPanel>
+              </DataTemplate>
               <DataTemplate DataType="m:SoundOptionsEntry">
                 <StackPanel>
                   <TextBlock Classes="heading" Text="Options of all sounds" />
@@ -385,7 +402,7 @@
                     <TextBlock Text="Tempo" />
                     <ComboBox IsEditable="True" Text="{Binding Tempo}" PlaceholderText="1"
                               ItemsSource="{x:Static m:Choices.Tempos}"
-                              ToolTip.Tip="0.5 to 2. Plays every sound this many times faster, at the same pitch. It multiplies the tempo of each sound. The tempo of the whole script doesn't change the sounds." />
+                              ToolTip.Tip="0.5 to 2. Plays every sound this many times faster, at the same pitch, but changes neither the speech nor how long a timed loop lasts. It multiplies the tempos of the script and of each sound." />
                   </StackPanel>
                   <ContentControl Content="{Binding}"
                                   ContentTemplate="{StaticResource UnrecognizedField}" />
@@ -398,7 +415,7 @@
                     <TextBlock Text="Tempo" />
                     <ComboBox IsEditable="True" Text="{Binding Tempo}" PlaceholderText="1"
                               ItemsSource="{x:Static m:Choices.Tempos}"
-                              ToolTip.Tip="0.5 to 2. Makes the whole script this many times faster: the speech, at the same pitch, and the delays, pauses and timed loops. Sounds have tempos of their own. It multiplies the tempos of the characters and dialogs, and changing it uses none of your minutes." />
+                              ToolTip.Tip="0.5 to 2. Makes the whole script this many times faster: the speech and the sounds, at the same pitch, and the delays, pauses and timed loops. It multiplies all the other tempos, and changing it uses none of your minutes." />
                   </StackPanel>
                   <ContentControl Content="{Binding}"
                                   ContentTemplate="{StaticResource UnrecognizedField}" />
@@ -467,7 +484,7 @@
                       <TextBlock Text="Tempo" />
                       <ComboBox IsEditable="True" Text="{Binding Tempo}" PlaceholderText="1"
                                 ItemsSource="{x:Static m:Choices.Tempos}"
-                                ToolTip.Tip="0.5 to 2. Makes the speech this many times faster once it has been generated, at the same pitch. Changing it uses none of your minutes." />
+                                ToolTip.Tip="0.5 to 2. Makes the speech this many times faster once it has been generated, at the same pitch. The tempos of the script and of all voices multiply it. Changing it uses none of your minutes." />
                     </StackPanel>
                     <StackPanel Classes="field" Width="136">
                       <TextBlock Text="Volume %" />
@@ -533,7 +550,7 @@
                       <TextBlock Text="Tempo" />
                       <ComboBox IsEditable="True" Text="{Binding Tempo}" PlaceholderText="1"
                                 ItemsSource="{x:Static m:Choices.Tempos}"
-                                ToolTip.Tip="0.5 to 2. Plays the sound this many times faster, at the same pitch. The tempo of all sounds multiplies it." />
+                                ToolTip.Tip="0.5 to 2. Plays the sound this many times faster, at the same pitch. The tempos of the script and of all sounds multiply it." />
                     </StackPanel>
                     <StackPanel Classes="field" Width="136">
                       <TextBlock Text="Volume %" />

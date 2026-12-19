@@ -61,7 +61,7 @@ There is only one for now. Leave the line out if you don't need it.
 
 | Option | Description |
 |---|---|
-| `tempo` | 0.5 to 2. [How many times faster](#tempo) to make the whole script: the speech, and the seconds of delays, pauses and loops. The tempos of the characters and dialogs multiply it. Sounds [have their own](#options-for-all-the-sounds). |
+| `tempo` | 0.5 to 2. [How many times faster](#tempo) to make the whole script: the speech, the sounds, and the seconds of delays, pauses and loops. All the other tempos multiply it. |
 
 ## Voices
 
@@ -76,7 +76,7 @@ Name: voice; speed=number; tempo=number; volume=number; language=code [default m
 | Name | Yes | The character's name, as used in the script. It can contain spaces, but not `:` `[` `]` `{` or `}`. |
 | voice | Yes | The TaskAGI voice: a library voice's name (`Amina`) or a clone (`clone_Dad`, its name after `clone_`). Don't use a library voice's number. TaskAGI's standard voices, such as `af_alloy`, can't be used. |
 | `speed` | No | 0.5 to 1.5. Normal speed is 1.0, which is the default. This is how fast the voice speaks the words. |
-| `tempo` | No | 0.5 to 2. [How many times faster](#tempo) to make the speech once it has been generated. 1 leaves it as it was and is the default. |
+| `tempo` | No | 0.5 to 2. [How many times faster](#tempo) to make the speech once it has been generated. 1 leaves it as it was and is the default. The tempos of the script and of all the voices multiply it. |
 | `volume` | No | [How loud it sounds](#volumes), as a percentage from 0 to 200. 100 leaves the voice as generated and is the default. |
 | `language` | No | `en`, `fr`, `de`, `es`, `it`, `pt`, `ja`, `zh` or `ko`. If left out, TaskAGI detects it. |
 | default mood | No | Used for any dialog that doesn't start with its own. See [Directions](#directions). A clone can't have one. |
@@ -86,6 +86,20 @@ Name: voice; speed=number; tempo=number; volume=number; language=code [default m
 The speed and mood are only defaults, and any dialog can
 [override them](#directions). A dialog's own [tempo](#tempo) and [volume](#volumes)
 multiply the character's instead. Two characters can share a voice.
+
+### Options for all the voices
+
+Options that apply to every character go on one line under the heading, in square brackets, before the characters:
+
+```text
+Voices
+[tempo=1.2]
+
+Mara: Nadia
+Old Tom: Victor; tempo=0.9
+```
+
+The only one is `tempo`, from 0.5 to 2. It is for [the speech](#tempo), and not for the sounds or the seconds. Leave the line out if you don't need it.
 
 ## Sounds
 
@@ -99,7 +113,7 @@ name: path to file; tempo=number; volume=number; trim-start=seconds; trim-end=se
 |---|---|---|
 | name | Yes | The name used in the script. It can contain spaces, but not `:` `;` `[` `]` `{` or `}`. It can't be `pause`, or start with the word `pause`, in upper or lower case, because that is for [pauses](#pauses). |
 | path | Yes | An MP3, Ogg Vorbis or WAV file, relative to the folder the script is in. It can contain spaces and commas, but not `;`, and doesn't need quotes. |
-| `tempo` | No | 0.5 to 2. [How many times faster](#tempo) to play it, at the same pitch. 1 is the default. The tempo of all the sounds multiplies it. |
+| `tempo` | No | 0.5 to 2. [How many times faster](#tempo) to play it, at the same pitch. 1 is the default. The tempos of the script and of all the sounds multiply it. |
 | `volume` | No | [How loud it sounds](#volumes), as a percentage from 0 to 200. 100 plays the file as recorded and is the default. A cue's own volume [multiplies it](#volumes). |
 | `trim-start` | No | How many seconds to leave out at the start of the file, whatever the tempo. 0 is the default. |
 | `trim-end` | No | How many seconds to leave out at the end of the file, whatever the tempo. 0 is the default. |
@@ -118,7 +132,7 @@ storm: sounds/storm.wav; volume=60
 knock: sounds/knock.wav; tempo=1.5
 ```
 
-The only one is `tempo`, from 0.5 to 2. It multiplies the tempo of each sound, so the knock here plays 1.2 × 1.5 = 1.8 times faster. The result must be from 0.5 to 2 as well. Leave the line out if you don't need it.
+The only one is `tempo`, from 0.5 to 2. It multiplies the tempo of each sound, so the knock here plays 1.2 × 1.5 = 1.8 times faster. It is only for [the sounds](#tempo), and not for the speech or the seconds. Leave the line out if you don't need it.
 
 ## Script
 
@@ -343,9 +357,19 @@ Each one can be from 0 to 200, so the result can be up to 400%. Changing the vol
 
 ### Tempo
 
-The tempo makes speech faster or slower after it has been generated: 1.25 is a quarter faster, and 0.8 a fifth slower. The pitch of the voice stays the same. Sounds can have one too. It is separate from the `speed`, which TaskAGI is sent, and which changes how the words are spoken. Both can be used together.
+The tempo makes speech faster or slower after it has been generated: 1.25 is a quarter faster, and 0.8 a fifth slower. The pitch of the voice stays the same. It does the same to sounds. It is separate from the `speed`, which TaskAGI is sent, and which changes how the words are spoken. Both can be used together.
 
-Speech can be given a tempo in three places: for the whole script, in [the options under the title](#options-for-the-whole-script), for a character and for a dialog.
+A tempo can be given at several levels, and each changes everything under it:
+
+| Where | Speech | Sounds | Seconds in the script |
+|---|---|---|---|
+| [Under the title](#options-for-the-whole-script) | Yes | Yes | Yes |
+| [Under `Voices`](#options-for-all-the-voices) | Yes | No | No |
+| A character, or a dialog | Only theirs | No | No |
+| [Under `Sounds`](#options-for-all-the-sounds) | No | Yes | No |
+| A sound | No | Only that one | No |
+
+A cue can't have a tempo.
 
 ```text
 The Visitor
@@ -361,11 +385,12 @@ Mara: [tempo=0.8] Who's there?
 ```
 
 - **They are multiplied,** like [volumes](#volumes). Mara usually has a tempo of 1.1 × 1.25 = 1.375 here, and 1.1 × 1.25 × 0.8 = 1.1 in this dialog. So a change to the tempo of the script keeps the differences between the characters.
-- **Each one can be from 0.5 to 2, and so must the result.** Speech is usually fine up to about 1.5, and starts to break up towards 2. Laughs, sighs and breaths suffer first.
+- **Each one can be from 0.5 to 2, and so must the result** for each dialog and each sound. Speech is usually fine up to about 1.5, and starts to break up towards 2. Laughs, sighs and breaths suffer first.
 - **Changing it costs nothing,** because it isn't sent to TaskAGI.
-- **The tempo of the whole script is for its timing too.** Every number of seconds in the `Script` section is divided by it: a `delay`, a `pause`, a [pause](#pauses) of its own and the length of a `loop`. So at `[tempo=2]`, `{pause 3}` lasts a second and a half, and an [interruption](#interruptions) still comes in at about the same word. The numbers in the file are what they would be at a tempo of 1.
-- **The tempo of a character or a dialog is only for their speech.** The natural pause after a dialog is part of that, but the seconds in its directions aren't changed.
-- **Sounds have tempos of their own,** which the tempo of the whole script doesn't change: one for [all of them](#options-for-all-the-sounds) and one for each, multiplied together. A cue can't have one. `trim-start` and `trim-end` are seconds of the file as it is, and the number of seconds of a `loop` is how long it is heard for, so a sound's tempo changes neither.
+- **Only the tempo of the whole script changes its timing.** Every number of seconds in the `Script` section is divided by it: a `delay`, a `pause`, a [pause](#pauses) of its own and the length of a `loop`. So at `[tempo=2]`, `{pause 3}` lasts a second and a half, and an [interruption](#interruptions) still comes in at about the same word. The numbers in the file are what they would be at a tempo of 1.
+- **To change only the timing,** set the tempo of the script, and undo it for the voices and the sounds. With `[tempo=2]` under the title and `[tempo=0.5]` under both `Voices` and `Sounds`, speech and sounds are as they were, and every number of seconds is halved.
+- **The tempo of the voices, a character or a dialog is only for their speech.** The natural pause after a dialog is part of that, but the seconds in its directions aren't changed.
+- **`trim-start` and `trim-end` are seconds of the file as it is,** so no tempo changes them. The number of seconds of a `loop` is how long it is heard for, so only the tempo of the whole script changes that.
 - **Voices and steady sounds take it best.** A sharp sound, such as a knock, can lose its edge, and music can sound rough, the more so the further the tempo is from 1.
 
 ## How a script maps to the API
@@ -416,9 +441,8 @@ Errors, which stop the run:
 - A file that isn't valid UTF-8
 - A name listed twice in the same section
 - An unknown setting, or a value out of range
-- Tempos of the script, a character and a dialog that multiply to less than 0.5 or more than 2
-- A tempo of all the sounds and one of a sound that do the same
-- Anything but one line of options between the title and `Voices`, or options of all the sounds that don't come first in `Sounds`
+- Tempos that multiply to less than 0.5 or more than 2 for a dialog or a sound
+- Anything but one line of options between the title and `Voices`, or options of a section that aren't on one line straight under its heading
 - A block in the script that starts with neither a listed character nor a brace. This is often a stray blank line in the middle of a dialog.
 - A later line of a dialog that starts with a listed character's name and a colon. This usually means the blank line before it is missing.
 - A sound cue or pause that isn't on a line of its own with blank lines around it, including one inside a dialog

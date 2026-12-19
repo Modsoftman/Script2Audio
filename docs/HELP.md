@@ -59,13 +59,15 @@ There are two ways to make speech faster or slower:
 | What it does | Asks the voice to speak faster or slower | Makes the finished recording faster or slower, at the same pitch |
 | Range | 0.5 to 1.5 | 0.5 to 2 |
 | Changing it | Generates the speech again, which uses your minutes | Is free, and you hear it at once |
-| Where it goes | A character or a dialog | The whole script, a character or a dialog |
+| Where it goes | A character or a dialog | The whole script, all the voices, a character, a dialog, all the sounds or a sound |
 
-For the tempo of the whole script, click the line under its title. Type it there, as in `[tempo=1.1]`, or set it in the panel. The three tempos multiply, so if the script is at 1.1 and a character at 1.2, the character is at 1.32. Together they can't go below 0.5 or above 2. Speech usually sounds fine up to about 1.5.
+For the tempo of the whole script, click the line under its title. Type it there, as in `[tempo=1.1]`, or set it in the panel. It is for everything: the speech, the sounds and the timing. At 2, a delay, a pause or a timed loop lasts half as many seconds as it says, so everything keeps its place.
 
-The tempo of the whole script also changes its timing. At 2, a delay, a pause or a timed loop lasts half as many seconds as it says, so everything keeps its place. The tempo of a character or a dialog only changes their speech.
+The line under the **Voices** heading is only for the speech, and the one under **Sounds** only for the sounds. Each character, dialog and sound can have a tempo too.
 
-Sounds have tempos of their own, which the tempo of the script doesn't change. The line under the **Sounds** heading is for all of them, as in `[tempo=1.2]`, and each sound can have one too. Those two multiply.
+Tempos multiply, so if the script is at 1.1 and a character at 1.2, the character is at 1.32. For any dialog or sound, they can't go below 0.5 or above 2 together. Speech usually sounds fine up to about 1.5.
+
+To change only the timing, set the tempo of the script to 2, say, and those of the voices and the sounds to 0.5. Speech and sounds are then as they were, and only the delays, pauses and timed loops are shorter.
 
 Try the tempo first if speech that you like is only a little slow. It keeps the performance that you heard.
 
@@ -141,7 +143,7 @@ The title bar then shows how many minutes you have used in this session and this
 
 1. **The menus.** Anything that has a keyboard shortcut shows it there. They are all [listed below](#keyboard-shortcuts).
 2. **The title** of the script, and under it a line for options that apply to all of it, such as the [tempo](#speed-and-tempo).
-3. **Voices:** a line for each character. The blue figure is [how loud they are](#compare-how-loud-things-are).
+3. **Voices:** a line for each character. The blue figure is [how loud they are](#compare-how-loud-things-are). The line above them is for options of all the voices.
 4. **Sounds:** a line for each audio file, with the same figure. The line above them is for options of all the sounds.
 5. **The script itself.** The note (♪) means that the speech of a dialog has been generated.
 6. **The panel,** with the settings of the entry that you are in. Click any entry to see its settings.
@@ -245,7 +247,7 @@ Press **Add sound**, and then **Browse…** in the panel to find an MP3, Ogg Vor
 1. **Name.** This is what the cues call it.
 2. **File.** Its path is relative to the folder of the script, so you can move the whole folder somewhere else.
 3. **Trim & Level** shows the waveform, to [trim the sound and set its volume](#trim-and-level-a-sound). You can also type how many seconds to leave out at the start and the end. These are seconds of the file itself, whatever the tempo. The file isn't changed.
-4. **Tempo,** from 0.5 to 2, for every cue that plays this sound. The [tempo of all the sounds](#speed-and-tempo) multiplies it.
+4. **Tempo,** from 0.5 to 2, for every cue that plays this sound. The [tempos of the script and of all the sounds](#speed-and-tempo) multiply it.
 5. **Volume,** for every cue that plays this sound.
 6. **Play** the sound as it is now, at its tempo, or repeat it. Changing a setting stops it, so press **Play** again to hear the change. If the button is dimmed, hold the pointer over it to see why. A long sound can take a few seconds to read, which the button shows, and pressing it again stops that.
 

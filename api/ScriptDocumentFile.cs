@@ -63,6 +63,10 @@ public static class ScriptDocumentFile {
             if(lines[i] == "") continue;
             if(ScriptParser.IsAnyHeading(lines[i])) {
                 section = lines[i];
+            } else if(ScriptParser.IsHeading(section, "Voices") && IsOptionsLine(lines[i]) &&
+                      document.Voices.Count == 0 && document.VoiceOptions.Text == "") {
+                document.VoiceOptions.Text = lines[i];
+                document.VoiceOptions.Finish();
             } else if(ScriptParser.IsHeading(section, "Voices")) {
                 document.Voices.Add(new VoiceEntry { Text = lines[i] });
             } else if(ScriptParser.IsHeading(section, "Sounds") && IsOptionsLine(lines[i]) &&
@@ -87,8 +91,8 @@ public static class ScriptDocumentFile {
 
 
     // IS OPTIONS LINE
-    // Returns whether "line" is the options of the script or of its sounds, if it is where those
-    // go: something in square brackets, even if they aren't closed.
+    // Returns whether "line" is the options of the script or of a section, if it is where those go:
+    // something in square brackets, even if they aren't closed.
     //
     static bool IsOptionsLine(string line) {
         int close = line.IndexOf(']');
@@ -97,7 +101,7 @@ public static class ScriptDocumentFile {
 
 
     // READ OPTIONS
-    // Sets everything in "entry" from "line", the one under the title or the heading of the Sounds
+    // Sets everything in "entry" from "line", the one under the title or the heading of a
     // section. The brackets can be missing while it is typed.
     //
     internal static void ReadOptions(string line, OptionsEntry entry) {
@@ -268,7 +272,7 @@ public static class ScriptDocumentFile {
     //
     public static byte[] Write(ScriptDocument document) {
         var blocks = new List<string> {
-            "Voices",
+            WriteLines(["Voices", WriteOptionsLine(document.VoiceOptions)]),
             WriteLines(document.Voices.Select(WriteVoice)),
         };
         string soundOptions = WriteOptionsLine(document.SoundOptions);
@@ -292,7 +296,7 @@ public static class ScriptDocumentFile {
     // WRITE SOME
     // Returns a script file with only the entries of "document" that "include" returns true for,
     // from any section, and the numbers of the lines that those start on. The title doesn't matter
-    // here, so the file has another. The tempo of the script, or of all the sounds, is left out if
+    // here, so the file has another. The tempo of the script, or of a whole section, is left out if
     // it has a mistake, and so is any option that isn't recognized.
     //
     internal static (byte[] File, SortedList<int, TextEntry> Lines) WriteSome(
@@ -308,7 +312,7 @@ public static class ScriptDocumentFile {
             starts.Add(lines.Count + 1, entry);
             lines.AddRange(text.Split('\n'));
         }
-        lines.Add("Voices");
+        lines.AddRange(["Voices", WriteGood(document.VoiceOptions)]);
         foreach(VoiceEntry voice in document.Voices) Add(voice, WriteVoice(voice));
         lines.AddRange(["", "Sounds", WriteGood(document.SoundOptions)]);
         foreach(SoundEntry sound in document.Sounds) Add(sound, WriteSound(sound));

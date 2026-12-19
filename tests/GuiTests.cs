@@ -344,12 +344,12 @@ public sealed class GuiTests: IDisposable {
         Enter(line);
         window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
         Dispatcher.UIThread.RunJobs();
-        Assert.True(LineBoxes<VoiceEntry>(window)[0].IsFocused);
+        Assert.True(LineBoxes<VoiceOptionsEntry>(window)[0].IsFocused);
         Assert.Equal("[tempo=1.5]", line.Text);
         Enter(line);
         line.Text = "";
         Enter(window, 0);
-        Assert.Equal(2, LineBoxes<OptionsEntry>(window).Length); // with that of the sounds
+        Assert.Equal(3, LineBoxes<OptionsEntry>(window).Length); // with those of the sections
         Assert.StartsWith("The Visitor\n\nVoices\n", Text(window));
 
         async Task Until(Func<bool> isDone) {

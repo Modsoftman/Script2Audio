@@ -142,20 +142,22 @@ public sealed class SoundSamplerTests: IDisposable {
 
     // The first second is another tone, and the trim takes away exactly that, whatever the tempo.
     [Theory]
+    [InlineData("1.25", false)]
+    [InlineData("1.25", true)]
     [InlineData("1.5", false)]
-    [InlineData("1.5", true)]
-    [InlineData("0.4", false)]
     public void ASoundPlaysAtItsTempoAfterItIsTrimmed(string own, bool loop) {
         File.WriteAllBytes(Path.Combine(folder, "a.wav"), [
             .. Tones.Wav(400, 3, time => time < 1 ? 0 : 0.5, rate: 48000)]);
-        var document = new ScriptDocument { SoundOptions = { Tempo = "1.25" } };
-        document.Options.Tempo = "2"; // which isn't for sounds
+        var document = new ScriptDocument {
+            Options = { Tempo = "2" }, SoundOptions = { Tempo = "0.75" },
+            VoiceOptions = { Tempo = "0.5" }, // which isn't for sounds
+        };
         document.Sounds.Add(new SoundEntry { Text = $"a: a.wav; tempo={own}; trim-start=1" });
         SoundSample sample = SoundSampler.TryRead(
             new ScriptEntry(document, loop ? "{a; loop}" : "{a}").Cue, folder, out string problem,
             document);
-        if(own == "0.4") {
-            Assert.Contains("from 0.5 to 2", problem);
+        if(own == "1.5") {
+            Assert.Contains("multiply to 2.25", problem);
             return;
         }
         foreach(byte[] wav in new[] { SoundSampler.Load(sample), LoadToPlay(sample) }) {

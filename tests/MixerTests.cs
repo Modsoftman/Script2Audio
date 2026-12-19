@@ -99,7 +99,8 @@ public sealed class MixerTests: IDisposable {
         AssertLength(4.35, mix);
     }
 
-    // All the seconds in the script get shorter with it, but a sound that isn't cut off doesn't.
+    // All the seconds in the script get shorter with it. The sounds here are as they were without
+    // it, to show that only the seconds are divided.
     [Fact]
     public void TheScriptsTempoIsForEverySecond() {
         Script script = Read("Mara: [pause=1] Hi.\n\n{pause 2}\n\nTom: [delay=0.5; pause=0] Hi." +

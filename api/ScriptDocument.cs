@@ -101,10 +101,12 @@ public class ScriptDocument: Editable {
     public string Title { get => title; set => SetText(ref title, value); }
 
     // The line under the title, which is always here, although a file leaves it out if it is empty.
-    // OptionsList has only this in it, so that it can be shown as the other sections are. The other
-    // two are the same for the line under the heading of the Sounds section.
+    // OptionsList has only this in it, so that it can be shown as the other sections are. The
+    // others are the same for the lines under the headings of the Voices and Sounds sections.
     public OptionsEntry Options { get; } = new();
     public EditableList<OptionsEntry> OptionsList { get; } = new();
+    public VoiceOptionsEntry VoiceOptions { get; } = new();
+    public EditableList<OptionsEntry> VoiceOptionsList { get; } = new();
     public SoundOptionsEntry SoundOptions { get; } = new();
     public EditableList<OptionsEntry> SoundOptionsList { get; } = new();
 
@@ -124,6 +126,8 @@ public class ScriptDocument: Editable {
         PropertyChanged += (_, _) => Changed?.Invoke();
         OptionsList.Add(Options);
         OptionsList.Changed += () => Changed?.Invoke();
+        VoiceOptionsList.Add(VoiceOptions);
+        VoiceOptionsList.Changed += () => Changed?.Invoke();
         SoundOptionsList.Add(SoundOptions);
         SoundOptionsList.Changed += () => Changed?.Invoke();
         Voices.Changed += OnListChanged;
@@ -185,6 +189,7 @@ public class ScriptDocument: Editable {
     //
     public IList ListOf(TextEntry entry) {
         return entry switch {
+            VoiceOptionsEntry => VoiceOptionsList,
             SoundOptionsEntry => SoundOptionsList,
             OptionsEntry      => OptionsList,
             VoiceEntry        => Voices,
@@ -415,7 +420,7 @@ public abstract class TextEntry: Editable {
 public class OptionsEntry: TextEntry {
     string tempo = "";
 
-    // What the tempo of every character, or of every sound, is multiplied by.
+    // What every tempo under this is multiplied by.
     public string Tempo { get => tempo; set => SetText(ref tempo, value); }
 
     protected override void ReadSettings(string text) => ScriptDocumentFile.ReadOptions(text, this);
@@ -432,6 +437,12 @@ public class OptionsEntry: TextEntry {
         if(!isWhole || WriteSettings() == "") Text = WriteSettings();
     }
 }
+
+
+// VOICE OPTIONS ENTRY
+// The same for all the characters. It is the line under the heading of the Voices section.
+//
+public class VoiceOptionsEntry: OptionsEntry;
 
 
 // SOUND OPTIONS ENTRY

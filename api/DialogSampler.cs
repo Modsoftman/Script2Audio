@@ -32,8 +32,8 @@ public class DialogSampler {
     // reading all of a long script again each time would be slow.
     readonly ConditionalWeakTable<ScriptEntry, ReadEntry> read = new();
 
-    record ReadEntry(string Text, VoiceEntry Speaker, string SpeakerText, string Tempo,
-                     Dialog Dialog);
+    record ReadEntry(string Text, VoiceEntry Speaker, string SpeakerText,
+                     (string Script, string Voices) Tempos, Dialog Dialog);
 
 
     // CONSTRUCTOR
@@ -45,13 +45,14 @@ public class DialogSampler {
 
 
     // GET ASYNC
-    // Has "character" say "words" in their default mood, at their speed, tempo and volume. "tempo"
-    // is the script's, as it is written. Returns an MP3 file, or a WAV if the tempo changes it.
-    // Throws if there is a mistake in the settings or the words, or if the speech can't be
-    // generated.
+    // Has "character" say "words" in their default mood, at their speed, tempo and volume.
+    // "document" has the tempos of the script and of all the voices, or is null. Returns an MP3
+    // file, or a WAV if the tempo changes it. Throws if there is a mistake in the settings or the
+    // words, or if the speech can't be generated.
     //
-    public Task<byte[]> GetAsync(VoiceEntry character, string words, string tempo = "") {
-        return GetAsync(Read(character, words, tempo));
+    public Task<byte[]> GetAsync(VoiceEntry character, string words,
+                                 ScriptDocument document = null) {
+        return GetAsync(Read(character, words, document));
     }
 
 
@@ -79,11 +80,11 @@ public class DialogSampler {
     public bool IsGenerated(ScriptEntry entry) {
         (string text, VoiceEntry speaker) = (entry.Text, entry.Speaker);
         if(!entry.IsDialog || speaker is null) return false;
+        var tempos = (entry.Document.Options.Tempo, entry.Document.VoiceOptions.Tempo);
         if(!read.TryGetValue(entry, out ReadEntry last) || last.Text != text ||
            last.Speaker != speaker || last.SpeakerText != speaker.Text ||
-           last.Tempo != entry.Document.Options.Tempo) {
-            last = new ReadEntry(text, speaker, speaker.Text, entry.Document.Options.Tempo,
-                                 ReadDialog(entry));
+           last.Tempos != tempos) {
+            last = new ReadEntry(text, speaker, speaker.Text, tempos, ReadDialog(entry));
             read.AddOrUpdate(entry, last);
         }
         return last.Dialog is not null && speeches.Contains(last.Dialog);
@@ -160,10 +161,11 @@ public class DialogSampler {
 
 
     // READ CONTENTS
-    // Does the same for "character" saying "words", with "tempo" as for GetAsync.
+    // Does the same for "character" saying "words", with "document" as for GetAsync.
     //
-    public static object ReadContents(VoiceEntry character, string words, string tempo = "") {
-        Script script = Read(character, words, tempo).Script;
+    public static object ReadContents(VoiceEntry character, string words,
+                                      ScriptDocument document = null) {
+        Script script = Read(character, words, document).Script;
         return script is null ? null : ReadContents(script.Dialogs.Single());
     }
 
@@ -196,8 +198,7 @@ public class DialogSampler {
         // Line breaks make no difference to what is sent.
         string words = string.Join(' ', entry.Words.ReplaceLineEndings("\n").Split(
             '\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
-        string tempo = entry.Document.Options.Tempo;
-        return Read(entry.Speaker, tempo, document => new ScriptEntry(document, "") {
+        return Read(entry.Speaker, entry.Document, document => new ScriptEntry(document, "") {
             Speaker      = document.Voices[0],
             Mood         = entry.Mood,
             Speed        = entry.Speed,
@@ -210,32 +211,39 @@ public class DialogSampler {
 
 
     // READ
-    // Reads a script in which "character" says "words". "tempo" is the script's. Returns it, or the
-    // mistakes in it.
+    // Reads a script in which "character" says "words". "source" has the tempos, as for GetAsync.
+    // Returns it, or the mistakes in it.
     //
-    static CheckResult Read(VoiceEntry character, string words, string tempo) {
+    static CheckResult Read(VoiceEntry character, string words, ScriptDocument source) {
         string line = string.Join(' ', (words ?? "").Split(
             (char[])null, StringSplitOptions.RemoveEmptyEntries));
-        return Read(character, tempo,
+        return Read(character, source,
                     document => new ScriptEntry(document, $"{Name}: {line}"));
     }
 
 
     // READ
     // Reads a script with only "character" in it, and the entry that "createEntry" returns for
-    // its document. "tempo" is the script's, which is left out if it has a mistake, as that isn't
-    // the dialog's. Returns the script, or the mistakes in it.
+    // its document. "source" has the tempos of the script and of all the voices, or is null. One
+    // with a mistake is left out, as that isn't the dialog's. Returns the script, or the mistakes
+    // in it.
     //
     static CheckResult Read(VoiceEntry                        character,
-                            string                            tempo,
+                            ScriptDocument                    source,
                             Func<ScriptDocument, ScriptEntry> createEntry) {
         // The character's own name doesn't matter here, so a mistake in it shouldn't either.
         var document = new ScriptDocument {
             Title = "Sample",
-            Options = { Tempo = ScriptParser.ReadTempo(tempo) is null ? "" : tempo },
+            Options = { Tempo = FindTempo(source?.Options) },
+            VoiceOptions = { Tempo = FindTempo(source?.VoiceOptions) },
         };
         document.Voices.Add(new VoiceEntry { Text = character.Text, Name = Name });
         document.Entries.Add(createEntry(document));
         return ScriptParser.Parse(ScriptDocumentFile.Write(document));
+
+        static string FindTempo(OptionsEntry options) {
+            return options is null || ScriptParser.ReadTempo(options.Tempo) is null
+                ? "" : options.Tempo;
+        }
     }
 }

@@ -110,8 +110,8 @@ public class MainWindow: Window {
     readonly ProgressBar openingBar;
     readonly ScrollViewer scroller;
     readonly Expander problemsPanel;
-    readonly ItemsControl problemsList, optionsList, voicesList, soundOptionsList, soundsList,
-                          entriesList;
+    readonly ItemsControl problemsList, optionsList, voiceOptionsList, voicesList, soundOptionsList,
+                          soundsList, entriesList;
     readonly ContentControl entryPanel;
     readonly TextBlock panelHint;
     readonly MenuItem undoItem, redoItem, checkpointsItem, deleteCheckpointItem, restoreItem;
@@ -252,6 +252,7 @@ public class MainWindow: Window {
         problemsPanel = this.FindControl<Expander>("ProblemsPanel");
         problemsList = this.FindControl<ItemsControl>("ProblemsList");
         optionsList = this.FindControl<ItemsControl>("OptionsList");
+        voiceOptionsList = this.FindControl<ItemsControl>("VoiceOptionsList");
         soundOptionsList = this.FindControl<ItemsControl>("SoundOptionsList");
         voicesList = this.FindControl<ItemsControl>("VoicesList");
         soundsList = this.FindControl<ItemsControl>("SoundsList");
@@ -340,7 +341,7 @@ public class MainWindow: Window {
     }
 
     ItemsControl[] PageLists =>
-        [optionsList, voicesList, soundOptionsList, soundsList, entriesList];
+        [optionsList, voiceOptionsList, voicesList, soundOptionsList, soundsList, entriesList];
 
     // Shows the page at a path in the user's browser, and returns whether it could. The tests
     // replace it.
@@ -1280,6 +1281,7 @@ public class MainWindow: Window {
     void FinishEntries() {
         history.Amend(() => {
             Document.Options.Finish();
+            Document.VoiceOptions.Finish();
             Document.SoundOptions.Finish();
             foreach(ScriptEntry entry in Document.Entries.ToList()) entry.Finish();
             FillIn();
@@ -1409,8 +1411,8 @@ public class MainWindow: Window {
         var box = (TextBox)e.Source;
         var entry = (TextEntry)box.DataContext;
         List<TextEntry> page = [
-            Document.Options, .. Document.Voices, Document.SoundOptions, .. Document.Sounds,
-            .. Document.Entries,
+            Document.Options, Document.VoiceOptions, .. Document.Voices,
+            Document.SoundOptions, .. Document.Sounds, .. Document.Entries,
         ];
         int index = page.IndexOf(entry), length = box.Text?.Length ?? 0;
         bool hasSelection = box.SelectionStart != box.SelectionEnd;
@@ -1796,7 +1798,7 @@ public class MainWindow: Window {
             playingSample = ReadSample(out _);
             byte[] speech = await (current is ScriptEntry entry
                 ? sampler.GetAsync(entry)
-                : sampler.GetAsync((VoiceEntry)current, SampleDialog, Document.Options.Tempo));
+                : sampler.GetAsync((VoiceEntry)current, SampleDialog, Document));
             if(number != playNumber) return;
             IsGenerating = false;
             StartSample(speech);
@@ -1852,7 +1854,7 @@ public class MainWindow: Window {
                 SoundSampler.TryRead(entry.Cue, Folder, out problem, Document),
             ScriptEntry entry                   => DialogSampler.ReadContents(entry),
             VoiceEntry character                =>
-                DialogSampler.ReadContents(character, SampleDialog, Document.Options.Tempo),
+                DialogSampler.ReadContents(character, SampleDialog, Document),
             _                                   => null,
         };
     }

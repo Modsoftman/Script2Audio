@@ -128,13 +128,36 @@ public class ScriptParserTests {
         Assert.Equal(1, Parse(Header + "Mara: Hi.\n\nOld Tom: Hi.").Script.Dialogs[0].Tempo);
     }
 
+    // The title's is for everything, and a section's only for what is in it. So the seconds can be
+    // changed by themselves.
+    [Fact]
+    public void ASectionsTempoIsOnlyForThatSection() {
+        Script script = Parse("Title\n[tempo=2]\nVoices\n[tempo=0.5]\nA: B\nC: D; tempo=1.5\n" +
+                              "Sounds\n[tempo=0.75]\ne: e.mp3\nf: f.mp3; tempo=0.5\n" +
+                              "Script\nA: Hi.\n\nC: Hi.\n\n{e}\n\n{f}").Script;
+        Assert.Equal(2, script.Tempo);
+        Assert.Equal([1, 1.5], script.Dialogs.Select(dialog => dialog.Tempo));
+        Assert.Equal([1.5, 0.75], script.Sounds.Select(sound => sound.Tempo));
+    }
+
+    // A sound can be out of range without a tempo of its own.
+    [Theory]
+    [InlineData("A: B\n[tempo=1]\nSounds\ne: e.mp3", 5, "straight under the heading")]
+    [InlineData("A: B\nSounds\ne: e.mp3\n[tempo=1]", 7, "straight under the heading")]
+    [InlineData("A: B\nSounds\n[tempo=1.5]\ne: e.mp3", 7, "multiply to 3,")]
+    [InlineData("[tempo=0.2]\nA: B\nSounds\ne: e.mp3", 4, "not '0.2'")]
+    public void ReportsMistakesInASectionsOptions(string sections, int line, string message) {
+        AssertError($"Title\n[tempo=2]\nVoices\n{sections}\nScript\nA: Hi.\n\n{{e}}", line,
+                    message);
+    }
+
     // Only what is really wrong is reported, and where it is.
     [Theory]
     [InlineData("", "tempo=3", 5, "tempo must be a number from 0.5 to 2, not '3'")]
     [InlineData("tempo=0.4", "", 3, "tempo must be a number from 0.5 to 2, not '0.4'")]
     [InlineData("tempo=1.5", "tempo=1.5", 5,
-                "The tempos of the script, the character and the dialog multiply to 2.25, which " +
-                "must be from 0.5 to 2.")]
+                "The tempos of the script, all the voices, the character and the dialog multiply " +
+                "to 2.25, which must be from 0.5 to 2.")]
     public void ReportsTempoMistakes(string voice, string dialog, int line, string message) {
         AssertError($"Title\nVoices\nA: B{(voice == "" ? "" : "; " + voice)}\nScript\n" +
                     $"A: {(dialog == "" ? "" : $"[{dialog}] ")}Hi.", line, message);

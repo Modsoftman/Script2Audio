@@ -49,8 +49,8 @@ public record Character(string Name, string Voice, int Line) {
 // SOUND
 // One line of the Sounds section. Path is as in the file, so it can be relative to the script's
 // folder. Volume is a percentage. Tempo is how many times faster to play it, at the same pitch: the
-// one on the line multiplied by the one for all the sounds. The trims are in seconds of the file,
-// whatever the tempo.
+// one on the line multiplied by those of the script and of all the sounds. The trims are in seconds
+// of the file, whatever the tempo.
 //
 public record Sound(string Name, string Path, int Line) {
     public double Volume { get; init; } = 100;

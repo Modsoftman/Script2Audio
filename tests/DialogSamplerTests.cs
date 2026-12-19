@@ -50,24 +50,27 @@ public sealed class DialogSamplerTests: IDisposable {
         Assert.Equal(expected.ToArray(), audio);
     }
 
-    // The tempos of the script, the character and the dialog are multiplied, and none is sent.
+    // The tempos of the script, the voices, the character and the dialog are multiplied, and none
+    // is sent.
     [Fact]
     public async Task PlaysAtTheTempoWithoutSendingIt() {
         server.Audio = Tones.Mp3(1000, 1.5);
         ScriptDocument document = Document("Mara: [tempo=1.25; volume=50] Hi.",
                                            "Mara: Nadia; tempo=0.8");
-        document.Options.Tempo = "1.5";
+        document.Options.Tempo = "0.75";
+        document.VoiceOptions.Tempo = "2";
         async Task AssertPlays(double seconds, Task<byte[]> playing, double level) {
             (float[] samples, _) = Tones.DecodeWav(await playing);
             Assert.Equal(seconds, Tones.Length(samples), 0.03);
             Assert.Equal(level, Tones.Level(samples, 1000, 0.5), 0.01);
         }
         await AssertPlays(1, sampler.GetAsync(document.Entries[0]), 0.0791);
-        await AssertPlays(1.25, sampler.GetAsync(document.Voices[0], "Hi.", "1.5"), 0.25);
+        await AssertPlays(1.25, sampler.GetAsync(document.Voices[0], "Hi.", document), 0.25);
         Assert.Equal(["""{"text":"Hi.","voice":"Nadia"}"""], Sent);
 
         // What is wrong with the script's isn't the dialog's fault.
         document.Options.Tempo = "fast";
+        document.VoiceOptions.Tempo = "";
         document.Entries[0].Tempo = "";
         await AssertPlays(1.875, sampler.GetAsync(document.Entries[0]), 0.0791);
         document.Options.Tempo = "2";

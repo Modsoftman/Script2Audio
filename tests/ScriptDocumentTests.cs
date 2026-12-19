@@ -103,6 +103,17 @@ public class ScriptDocumentTests {
         Assert.Equal(text, Write(document));
     }
 
+    [Theory]
+    [InlineData("[tempo=1.2]\n\nMara: Nadia", "1.2")]
+    [InlineData("[tempo=fast; other]\n\nMara: Nadia", "fast")]
+    [InlineData("\nMara: Nadia\n[tempo=1.2]: Sarah", "")]
+    public void KeepsTheOptionsOfTheVoices(string voices, string tempo) {
+        string text = $"Title\n[tempo=2]\n\nVoices\n{voices}\n\nScript\n\nMara: Hi.\n";
+        ScriptDocument document = Read(text);
+        Assert.Equal(("2", tempo), (document.Options.Tempo, document.VoiceOptions.Tempo));
+        Assert.Equal(text, Write(document));
+    }
+
     [Fact]
     public void TheOptionsAreTheSameAsTextAndSettings() {
         OptionsEntry options = new ScriptDocument().Options;
@@ -137,8 +148,9 @@ public class ScriptDocumentTests {
     [InlineData("fast", "", "", "Script options: the tempo must be a number from 0.5 to 2.")]
     [InlineData("1.5", "3", "", "Voice 'Mara': the tempo must be a number from 0.5 to 2.")]
     [InlineData("1.5", "", "0", "Entry 1: the tempo must be a number from 0.5 to 2.")]
-    [InlineData("1.5", "1.2", "1.2", "Entry 1: the tempos of the script, the character and the " +
-                                     "dialog multiply to 2.16, which must be from 0.5 to 2.")]
+    [InlineData("1.5", "1.2", "1.2", "Entry 1: the tempos of the script, all the voices, the " +
+                                     "character and the dialog multiply to 2.16, which must be " +
+                                     "from 0.5 to 2.")]
     public void FindsTempoMistakes(string script, string voice, string entry, string message) {
         ScriptDocument document = Read(Header + "Mara: Hi.\n\n{door}");
         Assert.Empty(ScriptDocumentChecker.Check(document, null));

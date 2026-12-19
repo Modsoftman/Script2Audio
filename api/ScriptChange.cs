@@ -354,6 +354,8 @@ public class ScriptChange {
     //
     static string Name(EntryState state, DocumentState document) {
         switch(Parse(state, document)) {
+        case VoiceOptionsEntry:
+            return "all the voices";
         case SoundOptionsEntry:
             return "all the sounds";
         case OptionsEntry:
@@ -397,6 +399,8 @@ public class ScriptChange {
     //
     static TextEntry Parse(EntryState state, DocumentState document) {
         switch(state.Entry) {
+        case VoiceOptionsEntry:
+            return new VoiceOptionsEntry { Text = state.Text };
         case SoundOptionsEntry:
             return new SoundOptionsEntry { Text = state.Text };
         case OptionsEntry:

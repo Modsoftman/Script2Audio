@@ -51,6 +51,7 @@ public class ScriptDocumentChecker {
         var checker = new ScriptDocumentChecker();
         checker.CheckTitle(document);
         checker.CheckOptions(document.Options, "Script options");
+        checker.CheckOptions(document.VoiceOptions, "Options of all the voices");
         checker.CheckOptions(document.SoundOptions, "Options of all the sounds");
         checker.CheckVoices(document);
         checker.CheckSounds(document, folder, files ?? new FileStates());
@@ -118,8 +119,8 @@ public class ScriptDocumentChecker {
 
 
     // CHECK OPTIONS
-    // Checks "options", which are for the whole script or for all its sounds. "name" is what to
-    // call them.
+    // Checks "options", which are for the whole script or for a section. "name" is what to call
+    // them.
     //
     void CheckOptions(OptionsEntry options, string name) {
         (item, label) = (options, name);
@@ -181,7 +182,8 @@ public class ScriptDocumentChecker {
             }
             CheckCharacters("path", sound.Path, ";");
             CheckNumber("tempo", sound.Tempo, ScriptParser.MinTempo, ScriptParser.MaxTempo);
-            CheckProduct(ScriptParser.SoundTempos, document.SoundOptions.Tempo, sound.Tempo);
+            CheckProduct(ScriptParser.SoundTempos,
+                         document.Options.Tempo, document.SoundOptions.Tempo, sound.Tempo);
             CheckNumber("volume", sound.Volume, 0, 200);
             CheckNumber("trim-start", sound.TrimStart, 0, double.MaxValue);
             CheckNumber("trim-end", sound.TrimEnd, 0, double.MaxValue);
@@ -240,8 +242,8 @@ public class ScriptDocumentChecker {
         CheckCharacters("mood", entry.Mood, ";[]{}=");
         CheckNumber("speed", entry.Speed, 0.5, 1.5);
         CheckNumber("tempo", entry.Tempo, ScriptParser.MinTempo, ScriptParser.MaxTempo);
-        CheckProduct(ScriptParser.DialogTempos,
-                     document.Options.Tempo, entry.Speaker?.Tempo ?? "", entry.Tempo);
+        CheckProduct(ScriptParser.DialogTempos, document.Options.Tempo,
+                     document.VoiceOptions.Tempo, entry.Speaker?.Tempo ?? "", entry.Tempo);
         CheckNumber("volume", entry.Volume, 0, 200);
         CheckNumber("delay", entry.Delay, double.MinValue, double.MaxValue);
         CheckNumber("pause", entry.Pause, 0, double.MaxValue);
