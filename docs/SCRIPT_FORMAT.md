@@ -393,6 +393,8 @@ Mara: [tempo=0.8] Who's there?
 - **`trim-start` and `trim-end` are seconds of the file as it is,** so no tempo changes them. The number of seconds of a `loop` is how long it is heard for, so only the tempo of the whole script changes that.
 - **Voices and steady sounds take it best.** A sharp sound, such as a knock, can lose its edge, and music can sound rough, the more so the further the tempo is from 1.
 
+**How it works.** Playing a recording faster would squeeze its sound waves, which raises the pitch. Instead, script2audio cuts the audio into overlapping pieces, a few hundredths of a second long, and puts them closer together or further apart, each fading into the next. So there are fewer or more waves, but each keeps its shape. Each piece is taken from close to its place, wherever its waves best carry on from the piece before, so that the joins are hard to hear. This method is called WSOLA, for waveform similarity overlap-add. Werner Verhelst and Marc Roelands published it in "An overlap-add technique based on waveform similarity (WSOLA) for high quality time-scale modification of speech", Proc. IEEE ICASSP-93, vol. 2, pp. 554–557, 1993.
+
 ## How a script maps to the API
 
 Each dialog becomes one `POST /tts` request. For example, this dialog:
