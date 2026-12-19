@@ -66,10 +66,15 @@ public class ScriptParserTests {
     [InlineData("Title\nScript\nA: Hi.", 2, "Voices section is missing")]
     [InlineData("Title\nScript\nA: Hi.\n\nVoices\nA: B", 5, "out of order")]
     [InlineData("Title\nBy me\nVoices\nA: B\nScript\nA: Hi.", 2, "Only blank lines")]
-    [InlineData("Title\ntempo=1\ntempo=1\nVoices\nA: B\nScript\nA: Hi.", 3, "one tempo")]
-    [InlineData("Title\ntempo=2.1\nVoices\nA: B\nScript\nA: Hi.", 2, "tempo must be a number from")]
-    [InlineData("Title\ntempo=x\nVoices\nA: B\nScript\nA: Hi.", 2, "from 0.5 to 2, not 'x'")]
-    [InlineData("Title\ntempo=\nVoices\nA: B\nScript\nA: Hi.", 2, "Only blank lines")]
+    [InlineData("Title\n[tempo=1]\n[tempo=1]\nVoices\nA: B\nScript\nA: Hi.", 3, "one line of")]
+    [InlineData("Title\ntempo=1\nVoices\nA: B\nScript\nA: Hi.", 2, "as in [tempo=1.2]")]
+    [InlineData("Title\n[tempo=1\nVoices\nA: B\nScript\nA: Hi.", 2, "isn't closed")]
+    [InlineData("Title\n[tempo=1] a\nVoices\nA: B\nScript\nA: Hi.", 2, "Nothing can come")]
+    [InlineData("Title\n[]\nVoices\nA: B\nScript\nA: Hi.", 2, "is empty")]
+    [InlineData("Title\n[pich=1]\nVoices\nA: B\nScript\nA: Hi.", 2, "'pich=1' isn't an option")]
+    [InlineData("Title\n[tempo=1; tempo=1]\nVoices\nA: B\nScript\nA: Hi.", 2, "more than once")]
+    [InlineData("Title\n[tempo=x]\nVoices\nA: B\nScript\nA: Hi.", 2, "from 0.5 to 2, not 'x'")]
+    [InlineData("Title\n[tempo=]\nVoices\nA: B\nScript\nA: Hi.", 2, "tempo must be a number")]
     [InlineData("Title\nVoices\nA: B", 3, "Script section is missing")]
     [InlineData("Title\nVoices\nA: B\nScript\n", 4, "no dialog")]
     [InlineData("Title\nVoices\nA: B\nScript\nA: Hi.\n\nVoices", 7, "out of order")]
@@ -113,7 +118,8 @@ public class ScriptParserTests {
     [Fact]
     public void MultipliesTheTempos() {
         CheckResult result = Parse(
-            "Title\n\nTempo = 1.25\n\nVoices\nA: Nadia; tempo=1.2; speed=1.1\nB: Amina\nScript\n" +
+            "Title\n\n[Tempo = 1.25]\n\nVoices\n" +
+            "A: Nadia; tempo=1.2; speed=1.1\nB: Amina\nScript\n" +
             "A: Hi.\n\nA: [sad; tempo=0.5] Hi.\n\nB: Hi.\n\nB: [TEMPO=1.6] Hi.");
         Assert.Empty(result.Problems);
         Assert.Equal(1.25, result.Script.Tempo);

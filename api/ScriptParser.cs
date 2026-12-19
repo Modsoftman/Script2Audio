@@ -51,10 +51,6 @@ public static class ScriptParser {
         new Regex(@",\s*(speed|tempo|volume|language|delay|pause|loop|seconds|trim-start|" +
                   @"trim-end)\s*=", RegexOptions.IgnoreCase);
 
-    // The line after the title that gives the tempo of the whole script.
-    internal static readonly Regex TempoLine =
-        new Regex(@"^tempo\s*=\s*(.+)$", RegexOptions.IgnoreCase);
-
     // A pair of square brackets in a dialog, and what is in them.
     internal static readonly Regex Direction = new Regex(@"\[([^\[\]]*)\]");
 
@@ -120,8 +116,8 @@ public static class ScriptParser {
         // These are indexes into lines, so line numbers are one higher.
         int voices = lines.FindIndex(1, line => line != "");
         double tempo = 1;
-        if(voices > 0 && TempoLine.Match(lines[voices]) is { Success: true } match) {
-            tempo = ParseTempo(match.Groups[1].Value, voices + 1, problems);
+        if(voices > 0 && lines[voices].StartsWith('[')) {
+            tempo = ParseOptions(lines[voices], voices + 1, problems);
             voices = lines.FindIndex(voices + 1, line => line != "");
         }
         if(voices < 0 || !IsHeading(lines[voices], "Voices")) {
@@ -156,7 +152,7 @@ public static class ScriptParser {
 
     // DESCRIBE MISSING VOICES
     // Works out why the Voices section isn't straight after the title. "lines" is the whole
-    // file, and "firstContent" is the index of the first line after the title and the tempo that
+    // file, and "firstContent" is the index of the first line after the title and the options that
     // isn't blank, or negative if there is none. Returns the error that best explains it.
     //
     static Problem DescribeMissingVoices(List<string> lines, int firstContent) {
@@ -176,8 +172,48 @@ public static class ScriptParser {
                 "any, then Script.");
         }
         return Error(firstContent + 1,
-            "Only blank lines and one tempo, as in tempo=1.2, can come between the title and the " +
-            "Voices section.");
+            "Only blank lines and one line of options, as in [tempo=1.2], can come between the " +
+            "title and the Voices section.");
+    }
+
+
+    // PARSE OPTIONS
+    // Reads "text", the options of the whole script in square brackets, which is line number
+    // "line". Adds any mistakes to "problems". Returns the tempo, which is 1 if there isn't one
+    // that can be used.
+    //
+    static double ParseOptions(string text, int line, List<Problem> problems) {
+        double tempo = 1;
+        int close = text.IndexOf(']');
+        if(close < 0) {
+            problems.Add(Error(line, "The square bracket isn't closed."));
+            return tempo;
+        }
+        if(close < text.Length - 1) {
+            problems.Add(Error(line, "Nothing can come after the options of the script."));
+            return tempo;
+        }
+        if(CommaBeforeSetting.IsMatch(text)) {
+            problems.Add(Error(line, "Use a semicolon, not a comma, before each setting."));
+            return tempo;
+        }
+
+        var seen = new HashSet<string>();
+        foreach(string part in text[1..close].Split(';', StringSplitOptions.TrimEntries)) {
+            string[] setting = part.Split('=', 2, StringSplitOptions.TrimEntries);
+            string key = setting[0].ToLowerInvariant();
+            if(part == "") {
+                problems.Add(Error(line, "An option of the script is empty."));
+            } else if(!seen.Add(key)) {
+                problems.Add(Error(line, $"'{key}' is given more than once."));
+            } else if(key == "tempo" && setting.Length == 2) {
+                tempo = ParseTempo(setting[1], line, problems);
+            } else {
+                problems.Add(Error(line,
+                    $"'{part}' isn't an option of the script. The only one is tempo=number."));
+            }
+        }
+        return tempo;
     }
 
 

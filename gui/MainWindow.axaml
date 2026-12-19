@@ -1,7 +1,7 @@
-<!-- The main window. On the left is the whole file, as text: the title, voices, sounds and script.
-     On the right is a panel with the settings of the entry that was last clicked. The DataContext
-     is the ScriptDocument being edited. Both sides are bound to the same TextEntry, which keeps
-     its text and its settings the same. -->
+<!-- The main window. On the left is the whole file, as text: the title, options, voices,
+     sounds and script. On the right is a panel with the settings of the entry that was last
+     clicked. The DataContext is the ScriptDocument being edited. Both sides are bound to the same
+     TextEntry, which keeps its text and its settings the same. -->
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:m="using:"
@@ -169,6 +169,9 @@
       <Setter Property="IsVisible" Value="False" />
     </Style>
 
+    <Style Selector="ItemsControl#OptionsList TextBox.line">
+      <Setter Property="PlaceholderText" Value="[tempo=number]" />
+    </Style>
     <Style Selector="ItemsControl#VoicesList TextBox.line">
       <Setter Property="PlaceholderText" Value="Name: voice; speed=number [default mood]" />
     </Style>
@@ -290,13 +293,11 @@
                      PlaceholderText="Title" />
           </Border>
 
+          <!-- This is here even if it is empty, although a file then leaves it out. -->
           <Border Classes="entry">
-            <StackPanel Orientation="Horizontal" Spacing="8" Margin="18,2,0,8">
-              <TextBlock Text="Tempo of all speech" FontSize="12" VerticalAlignment="Center" />
-              <ComboBox x:Name="TempoBox" IsEditable="True" Width="90" Text="{Binding Tempo}"
-                        PlaceholderText="1" ItemsSource="{x:Static m:Choices.Tempos}"
-                        ToolTip.Tip="0.5 to 2. Makes the speech of the whole script this many times faster, at the same pitch. It multiplies the tempos of the characters and dialogs, and changing it uses none of your minutes." />
-            </StackPanel>
+            <ItemsControl x:Name="OptionsList" Classes="lines" Margin="0,0,0,8"
+                          ItemsSource="{Binding OptionsList}"
+                          ItemTemplate="{StaticResource EntryText}" />
           </Border>
 
           <Border Classes="entry">
@@ -372,6 +373,19 @@
           <ContentControl x:Name="EntryPanel" IsVisible="False"
                           HorizontalContentAlignment="Stretch">
             <ContentControl.DataTemplates>
+              <DataTemplate DataType="m:OptionsEntry">
+                <StackPanel>
+                  <TextBlock Classes="heading" Text="Script options" />
+                  <StackPanel Classes="field" Width="136" HorizontalAlignment="Left">
+                    <TextBlock Text="Tempo" />
+                    <ComboBox IsEditable="True" Text="{Binding Tempo}" PlaceholderText="1"
+                              ItemsSource="{x:Static m:Choices.Tempos}"
+                              ToolTip.Tip="0.5 to 2. Makes the speech of the whole script this many times faster, at the same pitch. It multiplies the tempos of the characters and dialogs, and changing it uses none of your minutes." />
+                  </StackPanel>
+                  <ContentControl Content="{Binding}"
+                                  ContentTemplate="{StaticResource UnrecognizedField}" />
+                </StackPanel>
+              </DataTemplate>
               <DataTemplate DataType="m:VoiceEntry">
                 <StackPanel>
                   <TextBlock Classes="heading" Text="Character" />

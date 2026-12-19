@@ -304,7 +304,7 @@ public sealed class GuiTests: IDisposable {
         return Task.CompletedTask;
     });
 
-    // The tempo under the title is for the whole script, and changing it isn't paid for.
+    // The line under the title is for the whole script, and changing the tempo isn't paid for.
     [Fact]
     public Task TheScriptsTempoChangesWhatIsPlayed() => Run(async window => {
         server.Audio = Tones.Mp3(1000, 1);
@@ -313,27 +313,44 @@ public sealed class GuiTests: IDisposable {
         await Until(() => player.Playing is not null);
         Assert.False(SoundSampler.IsWav(player.Playing)); // it is as it was generated
 
-        var tempo = window.FindControl<ComboBox>("TempoBox");
+        TextBox line = Enter(LineBoxes<OptionsEntry>(window)[0]);
+        Type(window, "tempo=1");
+        ComboBox tempo = InPanel<ComboBox>(window)[0];
+        Assert.Equal("1", tempo.Text);
         tempo.Text = "2";
         Dispatcher.UIThread.RunJobs();
-        Assert.StartsWith("The Visitor\ntempo=2\n\nVoices\n", Text(window));
-        Assert.Null(player.Playing); // it has changed
+        Assert.Equal("[tempo=2]", line.Text);
+        Assert.StartsWith("The Visitor\n[tempo=2]\n\nVoices\n", Text(window));
+        Assert.Null(player.Playing);
+        Enter(window, 0);
         Click(InPanel<Button>(window, b => b.Name == "PlayButton")[0]);
         await Until(() => player.Playing is not null);
         Assert.Equal(0.5, Tones.Length(Tones.DecodeWav(player.Playing).Samples), 0.03);
         Assert.Single(server.Requests, request => request.Method == "POST");
 
-        tempo.Text = "9";
+        line.Text = "[tempo=9]";
         Dispatcher.UIThread.RunJobs();
-        Assert.Contains(window.FindControl<ItemsControl>("ProblemsList").Items.Cast<DocumentProblem>(),
-                        problem => problem.Message.Contains("the tempo must be"));
+        Assert.Contains(window.FindControl<ItemsControl>("ProblemsList").Items,
+                        item => ((DocumentProblem)item).Item is OptionsEntry);
 
         Enter(window, 2);
         PressControl(window, PhysicalKey.Z);
-        Assert.Equal("2", tempo.Text);
-        Assert.True(tempo.IsKeyboardFocusWithin);
-        PressControl(window, PhysicalKey.Z);
-        Assert.Equal("", tempo.Text ?? "");
+        Assert.Equal("[tempo=2]", line.Text);
+        Assert.True(line.IsFocused);
+        Assert.Equal("2", InPanel<ComboBox>(window)[0].Text);
+
+        // What is left unfinished is put right, and Enter goes on instead of adding a line.
+        line.Text = "tempo=1.5";
+        Enter(line);
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(LineBoxes<VoiceEntry>(window)[0].IsFocused);
+        Assert.Equal("[tempo=1.5]", line.Text);
+        Enter(line);
+        line.Text = "";
+        Enter(window, 0);
+        Assert.Single(LineBoxes<OptionsEntry>(window));
+        Assert.StartsWith("The Visitor\n\nVoices\n", Text(window));
 
         async Task Until(Func<bool> isDone) {
             for(int i = 0; i < 1000 && !isDone(); i++) {

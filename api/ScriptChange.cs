@@ -14,7 +14,6 @@ using System.Linq;
 //
 public class ScriptChange {
     const string TrimStart = "trim start", TrimEnd = "trim end";
-    const string ScriptTempo = "the script's tempo";
     const int LongestQuote = 40;
 
     // How a setting is written in a description.
@@ -31,9 +30,8 @@ public class ScriptChange {
     readonly List<(EntryState Before, EntryState After)> changed;
 
     bool IsTitleChanged => before.Title != after.Title;
-    bool IsTempoChanged => before.Tempo != after.Tempo;
 
-    // Whether only one thing changed, and what: an entry, or null for the title or the tempo.
+    // Whether only one thing changed, and what: an entry, or null for the title.
     readonly bool isSingle;
     readonly TextEntry subject;
 
@@ -75,7 +73,7 @@ public class ScriptChange {
                                   lines.Contains(pair.After.Sound));
 
         isSingle = added.Count == 0 && removed.Count == 0 &&
-                   changed.Count + (IsTitleChanged ? 1 : 0) + (IsTempoChanged ? 1 : 0) == 1;
+                   changed.Count + (IsTitleChanged ? 1 : 0) == 1;
         if(isSingle && changed.Count == 1) {
             subject = changed[0].After.Entry;
             settings = CompareSettings(changed[0].Before, changed[0].After);
@@ -94,10 +92,7 @@ public class ScriptChange {
     // which "isSoon" says.
     //
     public bool Continues(ScriptChange last, bool isSoon) {
-        if(!isSoon || !isSingle || !last.isSingle || subject != last.subject ||
-           IsTempoChanged != last.IsTempoChanged) {
-            return false;
-        }
+        if(!isSoon || !isSingle || !last.isSingle || subject != last.subject) return false;
         return ListTexts().Any(texts => {
             (_, string gone, string come) = Compare(texts.Before, texts.After);
             return gone.Length + come.Length == 1 && come != "\n";
@@ -107,12 +102,11 @@ public class ScriptChange {
 
     // LIST TEXTS
     // Returns the texts that could have been typed in for a single change: the whole text of the
-    // entry, the title or the tempo, and the setting if only one changed. A letter in the box of a
+    // entry or the title, and the setting if only one changed. A letter in the box of a
     // setting can change more than a letter of the text.
     //
     List<(string Before, string After)> ListTexts() {
         if(IsTitleChanged) return [(before.Title, after.Title)];
-        if(IsTempoChanged) return [(before.Tempo, after.Tempo)];
         var texts = new List<(string, string)> { (changed[0].Before.Text, changed[0].After.Text) };
         if(settings is [({ Unit: not Unit.Flag } old, Setting now)]) {
             texts.Add((old.Value, now.Value));
@@ -148,9 +142,6 @@ public class ScriptChange {
             }
             if(IsTitleChanged) {
                 return new HistoryPlace(null, FindEnd(before.Title, after.Title));
-            }
-            if(IsTempoChanged) {
-                return new HistoryPlace(null, FindEnd(before.Tempo, after.Tempo), IsTempo: true);
             }
             EntryState moved = before.All.Zip(after.All)
                 .FirstOrDefault(pair => pair.First.Entry != pair.Second.Entry).Second;
@@ -195,12 +186,8 @@ public class ScriptChange {
         if(added.Count > 0 && removed.Count > 0) return "Change several entries";
         if(added.Count > 0) return DescribeAdded();
         if(removed.Count > 0) return DescribeRemoved();
-        if(changed.Count == 0 && !IsTitleChanged && !IsTempoChanged) return DescribeMove();
+        if(changed.Count == 0 && !IsTitleChanged) return DescribeMove();
         if(!isSingle) return "Change several entries";
-        if(IsTempoChanged) {
-            return DescribeSetting(new Setting(ScriptTempo, before.Tempo, Unit.Number),
-                                   new Setting(ScriptTempo, after.Tempo, Unit.Number));
-        }
         return IsTitleChanged
             ? DescribeSetting(new Setting("title", before.Title), new Setting("title", after.Title))
             : DescribeChanged();
@@ -274,8 +261,14 @@ public class ScriptChange {
     //
     string DescribeChanged() {
         (EntryState old, EntryState now) = changed[0];
-        if(old.Text.Trim() == "") return $"Add {Name(now, after)}";
-        if(now.Text.Trim() == "") return $"Clear {Name(old, before)}";
+        if(now.Entry is OptionsEntry) {
+            // This line is always there, so it isn't added or cleared.
+            if(settings.Count == 0) return "Change the script's options";
+        } else if(old.Text.Trim() == "") {
+            return $"Add {Name(now, after)}";
+        } else if(now.Text.Trim() == "") {
+            return $"Clear {Name(old, before)}";
+        }
         if(settings is null) return $"Change {Quote(old.Text)} to {Quote(now.Text)}";
 
         string name = Name(now, after);
@@ -361,6 +354,8 @@ public class ScriptChange {
     //
     static string Name(EntryState state, DocumentState document) {
         switch(Parse(state, document)) {
+        case OptionsEntry:
+            return "the script";
         case VoiceEntry voice:
             return voice.Name == "" ? "a character" : $"character {Quote(voice.Name)}";
         case SoundEntry sound:
@@ -400,6 +395,8 @@ public class ScriptChange {
     //
     static TextEntry Parse(EntryState state, DocumentState document) {
         switch(state.Entry) {
+        case OptionsEntry:
+            return new OptionsEntry { Text = state.Text };
         case VoiceEntry:
             return new VoiceEntry { Text = state.Text };
         case SoundEntry:
@@ -435,6 +432,10 @@ public class ScriptChange {
     static Setting[] ReadSettings(TextEntry entry) {
         const string Unrecognized = "what isn't recognized";
         return entry switch {
+            OptionsEntry options => [
+                new("tempo", options.Tempo, Unit.Number),
+                new(Unrecognized, options.Unrecognized),
+            ],
             VoiceEntry voice => [
                 new("name", voice.Name),
                 new("voice", voice.Voice),

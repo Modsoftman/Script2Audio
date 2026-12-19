@@ -213,7 +213,7 @@ public sealed class MixPlaybackTests: IDisposable {
     [Fact]
     public void TheTempoChangesTheMixAtOnce() {
         double seconds = live.Mix.Layout.Parts[0].Next;
-        document.Tempo = "1.5";
+        document.Options.Tempo = "1.5";
         Settle();
         Assert.True(live.IsComplete);
         Assert.Equal(seconds / 1.5, live.Mix.Layout.Parts[0].Next, 0.001);
@@ -223,11 +223,11 @@ public sealed class MixPlaybackTests: IDisposable {
 
         // A mistake in the script's is left out, and one in a dialog only leaves that out.
         document.Voices[0].Tempo = "";
-        document.Tempo = "9";
+        document.Options.Tempo = "9";
         Settle();
         Assert.True(live.IsComplete);
         Assert.Equal(seconds, live.Mix.Layout.Parts[0].Next, 0.001);
-        document.Tempo = "1.5";
+        document.Options.Tempo = "1.5";
         Entries[0].Tempo = "1.5";
         Assert.Equal([1, 3, 4, 5], Ready().Except([2]));
         Assert.Equal(MixState.Mistake, live.StateOf(Entries[0]));

@@ -51,11 +51,12 @@ public static class ScriptDocumentFile {
         var blocks = new List<List<string>>();
         int start = hasTitle ? 1 : 0;
 
-        // The tempo can only come straight after the title. Anywhere else it is a mistake to keep.
+        // The options can only come straight after the title. Anywhere else they are a mistake to
+        // keep.
         int second = lines.FindIndex(start, line => line != "");
-        if(hasTitle && second > 0 &&
-           ScriptParser.TempoLine.Match(lines[second]) is { Success: true } match) {
-            document.Tempo = match.Groups[1].Value;
+        if(hasTitle && second > 0 && lines[second].StartsWith('[')) {
+            document.Options.Text = lines[second];
+            document.Options.Finish();
             start = second + 1;
         }
         for(int i = start; i < lines.Count; i++) {
@@ -78,6 +79,22 @@ public static class ScriptDocumentFile {
         foreach(ScriptEntry entry in document.Entries) entry.Finish();
         document.AddMissing();
         return document;
+    }
+
+
+    // READ OPTIONS
+    // Sets everything in "entry" from "line", the one under the title. The brackets can be missing
+    // while it is typed.
+    //
+    internal static void ReadOptions(string line, OptionsEntry entry) {
+        line = line.Replace('\n', ' ').Trim();
+        if(line.StartsWith('[')) line = line[1..];
+        if(line.EndsWith(']')) line = line[..^1];
+
+        // Nothing comes before the options here, as a voice does in its section.
+        Options options = Options.Read(";" + line);
+        entry.Tempo = options.Take("tempo");
+        entry.Unrecognized = options.Rest;
     }
 
 
@@ -245,9 +262,9 @@ public static class ScriptDocumentFile {
         blocks.AddRange(document.Entries.Select(WriteEntry));
 
         // Line 1 is the title's, even if it is missing.
-        string tempo = Setting("tempo", document.Tempo);
-        if(tempo != "") tempo += "\n";
-        string text = OneLine(document.Title) + "\n" + tempo + "\n" +
+        string options = WriteOptionsLine(document.Options);
+        if(options != "") options += "\n";
+        string text = OneLine(document.Title) + "\n" + options + "\n" +
                       string.Join("\n\n", blocks.Where(block => block != "")) + "\n";
         byte[] bytes = Encoding.UTF8.GetBytes(text.Replace("\n", document.NewLine));
         return document.HasByteOrderMark ? [.. Encoding.UTF8.Preamble, .. bytes] : bytes;
@@ -257,14 +274,15 @@ public static class ScriptDocumentFile {
     // WRITE SOME
     // Returns a script file with only the entries of "document" that "include" returns true for,
     // from any section, and the numbers of the lines that those start on. The title doesn't matter
-    // here, so the file has another. The script's tempo is left out if it has a mistake.
+    // here, so the file has another. The script's tempo is left out if it has a
+    // mistake, and so is any option that isn't recognized.
     //
     internal static (byte[] File, SortedList<int, TextEntry> Lines) WriteSome(
         ScriptDocument document, Func<TextEntry, bool> include) {
-        bool hasTempo = ScriptParser.ReadTempo(document.Tempo) is not null;
-        var lines = new List<string> {
-            "Untitled", hasTempo ? Setting("tempo", document.Tempo) : "",
-        };
+        var options = new OptionsEntry();
+        string tempo = document.Options.Tempo;
+        if(ScriptParser.ReadTempo(tempo) is not null) options.Tempo = tempo;
+        var lines = new List<string> { "Untitled", WriteOptionsLine(options) };
         var starts = new SortedList<int, TextEntry>();
         void Add(TextEntry entry, string text) {
             if(text == "" || !include(entry)) return;
@@ -289,6 +307,17 @@ public static class ScriptDocumentFile {
     //
     static string WriteLines(IEnumerable<string> lines) {
         return string.Join('\n', lines.Where(line => line != ""));
+    }
+
+
+    // WRITE OPTIONS LINE
+    // Returns the line under the title for "entry", or an empty string if it has nothing in it.
+    //
+    internal static string WriteOptionsLine(OptionsEntry entry) {
+        string text = string.Join("; ", new[] {
+            Setting("tempo", entry.Tempo), OneLine(entry.Unrecognized),
+        }.Where(option => option != ""));
+        return text == "" ? "" : $"[{text}]";
     }
 
 

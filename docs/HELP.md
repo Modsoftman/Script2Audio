@@ -61,7 +61,7 @@ There are two ways to make speech faster or slower:
 | Changing it | Generates the speech again, which uses your minutes | Is free, and you hear it at once |
 | Where it goes | A character or a dialog | The whole script, a character or a dialog |
 
-The tempo of the whole script is in the box under its title. The three tempos multiply, so if the script is at 1.1 and a character at 1.2, the character is at 1.32. Together they can't go below 0.5 or above 2. Speech usually sounds fine up to about 1.5. Sounds aren't changed, and neither are the pauses that you set yourself.
+For the tempo of the whole script, click the line under its title. Type it there, as in `[tempo=1.1]`, or set it in the panel. The three tempos multiply, so if the script is at 1.1 and a character at 1.2, the character is at 1.32. Together they can't go below 0.5 or above 2. Speech usually sounds fine up to about 1.5. Sounds aren't changed, and neither are the pauses that you set yourself.
 
 Try the tempo first if speech that you like is only a little slow. It keeps the performance that you heard.
 
@@ -136,7 +136,7 @@ The title bar then shows how many minutes you have used in this session and this
 ![The main window, with its parts numbered](help/main-window.png)
 
 1. **The menus.** Anything that has a keyboard shortcut shows it there. They are all [listed below](#keyboard-shortcuts).
-2. **The title** of the script, and under it the [tempo](#speed-and-tempo) of all its speech.
+2. **The title** of the script, and under it a line for options that apply to all of it, such as the [tempo](#speed-and-tempo).
 3. **Voices:** a line for each character. The blue figure is [how loud they are](#compare-how-loud-things-are).
 4. **Sounds:** a line for each audio file, with the same figure.
 5. **The script itself.** The note (♪) means that the speech of a dialog has been generated.

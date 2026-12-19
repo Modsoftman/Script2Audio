@@ -32,7 +32,7 @@ many kinds of directions, and sounds that play between the dialogs and under the
 
 ## Overall layout
 
-1. Line 1 is the title. A line under it can give the [tempo](#tempo) of the whole script, such as `tempo=1.2`.
+1. Line 1 is the title. The line under it can have [options for the whole script](#options-for-the-whole-script), such as `[tempo=1.2]`.
 2. Next come the sections `Voices`, `Sounds` and `Script`, in that order. Each
    starts with its name alone on a line.
 
@@ -47,6 +47,21 @@ General rules:
 - In `Voices` and `Sounds`, each entry is one line, and blank lines are ignored.
 - Semicolons separate options everywhere: in `Voices`, `Sounds`, directions and sound cues. Spaces around them are optional. Commas have no special meaning, so a mood can contain them. Semicolons in the spoken text are just punctuation.
 - The file's name must end in `.s2a`, in upper or lower case. The rest of the name doesn't matter.
+
+## Options for the whole script
+
+Options that apply to everything go on one line under the title, in square brackets, with semicolons between them:
+
+```text
+The Visitor
+[tempo=1.1]
+```
+
+There is only one for now. Leave the line out if you don't need it.
+
+| Option | Description |
+|---|---|
+| `tempo` | 0.5 to 2. [How many times faster](#tempo) to make all the speech. The tempos of the characters and dialogs multiply it. |
 
 ## Voices
 
@@ -315,11 +330,11 @@ Each one can be from 0 to 200, so the result can be up to 400%. Changing the vol
 
 The tempo makes speech faster or slower after it has been generated: 1.25 is a quarter faster, and 0.8 a fifth slower. The pitch of the voice stays the same. It is separate from the `speed`, which TaskAGI is sent, and which changes how the words are spoken. Both can be used together.
 
-There can be a tempo in three places: for the whole script, on a line of its own between the title and `Voices`, for a character and for a dialog.
+There can be a tempo in three places: for the whole script, in [the options under the title](#options-for-the-whole-script), for a character and for a dialog.
 
 ```text
 The Visitor
-tempo=1.1
+[tempo=1.1]
 
 Voices
 
@@ -384,7 +399,7 @@ Errors, which stop the run:
 - A name listed twice in the same section
 - An unknown setting, or a value out of range
 - Tempos of the script, a character and a dialog that multiply to less than 0.5 or more than 2
-- Anything but one tempo between the title and `Voices`
+- Anything but one line of options between the title and `Voices`
 - A block in the script that starts with neither a listed character nor a brace. This is often a stray blank line in the middle of a dialog.
 - A later line of a dialog that starts with a listed character's name and a colon. This usually means the blank line before it is missing.
 - A sound cue or pause that isn't on a line of its own with blank lines around it, including one inside a dialog

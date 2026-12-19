@@ -110,7 +110,7 @@ public class MainWindow: Window {
     readonly ProgressBar openingBar;
     readonly ScrollViewer scroller;
     readonly Expander problemsPanel;
-    readonly ItemsControl problemsList, voicesList, soundsList, entriesList;
+    readonly ItemsControl problemsList, optionsList, voicesList, soundsList, entriesList;
     readonly ContentControl entryPanel;
     readonly TextBlock panelHint;
     readonly MenuItem undoItem, redoItem, checkpointsItem, deleteCheckpointItem, restoreItem;
@@ -250,6 +250,7 @@ public class MainWindow: Window {
         scroller = this.FindControl<ScrollViewer>("ScriptScroller");
         problemsPanel = this.FindControl<Expander>("ProblemsPanel");
         problemsList = this.FindControl<ItemsControl>("ProblemsList");
+        optionsList = this.FindControl<ItemsControl>("OptionsList");
         voicesList = this.FindControl<ItemsControl>("VoicesList");
         soundsList = this.FindControl<ItemsControl>("SoundsList");
         entriesList = this.FindControl<ItemsControl>("EntriesList");
@@ -336,7 +337,7 @@ public class MainWindow: Window {
         if(change.Property == SampleDialogProperty) StopChangedSample();
     }
 
-    ItemsControl[] PageLists => [voicesList, soundsList, entriesList];
+    ItemsControl[] PageLists => [optionsList, voicesList, soundsList, entriesList];
 
     // Shows the page at a path in the user's browser, and returns whether it could. The tests
     // replace it.
@@ -934,8 +935,7 @@ public class MainWindow: Window {
 
         // Playback would take the focus away from these when it gets to the next entry.
         if(entryPanel.IsVisualAncestorOf(control) || control is MenuItem ||
-           control == this.FindControl<TextBox>("TitleBox") ||
-           this.FindControl<ComboBox>("TempoBox").IsVisualAncestorOf(control)) {
+           control == this.FindControl<TextBox>("TitleBox")) {
             PauseMix(goToEntry: false);
         }
     }
@@ -1028,8 +1028,6 @@ public class MainWindow: Window {
                         !(place.Entry == current && entryPanel.IsKeyboardFocusWithin);
         if(place.Entry is not null) {
             GoToEntry(place.Entry, place.Position, canFocus: canFocus);
-        } else if(canFocus && place.IsTempo) {
-            this.FindControl<ComboBox>("TempoBox").Focus();
         } else if(canFocus) {
             TextBox titleBox = this.FindControl<TextBox>("TitleBox");
             titleBox.Focus();
@@ -1210,7 +1208,7 @@ public class MainWindow: Window {
         container.Classes.Set("mistake", readiness == Readiness.Mistake ||
             entry is ScriptEntry block && live.StateOf(block) == MixState.Mistake);
         container.Classes.Set("mixed", live.IsReady(entry));
-        if(entry is not ScriptEntry) MarkLoudness(container, entry);
+        if(entry is VoiceEntry or SoundEntry) MarkLoudness(container, entry);
     }
 
     // Shows how loud "entry", a voice or a sound, is, next to the character who speaks
@@ -1256,6 +1254,10 @@ public class MainWindow: Window {
     void FinishLine(TextEntry entry, string text) {
         // Undo can have taken it away.
         if(entry == current || !Document.ListOf(entry).Contains(entry)) return;
+        if(entry is OptionsEntry options) {
+            history.Amend(options.Finish);
+            return;
+        }
         if(entry is ScriptEntry { IsUnfinished: true } cue) {
             history.Amend(() => {
                 cue.Finish();
@@ -1271,9 +1273,10 @@ public class MainWindow: Window {
         }
     }
 
-    // Closes the cues that are still being typed, and lists what is new.
+    // Closes the options and cues that are still being typed, and lists what is new.
     void FinishEntries() {
         history.Amend(() => {
+            Document.Options.Finish();
             foreach(ScriptEntry entry in Document.Entries.ToList()) entry.Finish();
             FillIn();
         });
@@ -1401,7 +1404,9 @@ public class MainWindow: Window {
         }
         var box = (TextBox)e.Source;
         var entry = (TextEntry)box.DataContext;
-        List<TextEntry> page = [.. Document.Voices, .. Document.Sounds, .. Document.Entries];
+        List<TextEntry> page = [
+            Document.Options, .. Document.Voices, .. Document.Sounds, .. Document.Entries,
+        ];
         int index = page.IndexOf(entry), length = box.Text?.Length ?? 0;
         bool hasSelection = box.SelectionStart != box.SelectionEnd;
         bool atStart = box.CaretIndex == 0 && !hasSelection;
@@ -1416,6 +1421,9 @@ public class MainWindow: Window {
             GoToEntry(previous, previous.Text.Length);
         } else if(next is not null && goesOn) {
             GoToEntry(next, 0);
+        } else if(entry is OptionsEntry && e.Key == Key.Enter) {
+            // There is only one line of these, so this goes on to what is under it.
+            if(next is not null) GoToEntry(next, 0);
         } else if(previous is not null && e.Key == Key.Back && atStart) {
             JoinEntries(previous, entry);
         } else if(next is not null && e.Key == Key.Delete && atEnd) {
@@ -1783,7 +1791,7 @@ public class MainWindow: Window {
             playingSample = ReadSample(out _);
             byte[] speech = await (current is ScriptEntry entry
                 ? sampler.GetAsync(entry)
-                : sampler.GetAsync((VoiceEntry)current, SampleDialog, Document.Tempo));
+                : sampler.GetAsync((VoiceEntry)current, SampleDialog, Document.Options.Tempo));
             if(number != playNumber) return;
             IsGenerating = false;
             StartSample(speech);
@@ -1838,7 +1846,7 @@ public class MainWindow: Window {
                 SoundSampler.TryRead(entry.Cue, Folder, out problem),
             ScriptEntry entry                   => DialogSampler.ReadContents(entry),
             VoiceEntry character                =>
-                DialogSampler.ReadContents(character, SampleDialog, Document.Tempo),
+                DialogSampler.ReadContents(character, SampleDialog, Document.Options.Tempo),
             _                                   => null,
         };
     }

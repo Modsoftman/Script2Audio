@@ -81,8 +81,8 @@ public class DialogSampler {
         if(!entry.IsDialog || speaker is null) return false;
         if(!read.TryGetValue(entry, out ReadEntry last) || last.Text != text ||
            last.Speaker != speaker || last.SpeakerText != speaker.Text ||
-           last.Tempo != entry.Document.Tempo) {
-            last = new ReadEntry(text, speaker, speaker.Text, entry.Document.Tempo,
+           last.Tempo != entry.Document.Options.Tempo) {
+            last = new ReadEntry(text, speaker, speaker.Text, entry.Document.Options.Tempo,
                                  ReadDialog(entry));
             read.AddOrUpdate(entry, last);
         }
@@ -196,7 +196,8 @@ public class DialogSampler {
         // Line breaks make no difference to what is sent.
         string words = string.Join(' ', entry.Words.ReplaceLineEndings("\n").Split(
             '\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
-        return Read(entry.Speaker, entry.Document.Tempo, document => new ScriptEntry(document, "") {
+        string tempo = entry.Document.Options.Tempo;
+        return Read(entry.Speaker, tempo, document => new ScriptEntry(document, "") {
             Speaker      = document.Voices[0],
             Mood         = entry.Mood,
             Speed        = entry.Speed,
@@ -231,7 +232,7 @@ public class DialogSampler {
         // The character's own name doesn't matter here, so a mistake in it shouldn't either.
         var document = new ScriptDocument {
             Title = "Sample",
-            Tempo = ScriptParser.ReadTempo(tempo) is null ? "" : tempo,
+            Options = { Tempo = ScriptParser.ReadTempo(tempo) is null ? "" : tempo },
         };
         document.Voices.Add(new VoiceEntry { Text = character.Text, Name = Name });
         document.Entries.Add(createEntry(document));

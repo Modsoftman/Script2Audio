@@ -93,15 +93,17 @@ public class ScriptDocument: Editable {
     static readonly Regex BlankLines = new Regex(@"\n([ \t]*\n)+");
     static readonly Regex LineBreaks = new Regex(@"[ \t]*\n\s*");
 
-    string title = "", tempo = "";
+    string title = "";
 
     // Raised when anything in the document changes.
     public event Action Changed;
 
     public string Title { get => title; set => SetText(ref title, value); }
 
-    // What every character's tempo is multiplied by.
-    public string Tempo { get => tempo; set => SetText(ref tempo, value); }
+    // The line under the title, which is always here, although a file leaves it out if it is empty.
+    // OptionsList has only this in it, so that it can be shown as the other sections are.
+    public OptionsEntry Options { get; } = new();
+    public EditableList<OptionsEntry> OptionsList { get; } = new();
 
     public EditableList<VoiceEntry> Voices { get; } = new();
     public EditableList<SoundEntry> Sounds { get; } = new();
@@ -117,6 +119,8 @@ public class ScriptDocument: Editable {
     //
     public ScriptDocument() {
         PropertyChanged += (_, _) => Changed?.Invoke();
+        OptionsList.Add(Options);
+        OptionsList.Changed += () => Changed?.Invoke();
         Voices.Changed += OnListChanged;
         Sounds.Changed += OnListChanged;
         Entries.Changed += () => Changed?.Invoke();
@@ -176,9 +180,10 @@ public class ScriptDocument: Editable {
     //
     public IList ListOf(TextEntry entry) {
         return entry switch {
-            VoiceEntry => Voices,
-            SoundEntry => Sounds,
-            _          => Entries,
+            OptionsEntry => OptionsList,
+            VoiceEntry   => Voices,
+            SoundEntry   => Sounds,
+            _            => Entries,
         };
     }
 
@@ -192,10 +197,10 @@ public class ScriptDocument: Editable {
 
 
     // CAN SPLIT
-    // Returns whether Split would divide "entry".
+    // Returns whether Split would divide "entry". There is only ever one line of options.
     //
     public static bool CanSplit(TextEntry entry) {
-        return EndsOf(entry).IsMatch(entry.Text);
+        return entry is not OptionsEntry && EndsOf(entry).IsMatch(entry.Text);
     }
 
 
@@ -394,6 +399,31 @@ public abstract class TextEntry: Editable {
             written = WriteSettings();
         }
         Raise(nameof(Text));
+    }
+}
+
+
+// OPTIONS ENTRY
+// The line under the title, such as [tempo=1.2], with the options for the whole script.
+//
+public class OptionsEntry: TextEntry {
+    string tempo = "";
+
+    // What every character's tempo is multiplied by.
+    public string Tempo { get => tempo; set => SetText(ref tempo, value); }
+
+    protected override void ReadSettings(string text) => ScriptDocumentFile.ReadOptions(text, this);
+
+    protected override string WriteSettings() => ScriptDocumentFile.WriteOptionsLine(this);
+
+
+    // FINISH
+    // Puts in any brackets that were left out, and makes it one line.
+    //
+    public void Finish() {
+        string now = Text.Trim();
+        bool isWhole = now.StartsWith('[') && now.EndsWith(']') && !now.Contains('\n');
+        if(!isWhole || WriteSettings() == "") Text = WriteSettings();
     }
 }
 

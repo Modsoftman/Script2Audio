@@ -50,7 +50,7 @@ public class ScriptDocumentChecker {
                                                        FileStates files = null) {
         var checker = new ScriptDocumentChecker();
         checker.CheckTitle(document);
-        checker.CheckTempo(document);
+        checker.CheckOptions(document.Options);
         checker.CheckVoices(document);
         checker.CheckSounds(document, folder, files ?? new FileStates());
         for(int i = 0; i < document.Entries.Count; i++) {
@@ -116,16 +116,13 @@ public class ScriptDocumentChecker {
     }
 
 
-    // CHECK TEMPO
-    // Checks the tempo of the whole of "document". It has a line of its own, so no character in it
-    // can change the meaning of anything else.
+    // CHECK OPTIONS
+    // Checks "options", which are for the whole script.
     //
-    void CheckTempo(ScriptDocument document) {
-        (item, label) = (document, "Script");
-        if(document.Tempo.Trim() == "") return;
-        if(ScriptParser.ReadTempo(document.Tempo) is not null) return;
-        Report($"the tempo must be a number " +
-               $"{ScriptParser.DescribeRange(ScriptParser.MinTempo, ScriptParser.MaxTempo)}.");
+    void CheckOptions(OptionsEntry options) {
+        (item, label) = (options, "Script options");
+        CheckNumber("tempo", options.Tempo, ScriptParser.MinTempo, ScriptParser.MaxTempo);
+        CheckUnrecognized(options.Unrecognized);
     }
 
 
@@ -228,7 +225,7 @@ public class ScriptDocumentChecker {
         CheckCharacters("mood", entry.Mood, ";[]{}=");
         CheckNumber("speed", entry.Speed, 0.5, 1.5);
         CheckNumber("tempo", entry.Tempo, ScriptParser.MinTempo, ScriptParser.MaxTempo);
-        double tempo = new[] { document.Tempo, entry.Speaker?.Tempo ?? "", entry.Tempo }
+        double tempo = new[] { document.Options.Tempo, entry.Speaker?.Tempo ?? "", entry.Tempo }
             .Aggregate(1.0, (product, text) => product * (ScriptParser.ReadTempo(text) ?? 1));
         if(!ScriptParser.IsTempo(tempo)) Report(ScriptParser.DescribeTempo(tempo));
         CheckNumber("volume", entry.Volume, 0, 200);

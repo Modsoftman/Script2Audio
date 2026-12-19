@@ -79,23 +79,41 @@ public class ScriptDocumentTests {
     }
 
     [Theory]
-    [InlineData("tempo=1.2", "1.2")]
-    [InlineData("tempo=fast; or slow", "fast; or slow")]
-    public void KeepsTheScriptsTempo(string line, string tempo) {
+    [InlineData("[tempo=1.2]", "1.2")]
+    [InlineData("[tempo=fast; pich=3]", "fast")]
+    public void KeepsTheScriptsOptions(string line, string tempo) {
         string text = Header.Replace("Title\n", $"Title\n{line}\n") + "Mara: Hi.\n";
         ScriptDocument document = Read(text);
-        Assert.Equal(tempo, document.Tempo);
+        Assert.Equal(tempo, document.Options.Tempo);
         Assert.Equal(text, Write(document));
-        document.Tempo = "";
+        document.Options.Text = "";
         Assert.Equal(Header + "Mara: Hi.\n", Write(document));
+    }
+
+    [Fact]
+    public void TheOptionsAreTheSameAsTextAndSettings() {
+        OptionsEntry options = new ScriptDocument().Options;
+        options.Text = "tempo=1.2";
+        Assert.Equal("1.2", options.Tempo);
+        options.Finish();
+        Assert.Equal("[tempo=1.2]", options.Text);
+        options.Tempo = "1.5";
+        Assert.Equal("[tempo=1.5]", options.Text);
+        options.Text = "[tempo=0.8\n; other";
+        options.Finish();
+        Assert.Equal("[tempo=0.8; other]", options.Text);
+        Assert.Equal("other", options.Unrecognized);
+        options.Text = "[]";
+        options.Finish();
+        Assert.Equal("", options.Text);
     }
 
     // Anywhere else it is a mistake, which is kept like any other.
     [Theory]
-    [InlineData("Title\ntempo=1\n\ntempo=2\n\nVoices\n\nMara: Nadia\n\nScript\n\nMara: Hi.\n")]
-    [InlineData("Title\ntempo=\n\nVoices\n\nMara: Nadia\n\nScript\n\nMara: Hi.\n")]
-    [InlineData("Title\n\nVoices\n\nMara: Nadia\n\nScript\n\ntempo=1.2\n\nMara: Hi.\n")]
-    public void KeepsAMisplacedTempo(string text) {
+    [InlineData("Title\n[tempo=1]\n\n[tempo=2]\n\nVoices\n\nMara: Nadia\n\nScript\n\nMara: Hi.\n")]
+    [InlineData("Title\ntempo=1\n\nVoices\n\nMara: Nadia\n\nScript\n\nMara: Hi.\n")]
+    [InlineData("Title\n\nVoices\n\nMara: Nadia\n\nScript\n\n[tempo=1.2]\n\nMara: Hi.\n")]
+    public void KeepsMisplacedOptions(string text) {
         static IEnumerable<string> Lines(string file) {
             return file.Split('\n').Where(line => line != "").Order();
         }
@@ -103,7 +121,7 @@ public class ScriptDocumentTests {
     }
 
     [Theory]
-    [InlineData("fast", "", "", "Script: the tempo must be a number from 0.5 to 2.")]
+    [InlineData("fast", "", "", "Script options: the tempo must be a number from 0.5 to 2.")]
     [InlineData("1.5", "3", "", "Voice 'Mara': the tempo must be a number from 0.5 to 2.")]
     [InlineData("1.5", "", "0", "Entry 1: the tempo must be a number from 0.5 to 2.")]
     [InlineData("1.5", "1.2", "1.2", "Entry 1: the tempos of the script, the character and the " +
@@ -111,7 +129,7 @@ public class ScriptDocumentTests {
     public void FindsTempoMistakes(string script, string voice, string entry, string message) {
         ScriptDocument document = Read(Header + "Mara: Hi.\n\n{door}");
         Assert.Empty(ScriptDocumentChecker.Check(document, null));
-        document.Tempo = script;
+        document.Options.Tempo = script;
         document.Voices[0].Tempo = voice;
         document.Entries[0].Tempo = entry;
         DocumentProblem problem = Assert.Single(ScriptDocumentChecker.Check(document, null));
