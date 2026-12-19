@@ -2163,6 +2163,27 @@ public sealed class GuiTests: IDisposable {
         return Task.CompletedTask;
     });
 
+    // The title doesn't wait for the whole script. Only the second dialog is held back here.
+    [Fact]
+    public Task TheTitleShowsTheMinutesWhileGenerating() => Run(window => {
+        GenerateWindow dialog = OpenGenerate(window);
+        WaitFor(() => window.Title.Contains("0.00 min used this session, 17.25 this month"));
+        var second = new TaskCompletionSource();
+        server.Sent = request => {
+            server.Ready = request.Body.Contains("Me.") ? second.Task : Task.CompletedTask;
+        };
+        server.MinutesUsed = 17.5;
+        Click(ButtonOf(dialog, "ProceedButton"));
+        WaitFor(() => window.Title.Contains("0.25 min used this session, 17.50 this month"));
+        Assert.True(dialog.IsVisible);
+
+        server.MinutesUsed = 17.75;
+        second.SetResult();
+        WaitFor(() => window.Title.Contains("0.50 min used this session, 17.75 this month"));
+        WaitFor(() => !dialog.IsVisible);
+        return Task.CompletedTask;
+    });
+
     [Fact]
     public Task CanTryAgainWhenGeneratingFails() => Run(window => {
         GenerateWindow dialog = OpenGenerate(window);

@@ -103,7 +103,7 @@ Choose **Help > Set TaskAGI Key**.
 2. If you don't have a TaskAGI account, this signs you up for TaskAGI HyperVoice with the author's affiliate link. The line under it says where to find your key once you have one.
 3. Choose the day of the month that your TaskAGI minutes start again. TaskAGI doesn't tell the app, so it is the 1st until you change it.
 
-The title bar then shows how many minutes you have used in this session and this month, how many are left, and when they reset.
+The title bar then shows how many minutes you have used in this session and this month, how many are left, and when they reset. It is brought up to date after each dialog that is generated.
 
 ### Make your first audio
 

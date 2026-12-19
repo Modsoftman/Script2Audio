@@ -151,6 +151,9 @@ public class MainWindow: Window {
     int rolloverDay;
     Task readingUsage = Task.CompletedTask;
 
+    // How many times the minutes have been asked for.
+    int usageReadings;
+
     // Goes up whenever speech starts or stops, so that some that is still being generated can tell
     // that it isn't wanted any more.
     int playNumber;
@@ -197,6 +200,7 @@ public class MainWindow: Window {
         sampler = new DialogSampler(speeches);
         // This can be while a dialog covers the window, which still shows it.
         speeches.Generated += () => Dispatcher.UIThread.Post(ShowGenerated);
+        speeches.Requested += () => Dispatcher.UIThread.Post(ReadUsage);
         this.player = player;
         if(player is not null) player.Finished += StopPlaying;
         playback = new MixPlayback(mixPlayer);
@@ -649,13 +653,11 @@ public class MainWindow: Window {
             if(answer != "Save" || !await SaveAsync()) return;
         }
 
-        int requests = speeches.RequestCount;
         var window = new GenerateWindow(ScriptDocumentFile.Write(Document), Folder,
                                         new ScriptConverter(client, speeches), speeches,
                                         usage.MinutesRemaining);
         string result = await window.ShowDialog<string>(this);
         if(result is not null) status.Text = result;
-        if(speeches.RequestCount != requests) ReadUsage();
 
         // Nothing is being typed now, so any speech belongs to its entry, even the current one.
         foreach(ScriptEntry entry in Document.Entries) {
@@ -1500,15 +1502,20 @@ public class MainWindow: Window {
         return voices;
     }
 
-    // Asks TaskAGI for the minutes used, and shows them in the title bar.
+    // Asks TaskAGI for the minutes used, and shows them in the title bar. This is done after every
+    // request for speech.
     void ReadUsage() {
         if(client is not null) readingUsage = ReadUsageAsync(readingUsage, client, usage);
     }
 
     // Waits for "previous", the last reading, because the meter needs them in order. The key may
-    // change meanwhile, so the account to ask and its meter are "client" and "usage".
+    // change meanwhile, so the account to ask and its meter are "client" and "usage". If another
+    // reading is asked for during the wait, this one is left to it, so that they don't pile up and
+    // use TaskAGI's limit on requests.
     async Task ReadUsageAsync(Task previous, TaskAgiClient client, UsageMeter usage) {
+        int number = ++usageReadings;
         await previous;
+        if(number != usageReadings) return;
         try {
             usage.Add(await client.GetUsageAsync());
             ShowTitle();
@@ -1585,7 +1592,6 @@ public class MainWindow: Window {
     // is only generated if it is new.
     async Task PlaySpeechAsync() {
         int number = playNumber;
-        int requests = speeches.RequestCount;
         try {
             status.Text = GeneratingSpeech;
             IsGenerating = true;
@@ -1601,8 +1607,6 @@ public class MainWindow: Window {
             StopPlaying();
             status.Text = $"Couldn't play the dialog. {ex.Message}";
         } finally {
-            // Playing speech that was kept uses no minutes.
-            if(speeches.RequestCount != requests) ReadUsage();
             ShowGenerated();
         }
     }

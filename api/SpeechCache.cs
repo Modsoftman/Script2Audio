@@ -37,8 +37,9 @@ public class SpeechCache {
     // key, only speech that was kept before can be had.
     public TaskAgiClient Client { private get; set; }
 
-    // How many times TaskAGI has been asked for speech.
-    public int RequestCount { get; private set; }
+    // Raised after each time that TaskAGI was asked for speech, even if it failed, because it may
+    // still have used some of the account's minutes.
+    public event Action Requested;
 
     // Raised when speech has been generated and kept, which can be after whoever asked for it has
     // stopped waiting.
@@ -124,9 +125,13 @@ public class SpeechCache {
         if(Read(path) is byte[] kept) return kept;
         if(Client is null) throw new TaskAgiException(ApiKey.Missing);
 
-        RequestCount++;
-        byte[] speech = await Client.GenerateSpeechAsync(
-            dialog.RequestText, dialog.Character.Voice, dialog.Speed, dialog.Character.Language);
+        byte[] speech;
+        try {
+            speech = await Client.GenerateSpeechAsync(dialog.RequestText, dialog.Character.Voice,
+                                                      dialog.Speed, dialog.Character.Language);
+        } finally {
+            Requested?.Invoke();
+        }
         // Anything else would be kept for good, and would never play.
         if(!IsMp3(speech)) throw new TaskAgiException("The audio isn't an MP3.");
         Write(path, speech);
