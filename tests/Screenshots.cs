@@ -444,7 +444,7 @@ public sealed class Screenshots: IDisposable {
     }
 
     static GenerateWindow OpenGenerate(MainWindow window) {
-        ClickMenu(window, "_Generate Audio…");
+        ClickMenu(window, "_Generate Speech…");
         GenerateWindow dialog = window.OwnedWindows.OfType<GenerateWindow>().Single();
         Settle();
         return dialog;
@@ -456,7 +456,7 @@ public sealed class Screenshots: IDisposable {
             Thread.Sleep(10);
             Settle();
         }
-        Assert.NotNull(dialog.AudioPath);
+        Assert.True(dialog.IsDone);
     }
 
     // The part of the page that shows "entry".

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
-// The dialog for turning the whole script into audio. It says what that will cost, unless that is
-// nothing, and then generates the speech that is missing and mixes everything, into a temporary
-// file. It closes when that is done, with a message about it, or null if nothing was generated.
+// The dialog for generating the speech of the whole script. It says what that will cost, unless that
+// is nothing, and then generates what is missing. It closes when that is done, with a message about
+// it, or null if nothing was generated.
 
 using System;
 using System.Collections.Generic;
@@ -15,7 +15,6 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
-using Avalonia.Threading;
 
 public class GenerateWindow: Window {
     readonly byte[] file;
@@ -36,18 +35,14 @@ public class GenerateWindow: Window {
     // What to say in the main window.
     string result;
 
-    // The file that the audio is in, which whoever opened the dialog has to delete, or null if none
-    // was generated.
-    public string AudioPath { get; private set; }
-
-    // Where each block of the script is in it.
-    public IReadOnlyList<MixPart> Parts { get; private set; }
+    // Whether all of the speech is there.
+    public bool IsDone { get; private set; }
 
     // The XAML loader needs a constructor without parameters.
     public GenerateWindow(): this([], null, null, null, null) {
     }
 
-    // Generates the audio of "file", the contents of a script, with "converter". The paths of its
+    // Generates the speech of "file", the contents of a script, with "converter". The paths of its
     // sounds are relative to "folder", which can be null. "speeches" is where the converter gets
     // the speech, and "minutesRemaining" is how much is left of the TaskAGI plan, or null if that
     // isn't known.
@@ -83,7 +78,7 @@ public class GenerateWindow: Window {
             script = check.Script;
             ShowProblems(check.Problems);
             if(script is null) {
-                summary.Text = "The audio can't be generated until these are put right:";
+                summary.Text = "The speech can't be generated until these are put right:";
                 return;
             }
             ShowCost();
@@ -151,21 +146,12 @@ public class GenerateWindow: Window {
     async Task ProceedAsync() {
         SetWorking(true);
         ShowProblems([]);
-        result = "Generating the audio was cancelled. Any speech that was generated is kept.";
+        result = "Generating the speech was cancelled. Any that was generated is kept.";
         try {
-            IReadOnlyList<byte[]> speech =
-                await converter.GenerateAsync(script, ShowSpeechProgress, closing.Token);
-            ShowProgress("Step 2 of 2: mixing", 0);
-            string path = Path.Combine(Path.GetTempPath(),
-                                       $"script2audio-{Guid.NewGuid():N}.mp3");
-            (IReadOnlyList<MixPart> parts, Exception problem) =
-                await Task.Run(() => Mix(speech, path));
-            if(closing.IsCancellationRequested) File.Delete(path);
-            if(problem is not null) throw problem;
-            closing.Token.ThrowIfCancellationRequested();
-            (AudioPath, Parts) = (path, parts);
-            result = "The audio has been generated. Play it at the bottom right, or use File > " +
-                     "Export Audio to save it.";
+            await converter.GenerateAsync(script, ShowProgress, closing.Token);
+            IsDone = true;
+            result = "All the speech has been generated. Play the script at the bottom right, or " +
+                     "use File > Export Audio to save it.";
             Close(result);
         } catch(OperationCanceledException) {
             // The dialog was closed.
@@ -187,45 +173,20 @@ public class GenerateWindow: Window {
         proceedButton.IsEnabled = !isWorking;
     }
 
-    // Mixes the script and "speech" into a file at "path". Returns where its blocks are, or what
-    // went wrong. This runs in the background. An exception that left it would stop the debugger,
-    // even though ProceedAsync would catch it.
-    (IReadOnlyList<MixPart> Parts, Exception Problem) Mix(IReadOnlyList<byte[]> speech,
-                                                          string path) {
-        // There are far more reports than the bar can show.
-        int shown = 0;
-        void OnProgress(double done) {
-            int part = (int)(done * 1000);
-            if(part == shown) return;
-            shown = part;
-            Dispatcher.UIThread.Post(() => ShowProgress("Step 2 of 2: mixing", done));
-        }
-        try {
-            MixedScript mix = Mixer.Mix(script, speech, folder, OnProgress, closing.Token);
-            File.WriteAllBytes(path, mix.Audio);
-            return (mix.Parts, null);
-        } catch(Exception ex) when(IsExpected(ex) || ex is OperationCanceledException) {
-            return (null, ex);
-        }
-    }
-
     static bool IsExpected(Exception ex) {
         return ex is ScriptException or TaskAgiException or IOException or InvalidDataException
                      or UnauthorizedAccessException;
     }
 
-    void ShowSpeechProgress(SpeechProgress progress) {
-        string stage = "Step 1 of 2: generating the speech";
+    void ShowProgress(SpeechProgress progress) {
+        string stage = "Generating the speech";
         if(progress.Next is not null) {
             stage += $", {progress.Number} of {progress.Count} ({progress.Next.Character.Name})";
         }
-        ShowProgress(stage, progress.Done);
-    }
-
-    void ShowProgress(string stage, double done) {
         stageText.Text = stage;
-        percentText.Text = string.Create(CultureInfo.InvariantCulture, $"{(int)(done * 100)}%");
-        bar.Value = done;
+        percentText.Text = string.Create(CultureInfo.InvariantCulture,
+                                         $"{(int)(progress.Done * 100)}%");
+        bar.Value = progress.Done;
     }
 
     void OnCancel(object sender, RoutedEventArgs e) => Close(result);

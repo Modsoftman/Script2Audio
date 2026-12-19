@@ -57,12 +57,13 @@ public static class ScriptParser {
     // PARSE
     // Reads a script from "file", the bytes of the whole file. "folder" is the one the script is
     // in, which the paths of its sounds are relative to; if it is null, their files aren't checked.
+    // "isUnfinished" is for a script that is still being written, which needn't have a dialog yet.
     // Returns the script and every problem found, in line order. Mistakes in the file never throw.
     //
-    public static CheckResult Parse(byte[] file, string folder = null) {
+    public static CheckResult Parse(byte[] file, string folder = null, bool isUnfinished = false) {
         var problems = new List<Problem>();
         List<string> lines = DecodeLines(file, problems);
-        Script script = lines is null ? null : ParseLines(lines, problems);
+        Script script = lines is null ? null : ParseLines(lines, problems, isUnfinished);
         if(script is not null && folder is not null) {
             foreach(Sound sound in script.Sounds) CheckFile(sound, folder, problems);
         }
@@ -101,9 +102,10 @@ public static class ScriptParser {
     // PARSE LINES
     // Finds the sections in "lines", the whole file, and reads each one, adding any mistakes
     // to "problems". Returns the script, or null if a section is missing or out of place. A
-    // script can be returned even if there are errors, and shouldn't be used then.
+    // script can be returned even if there are errors, and shouldn't be used then. "isUnfinished"
+    // is as for Parse.
     //
-    static Script ParseLines(List<string> lines, List<Problem> problems) {
+    static Script ParseLines(List<string> lines, List<Problem> problems, bool isUnfinished) {
         if(lines[0] == "") problems.Add(Error(1, "The title is missing. It must be on line 1."));
 
         // These are indexes into lines, so line numbers are one higher.
@@ -127,7 +129,8 @@ public static class ScriptParser {
         }
 
         List<Block> blocks = ParseBlocks(lines, script + 1, characters, sounds, problems);
-        if(!blocks.OfType<Dialog>().Any() && problems.All(p => p.Severity != Severity.Error)) {
+        if(!isUnfinished && !blocks.OfType<Dialog>().Any() &&
+           problems.All(p => p.Severity != Severity.Error)) {
             problems.Add(Error(script + 1, "The Script section has no dialog."));
         }
         return new Script(lines[0], characters.Values.OrderBy(c => c.Line).ToList(),

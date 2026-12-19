@@ -99,10 +99,9 @@
       <Setter Property="Background" Value="{DynamicResource TransportButtonBrush}" />
     </Style>
 
-    <!-- The bar is yellow if the entry is in the audio that was last generated, just as it is now,
-         with the same sounds under it. It isn't green, which some people can't tell from red.
-         Otherwise, in the script, it says whether the entry is ready to be turned into audio. It is
-         blue if its speech has been generated, or it is a cue whose sound can be played. It is red
+    <!-- The bar is yellow if the entry can be heard as it is now. It isn't green, which some people
+         can't tell from red. In the script it is blue for the moment that it takes to decode its
+         speech or its sound, so that the bars show how far that has got. It is red
          if it has changed since its speech was generated, and blank if it never had any. In every
          section it is red if there is a mistake. The entry
          that the panel is about has only its background to show it, as a blue bar would say
@@ -114,11 +113,11 @@
     </Style>
     <Style Selector="ItemsControl#EntriesList ContentPresenter.ready Border.bar">
       <Setter Property="Background" Value="#2F7DE1" />
-      <Setter Property="ToolTip.Tip" Value="This is ready" />
+      <Setter Property="ToolTip.Tip" Value="This is being prepared" />
     </Style>
     <Style Selector="ItemsControl#EntriesList ContentPresenter.generated Border.bar">
       <Setter Property="Background" Value="#2F7DE1" />
-      <Setter Property="ToolTip.Tip" Value="The audio has been generated" />
+      <Setter Property="ToolTip.Tip" Value="This is being prepared" />
     </Style>
     <Style Selector="ItemsControl#EntriesList ContentPresenter.outofdate Border.bar">
       <Setter Property="Background" Value="#D93A3A" />
@@ -126,10 +125,10 @@
     </Style>
 
     <!-- These are for the lists of voices and sounds too. They come last because a dialog can have
-         speech as well. Nothing with a mistake is in the audio as it is now. -->
+         speech as well. Nothing with a mistake can be heard. -->
     <Style Selector="ItemsControl ContentPresenter.mixed Border.bar">
       <Setter Property="Background" Value="#FFD600" />
-      <Setter Property="ToolTip.Tip" Value="This is in the generated audio, as it is now" />
+      <Setter Property="ToolTip.Tip" Value="This will be heard as it is now" />
     </Style>
     <Style Selector="ItemsControl ContentPresenter.mistake Border.bar">
       <Setter Property="Background" Value="#D93A3A" />
@@ -202,7 +201,7 @@
           <MenuItem Header="_Save" InputGesture="Ctrl+S" Click="OnSave" />
           <MenuItem Header="Save _As…" InputGesture="Ctrl+Shift+S" Click="OnSaveAs" />
           <Separator />
-          <MenuItem Header="_Generate Audio…" InputGesture="Ctrl+G" Click="OnGenerate" />
+          <MenuItem Header="_Generate Speech…" InputGesture="Ctrl+G" Click="OnGenerate" />
           <MenuItem Header="_Export Audio…" InputGesture="Ctrl+E" Click="OnExport" />
           <Separator />
           <MenuItem Header="E_xit" InputGesture="Alt+F4" Click="OnExit" />
@@ -645,8 +644,8 @@
         </Panel>
       </ScrollViewer>
 
-      <!-- Plays the audio of the whole script. As in PlayButtons, the texts of the first button are
-           on top of each other. -->
+      <!-- Plays the audio of the whole script. As in PlayButtons, the texts of the Play button are on
+           top of each other. -->
       <Border x:Name="Transport" Grid.Column="2" Grid.Row="1" Padding="14,10,18,10"
               BorderThickness="0,1,0,0" Background="{DynamicResource TransportBrush}"
               BorderBrush="{DynamicResource RuleBrush}">
@@ -655,15 +654,9 @@
           <WrapPanel ItemSpacing="3" LineSpacing="4">
             <Button x:Name="GenerateButton" Click="OnGenerate" ToolTip.ShowOnDisabled="True"
                     IsEnabled="{Binding $parent[m:MainWindow].CanGenerate}"
-                    AutomationProperties.Name="Generate the audio of the whole script"
-                    ToolTip.Tip="Generate the audio of the whole script, after showing what it will cost. This is dimmed while the audio is up to date.">
-              <Panel>
-                <TextBlock Text="Generate…" HorizontalAlignment="Center"
-                           Classes.hidden="{Binding $parent[m:MainWindow].HasMix}" />
-                <TextBlock Text="Regenerate…" HorizontalAlignment="Center"
-                           Classes.hidden="{Binding !$parent[m:MainWindow].HasMix}" />
-              </Panel>
-            </Button>
+                    Content="Generate…"
+                    AutomationProperties.Name="Generate the speech that is missing"
+                    ToolTip.Tip="Generate the speech that the script still needs, after showing what it will cost. This is dimmed when there is none." />
             <Button x:Name="RewindToStartButton" Classes="skip" Click="OnRewindToStart"
                     AutomationProperties.Name="Go to the start of the script"
                     ToolTip.Tip="Go to the start of the script">
@@ -677,7 +670,7 @@
             <Button x:Name="PlayMixButton" Click="OnPlayMix" ToolTip.ShowOnDisabled="True"
                     IsEnabled="{Binding $parent[m:MainWindow].HasMix}"
                     AutomationProperties.Name="Play or pause the whole script"
-                    ToolTip.Tip="Play the generated audio from the entry that you are in, or pause it. Generate it first.">
+                    ToolTip.Tip="Play the script from the entry that you are in, or pause it">
               <Panel>
                 <TextBlock Text="▶ Play" HorizontalAlignment="Center"
                            Classes.hidden="{Binding $parent[m:MainWindow].IsMixPlaying}" />

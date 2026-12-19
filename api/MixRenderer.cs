@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: LicenseRef-MIT-modified
+//
+// Makes the audio of a mix, a moment at a time, by adding together whatever is playing then. It can
+// start anywhere, so that a script can be played from any place in it without the rest.
+
+using System;
+using System.Collections.Generic;
+
+
+// MIX RENDERER
+// Goes through "layout" once, from some place to the end. Places are counted in samples of each
+// channel.
+//
+public class MixRenderer {
+    // The limiter takes 50 steps to bring all of the volume back after something too loud. If it
+    // has had at least as many before the first that is wanted, that sounds just as it does when
+    // the mix is made from its start.
+    const int StepsBefore = 60;
+
+    readonly MixLayout layout;
+    readonly int channels;
+    readonly Limiter limiter = new();
+
+    // The clips that are playing, and the index of the first that hasn't started.
+    readonly List<MixClip> current = new();
+    int next;
+
+    // The last step that was returned, and the one after it, which the limiter has to know. That
+    // one starts at "place".
+    float[] step, following;
+    long place;
+
+    // How many samples of each channel to leave out of the next step.
+    int skip;
+
+    // Where what Read returns next starts.
+    public long Position { get; private set; }
+
+
+    // CONSTRUCTOR
+    // Starts at "position" in "layout", and makes audio with "channels" channels, which must be at
+    // least as many as it has.
+    //
+    public MixRenderer(MixLayout layout, long position, int channels) {
+        this.layout = layout;
+        this.channels = channels;
+        step = new float[MixLayout.Step * channels];
+        following = new float[step.Length];
+
+        // The steps have to be the same ones wherever it starts.
+        Position = Math.Clamp(position, 0, layout.Length);
+        long first = Position / MixLayout.Step, start = Math.Max(0, first - StepsBefore);
+        skip = (int)(Position % MixLayout.Step);
+        place = start * MixLayout.Step;
+        Render();
+        limiter.Limit(step, following, channels);
+        for(long i = start; i < first; i++) Advance();
+    }
+
+
+    // READ
+    // Returns the next samples, up to a hundredth of a second of them, or none at the end. They
+    // are only good until the next call.
+    //
+    public ReadOnlySpan<float> Read() {
+        if(Position >= layout.Length) return [];
+        Advance();
+        ReadOnlySpan<float> samples = step.AsSpan(skip * channels);
+        Position = place;
+        skip = 0;
+        return samples;
+    }
+
+
+    // ADVANCE
+    // Goes on by a step.
+    //
+    void Advance() {
+        (step, following) = (following, step);
+        place += MixLayout.Step;
+        Render();
+        limiter.Limit(step, following, channels);
+    }
+
+
+    // RENDER
+    // Adds together what plays during the step at "place", into "following".
+    //
+    void Render() {
+        Array.Clear(following);
+        IReadOnlyList<MixClip> clips = layout.Clips;
+        while(next < clips.Count && clips[next].Start < place + MixLayout.Step) {
+            current.Add(clips[next++]);
+        }
+        current.RemoveAll(clip => clip.End <= place);
+        foreach(MixClip clip in current) clip.AddTo(following, channels, place);
+    }
+}

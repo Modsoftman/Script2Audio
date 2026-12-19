@@ -268,6 +268,36 @@ public sealed class MixerTests: IDisposable {
         }
     }
 
+    // Playing starts anywhere, and has to sound the same as the whole mix does there. The loud part
+    // makes the limiter work, and takes it half a second to get over.
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void RendersTheSameFromAnywhere(int channels) {
+        Script script = Read("{storm; under; loop=1.3; volume=200}\n\n" +
+                             "Mara: [pause=0.1; volume=200] Hi.\n\n" +
+                             "Tom: [delay=-0.3; volume=200] Hi.\n\n{storm; under}\n\n{pause 1}");
+        IReadOnlyList<byte[]> speech = Speech(script, 0.9);
+        int dialogs = 0;
+        var layout = new MixLayout(script, block => block is Cue cue
+            ? ClipAudio.LoadSound(Mixer.ReadSample(cue, folder))
+            : ClipAudio.LoadSpeech(speech[dialogs++]));
+        float[] Render(long position) {
+            var renderer = new MixRenderer(layout, position, channels);
+            var samples = new List<float>();
+            for(var step = renderer.Read(); !step.IsEmpty; step = renderer.Read()) {
+                samples.AddRange(step);
+            }
+            return samples.ToArray();
+        }
+        float[] whole = Render(0);
+        Assert.InRange(whole.Max(Math.Abs), 0.8f, 0.95001f);
+        foreach(int position in new[] { 1, 480, 12345, 48000, 62401, 65000, 70000, 100000 }) {
+            Assert.Equal(whole[(position * channels)..], Render(position));
+        }
+        Assert.Empty(Render(whole.Length / channels));
+    }
+
     [Fact]
     public void ReportsProgress() {
         Script script = Read("{storm}\n\nMara: Hi.");

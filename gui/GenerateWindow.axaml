@@ -1,10 +1,10 @@
-<!-- The dialog for turning the whole script into audio: what it will cost, and then how far it has
-     got. -->
+<!-- The dialog for generating the speech of the whole script: what it will cost, and then how far it
+     has got. -->
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="GenerateWindow"
         x:DataType="x:String"
-        Title="Generate Audio" Width="560" SizeToContent="Height" CanResize="False"
+        Title="Generate Speech" Width="560" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
   <StackPanel Margin="20" Spacing="16">
     <TextBlock x:Name="Summary" TextWrapping="Wrap" />

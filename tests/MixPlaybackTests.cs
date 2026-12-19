@@ -1,55 +1,88 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
-// Tests for playing a script while it is edited: what is still in the audio, and where the player
-// is sent.
+// Tests for playing a script while it is edited: what is in the mix, and what the player is told.
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
 using System.Text;
+using System.Threading;
 using Xunit;
 
 public sealed class MixPlaybackTests: IDisposable {
+    // How long each dialog takes.
+    const double Second = 42 * 0.024;
+
     readonly string folder = Directory.CreateTempSubdirectory("script2audio-tests-").FullName;
+    readonly FakeTaskAgi server = new();
     readonly FakeMixPlayer player = new();
+    readonly AutoResetEvent decoded = new(false);
     readonly ScriptDocument document;
     readonly MixPlayback playback;
+    readonly LiveMix live;
 
     // Mara speaks for a second, the storm starts, Tom interrupts half a second before that, and the
     // storm stops after he does. Then there is a pause, and Mara speaks again.
-    static readonly MixPart[] Parts = [
-        new(0, 1, null), new(1, 1, 2), new(0.5, 2, null), new(2, 2, null), new(2, 3, null),
-        new(3, 4, null),
-    ];
-
     public MixPlaybackTests() {
-        File.WriteAllBytes(Path.Combine(folder, "storm.mp3"), FakeMp3.Clip(2));
+        File.WriteAllBytes(Path.Combine(folder, "storm.mp3"), FakeMp3.Clip(80));
         document = ScriptDocumentFile.Read(Encoding.UTF8.GetBytes(
             "T\n\nVoices\n\nMara: Nadia [wry]\nTom: Amina\n\nSounds\n\n" +
             "storm: storm.mp3\n\nScript\n\nMara: One.\n\n{storm; under; loop}\n\n" +
             "Tom: [delay=-0.5] Two.\n\n{storm; stop}\n\n{pause 1}\n\nMara: [sad] Three."));
         playback = new MixPlayback(player);
-        playback.Load(new GeneratedMix(document, folder, "a.mp3", Parts));
+        live = new LiveMix(new SpeechCache(new TaskAgiClient(new HttpClient(server), "key"),
+                                           SpeechFolder));
+        live.Decoded += () => decoded.Set();
+        foreach(ScriptEntry entry in Entries.Where(entry => entry.IsDialog)) Speak(entry);
+        Settle();
     }
 
     public void Dispose() {
+        live.Dispose();
+        // Nothing here may ever be paid for.
+        Assert.Empty(server.Requests);
         Directory.Delete(folder, recursive: true);
     }
 
+    string SpeechFolder => Path.Combine(folder, "speech");
+
     EditableList<ScriptEntry> Entries => document.Entries;
 
-    // The numbers of the entries that are still in the audio.
-    int[] UpToDate() {
-        playback.Mix.Update(ScriptDocumentChecker.Check(document, folder), folder);
-        return Enumerable.Range(0, Entries.Count)
-                         .Where(i => playback.Mix.IsUpToDate(Entries[i])).ToArray();
+    string SpeechPath(ScriptEntry entry) {
+        return Path.Combine(SpeechFolder, SpeechCache.FileName(DialogSampler.ReadDialog(entry)));
     }
 
-    // Plays from "entry", as if the writer had gone there during a pause.
+    // Gives "entry" speech, as if it had been generated.
+    void Speak(ScriptEntry entry, int frames = 42) {
+        Directory.CreateDirectory(SpeechFolder);
+        File.WriteAllBytes(SpeechPath(entry), FakeMp3.Clip(frames));
+    }
+
+    // Does what the main window does after a change, without waiting for anything to be decoded.
+    void Change(ScriptEntry place = null) {
+        playback.Load(live.Update(document, ScriptDocumentChecker.Check(document, folder), folder,
+                                  new FileStates(), place));
+    }
+
+    // Does the same, and waits.
+    void Settle() {
+        Change();
+        while(live.IsPreparing) {
+            Assert.True(decoded.WaitOne(10000));
+            Change();
+        }
+    }
+
+    // The numbers of the entries that can be heard, after a change.
+    int[] Ready() {
+        Settle();
+        return Enumerable.Range(0, Entries.Count).Where(i => live.IsReady(Entries[i])).ToArray();
+    }
+
     void PlayFrom(ScriptEntry entry) {
-        UpToDate();
-        if(playback.State == PlaybackState.Stopped) playback.Play(null);
-        playback.Pause();
+        playback.Stop();
         Assert.True(playback.Play(entry));
     }
 
@@ -62,19 +95,218 @@ public sealed class MixPlaybackTests: IDisposable {
 
     [Fact]
     public void FollowsTheScript() {
-        UpToDate();
-        Assert.True(playback.Mix.IsWholeScript);
+        Assert.True(live.IsComplete);
+        Assert.False(live.NeedsSpeech);
         Assert.True(playback.Play(null));
         Assert.Equal((PlaybackState.Playing, Entries[0]), At(0.4));
         Assert.Empty(playback.Sounds);
         Assert.Equal((PlaybackState.Playing, Entries[2]), At(0.6));
-        Assert.Equal((PlaybackState.Playing, Entries[2]), At(1.5));
+        Assert.Equal((PlaybackState.Playing, Entries[2]), At(1.4));
         Assert.Equal([Entries[1]], playback.Sounds);
-        Assert.Equal((PlaybackState.Playing, Entries[4]), At(2));
+        Assert.Equal((PlaybackState.Playing, Entries[4]), At(1.6));
         Assert.Empty(playback.Sounds);
         Assert.Equal((PlaybackState.Playing, Entries[5]), At(4.5));
         player.HasEnded = true;
         Assert.Equal((PlaybackState.Stopped, null), At(5));
+    }
+
+    // None of these need new speech, so they are all in the mix at once.
+    [Fact]
+    public void FreeChangesAreHeardAtOnce() {
+        PlayFrom(Entries[5]);
+        double start = playback.Mix.StartOf(Entries[5]);
+        player.Position = start + 0.25;
+        Entries[4].Cue.Seconds = "3";
+        Change();
+        Assert.False(live.IsPreparing);
+        Assert.True(live.IsComplete);
+
+        // It goes on from the same place in the same entry, which is two seconds later now.
+        Assert.Equal(start + 2, playback.Mix.StartOf(Entries[5]), 0.001);
+        Assert.Equal(start + 2.25, player.Position, 0.001);
+        Assert.Equal((false, 1), (player.IsPaused, player.Replacements));
+        Assert.Same(playback.Mix.Layout, player.Mix);
+
+        Entries[0].Volume = "50";
+        Entries[2].Delay = "0.5";
+        document.Voices[1].Volume = "90";
+        Entries[1].Cue.Volume = "50";
+        Entries.Move(4, 0);
+        Change();
+        Assert.True(live.IsComplete);
+        Assert.Equal(playback.Mix.StartOf(Entries[5]) + 0.25, player.Position, 0.001);
+        Assert.Equal((PlaybackState.Playing, Entries[5]), (playback.State, playback.Entry));
+        Assert.Equal(2, player.Replacements);
+
+        // The player isn't disturbed for what can't be heard.
+        document.Title = "Other";
+        document.Voices[0].Name = "Maria";
+        Entries[0].Text = "{ pause 3.0 }";
+        Entries.Add(new ScriptEntry(document, ""));
+        Change();
+        Assert.Equal(2, player.Replacements);
+    }
+
+    [Fact]
+    public void PausesAtWhatHasNoSpeechAndCanGoOnAfterIt() {
+        Entries[2].Words = "Too.";
+        Assert.Equal([0, 1, 3, 4, 5], Ready());
+        Assert.Equal(MixState.NoSpeech, live.StateOf(Entries[2]));
+        Assert.True(live.NeedsSpeech);
+        Assert.False(live.IsComplete);
+
+        // The character can't be heard as it is now either, unlike the sound.
+        Assert.Equal([true, false], document.Voices.Select(live.IsReady));
+        Assert.True(live.IsReady(document.Sounds[0]));
+
+        PlayFrom(Entries[0]);
+        Assert.Equal(PlaybackState.Playing, At(0.9).Item1);
+        Assert.Equal((PlaybackState.Paused, Entries[2]), At(Second + 0.01));
+        Assert.True(player.IsPaused);
+        Assert.True(playback.Play(Entries[2]));
+        Assert.Equal((PlaybackState.Playing, Entries[3]), (playback.State, playback.Entry));
+
+        // Once it has speech, it is there without being asked for.
+        Speak(Entries[2]);
+        Assert.Equal([0, 1, 2, 3, 4, 5], Ready());
+        Assert.False(live.NeedsSpeech);
+    }
+
+    [Fact]
+    public void PausesWhenWhatIsPlayingCantBePlayedAnyMore() {
+        PlayFrom(Entries[5]);
+        player.Position += 0.2;
+        Entries[5].Words = "Four.";
+        Change();
+        Assert.Equal((PlaybackState.Paused, Entries[5]), (playback.State, playback.Entry));
+        Assert.True(player.IsPaused);
+        Assert.False(playback.Play(Entries[5])); // nothing is left
+
+        PlayFrom(Entries[4]);
+        Entries.RemoveAt(4);
+        Change();
+        Assert.Equal(PlaybackState.Paused, playback.State);
+    }
+
+    // The same goes for what only the parser finds, such as a first dialog that interrupts.
+    [Fact]
+    public void LeavesOutOnlyWhatHasAMistake() {
+        Entries[4].Cue.Seconds = "x";
+        Assert.Equal([0, 1, 2, 3, 5], Ready());
+        Entries[0].Delay = "-1";
+        Assert.Equal([1, 3, 5], Ready()); // there is nothing for Tom to interrupt either
+        Assert.Equal(MixState.Mistake, live.StateOf(Entries[0]));
+        Entries[0].Delay = "";
+        document.Voices[0].Speed = "9";
+        Entries[2].Delay = "";
+        Assert.Equal([1, 2, 3], Ready());
+        document.Voices[0].Speed = "";
+        document.Title = "";
+        document.Sounds[0].TrimStart = "99";
+        Assert.Equal([0, 2, 3, 5], Ready());
+        File.WriteAllText(Path.Combine(folder, "storm.mp3"), "not audio");
+        document.Sounds[0].TrimStart = "";
+        Assert.Equal([0, 2, 3, 5], Ready());
+    }
+
+    [Fact]
+    public void PlaysWithoutAnyDialog() {
+        foreach(ScriptEntry entry in Entries.Where(entry => entry.IsDialog).ToList()) {
+            Entries.Remove(entry);
+        }
+        Assert.Equal([0, 1, 2], Ready());
+        Assert.True(playback.Play(null));
+    }
+
+    // A trim has to be decoded again, and what is playing goes on as it was until then.
+    [Fact]
+    public void GoesOnWhileAChangeIsPrepared() {
+        PlayFrom(Entries[2]);
+        player.Position += 0.2;
+        ScriptMix before = playback.Mix;
+        document.Sounds[0].TrimStart = "0.1";
+        Change();
+        Assert.Equal(MixState.Preparing, live.StateOf(Entries[1]));
+        Assert.Same(before, playback.Mix);
+        Assert.Equal((PlaybackState.Playing, false), (playback.State, player.IsPaused));
+        Settle();
+        Assert.NotSame(before, playback.Mix);
+        Assert.Equal((PlaybackState.Playing, Entries[2]), (playback.State, playback.Entry));
+        Assert.Equal(1, player.Replacements);
+    }
+
+    // Another document has nothing decoded yet.
+    [Fact]
+    public void WaitsForWhatIsBeingPrepared() {
+        ScriptDocument other = ScriptDocumentFile.Read(ScriptDocumentFile.Write(document));
+        other.Entries[0].Words = "Nobody has said this.";
+        Speak(other.Entries[0]);
+        void Change() => playback.Load(live.Update(
+            other, ScriptDocumentChecker.Check(other, folder), folder, new FileStates()));
+        playback.Load(null);
+        Change();
+        Assert.True(live.IsPreparing);
+        Assert.True(playback.Play(null));
+        Assert.Equal((PlaybackState.Playing, true), (playback.State, playback.IsWaiting));
+        playback.Update();
+        Assert.True(player.IsPaused);
+        while(live.IsPreparing) {
+            Assert.True(decoded.WaitOne(10000));
+            Change();
+        }
+        Assert.Equal((PlaybackState.Playing, false), (playback.State, playback.IsWaiting));
+        Assert.False(player.IsPaused);
+        Assert.Equal(other.Entries[0], playback.Entry);
+    }
+
+    // What comes after the writer's place is wanted first, also if they go somewhere else while
+    // it is being prepared.
+    [Fact]
+    public void PreparesFromThePlaceToTheEndAndThenFromTheStart() {
+        using var cache = new ClipCache(1);
+        using var mix = new LiveMix(new SpeechCache(null, SpeechFolder), cache);
+        ScriptDocument lines = ScriptDocumentFile.Read(Encoding.UTF8.GetBytes(
+            "T\n\nVoices\n\nTom: Amina\n\nScript\n" +
+            string.Concat(Enumerable.Range(0, 8).Select(i => $"\nTom: Number {i}.\n"))));
+        foreach(ScriptEntry entry in lines.Entries) Speak(entry);
+        string[] keys = [.. lines.Entries.Select(
+            entry => SpeechCache.FileName(DialogSampler.ReadDialog(entry)))];
+        void Update(int place) => mix.Update(lines, ScriptDocumentChecker.Check(lines, folder),
+                                             folder, new FileStates(), lines.Entries[place]);
+
+        var order = new List<int>();
+        using var reached = new SemaphoreSlim(0);
+        using var go = new SemaphoreSlim(0);
+        mix.Decoded += () => {
+            order.AddRange(Enumerable.Range(0, keys.Length).Where(
+                i => !order.Contains(i) && cache.TryGet(keys[i], out _)));
+            if(order.Count == keys.Length) reached.Release();
+        };
+        // This holds up the worker until the places are known.
+        cache.Want([new ClipSource("first", () => {
+            go.Wait();
+            return null;
+        })]);
+        Update(0);
+        Update(5);
+        go.Release();
+        Assert.True(reached.Wait(10000));
+        Assert.Equal([5, 6, 7, 0, 1, 2, 3, 4], order);
+    }
+
+    [Fact]
+    public void SpeechThatHasGoneIsNeverPaidFor() {
+        ScriptEntry added = new ScriptEntry(document, "Tom: Wait.");
+        Entries.Add(added);
+        Speak(added);
+        Func<byte[]> read = new SpeechCache(null, SpeechFolder).Find(
+            DialogSampler.ReadDialog(added));
+        Assert.NotNull(read);
+        File.Delete(SpeechPath(added));
+        Assert.Throws<InvalidDataException>(() => read());
+        Assert.Equal([0, 1, 2, 3, 4, 5], Ready());
+        Assert.Equal(MixState.NoSpeech, live.StateOf(added));
+        // Dispose checks that nothing was sent.
     }
 
     [Fact]
@@ -84,264 +316,63 @@ public sealed class MixPlaybackTests: IDisposable {
 
         // Tom interrupts at 0.5, but this is still Mara's dialog.
         Assert.Equal((PlaybackState.Playing, Entries[0]), At(0.9));
-        Assert.Equal((PlaybackState.Playing, Entries[0]), At(1.01));
+        Assert.Equal((PlaybackState.Playing, Entries[0]), At(Second + 0.01));
         Assert.Equal(0, player.Position);
 
         // What follows doesn't matter, until it isn't repeated any more.
         Entries[2].Words = "Too.";
-        UpToDate();
-        At(1.01);
-        Assert.Equal(0, player.Position);
+        Settle();
+        At(Second + 0.01);
+        Assert.Equal((0, PlaybackState.Playing), (player.Position, playback.State));
         playback.SetLooping(false);
-        Assert.Equal((PlaybackState.Paused, Entries[2]), At(1.01));
+        Assert.Equal((PlaybackState.Paused, Entries[2]), At(Second + 0.01));
         Entries[2].Words = "Two.";
-        UpToDate();
+        Settle();
 
         // It is whatever is playing when this is turned on that is repeated.
         Assert.True(playback.Play(Entries[0]));
-        player.Position = 1.5;
+        player.Position = 1.4;
         playback.SetLooping(true);
-        Assert.Equal((PlaybackState.Playing, Entries[2]), At(2.01));
-        Assert.Equal((0.5, true), (player.Position, playback.IsLooping));
+        Assert.Equal((PlaybackState.Playing, Entries[2]), At(1.6));
+        Assert.Equal((Second - 0.5, true), (player.Position, playback.IsLooping));
 
         // A cue that takes no time goes on to what does.
         playback.GoTo(Entries[3]);
-        Assert.Equal((PlaybackState.Playing, Entries[4]), At(2.01));
-        Assert.Equal((PlaybackState.Playing, Entries[4]), At(3.01));
-        Assert.Equal(2, player.Position);
+        Assert.Equal((PlaybackState.Playing, Entries[4]), At(1.6));
 
-        // The last one is repeated too, even if the file ends early, but not after a change.
+        // The last one is repeated too, even if the mix ends early.
         playback.GoTo(Entries[5]);
         player.HasEnded = true;
-        Assert.Equal((PlaybackState.Playing, Entries[5]), At(3.9));
-        Assert.Equal(3, player.Position);
-        Entries[5].Words = "Four.";
-        UpToDate();
-        Assert.Equal((PlaybackState.Paused, Entries[5]), At(3.5));
-    }
-
-    [Fact]
-    public void ChangesOnlyAffectWhatTheyAreHeardIn() {
-        Assert.Equal([0, 1, 2, 3, 4, 5], UpToDate());
-        document.Title = "Other";
-        document.Voices[0].Name = "Maria";
-        Entries[0].Text = "Maria:  One.\n";
-        Entries[4].Text = "{ pause 1.0 }";
-        Assert.Equal([0, 1, 2, 3, 4, 5], UpToDate());
-
-        // The last dialog has a mood of its own.
-        document.Voices[0].Mood = "dry";
-        Assert.Equal([1, 2, 3, 4, 5], UpToDate());
-        Assert.False(playback.Mix.IsUpToDate(document.Voices[0]));
-        Assert.True(playback.Mix.IsUpToDate(document.Voices[1]));
-        document.Voices[0].Mood = "wry";
-
-        // None of these costs anything, but they can be heard.
-        Entries[2].Delay = "-0.4";
-        document.Voices[1].Volume = "90";
-        Entries[5].Pause = "1";
-        Entries[4].Cue.Seconds = "2";
-        Assert.Equal([0, 1, 3], UpToDate());
-
-        // A cue that stops a sound goes with the one that starts it.
-        Entries[1].Cue.Volume = "50";
-        Assert.Equal([0], UpToDate());
-        Entries[1].Cue.Volume = "";
-        Assert.Equal([0, 1, 3], UpToDate());
-        document.Sounds[0].TrimStart = "0.01";
-        Assert.Equal([0], UpToDate());
-        document.Sounds[0].TrimStart = "";
-        File.SetLastWriteTimeUtc(Path.Combine(folder, "storm.mp3"), DateTime.UnixEpoch);
-        Assert.Equal([0], UpToDate());
-        Entries[0].Speed = "9";
-        Assert.Empty(UpToDate());
-    }
-
-    // The storm is under Tom, and stops when he does.
-    [Fact]
-    public void ASoundThatChangesAlsoChangesWhatItIsUnder() {
-        ScriptEntry start = Entries[1], stop = Entries[3];
-        Entries.Remove(start);
-        Assert.Equal([0, 3, 4], UpToDate()); // neither Tom nor the stop
-        Entries.Insert(1, start);
-        Assert.Equal([0, 1, 2, 3, 4, 5], UpToDate());
-        start.Cue.Volume = "50";
-        Assert.Equal([0, 4, 5], UpToDate());
-        start.Cue.Volume = "";
-        Entries.Move(1, 2);
-        Assert.Equal([0, 2, 3, 4, 5], UpToDate());
-        Entries.Move(2, 1);
-
-        // Without the stop, it goes on under the rest. So does a new one.
-        Entries.Remove(stop);
-        Assert.Equal([0, 1, 2], UpToDate());
-        Entries.Insert(3, stop);
-        Assert.Equal([0, 1, 2, 3, 4, 5], UpToDate());
-        Entries.Insert(4, new ScriptEntry(document, "{storm; under; loop}"));
-        Assert.Equal([0, 1, 2, 3], UpToDate());
-    }
-
-    // A loop that carries on from the storm where it is stopped starts from what the storm was.
-    [Fact]
-    public void ALoopThatCarriesOnChangesWithWhatItCarriesOn() {
-        Entries.Insert(4, new ScriptEntry(document, "{storm; loop=1}"));
-        MixPart[] parts = [.. Parts[..4], new(2, 3, 3), .. Parts[4..].Select(part =>
-            part with { Start = part.Start + 1, Next = part.Next + 1 })];
-        playback.Load(new GeneratedMix(document, folder, "a.mp3", parts));
-        Assert.Equal([0, 1, 2, 3, 4, 5, 6], UpToDate());
-        Entries[1].Cue.Volume = "50";
-        Assert.Equal([0, 5, 6], UpToDate());
-    }
-
-    // A sound that isn't a plain loop ends by itself, in the middle of the pause here.
-    [Fact]
-    public void ATimedSoundChangesWhatItIsUnderUntilItEnds() {
-        Entries.RemoveAt(3);
-        Entries[1].Cue.LoopSeconds = "1.5";
-        MixPart[] parts = [Parts[0], new(1, 1, 2.5), Parts[2], Parts[4], Parts[5]];
-        playback.Load(new GeneratedMix(document, folder, "a.mp3", parts));
-        ScriptEntry storm = Entries[1];
-        Entries.Remove(storm);
-        Assert.Equal([0, 3], UpToDate());
-
-        // A new one is the same, whether it is timed or plays once, and it has to be long enough
-        // to reach an entry.
-        File.WriteAllBytes(Path.Combine(folder, "fire.mp3"), FakeMp3.Clip(50)); // 1.2 seconds
-        document.Sounds.Add(new SoundEntry { Text = "fire: fire.mp3" });
-        Entries.Insert(1, storm);
-        Assert.Equal([0, 1, 2, 3, 4], UpToDate());
-        var fire = new ScriptEntry(document, "{fire; under}");
-        Entries.Insert(3, fire);
-        Assert.Equal([0, 1, 2], UpToDate());
-        fire.Text = "{fire; under; loop=0.9}";
-        Assert.Equal([0, 1, 2, 5], UpToDate());
-        Entries.Remove(fire);
-        Entries.Insert(0, fire);
-        Assert.Equal([2, 4, 5], UpToDate()); // Tom interrupts, while it is still burning
-        Entries.Remove(fire);
-
-        // The storm has longer to reach if what it was under is taken away.
-        Entries.RemoveAt(3);
-        Assert.Equal([0, 1, 2], UpToDate());
-    }
-
-    [Fact]
-    public void PausesAtAChangeAndCanGoOnAfterIt() {
-        PlayFrom(Entries[0]);
-        Entries[4].Cue.Seconds = "9";
-        UpToDate();
-        Assert.Equal(PlaybackState.Playing, At(1.9).Item1);
-        Assert.Equal((PlaybackState.Paused, Entries[4]), At(2.01));
-        Assert.True(player.IsPaused);
-        Assert.True(playback.Play(Entries[4]));
-        Assert.Equal((3, Entries[5]), (player.Position, playback.Entry));
-
-        // If it is put back, it is played from its start.
-        playback.Pause();
-        Entries[4].Cue.Seconds = "1";
-        PlayFrom(Entries[4]);
-        Assert.Equal((2, Entries[4]), (player.Position, playback.Entry));
-    }
-
-    // Tom would be heard half a second before Mara finishes.
-    [Fact]
-    public void PausesBeforeAnInterruptionThatHasChanged() {
-        PlayFrom(Entries[0]);
-        Entries[2].Words = "Too.";
-        UpToDate();
-        Assert.Equal(PlaybackState.Playing, At(0.45).Item1);
-        Assert.Equal((PlaybackState.Paused, Entries[2]), At(0.5));
-    }
-
-    [Fact]
-    public void PausesWhenWhatIsPlayingChanges() {
-        PlayFrom(Entries[5]);
-        Entries[5].Words = "Four.";
-        UpToDate();
-        Assert.Equal((PlaybackState.Paused, Entries[5]), At(3.2));
-        Assert.False(playback.Play(Entries[5])); // nothing is left
-        Assert.Equal(PlaybackState.Paused, playback.State);
+        Assert.Equal((PlaybackState.Playing, Entries[5]), At(3.4));
+        Assert.Equal(playback.Mix.StartOf(Entries[5]), player.Position);
     }
 
     [Fact]
     public void GoesOnFromWhereItWasPausedOrFromAnotherEntry() {
         PlayFrom(Entries[4]);
-        At(2.5);
+        At(2);
         playback.Pause();
         Assert.True(playback.Play(Entries[4]));
-        Assert.Equal(2.5, player.Position);
+        Assert.Equal(2, player.Position);
         playback.Pause();
+
+        // A change during the pause moves the place along with the entry.
+        Entries[2].Delay = "0.5";
+        Settle();
         Assert.True(playback.Play(null));
-        Assert.Equal(2.5, player.Position);
+        Assert.Equal(3, player.Position, 0.001);
         playback.Pause();
         Assert.True(playback.Play(Entries[5]));
-        Assert.Equal(3, player.Position);
+        Assert.Equal(playback.Mix.StartOf(Entries[5]), player.Position);
 
         // It is the same after it was stopped, except that it has forgotten where it was.
-        At(3.5);
+        player.Position += 0.5;
         playback.Stop();
         Assert.True(playback.Play(Entries[5]));
-        Assert.Equal(3, player.Position);
+        Assert.Equal(playback.Mix.StartOf(Entries[5]), player.Position);
         playback.Stop();
         Assert.True(playback.Play(null));
         Assert.Equal(0, player.Position);
-
-        // It skips what has changed.
-        playback.Stop();
-        Entries[2].Words = "Too.";
-        UpToDate();
-        Assert.True(playback.Play(Entries[2]));
-        Assert.Equal((2, Entries[3]), (player.Position, playback.Entry));
-    }
-
-    [Fact]
-    public void FollowsEntriesThatWereMovedOrDeleted() {
-        ScriptEntry pause = Entries[4], last = Entries[5];
-        Entries.Remove(pause);
-        Entries.Add(pause);
-        Assert.Equal([0, 1, 2, 3, 4, 5], UpToDate());
-        Assert.False(playback.Mix.IsWholeScript);
-        PlayFrom(Entries[3]);
-        Assert.Equal((PlaybackState.Playing, last), At(2));
-        Assert.Equal(3, player.Position);
-        Assert.Equal((PlaybackState.Playing, pause), At(4));
-        Assert.Equal(2, player.Position);
-        Assert.Equal((PlaybackState.Stopped, null), At(3));
-
-        Entries.Remove(pause);
-        PlayFrom(Entries[3]);
-        Assert.Equal((PlaybackState.Playing, last), At(2));
-        Entries.Remove(last);
-        UpToDate();
-        Assert.Equal(PlaybackState.Paused, At(3.1).Item1);
-    }
-
-    [Fact]
-    public void PausesAtSomethingAdded() {
-        var added = new ScriptEntry(document, "Tom: Wait.");
-        Entries.Insert(5, added);
-        PlayFrom(Entries[4]);
-        Assert.Equal((PlaybackState.Paused, added), At(3));
-
-        // That is so at the end of the audio too, however the player counts it. A blank entry isn't
-        // in the script.
-        Entries.Remove(added);
-        Entries.Add(new ScriptEntry(document, ""));
-        Entries.Add(added);
-        PlayFrom(Entries[5]);
-        player.HasEnded = true;
-        Assert.Equal((PlaybackState.Paused, added), At(3.98));
-    }
-
-    [Fact]
-    public void ANewMixGoesOnFromTheSameEntry() {
-        PlayFrom(Entries[4]);
-        At(2.5);
-        playback.Pause();
-        playback.Load(new GeneratedMix(document, folder, "b.mp3", Parts));
-        Assert.Equal((PlaybackState.Paused, Entries[4]), (playback.State, playback.Entry));
-        Assert.True(playback.Play(Entries[4]));
-        Assert.Equal(("b.mp3", 2), (player.Path, player.Position));
         playback.Load(null);
         Assert.Equal((PlaybackState.Stopped, null), (playback.State, playback.Entry));
         Assert.False(playback.Play(null));

@@ -11,6 +11,8 @@
     <!-- Explicit `using` lines show what the code depends on. -->
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>disable</Nullable>
+    <!-- SDL is a C library, and AudioOutput passes it pointers. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <!-- The generator of InitializeComponent can't handle types in the global namespace, so
          each window loads its own XAML and finds its controls by name. -->
@@ -21,6 +23,11 @@
     <PackageReference Include="Avalonia" Version="12.2.2" />
     <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+  </ItemGroup>
+
+  <!-- Plays audio on every system. Avalonia can't. -->
+  <ItemGroup>
+    <PackageReference Include="ppy.SDL3-CS" Version="2026.1002.1" />
   </ItemGroup>
 
   <ItemGroup>

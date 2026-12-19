@@ -117,6 +117,22 @@ public class SpeechCache {
     }
 
 
+    // FIND
+    // Returns what gets the speech for "dialog" if it is kept, or null if it isn't. Unlike GetAsync,
+    // this never generates any. What it returns can be called on any thread, and throws if the
+    // speech has gone or can't be used.
+    //
+    public Func<byte[]> Find(Dialog dialog) {
+        string name = FileName(dialog);
+        if(speeches.TryGetValue(name, out Task<byte[]> speech) && speech.IsCompletedSuccessfully) {
+            return () => speech.Result;
+        }
+        string path = Path.Combine(folder, name);
+        if(!File.Exists(path)) return null;
+        return () => Read(path) ?? throw new InvalidDataException("The speech can't be used.");
+    }
+
+
     // LOAD ASYNC
     // Returns the speech for "dialog" from the file at "path", or generates it and puts it there.
     // Throws if it can't be generated.
@@ -189,7 +205,7 @@ public class SpeechCache {
     // Returns the name of the file for the speech of "dialog". It is a hash of what TaskAGI is
     // sent, which can be too long for a name, and have characters that names can't.
     //
-    static string FileName(Dialog dialog) {
+    public static string FileName(Dialog dialog) {
         byte[] request = JsonSerializer.SerializeToUtf8Bytes(new object[] {
             dialog.RequestText, dialog.Character.Voice, dialog.Speed, dialog.Character.Language,
         });

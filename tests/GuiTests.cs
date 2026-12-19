@@ -1858,7 +1858,7 @@ public sealed class GuiTests: IDisposable {
         seconds.Text = "12.38";
         Assert.Equal("{pause 12.38}", pause.Text);
         Assert.Empty(InPanel<Button>(window, b => b.Name == "PlayButton"));
-        Assert.Equal(BlueBar, Bars(window)[^1]);
+        Assert.Equal(YellowBar, Bars(window)[^1]);
 
         // Leaving it doesn't list it as a sound.
         Enter(window, 0);
@@ -1870,18 +1870,24 @@ public sealed class GuiTests: IDisposable {
     static string[] Bars(MainWindow window) => Bars<ScriptEntry>(window);
 
     static string[] Bars<T>(MainWindow window) where T: TextEntry {
+        WaitForMix(window);
+        return BarsNow<T>(window);
+    }
+
+    // The same, without waiting for anything that is being prepared.
+    static string[] BarsNow<T>(MainWindow window) where T: TextEntry {
         return Find<Border>(window, bar => bar.Classes.Contains("bar") && bar.DataContext is T)
             .Select(bar => ((ISolidColorBrush)bar.Background)?.Color.ToString()).ToArray();
     }
 
     [Fact]
     public Task BarsShowWhatNeedsGenerating() => Run(async window => {
-        const string Blank = "Transparent", Blue = "#ff2f7de1", Red = "#ffd93a3a";
+        const string Blank = "Transparent", Yellow = YellowBar, Red = "#ffd93a3a";
         // The cue is always red here, because its file isn't there.
         Enter(window, 0);
         Assert.Equal([Blank, Red, Blank], Bars(window));
         Click(PlayButton(window));
-        Assert.Equal([Blue, Red, Blank], Bars(window));
+        Assert.Equal([Yellow, Red, Blank], Bars(window));
 
         // It is red while it is out of date, whether or not it is the current entry.
         ScriptEntry mara = window.Document.Entries[0];
@@ -1890,7 +1896,7 @@ public sealed class GuiTests: IDisposable {
         Enter(window, 2);
         Assert.Equal([Red, Red, Blank], Bars(window));
         mara.Words = "Who's there? Hello?";
-        Assert.Equal([Blue, Red, Blank], Bars(window));
+        Assert.Equal([Yellow, Red, Blank], Bars(window));
         mara.Speaker.Voice = "Rupert";
         Assert.Equal([Red, Red, Blank], Bars(window));
 
@@ -1900,18 +1906,27 @@ public sealed class GuiTests: IDisposable {
         Assert.Equal([Red, Red, Blank], Bars(window));
         Enter(window, 0);
         Click(PlayButton(window));
-        Assert.Equal([Blue, Red, Blank], Bars(window));
+        Assert.Equal([Yellow, Red, Blank], Bars(window));
 
         // Words that match other speech on the way to something longer never had their own.
         Enter(window, 2);
         ScriptEntry tom = window.Document.Entries[2];
         tom.Text = mara.Text;
-        Assert.Equal([Blue, Red, Blue], Bars(window));
+        Assert.Equal([Yellow, Red, Yellow], Bars(window));
         tom.Text += " You?";
-        Assert.Equal([Blue, Red, Blank], Bars(window));
+        Assert.Equal([Yellow, Red, Blank], Bars(window));
     });
 
     const string BlueBar = "#ff2f7de1", RedBar = "#ffd93a3a", YellowBar = "#ffffd600";
+
+    // Two minutes of sound take far longer to decode than to show that.
+    [Fact]
+    public Task BarsAreBlueWhileSomethingIsPrepared() => Run(window => {
+        WriteSound(window, "bell.mp3", FakeMp3.Clip(5000));
+        Assert.Equal(BlueBar, BarsNow<ScriptEntry>(window)[1]);
+        Assert.Equal(YellowBar, Bars(window)[1]);
+        return Task.CompletedTask;
+    });
 
     [Fact]
     public Task TheBarOfACueShowsWhetherItIsReady() => Run(window => {
@@ -1923,7 +1938,7 @@ public sealed class GuiTests: IDisposable {
         var other = new Window();
         other.Show();
         window.Activate();
-        Assert.Equal(BlueBar, CueBar());
+        Assert.Equal(YellowBar, CueBar());
         other.Close();
 
         // It isn't speech, so it doesn't have the mark for that.
@@ -1933,7 +1948,7 @@ public sealed class GuiTests: IDisposable {
         cue.Volume = "loud";
         Assert.Equal(RedBar, CueBar());
         cue.Volume = "50";
-        Assert.Equal(BlueBar, CueBar());
+        Assert.Equal(YellowBar, CueBar());
         window.Document.Sounds[1].TrimEnd = "-1";
         Assert.Equal(RedBar, CueBar());
         return Task.CompletedTask;
@@ -1946,10 +1961,10 @@ public sealed class GuiTests: IDisposable {
         document.Entries.Add(new ScriptEntry(document, "{bell; stop}"));
         document.Entries.Add(new ScriptEntry(document, "{bell; under}"));
         (string, string) StartAndStop() => (Bars(window)[1], Bars(window)[3]);
-        Assert.Equal((BlueBar, BlueBar), StartAndStop());
+        Assert.Equal((YellowBar, YellowBar), StartAndStop());
         document.Entries[1].Cue.Volume = "loud";
         Assert.Equal((RedBar, RedBar), StartAndStop());
-        Assert.Equal(BlueBar, Bars(window)[4]);
+        Assert.Equal(YellowBar, Bars(window)[4]);
         document.Entries[1].Cue.Volume = "";
         document.Sounds[1].Path = "other.mp3";
         Assert.Equal((RedBar, RedBar), StartAndStop());
@@ -1958,7 +1973,7 @@ public sealed class GuiTests: IDisposable {
         document.Entries.RemoveAt(1);
         Assert.Equal(RedBar, Bars(window)[2]);
         document.Sounds[1].Path = "bell.mp3";
-        Assert.Equal(BlueBar, Bars(window)[2]);
+        Assert.Equal(YellowBar, Bars(window)[2]);
         return Task.CompletedTask;
     });
 
@@ -1975,14 +1990,14 @@ public sealed class GuiTests: IDisposable {
         // A character's mistake shows on what they say, even if its speech was generated.
         Enter(window, 0);
         Click(PlayButton(window));
-        Assert.Equal(BlueBar, Bars(window)[0]);
+        Assert.Equal(YellowBar, Bars(window)[0]);
         window.Document.Entries[0].Pause = "-1";
         Assert.Equal(RedBar, Bars(window)[0]);
         window.Document.Entries[0].Pause = "";
         window.Document.Voices[1].Speed = "9";
         Assert.Equal(RedBar, Bars<VoiceEntry>(window)[1]);
         string[] bars = Bars(window);
-        Assert.Equal((BlueBar, RedBar), (bars[0], bars[2]));
+        Assert.Equal((YellowBar, RedBar), (bars[0], bars[2]));
         return Task.CompletedTask;
     });
 
@@ -2033,7 +2048,7 @@ public sealed class GuiTests: IDisposable {
             WriteSound(window, name, FakeMp3.Clip(2));
         }
         window.Document.Voices[1].Voice = "Rupert";
-        ClickMenu(window, "_Generate Audio…");
+        ClickMenu(window, "_Generate Speech…");
         return window.OwnedWindows.OfType<GenerateWindow>().SingleOrDefault();
     }
 
@@ -2066,14 +2081,21 @@ public sealed class GuiTests: IDisposable {
 
     string AudioPath => Path.Combine(folder, "a.mp3");
 
-    // Generates the audio of the whole script, as it is now.
+    // Waits until everything that has speech can be heard.
+    static void WaitForMix(MainWindow window) {
+        Dispatcher.UIThread.RunJobs();
+        WaitFor(() => !window.IsPreparing);
+        Assert.False(window.IsPreparing);
+    }
+
+    // Generates the speech of the whole script, as it is now, and waits until it can be heard.
     void Generate(MainWindow window) {
         GenerateWindow dialog = OpenGenerate(window);
         if(dialog is not null && ButtonOf(dialog, "ProceedButton").IsEnabled) {
             Click(ButtonOf(dialog, "ProceedButton"));
         }
         WaitFor(() => dialog?.IsVisible != true);
-        Dispatcher.UIThread.RunJobs();
+        WaitForMix(window);
     }
 
     [Fact]
@@ -2090,12 +2112,15 @@ public sealed class GuiTests: IDisposable {
         WaitFor(() => !dialog.IsVisible);
         Assert.False(dialog.IsVisible);
         Assert.Equal(2, SpeechRequests.Length);
-        Assert.StartsWith("The audio has been generated.",
+        Assert.StartsWith("All the speech has been generated.",
                           window.FindControl<TextBlock>("Status").Text);
         Assert.False(File.Exists(AudioPath)); // that is only for when it is exported
+        WaitForMix(window);
         Assert.Equal([YellowBar, YellowBar, YellowBar], Bars(window));
         Assert.Equal([YellowBar, YellowBar], Bars<VoiceEntry>(window));
-        Assert.Equal([YellowBar, YellowBar], Bars<SoundEntry>(window));
+        // Nothing plays the door.
+        Assert.Equal(YellowBar, Bars<SoundEntry>(window)[1]);
+        Assert.NotEqual(YellowBar, Bars<SoundEntry>(window)[0]);
 
         // Only what has changed is generated the next time.
         window.Document.Entries[2].Words = "Only me.";
@@ -2106,11 +2131,12 @@ public sealed class GuiTests: IDisposable {
         Click(ButtonOf(dialog, "ProceedButton"));
         WaitFor(() => !dialog.IsVisible);
         Assert.Equal(3, SpeechRequests.Length);
+        WaitForMix(window);
         Assert.Equal([YellowBar, YellowBar, YellowBar], Bars(window));
 
-        // If it costs nothing, there is nothing to ask.
+        // What costs nothing is there at once, and then there is nothing to ask.
         window.Document.Entries[2].Pause = "1";
-        Assert.Equal([YellowBar, YellowBar, BlueBar], Bars(window));
+        Assert.Equal([YellowBar, YellowBar, YellowBar], Bars(window));
         dialog = OpenGenerate(window);
         WaitFor(() => dialog?.IsVisible != true);
         Dispatcher.UIThread.RunJobs();
@@ -2131,10 +2157,10 @@ public sealed class GuiTests: IDisposable {
         var second = new TaskCompletionSource();
         server.Ready = first.Task;
         Click(ButtonOf(dialog, "ProceedButton"));
-        Assert.Equal("Step 1 of 2: generating the speech, 1 of 3 (Mara)",
+        Assert.Equal("Generating the speech, 1 of 3 (Mara)",
                      TextOf(dialog, "StageText"));
         Assert.Equal(0, bar.Value);
-        Assert.NotEqual(BlueBar, Bars(window)[0]);
+        Assert.NotEqual(YellowBar, Bars(window)[0]);
 
         // The second request is held back too, from when it is sent.
         server.Sent = request => {
@@ -2142,24 +2168,26 @@ public sealed class GuiTests: IDisposable {
         };
         first.SetResult();
         WaitFor(() => bar.Value > 0);
-        Assert.Equal("Step 1 of 2: generating the speech, 2 of 3 (Tom)",
+        Assert.Equal("Generating the speech, 2 of 3 (Tom)",
                      TextOf(dialog, "StageText"));
         Assert.Equal(25 / 38.0, bar.Value, 6);
         Assert.Equal("65%", TextOf(dialog, "PercentText"));
+        WaitForMix(window);
         string[] bars = Bars(window);
-        Assert.Equal(BlueBar, bars[0]);
-        Assert.NotEqual(BlueBar, bars[2]);
+        Assert.Equal(YellowBar, bars[0]);
+        Assert.NotEqual(YellowBar, bars[2]);
 
         Click(ButtonOf(dialog, "CancelButton"));
         Assert.False(dialog.IsVisible);
         Assert.Contains("cancelled", window.FindControl<TextBlock>("Status").Text);
         second.SetResult();
-        WaitFor(() => Bars(window)[2] == BlueBar);
+        WaitFor(() => Bars(window)[2] == YellowBar);
         bars = Bars(window);
-        Assert.Equal([BlueBar, BlueBar, BlueBar], bars[..3]);
-        Assert.NotEqual(BlueBar, bars[3]);
+        Assert.Equal([YellowBar, YellowBar, YellowBar], bars[..3]);
+        Assert.NotEqual(YellowBar, bars[3]);
         Assert.Equal(2, SpeechRequests.Length);
-        Assert.False(window.HasMix);
+        Assert.True(window.HasMix);
+        Assert.True(window.CanGenerate);
         return Task.CompletedTask;
     });
 
@@ -2206,7 +2234,7 @@ public sealed class GuiTests: IDisposable {
     [Fact]
     public Task WontGenerateAScriptWithMistakes() => Run(window => {
         window.Document.Voices[0].Speed = "9";
-        ClickMenu(window, "_Generate Audio…");
+        ClickMenu(window, "_Generate Speech…");
         MessageWindow message = window.OwnedWindows.OfType<MessageWindow>().Single();
         Click(Find<Button>(message)[0]);
         Assert.Empty(window.OwnedWindows);
@@ -2250,16 +2278,31 @@ public sealed class GuiTests: IDisposable {
     }
 
     [Fact]
-    public Task ExportsTheAudioThatWasGenerated() => Run(async window => {
+    public Task ExportsTheWholeScript() => Run(async window => {
+        // It isn't made until everything is there, so this asks about the speech first.
+        foreach(string name in new[] { "door.mp3", "bell.mp3" }) {
+            WriteSound(window, name, FakeMp3.Clip(2));
+        }
+        window.Document.Voices[1].Voice = "Rupert";
         ClickMenu(window, "_Export Audio…");
-        MessageWindow message = window.OwnedWindows.OfType<MessageWindow>().Single();
-        Click(Find<Button>(message)[0]);
+        GenerateWindow dialog = window.OwnedWindows.OfType<GenerateWindow>().Single();
+        Click(ButtonOf(dialog, "CancelButton"));
+        Assert.Empty(window.OwnedWindows);
+        Assert.Empty(SpeechRequests);
 
         Generate(window);
         Assert.True(await window.ExportFileAsync(AudioPath));
         Assert.Equal($"Exported {AudioPath}", window.FindControl<TextBlock>("Status").Text);
         Assert.Equal(4 * 0.024, Tones.Length(Tones.Decode(File.ReadAllBytes(AudioPath)).Samples),
                      0.01);
+
+        // A free change is in it without generating anything, and it replaces what was there.
+        window.Document.Entries[2].Delay = "1";
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(await window.ExportFileAsync(AudioPath));
+        Assert.Equal(1 + 4 * 0.024,
+                     Tones.Length(Tones.Decode(File.ReadAllBytes(AudioPath)).Samples), 0.01);
+        Assert.Empty(Directory.GetFiles(folder, "*.tmp"));
 
         // Neither the script nor one of its sounds is replaced.
         foreach(string name in new[] { "a.s2a", "bell.mp3" }) {
@@ -2271,21 +2314,36 @@ public sealed class GuiTests: IDisposable {
             Assert.Equal(before, File.ReadAllBytes(Path.Combine(folder, name)));
         }
 
-        // It asks before leaving changes out.
-        window.Document.Entries[2].Words = "Only me.";
+        // Cancelling leaves what is there as it is.
+        byte[] last = File.ReadAllBytes(AudioPath);
+        window.Document.Entries[2].Delay = "600";
         Dispatcher.UIThread.RunJobs();
-        ClickMenu(window, "_Export Audio…");
-        message = window.OwnedWindows.OfType<MessageWindow>().Single();
-        Click(Find<Button>(message, button => button.Content as string == "Cancel")[0]);
+        Task<bool> cancelled = window.ExportFileAsync(AudioPath);
+        Click(Find<Button>(window.OwnedWindows.OfType<ExportWindow>().Single())[0]);
+        Assert.False(await cancelled);
+        Assert.Equal(last, File.ReadAllBytes(AudioPath));
+    });
 
-        // The temporary file goes with the script.
-        Click(Transport(window)[0]);
-        string temporary = mixPlayer.Path;
-        Assert.True(File.Exists(temporary));
+    // The speech that is kept is enough to play a script that has just been opened.
+    [Fact]
+    public Task PlaysWithoutGeneratingAgain() => Run(async window => {
+        Generate(window);
+        Assert.True(await window.SaveFileAsync(ScriptPath));
+        int requests = SpeechRequests.Length;
         Assert.True(await window.OpenFileAsync(ScriptPath));
-        Assert.False(File.Exists(temporary));
-        Assert.False(window.HasMix);
-        Assert.False(Transport(window)[0].IsEnabled);
+        WaitForMix(window);
+        Assert.True(window.HasMix);
+        Assert.False(window.CanGenerate);
+        Assert.Equal([YellowBar, YellowBar, YellowBar], Bars(window));
+        Click(Transport(window)[0]);
+        Assert.False(mixPlayer.IsPaused);
+
+        // A change is heard while it plays.
+        window.Document.Entries[2].Volume = "50";
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(1, mixPlayer.Replacements);
+        Assert.True(window.IsMixPlaying);
+        Assert.Equal(requests, SpeechRequests.Length);
     });
 
     // The button that plays the whole script, or pauses it.
@@ -2399,7 +2457,7 @@ public sealed class GuiTests: IDisposable {
         Assert.Contains("Paused", window.FindControl<TextBlock>("Status").Text);
         Click(Transport(window)[0]);
         Assert.True(mixPlayer.IsPaused);
-        Assert.Contains("has changed", window.FindControl<TextBlock>("Status").Text);
+        Assert.Contains("can be played yet", window.FindControl<TextBlock>("Status").Text);
         Enter(window, 0);
         Click(Transport(window)[0]);
         Assert.False(mixPlayer.IsPaused);
@@ -2572,29 +2630,19 @@ public sealed class GuiTests: IDisposable {
     });
 
     [Fact]
-    public Task TheGenerateButtonSaysWhatItWouldDo() => Run(window => {
-        (string, bool) State() {
-            Button button = Find<Button>(window, b => b.Name == "GenerateButton").Single();
-            return (Find<TextBlock>(button, text => text.Opacity > 0).Single().Text,
-                    button.IsEnabled);
+    public Task TheGenerateButtonIsDimmedWhenThereIsNothingToGenerate() => Run(window => {
+        bool CanGenerate() {
+            return Find<Button>(window, b => b.Name == "GenerateButton").Single().IsEnabled;
         }
-        Assert.Equal(("Generate…", true), State());
-        window.Document.Entries[1].Text = "{bell; under; loop}";
+        Assert.True(CanGenerate());
         Generate(window);
-        Assert.Equal(("Regenerate…", false), State());
-        ScriptEntry bell = window.Document.Entries[1];
-        window.Document.Entries.Remove(bell);
-        Assert.Equal([YellowBar, BlueBar], Bars(window));
-        Assert.Equal(("Regenerate…", true), State());
-        window.Document.Entries.Insert(1, bell);
-        Assert.Equal(("Regenerate…", false), State());
-
-        window.Document.Entries.Remove(bell);
-        Dispatcher.UIThread.RunJobs();
-        Click(Find<Button>(window, b => b.Name == "GenerateButton").Single());
-        WaitFor(() => !State().Item2);
-        Assert.Equal(("Regenerate…", false), State());
+        Assert.False(CanGenerate());
+        window.Document.Entries.RemoveAt(1);
         Assert.Equal([YellowBar, YellowBar], Bars(window));
+        Assert.False(CanGenerate());
+        window.Document.Entries[1].Words = "Only me.";
+        Assert.Equal([YellowBar, RedBar], Bars(window));
+        Assert.True(CanGenerate());
         return Task.CompletedTask;
     });
 

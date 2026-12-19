@@ -156,7 +156,7 @@ public class DialogSampler {
     // Returns "entry" as it would be generated, without its delay and pause, or null if it isn't a
     // dialog or there is a mistake in it or its character.
     //
-    internal static Dialog ReadDialog(ScriptEntry entry) {
+    public static Dialog ReadDialog(ScriptEntry entry) {
         if(!entry.IsDialog || entry.Speaker is null) return null;
         return Read(entry).Script?.Dialogs.Single();
     }

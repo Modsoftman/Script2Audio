@@ -241,6 +241,33 @@ public static class ScriptDocumentFile {
     }
 
 
+    // WRITE SOME
+    // Returns a script file with only the entries of "document" that "include" returns true for,
+    // from any section, and the numbers of the lines that those start on. The title doesn't matter
+    // here, so the file has another.
+    //
+    internal static (byte[] File, SortedList<int, TextEntry> Lines) WriteSome(
+        ScriptDocument document, Func<TextEntry, bool> include) {
+        var lines = new List<string> { "Untitled", "" };
+        var starts = new SortedList<int, TextEntry>();
+        void Add(TextEntry entry, string text) {
+            if(text == "" || !include(entry)) return;
+            starts.Add(lines.Count + 1, entry);
+            lines.AddRange(text.Split('\n'));
+        }
+        lines.Add("Voices");
+        foreach(VoiceEntry voice in document.Voices) Add(voice, WriteVoice(voice));
+        lines.AddRange(["", "Sounds"]);
+        foreach(SoundEntry sound in document.Sounds) Add(sound, WriteSound(sound));
+        lines.AddRange(["", "Script"]);
+        foreach(ScriptEntry entry in document.Entries) {
+            lines.Add("");
+            Add(entry, WriteEntry(entry));
+        }
+        return (Encoding.UTF8.GetBytes(string.Join('\n', lines)), starts);
+    }
+
+
     // WRITE LINES
     // Returns "lines" joined together, without any that are empty.
     //
