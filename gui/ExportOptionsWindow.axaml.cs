@@ -54,11 +54,12 @@ public class ExportOptionsWindow: Window {
         ExportOptions.Formats[formatBox.SelectedIndex], channelsBox.SelectedIndex == 1,
         (AudioQuality)qualityBox.SelectedIndex);
 
-    static string NameOf(AudioFormat format) {
+    public static string NameOf(AudioFormat format) {
         return format switch {
-            AudioFormat.Mp3 => "MP3",
-            AudioFormat.Ogg => "Ogg Vorbis",
-            _               => "WAV",
+            AudioFormat.Mp3  => "MP3",
+            AudioFormat.Ogg  => "Ogg Vorbis",
+            AudioFormat.Flac => "FLAC",
+            _                => "WAV",
         };
     }
 
@@ -70,13 +71,12 @@ public class ExportOptionsWindow: Window {
 
     void ShowChoice() {
         ExportOptions options = Options;
-        qualityPanel.IsVisible = options.Format != AudioFormat.Wav;
+        qualityPanel.IsVisible = options.Format is AudioFormat.Mp3 or AudioFormat.Ogg;
         formatText.Text = options.Format switch {
             AudioFormat.Mp3 => "Plays almost everywhere.",
             AudioFormat.Ogg => "About as small as an MP3, but some players, such as Apple's, may " +
                                "not play it.",
-            _               => "Not compressed, so it is large. It is best for editing in " +
-                               "another app.",
+            _               => DescribeLossless(options.Format),
         };
         // A mix that isn't complete would give the wrong length.
         sizeText.Text = live?.IsComplete == true
@@ -85,13 +85,20 @@ public class ExportOptionsWindow: Window {
             : "Working out the size…";
     }
 
-    static string DescribeLength(double seconds) {
+    // Says what "format", which loses nothing, is good for.
+    public static string DescribeLossless(AudioFormat format) {
+        return format == AudioFormat.Flac
+            ? "Loses nothing, like a WAV, but is much smaller. Most audio editors can open it."
+            : "Not compressed, so it is large, but any audio or video editor can open it.";
+    }
+
+    public static string DescribeLength(double seconds) {
         TimeSpan length = TimeSpan.FromSeconds(Math.Round(seconds));
         return length.ToString(length.TotalHours >= 1 ? @"h\:mm\:ss" : @"m\:ss",
                                CultureInfo.InvariantCulture);
     }
 
-    static string DescribeSize(long bytes) {
+    public static string DescribeSize(long bytes) {
         double megabytes = Math.Max(bytes / 1e6, 0.1);
         return megabytes switch {
             < 10   => string.Create(CultureInfo.InvariantCulture, $"{megabytes:0.0} MB"),

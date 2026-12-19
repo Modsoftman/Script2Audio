@@ -223,6 +223,8 @@
           <Separator />
           <MenuItem Header="_Generate Speech…" InputGesture="Ctrl+G" Click="OnGenerate" />
           <MenuItem Header="_Export Audio…" InputGesture="Ctrl+E" Click="OnExport" />
+          <MenuItem Header="_Multi-Track Export…" InputGesture="Ctrl+Shift+E"
+                    Click="OnExportTracks" />
           <Separator />
           <MenuItem Header="E_xit" InputGesture="Alt+F4" Click="OnExit" />
         </MenuItem>

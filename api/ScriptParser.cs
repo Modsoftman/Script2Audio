@@ -164,7 +164,7 @@ public static class ScriptParser {
         }
         return new Script(lines[0], characters.Values.OrderBy(c => c.Line).ToList(),
                           sounds.Values.OrderBy(s => s.Line).ToList(), blocks) {
-            Tempo = shared.Tempo,
+            Tempo = shared.Tempo, Volume = shared.Volume,
         };
     }
 

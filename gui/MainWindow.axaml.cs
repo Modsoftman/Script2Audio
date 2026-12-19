@@ -373,6 +373,7 @@ public class MainWindow: Window {
 
     // How it was last exported from this window, or null if it hasn't been.
     ExportOptions exportOptions;
+    TrackOptions trackOptions;
 
     // How long after a change its copy is made.
     public TimeSpan RecoveryDelay {
@@ -807,14 +808,17 @@ public class MainWindow: Window {
         return true;
     }
 
-    // Makes a file of the whole script, of the kind and where the user chooses. Any speech that is
-    // missing is generated first, if they want it to be.
+    // Gets the script ready to be exported. Any speech that is missing is generated first, if the
+    // user wants it to be. Returns false if the script can't be exported yet.
+    async Task<bool> PrepareExportAsync() {
+        if(!await FinishScriptAsync()) return false;
+        if(live.NeedsSpeech) await GenerateAsync();
+        return !live.NeedsSpeech;
+    }
+
+    // Makes a file of the whole script, of the kind and where the user chooses.
     async Task ExportAsync() {
-        if(!await FinishScriptAsync()) return;
-        if(live.NeedsSpeech) {
-            await GenerateAsync();
-            if(live.NeedsSpeech) return;
-        }
+        if(!await PrepareExportAsync()) return;
         ExportOptions suggested = exportOptions ?? ExportSettings?.Read() ?? ExportOptions.Default;
         var window = new ExportOptionsWindow(live, suggested);
         ExportOptions options = await window.ShowDialog<ExportOptions>(this);
@@ -848,11 +852,22 @@ public class MainWindow: Window {
             }
             ScriptConverter.CheckAudioPath(Document.Sounds.Select(s => (s.Name, s.Path.Trim())),
                                            Folder, audioPath);
-            var window = new ExportWindow(live, audioPath, options);
+            var window = new ExportWindow(live, "Export Audio", (layout, onProgress, cancel) => {
+                Mixer.WriteFile(audioPath, output => {
+                    Mixer.Encode(layout, options, output, onProgress, cancel);
+                    cancel.ThrowIfCancellationRequested();
+                });
+            });
             problem = await window.ShowDialog<string>(this);
         } catch(Exception ex) when(IsFileError(ex)) {
             problem = ex.Message;
         }
+        return await ReportExportAsync(problem, audioPath);
+    }
+
+    // Says that "exported" was made, or why not, if "problem" isn't empty. It is null if the user
+    // cancelled it. Returns whether it was made.
+    async Task<bool> ReportExportAsync(string problem, string exported) {
         if(problem is null) {
             status.Text = "Exporting the audio was cancelled.";
             return false;
@@ -861,8 +876,56 @@ public class MainWindow: Window {
             await MessageWindow.ShowAsync(this, $"Couldn't export the audio.\n\n{problem}", "OK");
             return false;
         }
-        status.Text = $"Exported {audioPath}";
+        status.Text = $"Exported {exported}";
         return true;
+    }
+
+    // Makes a file for each character and sound, as the user chooses, in a new folder where they
+    // choose.
+    async Task ExportTracksAsync() {
+        if(!await PrepareExportAsync()) return;
+        var window = new TrackOptionsWindow(
+            live, trackOptions ?? ExportSettings?.ReadTracks() ?? new TrackOptions());
+        TrackOptions options = await window.ShowDialog<TrackOptions>(this);
+        if(options is null) return;
+        trackOptions = options;
+        ExportSettings?.Write(options);
+        IReadOnlyList<IStorageFolder> folders = await StorageProvider.OpenFolderPickerAsync(
+            new FolderPickerOpenOptions {
+                Title                  = "Choose Where to Put the Folder of Tracks",
+                SuggestedStartLocation = await StartFolderAsync(),
+            });
+        if(folders.FirstOrDefault()?.TryGetLocalPath() is not string parent) return;
+        string name = path is null ? "Untitled" : Path.GetFileNameWithoutExtension(path);
+        await ExportTracksToAsync(Path.Combine(parent, TrackMixer.FindFolderName(name)), options);
+    }
+
+    // Makes a file in "tracksFolder" for each character and sound, as "options" says. Returns false
+    // if the user cancels it, or, after telling them why, if they can't be made.
+    public async Task<bool> ExportTracksToAsync(string tracksFolder, TrackOptions options) {
+        string problem;
+        try {
+            List<string> paths = live.Mix is null ? [] : TrackMixer
+                .FindFileNames(live.Mix.Layout, options)
+                .Select(name => Path.Combine(tracksFolder, name)).ToList();
+            foreach(string track in paths) {
+                ScriptConverter.CheckAudioPath(
+                    Document.Sounds.Select(s => (s.Name, s.Path.Trim())), Folder, track);
+            }
+            if(paths.Exists(File.Exists)) {
+                string answer = await MessageWindow.ShowAsync(this,
+                    $"{tracksFolder} already has tracks with the same names. Do you want to " +
+                    "replace them? Anything else in the folder stays.", "Replace", "Cancel");
+                if(answer != "Replace") return false;
+            }
+            var window = new ExportWindow(
+                live, "Multi-Track Export", (layout, onProgress, cancel) =>
+                    TrackMixer.WriteFiles(layout, options, tracksFolder, onProgress, cancel));
+            problem = await window.ShowDialog<string>(this);
+        } catch(Exception ex) when(IsFileError(ex)) {
+            problem = ex.Message;
+        }
+        return await ReportExportAsync(problem, tracksFolder);
     }
 
     async Task<IStorageFolder> StartFolderAsync() {
@@ -903,6 +966,7 @@ public class MainWindow: Window {
             (KeyModifiers.Control | KeyModifiers.Shift, Key.S) => SaveAsAsync,
             (KeyModifiers.Control, Key.G)                      => GenerateAsync,
             (KeyModifiers.Control, Key.E)                      => ExportAsync,
+            (KeyModifiers.Control | KeyModifiers.Shift, Key.E) => ExportTracksAsync,
             (KeyModifiers.Control, Key.Z)                      => Run(Undo),
             (KeyModifiers.Control, Key.Y)                      => Run(Redo),
             (KeyModifiers.Control | KeyModifiers.Shift, Key.Z) => Run(Redo),
@@ -931,6 +995,8 @@ public class MainWindow: Window {
     async void OnGenerate(object sender, RoutedEventArgs e) => await GenerateAsync();
 
     async void OnExport(object sender, RoutedEventArgs e) => await ExportAsync();
+
+    async void OnExportTracks(object sender, RoutedEventArgs e) => await ExportTracksAsync();
 
     void OnExit(object sender, RoutedEventArgs e) => Close();
 

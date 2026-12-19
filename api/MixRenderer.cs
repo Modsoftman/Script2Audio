@@ -46,12 +46,12 @@ public class MixRenderer {
     // How many samples of each channel to leave out of the next step.
     int skip;
 
-    // The least that the first limiter multiplies the step after "step" by.
-    float followingSoundGain = 1;
+    // What the first limiter does to the step after "step".
+    GainChange followingSoundGain = GainChange.None;
 
-    // The least that the sounds and then everything were multiplied by in what Read last returned.
-    public float SoundGain { get; private set; } = 1;
-    public float Gain { get; private set; } = 1;
+    // What the sounds and then everything were multiplied by in the step that Read last returned.
+    public GainChange SoundGain { get; private set; } = GainChange.None;
+    public GainChange Gain { get; private set; } = GainChange.None;
 
     // Where what Read returns next starts.
     public long Position { get; private set; }
@@ -117,12 +117,10 @@ public class MixRenderer {
         Render(place + MixLayout.Step);
         (float from, float to) =
             soundLimiter.FollowGain(Limiter.FindSoundGain(speech, sounds));
-        for(int i = 0; i < following.Length; i++) {
-            float gain = from + (to - from) * (i / channels) / MixLayout.Step;
-            following[i] += unlimited[i] * gain;
-        }
         SoundGain = followingSoundGain;
-        followingSoundGain = Math.Min(from, to);
+        followingSoundGain = new GainChange(from, to);
+        followingSoundGain.Apply(unlimited, channels);
+        for(int i = 0; i < following.Length; i++) following[i] += unlimited[i];
         Gain = limiter.Limit(step, following, channels);
     }
 

@@ -27,7 +27,7 @@ The left of the window shows the script as text, and the panel on the right show
 1. **Generate the speech.** Each dialog is sent to TaskAGI, which returns a recording of it. This needs an internet connection and a [TaskAGI key](#set-your-taskagi-key), and uses the minutes of your TaskAGI plan.
 2. **Listen and change.** Play the script in the app, and edit it, even while it plays. Your computer puts the speech, sounds and pauses together as you go. This costs nothing.
 3. **Generate what is new.** Only dialogs whose speech would be different have to be generated again.
-4. **Export.** Save the finished audio as an MP3, an Ogg Vorbis file or a WAV.
+4. **Export.** Save the finished audio as an MP3, an Ogg Vorbis file, a FLAC or a WAV, or as [a track for each character and sound](#export-a-track-for-each-character-and-sound).
 
 ### Speech is only paid for once
 
@@ -368,12 +368,31 @@ Choose **File > Export Audio** to save the whole script as one file, as it is no
 1. **Format.**
     - **MP3** plays almost everywhere, so it is the best one to share. It can only be made on Windows.
     - **Ogg Vorbis** is about as small as an MP3, and can be made on any system, but some players, such as Apple's, may not play it.
-    - **WAV** isn't compressed, so it loses nothing, but it is large. It is best for editing in another app. It can't be bigger than 4 GB, which is about 6 hours in stereo.
+    - **FLAC** loses nothing, like a WAV, but is often about half as big. Most audio editors can open it, and so can many players.
+    - **WAV** isn't compressed, so it loses nothing, but it is large. Any audio or video editor can open it. It can't be bigger than 4 GB, which is about 6 hours in stereo.
 2. **Channels.** **Automatic** is stereo if any sound in the script is, and mono if none are. **Mono** is always one channel, which makes a smaller file. Something that is only on one side is then half as loud. Playing the script in the app is always in stereo. An Ogg Vorbis file always has two channels, which are the same if it is mono.
 3. **Quality,** for an MP3 or an Ogg Vorbis file. The better it is, the bigger the file.
 4. **How long the audio is, and about how big the file will be.**
 
 Press **Export…** to choose where to save it. The app remembers the options for the next time. Making the file of a long script can take from a few seconds to a few minutes. The app shows how much is done and about how long is left, and you can cancel it. If there was already a file with that name, it stays as it was until the new one is finished.
+
+### Export a track for each character and sound
+
+Choose **File > Multi-Track Export** to mix the script in another app, such as Audacity or Reaper. It makes a file for each character and for each sound, with their volumes, fades and places in the script already in them. All of them start with the script and are equally long, so add them all to a project in the other app, each at the very start, and they play together as the script does.
+
+![The options for exporting the tracks](help/tracks.png)
+
+1. **Format.** Only those that lose nothing, as you will be changing the audio and saving it again. In a **FLAC**, silence takes almost no room, and tracks are mostly silence, so it is much smaller. Choose **WAV** if the other app can't open a FLAC, as some video editors can't.
+2. **Avoid all limiting.** Where everything together is too loud, [a limiter turns it down](#find-what-is-too-loud) for a moment in the mix.
+    - **If this is on,** the tracks are made as if the script had the lower volume that it says, at which nothing has to be turned down. So they are quieter than the mix, but nothing in them rises and falls because of another track, which is the best start for mixing them yourself. The script keeps its volume. To hear it that way in the app, type the lower volume under the title.
+    - **If it is off,** each track is turned down where it is in the mix. Together, they sound just like it. But if you then take a loud sound out, the others still dip where it was.
+    - **If nothing in the script is limited,** it makes no difference.
+3. **How many tracks there are, how long they are, and about how big they will be.** A character or a sound that is never heard has no track.
+
+Press **Export…** to choose where to put the tracks. They go in a folder there with the name of the script, such as `visitor-Tracks`, and are called `Voice-Mara.flac` and `Sound-storm.flac`, for example. Blanks and punctuation in a name become underscores, as in `Voice-Old_Tom.flac`, so that the files are easy to use on any system. The app asks before it replaces any, but it doesn't delete the track of a character or sound that you have since renamed or taken out, so look out for old ones.
+
+- **The tracks are stereo if any sound in the script is,** even those that are the same on both sides. Some apps play a mono track more quietly than a stereo one, which would change the balance.
+- **In the other app, volumes are in decibels.** Halving a volume in script2audio takes away 10 decibels. To bring the tracks back up, raise the volume of all of them, or of the whole project, by the same amount, and add a limiter there if they get too loud.
 
 ## Undo and the history
 
@@ -431,6 +450,7 @@ If something doesn't work as this help says, or you have a suggestion, [open an 
 | Ctrl+Shift+S | Save as |
 | Ctrl+G | Generate the speech |
 | Ctrl+E | Export the audio |
+| Ctrl+Shift+E | Export a track for each character and sound |
 | Ctrl+Z | Undo |
 | Ctrl+Y or Ctrl+Shift+Z | Redo |
 | Ctrl+H | History |
@@ -445,7 +465,7 @@ There is also a command line app, which turns a script into audio without openin
 script2audio visitor.s2a -o visitor.mp3
 ```
 
-The end of the audio's name says what kind of file to make: `.mp3`, `.ogg` or `.wav`. Add `--mono` for one channel, and `--quality smaller` or `--quality high` to change the quality of an MP3 or an Ogg Vorbis file:
+The end of the audio's name says what kind of file to make: `.mp3`, `.ogg`, `.flac` or `.wav`. Add `--mono` for one channel, and `--quality smaller` or `--quality high` to change the quality of an MP3 or an Ogg Vorbis file:
 
 ```text
 script2audio visitor.s2a -o visitor.ogg --mono --quality high

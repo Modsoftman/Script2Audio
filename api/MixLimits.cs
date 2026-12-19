@@ -49,7 +49,7 @@ class MixLimits {
 
     // Rounding can leave the sum of speech and sounds a hair too loud after the sounds have made
     // room for it. Turning it down by less than this isn't worth telling anyone about.
-    const float Unchanged = 0.9999f;
+    internal const float Unchanged = 0.9999f;
 
     // How many steps to go through at a time, which is a minute. The parts are done side by side,
     // on half of the processors, as the rest of the app needs some too.
@@ -264,8 +264,8 @@ class MixLimits {
             }
             renderer ??= new MixRenderer(layout, place, Channels);
             renderer.Read();
-            bool isAllLowered = renderer.Gain < Unchanged;
-            bool isLowered = isAllLowered || renderer.SoundGain < Unchanged &&
+            bool isAllLowered = renderer.Gain.Least < Unchanged;
+            bool isLowered = isAllLowered || renderer.SoundGain.Least < Unchanged &&
                                              active.Exists(playing => !playing.Clip.IsSpeech);
             if(isLowered) AddStep(place, active, isAllLowered, buffers);
         }

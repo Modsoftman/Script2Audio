@@ -208,6 +208,7 @@ public sealed class AppTests: IDisposable {
     [InlineData("a.ogg", false)]
     [InlineData("a.WAV", false)]
     [InlineData("a.wav", true)]
+    [InlineData("a.flac", false)]
     public async Task TheNameOfTheAudioSaysWhatKindItIs(string name, bool mono) {
         server.Audio = Tones.Mp3(1000, 1);
         File.WriteAllBytes(Path.Combine(folder, "bell.wav"), Tones.Wav(2000, 1, channels: 2));
@@ -218,7 +219,8 @@ public sealed class AppTests: IDisposable {
         Assert.Equal(0, await RunAsync([ScriptPath, "-o", path, .. options]));
         byte[] file = File.ReadAllBytes(path);
         (float[] samples, int channels) =
-            name.EndsWith("ogg") ? Tones.DecodeOgg(file) : Tones.DecodeWav(file);
+            name.EndsWith("ogg") ? Tones.DecodeOgg(file)
+            : name.EndsWith("flac") ? Tones.DecodeFlac(file) : Tones.DecodeWav(file);
         Assert.Equal(mono ? 1 : 2, channels);
         Assert.Equal(0.25, Tones.Level(samples, 2000, 0.5), 0.02);
         Assert.Equal(0.25, Tones.Level(samples, 1000, 1.5), 0.02);
@@ -227,7 +229,7 @@ public sealed class AppTests: IDisposable {
 
     // It says so before any speech is paid for.
     [Theory]
-    [InlineData("a.flac")]
+    [InlineData("a.m4a")]
     [InlineData("a")]
     public async Task RefusesOtherKindsOfAudio(string name) {
         WriteScript();

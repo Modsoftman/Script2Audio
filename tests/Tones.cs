@@ -88,6 +88,14 @@ static class Tones {
         return (samples.ToArray(), reader.Channels);
     }
 
+    // Does the same for "file", a FLAC.
+    public static (float[] Samples, int Channels) DecodeFlac(byte[] file) {
+        (short[] all, int channels) = FlacReader.Read(file);
+        var samples = new float[all.Length / channels];
+        for(int i = 0; i < samples.Length; i++) samples[i] = all[i * channels] / 32768f;
+        return (samples, channels);
+    }
+
     public static double Length(float[] samples) => (double)samples.Length / Rate;
 
     // Returns how loud the tone of "pitch" Hz is in the 50 ms of "samples" around "time" seconds.

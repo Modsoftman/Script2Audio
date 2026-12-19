@@ -23,8 +23,8 @@ public static class App {
                script2audio --test-key
 
           -o, --output   Where to save the audio. Its name says what kind of file to make: .mp3
-                         (on Windows only), .ogg or .wav. The default is the script's name with
-                         .mp3 on Windows, and .ogg on other systems.
+                         (on Windows only), .ogg, .flac or .wav. The default is the script's
+                         name with .mp3 on Windows, and .ogg on other systems.
           --mono         Use one channel, even if a sound is in stereo.
           --quality      How good an .mp3 or .ogg sounds: smaller, standard or high. The better
                          it is, the bigger the file. The default is standard.

@@ -42,9 +42,10 @@ public sealed class ExportTests: IDisposable {
 
     static (float[] Samples, int Channels) Decode(byte[] file, AudioFormat format) {
         return format switch {
-            AudioFormat.Mp3 => Tones.Decode(file),
-            AudioFormat.Ogg => Tones.DecodeOgg(file),
-            _               => Tones.DecodeWav(file),
+            AudioFormat.Mp3  => Tones.Decode(file),
+            AudioFormat.Ogg  => Tones.DecodeOgg(file),
+            AudioFormat.Flac => Tones.DecodeFlac(file),
+            _                => Tones.DecodeWav(file),
         };
     }
 
@@ -107,6 +108,75 @@ public sealed class ExportTests: IDisposable {
         Assert.Equal(0, Enumerable.Range(-20, 41).MinBy(Difference));
     }
 
+    // Encodes "samples" in pieces of "size" samples, which have to come back as they were.
+    static byte[] CheckFlac(short[] samples, int channels, int size = 480) {
+        using var output = new MemoryStream();
+        output.WriteByte(7); // what is there already stays
+        using(var encoder = AudioEncoder.Create(output, new(AudioFormat.Flac), channels,
+                                                samples.Length / channels, default)) {
+            // Half more keeps the rounding from going down to the next sample.
+            float[] added = samples.Select(
+                s => (s + (s > 0 ? 0.5f : s < 0 ? -0.5f : 0)) / short.MaxValue).ToArray();
+            for(int i = 0; i < added.Length; i += size) {
+                encoder.Write(added.AsSpan(i, Math.Min(size, added.Length - i)));
+            }
+            encoder.Finish();
+        }
+        byte[] file = output.ToArray();
+        Assert.Equal(7, file[0]);
+        (short[] decoded, int made) = FlacReader.Read(file[1..]);
+        Assert.Equal(channels, made);
+        Assert.Equal(samples, decoded);
+        return file;
+    }
+
+    // Each kind of audio makes the encoder store it in another way. The lengths go from nothing to
+    // frames that can't be divided up, and past the 128 frames whose numbers fit in one byte.
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void AFlacFileLosesNothing(int channels) {
+        var random = new Random(1);
+        Func<int, int, double>[] kinds = [
+            (i, c) => 0,                                                        // silence
+            (i, c) => c == 0 ? short.MaxValue : -short.MaxValue,                // constant
+            (i, c) => random.Next(-32767, 32768),                               // noise
+            (i, c) => i % 2 == 0 ? short.MaxValue : -short.MaxValue,            // the steepest
+            (i, c) => 20000 * Math.Sin(i * 0.01) + c * 30,                      // almost the same
+            (i, c) => c == 0 ? 20000 * Math.Sin(i * 0.1) : 0,                   // one side
+            (i, c) => c == 1 ? 20000 * Math.Sin(i * 0.1) : 3,                   // the other
+            (i, c) => i % 5000 < 4000 ? 0 : random.Next(-900, 900),             // bursts
+            (i, c) => i % 4096 == 4095 ? short.MaxValue : 0,                    // a click
+        ];
+        foreach(Func<int, int, double> kind in kinds) {
+            foreach(int length in new[] { 0, 1, 2, 3, 4, 5, 17, 4095, 4096, 4097, 12288 }) {
+                CheckFlac(Enumerable.Range(0, length * channels)
+                    .Select(i => (short)kind(i / channels, i % channels)).ToArray(), channels);
+            }
+        }
+        CheckFlac(Enumerable.Range(0, 4096 * 130 * channels)
+            .Select(i => (short)(9000 * Math.Sin(i * 0.02))).ToArray(), channels, 4801);
+    }
+
+    [Fact]
+    public void SilenceInAFlacTakesAlmostNoRoom() {
+        byte[] file = CheckFlac(new short[48000 * 60], 1);
+        Assert.InRange(file.Length, 1, 10000);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void AFlacIsTheSameAsAWav(int channels) {
+        MixLayout layout = LayOut(Tones.Wav(Tone, 1.234, rate: 48000, channels: channels));
+        byte[] wav = Encode(layout, new(AudioFormat.Wav));
+        byte[] flac = Encode(layout, new(AudioFormat.Flac));
+        (float[] samples, int made) = Tones.DecodeFlac(flac);
+        Assert.Equal(channels, made);
+        Assert.Equal(Tones.DecodeWav(wav).Samples, samples);
+        Assert.InRange(flac.Length, 1, wav.Length * 0.8);
+    }
+
     // What is only on one side is half as loud in mono.
     [Fact]
     public void MonoIsTheAverageOfBothSides() {
@@ -143,8 +213,8 @@ public sealed class ExportTests: IDisposable {
     [Fact]
     public void EstimatesTheSize() {
         MixLayout layout = LayOut(Tones.Wav(Tone, 1), pause: 60);
-        // That of an Ogg Vorbis file depends on what there is to hear.
-        foreach(AudioFormat format in ExportOptions.Formats.Where(f => f != AudioFormat.Ogg)) {
+        // Those of the others depend on what there is to hear.
+        foreach(AudioFormat format in new[] { AudioFormat.Mp3, AudioFormat.Wav }) {
             foreach(AudioQuality quality in Enum.GetValues<AudioQuality>()) {
                 var options = new ExportOptions(format, false, quality);
                 double size = Encode(layout, options).Length;
@@ -164,9 +234,9 @@ public sealed class ExportTests: IDisposable {
 
     [Fact]
     public void OnlyMp3NeedsWindows() {
-        Assert.Equal([AudioFormat.Mp3, AudioFormat.Ogg, AudioFormat.Wav],
+        Assert.Equal([AudioFormat.Mp3, AudioFormat.Ogg, AudioFormat.Flac, AudioFormat.Wav],
                      ExportOptions.FormatsFor(isWindows: true));
-        Assert.Equal([AudioFormat.Ogg, AudioFormat.Wav],
+        Assert.Equal([AudioFormat.Ogg, AudioFormat.Flac, AudioFormat.Wav],
                      ExportOptions.FormatsFor(isWindows: false));
     }
 

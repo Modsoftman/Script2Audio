@@ -7,6 +7,28 @@
 using System;
 
 
+// GAIN CHANGE
+// What to multiply a step of audio by at its start and at its end, changing steadily between them.
+//
+public readonly record struct GainChange(float From, float To) {
+    public static readonly GainChange None = new GainChange(1, 1);
+
+    public float Least => Math.Min(From, To);
+
+
+    // APPLY
+    // Does that to "step", which has "channels" channels. The last step of some audio can be
+    // shorter than the others.
+    //
+    public void Apply(Span<float> step, int channels) {
+        if(this == None) return;
+        for(int i = 0; i < step.Length; i++) {
+            step[i] *= From + (To - From) * (i / channels) / MixLayout.Step;
+        }
+    }
+}
+
+
 // LIMITER
 // Works through one piece of audio in steps. Each step is changed only once the one after it is
 // known, because that can be what it has to get quieter for.
@@ -52,17 +74,15 @@ public class Limiter {
     // LIMIT
     // Turns down "step", which has "channels" channels, as far as it needs. "following" is the
     // step after it, which is empty after the last. The first call should be for an empty step, so
-    // that the audio can start quieter. Returns the least that it multiplies "step" by.
+    // that the audio can start quieter. Returns what it did to "step".
     //
-    public float Limit(Span<float> step, ReadOnlySpan<float> following, int channels) {
+    public GainChange Limit(Span<float> step, ReadOnlySpan<float> following, int channels) {
         float loudest = 0;
         foreach(float sample in following) loudest = Math.Max(loudest, Math.Abs(sample));
         (float from, float to) = Follow(loudest);
-        if(from == 1 && to == 1) return 1;
-        for(int i = 0; i < step.Length; i++) {
-            step[i] *= from + (to - from) * (i / channels) / (step.Length / channels);
-        }
-        return Math.Min(from, to);
+        var change = new GainChange(from, to);
+        change.Apply(step, channels);
+        return change;
     }
 
 

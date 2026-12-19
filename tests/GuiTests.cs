@@ -8,6 +8,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -2336,7 +2337,7 @@ public sealed class GuiTests: IDisposable {
         Dispatcher.UIThread.RunJobs();
     }
 
-    static string TextOf(GenerateWindow dialog, string name) {
+    static string TextOf(Window dialog, string name) {
         return dialog.FindControl<TextBlock>(name).Text;
     }
 
@@ -2641,6 +2642,98 @@ public sealed class GuiTests: IDisposable {
         Click(dialog.FindControl<Button>("CancelButton"));
         return Task.CompletedTask;
     }, window => window.ExportSettings = new ExportSettings(Path.Combine(folder, "settings")));
+
+    [Fact]
+    public Task AsksHowToExportTheTracks() => Run(window => {
+        TrackOptionsWindow Open() {
+            ClickMenu(window, "_Multi-Track Export…");
+            var dialog = window.OwnedWindows.OfType<TrackOptionsWindow>().Single();
+            WaitFor(() => !TextOf(dialog, "LimitText").StartsWith("Working"));
+            return dialog;
+        }
+        foreach(string name in new[] { "door.mp3", "bell.mp3" }) {
+            WriteSound(window, name, Tones.Mp3(1000, 1, level: 0.2));
+        }
+        window.Document.Voices[1].Voice = "Rupert";
+        Generate(window);
+        WaitForMix(window);
+
+        // At first nothing is too loud. The choice is on, and is kept even if it does nothing.
+        TrackOptionsWindow dialog = Open();
+        var avoid = dialog.FindControl<CheckBox>("AvoidBox");
+        Assert.True(avoid.IsChecked);
+        Assert.Contains("Nothing in this script is limited", TextOf(dialog, "LimitText"));
+        Assert.DoesNotContain("%", TextOf(dialog, "AvoidText"));
+        Assert.Contains(" tracks, each 0:0", TextOf(dialog, "SizeText"));
+        Click(dialog.FindControl<Button>("CancelButton"));
+
+        // Both volumes are for the whole script, so the second one can be typed there.
+        foreach(string name in new[] { "door.mp3", "bell.mp3" }) {
+            WriteSound(window, name, Tones.Mp3(1000, 1, level: 0.9));
+        }
+        window.Document.Sounds[0].Volume = "200";
+        window.Document.Sounds[1].Volume = "200";
+        window.Document.Options.Volume = "90";
+        WaitForMix(window);
+        dialog = Open();
+        Match match = Regex.Match(
+            TextOf(dialog, "AvoidText"),
+            @"^Temporarily set the script's volume from 90% to (\d+)% to avoid all limiting$");
+        Assert.True(match.Success, TextOf(dialog, "AvoidText"));
+        Assert.InRange(int.Parse(match.Groups[1].Value), 10, 80);
+        Assert.Contains("quieter than the mix", TextOf(dialog, "LimitText"));
+        dialog.FindControl<CheckBox>("AvoidBox").IsChecked = false;
+        dialog.FindControl<ComboBox>("FormatBox").SelectedIndex = 1;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains("sound just like it", TextOf(dialog, "LimitText"));
+        Click(dialog.FindControl<Button>("ExportButton"));
+        Assert.Equal("90", window.Document.Options.Volume);
+
+        // It is remembered apart from the options of the normal export.
+        Assert.Equal(new TrackOptions(AudioFormat.Wav, AvoidLimiting: false),
+                     window.ExportSettings.ReadTracks());
+        Assert.Equal(ExportOptions.Default, window.ExportSettings.Read());
+        dialog = Open();
+        Assert.False(dialog.FindControl<CheckBox>("AvoidBox").IsChecked);
+        Click(dialog.FindControl<Button>("CancelButton"));
+
+        // Typing the volume under the title does what it says.
+        window.Document.Options.Volume = match.Groups[1].Value;
+        WaitForMix(window);
+        dialog = Open();
+        Assert.Contains("Nothing in this script is limited", TextOf(dialog, "LimitText"));
+        Click(dialog.FindControl<Button>("CancelButton"));
+        return Task.CompletedTask;
+    }, window => window.ExportSettings = new ExportSettings(Path.Combine(folder, "settings")));
+
+    [Fact]
+    public Task ExportsATrackForEachCharacterAndSound() => Run(async window => {
+        foreach(string name in new[] { "door.mp3", "bell.mp3" }) {
+            WriteSound(window, name, FakeMp3.Clip(2));
+        }
+        window.Document.Voices[1].Voice = "Rupert";
+        Generate(window);
+        WaitForMix(window);
+        string tracks = Path.Combine(folder, "a-Tracks");
+        var options = new TrackOptions();
+        Assert.True(await window.ExportTracksToAsync(tracks, options));
+        Assert.Equal($"Exported {tracks}", TextOf(window, "Status"));
+        string[] names = Directory.GetFiles(tracks).Select(Path.GetFileName).Order().ToArray();
+        Assert.Equal(["Sound-bell.flac", "Voice-Mara.flac", "Voice-Tom.flac"], names);
+
+        // It asks before it replaces any of them.
+        string first = Path.Combine(tracks, names[0]);
+        foreach(string answer in new[] { "Cancel", "Replace" }) {
+            bool isReplaced = answer == "Replace";
+            File.WriteAllText(first, "before");
+            Task<bool> exporting = window.ExportTracksToAsync(tracks, options);
+            Dispatcher.UIThread.RunJobs();
+            MessageWindow question = window.OwnedWindows.OfType<MessageWindow>().Single();
+            Click(Find<Button>(question, button => button.Content as string == answer).Single());
+            Assert.Equal(isReplaced, await exporting);
+            Assert.Equal(!isReplaced, File.ReadAllBytes(first).Length == 6);
+        }
+    });
 
     // Writes a script of "count" dialogs, and returns its path.
     string WriteLongScript(int count) {

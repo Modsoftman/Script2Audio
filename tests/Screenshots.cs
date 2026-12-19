@@ -133,6 +133,7 @@ public sealed class Screenshots: IDisposable {
             TakeUpdate(window);
             TakeCompletions(window);
             await window.OpenFileAsync(Path.Combine(folder, "visitor.s2a"));
+            await TakeTracksAsync(window);
             // That stops it watching for changes to the files of sounds, as for GuiTests.
             window.Close();
             Dispatcher.UIThread.RunJobs();
@@ -344,6 +345,25 @@ public sealed class Screenshots: IDisposable {
         Settle();
         string[] names = ["FormatBox", "ChannelsBox", "QualityBox", "SizeText"];
         Save(dialog, "export", new Rect(dialog.ClientSize), new Thickness(Margin, 0, 0, 0),
+             names.Select(name => AtLeft(dialog, Named(dialog, name))).ToArray());
+        dialog.Close();
+    }
+
+    // How to export a track for each character and sound, of a script that is loud enough for the
+    // limiter.
+    async Task TakeTracksAsync(MainWindow window) {
+        window.Document.Options.Volume = "150";
+        WaitForMix(window);
+        ClickMenu(window, "_Multi-Track Export…");
+        TrackOptionsWindow dialog = window.OwnedWindows.OfType<TrackOptionsWindow>().Single();
+        var avoid = (TextBlock)Named(dialog, "AvoidText");
+        for(int i = 0; i < 1000 && !avoid.Text.Contains('%'); i++) {
+            await Task.Delay(10);
+            Settle();
+        }
+        Assert.Contains("from 150% to", avoid.Text);
+        string[] names = ["FormatBox", "AvoidBox", "SizeText"];
+        Save(dialog, "tracks", new Rect(dialog.ClientSize), new Thickness(Margin, 0, 0, 0),
              names.Select(name => AtLeft(dialog, Named(dialog, name))).ToArray());
         dialog.Close();
     }

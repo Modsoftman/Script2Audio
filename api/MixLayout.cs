@@ -299,6 +299,13 @@ public class MixLayout {
     // The speech or the sound that each block starts, or null if it doesn't start any.
     internal IReadOnlyList<MixClip> BlockClips { get; }
 
+    // A track for each character and each sound that can be heard, in the order that they start,
+    // with the characters first.
+    public IReadOnlyList<MixTrack> Tracks { get; }
+
+    // The volume of the whole script, as a percentage. The clips have it already.
+    public double Volume { get; }
+
 
     // CONSTRUCTOR
     // Lays out "script". "findAudio" returns the audio of a dialog, or of a cue that plays its
@@ -309,6 +316,7 @@ public class MixLayout {
     public MixLayout(Script script, Func<Block, ClipAudio> findAudio,
                      Action<int> beforeBlock = null) {
         tempo = script.Tempo;
+        Volume = script.Volume;
         var places = new List<(long Start, long Next, MixClip Clip, bool IsSound)>();
         for(int i = 0; i < script.Blocks.Count; i++) {
             beforeBlock?.Invoke(i);
@@ -341,6 +349,26 @@ public class MixLayout {
             ToSeconds(place.Start), ToSeconds(place.Next),
             place.IsSound && place.Clip is not null ? ToSeconds(place.Clip.End) : null)).ToList();
         BlockClips = places.Select(place => place.Clip).ToList();
+        Tracks = FindTracks(script);
+    }
+
+
+    // FIND TRACKS
+    // Returns what Tracks is, for "script".
+    //
+    List<MixTrack> FindTracks(Script script) {
+        var owners = new Dictionary<(bool IsVoice, string Name), List<MixClip>>();
+        foreach((Block block, MixClip clip) in script.Blocks.Zip(BlockClips)
+                                                     .Where(pair => pair.Second is not null)
+                                                     .OrderBy(pair => pair.Second.Start)) {
+            if(clip.End <= clip.Start || clip.Gain == 0 && clip.FromGain == 0) continue;
+            (bool, string) owner = block is Dialog dialog ? (true, dialog.Character.Name)
+                                                          : (false, ((Cue)block).Sound.Name);
+            if(!owners.ContainsKey(owner)) owners[owner] = new List<MixClip>();
+            owners[owner].Add(clip);
+        }
+        return owners.OrderBy(pair => !pair.Key.IsVoice)
+            .Select(pair => new MixTrack(pair.Key.Name, pair.Key.IsVoice, pair.Value)).ToList();
     }
 
 

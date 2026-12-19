@@ -1,0 +1,28 @@
+<!-- The dialog that asks how to export a track for each character and sound. -->
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="TrackOptionsWindow"
+        Title="Multi-Track Export" Width="460" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+  <StackPanel Margin="20" Spacing="14">
+    <TextBlock TextWrapping="Wrap"
+               Text="Makes a file for each character and each sound, to mix in another app." />
+    <StackPanel Spacing="4">
+      <TextBlock Text="Format" />
+      <ComboBox x:Name="FormatBox" HorizontalAlignment="Stretch"
+                AutomationProperties.Name="Format" />
+      <TextBlock x:Name="FormatText" FontSize="12" TextWrapping="Wrap" />
+    </StackPanel>
+    <StackPanel Spacing="4">
+      <CheckBox x:Name="AvoidBox">
+        <TextBlock x:Name="AvoidText" TextWrapping="Wrap" />
+      </CheckBox>
+      <TextBlock x:Name="LimitText" FontSize="12" TextWrapping="Wrap" />
+    </StackPanel>
+    <TextBlock x:Name="SizeText" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+      <Button x:Name="ExportButton" Content="Export…" IsDefault="True" Click="OnExport" />
+      <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" Click="OnCancel" />
+    </StackPanel>
+  </StackPanel>
+</Window>

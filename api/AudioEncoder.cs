@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
-// Writes samples as an MP3, an Ogg Vorbis file or a WAV, as they come. Only MP3s need Windows.
+// Writes samples as an MP3, an Ogg Vorbis file, a FLAC or a WAV, as they come. Only MP3s need
+// Windows. FlacEncoder has a file of its own.
 
 using System;
 using System.IO;
@@ -27,9 +28,10 @@ public abstract class AudioEncoder: IDisposable {
                                       long              length,
                                       CancellationToken cancellation) {
         return options.Format switch {
-            AudioFormat.Mp3 => new Mp3Encoder(output, channels, options.Mp3Kilobits(channels)),
-            AudioFormat.Ogg => new OggEncoder(output, channels, options.Quality, cancellation),
-            _               => new WavEncoder(output, channels, length),
+            AudioFormat.Mp3  => new Mp3Encoder(output, channels, options.Mp3Kilobits(channels)),
+            AudioFormat.Ogg  => new OggEncoder(output, channels, options.Quality, cancellation),
+            AudioFormat.Flac => new FlacEncoder(output, channels, length),
+            _                => new WavEncoder(output, channels, length),
         };
     }
 

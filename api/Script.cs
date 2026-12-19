@@ -20,6 +20,10 @@ public record Script(string                   Title,
     // to the delays, the pauses and the lengths of loops, which are here as they are in the file.
     public double Tempo { get; init; } = 1;
 
+    // The volume of all of it, as a percentage. Those of the characters and sounds have been
+    // multiplied by this already, so it must not be applied again.
+    public double Volume { get; init; } = 100;
+
     public IReadOnlyList<Dialog> Dialogs { get; } = Blocks.OfType<Dialog>().ToList();
 }
 
