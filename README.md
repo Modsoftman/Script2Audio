@@ -14,7 +14,7 @@ It has a window to write scripts in, hear the voices and generate the audio, and
 4. **Sounds:** a line for each audio file, such as a storm or a knock, with its volume and how much of it to leave out.
 5. **The script itself:** dialogs, sound cues in braces, and pauses, in the order that they are heard. A mood such as `[calling out, cautious]` says how a line is spoken. The note (♪) means that the speech of a dialog has been generated.
 6. **The panel,** with the settings of the entry that you are in. The text and the panel are two views of the same thing, so choosing a mood here puts it in the text, and typing it in the text shows it here.
-7. **The controls for the whole script:** generate the audio, and play it from any entry.
+7. **The controls for the whole script:** generate the speech, and play the script from any entry.
 8. **Messages** about what has just happened.
 
 ## What it does
@@ -24,7 +24,8 @@ It has a window to write scripts in, hear the voices and generate the audio, and
 - **Direct each line** with a mood, in your own words or from the buttons, and a speed, a volume, a delay and a pause. A negative delay makes one character interrupt another.
 - **Add sounds,** trim them and set their volume on a waveform, and play them once, under the script, or in a loop.
 - **Pay for speech only once.** Every recording is kept, so playing a line again, undoing a change or changing only a volume uses none of your minutes. Before it generates anything, the app says about how many minutes it will use.
-- **See what is up to date.** Colored bars beside the script show which entries are in the audio, which have changed, and which have mistakes.
+- **Hear changes as you make them.** Change a volume, a pause or the order of the script while it plays, and you hear it almost at once.
+- **See what is ready.** Colored bars beside the script show which entries can be heard, which need new speech, and which have mistakes.
 - **Undo anything,** go back to any step in the History window, and name checkpoints to go back to.
 - **Export** the whole script as an MP3.
 
@@ -43,7 +44,7 @@ script2audio gathers no information about you or your computer. It has no analyt
 
 ## What you need
 
-- **Windows.** The audio is mixed and encoded with LAME, which only comes for Windows.
+- **Windows.** MP3s are encoded with LAME, which only comes for Windows.
 - **The [.NET 10 SDK](https://dotnet.microsoft.com/download),** only to build it yourself.
 - **A TaskAGI account and its key,** to generate speech. You can write and edit scripts without one. If you don't have an account yet, the author would appreciate it if you signed up with [the author's affiliate link](https://taskagi.net/go/modsoftman). TaskAGI then pays the author a share of what you pay in your first year, which helps keep script2audio going. Then choose **Help > Set TaskAGI Key** in the app, and paste your key there, or run `script2audio --set-key`.
 

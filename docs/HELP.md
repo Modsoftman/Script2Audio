@@ -25,8 +25,8 @@ The left of the window shows the script as text, and the panel on the right show
 ### From script to audio
 
 1. **Generate the speech.** Each dialog is sent to TaskAGI, which returns a recording of it. This needs an internet connection and a [TaskAGI key](#set-your-taskagi-key), and uses the minutes of your TaskAGI plan.
-2. **Mix.** Your computer puts the speech, sounds and pauses together. This costs nothing.
-3. **Listen and change.** Play the result in the app, edit the script, and generate it again.
+2. **Listen and change.** Play the script in the app, and edit it, even while it plays. Your computer puts the speech, sounds and pauses together as you go. This costs nothing.
+3. **Generate what is new.** Only dialogs whose speech would be different have to be generated again.
 4. **Export.** Save the finished audio as an MP3.
 
 ### Speech is only paid for once
@@ -57,9 +57,9 @@ Each entry of the script starts when the one before it ends. There are two ways 
 - **A sound can play under the script.** The script goes on while it plays, so rain can fall behind a whole conversation.
 - **A dialog can start early.** A negative delay makes one character interrupt another.
 
-### The audio and the script can differ
+### The audio follows the script
 
-The audio of the whole script is a snapshot of when you generated it. You can go on editing, and still play the parts that haven't changed. The [colored bars](#what-the-colors-mean) beside the script show what is up to date and what isn't.
+There is nothing to generate again after a change that is free, such as to a volume, a pause or the order of the script. You hear it the next time you press **Play**, or almost at once if the script is playing. The [colored bars](#what-the-colors-mean) beside the script show what can be heard, and what needs new speech first.
 
 ## Get started
 
@@ -267,22 +267,22 @@ Choose **Insert > Pause** for a silence between two entries, and set its length 
 
 ## Generate the whole script
 
-Press **Generate…** at the bottom right, or choose **File > Generate Audio**. The app works out which dialogs have no speech yet, and about how many minutes they will use. Nothing is sent until you press **Proceed**.
+Press **Generate…** at the bottom right, or choose **File > Generate Speech**. The app works out which dialogs have no speech yet, and about how many minutes they will use. Nothing is sent until you press **Proceed**.
 
 ![The window that says what generating will cost](help/generate.png)
 
-- If nothing new has to be spoken, it doesn't ask, and goes straight on to mixing.
+- The button is dimmed while nothing new has to be spoken.
 - If you cancel, or something goes wrong, the speech that has already been generated is kept. Trying again costs less.
-- The button says **Regenerate…** once there is audio, and is dimmed while that is up to date.
+- Nothing else uses your minutes without asking, except playing a single dialog that has no speech yet. Playing the whole script never does.
 
 ### What the colors mean
 
-The bar on the left of each entry shows whether it is in the audio:
+The bar on the left of each entry shows whether it can be heard:
 
 ![Entries with a yellow bar, a blue bar, a red bar and no bar](help/bars.png)
 
-1. **Yellow:** in the generated audio, just as it is now.
-2. **Blue:** ready, but not in the audio as it is now. Generating again won't use any minutes for it. Here, only the volume was changed.
+1. **Yellow:** will be heard just as it is now.
+2. **Blue:** being prepared. Its speech or sound is there, and turns yellow in a moment. When you open a long script, the bars turn yellow one after another, from the entry that you are in to the end, and then from the start.
 3. **Red:** changed since its speech was generated, so it needs new speech. Red also marks a [mistake](#fix-problems). Point at the bar to see which it is.
 4. **No bar:** its speech has never been generated.
 
@@ -292,10 +292,10 @@ A line in **Voices** or **Sounds** can have a yellow bar too, or a red one for a
 
 ![The controls for the whole script](help/transport.png)
 
-1. **Generate or regenerate** the audio.
+1. **Generate** the speech that is missing.
 2. Go to the **start of the script**.
 3. Go to the **start of this entry**.
-4. **Play** from the entry that you are in, or **pause**. Just after you generate the audio, it plays from the start of the script, until you click in the script or go somewhere else in it with these buttons.
+4. **Play** from the entry that you are in, or **pause**. Just after you generate the speech, it plays from the start of the script, until you click in the script or go somewhere else in it with these buttons.
 5. **Repeat** this entry until you turn this off.
 6. Go to the **next entry**.
 7. Go to the **last entry**.
@@ -307,11 +307,13 @@ While it plays, the script shows where it has got to:
 1. A **sound** (♫) that can be heard under the script.
 2. The **entry** (▶) that is playing.
 
-Click another entry to go on from there. The audio pauses when it gets to an entry that has changed since it was generated. Edit that one, or press **Play** to go on after it.
+Click another entry to go on from there. You can also edit the script while it plays, and hear the change almost at once.
+
+The audio pauses when it gets to an entry that needs new speech, or that has a mistake. Press **Play** to go on after it, or generate its speech or put it right first. If an entry is still being prepared, the audio waits for it, and then goes on by itself.
 
 ### Export the audio
 
-Choose **File > Export Audio** to save the generated audio as an MP3. Until you do, it is only kept while the script is open. If the script has changed since, the app asks whether to export the audio without the changes.
+Choose **File > Export Audio** to save the whole script as an MP3, as it is now. If any speech is missing, the app first says what generating it will cost. Making the MP3 of a long script takes a few seconds, and you can cancel it. If there was already a file with that name, it stays as it was until the new one is finished.
 
 ## Undo and the history
 
@@ -335,7 +337,7 @@ While a script has changes that you haven't saved, script2audio keeps a copy of 
 - **Discard** deletes the copy for good.
 - **Later** asks again the next time.
 
-If something goes wrong in the app itself, it says so, and then closes. The message gives the file that has the details of the error, which help to find out what happened if you [report it](#report-a-problem). Your script isn't in it. The undo history and any generated audio that you haven't exported aren't recovered, but the speech is kept, so generating the audio again doesn't use more minutes.
+If something goes wrong in the app itself, it says so, and then closes. The message gives the file that has the details of the error, which help to find out what happened if you [report it](#report-a-problem). Your script isn't in it. The undo history isn't recovered, but the speech is kept, so it doesn't use more minutes.
 
 ## Fix problems
 
@@ -345,7 +347,7 @@ The app checks the script as you edit it, and lists what is wrong at the bottom 
 
 | Problem | What to do |
 |---|---|
-| The audio can't be generated | Fix everything in the list first. The entries with mistakes have red bars. |
+| The audio can't be generated or exported | Fix everything in the list first. The entries with mistakes have red bars. |
 | The script can't be saved | Some mistakes would make the file read back as something else. The message says which ones to fix. |
 | A sound file isn't found | Click the sound, and find the file with **Browse…** |
 | No TaskAGI key was found | Choose [**Help > Set TaskAGI Key**](#set-your-taskagi-key) |
@@ -367,7 +369,7 @@ If something doesn't work as this help says, or you have a suggestion, [open an 
 | Ctrl+O | Open a script |
 | Ctrl+S | Save |
 | Ctrl+Shift+S | Save as |
-| Ctrl+G | Generate the audio |
+| Ctrl+G | Generate the speech |
 | Ctrl+E | Export the audio |
 | Ctrl+Z | Undo |
 | Ctrl+Y or Ctrl+Shift+Z | Redo |

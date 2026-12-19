@@ -118,9 +118,9 @@ public class SpeechCache {
 
 
     // FIND
-    // Returns what gets the speech for "dialog" if it is kept, or null if it isn't. Unlike GetAsync,
-    // this never generates any. What it returns can be called on any thread, and throws if the
-    // speech has gone or can't be used.
+    // Returns what gets the speech for "dialog" if it is kept, or null if it isn't. Unlike
+    // GetAsync, this never generates any. What it returns can be called on any thread, and throws
+    // if the speech has gone or can't be used.
     //
     public Func<byte[]> Find(Dialog dialog) {
         string name = FileName(dialog);

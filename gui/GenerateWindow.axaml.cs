@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
-// The dialog for generating the speech of the whole script. It says what that will cost, unless that
-// is nothing, and then generates what is missing. It closes when that is done, with a message about
-// it, or null if nothing was generated.
+// The dialog for generating the speech of the whole script. It says what that will cost, unless
+// that is nothing, and then generates what is missing. It closes when that is done, with a message
+// about it, or null if nothing was generated.
 
 using System;
 using System.Collections.Generic;

@@ -17,8 +17,8 @@ public class ExportWindow: Window {
     readonly ProgressBar bar = new() { Maximum = 1 };
     readonly CancellationTokenSource closing = new();
 
-    // Writes the mix of "live" to an MP3 at "audioPath". ShowDialog returns what went wrong, or null
-    // if it was cancelled, or else an empty string.
+    // Writes the mix of "live" to an MP3 at "audioPath". ShowDialog returns what went wrong, or
+    // null if it was cancelled, or else an empty string.
     public ExportWindow(LiveMix live, string audioPath) {
         this.live = live;
         this.audioPath = audioPath;

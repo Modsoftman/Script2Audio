@@ -71,8 +71,8 @@ public class MainWindow: Window {
     const int LongestMenuText = 45;
 
     const string GeneratingSpeech = "Generating the speech…";
-    const string PausedAtGap = "Paused, because this can't be played yet. It needs new speech, or " +
-                               "has a mistake. Play goes on after it.";
+    const string PausedAtGap = "Paused, because this can't be played yet. It needs new speech, " +
+                               "or has a mistake. Play goes on after it.";
 
     static readonly FilePickerFileType ScriptFiles = new FilePickerFileType("Scripts") {
         Patterns = ["*" + ScriptParser.FileExtension],

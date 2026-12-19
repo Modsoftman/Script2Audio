@@ -196,6 +196,7 @@ public sealed class Screenshots: IDisposable {
         GenerateWindow dialog = OpenGenerate(window);
         Take(dialog, "generate");
         Generate(dialog);
+        WaitForMix(window);
         Enter(window, window.Document.Entries[3]);
         Rect menu = AreaOf(window, Find<MenuItem>(window).Last(item => item.Parent is Menu));
         Rect title = AreaOf(window, Named(window, "TitleBox"));
@@ -320,7 +321,12 @@ public sealed class Screenshots: IDisposable {
     // Has an entry with a bar of each color.
     void TakeBars(MainWindow window) {
         ScriptDocument document = window.Document;
-        document.Entries[3].Volume = "80";
+        // The kept speech of this is so long that it is still being prepared for the screenshot.
+        document.Entries[3].Words = "Who is out there?";
+        File.WriteAllBytes(
+            Path.Combine(folder, "speech",
+                         SpeechCache.FileName(DialogSampler.ReadDialog(document.Entries[3]))),
+            Tones.Mp3(300, 600));
         Settle();
         document.Entries[4].Words = "It's Tom! Open the door!";
         Settle();
@@ -328,6 +334,8 @@ public sealed class Screenshots: IDisposable {
         Enter(window, document.Entries[^1]);
         TakeEntries(window, "bars", document.Entries[2], document.Entries[3], document.Entries[4],
                     document.Entries[^1]);
+        Assert.True(window.IsPreparing);
+        WaitForMix(window);
     }
 
     void TakeHistory(MainWindow window) {
@@ -403,6 +411,7 @@ public sealed class Screenshots: IDisposable {
         popup.ShouldUseOverlayLayer = true;
         Enter(window, document.Entries[1]);
         Assert.True(popup.IsOpen);
+        WaitForMix(window);
         Rect area = AreaOf(window, Container(window, document.Entries[0]))
             .Union(AreaOf(window, window.FindControl<ListBox>("CompletionList")).Inflate(12))
             .Intersect(AreaOf(window, Named(window, "ScriptScroller")));
@@ -455,6 +464,15 @@ public sealed class Screenshots: IDisposable {
             Settle();
         }
         Assert.True(dialog.IsDone);
+    }
+
+    // Waits until nothing is being prepared, so that the bars don't depend on how long it takes.
+    static void WaitForMix(MainWindow window) {
+        for(int i = 0; i < 3000 && window.IsPreparing; i++) {
+            Thread.Sleep(10);
+            Settle();
+        }
+        Assert.False(window.IsPreparing);
     }
 
     // The part of the page that shows "entry".
