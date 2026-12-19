@@ -1,5 +1,5 @@
 The Keeper of Gull Rock
-[volume=69]
+[tempo=1.2; volume=68]
 
 Voices
 [volume=150]
@@ -7,23 +7,25 @@ Voices
 Narrator: Rupert; speed=0.95 [calm and unhurried, like a bedtime story]
 Mara: Nadia [wry and a little tired]
 Old Tom: Victor; speed=0.9; language=en
-Radio Operator: Amina; speed=1.1; volume=87
+French Operator: Hélène; volume=87; language=fr [urgent, through static]
+Radio Operator: Amina; speed=1.1; tempo=1.05; volume=87
 
 Sounds
+[volume=120]
 
-storm: sounds/storm.mp3; volume=114; trim-start=0.07; trim-end=2.89
-knock: sounds/knocking.mp3; volume=74; trim-start=0.7; trim-end=0.2
-pounding: sounds/knocking.mp3; volume=81; trim-end=0.3
-door: sounds/opendoor.mp3; volume=87; trim-start=0.03; trim-end=0.29
-static: sounds/static.mp3; volume=128; trim-start=0.18; trim-end=3.67
+storm: sounds/storm.mp3; volume=95; trim-start=0.07; trim-end=2.89
+knock: sounds/knocking.mp3; volume=62; trim-start=0.7; trim-end=0.2
+pounding: sounds/knocking.mp3; tempo=1.15; volume=67.5; trim-end=0.3
+door: sounds/opendoor.mp3; volume=72.5; trim-start=0.03; trim-end=0.29
+static: sounds/static.mp3; volume=107; trim-start=0.18; trim-end=3.67
 
 Script
 
-{storm; under; loop; volume=60}
+{storm; under; loop; volume=60; ramp-start=4}
 
 {pause 6}
 
-Narrator: Nobody had visited the lighthouse at Gull Rock since October.
+Narrator: [tempo=1.2] Nobody had visited the lighthouse at Gull Rock since October.
 So when the knocking came, a little after midnight, Mara took it for the wind.
 
 {knock}
@@ -39,16 +41,16 @@ Let me in before I drown standing up!
 
 Narrator: She lifted the bar from the door.
 
-{door}
+{door; under}
 
-{storm; under; loop; volume=150}
+{storm; under; loop; volume=150; ramp-start=1.5; ramp-end=2}
 
 {pause 5}
 
 Narrator: [volume=150] The storm came in first,
 and the old man came in after it. Mara pushed the door shut behind him.
 
-{storm; under; loop; volume=60}
+{storm; under; loop; volume=60; ramp-start=1; ramp-end=2}
 
 {door}
 
@@ -56,23 +58,31 @@ Old Tom: [sigh; delay=1.5] That's better. You've let the fire go down, I see.
 
 Mara: [flat disbelief; pause=2] Tom. They buried you in the spring.
 
+{storm; loop=0; volume=130}
+
+{storm; under; loop; volume=60; ramp-start=3}
+
 Old Tom: [slowly, with quiet amusement] Did they? Well.
 I'll tell you one thing: it didn't take.
 
-{static; loop=2}
+{static; loop=2; ramp-end=1}
 
 {static; under; loop; volume=60}
 
-Radio Operator: [fearful] Gull Rock, this is Port Élise. Are you receiving?
+French Operator: [pause=0] Gull Rock, ici Port Élise. Répondez, s'il vous plaît!
+
+Radio Operator: [fearful; delay=-0.4] Gull Rock, this is Port Élise. Are you receiving?
 Your light has gone out.
 
-Mara: [brisk and professional] Port Élise, this is Gull Rock. [a little worried] Say that again?
+Mara: [brisk and professional; tempo=0.5] Port Élise, this is Gull Rock. [a little worried] Say that again?
 
 Radio Operator: [fearful] Repeat, your light is out.
 
 {static; stop; ramp-start=1}
 
 Mara: [whispering; speed=0.8] I lit it myself an hour ago.
+
+Old Tom: [laugh; delay=0.5] An hour, was it? [gently, almost kindly] Look again, Mara.
 
 {pause 1.5}
 
@@ -84,7 +94,7 @@ Narrator: And somebody knocked on the door again.
 
 {pounding; under; loop; volume=150}
 
-Narrator: [delay=0; pause=1] The End
+Narrator: [tempo=0.85; volume=150; delay=0; pause=1] The End
 
 {pounding; stop; under; ramp-start=2}
 
