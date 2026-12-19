@@ -120,6 +120,9 @@ public class MainWindow: Window {
     // that is typed.
     readonly FileStates files = new(watch: true);
 
+    // The sounds that were played or trimmed last, which the dialog that trims them shares.
+    readonly SoundCache sounds = new();
+
     // The box that the Edit menu works on.
     TextBox lastTextBox;
 
@@ -1589,7 +1592,7 @@ public class MainWindow: Window {
         StopPlaying();
         PauseMix(goToEntry: false);
         var sound = (SoundEntry)current;
-        var window = new TrimWindow(sound, Folder, player);
+        var window = new TrimWindow(sound, Folder, sounds, player);
         if(!await window.ShowDialog<bool>(this)) return;
         history.Do(() => {
             sound.TrimStart = window.TrimStart;
@@ -1685,9 +1688,9 @@ public class MainWindow: Window {
     // Returns the audio of "sample", or what is wrong with its file. This runs in the background,
     // as a big file can take a while. An exception that left it would stop the debugger, even though
     // PlaySoundAsync would catch it.
-    static (byte[] Audio, string Problem) LoadSound(SoundSample sample) {
+    (byte[] Audio, string Problem) LoadSound(SoundSample sample) {
         try {
-            return (SoundSampler.LoadToPlay(sample), null);
+            return (SoundSampler.LoadToPlay(sounds.Get(sample.Path), sample), null);
         } catch(Exception ex) when(IsFileError(ex)) {
             return (null, ex.Message);
         }

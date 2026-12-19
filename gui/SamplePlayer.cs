@@ -5,6 +5,7 @@
 using System;
 using System.IO;
 using Avalonia.Threading;
+using NAudio.Wave;
 
 // The tests replace this, so that they make no sound. Everything in it must be called from the
 // GUI's thread.
@@ -33,12 +34,14 @@ public class SamplePlayer {
     public virtual void Play(byte[] audio, bool loop = false, double? seconds = null) {
         Stop();
         if(SoundSampler.IsWav(audio)) {
-            var sound = new SoundQueue(audio, loop, seconds);
-            queue = new Lazy<SoundQueue>(sound);
-            (channels, rate) = (sound.Format.Channels, sound.Format.SampleRate);
+            using(var wav = new WaveFileReader(new MemoryStream(audio))) {
+                (channels, rate) = (wav.WaveFormat.Channels, wav.WaveFormat.SampleRate);
+            }
+            // This can take a while for a long one, so the player does it in the background.
+            queue = new Lazy<SoundQueue>(() => new SoundQueue(audio, loop, seconds));
         } else {
-            // Decoding this can take a while, so the player does it in the background. Looking
-            // through it doesn't, and finds whether it is an MP3 at all.
+            // So can decoding this. Looking through it doesn't, and finds whether it is an MP3 at
+            // all.
             try {
                 new Mp3Joiner().Add(audio);
             } catch(InvalidDataException ex) {

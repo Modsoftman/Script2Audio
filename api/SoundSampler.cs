@@ -116,24 +116,38 @@ public static class SoundSampler {
 
 
     // LOAD TO PLAY
-    // Returns the same at the volume of "sample", to play by itself. Like Mixer, it turns down what
-    // would be too loud. Throws as Load does.
+    // Returns the part of "sound" that "sample" plays, at its volume, as a WAV with 16-bit samples,
+    // to play by itself. If it repeats, its end leads into its start. Like Mixer, this turns down
+    // what would be too loud. Throws if the trims leave nothing of it.
     //
-    public static byte[] LoadToPlay(SoundSample sample) {
-        using var reader = new WaveFileReader(new MemoryStream(Load(sample)));
-        var bytes = new byte[reader.Length];
-        reader.ReadExactly(bytes);
-        Span<short> samples = MemoryMarshal.Cast<byte, short>(bytes.AsSpan());
-        var louder = new float[samples.Length];
-        float gain = (float)(sample.Volume / 100 / short.MaxValue);
-        for(int i = 0; i < louder.Length; i++) louder[i] = samples[i] * gain;
-        Limiter.LimitAll(louder, reader.WaveFormat.Channels, reader.WaveFormat.SampleRate);
-        for(int i = 0; i < louder.Length; i++) {
-            samples[i] = (short)Math.Round(louder[i] * short.MaxValue);
+    public static byte[] LoadToPlay(DecodedSound sound, SoundSample sample) {
+        (int channels, int rate) = (sound.Format.Channels, sound.Format.SampleRate);
+        double trimStart = Math.Max(sample.TrimStart, sound.Padding.Start);
+        double trimEnd = Math.Max(sample.TrimEnd, sound.Padding.End);
+        ReadOnlySpan<short> kept = MemoryMarshal.Cast<byte, short>(sound.Samples);
+        if(trimStart > 0 || trimEnd > 0) {
+            double left = sound.Seconds - trimStart - trimEnd;
+            if(left * rate < 1) throw new InvalidDataException(NothingLeft(sound.Seconds));
+            kept = kept[(int)Math.Min(Count(trimStart), kept.Length)..];
+            kept = kept[..(int)Math.Min(Count(left), kept.Length)];
         }
-        using var output = new MemoryStream();
-        using(var writer = new WaveFileWriter(output, reader.WaveFormat)) writer.Write(bytes);
+
+        // This is a copy, as the sound is kept.
+        byte[] bytes = MemoryMarshal.AsBytes(kept).ToArray();
+        Span<short> samples = MemoryMarshal.Cast<byte, short>(bytes.AsSpan());
+        if(sample.Loop) samples = samples[..JoinEnds(samples, channels, rate)];
+        Limiter.LimitAll(samples, sample.Volume / 100, channels, rate);
+        using var output = new MemoryStream(bytes.Length + 100); // with room for the header
+        using(var writer = new WaveFileWriter(output, sound.Format)) {
+            writer.Write(bytes, 0, samples.Length * sizeof(short));
+        }
         return output.ToArray();
+
+        // Returns how many samples there are in "seconds". A TimeSpan rounds them first, as a
+        // double can be just below what was meant.
+        long Count(double seconds) {
+            return (long)(TimeSpan.FromSeconds(seconds).TotalSeconds * rate) * channels;
+        }
     }
 
 
@@ -169,20 +183,71 @@ public static class SoundSampler {
     }
 
 
-    // READ WAVEFORM
-    // Returns the shape of the sound file at "path", before any trimming, with its times the same
-    // as those that the trims count. Throws if it can't be read, or isn't one that can be used.
+    // DECODE
+    // Returns the whole of the sound file at "path". Throws if it can't be read, or isn't one that
+    // can be used. SoundCache calls this, and keeps it.
     //
-    public static Waveform ReadWaveform(string path) {
+    internal static DecodedSound Decode(string path) {
         byte[] file = ReadSound(path);
         if(IsWav(file)) {
-            return UseWav(file, wav => new Waveform(wav.ToSampleProvider(),
-                                                    wav.TotalTime.TotalSeconds));
+            return UseWav(file, wav => new DecodedSound(ReadSamples(wav), Make16Bit(wav.WaveFormat),
+                                                        wav.TotalTime.TotalSeconds, default));
         }
         var audio = new Mp3Joiner();
         audio.Add(file);
         using var mp3 = new MpegFile(new MemoryStream(audio.ToArray()));
-        return new Waveform(new Mp3Samples(mp3), audio.Seconds, audio.Padding.Start);
+        var samples = new Mp3Samples(mp3);
+        return new DecodedSound(ReadSamples(samples), Make16Bit(samples.WaveFormat), audio.Seconds,
+                                audio.Padding);
+    }
+
+
+    // MAKE 16 BIT
+    // Returns the format of 16-bit samples with the channels and rate of "format".
+    //
+    static WaveFormat Make16Bit(WaveFormat format) {
+        return new WaveFormat(format.SampleRate, 16, format.Channels);
+    }
+
+
+    // MAKE 16 BIT
+    // Puts "samples" into "room" as 16-bit ones, and returns the bytes of those.
+    //
+    static ReadOnlySpan<byte> Make16Bit(ReadOnlySpan<float> samples, short[] room) {
+        for(int i = 0; i < samples.Length; i++) {
+            float sample = samples[i];
+            room[i] = (short)((sample > 1 ? 1 : sample < -1 ? -1 : sample) * short.MaxValue);
+        }
+        return MemoryMarshal.AsBytes(room.AsSpan(0, samples.Length));
+    }
+
+
+    // READ SAMPLES
+    // Returns all the samples of "wav", as 16-bit ones.
+    //
+    static byte[] ReadSamples(WaveFileReader wav) {
+        WaveFormat format = wav.WaveFormat;
+        if(format.Encoding != WaveFormatEncoding.Pcm || format.BitsPerSample != 16) {
+            return ReadSamples(wav.ToSampleProvider());
+        }
+        var samples = new byte[wav.Length];
+        int count = wav.ReadAtLeast(samples, samples.Length, throwOnEndOfStream: false);
+        // A file that is cut off can end partway through a sample.
+        return samples[..(count - count % format.BlockAlign)];
+    }
+
+
+    // READ SAMPLES
+    // Returns all the samples of "audio", as 16-bit ones.
+    //
+    static byte[] ReadSamples(ISampleProvider audio) {
+        using var output = new MemoryStream();
+        var buffer = new float[4096 * audio.WaveFormat.Channels];
+        var samples = new short[buffer.Length];
+        while(audio.Read(buffer) is int count and > 0) {
+            output.Write(Make16Bit(buffer.AsSpan(0, count), samples));
+        }
+        return output.ToArray();
     }
 
 
@@ -209,10 +274,11 @@ public static class SoundSampler {
         try {
             using var reader = new VorbisReader(new MemoryStream(file));
             var buffer = new float[4096 * reader.Channels];
+            var samples = new short[buffer.Length];
             var format = new WaveFormat(reader.SampleRate, 16, reader.Channels);
             using var writer = new WaveFileWriter(output, format);
             while(reader.ReadSamples(buffer, 0, buffer.Length) is int read and > 0) {
-                writer.WriteSamples(buffer, 0, read);
+                writer.Write(Make16Bit(buffer.AsSpan(0, read), samples));
                 count += read / reader.Channels;
             }
             hasMore = reader.FindNextStream();
@@ -309,18 +375,30 @@ public static class SoundSampler {
 
 
     // JOIN ENDS
-    // Returns "wav", which has 16-bit samples, ready to repeat without a click: its end is taken
-    // off and mixed into its start, fading out as the start fades in. That makes it shorter by the
-    // length of the fade.
+    // Returns "wav", which has 16-bit samples, ready to repeat without a click.
     //
     static byte[] JoinEnds(byte[] wav) {
         using var reader = new WaveFileReader(new MemoryStream(wav));
         var bytes = new byte[reader.Length];
         reader.ReadExactly(bytes);
-        Span<short> samples = MemoryMarshal.Cast<byte, short>(bytes.AsSpan());
-        int channels = reader.WaveFormat.Channels;
+        int count = JoinEnds(MemoryMarshal.Cast<byte, short>(bytes.AsSpan()),
+                             reader.WaveFormat.Channels, reader.WaveFormat.SampleRate);
+        using var output = new MemoryStream();
+        using(var writer = new WaveFileWriter(output, reader.WaveFormat)) {
+            writer.Write(bytes, 0, count * sizeof(short));
+        }
+        return output.ToArray();
+    }
+
+
+    // JOIN ENDS
+    // Makes "samples", which have "channels" channels and "rate" samples a second of each, ready to
+    // repeat without a click: the end is mixed into the start, fading out as the start fades in.
+    // Returns how many samples are left without that end.
+    //
+    static int JoinEnds(Span<short> samples, int channels, int rate) {
         int count = samples.Length / channels;
-        int fade = Math.Min((int)(LoopFadeSeconds * reader.WaveFormat.SampleRate), count / 2);
+        int fade = Math.Min((int)(LoopFadeSeconds * rate), count / 2);
 
         // The end starts at full volume, to follow on from the sample before it.
         for(int i = 0; i < fade * channels; i++) {
@@ -328,11 +406,7 @@ public static class SoundSampler {
             double end = samples[(count - fade) * channels + i];
             samples[i] = (short)Math.Round(samples[i] * part + end * (1 - part));
         }
-        using var output = new MemoryStream();
-        using(var writer = new WaveFileWriter(output, reader.WaveFormat)) {
-            writer.Write(bytes, 0, (count - fade) * channels * sizeof(short));
-        }
-        return output.ToArray();
+        return (count - fade) * channels;
     }
 
 

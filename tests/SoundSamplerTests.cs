@@ -98,11 +98,49 @@ public sealed class SoundSamplerTests: IDisposable {
         Assert.Equal((0.5, 1.25, true), (sample.TrimStart, sample.TrimEnd, sample.Loop));
     }
 
+    static byte[] LoadToPlay(SoundSample sample) {
+        return SoundSampler.LoadToPlay(new SoundCache().Get(sample.Path), sample);
+    }
+
+    // What is played by itself is made in another way from what is mixed, but sounds the same.
+    [Theory]
+    [InlineData("mp3", 0, 0, false)]
+    [InlineData("mp3", 0.3, 0.2, true)]
+    [InlineData("ogg", 0, 0, true)]
+    [InlineData("ogg", 0.3, 0.2, false)]
+    [InlineData("wav", 0, 0, true)]
+    [InlineData("wav", 0.3, 0.2, true)]
+    [InlineData("float", 0.3, 0.2, false)]
+    public void PlaysTheSameAsTheMix(string kind, double trimStart, double trimEnd, bool loop) {
+        string path = Path.Combine(folder, "a");
+        byte[] wav = Tones.Wav(400, 1, 0.5, rate: 48000, channels: 2);
+        File.WriteAllBytes(path, kind switch {
+            "mp3"   => Tones.Mp3(400, 1, level: 0.5),
+            "ogg"   => Ogg(wav),
+            "float" => FloatWav(wav),
+            _       => wav,
+        });
+        var sample = new SoundSample(path, 100, loop, null) {
+            TrimStart = trimStart,
+            TrimEnd   = trimEnd,
+        };
+        float[] mixed = Samples(SoundSampler.Load(sample)), played = Samples(LoadToPlay(sample));
+        Assert.InRange(played.Length, mixed.Length - 2, mixed.Length + 2);
+        Assert.InRange(mixed.Zip(played, (a, b) => Math.Abs(a - b)).Max(), 0, 4 / 32768f);
+    }
+
+    static byte[] FloatWav(byte[] wav) {
+        using var reader = new WaveFileReader(new MemoryStream(wav));
+        using var output = new MemoryStream();
+        WaveFileWriter.WriteWavFileToStream(output, reader.ToSampleProvider().ToWaveProvider());
+        return output.ToArray();
+    }
+
     // Writes "file", and returns it as it is loaded at "volume" with these trims.
     byte[] Load(byte[] file, double volume, double trimStart = 0, double trimEnd = 0) {
         string path = Path.Combine(folder, "a");
         File.WriteAllBytes(path, file);
-        return SoundSampler.LoadToPlay(new SoundSample(path, volume, false, null) {
+        return LoadToPlay(new SoundSample(path, volume, false, null) {
             TrimStart = trimStart,
             TrimEnd   = trimEnd,
         });
@@ -199,7 +237,7 @@ public sealed class SoundSamplerTests: IDisposable {
             "ogg" => Ogg(Tones.Wav(400, 2, time => time < 1 ? 0.2 : 0, rate: 48000)),
             _     => Tones.Wav(400, 2, time => time < 1 ? 0.2 : 0, rate: 44100, channels: 2),
         });
-        Waveform waveform = SoundSampler.ReadWaveform(path);
+        Waveform waveform = new SoundCache().Get(path).Waveform;
         Assert.Equal(2, waveform.Seconds, 0.1);
 
         (double low, double high) = waveform.FindRange(0.2, 0.8);
@@ -218,7 +256,7 @@ public sealed class SoundSamplerTests: IDisposable {
         File.WriteAllBytes(path, Tones.Wav(400, 3, time => time is > 1 and < 1.5 ? 0.9 : 0.1,
                                            rate: 48000));
         const double start = 0.25, end = 2.75;
-        float[] samples = Samples(SoundSampler.LoadToPlay(new SoundSample(path, 200, false, null) {
+        float[] samples = Samples(LoadToPlay(new SoundSample(path, 200, false, null) {
             TrimStart = start,
             TrimEnd   = 3 - end,
         }));
@@ -227,7 +265,7 @@ public sealed class SoundSamplerTests: IDisposable {
         Assert.Equal(0.2, Tones.Level(samples, 400, 0.3), 0.01);
         Assert.Equal(0.2, Tones.Level(samples, 400, 2.3), 0.01);
 
-        Waveform waveform = SoundSampler.ReadWaveform(path);
+        Waveform waveform = new SoundCache().Get(path).Waveform;
         LimiterCurve limiting = waveform.FindLimiting(start, end, level: 2);
         Assert.Equal(0.95 / 1.8, limiting.Lowest, 0.01);
         Assert.Equal(1, limiting.FindGain(0.1));

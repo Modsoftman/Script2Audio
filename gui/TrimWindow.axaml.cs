@@ -24,6 +24,7 @@ public class TrimWindow: Window {
 
     readonly SoundEntry sound;
     readonly string folder;
+    readonly SoundCache sounds;
     readonly SamplePlayer player;
     readonly TrimBar bar;
     readonly ScrollViewer scroller;
@@ -46,14 +47,15 @@ public class TrimWindow: Window {
     double zoom = 1;
 
     // The XAML loader needs a constructor without parameters.
-    public TrimWindow(): this(new SoundEntry(), null, null) {
+    public TrimWindow(): this(new SoundEntry(), null, new SoundCache(), null) {
     }
 
     // Starts with the trims and volume of "sound". Its path is relative to "folder", which is null
-    // if the script has never been saved. It is played with "player".
-    public TrimWindow(SoundEntry sound, string folder, SamplePlayer player) {
+    // if the script has never been saved. "sounds" decodes it, and "player" plays it.
+    public TrimWindow(SoundEntry sound, string folder, SoundCache sounds, SamplePlayer player) {
         this.sound = sound;
         this.folder = folder;
+        this.sounds = sounds;
         this.player = player;
         AvaloniaXamlLoader.Load(this);
         bar = this.FindControl<TrimBar>("TrimBar");
@@ -127,7 +129,7 @@ public class TrimWindow: Window {
     // background, as a big file can take a while.
     (Waveform Waveform, string Problem) ReadWaveform() {
         try {
-            return (SoundSampler.ReadWaveform(SoundSampler.FindFile(sound, folder)), null);
+            return (sounds.Get(SoundSampler.FindFile(sound, folder)).Waveform, null);
         } catch(Exception ex) when(IsFileError(ex)) {
             return (null, ex.Message);
         }
@@ -267,7 +269,8 @@ public class TrimWindow: Window {
     // Returns the audio of "trimmed", or what is wrong with it. This runs in the background.
     (byte[] Audio, string Problem) LoadSound(SoundEntry trimmed) {
         try {
-            return (SoundSampler.LoadToPlay(SoundSampler.Read(trimmed, folder)), null);
+            SoundSample sample = SoundSampler.Read(trimmed, folder);
+            return (SoundSampler.LoadToPlay(sounds.Get(sample.Path), sample), null);
         } catch(Exception ex) when(IsFileError(ex)) {
             return (null, ex.Message);
         }

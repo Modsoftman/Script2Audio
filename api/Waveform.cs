@@ -5,11 +5,11 @@
 
 using System;
 using System.Collections.Generic;
-using NAudio.Wave;
+using System.Runtime.InteropServices;
 
 
 // WAVEFORM
-// The shape of one whole sound file, before any trimming. SoundSampler.ReadWaveform makes it.
+// The shape of one whole sound file, before any trimming.
 //
 public class Waveform {
     // How many parts a second of the sound has. This is the most detail that can be drawn.
@@ -26,23 +26,27 @@ public class Waveform {
 
 
     // CONSTRUCTOR
-    // Reads all of "audio", which is "seconds" long, and starts with "padding" seconds that are
-    // never played. Throws if it can't be read.
+    // Finds the shape of "sound".
     //
-    public Waveform(ISampleProvider audio, double seconds, double padding = 0) {
-        Seconds = seconds;
-        Padding = padding;
-        int channels = audio.WaveFormat.Channels, rate = audio.WaveFormat.SampleRate;
-        var buffer = new float[4096 * channels];
-        long position = 0;
-        while(audio.Read(buffer) is int count and > 0) {
-            for(int i = 0; i < count; i++, position++) {
-                int part = (int)(position / channels * PartsPerSecond / rate);
-                // A rate below PartsPerSecond would leave some parts without samples.
-                while(parts.Count <= part) parts.Add((buffer[i], buffer[i]));
-                (float low, float high) = parts[part];
-                parts[part] = (Math.Min(low, buffer[i]), Math.Max(high, buffer[i]));
+    internal Waveform(DecodedSound sound) {
+        Seconds = sound.Seconds;
+        Padding = sound.Padding.Start;
+        (int channels, int rate) = (sound.Format.Channels, sound.Format.SampleRate);
+        ReadOnlySpan<short> samples = MemoryMarshal.Cast<byte, short>(sound.Samples);
+        long count = samples.Length / channels;
+        for(long part = 0; ; part++) {
+            // These are the first samples of this part and of the next, rounded up. A rate below
+            // PartsPerSecond would leave some parts without samples, so each has at least one.
+            long first = (part * rate + PartsPerSecond - 1) / PartsPerSecond;
+            long next = ((part + 1) * rate + PartsPerSecond - 1) / PartsPerSecond;
+            if(first >= count) break;
+            next = Math.Min(Math.Max(next, first + 1), count);
+            short low = short.MaxValue, high = short.MinValue;
+            foreach(short sample in samples[(int)(first * channels)..(int)(next * channels)]) {
+                low = Math.Min(low, sample);
+                high = Math.Max(high, sample);
             }
+            parts.Add((low / 32768f, high / 32768f));
         }
     }
 

@@ -54,18 +54,42 @@ public class Limiter {
 
 
     // LIMIT ALL
-    // Turns down "samples", the whole of some audio with "channels" channels and "rate" samples a
-    // second of each, wherever it needs it.
+    // Multiplies "samples", the whole of some audio with "channels" channels and "rate" samples a
+    // second of each, by "level", and turns them down wherever that is too loud.
     //
-    public static void LimitAll(Span<float> samples, int channels, int rate) {
+    public static void LimitAll(Span<short> samples, double level, int channels, int rate) {
         var limiter = new Limiter();
-        int step = Math.Max(1, rate / StepsPerSecond) * channels;
-        limiter.Limit([], samples[..Math.Min(step, samples.Length)], channels);
-        for(int start = 0; start < samples.Length; start += step) {
-            int end = Math.Min(start + step, samples.Length);
-            int next = Math.Min(end + step, samples.Length);
-            limiter.Limit(samples[start..end], samples[end..next], channels);
+        int size = Math.Max(1, rate / StepsPerSecond) * channels;
+        limiter.Follow(FindLoudest(samples, size, level));
+        for(int start = 0; start < samples.Length; start += size) {
+            Span<short> rest = samples[start..];
+            Span<short> step = rest[..Math.Min(size, rest.Length)];
+            (float from, float to) = limiter.Follow(FindLoudest(rest[step.Length..], size, level));
+            // Most of a sound is usually played as it is.
+            if(level == 1 && from == 1 && to == 1) continue;
+            float gain = from * (float)level;
+            float change = (to - from) * (float)level / (step.Length / channels);
+            for(int i = 0; i < step.Length; i += channels) {
+                foreach(ref short sample in step.Slice(i, channels)) {
+                    sample = (short)MathF.Round(sample * gain);
+                }
+                gain += change;
+            }
         }
+    }
+
+
+    // FIND LOUDEST
+    // Returns how far from silence the first "size" of "samples" go, or all of them if there are
+    // fewer, when they are multiplied by "level".
+    //
+    static float FindLoudest(ReadOnlySpan<short> samples, int size, double level) {
+        int loudest = 0;
+        foreach(short sample in samples[..Math.Min(size, samples.Length)]) {
+            int distance = sample < 0 ? -sample : sample;
+            if(distance > loudest) loudest = distance;
+        }
+        return (float)(loudest * level / short.MaxValue);
     }
 }
 
