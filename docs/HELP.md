@@ -228,7 +228,7 @@ Press **Change…** to compare the voices. Listening to the samples doesn't use 
 4. **Play the sample again,** pause it, or repeat it.
 5. **Use This Voice** gives it to the character. So does double-clicking a voice, or pressing Enter.
 
-Directable and standard are TaskAGI's own labels. Both types of voice can be given any mood. The voices that you have cloned at TaskAGI are listed too, as the type **Clone**, under every language, as they can speak any of them. A clone's sample is the recording that it was made from.
+Directable and standard are TaskAGI's own labels. Both types of voice can be given any mood. The voices that you have cloned at TaskAGI are listed too, as the type **Clone**, under every language, as they can speak any of them. A clone's sample is the recording that it was made from. Voices that you have made in TaskAGI HyperVoice Studio, by describing them in a prompt, are listed as clones too. Since a clone can't be given moods, put how the voice should sound in the prompt.
 
 A clone doesn't follow moods: it reads out whatever is in square brackets as if it were part of the words. So giving a character a clone takes away their default mood, and the mood is dimmed for them and their dialogs. A mood that one of their dialogs already has is reported as a mistake, for you to take out. Their dialogs can still have a speed, tempo, volume, delay and pause.
 

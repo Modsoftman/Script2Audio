@@ -89,6 +89,7 @@ git push origin v1.1.0
 
 ## Learn more
 
+- [Features](docs/FEATURES.md): everything that it does, in brief.
 - [Help](docs/HELP.md): how to use the app. It is also in its **Help** menu.
 - [Script file format](docs/SCRIPT_FORMAT.md): everything that a script can have in it.
 - [example_script.s2a](docs/example_script.s2a): a longer script to learn from, and [what it sounds like](docs/example_script.mp3).

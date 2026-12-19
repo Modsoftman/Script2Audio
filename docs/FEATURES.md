@@ -1,0 +1,71 @@
+# Features
+
+Everything that script2audio does, in brief. [Help](HELP.md) says how to use it all.
+
+## Writing
+
+- Scripts are plain text files that you can edit in the app or any text editor
+- Edit the text or the settings panel, and the other follows
+- Suggestions for characters, sounds, and pauses as you type
+- New characters are added for you, with a voice that suits their name
+- Mistakes are listed as you write, and a click takes you to each one
+
+## Voices and acting
+
+- Filter and search TaskAGI's voices, and hear samples for free
+- Direct a line in your own words, such as `[slowly, with quiet menace]`
+- Change mood partway through a line, or add a laugh, sigh, or whisper
+- Give each character a default mood, speed, volume, and language
+- Let characters interrupt and talk over each other
+- Mix languages in one script, with a different one for each character if you like
+- Use voices that you have cloned in TaskAGI HyperVoice Studio, or made there by describing them in a prompt
+- Write what you like: TaskAGI doesn't filter adult scripts
+
+## Sound
+
+- Use MP3, FLAC, WAV, and Ogg Vorbis files
+- Trim and level sounds on a waveform, without changing the file
+- Play sounds between lines, under the dialog, or in a loop, with any number at once
+- Fade sounds in and out, or from one volume to another
+
+## Timing and mixing
+
+- Set exact delays and pauses
+- Make speech and sounds faster or slower at the same pitch, without using minutes
+- Set the volume of a line, a character, or a sound; or of all the voices, all the sounds, or the whole script
+- See how loud each character and sound is next to the others
+- Sounds make room for speech when the mix gets too loud
+- See what is too loud, and the highest volume that would avoid it
+- Smooth mixing: loops repeat and sounds end without clicks
+
+## Listening
+
+- Play from any line, or repeat one
+- Edit while the script plays, and hear the change almost at once
+- Colored bars show what is ready and what needs new speech
+
+## Saving your minutes
+
+- Speech is kept, so the same line is never paid for twice
+- See about how many minutes a script will use before you generate it
+- See the minutes you have used and have left in the title bar
+
+## Exporting
+
+- Save the whole script as one finished audio file: MP3, Ogg Vorbis, FLAC, or WAV
+- Choose the quality, and stereo or mono
+- Or export a separate track for each character and sound, to mix in an app such as Audacity or Reaper
+
+## Safety and privacy
+
+- Undo, a full history, and named checkpoints
+- Unsaved changes can be recovered after a crash
+- No analytics or tracking
+- Your scripts go straight to your own TaskAGI account, and the author never sees them
+
+## Also included
+
+- A command line app that shares the same key and speech
+- Built-in update checks
+- Complete online help, and documentation of the script file format
+- Free, with public source code

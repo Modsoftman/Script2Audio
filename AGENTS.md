@@ -32,6 +32,7 @@ Read what the task needs, when it needs it:
 
 - [docs/conventions.md](docs/conventions.md): how code is written (C# style, class and method comments, files, formatters). Read it before you write or change any code.
 - [docs/HELP.md](docs/HELP.md): the online help, for users. Read the part about whatever you change in the GUI, and keep it right.
+- [docs/FEATURES.md](docs/FEATURES.md): everything that the app does, in brief. The script2audio page on modsoftman.com has the same list. Update it whenever a feature is added, changed or removed, and say that the website needs the same change.
 - [docs/SCRIPT_FORMAT.md](docs/SCRIPT_FORMAT.md): the script file format, and the mistakes to report. All of it can be edited in the GUI and turned into audio.
 - [docs/TASKAGI_API.md](docs/TASKAGI_API.md): how the TaskAGI API behaves. Read it before you change `api/TaskAgiClient.cs`.
 

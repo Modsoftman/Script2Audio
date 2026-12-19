@@ -168,6 +168,7 @@ A clone, which is saved at TaskAGI's website or with `POST /clones`:
 - `id` is what to send as `voice`, and `clone_id` is the number that deletes it.
 - `sample` is the recording it was made from, a WAV file rather than an MP3.
 - `languages` was empty for both of the clones seen, which the GUI takes to mean any language.
+- **A voice made from a prompt at TaskAGI's website is listed as a clone too.** TaskAGI seems to generate about 30 seconds of speech from the prompt, and then clone that. It reads out directions, as other clones do.
 - **A clone doesn't follow directions.** Whatever is in square brackets, a tag or a free-form mood, is read out as words, so a clone can only be given plain text. script2audio reports a mood for a clone as a mistake. `directable` makes no difference to this.
 
 ### Which value to send
