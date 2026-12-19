@@ -5,15 +5,15 @@ Voices
 Narrator: Rupert; speed=0.95 [calm and unhurried, like a bedtime story]
 Mara: Nadia [wry and a little tired]
 Old Tom: Victor; speed=0.9; language=en
-Radio Operator: Amina; speed=1.1; volume=80
+Radio Operator: Amina; speed=1.1; volume=87
 
 Sounds
 
-storm: sounds/storm.mp3; volume=60; trim-start=0.07; trim-end=2.89
-knock: sounds/knocking.mp3; volume=60; trim-start=0.7; trim-end=0.2
-pounding: sounds/knocking.mp3; volume=70; trim-end=0.3
-door: sounds/opendoor.mp3; volume=80; trim-start=0.03; trim-end=0.29
-static: sounds/static.mp3; volume=150; trim-start=0.18; trim-end=3.67
+storm: sounds/storm.mp3; volume=74; trim-start=0.07; trim-end=2.89
+knock: sounds/knocking.mp3; volume=74; trim-start=0.7; trim-end=0.2
+pounding: sounds/knocking.mp3; volume=81; trim-end=0.3
+door: sounds/opendoor.mp3; volume=87; trim-start=0.03; trim-end=0.29
+static: sounds/static.mp3; volume=128; trim-start=0.18; trim-end=3.67
 
 Script
 
@@ -32,21 +32,21 @@ Mara: The wind doesn't usually knock three times.
 
 Mara: [calling out, cautious; pause=0] Who's there?
 
-Old Tom: [hoarse, shouting over the wind; speed=1.1; volume=130; delay=-0.3] It's Tom! Tom Brennan!
+Old Tom: [hoarse, shouting over the wind; speed=1.1; volume=120; delay=-0.3] It's Tom! Tom Brennan!
 Let me in before I drown standing up!
 
 Narrator: She lifted the bar from the door.
 
 {door}
 
-{storm; under; loop; volume=130}
+{storm; under; loop; volume=120}
 
 {pause 5}
 
 Narrator: The storm came in first,
 and the old man came in after it. Mara pushed the door shut behind him.
 
-{storm; under; loop; volume=40}
+{storm; under; loop; volume=60}
 
 {door}
 
@@ -59,7 +59,7 @@ I'll tell you one thing: it didn't take.
 
 {static; loop=2}
 
-{static; under; loop; volume=40}
+{static; under; loop; volume=60}
 
 Radio Operator: [fearful] Gull Rock, this is Port Élise. Are you receiving?
 Your light has gone out.
@@ -74,12 +74,20 @@ Mara: [whispering; speed=0.8] I lit it myself an hour ago.
 
 {pause 1.5}
 
-{pounding; under; loop=8; volume=35}
+{pounding; under; loop=7; volume=50}
 
 Narrator: And somebody knocked on the door again.
 
 {pounding; wait}
 
-{pause 1}
+{pounding; under; loop; volume=50}
 
-Narrator: The End
+Narrator: [delay=0; pause=1] The End
+
+{pounding; loop=1; volume=25}
+
+{storm; under; loop=1; volume=30}
+
+{pounding; loop=2; volume=0}
+
+{storm; under; loop=1; volume=0}

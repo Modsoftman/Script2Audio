@@ -1660,12 +1660,12 @@ public sealed class GuiTests: IDisposable {
 
         // Reset goes back to what the sound has, and not to nothing.
         ComboBox volume = dialog.FindControl<ComboBox>("VolumeBox");
-        Assert.Equal(("80", 0.8), (volume.Text, bar.Level));
+        Assert.Equal(("80", Loudness.ToGain(80)), (volume.Text, bar.Level));
         (bar.TrimStart, bar.TrimEnd, volume.Text) = ("1", "", "150");
-        Assert.Equal(1.5, bar.Level);
+        Assert.Equal(Loudness.ToGain(150), bar.Level);
         Click(dialog.FindControl<Button>("ResetButton"));
         Assert.Equal(("0.5", "1.5", "80"), (dialog.TrimStart, dialog.TrimEnd, dialog.Volume));
-        Assert.Equal(0.8, bar.Level);
+        Assert.Equal(Loudness.ToGain(80), bar.Level);
 
         (bar.TrimStart, volume.Text) = ("1", "150");
         dialog.Close();
@@ -1855,12 +1855,12 @@ public sealed class GuiTests: IDisposable {
         TextBlock limit = dialog.FindControl<TextBlock>("LimitText");
         Assert.Equal("", limit.Text);
 
-        // At 118.75% it would be exactly as loud as the limiter allows.
+        // At 110.9% it would be exactly as loud as the limiter allows.
         volume.Text = "200";
-        Assert.EndsWith("use a volume of 118% or less.", limit.Text);
-        volume.Text = "119";
-        Assert.EndsWith("use a volume of 118% or less.", limit.Text);
-        volume.Text = "118";
+        Assert.EndsWith("use a volume of 110% or less.", limit.Text);
+        volume.Text = "111";
+        Assert.EndsWith("use a volume of 110% or less.", limit.Text);
+        volume.Text = "110";
         Assert.Equal("", limit.Text);
         dialog.Close();
         return Task.CompletedTask;

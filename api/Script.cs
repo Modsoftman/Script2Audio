@@ -28,7 +28,7 @@ public record Script(string                   Title,
 public record Character(string Name, string Voice, int Line) {
     public double? Speed { get; init; }
 
-    // A percentage. TaskAGI has no setting for it, so it is applied to the audio.
+    // A percentage, as Loudness describes. TaskAGI has no setting for it, so it is applied to the audio.
     public double Volume { get; init; } = 100;
 
     public string Language { get; init; }

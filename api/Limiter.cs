@@ -2,7 +2,7 @@
 //
 // Turns audio down for a moment where it would be too loud, as clipping it would distort it. The
 // mix of a script goes through this, and so does a sound that is played by itself, so that it is
-// heard as the script will have it.
+// heard as the script will have it. In a mix, the sounds give way to the speech first.
 
 using System;
 
@@ -21,6 +21,10 @@ public class Limiter {
     // takes half a second, because a faster change can be heard.
     const float Recovery = 0.02f;
 
+    // However loud the speech is, the sounds keep this much of the volume that they would have
+    // without it. Otherwise one could almost vanish at each loud syllable, which is easily heard.
+    const float LeastOfSounds = 0.5f;
+
     // What the last step ended up multiplied by, and what the one after it must be, at most.
     float gain = 1, limit = 1;
 
@@ -30,7 +34,15 @@ public class Limiter {
     // what to multiply the step by at its start and at its end, changing steadily between them.
     //
     public (float From, float To) Follow(float loudest) {
-        float from = gain, following = Ceiling / Math.Max(Ceiling, loudest);
+        return FollowGain(Ceiling / Math.Max(Ceiling, loudest));
+    }
+
+
+    // FOLLOW GAIN
+    // Does the same when "following" is the most that the step after it can be multiplied by.
+    //
+    public (float From, float To) FollowGain(float following) {
+        float from = gain;
         gain = Math.Min(Math.Min(limit, following), gain + Recovery);
         limit = following;
         return (from, gain);
@@ -50,6 +62,25 @@ public class Limiter {
         for(int i = 0; i < step.Length; i++) {
             step[i] *= from + (to - from) * (i / channels) / (step.Length / channels);
         }
+    }
+
+
+    // FIND SOUND GAIN
+    // Returns the most, up to 1, that "sounds" can be multiplied by so that it isn't too loud when
+    // it is added to "speech", which is as long. It is never less than the sounds keep, even if
+    // that is still too loud, so the two together have to be limited as well.
+    //
+    public static float FindSoundGain(ReadOnlySpan<float> speech, ReadOnlySpan<float> sounds) {
+        float most = 1, loudest = 0;
+        for(int i = 0; i < sounds.Length; i++) {
+            float sound = sounds[i], sum = speech[i] + sound;
+            loudest = Math.Max(loudest, Math.Abs(sound));
+            if(Math.Abs(sum) <= Ceiling) continue;
+            // If the speech is too loud by itself, this can be below 0, which is none at all.
+            float room = sum > 0 ? Ceiling - speech[i] : -Ceiling - speech[i];
+            if(sound != 0) most = Math.Min(most, room / sound);
+        }
+        return Math.Max(most, LeastOfSounds * Ceiling / Math.Max(Ceiling, loudest));
     }
 
 

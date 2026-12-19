@@ -127,6 +127,8 @@ record MixClip {
     // Whether it was stopped early, so that it has to fade.
     public bool IsCut { get; set; }
 
+    public bool IsSpeech => Audio is null;
+
     // For a sound, what it was made from, so that a loop that follows on can join it: its audio,
     // how it loops, how far into the sound it began, and whether it joined one before it.
     public ClipAudio Audio { get; init; }
@@ -283,7 +285,7 @@ public class MixLayout {
         clips.Add(new MixClip {
             Pieces   = speech.Pieces,
             Channels = speech.Channels,
-            Gain     = (float)(dialog.Volume / 100 / short.MaxValue),
+            Gain     = (float)(Loudness.ToGain(dialog.Volume) / short.MaxValue),
             Start    = start,
             End      = start + length,
         });
@@ -334,7 +336,7 @@ public class MixLayout {
 
         // A loop that carries on goes from the volume that the last had got to, which may still
         // have been changing.
-        float gain = (float)(cue.Volume / 100 / short.MaxValue);
+        float gain = (float)(Loudness.ToGain(cue.Volume) / short.MaxValue);
         float from = joins ? earlier.GainAt(earlier.End) : gain;
         var clip = new MixClip {
             Pieces      = queue.Pieces,

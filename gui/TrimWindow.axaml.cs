@@ -155,7 +155,7 @@ public class TrimWindow: Window {
     // Draws the waveform as high as the volume makes it. One that isn't valid is drawn as 100%.
     void ShowVolume() {
         double volume = SoundSampler.ReadNumber(Volume) ?? 100;
-        bar.Level = volume is >= 0 and <= 200 ? volume / 100 : 1;
+        bar.Level = volume is >= 0 and <= 200 ? Loudness.ToGain(volume) : 1;
         ShowLimit();
     }
 
@@ -165,7 +165,7 @@ public class TrimWindow: Window {
         float lowest = bar.Limiting?.Lowest ?? 1;
         limitText.Text = lowest == 1 ? "" :
             "Too loud: the limiter is turning down the loudest parts. To avoid that, use a " +
-            $"volume of {Math.Floor(100 * bar.Level * lowest)}% or less.";
+            $"volume of {Math.Floor(Loudness.ToVolume(bar.Level * lowest))}% or less.";
     }
 
 

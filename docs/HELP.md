@@ -48,7 +48,7 @@ script2audio keeps all the speech that it generates. A dialog is only generated 
 
 A character has a default mood and speed, which apply to everything they say. A dialog can have its own mood or speed, which is used instead.
 
-Volumes are different, because they multiply. A dialog at 50% is half as loud as its character usually is, and a cue at 50% is half as loud as its sound usually is. So you can make a character or sound louder everywhere, and keep the differences between its dialogs or cues.
+Volumes are different, because they multiply. They say how loud something sounds, so a dialog at 50% is about half as loud as its character usually is, and a cue at 50% is about half as loud as its sound usually is. So you can make a character or sound louder everywhere, and keep the differences between its dialogs or cues.
 
 ### Time runs down the page
 
@@ -227,7 +227,7 @@ Press **Add sound**, and then **Browse…** in the panel to find an MP3, Ogg Vor
 1. **The handles,** above the waveform. Drag them, or the lines under them, to where the sound should start and end. The arrow keys move the one that you used last by a hundredth of a second.
 2. **How much** is left out at each end, and how much is kept.
 3. **Volume,** for every cue that plays this sound. It is the same setting as in the panel.
-4. **The limiter.** If it has to turn the sound down, this says so, with the highest volume at which it wouldn't. Going above that volume is fine, but it mostly brings up the quieter parts, as the loudest can't get any louder. What the limiter takes away from the waveform is in red. **Play** has the same limiter as the audio of the script. There, other sounds and speech at the same time, or a cue with a volume of its own, can make the limiter do more.
+4. **The limiter.** If it has to turn the sound down, this says so, with the highest volume at which it wouldn't. Going above that volume is fine, but it mostly brings up the quieter parts, as the loudest can't get any louder. What the limiter takes away from the waveform is in red. **Play** has the same limiter as the audio of the script. There, other sounds and speech at the same time, or a cue with a volume of its own, can make the limiter do more. While someone is speaking, it turns the sounds down first, so a sound that is turned up too far mostly stops getting louder, rather than making the voices drop.
 5. **Reset** goes back to the trims and the volume that the sound had when you opened this.
 6. **Zoom** out and in, to place the handles more exactly. The mouse wheel does this too, and Shift with the wheel scrolls.
 7. **Play** what is between the handles, go back to its start, or repeat it. A line moves across the waveform to show where the sound has got to. Moving a handle or changing the volume stops it, so press **Play** again to hear the change.

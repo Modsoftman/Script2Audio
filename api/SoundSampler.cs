@@ -136,7 +136,7 @@ public static class SoundSampler {
         byte[] bytes = MemoryMarshal.AsBytes(kept).ToArray();
         Span<short> samples = MemoryMarshal.Cast<byte, short>(bytes.AsSpan());
         if(sample.Loop) samples = samples[..JoinEnds(samples, channels, rate)];
-        Limiter.LimitAll(samples, sample.Volume / 100, channels, rate);
+        Limiter.LimitAll(samples, Loudness.ToGain(sample.Volume), channels, rate);
         using var output = new MemoryStream(bytes.Length + 100); // with room for the header
         using(var writer = new WaveFileWriter(output, sound.Format)) {
             writer.Write(bytes, 0, samples.Length * sizeof(short));

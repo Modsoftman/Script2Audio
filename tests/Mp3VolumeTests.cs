@@ -32,13 +32,13 @@ public class Mp3VolumeTests {
         return joiner.ToArray();
     }
 
-    // Four steps double or halve the volume. Gains stop at 0 and 255.
+    // Four steps double or halve the samples, and about seven how loud they sound. Gains stop at 0 and 255.
     [Theory]
     [InlineData(100, 180, 180)]
     [InlineData(95, 180, 180)]
-    [InlineData(80, 180, 179)]
-    [InlineData(50, 180, 176)]
-    [InlineData(200, 180, 184)]
+    [InlineData(80, 180, 178)]
+    [InlineData(50, 180, 173)]
+    [InlineData(200, 180, 187)]
     [InlineData(0, 180, 0)]
     [InlineData(0, 0, 0)]
     [InlineData(50, 2, 0)]

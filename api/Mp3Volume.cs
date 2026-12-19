@@ -26,7 +26,7 @@ public static class Mp3Volume {
     //
     public static void Change(Mp3Frame frame, double volume) {
         // At 0 this is minus infinity, which the clamp below turns into the lowest gain.
-        double steps = Math.Round(4 * Math.Log2(volume / 100));
+        double steps = Math.Round(4 * Math.Log2(Loudness.ToGain(volume)));
         if(steps == 0) return;
 
         // After the header, and a checksum if there is one, comes the side information: first

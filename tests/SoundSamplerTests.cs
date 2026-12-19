@@ -256,7 +256,8 @@ public sealed class SoundSamplerTests: IDisposable {
         File.WriteAllBytes(path, Tones.Wav(400, 3, time => time is > 1 and < 1.5 ? 0.9 : 0.1,
                                            rate: 48000));
         const double start = 0.25, end = 2.75;
-        float[] samples = Samples(LoadToPlay(new SoundSample(path, 200, false, null) {
+        double volume = Loudness.ToVolume(2);
+        float[] samples = Samples(LoadToPlay(new SoundSample(path, volume, false, null) {
             TrimStart = start,
             TrimEnd   = 3 - end,
         }));
@@ -355,9 +356,9 @@ public sealed class SoundSamplerTests: IDisposable {
             Assert.All(expected.Zip(actual), pair => Assert.Equal(pair.First, pair.Second, 0.001));
         }
         AssertSamples(100, 0, 0.25f, -0.75f);
-        AssertSamples(50, 0, 0.125f, -0.375f);
-        // This would be 0.5 and -1.5, so the limiter turns both down.
-        AssertSamples(200, 0, 0.5f * 0.95f / 1.5f, -0.95f);
+        AssertSamples(50, 0, 0.0791f, -0.2372f);
+        // This would be 0.79 and -2.37, so the limiter turns both down.
+        AssertSamples(200, 0, 0.95f / 3, -0.95f);
         AssertSamples(0, 0, 0, 0);
     }
 

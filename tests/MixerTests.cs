@@ -17,6 +17,9 @@ public sealed class MixerTests: IDisposable {
 
     const double Full = 0.25; // how loud each of them is
 
+    // What a volume of 50 or 200 makes of that: 10 decibels less or more.
+    const double Half = 0.0791, Twice = 0.791;
+
     readonly string folder = Directory.CreateTempSubdirectory("script2audio-tests-").FullName;
 
     public MixerTests() {
@@ -75,8 +78,8 @@ public sealed class MixerTests: IDisposable {
     public void DialogsAndSoundsFollowEachOther() {
         float[] mix = Mix("Mara: Hi.\n\n{knock}\n\nTom: [volume=200] Hi.");
         AssertHeard(mix, Mara, 0, 1);
-        AssertHeard(mix, Knock, 1.4, 1.9, Full / 2);
-        AssertHeard(mix, Tom, 1.9, 2.9, Full * 2);
+        AssertHeard(mix, Knock, 1.4, 1.9, Half);
+        AssertHeard(mix, Tom, 1.9, 2.9, Twice);
         AssertLength(3.3, mix);
     }
 
@@ -84,7 +87,7 @@ public sealed class MixerTests: IDisposable {
     public void ASoundPlaysUnderTheScriptUntilItIsStopped() {
         float[] mix = Mix("{storm; under; loop; volume=50}\n\nMara: Hi.\n\n{storm; stop}\n\n" +
                           "Tom: Hi.");
-        AssertHeard(mix, Storm, 0, 1.4, Full / 2);
+        AssertHeard(mix, Storm, 0, 1.4, Half);
         AssertHeard(mix, Mara, 0, 1);
         AssertHeard(mix, Tom, 1.4, 2.4);
     }
@@ -117,7 +120,7 @@ public sealed class MixerTests: IDisposable {
             Assert.Equal(Full, Tones.Level(mix, Storm, time), 0.02);
         }
         for(double time = 1.5; time < 2.3; time += 0.1) {
-            Assert.Equal(Full / 2, Tones.Level(mix, Storm, time), 0.02);
+            Assert.Equal(Half, Tones.Level(mix, Storm, time), 0.02);
         }
         AssertHeard(mix, Tom, 2.4, 3.4);
         Assert.Equal(0, Tones.Level(mix, Storm, 2.6), 0.02);
@@ -142,7 +145,7 @@ public sealed class MixerTests: IDisposable {
     [InlineData("{storm; loop=1}")]
     [InlineData("{storm; under; loop=5}\n\n{pause 1}")]
     public void ALoopThatFollowsOnChangesVolumeGradually(string first) {
-        float[] mix = Mix($"{first}\n\n{{storm; loop=3; volume=10}}\n\nMara: Hi.");
+        float[] mix = Mix($"{first}\n\n{{storm; loop=3; volume=25}}\n\nMara: Hi.");
         Assert.Equal(Full, Tones.Level(mix, Storm, 0.9), 0.02);
         Assert.Equal(Full * Math.Pow(10, -3.0 / 20), Tones.Level(mix, Storm, 1.2), 0.02);
         Assert.Equal(Full * Math.Pow(10, -10.0 / 20), Tones.Level(mix, Storm, 1 + 2.0 / 3), 0.02);
@@ -152,9 +155,9 @@ public sealed class MixerTests: IDisposable {
     // A loop too short for the change hands on the volume that it got to.
     [Fact]
     public void AChangeOfVolumeCarriesOnAcrossShortLoops() {
-        float[] joined = Mix("{storm; loop=1}\n\n{storm; loop=0.5; volume=10}\n\n" +
-                             "{storm; loop=2.5; volume=10}\n\nMara: Hi.");
-        float[] whole = Mix("{storm; loop=1}\n\n{storm; loop=3; volume=10}\n\nMara: Hi.");
+        float[] joined = Mix("{storm; loop=1}\n\n{storm; loop=0.5; volume=25}\n\n" +
+                             "{storm; loop=2.5; volume=25}\n\nMara: Hi.");
+        float[] whole = Mix("{storm; loop=1}\n\n{storm; loop=3; volume=25}\n\nMara: Hi.");
         Assert.Equal(whole.Length, joined.Length);
         for(int i = 0; i < whole.Length; i++) Assert.Equal(whole[i], joined[i], 0.001);
     }
@@ -163,7 +166,7 @@ public sealed class MixerTests: IDisposable {
     public void DifferentSoundsPlayTogether() {
         float[] mix = Mix("{storm; under}\n\n{knock; under}\n\nMara: Hi.");
         AssertHeard(mix, Storm, 0, 1);
-        AssertHeard(mix, Knock, 0, 0.5, Full / 2);
+        AssertHeard(mix, Knock, 0, 0.5, Half);
         AssertHeard(mix, Mara, 0, 1);
     }
 
@@ -188,7 +191,7 @@ public sealed class MixerTests: IDisposable {
     public void ContinuesWhenBothHaveFinished() {
         float[] mix = Mix("Mara: [pause=1] Hi.\n\nTom: [delay=-9; pause=0] Hi.\n\n{knock}");
         AssertHeard(mix, Tom, 0, 1);
-        AssertHeard(mix, Knock, 2, 2.5, Full / 2);
+        AssertHeard(mix, Knock, 2, 2.5, Half);
     }
 
     [Fact]
@@ -238,6 +241,49 @@ public sealed class MixerTests: IDisposable {
             Assert.InRange(Tones.Level(mix, 2500, time), 0, 0.01);
             Assert.Equal(Tones.Level(mix, Mara, time), Tones.Level(mix, Tom, time), 0.03);
         }
+    }
+
+    // With Mara at 0.5, there is room for the storm at 0.57, as the peaks of these two tones never
+    // come together.
+    [Theory]
+    [InlineData(50, 0.253)]
+    [InlineData(100, 0.57)]
+    public void ASoundGivesWayToTheSpeech(int volume, double expected) {
+        File.WriteAllBytes(Path.Combine(folder, "storm.wav"), Tones.Wav(Storm, 2, level: 0.8));
+        float[] mix = Mix($"{{storm; under; volume={volume}}}\n\nMara: [delay=0.5] Hi.",
+                          level: 0.5);
+        for(double time = 0.6; time < 1.4; time += 0.1) {
+            Assert.Equal(0.5, Tones.Level(mix, Mara, time), 0.03);
+            Assert.Equal(expected, Tones.Level(mix, Storm, time), 0.03);
+        }
+        // By itself, it is as loud as it was made.
+        Assert.Equal(0.8 * Loudness.ToGain(volume), Tones.Level(mix, Storm, 0.3), 0.03);
+    }
+
+    // The speech leaves no room, but the storm keeps half of its volume, and then both of them are
+    // turned down by as much.
+    [Fact]
+    public void ASoundNeverVanishesUnderLoudSpeech() {
+        File.WriteAllBytes(Path.Combine(folder, "storm.wav"), Tones.Wav(Storm, 1, level: 0.4));
+        float[] mix = Mix("{storm; under}\n\nMara: Hi.", level: 0.94);
+        for(double time = 0.2; time < 0.9; time += 0.1) {
+            double speech = Tones.Level(mix, Mara, time), sound = Tones.Level(mix, Storm, time);
+            Assert.InRange(speech, 0.75, 0.9);
+            Assert.Equal(0.2 / 0.94, sound / speech, 0.03);
+        }
+    }
+
+    // However far a sound is turned up, it makes the speech drop no further than one that is as
+    // loud as it can be by itself.
+    [Fact]
+    public void TurningUpASoundTooFarDoesNotTurnDownTheSpeech() {
+        double Speech(int volume) {
+            File.WriteAllBytes(Path.Combine(folder, "storm.wav"), Tones.Wav(Storm, 1, level: 0.95));
+            return Tones.Level(Mix($"{{storm; under; volume={volume}}}\n\nMara: Hi.", level: 0.6),
+                               Mara, 0.5);
+        }
+        Assert.Equal(Speech(100), Speech(200), 0.02);
+        Assert.InRange(Speech(200), 0.5, 0.62);
     }
 
     [Theory]

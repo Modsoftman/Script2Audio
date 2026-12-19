@@ -61,7 +61,7 @@ Name: voice; speed=number; volume=number; language=code [default mood]
 | Name | Yes | The character's name, as used in the script. It can contain spaces, but not `:` `[` `]` `{` or `}`. |
 | voice | Yes | The TaskAGI voice: a library voice's name (`Amina`) or a clone (`clone_Dad`, its name after `clone_`). Don't use a library voice's number. TaskAGI's standard voices, such as `af_alloy`, can't be used. |
 | `speed` | No | 0.5 to 1.5. Normal speed is 1.0, which is the default. |
-| `volume` | No | A percentage from 0 to 200. 100 leaves the voice as generated and is the default. |
+| `volume` | No | [How loud it sounds](#volumes), as a percentage from 0 to 200. 100 leaves the voice as generated and is the default. |
 | `language` | No | `en`, `fr`, `de`, `es`, `it`, `pt`, `ja`, `zh` or `ko`. If left out, TaskAGI detects it. |
 | default mood | No | Used for any dialog that doesn't start with its own. See [Directions](#directions). A clone can't have one. |
 
@@ -83,7 +83,7 @@ name: path to file; volume=number; trim-start=seconds; trim-end=seconds
 |---|---|---|
 | name | Yes | The name used in the script. It can contain spaces, but not `:` `;` `[` `]` `{` or `}`. It can't be `pause`, or start with the word `pause`, in upper or lower case, because that is for [pauses](#pauses). |
 | path | Yes | An MP3, Ogg Vorbis or WAV file, relative to the folder the script is in. It can contain spaces and commas, but not `;`, and doesn't need quotes. |
-| `volume` | No | A percentage from 0 to 200. 100 plays the file as recorded and is the default. A cue's own volume [multiplies it](#volumes). |
+| `volume` | No | [How loud it sounds](#volumes), as a percentage from 0 to 200. 100 plays the file as recorded and is the default. A cue's own volume [multiplies it](#volumes). |
 | `trim-start` | No | How many seconds to leave out at the start of the file. 0 is the default. |
 | `trim-end` | No | How many seconds to leave out at the end of the file. 0 is the default. |
 
@@ -296,6 +296,8 @@ A pause is written in braces like a sound cue: the word `pause`, a space, and ho
 
 ### Volumes
 
+A volume says how loud something sounds, compared with how it was generated or recorded: 50 is about half as loud, and 200 about twice as loud. Each halving takes away 10 decibels, and each doubling adds 10. At 0 it is silent. Two voices or sounds at the same volume aren't always equally loud, because they may not have been to begin with. TaskAGI makes a whisper much quieter than a shout, for example.
+
 The volume of a dialog or a sound cue is a percentage of the volume that its character or sound has in `Voices` or `Sounds`. The two are multiplied:
 
 | In `Voices` or `Sounds` | In the dialog or cue | Result |
@@ -333,9 +335,9 @@ is sent as:
   the `speed` field.
 - **The volume isn't sent**, because TaskAGI has no setting for it. script2audio
   applies it when it mixes the script. Play, in the GUI, rounds the volume of a dialog to
-  the nearest step of about 1.5 decibels, so there a volume from about 92 to 109 changes nothing.
+  the nearest step of about 1.5 decibels, so there a volume from about 95 to 105 changes nothing.
 - **What would be too loud is turned down.** If everything that is playing at once is louder than
-  an audio file can hold, the whole mix gets quieter for that moment, rather than being distorted. Play, in the GUI, does the same to a sound or a cue.
+  an audio file can hold, it gets quieter for that moment, rather than being distorted. The sounds are turned down first, by up to half, to leave room for the speech. Only if that isn't enough does the whole mix get quieter, speech included. Play, in the GUI, turns down a sound or a cue that is too loud by itself.
 - **The delay and pause aren't sent**, because TaskAGI has no timed pauses. script2audio adds the delay before the audio that comes back, and trims or adds silence at its end to make the pause. For a negative delay, it mixes the two overlapping parts together.
 - **The speech is kept**, so a dialog is only generated again if something that is sent changes. The volume, delay and pause aren't sent, so changing them costs nothing. What Play generates in the GUI is used for the whole script too.
 - **Each request is limited to 2,000 characters**, including the moods. Split a

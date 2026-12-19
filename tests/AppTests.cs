@@ -56,10 +56,10 @@ public sealed class AppTests: IDisposable {
     // Returns the samples of the audio that was saved.
     float[] Audio() => Tones.Decode(File.ReadAllBytes(AudioPath)).Samples;
 
-    // Checks that Nadia speaks at full volume, and then Tom at half of it.
+    // Checks that Nadia speaks at full volume, and then Tom half as loud, 10 decibels less.
     void AssertTomIsHalfAsLoud() {
         Assert.Equal(0.25, Tones.Level(Audio(), 1000, 0.5), 0.01);
-        Assert.Equal(0.125, Tones.Level(Audio(), 1000, 1.5), 0.01);
+        Assert.Equal(0.079, Tones.Level(Audio(), 1000, 1.5), 0.01);
     }
 
     [Theory]
