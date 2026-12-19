@@ -81,6 +81,7 @@ public class ScriptDocumentTests {
     [Theory]
     [InlineData("[tempo=1.2]", "1.2")]
     [InlineData("[tempo=fast; pich=3]", "fast")]
+    [InlineData("[tempo=1.2; volume=loud; pich=3]", "1.2")]
     public void KeepsTheScriptsOptions(string line, string tempo) {
         string text = Header.Replace("Title\n", $"Title\n{line}\n") + "Mara: Hi.\n";
         ScriptDocument document = Read(text);
@@ -123,6 +124,10 @@ public class ScriptDocumentTests {
         Assert.Equal("[tempo=1.2]", options.Text);
         options.Tempo = "1.5";
         Assert.Equal("[tempo=1.5]", options.Text);
+        options.Volume = "80";
+        Assert.Equal("[tempo=1.5; volume=80]", options.Text);
+        options.Text = "[volume=50]";
+        Assert.Equal(("", "50"), (options.Tempo, options.Volume));
         options.Text = "[tempo=0.8\n; other";
         options.Finish();
         Assert.Equal("[tempo=0.8; other]", options.Text);

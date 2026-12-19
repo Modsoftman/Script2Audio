@@ -18,7 +18,7 @@ public class MixRenderer {
     // the second one does depends on the first. If they have had at least as many as both take
     // before the first step that is wanted, that sounds just as it does when the mix is made from
     // its start.
-    const int StepsBefore = 120;
+    internal const int StepsBefore = 120;
 
     readonly MixLayout layout;
     readonly int channels;
@@ -45,6 +45,13 @@ public class MixRenderer {
 
     // How many samples of each channel to leave out of the next step.
     int skip;
+
+    // The least that the first limiter multiplies the step after "step" by.
+    float followingSoundGain = 1;
+
+    // The least that the sounds and then everything were multiplied by in what Read last returned.
+    public float SoundGain { get; private set; } = 1;
+    public float Gain { get; private set; } = 1;
 
     // Where what Read returns next starts.
     public long Position { get; private set; }
@@ -114,7 +121,9 @@ public class MixRenderer {
             float gain = from + (to - from) * (i / channels) / MixLayout.Step;
             following[i] += unlimited[i] * gain;
         }
-        limiter.Limit(step, following, channels);
+        SoundGain = followingSoundGain;
+        followingSoundGain = Math.Min(from, to);
+        Gain = limiter.Limit(step, following, channels);
     }
 
 

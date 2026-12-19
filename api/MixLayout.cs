@@ -35,10 +35,20 @@ public class ClipAudio {
 
     readonly byte[] wav;
     readonly Lazy<ClipLoudness> measured;
+    float[] peaks;
 
     // How loud it is, as it was decoded. Measuring a long sound takes a while, which the first to
     // ask for this waits for. It can be asked from any thread.
     public ClipLoudness Measured => measured.Value;
+
+    // For a sound, how far from silence each step of the limiter goes, before any volume. These are
+    // found along with Measured.
+    internal IReadOnlyList<float> Peaks {
+        get {
+            _ = measured.Value;
+            return peaks;
+        }
+    }
 
     // For speech, all of its samples, how many there are of each channel, and how many of those
     // come before the silence at its end.
@@ -108,7 +118,7 @@ public class ClipAudio {
 
 
     // MEASURE
-    // Returns how loud all of it is.
+    // Returns how loud all of it is, and finds the peaks of a sound.
     //
     ClipLoudness Measure() {
         if(wav is null) {
@@ -118,11 +128,17 @@ public class ClipAudio {
         }
         using var reader = new WaveFileReader(new MemoryStream(wav));
         var meter = new LoudnessMeter(reader.WaveFormat.Channels);
-        var buffer = new byte[MixLayout.Rate * reader.WaveFormat.BlockAlign];
+        var buffer = new byte[MixLayout.Step * reader.WaveFormat.BlockAlign];
+        var found = new List<float>();
         int count;
         while((count = reader.Read(buffer, 0, buffer.Length)) > 0) {
-            meter.Add(MemoryMarshal.Cast<byte, short>(buffer.AsSpan(0, count)));
+            ReadOnlySpan<short> samples = MemoryMarshal.Cast<byte, short>(buffer.AsSpan(0, count));
+            meter.Add(samples);
+            int peak = 0;
+            foreach(short sample in samples) peak = Math.Max(peak, Math.Abs((int)sample));
+            found.Add((float)peak / short.MaxValue);
         }
+        peaks = found.ToArray();
         return meter.Measure();
     }
 
@@ -197,16 +213,41 @@ record MixClip {
             int length = samples.Length / Channels;
             long pieceEnd = piece.Times is int times ? pieceStart + (long)length * times
                                                      : long.MaxValue;
-            for(; first < Math.Min(last, pieceEnd); first++) {
-                int from = (int)((first - pieceStart) % length) * Channels;
-                int to = (int)(first - position) * channels;
-                float gain = GainAt(first);
-                if(IsCut) gain *= Math.Min(1, (float)(End - first) / MixLayout.Step);
-                for(int c = 0; c < channels; c++) {
-                    mix[to + c] += samples[from + Math.Min(c, Channels - 1)] * gain;
+            while(first < Math.Min(last, pieceEnd)) {
+                // This goes as far as the piece does before it repeats, and as the gain stays the
+                // same, or otherwise by one sample.
+                int from = (int)((first - pieceStart) % length);
+                long end = Math.Min(Math.Min(last, pieceEnd), first + length - from);
+                if(IsCut) end = Math.Min(end, End - MixLayout.Step + 1);
+                float gain = Gain;
+                if(first < Start + Change || end <= first) {
+                    end = first + 1;
+                    gain = GainAt(first);
+                    if(IsCut) gain *= Math.Min(1, (float)(End - first) / MixLayout.Step);
                 }
+                int count = (int)(end - first);
+                AddSamples(mix.Slice((int)(first - position) * channels, count * channels),
+                           channels, samples.Slice(from * Channels, count * Channels), gain);
+                first = end;
             }
             pieceStart = pieceEnd;
+        }
+    }
+
+
+    // ADD SAMPLES
+    // Adds all of "samples", multiplied by "gain", to "mix", which is as long, and has "channels"
+    // channels. Every moment of every mix goes through this, so the usual cases are kept simple.
+    //
+    void AddSamples(Span<float> mix, int channels, ReadOnlySpan<short> samples, float gain) {
+        if(Channels == channels) {
+            for(int i = 0; i < mix.Length && i < samples.Length; i++) mix[i] += samples[i] * gain;
+            return;
+        }
+        for(int i = 0, to = 0; to < mix.Length; i += Channels) {
+            for(int c = 0; c < channels; c++) {
+                mix[to++] += samples[i + Math.Min(c, Channels - 1)] * gain;
+            }
         }
     }
 }
@@ -255,6 +296,9 @@ public class MixLayout {
     // Where each block of the script is.
     public IReadOnlyList<MixPart> Parts { get; }
 
+    // The speech or the sound that each block starts, or null if it doesn't start any.
+    internal IReadOnlyList<MixClip> BlockClips { get; }
+
 
     // CONSTRUCTOR
     // Lays out "script". "findAudio" returns the audio of a dialog, or of a cue that plays its
@@ -265,7 +309,7 @@ public class MixLayout {
     public MixLayout(Script script, Func<Block, ClipAudio> findAudio,
                      Action<int> beforeBlock = null) {
         tempo = script.Tempo;
-        var places = new List<(long Start, long Next, MixClip Sound)>();
+        var places = new List<(long Start, long Next, MixClip Clip, bool IsSound)>();
         for(int i = 0; i < script.Blocks.Count; i++) {
             beforeBlock?.Invoke(i);
             Block block = script.Blocks[i];
@@ -283,7 +327,7 @@ public class MixLayout {
             // A dialog that interrupts begins before the script had got to it.
             MixClip clip = clips.Count > clipCount ? clips[^1] : null;
             if(clip is not null) start = Math.Min(start, clip.Start);
-            places.Add((start, now, block is Cue ? clip : null));
+            places.Add((start, now, clip, block is Cue));
         }
 
         // Sounds that repeat until they are stopped end with the script. Others finish.
@@ -295,7 +339,8 @@ public class MixLayout {
         // Only now is it known when every sound is stopped.
         Parts = places.Select(place => new MixPart(
             ToSeconds(place.Start), ToSeconds(place.Next),
-            place.Sound is null ? null : ToSeconds(place.Sound.End))).ToList();
+            place.IsSound && place.Clip is not null ? ToSeconds(place.Clip.End) : null)).ToList();
+        BlockClips = places.Select(place => place.Clip).ToList();
     }
 
 

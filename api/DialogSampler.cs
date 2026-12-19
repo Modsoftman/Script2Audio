@@ -46,7 +46,7 @@ public class DialogSampler {
 
     // GET ASYNC
     // Has "character" say "words" in their default mood, at their speed, tempo and volume.
-    // "document" has the tempos of the script and of all the voices, or is null. Returns an MP3
+    // "document" has the options of the script and of all the voices, or is null. Returns an MP3
     // file, or a WAV if the tempo changes it. Throws if there is a mistake in the settings or the
     // words, or if the speech can't be generated.
     //
@@ -211,7 +211,7 @@ public class DialogSampler {
 
 
     // READ
-    // Reads a script in which "character" says "words". "source" has the tempos, as for GetAsync.
+    // Reads a script in which "character" says "words". "source" has the options, as for GetAsync.
     // Returns it, or the mistakes in it.
     //
     static CheckResult Read(VoiceEntry character, string words, ScriptDocument source) {
@@ -224,7 +224,7 @@ public class DialogSampler {
 
     // READ
     // Reads a script with only "character" in it, and the entry that "createEntry" returns for
-    // its document. "source" has the tempos of the script and of all the voices, or is null. One
+    // its document. "source" has the options of the script and of all the voices, or is null. One
     // with a mistake is left out, as that isn't the dialog's. Returns the script, or the mistakes
     // in it.
     //
@@ -232,18 +232,13 @@ public class DialogSampler {
                             ScriptDocument                    source,
                             Func<ScriptDocument, ScriptEntry> createEntry) {
         // The character's own name doesn't matter here, so a mistake in it shouldn't either.
-        var document = new ScriptDocument {
-            Title = "Sample",
-            Options = { Tempo = FindTempo(source?.Options) },
-            VoiceOptions = { Tempo = FindTempo(source?.VoiceOptions) },
-        };
+        var document = new ScriptDocument { Title = "Sample" };
+        if(source is not null) {
+            ScriptDocumentFile.CopyGood(source.Options, document.Options);
+            ScriptDocumentFile.CopyGood(source.VoiceOptions, document.VoiceOptions);
+        }
         document.Voices.Add(new VoiceEntry { Text = character.Text, Name = Name });
         document.Entries.Add(createEntry(document));
         return ScriptParser.Parse(ScriptDocumentFile.Write(document));
-
-        static string FindTempo(OptionsEntry options) {
-            return options is null || ScriptParser.ReadTempo(options.Tempo) is null
-                ? "" : options.Tempo;
-        }
     }
 }

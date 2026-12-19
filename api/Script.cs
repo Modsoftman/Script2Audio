@@ -36,7 +36,8 @@ public record Character(string Name, string Voice, int Line) {
     // was. Like the volume, this isn't sent. It is the one on the line multiplied by the script's.
     public double Tempo { get; init; } = 1;
 
-    // A percentage, as Loudness describes. TaskAGI has no setting for it, so it is applied to the audio.
+    // A percentage, as Loudness describes. TaskAGI has no setting for it, so it is applied to the
+    // audio. It is the one on the line multiplied by those of the script and of all the voices.
     public double Volume { get; init; } = 100;
 
     public string Language { get; init; }
@@ -48,9 +49,9 @@ public record Character(string Name, string Voice, int Line) {
 
 // SOUND
 // One line of the Sounds section. Path is as in the file, so it can be relative to the script's
-// folder. Volume is a percentage. Tempo is how many times faster to play it, at the same pitch: the
-// one on the line multiplied by those of the script and of all the sounds. The trims are in seconds
-// of the file, whatever the tempo.
+// folder. Volume is a percentage. Tempo is how many times faster to play it, at the same pitch.
+// Both are the one on the line multiplied by those of the script and of all the sounds. The trims
+// are in seconds of the file, whatever the tempo.
 //
 public record Sound(string Name, string Path, int Line) {
     public double Volume { get; init; } = 100;
@@ -71,7 +72,7 @@ public abstract record Block(int Line);
 // that come after its start still among them in square brackets. Mood is the one it starts with, or
 // null if it has none or Text starts with one. That and the speed are the character's, unless the
 // dialog's directions replace them. The volume is the character's multiplied by the one in the
-// directions, so it can be up to 400. The tempo is multiplied too.
+// directions, so it can be more than 200. The tempo is multiplied too.
 //
 public record Dialog(Character Character, string Text, int Line): Block(Line) {
     public string Mood { get; init; } = Character.Mood;

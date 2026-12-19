@@ -1199,6 +1199,46 @@ public sealed class GuiTests: IDisposable {
         return Task.CompletedTask;
     });
 
+    // The entries with the mark of the limiter, and what it says.
+    static (object, string)[] Limits(MainWindow window) {
+        return [.. Find<Panel>(window, panel => panel.Classes.Contains("limit") && panel.IsVisible)
+                       .Select(panel => (panel.DataContext, (string)ToolTip.GetTip(panel)))];
+    }
+
+    [Fact]
+    public Task ShowsWhereTheLimiterStepsIn() => Run(window => {
+        server.Audio = Tones.Mp3(1000, 1, level: 0.6);
+        Generate(window);
+        WriteSound(window, "bell.mp3", Tones.Mp3(440, 0.5, level: 0.3));
+        WriteSound(window, "door.mp3", Tones.Mp3(440, 0.5, level: 0.3));
+        WaitForMix(window);
+        Assert.Empty(Limits(window));
+
+        // The bell plays under Tom, who is loud enough for it to have to make room.
+        SoundEntry bell = window.Document.Sounds[1];
+        (ScriptEntry cue, ScriptEntry tom) =
+            (window.Document.Entries[1], window.Document.Entries[2]);
+        bell.Volume = "150";
+        WaitFor(() => Limits(window).Length == 5);
+        (object, string)[] limits = Limits(window);
+        ScriptDocument document = window.Document;
+        Assert.Equal([document.Options, document.SoundOptions, bell, cue, tom],
+                     limits.Select(limit => limit.Item1));
+        Assert.Contains("that anything plays", limits[0].Item2);
+        Assert.Contains("that any of them plays", limits[1].Item2);
+        limits = limits[2..];
+        Assert.Matches("^Too loud: the limiter turns this sound down for \\d+% of the time that " +
+                       "it plays. A volume of 1\\d\\d% or less here would avoid that.$",
+                       limits[0].Item2);
+        Assert.Contains("turns the sounds down", limits[1].Item2);
+        Assert.Contains("that this is spoken", limits[2].Item2);
+
+        bell.Volume = "";
+        WaitFor(() => Limits(window).Length == 0);
+        Assert.Empty(Limits(window));
+        return Task.CompletedTask;
+    });
+
     // It goes with the entry, so undo makes it right again.
     [Fact]
     public Task UndoBringsBackTheYellowBars() => Run(window => {
@@ -1954,6 +1994,27 @@ public sealed class GuiTests: IDisposable {
     });
 
     // The panel plays the sound as the script does, and the dialog as it is in the file.
+    // Each line of options has a volume of its own, in the text and in the panel.
+    [Fact]
+    public Task TheOptionsHaveVolumes() => Run(window => {
+        foreach(TextBox line in new[] {
+            LineBoxes<OptionsEntry>(window)[0], LineBoxes<VoiceOptionsEntry>(window)[0],
+            LineBoxes<SoundOptionsEntry>(window)[0],
+        }) {
+            Enter(line);
+            InPanel<ComboBox>(window)[1].Text = "50";
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("[volume=50]", line.Text);
+        }
+        WriteSound(window, "door.mp3", Tones.Wav(400, 1, level: 0.8, rate: 48000));
+        Enter(LineBoxes<SoundEntry>(window)[0]);
+        Click(PlayButton(window));
+        WaitFor(() => player.Playing is not null);
+        double level = Tones.Level(Tones.DecodeWav(player.Playing).Samples, 400, 0.5);
+        Assert.Equal(0.8 * Loudness.ToGain(25), level, 0.01);
+        return Task.CompletedTask;
+    });
+
     [Fact]
     public Task OnlyTheTrimDialogIgnoresTheTempo() => Run(window => {
         WriteSound(window, "door.mp3", Tones.Wav(400, 1, rate: 48000));
@@ -1986,6 +2047,22 @@ public sealed class GuiTests: IDisposable {
         ComboBox volume = dialog.FindControl<ComboBox>("VolumeBox");
         TextBlock limit = dialog.FindControl<TextBlock>("LimitText");
         Assert.Equal("", limit.Text);
+
+        // The volume of all the sounds multiplies it.
+        dialog.Close();
+        window.Document.SoundOptions.Volume = "50";
+        dialog = OpenTrim(window);
+        TrimBar bar = dialog.FindControl<TrimBar>("TrimBar");
+        WaitFor(() => bar.IsEnabled);
+        dialog.FindControl<ComboBox>("VolumeBox").Text = "200";
+        Assert.Equal(1, bar.Level, 1e-9);
+        Assert.Equal("", dialog.FindControl<TextBlock>("LimitText").Text);
+        dialog.Close();
+        window.Document.SoundOptions.Volume = "";
+        dialog = OpenTrim(window);
+        WaitFor(() => dialog.FindControl<TrimBar>("TrimBar").IsEnabled);
+        volume = dialog.FindControl<ComboBox>("VolumeBox");
+        limit = dialog.FindControl<TextBlock>("LimitText");
 
         // At 110.9% it would be exactly as loud as the limiter allows.
         volume.Text = "200";

@@ -418,10 +418,11 @@ public abstract class TextEntry: Editable {
 // The line under the title, such as [tempo=1.2], with the options for the whole script.
 //
 public class OptionsEntry: TextEntry {
-    string tempo = "";
+    string tempo = "", volume = "";
 
-    // What every tempo under this is multiplied by.
+    // What every tempo and every volume under this are multiplied by. The volume is a percentage.
     public string Tempo { get => tempo; set => SetText(ref tempo, value); }
+    public string Volume { get => volume; set => SetText(ref volume, value); }
 
     protected override void ReadSettings(string text) => ScriptDocumentFile.ReadOptions(text, this);
 

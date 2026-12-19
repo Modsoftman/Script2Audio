@@ -442,6 +442,7 @@ public class ScriptChange {
         return entry switch {
             OptionsEntry options => [
                 new("tempo", options.Tempo, Unit.Number),
+                new("volume", options.Volume, Unit.Percent),
                 new(Unrecognized, options.Unrecognized),
             ],
             VoiceEntry voice => [

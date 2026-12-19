@@ -125,6 +125,7 @@ public class ScriptDocumentChecker {
     void CheckOptions(OptionsEntry options, string name) {
         (item, label) = (options, name);
         CheckNumber("tempo", options.Tempo, ScriptParser.MinTempo, ScriptParser.MaxTempo);
+        CheckNumber("volume", options.Volume, 0, ScriptParser.MaxVolume);
         CheckUnrecognized(options.Unrecognized);
     }
 
@@ -146,7 +147,7 @@ public class ScriptDocumentChecker {
             }
             CheckNumber("speed", voice.Speed, 0.5, 1.5);
             CheckNumber("tempo", voice.Tempo, ScriptParser.MinTempo, ScriptParser.MaxTempo);
-            CheckNumber("volume", voice.Volume, 0, 200);
+            CheckNumber("volume", voice.Volume, 0, ScriptParser.MaxVolume);
             string language = voice.Language.Trim().ToLowerInvariant();
             CheckCharacters("language", language, ";[]");
             if(language != "" && !ScriptParser.Languages.Contains(language)) {
@@ -184,7 +185,7 @@ public class ScriptDocumentChecker {
             CheckNumber("tempo", sound.Tempo, ScriptParser.MinTempo, ScriptParser.MaxTempo);
             CheckProduct(ScriptParser.SoundTempos,
                          document.Options.Tempo, document.SoundOptions.Tempo, sound.Tempo);
-            CheckNumber("volume", sound.Volume, 0, 200);
+            CheckNumber("volume", sound.Volume, 0, ScriptParser.MaxVolume);
             CheckNumber("trim-start", sound.TrimStart, 0, double.MaxValue);
             CheckNumber("trim-end", sound.TrimEnd, 0, double.MaxValue);
             CheckUnrecognized(sound.Unrecognized);
@@ -244,7 +245,7 @@ public class ScriptDocumentChecker {
         CheckNumber("tempo", entry.Tempo, ScriptParser.MinTempo, ScriptParser.MaxTempo);
         CheckProduct(ScriptParser.DialogTempos, document.Options.Tempo,
                      document.VoiceOptions.Tempo, entry.Speaker?.Tempo ?? "", entry.Tempo);
-        CheckNumber("volume", entry.Volume, 0, 200);
+        CheckNumber("volume", entry.Volume, 0, ScriptParser.MaxVolume);
         CheckNumber("delay", entry.Delay, double.MinValue, double.MaxValue);
         CheckNumber("pause", entry.Pause, 0, double.MaxValue);
         CheckUnrecognized(entry.Unrecognized);
@@ -302,7 +303,7 @@ public class ScriptDocumentChecker {
                    "the script.");
         }
         if(cue.Loop) CheckNumber("loop", cue.LoopSeconds, double.Epsilon, double.MaxValue);
-        CheckNumber("volume", cue.Volume, 0, 200);
+        CheckNumber("volume", cue.Volume, 0, ScriptParser.MaxVolume);
         CheckUnrecognized(cue.Unrecognized);
     }
 

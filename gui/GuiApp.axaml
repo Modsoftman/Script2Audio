@@ -23,6 +23,7 @@
           <SolidColorBrush x:Key="OnAmberBrush" Color="#FBF8F2" />
           <SolidColorBrush x:Key="MutedBrush" Color="#857A6A" />
           <SolidColorBrush x:Key="LoudnessBrush" Color="#1F63B5" />
+          <SolidColorBrush x:Key="LimitBrush" Color="#B86E00" />
           <SolidColorBrush x:Key="BrownBrush" Color="#5E4720" />
           <SolidColorBrush x:Key="AmberBrush" Color="#B8893E" />
           <SolidColorBrush x:Key="AmberHoverBrush" Color="#A67A33" />
@@ -98,6 +99,7 @@
           <SolidColorBrush x:Key="OnAmberBrush" Color="#1E1B17" />
           <SolidColorBrush x:Key="MutedBrush" Color="#A89C88" />
           <SolidColorBrush x:Key="LoudnessBrush" Color="#7DB4F5" />
+          <SolidColorBrush x:Key="LimitBrush" Color="#F2A93B" />
           <SolidColorBrush x:Key="BrownBrush" Color="#D9C7A3" />
           <SolidColorBrush x:Key="AmberBrush" Color="#C99A4E" />
           <SolidColorBrush x:Key="AmberHoverBrush" Color="#D7AA5E" />
@@ -267,6 +269,18 @@
       <Setter Property="IsVisible" Value="True" />
     </Style>
 
+    <!-- A mark beside that one or the loudness, only there if the limiter turns the entry down. -->
+    <Style Selector="Panel.limit">
+      <Setter Property="IsVisible" Value="False" />
+      <Setter Property="Margin" Value="0,13,34,0" />
+    </Style>
+    <Style Selector="ItemsControl.lines Panel.limit">
+      <Setter Property="Margin" Value="0,8,62,0" />
+    </Style>
+    <Style Selector="ContentPresenter.limited Panel.limit">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+
     <!-- How loud a voice or sound is. It is fainter if some of its dialogs have no speech. -->
     <Style Selector="TextBlock.loudness">
       <Setter Property="IsVisible" Value="False" />
@@ -280,9 +294,9 @@
     </Style>
 
     <!-- The lists of voices and sounds are closer together, as they are in a file. There is room
-         on the right for how loud they are. -->
+         on the right for how loud they are, and the mark of the limiter. -->
     <Style Selector="ItemsControl.lines TextBox.page">
-      <Setter Property="Padding" Value="14,4,66,4" />
+      <Setter Property="Padding" Value="14,4,86,4" />
     </Style>
     <Style Selector="ItemsControl.lines Border.entry">
       <Setter Property="BorderThickness" Value="0" />

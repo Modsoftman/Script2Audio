@@ -62,8 +62,8 @@ public static class SoundSampler {
     // sets "problem" to what Read would have said, or to null if there is nothing wrong. The GUI
     // asks this after every letter that is typed, when a mistake is only to be expected, and an
     // exception each time would be slow and would get in the way of debugging. "document" has the
-    // tempos of the script and of all the sounds. Each is left out if it has a mistake, and both
-    // are if that is null.
+    // tempos and volumes of the script and of all the sounds. Each is left out if it has a
+    // mistake, and all are if that is null.
     //
     public static SoundSample TryRead(SoundEntry sound, string folder, out string problem,
                                       ScriptDocument document = null) {
@@ -83,11 +83,23 @@ public static class SoundSampler {
         double trimStart = ReadTrim("trim-start", sound.TrimStart, ref problem);
         double trimEnd = ReadTrim("trim-end", sound.TrimEnd, ref problem);
         if(problem is not null) return null;
-        return new SoundSample(path, volume ?? 100, Loop: false, Seconds: null) {
+        return new SoundSample(path, SharedVolume(document) * (volume ?? 100) / 100, Loop: false,
+                               Seconds: null) {
             Tempo     = tempo,
             TrimStart = trimStart,
             TrimEnd   = trimEnd,
         };
+    }
+
+
+    // SHARED VOLUME
+    // Returns the percentage that the volume of every sound in "document" is multiplied by, which
+    // is those of the script and of all the sounds together. Each is left out if it has a mistake,
+    // and both are if "document" is null.
+    //
+    public static double SharedVolume(ScriptDocument document) {
+        return (ScriptParser.ReadVolume(document?.Options.Volume ?? "") ?? 100) *
+               (ScriptParser.ReadVolume(document?.SoundOptions.Volume ?? "") ?? 100) / 100;
     }
 
 

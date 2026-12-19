@@ -33,6 +33,9 @@ public class TrimWindow: Window {
     readonly PlayButtons playButtons;
     readonly ComboBox volumeBox;
 
+    // The percentage that every sound of the script is multiplied by, as well as by its own volume.
+    readonly double sharedVolume;
+
     // Looks at how far the sound has got while it plays.
     readonly DispatcherTimer timer;
 
@@ -52,7 +55,10 @@ public class TrimWindow: Window {
 
     // Starts with the trims and volume of "sound". Its path is relative to "folder", which is null
     // if the script has never been saved. "sounds" decodes it, and "player" plays it.
-    public TrimWindow(SoundEntry sound, string folder, SoundCache sounds, SamplePlayer player) {
+    // "sharedVolume" is the percentage that the script has for all its sounds.
+    public TrimWindow(SoundEntry sound, string folder, SoundCache sounds, SamplePlayer player,
+                      double sharedVolume = 100) {
+        this.sharedVolume = sharedVolume;
         this.sound = sound;
         this.folder = folder;
         this.sounds = sounds;
@@ -155,7 +161,8 @@ public class TrimWindow: Window {
     // Draws the waveform as high as the volume makes it. One that isn't valid is drawn as 100%.
     void ShowVolume() {
         double volume = SoundSampler.ReadNumber(Volume) ?? 100;
-        bar.Level = volume is >= 0 and <= 200 ? Loudness.ToGain(volume) : 1;
+        if(!(volume >= 0 && volume <= ScriptParser.MaxVolume)) volume = 100;
+        bar.Level = Loudness.ToGain(volume * sharedVolume / 100);
         ShowLimit();
     }
 
@@ -163,9 +170,10 @@ public class TrimWindow: Window {
     // wouldn't. That is rounded down, so that it is never too high.
     void ShowLimit() {
         float lowest = bar.Limiting?.Lowest ?? 1;
+        double highest = Loudness.ToVolume(bar.Level * lowest) / sharedVolume * 100;
         limitText.Text = lowest == 1 ? "" :
             "Too loud: the limiter is turning down the loudest parts. To avoid that, use a " +
-            $"volume of {Math.Floor(Loudness.ToVolume(bar.Level * lowest))}% or less.";
+            $"volume of {Math.Floor(highest)}% or less.";
     }
 
 
@@ -271,6 +279,7 @@ public class TrimWindow: Window {
     (byte[] Audio, string Problem) LoadSound(SoundEntry trimmed) {
         try {
             SoundSample sample = SoundSampler.Read(trimmed, folder);
+            sample = sample with { Volume = sample.Volume * sharedVolume / 100 };
             return (SoundSampler.LoadToPlay(sounds.Get(sample.Path), sample), null);
         } catch(Exception ex) when(IsFileError(ex)) {
             return (null, ex.Message);

@@ -6,6 +6,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 
 
 // LIVE MIX
@@ -17,6 +19,9 @@ public sealed class LiveMix: IDisposable {
     // another, but hardly ever more than that.
     const int MostTries = 20;
 
+    // How long to wait before looking for what is limited, as the user may still be typing.
+    static readonly TimeSpan LimitDelay = TimeSpan.FromMilliseconds(250);
+
     readonly SpeechCache speeches;
     readonly ClipCache clips;
 
@@ -25,6 +30,13 @@ public sealed class LiveMix: IDisposable {
 
     // How loud the characters and the sounds are, as far as that is known.
     Dictionary<TextEntry, EntryLoudness> loudness = new();
+
+    // Where the limiter steps in, as far as that is known, and what was last looked through to find
+    // it. The lock is for "limits" and "search", which another thread uses too.
+    readonly object locker = new();
+    Dictionary<TextEntry, LimitInfo> limits = new();
+    CancellationTokenSource search;
+    MixLimits searched;
 
     // The document that all of this is about.
     ScriptDocument document;
@@ -51,6 +63,9 @@ public sealed class LiveMix: IDisposable {
         remove => clips.Decoded -= value;
     }
 
+    // Raised, on another thread, when LimitOf has something new. There is no need for Update then.
+    public event Action LimitsFound;
+
 
     // CONSTRUCTOR
     // Gets the speech that has been generated from "speeches", and decodes with "clips", which this
@@ -66,6 +81,7 @@ public sealed class LiveMix: IDisposable {
     // Stops preparing anything.
     //
     public void Dispose() {
+        StopSearch();
         clips.Dispose();
     }
 
@@ -102,6 +118,15 @@ public sealed class LiveMix: IDisposable {
     public EntryLoudness LoudnessOf(TextEntry entry) => loudness.GetValueOrDefault(entry);
 
 
+    // LIMIT OF
+    // Returns what the limiter does to "entry", from any section, or null if it does nothing or
+    // that isn't known yet. For a moment after a change, this is what it was before.
+    //
+    public LimitInfo LimitOf(TextEntry entry) {
+        lock(locker) return limits.GetValueOrDefault(entry);
+    }
+
+
     // UPDATE
     // Brings the mix up to date with "document". "problems" are the mistakes that are in it, and
     // "folder" is where its script is, or null. "files" is what is known about the files of sounds.
@@ -113,6 +138,7 @@ public sealed class LiveMix: IDisposable {
         if(document != this.document) {
             Mix = null;
             loudness = new();
+            ForgetLimits();
         }
         this.document = document;
         List<ScriptEntry> entries = document.Entries
@@ -123,6 +149,7 @@ public sealed class LiveMix: IDisposable {
             // Nobody knows which of them the mistake is in.
             states = entries.ToDictionary(entry => entry, _ => MixState.NoSpeech);
             loudness = new();
+            ForgetLimits();
             return Mix;
         }
 
@@ -152,6 +179,7 @@ public sealed class LiveMix: IDisposable {
             }
         }
         var layout = new MixLayout(script, block => audio.GetValueOrDefault(block));
+        if(!IsPreparing) FindLimits(layout, read, sounds);
 
         // What was left out takes no time.
         var parts = new List<MixPart>();
@@ -305,5 +333,101 @@ public sealed class LiveMix: IDisposable {
         }
         loudness = ScriptLoudness.Compare(dialogs, sounds.Select(
             sound => new MeasuredEntry(sound.Sound, sound.Volume, Find(sound.Source))));
+    }
+
+
+    // FIND LIMITS
+    // Starts to look for what the limiter turns down in "layout", unless that has been done
+    // already. "read" are the entries that are the blocks of it, and "sounds" are those of the
+    // document.
+    //
+    void FindLimits(MixLayout layout, List<ScriptEntry> read,
+                    List<(SoundEntry Sound, double Volume, ClipSource Source)> sounds) {
+        // Those of the script that play something, by each entry whose volume they have.
+        var blocks = new Dictionary<TextEntry, List<int>>();
+        for(int i = 0; i < read.Count; i++) {
+            if(layout.BlockClips[i] is null) continue;
+            TextEntry[] levels = read[i].IsDialog
+                ? [read[i], read[i].Speaker, document.VoiceOptions, document.Options]
+                : [read[i], read[i].Cue.Sound, document.SoundOptions, document.Options];
+            foreach(TextEntry level in levels.Where(level => level is not null)) {
+                if(!blocks.ContainsKey(level)) blocks[level] = new List<int>();
+                blocks[level].Add(i);
+            }
+        }
+        var targets = blocks.Select(
+            pair => new LimitTarget(pair.Key, OwnVolume(pair.Key), pair.Value)).ToList();
+        var alone = new List<SoundAlone>();
+        foreach((SoundEntry sound, double volume, ClipSource source) in sounds) {
+            if(!clips.TryGet(source.Key, out ClipAudio audio) || audio is null) continue;
+            alone.Add(new SoundAlone(volume, audio, [
+                new(sound, OwnVolume(sound)),
+                new(document.SoundOptions, OwnVolume(document.SoundOptions)),
+                new(document.Options, OwnVolume(document.Options)),
+            ]));
+        }
+
+        var wanted = new MixLimits(layout, targets, alone);
+        if(searched is not null && wanted.IsSameAs(searched)) return;
+        StopSearch();
+        searched = wanted;
+        var cancel = new CancellationTokenSource();
+        lock(locker) search = cancel;
+        Task.Run(() => SearchAsync(wanted, cancel.Token));
+    }
+
+
+    // OWN VOLUME
+    // Returns the volume that "entry" itself has, as a percentage, without any that multiply it.
+    // One with a mistake isn't used, so it counts as 100.
+    //
+    static double OwnVolume(TextEntry entry) {
+        return ScriptParser.ReadVolume(entry switch {
+            OptionsEntry options        => options.Volume,
+            VoiceEntry voice            => voice.Volume,
+            SoundEntry sound            => sound.Volume,
+            ScriptEntry { Cue: null } e => e.Volume,
+            ScriptEntry e               => e.Cue.Volume,
+            _                           => "",
+        }) ?? 100;
+    }
+
+
+    // SEARCH ASYNC
+    // Keeps what "wanted" finds, after a moment, unless "cancel" is cancelled before then.
+    //
+    async Task SearchAsync(MixLimits wanted, CancellationToken cancel) {
+        try {
+            await Task.Delay(LimitDelay, cancel);
+            Dictionary<TextEntry, LimitInfo> found = wanted.Find(cancel);
+            lock(locker) {
+                cancel.ThrowIfCancellationRequested();
+                limits = found;
+            }
+        } catch(OperationCanceledException) {
+            return; // something has changed since
+        }
+        LimitsFound?.Invoke();
+    }
+
+
+    // STOP SEARCH
+    // Has what is being looked for now never be found.
+    //
+    void StopSearch() {
+        lock(locker) {
+            search?.Cancel();
+            search = null;
+        }
+        searched = null;
+    }
+
+
+    // FORGET LIMITS
+    // Does the same, and forgets what was found before.
+    //
+    void ForgetLimits() {
+        StopSearch();
+        lock(locker) limits = new();
     }
 }

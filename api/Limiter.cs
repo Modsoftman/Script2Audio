@@ -52,16 +52,17 @@ public class Limiter {
     // LIMIT
     // Turns down "step", which has "channels" channels, as far as it needs. "following" is the
     // step after it, which is empty after the last. The first call should be for an empty step, so
-    // that the audio can start quieter.
+    // that the audio can start quieter. Returns the least that it multiplies "step" by.
     //
-    public void Limit(Span<float> step, ReadOnlySpan<float> following, int channels) {
+    public float Limit(Span<float> step, ReadOnlySpan<float> following, int channels) {
         float loudest = 0;
         foreach(float sample in following) loudest = Math.Max(loudest, Math.Abs(sample));
         (float from, float to) = Follow(loudest);
-        if(from == 1 && to == 1) return;
+        if(from == 1 && to == 1) return 1;
         for(int i = 0; i < step.Length; i++) {
             step[i] *= from + (to - from) * (i / channels) / (step.Length / channels);
         }
+        return Math.Min(from, to);
     }
 
 
@@ -80,7 +81,16 @@ public class Limiter {
             float room = sum > 0 ? Ceiling - speech[i] : -Ceiling - speech[i];
             if(sound != 0) most = Math.Min(most, room / sound);
         }
-        return Math.Max(most, LeastOfSounds * Ceiling / Math.Max(Ceiling, loudest));
+        return Math.Max(most, FindLeastSoundGain(loudest));
+    }
+
+
+    // FIND LEAST SOUND GAIN
+    // Returns the least that sounds which go "loudest" from silence are ever multiplied by to make
+    // room for speech.
+    //
+    public static float FindLeastSoundGain(float loudest) {
+        return LeastOfSounds * Ceiling / Math.Max(Ceiling, loudest);
     }
 
 

@@ -286,6 +286,12 @@ public class ScriptHistoryTests {
     }
 
     [Fact]
+    public void DescribesTheVolumeOfTheScript() {
+        Assert.Equal("Set volume to 80% for the script",
+                     Describe(() => document.Options.Volume = "80"));
+    }
+
+    [Fact]
     public void TheTempoCanBeUndone() {
         string text = Text();
         Assert.Equal("Set tempo to 1.2 for the script",

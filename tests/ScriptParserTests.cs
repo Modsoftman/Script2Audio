@@ -140,12 +140,26 @@ public class ScriptParserTests {
         Assert.Equal([1.5, 0.75], script.Sounds.Select(sound => sound.Tempo));
     }
 
+    // The result can be more than any one of them can be.
+    [Fact]
+    public void MultipliesTheVolumes() {
+        Script script = Parse("Title\n[tempo=1.5; volume=50]\nVoices\n[Volume = 200]\nA: B\n" +
+                              "C: D; volume=200\nSounds\n[volume=40]\ne: e.mp3\n" +
+                              "f: f.mp3; volume=50\nScript\nA: Hi.\n\nC: [volume=150] Hi.\n\n" +
+                              "{e}\n\n{f; volume=200}").Script;
+        Assert.Equal([100, 300], script.Dialogs.Select(dialog => dialog.Volume));
+        Assert.Equal([20, 10], script.Sounds.Select(sound => sound.Volume));
+        Assert.Equal([20, 20], script.Blocks.OfType<Cue>().Select(cue => cue.Volume));
+    }
+
     // A sound can be out of range without a tempo of its own.
     [Theory]
     [InlineData("A: B\n[tempo=1]\nSounds\ne: e.mp3", 5, "straight under the heading")]
     [InlineData("A: B\nSounds\ne: e.mp3\n[tempo=1]", 7, "straight under the heading")]
     [InlineData("A: B\nSounds\n[tempo=1.5]\ne: e.mp3", 7, "multiply to 3,")]
     [InlineData("[tempo=0.2]\nA: B\nSounds\ne: e.mp3", 4, "not '0.2'")]
+    [InlineData("[volume=201]\nA: B\nSounds\ne: e.mp3", 4, "from 0 to 200, not '201'")]
+    [InlineData("[pitch=2]\nA: B\nSounds\ne: e.mp3", 4, "tempo=number and volume=number")]
     public void ReportsMistakesInASectionsOptions(string sections, int line, string message) {
         AssertError($"Title\n[tempo=2]\nVoices\n{sections}\nScript\nA: Hi.\n\n{{e}}", line,
                     message);

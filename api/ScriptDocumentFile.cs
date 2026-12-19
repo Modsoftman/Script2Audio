@@ -112,6 +112,7 @@ public static class ScriptDocumentFile {
         // Nothing comes before the options here, as a voice does in its section.
         Options options = Options.Read(";" + line);
         entry.Tempo = options.Take("tempo");
+        entry.Volume = options.Take("volume");
         entry.Unrecognized = options.Rest;
     }
 
@@ -296,14 +297,15 @@ public static class ScriptDocumentFile {
     // WRITE SOME
     // Returns a script file with only the entries of "document" that "include" returns true for,
     // from any section, and the numbers of the lines that those start on. The title doesn't matter
-    // here, so the file has another. The tempo of the script, or of a whole section, is left out if
-    // it has a mistake, and so is any option that isn't recognized.
+    // here, so the file has another. An option of the script, or of a whole section, is left out if
+    // it has a mistake or isn't recognized.
     //
     internal static (byte[] File, SortedList<int, TextEntry> Lines) WriteSome(
         ScriptDocument document, Func<TextEntry, bool> include) {
         static string WriteGood(OptionsEntry options) {
-            bool isGood = ScriptParser.ReadTempo(options.Tempo) is not null;
-            return isGood ? WriteOptionsLine(new OptionsEntry { Tempo = options.Tempo }) : "";
+            var good = new OptionsEntry();
+            CopyGood(options, good);
+            return WriteOptionsLine(good);
         }
         var lines = new List<string> { "Untitled", WriteGood(document.Options) };
         var starts = new SortedList<int, TextEntry>();
@@ -325,6 +327,15 @@ public static class ScriptDocumentFile {
     }
 
 
+    // COPY GOOD
+    // Sets the options of "to" to those of "from" that can be used, and leaves the others empty.
+    //
+    internal static void CopyGood(OptionsEntry from, OptionsEntry to) {
+        to.Tempo = ScriptParser.ReadTempo(from.Tempo) is null ? "" : from.Tempo;
+        to.Volume = ScriptParser.ReadVolume(from.Volume) is null ? "" : from.Volume;
+    }
+
+
     // WRITE LINES
     // Returns "lines" joined together, without any that are empty.
     //
@@ -338,7 +349,8 @@ public static class ScriptDocumentFile {
     //
     internal static string WriteOptionsLine(OptionsEntry entry) {
         string text = string.Join("; ", new[] {
-            Setting("tempo", entry.Tempo), OneLine(entry.Unrecognized),
+            Setting("tempo", entry.Tempo), Setting("volume", entry.Volume),
+            OneLine(entry.Unrecognized),
         }.Where(option => option != ""));
         return text == "" ? "" : $"[{text}]";
     }

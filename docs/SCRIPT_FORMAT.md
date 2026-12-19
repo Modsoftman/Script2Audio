@@ -54,14 +54,15 @@ Options that apply to everything go on one line under the title, in square brack
 
 ```text
 The Visitor
-[tempo=1.1]
+[tempo=1.1; volume=90]
 ```
 
-There is only one for now. Leave the line out if you don't need it.
+They can be in any order. Leave the line out if you don't need it.
 
 | Option | Description |
 |---|---|
 | `tempo` | 0.5 to 2. [How many times faster](#tempo) to make the whole script: the speech, the sounds, and the seconds of delays, pauses and loops. All the other tempos multiply it. |
+| `volume` | 0 to 200. [How loud](#volumes) to make the whole script, as a percentage. All the other volumes multiply it. |
 
 ## Voices
 
@@ -77,7 +78,7 @@ Name: voice; speed=number; tempo=number; volume=number; language=code [default m
 | voice | Yes | The TaskAGI voice: a library voice's name (`Amina`) or a clone (`clone_Dad`, its name after `clone_`). Don't use a library voice's number. TaskAGI's standard voices, such as `af_alloy`, can't be used. |
 | `speed` | No | 0.5 to 1.5. Normal speed is 1.0, which is the default. This is how fast the voice speaks the words. |
 | `tempo` | No | 0.5 to 2. [How many times faster](#tempo) to make the speech once it has been generated. 1 leaves it as it was and is the default. The tempos of the script and of all the voices multiply it. |
-| `volume` | No | [How loud it sounds](#volumes), as a percentage from 0 to 200. 100 leaves the voice as generated and is the default. |
+| `volume` | No | [How loud it sounds](#volumes), as a percentage from 0 to 200. 100 leaves the voice as generated and is the default. The volumes of the script and of all the voices multiply it. |
 | `language` | No | `en`, `fr`, `de`, `es`, `it`, `pt`, `ja`, `zh` or `ko`. If left out, TaskAGI detects it. |
 | default mood | No | Used for any dialog that doesn't start with its own. See [Directions](#directions). A clone can't have one. |
 
@@ -93,13 +94,13 @@ Options that apply to every character go on one line under the heading, in squar
 
 ```text
 Voices
-[tempo=1.2]
+[tempo=1.2; volume=80]
 
 Mara: Nadia
 Old Tom: Victor; tempo=0.9
 ```
 
-The only one is `tempo`, from 0.5 to 2. It is for [the speech](#tempo), and not for the sounds or the seconds. Leave the line out if you don't need it.
+They are `tempo`, from 0.5 to 2, and `volume`, from 0 to 200. Both are for the speech: the [tempo](#tempo) doesn't change the sounds or the seconds, and the [volume](#volumes) makes all the voices louder or quieter next to the sounds. Leave the line out if you don't need it.
 
 ## Sounds
 
@@ -114,7 +115,7 @@ name: path to file; tempo=number; volume=number; trim-start=seconds; trim-end=se
 | name | Yes | The name used in the script. It can contain spaces, but not `:` `;` `[` `]` `{` or `}`. It can't be `pause`, or start with the word `pause`, in upper or lower case, because that is for [pauses](#pauses). |
 | path | Yes | An MP3, Ogg Vorbis or WAV file, relative to the folder the script is in. It can contain spaces and commas, but not `;`, and doesn't need quotes. |
 | `tempo` | No | 0.5 to 2. [How many times faster](#tempo) to play it, at the same pitch. 1 is the default. The tempos of the script and of all the sounds multiply it. |
-| `volume` | No | [How loud it sounds](#volumes), as a percentage from 0 to 200. 100 plays the file as recorded and is the default. A cue's own volume [multiplies it](#volumes). |
+| `volume` | No | [How loud it sounds](#volumes), as a percentage from 0 to 200. 100 plays the file as recorded and is the default. The volumes of the script, of all the sounds and of a cue [multiply it](#volumes). |
 | `trim-start` | No | How many seconds to leave out at the start of the file, whatever the tempo. 0 is the default. |
 | `trim-end` | No | How many seconds to leave out at the end of the file, whatever the tempo. 0 is the default. |
 
@@ -126,13 +127,13 @@ Options that apply to every sound go on one line under the heading, in square br
 
 ```text
 Sounds
-[tempo=1.2]
+[tempo=1.2; volume=70]
 
 storm: sounds/storm.wav; volume=60
 knock: sounds/knock.wav; tempo=1.5
 ```
 
-The only one is `tempo`, from 0.5 to 2. It multiplies the tempo of each sound, so the knock here plays 1.2 × 1.5 = 1.8 times faster. It is only for [the sounds](#tempo), and not for the speech or the seconds. Leave the line out if you don't need it.
+They are `tempo`, from 0.5 to 2, and `volume`, from 0 to 200. They multiply those of each sound, so the knock here plays 1.2 × 1.5 = 1.8 times faster, and the storm is at 70% of 60%, which is 42%. Both are only for the sounds: the [tempo](#tempo) doesn't change the speech or the seconds, and the [volume](#volumes) doesn't change the speech. Leave the line out if you don't need it.
 
 ## Script
 
@@ -353,7 +354,9 @@ The volume of a dialog or a sound cue is a percentage of the volume that its cha
 | `volume=80` | `volume=50` | 40% |
 | `volume=50` | `volume=200` | 100% |
 
-Each one can be from 0 to 200, so the result can be up to 400%. Changing the volume of a character or sound makes all of their dialogs or cues louder or quieter, and keeps the differences between them.
+There can also be a volume for [the whole script](#options-for-the-whole-script), for [all the voices](#options-for-all-the-voices) and for [all the sounds](#options-for-all-the-sounds). Those that apply are multiplied in too, so with `[volume=50]` under the title and `[volume=80]` under `Sounds`, every cue is at 40% of what it would be without them.
+
+Each one can be from 0 to 200, and the result can be more than that. Changing the volume of a character or sound makes all of their dialogs or cues louder or quieter, and keeps the differences between them. So does changing the volume of a section or of the script.
 
 ### Tempo
 
@@ -424,7 +427,7 @@ is sent as:
   applies it when it mixes the script. Play, in the GUI, rounds the volume of a dialog to
   the nearest step of about 1.5 decibels, so there a volume from about 95 to 105 changes nothing.
 - **What would be too loud is turned down.** If everything that is playing at once is louder than
-  an audio file can hold, it gets quieter for that moment, rather than being distorted. The sounds are turned down first, by up to half, to leave room for the speech. Only if that isn't enough does the whole mix get quieter, speech included. Play, in the GUI, turns down a sound or a cue that is too loud by itself.
+  an audio file can hold, it gets quieter for that moment, rather than being distorted. The sounds are turned down first, by up to half, to leave room for the speech. Only if that isn't enough does the whole mix get quieter, speech included. Play, in the GUI, turns down a sound or a cue that is too loud by itself. The GUI also [marks where this happens](HELP.md#find-what-is-too-loud), and says what volume would avoid it.
 - **The delay and pause aren't sent**, because TaskAGI has no timed pauses. script2audio adds the delay before the audio that comes back, and trims or adds silence at its end to make the pause. For a negative delay, it mixes the two overlapping parts together.
 - **The speech is kept**, so a dialog is only generated again if something that is sent changes. The tempo, volume, delay and pause aren't sent, so changing them costs nothing. What Play generates in the GUI is used for the whole script too.
 - **Each request is limited to 2,000 characters**, including the moods. Split a

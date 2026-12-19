@@ -85,6 +85,13 @@ public class MainWindow: Window {
         row.SetValue(LoudnessTipProperty, tip);
     }
 
+    // What a row says about what the limiter does to its entry.
+    public static readonly AttachedProperty<string> LimitTipProperty =
+        AvaloniaProperty.RegisterAttached<MainWindow, Control, string>("LimitTip");
+
+    public static string GetLimitTip(Control row) => row.GetValue(LimitTipProperty);
+    public static void SetLimitTip(Control row, string tip) => row.SetValue(LimitTipProperty, tip);
+
     // Whether any speech has to be generated.
     public static readonly StyledProperty<bool> CanGenerateProperty =
         AvaloniaProperty.Register<MainWindow, bool>(nameof(CanGenerate), true);
@@ -240,6 +247,9 @@ public class MainWindow: Window {
         if(player is not null) player.Finished += StopPlaying;
         live = new LiveMix(speeches);
         live.Decoded += UpdateMixSoon;
+        live.LimitsFound += () => {
+            Dispatcher.UIThread.Post(MarkLimits, DispatcherPriority.Background);
+        };
         playback = new MixPlayback(mixPlayer);
         playbackTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(30) };
         playbackTimer.Tick += (_, _) => FollowMix();
@@ -1213,6 +1223,59 @@ public class MainWindow: Window {
             entry is ScriptEntry block && live.StateOf(block) == MixState.Mistake);
         container.Classes.Set("mixed", live.IsReady(entry));
         if(entry is VoiceEntry or SoundEntry) MarkLoudness(container, entry);
+        MarkLimit(container, entry);
+    }
+
+    // Shows where the limiter steps in, once that has been found.
+    void MarkLimits() {
+        if(!IsVisible) return;
+        foreach(ItemsControl list in PageLists) {
+            foreach(Control container in list.GetRealizedContainers()) {
+                if(list.ItemFromContainer(container) is TextEntry entry) {
+                    MarkLimit(container, entry);
+                }
+            }
+        }
+    }
+
+    void MarkLimit(Control container, TextEntry entry) {
+        LimitInfo limit = live.LimitOf(entry);
+        container.Classes.Set("limited", limit is not null);
+        SetLimitTip(container, limit is null ? null : DescribeLimit(entry, limit));
+    }
+
+    // Returns what "limit" says about "entry", and how to avoid it.
+    static string DescribeLimit(TextEntry entry, LimitInfo limit) {
+        string percent = limit.Percent < 1 ? "less than 1" : Whole(limit.Percent);
+        (string what, string when) = entry switch {
+            VoiceOptionsEntry              => ("the voices", "any of them speaks"),
+            SoundOptionsEntry              => ("the sounds", "any of them plays"),
+            OptionsEntry                   => (Mix(), "anything plays"),
+            VoiceEntry                     => ("this voice", "it speaks"),
+            SoundEntry                     => ("this sound", "it plays"),
+            ScriptEntry { IsDialog: true } => (Mix(), "this is spoken"),
+            _                              => (Mix(), "this plays"),
+        };
+        string tip = limit switch {
+            { IsAlone: true } when entry is OptionsEntry =>
+                "At least one of the sounds is too loud when it is played by itself, so the " +
+                "limiter turns it down.",
+            { IsAlone: true } =>
+                $"Played by itself, this is too loud: the limiter turns it down for {percent}% " +
+                "of the time.",
+            _ => $"Too loud: the limiter turns {what} down for {percent}% of the time that {when}.",
+        };
+        if(!limit.IsFixable) {
+            return tip + " Even a volume of 0% here wouldn't avoid that, because the rest is too " +
+                         "loud without it.";
+        }
+        return tip + (limit.Volume < 1 ? " Only a volume of 0% here would avoid that."
+                         : $" A volume of {Whole(limit.Volume)}% or less here would avoid that.");
+
+        string Mix() => limit.IsOnlySounds ? "the sounds" : "the whole mix";
+        static string Whole(double value) {
+            return Math.Round(value).ToString(CultureInfo.InvariantCulture);
+        }
     }
 
     // Shows how loud "entry", a voice or a sound, is, next to the character who speaks
@@ -1738,7 +1801,8 @@ public class MainWindow: Window {
         StopPlaying();
         PauseMix(goToEntry: false);
         var sound = (SoundEntry)current;
-        var window = new TrimWindow(sound, Folder, sounds, player);
+        var window = new TrimWindow(sound, Folder, sounds, player,
+                                    SoundSampler.SharedVolume(Document));
         if(!await window.ShowDialog<bool>(this)) return;
         history.Do(() => {
             sound.TrimStart = window.TrimStart;

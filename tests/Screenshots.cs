@@ -50,7 +50,7 @@ public sealed class Screenshots: IDisposable {
 
         Narrator: Nobody had visited the lighthouse since October.
 
-        {knock}
+        {knock; volume=150}
 
         Mara: [calling out, cautious] Who's there?
 
@@ -205,6 +205,14 @@ public sealed class Screenshots: IDisposable {
         Take(dialog, "generate");
         Generate(dialog);
         WaitForMix(window);
+        // The mark of the limiter comes a moment later.
+        bool IsLimitShown() => Find<Panel>(window).Any(
+            panel => panel.Classes.Contains("limit") && panel.IsVisible);
+        for(int i = 0; i < 3000 && !IsLimitShown(); i++) {
+            Thread.Sleep(10);
+            Settle();
+        }
+        Assert.True(IsLimitShown());
         Enter(window, window.Document.Entries[3]);
         Rect menu = AreaOf(window, Find<MenuItem>(window).Last(item => item.Parent is Menu));
         Rect title = AreaOf(window, Named(window, "TitleBox"));

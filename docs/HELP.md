@@ -50,6 +50,8 @@ A character has a default mood and speed, which apply to everything they say. A 
 
 Volumes and tempos are different, because they multiply. A volume says how loud something sounds, so a dialog at 50% is about half as loud as its character usually is, and a cue at 50% is about half as loud as its sound usually is. So you can make a character or sound louder everywhere, and keep the differences between its dialogs or cues.
 
+The lines under the title, **Voices** and **Sounds** can have a volume too, for everything under them. To make all the sounds quieter next to the voices, for example, click the line under **Sounds** and type `[volume=70]`, or set it in the panel. The one under the title makes the whole script louder or quieter.
+
 ### Speed and tempo
 
 There are two ways to make speech faster or slower:
@@ -142,10 +144,10 @@ The title bar then shows how many minutes you have used in this session and this
 ![The main window, with its parts numbered](help/main-window.png)
 
 1. **The menus.** Anything that has a keyboard shortcut shows it there. They are all [listed below](#keyboard-shortcuts).
-2. **The title** of the script, and under it a line for options that apply to all of it, such as the [tempo](#speed-and-tempo).
+2. **The title** of the script, and under it a line for options that apply to all of it, such as the [tempo](#speed-and-tempo) and the volume.
 3. **Voices:** a line for each character. The blue figure is [how loud they are](#compare-how-loud-things-are). The line above them is for options of all the voices.
 4. **Sounds:** a line for each audio file, with the same figure. The line above them is for options of all the sounds.
-5. **The script itself.** The note (♪) means that the speech of a dialog has been generated.
+5. **The script itself.** The note (♪) means that the speech of a dialog has been generated. An orange wave with a flat top, here or in the lists above, means that something is [too loud](#find-what-is-too-loud).
 6. **The panel,** with the settings of the entry that you are in. Click any entry to see its settings.
 7. **The controls for the whole script.** See [Play the whole script](#play-the-whole-script).
 8. **Messages** about what has just happened.
@@ -156,10 +158,23 @@ If there are mistakes in the script, a list of [problems](#fix-problems) appears
 
 The blue figure at the end of each line in **Voices** and **Sounds** is how loud it sounds, compared with the character who speaks the most, who is always at 100%. Anything else at 100% is as loud as they are, and at 50% about half as loud. If one character is hard to hear next to the others, or a sound drowns them, the figures show it, and by how much.
 
-- **It counts the volume on that line,** but not those of single dialogs and cues. Change the volume, and the figure follows. The character who speaks the most stays at 100%, so a change to their volume moves all the other figures instead.
+- **It counts the volume on that line,** and those for all the voices or all the sounds, but not those of single dialogs and cues. Change the volume, and the figure follows. The character who speaks the most stays at 100%, so a change to their volume moves all the other figures instead.
 - **Voices aren't equally loud to begin with.** TaskAGI makes some quieter than others, and a whisper much quieter than a shout, so a character's figure depends on their moods too. Hold the mouse over the figure to see how far their dialogs go from quiet to loud.
 - **Only speech that has been generated counts.** The figure is fainter while some of a character's dialogs have none. A dash means that there is nothing to measure yet.
 - **100% isn't a target.** A storm behind a conversation is usually better well below it, and a sudden knock can be above.
+
+### Find what is too loud
+
+Where everything that plays at once is louder than audio can be, a limiter turns it down for that moment. An orange mark, a wave with its top cut flat, shows where. Hold the mouse over it to see for how much of the time that is, and the highest volume at which it wouldn't happen. The time includes the half second in which the volume comes back.
+
+- **On a dialog or a cue,** it is about everything that can be heard while that plays. The volume is the one to give that dialog or cue, if nothing else changes.
+- **On a sound,** it means that the sound is turned down somewhere in the script, or when it is played by itself. The volume is the one for its line, which changes all of its cues.
+- **On a character,** it means that their voice is turned down somewhere. While someone speaks, the limiter turns the sounds down first, by up to half, to make room. That alone isn't marked on the character, only on the dialog, the cue and the sound.
+- **On the line under the title, Voices or Sounds,** it is about everything that the line is for. The volume is the one for that line, which is a quick way to turn all of it down at once and keep the differences.
+- **If even 0% wouldn't avoid it,** the rest is too loud without this. Look at the other entries with a mark.
+- **You don't have to get rid of every mark.** A sound that makes a little room for a voice is often just right. But if a voice is marked, or something is turned down for much of the time, a lower volume usually sounds better.
+
+The marks appear a moment after a change, and only count speech that has been generated.
 
 ## Write the script
 
