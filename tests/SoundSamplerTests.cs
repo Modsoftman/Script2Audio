@@ -149,7 +149,8 @@ public sealed class SoundSamplerTests: IDisposable {
         File.WriteAllBytes(Path.Combine(folder, "a.wav"), [
             .. Tones.Wav(400, 3, time => time < 1 ? 0 : 0.5, rate: 48000)]);
         var document = new ScriptDocument {
-            Options = { Tempo = "2" }, SoundOptions = { Tempo = "0.75" },
+            Options = { Tempo = "2" },
+            SoundOptions = { Tempo = "0.75" },
             VoiceOptions = { Tempo = "0.5" }, // which isn't for sounds
         };
         document.Sounds.Add(new SoundEntry { Text = $"a: a.wav; tempo={own}; trim-start=1" });
