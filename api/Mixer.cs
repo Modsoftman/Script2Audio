@@ -1,50 +1,38 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
-// Puts the speech and the sounds of a script together as one MP3. MixLayout works out when each of
-// them starts and ends, and MixRenderer adds them together.
+// Puts the speech and the sounds of a script together as one audio file. MixLayout works out when
+// each of them starts and ends, MixRenderer adds them together, and AudioEncoder writes the file.
 
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
-using System.Runtime.InteropServices;
 using System.Threading;
-using NAudio.Lame;
-using NAudio.Wave;
-
-
-// MIXED SCRIPT
-// A whole script as audio: the contents of an MP3 file, and where each of its blocks is, in order.
-//
-public record MixedScript(byte[] Audio, IReadOnlyList<MixPart> Parts);
 
 
 // MIXER
-// Makes MP3s of scripts.
+// Makes audio files of scripts.
 //
 public static class Mixer {
-    const int MonoKilobits = 128, StereoKilobits = 192;
-
-    // LAME makes everything this much quieter unless it is told to make it louder by as much.
-    const float EncoderVolume = 0.95f;
-
     // Decoding the clips takes about this much of the time, going by a script of ten minutes, and
     // encoding the mix the rest.
     const double DecodingPart = 0.35;
 
 
     // MIX
-    // Returns "script" as audio, and where everything is in it. "speech" is the MP3 for
-    // each of its dialogs, in order, and "folder" is what the paths of its sounds are relative to.
-    // "onProgress" is called often, with how much is done, from 0 to 1; it may be null.
-    // "cancellation" stops the work. Throws if the speech or a sound can't be used, and the message
-    // starts with its line number, or if there is no MP3 encoder for this system.
+    // Writes "script" to "output" as a file that is made as "options" says, and returns where each
+    // of its blocks is in it, in order. "speech" is the MP3 for each of its dialogs, in order, and
+    // "folder" is what the paths of its sounds are relative to. "onProgress" is called often, with
+    // how much is done, from 0 to 1; it may be null. "cancellation" stops the work. Throws if the
+    // speech or a sound can't be used, and the message starts with its line number, or if Encode
+    // does.
     //
-    public static MixedScript Mix(Script                script,
-                                  IReadOnlyList<byte[]> speech,
-                                  string                folder,
-                                  Action<double>        onProgress = null,
-                                  CancellationToken     cancellation = default) {
+    public static IReadOnlyList<MixPart> Mix(Script                script,
+                                             IReadOnlyList<byte[]> speech,
+                                             string                folder,
+                                             ExportOptions         options,
+                                             Stream                output,
+                                             Action<double>        onProgress = null,
+                                             CancellationToken     cancellation = default) {
         // The sounds that are ready to play, so that a file that is used often is only read once.
         var loaded = new Dictionary<SoundSample, ClipAudio>();
         int dialogs = 0;
@@ -68,10 +56,9 @@ public static class Mixer {
             cancellation.ThrowIfCancellationRequested();
             onProgress?.Invoke(DecodingPart * i / script.Blocks.Count);
         });
-        byte[] audio = Encode(
-            layout, part => onProgress?.Invoke(DecodingPart + (1 - DecodingPart) * part),
-            cancellation);
-        return new MixedScript(audio, layout.Parts);
+        Encode(layout, options, output,
+               part => onProgress?.Invoke(DecodingPart + (1 - DecodingPart) * part), cancellation);
+        return layout.Parts;
     }
 
 
@@ -89,44 +76,61 @@ public static class Mixer {
 
 
     // ENCODE
-    // Returns the contents of an MP3 file of "layout". "onProgress" and "cancellation" are as for
-    // Mix. Throws if there is no encoder for this system.
+    // Writes the mix in "layout" to "output" as a file that is made as "options" says. "onProgress"
+    // and "cancellation" are as for Mix. Throws if there is no encoder for this system, the file
+    // would be too long for its format, or it can't be written.
     //
-    public static byte[] Encode(MixLayout         layout,
-                                Action<double>    onProgress = null,
-                                CancellationToken cancellation = default) {
-        using var output = new MemoryStream();
-        using(LameMP3FileWriter encoder = CreateEncoder(output, layout.Channels)) {
-            var renderer = new MixRenderer(layout, 0, layout.Channels);
-            while(true) {
-                cancellation.ThrowIfCancellationRequested();
-                onProgress?.Invoke(layout.Length == 0 ? 1 :
-                                   Math.Min(1, (double)renderer.Position / layout.Length));
-                ReadOnlySpan<float> samples = renderer.Read();
-                if(samples.IsEmpty) break;
-                encoder.Write(MemoryMarshal.AsBytes(samples).ToArray(), 0,
-                              samples.Length * sizeof(float));
-            }
+    public static void Encode(MixLayout         layout,
+                              ExportOptions     options,
+                              Stream            output,
+                              Action<double>    onProgress = null,
+                              CancellationToken cancellation = default) {
+        int channels = options.ChannelsFor(layout);
+        using AudioEncoder encoder =
+            AudioEncoder.Create(output, options, channels, layout.Length, cancellation);
+        var renderer = new MixRenderer(layout, 0, layout.Channels);
+        while(true) {
+            cancellation.ThrowIfCancellationRequested();
+            long left = layout.Length - renderer.Position;
+            onProgress?.Invoke(left <= 0 ? 1 : (double)renderer.Position / layout.Length);
+            ReadOnlySpan<float> samples = renderer.Read();
+            if(samples.IsEmpty) break;
+            // The last step goes on past the end.
+            samples = samples[..(int)Math.Min(samples.Length, left * layout.Channels)];
+            encoder.Write(channels < layout.Channels ? MakeMono(samples) : samples);
         }
-        return output.ToArray();
+        encoder.Finish();
     }
 
 
-    // CREATE ENCODER
-    // Returns an encoder that writes an MP3 with "channels" channels to "output". Throws if there
-    // is none for this system.
+    // MAKE MONO
+    // Returns the average of the two channels of "samples", which can't be louder than the louder
+    // of them.
     //
-    static LameMP3FileWriter CreateEncoder(Stream output, int channels) {
-        var format = WaveFormat.CreateIeeeFloatWaveFormat(MixLayout.Rate, channels);
+    static float[] MakeMono(ReadOnlySpan<float> samples) {
+        var mono = new float[samples.Length / 2];
+        for(int i = 0; i < mono.Length; i++) mono[i] = (samples[2 * i] + samples[2 * i + 1]) / 2;
+        return mono;
+    }
+
+
+    // WRITE FILE
+    // Makes the file at "path" with "write", which is given the stream to write it to. A file that
+    // is there already stays as it was until the new one is finished, and if "write" throws.
+    // Throws if "write" does, or the file can't be written.
+    //
+    public static void WriteFile(string path, Action<Stream> write) {
+        string temporary = $"{path}.{Guid.NewGuid():N}.tmp";
         try {
-            return new LameMP3FileWriter(output, format, new LameConfig {
-                BitRate = channels == 1 ? MonoKilobits : StereoKilobits,
-                Scale   = 1 / EncoderVolume,
-            });
-        } catch(Exception ex) when(ex is DllNotFoundException or TypeInitializationException or
-                                   BadImageFormatException) {
-            throw new InvalidDataException(
-                "The MP3 encoder that script2audio uses only works on Windows.", ex);
+            using(FileStream output = File.Create(temporary)) write(output);
+            File.Move(temporary, path, overwrite: true);
+        } catch {
+            try {
+                File.Delete(temporary);
+            } catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) {
+                // What went wrong first is what the user has to know.
+            }
+            throw;
         }
     }
 }

@@ -58,8 +58,6 @@ public class MainWindow: Window {
     public static readonly StyledProperty<bool> IsMixPlayingProperty =
         AvaloniaProperty.Register<MainWindow, bool>(nameof(IsMixPlaying));
 
-    const string AudioExtension = ".mp3";
-
     // Whether any speech has to be generated.
     public static readonly StyledProperty<bool> CanGenerateProperty =
         AvaloniaProperty.Register<MainWindow, bool>(nameof(CanGenerate), true);
@@ -78,11 +76,7 @@ public class MainWindow: Window {
         Patterns = ["*" + ScriptParser.FileExtension],
     };
     static readonly FilePickerFileType SoundFiles = new FilePickerFileType("Sounds") {
-        Patterns = ["*.mp3", "*.wav"],
-    };
-
-    static readonly FilePickerFileType AudioFiles = new FilePickerFileType("MP3 audio") {
-        Patterns = ["*" + AudioExtension],
+        Patterns = ["*.mp3", "*.ogg", "*.wav"],
     };
 
     readonly TextBlock status;
@@ -316,6 +310,12 @@ public class MainWindow: Window {
     // Keeps a copy of changes that haven't been saved, or null to keep none, as in tests about
     // other things.
     public RecoveryStore Recovery { get; set; }
+
+    // Remembers how the audio was last exported, or null to forget it when the window closes.
+    public ExportSettings ExportSettings { get; set; }
+
+    // How it was last exported from this window, or null if it hasn't been.
+    ExportOptions exportOptions;
 
     // How long after a change its copy is made.
     public TimeSpan RecoveryDelay {
@@ -675,40 +675,49 @@ public class MainWindow: Window {
         return true;
     }
 
-    // Makes an MP3 of the whole script where the user chooses. Any speech that is missing is
-    // generated first, if they want it to be.
+    // Makes a file of the whole script, of the kind and where the user chooses. Any speech that is
+    // missing is generated first, if they want it to be.
     async Task ExportAsync() {
         if(!await FinishScriptAsync()) return;
         if(live.NeedsSpeech) {
             await GenerateAsync();
             if(live.NeedsSpeech) return;
         }
+        ExportOptions suggested = exportOptions ?? ExportSettings?.Read() ?? ExportOptions.Default;
+        var window = new ExportOptionsWindow(live, suggested);
+        ExportOptions options = await window.ShowDialog<ExportOptions>(this);
+        if(options is null) return;
+        exportOptions = options;
+        ExportSettings?.Write(options);
         IStorageFile file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions {
             Title                  = "Export Audio",
             SuggestedFileName      = path is null ? "Untitled"
                                                   : Path.GetFileNameWithoutExtension(path),
             SuggestedStartLocation = await StartFolderAsync(),
-            DefaultExtension       = AudioExtension[1..],
-            FileTypeChoices        = [AudioFiles],
+            DefaultExtension       = options.Extension[1..],
+            FileTypeChoices        = [new FilePickerFileType("Audio") {
+                Patterns = ["*" + options.Extension],
+            }],
             ShowOverwritePrompt    = true,
         });
         string audioPath = file?.TryGetLocalPath();
-        if(audioPath is not null) await ExportFileAsync(audioPath);
+        if(audioPath is not null) await ExportFileAsync(audioPath, options);
     }
 
-    // Makes an MP3 of the whole script at "audioPath". Returns false if the user cancels it, or,
-    // after telling them why, if it can't be made.
-    public async Task<bool> ExportFileAsync(string audioPath) {
+    // Makes a file of the whole script at "audioPath", as "options" says. Returns false if the user
+    // cancels it, or, after telling them why, if it can't be made.
+    public async Task<bool> ExportFileAsync(string audioPath, ExportOptions options) {
         string problem;
         try {
             // Adding the extension here could replace a file that the dialog didn't ask about.
-            if(!Path.GetExtension(audioPath).Equals(AudioExtension,
+            if(!Path.GetExtension(audioPath).Equals(options.Extension,
                                                     StringComparison.OrdinalIgnoreCase)) {
-                throw new IOException($"The audio's name must end in {AudioExtension}.");
+                throw new IOException($"The audio's name must end in {options.Extension}.");
             }
             ScriptConverter.CheckAudioPath(Document.Sounds.Select(s => (s.Name, s.Path.Trim())),
                                            Folder, audioPath);
-            problem = await new ExportWindow(live, audioPath).ShowDialog<string>(this);
+            var window = new ExportWindow(live, audioPath, options);
+            problem = await window.ShowDialog<string>(this);
         } catch(Exception ex) when(IsFileError(ex)) {
             problem = ex.Message;
         }

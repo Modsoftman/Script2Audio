@@ -213,6 +213,8 @@ public class MixLayout {
     internal long Length { get; }
     public int Channels { get; }
 
+    public double Seconds => ToSeconds(Length);
+
     // Where each block of the script is.
     public IReadOnlyList<MixPart> Parts { get; }
 
@@ -254,8 +256,8 @@ public class MixLayout {
 
         // Only now is it known when every sound is stopped.
         Parts = places.Select(place => new MixPart(
-            Seconds(place.Start), Seconds(place.Next),
-            place.Sound is null ? null : Seconds(place.Sound.End))).ToList();
+            ToSeconds(place.Start), ToSeconds(place.Next),
+            place.Sound is null ? null : ToSeconds(place.Sound.End))).ToList();
     }
 
 
@@ -387,10 +389,10 @@ public class MixLayout {
     }
 
 
-    // SECONDS
+    // TO SECONDS
     // Returns how many seconds "samples" of each channel last for.
     //
-    internal static double Seconds(long samples) {
+    internal static double ToSeconds(long samples) {
         return (double)samples / Rate;
     }
 }

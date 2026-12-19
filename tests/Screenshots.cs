@@ -125,6 +125,7 @@ public sealed class Screenshots: IDisposable {
             NumberFullWindow();
             await TakeTrimAsync(window);
             TakeVoices(window);
+            TakeExport(window);
             TakeBars(window);
             TakeHistory(window);
             TakeProblems(window);
@@ -315,6 +316,18 @@ public sealed class Screenshots: IDisposable {
              Place(dialog, dialog, Field("Search")), Outline(dialog, "VoicesList"),
              Place(dialog, dialog, LoopButton),
              Place(dialog, dialog, Labeled("Use This Voice", Side.Above)));
+        dialog.Close();
+    }
+
+    // What kind of file to export the audio as.
+    void TakeExport(MainWindow window) {
+        WaitForMix(window);
+        ClickMenu(window, "_Export Audio…");
+        ExportOptionsWindow dialog = window.OwnedWindows.OfType<ExportOptionsWindow>().Single();
+        Settle();
+        string[] names = ["FormatBox", "ChannelsBox", "QualityBox", "SizeText"];
+        Save(dialog, "export", new Rect(dialog.ClientSize), new Thickness(Margin, 0, 0, 0),
+             names.Select(name => AtLeft(dialog, Named(dialog, name))).ToArray());
         dialog.Close();
     }
 

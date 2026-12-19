@@ -4,10 +4,12 @@
 // With a tone of its own for each clip, a test can tell what is playing when.
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
 using NAudio.Lame;
 using NAudio.Wave;
+using NVorbis;
 
 static class Tones {
     const int Rate = 48000;
@@ -59,8 +61,12 @@ static class Tones {
 
     // Decodes "mp3", and returns its first channel and how many it has.
     public static (float[] Samples, int Channels) Decode(byte[] mp3) {
-        byte[] wav = SoundSampler.LoadMp3(mp3, new SoundSample(null, 100, false, null));
-        using var reader = new WaveFileReader(new MemoryStream(wav));
+        return DecodeWav(SoundSampler.LoadMp3(mp3, new SoundSample(null, 100, false, null)));
+    }
+
+    // Does the same for "file", a WAV with 16-bit samples.
+    public static (float[] Samples, int Channels) DecodeWav(byte[] file) {
+        using var reader = new WaveFileReader(new MemoryStream(file));
         var bytes = new byte[reader.Length];
         reader.ReadExactly(bytes);
         Span<short> all = MemoryMarshal.Cast<byte, short>(bytes.AsSpan());
@@ -68,6 +74,18 @@ static class Tones {
         var samples = new float[all.Length / channels];
         for(int i = 0; i < samples.Length; i++) samples[i] = all[i * channels] / 32768f;
         return (samples, channels);
+    }
+
+    // Does the same for "file", an Ogg Vorbis file.
+    public static (float[] Samples, int Channels) DecodeOgg(byte[] file) {
+        using var reader = new VorbisReader(new MemoryStream(file));
+        var samples = new List<float>();
+        var buffer = new float[4096 * reader.Channels];
+        int count;
+        while((count = reader.ReadSamples(buffer, 0, buffer.Length)) > 0) {
+            for(int i = 0; i < count; i += reader.Channels) samples.Add(buffer[i]);
+        }
+        return (samples.ToArray(), reader.Channels);
     }
 
     public static double Length(float[] samples) => (double)samples.Length / Rate;

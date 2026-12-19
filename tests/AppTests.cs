@@ -203,6 +203,39 @@ public sealed class AppTests: IDisposable {
         Assert.Equal(2.5, Tones.Length(Audio()), 0.05);
     }
 
+    // Both a sound and the speech are heard, whatever the kind of file.
+    [Theory]
+    [InlineData("a.ogg", false)]
+    [InlineData("a.WAV", false)]
+    [InlineData("a.wav", true)]
+    public async Task TheNameOfTheAudioSaysWhatKindItIs(string name, bool mono) {
+        server.Audio = Tones.Mp3(1000, 1);
+        File.WriteAllBytes(Path.Combine(folder, "bell.wav"), Tones.Wav(2000, 1, channels: 2));
+        File.WriteAllText(ScriptPath, "Title\nVoices\nMara: Nadia\nSounds\nbell: bell.wav\n" +
+                                      "Script\n{bell}\n\nMara: Hi.");
+        string path = Path.Combine(folder, name);
+        string[] options = mono ? ["--mono", "--quality", "high"] : ["--quality", "Smaller"];
+        Assert.Equal(0, await RunAsync([ScriptPath, "-o", path, .. options]));
+        byte[] file = File.ReadAllBytes(path);
+        (float[] samples, int channels) =
+            name.EndsWith("ogg") ? Tones.DecodeOgg(file) : Tones.DecodeWav(file);
+        Assert.Equal(mono ? 1 : 2, channels);
+        Assert.Equal(0.25, Tones.Level(samples, 2000, 0.5), 0.02);
+        Assert.Equal(0.25, Tones.Level(samples, 1000, 1.5), 0.02);
+        Assert.Empty(Directory.GetFiles(folder, "*.tmp"));
+    }
+
+    // It says so before any speech is paid for.
+    [Theory]
+    [InlineData("a.flac")]
+    [InlineData("a")]
+    public async Task RefusesOtherKindsOfAudio(string name) {
+        WriteScript();
+        Assert.Equal(1, await RunAsync(ScriptPath, "-o", Path.Combine(folder, name)));
+        Assert.Contains("must end in", error.ToString());
+        Assert.Empty(server.Requests);
+    }
+
     // The audio has the script's name unless another is given, and so could one of its sounds.
     [Fact]
     public async Task NeverReplacesASound() {
@@ -254,6 +287,8 @@ public sealed class AppTests: IDisposable {
     [InlineData("a.s2a", "b.s2a")]
     [InlineData("a.s2a", "-o")]
     [InlineData("a.s2a", "--unknown")]
+    [InlineData("a.s2a", "--quality")]
+    [InlineData("a.s2a", "--quality", "best")]
     [InlineData("--set-key", "--test-key")]
     [InlineData("a.s2a", "--test-key")]
     public async Task ShowsUsageForABadCommandLine(params string[] args) {

@@ -19,9 +19,19 @@
     <PackageReference Include="NLayer" Version="1.16.0" />
   </ItemGroup>
 
+  <!-- Decodes sounds that are Ogg Vorbis files. -->
+  <ItemGroup>
+    <PackageReference Include="NVorbis" Version="0.10.5" />
+  </ItemGroup>
+
   <!-- Encodes the mix as an MP3. It comes with LAME for Windows only. -->
   <ItemGroup>
     <PackageReference Include="NAudio.Lame" Version="2.1.0" />
+  </ItemGroup>
+
+  <!-- Encodes the mix as Ogg Vorbis on any system. See OggEncoder before changing the version. -->
+  <ItemGroup>
+    <PackageReference Include="OggVorbisEncoder" Version="1.2.2" />
   </ItemGroup>
 
   <!-- Turns the documents into the pages of the online help. -->

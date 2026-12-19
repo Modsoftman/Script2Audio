@@ -18,11 +18,16 @@ using System.Threading.Tasks;
 //
 public static class App {
     const string Usage = """
-        Usage: script2audio <script.s2a> [-o <output.mp3>] [--force]
+        Usage: script2audio <script.s2a> [-o <output>] [--mono] [--quality <quality>] [--force]
                script2audio --set-key [<key>]
                script2audio --test-key
 
-          -o, --output   Where to save the audio. The default is the script's name with .mp3.
+          -o, --output   Where to save the audio. Its name says what kind of file to make: .mp3
+                         (on Windows only), .ogg or .wav. The default is the script's name with
+                         .mp3 on Windows, and .ogg on other systems.
+          --mono         Use one channel, even if a sound is in stereo.
+          --quality      How good an .mp3 or .ogg sounds: smaller, standard or high. The better
+                         it is, the bigger the file. The default is standard.
           --force        Replace the output file if it already exists.
           --set-key      Save your TaskAGI key, or ask for it if you leave it out. It is only
                          saved if it works, and you are asked before it replaces another key
@@ -82,12 +87,19 @@ public static class App {
         }
 
         string scriptPath = null, audioPath = null;
-        bool force = false, valid = true;
+        bool force = false, mono = false, valid = true;
+        AudioQuality quality = AudioQuality.Standard;
         for(int i = 0; i < args.Length; i++) {
             if(args[i] is "-o" or "--output" && i + 1 < args.Length) {
                 audioPath = args[++i];
             } else if(args[i] == "--force") {
                 force = true;
+            } else if(args[i] == "--mono") {
+                mono = true;
+            } else if(args[i] == "--quality" && i + 1 < args.Length &&
+                      FindQuality(args[i + 1]) is AudioQuality found) {
+                quality = found;
+                i++;
             } else if(scriptPath is null && !args[i].StartsWith('-')) {
                 scriptPath = args[i];
             } else {
@@ -100,13 +112,27 @@ public static class App {
         }
 
         try {
-            return await ConvertAsync(scriptPath,
-                                      audioPath ?? Path.ChangeExtension(scriptPath, ".mp3"),
-                                      force, http, apiKey.Find(), speechFolder, output, error);
+            audioPath ??= Path.ChangeExtension(scriptPath, ExportOptions.Default.Extension);
+            var options = new ExportOptions(ExportOptions.FindFormat(audioPath), mono, quality);
+            return await ConvertAsync(scriptPath, audioPath, options, force, http, apiKey.Find(),
+                                      speechFolder, output, error);
         } catch(Exception ex) when(IsExpected(ex)) {
             error.WriteLine(ex.Message);
             return 1;
         }
+    }
+
+
+    // FIND QUALITY
+    // Returns the quality that "name" is the name of, or null if it isn't one.
+    //
+    static AudioQuality? FindQuality(string name) {
+        return name.ToLowerInvariant() switch {
+            "smaller"  => AudioQuality.Smaller,
+            "standard" => AudioQuality.Standard,
+            "high"     => AudioQuality.High,
+            _          => null,
+        };
     }
 
 
@@ -213,20 +239,21 @@ public static class App {
 
 
     // CONVERT ASYNC
-    // Turns the script at "scriptPath" into an MP3 at "audioPath", replacing a file that is
-    // already there only if "force" is true. "apiKey" is the TaskAGI key, or null if
-    // there isn't one. The other parameters are as for RunAsync. Returns the exit code. Throws if
-    // the script's name has the wrong extension, a file can't be used, there is no key, TaskAGI
-    // fails, or the audio can't be mixed.
+    // Turns the script at "scriptPath" into a file at "audioPath", made as "options" says. It
+    // replaces one that is already there only if "force" is true. "apiKey" is the TaskAGI key, or
+    // null if there isn't one. The other parameters are as for RunAsync. Returns the exit code.
+    // Throws if the script's name has the wrong extension, a file can't be used, there is no key,
+    // TaskAGI fails, or the audio can't be mixed.
     //
-    static async Task<int> ConvertAsync(string     scriptPath,
-                                        string     audioPath,
-                                        bool       force,
-                                        HttpClient http,
-                                        string     apiKey,
-                                        string     speechFolder,
-                                        TextWriter output,
-                                        TextWriter error) {
+    static async Task<int> ConvertAsync(string        scriptPath,
+                                        string        audioPath,
+                                        ExportOptions options,
+                                        bool          force,
+                                        HttpClient    http,
+                                        string        apiKey,
+                                        string        speechFolder,
+                                        TextWriter    output,
+                                        TextWriter    error) {
         if(!Path.GetExtension(scriptPath).Equals(ScriptParser.FileExtension,
                                                  StringComparison.OrdinalIgnoreCase)) {
             throw new IOException($"{scriptPath} isn't a script file. Its name must end in " +
@@ -256,8 +283,8 @@ public static class App {
                              progress.Next.Character.Name);
         });
         output.WriteLine("Mixing");
-        MixedScript mix = Mixer.Mix(check.Script, speech, folder);
-        await File.WriteAllBytesAsync(audioPath, mix.Audio);
+        Mixer.WriteFile(audioPath,
+                        file => Mixer.Mix(check.Script, speech, folder, options, file));
         output.WriteLine($"Saved {audioPath}");
         return 0;
     }

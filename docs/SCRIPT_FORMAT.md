@@ -82,7 +82,7 @@ name: path to file; volume=number; trim-start=seconds; trim-end=seconds
 | Part | Required | Meaning |
 |---|---|---|
 | name | Yes | The name used in the script. It can contain spaces, but not `:` `;` `[` `]` `{` or `}`. It can't be `pause`, or start with the word `pause`, in upper or lower case, because that is for [pauses](#pauses). |
-| path | Yes | An MP3 or WAV file, relative to the folder the script is in. It can contain spaces and commas, but not `;`, and doesn't need quotes. |
+| path | Yes | An MP3, Ogg Vorbis or WAV file, relative to the folder the script is in. It can contain spaces and commas, but not `;`, and doesn't need quotes. |
 | `volume` | No | A percentage from 0 to 200. 100 plays the file as recorded and is the default. A cue's own volume [multiplies it](#volumes). |
 | `trim-start` | No | How many seconds to leave out at the start of the file. 0 is the default. |
 | `trim-end` | No | How many seconds to leave out at the end of the file. 0 is the default. |
@@ -335,7 +335,7 @@ is sent as:
   applies it when it mixes the script. Play, in the GUI, rounds the volume of a dialog to
   the nearest step of about 1.5 decibels, so there a volume from about 92 to 109 changes nothing.
 - **What would be too loud is turned down.** If everything that is playing at once is louder than
-  an MP3 can hold, the whole mix gets quieter for that moment, rather than being distorted. Play, in the GUI, does the same to a sound or a cue.
+  an audio file can hold, the whole mix gets quieter for that moment, rather than being distorted. Play, in the GUI, does the same to a sound or a cue.
 - **The delay and pause aren't sent**, because TaskAGI has no timed pauses. script2audio adds the delay before the audio that comes back, and trims or adds silence at its end to make the pause. For a negative delay, it mixes the two overlapping parts together.
 - **The speech is kept**, so a dialog is only generated again if something that is sent changes. The volume, delay and pause aren't sent, so changing them costs nothing. What Play generates in the GUI is used for the whole script too.
 - **Each request is limited to 2,000 characters**, including the moods. Split a

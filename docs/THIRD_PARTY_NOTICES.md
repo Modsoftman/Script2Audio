@@ -10,8 +10,10 @@ The setup installs the full text of each license that isn't below in the `licens
 |---|---|---|---|
 | [LAME](https://lame.sourceforge.io/) 3.100 | Encodes MP3s | © 1999-2011 The L.A.M.E. Team | LGPL 2 or later: see [LAME](#lame) |
 | [NAudio.Lame](https://github.com/Corey-M/NAudio.Lame) | Connects the app to LAME | © 2013-2022 Corey Murtagh | [MIT](#mit-license) |
+| [OggVorbisEncoder](https://github.com/SteveLillis/.NET-Ogg-Vorbis-Encoder) | Encodes Ogg Vorbis files | © 2016 Steve Lillis | [MIT](#mit-license) |
 | [NAudio](https://github.com/naudio/NAudio) | Reads and resamples audio | © Mark Heath | [MIT](#mit-license) |
 | [NLayer](https://github.com/naudio/NLayer) | Decodes MP3s | © Mark Heath, Andrew Ward | [MIT](#mit-license) |
+| [NVorbis](https://github.com/NVorbis/NVorbis) | Decodes Ogg Vorbis files | © 2021 Andrew Ward | [MIT](#mit-license) |
 | [SDL](https://www.libsdl.org/) 3 | Plays audio | © 1997-2026 Sam Lantinga | [zlib](#zlib-license) |
 | [SDL3-CS](https://github.com/ppy/SDL3-CS) | Connects the app to SDL | © 2024 ppy Pty Ltd | [MIT](#mit-license) |
 | [Markdig](https://github.com/xoofx/markdig) | Makes the help pages | © Alexandre Mutel | [BSD 2-Clause](#bsd-2-clause-license) |

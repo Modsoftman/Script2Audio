@@ -18,8 +18,9 @@ public class GuiApp: Application {
             var http = new HttpClient();
             var window = new MainWindow(http, ApiKey.Default, new SamplePlayer(),
                                         new MixPlayer(), SpeechCache.DefaultFolder) {
-                Updates  = UpdateCheck.Default(http),
-                Recovery = new RecoveryStore(RecoveryStore.DefaultFolder),
+                Updates        = UpdateCheck.Default(http),
+                Recovery       = new RecoveryStore(RecoveryStore.DefaultFolder),
+                ExportSettings = ExportSettings.Default,
             };
             CrashHandler.Default.KeepChanges = window.KeepChanges;
             desktop.MainWindow = window;

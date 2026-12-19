@@ -2275,6 +2275,8 @@ public sealed class GuiTests: IDisposable {
         });
     }
 
+    static readonly ExportOptions Mp3 = new ExportOptions(AudioFormat.Mp3);
+
     [Fact]
     public Task ExportsTheWholeScript() => Run(async window => {
         // It isn't made until everything is there, so this asks about the speech first.
@@ -2289,7 +2291,7 @@ public sealed class GuiTests: IDisposable {
         Assert.Empty(SpeechRequests);
 
         Generate(window);
-        Assert.True(await window.ExportFileAsync(AudioPath));
+        Assert.True(await window.ExportFileAsync(AudioPath, Mp3));
         Assert.Equal($"Exported {AudioPath}", window.FindControl<TextBlock>("Status").Text);
         Assert.Equal(4 * 0.024, Tones.Length(Tones.Decode(File.ReadAllBytes(AudioPath)).Samples),
                      0.01);
@@ -2297,15 +2299,16 @@ public sealed class GuiTests: IDisposable {
         // A free change is in it without generating anything, and it replaces what was there.
         window.Document.Entries[2].Delay = "1";
         Dispatcher.UIThread.RunJobs();
-        Assert.True(await window.ExportFileAsync(AudioPath));
+        Assert.True(await window.ExportFileAsync(AudioPath, Mp3));
         Assert.Equal(1 + 4 * 0.024,
                      Tones.Length(Tones.Decode(File.ReadAllBytes(AudioPath)).Samples), 0.01);
         Assert.Empty(Directory.GetFiles(folder, "*.tmp"));
 
-        // Neither the script nor one of its sounds is replaced.
-        foreach(string name in new[] { "a.s2a", "bell.mp3" }) {
+        // Neither the script, a file of another kind nor one of its sounds is replaced.
+        File.WriteAllText(Path.Combine(folder, "a.wav"), "another kind");
+        foreach(string name in new[] { "a.s2a", "a.wav", "bell.mp3" }) {
             byte[] before = File.ReadAllBytes(Path.Combine(folder, name));
-            Task<bool> exporting = window.ExportFileAsync(Path.Combine(folder, name));
+            Task<bool> exporting = window.ExportFileAsync(Path.Combine(folder, name), Mp3);
             Dispatcher.UIThread.RunJobs();
             Click(Find<Button>(window.OwnedWindows.OfType<MessageWindow>().Single())[0]);
             Assert.False(await exporting);
@@ -2316,11 +2319,53 @@ public sealed class GuiTests: IDisposable {
         byte[] last = File.ReadAllBytes(AudioPath);
         window.Document.Entries[2].Delay = "600";
         Dispatcher.UIThread.RunJobs();
-        Task<bool> cancelled = window.ExportFileAsync(AudioPath);
+        Task<bool> cancelled = window.ExportFileAsync(AudioPath, Mp3);
         Click(Find<Button>(window.OwnedWindows.OfType<ExportWindow>().Single())[0]);
         Assert.False(await cancelled);
         Assert.Equal(last, File.ReadAllBytes(AudioPath));
     });
+
+    [Fact]
+    public Task AsksHowToExport() => Run(window => {
+        ExportOptionsWindow Open() {
+            ClickMenu(window, "_Export Audio…");
+            return window.OwnedWindows.OfType<ExportOptionsWindow>().Single();
+        }
+        static ComboBox Box(ExportOptionsWindow dialog, string name) {
+            return dialog.FindControl<ComboBox>(name);
+        }
+        int wav = ExportOptions.Formats.Count - 1;
+        Generate(window);
+        window.Document.Entries[2].Delay = "600";
+        WaitForMix(window);
+
+        ExportOptionsWindow dialog = Open();
+        Assert.Equal((0, 0, 1), (Box(dialog, "FormatBox").SelectedIndex,
+                                 Box(dialog, "ChannelsBox").SelectedIndex,
+                                 Box(dialog, "QualityBox").SelectedIndex));
+        Assert.True(dialog.FindControl<Control>("QualityPanel").IsVisible);
+
+        // A WAV has no quality to choose, and is as big as its samples.
+        Box(dialog, "FormatBox").SelectedIndex = wav;
+        Box(dialog, "ChannelsBox").SelectedIndex = 1;
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(dialog.FindControl<Control>("QualityPanel").IsVisible);
+        Assert.Equal("10:00 long, about 58 MB", dialog.FindControl<TextBlock>("SizeText").Text);
+        Click(dialog.FindControl<Button>("CancelButton"));
+        Assert.Empty(window.OwnedWindows);
+        Assert.Equal(ExportOptions.Default, window.ExportSettings.Read());
+
+        // What is chosen is suggested the next time, also after the app has been closed.
+        dialog = Open();
+        Assert.Equal(0, Box(dialog, "FormatBox").SelectedIndex);
+        Box(dialog, "FormatBox").SelectedIndex = wav;
+        Click(dialog.FindControl<Button>("ExportButton"));
+        Assert.Equal(new ExportOptions(AudioFormat.Wav), window.ExportSettings.Read());
+        dialog = Open();
+        Assert.Equal(wav, Box(dialog, "FormatBox").SelectedIndex);
+        Click(dialog.FindControl<Button>("CancelButton"));
+        return Task.CompletedTask;
+    }, window => window.ExportSettings = new ExportSettings(Path.Combine(folder, "settings")));
 
     // The speech that is kept is enough to play a script that has just been opened.
     [Fact]

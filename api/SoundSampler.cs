@@ -4,12 +4,14 @@
 // turned into audio: as it is listed, or as one of the script's cues plays it.
 
 using System;
+using System.Buffers.Binary;
 using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
 using NLayer;
+using NVorbis;
 
 
 // SOUND SAMPLE
@@ -102,11 +104,11 @@ public static class SoundSampler {
     // Returns the audio of "sample", trimmed but as loud as it is in its file, as a WAV with 16-bit
     // samples, for a SoundQueue to play once or repeat. If it repeats, its end leads into its
     // start. "rate" is how many samples a second to have, or null for as many as the file has.
-    // Throws if its file can't be read, or isn't an MP3 or WAV that can be used, or if the trims
-    // leave nothing of it.
+    // Throws if its file can't be read, or isn't an MP3, Ogg Vorbis file or WAV that can be used,
+    // or if the trims leave nothing of it.
     //
     public static byte[] Load(SoundSample sample, int? rate = null) {
-        byte[] file = ReadFile(sample.Path);
+        byte[] file = ReadSound(sample.Path);
         if(!IsWav(file)) return LoadMp3(file, sample, rate);
         return UseWav(file, wav => WriteWav(wav.ToSampleProvider(), wav.TotalTime.TotalSeconds,
                                             sample, rate));
@@ -155,11 +157,11 @@ public static class SoundSampler {
 
 
     // MEASURE
-    // Returns how many seconds long the MP3 or WAV file at "path" is, before any trimming. Throws
-    // if it can't be read, or isn't one that can be used.
+    // Returns how many seconds long the sound file at "path" is, before any trimming. Throws if it
+    // can't be read, or isn't one that can be used.
     //
     public static double Measure(string path) {
-        byte[] file = ReadFile(path);
+        byte[] file = ReadSound(path);
         if(IsWav(file)) return UseWav(file, wav => wav.TotalTime.TotalSeconds);
         var audio = new Mp3Joiner();
         audio.Add(file);
@@ -168,12 +170,11 @@ public static class SoundSampler {
 
 
     // READ WAVEFORM
-    // Returns the shape of the MP3 or WAV file at "path", before any trimming, with its times the
-    // same as those that the trims count. Throws if it can't be read, or isn't one that can be
-    // used.
+    // Returns the shape of the sound file at "path", before any trimming, with its times the same
+    // as those that the trims count. Throws if it can't be read, or isn't one that can be used.
     //
     public static Waveform ReadWaveform(string path) {
-        byte[] file = ReadFile(path);
+        byte[] file = ReadSound(path);
         if(IsWav(file)) {
             return UseWav(file, wav => new Waveform(wav.ToSampleProvider(),
                                                     wav.TotalTime.TotalSeconds));
@@ -185,12 +186,65 @@ public static class SoundSampler {
     }
 
 
-    // READ FILE
-    // Returns the contents of the file at "path". Throws if there is none, or it can't be read.
+    // READ SOUND
+    // Returns the contents of the file at "path", as a WAV if it is an Ogg file, so that only MP3s
+    // and WAVs have to be handled from there. Throws if there is none, it can't be read, or it is
+    // an Ogg file that can't be used.
     //
-    static byte[] ReadFile(string path) {
+    static byte[] ReadSound(string path) {
         if(!File.Exists(path)) throw new InvalidDataException($"There is no file '{path}'.");
-        return File.ReadAllBytes(path);
+        byte[] file = File.ReadAllBytes(path);
+        return file.AsSpan().StartsWith("OggS"u8) ? DecodeOgg(file) : file;
+    }
+
+
+    // DECODE OGG
+    // Returns the audio of "file", the contents of an Ogg file, as a WAV with 16-bit samples.
+    // Throws if it isn't Ogg Vorbis, or if only some of it could be decoded.
+    //
+    static byte[] DecodeOgg(byte[] file) {
+        using var output = new MemoryStream();
+        long count = 0;
+        bool hasMore;
+        try {
+            using var reader = new VorbisReader(new MemoryStream(file));
+            var buffer = new float[4096 * reader.Channels];
+            var format = new WaveFormat(reader.SampleRate, 16, reader.Channels);
+            using var writer = new WaveFileWriter(output, format);
+            while(reader.ReadSamples(buffer, 0, buffer.Length) is int read and > 0) {
+                writer.WriteSamples(buffer, 0, read);
+                count += read / reader.Channels;
+            }
+            hasMore = reader.FindNextStream();
+        } catch(Exception ex) when(ex is not OutOfMemoryException) {
+            // The library throws many kinds of exception for a file that it can't use.
+            throw new InvalidDataException(
+                $"The Ogg file can't be used. It has to be Ogg Vorbis. {ex.Message}", ex);
+        }
+        if(hasMore) {
+            throw new InvalidDataException("The Ogg file can't be used, because it has several " +
+                                           "recordings in it.");
+        }
+        // The library doesn't say so if it leaves out a part that is damaged or missing. A file
+        // that was cut out of another one can have more than it says, but not less.
+        if(count == 0 || count < FindOggEnd(file)) {
+            throw new InvalidDataException("The Ogg file can't be used, because it is damaged or " +
+                                           "isn't complete.");
+        }
+        return output.ToArray();
+    }
+
+
+    // FIND OGG END
+    // Returns how many samples of each channel "file", the contents of an Ogg Vorbis file, should
+    // have, as its last page says, or 0 if that page is cut off before it says so.
+    //
+    static long FindOggEnd(byte[] file) {
+        // A page starts with its name, a version and some flags, and then says this.
+        const int place = 6;
+        ReadOnlySpan<byte> page = file.AsSpan(file.AsSpan().LastIndexOf("OggS"u8));
+        return page.Length < place + sizeof(long)
+            ? 0 : BinaryPrimitives.ReadInt64LittleEndian(page[place..]);
     }
 
 

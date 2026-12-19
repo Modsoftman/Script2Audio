@@ -2,7 +2,7 @@
 
 ## Concepts
 
-script2audio turns a written script into an MP3. You write who speaks and what they say, and where the sounds go. TaskAGI HyperVoice, an online service, speaks the words, and script2audio mixes the speech and the sounds together.
+script2audio turns a written script into an audio file, such as an MP3. You write who speaks and what they say, and where the sounds go. TaskAGI HyperVoice, an online service, speaks the words, and script2audio mixes the speech and the sounds together.
 
 ### A script is a text file
 
@@ -27,7 +27,7 @@ The left of the window shows the script as text, and the panel on the right show
 1. **Generate the speech.** Each dialog is sent to TaskAGI, which returns a recording of it. This needs an internet connection and a [TaskAGI key](#set-your-taskagi-key), and uses the minutes of your TaskAGI plan.
 2. **Listen and change.** Play the script in the app, and edit it, even while it plays. Your computer puts the speech, sounds and pauses together as you go. This costs nothing.
 3. **Generate what is new.** Only dialogs whose speech would be different have to be generated again.
-4. **Export.** Save the finished audio as an MP3.
+4. **Export.** Save the finished audio as an MP3, an Ogg Vorbis file or a WAV.
 
 ### Speech is only paid for once
 
@@ -114,7 +114,7 @@ The title bar then shows how many minutes you have used in this session and this
 5. Click a dialog, and press **Play** in the panel to hear it.
 6. Press **Generate…** at the bottom right. The app says what it will cost. Press **Proceed**.
 7. Press **Play**, next to it, to hear the whole script.
-8. Choose **File > Export Audio** to save it as an MP3.
+8. Choose **File > Export Audio** to save it as a file.
 
 ## The main window
 
@@ -208,7 +208,7 @@ A sound takes two things: a line in **Sounds**, which names the audio file, and 
 
 ### Add a sound
 
-Press **Add sound**, and then **Browse…** in the panel to find an MP3 or WAV file.
+Press **Add sound**, and then **Browse…** in the panel to find an MP3, Ogg Vorbis or WAV file.
 
 ![The panel for a sound](help/sound.png)
 
@@ -313,7 +313,19 @@ The audio pauses when it gets to an entry that needs new speech, or that has a m
 
 ### Export the audio
 
-Choose **File > Export Audio** to save the whole script as an MP3, as it is now. If any speech is missing, the app first says what generating it will cost. Making the MP3 of a long script takes a few seconds, and you can cancel it. If there was already a file with that name, it stays as it was until the new one is finished.
+Choose **File > Export Audio** to save the whole script as one file, as it is now. If any speech is missing, the app first says what generating it will cost. Then it asks what kind of file to make:
+
+![The options for exporting the audio](help/export.png)
+
+1. **Format.**
+    - **MP3** plays almost everywhere, so it is the best one to share. It can only be made on Windows.
+    - **Ogg Vorbis** is about as small as an MP3, and can be made on any system, but some players, such as Apple's, may not play it.
+    - **WAV** isn't compressed, so it loses nothing, but it is large. It is best for editing in another app. It can't be bigger than 4 GB, which is about 6 hours in stereo.
+2. **Channels.** **Automatic** is stereo if any sound in the script is, and mono if none are. **Mono** is always one channel, which makes a smaller file. Something that is only on one side is then half as loud. Playing the script in the app is always in stereo. An Ogg Vorbis file always has two channels, which are the same if it is mono.
+3. **Quality,** for an MP3 or an Ogg Vorbis file. The better it is, the bigger the file.
+4. **How long the audio is, and about how big the file will be.**
+
+Press **Export…** to choose where to save it. The app remembers the options for the next time. Making the file of a long script takes a few seconds or more, and you can cancel it. If there was already a file with that name, it stays as it was until the new one is finished.
 
 ## Undo and the history
 
@@ -383,6 +395,12 @@ There is also a command line app, which turns a script into audio without openin
 
 ```text
 script2audio visitor.s2a -o visitor.mp3
+```
+
+The end of the audio's name says what kind of file to make: `.mp3`, `.ogg` or `.wav`. Add `--mono` for one channel, and `--quality smaller` or `--quality high` to change the quality of an MP3 or an Ogg Vorbis file:
+
+```text
+script2audio visitor.s2a -o visitor.ogg --mono --quality high
 ```
 
 It uses the same key and the same speech as this app, so nothing is paid for twice. Unlike this app, it doesn't ask before it uses your minutes. Run `script2audio --help` for its options.

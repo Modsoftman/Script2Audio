@@ -141,15 +141,64 @@ public sealed class SoundSamplerTests: IDisposable {
         Assert.Equal(48000 * seconds, Samples(wav).Length, 1.0);
     }
 
+    // Returns "wav", which has 48000 samples a second, as an Ogg Vorbis file. "damaged" is which of
+    // its bytes to change, if any.
+    static byte[] Ogg(byte[] wav, int damaged = -1) {
+        using var reader = new WaveFileReader(new MemoryStream(wav));
+        int channels = reader.WaveFormat.Channels;
+        var samples = new float[reader.Length / sizeof(short)];
+        int count = reader.ToSampleProvider().Read(samples);
+        using var output = new MemoryStream();
+        var options = new ExportOptions(AudioFormat.Ogg);
+        using(var encoder = AudioEncoder.Create(output, options, channels, count / channels,
+                                                default)) {
+            encoder.Write(samples.AsSpan(0, count));
+            encoder.Finish();
+        }
+        byte[] file = output.ToArray();
+        if(damaged >= 0) file[damaged] ^= 255;
+        return file;
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(0.3, 0.5)]
+    public void LoadsAndTrimsAnOggFile(double trimStart, double trimEnd) {
+        byte[] ogg = Ogg(Tones.Wav(400, 2, time => time < 1 ? 0.2 : 0, 48000));
+        float[] samples = Samples(Load(ogg, 100, trimStart, trimEnd));
+        Assert.Equal(2, SoundSampler.Measure(Path.Combine(folder, "a")), 6);
+        // It has two channels, and Samples gives both.
+        Assert.Equal((2 - trimStart - trimEnd) * 96000, samples.Length, 2.0);
+        float[] left = samples.Where((_, i) => i % 2 == 0).ToArray();
+        Assert.Equal(0.2, Tones.Level(left, 400, 0.5), 0.01);
+        Assert.Equal(0, Tones.Level(left, 400, 1.1), 0.01);
+    }
+
+    // The decoder doesn't say so when it leaves out some of the audio.
+    [Fact]
+    public void RefusesAnOggFileThatItCantPlayAllOf() {
+        byte[] wav = Tones.Wav(400, 20, 0.2, 48000), ogg = Ogg(wav);
+        string Problem(byte[] file) {
+            return Assert.Throws<InvalidDataException>(() => Load(file, 100)).Message;
+        }
+        Assert.Contains("damaged", Problem(Ogg(wav, ogg.Length / 2)));
+        Assert.Contains("isn't complete", Problem(ogg[..(ogg.Length / 2)]));
+        Assert.Contains("several", Problem([.. ogg, .. ogg]));
+        Assert.Contains("has to be Ogg Vorbis", Problem([.. "OggSomething else"u8]));
+    }
+
     // The tone starts and ends with silence, so this shows that the times are right.
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void ReadsTheWaveform(bool isWav) {
+    [InlineData("mp3")]
+    [InlineData("ogg")]
+    [InlineData("wav")]
+    public void ReadsTheWaveform(string kind) {
         string path = Path.Combine(folder, "tone");
-        File.WriteAllBytes(path, isWav
-            ? Tones.Wav(400, 2, time => time < 1 ? 0.2 : 0, rate: 44100, channels: 2)
-            : Tones.Mp3(400, 1, silence: 1, level: 0.2));
+        File.WriteAllBytes(path, kind switch {
+            "mp3" => Tones.Mp3(400, 1, silence: 1, level: 0.2),
+            "ogg" => Ogg(Tones.Wav(400, 2, time => time < 1 ? 0.2 : 0, rate: 48000)),
+            _     => Tones.Wav(400, 2, time => time < 1 ? 0.2 : 0, rate: 44100, channels: 2),
+        });
         Waveform waveform = SoundSampler.ReadWaveform(path);
         Assert.Equal(2, waveform.Seconds, 0.1);
 

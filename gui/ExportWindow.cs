@@ -14,14 +14,16 @@ using Avalonia.Threading;
 public class ExportWindow: Window {
     readonly LiveMix live;
     readonly string audioPath;
+    readonly ExportOptions options;
     readonly ProgressBar bar = new() { Maximum = 1 };
     readonly CancellationTokenSource closing = new();
 
-    // Writes the mix of "live" to an MP3 at "audioPath". ShowDialog returns what went wrong, or
-    // null if it was cancelled, or else an empty string.
-    public ExportWindow(LiveMix live, string audioPath) {
+    // Writes the mix of "live" to a file at "audioPath", made as "options" says. ShowDialog returns
+    // what went wrong, or null if it was cancelled, or else an empty string.
+    public ExportWindow(LiveMix live, string audioPath, ExportOptions options) {
         this.live = live;
         this.audioPath = audioPath;
+        this.options = options;
         Title = "Export Audio";
         Width = 420;
         SizeToContent = SizeToContent.Height;
@@ -37,7 +39,7 @@ public class ExportWindow: Window {
         Content = new StackPanel {
             Margin   = new Thickness(20),
             Spacing  = 16,
-            Children = { new TextBlock { Text = "Making the MP3…" }, bar, cancel },
+            Children = { new TextBlock { Text = "Making the audio…" }, bar, cancel },
         };
         Opened += async (_, _) => await ExportAsync();
         // This is also how Cancel stops it.
@@ -72,21 +74,14 @@ public class ExportWindow: Window {
             Dispatcher.UIThread.Post(() => bar.Value = done);
         }
 
-        // Moving it into place means that a file that is there already stays as it was if this
-        // fails or is cancelled.
-        string temporary = $"{audioPath}.{Guid.NewGuid():N}.tmp";
         try {
-            File.WriteAllBytes(temporary, Mixer.Encode(layout, OnProgress, closing.Token));
-            closing.Token.ThrowIfCancellationRequested();
-            File.Move(temporary, audioPath, overwrite: true);
+            Mixer.WriteFile(audioPath, output => {
+                Mixer.Encode(layout, options, output, OnProgress, closing.Token);
+                closing.Token.ThrowIfCancellationRequested();
+            });
             return "";
         } catch(Exception ex) when(ex is IOException or InvalidDataException or
                                    UnauthorizedAccessException or OperationCanceledException) {
-            try {
-                File.Delete(temporary);
-            } catch(Exception other) when(other is IOException or UnauthorizedAccessException) {
-                // There is nothing more to do.
-            }
             return ex.Message;
         }
     }

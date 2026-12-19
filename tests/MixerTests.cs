@@ -40,7 +40,15 @@ public sealed class MixerTests: IDisposable {
     // 0.4 seconds of silence.
     float[] Mix(string blocks, double level = Full) {
         Script script = Read(blocks);
-        return Tones.Decode(Mixer.Mix(script, Speech(script, level), folder).Audio).Samples;
+        return Tones.Decode(MakeMp3(script, Speech(script, level))).Samples;
+    }
+
+    static readonly ExportOptions Mp3 = new ExportOptions(AudioFormat.Mp3);
+
+    byte[] MakeMp3(Script script, IReadOnlyList<byte[]> speech) {
+        using var output = new MemoryStream();
+        Mixer.Mix(script, speech, folder, Mp3, output);
+        return output.ToArray();
     }
 
     static IReadOnlyList<byte[]> Speech(Script script, double level = Full) {
@@ -239,8 +247,7 @@ public sealed class MixerTests: IDisposable {
         File.WriteAllBytes(Path.Combine(folder, "storm.wav"),
                            Tones.Wav(Storm, 1, rate: 22050, channels: soundChannels));
         Script script = Read("{storm}\n\nMara: Hi.");
-        (float[] mix, int channels) =
-            Tones.Decode(Mixer.Mix(script, Speech(script), folder).Audio);
+        (float[] mix, int channels) = Tones.Decode(MakeMp3(script, Speech(script)));
         Assert.Equal(expected, channels);
         AssertHeard(mix, Storm, 0, 1);
         AssertHeard(mix, Mara, 1, 2);
@@ -258,7 +265,8 @@ public sealed class MixerTests: IDisposable {
             new(2.3, 2.55, null), new(2.55, 2.55, null), new(2.55, 3.05, 3.05),
             new(3.05, 3.05, 6.05),
         ];
-        IReadOnlyList<MixPart> parts = Mixer.Mix(script, Speech(script), folder).Parts;
+        IReadOnlyList<MixPart> parts = Mixer.Mix(script, Speech(script), folder, Mp3,
+                                                 new MemoryStream());
         Assert.Equal(expected.Length, parts.Count);
         for(int i = 0; i < expected.Length; i++) {
             Assert.Equal(expected[i].Start, parts[i].Start, 0.03);
@@ -302,7 +310,7 @@ public sealed class MixerTests: IDisposable {
     public void ReportsProgress() {
         Script script = Read("{storm}\n\nMara: Hi.");
         var reports = new List<double>();
-        Mixer.Mix(script, Speech(script), folder, reports.Add);
+        Mixer.Mix(script, Speech(script), folder, Mp3, new MemoryStream(), reports.Add);
         Assert.Equal(reports.Order(), reports);
         Assert.Equal((0, 1), (reports[0], reports[^1]));
         Assert.Contains(reports, part => part is > 0.6 and < 0.9);
@@ -316,7 +324,7 @@ public sealed class MixerTests: IDisposable {
         using var cancellation = new CancellationTokenSource();
         double last = 0;
         Assert.ThrowsAny<OperationCanceledException>(
-            () => Mixer.Mix(script, Speech(script), folder, part => {
+            () => Mixer.Mix(script, Speech(script), folder, Mp3, new MemoryStream(), part => {
                 last = part;
                 if(part >= at) cancellation.Cancel();
             }, cancellation.Token));
@@ -327,10 +335,10 @@ public sealed class MixerTests: IDisposable {
     public void NamesTheLineOfWhatCantBeUsed() {
         Script script = Read("Mara: Hi.\n\n{knock}");
         var ex = Assert.Throws<ScriptException>(
-            () => Mixer.Mix(script, ["not audio"u8.ToArray()], folder));
+            () => MakeMp3(script, ["not audio"u8.ToArray()]));
         Assert.Equal(9, ex.Line);
         File.Delete(Path.Combine(folder, "knock.mp3"));
-        ex = Assert.Throws<ScriptException>(() => Mixer.Mix(script, Speech(script), folder));
+        ex = Assert.Throws<ScriptException>(() => MakeMp3(script, Speech(script)));
         Assert.Equal(7, ex.Line);
         Assert.Contains("There is no file", ex.Reason);
     }

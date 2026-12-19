@@ -1,0 +1,30 @@
+<!-- The dialog that asks what kind of file to export the audio as. -->
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="ExportOptionsWindow"
+        Title="Export Audio" Width="420" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+  <StackPanel Margin="20" Spacing="14">
+    <StackPanel Spacing="4">
+      <TextBlock Text="Format" />
+      <ComboBox x:Name="FormatBox" HorizontalAlignment="Stretch"
+                AutomationProperties.Name="Format" />
+      <TextBlock x:Name="FormatText" FontSize="12" TextWrapping="Wrap" />
+    </StackPanel>
+    <StackPanel Spacing="4">
+      <TextBlock Text="Channels" />
+      <ComboBox x:Name="ChannelsBox" HorizontalAlignment="Stretch"
+                AutomationProperties.Name="Channels" />
+    </StackPanel>
+    <StackPanel x:Name="QualityPanel" Spacing="4">
+      <TextBlock Text="Quality" />
+      <ComboBox x:Name="QualityBox" HorizontalAlignment="Stretch"
+                AutomationProperties.Name="Quality" />
+    </StackPanel>
+    <TextBlock x:Name="SizeText" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+      <Button x:Name="ExportButton" Content="Export…" IsDefault="True" Click="OnExport" />
+      <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" Click="OnCancel" />
+    </StackPanel>
+  </StackPanel>
+</Window>
