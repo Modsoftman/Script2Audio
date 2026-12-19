@@ -218,7 +218,8 @@ public class TrimWindow: Window {
         if(isWaiting) return;
         int number = playNumber;
         playButtons.IsBusy = true;
-        // The sound itself keeps the settings that it has until the dialog closes.
+        // The sound itself keeps the settings that it has until the dialog closes. This leaves out
+        // its tempo, because everything here is about the file as it is.
         var trimmed = new SoundEntry {
             Name      = sound.Name,
             Path      = sound.Path,

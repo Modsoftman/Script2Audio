@@ -8,11 +8,13 @@ using System.Linq;
 using Avalonia.Data.Converters;
 
 public static class Choices {
+    // Each list has the lowest and the highest value that can be used, if there is one. Delays can
+    // be anything, pauses have no longest, and a loop only has to be longer than nothing.
     public static readonly string[] Speeds =
         ["0.5", "0.6", "0.7", "0.8", "0.9", "1", "1.1", "1.2", "1.3", "1.4", "1.5"];
 
     public static readonly string[] Tempos =
-        ["0.75", "0.8", "0.9", "1", "1.1", "1.2", "1.25", "1.3", "1.4", "1.5"];
+        ["0.5", "0.6", "0.7", "0.8", "0.9", "1", "1.1", "1.2", "1.3", "1.4", "1.5", "1.75", "2"];
 
     public static readonly string[] Volumes =
         ["0", "25", "50", "75", "100", "125", "150", "175", "200"];
@@ -21,7 +23,7 @@ public static class Choices {
 
     public static readonly string[] Pauses = ["0", "0.25", "0.5", "1", "1.5", "2", "3"];
 
-    public static readonly string[] PauseSeconds = ["0.5", "1", "1.5", "2", "3", "5", "10"];
+    public static readonly string[] PauseSeconds = ["0", "0.5", "1", "1.5", "2", "3", "5", "10"];
 
     public static readonly string[] LoopSeconds = ["5", "10", "15", "20", "30", "60"];
 

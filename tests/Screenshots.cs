@@ -240,7 +240,7 @@ public sealed class Screenshots: IDisposable {
                   Labeled("✕ Delete"));
         Enter(window, window.Document.Sounds[1]);
         TakePanel(window, "sound", Field("Name"), Field("File"),
-                  Labeled("Trim & Level"), Field("Volume %"), LoopButton);
+                  Labeled("Trim & Level"), Field("Tempo"), Field("Volume %"), LoopButton);
         Enter(window, window.Document.Entries[4]);
         TakePanel(window, "dialog", Field("Character"), Field("Mood"), Field("Speed"),
                   Field("Tempo"),

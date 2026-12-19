@@ -263,7 +263,7 @@ public class ScriptChange {
         (EntryState old, EntryState now) = changed[0];
         if(now.Entry is OptionsEntry) {
             // This line is always there, so it isn't added or cleared.
-            if(settings.Count == 0) return "Change the script's options";
+            if(settings.Count == 0) return $"Change the options of {Name(now, after)}";
         } else if(old.Text.Trim() == "") {
             return $"Add {Name(now, after)}";
         } else if(now.Text.Trim() == "") {
@@ -354,6 +354,8 @@ public class ScriptChange {
     //
     static string Name(EntryState state, DocumentState document) {
         switch(Parse(state, document)) {
+        case SoundOptionsEntry:
+            return "all the sounds";
         case OptionsEntry:
             return "the script";
         case VoiceEntry voice:
@@ -395,6 +397,8 @@ public class ScriptChange {
     //
     static TextEntry Parse(EntryState state, DocumentState document) {
         switch(state.Entry) {
+        case SoundOptionsEntry:
+            return new SoundOptionsEntry { Text = state.Text };
         case OptionsEntry:
             return new OptionsEntry { Text = state.Text };
         case VoiceEntry:
@@ -449,6 +453,7 @@ public class ScriptChange {
             SoundEntry sound => [
                 new("name", sound.Name),
                 new("file", sound.Path),
+                new("tempo", sound.Tempo, Unit.Number),
                 new("volume", sound.Volume, Unit.Percent),
                 new(TrimStart, sound.TrimStart, Unit.Seconds),
                 new(TrimEnd, sound.TrimEnd, Unit.Seconds),

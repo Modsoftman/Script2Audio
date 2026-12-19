@@ -50,7 +50,8 @@ public class ScriptDocumentChecker {
                                                        FileStates files = null) {
         var checker = new ScriptDocumentChecker();
         checker.CheckTitle(document);
-        checker.CheckOptions(document.Options);
+        checker.CheckOptions(document.Options, "Script options");
+        checker.CheckOptions(document.SoundOptions, "Options of all the sounds");
         checker.CheckVoices(document);
         checker.CheckSounds(document, folder, files ?? new FileStates());
         for(int i = 0; i < document.Entries.Count; i++) {
@@ -117,10 +118,11 @@ public class ScriptDocumentChecker {
 
 
     // CHECK OPTIONS
-    // Checks "options", which are for the whole script.
+    // Checks "options", which are for the whole script or for all its sounds. "name" is what to
+    // call them.
     //
-    void CheckOptions(OptionsEntry options) {
-        (item, label) = (options, "Script options");
+    void CheckOptions(OptionsEntry options, string name) {
+        (item, label) = (options, name);
         CheckNumber("tempo", options.Tempo, ScriptParser.MinTempo, ScriptParser.MaxTempo);
         CheckUnrecognized(options.Unrecognized);
     }
@@ -178,6 +180,8 @@ public class ScriptDocumentChecker {
                        blocksSaving: document.IsUsed(sound));
             }
             CheckCharacters("path", sound.Path, ";");
+            CheckNumber("tempo", sound.Tempo, ScriptParser.MinTempo, ScriptParser.MaxTempo);
+            CheckProduct(ScriptParser.SoundTempos, document.SoundOptions.Tempo, sound.Tempo);
             CheckNumber("volume", sound.Volume, 0, 200);
             CheckNumber("trim-start", sound.TrimStart, 0, double.MaxValue);
             CheckNumber("trim-end", sound.TrimEnd, 0, double.MaxValue);
@@ -191,6 +195,17 @@ public class ScriptDocumentChecker {
                 Report($"there is no file '{path}'.");
             }
         }
+    }
+
+
+    // CHECK PRODUCT
+    // Checks what "tempos" multiply to, leaving out those that are empty or have a mistake of their
+    // own. "whose" says whose they are.
+    //
+    void CheckProduct(string whose, params string[] tempos) {
+        double tempo = tempos.Aggregate(
+            1.0, (product, text) => product * (ScriptParser.ReadTempo(text) ?? 1));
+        if(!ScriptParser.IsTempo(tempo)) Report(ScriptParser.DescribeTempo(whose, tempo));
     }
 
 
@@ -225,9 +240,8 @@ public class ScriptDocumentChecker {
         CheckCharacters("mood", entry.Mood, ";[]{}=");
         CheckNumber("speed", entry.Speed, 0.5, 1.5);
         CheckNumber("tempo", entry.Tempo, ScriptParser.MinTempo, ScriptParser.MaxTempo);
-        double tempo = new[] { document.Options.Tempo, entry.Speaker?.Tempo ?? "", entry.Tempo }
-            .Aggregate(1.0, (product, text) => product * (ScriptParser.ReadTempo(text) ?? 1));
-        if(!ScriptParser.IsTempo(tempo)) Report(ScriptParser.DescribeTempo(tempo));
+        CheckProduct(ScriptParser.DialogTempos,
+                     document.Options.Tempo, entry.Speaker?.Tempo ?? "", entry.Tempo);
         CheckNumber("volume", entry.Volume, 0, 200);
         CheckNumber("delay", entry.Delay, double.MinValue, double.MaxValue);
         CheckNumber("pause", entry.Pause, 0, double.MaxValue);

@@ -17,9 +17,11 @@ using NVorbis;
 // SOUND SAMPLE
 // What to play: the file at "Path", at "Volume", a percentage that can be up to 400. If "Loop" is
 // true it repeats, for "Seconds" in total, or until it is stopped if that is null. TrimStart and
-// TrimEnd are the seconds to leave out at each end of the file, every time it repeats.
+// TrimEnd are the seconds to leave out at each end of the file, every time it repeats. What is left
+// is played Tempo times faster, at the same pitch.
 //
 public record SoundSample(string Path, double Volume, bool Loop, double? Seconds) {
+    public double Tempo { get; init; } = 1;
     public double TrimStart { get; init; }
     public double TrimEnd { get; init; }
 }
@@ -59,15 +61,28 @@ public static class SoundSampler {
     // Does the same as Read for "sound" and "folder", but returns null instead of throwing, and
     // sets "problem" to what Read would have said, or to null if there is nothing wrong. The GUI
     // asks this after every letter that is typed, when a mistake is only to be expected, and an
-    // exception each time would be slow and would get in the way of debugging.
+    // exception each time would be slow and would get in the way of debugging. "document" has the
+    // tempo for all the sounds, which is left out if it has a mistake or that is null.
     //
-    public static SoundSample TryRead(SoundEntry sound, string folder, out string problem) {
+    public static SoundSample TryRead(SoundEntry sound, string folder, out string problem,
+                                      ScriptDocument document = null) {
         string path = FindFile(sound, folder, out problem);
+        double? own = ReadNumber(sound.Tempo);
+        double tempo = (ScriptParser.ReadTempo(document?.SoundOptions.Tempo ?? "") ?? 1) *
+                       (own ?? 1);
+        if(own is not null && ScriptParser.ReadTempo(sound.Tempo) is null) {
+            problem ??= "The tempo must be a number " +
+                $"{ScriptParser.DescribeRange(ScriptParser.MinTempo, ScriptParser.MaxTempo)}.";
+        } else if(!ScriptParser.IsTempo(tempo)) {
+            problem ??= "There is a mistake: " +
+                        ScriptParser.DescribeTempo(ScriptParser.SoundTempos, tempo);
+        }
         double? volume = ReadVolume(sound.Volume, ref problem);
         double trimStart = ReadTrim("trim-start", sound.TrimStart, ref problem);
         double trimEnd = ReadTrim("trim-end", sound.TrimEnd, ref problem);
         if(problem is not null) return null;
         return new SoundSample(path, volume ?? 100, Loop: false, Seconds: null) {
+            Tempo     = tempo,
             TrimStart = trimStart,
             TrimEnd   = trimEnd,
         };
@@ -75,12 +90,11 @@ public static class SoundSampler {
 
 
     // TRY READ
-    // Does the same for "cue", with "folder" and "problem" as for a sound. "tempo" is the script's,
-    // as it is written there, which makes a loop with a length shorter or longer. It is left out if
-    // it has a mistake.
+    // Does the same for "cue", with the other parameters as for a sound. The tempo of the script
+    // makes a loop with a length shorter or longer. It is left out if it has a mistake.
     //
     public static SoundSample TryRead(SoundCue cue, string folder, out string problem,
-                                      string tempo = "") {
+                                      ScriptDocument document = null) {
         problem = cue switch {
             { IsPause: true } => "A pause has no sound.",
             { Stop: true }    => "The cue stops the sound.",
@@ -88,7 +102,7 @@ public static class SoundSampler {
             _                 => null,
         };
         if(problem is not null) return null;
-        SoundSample sound = TryRead(cue.Sound, folder, out problem);
+        SoundSample sound = TryRead(cue.Sound, folder, out problem, document);
         double? volume = ReadVolume(cue.Volume, ref problem);
         double? seconds = cue.Loop ? ReadNumber(cue.LoopSeconds) : null;
         if(seconds is not null && !(seconds > 0 && seconds <= double.MaxValue)) {
@@ -98,15 +112,16 @@ public static class SoundSampler {
         return sound with {
             Volume  = sound.Volume * (volume ?? 100) / 100,
             Loop    = cue.Loop,
-            Seconds = seconds / (ScriptParser.ReadTempo(tempo) ?? 1),
+            Seconds = seconds / (ScriptParser.ReadTempo(document?.Options.Tempo ?? "") ?? 1),
         };
     }
 
 
     // LOAD
-    // Returns the audio of "sample", trimmed but as loud as it is in its file, as a WAV with 16-bit
-    // samples, for a SoundQueue to play once or repeat. If it repeats, its end leads into its
-    // start. "rate" is how many samples a second to have, or null for as many as the file has.
+    // Returns the audio of "sample", trimmed and at its tempo but as loud as it is in its file, as a
+    // WAV with 16-bit samples, for a SoundQueue to play once or repeat. If it repeats, its end leads
+    // into its start. "rate" is how many samples a second to have, or null for as many as the file
+    // has.
     // Throws if its file can't be read, or isn't an MP3, Ogg Vorbis file or WAV that can be used,
     // or if the trims leave nothing of it.
     //
@@ -119,9 +134,9 @@ public static class SoundSampler {
 
 
     // LOAD TO PLAY
-    // Returns the part of "sound" that "sample" plays, at its volume, as a WAV with 16-bit samples,
-    // to play by itself. If it repeats, its end leads into its start. Like Mixer, this turns down
-    // what would be too loud. Throws if the trims leave nothing of it.
+    // Returns the part of "sound" that "sample" plays, at its tempo and volume, as a WAV with 16-bit
+    // samples, to play by itself. If it repeats, its end leads into its start. Like Mixer, this
+    // turns down what would be too loud. Throws if the trims leave nothing of it.
     //
     public static byte[] LoadToPlay(DecodedSound sound, SoundSample sample) {
         (int channels, int rate) = (sound.Format.Channels, sound.Format.SampleRate);
@@ -136,6 +151,9 @@ public static class SoundSampler {
         }
 
         // This is a copy, as the sound is kept.
+        if(sample.Tempo != 1) {
+            kept = TempoChanger.Change(kept, channels, rate, sample.Tempo, isSpeech: false);
+        }
         byte[] bytes = MemoryMarshal.AsBytes(kept).ToArray();
         Span<short> samples = MemoryMarshal.Cast<byte, short>(bytes.AsSpan());
         if(sample.Loop) samples = samples[..JoinEnds(samples, channels, rate)];
@@ -356,8 +374,8 @@ public static class SoundSampler {
 
     // WRITE WAV
     // Returns "audio", which is "length" seconds long, as a WAV with 16-bit samples. It is trimmed
-    // as "sample" says. "rate" is as for Load. If "sample" loops, its ends are joined. Throws if
-    // the trims leave nothing.
+    // as "sample" says, and then made faster. "rate" is as for Load. If "sample" loops, its ends are
+    // joined. Throws if the trims leave nothing.
     //
     static byte[] WriteWav(ISampleProvider audio, double length, SoundSample sample,
                            int? rate) {
@@ -377,7 +395,8 @@ public static class SoundSampler {
         }
         using var output = new MemoryStream();
         WaveFileWriter.WriteWavFileToStream(output, new SampleToWaveProvider16(audio));
-        return sample.Loop ? JoinEnds(output.ToArray()) : output.ToArray();
+        byte[] wav = output.ToArray();
+        return sample.Loop || sample.Tempo != 1 ? Finish(wav, sample) : wav;
     }
 
 
@@ -390,18 +409,23 @@ public static class SoundSampler {
     }
 
 
-    // JOIN ENDS
-    // Returns "wav", which has 16-bit samples, ready to repeat without a click.
+    // FINISH
+    // Returns "wav", which has 16-bit samples, at the tempo of "sample", and ready to repeat without
+    // a click if that loops.
     //
-    static byte[] JoinEnds(byte[] wav) {
+    static byte[] Finish(byte[] wav, SoundSample sample) {
         using var reader = new WaveFileReader(new MemoryStream(wav));
         var bytes = new byte[reader.Length];
         reader.ReadExactly(bytes);
-        int count = JoinEnds(MemoryMarshal.Cast<byte, short>(bytes.AsSpan()),
-                             reader.WaveFormat.Channels, reader.WaveFormat.SampleRate);
+        (int channels, int rate) = (reader.WaveFormat.Channels, reader.WaveFormat.SampleRate);
+        Span<short> samples = MemoryMarshal.Cast<byte, short>(bytes.AsSpan());
+        if(sample.Tempo != 1) {
+            samples = TempoChanger.Change(samples, channels, rate, sample.Tempo, isSpeech: false);
+        }
+        if(sample.Loop) samples = samples[..JoinEnds(samples, channels, rate)];
         using var output = new MemoryStream();
         using(var writer = new WaveFileWriter(output, reader.WaveFormat)) {
-            writer.Write(bytes, 0, count * sizeof(short));
+            writer.Write(MemoryMarshal.AsBytes(samples));
         }
         return output.ToArray();
     }

@@ -26,10 +26,10 @@ public sealed class SoundSamplerTests: IDisposable {
     [InlineData("1.25", 4)]
     [InlineData("9", 5)]
     public void TheScriptsTempoShortensATimedLoop(string tempo, double seconds) {
-        var document = new ScriptDocument();
+        var document = new ScriptDocument { Options = { Tempo = tempo } };
         document.Sounds.Add(new SoundEntry { Text = "a: a.mp3; trim-start=1" });
         SoundSample sample = SoundSampler.TryRead(new ScriptEntry(document, "{a; loop=5}").Cue,
-                                                  folder, out _, tempo);
+                                                  folder, out _, document);
         Assert.Equal((seconds, 1), (sample.Seconds, sample.TrimStart));
     }
 
@@ -138,6 +138,32 @@ public sealed class SoundSamplerTests: IDisposable {
         float[] mixed = Samples(SoundSampler.Load(sample)), played = Samples(LoadToPlay(sample));
         Assert.InRange(played.Length, mixed.Length - 2, mixed.Length + 2);
         Assert.InRange(mixed.Zip(played, (a, b) => Math.Abs(a - b)).Max(), 0, 4 / 32768f);
+    }
+
+    // The first second is another tone, and the trim takes away exactly that, whatever the tempo.
+    [Theory]
+    [InlineData("1.5", false)]
+    [InlineData("1.5", true)]
+    [InlineData("0.4", false)]
+    public void ASoundPlaysAtItsTempoAfterItIsTrimmed(string own, bool loop) {
+        File.WriteAllBytes(Path.Combine(folder, "a.wav"), [
+            .. Tones.Wav(400, 3, time => time < 1 ? 0 : 0.5, rate: 48000)]);
+        var document = new ScriptDocument { SoundOptions = { Tempo = "1.25" } };
+        document.Options.Tempo = "2"; // which isn't for sounds
+        document.Sounds.Add(new SoundEntry { Text = $"a: a.wav; tempo={own}; trim-start=1" });
+        SoundSample sample = SoundSampler.TryRead(
+            new ScriptEntry(document, loop ? "{a; loop}" : "{a}").Cue, folder, out string problem,
+            document);
+        if(own == "0.4") {
+            Assert.Contains("from 0.5 to 2", problem);
+            return;
+        }
+        foreach(byte[] wav in new[] { SoundSampler.Load(sample), LoadToPlay(sample) }) {
+            float[] samples = Samples(wav);
+            Assert.Equal(2 / 1.875, Tones.Length(samples), 0.02);
+            Assert.Equal(0.5, Tones.Level(samples, 400, 0.05), 0.02);
+            Assert.Equal(0.5, Tones.Level(samples, 400, 0.95), 0.02);
+        }
     }
 
     static byte[] FloatWav(byte[] wav) {

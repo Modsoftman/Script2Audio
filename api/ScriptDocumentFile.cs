@@ -54,7 +54,7 @@ public static class ScriptDocumentFile {
         // The options can only come straight after the title. Anywhere else they are a mistake to
         // keep.
         int second = lines.FindIndex(start, line => line != "");
-        if(hasTitle && second > 0 && lines[second].StartsWith('[')) {
+        if(hasTitle && second > 0 && IsOptionsLine(lines[second])) {
             document.Options.Text = lines[second];
             document.Options.Finish();
             start = second + 1;
@@ -65,6 +65,10 @@ public static class ScriptDocumentFile {
                 section = lines[i];
             } else if(ScriptParser.IsHeading(section, "Voices")) {
                 document.Voices.Add(new VoiceEntry { Text = lines[i] });
+            } else if(ScriptParser.IsHeading(section, "Sounds") && IsOptionsLine(lines[i]) &&
+                      document.Sounds.Count == 0 && document.SoundOptions.Text == "") {
+                document.SoundOptions.Text = lines[i];
+                document.SoundOptions.Finish();
             } else if(ScriptParser.IsHeading(section, "Sounds")) {
                 document.Sounds.Add(new SoundEntry { Text = lines[i] });
             } else {
@@ -82,9 +86,19 @@ public static class ScriptDocumentFile {
     }
 
 
+    // IS OPTIONS LINE
+    // Returns whether "line" is the options of the script or of its sounds, if it is where those
+    // go: something in square brackets, even if they aren't closed.
+    //
+    static bool IsOptionsLine(string line) {
+        int close = line.IndexOf(']');
+        return line.StartsWith('[') && (close < 0 || close == line.Length - 1);
+    }
+
+
     // READ OPTIONS
-    // Sets everything in "entry" from "line", the one under the title. The brackets can be missing
-    // while it is typed.
+    // Sets everything in "entry" from "line", the one under the title or the heading of the Sounds
+    // section. The brackets can be missing while it is typed.
     //
     internal static void ReadOptions(string line, OptionsEntry entry) {
         line = line.Replace('\n', ' ').Trim();
@@ -126,9 +140,10 @@ public static class ScriptDocumentFile {
     //
     internal static void ReadSound(string line, SoundEntry sound) {
         (string name, string entry) = ScriptParser.SplitAtColon(line.Trim());
-        Options options = Options.Read(entry ?? "", "volume", "trim-start", "trim-end");
+        Options options = Options.Read(entry ?? "", "tempo", "volume", "trim-start", "trim-end");
         sound.Name = name;
         sound.Path = options.First;
+        sound.Tempo = options.Take("tempo");
         sound.Volume = options.Take("volume");
         sound.TrimStart = options.Take("trim-start");
         sound.TrimEnd = options.Take("trim-end");
@@ -256,8 +271,11 @@ public static class ScriptDocumentFile {
             "Voices",
             WriteLines(document.Voices.Select(WriteVoice)),
         };
+        string soundOptions = WriteOptionsLine(document.SoundOptions);
         string sounds = WriteLines(document.Sounds.Select(WriteSound));
-        if(sounds != "") blocks.AddRange(["Sounds", sounds]);
+        if(soundOptions != "" || sounds != "") {
+            blocks.AddRange([WriteLines(["Sounds", soundOptions]), sounds]);
+        }
         blocks.Add("Script");
         blocks.AddRange(document.Entries.Select(WriteEntry));
 
@@ -274,15 +292,16 @@ public static class ScriptDocumentFile {
     // WRITE SOME
     // Returns a script file with only the entries of "document" that "include" returns true for,
     // from any section, and the numbers of the lines that those start on. The title doesn't matter
-    // here, so the file has another. The script's tempo is left out if it has a
-    // mistake, and so is any option that isn't recognized.
+    // here, so the file has another. The tempo of the script, or of all the sounds, is left out if
+    // it has a mistake, and so is any option that isn't recognized.
     //
     internal static (byte[] File, SortedList<int, TextEntry> Lines) WriteSome(
         ScriptDocument document, Func<TextEntry, bool> include) {
-        var options = new OptionsEntry();
-        string tempo = document.Options.Tempo;
-        if(ScriptParser.ReadTempo(tempo) is not null) options.Tempo = tempo;
-        var lines = new List<string> { "Untitled", WriteOptionsLine(options) };
+        static string WriteGood(OptionsEntry options) {
+            bool isGood = ScriptParser.ReadTempo(options.Tempo) is not null;
+            return isGood ? WriteOptionsLine(new OptionsEntry { Tempo = options.Tempo }) : "";
+        }
+        var lines = new List<string> { "Untitled", WriteGood(document.Options) };
         var starts = new SortedList<int, TextEntry>();
         void Add(TextEntry entry, string text) {
             if(text == "" || !include(entry)) return;
@@ -291,7 +310,7 @@ public static class ScriptDocumentFile {
         }
         lines.Add("Voices");
         foreach(VoiceEntry voice in document.Voices) Add(voice, WriteVoice(voice));
-        lines.AddRange(["", "Sounds"]);
+        lines.AddRange(["", "Sounds", WriteGood(document.SoundOptions)]);
         foreach(SoundEntry sound in document.Sounds) Add(sound, WriteSound(sound));
         lines.AddRange(["", "Script"]);
         foreach(ScriptEntry entry in document.Entries) {
@@ -311,7 +330,7 @@ public static class ScriptDocumentFile {
 
 
     // WRITE OPTIONS LINE
-    // Returns the line under the title for "entry", or an empty string if it has nothing in it.
+    // Returns the line for "entry", or an empty string if it has nothing in it.
     //
     internal static string WriteOptionsLine(OptionsEntry entry) {
         string text = string.Join("; ", new[] {
@@ -341,7 +360,8 @@ public static class ScriptDocumentFile {
     // it.
     //
     internal static string WriteSound(SoundEntry sound) {
-        string options = WriteOptions(sound.Path, Setting("volume", sound.Volume),
+        string options = WriteOptions(sound.Path, Setting("tempo", sound.Tempo),
+                                      Setting("volume", sound.Volume),
                                       Setting("trim-start", sound.TrimStart),
                                       Setting("trim-end", sound.TrimEnd), sound.Unrecognized);
         return WriteNamed(sound.Name, options);

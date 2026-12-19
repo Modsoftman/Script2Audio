@@ -169,14 +169,14 @@
       <Setter Property="IsVisible" Value="False" />
     </Style>
 
-    <Style Selector="ItemsControl#OptionsList TextBox.line">
+    <Style Selector="ItemsControl#OptionsList TextBox.line, ItemsControl#SoundOptionsList TextBox.line">
       <Setter Property="PlaceholderText" Value="[tempo=number]" />
     </Style>
     <Style Selector="ItemsControl#VoicesList TextBox.line">
       <Setter Property="PlaceholderText" Value="Name: voice; speed=number [default mood]" />
     </Style>
     <Style Selector="ItemsControl#SoundsList TextBox.line">
-      <Setter Property="PlaceholderText" Value="name: path to file; volume=number; trim-start=seconds" />
+      <Setter Property="PlaceholderText" Value="name: path to file; tempo=number; volume=number; trim-start=seconds" />
     </Style>
     <Style Selector="ItemsControl#EntriesList TextBox.line">
       <Setter Property="PlaceholderText" Value="Name: [directions] Words to speak, or { for a sound or pause" />
@@ -314,6 +314,10 @@
           <Border Classes="entry">
             <StackPanel>
               <TextBlock Classes="section" Text="Sounds" />
+              <!-- This is here even if it is empty, as for the options under the title. -->
+              <ItemsControl x:Name="SoundOptionsList" Classes="lines" Margin="0,0,0,8"
+                            ItemsSource="{Binding SoundOptionsList}"
+                            ItemTemplate="{StaticResource EntryText}" />
               <ItemsControl x:Name="SoundsList" Classes="lines" ItemsSource="{Binding Sounds}"
                             ItemTemplate="{StaticResource EntryText}" />
               <Button Content="Add sound" FontSize="12" Margin="18,6,0,12" Click="OnAddSound" />
@@ -373,6 +377,20 @@
           <ContentControl x:Name="EntryPanel" IsVisible="False"
                           HorizontalContentAlignment="Stretch">
             <ContentControl.DataTemplates>
+              <!-- This is an OptionsEntry too, so it has to come first. -->
+              <DataTemplate DataType="m:SoundOptionsEntry">
+                <StackPanel>
+                  <TextBlock Classes="heading" Text="Options of all sounds" />
+                  <StackPanel Classes="field" Width="136" HorizontalAlignment="Left">
+                    <TextBlock Text="Tempo" />
+                    <ComboBox IsEditable="True" Text="{Binding Tempo}" PlaceholderText="1"
+                              ItemsSource="{x:Static m:Choices.Tempos}"
+                              ToolTip.Tip="0.5 to 2. Plays every sound this many times faster, at the same pitch. It multiplies the tempo of each sound. The tempo of the whole script doesn't change the sounds." />
+                  </StackPanel>
+                  <ContentControl Content="{Binding}"
+                                  ContentTemplate="{StaticResource UnrecognizedField}" />
+                </StackPanel>
+              </DataTemplate>
               <DataTemplate DataType="m:OptionsEntry">
                 <StackPanel>
                   <TextBlock Classes="heading" Text="Script options" />
@@ -380,7 +398,7 @@
                     <TextBlock Text="Tempo" />
                     <ComboBox IsEditable="True" Text="{Binding Tempo}" PlaceholderText="1"
                               ItemsSource="{x:Static m:Choices.Tempos}"
-                              ToolTip.Tip="0.5 to 2. Makes the whole script this many times faster: the speech, at the same pitch, and the delays, pauses and timed loops. Sounds play at their own speed. It multiplies the tempos of the characters and dialogs, and changing it uses none of your minutes." />
+                              ToolTip.Tip="0.5 to 2. Makes the whole script this many times faster: the speech, at the same pitch, and the delays, pauses and timed loops. Sounds have tempos of their own. It multiplies the tempos of the characters and dialogs, and changing it uses none of your minutes." />
                   </StackPanel>
                   <ContentControl Content="{Binding}"
                                   ContentTemplate="{StaticResource UnrecognizedField}" />
@@ -502,20 +520,28 @@
                       <TextBlock Text="Trim start (seconds)" />
                       <TextBox x:Name="TrimStartBox" Text="{Binding TrimStart}"
                                PlaceholderText="0"
-                               ToolTip.Tip="How much to leave out at the start of the file" />
+                               ToolTip.Tip="How much to leave out at the start of the file, in seconds of the file itself. The tempo doesn't change it." />
                     </StackPanel>
                     <StackPanel Classes="field" Width="136">
                       <TextBlock Text="Trim end (seconds)" />
                       <TextBox x:Name="TrimEndBox" Text="{Binding TrimEnd}" PlaceholderText="0"
-                               ToolTip.Tip="How much to leave out at the end of the file" />
+                               ToolTip.Tip="How much to leave out at the end of the file, in seconds of the file itself. The tempo doesn't change it." />
                     </StackPanel>
                   </WrapPanel>
-                  <StackPanel Classes="field" Width="136" HorizontalAlignment="Left">
-                    <TextBlock Text="Volume %" />
-                    <ComboBox IsEditable="True" Text="{Binding Volume}" PlaceholderText="100"
-                              ItemsSource="{x:Static m:Choices.Volumes}"
-                              ToolTip.Tip="0 to 200. 100 plays the file as recorded." />
-                  </StackPanel>
+                  <WrapPanel>
+                    <StackPanel Classes="field" Width="136">
+                      <TextBlock Text="Tempo" />
+                      <ComboBox IsEditable="True" Text="{Binding Tempo}" PlaceholderText="1"
+                                ItemsSource="{x:Static m:Choices.Tempos}"
+                                ToolTip.Tip="0.5 to 2. Plays the sound this many times faster, at the same pitch. The tempo of all sounds multiplies it." />
+                    </StackPanel>
+                    <StackPanel Classes="field" Width="136">
+                      <TextBlock Text="Volume %" />
+                      <ComboBox IsEditable="True" Text="{Binding Volume}" PlaceholderText="100"
+                                ItemsSource="{x:Static m:Choices.Volumes}"
+                                ToolTip.Tip="0 to 200. 100 plays the file as recorded." />
+                    </StackPanel>
+                  </WrapPanel>
                   <ContentControl Content="{Binding}"
                                   ContentTemplate="{StaticResource SoundButtons}" />
                   <ContentControl Content="{Binding}"

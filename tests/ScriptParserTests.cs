@@ -281,6 +281,7 @@ public class ScriptParserTests {
     [InlineData("knock", "Expected 'name: path to file'")]
     [InlineData("knock:", "no file")]
     [InlineData("a;b: k.mp3", "can't contain")]
+    [InlineData("knock: k.mp3; tempo=2.5", "tempo must be a number from 0.5 to 2, not '2.5'")]
     [InlineData("knock: k.mp3; loud", "'loud' isn't a sound option")]
     [InlineData("knock: k.mp3; speed=1", "'speed=1' isn't a sound option")]
     [InlineData("knock: k.mp3;", "no option after it")]

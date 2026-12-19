@@ -61,7 +61,7 @@ There is only one for now. Leave the line out if you don't need it.
 
 | Option | Description |
 |---|---|
-| `tempo` | 0.5 to 2. [How many times faster](#tempo) to make the whole script: the speech, and the seconds of delays, pauses and loops. The tempos of the characters and dialogs multiply it. |
+| `tempo` | 0.5 to 2. [How many times faster](#tempo) to make the whole script: the speech, and the seconds of delays, pauses and loops. The tempos of the characters and dialogs multiply it. Sounds [have their own](#options-for-all-the-sounds). |
 
 ## Voices
 
@@ -92,18 +92,33 @@ multiply the character's instead. Two characters can share a voice.
 This section is optional. It has one line for each audio file.
 
 ```text
-name: path to file; volume=number; trim-start=seconds; trim-end=seconds
+name: path to file; tempo=number; volume=number; trim-start=seconds; trim-end=seconds
 ```
 
 | Part | Required | Meaning |
 |---|---|---|
 | name | Yes | The name used in the script. It can contain spaces, but not `:` `;` `[` `]` `{` or `}`. It can't be `pause`, or start with the word `pause`, in upper or lower case, because that is for [pauses](#pauses). |
 | path | Yes | An MP3, Ogg Vorbis or WAV file, relative to the folder the script is in. It can contain spaces and commas, but not `;`, and doesn't need quotes. |
+| `tempo` | No | 0.5 to 2. [How many times faster](#tempo) to play it, at the same pitch. 1 is the default. The tempo of all the sounds multiplies it. |
 | `volume` | No | [How loud it sounds](#volumes), as a percentage from 0 to 200. 100 plays the file as recorded and is the default. A cue's own volume [multiplies it](#volumes). |
-| `trim-start` | No | How many seconds to leave out at the start of the file. 0 is the default. |
-| `trim-end` | No | How many seconds to leave out at the end of the file. 0 is the default. |
+| `trim-start` | No | How many seconds to leave out at the start of the file, whatever the tempo. 0 is the default. |
+| `trim-end` | No | How many seconds to leave out at the end of the file, whatever the tempo. 0 is the default. |
 
 The options can be in any order. The trims can have decimals: with `trim-start=0.5; trim-end=1.25`, a file of 4 seconds plays from 0.5 to 2.75 seconds. They apply to every cue, and a sound that loops repeats only the part that is left. Where it repeats, the last hundredth of a second fades into the start, so that there is no click. The last hundredth of a second before a sound ends fades out for the same reason. The short silence that an encoder adds to each end of an MP3 is left out too, if the file says how long it is. The file itself isn't changed.
+
+### Options for all the sounds
+
+Options that apply to every sound go on one line under the heading, in square brackets, before the sounds:
+
+```text
+Sounds
+[tempo=1.2]
+
+storm: sounds/storm.wav; volume=60
+knock: sounds/knock.wav; tempo=1.5
+```
+
+The only one is `tempo`, from 0.5 to 2. It multiplies the tempo of each sound, so the knock here plays 1.2 × 1.5 = 1.8 times faster. The result must be from 0.5 to 2 as well. Leave the line out if you don't need it.
 
 ## Script
 
@@ -328,9 +343,9 @@ Each one can be from 0 to 200, so the result can be up to 400%. Changing the vol
 
 ### Tempo
 
-The tempo makes speech faster or slower after it has been generated: 1.25 is a quarter faster, and 0.8 a fifth slower. The pitch of the voice stays the same. It is separate from the `speed`, which TaskAGI is sent, and which changes how the words are spoken. Both can be used together.
+The tempo makes speech faster or slower after it has been generated: 1.25 is a quarter faster, and 0.8 a fifth slower. The pitch of the voice stays the same. Sounds can have one too. It is separate from the `speed`, which TaskAGI is sent, and which changes how the words are spoken. Both can be used together.
 
-There can be a tempo in three places: for the whole script, in [the options under the title](#options-for-the-whole-script), for a character and for a dialog.
+Speech can be given a tempo in three places: for the whole script, in [the options under the title](#options-for-the-whole-script), for a character and for a dialog.
 
 ```text
 The Visitor
@@ -350,7 +365,8 @@ Mara: [tempo=0.8] Who's there?
 - **Changing it costs nothing,** because it isn't sent to TaskAGI.
 - **The tempo of the whole script is for its timing too.** Every number of seconds in the `Script` section is divided by it: a `delay`, a `pause`, a [pause](#pauses) of its own and the length of a `loop`. So at `[tempo=2]`, `{pause 3}` lasts a second and a half, and an [interruption](#interruptions) still comes in at about the same word. The numbers in the file are what they would be at a tempo of 1.
 - **The tempo of a character or a dialog is only for their speech.** The natural pause after a dialog is part of that, but the seconds in its directions aren't changed.
-- **Sounds play at their own speed.** `trim-start` and `trim-end` aren't changed either, as they are places in the sound's file.
+- **Sounds have tempos of their own,** which the tempo of the whole script doesn't change: one for [all of them](#options-for-all-the-sounds) and one for each, multiplied together. A cue can't have one. `trim-start` and `trim-end` are seconds of the file as it is, and the number of seconds of a `loop` is how long it is heard for, so a sound's tempo changes neither.
+- **Voices and steady sounds take it best.** A sharp sound, such as a knock, can lose its edge, and music can sound rough, the more so the further the tempo is from 1.
 
 ## How a script maps to the API
 
@@ -401,7 +417,8 @@ Errors, which stop the run:
 - A name listed twice in the same section
 - An unknown setting, or a value out of range
 - Tempos of the script, a character and a dialog that multiply to less than 0.5 or more than 2
-- Anything but one line of options between the title and `Voices`
+- A tempo of all the sounds and one of a sound that do the same
+- Anything but one line of options between the title and `Voices`, or options of all the sounds that don't come first in `Sounds`
 - A block in the script that starts with neither a listed character nor a brace. This is often a stray blank line in the middle of a dialog.
 - A later line of a dialog that starts with a listed character's name and a colon. This usually means the blank line before it is missing.
 - A sound cue or pause that isn't on a line of its own with blank lines around it, including one inside a dialog

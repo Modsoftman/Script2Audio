@@ -268,7 +268,7 @@ public sealed class LiveMix: IDisposable {
         var keys = sources.Where(source => source is not null).Select(s => s.Key).ToHashSet();
         var sounds = new List<(SoundEntry, double, ClipSource)>();
         foreach(SoundEntry sound in document.Sounds) {
-            SoundSample sample = SoundSampler.TryRead(sound, folder, out _);
+            SoundSample sample = SoundSampler.TryRead(sound, folder, out _, document);
             if(sample is null || files.GetChanged(sample.Path) is not DateTime changed) continue;
             SoundSample once = sample with { Volume = 100 }, loop = once with { Loop = true };
             bool isLoop = keys.Contains((loop, changed)) && !keys.Contains((once, changed));

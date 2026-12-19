@@ -83,8 +83,8 @@ public class ClipAudio {
 
 
     // LOAD SOUND
-    // Decodes the file of "sample", trimmed, and ready to repeat if it loops. Its volume and its
-    // seconds don't matter here. Throws if the file can't be used.
+    // Decodes the file of "sample", trimmed, at its tempo, and ready to repeat if it loops. Its
+    // volume and its seconds don't matter here. Throws if the file can't be used.
     //
     public static ClipAudio LoadSound(SoundSample sample) {
         return new ClipAudio(SoundSampler.Load(sample, MixLayout.Rate), null, 0);

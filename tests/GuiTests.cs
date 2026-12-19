@@ -349,7 +349,7 @@ public sealed class GuiTests: IDisposable {
         Enter(line);
         line.Text = "";
         Enter(window, 0);
-        Assert.Single(LineBoxes<OptionsEntry>(window));
+        Assert.Equal(2, LineBoxes<OptionsEntry>(window).Length); // with that of the sounds
         Assert.StartsWith("The Visitor\n\nVoices\n", Text(window));
 
         async Task Until(Func<bool> isDone) {
@@ -394,7 +394,7 @@ public sealed class GuiTests: IDisposable {
         Assert.Equal("Marah: Nadia; speed=0.8 [awe]", mara.Text);
 
         TextBox door = Enter(LineBoxes<SoundEntry>(window)[0]);
-        InPanel<ComboBox>(window)[0].SelectedItem = "50";
+        InPanel<ComboBox>(window)[1].SelectedItem = "50";
         Assert.Equal("door: door.mp3; volume=50", door.Text);
         door.Text = "door: creak.mp3";
         Assert.Equal("creak.mp3", InPanel<TextBox>(window, b => b.Name is null)[0].Text);
@@ -409,7 +409,7 @@ public sealed class GuiTests: IDisposable {
         Type(window, "Mrs Gale");
         Assert.Equal("Mrs Gale", window.Document.Voices[2].Name);
         Press(window, PhysicalKey.ArrowDown);
-        Assert.True(LineBoxes<SoundEntry>(window)[0].IsFocused);
+        Assert.True(LineBoxes<SoundOptionsEntry>(window)[0].IsFocused);
         Assert.Equal("Mrs Gale: Sarah", LineBoxes<VoiceEntry>(window)[2].Text);
 
         Enter(LineBoxes<VoiceEntry>(window)[2]).Text = "";
@@ -1162,10 +1162,14 @@ public sealed class GuiTests: IDisposable {
         return Task.CompletedTask;
     });
 
-    // The figures beside the voices and the sounds.
+    // The figures beside the voices and the sounds. The lines of options have none.
+    static TextBlock[] LoudnessBlocks(MainWindow window) {
+        return Find<TextBlock>(window, text => text.Classes.Contains("loudness") &&
+                                               text.IsVisible && text.Text is not null);
+    }
+
     static string[] LoudnessTexts(MainWindow window) {
-        return [.. Find<TextBlock>(window, text => text.Classes.Contains("loudness") &&
-                                                   text.IsVisible).Select(text => text.Text)];
+        return [.. LoudnessBlocks(window).Select(text => text.Text)];
     }
 
     [Fact]
@@ -1181,8 +1185,7 @@ public sealed class GuiTests: IDisposable {
 
         window.Document.Sounds[0].Volume = "50";
         Assert.Equal(["100%", "100%", "50%", "100%"], LoudnessTexts(window));
-        string[] tips = [.. Find<TextBlock>(window, text => text.Classes.Contains("loudness"))
-                                .Select(text => (string)ToolTip.GetTip(text))];
+        string[] tips = [.. LoudnessBlocks(window).Select(text => (string)ToolTip.GetTip(text))];
         Assert.StartsWith("This character speaks the most", tips[0]);
         Assert.StartsWith("This sounds 50% as loud as Mara, who speaks the most.", tips[2]);
 
@@ -1190,7 +1193,7 @@ public sealed class GuiTests: IDisposable {
         window.Document.Entries[2].Words = "You.";
         window.Document.Entries.Add(new ScriptEntry(window.Document, "Mara: Oh."));
         Assert.Equal(["100%", "–", "50%", "100%"], LoudnessTexts(window));
-        TextBlock mara = Find<TextBlock>(window, text => text.Classes.Contains("loudness"))[0];
+        TextBlock mara = LoudnessBlocks(window)[0];
         Assert.InRange(mara.Opacity, 0.1, 0.9);
         Assert.EndsWith("1 dialog without speech is left out.", (string)ToolTip.GetTip(mara));
         return Task.CompletedTask;
@@ -1783,7 +1786,7 @@ public sealed class GuiTests: IDisposable {
         dialog.FindControl<ComboBox>("VolumeBox").Text = "150";
         Click(dialog.FindControl<Button>("OkButton"));
         Assert.Equal("door: door.mp3; volume=150; trim-start=1; trim-end=1.5", door.Text);
-        Assert.Equal("150", InPanel<ComboBox>(window, _ => true).Single().Text);
+        Assert.Equal("150", InPanel<ComboBox>(window)[1].Text);
         window.FindControl<MenuItem>("UndoItem").RaiseEvent(
             new RoutedEventArgs(MenuItem.ClickEvent));
         Dispatcher.UIThread.RunJobs();
@@ -1948,6 +1951,30 @@ public sealed class GuiTests: IDisposable {
         Assert.Null(bar.PlayPosition);
         Assert.False(line.IsVisible);
         dialog.Close();
+    });
+
+    // The panel plays the sound as the script does, and the dialog as it is in the file.
+    [Fact]
+    public Task OnlyTheTrimDialogIgnoresTheTempo() => Run(window => {
+        WriteSound(window, "door.mp3", Tones.Wav(400, 1, rate: 48000));
+        Enter(LineBoxes<SoundOptionsEntry>(window)[0]);
+        Type(window, "[tempo=1.25]");
+        TextBox door = Enter(LineBoxes<SoundEntry>(window)[0]);
+        InPanel<ComboBox>(window)[0].Text = "1.6";
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("door: door.mp3; tempo=1.6", door.Text);
+        Assert.Contains("Sounds\n[tempo=1.25]\n\ndoor: door.mp3; tempo=1.6\n", Text(window));
+        Click(PlayButton(window));
+        WaitFor(() => player.Playing is not null);
+        Assert.Equal(0.5, Tones.Length(Tones.DecodeWav(player.Playing).Samples), 0.02);
+
+        TrimWindow dialog = OpenTrim(window);
+        WaitFor(() => dialog.FindControl<TrimBar>("TrimBar").IsEnabled);
+        Click(Find<Button>(dialog, b => b.Name == "PlayButton")[0]);
+        WaitFor(() => player.Playing is not null);
+        Assert.Equal(1, Tones.Length(Tones.DecodeWav(player.Playing).Samples), 0.02);
+        dialog.Close();
+        return Task.CompletedTask;
     });
 
     [Fact]

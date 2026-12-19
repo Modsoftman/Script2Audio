@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
-// Makes speech faster or slower without changing its pitch, as playing it at another rate would.
+// Makes audio faster or slower without changing its pitch, as playing it at another rate would.
 // TaskAGI has a speed of its own, which changes how the words are spoken. This is done to the audio
 // afterwards, so it costs nothing to change.
 
@@ -8,15 +8,19 @@ using System;
 
 
 // TEMPO CHANGER
-// Uses the method known as WSOLA: short pieces of the speech are put closer together or further
+// Uses the method known as WSOLA: short pieces of the audio are put closer together or further
 // apart than they were, and each fades into the next. A piece is taken from near its place,
 // wherever it best follows on from the one before, so that the waves of a voice line up and
-// nothing is heard of the joins. That suits a single voice better than music.
+// nothing is heard of the joins. That suits a single voice best. Music and noises have no one wave
+// to line up, and can have deeper notes, so the pieces for a sound are longer.
 //
 public static class TempoChanger {
     // How long each piece takes to fade into the next, and how far from its place it can be taken.
     // Both ways together, that is more than one wave of the lowest voices, at about 70 Hz.
     const double FadeSeconds = 0.015, SearchSeconds = 0.008;
+
+    // The same for a sound, for waves of 40 Hz. Longer ones would make a knock heard twice.
+    const double SoundFadeSeconds = 0.03, SoundSearchSeconds = 0.0125;
 
     // Only every so many places and samples are compared at first, which is many times faster.
     const int Coarse = 4;
@@ -24,15 +28,18 @@ public static class TempoChanger {
 
     // CHANGE
     // Returns "samples", which have "channels" channels and "rate" samples a second of each, at
-    // "tempo" times the speed. That must be above 0, and 1 leaves them as they are.
+    // "tempo" times the speed. That must be above 0, and 1 leaves them as they are. "isSpeech" is
+    // false for a sound, which can be anything. There is always something left.
     //
     public static short[] Change(ReadOnlySpan<short> samples, int channels, int rate,
-                                 double tempo) {
-        if(tempo == 1) return samples.ToArray();
+                                 double tempo, bool isSpeech = true) {
+        if(tempo == 1 || samples.Length < channels) return samples.ToArray();
         int count = samples.Length / channels;
-        int fade = (int)(rate * FadeSeconds), search = (int)(rate * SearchSeconds);
+        // A file can have any rate, even one that is too low for this to be a sample.
+        int fade = Math.Max(1, (int)(rate * (isSpeech ? FadeSeconds : SoundFadeSeconds)));
+        int search = (int)(rate * (isSpeech ? SearchSeconds : SoundSearchSeconds));
         float[] mono = MakeMono(samples, channels, fade + search);
-        var output = new short[(int)Math.Round(count / tempo) * channels];
+        var output = new short[Math.Max(1, (int)Math.Round(count / tempo)) * channels];
 
         // Each time around, "last" is where the piece before would go on from, and "next" is where
         // the one that it fades into starts.

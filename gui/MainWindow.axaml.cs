@@ -110,7 +110,8 @@ public class MainWindow: Window {
     readonly ProgressBar openingBar;
     readonly ScrollViewer scroller;
     readonly Expander problemsPanel;
-    readonly ItemsControl problemsList, optionsList, voicesList, soundsList, entriesList;
+    readonly ItemsControl problemsList, optionsList, voicesList, soundOptionsList, soundsList,
+                          entriesList;
     readonly ContentControl entryPanel;
     readonly TextBlock panelHint;
     readonly MenuItem undoItem, redoItem, checkpointsItem, deleteCheckpointItem, restoreItem;
@@ -251,6 +252,7 @@ public class MainWindow: Window {
         problemsPanel = this.FindControl<Expander>("ProblemsPanel");
         problemsList = this.FindControl<ItemsControl>("ProblemsList");
         optionsList = this.FindControl<ItemsControl>("OptionsList");
+        soundOptionsList = this.FindControl<ItemsControl>("SoundOptionsList");
         voicesList = this.FindControl<ItemsControl>("VoicesList");
         soundsList = this.FindControl<ItemsControl>("SoundsList");
         entriesList = this.FindControl<ItemsControl>("EntriesList");
@@ -337,7 +339,8 @@ public class MainWindow: Window {
         if(change.Property == SampleDialogProperty) StopChangedSample();
     }
 
-    ItemsControl[] PageLists => [optionsList, voicesList, soundsList, entriesList];
+    ItemsControl[] PageLists =>
+        [optionsList, voicesList, soundOptionsList, soundsList, entriesList];
 
     // Shows the page at a path in the user's browser, and returns whether it could. The tests
     // replace it.
@@ -1277,6 +1280,7 @@ public class MainWindow: Window {
     void FinishEntries() {
         history.Amend(() => {
             Document.Options.Finish();
+            Document.SoundOptions.Finish();
             foreach(ScriptEntry entry in Document.Entries.ToList()) entry.Finish();
             FillIn();
         });
@@ -1405,7 +1409,8 @@ public class MainWindow: Window {
         var box = (TextBox)e.Source;
         var entry = (TextEntry)box.DataContext;
         List<TextEntry> page = [
-            Document.Options, .. Document.Voices, .. Document.Sounds, .. Document.Entries,
+            Document.Options, .. Document.Voices, Document.SoundOptions, .. Document.Sounds,
+            .. Document.Entries,
         ];
         int index = page.IndexOf(entry), length = box.Text?.Length ?? 0;
         bool hasSelection = box.SelectionStart != box.SelectionEnd;
@@ -1841,9 +1846,10 @@ public class MainWindow: Window {
     object ReadSample(out string problem) {
         problem = null;
         return current switch {
-            SoundEntry sound                    => SoundSampler.TryRead(sound, Folder, out problem),
+            SoundEntry sound                    =>
+                SoundSampler.TryRead(sound, Folder, out problem, Document),
             ScriptEntry { Cue: not null } entry =>
-                SoundSampler.TryRead(entry.Cue, Folder, out problem, Document.Options.Tempo),
+                SoundSampler.TryRead(entry.Cue, Folder, out problem, Document),
             ScriptEntry entry                   => DialogSampler.ReadContents(entry),
             VoiceEntry character                =>
                 DialogSampler.ReadContents(character, SampleDialog, Document.Options.Tempo),

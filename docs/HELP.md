@@ -63,7 +63,9 @@ There are two ways to make speech faster or slower:
 
 For the tempo of the whole script, click the line under its title. Type it there, as in `[tempo=1.1]`, or set it in the panel. The three tempos multiply, so if the script is at 1.1 and a character at 1.2, the character is at 1.32. Together they can't go below 0.5 or above 2. Speech usually sounds fine up to about 1.5.
 
-The tempo of the whole script also changes its timing. At 2, a delay, a pause or a timed loop lasts half as many seconds as it says, so everything keeps its place. The tempo of a character or a dialog only changes their speech. Sounds always play at their own speed.
+The tempo of the whole script also changes its timing. At 2, a delay, a pause or a timed loop lasts half as many seconds as it says, so everything keeps its place. The tempo of a character or a dialog only changes their speech.
+
+Sounds have tempos of their own, which the tempo of the script doesn't change. The line under the **Sounds** heading is for all of them, as in `[tempo=1.2]`, and each sound can have one too. Those two multiply.
 
 Try the tempo first if speech that you like is only a little slow. It keeps the performance that you heard.
 
@@ -140,7 +142,7 @@ The title bar then shows how many minutes you have used in this session and this
 1. **The menus.** Anything that has a keyboard shortcut shows it there. They are all [listed below](#keyboard-shortcuts).
 2. **The title** of the script, and under it a line for options that apply to all of it, such as the [tempo](#speed-and-tempo).
 3. **Voices:** a line for each character. The blue figure is [how loud they are](#compare-how-loud-things-are).
-4. **Sounds:** a line for each audio file, with the same figure.
+4. **Sounds:** a line for each audio file, with the same figure. The line above them is for options of all the sounds.
 5. **The script itself.** The note (♪) means that the speech of a dialog has been generated.
 6. **The panel,** with the settings of the entry that you are in. Click any entry to see its settings.
 7. **The controls for the whole script.** See [Play the whole script](#play-the-whole-script).
@@ -242,13 +244,14 @@ Press **Add sound**, and then **Browse…** in the panel to find an MP3, Ogg Vor
 
 1. **Name.** This is what the cues call it.
 2. **File.** Its path is relative to the folder of the script, so you can move the whole folder somewhere else.
-3. **Trim & Level** shows the waveform, to [trim the sound and set its volume](#trim-and-level-a-sound). You can also type how many seconds to leave out at the start and the end. The file itself isn't changed.
-4. **Volume,** for every cue that plays this sound.
-5. **Play** the sound as it is now, or repeat it. Changing a setting stops it, so press **Play** again to hear the change. If the button is dimmed, hold the pointer over it to see why. A long sound can take a few seconds to read, which the button shows, and pressing it again stops that.
+3. **Trim & Level** shows the waveform, to [trim the sound and set its volume](#trim-and-level-a-sound). You can also type how many seconds to leave out at the start and the end. These are seconds of the file itself, whatever the tempo. The file isn't changed.
+4. **Tempo,** from 0.5 to 2, for every cue that plays this sound. The [tempo of all the sounds](#speed-and-tempo) multiplies it.
+5. **Volume,** for every cue that plays this sound.
+6. **Play** the sound as it is now, at its tempo, or repeat it. Changing a setting stops it, so press **Play** again to hear the change. If the button is dimmed, hold the pointer over it to see why. A long sound can take a few seconds to read, which the button shows, and pressing it again stops that.
 
 ### Trim and level a sound
 
-**Trim & Level** shows the waveform of the whole file, as high as its volume makes it. What is faint is left out. The lines above and below are the loudest that audio can be. Anything past the dotted lines, at 95% of that, is too loud, so a limiter turns the sound down for a moment there, rather than letting it distort.
+**Trim & Level** shows the waveform of the whole file, as high as its volume makes it. It shows and plays the sound as it is in the file, without any tempo. What is faint is left out. The lines above and below are the loudest that audio can be. Anything past the dotted lines, at 95% of that, is too loud, so a limiter turns the sound down for a moment there, rather than letting it distort.
 
 ![The dialog that trims a sound and sets its volume](help/trim.png)
 

@@ -90,6 +90,19 @@ public class ScriptDocumentTests {
         Assert.Equal(Header + "Mara: Hi.\n", Write(document));
     }
 
+    // The line for all the sounds is kept, even if there are none yet, and so is one out of place.
+    [Theory]
+    [InlineData("[tempo=1.2]\n\ndoor: door.mp3; tempo=1.5; volume=50", "1.2")]
+    [InlineData("[tempo=fast; other]", "fast")]
+    [InlineData("door: door.mp3\n[tempo=1.2]:", "")]
+    public void KeepsTheOptionsOfTheSounds(string sounds, string tempo) {
+        string text = $"Title\n\nVoices\n\nMara: Nadia\n\nSounds\n" +
+                      $"{(tempo == "" ? "\n" : "")}{sounds}\n\nScript\n\nMara: Hi.\n";
+        ScriptDocument document = Read(text);
+        Assert.Equal(tempo, document.SoundOptions.Tempo);
+        Assert.Equal(text, Write(document));
+    }
+
     [Fact]
     public void TheOptionsAreTheSameAsTextAndSettings() {
         OptionsEntry options = new ScriptDocument().Options;

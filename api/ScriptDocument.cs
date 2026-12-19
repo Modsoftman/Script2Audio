@@ -101,9 +101,12 @@ public class ScriptDocument: Editable {
     public string Title { get => title; set => SetText(ref title, value); }
 
     // The line under the title, which is always here, although a file leaves it out if it is empty.
-    // OptionsList has only this in it, so that it can be shown as the other sections are.
+    // OptionsList has only this in it, so that it can be shown as the other sections are. The other
+    // two are the same for the line under the heading of the Sounds section.
     public OptionsEntry Options { get; } = new();
     public EditableList<OptionsEntry> OptionsList { get; } = new();
+    public SoundOptionsEntry SoundOptions { get; } = new();
+    public EditableList<OptionsEntry> SoundOptionsList { get; } = new();
 
     public EditableList<VoiceEntry> Voices { get; } = new();
     public EditableList<SoundEntry> Sounds { get; } = new();
@@ -121,6 +124,8 @@ public class ScriptDocument: Editable {
         PropertyChanged += (_, _) => Changed?.Invoke();
         OptionsList.Add(Options);
         OptionsList.Changed += () => Changed?.Invoke();
+        SoundOptionsList.Add(SoundOptions);
+        SoundOptionsList.Changed += () => Changed?.Invoke();
         Voices.Changed += OnListChanged;
         Sounds.Changed += OnListChanged;
         Entries.Changed += () => Changed?.Invoke();
@@ -180,10 +185,11 @@ public class ScriptDocument: Editable {
     //
     public IList ListOf(TextEntry entry) {
         return entry switch {
-            OptionsEntry => OptionsList,
-            VoiceEntry   => Voices,
-            SoundEntry   => Sounds,
-            _            => Entries,
+            SoundOptionsEntry => SoundOptionsList,
+            OptionsEntry      => OptionsList,
+            VoiceEntry        => Voices,
+            SoundEntry        => Sounds,
+            _                 => Entries,
         };
     }
 
@@ -197,7 +203,7 @@ public class ScriptDocument: Editable {
 
 
     // CAN SPLIT
-    // Returns whether Split would divide "entry". There is only ever one line of options.
+    // Returns whether Split would divide "entry". A line of options is only ever one.
     //
     public static bool CanSplit(TextEntry entry) {
         return entry is not OptionsEntry && EndsOf(entry).IsMatch(entry.Text);
@@ -409,7 +415,7 @@ public abstract class TextEntry: Editable {
 public class OptionsEntry: TextEntry {
     string tempo = "";
 
-    // What every character's tempo is multiplied by.
+    // What the tempo of every character, or of every sound, is multiplied by.
     public string Tempo { get => tempo; set => SetText(ref tempo, value); }
 
     protected override void ReadSettings(string text) => ScriptDocumentFile.ReadOptions(text, this);
@@ -426,6 +432,12 @@ public class OptionsEntry: TextEntry {
         if(!isWhole || WriteSettings() == "") Text = WriteSettings();
     }
 }
+
+
+// SOUND OPTIONS ENTRY
+// The same for all the sounds. It is the line under the heading of the Sounds section.
+//
+public class SoundOptionsEntry: OptionsEntry;
 
 
 // SPEECH ENTRY
@@ -478,13 +490,14 @@ public class VoiceEntry: SpeechEntry {
 // One line of the Sounds section. Path is relative to the script's folder.
 //
 public class SoundEntry: TextEntry {
-    string name = "", path = "", volume = "", trimStart = "", trimEnd = "";
+    string name = "", path = "", tempo = "", volume = "", trimStart = "", trimEnd = "";
 
     public string Name { get => name; set => SetText(ref name, value); }
     public string Path { get => path; set => SetText(ref path, value); }
+    public string Tempo { get => tempo; set => SetText(ref tempo, value); }
     public string Volume { get => volume; set => SetText(ref volume, value); }
 
-    // How many seconds to leave out at each end of the file.
+    // How many seconds of the file to leave out at each end, whatever the tempo.
     public string TrimStart { get => trimStart; set => SetText(ref trimStart, value); }
     public string TrimEnd { get => trimEnd; set => SetText(ref trimEnd, value); }
 

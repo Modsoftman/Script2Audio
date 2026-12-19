@@ -106,7 +106,7 @@ public class TempoChangerTests {
     public void TakesAnyLength(int count) {
         foreach(double tempo in new[] { 0.5, 1.2, 2 }) {
             short[] samples = Enumerable.Repeat((short)1000, count).ToArray();
-            Assert.Equal((int)Math.Round(count / tempo),
+            Assert.Equal(Math.Max(Math.Min(count, 1), (int)Math.Round(count / tempo)),
                          TempoChanger.Change(samples, 1, Rate, tempo).Length);
         }
     }

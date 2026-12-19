@@ -71,6 +71,7 @@ public static class Mixer {
     public static SoundSample ReadSample(Cue cue, string folder) {
         return new SoundSample(Path.Combine(folder ?? "", cue.Sound.Path), 100, cue.Loop,
                                Seconds: null) {
+            Tempo     = cue.Sound.Tempo,
             TrimStart = cue.Sound.TrimStart,
             TrimEnd   = cue.Sound.TrimEnd,
         };

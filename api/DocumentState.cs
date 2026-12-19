@@ -23,7 +23,7 @@ public record EntryState(TextEntry Entry, string Text, VoiceEntry Speaker, Sound
 public class DocumentState {
     public string Title { get; private init; }
 
-    // This is always one entry: the line under the title.
+    // These are always two entries: the options of the script, and those of all the sounds.
     public IReadOnlyList<EntryState> Options { get; private init; }
 
     public IReadOnlyList<EntryState> Voices { get; private init; }
@@ -58,7 +58,8 @@ public class DocumentState {
         HashSet<TextEntry> listed = [.. document.Voices, .. document.Sounds];
         return new DocumentState {
             Title     = document.Title,
-            Options   = document.OptionsList.Select(ReadEntry).ToList(),
+            Options   = document.OptionsList.Concat(document.SoundOptionsList)
+                                .Select(ReadEntry).ToList(),
             Voices    = document.Voices.Select(ReadEntry).ToList(),
             Sounds    = document.Sounds.Select(ReadEntry).ToList(),
             Entries   = entries,
