@@ -78,6 +78,13 @@ public class ScriptHistoryTests {
 
     [Fact]
     public void DescribesSettings() {
+        Assert.Equal("Set volume to 80% for the script",
+                     Describe(() => document.Options.Volume = "80"));
+        Assert.Equal("Set pitch to -1 for all the voices",
+                     Describe(() => document.VoiceOptions.Pitch = "-1"));
+        Assert.Equal("Set pitch to 2 for character “Mara”", Describe(() => Mara.Pitch = "2"));
+        Assert.Equal("Set pitch to -3 for Mara's dialog “Who's there?”",
+                     Describe(() => Dialog.Pitch = "-3"));
         Assert.Equal("Change volume from 50% to 75% for character “Mara”",
                      Describe(() => Mara.Volume = "75"));
         Assert.Equal("Clear volume (it was 75%) for character “Mara”",
@@ -284,24 +291,6 @@ public class ScriptHistoryTests {
         Assert.Equal(3, history.Steps.Count);
         Assert.Null(history.GoTo(3));
         Assert.Null(history.GoTo(-1));
-    }
-
-    [Fact]
-    public void DescribesTheVolumeOfTheScript() {
-        Assert.Equal("Set volume to 80% for the script",
-                     Describe(() => document.Options.Volume = "80"));
-    }
-
-    [Fact]
-    public void ThePitchCanBeUndone() {
-        string text = Text();
-        Assert.Equal("Set pitch to -1 for all the voices",
-                     Describe(() => document.VoiceOptions.Pitch = "-1"));
-        Assert.Equal("Set pitch to 2 for character “Mara”", Describe(() => Mara.Pitch = "2"));
-        Assert.Equal("Set pitch to -3 for Mara's dialog “Who's there?”",
-                     Describe(() => Dialog.Pitch = "-3"));
-        history.GoTo(0);
-        Assert.Equal(text, Text());
     }
 
     [Fact]

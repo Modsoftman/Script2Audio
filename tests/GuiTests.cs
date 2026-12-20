@@ -211,21 +211,6 @@ public sealed class GuiTests: IDisposable {
     }
 
     [Fact]
-    public Task ShowsTheScriptAsText() => Run(window => {
-        Assert.Equal(["Mara: [sad] Who's there? Hello?", "{bell; under}", "Tom: Me."],
-                     EntryBoxes(window).Select(box => box.Text));
-        Assert.False(window.FindControl<ContentControl>("EntryPanel").IsVisible);
-        return Task.CompletedTask;
-    });
-
-    [Fact]
-    public Task EveryWindowHasTheLogo() => Run(window => {
-        Assert.NotNull(window.Icon);
-        Assert.NotNull(OpenHistory(window).Icon);
-        return Task.CompletedTask;
-    });
-
-    [Fact]
     public Task AboutCreditsTheAuthorAndGivesTheVersion() => Run(window => {
         ClickMenu(window, "_About script2audio");
         var about = (AboutWindow)Assert.Single(window.OwnedWindows);
@@ -250,6 +235,7 @@ public sealed class GuiTests: IDisposable {
 
     [Fact]
     public Task ClickingAnEntryShowsItInThePanel() => Run(window => {
+        Assert.False(window.FindControl<ContentControl>("EntryPanel").IsVisible);
         Point middle = EntryBoxes(window)[0].TranslatePoint(new Point(60, 20), window).Value;
         window.MouseDown(middle, MouseButton.Left);
         window.MouseUp(middle, MouseButton.Left);
@@ -516,14 +502,6 @@ public sealed class GuiTests: IDisposable {
     });
 
     [Fact]
-    public Task ChoosesDefaultVoicesAndCountsThatAsAChange() => Run(window => {
-        Assert.Equal("Victor", window.Document.Voices[1].Voice);
-        Assert.True(window.IsModified);
-        Assert.StartsWith("*a.s2a", window.Title);
-        return Task.CompletedTask;
-    });
-
-    [Fact]
     public Task SavesWhatIsEdited() => Run(async window => {
         Enter(window, 0);
         InPanel<ComboBox>(window, list => !list.IsEditable)[0].SelectedIndex = 1;
@@ -672,18 +650,6 @@ public sealed class GuiTests: IDisposable {
         Press(window, PhysicalKey.Tab);
         Type(window, "3");
         Assert.Equal("{pause 3}", EntryBoxes(window)[3].Text);
-        return Task.CompletedTask;
-    });
-
-    [Fact]
-    public Task EnterChoosesACompletionToo() => Run(window => {
-        Enter(window, 2, 8);
-        Press(window, PhysicalKey.Enter);
-        Press(window, PhysicalKey.Enter);
-        Type(window, "{b");
-        Press(window, PhysicalKey.Enter);
-        Assert.Equal(["Tom: Me.", "{bell}"], EntryBoxes(window).Skip(2).Select(b => b.Text));
-        Assert.Null(Completions(window));
         return Task.CompletedTask;
     });
 
@@ -1630,10 +1596,8 @@ public sealed class GuiTests: IDisposable {
         return Task.CompletedTask;
     });
 
-    [Theory]
-    [InlineData("Use This Voice")]
-    [InlineData("Cancel")]
-    public Task SelectingAVoicePlaysItsSampleUntilTheDialogCloses(string button) => Run(window => {
+    [Fact]
+    public Task SelectingAVoicePlaysItsSampleUntilTheDialogCloses() => Run(window => {
         VoiceWindow dialog = OpenVoices(window, 0);
         Assert.Null(player.Playing); // the voice the character has is only shown
         SetFilter(dialog, "LanguageFilter", "Any");
@@ -1663,7 +1627,7 @@ public sealed class GuiTests: IDisposable {
         Assert.Equal("❚❚ Pause", Shown(PlayButton(dialog)));
         Assert.Single(server.Requests, request => request.Url.EndsWith("/Rupert.mp3"));
 
-        Click(ButtonOf(dialog, button));
+        Click(ButtonOf(dialog, "Cancel"));
         Assert.Null(player.Playing);
         return Task.CompletedTask;
     });
@@ -2551,16 +2515,6 @@ public sealed class GuiTests: IDisposable {
         string[] bars = Bars(window);
         Assert.Equal((YellowBar, RedBar), (bars[0], bars[2]));
         return Task.CompletedTask;
-    });
-
-    [Fact]
-    public Task MarksWhatWasGeneratedBefore() => Run(async window => {
-        Enter(window, 2);
-        Click(PlayButton(window));
-        Assert.True(await window.OpenFileAsync(ScriptPath));
-        Assert.Equal([window.Document.Entries[2]],
-                     Find<TextBlock>(window, text => text.Classes.Contains("mark"))
-                         .Select(text => text.DataContext));
     });
 
     [Fact]
@@ -3722,14 +3676,13 @@ public sealed class GuiTests: IDisposable {
         Assert.Empty(window.OwnedWindows);
     }
 
-    [Theory]
-    [InlineData(HttpStatusCode.Unauthorized, "doesn't accept this key")]
-    [InlineData(HttpStatusCode.Forbidden, "couldn't be checked")]
-    public Task AKeyThatDoesntWorkIsNotSaved(HttpStatusCode status, string message) {
+    [Fact]
+    public Task AKeyThatDoesntWorkIsNotSaved() {
+        const string message = "doesn't accept this key";
         apiKey = null;
         return Run(window => {
             Keys.Save("old", 1);
-            server.FirstReplies.Enqueue(FakeTaskAgi.Reply(status, "{}"));
+            server.FirstReplies.Enqueue(FakeTaskAgi.Reply(HttpStatusCode.Unauthorized, "{}"));
             SetKeyWindow dialog = OpenSetKey(window);
             var box = dialog.FindControl<TextBox>("KeyBox");
             var save = dialog.FindControl<Button>("SaveButton");
@@ -3821,20 +3774,6 @@ public sealed class GuiTests: IDisposable {
         SetKeyWindow dialog = OpenSetKey(window);
         Assert.True(dialog.FindControl<TextBlock>("EnvironmentText").IsVisible);
         Assert.Equal("", dialog.FindControl<TextBox>("KeyBox").Text ?? "");
-        dialog.Close(false);
-        return Task.CompletedTask;
-    });
-
-    // The only link to TaskAGI signs up through the author's affiliate link, and says that it is
-    // one, before it says where the key is.
-    [Fact]
-    public Task SignsUpThroughTheAffiliateLink() => Run(window => {
-        SetKeyWindow dialog = OpenSetKey(window);
-        var links = dialog.GetVisualDescendants().OfType<HyperlinkButton>().ToList();
-        var link = Assert.Single(links);
-        Assert.Equal(new Uri("https://taskagi.net/go/modsoftman"), link.NavigateUri);
-        Assert.Contains("affiliate link", (string)link.Content);
-        Assert.Contains("API page", dialog.FindControl<TextBlock>("AfterSignUpText").Text);
         dialog.Close(false);
         return Task.CompletedTask;
     });

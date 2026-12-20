@@ -7,6 +7,7 @@ How code is written in script2audio. They are adapted from minihax's. The projec
 - Keep it small and readable. Clarity matters more than features. Don't add abstractions or extra files unless the change needs them.
 - Comments explain why, in plain sentences.
 - When behavior changes, add or update a test, and update the documents that describe it.
+- A test should fail for a mistake that someone could make. Don't repeat a constant or a message from the code, or add a row that takes the same branch as another.
 
 ## C#
 

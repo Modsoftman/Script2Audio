@@ -49,11 +49,13 @@ public sealed class ExportTests: IDisposable {
         };
     }
 
+    // Only MP3 and Ogg Vorbis have qualities.
     public static IEnumerable<object[]> AllOptions =>
         from format in ExportOptions.Formats
         from channels in new[] { 1, 2 }
         from mono in new[] { false, true }
         from quality in Enum.GetValues<AudioQuality>()
+        where format is AudioFormat.Mp3 or AudioFormat.Ogg || quality == AudioQuality.Standard
         select new object[] { format, channels, mono, quality };
 
     [Theory]
