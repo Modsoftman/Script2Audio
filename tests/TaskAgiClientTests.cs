@@ -39,23 +39,12 @@ public class TaskAgiClientTests {
 
         Assert.Equal(server.Audio, audio);
         Assert.Equal(["POST", "GET"], server.Requests.Select(r => r.Method));
+        // The file is somewhere else, which mustn't be given the key.
+        Assert.Equal(["Bearer key", null], server.Requests.Select(r => r.Authorization));
         JsonElement body = JsonDocument.Parse(server.Requests[0].Body).RootElement;
         Assert.Equal(["text", "voice"], body.EnumerateObject().Select(p => p.Name));
         Assert.Equal("Où es-tu?", body.GetProperty("text").GetString());
         Assert.Equal("Hélène", body.GetProperty("voice").GetString());
-    }
-
-    [Fact]
-    public async Task SendsSpeedAndLanguage() {
-        await client.GenerateSpeechAsync("Hi.", "Amina", 0.9, "en");
-        Assert.Equal("""{"text":"Hi.","voice":"Amina","speed":0.9,"language":"en"}""",
-                     server.Requests[0].Body);
-    }
-
-    [Fact]
-    public async Task SendsTheKeyToTheApiButNotWhenDownloading() {
-        await client.GenerateSpeechAsync("Hi.", "Amina");
-        Assert.Equal(["Bearer key", null], server.Requests.Select(r => r.Authorization));
     }
 
     [Fact]

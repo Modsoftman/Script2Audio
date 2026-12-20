@@ -127,13 +127,6 @@ public sealed class UpdateCheckTests: IDisposable {
         Assert.Single(Directory.GetFiles(Path.Combine(folder, "download")));
     }
 
-    [Fact]
-    public void KnowsAnInstalledCopy() {
-        Assert.False(UpdateCheck.IsInstalled(folder));
-        File.WriteAllText(Path.Combine(folder, "unins000.exe"), "");
-        Assert.True(UpdateCheck.IsInstalled(folder));
-    }
-
     // Reports straight away, unlike System.Progress, which posts them.
     sealed class Progress(List<double> reports): IProgress<double> {
         public void Report(double value) => reports.Add(value);

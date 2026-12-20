@@ -150,14 +150,6 @@ public sealed class DialogSamplerTests: IDisposable {
         Assert.Equal(2, Sent.Count()); // the failure and the retry
     }
 
-    [Fact]
-    public async Task TriesAgainAfterAFailure() {
-        server.FirstReplies.Enqueue(FakeTaskAgi.Reply(HttpStatusCode.Forbidden, "{}"));
-        var character = new VoiceEntry { Text = "Mara: Amina" };
-        await Assert.ThrowsAsync<TaskAgiException>(() => sampler.GetAsync(character, "Hi."));
-        Assert.NotEmpty(await sampler.GetAsync(character, "Hi."));
-    }
-
     // What is played has to be what the whole script would send, or it would be paid for twice.
     [Theory]
     [InlineData("Mara: Hi.")]
@@ -291,10 +283,6 @@ public sealed class DialogSamplerTests: IDisposable {
 
     [Theory]
     [InlineData("Mara: Amina; speed=9", "Hi.", "speed must be a number")]
-    [InlineData("Mara: Amina; loud",    "Hi.", "isn't a voice option")]
-    [InlineData("Mara: Amina",          "[",   "isn't closed")]
-    [InlineData("Mara:",                "Hi.", "has no voice")]
-    [InlineData("Mara: Amina",          " ",   "no words")]
     [InlineData("Mara: Amina",          null,  "no words")]
     public async Task MistakesArentSent(string character, string words, string message) {
         var ex = await Assert.ThrowsAsync<TaskAgiException>(

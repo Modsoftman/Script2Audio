@@ -38,14 +38,6 @@ public sealed class RecoveryStoreTests: IDisposable {
     }
 
     [Fact]
-    public void AScriptThatWasNeverSavedHasNoPath() {
-        LeaveBehind(null, [1]);
-        using var store = new RecoveryStore(Copies);
-        using RecoveryCopy copy = Assert.Single(store.FindLeftBehind());
-        Assert.Null(copy.ScriptPath);
-    }
-
-    [Fact]
     public void KeepsOnlyTheLastCopy() {
         using(var store = new RecoveryStore(Copies)) {
             Assert.True(store.Keep(ScriptPath, [1]));

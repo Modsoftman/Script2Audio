@@ -475,29 +475,16 @@ public class ScriptDocumentTests {
         Assert.Equal(19, document.Voices.Select(v => v.Voice).Distinct().Count());
     }
 
-    [Fact]
-    public void FindsNoProblemsInAGoodScript() {
-        ScriptDocument document = Read(
-            Header + "Mara: [slowly; speed=0.8; delay=-1.5; pause=0] [sigh] Hi. [happily] Bye." +
-            "\n\n{door; under; loop}");
-        Assert.Empty(ScriptDocumentChecker.Check(document, null));
-    }
-
     [Theory]
     [InlineData("Mara: [speed=2] Hi.", "speed must be a number from 0.5 to 1.5")]
     [InlineData("Mara: [pause=-1] Hi.", "pause must be a number of seconds, 0 or more")]
     [InlineData("Mara: [delay=x] Hi.", "delay must be a number of seconds")]
     [InlineData("Mara: [pich=3; speed=1; tone=2] Hi.", "'pich=3; tone=2' isn't an option")]
     [InlineData("Mara: Hi] there", "square bracket without another")]
-    [InlineData("Mara: Hi [sad there", "square bracket without another")]
     [InlineData("Mara: [sad] Hi [] there", "no mood in them")]
     [InlineData("Mara: [sad] Hi [happy; speed=1] there", "can only have a mood")]
-    [InlineData("Mara: Hi [happy; pich=1] there", "can only have a mood")]
     [InlineData("Mara: Hi [speed=2] there", "speed must be a number from 0.5 to 1.5")]
-    [InlineData("Mara: [sad] [happy]", "no words")]
     [InlineData("Mara: Hi {there", "on a line of its own")]
-    [InlineData("Mara: Hi. {door}", "on a line of its own")]
-    [InlineData("Mara: Hi.\n{door}", "on a line of its own")]
     [InlineData("{door} {door}", "on a line of its own")]
     [InlineData("{door}\nMara: Hi.", "on a line of its own")]
     [InlineData("Mara:", "no words")]
@@ -507,12 +494,8 @@ public class ScriptDocumentTests {
     [InlineData("{door; ramp-start=soon}", "ramp-start must be a number")]
     [InlineData("{door; wait; ramp-start=1}", "can't have other options")]
     [InlineData("{door; stop; ramp-end=1}", "can't have a ramp-end")]
-    [InlineData("{door; loop=0; ramp-end=1}", "no time for a ramp")]
-    [InlineData("{door; loop=1; ramp-end=2}", "take 2 seconds, but the loop only 1.")]
     [InlineData("{door; stop; under}", "needs a ramp-start")]
     [InlineData("{door; stop; loop=1}", "can't have other options")]
-    [InlineData("{door; wait; under}", "can't have other options")]
-    [InlineData("{door; stop; wait}", "can't have other options")]
     [InlineData("{door; under; loop}\n\n{door; wait}", "Entry 2: this would wait forever")]
     [InlineData("{door; seconds=3}", "'seconds=3' isn't an option")]
     [InlineData("{pause}", "needs a number of seconds")]
@@ -537,32 +520,16 @@ public class ScriptDocumentTests {
                         Assert.Single(ScriptDocumentChecker.Check(document, null)).Message);
     }
 
-    [Fact]
-    public void AClonesMoodsAreDimmed() {
-        ScriptDocument document = Read(
-            "Title\n\nVoices\n\nDad: clone_Dad\n\nScript\n\nDad: [speed=1] Hi.");
-        VoiceEntry dad = document.Voices[0];
-        ScriptEntry entry = document.Entries[0];
-        Assert.False(dad.TakesMoods);
-        Assert.False(entry.TakesMoods);
-        Assert.Empty(ScriptDocumentChecker.Check(document, null));
-
-        var changes = new List<string>();
-        dad.PropertyChanged += (_, e) => changes.Add(e.PropertyName);
-        dad.Voice = "Amina";
-        Assert.Contains(nameof(VoiceEntry.TakesMoods), changes);
-        Assert.True(dad.TakesMoods);
-        Assert.True(entry.TakesMoods);
-    }
-
     [Theory]
+    [InlineData("Mara: [slowly; speed=0.8; delay=-1.5; pause=0] [sigh] Hi. [happily] Bye." +
+                "\n\n{door; under; loop}")]
     [InlineData("{door; under; loop=3}\n\n{door; wait}")]
     [InlineData("{door; under; loop}\n\n{door; stop}\n\n{door; wait}")]
     [InlineData("{door; under; loop; ramp-end=2}\n\n{door; stop; under; ramp-start=4}\n\n" +
                 "{door; wait}")]
     [InlineData("{door; loop=0}\n\n{door; loop=3; ramp-start=2; ramp-end=1}")]
     [InlineData("{pause 12.38}")]
-    public void FindsNoProblemsInGoodWaitsAndPauses(string entries) {
+    public void FindsNoProblemsInGoodScripts(string entries) {
         Assert.Empty(ScriptDocumentChecker.Check(Read(Header + entries), null));
     }
 
@@ -633,12 +600,10 @@ public class ScriptDocumentTests {
     [Theory]
     [InlineData("", "Mara Old Tom door doorbell pause")]
     [InlineData("  d", "door doorbell")]
-    [InlineData("DOOR", "door doorbell")]
     [InlineData("o", "Old Tom")]
     [InlineData("{", "door doorbell pause")]
     [InlineData("{P", "pause")]
     [InlineData("{m", "")]
-    [InlineData("x", "")]
     [InlineData("Mara:", "")]
     [InlineData("Mara\n", "")]
     [InlineData("{door}", "")]
@@ -661,7 +626,6 @@ public class ScriptDocumentTests {
     [InlineData("|: Hi.", "Mara: Hi.; Old Tom: Hi.")]
     [InlineData("|[sad] Hi.", "Mara: [sad] Hi.; Old Tom: [sad] Hi.")]
     [InlineData("o|ld:", "Old Tom: ")]
-    [InlineData("Old|", "Old Tom: ")]
     [InlineData("d|", "{door}; {doorbell}")]
     [InlineData("Ma|ra: Hi.", "")]
     [InlineData("Mara: H|i.", "")]

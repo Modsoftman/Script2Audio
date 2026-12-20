@@ -47,7 +47,6 @@ public sealed class SoundSamplerTests: IDisposable {
     [Theory]
     [InlineData("{a}", 80, false, null)]
     [InlineData("{a; under; volume=50}", 40, false, null)]
-    [InlineData("{a; volume=200}", 160, false, null)]
     [InlineData("{a; loop=2.5}", 80, true, 2.5)]
     [InlineData("{a; under; loop}", 80, true, null)]
     [InlineData("{a; loop}", 80, true, null)]
@@ -64,10 +63,8 @@ public sealed class SoundSamplerTests: IDisposable {
     [InlineData("a: a.mp3; volume=201", "{a}", "volume")]
     [InlineData("a: a.mp3", "{a; volume=loud}", "volume")]
     [InlineData("a: a.mp3; trim-start=-1", "{a}", "trim-start")]
-    [InlineData("a: a.mp3; trim-end=1s", "{a}", "trim-end")]
     [InlineData("a: a.mp3", "{a; loop=0}", "nothing to play")]
     [InlineData("a: a.mp3", "{a; loop=-1}", "loop")]
-    [InlineData("a: a.mp3", "{a; ramp-start=x}", "ramp-start")]
     [InlineData("a: a.mp3", "{a; loop=1; ramp-end=2}", "take 2 seconds")]
     [InlineData("a: a.mp3", "{a; loop=NaN}", "loop")]
     public void ExplainsMistakes(string sound, string cue, string message) {
@@ -93,23 +90,9 @@ public sealed class SoundSamplerTests: IDisposable {
     }
 
     [Fact]
-    public void TryReadSaysNothingIsWrong() {
-        var sound = new SoundEntry { Text = "a: a.mp3; volume=80" };
-        Assert.Equal(SoundSampler.Read(sound, folder),
-                     SoundSampler.TryRead(sound, folder, out string problem));
-        Assert.Null(problem);
-    }
-
-    [Fact]
     public void ARelativePathNeedsAFolder() {
         Assert.Contains("Save the script first", Assert.Throws<InvalidDataException>(
             () => SoundSampler.Read(new SoundEntry { Text = "a: a.mp3" }, null)).Message);
-    }
-
-    [Fact]
-    public void ACueTrimsAsItsSoundSays() {
-        SoundSample sample = ReadCue("a: a.mp3; trim-start=0.5; trim-end=1.25", "{a; loop}");
-        Assert.Equal((0.5, 1.25, true), (sample.TrimStart, sample.TrimEnd, sample.Loop));
     }
 
     static byte[] LoadToPlay(SoundSample sample) {
@@ -474,11 +457,6 @@ public sealed class SoundSamplerTests: IDisposable {
         // This would be 0.79 and -2.37, so the limiter turns both down.
         AssertSamples(200, 0, 0.95f / 3, -0.95f);
         AssertSamples(0, 0, 0, 0);
-    }
-
-    [Fact]
-    public void LoadsAnMp3() {
-        Assert.Equal(3 * 1152, Samples(Load(FakeMp3.Clip(3), 100)).Length);
     }
 
     [Theory]

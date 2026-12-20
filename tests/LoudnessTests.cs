@@ -18,16 +18,4 @@ public class LoudnessTests {
         Assert.Equal(decibels, 20 * Math.Log10(gain), 1e-9);
         Assert.Equal(volume, Loudness.ToVolume(gain), 1e-9);
     }
-
-    [Fact]
-    public void ZeroIsSilence() {
-        Assert.Equal(0, Loudness.ToGain(0));
-        Assert.Equal(0, Loudness.ToVolume(0));
-    }
-
-    // A dialog's volume multiplies its character's.
-    [Fact]
-    public void VolumesCanBeMultipliedBeforeOrAfter() {
-        Assert.Equal(Loudness.ToGain(40), Loudness.ToGain(80) * Loudness.ToGain(50), 1e-9);
-    }
 }

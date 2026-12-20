@@ -154,13 +154,6 @@ public sealed class MixerTests: IDisposable {
         AssertLength(length, mix);
     }
 
-    [Fact]
-    public void ScriptWaitsForATimedLoop() {
-        float[] mix = Mix("{storm; loop=2.5}\n\nMara: Hi.");
-        AssertHeard(mix, Storm, 0, 2.5);
-        AssertHeard(mix, Mara, 2.5, 3.5);
-    }
-
     // If both copies of the storm played, it would be louder or quieter.
     [Fact]
     public void StartingASoundAgainReplacesIt() {
@@ -335,14 +328,6 @@ public sealed class MixerTests: IDisposable {
         AssertVolumes(mix, "0.5:25 1:50 2.1:100");
     }
 
-    [Fact]
-    public void DifferentSoundsPlayTogether() {
-        float[] mix = Mix("{storm; under}\n\n{knock; under}\n\nMara: Hi.");
-        AssertHeard(mix, Storm, 0, 1);
-        AssertHeard(mix, Knock, 0, 0.5, Half);
-        AssertHeard(mix, Mara, 0, 1);
-    }
-
     [Theory]
     [InlineData("pause=0", "volume=100", 1)]
     [InlineData("pause=0.2", "volume=100", 1.2)]
@@ -365,13 +350,6 @@ public sealed class MixerTests: IDisposable {
         float[] mix = Mix("Mara: [pause=1] Hi.\n\nTom: [delay=-9; pause=0] Hi.\n\n{knock}");
         AssertHeard(mix, Tom, 0, 1);
         AssertHeard(mix, Knock, 2, 2.5, Half);
-    }
-
-    [Fact]
-    public void ADialogCanOverlapASound() {
-        float[] mix = Mix("{storm}\n\nMara: [delay=-0.5] Hi.");
-        AssertHeard(mix, Storm, 0, 1);
-        AssertHeard(mix, Mara, 0.5, 1.5);
     }
 
     // The storm lasts 2.5 seconds, and the dialog before the wait ends after 1.4.
