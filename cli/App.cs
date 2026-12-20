@@ -145,7 +145,8 @@ public static class App {
         if(updates is null || !updates.IsDue(DateTime.UtcNow)) return;
         try {
             using var timeout = new CancellationTokenSource(UpdateTimeout);
-            Update update = await updates.CheckAsync(DateTime.UtcNow, timeout.Token);
+            Update update = await updates.CheckAsync(timeout.Token);
+            updates.MarkChecked(DateTime.UtcNow);
             if(update is null || updates.IsSkipped(update)) return;
             output.WriteLine($"script2audio {update.Version.ToString(3)} is available. You have " +
                              $"{updates.Current.ToString(3)}. Get it from {update.Page}");

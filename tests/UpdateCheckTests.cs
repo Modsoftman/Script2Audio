@@ -27,7 +27,7 @@ public sealed class UpdateCheckTests: IDisposable {
 
     [Fact]
     public async Task FindsANewerRelease() {
-        Update update = await Check().CheckAsync(Now);
+        Update update = await Check().CheckAsync();
         Assert.Equal(new Version(9, 1, 0), update.Version);
         Assert.Equal("Plays faster.", update.Notes);
         Assert.Equal("https://github.com/Modsoftman/Script2Audio/releases/tag/v9.1.0",
@@ -43,19 +43,19 @@ public sealed class UpdateCheckTests: IDisposable {
     [InlineData("v9.1.0", "9.1.0.0")]
     public async Task IgnoresAReleaseThatIsntNewer(string tag, string current) {
         gitHub.Tag = tag;
-        Assert.Null(await Check(current).CheckAsync(Now));
+        Assert.Null(await Check(current).CheckAsync());
     }
 
     [Fact]
     public async Task ThereMayBeNoReleaseYet() {
         gitHub.Tag = null;
-        Assert.Null(await Check().CheckAsync(Now));
+        Assert.Null(await Check().CheckAsync());
     }
 
     [Fact]
     public async Task AReleaseWithoutASetupStillHasItsPage() {
         gitHub.HasSetup = false;
-        Update update = await Check().CheckAsync(Now);
+        Update update = await Check().CheckAsync();
         Assert.Null(update.SetupUrl);
         Assert.Null(update.SetupName);
         Assert.Contains("/releases/tag/v9.1.0", update.Page);
@@ -70,23 +70,22 @@ public sealed class UpdateCheckTests: IDisposable {
     [InlineData("[]")]
     public async Task FailsForWhatIsntARelease(string json) {
         gitHub.Json = json;
-        Exception ex = await Record.ExceptionAsync(() => Check().CheckAsync(Now));
+        Exception ex = await Record.ExceptionAsync(() => Check().CheckAsync());
         Assert.True(UpdateCheck.IsFailure(ex), ex.ToString());
     }
 
     [Fact]
     public async Task FailsWhenGitHubRefuses() {
         gitHub.Status = HttpStatusCode.Forbidden;
-        Exception ex = await Record.ExceptionAsync(() => Check().CheckAsync(Now));
+        Exception ex = await Record.ExceptionAsync(() => Check().CheckAsync());
         Assert.IsType<HttpRequestException>(ex);
         Assert.Contains("403", ex.Message);
-        Assert.True(Check().IsDue(Now));
     }
 
     [Fact]
-    public async Task LooksOnceADay() {
+    public void TheCommandLineAppLooksOnceADay() {
         Assert.True(Check().IsDue(Now));
-        await Check().CheckAsync(Now);
+        Check().MarkChecked(Now);
         Assert.False(Check().IsDue(Now.AddHours(23)));
         Assert.True(Check().IsDue(Now.AddDays(1)));
         // The clock was put back.
@@ -94,16 +93,40 @@ public sealed class UpdateCheckTests: IDisposable {
     }
 
     [Fact]
+    public async Task OffersANewVersionAtOnceAndTheSameOneOnceADay() {
+        Update update = await Check().CheckAsync();
+        Assert.True(Check().ShouldOffer(update, Now));
+        // What the command line app remembers makes no difference.
+        Check().MarkChecked(Now);
+        Assert.True(Check().ShouldOffer(update, Now));
+
+        Check().MarkOffered(update, Now);
+        Assert.False(Check().ShouldOffer(update, Now));
+        Assert.False(Check().ShouldOffer(update, Now.AddHours(23)));
+        Assert.True(Check().ShouldOffer(update, Now.AddDays(1)));
+        // The clock was put back.
+        Assert.True(Check().ShouldOffer(update, Now.AddMinutes(-1)));
+
+        Check().MarkOffered(update, Now.AddDays(1));
+        Assert.False(Check().ShouldOffer(update, Now.AddDays(1).AddHours(23)));
+
+        gitHub.Tag = "v9.2.0";
+        Assert.True(Check().ShouldOffer(await Check().CheckAsync(), Now.AddDays(1)));
+    }
+
+    [Fact]
     public async Task RemembersASkippedVersion() {
-        Update update = await Check().CheckAsync(Now);
+        Update update = await Check().CheckAsync();
+        Check().MarkChecked(Now);
         Assert.False(Check().IsSkipped(update));
         Check().Skip(update);
         Assert.True(Check().IsSkipped(update));
+        Assert.False(Check().ShouldOffer(update, Now.AddDays(2)));
         // Skipping doesn't lose when it last looked.
         Assert.False(Check().IsDue(Now));
 
         gitHub.Tag = "v9.2.0";
-        Assert.False(Check().IsSkipped(await Check().CheckAsync(Now)));
+        Assert.False(Check().IsSkipped(await Check().CheckAsync()));
     }
 
     [Fact]
@@ -111,12 +134,15 @@ public sealed class UpdateCheckTests: IDisposable {
         // A folder where the file should be can't be read or written.
         Directory.CreateDirectory(Path.Combine(folder, "settings", "update.txt"));
         Assert.True(Check().IsDue(Now));
-        Check().Skip(new Update(new Version(9, 1, 0), "", "", null, null));
+        var update = new Update(new Version(9, 1, 0), "", "", null, null);
+        Check().Skip(update);
+        Check().MarkOffered(update, Now);
+        Assert.True(Check().ShouldOffer(update, Now));
     }
 
     [Fact]
     public async Task DownloadsTheSetup() {
-        Update update = await Check().CheckAsync(Now);
+        Update update = await Check().CheckAsync();
         var reports = new List<double>();
         string setup = await Check().DownloadAsync(update, Path.Combine(folder, "download"),
                                                    new Progress(reports));

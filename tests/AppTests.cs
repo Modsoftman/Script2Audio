@@ -36,9 +36,9 @@ public sealed class AppTests: IDisposable {
     // What looks for a newer version, which most tests don't.
     UpdateCheck updates;
 
-    UpdateCheck Updates(bool isCli = true) {
+    UpdateCheck Updates() {
         return new UpdateCheck(new HttpClient(gitHub), new Version(9, 0, 0),
-                               Path.Combine(folder, "settings"), isCli);
+                               Path.Combine(folder, "settings"));
     }
 
     Task<int> RunAsync(params string[] args) {
@@ -93,8 +93,9 @@ public sealed class AppTests: IDisposable {
         Assert.Equal(0, await RunAsync(ScriptPath, "--force"));
         // It only looked, and didn't download the setup.
         Assert.Single(gitHub.Requests);
-        // The GUI still looks for itself.
-        Assert.True(Updates(isCli: false).IsDue(DateTime.UtcNow));
+        // The GUI still offers it.
+        Assert.True(Updates().ShouldOffer(new Update(new Version(9, 1, 0), "", "", null, null),
+                                          DateTime.UtcNow));
     }
 
     [Theory]
@@ -107,10 +108,12 @@ public sealed class AppTests: IDisposable {
         gitHub.Status = status;
         updates = Updates();
         if(skipped) {
-            Updates(isCli: false).Skip(new Update(new Version(9, 1, 0), "", "", null, null));
+            Updates().Skip(new Update(new Version(9, 1, 0), "", "", null, null));
         }
         Assert.Equal(0, await RunAsync("--test-key"));
         Assert.Single(gitHub.Requests);
+        // It looks again the next time if it couldn't.
+        Assert.Equal(status is not null, Updates().IsDue(DateTime.UtcNow));
         Assert.DoesNotContain("available", output.ToString());
         Assert.Equal("", error.ToString());
     }
