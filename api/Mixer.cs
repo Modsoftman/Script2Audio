@@ -33,6 +33,25 @@ public static class Mixer {
                                              Stream                output,
                                              Action<double>        onProgress = null,
                                              CancellationToken     cancellation = default) {
+        MixLayout layout = LayOut(script, speech, folder, i => {
+            cancellation.ThrowIfCancellationRequested();
+            onProgress?.Invoke(DecodingPart * i / script.Blocks.Count);
+        });
+        Encode(layout, options, output,
+               part => onProgress?.Invoke(DecodingPart + (1 - DecodingPart) * part), cancellation);
+        return layout.Parts;
+    }
+
+
+    // LAY OUT
+    // Decodes everything in "script" and returns its mix. "beforeBlock" is called with the index of
+    // each block before that is decoded; it may be null. The other parameters, and when it throws,
+    // are as for Mix.
+    //
+    public static MixLayout LayOut(Script                script,
+                                   IReadOnlyList<byte[]> speech,
+                                   string                folder,
+                                   Action<int>           beforeBlock = null) {
         // The sounds that are ready to play, so that a file that is used often is only read once.
         var loaded = new Dictionary<SoundSample, ClipAudio>();
         int dialogs = 0;
@@ -46,7 +65,7 @@ public static class Mixer {
             }
             return sound;
         }
-        var layout = new MixLayout(script, block => {
+        return new MixLayout(script, block => {
             try {
                 return Load(block);
             } catch(Exception ex) when(ex is IOException or InvalidDataException or
@@ -54,13 +73,7 @@ public static class Mixer {
                 // If the file is no good, it is the sound's line that needs changing.
                 throw new ScriptException(block is Cue cue ? cue.Sound.Line : block.Line, ex);
             }
-        }, i => {
-            cancellation.ThrowIfCancellationRequested();
-            onProgress?.Invoke(DecodingPart * i / script.Blocks.Count);
-        });
-        Encode(layout, options, output,
-               part => onProgress?.Invoke(DecodingPart + (1 - DecodingPart) * part), cancellation);
-        return layout.Parts;
+        }, beforeBlock);
     }
 
 
@@ -80,24 +93,28 @@ public static class Mixer {
 
     // ENCODE
     // Writes the mix in "layout" to "output" as a file that is made as "options" says. "onProgress"
-    // and "cancellation" are as for Mix. Throws if there is no encoder for this system, the file
-    // would be too long for its format, or it can't be written.
+    // and "cancellation" are as for Mix. If "chapter" isn't null, only that chapter is written,
+    // without any chapter marks. Throws if there is no encoder for this system, the file would be
+    // too long or have too many marks for its format, or it can't be written.
     //
     public static void Encode(MixLayout         layout,
                               ExportOptions     options,
                               Stream            output,
                               Action<double>    onProgress = null,
-                              CancellationToken cancellation = default) {
+                              CancellationToken cancellation = default,
+                              MixChapter        chapter = null) {
         int channels = options.ChannelsFor(layout);
-        using AudioEncoder encoder =
-            AudioEncoder.Create(output, options, channels, layout.Length, cancellation);
-        var renderer = new MixRenderer(layout, 0, layout.Channels);
+        long start = chapter?.Start ?? 0, length = (chapter?.End ?? layout.Length) - start;
+        using AudioEncoder encoder = AudioEncoder.Create(
+            output, options, channels, length, cancellation,
+            options.ChapterMarks && chapter is null ? layout.Chapters : null);
+        var renderer = new MixRenderer(layout, start, layout.Channels);
         while(true) {
             cancellation.ThrowIfCancellationRequested();
-            long left = layout.Length - renderer.Position;
-            onProgress?.Invoke(left <= 0 ? 1 : (double)renderer.Position / layout.Length);
+            long left = start + length - renderer.Position;
+            onProgress?.Invoke(left <= 0 ? 1 : 1 - (double)left / length);
+            if(left <= 0) break;
             ReadOnlySpan<float> samples = renderer.Read();
-            if(samples.IsEmpty) break;
             // The last step goes on past the end.
             samples = samples[..(int)Math.Min(samples.Length, left * layout.Channels)];
             encoder.Write(channels < layout.Channels ? MakeMono(samples) : samples);

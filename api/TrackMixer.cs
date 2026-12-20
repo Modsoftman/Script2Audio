@@ -52,9 +52,6 @@ public class TrackMixer {
     // A part is a second, so that it is worth making the tracks side by side.
     const int StepsPerPart = Limiter.StepsPerSecond;
 
-    // The longest name of a character or a sound to have in the name of a file.
-    const int LongestName = 100;
-
     readonly MixLayout layout;
 
     // Some apps play one channel quieter than the same on both sides, so the tracks would only add
@@ -229,24 +226,12 @@ public class TrackMixer {
     }
 
 
-    // CLEAN NAME
-    // Returns "name" with an underscore for each blank and each character that can't be in the name
-    // of a file on Windows, or that has to be quoted in a Unix shell. It is the same on every
-    // system, as the files may be taken to another one. Letters of any language stay.
-    //
-    static string CleanName(string name) {
-        return string.Concat(name.Trim().Select(c => {
-            bool isGood = char.IsAscii(c) ? char.IsAsciiLetterOrDigit(c) || "-_.".Contains(c)
-                                          : !char.IsControl(c) && !char.IsWhiteSpace(c);
-            return isGood ? c : '_';
-        }));
-    }
-
-
     // FIND FOLDER NAME
     // Returns the name of the folder for the tracks of a script that is called "scriptName".
     //
-    public static string FindFolderName(string scriptName) => CleanName(scriptName) + "-Tracks";
+    public static string FindFolderName(string scriptName) {
+        return ExportFolder.CleanName(scriptName) + "-Tracks";
+    }
 
 
     // FIND FILE NAMES
@@ -256,12 +241,7 @@ public class TrackMixer {
     public static IReadOnlyList<string> FindFileNames(MixLayout layout, TrackOptions options) {
         var names = new List<string>();
         foreach(MixTrack track in layout.Tracks) {
-            string name = CleanName(track.Name);
-            if(name.Length > LongestName) {
-                // Some characters take two chars, which have to stay together.
-                bool isPair = char.IsHighSurrogate(name[LongestName - 1]);
-                name = name[..(isPair ? LongestName - 1 : LongestName)];
-            }
+            string name = ExportFolder.Shorten(ExportFolder.CleanName(track.Name));
             string start = (track.IsVoice ? "Voice-" : "Sound-") + name;
             string extension = ExportOptions.ExtensionOf(options.Format), file = start + extension;
             for(int i = 2; names.Contains(file, StringComparer.OrdinalIgnoreCase); i++) {
@@ -290,40 +270,22 @@ public class TrackMixer {
 
     // WRITE FILES
     // Makes a file in "folder" for each track of "layout", with the names that FindFileNames gives
-    // them. The folder is made if it isn't there. Files that are there already stay as they were
-    // until all of the new ones are finished, and if this throws. The other parameters, and when it
-    // throws, are as for Encode.
+    // them. What happens to the folder is as for ExportFolder.WriteFiles. The other parameters, and
+    // when it throws, are as for Encode.
     //
     public static void WriteFiles(MixLayout         layout,
                                   TrackOptions      options,
                                   string            folder,
                                   Action<double>    onProgress = null,
                                   CancellationToken cancellation = default) {
-        bool isNew = !Directory.Exists(folder);
-        List<string> paths = FindFileNames(layout, options)
-            .Select(name => Path.Combine(folder, name)).ToList();
-        List<string> temporary = paths.Select(path => $"{path}.{Guid.NewGuid():N}.tmp").ToList();
-        try {
-            Directory.CreateDirectory(folder);
+        ExportFolder.WriteFiles(folder, FindFileNames(layout, options), paths => {
             var outputs = new List<Stream>();
             try {
-                foreach(string path in temporary) outputs.Add(File.Create(path));
+                foreach(string path in paths) outputs.Add(File.Create(path));
                 Encode(layout, options, outputs, onProgress, cancellation);
             } finally {
                 foreach(Stream output in outputs) output.Dispose();
             }
-            cancellation.ThrowIfCancellationRequested();
-            foreach((string from, string to) in temporary.Zip(paths)) {
-                File.Move(from, to, overwrite: true);
-            }
-        } catch {
-            try {
-                foreach(string path in temporary) File.Delete(path);
-                if(isNew) Directory.Delete(folder);
-            } catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) {
-                // What went wrong first is what the user has to know.
-            }
-            throw;
-        }
+        }, cancellation);
     }
 }

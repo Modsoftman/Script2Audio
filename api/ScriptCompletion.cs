@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // What a block of the script can start with, for the list that the GUI shows as its name is typed:
-// the characters, the sounds and a pause.
+// the characters, the sounds, a pause and a heading.
 
 using System;
 using System.Collections.Generic;
@@ -20,7 +20,7 @@ public record ScriptCompletion(string Name, string Kind, string Text, int Positi
     // FIND
     // Returns what the block of the script in "document" whose text is "text" can start with,
     // when the cursor is at "position" in it, in the order of the file: the characters, the
-    // sounds and then a pause. Each one's name starts with what comes before the cursor, in upper
+    // sounds, a pause, a chapter and a section. Each one's name starts with what comes before the cursor, in upper
     // or lower case. After an opening brace, that leaves only the sounds and the pause, and the
     // options of a cue are kept. Only the characters are offered while the name of a dialog is
     // being changed, which is when the block has a colon or anything else after the name, and
@@ -49,7 +49,9 @@ public record ScriptCompletion(string Name, string Kind, string Text, int Positi
             .Select(voice => voice.Name.Trim())
             .Select(n => new ScriptCompletion(n, "character", n + ": " + rest, n.Length + 2, 0));
         if(hasColon || rest != "") return Matching(characters, start);
-        return Matching([.. characters, .. Sounds(document), Pause], start);
+        return Matching([.. characters, .. Sounds(document), Pause,
+                         Heading(DivisionLevel.Chapter),
+                         Heading(DivisionLevel.Section)], start);
     }
 
     // FIND SOUNDS
@@ -84,6 +86,16 @@ public record ScriptCompletion(string Name, string Kind, string Text, int Positi
 
     // A pause, with the number of seconds selected, to be typed over.
     static readonly ScriptCompletion Pause = new("pause", "pause", "{pause 1}", 8, 1);
+
+
+    // HEADING
+    // Returns a heading of "level", with its title selected.
+    //
+    static ScriptCompletion Heading(DivisionLevel level) {
+        string title = ScriptDocument.MakeTitle(level), text = $"{ScriptParser.SignsOf(level)} {title}";
+        return new ScriptCompletion(level.ToString().ToLowerInvariant(), "heading", text,
+                                    text.Length, title.Length);
+    }
 
 
     // SOUNDS

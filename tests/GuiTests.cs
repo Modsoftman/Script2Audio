@@ -607,7 +607,8 @@ public sealed class GuiTests: IDisposable {
         Assert.Null(Completions(window));
         Press(window, PhysicalKey.Enter);
         Press(window, PhysicalKey.Enter);
-        Assert.Equal(["Mara", "Tom", "door", "bell", "pause"], Completions(window));
+        Assert.Equal(["Mara", "Tom", "door", "bell", "pause", "chapter", "section"],
+                     Completions(window));
         Assert.Equal("Mara", ChosenCompletion(window));
 
         // Typing narrows it down, and Tab chooses.
@@ -1116,10 +1117,10 @@ public sealed class GuiTests: IDisposable {
         return Task.CompletedTask;
     });
 
-    // The items of the Navigate menu after those for the sections.
+    // The chapters, sections and bookmarks in the Navigate menu.
     static MenuItem[] BookmarkItems(MainWindow window) {
         Dispatcher.UIThread.RunJobs();
-        return window.FindControl<MenuItem>("NavigateMenu").Items.OfType<MenuItem>().Skip(4)
+        return window.FindControl<MenuItem>("NavigateMenu").Items.OfType<MenuItem>().Skip(5)
                      .ToArray();
     }
 
@@ -1136,7 +1137,7 @@ public sealed class GuiTests: IDisposable {
     [Fact]
     public Task BookmarksAreInTheNavigateMenu() => Run(window => {
         object[] Marked() => Ribbons(window).Select(ribbon => ribbon.DataContext).ToArray();
-        var separator = window.FindControl<Separator>("BookmarksSeparator");
+        var separator = window.FindControl<Separator>("OutlineSeparator");
         Assert.False(separator.IsVisible);
         Assert.Empty(Marked());
 
@@ -1268,8 +1269,232 @@ public sealed class GuiTests: IDisposable {
         return Task.CompletedTask;
     });
 
+    static ListBox Pane(MainWindow window) {
+        Dispatcher.UIThread.RunJobs();
+        return window.FindControl<ListBox>("OutlineList");
+    }
+
+    static string[] PaneNames(MainWindow window) {
+        return Pane(window).Items.Cast<OutlineItem>()
+                           .Select(item => new string('-', item.Depth) + item.Name).ToArray();
+    }
+
+    static string PaneItem(MainWindow window) {
+        return ((OutlineItem)Pane(window).SelectedItem)?.Name;
+    }
+
     [Fact]
-    public Task NavigateOnlyScrolls() => Run(async window => {
+    public Task ChaptersAndSectionsAreInTheMenuAndThePane() => Run(window => {
+        Assert.False(window.IsNavigationOpen);
+        Assert.False(Pane(window).IsEffectivelyVisible);
+        window.KeyPressQwerty(PhysicalKey.O, RawInputModifiers.Control | RawInputModifiers.Shift);
+        Assert.True(Pane(window).IsEffectivelyVisible);
+        Assert.True(window.FindControl<MenuItem>("NavigationItem").IsChecked);
+        var hint = window.FindControl<TextBlock>("NavigationHint");
+        Assert.True(hint.IsVisible);
+        Assert.Equal(["The Visitor"], PaneNames(window));
+
+        // The title of a new one is there to be typed over.
+        Enter(window, 0);
+        ClickMenu(window, "C_hapter");
+        Type(window, "The Storm: 1");
+        Assert.Equal("## The Storm: 1", window.Document.Entries[1].Text);
+        Enter(window, 2);
+        SetBookmark(window, true);
+        ClickMenu(window, "S_ection");
+        Assert.Equal(["The Visitor", "The Storm: 1", "-bell", "-Section 1.1"], PaneNames(window));
+        Assert.Equal(["The Storm: 1", "    bell", "    Section 1.1"], BookmarkNames(window));
+        Assert.False(hint.IsVisible);
+        // Nothing was taken for a character.
+        Assert.Equal(["Mara", "Tom"], window.Document.Voices.Select(voice => voice.Name));
+
+        // It can be changed in the panel, which has nothing else for it.
+        Assert.Empty(InPanel<CheckBox>(window, b => b.Name == "BookmarkBox"));
+        InPanel<TextBox>(window, box => box.Name == "DivisionTitleBox")[0].Text = "Dawn";
+        Click(InPanel<RadioButton>(window, b => b.Content as string == "Chapter")[0]);
+        Assert.Equal("## Dawn", window.Document.Entries[3].Text);
+        Assert.Equal(["The Visitor", "The Storm: 1", "-bell", "Dawn"], PaneNames(window));
+
+        window.Document.Title = "";
+        window.Document.Entries.RemoveAt(1);
+        Assert.Equal(["Title", "bell", "Dawn"], PaneNames(window));
+        return Task.CompletedTask;
+    });
+
+    static string[] Texts(MainWindow window) {
+        return window.Document.Entries.Select(entry => entry.Text).ToArray();
+    }
+
+    // Wherever a line starts with the signs, they make an entry of their own.
+    [Theory]
+    [InlineData(0, 0, "## Dawn", "## Dawn|Mara: [sad] Who's there? Hello?|{bell; under}|Tom: Me.")]
+    [InlineData(1, 0, "### Dawn", "Mara: [sad] Who's there? Hello?|### Dawn|{bell; under}|Tom: Me.")]
+    [InlineData(2, 8, "\n## Dawn", "Mara: [sad] Who's there? Hello?|{bell; under}|Tom: Me.|## Dawn")]
+    [InlineData(0, 24, "\n## Dawn", "Mara: [sad] Who's there?|## Dawn|Mara: Hello?|{bell; under}|" +
+                                   "Tom: Me.")]
+    [InlineData(2, 8, "\n\nTom: ## Dawn",
+                "Mara: [sad] Who's there? Hello?|{bell; under}|Tom: Me.|## Dawn")]
+    [InlineData(2, 8, " Say # 1", "Mara: [sad] Who's there? Hello?|{bell; under}|Tom: Me. Say # 1")]
+    public Task AHeadingCanBeTypedAnywhere(int index, int position, string typed,
+                                           string expected) => Run(window => {
+        Enter(window, index, position);
+        foreach(char letter in typed) {
+            if(letter == '\n') Press(window, PhysicalKey.Enter); else Type(window, $"{letter}");
+        }
+        Assert.Equal(expected.Split('|'), Texts(window));
+        Assert.Equal(["Mara", "Tom"], window.Document.Voices.Select(voice => voice.Name));
+        for(int i = 0; i < 50 && Texts(window)[0] != "Mara: [sad] Who's there? Hello?"; i++) {
+            ClickItem(window.FindControl<MenuItem>("UndoItem"));
+        }
+        Assert.Equal("Mara: [sad] Who's there? Hello?", Texts(window)[0]);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task AChapterCanGoAnywhere() => Run(window => {
+        Enter(window, 0, 5);
+        ClickMenu(window, "C_hapter");
+        Assert.Equal("## Chapter #", Texts(window)[1]);
+        Click(Find<Button>(window, button => button.Content as string == "Add chapter")[0]);
+        Type(window, "The End");
+        Assert.Equal("## The End", Texts(window)[^1]);
+
+        Enter(window, 0);
+        Click(Find<Button>(window, button => button.Content as string == "Add section")[0]);
+        Assert.Equal("### Section #", Texts(window)[^1]);
+
+        // From the heading of the script, it goes at the start, and from above that at the end.
+        window.FindControl<Border>("ScriptSection").Focus();
+        Dispatcher.UIThread.RunJobs();
+        ClickMenu(window, "S_ection");
+        Assert.Equal("### Section #", Texts(window)[0]);
+        LineBoxes<VoiceEntry>(window)[0].Focus();
+        Dispatcher.UIThread.RunJobs();
+        ClickMenu(window, "_Pause");
+        Assert.Equal("{pause 1}", Texts(window)[^1]);
+
+        // An empty entry becomes the heading, from the menu or the list.
+        Enter(window, 0);
+        Press(window, PhysicalKey.End);
+        Press(window, PhysicalKey.Enter);
+        Type(window, "chap");
+        Press(window, PhysicalKey.Enter);
+        Assert.Equal(["### Section #", "## Chapter #", "Mara: [sad] Who's there? Hello?"],
+                     Texts(window)[..3]);
+        Enter(window, 1);
+        Press(window, PhysicalKey.End);
+        Press(window, PhysicalKey.Enter);
+        Type(window, "sec");
+        Assert.Equal(["section"], Completions(window));
+        Press(window, PhysicalKey.Enter);
+        Type(window, "Dusk");
+        Assert.Equal(["## Chapter #", "### Dusk"], Texts(window)[1..3]);
+        return Task.CompletedTask;
+    });
+
+    // The number is drawn over the text, until the cursor is in it.
+    [Fact]
+    public Task AHeadingShowsItsNumber() => Run(window => {
+        string Shown(int index) {
+            Dispatcher.UIThread.RunJobs();
+            return EntryBoxes(window)[index].FindAncestorOfType<ContentPresenter>()
+                .GetVisualDescendants().OfType<TextBlock>()
+                .SingleOrDefault(text => text.Classes.Contains("numbered") &&
+                                         text.IsEffectivelyVisible)?.Text;
+        }
+        window.Document.Entries.Insert(0, new ScriptEntry(window.Document, "## Chapter #"));
+        window.Document.Entries.Insert(2, new ScriptEntry(window.Document, "### Part #: b"));
+        Assert.Equal("## Chapter 1", Shown(0));
+        Assert.Equal("### Part 1.1: b", Shown(2));
+        Assert.Null(Shown(1));
+        Enter(window, 2);
+        Assert.Null(Shown(2));
+        Assert.Equal("### Part #: b", EntryBoxes(window)[2].Text);
+        Enter(window, 1);
+        window.Document.Entries.Insert(0, new ScriptEntry(window.Document, "## Start"));
+        Assert.Equal("### Part 2.1: b", Shown(3));
+        Assert.Null(Shown(0));
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task TheTitleCanHaveASign() => Run(window => {
+        SetTitle(window, "# The Guest");
+        window.IsNavigationOpen = true;
+        Assert.Equal(["The Guest"], PaneNames(window));
+        Assert.Equal("# The Guest", window.FindControl<TextBox>("TitleBox").Text);
+        Assert.Empty(ScriptDocumentChecker.Check(window.Document, null));
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task EnterEndsAHeading() => Run(window => {
+        Click(Find<Button>(window, button => button.Content as string == "Add chapter")[0]);
+        Type(window, "Dawn");
+        Press(window, PhysicalKey.Enter);
+        Type(window, "Tom: Hi.");
+        Assert.Equal(["## Dawn", "Tom: Hi."],
+                     window.Document.Entries.TakeLast(2).Select(entry => entry.Text));
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task ThePaneScrollsAndFollows() => Run(async window => {
+        string path = WriteLongScript(300);
+        File.WriteAllText(path, File.ReadAllText(path)
+            .Replace("Tom: This is line 100.", "## One\n\nTom: This is line 100.")
+            .Replace("Tom: This is line 200.", "## Two\n\nTom: This is line 200."));
+        Assert.True(await window.OpenFileAsync(path));
+        window.IsNavigationOpen = true;
+        string title = window.Document.Title;
+        Assert.Equal([title, "One", "Two"], PaneNames(window));
+        Assert.Equal(title, PaneItem(window));
+
+        // Pressing one selects it, without a cursor.
+        Enter(window, 5, 3);
+        var scroller = window.FindControl<ScrollViewer>("ScriptScroller");
+        ClickAt(window, Pane(window).ContainerFromIndex(2), new Point(20, 8));
+        ScriptEntry two = window.Document.Entries.Single(entry => entry.Title == "Two");
+        TextBox heading = EntryBoxes(window).Single(b => b.DataContext == two);
+        Assert.InRange(heading.TranslatePoint(default, scroller).Value.Y, -1, 1);
+        Assert.Equal(window.Document.Entries.IndexOf(two), SelectedEntry(window));
+        Assert.Same(two, window.FindControl<ContentControl>("EntryPanel").Content);
+        Assert.Equal("Two", PaneItem(window));
+
+        scroller.Offset -= new Vector(0, 50);
+        Assert.Equal("One", PaneItem(window));
+        ClickMenu(window, "_Title");
+        Assert.Equal(title, PaneItem(window));
+        Assert.Same(TitleRow(window), window.FocusManager.GetFocusedElement());
+
+        // The keys work too.
+        Pane(window).ContainerFromIndex(0).Focus();
+        Press(window, PhysicalKey.ArrowDown);
+        Press(window, PhysicalKey.Enter);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("One", PaneItem(window));
+        Assert.True(scroller.Offset.Y > 1000);
+    });
+
+    [Fact]
+    public async Task ThePaneIsRemembered() {
+        var settings = new WindowSettings(Path.Combine(folder, "settings"));
+        await Run(window => {
+            window.IsNavigationOpen = true;
+            window.FindControl<Grid>("Columns").ColumnDefinitions[0].Width = new GridLength(300);
+            return Task.CompletedTask;
+        }, window => window.WindowSettings = settings);
+        Assert.Equal(new NavigationPane(true, 300), settings.Read());
+        await Run(window => {
+            Assert.Equal(300, window.FindControl<DockPanel>("Navigation").Bounds.Width);
+            window.IsNavigationOpen = false;
+            Assert.Equal(new NavigationPane(false, 300), settings.Read());
+            return Task.CompletedTask;
+        }, window => window.WindowSettings = settings);
+    }
+
+    [Fact]
+    public Task NavigateSelectsAndScrolls() => Run(async window => {
         var sounds = window.FindControl<MenuItem>("ShowSoundsItem");
         Assert.True(sounds.IsVisible);
         string path = WriteLongScript(300);
@@ -1285,27 +1510,40 @@ public sealed class GuiTests: IDisposable {
         MenuItem item = window.FindControl<MenuItem>("NavigateMenu").Items.OfType<MenuItem>()
                               .Last();
         Assert.Equal("Tom: This is.", item.Header);
-        item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-        Assert.InRange(CountRows(window), 201, 299);
-        Dispatcher.UIThread.RunJobs();
+        ClickItem(item);
+        Assert.True(CountRows(window) > 200);
         AssertAtTop(EntryBoxes(window)[200]);
-        Assert.False(window.FindControl<ContentControl>("EntryPanel").IsVisible);
+        Assert.Equal(200, SelectedEntry(window));
 
-        TextBox box = Enter(window, 5, 3);
+        Enter(window, 5, 3);
         ClickItem(item);
         AssertAtTop(EntryBoxes(window)[200]);
+        Assert.Equal(200, SelectedEntry(window));
         ClickMenu(window, "S_cript");
         AssertAtTop(window.FindControl<Border>("ScriptSection"));
+        Assert.True(window.FindControl<Border>("ScriptSection").IsFocused);
         ClickMenu(window, "_Voices");
         AssertAtTop(window.FindControl<Border>("VoicesSection"));
+        Assert.Same(window.Document.Voices[0],
+                    window.FindControl<ContentControl>("EntryPanel").Content);
         ClickMenu(window, "_Title");
         Assert.Equal(0, scroller.Offset.Y);
-        Assert.Same(box.DataContext, window.FindControl<ContentControl>("EntryPanel").Content);
-        Assert.True(box.IsFocused);
-        Assert.Equal(3, box.CaretIndex);
+        Assert.Same(TitleRow(window), window.FocusManager.GetFocusedElement());
 
-        // With the real menu, the focus goes there and back.
+        // With the real menu, the focus goes there, back and then to what was chosen.
         Enter(window, 5, 3);
+        ChooseLastPlace(window);
+        AssertAtTop(EntryBoxes(window)[200]);
+        Assert.Equal(200, SelectedEntry(window));
+    });
+
+    // The row of the title, which can be selected without a cursor in the title.
+    static Control TitleRow(MainWindow window) {
+        return (Control)window.FindControl<TextBox>("TitleBox").Parent;
+    }
+
+    // Opens the Navigate menu with the keyboard, and chooses the last item.
+    static void ChooseLastPlace(MainWindow window) {
         window.KeyPressQwerty(PhysicalKey.AltLeft, RawInputModifiers.Alt);
         window.KeyPressQwerty(PhysicalKey.N, RawInputModifiers.Alt);
         window.KeyReleaseQwerty(PhysicalKey.N, RawInputModifiers.Alt);
@@ -1315,9 +1553,7 @@ public sealed class GuiTests: IDisposable {
         Press(window, PhysicalKey.ArrowUp);
         Press(window, PhysicalKey.Enter);
         Assert.False(window.FindControl<MenuItem>("NavigateMenu").IsSubMenuOpen);
-        AssertAtTop(EntryBoxes(window)[200]);
-        Assert.Same(box.DataContext, window.FindControl<ContentControl>("EntryPanel").Content);
-    });
+    }
 
     [Fact]
     public Task JoiningAndSplittingKeepABookmark() => Run(window => {
@@ -2876,6 +3112,79 @@ public sealed class GuiTests: IDisposable {
     }, window => window.ExportSettings = new ExportSettings(Path.Combine(folder, "settings")));
 
     [Fact]
+    public Task ChapterMarksNeedChapters() => Run(window => {
+        var item = window.FindControl<MenuItem>("ExportChaptersItem");
+        (ExportOptionsWindow, CheckBox) Open(string header) {
+            ClickMenu(window, header);
+            var dialog = window.OwnedWindows.OfType<ExportOptionsWindow>().Single();
+            return (dialog, dialog.FindControl<CheckBox>("MarksBox"));
+        }
+        Generate(window);
+        WaitForMix(window);
+        Assert.False(item.IsEnabled);
+        (ExportOptionsWindow dialog, CheckBox marks) = Open("_Export Audio…");
+        Assert.Equal((false, false), (marks.IsEnabled, marks.IsChecked));
+        Click(dialog.FindControl<Button>("ExportButton"));
+        // Being dimmed didn't turn it off for other scripts.
+        Assert.True(window.ExportSettings.Read().ChapterMarks);
+
+        ScriptEntry chapter = new(window.Document, "## One");
+        window.Document.Entries.Insert(1, chapter);
+        WaitForMix(window);
+        Assert.True(item.IsEnabled);
+        (dialog, marks) = Open("_Export Audio…");
+        Assert.Equal((true, true), (marks.IsEnabled, marks.IsChecked));
+        // A WAV can't have them, but that doesn't lose the choice either.
+        var format = dialog.FindControl<ComboBox>("FormatBox");
+        format.SelectedIndex = ExportOptions.Formats.Count - 1;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal((false, false), (marks.IsEnabled, marks.IsChecked));
+        format.SelectedIndex = 0;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal((true, true), (marks.IsEnabled, marks.IsChecked));
+        marks.IsChecked = false;
+        Click(dialog.FindControl<Button>("ExportButton"));
+        Assert.False(window.ExportSettings.Read().ChapterMarks);
+
+        // The files of the chapters have no marks to ask about.
+        (dialog, marks) = Open("Export _Chapters…");
+        Assert.Equal("Export Chapters", dialog.Title);
+        Assert.False(marks.IsEffectivelyVisible);
+        Assert.StartsWith("2 files, together ", TextOf(dialog, "SizeText"));
+        Click(dialog.FindControl<Button>("CancelButton"));
+
+        chapter.Level = DivisionLevel.Section;
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(item.IsEnabled);
+        return Task.CompletedTask;
+    }, window => window.ExportSettings = new ExportSettings(Path.Combine(folder, "settings")));
+
+    [Fact]
+    public Task ExportsAFileForEachChapter() => Run(async window => {
+        foreach(string name in new[] { "door.mp3", "bell.mp3" }) {
+            WriteSound(window, name, FakeMp3.Clip(2));
+        }
+        window.Document.Voices[1].Voice = "Rupert";
+        window.Document.Entries.Insert(1, new ScriptEntry(window.Document, "## The Storm"));
+        Generate(window);
+        WaitForMix(window);
+        string chapters = Path.Combine(folder, "a-Chapters");
+        var options = new ExportOptions(AudioFormat.Flac);
+        Assert.True(await window.ExportChaptersToAsync(chapters, options));
+        Assert.Equal($"Exported {chapters}", TextOf(window, "Status"));
+        Assert.Equal(["00-Opening.flac", "01-The_Storm.flac"],
+                     Directory.GetFiles(chapters).Select(Path.GetFileName).Order());
+
+        // It asks before it replaces any of them.
+        Task<bool> exporting = window.ExportChaptersToAsync(chapters, options);
+        Dispatcher.UIThread.RunJobs();
+        MessageWindow question = window.OwnedWindows.OfType<MessageWindow>().Single();
+        Assert.Contains(Find<TextBlock>(question), text => text.Text?.Contains("chapters") == true);
+        Click(Find<Button>(question, button => (string)button.Content == "Cancel")[0]);
+        Assert.False(await exporting);
+    });
+
+    [Fact]
     public Task AsksHowToExportTheTracks() => Run(window => {
         TrackOptionsWindow Open() {
             ClickMenu(window, "_Multi-Track Export…");
@@ -3109,6 +3418,39 @@ public sealed class GuiTests: IDisposable {
         for(int i = 0; i < 500 && !condition(); i++) await Task.Delay(10);
     }
 
+    [Fact]
+    public Task TheNavigationPaneFollowsThePlayback() => Run(async window => {
+        window.IsNavigationOpen = true;
+        window.Document.Entries.Insert(1, new ScriptEntry(window.Document, "## One"));
+        Generate(window);
+        Enter(window, 0);
+        Click(Transport(window)[0]);
+        Assert.Equal("The Visitor", PaneItem(window));
+
+        // Going somewhere takes the audio along. For the title, that is the first entry.
+        ClickAt(window, Pane(window).ContainerFromIndex(1), new Point(20, 8));
+        Assert.Equal("One", PaneItem(window));
+        Assert.Equal(0.048, mixPlayer.Position, 0.001);
+        ClickMenu(window, "_Title");
+        Assert.Equal("The Visitor", PaneItem(window));
+        Assert.Equal(0, SelectedEntry(window));
+        Assert.Equal((false, 0), (mixPlayer.IsPaused, mixPlayer.Position));
+
+        // The real menu pauses it while it is open, and gives the focus back to where it was.
+        ChooseLastPlace(window);
+        Assert.Equal("One", PaneItem(window));
+        Assert.Equal(0.048, mixPlayer.Position, 0.001);
+        Assert.False(mixPlayer.IsPaused);
+
+        // The pane also follows when the user moves in another way.
+        Enter(window, 0);
+        Assert.Equal("The Visitor", PaneItem(window));
+        Assert.Equal((false, 0), (mixPlayer.IsPaused, mixPlayer.Position));
+        mixPlayer.Position = 0.06;
+        await WaitForTimer(() => PaneItem(window) == "One");
+        Assert.Equal("One", PaneItem(window));
+    });
+
     // The bell starts after 0.048 seconds, with Tom, and lasts as long as he does.
     [Fact]
     public Task ThePlaybackIsShownInTheScript() => Run(async window => {
@@ -3324,9 +3666,20 @@ public sealed class GuiTests: IDisposable {
         Press(window, PhysicalKey.ArrowDown);
         Assert.Equal(2, SelectedEntry(window)); // the last one
         for(int i = 0; i < 3; i++) Press(window, PhysicalKey.ArrowUp);
+        Assert.True(window.FindControl<Border>("ScriptSection").IsFocused);
+        Assert.Empty(WithStyle(window, "current"));
+        Press(window, PhysicalKey.ArrowUp);
         Assert.Same(window.Document.Sounds[^1],
                     window.FindControl<ContentControl>("EntryPanel").Content);
         Assert.IsType<ContentPresenter>(window.FocusManager.GetFocusedElement());
+
+        // The first place is the title, where Enter puts the cursor in it.
+        for(int i = 0; i < 10; i++) Press(window, PhysicalKey.ArrowUp);
+        Assert.Same(TitleRow(window), window.FocusManager.GetFocusedElement());
+        Press(window, PhysicalKey.Enter);
+        Assert.True(window.FindControl<TextBox>("TitleBox").IsFocused);
+        Skip(window, "RewindToStartButton");
+        Press(window, PhysicalKey.ArrowUp);
 
         // They also work from the buttons, which Loop leaves with the focus.
         Find<ToggleButton>(window, b => b.Name == "LoopButton").Single().Focus();

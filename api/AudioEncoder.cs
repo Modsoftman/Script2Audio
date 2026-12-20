@@ -4,12 +4,14 @@
 // Windows. FlacEncoder has a file of its own.
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 using NAudio.Lame;
 using NAudio.Wave;
 using OggVorbisEncoder;
+using Encoding = System.Text.Encoding; // OggVorbisEncoder has one too
 
 
 // AUDIO ENCODER
@@ -19,18 +21,23 @@ public abstract class AudioEncoder: IDisposable {
     // CREATE
     // Returns an encoder that writes a file to "output", which stays open, as "options" says.
     // "channels" is how many channels the samples have, and "length" is how many samples of each
-    // there will be. "cancellation" stops it waiting for another encoder. Throws if there is no
-    // encoder for this system, or if the file would be too long for its format.
+    // there will be. "cancellation" stops it waiting for another encoder. The file gets a mark for
+    // each of "chapters", which can be null, unless it is a WAV. Throws if there is no encoder for
+    // this system, or if the file would be too long or have too many marks for its format.
     //
-    public static AudioEncoder Create(Stream            output,
-                                      ExportOptions     options,
-                                      int               channels,
-                                      long              length,
-                                      CancellationToken cancellation) {
+    public static AudioEncoder Create(Stream                    output,
+                                      ExportOptions             options,
+                                      int                       channels,
+                                      long                      length,
+                                      CancellationToken         cancellation,
+                                      IReadOnlyList<MixChapter> chapters = null) {
+        chapters ??= [];
         return options.Format switch {
-            AudioFormat.Mp3  => new Mp3Encoder(output, channels, options.Mp3Kilobits(channels)),
-            AudioFormat.Ogg  => new OggEncoder(output, channels, options.Quality, cancellation),
-            AudioFormat.Flac => new FlacEncoder(output, channels, length),
+            AudioFormat.Mp3  => new Mp3Encoder(output, channels, options.Mp3Kilobits(channels),
+                                               chapters),
+            AudioFormat.Ogg  => new OggEncoder(output, channels, options.Quality, chapters,
+                                               cancellation),
+            AudioFormat.Flac => new FlacEncoder(output, channels, length, chapters),
             _                => new WavEncoder(output, channels, length),
         };
     }
@@ -62,10 +69,13 @@ sealed class Mp3Encoder: AudioEncoder {
 
 
     // CONSTRUCTOR
-    // Writes to "output", with "channels" channels and "kilobits" kilobits a second. Throws if
-    // LAME isn't there for this system.
+    // Writes to "output", with "channels" channels, "kilobits" kilobits a second and marks for
+    // "chapters". Throws if LAME isn't there for this system, or if there are too many chapters.
     //
-    public Mp3Encoder(Stream output, int channels, int kilobits) {
+    public Mp3Encoder(Stream output, int channels, int kilobits,
+                      IReadOnlyList<MixChapter> chapters) {
+        // The last thing that LAME does is to change its first frame, which it finds after the tag.
+        if(chapters.Count > 0) output.Write(ChapterMarks.MakeId3(chapters));
         var format = WaveFormat.CreateIeeeFloatWaveFormat(MixLayout.Rate, channels);
         try {
             writer = new LameMP3FileWriter(output, format, new LameConfig {
@@ -90,7 +100,7 @@ sealed class Mp3Encoder: AudioEncoder {
 // OGG ENCODER
 // Uses OggVorbisEncoder, which is all C#. In version 1.2.2, files with one channel can be broken or
 // full of noise, depending on the quality, so this always makes two. If both are the same, that
-// sounds the same and takes little more room.
+// sounds the same and takes little more room. It also spoils any text that isn't in ASCII.
 //
 sealed class OggEncoder: AudioEncoder {
     const int Channels = 2;
@@ -115,20 +125,27 @@ sealed class OggEncoder: AudioEncoder {
 
     // CONSTRUCTOR
     // Writes to "output" at "quality". "sourceChannels" is how many channels the samples have, 1
-    // or 2. It waits until no other file is being made, unless "cancellation" stops it.
+    // or 2. It has marks for "chapters". It waits until no other file is being made, unless
+    // "cancellation" stops it. Throws if there are too many chapters.
     //
-    public OggEncoder(Stream            output,
-                      int               sourceChannels,
-                      AudioQuality      quality,
-                      CancellationToken cancellation) {
+    public OggEncoder(Stream                    output,
+                      int                       sourceChannels,
+                      AudioQuality              quality,
+                      IReadOnlyList<MixChapter> chapters,
+                      CancellationToken         cancellation) {
         this.output = output;
         this.sourceChannels = sourceChannels;
+        var comments = new Comments();
+        foreach((string name, string value) in ChapterMarks.MakeComments(chapters)) {
+            // It only writes the lowest byte of each letter, so each is made to be one of UTF-8's.
+            comments.AddTag(name, Encoding.Latin1.GetString(Encoding.UTF8.GetBytes(value)));
+        }
         Turn.Wait(cancellation);
         try {
             VorbisInfo info = VorbisInfo.InitVariableBitRate(Channels, MixLayout.Rate,
                                                              Qualities[(int)quality]);
             stream.PacketIn(HeaderPacketBuilder.BuildInfoPacket(info));
-            stream.PacketIn(HeaderPacketBuilder.BuildCommentsPacket(new Comments()));
+            stream.PacketIn(HeaderPacketBuilder.BuildCommentsPacket(comments));
             stream.PacketIn(HeaderPacketBuilder.BuildBooksPacket(info));
             // The audio has to start on a page of its own.
             WritePages(all: true);

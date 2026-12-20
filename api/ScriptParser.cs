@@ -87,8 +87,10 @@ public static class ScriptParser {
         new Regex(@",\s*(speed|tempo|pitch|volume|language|delay|pause|loop|seconds|" +
                   @"trim-start|trim-end|ramp-start|ramp-end)\s*=", RegexOptions.IgnoreCase);
 
-    // A pair of square brackets in a dialog, and what is in them.
-    internal static readonly Regex Direction = new Regex(@"\[([^\[\]]*)\]");
+    // A pair of square brackets in a dialog, and what is in them, unless that refers to a heading
+    // or was probably meant to.
+    internal static readonly Regex Direction = new Regex(
+        $@"(?!{DivisionCounter.StartPattern})\[(?<text>[^\[\]]*)\]", RegexOptions.IgnoreCase);
 
     // Why a clone can't be given a mood, for the messages that report one.
     public const string CloneMoodReason =
@@ -147,7 +149,8 @@ public static class ScriptParser {
     // is as for Parse.
     //
     static Script ParseLines(List<string> lines, List<Problem> problems, bool isUnfinished) {
-        if(lines[0] == "") problems.Add(Error(1, "The title is missing. It must be on line 1."));
+        string title = CleanTitle(lines[0]);
+        if(title == "") problems.Add(Error(1, "The title is missing. It must be on line 1."));
 
         // These are indexes into lines, so line numbers are one higher.
         int voices = lines.FindIndex(1, line => line != "");
@@ -174,12 +177,12 @@ public static class ScriptParser {
             return null;
         }
 
-        List<Block> blocks = ParseBlocks(lines, script + 1, characters, sounds, problems);
+        List<Block> blocks = ParseBlocks(lines, script + 1, title, characters, sounds, problems);
         if(!isUnfinished && !blocks.OfType<Dialog>().Any() &&
            problems.All(p => p.Severity != Severity.Error)) {
             problems.Add(Error(script + 1, "The Script section has no dialog."));
         }
-        return new Script(lines[0], characters.Values.OrderBy(c => c.Line).ToList(),
+        return new Script(title, characters.Values.OrderBy(c => c.Line).ToList(),
                           sounds.Values.OrderBy(s => s.Line).ToList(), blocks) {
             Tempo = shared.Tempo, Volume = shared.Volume,
         };
@@ -311,6 +314,7 @@ public static class ScriptParser {
                 problems.Add(Error(i + 1,
                     "A character's name can't contain square brackets or braces."));
             }
+            if(StartsLikeDivision(name)) problems.Add(Error(i + 1, $"'{name}' {NameOfDivision}"));
 
             // Keep the character even if its line has errors, so that its dialogs aren't
             // reported as well.
@@ -734,13 +738,15 @@ public static class ScriptParser {
 
 
     // PARSE BLOCKS
-    // Reads the Script section: "lines" from index "start" to the end of the file. "characters"
-    // and "sounds" are those the other sections list. Adds any mistakes to "problems", and a
-    // warning for each character or sound that is never used, and each cue that has nothing to
-    // stop or wait for. Returns the dialogs, cues and pauses, in order.
+    // Reads the Script section: "lines" from index "start" to the end of the file. "title" is the
+    // script's, and "characters" and "sounds" are those the other sections list. Adds any mistakes
+    // to "problems", and a warning for each character or sound that is never used, and each cue
+    // that has nothing to stop or wait for. Returns the dialogs, cues, pauses and headings, in
+    // order.
     //
     static List<Block> ParseBlocks(List<string>                  lines,
                                    int                           start,
+                                   string                        title,
                                    Dictionary<string, Character> characters,
                                    Dictionary<string, Sound>     sounds,
                                    List<Problem>                 problems) {
@@ -750,12 +756,25 @@ public static class ScriptParser {
         var playing = new Dictionary<Sound, Cue>();
         // Whether there is something that a dialog can overlap.
         bool canOverlap = false;
+        var divisions = new DivisionCounter(title);
         for(int i = start; i < lines.Count; i++) {
             if(lines[i] == "") continue;
 
             // A block goes on to the next blank line. Afterwards i is its last line.
             int first = i;
             while(i + 1 < lines.Count && lines[i + 1] != "") i++;
+            if(SplitDivision(lines[first]) is (DivisionLevel level, string heading)) {
+                if(DescribeDivisionMistake(level, heading) is string wrong) {
+                    problems.Add(Error(first + 1, char.ToUpperInvariant(wrong[0]) + wrong[1..]));
+                }
+                if(level == DivisionLevel.None) continue;
+                blocks.Add(new Division(level, divisions.Add(level, heading), first + 1));
+                if(i == first) continue;
+                problems.Add(Error(first + 2, "There must be a blank line after a heading."));
+                // What is under it is read as a block of its own, as ScriptDocumentFile does.
+                i = first;
+                continue;
+            }
             List<string> block = lines.GetRange(first, i - first + 1);
             for(int j = 0; j < block.Count; j++) {
                 CheckDialogLine(block[j], first + j + 1, j == 0, block.Count == 1, characters,
@@ -797,8 +816,11 @@ public static class ScriptParser {
 
             used.Add(character);
             block[0] = text;
-            Dialog dialog = ParseWords(string.Join('\n', block),
-                                       new Dialog(character, "", first + 1), problems);
+            string words = string.Join('\n', block);
+            string said = divisions.Expand(words, (index, message) => problems.Add(Error(
+                first + 1 + words.AsSpan(0, index).Count('\n'),
+                char.ToUpperInvariant(message[0]) + message[1..])));
+            Dialog dialog = ParseWords(said, new Dialog(character, "", first + 1), problems);
             int length = dialog.RequestLength;
             // A mood that is the character's own default is reported on its own line.
             bool hasMood = Direction.IsMatch(dialog.Text) ||
@@ -843,6 +865,91 @@ public static class ScriptParser {
         }
         return blocks;
     }
+
+
+    // CLEAN TITLE
+    // Returns the title of the script without the number sign that "line", the first of the file,
+    // can have in front of it, as in "# The Visitor". A title can start with one that has no space
+    // after it, which is part of it.
+    //
+    internal static string CleanTitle(string line) {
+        line = line.Trim();
+        bool hasSign = line == "#" || line.StartsWith('#') && char.IsWhiteSpace(line[1]);
+        return hasSign ? line[1..].Trim() : line;
+    }
+
+
+    // SIGNS OF
+    // Returns the number signs that the heading of a chapter or a section, as "level" says, starts
+    // with. One by itself is for the title of the script.
+    //
+    public static string SignsOf(DivisionLevel level) {
+        return level == DivisionLevel.Chapter ? "##" : "###";
+    }
+
+
+    // IS SIGNS
+    // Returns whether "text" is the number signs of a chapter or a section, and nothing else.
+    //
+    internal static bool IsSigns(string text) => text.Trim() is "##" or "###";
+
+
+    // SPLIT DIVISION
+    // Returns the level and the title of "line" if it is the heading of a chapter, as in
+    // "## The Storm", or of a section, which has three of them. The title is empty if it has none.
+    // The level is None if it has another number of them. Returns null if "line" isn't a heading. A
+    // name can start with a number sign too, as in "#1: Hi", so a heading has to have a space after
+    // it.
+    //
+    internal static (DivisionLevel Level, string Title)? SplitDivision(string line) {
+        line = line.Trim();
+        int count = line.AsSpan().IndexOfAnyExcept('#');
+        if(count < 0) count = line.Length;
+        if(count == 0 || count < line.Length && !char.IsWhiteSpace(line[count])) return null;
+        DivisionLevel level = count switch {
+            2 => DivisionLevel.Chapter,
+            3 => DivisionLevel.Section,
+            _ => DivisionLevel.None,
+        };
+        return (level, line[count..].Trim());
+    }
+
+
+    // DESCRIBE DIVISION MISTAKE
+    // Returns what is wrong with a heading that SplitDivision found, with its "level" and "title",
+    // as a sentence without a capital letter, or null if nothing is.
+    //
+    internal static string DescribeDivisionMistake(DivisionLevel level, string title) {
+        if(level == DivisionLevel.None) {
+            return "a heading here starts with '##' for a chapter, or '###' for a section. One " +
+                   "'#' is for the title of the script, on line 1.";
+        }
+        return title != "" ? null
+            : level == DivisionLevel.Chapter ? "the chapter needs a title, as in '## The Storm'."
+            : "the section needs a title, as in '### Midnight'.";
+    }
+
+
+    // IS DIVISION IN DIALOG
+    // Returns whether "line", one of a dialog after its first, was probably meant as a heading.
+    //
+    internal static bool IsDivisionInDialog(string line) {
+        return SplitDivision(line) is (not DivisionLevel.None, not "");
+    }
+
+
+    // STARTS LIKE DIVISION
+    // Returns whether the dialogs of a character called "name" would be read as headings.
+    //
+    internal static bool StartsLikeDivision(string name) {
+        return SplitDivision(name.Trim() + ":") is not null;
+    }
+
+
+    // What is wrong with such a name, after the name itself.
+    internal const string NameOfDivision =
+        "can't be a character's name, because a line that starts with '#' and a space is a " +
+        "heading.";
 
 
     // WARN OF LONE MOMENTS
@@ -1049,7 +1156,7 @@ public static class ScriptParser {
     //
     static Dialog ParseWords(string text, Dialog dialog, List<Problem> problems) {
         // This leaves only the brackets that aren't in pairs, without moving anything.
-        string[] lines = Direction.Replace(text, " $1 ").Split('\n');
+        string[] lines = Direction.Replace(text, " ${text} ").Split('\n');
         bool isPaired = true;
         for(int i = 0; i < lines.Length; i++) {
             int stray = lines[i].IndexOfAny(['[', ']']);
@@ -1062,12 +1169,12 @@ public static class ScriptParser {
         Match first = Direction.Match(text);
         if(!isPaired || !first.Success) return dialog with { Text = JoinLines(text) };
 
-        dialog = ParseDirections(first.Groups[1].Value.Replace('\n', ' '), LineAt(first.Index),
+        dialog = ParseDirections(first.Groups["text"].Value.Replace('\n', ' '), LineAt(first.Index),
                                  dialog, problems, out string mood);
         int end = first.Index + first.Length;
         string before = text[..first.Index];
         string after = Direction.Replace(text[end..], match => {
-            string later = match.Groups[1].Value.Replace('\n', ' ').Trim();
+            string later = match.Groups["text"].Value.Replace('\n', ' ').Trim();
             int line = LineAt(end + match.Index);
             if(IsOnlyMood(later)) return $"[{ParseMood(later, line, problems)}]";
             problems.Add(Error(line, later == ""
@@ -1222,6 +1329,8 @@ public static class ScriptParser {
         if(!isFirst && startsWithCharacter) {
             problems.Add(Error(lineNumber,
                 $"A new dialog for '{name}' needs a blank line before it."));
+        } else if(!isFirst && IsDivisionInDialog(line)) {
+            problems.Add(Error(lineNumber, "A heading needs a blank line before it."));
         } else if(isFirst && !startsWithCharacter && IsAnyHeading(line)) {
             problems.Add(Error(lineNumber,
                 $"The '{line}' section is repeated or out of order."));

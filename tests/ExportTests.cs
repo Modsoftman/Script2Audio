@@ -4,13 +4,16 @@
 // the right time and as loud as it should be.
 
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using NAudio.Wave;
+using NVorbis;
 using Xunit;
 
 public sealed class ExportTests: IDisposable {
@@ -246,13 +249,14 @@ public sealed class ExportTests: IDisposable {
     public void RemembersTheLastChoice() {
         var settings = new ExportSettings(Path.Combine(folder, "settings"));
         Assert.Equal(ExportOptions.Default, settings.Read());
-        var options = new ExportOptions(AudioFormat.Ogg, true, AudioQuality.High);
+        var options = new ExportOptions(AudioFormat.Ogg, true, AudioQuality.High,
+                                        ChapterMarks: false);
         settings.Write(options);
         Assert.Equal(options, settings.Read());
 
         // Whatever makes no sense is left as the default.
         File.WriteAllText(Path.Combine(folder, "settings", "export.txt"),
-                          "Format=7\nMono=perhaps\nQuality=Smaller\nnonsense\n");
+                          "Format=7\nMono=perhaps\nQuality=Smaller\nChapterMarks=2\nnonsense\n");
         Assert.Equal(ExportOptions.Default with { Quality = AudioQuality.Smaller },
                      settings.Read());
     }
@@ -267,5 +271,218 @@ public sealed class ExportTests: IDisposable {
         }));
         Assert.Equal("before", File.ReadAllText(path));
         Assert.Equal([path], Directory.GetFiles(folder));
+    }
+
+    // Lays out "blocks", in which each {bell} is a second of a tone.
+    MixLayout LayOutChapters(params string[] blocks) {
+        File.WriteAllBytes(Path.Combine(folder, "bell.wav"), Tones.Wav(Tone, 1, rate: 48000));
+        string text = "Title\nVoices\nMara: Nadia\nSounds\nbell: bell.wav\nScript\n" +
+                      string.Join("\n\n", blocks) + "\n\nMara: Hi.";
+        CheckResult check = ScriptParser.Parse(Encoding.UTF8.GetBytes(text), folder);
+        Assert.True(check.Script is not null, string.Join("\n", check.Problems));
+        return new MixLayout(check.Script, block => block is Cue cue
+            ? ClipAudio.LoadSound(Mixer.ReadSample(cue, folder)) : null);
+    }
+
+    static readonly string[] Story = [
+        "{bell}", "## The Storm: 1", "{pause 0.25}", "### A section", "{bell; under}", "{pause 0.5}",
+        "## Nobody is here", "## Zoé’s 雨", "{bell}", "{pause 0.1234}",
+    ];
+
+    [Fact]
+    public void FindsWhereChaptersAre() {
+        Assert.Equal([
+            new MixChapter(0, "Opening", 0, 48000),
+            new MixChapter(1, "The Storm: 1", 48000, 84000),
+            new MixChapter(2, "Zoé’s 雨", 84000, 84000 + 48000 + 5923),
+        ], LayOutChapters(Story).Chapters);
+        Assert.Empty(LayOutChapters("{bell}", "### Only a section", "{bell}").Chapters);
+        // Nothing can be heard in these.
+        Assert.Empty(LayOutChapters("## One", "## Two").Chapters);
+        Assert.Empty(LayOutChapters("{bell}", "## One").Chapters);
+        Assert.Equal(new MixChapter(1, "One", 0, 48000),
+                     Assert.Single(LayOutChapters("## One", "{bell}").Chapters));
+    }
+
+    // Returns the times and the titles of the marks in "file".
+    static List<(string Time, string Title)> ReadMarks(byte[] file, AudioFormat format) {
+        if(format == AudioFormat.Mp3) return ReadId3(file);
+        IReadOnlyList<string> comments;
+        if(format == AudioFormat.Flac) {
+            comments = FlacReader.ReadComments(file);
+        } else {
+            using var reader = new VorbisReader(new MemoryStream(file));
+            comments = reader.Tags.All.SelectMany(
+                tag => tag.Value.Select(value => $"{tag.Key}={value}")).ToList();
+        }
+        Dictionary<string, string> values = comments.Select(comment => comment.Split('=', 2))
+            .ToDictionary(pair => pair[0], pair => pair[1]);
+        Assert.Equal(0, values.Count % 2);
+        return Enumerable.Range(1, values.Count / 2)
+            .Select(i => (values[$"CHAPTER{i:000}"], values[$"CHAPTER{i:000}NAME"])).ToList();
+    }
+
+    // Reads the chapters in the ID3 tag of "file", and checks that they follow on from each other
+    // and are in its table of contents.
+    static List<(string Time, string Title)> ReadId3(byte[] file) {
+        var marks = new List<(string, string)>();
+        if(!file.AsSpan().StartsWith("ID3"u8)) return marks;
+        static uint Number(ReadOnlySpan<byte> bytes) => BinaryPrimitives.ReadUInt32BigEndian(bytes);
+        Assert.Equal([3, 0, 0], file[3..6]);
+        Assert.All(file[6..10], part => Assert.InRange(part, 0, 127));
+        int size = file[6] << 21 | file[7] << 14 | file[8] << 7 | file[9];
+        // The audio is straight after it.
+        Assert.Equal((0xFF, 0xE0), (file[10 + size], file[11 + size] & 0xE0));
+        List<string> listed = null;
+        uint last = 0;
+        for(int place = 10; place < 10 + size;) {
+            string name = Encoding.ASCII.GetString(file, place, 4);
+            int length = (int)Number(file.AsSpan(place + 4));
+            Assert.Equal([0, 0], file[(place + 8)..(place + 10)]);
+            byte[] frame = file[(place + 10)..(place + 10 + length)];
+            place += 10 + length;
+            int end = Array.IndexOf<byte>(frame, 0);
+            string id = Encoding.ASCII.GetString(frame, 0, end);
+            byte[] rest = frame[(end + 1)..];
+            if(name == "CTOC") {
+                Assert.Equal(3, rest[0]);
+                listed = Encoding.ASCII.GetString(rest, 2, rest.Length - 2).Split('\0')[..^1]
+                                 .ToList();
+                Assert.Equal(listed.Count, rest[1]);
+                continue;
+            }
+            Assert.Equal("CHAP", name);
+            Assert.Equal(listed[marks.Count], id);
+            uint start = Number(rest);
+            if(marks.Count > 0) Assert.Equal(last, start);
+            last = Number(rest.AsSpan(4));
+            Assert.Equal((uint.MaxValue, uint.MaxValue),
+                         (Number(rest.AsSpan(8)), Number(rest.AsSpan(12))));
+            Assert.Equal("TIT2", Encoding.ASCII.GetString(rest, 16, 4));
+            Assert.Equal(rest.Length - 26, (int)Number(rest.AsSpan(20)));
+            Assert.Equal([1, 0xFF, 0xFE], rest[26..29]);
+            marks.Add((TimeSpan.FromMilliseconds(start).ToString(@"hh\:mm\:ss\.fff"),
+                       Encoding.Unicode.GetString(rest[29..])));
+        }
+        Assert.Equal(listed.Count, marks.Count);
+        return marks;
+    }
+
+    public static IEnumerable<object[]> AllFormats =>
+        ExportOptions.Formats.Select(format => new object[] { format });
+
+    [Theory]
+    [MemberData(nameof(AllFormats))]
+    public void ChapterMarksDontChangeTheAudio(AudioFormat format) {
+        MixLayout layout = LayOutChapters(Story);
+        byte[] plain = Encode(layout, new(format, ChapterMarks: false));
+        byte[] marked = Encode(layout, new(format));
+        Assert.Equal(format == AudioFormat.Wav, plain.SequenceEqual(marked));
+        Assert.Equal(Decode(plain, format).Samples, Decode(marked, format).Samples);
+        if(format == AudioFormat.Wav) return;
+        Assert.Empty(ReadMarks(plain, format));
+        Assert.Equal([("00:00:00.000", "Opening"), ("00:00:01.000", "The Storm: 1"),
+                      ("00:00:01.750", "Zoé’s 雨")], ReadMarks(marked, format));
+
+        // LAME changes the start of the audio at the end, which must not spoil the marks.
+        if(format == AudioFormat.Mp3) Assert.Equal(plain, marked[^plain.Length..]);
+    }
+
+    // That is more than fits on a page of an Ogg file.
+    [Theory]
+    [MemberData(nameof(AllFormats))]
+    public void AFileCanHaveManyMarks(AudioFormat format) {
+        string title = new string('é', 300);
+        MixLayout Make(int count) => LayOutChapters(Enumerable.Range(1, count).SelectMany(
+            i => new[] { $"## {title} {i}", "{pause 0.01}" }).ToArray());
+        MixLayout layout = Make(255);
+        byte[] file = Encode(layout, new(format));
+        if(format == AudioFormat.Wav) return;
+        List<(string Time, string Title)> marks = ReadMarks(file, format);
+        Assert.Equal(255, marks.Count);
+        Assert.Equal(("00:00:02.540", $"{title} 255"), marks[^1]);
+        Assert.Equal(2.55, Tones.Length(Decode(file, format).Samples), 0.06);
+
+        if(format == AudioFormat.Mp3) {
+            byte[] plain = Encode(layout, new(format, ChapterMarks: false));
+            Assert.Equal(plain, file[^plain.Length..]);
+        }
+
+        int most = format == AudioFormat.Mp3 ? 255 : 999;
+        var ex = Assert.Throws<InvalidDataException>(() => Encode(Make(most + 1), new(format)));
+        Assert.Contains($"only have marks for {most}", ex.Message);
+        // The encoder for the next file isn't kept waiting.
+        Encode(Make(1), new(format));
+    }
+
+    [Theory]
+    [InlineData(AudioFormat.Wav, false)]
+    [InlineData(AudioFormat.Flac, false)]
+    [InlineData(AudioFormat.Wav, true)]
+    public void TheFilesOfTheChaptersAreTheWholeMix(AudioFormat format, bool mono) {
+        // The limiter is busy from before the second chapter until after its start.
+        File.WriteAllBytes(Path.Combine(folder, "loud.wav"),
+                           Tones.Wav(300, 1, 0.9, 48000, channels: 2));
+        string text = "Title\nVoices\nMara: Nadia\nSounds\nloud: loud.wav\nbell: loud.wav\n" +
+                      "Script\n" +
+                      "{loud; loop; under}\n\n{pause 0.1}\n\n## One\n\n{pause 0.31234}\n\n" +
+                      "{bell; under}\n\n{pause 0.4}\n\n## Two\n\n{pause 1}\n\nMara: Hi.";
+        CheckResult check = ScriptParser.Parse(Encoding.UTF8.GetBytes(text), folder);
+        Assert.True(check.Script is not null, string.Join("\n", check.Problems));
+        var layout = new MixLayout(check.Script, block => block is Cue cue
+            ? ClipAudio.LoadSound(Mixer.ReadSample(cue, folder)) : null);
+        var options = new ExportOptions(format, mono);
+        string target = Path.Combine(folder, "a-Chapters");
+        double done = 0;
+        ChapterMixer.WriteFiles(layout, options, target, part => {
+            Assert.InRange(part, done, 1);
+            done = part;
+        });
+        Assert.Equal(1, done);
+        string[] files = Directory.GetFiles(target).Order().ToArray();
+        Assert.Equal(new[] { "00-Opening", "01-One", "02-Two" }.Select(n => n + options.Extension),
+                     files.Select(Path.GetFileName));
+        short[] Read(byte[] file) {
+            if(format == AudioFormat.Flac) return FlacReader.Read(file).Samples;
+            using var reader = new WaveFileReader(new MemoryStream(file));
+            var bytes = new byte[reader.Length];
+            reader.ReadExactly(bytes);
+            return MemoryMarshal.Cast<byte, short>(bytes).ToArray();
+        }
+        Assert.Equal(Read(Encode(layout, options)),
+                     files.SelectMany(file => Read(File.ReadAllBytes(file))));
+    }
+
+    [Fact]
+    public void NamesTheFilesOfTheChapters() {
+        MixLayout layout = LayOutChapters("## What? A/B", "{bell}", "## Zoé 雨", "{bell}",
+                                          "## " + new string('x', 150), "{bell}");
+        Assert.Equal(["01-What__A_B.ogg", "02-Zoé_雨.ogg", $"03-{new string('x', 100)}.ogg"],
+                     ChapterMixer.FindFileNames(layout, new(AudioFormat.Ogg)));
+        Assert.Equal("My_Play-Chapters", ChapterMixer.FindFolderName("My Play"));
+        MixLayout many = LayOutChapters(Enumerable.Range(0, 100).SelectMany(
+            i => new[] { "## A", "{pause 1}" }).ToArray());
+        Assert.Equal("001-A.wav", ChapterMixer.FindFileNames(many, new(AudioFormat.Wav))[0]);
+    }
+
+    [Fact]
+    public void AFailedChapterLeavesTheOldFiles() {
+        string target = Path.Combine(folder, "a-Chapters");
+        var options = new ExportOptions(AudioFormat.Wav);
+        var ex = Assert.Throws<InvalidDataException>(
+            () => ChapterMixer.WriteFiles(LayOutChapters("## One"), options, target));
+        Assert.Contains("None of the chapters", ex.Message);
+        Assert.False(Directory.Exists(target));
+
+        Directory.CreateDirectory(target);
+        string first = Path.Combine(target, "00-Opening.wav");
+        File.WriteAllText(first, "before");
+        using var cancellation = new CancellationTokenSource();
+        Assert.ThrowsAny<OperationCanceledException>(() => ChapterMixer.WriteFiles(
+            LayOutChapters(Story), options, target, part => {
+                if(part > 0.8) cancellation.Cancel();
+            }, cancellation.Token));
+        Assert.Equal([first], Directory.GetFiles(target));
+        Assert.Equal("before", File.ReadAllText(first));
     }
 }

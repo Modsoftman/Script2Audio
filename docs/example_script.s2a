@@ -1,4 +1,4 @@
-The Keeper of Gull Rock
+# The Keeper of Gull Rock
 [tempo=1.2; volume=68]
 
 Voices
@@ -21,9 +21,15 @@ static: sounds/static.mp3; volume=107; trim-start=0.18; trim-end=3.67
 
 Script
 
+## Chapter #: An Unexpected Knock
+
 {storm; under; loop; volume=60; ramp-start=4}
 
-{pause 6}
+{pause 4}
+
+Narrator: [volume=150] [#title]
+
+Narrator: [volume=150; pause=3] [##title]
 
 Narrator: [tempo=1.2] Nobody had visited the lighthouse at Gull Rock since October.
 So when the knocking came, a little after midnight, Mara took it for the wind.
@@ -36,7 +42,7 @@ Mara: The wind doesn't usually knock three times.
 
 Mara: [calling out, cautious; pause=0] Who's there?
 
-Old Tom: [hoarse, shouting over the wind; speed=1.1; tempo=0.9; volume=120; delay=-0.3] It's Tom! Tom Brennan!
+Old Tom: [hoarse, shouting over the wind; speed=1.1; tempo=0.9; volume=115; delay=-0.3] It's Tom! Tom Brennan!
 Let me in before I drown standing up!
 
 Narrator: She lifted the bar from the door.
@@ -54,6 +60,10 @@ and the old man came in after it. Mara pushed the door shut behind him.
 
 {door}
 
+## Chapter #: Old Tom
+
+Narrator: [volume=150] [##title]
+
 Old Tom: [sigh; delay=1.5] That's better. You've let the fire go down, I see.
 
 Mara: [flat disbelief; pause=2] Tom. They buried you in the spring.
@@ -65,11 +75,13 @@ Mara: [flat disbelief; pause=2] Tom. They buried you in the spring.
 Old Tom: [slowly, with quiet amusement] Did they? Well.
 I'll tell you one thing: it didn't take.
 
+### Section #: Radio Call
+
 {static; loop=2; ramp-end=1}
 
 {static; under; loop; volume=60}
 
-French Operator: [pause=0] Gull Rock, ici Port Élise. Répondez, s'il vous plaît!
+French Operator: [pause=0; #mark French lady] Gull Rock, ici Port Élise. Répondez, s'il vous plaît!
 
 Radio Operator: [fearful; delay=-0.4] Gull Rock, this is Port Élise. Are you receiving?
 Your light has gone out.
@@ -79,6 +91,8 @@ Mara: [brisk and professional; tempo=0.7] Port Élise, this is Gull Rock. [a lit
 Radio Operator: [fearful] Repeat, your light is out.
 
 {static; stop; ramp-start=1}
+
+### Section #: The Surprise
 
 Mara: [whispering; speed=0.8] I lit it myself an hour ago.
 

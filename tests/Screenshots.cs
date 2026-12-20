@@ -22,6 +22,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
@@ -126,7 +127,6 @@ public sealed class Screenshots: IDisposable {
             NumberFullWindow();
             await TakeTrimAsync(window);
             TakeVoices(window);
-            TakeExport(window);
             TakeBars(window);
             TakeHistory(window);
             TakeProblems(window);
@@ -134,6 +134,8 @@ public sealed class Screenshots: IDisposable {
             TakeUpdate(window);
             TakeCompletions(window);
             await window.OpenFileAsync(Path.Combine(folder, "visitor.s2a"));
+            TakeNavigation(window);
+            TakeExport(window);
             await TakeTracksAsync(window);
             // That stops it watching for changes to the files of sounds, as for GuiTests.
             window.Close();
@@ -339,13 +341,41 @@ public sealed class Screenshots: IDisposable {
         dialog.Close();
     }
 
+    // The navigation pane, beside the start of the script. This leaves the script with chapters.
+    void TakeNavigation(MainWindow window) {
+        ScriptDocument document = window.Document;
+        foreach((int index, string text) in new[] {
+            (7, "### Out of the rain"), (5, "## Old Tom"), (2, "### A knock"), (0, "## The Storm"),
+        }) {
+            document.Entries.Insert(Math.Min(index, document.Entries.Count),
+                                    new ScriptEntry(document, text));
+        }
+        window.IsNavigationOpen = true;
+        Enter(window, document.Entries[2]);
+        Click((MenuItem)Named(window, "NavigateMenu").GetLogicalDescendants()
+            .OfType<MenuItem>().Single(item => (item.Header as string)?.Contains("The Storm") ==
+                                               true));
+        Settle();
+        Rect list = AreaOf(window, Named(window, "OutlineList"));
+        Rect splitter = AreaOf(window, Named(window, "NavigationSplitter"));
+        Rect button = AreaOf(window, Named(window, "NavigationButton"));
+        var area = new Rect(0, button.Y, 640, 420);
+        Save(window, "navigation", area, new Thickness(0, Margin, 0, 0),
+             new Callout(new Point(button.Center.X, button.Y - Margin / 2)),
+             new Callout(new Point(list.Center.X, area.Bottom - 60)),
+             new Callout(new Point(splitter.Center.X, area.Bottom - 60)));
+        window.IsNavigationOpen = false;
+        Settle();
+    }
+
     // What kind of file to export the audio as.
     void TakeExport(MainWindow window) {
         WaitForMix(window);
         ClickMenu(window, "_Export Audio…");
         ExportOptionsWindow dialog = window.OwnedWindows.OfType<ExportOptionsWindow>().Single();
         Settle();
-        string[] names = ["FormatBox", "ChannelsBox", "QualityBox", "SizeText"];
+        string[] names = ["FormatBox", "ChannelsBox", "QualityBox", "MarksBox",
+                          "SizeText"];
         Save(dialog, "export", new Rect(dialog.ClientSize), new Thickness(Margin, 0, 0, 0),
              names.Select(name => AtLeft(dialog, Named(dialog, name))).ToArray());
         dialog.Close();

@@ -50,6 +50,19 @@ public sealed class DialogSamplerTests: IDisposable {
         Assert.Equal(expected.ToArray(), audio);
     }
 
+    // A dialog that is played by itself says the same as in the whole script, so that it isn't paid
+    // for twice. If the number changes, it is something new.
+    [Fact]
+    public async Task SaysTheNumbersOfHeadings() {
+        ScriptDocument document = Document("## Chapter #\n\nMara: [#title], [##title].");
+        ScriptEntry entry = document.Entries[1];
+        await sampler.GetAsync(entry);
+        Assert.Contains("[wry] T, Chapter 1.", Assert.Single(Sent));
+        Assert.True(sampler.IsGenerated(entry));
+        document.Entries.Insert(0, new ScriptEntry(document, "## One"));
+        Assert.False(sampler.IsGenerated(entry));
+    }
+
     // The tempos of the script, the voices, the character and the dialog are multiplied, and none
     // is sent.
     [Fact]

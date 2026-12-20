@@ -74,6 +74,12 @@ public class ScriptDocumentTests {
     [InlineData("This line, after a stray blank one, has a colon: here.")]
     [InlineData("{door} Nobody says this.")]
     [InlineData("{} {;under}")]
+    [InlineData("## The Storm")]
+    [InlineData("### Midnight: part {2} [of 3]; Zoé's")]
+    [InlineData("## # 1")]
+    [InlineData("##")]
+    [InlineData("#### Mara: too deep")]
+    [InlineData("Mara: Hi.\n## The Storm")]
     public void WritesEntriesBackUnchanged(string entry) {
         Assert.Equal(Header + entry + "\n", Write(Read(Header + entry + "\n")));
     }
@@ -612,7 +618,7 @@ public class ScriptDocumentTests {
     }
 
     [Theory]
-    [InlineData("", "Mara Old Tom door doorbell pause")]
+    [InlineData("", "Mara Old Tom door doorbell pause chapter section")]
     [InlineData("  d", "door doorbell")]
     [InlineData("o", "Old Tom")]
     [InlineData("{", "door doorbell pause")]
@@ -634,7 +640,8 @@ public class ScriptDocumentTests {
     // The cursor is at the bar, which isn't part of the text. Only the characters are offered
     // while there is more to the dialog, which is kept.
     [Theory]
-    [InlineData("|", "Mara: ; Old Tom: ; {door}; {doorbell}; {pause 1}")]
+    [InlineData("|", "Mara: ; Old Tom: ; {door}; {doorbell}; {pause 1}; " +
+                    "## Chapter #; ### Section #")]
     [InlineData("M|: Hi.", "Mara: Hi.")]
     [InlineData("m|a: [sad] Hi.", "Mara: [sad] Hi.")]
     [InlineData("|: Hi.", "Mara: Hi.; Old Tom: Hi.")]
@@ -679,7 +686,9 @@ public class ScriptDocumentTests {
         ScriptDocument document = Read(Header);
         Assert.Equal([new ScriptCompletion("Mara", "character", "Mara: ", 6, 0),
                       new ScriptCompletion("door", "sound", "{door}", 6, 0),
-                      new ScriptCompletion("pause", "pause", "{pause 1}", 8, 1)],
+                      new ScriptCompletion("pause", "pause", "{pause 1}", 8, 1),
+                      new ScriptCompletion("chapter", "heading", "## Chapter #", 12, 9),
+                      new ScriptCompletion("section", "heading", "### Section #", 13, 9)],
                      ScriptCompletion.Find(document, "", 0));
     }
 
@@ -742,8 +751,8 @@ public class ScriptDocumentTests {
         Assert.Equal([
             "Mara: Who's there? Hello?", "door", "Stop door", "Wait for door", "Pause 2 seconds",
             "Pause 1 second",
-        ], document.Bookmarks.Select(bookmark => bookmark.Name));
-        Assert.Same(document.Entries[3], document.Bookmarks[1].Entry);
+        ], document.Outline.Select(bookmark => bookmark.Name));
+        Assert.Same(document.Entries[3], document.Outline[1].Entry);
     }
 
     [Fact]
@@ -752,13 +761,13 @@ public class ScriptDocumentTests {
             Read(Header + "Mara: [sad; #mark  The end;\n or not ] Hi.\n\n{door; #mark}\n");
         (ScriptEntry dialog, ScriptEntry cue) = (document.Entries[0], document.Entries[1]);
         Assert.Equal(("sad", "The end; or not"), (dialog.Mood, dialog.BookmarkName));
-        Assert.Equal(["The end; or not", "door"], document.Bookmarks.Select(b => b.Name));
+        Assert.Equal(["The end; or not", "door"], document.Outline.Select(b => b.Name));
 
         cue.BookmarkName = " Knock; knock ";
         dialog.BookmarkName = "";
         Assert.Equal("{door; #mark Knock; knock}", cue.Text);
         Assert.Equal("Mara: [sad; #mark] Hi.", dialog.Text);
-        Assert.Equal(["Mara: Hi.", "Knock; knock"], document.Bookmarks.Select(b => b.Name));
+        Assert.Equal(["Mara: Hi.", "Knock; knock"], document.Outline.Select(b => b.Name));
 
         // The name goes with the bookmark.
         cue.IsMarked = false;
@@ -794,5 +803,125 @@ public class ScriptDocumentTests {
         Assert.Contains("can't be a default mood", Single());
 
         string Single() => Assert.Single(ScriptDocumentChecker.Check(document, null)).Message;
+    }
+
+    [Theory]
+    [InlineData("## The Storm", DivisionLevel.Chapter, "The Storm")]
+    [InlineData("###  Mara: gone ", DivisionLevel.Section, "Mara: gone")]
+    [InlineData("##", DivisionLevel.Chapter, "")]
+    [InlineData("#### Mara: Hi.", DivisionLevel.None, "")]
+    [InlineData("#Mara: Hi.", DivisionLevel.None, "")]
+    public void ReadsHeadings(string text, DivisionLevel level, string title) {
+        ScriptDocument document = Read(Header + text + "\n");
+        ScriptEntry entry = Assert.Single(document.Entries);
+        Assert.Equal((level, title), (entry.Level, entry.Title));
+        Assert.Equal(level == DivisionLevel.None, entry.IsDialog);
+        Assert.Equal(text.StartsWith("#Mara"), entry.CanMark);
+        Assert.Equal(text.StartsWith("#Mara") ? 2 : 1, document.Voices.Count);
+    }
+
+    // Saving puts in the blank line that is missing.
+    [Fact]
+    public void KeepsWhatIsStraightUnderAHeading() {
+        ScriptDocument document = Read(Header + "## One\n### Two\nMara: Hi.\nBye.\n");
+        Assert.EndsWith("Script\n\n## One\n\n### Two\n\nMara: Hi.\nBye.\n", Write(document));
+    }
+
+    [Fact]
+    public void AHeadingIsTheSameAsTextAndSettings() {
+        ScriptDocument document = Read(Header + "## One\n");
+        ScriptEntry entry = document.Entries[0];
+        entry.Level = DivisionLevel.Section;
+        Assert.Equal("### One", entry.Text);
+        entry.Title = "Two: three";
+        Assert.Equal("### Two: three", entry.Text);
+        entry.Title = "";
+        Assert.Equal("### ", entry.Text);
+        Assert.Null(document.StartCue(entry, entry.Text.Length));
+
+        // Enter ends it, as it ends a cue.
+        entry.Text = "## One\nMara: Hi.";
+        Assert.True(ScriptDocument.CanSplit(entry));
+        document.Split(entry);
+        Assert.Equal(["## One", "Mara: Hi."], document.Entries.Select(e => e.Text));
+    }
+
+    [Fact]
+    public void TheOutlineHasEverythingToGoTo() {
+        ScriptDocument document = Read(Header + string.Join("\n\n", [
+            "{door; #mark}", "### Before", "Mara: [#mark Early] Hi.", "## One", "Mara: [#mark] Hi.",
+            "### Two", "{door; under}", "{pause 1; #mark}", "## ",
+        ]) + "\n");
+        Assert.Equal([
+            ("door", 0), ("Before", 0), ("Early", 1), ("One", 0), ("Mara: Hi.", 1), ("Two", 1),
+            ("Pause 1 second", 2), ("Chapter", 0),
+        ], document.Outline.Select(item => (item.Name, item.Depth)));
+        Assert.True(document.HasChapters);
+    }
+
+    // The numbers are in the outline, but not in the text. The title of the script is as it was
+    // written too, with or without its sign.
+    [Theory]
+    [InlineData("Title", "Title")]
+    [InlineData("# Title #", "Title #")]
+    [InlineData("#1 Fan", "#1 Fan")]
+    public void NumbersTheOutline(string line, string title) {
+        string text = line + Header["Title".Length..] + string.Join("\n\n", [
+            "### Section #", "## Chapter #: A", "### ## and #", "## B", "### #", "### #",
+            "Mara: [#title], [##title], [###].",
+        ]) + "\n";
+        ScriptDocument document = Read(text);
+        Assert.Equal(title, document.CleanTitle);
+        Assert.Equal(["Section 1", "Chapter 1: A", "1.1 and 1.1", "B", "2.1", "2.2"],
+                     document.Outline.Select(item => item.Name));
+        Assert.Equal(text, Write(document));
+        document.Entries.RemoveAt(1);
+        Assert.Equal(["Section 1", "2 and 2", "B", "1.1", "1.2"],
+                     document.Outline.Select(item => item.Name));
+    }
+
+    [Theory]
+    [InlineData("Mara: [#] Hi.", "'[#]' is for the script, which has no number.")]
+    [InlineData("Mara: [##] Hi.", "'[##]' has nothing to refer to, because there is no chapter")]
+    [InlineData("Mara: [###title] Hi.", "there is no section before it in this chapter.")]
+    [InlineData("Mara: [#titel] Hi.", "'[#titel]' doesn't refer to a heading.")]
+    [InlineData("Mara: [#title]", null)]
+    public void FindsReferenceMistakes(string text, string message) {
+        IReadOnlyList<DocumentProblem> problems =
+            ScriptDocumentChecker.Check(Read(Header + text + "\n"), null);
+        if(message is null) Assert.Empty(problems);
+        else Assert.Contains(message, Assert.Single(problems).Message);
+    }
+
+    [Fact]
+    public void ASignIsNotATitle() {
+        ScriptDocument document = Read("#" + Header["Title".Length..] + "Mara: Hi.\n");
+        Assert.Equal("Title: it is missing.",
+                     Assert.Single(ScriptDocumentChecker.Check(document, null)).Message);
+    }
+
+    [Theory]
+    [InlineData("##", "Entry 1: the chapter needs a title, as in '## The Storm'.")]
+    [InlineData("###", "Entry 1: the section needs a title, as in '### Midnight'.")]
+    [InlineData("#### A", "Entry 1: a heading here starts with '##' for a chapter, or '###' " +
+                          "for a section. One '#' is for the title of the script, on line 1.")]
+    [InlineData("Mara: Hi.\n## A", "Entry 1: a heading needs a blank line before it.")]
+    [InlineData("## A {b}: [c]", null)]
+    public void FindsHeadingMistakes(string text, string message) {
+        ScriptDocument document = Read(Header + text + "\n");
+        IReadOnlyList<DocumentProblem> problems = ScriptDocumentChecker.Check(document, null);
+        Assert.Equal(message is null ? [] : [message], problems.Select(p => p.Message));
+        // ScriptParser has the last word, and has to agree.
+        string file = Header + text + "\n\nMara: Hi.\n";
+        CheckResult result = ScriptParser.Parse(Encoding.UTF8.GetBytes(file));
+        Assert.Equal(message is null, result.Script is not null);
+    }
+
+    [Fact]
+    public void ANameCantLookLikeAHeading() {
+        ScriptDocument document = Read(Header + "Mara: Hi.\n");
+        document.Voices[0].Name = "## 1";
+        Assert.Contains(ScriptDocumentChecker.Check(document, null),
+                        problem => problem.BlocksSaving && problem.Message.Contains("heading"));
     }
 }

@@ -7,6 +7,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
@@ -70,6 +71,16 @@ public class MainWindow: Window {
     public static readonly StyledProperty<bool> IsMixPlayingProperty =
         AvaloniaProperty.Register<MainWindow, bool>(nameof(IsMixPlaying));
 
+    // The heading in a row of the script as it is shown while the cursor isn't in it, with its
+    // number in place of the signs, or null if it has none.
+    public static readonly AttachedProperty<string> NumberedTextProperty =
+        AvaloniaProperty.RegisterAttached<MainWindow, Control, string>("NumberedText");
+
+    public static string GetNumberedText(Control row) => row.GetValue(NumberedTextProperty);
+    public static void SetNumberedText(Control row, string text) {
+        row.SetValue(NumberedTextProperty, text);
+    }
+
     // What the row of a voice or sound says about how loud it is, and what that means.
     public static readonly AttachedProperty<string> LoudnessTextProperty =
         AvaloniaProperty.RegisterAttached<MainWindow, Control, string>("LoudnessText");
@@ -95,6 +106,10 @@ public class MainWindow: Window {
     // Whether any speech has to be generated.
     public static readonly StyledProperty<bool> CanGenerateProperty =
         AvaloniaProperty.Register<MainWindow, bool>(nameof(CanGenerate), true);
+
+    // Whether the navigation pane is there.
+    public static readonly StyledProperty<bool> IsNavigationOpenProperty =
+        AvaloniaProperty.Register<MainWindow, bool>(nameof(IsNavigationOpen));
 
     // How much of the script to show above and below the entry that is playing, if there is room.
     const double ScrollMargin = 80;
@@ -124,7 +139,10 @@ public class MainWindow: Window {
     readonly MenuItem undoItem, redoItem, checkpointsItem, deleteCheckpointItem, restoreItem;
     readonly Separator checkpointsSeparator;
     readonly MenuItem navigateMenu, showSoundsItem;
-    readonly Separator bookmarksSeparator;
+    readonly Separator outlineSeparator;
+    readonly Grid columns;
+    readonly ListBox outlineList;
+    readonly TextBlock navigationHint;
 
     // The entries of the script that have a row so far, or null once the window has closed. Making a
     // row takes some milliseconds, so those of a long script are made a few at a time, for about
@@ -143,8 +161,21 @@ public class MainWindow: Window {
     // The checkpoints that the menu lists.
     IReadOnlyList<Checkpoint> shownCheckpoints = [];
 
-    // The bookmarks that the menu lists.
-    IReadOnlyList<Bookmark> shownBookmarks = [];
+    // The chapters, sections and bookmarks that the menu lists, and what the navigation pane does,
+    // which starts with the title.
+    IReadOnlyList<OutlineItem> shownOutline = [];
+
+    // The titles of the headings, with their numbers.
+    Dictionary<ScriptEntry, string> titles = [];
+    readonly ObservableCollection<OutlineItem> navigation = new();
+
+    // What the user last went to with either of them, or null if the script has been scrolled
+    // since, and where that scrolled to. It can't get to the top if it is near the end.
+    OutlineItem chosenItem;
+    Vector chosenOffset;
+
+    WindowSettings windowSettings;
+    int navigationWidth = new NavigationPane().Width;
 
     // The file being edited, or null if it has never been saved, and what is in it.
     string path;
@@ -177,6 +208,12 @@ public class MainWindow: Window {
     // when the entry was clicked.
     TextEntry current;
     string originalText = "", currentText = "";
+
+    // Whether the script was playing until a menu was opened, which pauses it.
+    bool isPausedByMenu;
+
+    // TitleRow or ScriptHeading if that is selected, or null. Nothing is current then.
+    Border selectedHeading;
     int currentPosition;
 
     bool canClose;
@@ -280,7 +317,15 @@ public class MainWindow: Window {
         restoreItem = this.FindControl<MenuItem>("RestoreItem");
         navigateMenu = this.FindControl<MenuItem>("NavigateMenu");
         showSoundsItem = this.FindControl<MenuItem>("ShowSoundsItem");
-        bookmarksSeparator = this.FindControl<Separator>("BookmarksSeparator");
+        outlineSeparator = this.FindControl<Separator>("OutlineSeparator");
+        this.FindControl<MenuItem>("NavigationItem")[!!MenuItem.IsCheckedProperty] =
+            this[!!IsNavigationOpenProperty];
+        columns = this.FindControl<Grid>("Columns");
+        navigationHint = this.FindControl<TextBlock>("NavigationHint");
+        outlineList = this.FindControl<ListBox>("OutlineList");
+        outlineList.ItemsSource = navigation;
+        outlineList.AddHandler(PointerPressedEvent, OnOutlinePressed, RoutingStrategies.Tunnel);
+        outlineList.AddHandler(KeyDownEvent, OnOutlineKeyDown, RoutingStrategies.Tunnel);
         entryPanel = this.FindControl<ContentControl>("EntryPanel");
         panelHint = this.FindControl<TextBlock>("PanelHint");
         completionPopup = this.FindControl<Popup>("CompletionPopup");
@@ -306,13 +351,15 @@ public class MainWindow: Window {
                 MarkReadiness(list, e.Container);
             };
         }
+        TitleRow.AddHandler(KeyDownEvent, OnRowKeyDown, RoutingStrategies.Tunnel);
+        ScriptHeading.AddHandler(KeyDownEvent, OnRowKeyDown, RoutingStrategies.Tunnel);
         // The arrow keys also work just after one of these buttons was used.
         this.FindControl<Border>("Transport").AddHandler(KeyDownEvent, OnRowKeyDown,
                                                          RoutingStrategies.Tunnel);
         entriesList.ContainerPrepared += (_, e) => {
             MarkGenerated(e.Container);
             MarkPlaying(e.Container);
-            MarkBookmark(e.Container);
+            MarkOutline(e.Container);
         };
         entriesList.AddHandler(PointerPressedEvent, OnMarginPressed, RoutingStrategies.Tunnel);
         entriesList.AddHandler(TextInputEvent, OnEntryTextInput, RoutingStrategies.Tunnel);
@@ -327,6 +374,7 @@ public class MainWindow: Window {
         // The list stays where it was opened, so it has to be opened again under its box.
         scroller.ScrollChanged += (_, _) => {
             if(completionPopup.IsOpen) Dispatcher.UIThread.Post(() => ShowCompletions(true));
+            FollowOutline();
         };
         // A popup is a window of its own, which would stay in front of other apps.
         Deactivated += (_, _) => completionPopup.IsOpen = false;
@@ -358,6 +406,7 @@ public class MainWindow: Window {
             // By now the changes have been saved, or the user doesn't want them.
             recoveryTimer.Stop();
             Recovery?.Remove();
+            KeepNavigation();
         };
     }
 
@@ -366,6 +415,7 @@ public class MainWindow: Window {
         if(change.Property == IsSampleLoopingProperty) player.IsLooping = IsSampleLooping;
         // The sample dialog isn't part of the document, so Refresh isn't called for it.
         if(change.Property == SampleDialogProperty) StopChangedSample();
+        if(change.Property == IsNavigationOpenProperty) ShowNavigation();
     }
 
     ItemsControl[] PageLists =>
@@ -388,6 +438,17 @@ public class MainWindow: Window {
 
     // Remembers how the audio was last exported, or null to forget it when the window closes.
     public ExportSettings ExportSettings { get; set; }
+
+    // Remembers the navigation pane, or null to have it closed whenever the window opens.
+    public WindowSettings WindowSettings {
+        get => windowSettings;
+        set {
+            NavigationPane pane = value?.Read() ?? new NavigationPane();
+            navigationWidth = pane.Width;
+            IsNavigationOpen = pane.IsOpen;
+            windowSettings = value;
+        }
+    }
 
     // How it was last exported from this window, or null if it hasn't been.
     ExportOptions exportOptions;
@@ -456,6 +517,11 @@ public class MainWindow: Window {
     public bool HasMix {
         get => GetValue(HasMixProperty);
         private set => SetValue(HasMixProperty, value);
+    }
+
+    public bool IsNavigationOpen {
+        get => GetValue(IsNavigationOpenProperty);
+        set => SetValue(IsNavigationOpenProperty, value);
     }
 
     public bool CanGenerate {
@@ -730,7 +796,7 @@ public class MainWindow: Window {
         UpdateMix();
         ShowCurrentVoice();
         ShowGenerated();
-        ShowBookmarks();
+        ShowOutline();
         // Starting it again doesn't put it off, so a copy is made while the user goes on typing.
         if(Recovery is not null) recoveryTimer.Start();
     }
@@ -835,15 +901,22 @@ public class MainWindow: Window {
         return !live.NeedsSpeech;
     }
 
-    // Makes a file of the whole script, of the kind and where the user chooses.
-    async Task ExportAsync() {
-        if(!await PrepareExportAsync()) return;
+    // Asks what kind of file to make, of the whole script or, if "isByChapter", of each chapter.
+    // Returns null if the user cancels that, or generating the speech that it needs.
+    async Task<ExportOptions> AskHowToExportAsync(bool isByChapter) {
+        if(!await PrepareExportAsync()) return null;
         ExportOptions suggested = exportOptions ?? ExportSettings?.Read() ?? ExportOptions.Default;
-        var window = new ExportOptionsWindow(live, suggested);
+        var window = new ExportOptionsWindow(live, suggested, Document.HasChapters, isByChapter);
         ExportOptions options = await window.ShowDialog<ExportOptions>(this);
-        if(options is null) return;
+        if(options is null) return null;
         exportOptions = options;
         ExportSettings?.Write(options);
+        return options;
+    }
+
+    // Makes a file of the whole script, of the kind and where the user chooses.
+    async Task ExportAsync() {
+        if(await AskHowToExportAsync(isByChapter: false) is not ExportOptions options) return;
         IStorageFile file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions {
             Title                  = "Export Audio",
             SuggestedFileName      = path is null ? "Untitled"
@@ -899,6 +972,38 @@ public class MainWindow: Window {
         return true;
     }
 
+    // Makes a file for each chapter, of the kind that the user chooses, in a new folder where they
+    // choose.
+    async Task ExportChaptersAsync() {
+        if(await AskHowToExportAsync(isByChapter: true) is not ExportOptions options) return;
+        if(await AskForFolderAsync("Choose Where to Put the Folder of Chapters",
+                                   ChapterMixer.FindFolderName) is not string target) return;
+        await ExportChaptersToAsync(target, options);
+    }
+
+    // Makes a file in "chaptersFolder" for each chapter, as "options" says. Returns false if the
+    // user cancels it, or, after telling them why, if they can't be made.
+    public Task<bool> ExportChaptersToAsync(string chaptersFolder, ExportOptions options) {
+        return ExportFilesToAsync(
+            chaptersFolder, "Export Chapters", "chapters",
+            layout => ChapterMixer.FindFileNames(layout, options),
+            (layout, onProgress, cancel) =>
+                ChapterMixer.WriteFiles(layout, options, chaptersFolder, onProgress, cancel));
+    }
+
+    // Asks where to put a new folder, with "title" as the title of that dialog. "findName" makes
+    // its name from that of the script. Returns its path, or null if the user cancels it.
+    async Task<string> AskForFolderAsync(string title, Func<string, string> findName) {
+        IReadOnlyList<IStorageFolder> folders = await StorageProvider.OpenFolderPickerAsync(
+            new FolderPickerOpenOptions {
+                Title                  = title,
+                SuggestedStartLocation = await StartFolderAsync(),
+            });
+        if(folders.FirstOrDefault()?.TryGetLocalPath() is not string parent) return null;
+        string name = path is null ? "Untitled" : Path.GetFileNameWithoutExtension(path);
+        return Path.Combine(parent, findName(name));
+    }
+
     // Makes a file for each character and sound, as the user chooses, in a new folder where they
     // choose.
     async Task ExportTracksAsync() {
@@ -909,42 +1014,46 @@ public class MainWindow: Window {
         if(options is null) return;
         trackOptions = options;
         ExportSettings?.Write(options);
-        IReadOnlyList<IStorageFolder> folders = await StorageProvider.OpenFolderPickerAsync(
-            new FolderPickerOpenOptions {
-                Title                  = "Choose Where to Put the Folder of Tracks",
-                SuggestedStartLocation = await StartFolderAsync(),
-            });
-        if(folders.FirstOrDefault()?.TryGetLocalPath() is not string parent) return;
-        string name = path is null ? "Untitled" : Path.GetFileNameWithoutExtension(path);
-        await ExportTracksToAsync(Path.Combine(parent, TrackMixer.FindFolderName(name)), options);
+        if(await AskForFolderAsync("Choose Where to Put the Folder of Tracks",
+                                   TrackMixer.FindFolderName) is not string target) return;
+        await ExportTracksToAsync(target, options);
     }
 
     // Makes a file in "tracksFolder" for each character and sound, as "options" says. Returns false
     // if the user cancels it, or, after telling them why, if they can't be made.
-    public async Task<bool> ExportTracksToAsync(string tracksFolder, TrackOptions options) {
+    public Task<bool> ExportTracksToAsync(string tracksFolder, TrackOptions options) {
+        return ExportFilesToAsync(
+            tracksFolder, "Multi-Track Export", "tracks",
+            layout => TrackMixer.FindFileNames(layout, options),
+            (layout, onProgress, cancel) =>
+                TrackMixer.WriteFiles(layout, options, tracksFolder, onProgress, cancel));
+    }
+
+    // Makes the files that "findNames" names in "target" with "write", which is as for
+    // ExportWindow, as is "title". "kind" is what the user calls the files. Returns false if the
+    // user cancels it, or, after telling them why, if they can't be made.
+    async Task<bool> ExportFilesToAsync(
+        string target, string title, string kind, Func<MixLayout, IReadOnlyList<string>> findNames,
+        Action<MixLayout, Action<double>, CancellationToken> write) {
         string problem;
         try {
-            List<string> paths = live.Mix is null ? [] : TrackMixer
-                .FindFileNames(live.Mix.Layout, options)
-                .Select(name => Path.Combine(tracksFolder, name)).ToList();
-            foreach(string track in paths) {
+            List<string> paths = live.Mix is null ? [] : findNames(live.Mix.Layout)
+                .Select(name => Path.Combine(target, name)).ToList();
+            foreach(string file in paths) {
                 ScriptConverter.CheckAudioPath(
-                    Document.Sounds.Select(s => (s.Name, s.Path.Trim())), Folder, track);
+                    Document.Sounds.Select(s => (s.Name, s.Path.Trim())), Folder, file);
             }
             if(paths.Exists(File.Exists)) {
                 string answer = await MessageWindow.ShowAsync(this,
-                    $"{tracksFolder} already has tracks with the same names. Do you want to " +
+                    $"{target} already has {kind} with the same names. Do you want to " +
                     "replace them? Anything else in the folder stays.", "Replace", "Cancel");
                 if(answer != "Replace") return false;
             }
-            var window = new ExportWindow(
-                live, "Multi-Track Export", (layout, onProgress, cancel) =>
-                    TrackMixer.WriteFiles(layout, options, tracksFolder, onProgress, cancel));
-            problem = await window.ShowDialog<string>(this);
+            problem = await new ExportWindow(live, title, write).ShowDialog<string>(this);
         } catch(Exception ex) when(IsFileError(ex)) {
             problem = ex.Message;
         }
-        return await ReportExportAsync(problem, tracksFolder);
+        return await ReportExportAsync(problem, target);
     }
 
     async Task<IStorageFolder> StartFolderAsync() {
@@ -990,6 +1099,8 @@ public class MainWindow: Window {
             (KeyModifiers.Control, Key.Y)                      => Run(Redo),
             (KeyModifiers.Control | KeyModifiers.Shift, Key.Z) => Run(Redo),
             (KeyModifiers.Control, Key.H)                      => Run(OpenHistory),
+            (KeyModifiers.Control | KeyModifiers.Shift, Key.O) =>
+                Run(() => IsNavigationOpen = !IsNavigationOpen),
             (KeyModifiers.None, Key.F1)                        => HelpAsync,
             _                                                  => null,
         };
@@ -1015,6 +1126,8 @@ public class MainWindow: Window {
 
     async void OnExport(object sender, RoutedEventArgs e) => await ExportAsync();
 
+    async void OnExportChapters(object sender, RoutedEventArgs e) => await ExportChaptersAsync();
+
     async void OnExportTracks(object sender, RoutedEventArgs e) => await ExportTracksAsync();
 
     void OnExit(object sender, RoutedEventArgs e) => Close();
@@ -1034,16 +1147,31 @@ public class MainWindow: Window {
             if(text != lastTextBox) lastTextBox?.ClearSelection();
             lastTextBox = text;
             ShowInPanel((TextEntry)control.DataContext);
+        } else if(control == TitleRow || control == ScriptHeading) {
+            lastTextBox?.ClearSelection();
+            lastTextBox = control == TitleRow ? this.FindControl<TextBox>("TitleBox") : null;
+            SelectHeading((Border)control);
         }
         // This is once the cursor has been put where it goes.
         Dispatcher.UIThread.Post(() => ShowCompletions());
 
+        if(control is not MenuItem) {
+            ForgetMenuPause();
+        } else if(IsMixPlaying) {
+            isPausedByMenu = true;
+        }
         // Playback would take the focus away from these when it gets to the next entry.
         if(entryPanel.IsVisualAncestorOf(control) || control is MenuItem ||
+           control == TitleRow || control == ScriptHeading ||
            control == this.FindControl<TextBox>("TitleBox")) {
             PauseMix(goToEntry: false);
         }
     }
+
+    void OnMenuClosed(object sender, RoutedEventArgs e) => ForgetMenuPause();
+
+    // This is once whatever was chosen in the menu has been told.
+    void ForgetMenuPause() => Dispatcher.UIThread.Post(() => isPausedByMenu = false);
 
     void OnUndo(object sender, RoutedEventArgs e) => Undo();
 
@@ -1217,28 +1345,43 @@ public class MainWindow: Window {
     }
 
 
-    // The Navigate menu and the bookmarks
+    // The Navigate menu, the navigation pane and the bookmarks
 
-    void OnShowTitle(object sender, RoutedEventArgs e) => ScrollToTop(() => TitleRow);
+    void OnShowTitle(object sender, RoutedEventArgs e) => ChooseInMenu(navigation[0]);
 
-    void OnShowVoices(object sender, RoutedEventArgs e) => ShowSection("VoicesSection");
+    void OnShowVoices(object sender, RoutedEventArgs e) {
+        ShowSection("VoicesSection", () => SelectEntry(
+            (TextEntry)Document.Voices.FirstOrDefault() ?? Document.VoiceOptions));
+    }
 
-    void OnShowSounds(object sender, RoutedEventArgs e) => ShowSection("SoundsSection");
+    void OnShowSounds(object sender, RoutedEventArgs e) {
+        ShowSection("SoundsSection", () => SelectEntry(
+            (TextEntry)Document.Sounds.FirstOrDefault() ?? Document.SoundOptions));
+    }
 
     void OnShowScript(object sender, RoutedEventArgs e) {
         GrowRowsFrom(0);
-        ShowSection("ScriptSection");
+        ShowSection("ScriptSection", () => ScriptHeading.Focus());
     }
 
-    Control TitleRow => (Control)this.FindControl<TextBox>("TitleBox").Parent;
+    Border TitleRow => (Border)this.FindControl<TextBox>("TitleBox").Parent;
 
-    void ShowSection(string name) => ScrollToTop(() => this.FindControl<Border>(name));
+    // Scrolls to the section called "name", and calls "select" to select something in it. That is
+    // once closing the menu has given the focus back.
+    void ShowSection(string name, Action select) {
+        Dispatcher.UIThread.Post(select, DispatcherPriority.Background);
+        ScrollToTop(() => this.FindControl<Border>(name));
+    }
 
-    void ShowEntry(ScriptEntry entry) {
-        int index = Document.Entries.IndexOf(entry);
+    void GoToItem(OutlineItem item) {
+        if(item.IsTitle) {
+            ScrollToTop(() => TitleRow, item);
+            return;
+        }
+        int index = Document.Entries.IndexOf(item.Entry);
         if(index < 0) return;
         GrowRowsFrom(index);
-        ScrollToTop(() => entriesList.ContainerFromItem(entry));
+        ScrollToTop(() => entriesList.ContainerFromItem(item.Entry), item);
     }
 
     // Makes the rows up to entry number "index" of the script, from 0, and enough after it to fill
@@ -1250,13 +1393,16 @@ public class MainWindow: Window {
     }
 
     // Scrolls until the control that "find" returns is at the top, or as near as the end of the
-    // page allows. Nothing else is selected, and the cursor stays where it is.
-    void ScrollToTop(Func<Control> find) {
+    // page allows. This doesn't select anything. The navigation pane shows "item" as where that is,
+    // if it isn't null.
+    void ScrollToTop(Func<Control> find, OutlineItem item = null) {
         // Closing the menu gives the focus back to the box that had it, which scrolls to that.
         Dispatcher.UIThread.Post(() => {
             scroller.UpdateLayout();
             if(find()?.TranslatePoint(default, (Visual)scroller.Content) is Point place) {
                 scroller.Offset = new Vector(scroller.Offset.X, place.Y);
+                (chosenItem, chosenOffset) = (item, scroller.Offset);
+                FollowOutline();
             }
         }, DispatcherPriority.Background);
     }
@@ -1284,31 +1430,167 @@ public class MainWindow: Window {
         if(box is not null) box.CaretIndex = MovePosition(before, entry.Text, caret);
     }
 
-    // Shows which entries of the script have a bookmark, and lists them in the menu, if they have
-    // changed.
-    void ShowBookmarks() {
-        foreach(Control container in entriesList.GetRealizedContainers()) MarkBookmark(container);
+    // Shows which entries of the script have a bookmark or are headings, and lists them in the menu
+    // and the navigation pane, if they have changed.
+    void ShowOutline() {
+        IReadOnlyList<OutlineItem> outline = Document.Outline;
+        titles = outline.Where(item => !item.IsBookmark)
+                        .ToDictionary(item => item.Entry, item => item.Name);
+        foreach(Control container in entriesList.GetRealizedContainers()) MarkOutline(container);
         // This is when a file has the section.
         showSoundsItem.IsVisible = Document.Sounds.Count > 0 || Document.SoundOptions.Text != "";
-        IReadOnlyList<Bookmark> bookmarks = Document.Bookmarks;
-        bookmarksSeparator.IsVisible = bookmarks.Count > 0;
-        if(bookmarks.SequenceEqual(shownBookmarks)) return;
-        shownBookmarks = bookmarks;
+        outlineSeparator.IsVisible = outline.Count > 0;
+        navigationHint.IsVisible = outline.All(item => item.IsBookmark);
+        this.FindControl<MenuItem>("ExportChaptersItem").IsEnabled = Document.HasChapters;
 
-        int first = navigateMenu.Items.IndexOf(bookmarksSeparator) + 1;
+        // Only what is different is changed, so that the pane stays where it is scrolled to.
+        string title = Document.CleanTitle;
+        List<OutlineItem> items = [new OutlineItem(null, title == "" ? "Title" : title, 0),
+                                   .. outline];
+        for(int i = 0; i < items.Count; i++) {
+            if(i == navigation.Count) {
+                navigation.Add(items[i]);
+            } else if(navigation[i] != items[i]) {
+                navigation[i] = items[i];
+            }
+        }
+        while(navigation.Count > items.Count) navigation.RemoveAt(navigation.Count - 1);
+        FollowOutline();
+
+        if(outline.SequenceEqual(shownOutline)) return;
+        shownOutline = outline;
+        int first = navigateMenu.Items.IndexOf(outlineSeparator) + 1;
         while(navigateMenu.Items.Count > first) navigateMenu.Items.RemoveAt(first);
-        foreach(Bookmark bookmark in bookmarks) {
-            var item = new MenuItem { Header = MenuText(bookmark.Name) };
-            item.Click += (_, _) => ShowEntry(bookmark.Entry);
-            navigateMenu.Items.Add(item);
+        foreach(OutlineItem item in outline) {
+            var row = new MenuItem {
+                Header = new string(' ', 4 * item.Depth) + MenuText(item.Name),
+            };
+            row.Click += (_, _) => ChooseInMenu(item);
+            navigateMenu.Items.Add(row);
         }
     }
 
-    void MarkBookmark(Control container) {
-        container.Classes.Set("bookmarked",
-            entriesList.ItemFromContainer(container) is ScriptEntry { IsMarked: true });
-        container.Classes.Set("canBookmark",
-            entriesList.ItemFromContainer(container) is ScriptEntry { CanMark: true });
+    void MarkOutline(Control container) {
+        var entry = entriesList.ItemFromContainer(container) as ScriptEntry;
+        container.Classes.Set("bookmarked", entry?.IsMarked == true);
+        container.Classes.Set("canBookmark", entry?.CanMark == true);
+        container.Classes.Set("chapter", entry?.Level == DivisionLevel.Chapter);
+        container.Classes.Set("section", entry?.Level == DivisionLevel.Section);
+        bool isNumbered = entry?.IsDivision == true && entry.Title.Contains('#') &&
+                          titles.ContainsKey(entry);
+        container.Classes.Set("numbered", isNumbered);
+        SetNumberedText(container, !isNumbered ? null
+            : $"{ScriptParser.SignsOf(entry.Level)} {titles[entry]}");
+    }
+
+    // Opens or closes the navigation pane, as IsNavigationOpen says.
+    void ShowNavigation() {
+        if(!IsNavigationOpen) ReadNavigationWidth();
+        this.FindControl<DockPanel>("Navigation").IsVisible = IsNavigationOpen;
+        this.FindControl<GridSplitter>("NavigationSplitter").IsVisible = IsNavigationOpen;
+        ColumnDefinition pane = columns.ColumnDefinitions[0];
+        pane.MinWidth = IsNavigationOpen ? NavigationPane.MinWidth : 0;
+        pane.MaxWidth = NavigationPane.MaxWidth;
+        pane.Width = new GridLength(IsNavigationOpen ? navigationWidth : 0);
+        columns.ColumnDefinitions[1].Width = new GridLength(IsNavigationOpen ? 5 : 0);
+        KeepNavigation();
+        FollowOutline();
+    }
+
+    // Notes how wide the user has made the navigation pane, if it is there.
+    void ReadNavigationWidth() {
+        GridLength width = columns.ColumnDefinitions[0].Width;
+        if(width is { IsAbsolute: true, Value: > 0 }) navigationWidth = (int)width.Value;
+    }
+
+    void KeepNavigation() {
+        ReadNavigationWidth();
+        WindowSettings?.Write(new NavigationPane(IsNavigationOpen, navigationWidth));
+    }
+
+    // Goes to what is pressed in the navigation pane. It would otherwise get the focus, and take
+    // the cursor away from wherever the user is typing.
+    void OnOutlinePressed(object sender, PointerPressedEventArgs e) {
+        if(!e.GetCurrentPoint(outlineList).Properties.IsLeftButtonPressed) return;
+        var row = (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true);
+        if(row?.DataContext is not OutlineItem item) return;
+        e.Handled = true;
+        ChooseItem(item);
+    }
+
+    // Goes to "item", which was chosen in the Navigate menu, as choosing it in the navigation pane
+    // does.
+    void ChooseInMenu(OutlineItem item) {
+        bool wasPlaying = IsMixPlaying || isPausedByMenu;
+        // Closing the menu gives the focus back to the entry that had it, which would take the
+        // audio there, so this comes after that.
+        Dispatcher.UIThread.Post(() => {
+            if(wasPlaying && !IsMixPlaying) {
+                ControlMix(() => playback.Play(playback.Entry));
+            }
+            ChooseItem(item);
+        }, DispatcherPriority.Background);
+    }
+
+    // Goes to "item", which was chosen in the navigation pane, and selects it without putting the
+    // cursor in its text. If the script is playing, the audio goes there too. The
+    // title is then the first entry of the script, as selecting the title itself would pause it.
+    void ChooseItem(OutlineItem item) {
+        if(IsMixPlaying && item.IsTitle) {
+            ScriptEntry first = PartsOfScript[0];
+            SkipTo(_ => first);
+            GrowRowsFrom(Document.Entries.IndexOf(first));
+            ScrollToTop(() => entriesList.ContainerFromItem(first));
+            return;
+        }
+        if(IsMixPlaying) {
+            SkipTo(_ => item.Entry);
+        } else if(item.IsTitle) {
+            TitleRow.Focus();
+        } else {
+            SelectEntry(item.Entry);
+        }
+        GoToItem(item);
+    }
+
+    // The arrow keys choose an item in the navigation pane, and Enter goes to it.
+    void OnOutlineKeyDown(object sender, KeyEventArgs e) {
+        if(e.Key != Key.Enter || outlineList.SelectedItem is not OutlineItem item) return;
+        e.Handled = true;
+        ChooseItem(item);
+    }
+
+    // Selects the part of the script in the navigation pane that is being played, or is at the top
+    // of the window if nothing is.
+    void FollowOutline() {
+        if(!IsNavigationOpen || navigation.Count == 0) return;
+        if(scroller.Offset != chosenOffset) chosenItem = null;
+        int index = chosenItem is null ? -1 : navigation.IndexOf(chosenItem);
+        if(index < 0) {
+            int playing = IsMixPlaying ? Document.Entries.IndexOf(playback.Entry) : -1;
+            // They are in order, so this halves how many are left each time. The title is first,
+            // and is always before everything else.
+            index = 0;
+            int after = navigation.Count;
+            while(after - index > 1) {
+                int middle = (index + after) / 2;
+                ScriptEntry entry = navigation[middle].Entry;
+                bool isPast = playing >= 0 ? Document.Entries.IndexOf(entry) <= playing
+                                           : IsAtTop(entry);
+                (index, after) = isPast ? (middle, after) : (index, middle);
+            }
+        }
+        if(outlineList.SelectedIndex == index) return;
+        outlineList.SelectedIndex = index;
+        outlineList.ScrollIntoView(index);
+
+        // One that has no row yet is further down.
+        bool IsAtTop(ScriptEntry entry) {
+            const double slack = 2;
+            Point? place = entriesList.ContainerFromItem(entry)
+                                      ?.TranslatePoint(default, (Visual)scroller.Content);
+            return place?.Y <= scroller.Offset.Y + slack;
+        }
     }
 
 
@@ -1338,6 +1620,8 @@ public class MainWindow: Window {
 
     // Shows the settings of "entry" in the panel, or a hint if it is null.
     void ShowInPanel(TextEntry entry) {
+        selectedHeading?.Classes.Set("current", false);
+        selectedHeading = null;
         if(entry == current) return;
         StopPlaying();
         // This notes whether "entry" has speech, before it can be changed.
@@ -1366,6 +1650,16 @@ public class MainWindow: Window {
         if(entry is not null && !isFollowing) MoveMix(entry);
         // What comes after this is prepared first. The focus is still moving now.
         if(entry is ScriptEntry && live.IsPreparing) UpdateMixSoon();
+    }
+
+    Border ScriptHeading => this.FindControl<Border>("ScriptSection");
+
+    // Selects "heading", which is TitleRow or ScriptHeading and has no settings. For the second,
+    // what is appended then goes at the start of the script.
+    void SelectHeading(Border heading) {
+        ShowInPanel(null);
+        selectedHeading = heading;
+        heading.Classes.Set("current", true);
     }
 
     void MarkCurrent() {
@@ -1424,7 +1718,9 @@ public class MainWindow: Window {
         // Some mistakes are only found when the file of a sound is read.
         container.Classes.Set("mistake", readiness == Readiness.Mistake ||
             entry is ScriptEntry block && live.StateOf(block) == MixState.Mistake);
-        container.Classes.Set("mixed", live.IsReady(entry));
+        // A heading has nothing to hear.
+        container.Classes.Set("mixed", live.IsReady(entry) &&
+                                       entry is not ScriptEntry { IsDivision: true });
         if(entry is VoiceEntry or SoundEntry) MarkLoudness(container, entry);
         MarkLimit(container, entry);
     }
@@ -1620,10 +1916,23 @@ public class MainWindow: Window {
 
     // A brace at the start of a line is the start of a sound, which has an entry of its own. In an
     // empty entry there is nothing to do, as the entry turns into a cue by itself.
+    // The same goes for the space that makes a heading of the signs before it.
     void OnEntryTextInput(object sender, TextInputEventArgs e) {
-        if(e.Text != "{" || !IsEntryBox(e.Source)) return;
+        if(e.Text is not ("{" or " ") || !IsEntryBox(e.Source)) return;
         var box = (TextBox)e.Source;
         var entry = (ScriptEntry)box.DataContext;
+        if(e.Text == " ") {
+            // Anything in history.Do is a step of its own, so most spaces mustn't get that far.
+            if(box.SelectionStart != box.SelectionEnd || box.Text != entry.Text ||
+               !ScriptDocument.StartsDivision(entry, box.CaretIndex)) {
+                return;
+            }
+            ScriptEntry division = null;
+            history.Do(() => division = Document.StartDivision(entry, box.CaretIndex));
+            e.Handled = true;
+            GoToEntry(division, division.Text.Length);
+            return;
+        }
         if(box.SelectionStart != box.SelectionEnd || entry.Text.Trim() == "") return;
         // Positions in the box are only right for the entry's text if they are the same.
         if(box.Text != entry.Text) return;
@@ -1707,7 +2016,17 @@ public class MainWindow: Window {
     // Makes the up and down arrows go from one entry to another while none has the cursor, and
     // Enter put the cursor in the one that is selected.
     void OnRowKeyDown(object sender, KeyEventArgs e) {
-        if(e.KeyModifiers != KeyModifiers.None || IsEntryBox(e.Source)) return;
+        var titleBox = this.FindControl<TextBox>("TitleBox");
+        if(e.KeyModifiers != KeyModifiers.None || IsEntryBox(e.Source) ||
+           titleBox.IsKeyboardFocusWithin) {
+            return;
+        }
+        if(e.Key == Key.Enter && e.Source == TitleRow) {
+            e.Handled = true;
+            titleBox.Focus();
+            titleBox.CaretIndex = titleBox.Text?.Length ?? 0;
+            return;
+        }
         if(e.Key == Key.Enter && IsRow(e.Source)) {
             e.Handled = true;
             var entry = (TextEntry)((Control)e.Source).DataContext;
@@ -1721,6 +2040,26 @@ public class MainWindow: Window {
         List<TextEntry> page = IsMixPlaying ? [.. PartsOfScript] : Page;
         int step = e.Key == Key.Up ? -1 : 1;
         int index = page.IndexOf(current ?? playback.Entry) + step;
+        if(!IsMixPlaying) {
+            // The title comes before everything, and the heading of the script just before its first
+            // entry.
+            int first = page.Count - Document.Entries.Count;
+            Border heading = null;
+            if(selectedHeading == ScriptHeading) {
+                index = step < 0 ? first - 1 : first;
+            } else if(selectedHeading == TitleRow) {
+                index = step < 0 ? -1 : 0;
+            } else if(index == (step < 0 ? first - 1 : first)) {
+                heading = ScriptHeading;
+            } else if(index == -1) {
+                heading = TitleRow;
+            }
+            if(heading is not null) {
+                heading.BringIntoView();
+                heading.Focus();
+                return;
+            }
+        }
         while(IsMixPlaying && index >= 0 && index < page.Count &&
               playback.Mix.TakesNoTime((ScriptEntry)page[index])) {
             index += step;
@@ -1824,7 +2163,7 @@ public class MainWindow: Window {
         bool isCue = first is ScriptEntry { IsDialog: false } ||
                      second is ScriptEntry { IsDialog: false };
         if(isCue && first.Text.Trim() != "" && second.Text.Trim() != "") {
-            // A sound stays on a line of its own, so only the cursor moves.
+            // A sound or a heading stays on a line of its own, so only the cursor moves.
             bool isInSecond = second == current;
             GoToEntry(isInSecond ? first : second, isInSecond ? first.Text.Length : 0);
             return;
@@ -1855,19 +2194,38 @@ public class MainWindow: Window {
 
     // The entries
 
-    void OnInsertDialog(object sender, RoutedEventArgs e) => InsertDialog(IndexAfterCurrent());
+    void OnAppendDialog(object sender, RoutedEventArgs e) => InsertDialog(IndexAfterCurrent());
 
-    void OnInsertCue(object sender, RoutedEventArgs e) => InsertCue(IndexAfterCurrent());
+    void OnAppendCue(object sender, RoutedEventArgs e) => InsertCue(IndexAfterCurrent());
 
-    void OnInsertPause(object sender, RoutedEventArgs e) => InsertPause(IndexAfterCurrent());
+    void OnAppendPause(object sender, RoutedEventArgs e) => InsertPause(IndexAfterCurrent());
 
-    void OnAppendDialog(object sender, RoutedEventArgs e) => InsertDialog(Document.Entries.Count);
+    void OnAppendChapter(object sender, RoutedEventArgs e) {
+        InsertDivision(DivisionLevel.Chapter, IndexAfterCurrent());
+    }
 
-    void OnAppendCue(object sender, RoutedEventArgs e) => InsertCue(Document.Entries.Count);
+    void OnAppendSection(object sender, RoutedEventArgs e) {
+        InsertDivision(DivisionLevel.Section, IndexAfterCurrent());
+    }
 
-    void OnAppendPause(object sender, RoutedEventArgs e) => InsertPause(Document.Entries.Count);
+    void OnAddDialog(object sender, RoutedEventArgs e) => InsertDialog(Document.Entries.Count);
 
+    void OnAddCue(object sender, RoutedEventArgs e) => InsertCue(Document.Entries.Count);
+
+    void OnAddPause(object sender, RoutedEventArgs e) => InsertPause(Document.Entries.Count);
+
+    void OnAddChapter(object sender, RoutedEventArgs e) {
+        InsertDivision(DivisionLevel.Chapter, Document.Entries.Count);
+    }
+
+    void OnAddSection(object sender, RoutedEventArgs e) {
+        InsertDivision(DivisionLevel.Section, Document.Entries.Count);
+    }
+
+    // Returns where the Append menu puts an entry: after the current one, at the start if the
+    // heading of the script is selected, or at the end if the user isn't in the script.
     int IndexAfterCurrent() {
+        if(selectedHeading == ScriptHeading) return 0;
         int index = current is ScriptEntry entry ? Document.Entries.IndexOf(entry) : -1;
         return index < 0 ? Document.Entries.Count : index + 1;
     }
@@ -1888,6 +2246,14 @@ public class MainWindow: Window {
     void InsertPause(int index) => history.Do(() => {
         InsertEntry(index, new ScriptEntry(Document, "{pause 1}"));
     });
+
+    // Adds a heading at "index", with a title that is selected to be typed over.
+    void InsertDivision(DivisionLevel level, int index) {
+        string title = ScriptDocument.MakeTitle(level);
+        var division = new ScriptEntry(Document, "") { Level = level, Title = title };
+        history.Do(() => Document.Entries.Insert(index, division));
+        GoToEntry(division, division.Text.Length, title.Length);
+    }
 
     void InsertEntry(int index, TextEntry entry) {
         Document.ListOf(entry).Insert(index, entry);
@@ -2192,6 +2558,10 @@ public class MainWindow: Window {
         entry.Mood = isChosen ? "" : mood;
     }
 
+    void OnChooseLevel(object sender, RoutedEventArgs e) {
+        ((ScriptEntry)current).Level = (DivisionLevel)((Control)sender).Tag;
+    }
+
     void OnEditSpeaker(object sender, RoutedEventArgs e) {
         VoiceEntry speaker = ((ScriptEntry)current).Speaker;
         if(speaker is not null) SelectEntry(speaker);
@@ -2318,6 +2688,9 @@ public class MainWindow: Window {
             // The user is there already. Scrolling would move the text under the pointer.
             shownEntry = playback.Entry;
         });
+        // ShowPlayback takes that for nothing new, but the navigation pane has to go there too.
+        if(IsMixPlaying) chosenItem = null;
+        FollowOutline();
         if(playback.State == PlaybackState.Paused) status.Text = PausedAtGap;
     }
 
@@ -2372,6 +2745,9 @@ public class MainWindow: Window {
 
         if(playback.Entry == shownEntry) return;
         shownEntry = playback.Entry;
+        // The navigation pane goes on from what was chosen in it.
+        if(IsMixPlaying) chosenItem = null;
+        FollowOutline();
         if(shownEntry is null || !IsMixPlaying) return;
         GoToPlaying();
         Control shown = entriesList.ContainerFromItem(shownEntry);

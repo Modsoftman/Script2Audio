@@ -22,11 +22,13 @@ public enum AudioQuality { Smaller, Standard, High }
 
 
 // EXPORT OPTIONS
-// What the user can choose about a file. If Mono is false, it is stereo only if a sound is.
+// What the user can choose about a file. If Mono is false, it is stereo only if a sound is. If
+// ChapterMarks, it has a mark for each chapter, if there are any and its format can have them.
 //
 public record ExportOptions(AudioFormat  Format,
-                            bool         Mono    = false,
-                            AudioQuality Quality = AudioQuality.Standard) {
+                            bool         Mono         = false,
+                            AudioQuality Quality      = AudioQuality.Standard,
+                            bool         ChapterMarks = true) {
     // What an MP3 uses for each quality, in kilobits a second.
     static readonly int[] Mp3Mono = [96, 128, 160], Mp3Stereo = [128, 192, 256];
 
@@ -44,6 +46,9 @@ public record ExportOptions(AudioFormat  Format,
 
     // What the name of the file ends in.
     public string Extension => ExtensionOf(Format);
+
+    // Whether a file of this format can have chapter marks.
+    public bool CanHaveMarks => Format != AudioFormat.Wav;
 
 
     // FORMATS FOR
@@ -119,8 +124,7 @@ public record ExportOptions(AudioFormat  Format,
 
 // EXPORT SETTINGS
 // Remembers what the user last chose, for the mix and for the tracks, in files next to the saved
-// TaskAGI key. Losing those only means choosing again, so it is never an error that one can't be
-// read or written.
+// TaskAGI key.
 //
 public class ExportSettings {
     const string FileName = "export.txt", TracksFileName = "export-tracks.txt";
@@ -136,11 +140,7 @@ public class ExportSettings {
         tracksPath = Path.Combine(settingsFolder, TracksFileName);
     }
 
-    // The real one, in the folder that ApiKey.Default saves the key in.
-    public static ExportSettings Default => new ExportSettings(
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData,
-                                               Environment.SpecialFolderOption.Create),
-                     "script2audio"));
+    public static ExportSettings Default => new ExportSettings(SettingsFile.DefaultFolder);
 
 
     // READ
@@ -149,7 +149,7 @@ public class ExportSettings {
     //
     public ExportOptions Read() {
         ExportOptions options = ExportOptions.Default;
-        foreach((string name, string value) in ReadFile(path)) {
+        foreach((string name, string value) in SettingsFile.Read(path)) {
             if(name == nameof(options.Format) && Parse(value, out AudioFormat format) &&
                ExportOptions.Formats.Contains(format)) {
                 options = options with { Format = format };
@@ -157,6 +157,9 @@ public class ExportSettings {
                 options = options with { Mono = mono };
             } else if(name == nameof(options.Quality) && Parse(value, out AudioQuality quality)) {
                 options = options with { Quality = quality };
+            } else if(name == nameof(options.ChapterMarks) &&
+                      bool.TryParse(value, out bool marks)) {
+                options = options with { ChapterMarks = marks };
             }
         }
         return options;
@@ -168,7 +171,7 @@ public class ExportSettings {
     //
     public TrackOptions ReadTracks() {
         var options = new TrackOptions();
-        foreach((string name, string value) in ReadFile(tracksPath)) {
+        foreach((string name, string value) in SettingsFile.Read(tracksPath)) {
             if(name == nameof(options.Format) && Parse(value, out AudioFormat format) &&
                TrackOptions.Formats.Contains(format)) {
                 options = options with { Format = format };
@@ -185,9 +188,10 @@ public class ExportSettings {
     // Remembers "options", or does nothing if the file can't be written.
     //
     public void Write(ExportOptions options) {
-        WriteFile(path, (nameof(options.Format), options.Format),
-                  (nameof(options.Mono), options.Mono),
-                  (nameof(options.Quality), options.Quality));
+        SettingsFile.Write(path, (nameof(options.Format), options.Format),
+                           (nameof(options.Mono), options.Mono),
+                           (nameof(options.Quality), options.Quality),
+                           (nameof(options.ChapterMarks), options.ChapterMarks));
     }
 
 
@@ -195,39 +199,8 @@ public class ExportSettings {
     // Does the same for those of the tracks.
     //
     public void Write(TrackOptions options) {
-        WriteFile(tracksPath, (nameof(options.Format), options.Format),
-                  (nameof(options.AvoidLimiting), options.AvoidLimiting));
-    }
-
-
-    // READ FILE
-    // Returns the names and values in the file at "path", which are none if it can't be read.
-    //
-    static List<(string Name, string Value)> ReadFile(string path) {
-        var settings = new List<(string, string)>();
-        try {
-            if(!File.Exists(path)) return settings;
-            foreach(string line in File.ReadLines(path)) {
-                if(line.Split('=', 2) is [string name, string value]) settings.Add((name, value));
-            }
-        } catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) {
-            // The user can choose again.
-        }
-        return settings;
-    }
-
-
-    // WRITE FILE
-    // Writes "settings" to the file at "path", or does nothing if that can't be done.
-    //
-    static void WriteFile(string path, params (string Name, object Value)[] settings) {
-        try {
-            Directory.CreateDirectory(Path.GetDirectoryName(path));
-            File.WriteAllText(path, string.Concat(
-                settings.Select(setting => $"{setting.Name}={setting.Value}\n")));
-        } catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) {
-            // The user can choose again.
-        }
+        SettingsFile.Write(tracksPath, (nameof(options.Format), options.Format),
+                           (nameof(options.AvoidLimiting), options.AvoidLimiting));
     }
 
 

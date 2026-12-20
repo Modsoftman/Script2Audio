@@ -361,4 +361,56 @@ public sealed class AppTests: IDisposable {
         Assert.Contains("isn't a key", error.ToString());
         Assert.Equal("old", Keys.FindSaved());
     }
+
+    // Writes a script with a dialog before its chapters, which it has none of if "chapters" is
+    // empty.
+    void WriteChapters(string chapters = "## The Storm\n\nTom: Hello.\n\n## Dawn\n\nMara: Bye.\n") {
+        server.Audio = Tones.Mp3(1000, 1);
+        File.WriteAllText(ScriptPath, "Title\n\nVoices\n\nMara: Nadia\nTom: Amina\n\nScript\n\n" +
+                                      $"Mara: Who's there?\n\n{chapters}");
+    }
+
+    [Fact]
+    public async Task MakesAFileForEachChapter() {
+        WriteChapters();
+        string chapters = Path.Combine(folder, "other-Chapters");
+        string[] args = [ScriptPath, "--chapters", "-o", Path.Combine(folder, "other.wav")];
+        Assert.Equal(0, await RunAsync(args));
+        Assert.Equal("", error.ToString());
+        Assert.EndsWith($"Saved 3 files in {chapters}", output.ToString().Trim());
+        Assert.Equal(["00-Opening.wav", "01-The_Storm.wav", "02-Dawn.wav"],
+                     Directory.GetFiles(chapters).Select(Path.GetFileName).Order());
+        Assert.False(File.Exists(Path.Combine(folder, "other.wav")));
+
+        // It doesn't pay for anything before it finds that the folder is there.
+        WriteChapters("## The Storm\n\nTom: Something new.\n");
+        int requests = server.Requests.Count;
+        Assert.Equal(1, await RunAsync(args));
+        Assert.Contains("already exists", error.ToString());
+        Assert.Equal(requests, server.Requests.Count);
+        Assert.Equal(0, await RunAsync([.. args, "--force"]));
+        Assert.Equal(3, Directory.GetFiles(chapters).Length);
+    }
+
+    [Fact]
+    public async Task NeedsChaptersToMakeAFileForEach() {
+        WriteChapters("### Only a section\n\nTom: Hello.\n");
+        Assert.Equal(1, await RunAsync(ScriptPath, "--chapters"));
+        Assert.Contains("has no chapters", error.ToString());
+        Assert.DoesNotContain(server.Requests, request => request.Method == "POST");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task MarksTheChapters(bool marks) {
+        WriteChapters();
+        string path = Path.Combine(folder, "play.flac");
+        string[] args = [ScriptPath, "-o", path, .. marks ? [] : new[] { "--no-chapter-marks" }];
+        Assert.Equal(0, await RunAsync(args));
+        IReadOnlyList<string> comments = FlacReader.ReadComments(File.ReadAllBytes(path));
+        Assert.Equal(marks ? ["CHAPTER001NAME=Opening", "CHAPTER002NAME=The Storm",
+                              "CHAPTER003NAME=Dawn"] : [],
+                     comments.Where(comment => comment.Contains("NAME=")));
+    }
 }

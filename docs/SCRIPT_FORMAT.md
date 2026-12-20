@@ -32,7 +32,7 @@ many kinds of directions, and sounds that play between the dialogs and under the
 
 ## Overall layout
 
-1. Line 1 is the title. The line under it can have [options for the whole script](#options-for-the-whole-script), such as `[tempo=1.2]`.
+1. Line 1 is the title. It can have a `#` and a space in front of it, as in `# The Visitor`, which aren't part of it. The line under it can have [options for the whole script](#options-for-the-whole-script), such as `[tempo=1.2]`.
 2. Next come the sections `Voices`, `Sounds` and `Script`, in that order. Each
    starts with its name alone on a line.
 
@@ -139,7 +139,7 @@ They are `tempo`, from 0.5 to 2, and `volume`, from 0 to 200. They multiply thos
 ## Script
 
 The script is a series of blocks with a blank line between them. A block is
-a dialog, a sound cue or a [pause](#pauses).
+a dialog, a sound cue, a [pause](#pauses), or the heading of a [chapter or a section](#chapters-and-sections).
 
 ### Dialog
 
@@ -405,6 +405,59 @@ A pause is written in braces like a sound cue: the word `pause`, a space, and ho
 - After a dialog, it is added to the silence that the dialog ends with. To set the whole length of that silence, use the [`pause` direction](#directions) instead.
 - `pause` is reserved, so no sound in `Sounds` can be called `pause`, or have a name that starts with the word `pause`.
 
+### Chapters and sections
+
+A heading divides the script up, to find your way around it. Two `#` start a chapter, and three start a section of it:
+
+```text
+## The Storm
+
+### Midnight
+
+Narrator: It was a little after midnight.
+
+### The knock
+
+{knock}
+
+## Morning
+```
+
+- After the signs come a space and a title, which is required. The title goes on to the end of the line, and can have anything in it, such as a colon or brackets.
+- Like a cue, a heading is always on a line of its own, with a blank line before and after it.
+- A script can have chapters without sections, or sections without chapters. There are only these two levels, as one `#` is for the [title of the script](#overall-layout).
+- A heading is silent and takes no time. It isn't sent to TaskAGI, and changes nothing that is heard: sounds play on through it, and a dialog after it can still [interrupt](#interruptions) the one before it.
+- A heading can't have a [bookmark](#bookmarks), as the GUI lists it already.
+- Without the space, it isn't a heading, so a character can be called `#1`. A name can't start with one or more `#` and a space.
+
+A `#` in the title of a chapter or a section, or several together, stands for its number, so `## Chapter #` is `Chapter 1` if it is the first. Chapters are numbered 1, 2 and 3. Sections are numbered 1.1, 1.2 and 1.3 in the first chapter, or 1, 2 and 3 before any chapter. Every heading with a title counts, even if its title has no `#`. A `#` in the title of the script is only a character.
+
+A dialog can refer to the title of the script, or to the last chapter or section before it:
+
+| In a dialog | Replaced by |
+|---|---|
+| `[#title]` | The title of the script, without the `#` in front of it |
+| `[##]` | The number of the chapter |
+| `[##title]` | The title of the chapter, with its number in place of any `#` |
+| `[###]` | The number of the section |
+| `[###title]` | The title of the section, with its number in place of any `#` |
+
+```text
+## Chapter #: The Storm
+
+Narrator: [sad] [#title]. [##title]. This is chapter [##].
+```
+
+- They can be anywhere in the words, and as often as you like. They aren't moods, so the directions can come before or after them.
+- They can be in upper or lower case.
+- `[#]` is a mistake, as the script has no number.
+- A new chapter has no section until the next `###`.
+- Brackets and braces in a title become round brackets, as they would mean something else in a dialog.
+
+The GUI lists the headings in its navigation pane and its **Navigate** menu. An exported file can have [a mark for each chapter](HELP.md#chapter-marks), or there can be [a file for each](HELP.md#export-a-file-for-each-chapter). Sections aren't part of the export.
+
+A chapter starts at the time that the script has got to at its heading. What can be heard before the first chapter is called `Opening` in an export. A chapter that takes no time is left out of it.
+
 ### Bookmarks
 
 The option `#mark` gives a dialog, a sound cue or a pause a bookmark, which the GUI lists in its **Navigate** menu:
@@ -425,7 +478,7 @@ Mara: [sad; speed=0.9; #mark Mara gives up] Is anyone there?
 - It always comes last, after any other options, and can go with any of them. It can be in upper or lower case.
 - In a dialog, it can only be in the first square brackets.
 - `#mark` can't be a mood. The word `mark` without the `#` is nothing special.
-- Characters, sounds and the lines of options can't have one.
+- Characters, sounds, headings and the lines of options can't have one.
 
 ### Volumes
 
@@ -536,6 +589,8 @@ is sent as:
 - **What would be too loud is turned down.** If everything that is playing at once is louder than
   an audio file can hold, it gets quieter for that moment, rather than being distorted. The sounds are turned down first, by up to half, to leave room for the speech. Only if that isn't enough does the whole mix get quieter, speech included. Play, in the GUI, turns down a sound or a cue that is too loud by itself. The GUI also [marks where this happens](HELP.md#find-what-is-too-loud), and says what volume would avoid it.
 - **A bookmark isn't sent**, and nothing is done with it.
+- **The heading of a chapter or a section isn't sent.** Chapters are only used for exporting.
+- **A reference to a heading is sent as the words that it stands for.** So if the number or the title changes, the dialog is generated again.
 - **The delay and pause aren't sent**, because TaskAGI has no timed pauses. script2audio adds the delay before the audio that comes back, and trims or adds silence at its end to make the pause. For a negative delay, it mixes the two overlapping parts together.
 - **The speech is kept**, so a dialog is only generated again if something that is sent changes. The tempo, pitch, volume, delay and pause aren't sent, so changing them costs nothing. What Play generates in the GUI is used for the whole script too.
 - **Each request is limited to 2,000 characters**, including the moods. Split a
@@ -557,7 +612,11 @@ Errors, which stop the run:
 - Tempos that multiply to less than 0.5 or more than 2 for a dialog or a sound
 - Pitches that add up to less than -12 or more than 12 for a dialog
 - Anything but one line of options between the title and `Voices`, or options of a section that aren't on one line straight under its heading
-- A block in the script that starts with neither a listed character nor a brace. This is often a stray blank line in the middle of a dialog.
+- A heading without a title, with one `#` or more than three, or that isn't on a line of its own with blank lines around it
+- A character whose name looks like a heading, such as `# 1`
+- `[#]` in a dialog, or another misspelled reference to a heading, such as `[##name]`
+- A reference to a chapter or a section that isn't there, such as `[###]` in a chapter before its first section
+- A block in the script that starts with neither a listed character, a brace nor a `#`. This is often a stray blank line in the middle of a dialog.
 - A later line of a dialog that starts with a listed character's name and a colon. This usually means the blank line before it is missing.
 - A sound cue or pause that isn't on a line of its own with blank lines around it, including one inside a dialog
 - A negative delay on a dialog with no dialog or sound before it to overlap

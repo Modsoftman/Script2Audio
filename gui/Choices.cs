@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
-// The values that the main window's panel offers. They are only suggestions, and any other value
-// can be typed.
+// The values that the main window's panel offers, and how it shows some others. They are only
+// suggestions, and any other value can be typed.
 
 using System;
 using System.Linq;
+using Avalonia;
 using Avalonia.Data.Converters;
 
 public static class Choices {
@@ -41,4 +42,8 @@ public static class Choices {
     // The name of a cue's sound if it isn't in the list yet, or what to do if it has none.
     public static readonly IValueConverter NameOrHint = new FuncValueConverter<string, string>(
         name => string.IsNullOrEmpty(name) ? "Choose a sound" : name);
+
+    // The margin of something in the navigation pane that is this deep.
+    public static readonly IValueConverter Indent = new FuncValueConverter<int, Thickness>(
+        depth => new Thickness(14 * depth, 0, 0, 0));
 }

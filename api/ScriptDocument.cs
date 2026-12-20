@@ -86,10 +86,19 @@ public class EditableList<T>: ObservableCollection<T> where T: Editable {
 }
 
 
-// BOOKMARK
-// An entry of the script that has a bookmark. "Name" is what to call it in a list.
+// OUTLINE ITEM
+// Something to find the way around the script by: the heading of a chapter or a section, or an
+// entry that has a bookmark. "Name" is what to call it in a list, and "Depth" how far to indent it
+// there, from 0. The navigation pane has one for the title too, whose "Entry" is null.
 //
-public record Bookmark(ScriptEntry Entry, string Name);
+public record OutlineItem(ScriptEntry Entry, string Name, int Depth) {
+    // What the heading starts, or None for a bookmark or the title.
+    public DivisionLevel Level { get; } = Entry?.Level ?? DivisionLevel.None;
+
+    public bool IsTitle => Entry is null;
+    public bool IsChapter => Level == DivisionLevel.Chapter;
+    public bool IsBookmark => Entry is not null && Level == DivisionLevel.None;
+}
 
 
 // SCRIPT DOCUMENT
@@ -104,7 +113,10 @@ public class ScriptDocument: Editable {
     // Raised when anything in the document changes.
     public event Action Changed;
 
+    // As the first line of the file has it, so it can start with a number sign, which isn't part of
+    // the title itself. CleanTitle is without that.
     public string Title { get => title; set => SetText(ref title, value); }
+    public string CleanTitle => ScriptParser.CleanTitle(Title);
 
     // The line under the title, which is always here, although a file leaves it out if it is empty.
     // OptionsList has only this in it, so that it can be shown as the other sections are. The
@@ -120,12 +132,33 @@ public class ScriptDocument: Editable {
     public EditableList<SoundEntry> Sounds { get; } = new();
     public EditableList<ScriptEntry> Entries { get; } = new();
 
-    // The entries with a bookmark, in order.
-    public IReadOnlyList<Bookmark> Bookmarks => Entries
-        .Where(entry => entry.IsMarked)
-        .Select(entry => new Bookmark(
-            entry, entry.BookmarkName.Trim() == "" ? entry.Summary : entry.BookmarkName.Trim()))
-        .ToList();
+    // The headings and the entries with a bookmark, in order. A section is in the chapter before
+    // it, if there is one, and a bookmark in whatever was last started. The headings have their
+    // numbers in their names.
+    public IReadOnlyList<OutlineItem> Outline {
+        get {
+            var items = new List<OutlineItem>();
+            var divisions = new DivisionCounter(Title);
+            int section = 0, bookmark = 0;
+            foreach(ScriptEntry entry in Entries) {
+                string name = entry.IsDivision ? divisions.Add(entry.Level, entry.Title)
+                                               : entry.BookmarkName.Trim();
+                if(name == "") name = entry.Summary;
+                if(entry.Level == DivisionLevel.Chapter) {
+                    section = bookmark = 1;
+                    items.Add(new OutlineItem(entry, name, 0));
+                } else if(entry.Level == DivisionLevel.Section) {
+                    bookmark = section + 1;
+                    items.Add(new OutlineItem(entry, name, section));
+                } else if(entry.IsMarked) {
+                    items.Add(new OutlineItem(entry, name, bookmark));
+                }
+            }
+            return items;
+        }
+    }
+
+    public bool HasChapters => Entries.Any(entry => entry.Level == DivisionLevel.Chapter);
 
     // How the file was written, so that saving it doesn't change every line.
     public string NewLine { get; init; } = "\n";
@@ -230,9 +263,9 @@ public class ScriptDocument: Editable {
 
     // SPLIT
     // Divides "entry" where the file format would, if its text has got that far: at a blank line
-    // after a dialog, or at any new line after a sound cue or in the lists. "entry" itself
-    // becomes the first piece that isn't blank, so that whatever uses a character or sound still
-    // does. A dialog that is split off with words but no character's name is given the name of
+    // after a dialog, or at any new line after a sound cue or a heading, or in the lists. "entry"
+    // itself becomes the first piece that isn't blank, so that whatever uses a character or sound
+    // still does. A dialog that is split off with words but no character's name is given the name of
     // the dialog before it. Returns the entries it became, in order, where each one started in
     // its text, and how much was added in front of it.
     //
@@ -290,9 +323,11 @@ public class ScriptDocument: Editable {
     // START CUE
     // Adds a sound cue, with only an opening brace in it, before or after "entry", depending on
     // whether "position" is at the start or the end of its text. Returns the cue, or null if
-    // there are words on both sides, because a cue can't go inside a dialog.
+    // there are words on both sides, because a cue can't go inside a dialog. It is also null for a
+    // heading, as a title can have braces in it.
     //
     public ScriptEntry StartCue(ScriptEntry entry, int position) {
+        if(entry.IsDivision) return null;
         bool isBefore = entry.Text[..position].Trim() == "";
         if(!isBefore && entry.Text[position..].Trim() != "") return null;
 
@@ -301,6 +336,78 @@ public class ScriptDocument: Editable {
         // This leaves out the new line that the brace was typed on.
         if(!isBefore) entry.Text = entry.Text.TrimEnd();
         return cue;
+    }
+
+
+    // STARTS DIVISION
+    // Returns whether a space that is typed at "position" in the text of "entry" makes a heading of
+    // the signs in front of it, for StartDivision to do. They have to be all that is on the line so
+    // far, or all that a character says. An entry that is already a heading needs nothing done.
+    //
+    public static bool StartsDivision(ScriptEntry entry, int position) {
+        if(entry.IsDivision) return false;
+        string before = entry.Text[..position];
+        return ScriptParser.IsSigns(before[(before.LastIndexOf('\n') + 1)..]) ||
+               HasOnlySigns(entry, position);
+    }
+
+    static bool HasOnlySigns(ScriptEntry entry, int position) {
+        return entry.Speaker is not null && ScriptParser.IsSigns(entry.Words) &&
+               entry.Text[position..].Trim() == "" && entry.Text[..position].Contains(':');
+    }
+
+
+    // START DIVISION
+    // Makes that heading, without a title yet. What is before and after the signs stays in entries
+    // of its own, with the same speaker. A dialog with only the signs as its words becomes the
+    // heading, as nobody says them. Returns the heading.
+    //
+    public ScriptEntry StartDivision(ScriptEntry entry, int position) {
+        if(HasOnlySigns(entry, position)) {
+            entry.Text = entry.Words.Trim() + " ";
+            return entry;
+        }
+        string text = entry.Text;
+        int start = text[..position].LastIndexOf('\n') + 1;
+        string line = text[start..position].Trim(), after = text[position..].Trim();
+        var division = new ScriptEntry(this, line + " ");
+        string before = text[..start].TrimEnd();
+        int index = Entries.IndexOf(entry);
+        if(before.Trim() == "") {
+            Entries.Insert(index, division);
+            entry.Text = after;
+            return division;
+        }
+        VoiceEntry speaker = entry.Speaker;
+        entry.Text = before;
+        Entries.Insert(index + 1, division);
+        if(after != "") {
+            var rest = new ScriptEntry(this, after);
+            if(rest.IsDialog && rest.Speaker is null && speaker is not null) {
+                rest.Text = $"{speaker.Name}: {after}";
+            }
+            Entries.Insert(index + 2, rest);
+        }
+        return division;
+    }
+
+
+    // MAKE TITLE
+    // Returns a title for a new heading of "level", with a sign for its number, to be typed over.
+    //
+    public static string MakeTitle(DivisionLevel level) => $"{level} #";
+
+
+    // COUNT DIVISIONS
+    // Returns a counter that has got to "entry", for what that refers to.
+    //
+    public DivisionCounter CountDivisions(ScriptEntry entry) {
+        var divisions = new DivisionCounter(Title);
+        foreach(ScriptEntry before in Entries) {
+            if(before == entry) break;
+            if(before.IsDivision) divisions.Add(before.Level, before.Title);
+        }
+        return divisions;
     }
 
 
@@ -415,7 +522,9 @@ public abstract class TextEntry: Editable {
         written = now;
 
         // If there is nothing after the name and directions yet, leave a space to type after.
-        text = now.EndsWith(':') || now.EndsWith(']') && this is ScriptEntry ? now + " " : now;
+        bool needsSpace = now.EndsWith(':') || now.EndsWith(']') && this is ScriptEntry ||
+                          this is ScriptEntry { IsDivision: true, Title: "" };
+        text = needsSpace ? now + " " : now;
         if(ReadsDifferently) {
             isReading = true;
             ReadSettings(text);
@@ -540,13 +649,15 @@ public class SoundEntry: TextEntry {
 
 
 // SCRIPT ENTRY
-// One block of the Script section: a dialog, with its directions, or a sound cue or pause.
+// One block of the Script section: a dialog, with its directions, a sound cue or pause, or the
+// heading of a chapter or a section.
 //
 public class ScriptEntry: SpeechEntry {
     readonly ScriptDocument document;
     VoiceEntry speaker;
-    string delay = "", pause = "", words = "", bookmarkName = "";
+    string delay = "", pause = "", words = "", bookmarkName = "", title = "";
     bool isMarked;
+    DivisionLevel level;
     SoundCue cue;
 
 
@@ -559,6 +670,7 @@ public class ScriptEntry: SpeechEntry {
         PropertyChanged += (_, e) => {
             if(e.PropertyName != nameof(Text)) return;
             Raise(nameof(IsDialog));
+            Raise(nameof(IsDivision));
             Raise(nameof(CanMark));
         };
         Text = text;
@@ -571,10 +683,16 @@ public class ScriptEntry: SpeechEntry {
     public override bool TakesMoods => speaker is null || speaker.TakesMoods;
 
     // True for a cue that is still being typed, and hasn't got its closing brace.
-    public bool IsUnfinished => !IsDialog && !Text.TrimEnd().EndsWith('}');
+    public bool IsUnfinished => Cue is not null && !Text.TrimEnd().EndsWith('}');
 
-    // False if the entry is a sound cue or a pause.
-    public bool IsDialog => Cue is null;
+    // False if the entry is a sound cue, a pause or a heading.
+    public bool IsDialog => Cue is null && !IsDivision;
+
+    // Whether it is the heading of a chapter or a section, which Level says, and its title. Level
+    // is None and the title empty for anything else.
+    public bool IsDivision => Level != DivisionLevel.None;
+    public DivisionLevel Level { get => level; set => Set(ref level, value); }
+    public string Title { get => title; set => SetText(ref title, value); }
 
     // Who speaks. This is null in a sound cue, and in text that isn't given to anyone. Setting it
     // to null does nothing, because a list box does that when it is taken off screen, or when the
@@ -604,8 +722,8 @@ public class ScriptEntry: SpeechEntry {
         set => SetText(ref bookmarkName, value);
     }
 
-    // False if the text has nowhere to say that it has a bookmark.
-    public bool CanMark => IsDialog ? Speaker is not null : !IsUnfinished;
+    // False if the text has nowhere to say that it has a bookmark. A heading doesn't need one.
+    public bool CanMark => IsDialog ? Speaker is not null : !IsDivision && !IsUnfinished;
 
     // True once the entry has had speech, even if it has changed since. It isn't part of the
     // script: DialogSampler uses it to tell speech that is out of date from speech that never was.
@@ -614,7 +732,7 @@ public class ScriptEntry: SpeechEntry {
     // What is said, which can be on several lines, with any moods after the one it starts with.
     public string Words { get => words; set => SetText(ref words, value); }
 
-    // The sound cue or pause, or null if this is a dialog.
+    // The sound cue or pause, or null if this is a dialog or a heading.
     public SoundCue Cue {
         get => cue;
         internal set {
@@ -629,10 +747,11 @@ public class ScriptEntry: SpeechEntry {
 
     // SUMMARY
     // What to call the entry in a list: who speaks and what they say, without their moods, or what
-    // the cue does. It is on one line, but can be long.
+    // the cue does. A heading's is its title, as it is written. It is on one line, but can be long.
     //
     public string Summary {
         get {
+            if(IsDivision) return Title.Trim() == "" ? $"{Level}" : Title.Trim();
             if(Cue is not null) {
                 string sound = Cue.Sound.Name;
                 return Cue.IsPause ? Cue.Seconds == "" ? "Pause"
@@ -661,9 +780,12 @@ public class ScriptEntry: SpeechEntry {
 
     protected override string WriteSettings() => ScriptDocumentFile.WriteEntry(this);
 
-    // Without a mood, one that the words start with takes its place.
-    protected override bool ReadsDifferently =>
-        IsDialog && Mood.Trim() == "" && Words.TrimStart().StartsWith('[');
+    // Without a mood, one that the words start with takes its place. Words that nobody says can
+    // look like a heading.
+    protected override bool ReadsDifferently => IsDialog &&
+        (Mood.Trim() == "" && Words.TrimStart().StartsWith('[') ||
+         Speaker is null && ScriptParser.SplitDivision(Words.TrimStart().Split('\n')[0]) is
+                                (not DivisionLevel.None, _));
 
 
     // FINISH

@@ -556,4 +556,72 @@ public class ScriptParserTests {
     public void ADefaultMoodCantBeABookmark() {
         AssertError("Title\nVoices\nA: B [#mark]\nScript\nA: Hi.", 3, "can't be a default mood");
     }
+
+    [Fact]
+    public void ReadsChaptersAndSections() {
+        Script script = Parse(Header + "## One\n\nMara: Hi.\n\n###  Two: [a] {b} \n\n" +
+                              "Old Tom: # Hi.").Script;
+        Assert.Equal([
+            new Division(DivisionLevel.Chapter, "One", 10),
+            new Division(DivisionLevel.Section, "Two: [a] {b}", 14),
+        ], script.Blocks.OfType<Division>());
+        Assert.Equal(["Hi.", "# Hi."], script.Dialogs.Select(dialog => dialog.RequestText));
+    }
+
+    [Theory]
+    [InlineData("##\n\nMara: Hi.", 10, "The chapter needs a title")]
+    [InlineData("#### One\n\nMara: Hi.", 10, "A heading here starts with '##'")]
+    [InlineData("# One\n\nMara: Hi.", 10, "A heading here starts with '##'")]
+    [InlineData("## One\nMara: Hi.", 11, "There must be a blank line after a heading")]
+    [InlineData("Mara: Hi.\n## One", 11, "A heading needs a blank line before it")]
+    [InlineData("## One", 8, "has no dialog")]
+    public void ReportsHeadingMistakes(string blocks, int line, string message) {
+        AssertError(Header + blocks, line, message);
+    }
+
+    [Theory]
+    [InlineData("The Visitor", "The Visitor")]
+    [InlineData("#  The Visitor", "The Visitor")]
+    [InlineData("# #5", "#5")]
+    [InlineData("#1 Fan", "#1 Fan")]
+    public void TheTitleCanHaveASign(string line, string title) {
+        Script script = Parse(line + Header["Title".Length..] + "Mara: [#title]").Script;
+        Assert.Equal(title, script.Title);
+        Assert.Equal(title, Assert.Single(script.Dialogs).RequestText);
+    }
+
+    [Fact]
+    public void ASignIsNotATitle() {
+        AssertError("#" + Header["Title".Length..] + "Mara: Hi.", 1, "The title is missing");
+    }
+
+    [Fact]
+    public void NumbersHeadingsAndWhatRefersToThem() {
+        Script script = Parse(Header + string.Join("\n\n", [
+            "### Before #", "Mara: [###], [###title].", "## The Storm", "## Chapter # [a] {b}",
+            "### Section #", "### Dawn", "Mara: [sad; speed=0.9] [##TITLE]: [ ### ] [sigh] [##].",
+        ])).Script;
+        Assert.Equal(["Before 1", "The Storm", "Chapter 2 [a] {b}", "Section 2.1", "Dawn"],
+                     script.Blocks.OfType<Division>().Select(division => division.Title));
+        Assert.Equal(["1, Before 1.", "[sad] Chapter 2 (a) (b): 2.2 [sigh] 2."],
+                     script.Dialogs.Select(dialog => dialog.RequestText));
+        Assert.Equal(0.9, script.Dialogs.Last().Speed);
+    }
+
+    [Theory]
+    [InlineData("Mara: Hi.\n[#] there.", 11, "which has no number")]
+    [InlineData("Mara: Hi [##].", 10, "there is no chapter before it")]
+    [InlineData("### A\n\n## B\n\nMara: Hi [###].", 14, "no section before it in this chapter")]
+    [InlineData("## B\n\nMara: Hi [##name].", 12, "doesn't refer to a heading")]
+    public void ReportsReferenceMistakes(string blocks, int line, string message) {
+        AssertError(Header + blocks, line, message);
+    }
+
+    [Fact]
+    public void ANameCanStartWithANumberSign() {
+        const string start = "Title\nVoices\n";
+        Script script = Parse(start + "#1: Nadia\nScript\n\n#1: Hi.").Script;
+        Assert.Equal("#1", Assert.Single(script.Dialogs).Character.Name);
+        AssertError(start + "A: B\n## 1: Nadia\nScript\n\nA: Hi.", 4, "is a heading");
+    }
 }

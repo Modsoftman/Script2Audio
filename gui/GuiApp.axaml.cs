@@ -21,6 +21,7 @@ public class GuiApp: Application {
                 Updates        = UpdateCheck.Default(http),
                 Recovery       = new RecoveryStore(RecoveryStore.DefaultFolder),
                 ExportSettings = ExportSettings.Default,
+                WindowSettings = WindowSettings.Default,
             };
             CrashHandler.Default.KeepChanges = window.KeepChanges;
             desktop.MainWindow = window;

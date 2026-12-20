@@ -9,8 +9,8 @@ using System.Linq;
 
 
 // SCRIPT
-// A whole script, ready to turn into audio. Blocks are the dialogs, cues and pauses of the Script
-// section, in order. Tempo is what the Tempo of each character has been multiplied by.
+// A whole script, ready to turn into audio. Blocks are the dialogs, cues, pauses and headings of
+// the Script section, in order. Tempo is what the Tempo of each character has been multiplied by.
 //
 public record Script(string                   Title,
                      IReadOnlyList<Character> Characters,
@@ -70,7 +70,7 @@ public record Sound(string Name, string Path, int Line) {
 
 
 // BLOCK
-// One part of the Script section: a Dialog, a Cue or a PauseCue.
+// One part of the Script section: a Dialog, a Cue, a PauseCue or a Division.
 //
 public abstract record Block(int Line);
 
@@ -127,6 +127,19 @@ public record Cue(Sound Sound, int Line): Block(Line) {
 // Silence before the script continues, for this many seconds. Sounds under the script play on.
 //
 public record PauseCue(double Seconds, int Line): Block(Line);
+
+
+// DIVISION LEVEL
+// What a heading in the script starts, or None for anything that isn't one.
+//
+public enum DivisionLevel { None, Chapter, Section }
+
+
+// DIVISION
+// The heading of a chapter or a section of the script, which is called "Title". It is only for
+// finding the way around, and for the chapters of an export. It makes no sound and takes no time.
+//
+public record Division(DivisionLevel Level, string Title, int Line): Block(Line);
 
 
 // SEVERITY

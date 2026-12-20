@@ -41,7 +41,7 @@ public class ScriptChange {
     readonly TextEntry moved;
 
     // The settings of the subject that changed, as they are in both states. This is null if it
-    // changed from a dialog to a cue, or back.
+    // changed from a dialog to a cue or a heading, or back.
     readonly List<(Setting Before, Setting After)> settings;
 
     // What to call it, as in "Change volume from 50% to 75% for character “Mara”".
@@ -291,7 +291,8 @@ public class ScriptChange {
         if(shown.Count == 1 && first.Unit == Unit.Words) {
             return DescribeWords(first.Value, second.Value, name);
         }
-        if(shown.Count == 1 && first is { Name: "name", Value: not "" } && second.Value != "") {
+        if(shown.Count == 1 && first is { Name: "name" or "title", Value: not "" } &&
+           second.Value != "") {
             return $"Rename {Name(old, before)} to {Quote(second.Value)}";
         }
         if(shown.Count == 1 && second.Name == Bookmark) {
@@ -377,12 +378,23 @@ public class ScriptChange {
         case ScriptEntry { Cue: SoundCue cue }:
             if(cue.IsPause) return "a pause";
             return cue.Sound.Name == "" ? "a sound cue" : $"sound cue {Quote(cue.Sound.Name)}";
+        case ScriptEntry { IsDivision: true } division:
+            string level = LevelName(division);
+            return division.Title == "" ? $"a {level}" : $"{level} {Quote(division.Title)}";
         case ScriptEntry entry:
             string name = entry.Speaker is null ? "the text" : $"{entry.Speaker.Name}'s dialog";
             return entry.Words == "" ? name : $"{name} {Quote(entry.Words)}";
         default:
             throw new ArgumentException("It isn't from any section.", nameof(state));
         }
+    }
+
+
+    // LEVEL NAME
+    // Returns what "division", a heading, starts.
+    //
+    static string LevelName(ScriptEntry division) {
+        return division.Level == DivisionLevel.Chapter ? "chapter" : "section";
     }
 
 
@@ -436,7 +448,8 @@ public class ScriptChange {
     //
     List<(Setting Before, Setting After)> CompareSettings(EntryState old, EntryState now) {
         TextEntry first = Parse(old, before), second = Parse(now, after);
-        if(first is ScriptEntry a && second is ScriptEntry b && a.IsDialog != b.IsDialog) {
+        if(first is ScriptEntry a && second is ScriptEntry b &&
+           (a.IsDialog != b.IsDialog || a.IsDivision != b.IsDivision)) {
             return null;
         }
         return ReadSettings(first).Zip(ReadSettings(second))
@@ -495,6 +508,10 @@ public class ScriptChange {
                 Flag(Bookmark, block.IsMarked),
                 new(BookmarkName, block.BookmarkName),
                 new(Unrecognized, cue.Unrecognized),
+            ],
+            ScriptEntry { IsDivision: true } division => [
+                new("kind", LevelName(division)),
+                new("title", division.Title),
             ],
             ScriptEntry dialog => [
                 new("character", dialog.Speaker?.Name ?? ""),

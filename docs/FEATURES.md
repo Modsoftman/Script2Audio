@@ -9,7 +9,9 @@ Everything that script2audio does, in brief. [Help](HELP.md) says how to use it 
 - Suggestions for characters, sounds, and pauses as you type
 - New characters are added for you, with a voice that suits their name
 - Mistakes are listed as you write, and a click takes you to each one
-- Bookmarks, and a menu of them and the sections, to find your way around a long script
+- Chapters, sections, and bookmarks, to find your way around a long script
+- Chapters and sections that number themselves, with numbers and titles that a dialog can say
+- A navigation pane that lists them, takes you to each one, and follows along as the script plays
 
 ## Voices and acting
 
@@ -56,6 +58,8 @@ Everything that script2audio does, in brief. [Help](HELP.md) says how to use it 
 
 - Save the whole script as one finished audio file: MP3, Ogg Vorbis, FLAC, or WAV
 - Choose the quality, and stereo or mono
+- Chapter marks in the file, for players that can go from one chapter to another
+- Or export a separate file for each chapter
 - Or export a separate track for each character and sound, to mix in an app such as Audacity or Reaper
 
 ## Safety and privacy

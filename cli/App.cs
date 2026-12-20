@@ -18,7 +18,8 @@ using System.Threading.Tasks;
 //
 public static class App {
     const string Usage = """
-        Usage: script2audio <script.s2a> [-o <output>] [--mono] [--quality <quality>] [--force]
+        Usage: script2audio <script.s2a> [-o <output>] [--mono] [--quality <quality>]
+                            [--chapters] [--no-chapter-marks] [--force]
                script2audio --set-key [<key>]
                script2audio --test-key
 
@@ -28,7 +29,13 @@ public static class App {
           --mono         Use one channel, even if a sound is in stereo.
           --quality      How good an .mp3 or .ogg sounds: smaller, standard or high. The better
                          it is, the bigger the file. The default is standard.
-          --force        Replace the output file if it already exists.
+          --chapters     Make a file for each chapter, in a folder where the output would be.
+                         For visitor.mp3, that is visitor-Chapters.
+          --no-chapter-marks
+                         Leave out the marks that let a player show the chapters. An .mp3, .ogg
+                         or .flac has them if the script has chapters.
+          --force        Replace the output file, or the files in the folder of chapters, if
+                         they already exist.
           --set-key      Save your TaskAGI key, or ask for it if you leave it out. It is only
                          saved if it works, and you are asked before it replaces another key
                          that works.
@@ -87,7 +94,7 @@ public static class App {
         }
 
         string scriptPath = null, audioPath = null;
-        bool force = false, mono = false, valid = true;
+        bool force = false, mono = false, marks = true, byChapter = false, valid = true;
         AudioQuality quality = AudioQuality.Standard;
         for(int i = 0; i < args.Length; i++) {
             if(args[i] is "-o" or "--output" && i + 1 < args.Length) {
@@ -96,6 +103,10 @@ public static class App {
                 force = true;
             } else if(args[i] == "--mono") {
                 mono = true;
+            } else if(args[i] == "--chapters") {
+                byChapter = true;
+            } else if(args[i] == "--no-chapter-marks") {
+                marks = false;
             } else if(args[i] == "--quality" && i + 1 < args.Length &&
                       FindQuality(args[i + 1]) is AudioQuality found) {
                 quality = found;
@@ -113,9 +124,10 @@ public static class App {
 
         try {
             audioPath ??= Path.ChangeExtension(scriptPath, ExportOptions.Default.Extension);
-            var options = new ExportOptions(ExportOptions.FindFormat(audioPath), mono, quality);
-            return await ConvertAsync(scriptPath, audioPath, options, force, http, apiKey.Find(),
-                                      speechFolder, output, error);
+            var options = new ExportOptions(ExportOptions.FindFormat(audioPath), mono, quality,
+                                            marks);
+            return await ConvertAsync(scriptPath, audioPath, options, byChapter, force, http,
+                                      apiKey.Find(), speechFolder, output, error);
         } catch(Exception ex) when(IsExpected(ex)) {
             error.WriteLine(ex.Message);
             return 1;
@@ -239,15 +251,17 @@ public static class App {
 
 
     // CONVERT ASYNC
-    // Turns the script at "scriptPath" into a file at "audioPath", made as "options" says. It
-    // replaces one that is already there only if "force" is true. "apiKey" is the TaskAGI key, or
-    // null if there isn't one. The other parameters are as for RunAsync. Returns the exit code.
-    // Throws if the script's name has the wrong extension, a file can't be used, there is no key,
-    // TaskAGI fails, or the audio can't be mixed.
+    // Turns the script at "scriptPath" into a file at "audioPath", made as "options" says, or, if
+    // "byChapter" is true, into a file for each chapter, in a folder beside that. It replaces what
+    // is already there only if "force" is true. "apiKey" is the TaskAGI key, or null if there isn't
+    // one. The other parameters are as for RunAsync. Returns the exit code. Throws if the script's
+    // name has the wrong extension, a file can't be used, there is no key, TaskAGI fails, the
+    // script has no chapters to make files for, or the audio can't be mixed.
     //
     static async Task<int> ConvertAsync(string        scriptPath,
                                         string        audioPath,
                                         ExportOptions options,
+                                        bool          byChapter,
                                         bool          force,
                                         HttpClient    http,
                                         string        apiKey,
@@ -261,7 +275,10 @@ public static class App {
         }
         byte[] file = await File.ReadAllBytesAsync(scriptPath);
         string folder = Path.GetDirectoryName(Path.GetFullPath(scriptPath));
-        CheckAudioPath(scriptPath, audioPath, force);
+        string chaptersFolder = !byChapter ? null : Path.Combine(
+            Path.GetDirectoryName(audioPath),
+            ChapterMixer.FindFolderName(Path.GetFileNameWithoutExtension(audioPath)));
+        CheckAudioPath(scriptPath, audioPath, chaptersFolder, force);
 
         if(string.IsNullOrWhiteSpace(apiKey)) {
             // The file can still be checked for most mistakes without a key.
@@ -274,8 +291,16 @@ public static class App {
         CheckResult check = await converter.CheckAsync(file, folder);
         WriteProblems(check, scriptPath, error);
         if(check.Script is null) return 1;
-        ScriptConverter.CheckAudioPath(check.Script.Sounds.Select(s => (s.Name, s.Path)), folder,
-                                       audioPath);
+        if(byChapter && !check.Script.Blocks.Any(
+            block => block is Division { Level: DivisionLevel.Chapter })) {
+            throw new InvalidDataException(
+                "The script has no chapters. One starts with a line such as '## The Storm'.");
+        }
+        void CheckSounds(string path) {
+            ScriptConverter.CheckAudioPath(check.Script.Sounds.Select(s => (s.Name, s.Path)),
+                                           folder, path);
+        }
+        if(!byChapter) CheckSounds(audioPath);
 
         IReadOnlyList<byte[]> speech = await converter.GenerateAsync(check.Script, progress => {
             if(progress.Next is null) return;
@@ -283,6 +308,16 @@ public static class App {
                              progress.Next.Character.Name);
         });
         output.WriteLine("Mixing");
+        if(byChapter) {
+            MixLayout layout = Mixer.LayOut(check.Script, speech, folder);
+            // How many there are depends on which have any audio.
+            foreach(string name in ChapterMixer.FindFileNames(layout, options)) {
+                CheckSounds(Path.Combine(chaptersFolder, name));
+            }
+            ChapterMixer.WriteFiles(layout, options, chaptersFolder);
+            output.WriteLine($"Saved {layout.Chapters.Count} files in {chaptersFolder}");
+            return 0;
+        }
         Mixer.WriteFile(audioPath,
                         file => Mixer.Mix(check.Script, speech, folder, options, file));
         output.WriteLine($"Saved {audioPath}");
@@ -291,17 +326,24 @@ public static class App {
 
 
     // CHECK AUDIO PATH
-    // Finds problems with the output file before any speech is paid for. Throws if "audioPath"
-    // is the script itself, at "scriptPath", if its folder doesn't exist, or if the file does
-    // and "force" is false.
+    // Finds problems with the output file before any speech is paid for, or with "chaptersFolder",
+    // the folder of chapters, if it isn't null. Throws if "audioPath" is the script itself, at
+    // "scriptPath", if its folder doesn't exist, or if what would be made does and "force" is
+    // false.
     //
-    static void CheckAudioPath(string scriptPath, string audioPath, bool force) {
+    static void CheckAudioPath(string scriptPath, string audioPath, string chaptersFolder,
+                               bool force) {
         string fullPath = Path.GetFullPath(audioPath);
         if(fullPath.Equals(Path.GetFullPath(scriptPath), StringComparison.OrdinalIgnoreCase)) {
             throw new IOException("The output file can't be the script itself.");
         }
         if(!Directory.Exists(Path.GetDirectoryName(fullPath))) {
             throw new IOException($"The folder for {audioPath} doesn't exist.");
+        }
+        if(chaptersFolder is not null) {
+            if(!Directory.Exists(chaptersFolder) || force) return;
+            throw new IOException($"The folder {chaptersFolder} already exists. Use --force to " +
+                                  "replace the chapters in it, or -o to choose another name.");
         }
         if(File.Exists(fullPath) && !force) {
             throw new IOException($"{audioPath} already exists. Use --force to replace it, or " +

@@ -78,7 +78,10 @@ public static class ScriptDocumentFile {
                 document.Sounds.Add(new SoundEntry { Text = lines[i] });
             } else {
                 int first = i;
-                while(i + 1 < lines.Count && lines[i + 1] != "") i++;
+                // Nothing else can be in a block with a heading, so what is under it is another.
+                bool isDivision =
+                    ScriptParser.SplitDivision(lines[i]) is (not DivisionLevel.None, _);
+                while(!isDivision && i + 1 < lines.Count && lines[i + 1] != "") i++;
                 blocks.Add(lines.GetRange(first, i - first + 1));
             }
         }
@@ -164,16 +167,22 @@ public static class ScriptDocumentFile {
     // that isn't listed in "document" is made, but not added to it.
     //
     internal static void ReadEntry(string text, ScriptEntry entry, ScriptDocument document) {
+        // This comes first, because a title can have a colon in it. Text with too many number signs
+        // isn't a heading, but doesn't start with a character's name either.
+        string start = text.TrimStart().Split('\n')[0];
+        (DivisionLevel Level, string Title)? division = ScriptParser.SplitDivision(start);
+        entry.Level = division?.Level ?? DivisionLevel.None;
+        entry.Title = entry.IsDivision ? OneLine(text.TrimStart().TrimStart('#')) : "";
+
         // The same cue is kept while it is typed, so that the GUI's controls for it are too.
         Match match = Cue.Match(text);
         SoundCue cue = match.Success ? entry.Cue ?? new SoundCue() : null;
         string bookmark = cue is null ? null : ReadCue(match, cue, document);
         entry.Cue = cue;
 
-        (string name, string firstWords) = ScriptParser.SplitAtColon(
-            text.TrimStart().Split('\n')[0]);
+        (string name, string firstWords) = ScriptParser.SplitAtColon(start);
         VoiceEntry speaker = document.FindVoice(name);
-        if(firstWords is null || name == "") {
+        if(firstWords is null || name == "" || division is not null) {
             speaker = null;
         } else if(speaker is null && LikelyName.IsMatch(name)) {
             // While the rest of the entry is typed, keep the one made before.
@@ -203,7 +212,7 @@ public static class ScriptDocumentFile {
         Match first = ScriptParser.Direction.Match(text);
         if(!first.Success) return ("", text);
         string before = text[..first.Index], after = text[(first.Index + first.Length)..];
-        string directions = first.Groups[1].Value;
+        string directions = first.Groups["text"].Value;
         Options options = Options.Read(ScriptParser.SplitMark(directions).Options, DirectionNames);
         bool hasMood = options.First != "" && !options.First.Contains('=');
 
@@ -211,10 +220,11 @@ public static class ScriptDocumentFile {
             // If the mood is in brackets of its own after the settings, it belongs with them.
             Match next = ScriptParser.Direction.Match(after);
             if(hasMood || !next.Success || after[..next.Index].Trim() != "" ||
-               !ScriptParser.IsOnlyMood(next.Groups[1].Value)) {
+               !ScriptParser.IsOnlyMood(next.Groups["text"].Value)) {
                 return (directions, after);
             }
-            return ($"{next.Groups[1].Value}; {directions}", after[(next.Index + next.Length)..]);
+            return ($"{next.Groups["text"].Value}; {directions}",
+                    after[(next.Index + next.Length)..]);
         }
 
         if(ScriptParser.IsOnlyMood(directions)) return ("", text);
@@ -309,9 +319,9 @@ public static class ScriptDocumentFile {
 
     // WRITE SOME
     // Returns a script file with only the entries of "document" that "include" returns true for,
-    // from any section, and the numbers of the lines that those start on. The title doesn't matter
-    // here, so the file has another. An option of the script, or of a whole section, is left out if
-    // it has a mistake or isn't recognized.
+    // from any section, and the numbers of the lines that those start on. If there is no title that
+    // can be used, the file has another. An option of the script, or of a whole section, is left
+    // out if it has a mistake or isn't recognized.
     //
     internal static (byte[] File, SortedList<int, TextEntry> Lines) WriteSome(
         ScriptDocument document, Func<TextEntry, bool> include) {
@@ -320,7 +330,9 @@ public static class ScriptDocumentFile {
             CopyGood(options, good);
             return WriteOptionsLine(good);
         }
-        var lines = new List<string> { "Untitled", WriteGood(document.Options) };
+        string title = OneLine(document.Title);
+        bool isGood = ScriptParser.CleanTitle(title) != "" && !ScriptParser.IsAnyHeading(title);
+        var lines = new List<string> { isGood ? title : "Untitled", WriteGood(document.Options) };
         var starts = new SortedList<int, TextEntry>();
         void Add(TextEntry entry, string text) {
             if(text == "" || !include(entry)) return;
@@ -420,6 +432,9 @@ public static class ScriptDocumentFile {
         string mark = !entry.IsMarked ? ""
             : $"{ScriptParser.MarkOption} {OneLine(entry.BookmarkName)}".TrimEnd();
         if(entry.Cue is not null) return WriteCue(entry.Cue, mark);
+        if(entry.IsDivision) {
+            return $"{ScriptParser.SignsOf(entry.Level)} {OneLine(entry.Title)}".TrimEnd();
+        }
         string words = WriteWords(entry.Words);
         if(entry.Speaker is null) return words;
 

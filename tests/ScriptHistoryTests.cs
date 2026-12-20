@@ -413,8 +413,23 @@ public class ScriptHistoryTests {
                      Describe(() => Dialog.IsMarked = false));
         history.GoTo(0);
         Assert.Equal(before, Text());
-        Assert.Empty(document.Bookmarks);
+        Assert.Empty(document.Outline);
         history.GoTo(2);
-        Assert.Equal(document.Entries.Take(2), document.Bookmarks.Select(b => b.Entry));
+        Assert.Equal(document.Entries.Take(2), document.Outline.Select(b => b.Entry));
+    }
+
+    [Fact]
+    public void AHeadingIsAStep() {
+        string before = Text();
+        var heading = new ScriptEntry(document, "## One");
+        Assert.Equal("Add chapter “One”", Describe(() => document.Entries.Insert(0, heading)));
+        Assert.Equal("Rename chapter “One” to “Two”", Describe(() => heading.Title = "Two"));
+        Assert.Equal("Change kind from “chapter” to “section” for section “Two”",
+                     Describe(() => heading.Level = DivisionLevel.Section));
+        Assert.Equal("Change “### Two” to “Tom: Hi.”", Describe(() => heading.Text = "Tom: Hi."));
+        history.GoTo(2);
+        Assert.Equal((DivisionLevel.Chapter, "Two"), (heading.Level, heading.Title));
+        history.GoTo(0);
+        Assert.Equal(before, Text());
     }
 }

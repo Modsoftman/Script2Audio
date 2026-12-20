@@ -20,6 +20,13 @@ using NAudio.Wave;
 public record MixPart(double Start, double Next, double? SoundEnd);
 
 
+// MIX CHAPTER
+// One chapter of a script in its mix, from Start to End, in samples of each channel. Number is 1
+// for the first. What comes before that, if there is anything, is another one, with the number 0.
+//
+public record MixChapter(int Number, string Title, long Start, long End);
+
+
 // CLIP AUDIO
 // Some speech or a sound that has been decoded, at the rate of the mix.
 //
@@ -319,6 +326,10 @@ public class MixLayout {
     // with the characters first.
     public IReadOnlyList<MixTrack> Tracks { get; }
 
+    // The chapters that have any time of their own, in order. Together they are the whole mix.
+    // There are none if the script has no chapters.
+    public IReadOnlyList<MixChapter> Chapters { get; }
+
     // The volume of the whole script, as a percentage. The clips have it already.
     public double Volume { get; }
 
@@ -343,8 +354,7 @@ public class MixLayout {
                 if(findAudio(dialog) is ClipAudio speech) Add(dialog, speech);
             } else if(block is PauseCue pause) {
                 now += Samples(pause.Seconds / tempo);
-            } else {
-                var cue = (Cue)block;
+            } else if(block is Cue cue) {
                 ClipAudio sound = cue.Stop || cue.Wait ? null : findAudio(cue);
                 if(cue.Stop || cue.Wait || sound is not null) Add(cue, sound);
             }
@@ -369,6 +379,30 @@ public class MixLayout {
             place.IsSound && place.Clip is not null ? ToSeconds(place.Clip.End) : null)).ToList();
         BlockClips = places.Select(place => place.Clip).ToList();
         Tracks = FindTracks(script);
+        Chapters = FindChapters(script, places.Select(place => place.Start).ToList());
+    }
+
+
+    // FIND CHAPTERS
+    // Returns what Chapters is, for "script", whose blocks start at "places".
+    //
+    List<MixChapter> FindChapters(Script script, List<long> places) {
+        const string opening = "Opening";
+        List<(string Title, long Start)> starts = [(opening, 0)];
+        for(int i = 0; i < places.Count; i++) {
+            if(script.Blocks[i] is not Division { Level: DivisionLevel.Chapter } chapter) continue;
+            // An interruption can take the script back to before the last chapter.
+            starts.Add((chapter.Title, Math.Max(starts[^1].Start, places[i])));
+        }
+
+        var chapters = new List<MixChapter>();
+        for(int i = 0; i < starts.Count; i++) {
+            long end = i + 1 < starts.Count ? starts[i + 1].Start : Length;
+            if(end <= starts[i].Start) continue;
+            int number = i == 0 ? 0 : chapters.Count(chapter => chapter.Number > 0) + 1;
+            chapters.Add(new MixChapter(number, starts[i].Title, starts[i].Start, end));
+        }
+        return chapters.Exists(chapter => chapter.Number > 0) ? chapters : [];
     }
 
 

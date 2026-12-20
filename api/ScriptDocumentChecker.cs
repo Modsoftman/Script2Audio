@@ -21,7 +21,8 @@ public record DocumentProblem(Editable Item, string Message, bool BlocksSaving);
 
 // READINESS
 // Whether an entry is ready to be turned into audio. Ready is only for cues and pauses. A dialog
-// without mistakes is Unknown, because it depends on its speech, which DialogSampler knows about.
+// without mistakes is Unknown, because it depends on its speech, which DialogSampler knows about,
+// and so is a heading, as it has no audio.
 //
 public enum Readiness {
     Unknown,
@@ -36,6 +37,9 @@ public enum Readiness {
 public class ScriptDocumentChecker {
     readonly List<DocumentProblem> problems = new();
 
+    // The headings so far.
+    DivisionCounter divisions;
+
     // What the next messages are about, and how they start.
     Editable item;
     string label;
@@ -48,7 +52,9 @@ public class ScriptDocumentChecker {
     //
     public static IReadOnlyList<DocumentProblem> Check(ScriptDocument document, string folder,
                                                        FileStates files = null) {
-        var checker = new ScriptDocumentChecker();
+        var checker = new ScriptDocumentChecker {
+            divisions = new DivisionCounter(document.Title),
+        };
         checker.CheckTitle(document);
         checker.CheckOptions(document.Options, "Script options");
         checker.CheckOptions(document.VoiceOptions, "Options of all the voices");
@@ -111,7 +117,7 @@ public class ScriptDocumentChecker {
     //
     void CheckTitle(ScriptDocument document) {
         (item, label) = (document, "Title");
-        if(document.Title.Trim() == "") Report("it is missing.");
+        if(ScriptParser.CleanTitle(document.Title) == "") Report("it is missing.");
         if(ScriptParser.IsAnyHeading(document.Title.Trim())) {
             Report("it can't be the name of a section.", blocksSaving: true);
         }
@@ -143,6 +149,9 @@ public class ScriptDocumentChecker {
             if(voice.Text.Trim() == "" && !document.IsUsed(voice)) continue;
             (item, label) = (voice, $"Voice '{voice.Name}'");
             CheckName(voice.Name, ":[]{}", names);
+            if(ScriptParser.StartsLikeDivision(voice.Name)) {
+                Report($"it {ScriptParser.NameOfDivision}", blocksSaving: document.IsUsed(voice));
+            }
             CheckCharacters("voice", voice.Voice, ";[]");
             if(voice.Voice.Trim() == "") Report("no voice is chosen.");
             if(voice.Voice.Contains('=')) {
@@ -237,7 +246,18 @@ public class ScriptDocumentChecker {
         if(ScriptParser.IsAnyHeading(lines.First(line => line != ""))) {
             Report("it can't start with the name of a section.", blocksSaving: true);
         }
+        (DivisionLevel Level, string Title)? division =
+            ScriptParser.SplitDivision(lines.First(line => line != ""));
+        if(division is (DivisionLevel level, string title)) {
+            string mistake = ScriptParser.DescribeDivisionMistake(level, title);
+            if(mistake is not null) Report(mistake);
+            divisions.Add(level, title);
+            return;
+        }
         foreach(string line in lines.Skip(1)) {
+            if(ScriptParser.IsDivisionInDialog(line)) {
+                Report("a heading needs a blank line before it.");
+            }
             (string name, string words) = ScriptParser.SplitAtColon(line);
             if(words is not null && document.FindVoice(name) is not null) {
                 Report($"a new dialog for '{name}' needs a blank line before it.");
@@ -274,17 +294,18 @@ public class ScriptDocumentChecker {
         CheckNumber("pause", entry.Pause, 0, double.MaxValue);
         CheckUnrecognized(entry.Unrecognized);
 
+        string said = divisions.Expand(entry.Words, (_, message) => Report(message));
         if(!entry.TakesMoods &&
            (entry.Mood.Trim() != "" || ScriptParser.Direction.IsMatch(entry.Words))) {
             Report($"'{entry.Speaker.Name}' has a cloned voice, so this dialog can't have a " +
                    $"mood. {ScriptParser.CloneMoodReason}");
         }
-        if(!ScriptParser.HasWords(entry.Words)) Report("it has no words to speak.");
-        if(ScriptParser.Direction.Replace(entry.Words, "").IndexOfAny(['[', ']']) >= 0) {
+        if(!ScriptParser.HasWords(said)) Report("it has no words to speak.");
+        if(ScriptParser.Direction.Replace(said, "").IndexOfAny(['[', ']']) >= 0) {
             Report("it has a square bracket without another to match it.");
         }
-        foreach(Match match in ScriptParser.Direction.Matches(entry.Words)) {
-            string mood = match.Groups[1].Value;
+        foreach(Match match in ScriptParser.Direction.Matches(said)) {
+            string mood = match.Groups["text"].Value;
             if(mood.Trim() == "") {
                 Report("it has square brackets with no mood in them.");
             } else if(ScriptParser.IsMark(mood)) {

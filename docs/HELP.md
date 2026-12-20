@@ -14,7 +14,9 @@ A script is one plain text file, whose name ends in `.s2a`. It has a title and t
 | **Sounds** | The audio files that the script plays, each with a short name |
 | **Script** | What is heard, in order: dialogs, sound cues and pauses |
 
-Each character, sound, dialog, cue or pause is an **entry**. You can write a script in any text editor, but you don't need to know the format to use the app. [Script file format](SCRIPT_FORMAT.md) describes all of it.
+The script can be divided into [chapters and sections](#chapters-and-sections), to find your way around it.
+
+Each character, sound, dialog, cue, pause or heading is an **entry**. You can write a script in any text editor, but you don't need to know the format to use the app. [Script file format](SCRIPT_FORMAT.md) describes all of it.
 
 ### The text and the panel are the same thing
 
@@ -27,7 +29,7 @@ The left of the window shows the script as text, and the panel on the right show
 1. **Generate the speech.** Each dialog is sent to TaskAGI, which returns a recording of it. This needs an internet connection and a [TaskAGI key](#set-your-taskagi-key), and uses the minutes of your TaskAGI plan.
 2. **Listen and change.** Play the script in the app, and edit it, even while it plays. Your computer puts the speech, sounds and pauses together as you go. This costs nothing.
 3. **Generate what is new.** Only dialogs whose speech would be different have to be generated again.
-4. **Export.** Save the finished audio as an MP3, an Ogg Vorbis file, a FLAC or a WAV, or as [a track for each character and sound](#export-a-track-for-each-character-and-sound).
+4. **Export.** Save the finished audio as an MP3, an Ogg Vorbis file, a FLAC or a WAV, or as [a file for each chapter](#export-a-file-for-each-chapter) or [a track for each character and sound](#export-a-track-for-each-character-and-sound).
 
 ### Speech is only paid for once
 
@@ -155,7 +157,7 @@ The title bar then shows how many minutes you have used in this session and this
 
 ![The main window, with its parts numbered](help/main-window.png)
 
-1. **The menus.** Anything that has a keyboard shortcut shows it there. They are all [listed below](#keyboard-shortcuts).
+1. **The menus.** Anything that has a keyboard shortcut shows it there. They are all [listed below](#keyboard-shortcuts). The button with three lines beside them shows the [navigation pane](#the-navigation-pane).
 2. **The title** of the script, and under it a line for options that apply to all of it, such as the [tempo](#speed-and-tempo) and the volume.
 3. **Voices:** a line for each character. The blue figure is [how loud they are](#compare-how-loud-things-are). The line above them is for options of all the voices.
 4. **Sounds:** a line for each audio file, with the same figure. The line above them is for options of all the sounds.
@@ -192,27 +194,81 @@ The marks appear a moment after a change, and only count speech that has been ge
 
 The script works like one page of text. Click in an entry to put the cursor there and type, and the arrow keys then go from one entry to the next.
 
-An entry can also be **selected** without the cursor in it, to look at its settings or to listen. The entry that is playing is, and so is one that you go to with the [controls for the whole script](#play-the-whole-script). The up and down arrows then select the entry before or after it. Press Enter to put the cursor at the end of its text, or click in it.
+An entry can also be **selected** without the cursor in it, to look at its settings or to listen. The entry that is playing is, and so is one that you go to with the [controls for the whole script](#play-the-whole-script). So is one that you choose in the [navigation pane](#the-navigation-pane) or the **Navigate** menu. The title and the **Script** heading can be selected too: click beside the words. The up and down arrows then select what is before or after. Press Enter to put the cursor at the end of the text, or click in it.
 
 | To do this | Do this |
 |---|---|
 | Start a new entry | Press Enter twice. In **Voices** and **Sounds**, press it once. |
-| Start an entry with a character, a sound or a pause | In a new entry of the script, a list of them appears, which gets shorter as you type. Press the up and down arrows to choose one and Tab or Enter to use it, or click one. Press Escape to close the list, and Tab to open it again. Tab also opens it in the name at the start of an entry that is already right, to change it for another. |
+| Start an entry with a character, a sound, a pause or a heading | In a new entry of the script, a list of them appears, which gets shorter as you type. Press the up and down arrows to choose one and Tab or Enter to use it, or click one. Press Escape to close the list, and Tab to open it again. Tab also opens it in the name at the start of an entry that is already right, to change it for another. |
 | Change who says a dialog | Change the name before the colon. While it isn't the name of a character, a list of the characters appears, as for a new entry, and the rest of the dialog is kept. |
 | Change the sound of a cue | Change its name, inside the braces. While it isn't the name of a sound, a list of the sounds appears, and the cue's options are kept. |
 | Split a dialog in two | Press Enter twice in the middle of it. The second part is given the same name, which goes again if you join them. |
 | Join an entry to the one before | Press Backspace at its start |
 | Add a sound cue | Type `{` at the start of a line, and then the name of the sound |
-| Add a pause | Type `{pause 2}`, or choose **Insert > Pause** |
-| Add an entry after the one that you are in | Use the **Insert** menu |
-| Add an entry at the end | Press a button below the script, such as **Add dialog** |
+| Add a pause | Type `{pause 2}`, or choose **Append > Pause** |
+| Add an entry after the one that you are in | Use the **Append** menu |
+| Add an entry at the end | Press a button below the script, such as **Add dialog** or **Add chapter** |
+| Start a chapter or a section | Type `## ` or `### ` and its title at the start of a line, or choose **Append > Chapter** or **Append > Section**. See [Chapters and sections](#chapters-and-sections). |
 | Add or remove a bookmark | Click at the far right of the entry, where the pointer turns into a hand, or use **Bookmark** in the panel. See [Bookmarks](#bookmarks). |
-| Go to a section or a bookmark | Use the **Navigate** menu |
+| Go to a chapter, a section or a bookmark | Use the [navigation pane](#the-navigation-pane) or the **Navigate** menu |
 | Move or delete an entry | Use the buttons at the bottom of the panel |
 
 ![The list of what a new entry can start with](help/completions.png)
 
 A character or sound that the script uses can't be deleted. Delete what uses it first, or change that to use another.
+
+### Chapters and sections
+
+Divide a long script into chapters, and chapters into sections, so that you can see what is where and get to it quickly. A chapter starts with a line such as `## The Storm`, and a section with one such as `### Midnight`. There are several ways to add one:
+
+- **Type it** at the start of any line. The space after the `##` gives it an entry of its own, above or below whatever else was there.
+- **Choose Append > Chapter or Append > Section** to put one after the entry that you are in. To start the script with one, click the **Script** heading first.
+- **Press Add chapter or Add section** below the script to put one at the end.
+
+The menu and the buttons give it a title for you to type over.
+
+In the panel, you can change the title, and make a chapter a section or the other way round. You can also move a heading up or down, or delete it. Only the heading moves or goes, and not what is under it.
+
+A heading is silent. It takes no time, uses none of your minutes and changes nothing that you hear. Sounds play on through it. But an export can have [a mark for each chapter](#chapter-marks), or be [a file for each chapter](#export-a-file-for-each-chapter).
+
+A script doesn't need any headings, and can have sections without chapters. The title of the script can have a `#` in front of it, as in `# The Visitor`, to go with the others, but doesn't need one.
+
+#### Number the headings
+
+Put a `#` in the title of a chapter or a section, and it becomes its number. `## Chapter #: The Storm` is shown as `Chapter 1: The Storm` if it is the first chapter. New headings are called `Chapter #` and `Section #`, so they are numbered unless you type something else.
+
+- **Chapters are 1, 2, 3 and so on.** Sections are 1.1, 1.2 and 1.3 in the first chapter, and 2.1 in the second. Without a chapter before them, they are 1, 2 and 3.
+- **Every heading with a title counts,** even if its title has no `#`.
+- **The numbers follow your changes.** Move, add or delete a heading, and those after it are numbered again.
+- **You see the number** in the script, the navigation pane, the **Navigate** menu and the chapters of an export. Put the cursor in the heading, and its text has the `#` again.
+
+#### Refer to a heading in a dialog
+
+A dialog can say the title of the script, or the number or the title of the chapter or section that it is in:
+
+| Type this | To say |
+|---|---|
+| `[#title]` | The title of the script |
+| `[##]` | The number of the chapter, such as `2` |
+| `[##title]` | The title of the chapter, with its number if it has one |
+| `[###]` | The number of the section, such as `2.1` |
+| `[###title]` | The title of the section, with its number if it has one |
+
+For example, `Narrator: [#title]. [##title].` after the heading `## Chapter #` says "The Visitor. Chapter 2."
+
+The script always shows them as you typed them. TaskAGI is sent the words that they stand for, so when a number or a title changes, the dialogs that say it have to be generated again.
+
+### The navigation pane
+
+The navigation pane lists the title, the chapters, the sections and the [bookmarks](#bookmarks), in the order of the script. To show or hide it, press the button with three lines to the left of the menus, choose **Navigate > Navigation Pane**, or press Ctrl+Shift+O.
+
+![The navigation pane, beside the script](help/navigation.png)
+
+1. **This button** shows or hides the pane.
+2. **The list.** Click anything in it to go there. It is selected and scrolled to the top, but the cursor isn't put in its text until you click there. If the script is playing, the audio goes there too, and the title takes it back to the start of the script. The highlight shows the part of the script that is at the top of the window, or, while the script plays, the part that is playing.
+3. **This bar** makes the pane wider or narrower when you drag it.
+
+The app remembers whether the pane was open, and how wide it was.
 
 ### Bookmarks
 
@@ -224,11 +280,11 @@ Give an entry of the script a bookmark to find it again quickly. Any of these do
 
 The entry then has a blue ribbon on its right. Click there again to remove the bookmark.
 
-The **Navigate** menu has the title and each section, and then the bookmarks in the order of the script. Choose one to scroll there. It only scrolls: the cursor and the entry in the panel stay as they are.
+Bookmarks are in the [navigation pane](#the-navigation-pane). The **Navigate** menu has them too: first the title, **Voices**, **Sounds** and **Script**, and then the chapters, the sections and the bookmarks in the order of the script. Choosing one does the same as [clicking it in the pane](#the-navigation-pane).
 
-The menu calls a bookmark by how its entry starts. To call it something else, type a **custom name** in the box under **Bookmark**, or after `#mark` in the text, as in `Mara: [sad; #mark The storm starts] Who's there?`. The name goes on to the closing bracket, so nothing can come after it. It can have semicolons in it, but no brackets or braces. Removing the bookmark removes its name too.
+Both call a bookmark by how its entry starts. To call it something else, type a **custom name** in the box under **Bookmark**, or after `#mark` in the text, as in `Mara: [sad; #mark The storm starts] Who's there?`. The name goes on to the closing bracket, so nothing can come after it. It can have semicolons in it, but no brackets or braces. Removing the bookmark removes its name too.
 
-A bookmark is part of the script, so it is saved with it, and you can undo adding or removing one. It changes nothing that is heard, and uses none of your minutes. An empty entry, or text without a character's name, can't have one.
+A bookmark is part of the script, so it is saved with it, and you can undo adding or removing one. It changes nothing that is heard, and uses none of your minutes. An empty entry, or text without a character's name, can't have one. Nor can a heading, which is listed already.
 
 ## Characters and voices
 
@@ -351,7 +407,7 @@ To fade the storm in and out, use `{storm; under; loop; volume=50; ramp-start=3}
 
 ### Pauses
 
-Choose **Insert > Pause** for a silence between two entries, and set its length in the panel. Sounds that are playing under the script go on through it.
+Choose **Append > Pause** for a silence after the entry that you are in, and set its length in the panel. Sounds that are playing under the script go on through it.
 
 ## Generate the whole script
 
@@ -412,9 +468,29 @@ Choose **File > Export Audio** to save the whole script as one file, as it is no
     - **WAV** isn't compressed, so it loses nothing, but it is large. Any audio or video editor can open it. It can't be bigger than 4 GB, which is about 6 hours in stereo.
 2. **Channels.** **Automatic** is stereo if any sound in the script is, and mono if none are. **Mono** is always one channel, which makes a smaller file. Something that is only on one side is then half as loud. Playing the script in the app is always in stereo. An Ogg Vorbis file always has two channels, which are the same if it is mono.
 3. **Quality,** for an MP3 or an Ogg Vorbis file. The better it is, the bigger the file.
-4. **How long the audio is, and about how big the file will be.**
+4. **[Chapter marks](#chapter-marks).**
+5. **How long the audio is, and about how big the file will be.**
 
 Press **Export…** to choose where to save it. The app remembers the options for the next time. Making the file of a long script can take from a few seconds to a few minutes. The app shows how much is done and about how long is left, and you can cancel it. If there was already a file with that name, it stays as it was until the new one is finished.
+
+#### Chapter marks
+
+If the script has [chapters](#chapters-and-sections), the file can have a mark where each one starts, with its title. Players that know about chapters, such as many of those for podcasts and audiobooks, can then list them and go from one to another. Others ignore the marks, and the audio is the same either way.
+
+- **An MP3, an Ogg Vorbis file or a FLAC can have them.** A WAV can't, so the box is dimmed for one, and also if the script has no chapters.
+- **Anything before the first chapter** gets a mark too, called `Opening`.
+- **An MP3 can have up to 255 marks,** and the others up to 999.
+- **Sections and bookmarks** don't get one.
+
+### Export a file for each chapter
+
+Choose **File > Export Chapters** to make a file of each chapter instead, such as for the episodes of a series or the tracks of an audiobook. It is dimmed if the script has no chapters.
+
+It asks for the same [options](#export-the-audio) as for one file, except the chapter marks, and then where to put the files. They go in a folder there with the name of the script, such as `visitor-Chapters`, and are called `01-The_Storm.mp3`, `02-Morning.mp3` and so on. Blanks and punctuation in a title become underscores. If there is anything before the first chapter, it goes in `00-Opening.mp3`.
+
+- **Played one after another, the files are the whole script.** A sound that plays on into the next chapter is cut there, and goes on in the next file. If you don't want that, stop it before the chapter ends.
+- **A chapter that takes no time** gets no file.
+- **The app asks before it replaces any files,** but it doesn't delete one from before whose chapter has since gone or been renamed, so look out for old ones.
 
 ### Export a track for each character and sound
 
@@ -472,6 +548,8 @@ The app checks the script as you edit it, and lists what is wrong at the bottom 
 | No TaskAGI key was found | Choose [**Help > Set TaskAGI Key**](#set-your-taskagi-key) |
 | There may not be enough minutes | Wait until they reset, or generate the script in parts. What you have generated is kept. |
 | `[#mark]` is a bookmark, not a mood | Only the first square brackets of a dialog can have a [bookmark](#bookmarks). Delete it, and tick **Bookmark** in the panel instead. |
+| `[##]` or another reference has nothing to refer to | It is for a [chapter or a section](#refer-to-a-heading-in-a-dialog) that the dialog is in, so there has to be one above it. A new chapter starts without a section. |
+| A heading needs a blank line, or a title | A [chapter or a section](#chapters-and-sections) is an entry of its own. Press Enter twice before and after it, and give it a title. |
 | `#mark` has to come last | Move it to the end of the options, as everything after it is the [bookmark's](#bookmarks) name. Only the command line app says this, as the GUI moves it when it saves. |
 | A dialog sounds wrong | Try another mood, or write the words another way. Playing it again without a change gives the same performance. |
 | The app closed unexpectedly | Open it again, and [recover your changes](#recover-unsaved-changes) |
@@ -496,6 +574,7 @@ If something doesn't work as this help says, or you have a suggestion, [open an 
 | Ctrl+Z | Undo |
 | Ctrl+Y or Ctrl+Shift+Z | Redo |
 | Ctrl+H | History |
+| Ctrl+Shift+O | Show or hide the navigation pane |
 | Ctrl+X, Ctrl+C, Ctrl+V | Cut, copy and paste |
 | Ctrl+A | Select all the text of the entry |
 | Up and down arrows | Go to the entry before or after, when the cursor isn't in the text of one |
@@ -513,6 +592,12 @@ The end of the audio's name says what kind of file to make: `.mp3`, `.ogg`, `.fl
 
 ```text
 script2audio visitor.s2a -o visitor.ogg --mono --quality high
+```
+
+If the script has chapters, the file has [a mark for each](#chapter-marks), unless you add `--no-chapter-marks`. Add `--chapters` to make [a file for each chapter](#export-a-file-for-each-chapter) instead. They go in a folder where the audio would be, which is `visitor-Chapters` here:
+
+```text
+script2audio visitor.s2a -o visitor.mp3 --chapters
 ```
 
 It uses the same key and the same speech as this app, so nothing is paid for twice. Unlike this app, it doesn't ask before it uses your minutes. Run `script2audio --help` for its options.

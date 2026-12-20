@@ -1,7 +1,8 @@
 <!-- The main window. On the left is the whole file, as text: the title, options, voices,
-     sounds and script. On the right is a panel with the settings of the entry that was last
-     clicked. The DataContext is the ScriptDocument being edited. Both sides are bound to the same
-     TextEntry, which keeps its text and its settings the same. -->
+     sounds and script. The navigation pane can be opened beside that. On the right is a panel
+     with the settings of the entry that was last clicked. The DataContext is the ScriptDocument
+     being edited. Both sides are bound to the same TextEntry, which keeps its text and its
+     settings the same. -->
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:m="using:"
@@ -16,8 +17,21 @@
         <DockPanel>
           <Border Classes="bar" DockPanel.Dock="Left" />
           <Panel>
-            <TextBox Classes="page line" Text="{Binding Text}" AcceptsReturn="True" NewLine="&#10;"
+            <TextBox x:Name="EntryBox" Classes="page line" Text="{Binding Text}" AcceptsReturn="True" NewLine="&#10;"
                      TextWrapping="Wrap" />
+            <!-- A heading with its number, over the box, which shows the sign for it only while it
+                 has the cursor. Clicks go through to the box. Anything else has no number, and
+                 this would make its row taller. -->
+            <TextBlock Classes="numbered" IsHitTestVisible="False" TextWrapping="Wrap"
+                       Text="{Binding $parent[ContentPresenter].(m:MainWindow.NumberedText)}">
+              <TextBlock.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                  <Binding ElementName="EntryBox" Path="!IsFocused" />
+                  <Binding Path="$parent[ContentPresenter].(m:MainWindow.NumberedText)"
+                           Converter="{x:Static ObjectConverters.IsNotNull}" />
+                </MultiBinding>
+              </TextBlock.IsVisible>
+            </TextBlock>
             <!-- The margin of an entry of the script, which adds or removes its bookmark. The
                  transparent background is for clicks. -->
             <Panel Classes="bookmark" Width="34" HorizontalAlignment="Right"
@@ -189,6 +203,13 @@
       <Setter Property="IsVisible" Value="False" />
     </Style>
 
+    <Style Selector="Border.heading">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.heading.current">
+      <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundListLowBrush}" />
+    </Style>
+
     <Style Selector="ItemsControl#OptionsList TextBox.line, ItemsControl#SoundOptionsList TextBox.line">
       <Setter Property="PlaceholderText" Value="[tempo=number; volume=number]" />
     </Style>
@@ -222,6 +243,66 @@
       <Setter Property="Cursor" Value="Hand" />
     </Style>
 
+    <!-- The number of a heading takes the place of its text, in the same place. -->
+    <Style Selector="TextBlock.numbered">
+      <Setter Property="Margin" Value="14,10,58,10" />
+    </Style>
+    <Style Selector="ContentPresenter.numbered TextBox.line:not(:focus)">
+      <Setter Property="Foreground" Value="Transparent" />
+    </Style>
+
+    <Style Selector="ContentPresenter.chapter TextBlock.numbered">
+      <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}" />
+      <Setter Property="FontSize" Value="20" />
+    </Style>
+    <Style Selector="ContentPresenter.section TextBlock.numbered">
+      <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}" />
+      <Setter Property="FontSize" Value="17" />
+    </Style>
+
+    <!-- The headings of chapters and sections look like those of the page. -->
+    <Style Selector="ContentPresenter.chapter TextBox.line">
+      <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}" />
+      <Setter Property="FontSize" Value="20" />
+    </Style>
+    <Style Selector="ContentPresenter.section TextBox.line">
+      <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}" />
+      <Setter Property="FontSize" Value="17" />
+    </Style>
+
+    <!-- The button for the navigation pane is part of the menu bar, so it has no outline. -->
+    <Style Selector="ToggleButton#NavigationButton">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Padding" Value="11,0" />
+      <Setter Property="VerticalAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="ToggleButton#NavigationButton:checked /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource ChipBrush}" />
+    </Style>
+
+    <!-- What is in the navigation pane. -->
+    <Style Selector="ListBox#OutlineList ListBoxItem">
+      <Setter Property="Padding" Value="12,4,8,4" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="ListBox#OutlineList ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource ChipBrush}" />
+    </Style>
+    <Style Selector="TextBlock.title">
+      <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}" />
+      <Setter Property="FontSize" Value="17" />
+    </Style>
+    <Style Selector="TextBlock.chapter">
+      <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}" />
+      <Setter Property="FontSize" Value="15" />
+    </Style>
+    <Style Selector="TextBlock.bookmark">
+      <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+      <Setter Property="FontSize" Value="13" />
+    </Style>
+
     <!-- Why the mood is dimmed for a character with a cloned voice, and their dialogs. -->
     <Style Selector="TextBlock.cloneNote">
       <Setter Property="Text" Value="A cloned voice reads out whatever is in square brackets, so it can't have a mood." />
@@ -240,68 +321,88 @@
          InputGesture is only shown. -->
     <Border DockPanel.Dock="Top" BorderThickness="0,0,0,1"
             BorderBrush="{DynamicResource RuleBrush}">
-      <Menu>
-        <MenuItem Header="_File">
-          <MenuItem Header="_New" InputGesture="Ctrl+N" Click="OnNew" />
-          <MenuItem Header="_Open…" InputGesture="Ctrl+O" Click="OnOpen" />
-          <Separator />
-          <MenuItem Header="_Save" InputGesture="Ctrl+S" Click="OnSave" />
-          <MenuItem Header="Save _As…" InputGesture="Ctrl+Shift+S" Click="OnSaveAs" />
-          <Separator />
-          <MenuItem Header="_Generate Speech…" InputGesture="Ctrl+G" Click="OnGenerate" />
-          <MenuItem Header="_Export Audio…" InputGesture="Ctrl+E" Click="OnExport" />
-          <MenuItem Header="_Multi-Track Export…" InputGesture="Ctrl+Shift+E"
-                    Click="OnExportTracks" />
-          <Separator />
-          <MenuItem Header="E_xit" InputGesture="Alt+F4" Click="OnExit" />
-        </MenuItem>
-        <MenuItem Header="_Edit">
-          <!-- MainWindow.ShowHistory adds what each of these would do. -->
-          <MenuItem x:Name="UndoItem" Header="_Undo" InputGesture="Ctrl+Z" Click="OnUndo" />
-          <MenuItem x:Name="RedoItem" Header="_Redo" InputGesture="Ctrl+Y" Click="OnRedo" />
-          <MenuItem Header="_History…" InputGesture="Ctrl+H" Click="OnHistory" />
-          <!-- MainWindow.ShowCheckpoints lists them after the separator. -->
-          <MenuItem x:Name="CheckpointsItem" Header="Check_points">
-            <MenuItem Header="_Add Checkpoint…" Click="OnAddCheckpoint" />
-            <MenuItem x:Name="DeleteCheckpointItem" Header="_Delete Checkpoint…"
-                      Click="OnDeleteCheckpoint" />
-            <Separator x:Name="CheckpointsSeparator" />
+      <DockPanel Background="{DynamicResource PanelBrush}">
+        <!-- It doesn't take the focus, so that the cursor stays in the script. -->
+        <ToggleButton x:Name="NavigationButton" DockPanel.Dock="Left" Focusable="False"
+                      IsChecked="{Binding $parent[m:MainWindow].IsNavigationOpen, Mode=TwoWay}"
+                      AutomationProperties.Name="Navigation pane"
+                      ToolTip.Tip="Show or hide the navigation pane, which lists the chapters, sections and bookmarks (Ctrl+Shift+O)">
+          <Path Data="M0,0 H14 V1.6 H0 Z M0,4.7 H14 V6.3 H0 Z M0,9.4 H14 V11 H0 Z"
+                VerticalAlignment="Center" Fill="{DynamicResource BrownBrush}" />
+        </ToggleButton>
+        <Menu Closed="OnMenuClosed">
+          <MenuItem Header="_File">
+            <MenuItem Header="_New" InputGesture="Ctrl+N" Click="OnNew" />
+            <MenuItem Header="_Open…" InputGesture="Ctrl+O" Click="OnOpen" />
+            <Separator />
+            <MenuItem Header="_Save" InputGesture="Ctrl+S" Click="OnSave" />
+            <MenuItem Header="Save _As…" InputGesture="Ctrl+Shift+S" Click="OnSaveAs" />
+            <Separator />
+            <MenuItem Header="_Generate Speech…" InputGesture="Ctrl+G" Click="OnGenerate" />
+            <MenuItem Header="_Export Audio…" InputGesture="Ctrl+E" Click="OnExport" />
+            <!-- MainWindow.ShowOutline dims this if there are no chapters. -->
+            <MenuItem x:Name="ExportChaptersItem" Header="Export _Chapters…"
+                      Click="OnExportChapters" />
+            <MenuItem Header="_Multi-Track Export…" InputGesture="Ctrl+Shift+E"
+                      Click="OnExportTracks" />
+            <Separator />
+            <MenuItem Header="E_xit" InputGesture="Alt+F4" Click="OnExit" />
           </MenuItem>
-          <Separator />
-          <MenuItem Header="Cu_t" InputGesture="Ctrl+X" Click="OnCut" />
-          <MenuItem Header="_Copy" InputGesture="Ctrl+C" Click="OnCopy" />
-          <MenuItem Header="_Paste" InputGesture="Ctrl+V" Click="OnPaste" />
-          <MenuItem Header="Select _All" InputGesture="Ctrl+A" Click="OnSelectAll" />
-          <Separator />
-          <MenuItem x:Name="RestoreItem" Header="Restore _Deleted Entry" IsEnabled="False"
-                    Click="OnRestoreEntry" />
-        </MenuItem>
-        <MenuItem Header="_Insert">
-          <MenuItem Header="_Character" Click="OnAddVoice" />
-          <MenuItem Header="S_ound" Click="OnAddSound" />
-          <Separator />
-          <MenuItem Header="_Dialog" Click="OnInsertDialog" />
-          <MenuItem Header="_Sound Cue" Click="OnInsertCue" />
-          <MenuItem Header="_Pause" Click="OnInsertPause" />
-        </MenuItem>
-        <!-- These only scroll. MainWindow.ShowBookmarks lists the bookmarks after the separator. -->
-        <MenuItem x:Name="NavigateMenu" Header="_Navigate">
-          <MenuItem Header="_Title" Click="OnShowTitle" />
-          <MenuItem Header="_Voices" Click="OnShowVoices" />
-          <MenuItem x:Name="ShowSoundsItem" Header="_Sounds" Click="OnShowSounds" />
-          <MenuItem Header="S_cript" Click="OnShowScript" />
-          <Separator x:Name="BookmarksSeparator" />
-        </MenuItem>
-        <MenuItem Header="_Help">
-          <MenuItem Header="script2audio _Help" InputGesture="F1" Click="OnHelp" />
-          <MenuItem Header="Script _File Format" Click="OnScriptFormat" />
-          <Separator />
-          <MenuItem Header="Set TaskAGI _Key…" Click="OnSetKey" />
-          <Separator />
-          <MenuItem Header="Check for _Updates…" Click="OnCheckForUpdates" />
-          <MenuItem Header="_About script2audio" Click="OnAbout" />
-        </MenuItem>
-      </Menu>
+          <MenuItem Header="_Edit">
+            <!-- MainWindow.ShowHistory adds what each of these would do. -->
+            <MenuItem x:Name="UndoItem" Header="_Undo" InputGesture="Ctrl+Z" Click="OnUndo" />
+            <MenuItem x:Name="RedoItem" Header="_Redo" InputGesture="Ctrl+Y" Click="OnRedo" />
+            <MenuItem Header="_History…" InputGesture="Ctrl+H" Click="OnHistory" />
+            <!-- MainWindow.ShowCheckpoints lists them after the separator. -->
+            <MenuItem x:Name="CheckpointsItem" Header="Check_points">
+              <MenuItem Header="_Add Checkpoint…" Click="OnAddCheckpoint" />
+              <MenuItem x:Name="DeleteCheckpointItem" Header="_Delete Checkpoint…"
+                        Click="OnDeleteCheckpoint" />
+              <Separator x:Name="CheckpointsSeparator" />
+            </MenuItem>
+            <Separator />
+            <MenuItem Header="Cu_t" InputGesture="Ctrl+X" Click="OnCut" />
+            <MenuItem Header="_Copy" InputGesture="Ctrl+C" Click="OnCopy" />
+            <MenuItem Header="_Paste" InputGesture="Ctrl+V" Click="OnPaste" />
+            <MenuItem Header="Select _All" InputGesture="Ctrl+A" Click="OnSelectAll" />
+            <Separator />
+            <MenuItem x:Name="RestoreItem" Header="Restore _Deleted Entry" IsEnabled="False"
+                      Click="OnRestoreEntry" />
+          </MenuItem>
+          <MenuItem Header="_Append">
+            <MenuItem Header="_Character" Click="OnAddVoice" />
+            <MenuItem Header="S_ound" Click="OnAddSound" />
+            <Separator />
+            <MenuItem Header="_Dialog" Click="OnAppendDialog" />
+            <MenuItem Header="_Sound Cue" Click="OnAppendCue" />
+            <MenuItem Header="_Pause" Click="OnAppendPause" />
+            <Separator />
+            <MenuItem Header="C_hapter" Click="OnAppendChapter" />
+            <MenuItem Header="S_ection" Click="OnAppendSection" />
+          </MenuItem>
+          <!-- These go to a place and select it. MainWindow.ShowOutline lists the chapters, sections and bookmarks
+               after the last separator. -->
+          <MenuItem x:Name="NavigateMenu" Header="_Navigate">
+            <MenuItem Header="_Title" Click="OnShowTitle" />
+            <MenuItem Header="_Voices" Click="OnShowVoices" />
+            <MenuItem x:Name="ShowSoundsItem" Header="_Sounds" Click="OnShowSounds" />
+            <MenuItem Header="S_cript" Click="OnShowScript" />
+            <Separator />
+            <MenuItem x:Name="NavigationItem" Header="_Navigation Pane" ToggleType="CheckBox"
+                      InputGesture="Ctrl+Shift+O" />
+            <Separator x:Name="OutlineSeparator" />
+          </MenuItem>
+          <MenuItem Header="_Help">
+            <MenuItem Header="script2audio _Help" InputGesture="F1" Click="OnHelp" />
+            <MenuItem Header="Script _File Format" Click="OnScriptFormat" />
+            <Separator />
+            <MenuItem Header="Set TaskAGI _Key…" Click="OnSetKey" />
+            <Separator />
+            <MenuItem Header="Check for _Updates…" Click="OnCheckForUpdates" />
+            <MenuItem Header="_About script2audio" Click="OnAbout" />
+          </MenuItem>
+        </Menu>
+      </DockPanel>
     </Border>
 
     <Border DockPanel.Dock="Bottom" Background="{DynamicResource PanelBrush}"
@@ -332,10 +433,42 @@
       </ScrollViewer>
     </Expander>
 
-    <Grid ColumnDefinitions="*,5,330" RowDefinitions="*,Auto">
-      <ScrollViewer x:Name="ScriptScroller" Grid.Column="0" Grid.RowSpan="2">
+    <!-- The first two columns are the navigation pane and what resizes it. They have no width while
+         it is closed, which MainWindow.ShowNavigation sees to. -->
+    <Grid x:Name="Columns" ColumnDefinitions="0,0,*,5,330" RowDefinitions="*,Auto">
+      <DockPanel x:Name="Navigation" Grid.Column="0" Grid.RowSpan="2" IsVisible="False"
+                 Background="{DynamicResource PanelBrush}">
+        <TextBlock x:Name="NavigationHint" DockPanel.Dock="Bottom" Margin="12,8,12,12" FontSize="12"
+                   TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}"
+                   Text="Divide the script up with Append &gt; Chapter and Append &gt; Section, or type a line such as ## The Storm or ### Midnight." />
+        <!-- MainWindow.ShowOutline fills this. What is selected is only where the script is
+             scrolled to, or has been played to. -->
+        <ListBox x:Name="OutlineList" Background="Transparent" Margin="0,8,0,0"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 AutomationProperties.Name="Chapters, sections and bookmarks">
+          <ListBox.ItemTemplate>
+            <DataTemplate DataType="m:OutlineItem">
+              <DockPanel Margin="{Binding Depth, Converter={x:Static m:Choices.Indent}}">
+                <Path DockPanel.Dock="Left" Data="M0,0 H7 V11 L3.5,8 L0,11 Z" Margin="0,4,7,0"
+                      VerticalAlignment="Top" Fill="{DynamicResource SystemAccentColor}"
+                      IsVisible="{Binding IsBookmark}" AutomationProperties.Name="Bookmark" />
+                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"
+                           ToolTip.Tip="{Binding Name}" Classes.title="{Binding IsTitle}"
+                           Classes.chapter="{Binding IsChapter}"
+                           Classes.bookmark="{Binding IsBookmark}" />
+              </DockPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+      <GridSplitter x:Name="NavigationSplitter" Grid.Column="1" Grid.RowSpan="2" IsVisible="False"
+                    ResizeDirection="Columns" Background="{DynamicResource RuleBrush}" />
+
+      <ScrollViewer x:Name="ScriptScroller" Grid.Column="2" Grid.RowSpan="2">
         <StackPanel>
-          <Border Classes="entry">
+          <!-- This can be selected without the cursor in the title, as an entry can. -->
+          <Border Classes="entry heading" Focusable="True" KeyboardNavigation.IsTabStop="False"
+                  AutomationProperties.Name="Title">
             <TextBox x:Name="TitleBox" Classes="page" Text="{Binding Title}" Margin="4,0,0,0"
                      FontFamily="{DynamicResource HeadingFont}" FontSize="24"
                      PlaceholderText="Title" />
@@ -376,23 +509,28 @@
             </StackPanel>
           </Border>
 
-          <Border x:Name="ScriptSection" Classes="entry">
+          <!-- This can be selected, like an entry, for Append to put something at the start of the
+               script. The transparent background is for clicks. -->
+          <Border x:Name="ScriptSection" Classes="entry heading" Focusable="True"
+                  KeyboardNavigation.IsTabStop="False" AutomationProperties.Name="Script">
             <TextBlock Classes="section" Text="Script" />
           </Border>
           <!-- MainWindow.ShowRows gives it the entries, a few at a time. -->
           <ItemsControl x:Name="EntriesList" ItemTemplate="{StaticResource EntryText}" />
-          <StackPanel Orientation="Horizontal" Spacing="8" Margin="18,12">
-            <Button Content="Add dialog" FontSize="12" Click="OnAppendDialog" />
-            <Button Content="Add sound cue" FontSize="12" Click="OnAppendCue" />
-            <Button Content="Add pause" FontSize="12" Click="OnAppendPause" />
-          </StackPanel>
+          <WrapPanel ItemSpacing="8" LineSpacing="8" Margin="18,12">
+            <Button Content="Add dialog" FontSize="12" Click="OnAddDialog" />
+            <Button Content="Add sound cue" FontSize="12" Click="OnAddCue" />
+            <Button Content="Add pause" FontSize="12" Click="OnAddPause" />
+            <Button Content="Add chapter" FontSize="12" Click="OnAddChapter" />
+            <Button Content="Add section" FontSize="12" Click="OnAddSection" />
+          </WrapPanel>
         </StackPanel>
       </ScrollViewer>
 
       <!-- What a new block of the script can start with, under its box as it is typed.
            MainWindow.ShowCompletions opens it. Nothing in it can take the focus, so that the
            typing carries on in the box, which handles the keys for it. -->
-      <Popup x:Name="CompletionPopup" Grid.Column="0" Placement="BottomEdgeAlignedLeft"
+      <Popup x:Name="CompletionPopup" Grid.Column="2" Placement="BottomEdgeAlignedLeft"
              HorizontalOffset="18" IsLightDismissEnabled="False">
         <Border Background="{DynamicResource SystemControlBackgroundAltHighBrush}"
                 BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
@@ -417,11 +555,11 @@
         </Border>
       </Popup>
 
-      <GridSplitter Grid.Column="1" Grid.RowSpan="2" ResizeDirection="Columns"
+      <GridSplitter Grid.Column="3" Grid.RowSpan="2" ResizeDirection="Columns"
                     Background="{DynamicResource RuleBrush}" />
 
       <!-- The settings of the current entry. MainWindow.ShowInPanel sets the content. -->
-      <ScrollViewer Grid.Column="2" Background="{DynamicResource PanelBrush}">
+      <ScrollViewer Grid.Column="4" Background="{DynamicResource PanelBrush}">
         <Panel Margin="14,12,18,12">
           <TextBlock x:Name="PanelHint" TextWrapping="Wrap"
                      Foreground="{DynamicResource MutedBrush}"
@@ -746,6 +884,25 @@
                     </StackPanel>
                   </StackPanel>
 
+                  <StackPanel IsVisible="{Binding IsDivision}">
+                    <TextBlock Classes="heading" Text="Heading" />
+                    <StackPanel Classes="field">
+                      <TextBlock Text="Title" />
+                      <TextBox x:Name="DivisionTitleBox" Text="{Binding Title}"
+                               ToolTip.Tip="What the navigation pane, the Navigate menu and the chapters of an export call it. A # in it becomes its number. It isn't spoken." />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="16">
+                      <RadioButton Content="Chapter" GroupName="Level" Click="OnChooseLevel"
+                                   Tag="{x:Static m:DivisionLevel.Chapter}"
+                                   IsChecked="{Binding Level, Mode=OneWay, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static m:DivisionLevel.Chapter}}"
+                                   ToolTip.Tip="A main part of the script, which an export can have a mark or a file for" />
+                      <RadioButton Content="Section" GroupName="Level" Click="OnChooseLevel"
+                                   Tag="{x:Static m:DivisionLevel.Section}"
+                                   IsChecked="{Binding Level, Mode=OneWay, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static m:DivisionLevel.Section}}"
+                                   ToolTip.Tip="Part of a chapter. It is only for getting around the script." />
+                    </StackPanel>
+                  </StackPanel>
+
                   <ContentControl Content="{Binding Cue}" HorizontalContentAlignment="Stretch">
                     <ContentControl.ContentTemplate>
                       <DataTemplate DataType="m:SoundCue">
@@ -834,6 +991,7 @@
 
                   <CheckBox x:Name="BookmarkBox" Content="Bookmark" Margin="0,12,0,0"
                             IsChecked="{Binding IsMarked}" IsEnabled="{Binding CanMark}"
+                            IsVisible="{Binding !IsDivision}"
                             ToolTip.Tip="Lists this entry in the Navigate menu, to find it again. It changes nothing that is heard." />
                   <TextBox x:Name="BookmarkNameBox" Margin="0,4,8,0" PlaceholderText="custom name"
                            Text="{Binding BookmarkName}" IsVisible="{Binding IsMarked}"
@@ -850,7 +1008,7 @@
 
       <!-- Plays the audio of the whole script. As in PlayButtons, the texts of the Play button are on
            top of each other. -->
-      <Border x:Name="Transport" Grid.Column="2" Grid.Row="1" Padding="14,10,18,10"
+      <Border x:Name="Transport" Grid.Column="4" Grid.Row="1" Padding="14,10,18,10"
               BorderThickness="0,1,0,0" Background="{DynamicResource TransportBrush}"
               BorderBrush="{DynamicResource RuleBrush}">
         <StackPanel Spacing="6">

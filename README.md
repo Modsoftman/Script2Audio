@@ -8,7 +8,7 @@ It has a window to write scripts in, hear the voices and generate the audio, and
 
 ![The main window of script2audio, with its parts numbered](docs/help/main-window.png)
 
-1. **The menus.** File, Edit, Insert and Help.
+1. **The menus.** File, Edit, Append, Navigate and Help. The button beside them shows the navigation pane.
 2. **The title** of the script.
 3. **Voices:** a line for each character, with the voice that speaks for them, and their default speed and mood.
 4. **Sounds:** a line for each audio file, such as a storm or a knock, with its volume and how much of it to leave out.
@@ -26,8 +26,9 @@ It has a window to write scripts in, hear the voices and generate the audio, and
 - **Pay for speech only once.** Every recording is kept, so playing a line again, undoing a change or changing only a volume, a tempo or a pitch uses none of your minutes. Before it generates anything, the app says about how many minutes it will use.
 - **Hear changes as you make them.** Change a volume, a tempo, a pitch, a pause or the order of the script while it plays, and you hear it almost at once.
 - **See what is ready.** Colored bars beside the script show which entries can be heard, which need new speech, and which have mistakes.
+- **Find your way around** a long script, with numbered chapters and sections, bookmarks, and a pane that lists them.
 - **Undo anything,** go back to any step in the History window, and name checkpoints to go back to.
-- **Export** the whole script as an MP3, an Ogg Vorbis file, a FLAC or a WAV, or a track for each character and sound, to mix in another app.
+- **Export** the whole script as an MP3, an Ogg Vorbis file, a FLAC or a WAV, with marks for its chapters. Or export a file for each chapter, or a track for each character and sound, to mix in another app.
 
 ## Install
 

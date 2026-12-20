@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
-// The dialog that asks what kind of file to export the audio as, and says how big it will be. It
-// closes with the ExportOptions, or null if the user cancels.
+// The dialog that asks what kind of file to export the audio as, or a file for each chapter, and
+// says how big that will be. It closes with the ExportOptions, or null if the user cancels.
 
 using System;
 using System.Globalization;
@@ -14,17 +14,28 @@ using Avalonia.Markup.Xaml;
 public class ExportOptionsWindow: Window {
     readonly LiveMix live;
     readonly ComboBox formatBox, channelsBox, qualityBox;
-    readonly TextBlock formatText, sizeText;
+    readonly TextBlock formatText, sizeText, marksText;
     readonly Control qualityPanel;
-    bool isClosed;
+    readonly CheckBox marksBox;
+    readonly bool hasChapters, isByChapter;
+
+    // Whether the user wants chapter marks, which the box only shows if there can be any.
+    bool wantsMarks;
+    bool isShowing, isClosed;
 
     // The XAML loader needs a constructor without parameters.
     public ExportOptionsWindow(): this(null, ExportOptions.Default) {
     }
 
     // Asks how to export the mix of "live", which can be null, and suggests "options".
-    public ExportOptionsWindow(LiveMix live, ExportOptions options) {
+    // "hasChapters" is whether the script has any chapters. If "isByChapter", each of them gets a
+    // file of its own.
+    public ExportOptionsWindow(LiveMix live, ExportOptions options, bool hasChapters = false,
+                               bool isByChapter = false) {
         this.live = live;
+        this.hasChapters = hasChapters;
+        this.isByChapter = isByChapter;
+        wantsMarks = options.ChapterMarks;
         AvaloniaXamlLoader.Load(this);
         formatBox = this.FindControl<ComboBox>("FormatBox");
         channelsBox = this.FindControl<ComboBox>("ChannelsBox");
@@ -32,6 +43,10 @@ public class ExportOptionsWindow: Window {
         formatText = this.FindControl<TextBlock>("FormatText");
         sizeText = this.FindControl<TextBlock>("SizeText");
         qualityPanel = this.FindControl<Control>("QualityPanel");
+        marksBox = this.FindControl<CheckBox>("MarksBox");
+        marksText = this.FindControl<TextBlock>("MarksText");
+        this.FindControl<Control>("MarksPanel").IsVisible = !isByChapter;
+        if(isByChapter) Title = "Export Chapters";
 
         formatBox.ItemsSource = ExportOptions.Formats.Select(NameOf).ToArray();
         formatBox.SelectedIndex = ExportOptions.Formats.ToList().IndexOf(options.Format);
@@ -42,6 +57,9 @@ public class ExportOptionsWindow: Window {
         foreach(ComboBox box in new[] { formatBox, channelsBox, qualityBox }) {
             box.SelectionChanged += (_, _) => ShowChoice();
         }
+        marksBox.IsCheckedChanged += (_, _) => {
+            if(!isShowing) wantsMarks = marksBox.IsChecked == true;
+        };
         ShowChoice();
         Opened += async (_, _) => {
             formatBox.Focus();
@@ -52,7 +70,7 @@ public class ExportOptionsWindow: Window {
 
     ExportOptions Options => new ExportOptions(
         ExportOptions.Formats[formatBox.SelectedIndex], channelsBox.SelectedIndex == 1,
-        (AudioQuality)qualityBox.SelectedIndex);
+        (AudioQuality)qualityBox.SelectedIndex, wantsMarks);
 
     public static string NameOf(AudioFormat format) {
         return format switch {
@@ -78,11 +96,24 @@ public class ExportOptionsWindow: Window {
                                "not play it.",
             _               => DescribeLossless(options.Format),
         };
+        isShowing = true;
+        marksBox.IsEnabled = hasChapters && options.CanHaveMarks;
+        marksBox.IsChecked = marksBox.IsEnabled && wantsMarks;
+        isShowing = false;
+        marksText.Text = !hasChapters ? "This script has no chapters."
+            : !options.CanHaveMarks   ? "A WAV can't have them."
+            : "Let players that know chapters show them and go from one to another.";
+
         // A mix that isn't complete would give the wrong length.
-        sizeText.Text = live?.IsComplete == true
-            ? $"{DescribeLength(live.Mix.Layout.Seconds)} long, about " +
-              DescribeSize(options.EstimateSize(live.Mix.Layout))
-            : "Working out the size…";
+        sizeText.Text = live?.IsComplete == true ? DescribeFiles(options, live.Mix.Layout)
+                                                 : "Working out the size…";
+    }
+
+    string DescribeFiles(ExportOptions options, MixLayout layout) {
+        int count = layout.Chapters.Count;
+        string files = !isByChapter ? "" : count == 1 ? "1 file, " : $"{count} files, together ";
+        return $"{files}{DescribeLength(layout.Seconds)} long, about " +
+               DescribeSize(options.EstimateSize(layout));
     }
 
     // Says what "format", which loses nothing, is good for.

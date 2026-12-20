@@ -9,11 +9,13 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Text;
 using Xunit;
 
 sealed class FlacReader {
     readonly byte[] file;
     long place; // in bits
+    readonly List<string> comments = new();
 
     FlacReader(byte[] file) {
         this.file = file;
@@ -23,6 +25,13 @@ sealed class FlacReader {
     // channels it has.
     public static (short[] Samples, int Channels) Read(byte[] file) {
         return new FlacReader(file).Read();
+    }
+
+    // Returns the comments in "file", such as "NAME=value".
+    public static IReadOnlyList<string> ReadComments(byte[] file) {
+        var reader = new FlacReader(file);
+        reader.Read();
+        return reader.comments;
     }
 
     long Bits(int count) {
@@ -38,7 +47,8 @@ sealed class FlacReader {
     (short[], int) Read() {
         Assert.Equal("fLaC"u8.ToArray(), file[..4]);
         place = 32;
-        Assert.Equal((1, 0, 34), (Bits(1), Bits(7), Bits(24)));
+        bool isLast = Bits(1) == 1;
+        Assert.Equal((0, 34), (Bits(7), Bits(24)));
         Assert.Equal((4096, 4096), (Bits(16), Bits(16)));
         Bits(48);
         Assert.Equal(48000, Bits(20));
@@ -47,12 +57,28 @@ sealed class FlacReader {
         long length = Bits(36);
         byte[] checksum = file[(int)(place / 8)..(int)(place / 8 + 16)];
         place += 128;
+        if(!isLast) {
+            Assert.Equal((1, 4), (Bits(1), Bits(7)));
+            long end = Bits(24) * 8 + place;
+            ReadText(); // the encoder's name
+            for(long left = ReadLittleNumber(); left > 0; left--) comments.Add(ReadText());
+            Assert.Equal(end, place);
+        }
         var samples = new List<short>();
         for(int frame = 0; place / 8 < file.Length; frame++) ReadFrame(frame, channels, samples);
         Assert.Equal(length * channels, samples.Count);
         short[] all = samples.ToArray();
         Assert.Equal(checksum, MD5.HashData(MemoryMarshal.AsBytes(all.AsSpan())));
         return (all, channels);
+    }
+
+    // Only the numbers in the comments have the lowest byte first.
+    long ReadLittleNumber() => Bits(8) | Bits(8) << 8 | Bits(8) << 16 | Bits(8) << 24;
+
+    string ReadText() {
+        int length = (int)ReadLittleNumber(), start = (int)(place / 8);
+        place += length * 8L;
+        return Encoding.UTF8.GetString(file.AsSpan(start, length));
     }
 
     void ReadFrame(int number, int channels, List<short> samples) {

@@ -5,11 +5,13 @@
 // predict a sample that FLAC has, so its files are a little bigger than those of the best encoders.
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Text;
 
 
 // FLAC ENCODER
@@ -21,7 +23,7 @@ sealed class FlacEncoder: AudioEncoder {
     // How many samples of each channel go in a frame, which is a part that is encoded by itself.
     const int FrameLength = 4096;
 
-    // The file starts with what it is, the size of the header and then the header, which ends with
+    // The file starts with what it is, the size of the first header and then that, which ends with
     // the checksum of the samples.
     const int HeaderLength = 34, ChecksumPlace = 4 + 4 + 18;
 
@@ -45,9 +47,11 @@ sealed class FlacEncoder: AudioEncoder {
 
 
     // CONSTRUCTOR
-    // Writes to "output", with "channels" channels, 1 or 2, and "length" samples of each.
+    // Writes to "output", with "channels" channels, 1 or 2, "length" samples of each, and marks for
+    // "chapters". Throws if there are too many of those.
     //
-    public FlacEncoder(Stream output, int channels, long length) {
+    public FlacEncoder(Stream output, int channels, long length,
+                       IReadOnlyList<MixChapter> chapters) {
         this.output = output;
         this.channels = channels;
         start = output.CanSeek ? output.Position : 0;
@@ -59,7 +63,8 @@ sealed class FlacEncoder: AudioEncoder {
         }
 
         bits.Write(0x664C6143, 32); // "fLaC"
-        bits.Write(0x80, 8);        // the only header there is
+        // The first header, which is also the last one if there are no comments.
+        bits.Write(chapters.Count == 0 ? 0x80u : 0, 8);
         bits.Write(HeaderLength, 24);
         bits.Write(FrameLength, 16); // the least, and then the most, in a frame
         bits.Write(FrameLength, 16);
@@ -72,6 +77,32 @@ sealed class FlacEncoder: AudioEncoder {
         bits.Write((uint)length, 32);
         for(int i = 0; i < 4; i++) bits.Write(0, 32); // the checksum, which Finish writes
         output.Write(bits.Bytes);
+        if(chapters.Count > 0) WriteComments(ChapterMarks.MakeComments(chapters));
+    }
+
+
+    // WRITE COMMENTS
+    // Writes the last header, with "comments".
+    //
+    void WriteComments(IReadOnlyList<(string Name, string Value)> comments) {
+        using var block = new MemoryStream();
+        // Unlike the rest of the file, its numbers start with the lowest byte, as this does.
+        using var writer = new BinaryWriter(block);
+        void WriteText(string text) {
+            byte[] bytes = Encoding.UTF8.GetBytes(text);
+            writer.Write(bytes.Length);
+            writer.Write(bytes);
+        }
+        WriteText("script2audio");
+        writer.Write(comments.Count);
+        foreach((string name, string value) in comments) WriteText($"{name}={value}");
+        writer.Flush();
+
+        bits.Clear();
+        bits.Write(0x84, 8);
+        bits.Write((uint)block.Length, 24);
+        output.Write(bits.Bytes);
+        output.Write(block.ToArray());
     }
 
     public override void Write(ReadOnlySpan<float> added) {

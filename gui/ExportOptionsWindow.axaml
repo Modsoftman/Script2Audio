@@ -1,4 +1,4 @@
-<!-- The dialog that asks what kind of file to export the audio as. -->
+<!-- The dialog that asks what kind of file to export the audio as, or a file for each chapter. -->
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="ExportOptionsWindow"
@@ -21,7 +21,11 @@
       <ComboBox x:Name="QualityBox" HorizontalAlignment="Stretch"
                 AutomationProperties.Name="Quality" />
     </StackPanel>
-    <TextBlock x:Name="SizeText" />
+    <StackPanel x:Name="MarksPanel" Spacing="2">
+      <CheckBox x:Name="MarksBox" Content="Chapter marks" />
+      <TextBlock x:Name="MarksText" FontSize="12" TextWrapping="Wrap" />
+    </StackPanel>
+    <TextBlock x:Name="SizeText" TextWrapping="Wrap" />
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
       <Button x:Name="ExportButton" Content="Export…" IsDefault="True" Click="OnExport" />
       <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" Click="OnCancel" />

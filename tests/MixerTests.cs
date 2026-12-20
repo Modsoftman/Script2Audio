@@ -539,4 +539,25 @@ public sealed class MixerTests: IDisposable {
         Assert.Equal(7, ex.Line);
         Assert.Contains("There is no file", ex.Reason);
     }
+
+    // They are between loops that join, and between a dialog and the one that interrupts it.
+    [Fact]
+    public void HeadingsChangeNothingThatIsHeard() {
+        string[] blocks = [
+            "{storm; under; loop; ramp-end=0.5}", "Mara: [pause=0] Hi.", "Tom: [delay=-0.4] No!",
+            "{storm; under; loop; volume=50; ramp-start=0.5}", "{knock}", "{pause 0.3}",
+            "Mara: Bye.", "{storm; stop}",
+        ];
+        Script plain = Read(string.Join("\n\n", blocks));
+        Script divided = Read("## One\n\n" + string.Join("\n\n### Mara: [a] {b}\n\n", blocks) +
+                              "\n\n## End");
+        Assert.Equal(plain.Dialogs.Select(d => (d.RequestText, d.Character.Voice, d.Speed)),
+                     divided.Dialogs.Select(d => (d.RequestText, d.Character.Voice, d.Speed)));
+        byte[] Make(Script script) {
+            using var output = new MemoryStream();
+            Mixer.Mix(script, Speech(script), folder, new ExportOptions(AudioFormat.Wav), output);
+            return output.ToArray();
+        }
+        Assert.Equal(Make(plain), Make(divided));
+    }
 }

@@ -83,6 +83,8 @@ public class DialogSampler {
         if(!entry.IsDialog || speaker is null) return false;
         VoiceOptionsEntry voices = entry.Document.VoiceOptions;
         var shared = (entry.Document.Options.Tempo, voices.Tempo, voices.Pitch);
+        // What it says about its headings changes when they do.
+        if(DivisionCounter.HasReference(entry.Words)) text += "\n" + Expand(entry).Words;
         if(!read.TryGetValue(entry, out ReadEntry last) || last.Text != text ||
            last.Speaker != speaker || last.SpeakerText != speaker.Text ||
            last.Shared != shared) {
@@ -198,8 +200,13 @@ public class DialogSampler {
     // dialog, or the mistakes in it.
     //
     static CheckResult Read(ScriptEntry entry) {
+        (string said, string mistake) = Expand(entry);
+        if(mistake is not null) {
+            return new CheckResult(null, [new Problem(
+                Severity.Error, 1, char.ToUpperInvariant(mistake[0]) + mistake[1..])]);
+        }
         // Line breaks make no difference to what is sent.
-        string words = string.Join(' ', entry.Words.ReplaceLineEndings("\n").Split(
+        string words = string.Join(' ', said.ReplaceLineEndings("\n").Split(
             '\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
         return Read(entry.Speaker, entry.Document, document => new ScriptEntry(document, "") {
             Speaker      = document.Voices[0],
@@ -211,6 +218,19 @@ public class DialogSampler {
             Unrecognized = entry.Unrecognized,
             Words        = words,
         });
+    }
+
+
+    // EXPAND
+    // Returns the words of "entry" with the numbers and titles of the headings that it refers to,
+    // which the script that Read makes doesn't have, and the first mistake in those, or null.
+    //
+    static (string Words, string Mistake) Expand(ScriptEntry entry) {
+        if(!DivisionCounter.HasReference(entry.Words)) return (entry.Words, null);
+        string mistake = null;
+        string words = entry.Document.CountDivisions(entry).Expand(
+            entry.Words, (_, message) => mistake ??= message);
+        return (words, mistake);
     }
 
 
