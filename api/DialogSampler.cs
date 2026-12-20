@@ -28,12 +28,13 @@ public class DialogSampler {
     readonly SpeechCache speeches;
 
     // What IsGenerated last read each entry as, and the texts that it was read from. Everything
-    // that is sent is in those. The GUI asks about every entry after each letter that is typed, and
-    // reading all of a long script again each time would be slow.
+    // that is sent is in those, but a tempo or a pitch that can't be used is a mistake too, so
+    // Shared has the ones of the script and of all the voices. The GUI asks about every entry after
+    // each letter that is typed, and reading all of a long script again each time would be slow.
     readonly ConditionalWeakTable<ScriptEntry, ReadEntry> read = new();
 
     record ReadEntry(string Text, VoiceEntry Speaker, string SpeakerText,
-                     (string Script, string Voices) Tempos, Dialog Dialog);
+                     (string, string, string) Shared, Dialog Dialog);
 
 
     // CONSTRUCTOR
@@ -45,10 +46,10 @@ public class DialogSampler {
 
 
     // GET ASYNC
-    // Has "character" say "words" in their default mood, at their speed, tempo and volume.
+    // Has "character" say "words" in their default mood, at their speed, tempo, pitch and volume.
     // "document" has the options of the script and of all the voices, or is null. Returns an MP3
-    // file, or a WAV if the tempo changes it. Throws if there is a mistake in the settings or the
-    // words, or if the speech can't be generated.
+    // file, or a WAV if the tempo or the pitch changes it. Throws if there is a mistake in the
+    // settings or the words, or if the speech can't be generated.
     //
     public Task<byte[]> GetAsync(VoiceEntry character, string words,
                                  ScriptDocument document = null) {
@@ -58,9 +59,9 @@ public class DialogSampler {
 
     // GET ASYNC
     // Returns the audio of "entry", a dialog of the script, as an MP3 file, or a WAV if the tempo
-    // changes it. Its delay and pause are left out, because they are about what comes before and
-    // after it. Throws if it isn't a dialog, if there is a mistake in it or its character, or if
-    // the speech can't be generated.
+    // or the pitch changes it. Its delay and pause are left out, because they are about what comes
+    // before and after it. Throws if it isn't a dialog, if there is a mistake in it or its
+    // character, or if the speech can't be generated.
     //
     public async Task<byte[]> GetAsync(ScriptEntry entry) {
         if(entry.Speaker is null) {
@@ -80,11 +81,12 @@ public class DialogSampler {
     public bool IsGenerated(ScriptEntry entry) {
         (string text, VoiceEntry speaker) = (entry.Text, entry.Speaker);
         if(!entry.IsDialog || speaker is null) return false;
-        var tempos = (entry.Document.Options.Tempo, entry.Document.VoiceOptions.Tempo);
+        VoiceOptionsEntry voices = entry.Document.VoiceOptions;
+        var shared = (entry.Document.Options.Tempo, voices.Tempo, voices.Pitch);
         if(!read.TryGetValue(entry, out ReadEntry last) || last.Text != text ||
            last.Speaker != speaker || last.SpeakerText != speaker.Text ||
-           last.Tempos != tempos) {
-            last = new ReadEntry(text, speaker, speaker.Text, tempos, ReadDialog(entry));
+           last.Shared != shared) {
+            last = new ReadEntry(text, speaker, speaker.Text, shared, ReadDialog(entry));
             read.AddOrUpdate(entry, last);
         }
         return last.Dialog is not null && speeches.Contains(last.Dialog);
@@ -126,8 +128,9 @@ public class DialogSampler {
 
 
     // GET ASYNC
-    // Returns the audio of the only dialog in "result", at its tempo and volume. Throws if "result"
-    // has mistakes instead, which would otherwise be paid for, or if the speech can't be generated.
+    // Returns the audio of the only dialog in "result", at its tempo, pitch and volume. Throws if
+    // "result" has mistakes instead, which would otherwise be paid for, or if the speech can't be
+    // generated.
     //
     async Task<byte[]> GetAsync(CheckResult result) {
         if(result.Script is null) {
@@ -138,10 +141,10 @@ public class DialogSampler {
         byte[] speech = await speeches.GetAsync(dialog);
         var audio = new Mp3Joiner();
         try {
-            if(dialog.Tempo != 1) {
+            if(dialog.Tempo != 1 || dialog.Pitch != 0) {
                 // An MP3 has to be decoded for this, which the GUI shouldn't wait for.
-                return await Task.Run(
-                    () => SoundSampler.LoadToPlay(speech, dialog.Tempo, dialog.Volume));
+                return await Task.Run(() => SoundSampler.LoadToPlay(
+                    speech, dialog.Tempo, dialog.Pitch, dialog.Volume));
             }
             audio.Add(speech, dialog.Volume);
         } catch(InvalidDataException ex) {
@@ -176,7 +179,7 @@ public class DialogSampler {
     //
     internal static object ReadContents(Dialog dialog) {
         return (dialog.RequestText, dialog.Character.Voice, dialog.Speed,
-                dialog.Character.Language, dialog.Tempo, dialog.Volume);
+                dialog.Character.Language, dialog.Tempo, dialog.Pitch, dialog.Volume);
     }
 
 
@@ -203,6 +206,7 @@ public class DialogSampler {
             Mood         = entry.Mood,
             Speed        = entry.Speed,
             Tempo        = entry.Tempo,
+            Pitch        = entry.Pitch,
             Volume       = entry.Volume,
             Unrecognized = entry.Unrecognized,
             Words        = words,

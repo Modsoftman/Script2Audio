@@ -81,6 +81,32 @@ public sealed class DialogSamplerTests: IDisposable {
         Assert.Single(Sent);
     }
 
+    // The pitches are added, and none is sent.
+    [Fact]
+    public async Task PlaysAtThePitchWithoutSendingIt() {
+        server.Audio = Tones.Mp3(1000, 1.5);
+        ScriptDocument document = Document("Mara: [pitch=-7] Hi.", "Mara: Nadia; pitch=-4");
+        document.VoiceOptions.Pitch = "-1";
+        async Task AssertPlays(int pitch) {
+            (float[] samples, _) = Tones.DecodeWav(await sampler.GetAsync(document.Entries[0]));
+            Assert.Equal(1.5, Tones.Length(samples), 0.03);
+            Assert.Equal(0.25, Tones.Level(samples, pitch, 0.5), 0.02);
+        }
+        await AssertPlays(500);
+
+        // What is wrong with all the voices' isn't the dialog's fault.
+        document.VoiceOptions.Pitch = "low";
+        document.Voices[0].Pitch = "12";
+        document.Entries[0].Pitch = "";
+        await AssertPlays(2000);
+        document.VoiceOptions.Pitch = "1";
+        Assert.False(sampler.IsGenerated(document.Entries[0]));
+        var ex = await Assert.ThrowsAsync<TaskAgiException>(
+            () => sampler.GetAsync(document.Entries[0]));
+        Assert.Contains("add up to 13,", ex.Message);
+        Assert.Equal(["""{"text":"Hi.","voice":"Nadia"}"""], Sent);
+    }
+
     [Fact]
     public async Task OnlyGeneratesWhatIsNew() {
         var character = new VoiceEntry { Text = "Mara: Amina" };
@@ -173,7 +199,7 @@ public sealed class DialogSamplerTests: IDisposable {
         Check(false, () => entry.Mood = "sad");
         Check(false, () => entry.Speed = "0.8");
         Check(false, () => entry.Speed = "9");
-        Check(false, () => entry.Unrecognized = "pitch=1");
+        Check(false, () => entry.Unrecognized = "tone=1");
         Check(false, () => mara.Voice = "Rupert");
         Check(false, () => mara.Mood = "");
         Check(false, () => mara.Language = "en");
@@ -183,6 +209,9 @@ public sealed class DialogSamplerTests: IDisposable {
         Check(true, () => entry.Tempo = "1.5");
         Check(true, () => mara.Tempo = "1.5");
         Check(false, () => entry.Tempo = "9");
+        Check(true, () => entry.Pitch = "-3");
+        Check(true, () => mara.Pitch = "-3");
+        Check(false, () => entry.Pitch = "13");
         Check(true, () => entry.Delay = "-1");
         Check(true, () => entry.Pause = "1");
         Check(true, () => entry.Mood = "wry"); // what it was already

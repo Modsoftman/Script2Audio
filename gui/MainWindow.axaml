@@ -180,8 +180,11 @@
       <Setter Property="IsVisible" Value="False" />
     </Style>
 
-    <Style Selector="ItemsControl#OptionsList TextBox.line, ItemsControl#VoiceOptionsList TextBox.line, ItemsControl#SoundOptionsList TextBox.line">
+    <Style Selector="ItemsControl#OptionsList TextBox.line, ItemsControl#SoundOptionsList TextBox.line">
       <Setter Property="PlaceholderText" Value="[tempo=number; volume=number]" />
+    </Style>
+    <Style Selector="ItemsControl#VoiceOptionsList TextBox.line">
+      <Setter Property="PlaceholderText" Value="[tempo=number; pitch=number; volume=number]" />
     </Style>
     <Style Selector="ItemsControl#VoicesList TextBox.line">
       <Setter Property="PlaceholderText" Value="Name: voice; speed=number [default mood]" />
@@ -406,6 +409,12 @@
                                 ToolTip.Tip="0.5 to 2. Makes all the speech this many times faster, at the same pitch, but not the sounds, delays, pauses or timed loops. It multiplies the tempos of the script, the characters and the dialogs, and changing it uses none of your minutes." />
                     </StackPanel>
                     <StackPanel Classes="field" Width="136">
+                      <TextBlock Text="Pitch (semitones)" />
+                      <ComboBox IsEditable="True" Text="{Binding Pitch}" PlaceholderText="0"
+                                ItemsSource="{x:Static m:Choices.Pitches}"
+                                ToolTip.Tip="-12 to 12. Makes all the voices this many semitones higher, or lower if it is negative. It is added to the pitches of the characters and the dialogs, and changing it uses none of your minutes." />
+                    </StackPanel>
+                    <StackPanel Classes="field" Width="136">
                       <TextBlock Text="Volume %" />
                       <ComboBox IsEditable="True" Text="{Binding Volume}" PlaceholderText="100"
                                 ItemsSource="{x:Static m:Choices.Volumes}"
@@ -524,6 +533,12 @@
                                 ToolTip.Tip="0.5 to 2. Makes the speech this many times faster once it has been generated, at the same pitch. The tempos of the script and of all voices multiply it. Changing it uses none of your minutes." />
                     </StackPanel>
                     <StackPanel Classes="field" Width="136">
+                      <TextBlock Text="Pitch (semitones)" />
+                      <ComboBox IsEditable="True" Text="{Binding Pitch}" PlaceholderText="0"
+                                ItemsSource="{x:Static m:Choices.Pitches}"
+                                ToolTip.Tip="-12 to 12. Makes the voice this many semitones higher, or lower if it is negative, once the speech has been generated. The pitch of all voices is added to it. Changing it uses none of your minutes." />
+                    </StackPanel>
+                    <StackPanel Classes="field" Width="136">
                       <TextBlock Text="Volume %" />
                       <ComboBox IsEditable="True" Text="{Binding Volume}" PlaceholderText="100"
                                 ItemsSource="{x:Static m:Choices.Volumes}"
@@ -630,7 +645,7 @@
 
                     <!-- The placeholders of the mood and speed are the character's own, which apply
                          when they are left empty. The tempo and the volume multiply the
-                         character's. -->
+                         character's, and the pitch is added to it. -->
                     <StackPanel Classes="field">
                       <StackPanel.IsEnabled>
                         <MultiBinding Converter="{x:Static BoolConverters.Or}">
@@ -661,6 +676,12 @@
                         <ComboBox IsEditable="True" Text="{Binding Tempo}" PlaceholderText="1"
                                   ItemsSource="{x:Static m:Choices.Tempos}"
                                   ToolTip.Tip="0.5 to 2. This multiplies the character's own tempo, so 1.2 is a fifth faster than they usually are. Changing it uses none of your minutes." />
+                      </StackPanel>
+                      <StackPanel Classes="field" Width="136">
+                        <TextBlock Text="Pitch (semitones)" />
+                        <ComboBox IsEditable="True" Text="{Binding Pitch}" PlaceholderText="0"
+                                  ItemsSource="{x:Static m:Choices.Pitches}"
+                                  ToolTip.Tip="-12 to 12. This is added to the character's own pitch, so -2 is two semitones lower than they usually are. Changing it uses none of your minutes." />
                       </StackPanel>
                       <StackPanel Classes="field" Width="136">
                         <TextBlock Text="Volume %" />

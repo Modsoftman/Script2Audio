@@ -100,6 +100,16 @@ public sealed class MixerTests: IDisposable {
         AssertLength(4.35, mix);
     }
 
+    // Nothing else changes, or moves.
+    [Fact]
+    public void ADialogsPitchIsOnlyForItsSpeech() {
+        float[] mix = Mix("Mara: [pitch=-12] Hi.\n\n{knock}\n\nTom: Hi.");
+        AssertHeard(mix, Mara / 2, 0, 1);
+        AssertHeard(mix, Knock, 1.4, 1.9, Half);
+        AssertHeard(mix, Tom, 1.9, 2.9);
+        AssertLength(3.3, mix);
+    }
+
     // All the seconds in the script get shorter with it. The sounds here are as they were without
     // it, to show that only the seconds are divided.
     [Fact]

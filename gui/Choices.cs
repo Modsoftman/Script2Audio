@@ -16,6 +16,11 @@ public static class Choices {
     public static readonly string[] Tempos =
         ["0.5", "0.6", "0.7", "0.8", "0.9", "1", "1.1", "1.2", "1.3", "1.4", "1.5", "1.75", "2"];
 
+    // In semitones.
+    public static readonly string[] Pitches =
+        ["-12", "-9", "-6", "-5", "-4", "-3", "-2", "-1", "0", "1", "2", "3", "4", "5", "6", "9",
+         "12"];
+
     public static readonly string[] Volumes =
         ["0", "25", "50", "75", "100", "125", "150", "175", "200"];
 

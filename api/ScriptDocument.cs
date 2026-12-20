@@ -443,7 +443,13 @@ public class OptionsEntry: TextEntry {
 // VOICE OPTIONS ENTRY
 // The same for all the characters. It is the line under the heading of the Voices section.
 //
-public class VoiceOptionsEntry: OptionsEntry;
+public class VoiceOptionsEntry: OptionsEntry {
+    string pitch = "";
+
+    // How many semitones are added to every pitch under this. Sounds have none, so neither does
+    // the script.
+    public string Pitch { get => pitch; set => SetText(ref pitch, value); }
+}
 
 
 // SOUND OPTIONS ENTRY
@@ -456,11 +462,12 @@ public class SoundOptionsEntry: OptionsEntry;
 // An entry that says how words are spoken: for a character, or for one dialog.
 //
 public abstract class SpeechEntry: TextEntry {
-    string mood = "", speed = "", tempo = "", volume = "";
+    string mood = "", speed = "", tempo = "", pitch = "", volume = "";
 
     public string Mood { get => mood; set => SetText(ref mood, value); }
     public string Speed { get => speed; set => SetText(ref speed, value); }
     public string Tempo { get => tempo; set => SetText(ref tempo, value); }
+    public string Pitch { get => pitch; set => SetText(ref pitch, value); }
     public string Volume { get => volume; set => SetText(ref volume, value); }
 
     // The tags to offer as its mood.

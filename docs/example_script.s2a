@@ -4,9 +4,9 @@ The Keeper of Gull Rock
 Voices
 [volume=150]
 
-Narrator: Rupert; speed=0.95 [calm and unhurried, like a bedtime story]
+Narrator: Rupert; speed=0.95; pitch=-2 [calm and unhurried, like a bedtime story]
 Mara: Nadia [wry and a little tired]
-Old Tom: Victor; speed=0.9; language=en
+Old Tom: Victor; speed=0.9; tempo=0.8; pitch=-2; language=en
 French Operator: Hélène; volume=87; language=fr [urgent, through static]
 Radio Operator: Amina; speed=1.1; tempo=1.05; volume=87
 
@@ -36,7 +36,7 @@ Mara: The wind doesn't usually knock three times.
 
 Mara: [calling out, cautious; pause=0] Who's there?
 
-Old Tom: [hoarse, shouting over the wind; speed=1.1; volume=120; delay=-0.3] It's Tom! Tom Brennan!
+Old Tom: [hoarse, shouting over the wind; speed=1.1; tempo=0.9; volume=120; delay=-0.3] It's Tom! Tom Brennan!
 Let me in before I drown standing up!
 
 Narrator: She lifted the bar from the door.
@@ -74,7 +74,7 @@ French Operator: [pause=0] Gull Rock, ici Port Élise. Répondez, s'il vous pla�
 Radio Operator: [fearful; delay=-0.4] Gull Rock, this is Port Élise. Are you receiving?
 Your light has gone out.
 
-Mara: [brisk and professional; tempo=0.5] Port Élise, this is Gull Rock. [a little worried] Say that again?
+Mara: [brisk and professional; tempo=0.7] Port Élise, this is Gull Rock. [a little worried] Say that again?
 
 Radio Operator: [fearful] Repeat, your light is out.
 

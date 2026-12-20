@@ -91,7 +91,7 @@ public class ScriptParserTests {
     [InlineData("MARA: Amina", "already listed on line 3")]
     [InlineData("A{b: Amina", "can't contain")]
     [InlineData("A: ; speed=0.9", "no voice")]
-    [InlineData("A: Amina; pitch=2", "'pitch=2' isn't a voice option")]
+    [InlineData("A: Amina; tone=2", "'tone=2' isn't a voice option")]
     [InlineData("A: Amina; speed", "'speed' isn't a voice option")]
     [InlineData("A: Amina; directable", "isn't a voice option")]
     [InlineData("A: Amina;", "no option after it")]
@@ -159,10 +159,37 @@ public class ScriptParserTests {
     [InlineData("A: B\nSounds\n[tempo=1.5]\ne: e.mp3", 7, "multiply to 3,")]
     [InlineData("[tempo=0.2]\nA: B\nSounds\ne: e.mp3", 4, "not '0.2'")]
     [InlineData("[volume=201]\nA: B\nSounds\ne: e.mp3", 4, "from 0 to 200, not '201'")]
-    [InlineData("[pitch=2]\nA: B\nSounds\ne: e.mp3", 4, "tempo=number and volume=number")]
+    [InlineData("A: B\nSounds\n[tone=2]\ne: e.mp3", 6, "tempo=number and volume=number")]
     public void ReportsMistakesInASectionsOptions(string sections, int line, string message) {
         AssertError($"Title\n[tempo=2]\nVoices\n{sections}\nScript\nA: Hi.\n\n{{e}}", line,
                     message);
+    }
+
+    [Fact]
+    public void AddsThePitches() {
+        Script script = Parse("Title\nVoices\n[Pitch = -1]\nA: Nadia; pitch=-5.5\nB: Amina\n" +
+                              "Script\nA: Hi.\n\nA: [sad; pitch=2] Hi.\n\nB: Hi.\n\n" +
+                              "B: [PITCH=+12] Hi.").Script;
+        Assert.Equal([-6.5, -4.5, -1, 11], script.Dialogs.Select(d => d.Pitch));
+        Assert.Equal(0, Parse(Header + "Mara: Hi.\n\nOld Tom: Hi.").Script.Dialogs[0].Pitch);
+    }
+
+    // Each can be in range when their sum isn't. Only speech can have one.
+    [Theory]
+    [InlineData("[pitch=13]\nA: B", "A: Hi.", 3, "pitch must be a number from -12 to 12, not '13'")]
+    [InlineData("A: B; pitch=low", "A: Hi.", 3, "from -12 to 12, not 'low'")]
+    [InlineData("A: B", "A: [pitch=-12.5] Hi.", 5, "from -12 to 12, not '-12.5'")]
+    [InlineData("A: B", "A: [pitch=1; pitch=1] Hi.", 5, "more than once")]
+    [InlineData("A: B", "A: [sad, pitch=1] Hi.", 5, "Use a semicolon")]
+    [InlineData("[pitch=-4]\nA: B; pitch=-5", "A: [pitch=-4] Hi.", 6,
+                "The pitches of all the voices, the character and the dialog add up to -13, " +
+                "which must be from -12 to 12.")]
+    [InlineData("[tone=1]\nA: B", "A: Hi.", 3, "tempo=number, pitch=number and volume=number")]
+    [InlineData("A: B\nSounds\n[pitch=1]\ne: e.mp3", "A: Hi.\n\n{e}", 5,
+                "isn't an option of all the sounds")]
+    [InlineData("A: B\nSounds\ne: e.mp3; pitch=1", "A: Hi.\n\n{e}", 5, "isn't a sound option")]
+    public void ReportsPitchMistakes(string voices, string script, int line, string message) {
+        AssertError($"Title\nVoices\n{voices}\nScript\n{script}", line, message);
     }
 
     // Only what is really wrong is reported, and where it is.
@@ -259,7 +286,7 @@ public class ScriptParserTests {
     [InlineData("Mara: [sad;] Hi.", 10, "semicolon without")]
     [InlineData("Mara: [; speed=1] Hi.", 10, "semicolon without")]
     [InlineData("Mara: [speed=1; sad] Hi.", 10, "a mood, which comes first")]
-    [InlineData("Mara: [pitch=1] Hi.", 10, "'pitch=1' isn't a direction")]
+    [InlineData("Mara: [tone=1] Hi.", 10, "'tone=1' isn't a direction")]
     [InlineData("Mara: [speed=1; speed=1] Hi.", 10, "more than once")]
     [InlineData("Mara: [speed=2] Hi.", 10, "from 0.5 to 1.5")]
     [InlineData("Mara: [volume=201] Hi.", 10, "from 0 to 200")]

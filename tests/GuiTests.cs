@@ -304,9 +304,35 @@ public sealed class GuiTests: IDisposable {
         Type(window, "[Sad; speed=1.25; tempo=1.5; pause=1] ");
         Assert.Equal("Tom: [Sad; speed=1.25; tempo=1.5; pause=1] Me.", box.Text);
         Assert.Equal("Sad", InPanel<TextBox>(window, b => b.Name == "MoodBox")[0].Text);
-        Assert.Equal(["1.25", "1.5", "", "", "1"],
+        Assert.Equal(["1.25", "1.5", "", "", "", "1"],
                      InPanel<ComboBox>(window, list => list.IsEditable)
                          .Select(list => list.Text ?? ""));
+        return Task.CompletedTask;
+    });
+
+    // All the voices, a character and a dialog have a pitch, and the script and the sounds don't.
+    [Fact]
+    public Task ThePitchIsInThePanelAndTheText() => Run(window => {
+        ComboBox[] Pitches() => InPanel<ComboBox>(window, b => b.ItemsSource == Choices.Pitches);
+        TextBox line = Enter(LineBoxes<VoiceOptionsEntry>(window)[0]);
+        Type(window, "pitch=-1");
+        ComboBox pitch = Assert.Single(Pitches());
+        Assert.Equal("-1", pitch.Text);
+        pitch.Text = "-2.5";
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("[pitch=-2.5]", line.Text);
+        Enter(LineBoxes<VoiceEntry>(window)[0]);
+        Assert.Single(Pitches()).Text = "3";
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains("; pitch=3", LineBoxes<VoiceEntry>(window)[0].Text);
+        Enter(window, 0);
+        Assert.Single(Pitches()).Text = "4";
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains("pitch=4]", window.Document.Entries[0].Text);
+        Enter(LineBoxes<OptionsEntry>(window)[0]);
+        Assert.Empty(Pitches());
+        Enter(LineBoxes<SoundOptionsEntry>(window)[0]);
+        Assert.Empty(Pitches());
         return Task.CompletedTask;
     });
 
@@ -863,9 +889,9 @@ public sealed class GuiTests: IDisposable {
         TextBox box = Enter(window, 0, 31);
         Type(window, " No?");
         Did();
-        InPanel<ComboBox>(window, list => list.IsEditable)[2].SelectedItem = "50";
+        InPanel<ComboBox>(window, list => list.IsEditable)[3].SelectedItem = "50";
         Did();
-        InPanel<ComboBox>(window, list => list.IsEditable)[2].SelectedItem = "75";
+        InPanel<ComboBox>(window, list => list.IsEditable)[3].SelectedItem = "75";
         Did();
         InPanel<ComboBox>(window, list => !list.IsEditable)[0].SelectedIndex = 1;
         Did();
@@ -968,9 +994,9 @@ public sealed class GuiTests: IDisposable {
         // It follows what is done in the main window.
         string before = Text(window);
         Enter(window, 0);
-        InPanel<ComboBox>(window, list => list.IsEditable)[2].SelectedItem = "50";
+        InPanel<ComboBox>(window, list => list.IsEditable)[3].SelectedItem = "50";
         Dispatcher.UIThread.RunJobs();
-        InPanel<ComboBox>(window, list => list.IsEditable)[2].SelectedItem = "75";
+        InPanel<ComboBox>(window, list => list.IsEditable)[3].SelectedItem = "75";
         Click(InPanel<Button>(window, b => b.Content as string == "↓ Move down")[0]);
         string after = Text(window);
         const string Dialog = "Mara's dialog “Who's there? Hello?”";
@@ -2011,7 +2037,7 @@ public sealed class GuiTests: IDisposable {
             LineBoxes<SoundOptionsEntry>(window)[0],
         }) {
             Enter(line);
-            InPanel<ComboBox>(window)[1].Text = "50";
+            InPanel<ComboBox>(window)[^1].Text = "50";
             Dispatcher.UIThread.RunJobs();
             Assert.Equal("[volume=50]", line.Text);
         }

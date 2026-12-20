@@ -36,6 +36,7 @@ public class ScriptDocumentTests {
     [Theory]
     [InlineData("Mara: [sad; speed=1.2; volume=50; delay=-0.5; pause=0] Hi.")]
     [InlineData("Mara: [speed=1.2; tempo=1.1; volume=50] Hi.")]
+    [InlineData("Mara: [sad; tempo=1.1; pitch=-2.5; volume=50] Hi.")]
     [InlineData("Mara: [speed=1.2; pich=3] Hi.")]
     [InlineData("Mara: [sad Hi.")]
     [InlineData("Mara: [pich=3] Hi.")]
@@ -162,6 +163,40 @@ public class ScriptDocumentTests {
         document.Options.Tempo = script;
         document.Voices[0].Tempo = voice;
         document.Entries[0].Tempo = entry;
+        DocumentProblem problem = Assert.Single(ScriptDocumentChecker.Check(document, null));
+        Assert.Equal((message, false), (problem.Message, problem.BlocksSaving));
+    }
+
+    // What is for all the voices isn't for the script or the sounds, which keep it as a mistake.
+    [Fact]
+    public void KeepsThePitches() {
+        string text = "Title\n[pitch=1]\n\nVoices\n[tempo=1.1; pitch=-1; volume=80]\n\n" +
+                      "Mara: Nadia; tempo=1.2; pitch=-5; volume=90 [sad]\n\nSounds\n[pitch=2]\n\n" +
+                      "door: door.mp3\n\nScript\n\nMara: [pitch=2] Hi.\n\n{door}\n";
+        ScriptDocument document = Read(text);
+        Assert.Equal(("-1", "-5", "2"), (document.VoiceOptions.Pitch, document.Voices[0].Pitch,
+                                         document.Entries[0].Pitch));
+        Assert.Equal(("pitch=1", "pitch=2"), (document.Options.Unrecognized,
+                                              document.SoundOptions.Unrecognized));
+        Assert.Equal(text, Write(document));
+        document.Voices[0].Pitch = "3";
+        Assert.Equal("Mara: Nadia; tempo=1.2; pitch=3; volume=90 [sad]", document.Voices[0].Text);
+        document.VoiceOptions.Text = "[pitch=4]";
+        Assert.Equal("4", document.VoiceOptions.Pitch);
+    }
+
+    [Theory]
+    [InlineData("low", "", "", "Options of all the voices: the pitch must be a number " +
+                               "from -12 to 12.")]
+    [InlineData("", "13", "", "Voice 'Mara': the pitch must be a number from -12 to 12.")]
+    [InlineData("", "", "-13", "Entry 1: the pitch must be a number from -12 to 12.")]
+    [InlineData("5", "5", "5", "Entry 1: the pitches of all the voices, the character and the " +
+                               "dialog add up to 15, which must be from -12 to 12.")]
+    public void FindsPitchMistakes(string voices, string voice, string entry, string message) {
+        ScriptDocument document = Read(Header + "Mara: Hi.\n\n{door}");
+        document.VoiceOptions.Pitch = voices;
+        document.Voices[0].Pitch = voice;
+        document.Entries[0].Pitch = entry;
         DocumentProblem problem = Assert.Single(ScriptDocumentChecker.Check(document, null));
         Assert.Equal((message, false), (problem.Message, problem.BlocksSaving));
     }

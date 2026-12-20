@@ -74,18 +74,19 @@ public class ClipAudio {
 
 
     // LOAD SPEECH
-    // Decodes "speech", an MP3, and makes it "tempo" times faster. Throws if it can't be used.
+    // Decodes "speech", an MP3, and makes it "tempo" times faster and "pitch" semitones higher.
+    // Throws if it can't be used.
     //
-    public static ClipAudio LoadSpeech(byte[] speech, double tempo = 1) {
+    public static ClipAudio LoadSpeech(byte[] speech, double tempo = 1, double pitch = 0) {
         byte[] wav = SoundSampler.LoadMp3(
             speech, new SoundSample(null, 100, Loop: false, Seconds: null), MixLayout.Rate);
         using var reader = new WaveFileReader(new MemoryStream(wav));
         var samples = new byte[reader.Length];
         reader.ReadExactly(samples);
         int channels = reader.WaveFormat.Channels;
-        if(tempo != 1) {
-            short[] changed = TempoChanger.Change(MemoryMarshal.Cast<byte, short>(samples),
-                                                  channels, MixLayout.Rate, tempo);
+        if(tempo != 1 || pitch != 0) {
+            short[] changed = TempoChanger.ChangeSpeech(MemoryMarshal.Cast<byte, short>(samples),
+                                                        channels, MixLayout.Rate, tempo, pitch);
             samples = MemoryMarshal.AsBytes(changed.AsSpan()).ToArray();
         }
         return new ClipAudio(null, samples, channels);

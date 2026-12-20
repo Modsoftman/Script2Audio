@@ -20,7 +20,8 @@ public static class ScriptDocumentFile {
     static readonly Regex Cue = new Regex(@"^\s*\{([^{}:;\[\]\n]*)(;[^{}\n]*)?\}?\s*$");
 
     // The settings that can be in the directions of a dialog.
-    static readonly string[] DirectionNames = ["speed", "tempo", "volume", "delay", "pause"];
+    static readonly string[] DirectionNames =
+        ["speed", "tempo", "pitch", "volume", "delay", "pause"];
 
     // Names that a block of text might start with. Anything longer is probably a sentence with
     // a colon in it, after a stray blank line.
@@ -112,6 +113,7 @@ public static class ScriptDocumentFile {
         // Nothing comes before the options here, as a voice does in its section.
         Options options = Options.Read(";" + line);
         entry.Tempo = options.Take("tempo");
+        if(entry is VoiceOptionsEntry voices) voices.Pitch = options.Take("pitch");
         entry.Volume = options.Take("volume");
         entry.Unrecognized = options.Rest;
     }
@@ -128,11 +130,12 @@ public static class ScriptDocumentFile {
         if(mood.EndsWith(']')) mood = mood[..^1];
 
         Options options = Options.Read(bracket < 0 ? entry : entry[..bracket],
-                                       "speed", "tempo", "volume", "language");
+                                       "speed", "tempo", "pitch", "volume", "language");
         voice.Name = name;
         voice.Voice = options.First;
         voice.Speed = options.Take("speed");
         voice.Tempo = options.Take("tempo");
+        voice.Pitch = options.Take("pitch");
         voice.Volume = options.Take("volume");
         voice.Language = options.Take("language");
         voice.Mood = mood.Trim();
@@ -231,6 +234,7 @@ public static class ScriptDocumentFile {
         entry.Mood = isMood ? options.First : "";
         entry.Speed = options.Take("speed");
         entry.Tempo = options.Take("tempo");
+        entry.Pitch = options.Take("pitch");
         entry.Volume = options.Take("volume");
         entry.Delay = options.Take("delay");
         entry.Pause = options.Take("pause");
@@ -304,8 +308,8 @@ public static class ScriptDocumentFile {
     //
     internal static (byte[] File, SortedList<int, TextEntry> Lines) WriteSome(
         ScriptDocument document, Func<TextEntry, bool> include) {
-        static string WriteGood(OptionsEntry options) {
-            var good = new OptionsEntry();
+        static string WriteGood<T>(T options) where T: OptionsEntry, new() {
+            var good = new T();
             CopyGood(options, good);
             return WriteOptionsLine(good);
         }
@@ -330,11 +334,15 @@ public static class ScriptDocumentFile {
 
 
     // COPY GOOD
-    // Sets the options of "to" to those of "from" that can be used, and leaves the others empty.
+    // Sets the options of "to" to those of "from", which is the same kind, that can be used, and
+    // leaves the others empty.
     //
     internal static void CopyGood(OptionsEntry from, OptionsEntry to) {
         to.Tempo = ScriptParser.ReadTempo(from.Tempo) is null ? "" : from.Tempo;
         to.Volume = ScriptParser.ReadVolume(from.Volume) is null ? "" : from.Volume;
+        if(from is VoiceOptionsEntry voices && to is VoiceOptionsEntry toVoices) {
+            toVoices.Pitch = ScriptParser.ReadPitch(voices.Pitch) is null ? "" : voices.Pitch;
+        }
     }
 
 
@@ -351,8 +359,9 @@ public static class ScriptDocumentFile {
     //
     internal static string WriteOptionsLine(OptionsEntry entry) {
         string text = string.Join("; ", new[] {
-            Setting("tempo", entry.Tempo), Setting("volume", entry.Volume),
-            OneLine(entry.Unrecognized),
+            Setting("tempo", entry.Tempo),
+            Setting("pitch", entry is VoiceOptionsEntry voices ? voices.Pitch : ""),
+            Setting("volume", entry.Volume), OneLine(entry.Unrecognized),
         }.Where(option => option != ""));
         return text == "" ? "" : $"[{text}]";
     }
@@ -365,6 +374,7 @@ public static class ScriptDocumentFile {
     internal static string WriteVoice(VoiceEntry voice) {
         string options = WriteOptions(voice.Voice, Setting("speed", voice.Speed),
                                       Setting("tempo", voice.Tempo),
+                                      Setting("pitch", voice.Pitch),
                                       Setting("volume", voice.Volume),
                                       Setting("language", voice.Language), voice.Unrecognized);
         string mood = OneLine(voice.Mood);
@@ -408,8 +418,8 @@ public static class ScriptDocumentFile {
         // place in front of the options.
         string directions = string.Join("; ", new[] {
             OneLine(entry.Mood), Setting("speed", entry.Speed), Setting("tempo", entry.Tempo),
-            Setting("volume", entry.Volume), Setting("delay", entry.Delay),
-            Setting("pause", entry.Pause),
+            Setting("pitch", entry.Pitch), Setting("volume", entry.Volume),
+            Setting("delay", entry.Delay), Setting("pause", entry.Pause),
             OneLine(entry.Unrecognized),
         }.Where(option => option != ""));
         if(directions != "") directions = $"[{directions}] ";

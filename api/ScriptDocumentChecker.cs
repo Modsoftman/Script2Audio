@@ -125,6 +125,9 @@ public class ScriptDocumentChecker {
     void CheckOptions(OptionsEntry options, string name) {
         (item, label) = (options, name);
         CheckNumber("tempo", options.Tempo, ScriptParser.MinTempo, ScriptParser.MaxTempo);
+        if(options is VoiceOptionsEntry voices) {
+            CheckNumber("pitch", voices.Pitch, ScriptParser.MinPitch, ScriptParser.MaxPitch);
+        }
         CheckNumber("volume", options.Volume, 0, ScriptParser.MaxVolume);
         CheckUnrecognized(options.Unrecognized);
     }
@@ -147,6 +150,7 @@ public class ScriptDocumentChecker {
             }
             CheckNumber("speed", voice.Speed, 0.5, 1.5);
             CheckNumber("tempo", voice.Tempo, ScriptParser.MinTempo, ScriptParser.MaxTempo);
+            CheckNumber("pitch", voice.Pitch, ScriptParser.MinPitch, ScriptParser.MaxPitch);
             CheckNumber("volume", voice.Volume, 0, ScriptParser.MaxVolume);
             string language = voice.Language.Trim().ToLowerInvariant();
             CheckCharacters("language", language, ";[]");
@@ -212,6 +216,15 @@ public class ScriptDocumentChecker {
     }
 
 
+    // CHECK SUM
+    // Checks what "pitches" add up to, leaving some out as CheckProduct does.
+    //
+    void CheckSum(params string[] pitches) {
+        double pitch = pitches.Sum(text => ScriptParser.ReadPitch(text) ?? 0);
+        if(!ScriptParser.IsPitch(pitch)) Report(ScriptParser.DescribePitch(pitch));
+    }
+
+
     // CHECK ENTRY
     // Checks "entry", which is number "number" in "document", counting from 1. An empty entry
     // isn't a mistake, as it isn't saved.
@@ -245,6 +258,8 @@ public class ScriptDocumentChecker {
         CheckNumber("tempo", entry.Tempo, ScriptParser.MinTempo, ScriptParser.MaxTempo);
         CheckProduct(ScriptParser.DialogTempos, document.Options.Tempo,
                      document.VoiceOptions.Tempo, entry.Speaker?.Tempo ?? "", entry.Tempo);
+        CheckNumber("pitch", entry.Pitch, ScriptParser.MinPitch, ScriptParser.MaxPitch);
+        CheckSum(document.VoiceOptions.Pitch, entry.Speaker?.Pitch ?? "", entry.Pitch);
         CheckNumber("volume", entry.Volume, 0, ScriptParser.MaxVolume);
         CheckNumber("delay", entry.Delay, double.MinValue, double.MaxValue);
         CheckNumber("pause", entry.Pause, 0, double.MaxValue);
@@ -265,7 +280,7 @@ public class ScriptDocumentChecker {
                 Report("it has square brackets with no mood in them.");
             } else if(!ScriptParser.IsOnlyMood(mood)) {
                 Report($"'{match.Value}' can only have a mood in it. The first square brackets " +
-                       "can also have a speed, tempo, volume, delay and pause.");
+                       "can also have a speed, tempo, pitch, volume, delay and pause.");
             }
         }
     }

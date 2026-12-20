@@ -35,7 +35,7 @@ script2audio keeps all the speech that it generates. A dialog is only generated 
 
 | Changing this uses minutes | Changing this is free |
 |---|---|
-| The words | The volume and the tempo |
+| The words | The volume, the tempo and the pitch |
 | The mood | The delay and the pause |
 | The speed | Sounds, cues and pauses |
 | The voice or the language | The order of the script, and the names of characters |
@@ -75,6 +75,16 @@ Try the tempo first if speech that you like is only a little slow. It keeps the 
 
 **How the tempo works.** Playing a recording faster would squeeze its sound waves, which raises the pitch. Instead, script2audio cuts the audio into overlapping pieces, a few hundredths of a second long, and puts them closer together or further apart, each fading into the next. So there are fewer or more waves, but each keeps its shape. Each piece is taken from close to its place, wherever its waves best carry on from the piece before, so that the joins are hard to hear. This method is called WSOLA, for waveform similarity overlap-add. Werner Verhelst and Marc Roelands published it in "An overlap-add technique based on waveform similarity (WSOLA) for high quality time-scale modification of speech", Proc. IEEE ICASSP-93, vol. 2, pp. 554–557, 1993.
 
+### Pitch
+
+You can make a voice higher or lower, which is a quick way to make a giant or a child, or to tell apart two characters who share a voice. Set the **Pitch** of a character or a dialog in its panel, or click the line under the **Voices** heading to set it for all the voices.
+
+It is in semitones, the steps between neighboring keys of a piano, from -12 to 12. A negative number is lower, and 0 leaves the voice as it is. The whole voice moves, so the speaker seems larger or smaller. Up to about 3 either way can pass for another person, and further sounds like a cartoon or a monster.
+
+Pitches add up, so if a character is at -3 and one of their dialogs at 1, that dialog is at -2. Together they can't go below -12 or above 12.
+
+Changing the pitch is free, like the tempo, and the speech takes as long as before. Sounds can't have one.
+
 ### Time runs down the page
 
 Each entry of the script starts when the one before it ends. There are two ways to overlap them:
@@ -84,7 +94,7 @@ Each entry of the script starts when the one before it ends. There are two ways 
 
 ### The audio follows the script
 
-There is nothing to generate again after a change that is free, such as to a volume, a tempo, a pause or the order of the script. You hear it the next time you press **Play**, or almost at once if the script is playing. The [colored bars](#what-the-colors-mean) beside the script show what can be heard, and what needs new speech first.
+There is nothing to generate again after a change that is free, such as to a volume, a tempo, a pitch, a pause or the order of the script. You hear it the next time you press **Play**, or almost at once if the script is playing. The [colored bars](#what-the-colors-mean) beside the script show what can be heard, and what needs new speech first.
 
 ## Get started
 
@@ -213,10 +223,11 @@ Click a line in **Voices** to see the character's settings. They apply to everyt
 3. **Default mood,** for dialogs that don't start with a mood of their own. Press one of the buttons, or type your own words. Press the button again to remove the mood. A character with a cloned voice can't have one, so it is dimmed for them.
 4. **Speed,** from 0.5 to 1.5. Normal speed is 1.
 5. **Tempo,** from 0.5 to 2. It makes the speech faster or slower [after it has been generated](#speed-and-tempo).
-6. **Volume,** from 0 to 200%.
-7. **Language.** Leave it empty for TaskAGI to detect it.
-8. **Sample dialog.** Type anything here, and press **Play** to hear the character say it. It isn't part of the script, but it uses your minutes like any other speech.
-9. **Move or delete** the character.
+6. **Pitch,** from -12 to 12 semitones. A negative number makes the voice [lower](#pitch).
+7. **Volume,** from 0 to 200%.
+8. **Language.** Leave it empty for TaskAGI to detect it.
+9. **Sample dialog.** Type anything here, and press **Play** to hear the character say it. It isn't part of the script, but it uses your minutes like any other speech.
+10. **Move or delete** the character.
 
 ### Choose a voice
 
@@ -232,7 +243,7 @@ Press **Change…** to compare the voices. Listening to the samples doesn't use 
 
 Directable and standard are TaskAGI's own labels. Both types of voice can be given any mood. The voices that you have cloned at TaskAGI are listed too, as the type **Clone**, under every language, as they can speak any of them. A clone's sample is the recording that it was made from. Voices that you have made in TaskAGI HyperVoice Studio, by describing them in a prompt, are listed as clones too. Since a clone can't be given moods, put how the voice should sound in the prompt.
 
-A clone doesn't follow moods: it reads out whatever is in square brackets as if it were part of the words. So giving a character a clone takes away their default mood, and the mood is dimmed for them and their dialogs. A mood that one of their dialogs already has is reported as a mistake, for you to take out. Their dialogs can still have a speed, tempo, volume, delay and pause.
+A clone doesn't follow moods: it reads out whatever is in square brackets as if it were part of the words. So giving a character a clone takes away their default mood, and the mood is dimmed for them and their dialogs. A mood that one of their dialogs already has is reported as a mistake, for you to take out. Their dialogs can still have a speed, tempo, pitch, volume, delay and pause.
 
 ## Dialogs
 
@@ -244,10 +255,11 @@ Click a dialog to see its directions, which say how it is spoken.
 2. **Mood.** Press a button, or describe it in your own words, such as `slowly, with quiet menace`. If this is empty, the character's default mood applies. It is dimmed for a character with a cloned voice, who would read it out.
 3. **Speed.** The gray number is the character's own speed, which applies if you leave this empty.
 4. **Tempo,** which [multiplies the character's own](#speed-and-tempo). Changing it uses none of your minutes.
-5. **Volume,** as a percentage of the character's own.
-6. **Delay before:** extra silence before the dialog. A negative number starts it early, to [interrupt](SCRIPT_FORMAT.md#interruptions) whoever is speaking.
-7. **Pause after:** the length of the silence after the dialog. If this is empty, there is a short, natural pause.
-8. **Play** this dialog. If its speech hasn't been generated, that happens first, and uses your minutes. **♪ Audio generated** means that it is free to play.
+5. **Pitch,** which is [added to the character's own](#pitch). This is free to change too.
+6. **Volume,** as a percentage of the character's own.
+7. **Delay before:** extra silence before the dialog. A negative number starts it early, to [interrupt](SCRIPT_FORMAT.md#interruptions) whoever is speaking.
+8. **Pause after:** the length of the silence after the dialog. If this is empty, there is a short, natural pause.
+9. **Play** this dialog. If its speech hasn't been generated, that happens first, and uses your minutes. **♪ Audio generated** means that it is free to play.
 
 To change the mood partway through a dialog, type another one in square brackets among the words: `Mara: [happy] You're soaked. [sigh] Come in, then.`
 

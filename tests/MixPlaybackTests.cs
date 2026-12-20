@@ -233,6 +233,26 @@ public sealed class MixPlaybackTests: IDisposable {
         Assert.Equal(MixState.Mistake, live.StateOf(Entries[0]));
     }
 
+    // No speech has to be generated again for it either, and nothing moves.
+    [Fact]
+    public void ThePitchChangesTheMixAtOnce() {
+        (ScriptMix before, double next) = (live.Mix, live.Mix.Layout.Parts[0].Next);
+        document.VoiceOptions.Pitch = "-3";
+        Settle();
+        Assert.True(live.IsComplete);
+        Assert.NotSame(before, live.Mix);
+        Assert.Equal(next, live.Mix.Layout.Parts[0].Next, 0.001);
+
+        // A mistake in that of all the voices is left out, and one in a dialog only leaves it out.
+        document.VoiceOptions.Pitch = "low";
+        Settle();
+        Assert.True(live.IsComplete);
+        document.VoiceOptions.Pitch = "-3";
+        Entries[0].Pitch = "-10";
+        Assert.Equal([1, 3, 4, 5], Ready().Except([2]));
+        Assert.Equal(MixState.Mistake, live.StateOf(Entries[0]));
+    }
+
     [Fact]
     public void PlaysWithoutAnyDialog() {
         foreach(ScriptEntry entry in Entries.Where(entry => entry.IsDialog).ToList()) {
@@ -378,7 +398,7 @@ public sealed class MixPlaybackTests: IDisposable {
             string.Concat(Enumerable.Range(0, 8).Select(i => $"\nTom: Number {i}.\n"))));
         foreach(ScriptEntry entry in lines.Entries) Speak(entry);
         object[] keys = [.. lines.Entries.Select(
-            entry => (object)(SpeechCache.FileName(DialogSampler.ReadDialog(entry)), 1.0))];
+            entry => (object)(SpeechCache.FileName(DialogSampler.ReadDialog(entry)), 1.0, 0.0))];
         void Update(int place) => mix.Update(lines, ScriptDocumentChecker.Check(lines, folder),
                                              folder, new FileStates(), lines.Entries[place]);
 

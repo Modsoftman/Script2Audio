@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
-// Tests for making speech faster or slower: that it takes as long as it should, and that its pitch
-// and its loudness stay the same, with no clicks where the pieces join.
+// Tests for making speech faster or slower, and higher or lower: that it takes as long as it
+// should, and that its pitch and its loudness stay the same, unless it is the pitch that is
+// changed, with no clicks where the pieces join.
 
 using System;
 using System.Linq;
@@ -89,6 +90,73 @@ public class TempoChangerTests {
         Assert.Equal(5 / tempo, (double)last / Rate, 0.03);
     }
 
+    [Theory]
+    [InlineData(150, 3, 1)]
+    [InlineData(150, -3, 1)]
+    [InlineData(100, 12, 1)]
+    [InlineData(240, -12, 1)]
+    [InlineData(150, 0.5, 1)]
+    [InlineData(150, 4, 1.5)]
+    [InlineData(150, -4, 0.8)]
+    [InlineData(150, 12, 0.5)]
+    [InlineData(240, -12, 2)]
+    public void ChangesThePitchOfSpeech(double pitch, double semitones, double tempo) {
+        short[] voice = Voice(pitch, 2);
+        short[] changed = TempoChanger.ChangeSpeech(voice, 1, Rate, tempo, semitones);
+        Assert.Equal(voice.Length / tempo, changed.Length, 1.0);
+        double wanted = pitch * Math.Pow(2, semitones / 12);
+        Assert.Equal(wanted, FindPitch(changed), wanted * 0.015);
+
+        // Higher waves have larger steps. This voice starts suddenly, unlike speech, so its first
+        // few samples do too.
+        short[] middle = changed[20..^(Rate / 10)];
+        Assert.Equal(1, Power(middle) / Power(voice), 0.15);
+        Assert.InRange(LargestStep(middle), 0,
+                       LargestStep(voice) * Math.Max(1, wanted / pitch) * 1.3);
+    }
+
+    [Fact]
+    public void OnlyChangesThePitchIfAsked() {
+        short[] voice = Voice(150, 0.5);
+        Assert.Equal(voice, TempoChanger.ChangeSpeech(voice, 1, Rate, 1, 0));
+        Assert.Equal(TempoChanger.Change(voice, 1, Rate, 1.3),
+                     TempoChanger.ChangeSpeech(voice, 1, Rate, 1.3, 0));
+    }
+
+    // The same place in the speech has to be at the same time, whatever the pitch.
+    [Theory]
+    [InlineData(-12)]
+    [InlineData(5)]
+    [InlineData(12)]
+    public void ThePitchMovesNothing(double semitones) {
+        short[] voice = [.. new short[4 * Rate], .. Voice(150, 1), .. new short[4 * Rate]];
+        short[] changed = TempoChanger.ChangeSpeech(voice, 1, Rate, 1, semitones);
+        int first = Array.FindIndex(changed, sample => Math.Abs((int)sample) > 1000);
+        int last = Array.FindLastIndex(changed, sample => Math.Abs((int)sample) > 1000);
+        Assert.Equal(4, (double)first / Rate, 0.03);
+        Assert.Equal(5, (double)last / Rate, 0.03);
+    }
+
+    // The loudest speech must not wrap around to the other side.
+    [Theory]
+    [InlineData(-5)]
+    [InlineData(5)]
+    public void LoudSpeechStaysWhole(double semitones) {
+        short[] voice = Enumerable.Range(0, Rate).Select(
+            i => (short)(32767 * Math.Sin(2 * Math.PI * 200 * i / Rate))).ToArray();
+        short[] changed = TempoChanger.ChangeSpeech(voice, 1, Rate, 1, semitones);
+        Assert.InRange(LargestStep(changed[..^(Rate / 10)]), 0, LargestStep(voice) * 1.6);
+    }
+
+    [Fact]
+    public void ThePitchKeepsTheChannelsTogether() {
+        short[] changed = TempoChanger.ChangeSpeech(Voice(150, 1, channels: 2), 2, Rate, 1, -4);
+        Assert.Equal(Rate, changed.Length / 2);
+        for(int i = 0; i < changed.Length; i += 2) {
+            Assert.InRange(changed[i + 1] - changed[i] / 2, -2, 2);
+        }
+    }
+
     [Fact]
     public void KeepsTheChannelsTogether() {
         short[] changed = TempoChanger.Change(Voice(150, 1, channels: 2), 2, Rate, 1.4);
@@ -108,6 +176,11 @@ public class TempoChangerTests {
             short[] samples = Enumerable.Repeat((short)1000, count).ToArray();
             Assert.Equal(Math.Max(Math.Min(count, 1), (int)Math.Round(count / tempo)),
                          TempoChanger.Change(samples, 1, Rate, tempo).Length);
+            foreach(double pitch in new[] { -12, 0.5, 12 }) {
+                Assert.Equal(
+                    Math.Max(Math.Min(count, 1), (int)Math.Round(count / tempo)),
+                    TempoChanger.ChangeSpeech(samples, 1, Rate, tempo, pitch).Length);
+            }
         }
     }
 }

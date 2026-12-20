@@ -245,15 +245,15 @@ public sealed class Screenshots: IDisposable {
     void TakePanels(MainWindow window) {
         Enter(window, window.Document.Voices[1]);
         TakePanel(window, "character", Field("Name"), Field("Voice"), Field("Default mood"),
-                  Field("Speed"), Field("Tempo"), Field("Volume %"), Field("Language"),
-                  Field("Sample dialog"),
+                  Field("Speed"), Field("Tempo"), Field("Pitch (semitones)"),
+                  Field("Volume %"), Field("Language"), Field("Sample dialog"),
                   Labeled("✕ Delete"));
         Enter(window, window.Document.Sounds[1]);
         TakePanel(window, "sound", Field("Name"), Field("File"),
                   Labeled("Trim & Level"), Field("Tempo"), Field("Volume %"), LoopButton);
         Enter(window, window.Document.Entries[4]);
         TakePanel(window, "dialog", Field("Character"), Field("Mood"), Field("Speed"),
-                  Field("Tempo"),
+                  Field("Tempo"), Field("Pitch (semitones)"),
                   Field("Volume %"), Field("Delay before, in seconds"),
                   Field("Pause after, in seconds"),
                   new Part(control => control.Name == "GeneratedText", Side.Right));

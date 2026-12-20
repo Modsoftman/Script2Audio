@@ -440,6 +440,12 @@ public class ScriptChange {
     static Setting[] ReadSettings(TextEntry entry) {
         const string Unrecognized = "what isn't recognized";
         return entry switch {
+            VoiceOptionsEntry voices => [
+                new("tempo", voices.Tempo, Unit.Number),
+                new("pitch", voices.Pitch, Unit.Number),
+                new("volume", voices.Volume, Unit.Percent),
+                new(Unrecognized, voices.Unrecognized),
+            ],
             OptionsEntry options => [
                 new("tempo", options.Tempo, Unit.Number),
                 new("volume", options.Volume, Unit.Percent),
@@ -451,6 +457,7 @@ public class ScriptChange {
                 new("default mood", voice.Mood),
                 new("speed", voice.Speed, Unit.Number),
                 new("tempo", voice.Tempo, Unit.Number),
+                new("pitch", voice.Pitch, Unit.Number),
                 new("volume", voice.Volume, Unit.Percent),
                 new("language", voice.Language),
                 new(Unrecognized, voice.Unrecognized),
@@ -482,6 +489,7 @@ public class ScriptChange {
                 new("mood", dialog.Mood),
                 new("speed", dialog.Speed, Unit.Number),
                 new("tempo", dialog.Tempo, Unit.Number),
+                new("pitch", dialog.Pitch, Unit.Number),
                 new("volume", dialog.Volume, Unit.Percent),
                 new("delay", dialog.Delay, Unit.Seconds),
                 new("pause", dialog.Pause, Unit.Seconds),

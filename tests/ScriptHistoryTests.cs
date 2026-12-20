@@ -293,6 +293,18 @@ public class ScriptHistoryTests {
     }
 
     [Fact]
+    public void ThePitchCanBeUndone() {
+        string text = Text();
+        Assert.Equal("Set pitch to -1 for all the voices",
+                     Describe(() => document.VoiceOptions.Pitch = "-1"));
+        Assert.Equal("Set pitch to 2 for character “Mara”", Describe(() => Mara.Pitch = "2"));
+        Assert.Equal("Set pitch to -3 for Mara's dialog “Who's there?”",
+                     Describe(() => Dialog.Pitch = "-3"));
+        history.GoTo(0);
+        Assert.Equal(text, Text());
+    }
+
+    [Fact]
     public void TheTempoCanBeUndone() {
         string text = Text();
         Assert.Equal("Set tempo to 1.2 for the script",
