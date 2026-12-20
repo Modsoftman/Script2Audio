@@ -1917,6 +1917,8 @@ public sealed class GuiTests: IDisposable {
             text => text.Name is "VoiceSummary" or "VoiceDescription")
             .Select(text => text.Text).ToArray();
         TextBox mara = Enter(LineBoxes<VoiceEntry>(window)[0]);
+        // The voices come from TaskAGI in the background.
+        WaitFor(() => Shown().Length > 0);
         Assert.Equal(["Directable"], Shown());
         mara.Text = "Mara: amina";
         Assert.Equal(["Standard · Female · Middle Aged · English",
@@ -3554,6 +3556,7 @@ public sealed class GuiTests: IDisposable {
         Assert.Equal(0, FocusedEntry(window));
         Assert.Equal(7, EntryBoxes(window)[0].CaretIndex);
         mara.Text = "Mara: [sad] Who's there? Hello?";
+        WaitForMix(window);
 
         // So that nobody loses their place, it pauses when they go to anything else.
         TextBox[] others = [
