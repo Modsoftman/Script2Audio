@@ -288,11 +288,19 @@ public class MainWindow: Window {
         AddHandler(KeyDownEvent, OnAnyKeyDown, RoutingStrategies.Tunnel);
         foreach(ItemsControl list in PageLists) {
             list.AddHandler(KeyDownEvent, OnEntryKeyDown, RoutingStrategies.Tunnel);
+            list.AddHandler(KeyDownEvent, OnRowKeyDown, RoutingStrategies.Tunnel);
             list.ContainerPrepared += (_, e) => {
+                // A row has the focus when its entry is selected without the cursor in its text.
+                // Tab goes past it, to the text.
+                e.Container.Focusable = true;
+                KeyboardNavigation.SetIsTabStop(e.Container, false);
                 MarkCurrent(list, e.Container);
                 MarkReadiness(list, e.Container);
             };
         }
+        // The arrow keys also work just after one of these buttons was used.
+        this.FindControl<Border>("Transport").AddHandler(KeyDownEvent, OnRowKeyDown,
+                                                         RoutingStrategies.Tunnel);
         entriesList.ContainerPrepared += (_, e) => {
             MarkGenerated(e.Container);
             MarkPlaying(e.Container);
@@ -1009,6 +1017,12 @@ public class MainWindow: Window {
             if(box != lastTextBox) lastTextBox?.ClearSelection();
             lastTextBox = box;
             if(IsEntryBox(box)) ShowInPanel((TextEntry)box.DataContext);
+        } else if(IsRow(control)) {
+            // The Edit menu works on the text of the entry that is selected.
+            TextBox text = BoxIn(control);
+            if(text != lastTextBox) lastTextBox?.ClearSelection();
+            lastTextBox = text;
+            ShowInPanel((TextEntry)control.DataContext);
         }
         // This is once the cursor has been put where it goes.
         Dispatcher.UIThread.Post(() => ShowCompletions());
@@ -1198,6 +1212,23 @@ public class MainWindow: Window {
         return control is TextBox box && box.Classes.Contains("line") &&
                box.DataContext is TextEntry;
     }
+
+    // Whether "control" is the row of an entry, which is what has the focus when the entry is
+    // selected without the cursor in its text.
+    static bool IsRow(object control) {
+        return control is ContentPresenter { Focusable: true, DataContext: TextEntry };
+    }
+
+    // Returns the box with the text of the entry in "row", or null if it hasn't been made.
+    static TextBox BoxIn(Control row) {
+        return row.GetVisualDescendants().OfType<TextBox>().FirstOrDefault();
+    }
+
+    // All the entries, in the order that they are shown.
+    List<TextEntry> Page => [
+        Document.Options, Document.VoiceOptions, .. Document.Voices,
+        Document.SoundOptions, .. Document.Sounds, .. Document.Entries,
+    ];
 
     // Shows the settings of "entry" in the panel, or a hint if it is null.
     void ShowInPanel(TextEntry entry) {
@@ -1524,8 +1555,8 @@ public class MainWindow: Window {
             e.Handled = true;
             return;
         }
-        // Tab opens the list if it has anything to offer, even after Escape or playback has closed
-        // it, or where the name is already right.
+        // Tab opens the list if it has anything to offer, even after Escape has closed it, or where
+        // the name is already right.
         if(e.Key == Key.Tab && !completionPopup.IsOpen) {
             var (dismissedBefore, askedBefore) = (dismissed, asked);
             var tabbed = (TextEntry)((TextBox)e.Source).DataContext;
@@ -1539,10 +1570,7 @@ public class MainWindow: Window {
         }
         var box = (TextBox)e.Source;
         var entry = (TextEntry)box.DataContext;
-        List<TextEntry> page = [
-            Document.Options, Document.VoiceOptions, .. Document.Voices,
-            Document.SoundOptions, .. Document.Sounds, .. Document.Entries,
-        ];
+        List<TextEntry> page = Page;
         int index = page.IndexOf(entry), length = box.Text?.Length ?? 0;
         bool hasSelection = box.SelectionStart != box.SelectionEnd;
         bool atStart = box.CaretIndex == 0 && !hasSelection;
@@ -1568,6 +1596,30 @@ public class MainWindow: Window {
             return;
         }
         e.Handled = true;
+    }
+
+    // Makes the up and down arrows go from one entry to another while none has the cursor, and
+    // Enter put the cursor in the one that is selected.
+    void OnRowKeyDown(object sender, KeyEventArgs e) {
+        if(e.KeyModifiers != KeyModifiers.None || IsEntryBox(e.Source)) return;
+        if(e.Key == Key.Enter && IsRow(e.Source)) {
+            e.Handled = true;
+            var entry = (TextEntry)((Control)e.Source).DataContext;
+            GoToEntry(entry, entry.Text.Length);
+            return;
+        }
+        if(e.Key is not (Key.Up or Key.Down)) return;
+        e.Handled = true;
+        // While it plays, the audio would pause at anything that isn't in the script, and go
+        // straight on from what takes no time, so that Up would never get past that.
+        List<TextEntry> page = IsMixPlaying ? [.. PartsOfScript] : Page;
+        int step = e.Key == Key.Up ? -1 : 1;
+        int index = page.IndexOf(current ?? playback.Entry) + step;
+        while(IsMixPlaying && index >= 0 && index < page.Count &&
+              playback.Mix.TakesNoTime((ScriptEntry)page[index])) {
+            index += step;
+        }
+        if(index >= 0 && index < page.Count) SelectEntry(page[index]);
     }
 
     // Shows what the block of the script that has the focus can start with, where its cursor is,
@@ -1740,8 +1792,10 @@ public class MainWindow: Window {
 
     // Shows "entry" in the panel, scrolls to it and puts the cursor at "position" in its text,
     // once its box has been made. The "selected" characters before that are selected. If "canFocus"
-    // is false, the focus stays where it is.
-    void GoToEntry(TextEntry entry, int position, int selected = 0, bool canFocus = true) {
+    // is false, the focus stays where it is. If "hasCursor" is false, the row gets the focus and
+    // not the box, so the cursor doesn't show and nothing can be typed.
+    void GoToEntry(TextEntry entry, int position, int selected = 0, bool canFocus = true,
+                   bool hasCursor = true) {
         ShowInPanel(entry);
         currentPosition = position;
         // While a long script opens, its row may not be there yet.
@@ -1751,10 +1805,10 @@ public class MainWindow: Window {
             if(entry != current) return;
             Control container = PageLists.Select(list => list.ContainerFromItem(entry))
                                          .FirstOrDefault(found => found is not null);
-            TextBox box = container?.GetVisualDescendants().OfType<TextBox>().FirstOrDefault();
+            TextBox box = container is null ? null : BoxIn(container);
             if(box is null) return;
             container.BringIntoView();
-            if(canFocus) box.Focus();
+            if(canFocus) (hasCursor ? box : container).Focus();
             box.ClearSelection();
             box.CaretIndex = position;
             if(selected > 0) {
@@ -1762,6 +1816,12 @@ public class MainWindow: Window {
                 box.SelectionEnd = position;
             }
         }, DispatcherPriority.Loaded);
+    }
+
+    // Goes to "entry" without putting the cursor in its text. This is for whatever goes there to
+    // look or listen, and not to type.
+    void SelectEntry(TextEntry entry) {
+        GoToEntry(entry, entry == current ? currentPosition : 0, hasCursor: false);
     }
 
     // Returns a sound for a new cue, after adding one if there are none yet.
@@ -1787,7 +1847,7 @@ public class MainWindow: Window {
         status.Text = "Deleted an entry. Edit > Undo or Restore Deleted Entry brings it back.";
 
         ShowInPanel(null);
-        if(list.Count > 0) GoToEntry((TextEntry)list[Math.Min(index, list.Count - 1)], 0);
+        if(list.Count > 0) SelectEntry((TextEntry)list[Math.Min(index, list.Count - 1)]);
     }
 
     void OnMoveUp(object sender, RoutedEventArgs e) => MoveCurrent(-1);
@@ -1803,7 +1863,7 @@ public class MainWindow: Window {
             list.RemoveAt(from);
             list.Insert(to, entry);
         }, moved: entry);
-        GoToEntry(entry, position);
+        GoToEntry(entry, position, hasCursor: false);
     }
 
 
@@ -2018,13 +2078,13 @@ public class MainWindow: Window {
 
     void OnEditSpeaker(object sender, RoutedEventArgs e) {
         VoiceEntry speaker = ((ScriptEntry)current).Speaker;
-        if(speaker is not null) GoToEntry(speaker, speaker.Text.Length);
+        if(speaker is not null) SelectEntry(speaker);
     }
 
     void OnEditSound(object sender, RoutedEventArgs e) {
         SoundEntry sound = ((SoundCue)((Control)sender).DataContext).Sound;
         // A cue that has only just been started has no sound yet.
-        if(Document.Sounds.Contains(sound)) GoToEntry(sound, sound.Text.Length);
+        if(Document.Sounds.Contains(sound)) SelectEntry(sound);
     }
 
     async void OnBrowse(object sender, RoutedEventArgs e) {
@@ -2104,20 +2164,24 @@ public class MainWindow: Window {
     // The entry of the script that the user is in, or where the audio is if they aren't in any.
     ScriptEntry PlaceInScript => current as ScriptEntry ?? playback.Entry;
 
+    // The entries of the script that aren't blank.
+    List<ScriptEntry> PartsOfScript =>
+        Document.Entries.Where(part => part.Text.Trim() != "").ToList();
+
     // Goes to the start of the entry that "choose" picks from those that aren't blank. If the audio
     // is playing, it goes on from there, or pauses if that can't be played.
     void SkipTo(Func<List<ScriptEntry>, ScriptEntry> choose) {
-        List<ScriptEntry> parts = Document.Entries.Where(part => part.Text.Trim() != "").ToList();
+        List<ScriptEntry> parts = PartsOfScript;
         if(parts.Count == 0) return;
         ScriptEntry entry = choose(parts);
         StopPlaying();
         // GoToEntry only moves the audio if it is playing and this is another entry.
         if(entry == current || !IsMixPlaying) ControlMix(() => playback.GoTo(entry));
-        GoToEntry(entry, 0);
+        GoToEntry(entry, 0, hasCursor: false);
     }
 
-    // Pauses the audio, if it is playing. If "goToEntry" is true, the cursor goes to the entry that
-    // it had got to, to edit it.
+    // Pauses the audio, if it is playing. If "goToEntry" is true, the entry that it had got to is
+    // selected.
     void PauseMix(bool goToEntry) {
         if(!IsMixPlaying) return;
         ControlMix(playback.Pause);
@@ -2158,7 +2222,7 @@ public class MainWindow: Window {
         GoToPlaying();
     }
 
-    // Puts the cursor in the entry that the audio has got to.
+    // Selects the entry that the audio has got to.
     void GoToPlaying() {
         if(playback.Entry is not ScriptEntry entry || !Document.Entries.Contains(entry)) return;
         // Someone who is typing there needs the cursor to stay where it is.
@@ -2167,10 +2231,7 @@ public class MainWindow: Window {
             return;
         }
         isFollowing = true;
-        // The cursor is put there for the user to see, not to type, so the list of what the entry
-        // can start with stays closed, as if they had pressed Escape. Tab opens it.
-        dismissed = (entry, entry.Text);
-        GoToEntry(entry, entry == current ? currentPosition : 0);
+        SelectEntry(entry);
         isFollowing = false;
     }
 
@@ -2185,8 +2246,8 @@ public class MainWindow: Window {
         ShowPlayback();
     }
 
-    // Shows what playback is doing, in the buttons and the script. While it plays, the cursor goes
-    // with it, and the script scrolls to it.
+    // Shows what playback is doing, in the buttons and the script. While it plays, the entry
+    // that it has got to is selected, and the script scrolls to it.
     void ShowPlayback() {
         HasMix = live.HasAudio || live.IsPreparing;
         IsMixPlaying = playback.State == PlaybackState.Playing;
@@ -2229,7 +2290,7 @@ public class MainWindow: Window {
 
     void OnGoToProblem(object sender, RoutedEventArgs e) {
         if(((DocumentProblem)((Control)sender).DataContext).Item is TextEntry entry) {
-            GoToEntry(entry, 0);
+            SelectEntry(entry);
         } else {
             this.FindControl<TextBox>("TitleBox").Focus();
         }

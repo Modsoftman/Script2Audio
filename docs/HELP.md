@@ -180,12 +180,14 @@ The marks appear a moment after a change, and only count speech that has been ge
 
 ## Write the script
 
-The script works like one page of text, and the arrow keys go from one entry to the next.
+The script works like one page of text. Click in an entry to put the cursor there and type, and the arrow keys then go from one entry to the next.
+
+An entry can also be **selected** without the cursor in it, to look at its settings or to listen. The entry that is playing is, and so is one that you go to with the [controls for the whole script](#play-the-whole-script). The up and down arrows then select the entry before or after it. Press Enter to put the cursor at the end of its text, or click in it.
 
 | To do this | Do this |
 |---|---|
 | Start a new entry | Press Enter twice. In **Voices** and **Sounds**, press it once. |
-| Start an entry with a character, a sound or a pause | In a new entry of the script, a list of them appears, which gets shorter as you type. Press the up and down arrows to choose one and Tab or Enter to use it, or click one. Press Escape to close the list, and Tab to open it again. It stays closed where playback puts the cursor, until you type there or press Tab. Tab also opens it in the name at the start of an entry that is already right, to change it for another. |
+| Start an entry with a character, a sound or a pause | In a new entry of the script, a list of them appears, which gets shorter as you type. Press the up and down arrows to choose one and Tab or Enter to use it, or click one. Press Escape to close the list, and Tab to open it again. Tab also opens it in the name at the start of an entry that is already right, to change it for another. |
 | Change who says a dialog | Change the name before the colon. While it isn't the name of a character, a list of the characters appears, as for a new entry, and the rest of the dialog is kept. |
 | Change the sound of a cue | Change its name, inside the braces. While it isn't the name of a sound, a list of the sounds appears, and the cue's options are kept. |
 | Split a dialog in two | Press Enter twice in the middle of it. The second part is given the same name, which goes again if you join them. |
@@ -363,7 +365,7 @@ While it plays, the script shows where it has got to:
 1. A **sound** (♫) that can be heard under the script.
 2. The **entry** (▶) that is playing.
 
-Click another entry to go on from there. You can also edit the script while it plays, and hear the change almost at once.
+Click another entry to go on from there, or press the up or down arrow to go to the one before or after. The arrows pass over anything that takes no time, such as a sound that starts under the next dialog. You can also edit the script while it plays, and hear the change almost at once.
 
 The audio pauses when it gets to an entry that needs new speech, or that has a mistake. Press **Play** to go on after it, or generate its speech or put it right first. If an entry is still being prepared, the audio waits for it, and then goes on by itself.
 
@@ -464,6 +466,8 @@ If something doesn't work as this help says, or you have a suggestion, [open an 
 | Ctrl+H | History |
 | Ctrl+X, Ctrl+C, Ctrl+V | Cut, copy and paste |
 | Ctrl+A | Select all the text of the entry |
+| Up and down arrows | Go to the entry before or after, when the cursor isn't in the text of one |
+| Enter | Put the cursor in the entry that is selected |
 
 ## The command line
 

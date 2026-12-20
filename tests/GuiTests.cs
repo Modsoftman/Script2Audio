@@ -12,6 +12,7 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -440,12 +441,15 @@ public sealed class GuiTests: IDisposable {
 
     [Fact]
     public Task EditGoesToTheCharacterOrSound() => Run(window => {
+        object Selected() {
+            return (window.FocusManager.GetFocusedElement() as ContentPresenter)?.DataContext;
+        }
         Enter(window, 1);
         Click(InPanel<Button>(window, b => b.Content as string == "Edit")[0]);
-        Assert.True(LineBoxes<SoundEntry>(window)[1].IsFocused);
+        Assert.Same(window.Document.Sounds[1], Selected());
         Enter(window, 2);
         Click(InPanel<Button>(window, b => b.Content as string == "Edit")[0]);
-        Assert.True(LineBoxes<VoiceEntry>(window)[1].IsFocused);
+        Assert.Same(window.Document.Voices[1], Selected());
         return Task.CompletedTask;
     });
 
@@ -543,7 +547,7 @@ public sealed class GuiTests: IDisposable {
 
         Click(InPanel<Button>(window, b => b.Content as string == "✕ Delete")[0]);
         Assert.Equal(2, window.Document.Entries.Count);
-        Assert.True(EntryBoxes(window)[0].IsFocused);
+        Assert.Equal(0, SelectedEntry(window));
         ClickMenu(window, "Restore _Deleted Entry");
         Assert.Equal(before, Text(window));
         Assert.Equal("Mara", ((VoiceEntry)InPanel<ComboBox>(window)[0].SelectedItem).Name);
@@ -2819,7 +2823,7 @@ public sealed class GuiTests: IDisposable {
         window.FindControl<Button>("ForwardToEndButton").RaiseEvent(
             new RoutedEventArgs(Button.ClickEvent));
         Assert.Equal(300, CountRows(window));
-        Assert.Equal(299, FocusedEntry(window));
+        Assert.Equal(299, SelectedEntry(window));
 
         // Another script takes its place, and gets none of its rows.
         Assert.True(await window.OpenFileAsync(Path.Combine(folder, "long.s2a")));
@@ -2873,6 +2877,14 @@ public sealed class GuiTests: IDisposable {
             ? window.Document.Entries.IndexOf(entry) : -1;
     }
 
+    // Returns the number of the entry that is selected without the cursor in its text, or -1.
+    static int SelectedEntry(MainWindow window) {
+        Dispatcher.UIThread.RunJobs();
+        return window.FocusManager.GetFocusedElement() is
+            ContentPresenter { DataContext: ScriptEntry entry }
+                ? window.Document.Entries.IndexOf(entry) : -1;
+    }
+
     // Does the same as WaitFor for something that a timer does. Timers only run when nothing else
     // is.
     static async Task WaitForTimer(Func<bool> condition) {
@@ -2897,7 +2909,7 @@ public sealed class GuiTests: IDisposable {
         // Pausing goes to what is playing. Going on is from the same place if nobody moves.
         Click(Transport(window)[0]);
         Assert.True(mixPlayer.IsPaused);
-        Assert.Equal(2, FocusedEntry(window));
+        Assert.Equal(2, SelectedEntry(window));
         Click(Transport(window)[0]);
         Assert.Equal((false, 0.06), (mixPlayer.IsPaused, mixPlayer.Position));
         Click(Transport(window)[0]);
@@ -2921,12 +2933,12 @@ public sealed class GuiTests: IDisposable {
         Click(Transport(window)[0]);
         Assert.Equal([0], WithStyle(window, "playing"));
 
-        // The cursor goes with it.
+        // The cursor stays in the text of what is playing, and then the selection goes with it.
         Assert.Equal(0, FocusedEntry(window));
         Transport(window)[0].Focus();
         mixPlayer.Position = 0.06;
         await WaitForTimer(() => WithStyle(window, "playing") is [2]);
-        Assert.Equal(2, FocusedEntry(window));
+        Assert.Equal(2, SelectedEntry(window));
         Assert.Equal([2], WithStyle(window, "current"));
         Assert.Equal(tom, window.FindControl<ContentControl>("EntryPanel").Content);
 
@@ -2951,7 +2963,7 @@ public sealed class GuiTests: IDisposable {
         await Task.Delay(150);
         Release(Transport(window)[0]);
         Assert.True(mixPlayer.IsPaused);
-        Assert.Equal(2, FocusedEntry(window));
+        Assert.Equal(2, SelectedEntry(window));
         Enter(window, 0);
         Click(Transport(window)[0]);
 
@@ -2960,7 +2972,7 @@ public sealed class GuiTests: IDisposable {
         Assert.Equal([YellowBar, YellowBar, RedBar], Bars(window));
         mixPlayer.Position = 0.06;
         await WaitForTimer(() => mixPlayer.IsPaused);
-        Assert.Equal(2, FocusedEntry(window));
+        Assert.Equal(2, SelectedEntry(window));
         Assert.Contains("Paused", window.FindControl<TextBlock>("Status").Text);
         Click(Transport(window)[0]);
         Assert.True(mixPlayer.IsPaused);
@@ -3031,47 +3043,104 @@ public sealed class GuiTests: IDisposable {
     public Task SkipsWithNothingToPlay() => Run(window => {
         window.Document.Entries.Add(new ScriptEntry(window.Document, ""));
         Skip(window, "ForwardButton");
-        Assert.Equal(0, FocusedEntry(window));
+        Assert.Equal(0, SelectedEntry(window));
         Skip(window, "ForwardButton");
-        Assert.Equal(1, FocusedEntry(window));
+        Assert.Equal(1, SelectedEntry(window));
         Skip(window, "ForwardToEndButton");
-        Assert.Equal(2, FocusedEntry(window)); // the one after it is blank
+        Assert.Equal(2, SelectedEntry(window)); // the one after it is blank
         Skip(window, "ForwardButton");
-        Assert.Equal(2, FocusedEntry(window));
+        Assert.Equal(2, SelectedEntry(window));
         EntryBoxes(window)[2].CaretIndex = 3;
         Skip(window, "RewindButton");
-        Assert.Equal((2, 0), (FocusedEntry(window), EntryBoxes(window)[2].CaretIndex));
+        Assert.Equal((2, 0), (SelectedEntry(window), EntryBoxes(window)[2].CaretIndex));
         Skip(window, "RewindToStartButton");
-        Assert.Equal(0, FocusedEntry(window));
+        Assert.Equal(0, SelectedEntry(window));
         window.Document.Entries.Clear();
         Skip(window, "RewindToStartButton");
         Skip(window, "ForwardToEndButton");
         return Task.CompletedTask;
     });
 
-    // The cursor that playback puts at the start of each entry isn't the user's, so it doesn't
-    // open the list of what the entry can start with. Tab opens it.
+    // Nothing is typed in an entry that is only selected, so it has no list of what it can start
+    // with. Tab puts the cursor in it, and Enter puts it at the end.
     [Fact]
-    public Task PlaybackDoesntOpenTheCompletions() => Run(async window => {
+    public Task SelectingAnEntryDoesntOpenTheCompletions() => Run(async window => {
         // A character's name could go before a cue.
+        window.Document.Entries[0].Text = "{door}";
         window.Document.Entries[2].Text = "{door}";
         Generate(window);
-        Click(Transport(window)[0]);
-        mixPlayer.Position = 0.06;
-        await WaitForTimer(() => FocusedEntry(window) == 2);
-        Assert.Equal(0, EntryBoxes(window)[2].CaretIndex);
+        Skip(window, "RewindToStartButton");
+        Assert.Equal(0, SelectedEntry(window));
         Assert.Null(Completions(window));
+        Type(window, "x");
+        Assert.Equal("{door}", window.Document.Entries[0].Text);
 
-        // Pausing leaves the cursor there, still without the list.
+        Click(Transport(window)[0]);
+        Skip(window, "ForwardToEndButton");
+        Assert.Equal(2, SelectedEntry(window));
         Click(Transport(window)[0]);
         Assert.True(mixPlayer.IsPaused);
-        Assert.Equal(2, FocusedEntry(window));
+        Assert.Equal(2, SelectedEntry(window));
         Assert.Null(Completions(window));
-        Press(window, PhysicalKey.Tab);
-        Assert.Equal(["Mara", "Tom"], Completions(window));
+
+        Press(window, PhysicalKey.Enter);
         Assert.Equal(2, FocusedEntry(window));
+        Assert.Equal(6, EntryBoxes(window)[2].CaretIndex);
+        Assert.Equal("{door}", EntryBoxes(window)[2].Text);
+        Skip(window, "RewindButton");
+        Assert.Equal(2, SelectedEntry(window));
         Press(window, PhysicalKey.Tab);
-        Assert.Equal("Mara: {door}", EntryBoxes(window)[2].Text);
+        Assert.Equal(2, FocusedEntry(window));
+        await Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task ArrowKeysSelectEntries() => Run(window => {
+        Skip(window, "RewindToStartButton");
+        Press(window, PhysicalKey.ArrowDown);
+        Assert.Equal(1, SelectedEntry(window));
+        Assert.Equal([1], WithStyle(window, "current"));
+        Assert.Same(window.Document.Entries[1],
+                    window.FindControl<ContentControl>("EntryPanel").Content);
+        Press(window, PhysicalKey.ArrowDown);
+        Press(window, PhysicalKey.ArrowDown);
+        Assert.Equal(2, SelectedEntry(window)); // the last one
+        for(int i = 0; i < 3; i++) Press(window, PhysicalKey.ArrowUp);
+        Assert.Same(window.Document.Sounds[^1],
+                    window.FindControl<ContentControl>("EntryPanel").Content);
+        Assert.IsType<ContentPresenter>(window.FocusManager.GetFocusedElement());
+
+        // They also work from the buttons, which Loop leaves with the focus.
+        Find<ToggleButton>(window, b => b.Name == "LoopButton").Single().Focus();
+        Press(window, PhysicalKey.ArrowDown);
+        Assert.Equal(0, SelectedEntry(window));
+        return Task.CompletedTask;
+    });
+
+    // While it plays, they stay in the script, and leave out what is blank or takes no time, such
+    // as the bell under Tom. Playback goes straight on from that, so Up would never get past it.
+    [Fact]
+    public Task ArrowKeysTakeTheAudioAlong() => Run(window => {
+        Generate(window);
+        window.Document.Entries.Insert(2, new ScriptEntry(window.Document, ""));
+        Dispatcher.UIThread.RunJobs();
+        WaitForMix(window);
+        Enter(window, 0);
+        Transport(window)[0].Focus(); // as a real click does
+        Click(Transport(window)[0]);
+        Assert.Equal(0, SelectedEntry(window));
+        Press(window, PhysicalKey.ArrowUp);
+        Assert.Equal(0, SelectedEntry(window));
+        Assert.False(mixPlayer.IsPaused);
+        Press(window, PhysicalKey.ArrowDown);
+        Assert.Equal(3, SelectedEntry(window));
+        Assert.Equal([3], WithStyle(window, "playing"));
+        Assert.False(mixPlayer.IsPaused);
+        Assert.Equal(0.048, mixPlayer.Position, 0.001);
+        Press(window, PhysicalKey.ArrowUp);
+        Assert.Equal(0, SelectedEntry(window));
+        Assert.Equal((false, 0), (mixPlayer.IsPaused, mixPlayer.Position));
+        return Task.CompletedTask;
     });
 
     // Mara speaks first, for 0.048 seconds.
@@ -3102,7 +3171,7 @@ public sealed class GuiTests: IDisposable {
         Skip(window, "ForwardToEndButton");
         await WaitForTimer(() => mixPlayer.IsPaused);
         Assert.True(mixPlayer.IsPaused);
-        Assert.Equal(2, FocusedEntry(window));
+        Assert.Equal(2, SelectedEntry(window));
     });
 
     [Fact]
@@ -3183,7 +3252,7 @@ public sealed class GuiTests: IDisposable {
         Assert.True(IsInView(0));
         await PlayTo(31);
         Assert.Equal(held, scroller.Offset.Y);
-        Assert.Equal(31, FocusedEntry(window));
+        Assert.Equal(31, SelectedEntry(window));
         window.MouseUp(middle.WithY(0), MouseButton.Left);
         await Task.Delay(100);
         Dispatcher.UIThread.RunJobs();

@@ -245,7 +245,7 @@ public class MixPlayback {
         double time = hasEnded ? double.PositiveInfinity : player.Position;
 
         // An entry that takes no time can't be repeated, so that goes on to one that can.
-        if(IsLooping && Mix.IsReady(Entry) && Mix.EndOf(Entry) > Mix.StartOf(Entry)) {
+        if(IsLooping && Mix.IsReady(Entry) && !Mix.TakesNoTime(Entry)) {
             if(time >= Mix.EndOf(Entry)) {
                 PlayFrom(Entry, Mix.StartOf(Entry));
             } else {

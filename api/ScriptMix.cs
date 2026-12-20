@@ -99,6 +99,15 @@ public class ScriptMix {
     }
 
 
+    // TAKES NO TIME
+    // Returns whether "entry" is in the mix but the script goes on from it at once, so that it
+    // can't be stayed at while the mix plays.
+    //
+    public bool TakesNoTime(ScriptEntry entry) {
+        return IsReady(entry) && EndOf(entry) <= StartOf(entry);
+    }
+
+
     // SOUNDS AT
     // Returns the cues whose sounds can be heard at "time", in seconds from the start of the mix.
     //
