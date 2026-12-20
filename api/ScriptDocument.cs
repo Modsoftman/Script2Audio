@@ -86,6 +86,12 @@ public class EditableList<T>: ObservableCollection<T> where T: Editable {
 }
 
 
+// BOOKMARK
+// An entry of the script that has a bookmark. "Name" is what to call it in a list.
+//
+public record Bookmark(ScriptEntry Entry, string Name);
+
+
 // SCRIPT DOCUMENT
 // A whole script file.
 //
@@ -113,6 +119,13 @@ public class ScriptDocument: Editable {
     public EditableList<VoiceEntry> Voices { get; } = new();
     public EditableList<SoundEntry> Sounds { get; } = new();
     public EditableList<ScriptEntry> Entries { get; } = new();
+
+    // The entries with a bookmark, in order.
+    public IReadOnlyList<Bookmark> Bookmarks => Entries
+        .Where(entry => entry.IsMarked)
+        .Select(entry => new Bookmark(
+            entry, entry.BookmarkName.Trim() == "" ? entry.Summary : entry.BookmarkName.Trim()))
+        .ToList();
 
     // How the file was written, so that saving it doesn't change every line.
     public string NewLine { get; init; } = "\n";
@@ -532,7 +545,8 @@ public class SoundEntry: TextEntry {
 public class ScriptEntry: SpeechEntry {
     readonly ScriptDocument document;
     VoiceEntry speaker;
-    string delay = "", pause = "", words = "";
+    string delay = "", pause = "", words = "", bookmarkName = "";
+    bool isMarked;
     SoundCue cue;
 
 
@@ -543,7 +557,9 @@ public class ScriptEntry: SpeechEntry {
     public ScriptEntry(ScriptDocument document, string text) {
         this.document = document;
         PropertyChanged += (_, e) => {
-            if(e.PropertyName == nameof(Text)) Raise(nameof(IsDialog));
+            if(e.PropertyName != nameof(Text)) return;
+            Raise(nameof(IsDialog));
+            Raise(nameof(CanMark));
         };
         Text = text;
     }
@@ -573,6 +589,24 @@ public class ScriptEntry: SpeechEntry {
     public string Delay { get => delay; set => SetText(ref delay, value); }
     public string Pause { get => pause; set => SetText(ref pause, value); }
 
+    // Whether it has a bookmark. This makes no difference to the audio.
+    public bool IsMarked {
+        get => isMarked;
+        set {
+            Set(ref isMarked, value);
+            if(!value) BookmarkName = "";
+        }
+    }
+
+    // What the user calls the bookmark, or empty to have Summary as its name.
+    public string BookmarkName {
+        get => bookmarkName;
+        set => SetText(ref bookmarkName, value);
+    }
+
+    // False if the text has nowhere to say that it has a bookmark.
+    public bool CanMark => IsDialog ? Speaker is not null : !IsUnfinished;
+
     // True once the entry has had speech, even if it has changed since. It isn't part of the
     // script: DialogSampler uses it to tell speech that is out of date from speech that never was.
     public bool WasGenerated { get; set; }
@@ -591,6 +625,27 @@ public class ScriptEntry: SpeechEntry {
     }
 
     void OnCueChanged(object sender, PropertyChangedEventArgs e) => Raise(nameof(Cue));
+
+
+    // SUMMARY
+    // What to call the entry in a list: who speaks and what they say, without their moods, or what
+    // the cue does. It is on one line, but can be long.
+    //
+    public string Summary {
+        get {
+            if(Cue is not null) {
+                string sound = Cue.Sound.Name;
+                return Cue.IsPause ? Cue.Seconds == "" ? "Pause"
+                        : $"Pause {Cue.Seconds} second{(Cue.Seconds == "1" ? "" : "s")}"
+                    : Cue.Stop ? $"Stop {sound}"
+                    : Cue.Wait ? $"Wait for {sound}"
+                    : sound;
+            }
+            string said = string.Join(' ', ScriptParser.Direction.Replace(Words, " ")
+                .Split((char[])null, StringSplitOptions.RemoveEmptyEntries));
+            return Speaker is null ? said : $"{Speaker.Name}: {said}".TrimEnd();
+        }
+    }
 
 
     // SET SPEAKER

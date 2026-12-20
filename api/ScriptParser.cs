@@ -23,6 +23,15 @@ public static class ScriptParser {
     // The word that starts the braces of a pause, which no sound's name can start with.
     const string PauseName = "pause";
 
+    // The option that gives an entry of the script a bookmark. It is only for finding the entry
+    // again, so a Script doesn't have it, and it can't be a mood. It comes last, as everything
+    // after it is the bookmark's name, which can have semicolons in it.
+    internal const string MarkOption = "#mark";
+
+    // Where that option starts, with the semicolon before it if it has one.
+    static readonly Regex Mark = new Regex($@"(^|;)\s*{MarkOption}(?=\s|;|$)",
+                                           RegexOptions.IgnoreCase);
+
     const int MaxRequestCharacters = 2000;
 
     // How much faster or slower speech can be made after it is generated. The tempos that apply to
@@ -516,6 +525,16 @@ public static class ScriptParser {
     }
 
 
+    // Why a character can't have what would be a bookmark in a dialog.
+    internal const string DefaultMark =
+        "'#mark' can't be a default mood, because it makes a bookmark.";
+
+    // What is wrong with a bookmark that has other options after it.
+    const string MarkNotLast =
+        "'#mark' has to come last, after any other options. What follows it is the bookmark's " +
+        "name, as in #mark The storm starts.";
+
+
     // PARSE DEFAULT MOOD
     // Reads "text", the end of a line in the Voices section from its first square bracket.
     // "line" is the line's number. Returns the mood without its brackets, or null after adding
@@ -535,6 +554,8 @@ public static class ScriptParser {
         string mood = text[1..close].Trim();
         if(mood == "") {
             problems.Add(Error(line, "The square brackets have no mood in them."));
+        } else if(IsMark(mood)) {
+            problems.Add(Error(line, DefaultMark));
         } else if(!IsOnlyMood(mood)) {
             problems.Add(Error(line, "Only a mood can go in the square brackets here. Put " +
                                      "other options before them."));
@@ -561,10 +582,37 @@ public static class ScriptParser {
 
     // IS ONLY MOOD
     // Returns whether "text", which is what is in a pair of square brackets, is a mood and
-    // nothing else. A setting, or anything that looks like one, isn't a mood.
+    // nothing else. A setting, or anything that looks like one, isn't a mood. Nor is a
+    // bookmark.
     //
     internal static bool IsOnlyMood(string text) {
-        return text.Trim() != "" && text.IndexOfAny([';', '=']) < 0;
+        return text.Trim() != "" && text.IndexOfAny([';', '=']) < 0 && !IsMark(text);
+    }
+
+
+    // IS MARK
+    // Returns whether "text", which is what is in a pair of square brackets, starts with the option
+    // that gives an entry a bookmark.
+    //
+    internal static bool IsMark(string text) {
+        Match match = Mark.Match(text);
+        return match.Success && match.Groups[1].Value == "";
+    }
+
+
+    // SPLIT MARK
+    // Divides "text", the options of an entry of the script, into those before its bookmark and the
+    // name of that, which is empty if it has none of its own, or null if there is no bookmark.
+    // IsLast is false if there are other options after the bookmark, which are then with those
+    // before it.
+    //
+    internal static (string Options, string Name, bool IsLast) SplitMark(string text) {
+        Match match = Mark.Match(text);
+        if(!match.Success) return (text, null, true);
+        string before = text[..match.Index], after = text[(match.Index + match.Length)..].Trim();
+        if(!after.StartsWith(';')) return (before, after, true);
+        (string options, string name, _) = SplitMark(before + after);
+        return (options, name ?? "", false);
     }
 
 
@@ -855,12 +903,12 @@ public static class ScriptParser {
     // good if there were none.
     //
     static PauseCue ParsePause(string text, int line, List<Problem> problems) {
-        string[] parts = text.Split(';', StringSplitOptions.TrimEntries);
+        string[] parts = TakeMark(text, line, problems).Split(';', StringSplitOptions.TrimEntries);
         foreach(string part in parts.Skip(1)) {
             problems.Add(Error(line, part == ""
                 ? "There is a semicolon with no option after it."
                 : $"'{part}' isn't a pause option. A pause has only a number of seconds, as in " +
-                  "{pause 2.5}."));
+                  "{pause 2.5}, and can have a bookmark, as in {pause 2.5; #mark}."));
         }
         string seconds = SplitPause(parts[0]).Value.Seconds;
         if(seconds == "") {
@@ -869,6 +917,19 @@ public static class ScriptParser {
         }
         return new PauseCue(ParseNumber("seconds", seconds, 0, double.MaxValue, line, problems),
                             line);
+    }
+
+
+    // TAKE MARK
+    // Returns "text", what is in the braces on line number "line", without its bookmark. Adds a
+    // mistake to "problems" if that isn't last.
+    //
+    static string TakeMark(string text, int line, List<Problem> problems) {
+        // What comes before the options is a name, whatever it is.
+        string name = text.Split(';')[0];
+        (string options, _, bool isLast) = SplitMark(text[name.Length..]);
+        if(!isLast) problems.Add(Error(line, MarkNotLast));
+        return name + options;
     }
 
 
@@ -881,6 +942,7 @@ public static class ScriptParser {
                         int                       line,
                         Dictionary<string, Sound> sounds,
                         List<Problem>             problems) {
+        text = TakeMark(text, line, problems);
         string[] parts = text.Split(';', StringSplitOptions.TrimEntries);
         if(CommaBeforeSetting.IsMatch(text)) {
             problems.Add(Error(line, "Use a semicolon, not a comma, before each setting."));
@@ -925,7 +987,8 @@ public static class ScriptParser {
             } else {
                 problems.Add(Error(line,
                     $"'{part}' isn't a cue option. They are under, loop, loop=seconds, " +
-                    "volume=number, ramp-start=seconds, ramp-end=seconds, stop and wait."));
+                    "volume=number, ramp-start=seconds, ramp-end=seconds, stop, wait " +
+                    "and #mark."));
             }
         }
 
@@ -1009,6 +1072,7 @@ public static class ScriptParser {
             if(IsOnlyMood(later)) return $"[{ParseMood(later, line, problems)}]";
             problems.Add(Error(line, later == ""
                 ? "The square brackets have no mood in them."
+                : IsMark(later) ? MisplacedMark
                 : "Only the first square brackets in a dialog can have a speed, tempo, volume, " +
                   "delay or pause. The others can only have a mood."));
             return match.Value;
@@ -1024,6 +1088,12 @@ public static class ScriptParser {
 
         int LineAt(int index) => dialog.Line + text.AsSpan(0, index).Count('\n');
     }
+
+
+    // What is wrong with a bookmark in square brackets that aren't the first.
+    internal const string MisplacedMark =
+        "'[#mark]' is a bookmark, not a mood. It can only go in the first square brackets of a " +
+        "dialog, after a semicolon if there is anything before it.";
 
 
     // JOIN LINES
@@ -1070,6 +1140,12 @@ public static class ScriptParser {
             problems.Add(Error(line, "The square brackets have no directions in them."));
             return dialog;
         }
+        (text, string markName, bool isLast) = SplitMark(text);
+        if(!isLast) {
+            problems.Add(Error(line, MarkNotLast));
+            return dialog;
+        }
+        if(markName is not null && text.Trim() == "") return dialog;
         if(CommaBeforeSetting.IsMatch(text)) {
             problems.Add(Error(line, "Use a semicolon, not a comma, before each setting."));
             return dialog;
@@ -1091,7 +1167,7 @@ public static class ScriptParser {
                 problems.Add(Error(line,
                     $"'{part}' isn't a direction. They are a mood, which comes first, " +
                     "speed=number, tempo=number, pitch=number, volume=number, " +
-                    "delay=seconds and pause=seconds."));
+                    "delay=seconds, pause=seconds and #mark."));
             } else if(!seen.Add(key)) {
                 problems.Add(Error(line, $"'{key}' is given more than once."));
             } else if(key == "speed") {

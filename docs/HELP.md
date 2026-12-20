@@ -159,7 +159,7 @@ The title bar then shows how many minutes you have used in this session and this
 2. **The title** of the script, and under it a line for options that apply to all of it, such as the [tempo](#speed-and-tempo) and the volume.
 3. **Voices:** a line for each character. The blue figure is [how loud they are](#compare-how-loud-things-are). The line above them is for options of all the voices.
 4. **Sounds:** a line for each audio file, with the same figure. The line above them is for options of all the sounds.
-5. **The script itself.** The note (♪) means that the speech of a dialog has been generated. An orange wave with a flat top, here or in the lists above, means that something is [too loud](#find-what-is-too-loud).
+5. **The script itself.** The note (♪) means that the speech of a dialog has been generated. An orange wave with a flat top, here or in the lists above, means that something is [too loud](#find-what-is-too-loud). A blue ribbon is a [bookmark](#bookmarks).
 6. **The panel,** with the settings of the entry that you are in. Click any entry to see its settings.
 7. **The controls for the whole script.** See [Play the whole script](#play-the-whole-script).
 8. **Messages** about what has just happened.
@@ -206,11 +206,29 @@ An entry can also be **selected** without the cursor in it, to look at its setti
 | Add a pause | Type `{pause 2}`, or choose **Insert > Pause** |
 | Add an entry after the one that you are in | Use the **Insert** menu |
 | Add an entry at the end | Press a button below the script, such as **Add dialog** |
+| Add or remove a bookmark | Click at the far right of the entry, where the pointer turns into a hand, or use **Bookmark** in the panel. See [Bookmarks](#bookmarks). |
+| Go to a section or a bookmark | Use the **Navigate** menu |
 | Move or delete an entry | Use the buttons at the bottom of the panel |
 
 ![The list of what a new entry can start with](help/completions.png)
 
 A character or sound that the script uses can't be deleted. Delete what uses it first, or change that to use another.
+
+### Bookmarks
+
+Give an entry of the script a bookmark to find it again quickly. Any of these does it:
+
+- Click at the far right of the entry, where the pointer turns into a hand. Nothing else shows that you can.
+- Tick **Bookmark** in the panel.
+- Type `#mark` as the last option, as in `Mara: [sad; #mark] Who's there?`, `Mara: [#mark] Hello.` or `{storm; #mark}`.
+
+The entry then has a blue ribbon on its right. Click there again to remove the bookmark.
+
+The **Navigate** menu has the title and each section, and then the bookmarks in the order of the script. Choose one to scroll there. It only scrolls: the cursor and the entry in the panel stay as they are.
+
+The menu calls a bookmark by how its entry starts. To call it something else, type a **custom name** in the box under **Bookmark**, or after `#mark` in the text, as in `Mara: [sad; #mark The storm starts] Who's there?`. The name goes on to the closing bracket, so nothing can come after it. It can have semicolons in it, but no brackets or braces. Removing the bookmark removes its name too.
+
+A bookmark is part of the script, so it is saved with it, and you can undo adding or removing one. It changes nothing that is heard, and uses none of your minutes. An empty entry, or text without a character's name, can't have one.
 
 ## Characters and voices
 
@@ -453,6 +471,8 @@ The app checks the script as you edit it, and lists what is wrong at the bottom 
 | A sound file isn't found | Click the sound, and find the file with **Browse…** |
 | No TaskAGI key was found | Choose [**Help > Set TaskAGI Key**](#set-your-taskagi-key) |
 | There may not be enough minutes | Wait until they reset, or generate the script in parts. What you have generated is kept. |
+| `[#mark]` is a bookmark, not a mood | Only the first square brackets of a dialog can have a [bookmark](#bookmarks). Delete it, and tick **Bookmark** in the panel instead. |
+| `#mark` has to come last | Move it to the end of the options, as everything after it is the [bookmark's](#bookmarks) name. Only the command line app says this, as the GUI moves it when it saves. |
 | A dialog sounds wrong | Try another mood, or write the words another way. Playing it again without a change gives the same performance. |
 | The app closed unexpectedly | Open it again, and [recover your changes](#recover-unsaved-changes) |
 | You deleted something by mistake | Use **Edit > Undo**, or **Edit > Restore Deleted Entry** if you have changed other things since |

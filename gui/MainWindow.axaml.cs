@@ -123,6 +123,8 @@ public class MainWindow: Window {
     readonly TextBlock panelHint;
     readonly MenuItem undoItem, redoItem, checkpointsItem, deleteCheckpointItem, restoreItem;
     readonly Separator checkpointsSeparator;
+    readonly MenuItem navigateMenu, showSoundsItem;
+    readonly Separator bookmarksSeparator;
 
     // The entries of the script that have a row so far, or null once the window has closed. Making a
     // row takes some milliseconds, so those of a long script are made a few at a time, for about
@@ -140,6 +142,9 @@ public class MainWindow: Window {
 
     // The checkpoints that the menu lists.
     IReadOnlyList<Checkpoint> shownCheckpoints = [];
+
+    // The bookmarks that the menu lists.
+    IReadOnlyList<Bookmark> shownBookmarks = [];
 
     // The file being edited, or null if it has never been saved, and what is in it.
     string path;
@@ -273,6 +278,9 @@ public class MainWindow: Window {
         deleteCheckpointItem = this.FindControl<MenuItem>("DeleteCheckpointItem");
         checkpointsSeparator = this.FindControl<Separator>("CheckpointsSeparator");
         restoreItem = this.FindControl<MenuItem>("RestoreItem");
+        navigateMenu = this.FindControl<MenuItem>("NavigateMenu");
+        showSoundsItem = this.FindControl<MenuItem>("ShowSoundsItem");
+        bookmarksSeparator = this.FindControl<Separator>("BookmarksSeparator");
         entryPanel = this.FindControl<ContentControl>("EntryPanel");
         panelHint = this.FindControl<TextBlock>("PanelHint");
         completionPopup = this.FindControl<Popup>("CompletionPopup");
@@ -304,7 +312,9 @@ public class MainWindow: Window {
         entriesList.ContainerPrepared += (_, e) => {
             MarkGenerated(e.Container);
             MarkPlaying(e.Container);
+            MarkBookmark(e.Container);
         };
+        entriesList.AddHandler(PointerPressedEvent, OnMarginPressed, RoutingStrategies.Tunnel);
         entriesList.AddHandler(TextInputEvent, OnEntryTextInput, RoutingStrategies.Tunnel);
         // What a block can start with depends on where the cursor is in it, and the box moves it
         // after these.
@@ -720,6 +730,7 @@ public class MainWindow: Window {
         UpdateMix();
         ShowCurrentVoice();
         ShowGenerated();
+        ShowBookmarks();
         // Starting it again doesn't put it off, so a copy is made while the user goes on typing.
         if(Recovery is not null) recoveryTimer.Start();
     }
@@ -1203,6 +1214,101 @@ public class MainWindow: Window {
         bool isMove = e.Key is Key.Left or Key.Right or Key.Up or Key.Down or Key.Home or Key.End or
                                Key.PageUp or Key.PageDown or Key.Tab;
         if(isMove) history.Break();
+    }
+
+
+    // The Navigate menu and the bookmarks
+
+    void OnShowTitle(object sender, RoutedEventArgs e) => ScrollToTop(() => TitleRow);
+
+    void OnShowVoices(object sender, RoutedEventArgs e) => ShowSection("VoicesSection");
+
+    void OnShowSounds(object sender, RoutedEventArgs e) => ShowSection("SoundsSection");
+
+    void OnShowScript(object sender, RoutedEventArgs e) {
+        GrowRowsFrom(0);
+        ShowSection("ScriptSection");
+    }
+
+    Control TitleRow => (Control)this.FindControl<TextBox>("TitleBox").Parent;
+
+    void ShowSection(string name) => ScrollToTop(() => this.FindControl<Border>(name));
+
+    void ShowEntry(ScriptEntry entry) {
+        int index = Document.Entries.IndexOf(entry);
+        if(index < 0) return;
+        GrowRowsFrom(index);
+        ScrollToTop(() => entriesList.ContainerFromItem(entry));
+    }
+
+    // Makes the rows up to entry number "index" of the script, from 0, and enough after it to fill
+    // the window, as they may not all be there while a long script opens.
+    void GrowRowsFrom(int index) {
+        const double lowestRow = 30;
+        int more = (int)Math.Ceiling(scroller.Viewport.Height / lowestRow);
+        rows?.GrowTo(Math.Min(Document.Entries.Count, index + 1 + more));
+    }
+
+    // Scrolls until the control that "find" returns is at the top, or as near as the end of the
+    // page allows. Nothing else is selected, and the cursor stays where it is.
+    void ScrollToTop(Func<Control> find) {
+        // Closing the menu gives the focus back to the box that had it, which scrolls to that.
+        Dispatcher.UIThread.Post(() => {
+            scroller.UpdateLayout();
+            if(find()?.TranslatePoint(default, (Visual)scroller.Content) is Point place) {
+                scroller.Offset = new Vector(scroller.Offset.X, place.Y);
+            }
+        }, DispatcherPriority.Background);
+    }
+
+    // Adds or removes the bookmark of the entry whose right margin is pressed. The row would
+    // otherwise get the focus, and take the cursor away from wherever the user is typing.
+    void OnMarginPressed(object sender, PointerPressedEventArgs e) {
+        Control row = (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<Control>()
+            .FirstOrDefault(control => entriesList.ItemFromContainer(control) is not null);
+        if(row?.DataContext is not ScriptEntry entry) return;
+        // The note is over the margin, and may be what was pressed, so this goes by the place.
+        Panel margin = row.GetVisualDescendants().OfType<Panel>()
+            .First(panel => panel.Classes.Contains("bookmark"));
+        PointerPoint point = e.GetCurrentPoint(margin);
+        if(!margin.IsVisible || !point.Properties.IsLeftButtonPressed ||
+           !new Rect(margin.Bounds.Size).Contains(point.Position)) {
+            return;
+        }
+        e.Handled = true;
+        // While the box has the focus, nothing else keeps the cursor between the same letters.
+        TextBox box = lastTextBox?.IsFocused == true && lastTextBox.DataContext == entry &&
+                      IsEntryBox(lastTextBox) ? lastTextBox : null;
+        (string before, int caret) = (entry.Text, box?.CaretIndex ?? 0);
+        history.Do(() => entry.IsMarked = !entry.IsMarked);
+        if(box is not null) box.CaretIndex = MovePosition(before, entry.Text, caret);
+    }
+
+    // Shows which entries of the script have a bookmark, and lists them in the menu, if they have
+    // changed.
+    void ShowBookmarks() {
+        foreach(Control container in entriesList.GetRealizedContainers()) MarkBookmark(container);
+        // This is when a file has the section.
+        showSoundsItem.IsVisible = Document.Sounds.Count > 0 || Document.SoundOptions.Text != "";
+        IReadOnlyList<Bookmark> bookmarks = Document.Bookmarks;
+        bookmarksSeparator.IsVisible = bookmarks.Count > 0;
+        if(bookmarks.SequenceEqual(shownBookmarks)) return;
+        shownBookmarks = bookmarks;
+
+        int first = navigateMenu.Items.IndexOf(bookmarksSeparator) + 1;
+        while(navigateMenu.Items.Count > first) navigateMenu.Items.RemoveAt(first);
+        foreach(Bookmark bookmark in bookmarks) {
+            var item = new MenuItem { Header = MenuText(bookmark.Name) };
+            item.Click += (_, _) => ShowEntry(bookmark.Entry);
+            navigateMenu.Items.Add(item);
+        }
+    }
+
+    void MarkBookmark(Control container) {
+        container.Classes.Set("bookmarked",
+            entriesList.ItemFromContainer(container) is ScriptEntry { IsMarked: true });
+        container.Classes.Set("canBookmark",
+            entriesList.ItemFromContainer(container) is ScriptEntry { CanMark: true });
     }
 
 
@@ -1725,15 +1831,25 @@ public class MainWindow: Window {
         }
 
         string start = first.Text;
+        int position = 0;
         if(first is ScriptEntry && start.Trim() != "" && second.Text.Trim() != "") {
             start = start.TrimEnd() + "\n";
         }
-        string rest = ScriptDocument.TextToJoin(first, second);
         history.Do(() => {
+            // A bookmark can only go at the start of what they become.
+            bool isMarked = second is ScriptEntry { IsMarked: true };
+            string name = (second as ScriptEntry)?.BookmarkName;
+            if(isMarked) ((ScriptEntry)second).IsMarked = false;
+            string joined = start + ScriptDocument.TextToJoin(first, second);
             Document.ListOf(second).Remove(second);
-            first.Text = start + rest;
+            first.Text = joined;
+            if(isMarked && first is ScriptEntry entry) {
+                entry.IsMarked = true;
+                if(entry.BookmarkName == "") entry.BookmarkName = name;
+            }
+            position = MovePosition(joined, first.Text, start.Length);
         });
-        GoToEntry(first, start.Length);
+        GoToEntry(first, position);
     }
 
 

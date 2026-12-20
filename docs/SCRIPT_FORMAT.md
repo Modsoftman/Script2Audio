@@ -157,13 +157,13 @@ on as many lines as you like.
 
 ### Directions
 
-Directions say how a dialog is spoken. They usually go straight after the colon, in square brackets, and can contain a mood, a speed, a tempo, a pitch, a volume, a delay and a pause:
+Directions say how a dialog is spoken. They usually go straight after the colon, in square brackets, and can contain a mood, a speed, a tempo, a pitch, a volume, a delay, a pause and a [bookmark](#bookmarks):
 
 ```text
-[mood; speed=number; tempo=number; pitch=number; volume=number; delay=seconds; pause=seconds]
+[mood; speed=number; tempo=number; pitch=number; volume=number; delay=seconds; pause=seconds; #mark name]
 ```
 
-Use any of the seven, with the mood first. The mood can contain commas, but not semicolons. The six settings apply to the whole of this dialog, and the mood to what comes after it. The mood and speed each replace the character's default, and the [tempo](#tempo) and the [volume](#volumes) multiply the character's, and the [pitch](#pitch) is added to it. If you leave one out, the character's setting applies.
+Use any of the eight, with the mood first and the bookmark last. The mood can contain commas, but not semicolons. The six settings apply to the whole of this dialog, and the mood to what comes after it. The mood and speed each replace the character's default, and the [tempo](#tempo) and the [volume](#volumes) multiply the character's, and the [pitch](#pitch) is added to it. If you leave one out, the character's setting applies.
 
 | Directions | Effect |
 |---|---|
@@ -176,6 +176,7 @@ Use any of the seven, with the mood first. The mood can contain commas, but not 
 | `[angry; delay=-0.8]` | Angry, and starting 0.8 seconds early, to [interrupt](#interruptions) |
 | `[pause=0]` | No pause at the end, so whatever comes next follows at once |
 | `[pause=1]` | A pause of one second in total at the end |
+| `[#mark]` | A [bookmark](#bookmarks), which changes nothing that is heard |
 
 Speed, tempo, pitch and volume have the same ranges as in `Voices`.
 
@@ -194,7 +195,7 @@ To change the mood partway through a dialog, put another one in square brackets 
 Mara: [happy; speed=1.1] I got the job! [sigh] [a little worried] The commute will be rough, though.
 ```
 
-- **Only the first pair of square brackets can have the settings.** The others can only have a mood each.
+- **Only the first pair of square brackets can have the settings or a [bookmark](#bookmarks).** The others can only have a mood each.
 - **The settings are for the whole dialog, wherever the first pair is.** `Mara: I got the job! [sigh; speed=1.1] Oh well.` is the same as `Mara: [speed=1.1] I got the job! [sigh] Oh well.`, which is how the GUI writes it.
 - **The default mood is for a dialog that doesn't start with a mood.** It applies until the first one among the words.
 
@@ -268,7 +269,8 @@ Mara: I said, who's there?
 | `{storm; wait}` | Waits for that sound, which was started with `under`, to end. Then the script continues. |
 
 These options go after the sound's name, in any order, and can be combined with
-each other, but not with `wait`. With `stop`, only `ramp-start` and `under` can be used:
+each other, but not with `wait`. With `stop`, only `ramp-start` and `under` can be used.
+The exception is `#mark`, which can go with anything, and comes last:
 
 | Option | Effect |
 |---|---|
@@ -278,6 +280,7 @@ each other, but not with `wait`. With `stop`, only `ramp-start` and `under` can 
 | `volume=number` | Multiplies the sound's own volume by this percentage, this time only. See [Volumes](#volumes). |
 | `ramp-start=seconds` | How long after this cue the sound takes to get to the cue's volume, or to silence with `stop`. It starts from silence, or from the volume that the sound's loop already has if this cue carries it on. See [Ramps](#ramps). |
 | `ramp-end=seconds` | How long before the sound ends, or another cue takes it over, its volume starts to change. It goes to silence, or to the volume of the next cue if that carries on the same loop. Can't be used with `stop`. See [Ramps](#ramps). |
+| `#mark`, `#mark name` | Gives the cue a [bookmark](#bookmarks). |
 
 For example:
 
@@ -396,11 +399,33 @@ A pause is written in braces like a sound cue: the word `pause`, a space, and ho
 ```
 
 - The number of seconds is required. It must be 0 or more, and can have decimals. The [tempo](#tempo) of the whole script makes the pause shorter or longer.
-- A pause has no other options.
+- A pause has no other options, except `#mark` for a [bookmark](#bookmarks), as in `{pause 2; #mark}`.
 - Like a cue, it is always on a line of its own, with a blank line before and after it.
 - Sounds that are already playing under the script continue through it.
 - After a dialog, it is added to the silence that the dialog ends with. To set the whole length of that silence, use the [`pause` direction](#directions) instead.
 - `pause` is reserved, so no sound in `Sounds` can be called `pause`, or have a name that starts with the word `pause`.
+
+### Bookmarks
+
+The option `#mark` gives a dialog, a sound cue or a pause a bookmark, which the GUI lists in its **Navigate** menu:
+
+```text
+Mara: [#mark] Who's there?
+
+Mara: [sad; speed=0.9; #mark Mara gives up] Is anyone there?
+
+{storm; under; loop; #mark Act 2; the storm}
+
+{pause 2; #mark}
+```
+
+- It can have a name, which is everything after `#mark` and a space, up to the closing bracket or brace. The name needs no quotation marks, and can have semicolons in it, but no brackets or braces.
+- Without a name, the GUI makes one up from what is in the block. That is never written in the file.
+- It changes nothing that is heard, and isn't sent to TaskAGI, so adding or removing one costs nothing.
+- It always comes last, after any other options, and can go with any of them. It can be in upper or lower case.
+- In a dialog, it can only be in the first square brackets.
+- `#mark` can't be a mood. The word `mark` without the `#` is nothing special.
+- Characters, sounds and the lines of options can't have one.
 
 ### Volumes
 
@@ -510,6 +535,7 @@ is sent as:
   the nearest step of about 1.5 decibels, so there a volume from about 95 to 105 changes nothing.
 - **What would be too loud is turned down.** If everything that is playing at once is louder than
   an audio file can hold, it gets quieter for that moment, rather than being distorted. The sounds are turned down first, by up to half, to leave room for the speech. Only if that isn't enough does the whole mix get quieter, speech included. Play, in the GUI, turns down a sound or a cue that is too loud by itself. The GUI also [marks where this happens](HELP.md#find-what-is-too-loud), and says what volume would avoid it.
+- **A bookmark isn't sent**, and nothing is done with it.
 - **The delay and pause aren't sent**, because TaskAGI has no timed pauses. script2audio adds the delay before the audio that comes back, and trims or adds silence at its end to make the pause. For a negative delay, it mixes the two overlapping parts together.
 - **The speech is kept**, so a dialog is only generated again if something that is sent changes. The tempo, pitch, volume, delay and pause aren't sent, so changing them costs nothing. What Play generates in the GUI is used for the whole script too.
 - **Each request is limited to 2,000 characters**, including the moods. Split a
@@ -538,8 +564,8 @@ Errors, which stop the run:
 - A cue for a sound that isn't listed, or a sound file that doesn't exist
 - Trims that leave nothing of a sound
 - A sound called `pause`
-- A pause without a number of seconds, or with any other option
-- A cue that combines `wait` with another option, or `stop` with any but `ramp-start` and `under`
+- A pause without a number of seconds, or with any option but `#mark`
+- A cue that combines `wait` with another option, or `stop` with any but `ramp-start` and `under`, not counting `#mark`
 - A cue with `stop` and `under` but no `ramp-start`
 - Ramps that add up to more than the number of seconds of their `loop`
 - A `wait` cue for a sound that is playing under the script with a plain `loop`, which would never end
@@ -548,6 +574,7 @@ Errors, which stop the run:
 - Anything but a mood in square brackets that aren't the first in their dialog
 - A mood for a character with a cloned voice, as a default mood or in one of their dialogs
 - Square brackets with nothing in them
+- `#mark` as a default mood, in square brackets that aren't the first in their dialog, or with a semicolon straight after it, because it has to come last
 - A mood that comes after a speed, tempo, pitch, volume, delay or pause
 - A comma where a semicolon is needed, as in `[sad, speed=0.8]`, which would otherwise be read as one long mood
 - A dialog with no words to speak

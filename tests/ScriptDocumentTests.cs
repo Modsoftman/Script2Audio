@@ -51,6 +51,20 @@ public class ScriptDocumentTests {
     [InlineData("Mara:")]
     [InlineData("{door; under; loop=2.5; fade}")]
     [InlineData("{door; wait}")]
+    [InlineData("Mara: [#mark] Hi.")]
+    [InlineData("Mara: [sad; speed=0.9; #mark] Hi.")]
+    [InlineData("Mara: [speed=0.9; pich=3; #mark] Hi.")]
+    [InlineData("Mara: [sad] [#mark] Hi. [#mark] Bye.")]
+    [InlineData("Mara: [#mark=3] Hi.")]
+    [InlineData("{door; under; loop; #mark}")]
+    [InlineData("{door; wait; fade; #mark}")]
+    [InlineData("{pause 2; #mark}")]
+    [InlineData("Mara: [#mark foobar is my name] Hi.")]
+    [InlineData("Mara: [sad; #mark Act 2; speed=3, at last: go] Hi.")]
+    [InlineData("{door; under; #mark Act 2; volume=3}")]
+    [InlineData("{pause 2; #mark The [long] wait}")]
+    [InlineData("Mara: [mark] Hi.")]
+    [InlineData("Mara: [#marked] Hi.")]
     [InlineData("{door; wait; under; seconds=3}")]
     [InlineData("{pause 12.38}")]
     [InlineData("{Pause x; under; loop=3; volume=20}")]
@@ -703,5 +717,118 @@ public class ScriptDocumentTests {
                       new ScriptCompletion("door", "sound", "{door}", 6, 0),
                       new ScriptCompletion("pause", "pause", "{pause 1}", 8, 1)],
                      ScriptCompletion.Find(document, "", 0));
+    }
+
+    [Theory]
+    [InlineData("Mara: [#MARK] Hi.", true, "", "Mara: [#mark] Hi.")]
+    [InlineData("Mara: [#mark; speed=0.9] Hi.", true, "", "Mara: [speed=0.9; #mark] Hi.")]
+    [InlineData("Mara: [#mark] [sad] Hi.", true, "sad", "Mara: [sad; #mark] Hi.")]
+    [InlineData("Mara: Hi. [#mark] Bye.", true, "", "Mara: [#mark] Hi. Bye.")]
+    [InlineData("Mara: Hi. [sigh; #mark] Bye.", true, "", "Mara: [#mark] Hi. [sigh] Bye.")]
+    [InlineData("Mara: [marked by grief] Hi.", false, "marked by grief",
+                "Mara: [marked by grief] Hi.")]
+    [InlineData("{door; #mark; under}", true, "", "{door; under; #mark}")]
+    public void ReadsBookmarks(string text, bool isMarked, string mood, string written) {
+        ScriptDocument document = Read(Header + text + "\n");
+        ScriptEntry entry = Assert.Single(document.Entries);
+        Assert.Equal((isMarked, mood), (entry.IsMarked, entry.Mood));
+        Assert.Equal(Header + written + "\n", Write(document));
+    }
+
+    [Fact]
+    public void ABookmarkIsTheSameInTheTextAndTheSettings() {
+        ScriptDocument document = Read(Header + "Mara: [sad] Hi.\n\n{door; stop}\n\n{pause 2}\n");
+        foreach(ScriptEntry entry in document.Entries) entry.IsMarked = true;
+        Assert.Equal(["Mara: [sad; #mark] Hi.", "{door; stop; #mark}", "{pause 2; #mark}"],
+                     document.Entries.Select(entry => entry.Text));
+        document.Entries[0].Mood = "";
+        Assert.Equal("Mara: [#mark] Hi.", document.Entries[0].Text);
+        foreach(ScriptEntry entry in document.Entries) entry.IsMarked = false;
+        Assert.Equal(["Mara: Hi.", "{door; stop}", "{pause 2}"],
+                     document.Entries.Select(entry => entry.Text));
+        document.Entries[2].Text = "{pause 2; #mark}";
+        Assert.True(document.Entries[2].IsMarked);
+        document.Entries[2].Text = "Mara: Hi.";
+        Assert.False(document.Entries[2].IsMarked);
+    }
+
+    [Fact]
+    public void ASoundCanStillBeCalledMark() {
+        ScriptEntry entry = new ScriptEntry(Read(Header + "Mara: Hi.\n"), "{mark; #mark mark}");
+        Assert.Equal(("mark", "mark"), (entry.Cue.Sound.Name, entry.BookmarkName));
+    }
+
+    [Theory]
+    [InlineData("", false)]
+    [InlineData("Nobody says this.", false)]
+    [InlineData("{doo", false)]
+    [InlineData("{door}", true)]
+    [InlineData("Mara: ", true)]
+    public void SomeTextHasNoPlaceForABookmark(string text, bool canMark) {
+        Assert.Equal(canMark, new ScriptEntry(Read(Header + "Mara: Hi.\n"), text).CanMark);
+    }
+
+    [Fact]
+    public void ListsTheBookmarks() {
+        ScriptDocument document = Read(Header + string.Join("\n\n", [
+            "Mara: [sad; #mark] Who's\nthere? [sigh] Hello?", "Mara: Hi.", "{door; under; #mark}",
+            "{door; stop; #mark}", "{door; wait; #mark}", "{pause 2; #mark}", "{pause 1; #mark}",
+        ]) + "\n");
+        document.Entries.Insert(1, new ScriptEntry(document, ""));
+        Assert.Equal([
+            "Mara: Who's there? Hello?", "door", "Stop door", "Wait for door", "Pause 2 seconds",
+            "Pause 1 second",
+        ], document.Bookmarks.Select(bookmark => bookmark.Name));
+        Assert.Same(document.Entries[3], document.Bookmarks[1].Entry);
+    }
+
+    [Fact]
+    public void ABookmarkCanHaveAName() {
+        ScriptDocument document =
+            Read(Header + "Mara: [sad; #mark  The end;\n or not ] Hi.\n\n{door; #mark}\n");
+        (ScriptEntry dialog, ScriptEntry cue) = (document.Entries[0], document.Entries[1]);
+        Assert.Equal(("sad", "The end; or not"), (dialog.Mood, dialog.BookmarkName));
+        Assert.Equal(["The end; or not", "door"], document.Bookmarks.Select(b => b.Name));
+
+        cue.BookmarkName = " Knock; knock ";
+        dialog.BookmarkName = "";
+        Assert.Equal("{door; #mark Knock; knock}", cue.Text);
+        Assert.Equal("Mara: [sad; #mark] Hi.", dialog.Text);
+        Assert.Equal(["Mara: Hi.", "Knock; knock"], document.Bookmarks.Select(b => b.Name));
+
+        // The name goes with the bookmark.
+        cue.IsMarked = false;
+        Assert.Equal(("{door}", ""), (cue.Text, cue.BookmarkName));
+        cue.IsMarked = true;
+        Assert.Equal("{door; #mark}", cue.Text);
+    }
+
+    [Theory]
+    [InlineData("a]", "can't contain ']'")]
+    [InlineData("a}", "can't contain '}'")]
+    [InlineData("; speed=2", "can't start with ';'")]
+    public void ReportsABookmarksNameThatCantBeWritten(string name, string message) {
+        ScriptDocument document = Read(Header + "Mara: [#mark] Hi.\n");
+        document.Entries[0].BookmarkName = name;
+        DocumentProblem problem = Assert.Single(ScriptDocumentChecker.Check(document, null));
+        Assert.Contains(message, problem.Message);
+        Assert.True(problem.BlocksSaving);
+    }
+
+    [Fact]
+    public void ReportsABookmarkThatIsOutOfPlace() {
+        ScriptDocument document = Read(Header + "Mara: [sad; #mark] Hi.\n");
+        Assert.Empty(ScriptDocumentChecker.Check(document, null));
+        document.Entries[0].Text = "Mara: [sad] Hi. [#mark] Bye.";
+        Assert.Contains("is a bookmark, not a mood", Single());
+        document.Entries[0].Text = "Mara: Hi.";
+        document.Entries[0].Mood = "#Mark";
+        Assert.Contains("so it can't be a mood", Single());
+        Assert.True(ScriptDocumentChecker.Check(document, null)[0].BlocksSaving);
+        document.Entries[0].Mood = "";
+        document.Voices[0].Mood = "#mark";
+        Assert.Contains("can't be a default mood", Single());
+
+        string Single() => Assert.Single(ScriptDocumentChecker.Check(document, null)).Message;
     }
 }

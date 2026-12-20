@@ -13,7 +13,8 @@ using System.Linq;
 // Compares two states of one document.
 //
 public class ScriptChange {
-    const string TrimStart = "trim start", TrimEnd = "trim end";
+    const string TrimStart = "trim start", TrimEnd = "trim end", Bookmark = "bookmark",
+                 BookmarkName = "bookmark name";
     const int LongestQuote = 40;
 
     // How a setting is written in a description.
@@ -281,6 +282,10 @@ public class ScriptChange {
         List<(Setting Before, Setting After)> shown =
             settings.Where(pair => pair.After.Name == "voice").ToList();
         if(shown.Count == 0) shown = settings;
+        // The name of a bookmark comes and goes with it.
+        if(shown.Any(pair => pair.After.Name == Bookmark)) {
+            shown = shown.Where(pair => pair.After.Name != BookmarkName).ToList();
+        }
 
         (Setting first, Setting second) = shown[0];
         if(shown.Count == 1 && first.Unit == Unit.Words) {
@@ -288,6 +293,10 @@ public class ScriptChange {
         }
         if(shown.Count == 1 && first is { Name: "name", Value: not "" } && second.Value != "") {
             return $"Rename {Name(old, before)} to {Quote(second.Value)}";
+        }
+        if(shown.Count == 1 && second.Name == Bookmark) {
+            string link = second.Value == "" ? "from" : "to";
+            return $"{DescribeSetting(first, second)} {link} {name}";
         }
         if(shown.Count > 2 || shown.Count > 1 && shown.Any(pair => pair.After.Unit == Unit.Words)) {
             return $"Edit {name}";
@@ -304,6 +313,7 @@ public class ScriptChange {
     // Returns what happened to a setting that was "old" and is "now", without saying whose it is.
     //
     static string DescribeSetting(Setting old, Setting now) {
+        if(now.Name == Bookmark) return now.Value == "" ? "Remove the bookmark" : "Add a bookmark";
         if(now.Unit == Unit.Flag) return $"Turn {(now.Value == "" ? "off" : "on")} {now.Name}";
         if(old.Value == "") return $"Set {now.Name} to {Write(now)}";
         if(now.Value == "") return $"Clear {now.Name} (it was {Write(old)})";
@@ -471,7 +481,7 @@ public class ScriptChange {
                 new(TrimEnd, sound.TrimEnd, Unit.Seconds),
                 new(Unrecognized, sound.Unrecognized),
             ],
-            ScriptEntry { Cue: SoundCue cue } => [
+            ScriptEntry { Cue: SoundCue cue } block => [
                 new("sound", cue.Sound.Name),
                 Flag("“stop”", cue.Stop),
                 Flag("“wait”", cue.Wait),
@@ -482,6 +492,8 @@ public class ScriptChange {
                 new("start ramp", cue.RampStart, Unit.Seconds),
                 new("end ramp", cue.RampEnd, Unit.Seconds),
                 new("length", cue.Seconds, Unit.Seconds),
+                Flag(Bookmark, block.IsMarked),
+                new(BookmarkName, block.BookmarkName),
                 new(Unrecognized, cue.Unrecognized),
             ],
             ScriptEntry dialog => [
@@ -493,6 +505,8 @@ public class ScriptChange {
                 new("volume", dialog.Volume, Unit.Percent),
                 new("delay", dialog.Delay, Unit.Seconds),
                 new("pause", dialog.Pause, Unit.Seconds),
+                Flag(Bookmark, dialog.IsMarked),
+                new(BookmarkName, dialog.BookmarkName),
                 new(Unrecognized, dialog.Unrecognized),
                 new("words", dialog.Words, Unit.Words),
             ],

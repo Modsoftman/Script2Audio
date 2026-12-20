@@ -18,6 +18,15 @@
           <Panel>
             <TextBox Classes="page line" Text="{Binding Text}" AcceptsReturn="True" NewLine="&#10;"
                      TextWrapping="Wrap" />
+            <!-- The margin of an entry of the script, which adds or removes its bookmark. The
+                 transparent background is for clicks. -->
+            <Panel Classes="bookmark" Width="34" HorizontalAlignment="Right"
+                   Background="Transparent" Cursor="Hand">
+              <Path Data="M0,0 H7 V11 L3.5,8 L0,11 Z" HorizontalAlignment="Left"
+                    VerticalAlignment="Top" Margin="2.5,15,0,0"
+                    Fill="{DynamicResource SystemAccentColor}"
+                    AutomationProperties.Name="Bookmark" />
+            </Panel>
             <TextBlock Classes="mark" Text="♪" HorizontalAlignment="Right" VerticalAlignment="Top"
                        Margin="0,10,12,0" AutomationProperties.Name="Audio generated"
                        ToolTip.Tip="The audio of this has been generated. Playing it, or generating the whole script, won't use your TaskAGI quota for it again." />
@@ -198,6 +207,21 @@
       <Setter Property="Padding" Value="14,10,58,10" />
     </Style>
 
+    <!-- Where a click adds a bookmark. Only the cursor shows it until there is one, which has a
+         ribbon beside the note or whatever takes its place. -->
+    <Style Selector="Panel.bookmark, Panel.bookmark Path">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="ContentPresenter.canBookmark Panel.bookmark, ContentPresenter.bookmarked Panel.bookmark Path">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="ContentPresenter.bookmarked Panel.bookmark">
+      <Setter Property="ToolTip.Tip" Value="This has a bookmark, which is in the Navigate menu. Click to remove it." />
+    </Style>
+    <Style Selector="ContentPresenter.canBookmark TextBlock.mark, ContentPresenter.canBookmark TextBlock.now">
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+
     <!-- Why the mood is dimmed for a character with a cloned voice, and their dialogs. -->
     <Style Selector="TextBlock.cloneNote">
       <Setter Property="Text" Value="A cloned voice reads out whatever is in square brackets, so it can't have a mood." />
@@ -260,6 +284,14 @@
           <MenuItem Header="_Sound Cue" Click="OnInsertCue" />
           <MenuItem Header="_Pause" Click="OnInsertPause" />
         </MenuItem>
+        <!-- These only scroll. MainWindow.ShowBookmarks lists the bookmarks after the separator. -->
+        <MenuItem x:Name="NavigateMenu" Header="_Navigate">
+          <MenuItem Header="_Title" Click="OnShowTitle" />
+          <MenuItem Header="_Voices" Click="OnShowVoices" />
+          <MenuItem x:Name="ShowSoundsItem" Header="_Sounds" Click="OnShowSounds" />
+          <MenuItem Header="S_cript" Click="OnShowScript" />
+          <Separator x:Name="BookmarksSeparator" />
+        </MenuItem>
         <MenuItem Header="_Help">
           <MenuItem Header="script2audio _Help" InputGesture="F1" Click="OnHelp" />
           <MenuItem Header="Script _File Format" Click="OnScriptFormat" />
@@ -316,7 +348,7 @@
                           ItemTemplate="{StaticResource EntryText}" />
           </Border>
 
-          <Border Classes="entry">
+          <Border x:Name="VoicesSection" Classes="entry">
             <StackPanel>
               <TextBlock Classes="section" Text="Voices" />
               <!-- This is here even if it is empty, as for the options under the title. -->
@@ -331,7 +363,7 @@
           </Border>
 
           <!-- This is here even if there are no sounds, although a file then leaves it out. -->
-          <Border Classes="entry">
+          <Border x:Name="SoundsSection" Classes="entry">
             <StackPanel>
               <TextBlock Classes="section" Text="Sounds" />
               <!-- This is here even if it is empty, as for the options under the title. -->
@@ -344,7 +376,7 @@
             </StackPanel>
           </Border>
 
-          <Border Classes="entry">
+          <Border x:Name="ScriptSection" Classes="entry">
             <TextBlock Classes="section" Text="Script" />
           </Border>
           <!-- MainWindow.ShowRows gives it the entries, a few at a time. -->
@@ -800,6 +832,13 @@
                     </ContentControl.ContentTemplate>
                   </ContentControl>
 
+                  <CheckBox x:Name="BookmarkBox" Content="Bookmark" Margin="0,12,0,0"
+                            IsChecked="{Binding IsMarked}" IsEnabled="{Binding CanMark}"
+                            ToolTip.Tip="Lists this entry in the Navigate menu, to find it again. It changes nothing that is heard." />
+                  <TextBox x:Name="BookmarkNameBox" Margin="0,4,8,0" PlaceholderText="custom name"
+                           Text="{Binding BookmarkName}" IsVisible="{Binding IsMarked}"
+                           AutomationProperties.Name="Custom name of the bookmark"
+                           ToolTip.Tip="What the Navigate menu calls it. Without a name, it shows how the entry starts." />
                   <ContentControl Content="{Binding}"
                                   ContentTemplate="{StaticResource MoveButtons}" />
                 </StackPanel>

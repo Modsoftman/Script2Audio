@@ -161,6 +161,7 @@ public class ScriptDocumentChecker {
                 Report("only a mood can go in the default mood, without brackets, semicolons or " +
                        "'='.");
             }
+            if(ScriptParser.IsMark(voice.Mood)) Report(ScriptParser.DefaultMark);
             if(!voice.TakesMoods && voice.Mood.Trim() != "") {
                 Report($"the voice is a clone, so it can't have a default mood. " +
                        ScriptParser.CloneMoodReason);
@@ -242,6 +243,10 @@ public class ScriptDocumentChecker {
                 Report($"a new dialog for '{name}' needs a blank line before it.");
             }
         }
+        CheckCharacters("bookmark's name", entry.BookmarkName, entry.IsDialog ? "[]{}" : "{}");
+        if(entry.BookmarkName.TrimStart().StartsWith(';')) {
+            Report("the bookmark's name can't start with ';'.", blocksSaving: true);
+        }
         if(entry.Cue is not null) {
             CheckCue(entry, document);
             return;
@@ -254,6 +259,10 @@ public class ScriptDocumentChecker {
         }
         if(entry.Speaker is null) Report("it doesn't start with a character's name and a colon.");
         CheckCharacters("mood", entry.Mood, ";[]{}=");
+        if(ScriptParser.IsMark(entry.Mood)) {
+            // It would be read back as a bookmark.
+            Report("'#mark' makes a bookmark, so it can't be a mood.", blocksSaving: true);
+        }
         CheckNumber("speed", entry.Speed, 0.5, 1.5);
         CheckNumber("tempo", entry.Tempo, ScriptParser.MinTempo, ScriptParser.MaxTempo);
         CheckProduct(ScriptParser.DialogTempos, document.Options.Tempo,
@@ -278,6 +287,8 @@ public class ScriptDocumentChecker {
             string mood = match.Groups[1].Value;
             if(mood.Trim() == "") {
                 Report("it has square brackets with no mood in them.");
+            } else if(ScriptParser.IsMark(mood)) {
+                Report(ScriptParser.MisplacedMark);
             } else if(!ScriptParser.IsOnlyMood(mood)) {
                 Report($"'{match.Value}' can only have a mood in it. The first square brackets " +
                        "can also have a speed, tempo, pitch, volume, delay and pause.");

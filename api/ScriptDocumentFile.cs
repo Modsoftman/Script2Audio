@@ -167,7 +167,7 @@ public static class ScriptDocumentFile {
         // The same cue is kept while it is typed, so that the GUI's controls for it are too.
         Match match = Cue.Match(text);
         SoundCue cue = match.Success ? entry.Cue ?? new SoundCue() : null;
-        if(cue is not null) ReadCue(match, cue, document);
+        string bookmark = cue is null ? null : ReadCue(match, cue, document);
         entry.Cue = cue;
 
         (string name, string firstWords) = ScriptParser.SplitAtColon(
@@ -186,7 +186,9 @@ public static class ScriptDocumentFile {
         if(speaker is not null) {
             (directions, words) = SplitDirections(text[(text.IndexOf(':') + 1)..]);
         }
-        ReadDirections(directions, entry);
+        bookmark = ReadDirections(directions, entry) ?? bookmark;
+        entry.IsMarked = bookmark is not null;
+        entry.BookmarkName = bookmark ?? "";
         entry.Words = words.Trim();
     }
 
@@ -202,7 +204,7 @@ public static class ScriptDocumentFile {
         if(!first.Success) return ("", text);
         string before = text[..first.Index], after = text[(first.Index + first.Length)..];
         string directions = first.Groups[1].Value;
-        Options options = Options.Read(directions, DirectionNames);
+        Options options = Options.Read(ScriptParser.SplitMark(directions).Options, DirectionNames);
         bool hasMood = options.First != "" && !options.First.Contains('=');
 
         if(before.Trim() == "") {
@@ -224,11 +226,12 @@ public static class ScriptDocumentFile {
 
 
     // READ DIRECTIONS
-    // Sets the directions of "entry" from "text", as SplitDirections returns them.
+    // Sets the directions of "entry" from "text", as SplitDirections returns them, apart from its
+    // bookmark. Returns the name of that, which can be empty, or null if it has none.
     //
-    static void ReadDirections(string text, ScriptEntry entry) {
-        Options options = Options.Read(text.Replace('\n', ' '),
-                                       DirectionNames);
+    static string ReadDirections(string text, ScriptEntry entry) {
+        (text, string bookmark, _) = ScriptParser.SplitMark(text.Replace('\n', ' '));
+        Options options = Options.Read(text, DirectionNames);
         // A misspelled setting isn't a mood.
         bool isMood = !options.First.Contains('=');
         entry.Mood = isMood ? options.First : "";
@@ -241,6 +244,7 @@ public static class ScriptDocumentFile {
         entry.Unrecognized = isMood || options.Rest == ""
             ? (isMood ? options.Rest : options.First)
             : $"{options.First}; {options.Rest}";
+        return bookmark;
     }
 
 
@@ -248,10 +252,12 @@ public static class ScriptDocumentFile {
     // Sets everything in "cue" from "match", which is what Cue found. Its sound is a new one if
     // "document" doesn't list it, or if it is a pause. A pause has only its seconds, which come
     // straight after the word pause, so none of its options are recognized, and nor are seconds
-    // in anything else.
+    // in anything else. Returns the name of its bookmark, as ReadDirections does, because that is
+    // the entry's and not the cue's.
     //
-    static void ReadCue(Match match, SoundCue cue, ScriptDocument document) {
-        Options options = Options.Read(match.Groups[2].Value);
+    static string ReadCue(Match match, SoundCue cue, ScriptDocument document) {
+        (string text, string bookmark, _) = ScriptParser.SplitMark(match.Groups[2].Value);
+        Options options = Options.Read(text);
         string name = match.Groups[1].Value.Trim();
         (string Word, string Seconds)? pause = ScriptParser.SplitPause(name);
         bool isPause = pause is not null;
@@ -269,6 +275,7 @@ public static class ScriptDocumentFile {
         cue.RampStart = isPause ? "" : options.Take("ramp-start");
         cue.RampEnd = isPause ? "" : options.Take("ramp-end");
         cue.Unrecognized = options.Rest;
+        return bookmark;
     }
 
 
@@ -410,7 +417,9 @@ public static class ScriptDocumentFile {
     // in it.
     //
     internal static string WriteEntry(ScriptEntry entry) {
-        if(entry.Cue is not null) return WriteCue(entry.Cue);
+        string mark = !entry.IsMarked ? ""
+            : $"{ScriptParser.MarkOption} {OneLine(entry.BookmarkName)}".TrimEnd();
+        if(entry.Cue is not null) return WriteCue(entry.Cue, mark);
         string words = WriteWords(entry.Words);
         if(entry.Speaker is null) return words;
 
@@ -420,7 +429,7 @@ public static class ScriptDocumentFile {
             OneLine(entry.Mood), Setting("speed", entry.Speed), Setting("tempo", entry.Tempo),
             Setting("pitch", entry.Pitch), Setting("volume", entry.Volume),
             Setting("delay", entry.Delay), Setting("pause", entry.Pause),
-            OneLine(entry.Unrecognized),
+            OneLine(entry.Unrecognized), mark,
         }.Where(option => option != ""));
         if(directions != "") directions = $"[{directions}] ";
         return $"{OneLine(entry.Speaker.Name)}: {directions}{words}".TrimEnd();
@@ -428,12 +437,13 @@ public static class ScriptDocumentFile {
 
 
     // WRITE CUE
-    // Returns "cue" as it is written in a script, in braces.
+    // Returns "cue" as it is written in a script, in braces. "mark" is the option for its bookmark,
+    // or an empty string if it has none.
     //
-    static string WriteCue(SoundCue cue) {
+    static string WriteCue(SoundCue cue, string mark) {
         if(cue.IsPause) {
             string pause = $"{OneLine(cue.Sound.Name)} {OneLine(cue.Seconds)}".TrimEnd();
-            return "{" + WriteOptions(pause, cue.Unrecognized) + "}";
+            return "{" + WriteOptions(pause, cue.Unrecognized, mark) + "}";
         }
         string seconds = OneLine(cue.LoopSeconds);
         string loop = !cue.Loop ? "" : seconds == "" ? "loop" : $"loop={seconds}";
@@ -441,7 +451,7 @@ public static class ScriptDocumentFile {
                                   cue.Under ? "under" : "", loop,
                                   Setting("volume", cue.Volume),
                                   Setting("ramp-start", cue.RampStart),
-                                  Setting("ramp-end", cue.RampEnd), cue.Unrecognized) + "}";
+                                  Setting("ramp-end", cue.RampEnd), cue.Unrecognized, mark) + "}";
     }
 
 

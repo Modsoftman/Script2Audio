@@ -1150,6 +1150,244 @@ public sealed class GuiTests: IDisposable {
         return Task.CompletedTask;
     });
 
+    // The items of the Navigate menu after those for the sections.
+    static MenuItem[] BookmarkItems(MainWindow window) {
+        Dispatcher.UIThread.RunJobs();
+        return window.FindControl<MenuItem>("NavigateMenu").Items.OfType<MenuItem>().Skip(4)
+                     .ToArray();
+    }
+
+    static string[] BookmarkNames(MainWindow window) {
+        return BookmarkItems(window).Select(item => (string)item.Header).ToArray();
+    }
+
+    // Uses the check box in the panel for the entry that is there.
+    static void SetBookmark(MainWindow window, bool isMarked) {
+        InPanel<CheckBox>(window, b => b.Name == "BookmarkBox")[0].IsChecked = isMarked;
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    [Fact]
+    public Task BookmarksAreInTheNavigateMenu() => Run(window => {
+        object[] Marked() => Ribbons(window).Select(ribbon => ribbon.DataContext).ToArray();
+        var separator = window.FindControl<Separator>("BookmarksSeparator");
+        Assert.False(separator.IsVisible);
+        Assert.Empty(Marked());
+
+        // One is typed, and the other is from the panel.
+        Enter(window, 2, 5);
+        Type(window, "[#mark] ");
+        Assert.True(InPanel<CheckBox>(window, b => b.Name == "BookmarkBox")[0].IsChecked);
+        Enter(window, 0);
+        SetBookmark(window, true);
+        Assert.Equal("Mara: [sad; #mark] Who's there? Hello?", EntryBoxes(window)[0].Text);
+        Assert.True(separator.IsVisible);
+        Assert.Equal(["Mara: Who's there? Hello?", "Tom: Me."], BookmarkNames(window));
+        Assert.Equal([window.Document.Entries[0], window.Document.Entries[2]], Marked());
+
+        Enter(window, 2);
+        Click(InPanel<Button>(window, b => b.Content as string == "↑ Move up")[0]);
+        Click(InPanel<Button>(window, b => b.Content as string == "↑ Move up")[0]);
+        Assert.Equal(["Tom: Me.", "Mara: Who's there? Hello?"], BookmarkNames(window));
+
+        SetBookmark(window, false);
+        Assert.Equal("Tom: Me.", EntryBoxes(window)[0].Text);
+        Assert.Equal(["Mara: Who's there? Hello?"], BookmarkNames(window));
+        PressControl(window, PhysicalKey.Z);
+        Assert.Equal(2, BookmarkNames(window).Length);
+        foreach(ScriptEntry entry in window.Document.Entries) entry.IsMarked = false;
+        Assert.Empty(BookmarkNames(window));
+        Assert.False(separator.IsVisible);
+        return Task.CompletedTask;
+    });
+
+    static Panel[] Ribbons(MainWindow window) {
+        return Find<Panel>(window, panel => panel.Classes.Contains("bookmark") &&
+                                            panel.Children[0].IsEffectivelyVisible);
+    }
+
+    static void ClickAt(MainWindow window, Control control, Point place) {
+        place = control.TranslatePoint(place, window).Value;
+        window.MouseDown(place, MouseButton.Left);
+        window.MouseUp(place, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    [Fact]
+    public Task ClickingTheMarginAddsABookmark() => Run(window => {
+        Panel[] Margins() => Find<Panel>(window, panel => panel.Classes.Contains("bookmark"));
+        Assert.Empty(Ribbons(window));
+        Assert.Equal(window.Document.Entries, Margins().Select(margin => margin.DataContext));
+        Assert.All(Margins(), margin => Assert.Null(ToolTip.GetTip(margin)));
+
+        TextBox box = Enter(window, 2, "Tom: Me".Length);
+        ClickAt(window, Margins()[2], new Point(6, 5));
+        Assert.Equal("Tom: [#mark] Me.", box.Text);
+        Assert.True(box.IsFocused);
+        Assert.Equal("Tom: [#mark] Me".Length, box.CaretIndex);
+        ClickAt(window, Margins()[0], new Point(6, 5));
+        Assert.Equal("Mara: [sad; #mark] Who's there? Hello?", EntryBoxes(window)[0].Text);
+        Assert.True(box.IsFocused);
+        Assert.Equal(2, Ribbons(window).Length);
+        Assert.NotNull(ToolTip.GetTip(Ribbons(window)[0]));
+
+        // Clicking the text beside it does nothing but go there.
+        ClickAt(window, Margins()[1], new Point(-40, 20));
+        Assert.True(EntryBoxes(window)[1].IsFocused);
+        Assert.Equal(2, Ribbons(window).Length);
+
+        // Text without a name has no place for one.
+        window.Document.Entries[1].Text = "Nobody says this.";
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(2, Margins().Length);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task ClickingTheNoteAddsABookmark() => Run(window => {
+        Enter(window, 0);
+        Click(PlayButton(window));
+        player.Finish();
+        TextBlock note = Find<TextBlock>(window, text => text.Classes.Contains("mark"))[0];
+        ClickAt(window, note, new Point(note.Bounds.Width / 2 - 2, note.Bounds.Height / 2));
+        Assert.Single(Ribbons(window));
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task ABookmarkCanHaveAName() => Run(window => {
+        TextBox[] Names() => InPanel<TextBox>(window, box => box.Name == "BookmarkNameBox");
+        Enter(window, 0);
+        Assert.Empty(Names());
+        SetBookmark(window, true);
+        TextBox name = Assert.Single(Names());
+        Assert.Equal("custom name", name.PlaceholderText);
+        Assert.Equal(["Mara: Who's there? Hello?"], BookmarkNames(window));
+
+        name.Focus();
+        Type(window, "The end; or not");
+        Assert.Equal("The end; or not", name.Text);
+        Assert.Equal("Mara: [sad; #mark The end; or not] Who's there? Hello?",
+                     EntryBoxes(window)[0].Text);
+        Assert.Equal(["The end; or not"], BookmarkNames(window));
+        SetBookmark(window, false);
+        Assert.Empty(Names());
+        Assert.Equal("Mara: [sad] Who's there? Hello?", EntryBoxes(window)[0].Text);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task ClickingTheRibbonRemovesABookmark() => Run(window => {
+        void ClickRibbon(int index) {
+            ClickAt(window, Ribbons(window)[index], new Point(6, 20));
+        }
+        Enter(window, 0);
+        SetBookmark(window, true);
+        Enter(window, 2);
+        SetBookmark(window, true);
+        TextBox box = Enter(window, 2, "Tom: [#mark] Me".Length);
+
+        // The cursor stays where it is, whether or not it is in that entry.
+        ClickRibbon(0);
+        Assert.Equal("Mara: [sad] Who's there? Hello?", EntryBoxes(window)[0].Text);
+        Assert.True(box.IsFocused);
+        Assert.Equal("Tom: [#mark] Me".Length, box.CaretIndex);
+        ClickRibbon(0);
+        Assert.Equal("Tom: Me.", box.Text);
+        Assert.True(box.IsFocused);
+        Assert.Equal("Tom: Me".Length, box.CaretIndex);
+        Assert.Empty(Ribbons(window));
+        PressControl(window, PhysicalKey.Z);
+        Assert.Equal("Tom: [#mark] Me.", box.Text);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task NavigateOnlyScrolls() => Run(async window => {
+        var sounds = window.FindControl<MenuItem>("ShowSoundsItem");
+        Assert.True(sounds.IsVisible);
+        string path = WriteLongScript(300);
+        File.WriteAllText(path, File.ReadAllText(path).Replace("is line 200.", "[#mark] is."));
+        Assert.True(await window.OpenFileAsync(path));
+        Assert.False(sounds.IsVisible);
+        var scroller = window.FindControl<ScrollViewer>("ScriptScroller");
+        double TopOf(Visual control) => control.TranslatePoint(default, scroller).Value.Y;
+        void AssertAtTop(Visual control) => Assert.InRange(TopOf(control), -1, 1);
+
+        // This one has no row yet.
+        Assert.InRange(CountRows(window), 5, 100);
+        MenuItem item = window.FindControl<MenuItem>("NavigateMenu").Items.OfType<MenuItem>()
+                              .Last();
+        Assert.Equal("Tom: This is.", item.Header);
+        item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Assert.InRange(CountRows(window), 201, 299);
+        Dispatcher.UIThread.RunJobs();
+        AssertAtTop(EntryBoxes(window)[200]);
+        Assert.False(window.FindControl<ContentControl>("EntryPanel").IsVisible);
+
+        TextBox box = Enter(window, 5, 3);
+        ClickItem(item);
+        AssertAtTop(EntryBoxes(window)[200]);
+        ClickMenu(window, "S_cript");
+        AssertAtTop(window.FindControl<Border>("ScriptSection"));
+        ClickMenu(window, "_Voices");
+        AssertAtTop(window.FindControl<Border>("VoicesSection"));
+        ClickMenu(window, "_Title");
+        Assert.Equal(0, scroller.Offset.Y);
+        Assert.Same(box.DataContext, window.FindControl<ContentControl>("EntryPanel").Content);
+        Assert.True(box.IsFocused);
+        Assert.Equal(3, box.CaretIndex);
+
+        // With the real menu, the focus goes there and back.
+        Enter(window, 5, 3);
+        window.KeyPressQwerty(PhysicalKey.AltLeft, RawInputModifiers.Alt);
+        window.KeyPressQwerty(PhysicalKey.N, RawInputModifiers.Alt);
+        window.KeyReleaseQwerty(PhysicalKey.N, RawInputModifiers.Alt);
+        window.KeyReleaseQwerty(PhysicalKey.AltLeft, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(window.FindControl<MenuItem>("NavigateMenu").IsSubMenuOpen);
+        Press(window, PhysicalKey.ArrowUp);
+        Press(window, PhysicalKey.Enter);
+        Assert.False(window.FindControl<MenuItem>("NavigateMenu").IsSubMenuOpen);
+        AssertAtTop(EntryBoxes(window)[200]);
+        Assert.Same(box.DataContext, window.FindControl<ContentControl>("EntryPanel").Content);
+    });
+
+    [Fact]
+    public Task JoiningAndSplittingKeepABookmark() => Run(window => {
+        Enter(window, 2, 8);
+        Press(window, PhysicalKey.Enter);
+        Press(window, PhysicalKey.Enter);
+        // Without a name, there is nowhere to put it.
+        Assert.False(InPanel<CheckBox>(window, b => b.Name == "BookmarkBox")[0].IsEnabled);
+        Type(window, "Tom: [#mark Yes] Yes.");
+        Enter(window, 3);
+        Press(window, PhysicalKey.Backspace);
+        Assert.Equal("Tom: [#mark Yes] Me.\nYes.", EntryBoxes(window)[2].Text);
+        Assert.Equal("Tom: [#mark Yes] Me.\n".Length, EntryBoxes(window)[2].CaretIndex);
+
+        Press(window, PhysicalKey.Enter);
+        Assert.Equal(["Tom: [#mark Yes] Me.", "Tom: Yes."],
+                     EntryBoxes(window).Skip(2).Select(b => b.Text));
+        Assert.Equal(["Yes"], BookmarkNames(window));
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task ABookmarkKeepsTheSpeech() => Run(window => {
+        int Generated() => server.Requests.Count(request => request.Url.EndsWith("/tts"));
+        Enter(window, 0);
+        Click(PlayButton(window));
+        Assert.Equal(1, Generated());
+        SetBookmark(window, true);
+        Assert.StartsWith("Mara: [sad; #mark]", EntryBoxes(window)[0].Text);
+        Assert.True(window.IsGenerated);
+        player.Finish();
+        Click(PlayButton(window));
+        Assert.Equal(1, Generated());
+        return Task.CompletedTask;
+    });
+
     [Fact]
     public Task DeletesTheCheckpointsThatAreSelected() => Run(window => {
         foreach(string name in new[] { "A", "B", "C" }) {

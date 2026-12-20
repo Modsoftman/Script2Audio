@@ -534,4 +534,53 @@ public class ScriptParserTests {
         Assert.Equal(new Problem(Severity.Warning, 5, "'knock' is never used in the script."),
                      Assert.Single(Parse(WithSound("knock: k.mp3", "")).Problems));
     }
+
+    // A bookmark is only for the GUI, so it changes nothing.
+    [Theory]
+    [InlineData("Mara: [#mark] Hi.", "Mara: Hi.")]
+    [InlineData("Mara: [speed=0.9; #Mark] Hi.", "Mara: [speed=0.9] Hi.")]
+    [InlineData("Mara: [sad; speed=0.9; #mark] Hi.", "Mara: [sad; speed=0.9] Hi.")]
+    [InlineData("Mara: Hi. [#mark] Bye.", "Mara: Hi. Bye.")]
+    [InlineData("Dad: [#mark] Hi.", "Dad: Hi.")]
+    [InlineData("{bell; under; #mark}\n\n{bell; wait; #mark}\n\nMara: Hi.",
+                "{bell; under}\n\n{bell; wait}\n\nMara: Hi.")]
+    [InlineData("{bell; under; loop}\n\n{bell; stop; #mark}\n\nMara: Hi.",
+                "{bell; under; loop}\n\n{bell; stop}\n\nMara: Hi.")]
+    [InlineData("{pause 2; #mark}\n\nMara: Hi.", "{pause 2}\n\nMara: Hi.")]
+    [InlineData("Mara: [#mark foobar is my name] Hi.", "Mara: Hi.")]
+    [InlineData("Mara: [sad; #mark Act 2; speed=3,\nvolume=9: go] Hi.", "Mara: [sad] Hi.")]
+    [InlineData("{bell; under; #mark Act 2, volume=3}\n\n{pause 2; #mark a; b}\n\nMara: Hi.",
+                "{bell; under}\n\n{pause 2}\n\nMara: Hi.")]
+    public void ABookmarkChangesNothing(string marked, string plain) {
+        const string start = "Title\n\nVoices\n\nMara: Nadia [happy]\nDad: clone_Dad\n\n" +
+                             "Sounds\n\nbell: b.mp3\n\nScript\n\n";
+        CheckResult result = Parse(start + marked);
+        Assert.DoesNotContain(result.Problems, p => p.Severity == Severity.Error);
+        Script expected = Parse(start + plain).Script;
+        Assert.Equal(expected.Blocks, result.Script.Blocks);
+        Assert.Equal(expected.Dialogs.Select(dialog => dialog.RequestText),
+                     result.Script.Dialogs.Select(dialog => dialog.RequestText));
+    }
+
+    [Fact]
+    public void AMoodCanComeAfterABookmark() {
+        Script script = Parse(Header + "Mara: [#mark] [sad] Hi.").Script;
+        Assert.Equal("[sad] Hi.", Assert.Single(script.Dialogs).RequestText);
+    }
+
+    [Theory]
+    [InlineData("Mara: [#mark; #mark] Hi.", "'#mark' has to come last")]
+    [InlineData("Mara: [sad] Hi. [#mark] Bye.", "is a bookmark, not a mood")]
+    [InlineData("Mara: [sad] [#mark] Hi.", "is a bookmark, not a mood")]
+    [InlineData("Mara: [#mark; speed=0.9] Hi.", "'#mark' has to come last")]
+    [InlineData("Mara: [#mark=3] Hi.", "'#mark=3' isn't a direction")]
+    [InlineData("{pause 2; #mark; #mark}\n\nMara: Hi.", "'#mark' has to come last")]
+    public void ReportsBookmarkMistakes(string block, string message) {
+        AssertError(Header + block, 10, message);
+    }
+
+    [Fact]
+    public void ADefaultMoodCantBeABookmark() {
+        AssertError("Title\nVoices\nA: B [#mark]\nScript\nA: Hi.", 3, "can't be a default mood");
+    }
 }

@@ -406,4 +406,26 @@ public class ScriptHistoryTests {
         // This goes to what is next to the one that is gone.
         Assert.Equal(new HistoryPlace(document.Entries[1], 0), history.GoTo(2));
     }
+
+    [Fact]
+    public void ABookmarkIsAStep() {
+        string before = Text();
+        Assert.Equal("Add a bookmark to Mara's dialog “Who's there?”",
+                     Describe(() => Dialog.IsMarked = true));
+        Assert.Equal("Add a bookmark to sound cue “door”",
+                     Describe(() => document.Entries[1].IsMarked = true));
+        Assert.Equal("Set bookmark name to “Knocking” for sound cue “door”",
+                     Describe(() => document.Entries[1].BookmarkName = "Knocking"));
+        Assert.Equal("Remove the bookmark from sound cue “door”",
+                     Describe(() => document.Entries[1].IsMarked = false));
+        Assert.Equal("Add a bookmark to sound cue “door”",
+                     Describe(() => document.Entries[1].Text = "{door; under; #mark Knock}"));
+        Assert.Equal("Remove the bookmark from Mara's dialog “Who's there?”",
+                     Describe(() => Dialog.IsMarked = false));
+        history.GoTo(0);
+        Assert.Equal(before, Text());
+        Assert.Empty(document.Bookmarks);
+        history.GoTo(2);
+        Assert.Equal(document.Entries.Take(2), document.Bookmarks.Select(b => b.Entry));
+    }
 }
