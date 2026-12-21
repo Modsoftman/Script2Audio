@@ -33,10 +33,10 @@ many kinds of directions, and sounds that play between the dialogs and under the
 ## Overall layout
 
 1. Line 1 is the title. It can have a `#` and a space in front of it, as in `# The Visitor`, which aren't part of it. The line under it can have [options for the whole script](#options-for-the-whole-script), such as `[tempo=1.2]`.
-2. Next come the sections `Voices`, `Sounds` and `Script`, in that order. Each
+2. Next come the sections `Voices`, `Sounds`, `Pronunciations` and `Script`, in that order. Each
    starts with its name alone on a line.
 
-`Voices` and `Script` are required. Leave out `Sounds`, heading and all, if the
+`Voices` and `Script` are required. Leave out `Sounds` or `Pronunciations`, heading and all, if the
 script doesn't use any.
 
 General rules:
@@ -44,8 +44,8 @@ General rules:
 - The file is UTF-8, so accented letters can be used anywhere, including in names: `Zoé: Hélène; language=fr`. Plain ASCII files are already valid UTF-8.
 - Names and headings can be in upper or lower case: `MARA` and `Mara` are the same character.
 - Spaces at the start and end of a line are ignored, and a line of only spaces counts as blank.
-- In `Voices` and `Sounds`, each entry is one line, and blank lines are ignored.
-- Semicolons separate options everywhere: in `Voices`, `Sounds`, directions and sound cues. Spaces around them are optional. Commas have no special meaning, so a mood can contain them. Semicolons in the spoken text are just punctuation.
+- In `Voices`, `Sounds` and `Pronunciations`, each entry is one line, and blank lines are ignored.
+- Semicolons separate options everywhere: in `Voices`, `Sounds`, `Pronunciations`, directions and sound cues. Spaces around them are optional. Commas have no special meaning, so a mood can contain them. Semicolons in the spoken text are just punctuation.
 - The file's name must end in `.s2a`, in upper or lower case. The rest of the name doesn't matter.
 
 ## Options for the whole script
@@ -136,6 +136,36 @@ knock: sounds/knock.wav; tempo=1.5
 
 They are `tempo`, from 0.5 to 2, and `volume`, from 0 to 200. They multiply those of each sound, so the knock here plays 1.2 × 1.5 = 1.8 times faster, and the storm is at 70% of 60%, which is 42%. Both are only for the sounds: the [tempo](#tempo) doesn't change the speech or the seconds, and the [volume](#volumes) doesn't change the speech. Leave the line out if you don't need it.
 
+## Pronunciations
+
+If TaskAGI says a word wrongly, list it here with a spelling that it says right. The dialogs keep the usual spelling, and TaskAGI is sent this one instead:
+
+```text
+Pronunciations
+
+Siobhan: shi-VAWN
+Gull Rock: gull rawk
+Siobhan: chi-vonne; language=fr
+US: you ess; match-case
+```
+
+Each line is a word or a phrase, a colon and how to say it, and then any options:
+
+| Option | Meaning |
+|---|---|
+| `match-case` | Only where the capitals are the same, so that `US` isn't found in `Tell us`. Without it, they make no difference. |
+| `language=code` | Only in dialogs with this language, which is their own or their character's. The codes are those in [Voices](#voices). |
+
+- **They apply to what every character says.** Names, moods and headings stay as they are, but the words that a [reference to a heading](#chapters-and-sections) stands for change too.
+- **Only whole words change.** `Siobhan` is found in `Siobhan's`, but not in `Siobhans`. Characters of Chinese, Japanese and Korean are found anywhere, as words in those aren't always apart.
+- **A phrase is found even if it goes on to the next line,** and a straight apostrophe is the same as a curly one.
+- **The longest match is used,** so `Gull Rock` comes before `Gull`. If the same words are listed more than once, a line with the dialog's language comes first, and then one with `match-case`. The order of the lines makes no difference.
+- **What is put in isn't looked up again,** so one line never changes what another one did.
+- **A line with a language needs dialogs that say theirs.** If neither the dialog nor its character has a `language`, TaskAGI detects it, and script2audio can't know which it is. Only the lines without one apply then.
+- The word can't contain a colon, and neither it nor the pronunciation can contain a semicolon, a bracket or a brace.
+
+There is no phonetic alphabet: the pronunciation is ordinary text, which TaskAGI reads as it reads everything else. Hyphens and capitals often help, but the only way to know is to listen.
+
 ## Script
 
 The script is a series of blocks with a blank line between them. A block is
@@ -157,13 +187,13 @@ on as many lines as you like.
 
 ### Directions
 
-Directions say how a dialog is spoken. They usually go straight after the colon, in square brackets, and can contain a mood, a speed, a tempo, a pitch, a volume, a delay, a pause and a [bookmark](#bookmarks):
+Directions say how a dialog is spoken. They usually go straight after the colon, in square brackets, and can contain a mood, a speed, a tempo, a pitch, a volume, a language, a delay, a pause and a [bookmark](#bookmarks):
 
 ```text
-[mood; speed=number; tempo=number; pitch=number; volume=number; delay=seconds; pause=seconds; #mark name]
+[mood; speed=number; tempo=number; pitch=number; volume=number; language=code; delay=seconds; pause=seconds; #mark name]
 ```
 
-Use any of the eight, with the mood first and the bookmark last. The mood can contain commas, but not semicolons. The six settings apply to the whole of this dialog, and the mood to what comes after it. The mood and speed each replace the character's default, and the [tempo](#tempo) and the [volume](#volumes) multiply the character's, and the [pitch](#pitch) is added to it. If you leave one out, the character's setting applies.
+Use any of the nine, with the mood first and the bookmark last. The mood can contain commas, but not semicolons. The seven settings apply to the whole of this dialog, and the mood to what comes after it. The mood, speed and language each replace the character's, and the [tempo](#tempo) and the [volume](#volumes) multiply the character's, and the [pitch](#pitch) is added to it. If you leave one out, the character's setting applies.
 
 | Directions | Effect |
 |---|---|
@@ -172,13 +202,14 @@ Use any of the eight, with the mood first and the bookmark last. The mood can co
 | `[speed=1.3; volume=150]` | At speed 1.3, and half as loud again as the character usually is, in their default mood |
 | `[tempo=1.2]` | A fifth faster than the character usually is, without generating anything again |
 | `[pitch=-2]` | Two semitones lower than the character usually is, without generating anything again |
+| `[language=fr]` | In French, for a character who usually speaks another language |
 | `[sad; delay=1.5]` | Sad, after an extra silence of a second and a half |
 | `[angry; delay=-0.8]` | Angry, and starting 0.8 seconds early, to [interrupt](#interruptions) |
 | `[pause=0]` | No pause at the end, so whatever comes next follows at once |
 | `[pause=1]` | A pause of one second in total at the end |
 | `[#mark]` | A [bookmark](#bookmarks), which changes nothing that is heard |
 
-Speed, tempo, pitch and volume have the same ranges as in `Voices`.
+Speed, tempo, pitch and volume have the same ranges as in `Voices`, and the language has the same codes. How well a voice speaks a language that isn't its own depends on the voice, so listen to it.
 
 The delay and the pause control the timing before and after the dialog:
 
@@ -199,7 +230,7 @@ Mara: [happy; speed=1.1] I got the job! [sigh] [a little worried] The commute wi
 - **The settings are for the whole dialog, wherever the first pair is.** `Mara: I got the job! [sigh; speed=1.1] Oh well.` is the same as `Mara: [speed=1.1] I got the job! [sigh] Oh well.`, which is how the GUI writes it.
 - **The default mood is for a dialog that doesn't start with a mood.** It applies until the first one among the words.
 
-To change the speed, the tempo, the pitch or the volume partway through a speech, start a new dialog with the same character:
+To change the speed, the tempo, the pitch, the volume or the language partway through a speech, start a new dialog with the same character:
 
 ```text
 Mara: [happy] I got the job!
@@ -582,6 +613,8 @@ is sent as:
 
 - **The moods are sent as part of the text**, in square brackets, where they are in the dialog. The speed goes in
   the `speed` field.
+- **The language goes in the `language` field.** It is the dialog's own, or else the character's, and is left out if neither has one.
+- **A word with a [pronunciation](#pronunciations) is sent as that.** So if it changes, the dialogs that have the word are generated again, and no others.
 - **The tempo and the pitch aren't sent.** script2audio changes the speech that comes back.
 - **The volume isn't sent**, because TaskAGI has no setting for it. script2audio
   applies it when it mixes the script. Play, in the GUI, rounds the volume of a dialog to
@@ -593,7 +626,7 @@ is sent as:
 - **A reference to a heading is sent as the words that it stands for.** So if the number or the title changes, the dialog is generated again.
 - **The delay and pause aren't sent**, because TaskAGI has no timed pauses. script2audio adds the delay before the audio that comes back, and trims or adds silence at its end to make the pause. For a negative delay, it mixes the two overlapping parts together.
 - **The speech is kept**, so a dialog is only generated again if something that is sent changes. The tempo, pitch, volume, delay and pause aren't sent, so changing them costs nothing. What Play generates in the GUI is used for the whole script too.
-- **Each request is limited to 2,000 characters**, including the moods. Split a
+- **Each request is limited to 2,000 characters**, including the moods, and with the pronunciations in place of the words. Split a
   longer speech into several dialogs.
 - **`format` and `emotion` aren't in the file format**, because TaskAGI accepts
   them but they have no effect.
@@ -634,7 +667,9 @@ Errors, which stop the run:
 - A mood for a character with a cloned voice, as a default mood or in one of their dialogs
 - Square brackets with nothing in them
 - `#mark` as a default mood, in square brackets that aren't the first in their dialog, or with a semicolon straight after it, because it has to come last
-- A mood that comes after a speed, tempo, pitch, volume, delay or pause
+- A mood that comes after a speed, tempo, pitch, volume, language, delay or pause
+- A pronunciation without a word, or without how to say it, or with `:`, `;`, a bracket or a brace where it can't be
+- A pronunciation of the same words as another, for the same language, unless only one of them has `match-case`
 - A comma where a semicolon is needed, as in `[sad, speed=0.8]`, which would otherwise be read as one long mood
 - A dialog with no words to speak
 - More than 2,000 characters in one request
@@ -642,6 +677,6 @@ Errors, which stop the run:
 
 Warnings:
 
-- A character or sound that is listed but never used
+- A character, a sound or a pronunciation that is listed but never used
 - A `stop` or `wait` cue that can never have anything to stop or wait for, because that sound wasn't started with `under` earlier in the script, or has already been stopped or waited for
 - A cue with `loop=0` that has no other loop of the same sound before or after it, so that it does nothing

@@ -208,6 +208,8 @@ public sealed class DialogSamplerTests: IDisposable {
         Check(false, () => mara.Voice = "Rupert");
         Check(false, () => mara.Mood = "");
         Check(false, () => mara.Language = "en");
+        Check(false, () => entry.Language = "en");
+        Check(false, () => entry.Language = "xx");
         Check(false, () => entry.Text = "{bell}");
         Check(false, () => entry.Text = "Hi.");
         Check(true, () => entry.Volume = "50");
@@ -222,6 +224,104 @@ public sealed class DialogSamplerTests: IDisposable {
         Check(true, () => entry.Mood = "wry"); // what it was already
         Check(true, () => mara.Name = "Tom");
         Assert.Single(Sent);
+    }
+
+    // The dialog's language replaces the character's, and is sent in the same way.
+    [Fact]
+    public async Task ADialogCanHaveItsOwnLanguage() {
+        ScriptDocument document = Document(
+            "Mara: [language=FR] Hi.\n\nMara: Hi.\n\nMara: [language=en] Hi.",
+            "Mara: Nadia; language=en");
+        foreach(ScriptEntry entry in document.Entries) await sampler.GetAsync(entry);
+        Assert.Equal(["fr", "en"], Sent.Select(body => body.Split('"')[^2]));
+        AssertSameAsTheScript(document);
+    }
+
+    // The same request has to come from a dialog by itself and from the script, or it would be paid
+    // for twice.
+    static void AssertSameAsTheScript(ScriptDocument document) {
+        CheckResult result = ScriptParser.Parse(ScriptDocumentFile.Write(document));
+        Assert.DoesNotContain(result.Problems, problem => problem.Severity == Severity.Error);
+        static object Read(Dialog dialog) => (dialog.RequestText, dialog.Language);
+        Assert.Equal(result.Script.Dialogs.Select(Read),
+                     document.Entries.Where(entry => entry.IsDialog)
+                             .Select(entry => Read(DialogSampler.ReadDialog(entry))));
+    }
+
+    [Fact]
+    public async Task SendsThePronunciation() {
+        ScriptDocument document = Document(
+            "## Gull Rock\n\nMara: To Gull\nRock, [##title].\n\nMara: Hi.\n\n" +
+            "Mara: [language=fr] A gull.");
+        PronunciationEntry rock = document.AddPronunciation("gull rock");
+        rock.Replacement = "gull rawk";
+        document.Pronunciations.Add(new PronunciationEntry { Text = "gull: gel; language=fr" });
+        foreach(ScriptEntry entry in document.Entries.Skip(1)) await sampler.GetAsync(entry);
+        Assert.Equal(["[wry] To gull rawk, gull rawk.", "[wry] Hi.", "[wry] A gel."],
+                     Sent.Select(body => body.Split('"')[3]));
+        AssertSameAsTheScript(document);
+
+        // Only what has the word is out of date.
+        bool[] Generated() => document.Entries.Skip(1).Select(sampler.IsGenerated).ToArray();
+        Assert.Equal([true, true, true], Generated());
+        rock.Replacement = "gull rok";
+        Assert.Equal([false, true, true], Generated());
+        rock.Language = "fr";
+        Assert.Equal([false, true, true], Generated());
+        rock.Text = "gull rock: gull rawk";
+        Assert.Equal([true, true, true], Generated());
+        document.Entries[0].Title = "Rock";
+        Assert.Equal([false, true, true], Generated());
+    }
+
+    // What the panel plays until it is stopped is only paid for once, even after the script is
+    // opened again.
+    [Fact]
+    public async Task RepeatsAWordWithAPause() {
+        server.Audio = Tones.Mp3(1000, 0.5);
+        ScriptDocument document = Document("Mara: Hi.", "Mara: Nadia; volume=50");
+        PronunciationEntry entry = document.AddPronunciation("Siobhan");
+        entry.Replacement = "shi-VAWN";
+        Task<byte[]> Get(DialogSampler sampler) => sampler.GetRepeatingAsync(entry, document);
+        (float[] samples, _) = Tones.DecodeWav(await Get(sampler));
+        Assert.Equal(1.5, Tones.Length(samples), 0.1);
+        int second = (int)(samples.Length / Tones.Length(samples));
+        Assert.All(samples[^second..], sample => Assert.Equal(0, sample));
+        Assert.NotEqual(0, Tones.Level(samples, 1000, 0.2), 0.01);
+        await Get(sampler);
+        await Get(new DialogSampler(new SpeechCache(client, folder)));
+        Assert.Equal(["""{"text":"shi-VAWN","voice":"Nadia"}"""], Sent);
+        entry.Replacement = "";
+        await Assert.ThrowsAsync<TaskAgiException>(() => Get(sampler));
+    }
+
+    // It is said as the script would say it, if the script has it.
+    [Fact]
+    public void FindsWhoSaysAPronunciation() {
+        ScriptDocument document = Document("Mara: Hi.\n\nTom: [language=fr] Tea.",
+                                           "Mara: Nadia\nTom: Victor\nJo: Zoe; language=de");
+        document.Pronunciations.Add(new PronunciationEntry { Text = "tea: tay" });
+        PronunciationEntry entry = document.Pronunciations[0];
+        (string, string) Speaker() {
+            VoiceEntry speaker = DialogSampler.FindSpeaker(entry, document);
+            return (speaker.Name, speaker.Language);
+        }
+        Assert.Equal(("Tom", "fr"), Speaker());
+        entry.Word = "coffee";
+        Assert.Equal(("Mara", ""), Speaker());
+        entry.Language = "de";
+        Assert.Equal(("Jo", "de"), Speaker());
+        entry.Language = "es";
+        Assert.Equal(("Mara", "es"), Speaker());
+        Assert.Equal("Mara: Nadia", document.Voices[0].Text);
+
+        // What is said isn't looked up again.
+        document.Pronunciations.Add(new PronunciationEntry { Text = "tay: toe" });
+        Assert.Contains("tay", DialogSampler.ReadContents(entry, document, out _).ToString());
+        document.Entries.Clear();
+        document.Voices.Clear();
+        Assert.Null(DialogSampler.ReadContents(entry, document, out string problem));
+        Assert.Equal("There is no character to say it.", problem);
     }
 
     [Fact]

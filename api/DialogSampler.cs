@@ -4,6 +4,7 @@
 // script, or a sample of how a character sounds.
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -25,6 +26,9 @@ public enum SpeechState { None, Generated, OutOfDate }
 public class DialogSampler {
     const string Name = "Character";
 
+    // How long the silence is between a word and the same word again.
+    const double RepeatSeconds = 1;
+
     readonly SpeechCache speeches;
 
     // What IsGenerated last read each entry as, and the texts that it was read from. Everything
@@ -33,8 +37,11 @@ public class DialogSampler {
     // each letter that is typed, and reading all of a long script again each time would be slow.
     readonly ConditionalWeakTable<ScriptEntry, ReadEntry> read = new();
 
+    // Said is its words with the pronunciations that Pronouncer has, so that a change to those only
+    // reads the dialogs that it makes a difference to.
     record ReadEntry(string Text, VoiceEntry Speaker, string SpeakerText,
-                     (string, string, string) Shared, Dialog Dialog);
+                     (string, string, string) Shared, Pronouncer Pronouncer, string Said,
+                     Dialog Dialog);
 
 
     // CONSTRUCTOR
@@ -74,6 +81,24 @@ public class DialogSampler {
     }
 
 
+    // GET REPEATING ASYNC
+    // Has the character that FindSpeaker returns say how "entry", a pronunciation in "document",
+    // is said, for a player to repeat until it is stopped. Returns a WAV with a silence after it.
+    // Throws as GetAsync does.
+    //
+    public async Task<byte[]> GetRepeatingAsync(PronunciationEntry entry,
+                                                ScriptDocument     document) {
+        Dialog dialog = FindDialog(Read(entry, document));
+        byte[] speech = await speeches.GetAsync(dialog);
+        try {
+            return await Task.Run(() => SoundSampler.AddSilence(SoundSampler.LoadToPlay(
+                speech, dialog.Tempo, dialog.Pitch, dialog.Volume), RepeatSeconds));
+        } catch(InvalidDataException ex) {
+            throw new TaskAgiException(ex.Message, ex);
+        }
+    }
+
+
     // IS GENERATED
     // Returns true if the speech for "entry" is kept as the entry is now, so that neither playing
     // it nor generating the script pays for it. A sound cue never has any.
@@ -85,10 +110,16 @@ public class DialogSampler {
         var shared = (entry.Document.Options.Tempo, voices.Tempo, voices.Pitch);
         // What it says about its headings changes when they do.
         if(DivisionCounter.HasReference(entry.Words)) text += "\n" + Expand(entry).Words;
-        if(!read.TryGetValue(entry, out ReadEntry last) || last.Text != text ||
-           last.Speaker != speaker || last.SpeakerText != speaker.Text ||
-           last.Shared != shared) {
-            last = new ReadEntry(text, speaker, speaker.Text, shared, ReadDialog(entry));
+        Pronouncer pronouncer = entry.Document.Pronouncer;
+        bool isSame = read.TryGetValue(entry, out ReadEntry last) && last.Text == text &&
+                      last.Speaker == speaker && last.SpeakerText == speaker.Text &&
+                      last.Shared == shared;
+        if(!isSame || last.Pronouncer != pronouncer) {
+            string said = Pronounce(Expand(entry).Words, entry.Document, entry.SpokenLanguage);
+            last = isSame && last.Said == said
+                ? last with { Pronouncer = pronouncer }
+                : new ReadEntry(text, speaker, speaker.Text, shared, pronouncer, said,
+                                ReadDialog(entry));
             read.AddOrUpdate(entry, last);
         }
         return last.Dialog is not null && speeches.Contains(last.Dialog);
@@ -135,11 +166,7 @@ public class DialogSampler {
     // generated.
     //
     async Task<byte[]> GetAsync(CheckResult result) {
-        if(result.Script is null) {
-            throw new TaskAgiException(
-                result.Problems.First(problem => problem.Severity == Severity.Error).Message);
-        }
-        Dialog dialog = result.Script.Dialogs.Single();
+        Dialog dialog = FindDialog(result);
         byte[] speech = await speeches.GetAsync(dialog);
         var audio = new Mp3Joiner();
         try {
@@ -153,6 +180,18 @@ public class DialogSampler {
             throw new TaskAgiException(ex.Message, ex);
         }
         return audio.ToArray();
+    }
+
+
+    // FIND DIALOG
+    // Returns the only dialog in "result". Throws if that has mistakes instead.
+    //
+    static Dialog FindDialog(CheckResult result) {
+        if(result.Script is null) {
+            throw new TaskAgiException(
+                result.Problems.First(problem => problem.Severity == Severity.Error).Message);
+        }
+        return result.Script.Dialogs.Single();
     }
 
 
@@ -176,12 +215,24 @@ public class DialogSampler {
 
 
     // READ CONTENTS
+    // Does the same for what GetRepeatingAsync gives for "entry" and "document". "problem" is what
+    // is wrong if this is null, or else null.
+    //
+    public static object ReadContents(PronunciationEntry entry, ScriptDocument document,
+                                      out string problem) {
+        CheckResult result = Read(entry, document);
+        problem = result.Problems.FirstOrDefault(p => p.Severity == Severity.Error)?.Message;
+        return result.Script is null ? null : ReadContents(result.Script.Dialogs.Single());
+    }
+
+
+    // READ CONTENTS
     // Returns everything about "dialog" that can be heard, apart from its delay and pause, as
     // something to compare.
     //
     internal static object ReadContents(Dialog dialog) {
         return (dialog.RequestText, dialog.Character.Voice, dialog.Speed,
-                dialog.Character.Language, dialog.Tempo, dialog.Pitch, dialog.Volume);
+                dialog.Language, dialog.Tempo, dialog.Pitch, dialog.Volume);
     }
 
 
@@ -215,9 +266,30 @@ public class DialogSampler {
             Tempo        = entry.Tempo,
             Pitch        = entry.Pitch,
             Volume       = entry.Volume,
+            Language     = entry.Language,
             Unrecognized = entry.Unrecognized,
-            Words        = words,
+            Words        = Pronounce(words, entry.Document, entry.SpokenLanguage),
         });
+    }
+
+
+    // PRONOUNCE
+    // Returns "words", which are said in "language", as the pronunciations of "document" have them,
+    // which the script that Read makes doesn't have. The document can be null.
+    //
+    static string Pronounce(string words, ScriptDocument document, string language) {
+        return document is null ? words : document.Pronouncer.Apply(words, language);
+    }
+
+
+    // FIND PRONUNCIATIONS
+    // Returns the pronunciations that change what "entry" says. There are none if it isn't a
+    // dialog.
+    //
+    public static IEnumerable<PronunciationEntry> FindPronunciations(ScriptEntry entry) {
+        if(!entry.IsDialog || entry.Speaker is null) return [];
+        return entry.Document.Pronouncer.Find(Expand(entry).Words, entry.SpokenLanguage)
+                    .Select(word => word.Pronunciation.Entry).Distinct();
     }
 
 
@@ -234,6 +306,44 @@ public class DialogSampler {
     }
 
 
+    // FIND SPEAKER
+    // Returns who to try "entry", a pronunciation in "document", with: a copy of the character of
+    // the first dialog that uses it, in the language of that dialog. If none does, it is the first
+    // character that it is for, or else the first one, in its language. Returns null if there are
+    // no characters.
+    //
+    public static VoiceEntry FindSpeaker(PronunciationEntry entry, ScriptDocument document) {
+        ScriptEntry user = document.Entries.FirstOrDefault(
+            dialog => FindPronunciations(dialog).Contains(entry));
+        string language = entry.Language.Trim();
+        VoiceEntry speaker = user?.Speaker ??
+            document.Voices.FirstOrDefault(voice => language == "" || language.Equals(
+                voice.Language.Trim(), StringComparison.OrdinalIgnoreCase)) ??
+            document.Voices.FirstOrDefault();
+        if(speaker is null) return null;
+        return new VoiceEntry {
+            Text     = speaker.Text,
+            Language = user?.SpokenLanguage ?? (language == "" ? speaker.Language : language),
+        };
+    }
+
+
+    // READ
+    // Reads a script that says "entry", a pronunciation in "document", as GetRepeatingAsync does.
+    // Returns it, or the mistakes in it.
+    //
+    static CheckResult Read(PronunciationEntry entry, ScriptDocument document) {
+        VoiceEntry speaker = FindSpeaker(entry, document);
+        string mistake = Pronouncer.DescribeMistake(entry.Pronunciation) ??
+                         (speaker is null ? "there is no character to say it." : null);
+        if(mistake is not null) {
+            return new CheckResult(null, [new Problem(
+                Severity.Error, 1, char.ToUpperInvariant(mistake[0]) + mistake[1..])]);
+        }
+        return ReadSaid(speaker, entry.Replacement.Trim(), document);
+    }
+
+
     // READ
     // Reads a script in which "character" says "words". "source" has the options, as for GetAsync.
     // Returns it, or the mistakes in it.
@@ -241,6 +351,14 @@ public class DialogSampler {
     static CheckResult Read(VoiceEntry character, string words, ScriptDocument source) {
         string line = string.Join(' ', (words ?? "").Split(
             (char[])null, StringSplitOptions.RemoveEmptyEntries));
+        return ReadSaid(character, Pronounce(line, source, character.Language), source);
+    }
+
+
+    // READ SAID
+    // Does the same for "line", which has no line breaks, without changing how any of it is said.
+    //
+    static CheckResult ReadSaid(VoiceEntry character, string line, ScriptDocument source) {
         return Read(character, source,
                     document => new ScriptEntry(document, $"{Name}: {line}"));
     }

@@ -159,7 +159,7 @@ public class SpeechCache {
         byte[] speech;
         try {
             speech = await Client.GenerateSpeechAsync(dialog.RequestText, dialog.Character.Voice,
-                                                      dialog.Speed, dialog.Character.Language);
+                                                      dialog.Speed, dialog.Language);
         } finally {
             Requested?.Invoke();
         }
@@ -222,7 +222,7 @@ public class SpeechCache {
     //
     public static string FileName(Dialog dialog) {
         byte[] request = JsonSerializer.SerializeToUtf8Bytes(new object[] {
-            dialog.RequestText, dialog.Character.Voice, dialog.Speed, dialog.Character.Language,
+            dialog.RequestText, dialog.Character.Voice, dialog.Speed, dialog.Language,
         });
         return Convert.ToHexStringLower(SHA256.HashData(request)) + ".mp3";
     }

@@ -6,17 +6,18 @@ script2audio turns a written script into an audio file, such as an MP3. You writ
 
 ### A script is a text file
 
-A script is one plain text file, whose name ends in `.s2a`. It has a title and three sections:
+A script is one plain text file, whose name ends in `.s2a`. It has a title and four sections:
 
 | Section | What is in it |
 |---|---|
 | **Voices** | The characters, and the voice that each one has. A narrator is a character too. |
 | **Sounds** | The audio files that the script plays, each with a short name |
+| **Pronunciations** | Words that TaskAGI says wrongly, and how to say them. You may not need any. |
 | **Script** | What is heard, in order: dialogs, sound cues and pauses |
 
 The script can be divided into [chapters and sections](#chapters-and-sections), to find your way around it.
 
-Each character, sound, dialog, cue, pause or heading is an **entry**. You can write a script in any text editor, but you don't need to know the format to use the app. [Script file format](SCRIPT_FORMAT.md) describes all of it.
+Each character, sound, pronunciation, dialog, cue, pause or heading is an **entry**. You can write a script in any text editor, but you don't need to know the format to use the app. [Script file format](SCRIPT_FORMAT.md) describes all of it.
 
 ### The text and the panel are the same thing
 
@@ -37,7 +38,7 @@ script2audio keeps all the speech that it generates. A dialog is only generated 
 
 | Changing this uses minutes | Changing this is free |
 |---|---|
-| The words | The volume, the tempo and the pitch |
+| The words, or how to pronounce them | The volume, the tempo and the pitch |
 | The mood | The delay and the pause |
 | The speed | Sounds, cues and pauses |
 | The voice or the language | The order of the script, and the names of characters |
@@ -48,7 +49,7 @@ script2audio keeps all the speech that it generates. A dialog is only generated 
 
 ### Defaults and exceptions
 
-A character has a default mood and speed, which apply to everything they say. A dialog can have its own mood or speed, which is used instead.
+A character has a default mood, speed and language, which apply to everything they say. A dialog can have its own, which is used instead.
 
 Volumes and tempos are different, because they multiply. A volume says how loud something sounds, so a dialog at 50% is about half as loud as its character usually is, and a cue at 50% is about half as loud as its sound usually is. So you can make a character or sound louder everywhere, and keep the differences between its dialogs or cues.
 
@@ -186,10 +187,11 @@ The title bar then shows how many minutes you have used in this session and this
 2. **The title** of the script, and under it a line for options that apply to all of it, such as the [tempo](#speed-and-tempo) and the volume.
 3. **Voices:** a line for each character. The blue figure is [how loud they are](#compare-how-loud-things-are). The line above them is for options of all the voices.
 4. **Sounds:** a line for each audio file, with the same figure. The line above them is for options of all the sounds.
-5. **The script itself.** The note (♪) means that the speech of a dialog has been generated. An orange wave with a flat top, here or in the lists above, means that something is [too loud](#find-what-is-too-loud). A blue ribbon is a [bookmark](#bookmarks).
-6. **The panel,** with the settings of the entry that you are in. Click any entry to see its settings.
-7. **The controls for the whole script.** See [Play the whole script](#play-the-whole-script).
-8. **Messages** about what has just happened.
+5. **Pronunciations:** a line for each word that is [said another way](#pronunciations).
+6. **The script itself.** The note (♪) means that the speech of a dialog has been generated. An orange wave with a flat top, here or in the lists above, means that something is [too loud](#find-what-is-too-loud). A blue ribbon is a [bookmark](#bookmarks). A dotted line is under each word that has a pronunciation.
+7. **The panel,** with the settings of the entry that you are in. Click any entry to see its settings.
+8. **The controls for the whole script.** See [Play the whole script](#play-the-whole-script).
+9. **Messages** about what has just happened.
 
 If there are mistakes in the script, a list of [problems](#fix-problems) appears above the messages. Drag the bar between the script and the panel to resize them.
 
@@ -223,7 +225,7 @@ An entry can also be **selected** without the cursor in it, to look at its setti
 
 | To do this | Do this |
 |---|---|
-| Start a new entry | Press Enter twice. In **Voices** and **Sounds**, press it once. |
+| Start a new entry | Press Enter twice. In **Voices**, **Sounds** and **Pronunciations**, press it once. |
 | Start an entry with a character, a sound, a pause or a heading | In a new entry of the script, a list of them appears, which gets shorter as you type. Press the up and down arrows to choose one and Tab or Enter to use it, or click one. Press Escape to close the list, and Tab to open it again. Tab also opens it in the name at the start of an entry that is already right, to change it for another. |
 | Change who says a dialog | Change the name before the colon. While it isn't the name of a character, a list of the characters appears, as for a new entry, and the rest of the dialog is kept. |
 | Change the sound of a cue | Change its name, inside the braces. While it isn't the name of a sound, a list of the sounds appears, and the cue's options are kept. |
@@ -231,6 +233,7 @@ An entry can also be **selected** without the cursor in it, to look at its setti
 | Join an entry to the one before | Press Backspace at its start |
 | Add a sound cue | Type `{` at the start of a line, and then the name of the sound |
 | Add a pause | Type `{pause 2}`, or choose **Append > Pause** |
+| Say how to pronounce a word | Select it in a dialog, and choose **Append > Pronunciation**. See [Pronunciations](#pronunciations). |
 | Add an entry after the one that you are in | Use the **Append** menu |
 | Add an entry at the end | Press a button below the script, such as **Add dialog** or **Add chapter** |
 | Start a chapter or a section | Type `## ` or `### ` and its title at the start of a line, or choose **Append > Chapter** or **Append > Section**. See [Chapters and sections](#chapters-and-sections). |
@@ -255,7 +258,7 @@ The list in the bar says where to look:
 |---|---|
 | **Dialog only** | Only the words that the characters say. Not their names, nor anything in square brackets. |
 | **Script only** | Everything under the **Script** heading: names, directions, dialog, sound cues, pauses and headings |
-| **Everywhere** | The whole file, with the title, the options, **Voices** and **Sounds** |
+| **Everywhere** | The whole file, with the title, the options, **Voices**, **Sounds** and **Pronunciations** |
 
 It starts with **Dialog only**, and remembers what you choose until you close the app.
 
@@ -328,7 +331,7 @@ Give an entry of the script a bookmark to find it again quickly. Any of these do
 
 The entry then has a blue ribbon on its right. Click there again to remove the bookmark.
 
-Bookmarks are in the [navigation pane](#the-navigation-pane). The **Navigate** menu has them too: first the title, **Voices**, **Sounds** and **Script**, and then the chapters, the sections and the bookmarks in the order of the script. Choosing one does the same as [clicking it in the pane](#the-navigation-pane).
+Bookmarks are in the [navigation pane](#the-navigation-pane). The **Navigate** menu has them too: first the title, **Voices**, **Sounds**, **Pronunciations** and **Script**, and then the chapters, the sections and the bookmarks in the order of the script. Choosing one does the same as [clicking it in the pane](#the-navigation-pane).
 
 Both call a bookmark by how its entry starts. To call it something else, type a **custom name** in the box under **Bookmark**, or after `#mark` in the text, as in `Mara: [sad; #mark The storm starts] Who's there?`. The name goes on to the closing bracket, so nothing can come after it. It can have semicolons in it, but no brackets or braces. Removing the bookmark removes its name too.
 
@@ -365,7 +368,7 @@ Press **Change…** to compare the voices. Listening to the samples doesn't use 
 
 Directable and standard are TaskAGI's own labels. Both types of voice can be given any mood. The voices that you have cloned at TaskAGI are listed too, as the type **Clone**, under every language, as they can speak any of them. A clone's sample is the recording that it was made from. Voices that you have made in TaskAGI HyperVoice Studio, by describing them in a prompt, are listed as clones too. Since a clone can't be given moods, put how the voice should sound in the prompt.
 
-A clone doesn't follow moods: it reads out whatever is in square brackets as if it were part of the words. So giving a character a clone takes away their default mood, and the mood is dimmed for them and their dialogs. A mood that one of their dialogs already has is reported as a mistake, for you to take out. Their dialogs can still have a speed, tempo, pitch, volume, delay and pause.
+A clone doesn't follow moods: it reads out whatever is in square brackets as if it were part of the words. So giving a character a clone takes away their default mood, and the mood is dimmed for them and their dialogs. A mood that one of their dialogs already has is reported as a mistake, for you to take out. Their dialogs can still have a speed, tempo, pitch, volume, language, delay and pause.
 
 ## Dialogs
 
@@ -379,13 +382,42 @@ Click a dialog to see its directions, which say how it is spoken.
 4. **Tempo,** which [multiplies the character's own](#speed-and-tempo). Changing it uses none of your minutes.
 5. **Pitch,** which is [added to the character's own](#pitch). This is free to change too.
 6. **Volume,** as a percentage of the character's own.
-7. **Delay before:** extra silence before the dialog. A negative number starts it early, to [interrupt](SCRIPT_FORMAT.md#interruptions) whoever is speaking.
-8. **Pause after:** the length of the silence after the dialog. If this is empty, there is a short, natural pause.
-9. **Play** this dialog. If its speech hasn't been generated, that happens first, and uses your minutes. **♪ Audio generated** means that it is free to play.
+7. **Language.** The gray code is the character's own, which applies if you leave this empty. It is for someone who says a line in another language. How well a voice does that depends on the voice, so listen to it.
+8. **Delay before:** extra silence before the dialog. A negative number starts it early, to [interrupt](SCRIPT_FORMAT.md#interruptions) whoever is speaking.
+9. **Pause after:** the length of the silence after the dialog. If this is empty, there is a short, natural pause.
+10. **Play** this dialog. If its speech hasn't been generated, that happens first, and uses your minutes. **♪ Audio generated** means that it is free to play.
 
 To change the mood partway through a dialog, type another one in square brackets among the words: `Mara: [happy] You're soaked. [sigh] Come in, then.`
 
 [Directions](SCRIPT_FORMAT.md#directions) in the file format has the details, and [the tags](TASKAGI_API.md#tags-for-any-library-voice) lists what each of the moods on the buttons does.
+
+## Pronunciations
+
+TaskAGI reads most names well, but not all of them. If it gets a word wrong, say once how to pronounce it, and leave it as it is in the script.
+
+1. Select the word or the phrase in a dialog, and choose **Append > Pronunciation**. That adds a line for it under **Pronunciations**, or goes to the one that is there already. You can also press **Add pronunciation**, and type the word yourself.
+2. Type how it sounds, as in `Inis Mór: Inish More`.
+3. Press **Play** in the panel. The word is said again and again, with a pause between, until you press **Stop**.
+4. If it isn't right, try another spelling, and press **Play** again.
+
+The word then has a dotted line under it wherever a character says it. Hold the mouse over one to see how it is said.
+
+![The panel for a pronunciation, beside a dialog with the word underlined](help/pronunciation.png)
+
+1. **Word or phrase,** as it is written in the dialogs. Only whole words change, so `Tom` is also said in `Tom's`, but not in `Tomorrow`.
+2. **Say it as** this. TaskAGI is sent it in place of the word.
+3. **Match case** is for a word such as `US`, which would otherwise also be found in `Tell us`.
+4. **Language.** Leave this empty for all the dialogs. If you choose one, it is only for dialogs that have that language, or whose character has it.
+5. **Play** it, as the character who says it first in the script would, or as the first character if nobody does. Each spelling uses your minutes the first time only, even if you close the script and open it again. If the button is dimmed, hold the pointer over it to see why.
+
+There are no special symbols for sounds, only other ways to spell. These often help:
+
+- **Divide the word with hyphens or blanks,** and spell each part as an ordinary word: `shi-vawn`, `gull rawk`.
+- **Put the part to stress in capitals:** `shi-VAWN`.
+- **Spell out letters:** `you ess` for US.
+- **Try it in a dialog too,** as the words around it can change how it is said.
+
+Changing a pronunciation means that the dialogs with the word [need new speech](#speech-is-only-paid-for-once), and no others do. [Pronunciations](SCRIPT_FORMAT.md#pronunciations) in the file format says which line is used if several fit.
 
 ## Sounds
 
@@ -478,7 +510,7 @@ The bar on the left of each entry shows whether it can be heard:
 3. **Red:** changed since its speech was generated, so it needs new speech. Red also marks a [mistake](#fix-problems). Point at the bar to see which it is.
 4. **No bar:** its speech has never been generated.
 
-A line in **Voices** or **Sounds** can have a yellow bar too, or a red one for a mistake. The line that you are in can also have a bar that only shows that you are there.
+A line in **Voices**, **Sounds** or **Pronunciations** can have a yellow bar too, once everything that uses it is ready, or a red one for a mistake. The line that you are in can also have a bar that only shows that you are there.
 
 ### Play the whole script
 
@@ -599,6 +631,7 @@ The app checks the script as you edit it, and lists what is wrong at the bottom 
 | `[##]` or another reference has nothing to refer to | It is for a [chapter or a section](#refer-to-a-heading-in-a-dialog) that the dialog is in, so there has to be one above it. A new chapter starts without a section. |
 | A heading needs a blank line, or a title | A [chapter or a section](#chapters-and-sections) is an entry of its own. Press Enter twice before and after it, and give it a title. |
 | `#mark` has to come last | Move it to the end of the options, as everything after it is the [bookmark's](#bookmarks) name. Only the command line app says this, as the GUI moves it when it saves. |
+| A name or a word is said wrongly | Add a [pronunciation](#pronunciations) for it |
 | A dialog sounds wrong | Try another mood, or write the words another way. Playing it again without a change gives the same performance. |
 | The app closed unexpectedly | Open it again, and [recover your changes](#recover-unsaved-changes) |
 | You deleted something by mistake | Use **Edit > Undo**, or **Edit > Restore Deleted Entry** if you have changed other things since |

@@ -108,6 +108,15 @@
                      PlayTip="{Binding $parent[m:MainWindow].PlaySoundTip}" />
     </DataTemplate>
 
+    <!-- Says a pronunciation again and again. -->
+    <DataTemplate x:Key="PronunciationButtons" DataType="m:PronunciationEntry">
+      <m:PlayButtons PlayClick="OnPlaySample" Margin="0,8,0,0" IsOnlyPlay="True"
+                     IsPlaying="{Binding $parent[m:MainWindow].IsSamplePlaying}"
+                     IsBusy="{Binding $parent[m:MainWindow].IsGenerating}"
+                     CanPlay="{Binding $parent[m:MainWindow].CanPlaySound}"
+                     PlayTip="{Binding $parent[m:MainWindow].PlaySoundTip}" />
+    </DataTemplate>
+
     <!-- Options that aren't in the format. It is only there when there are some. -->
     <DataTemplate x:Key="UnrecognizedField" DataType="m:TextEntry">
       <StackPanel Classes="field"
@@ -221,6 +230,9 @@
     </Style>
     <Style Selector="ItemsControl#SoundsList TextBox.line">
       <Setter Property="PlaceholderText" Value="name: path to file; tempo=number; volume=number; trim-start=seconds" />
+    </Style>
+    <Style Selector="ItemsControl#PronunciationsList TextBox.line">
+      <Setter Property="PlaceholderText" Value="word or phrase: how to say it; match-case; language=code" />
     </Style>
     <Style Selector="ItemsControl#EntriesList TextBox.line">
       <Setter Property="PlaceholderText" Value="Name: [directions] Words to speak, or { for a sound or pause" />
@@ -406,6 +418,7 @@
           <MenuItem Classes="changes" Header="_Append">
             <MenuItem Header="_Character" Click="OnAddVoice" />
             <MenuItem Header="S_ound" Click="OnAddSound" />
+            <MenuItem Header="P_ronunciation" Click="OnAppendPronunciation" />
             <Separator />
             <MenuItem Header="_Dialog" Click="OnAppendDialog" />
             <MenuItem Header="_Sound Cue" Click="OnAppendCue" />
@@ -420,6 +433,8 @@
             <MenuItem Header="_Title" Click="OnShowTitle" />
             <MenuItem Header="_Voices" Click="OnShowVoices" />
             <MenuItem x:Name="ShowSoundsItem" Header="_Sounds" Click="OnShowSounds" />
+            <MenuItem x:Name="ShowPronunciationsItem" Header="_Pronunciations"
+                      Click="OnShowPronunciations" />
             <MenuItem Header="S_cript" Click="OnShowScript" />
             <Separator />
             <MenuItem x:Name="NavigationItem" Header="_Navigation Pane" ToggleType="CheckBox"
@@ -566,6 +581,18 @@
             </StackPanel>
           </Border>
 
+          <!-- This is here even if there are none, although a file then leaves it out. -->
+          <Border x:Name="PronunciationsSection" Classes="entry">
+            <StackPanel>
+              <TextBlock Classes="section" Text="Pronunciations" />
+              <ItemsControl x:Name="PronunciationsList" Classes="lines"
+                            ItemsSource="{Binding Pronunciations}"
+                            ItemTemplate="{StaticResource EntryText}" />
+              <Button Classes="changes" Content="Add pronunciation" FontSize="12"
+                      Margin="18,6,0,12" Click="OnAddPronunciation" />
+            </StackPanel>
+          </Border>
+
           <!-- This can be selected, like an entry, for Append to put something at the start of the
                script. The transparent background is for clicks. -->
           <Border x:Name="ScriptSection" Classes="entry heading" Focusable="True"
@@ -582,6 +609,9 @@
             <Button Classes="changes" Content="Add section" FontSize="12" Click="OnAddSection" />
           </WrapPanel>
         </StackPanel>
+        <!-- The words that have a pronunciation. -->
+        <m:TipMarks x:Name="PronunciationMarks" Brush="{DynamicResource BrownBrush}"
+                    IsHitTestVisible="False" />
         <!-- What the tutorial explains. -->
         <m:TipMarks x:Name="TutorialMarks" Brush="{DynamicResource AmberBrush}"
                     IsHitTestVisible="False" IsVisible="{Binding $parent[m:MainWindow].IsTutorial}" />
@@ -852,6 +882,38 @@
                 </StackPanel>
               </DataTemplate>
 
+              <DataTemplate DataType="m:PronunciationEntry">
+                <StackPanel>
+                  <TextBlock Classes="heading" Text="Pronunciation" />
+                  <StackPanel Classes="field">
+                    <TextBlock Text="Word or phrase" />
+                    <TextBox x:Name="WordBox" Text="{Binding Word}"
+                             ToolTip.Tip="As it is written in the dialogs, which stay as they are. Only whole words are changed." />
+                  </StackPanel>
+                  <StackPanel Classes="field">
+                    <TextBlock Text="Say it as" />
+                    <TextBox x:Name="ReplacementBox" Text="{Binding Replacement}"
+                             ToolTip.Tip="Spell it as it sounds, as in shi-VAWN. TaskAGI is sent this in place of the word, so the dialogs that have it have to be generated again." />
+                  </StackPanel>
+                  <CheckBox Content="Match case" IsChecked="{Binding MatchCase}" FontSize="12"
+                            ToolTip.Tip="Only change the word where its capitals are the same, as for US and not us" />
+                  <WrapPanel>
+                    <StackPanel Classes="field" Width="136">
+                      <TextBlock Text="Language" />
+                      <ComboBox IsEditable="True" Text="{Binding Language}" PlaceholderText="any"
+                                ItemsSource="{x:Static m:ScriptParser.Languages}"
+                                ToolTip.Tip="Only for dialogs that have this language, or whose character has it. If this is empty, it is for all of them." />
+                    </StackPanel>
+                  </WrapPanel>
+                  <ContentControl Content="{Binding}"
+                                  ContentTemplate="{StaticResource PronunciationButtons}" />
+                  <ContentControl Content="{Binding}"
+                                  ContentTemplate="{StaticResource UnrecognizedField}" />
+                  <ContentControl Content="{Binding}"
+                                  ContentTemplate="{StaticResource MoveButtons}" />
+                </StackPanel>
+              </DataTemplate>
+
               <DataTemplate DataType="m:ScriptEntry">
                 <StackPanel>
                   <StackPanel IsVisible="{Binding IsDialog}">
@@ -921,6 +983,13 @@
                                   ItemsSource="{x:Static m:Choices.Volumes}"
                                   PlaceholderText="100"
                                   ToolTip.Tip="0 to 200. This is a percentage of the character's own volume, so 50 is half as loud as they usually are." />
+                      </StackPanel>
+                      <StackPanel Classes="field" Width="136">
+                        <TextBlock Text="Language" />
+                        <ComboBox x:Name="DialogLanguage" IsEditable="True" Text="{Binding Language}"
+                                  ItemsSource="{x:Static m:ScriptParser.Languages}"
+                                  PlaceholderText="{Binding Speaker.Language, FallbackValue=''}"
+                                  ToolTip.Tip="For a dialog in another language than the character usually speaks. TaskAGI is sent this, so a change has to be generated." />
                       </StackPanel>
                       <StackPanel Classes="field" Width="136">
                         <TextBlock Text="Delay before, in seconds" />

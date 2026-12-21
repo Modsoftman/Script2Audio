@@ -21,7 +21,7 @@ public static class ScriptDocumentFile {
 
     // The settings that can be in the directions of a dialog.
     static readonly string[] DirectionNames =
-        ["speed", "tempo", "pitch", "volume", "delay", "pause"];
+        ["speed", "tempo", "pitch", "volume", "language", "delay", "pause"];
 
     // Names that a block of text might start with. Anything longer is probably a sentence with
     // a colon in it, after a stray blank line.
@@ -76,6 +76,8 @@ public static class ScriptDocumentFile {
                 document.SoundOptions.Finish();
             } else if(ScriptParser.IsHeading(section, "Sounds")) {
                 document.Sounds.Add(new SoundEntry { Text = lines[i] });
+            } else if(ScriptParser.IsHeading(section, "Pronunciations")) {
+                document.Pronunciations.Add(new PronunciationEntry { Text = lines[i] });
             } else {
                 int first = i;
                 // Nothing else can be in a block with a heading, so what is under it is another.
@@ -159,6 +161,20 @@ public static class ScriptDocumentFile {
         sound.TrimStart = options.Take("trim-start");
         sound.TrimEnd = options.Take("trim-end");
         sound.Unrecognized = options.Rest;
+    }
+
+
+    // READ PRONUNCIATION
+    // Sets everything in "entry" from "line", a line of the Pronunciations section.
+    //
+    internal static void ReadPronunciation(string line, PronunciationEntry entry) {
+        (string word, string rest) = ScriptParser.SplitAtColon(line.Trim());
+        Options options = Options.Read(rest ?? "", "language");
+        entry.Word = word;
+        entry.Replacement = options.First;
+        entry.MatchCase = options.TakeFlag(ScriptParser.MatchCaseOption);
+        entry.Language = options.Take("language");
+        entry.Unrecognized = options.Rest;
     }
 
 
@@ -249,6 +265,7 @@ public static class ScriptDocumentFile {
         entry.Tempo = options.Take("tempo");
         entry.Pitch = options.Take("pitch");
         entry.Volume = options.Take("volume");
+        entry.Language = options.Take("language");
         entry.Delay = options.Take("delay");
         entry.Pause = options.Take("pause");
         entry.Unrecognized = isMood || options.Rest == ""
@@ -304,6 +321,8 @@ public static class ScriptDocumentFile {
         if(soundOptions != "" || sounds != "") {
             blocks.AddRange([WriteLines(["Sounds", soundOptions]), sounds]);
         }
+        string pronunciations = WriteLines(document.Pronunciations.Select(WritePronunciation));
+        if(pronunciations != "") blocks.AddRange(["Pronunciations", pronunciations]);
         blocks.Add("Script");
         blocks.AddRange(document.Entries.Select(WriteEntry));
 
@@ -343,6 +362,10 @@ public static class ScriptDocumentFile {
         foreach(VoiceEntry voice in document.Voices) Add(voice, WriteVoice(voice));
         lines.AddRange(["", "Sounds", WriteGood(document.SoundOptions)]);
         foreach(SoundEntry sound in document.Sounds) Add(sound, WriteSound(sound));
+        lines.AddRange(["", "Pronunciations"]);
+        foreach(PronunciationEntry entry in document.Pronunciations) {
+            Add(entry, WritePronunciation(entry));
+        }
         lines.AddRange(["", "Script"]);
         foreach(ScriptEntry entry in document.Entries) {
             lines.Add("");
@@ -415,6 +438,18 @@ public static class ScriptDocumentFile {
     }
 
 
+    // WRITE PRONUNCIATION
+    // Returns the line of the Pronunciations section for "entry", or an empty string if it has
+    // nothing in it.
+    //
+    internal static string WritePronunciation(PronunciationEntry entry) {
+        string options = WriteOptions(entry.Replacement,
+                                      entry.MatchCase ? ScriptParser.MatchCaseOption : "",
+                                      Setting("language", entry.Language), entry.Unrecognized);
+        return WriteNamed(entry.Word, options);
+    }
+
+
     // WRITE NAMED
     // Returns "name", a colon and "options", or an empty string if both are empty.
     //
@@ -443,7 +478,8 @@ public static class ScriptDocumentFile {
         string directions = string.Join("; ", new[] {
             OneLine(entry.Mood), Setting("speed", entry.Speed), Setting("tempo", entry.Tempo),
             Setting("pitch", entry.Pitch), Setting("volume", entry.Volume),
-            Setting("delay", entry.Delay), Setting("pause", entry.Pause),
+            Setting("language", entry.Language), Setting("delay", entry.Delay),
+            Setting("pause", entry.Pause),
             OneLine(entry.Unrecognized), mark,
         }.Where(option => option != ""));
         if(directions != "") directions = $"[{directions}] ";

@@ -32,6 +32,9 @@ public static class ScriptParser {
     static readonly Regex Mark = new Regex($@"(^|;)\s*{MarkOption}(?=\s|;|$)",
                                            RegexOptions.IgnoreCase);
 
+    // The option of a pronunciation that tells capitals from small letters.
+    internal const string MatchCaseOption = "match-case";
+
     const int MaxRequestCharacters = 2000;
 
     // How much faster or slower speech can be made after it is generated. The tempos that apply to
@@ -66,7 +69,7 @@ public static class ScriptParser {
         }
     }
 
-    static readonly string[] Headings = ["Voices", "Sounds", "Script"];
+    static readonly string[] Headings = ["Voices", "Sounds", "Pronunciations", "Script"];
 
     public static readonly string[] Languages = [
         "en", "fr", "de", "es", "it", "pt", "ja", "zh", "ko",
@@ -164,26 +167,35 @@ public static class ScriptParser {
             return null;
         }
         int script = lines.FindIndex(voices + 1, line => IsHeading(line, "Script"));
-        int voicesEnd = lines.FindIndex(voices + 1, line => IsHeading(line, "Sounds") ||
-                                                            IsHeading(line, "Script"));
-        if(voicesEnd < 0) voicesEnd = lines.Count;
+        int listsEnd = script < 0 ? lines.Count : script;
+        int pronunciations = FindSection("Pronunciations", listsEnd);
+        int sounds = FindSection("Sounds", pronunciations);
+
+        // An optional section that isn't there has nothing in it, and is where the next one is.
+        int FindSection(string heading, int next) {
+            int index = lines.FindIndex(voices + 1, line => IsHeading(line, heading));
+            return index < 0 || index > next ? next : index;
+        }
 
         Dictionary<string, Character> characters =
-            ParseVoices(lines, voices + 1, voicesEnd, shared, problems);
-        Dictionary<string, Sound> sounds =
-            ParseSounds(lines, voicesEnd + 1, script < 0 ? lines.Count : script, shared, problems);
+            ParseVoices(lines, voices + 1, sounds, shared, problems);
+        Dictionary<string, Sound> listedSounds =
+            ParseSounds(lines, sounds + 1, pronunciations, shared, problems);
+        List<Pronunciation> pronounced =
+            ParsePronunciations(lines, pronunciations + 1, listsEnd, problems);
         if(script < 0) {
             problems.Add(Error(lines.Count, "The Script section is missing."));
             return null;
         }
 
-        List<Block> blocks = ParseBlocks(lines, script + 1, title, characters, sounds, problems);
+        List<Block> blocks = ParseBlocks(lines, script + 1, title, characters, listedSounds,
+                                         pronounced, problems);
         if(!isUnfinished && !blocks.OfType<Dialog>().Any() &&
            problems.All(p => p.Severity != Severity.Error)) {
             problems.Add(Error(script + 1, "The Script section has no dialog."));
         }
         return new Script(title, characters.Values.OrderBy(c => c.Line).ToList(),
-                          sounds.Values.OrderBy(s => s.Line).ToList(), blocks) {
+                          listedSounds.Values.OrderBy(s => s.Line).ToList(), blocks) {
             Tempo = shared.Tempo, Volume = shared.Volume,
         };
     }
@@ -207,8 +219,8 @@ public static class ScriptParser {
         }
         if(lines.Take(voices).Skip(1).Any(IsAnyHeading)) {
             return Error(voices + 1,
-                "The sections are out of order. They must be Voices, then Sounds if there are " +
-                "any, then Script.");
+                "The sections are out of order. They must be Voices, then Sounds and " +
+                "Pronunciations if there are any, then Script.");
         }
         return Error(firstContent + 1,
             "Only blank lines and one line of options, as in [tempo=1.2], can come between the " +
@@ -379,11 +391,7 @@ public static class ScriptParser {
                              ParseNumber(key, value, 0, MaxVolume, line, problems) / 100,
                 };
             } else if(key == "language" && value is not null) {
-                character = character with { Language = value.ToLowerInvariant() };
-                if(!Languages.Contains(character.Language)) {
-                    problems.Add(Error(line, $"The language must be one of " +
-                                             $"{string.Join(", ", Languages)}, not '{value}'."));
-                }
+                character = character with { Language = ParseLanguage(value, line, problems) };
             } else if(part == "") {
                 problems.Add(Error(line, "There is a semicolon with no option after it."));
             } else {
@@ -400,6 +408,20 @@ public static class ScriptParser {
                                      $"mood. {CloneMoodReason}"));
         }
         return character;
+    }
+
+
+    // PARSE LANGUAGE
+    // Returns "value", the language given on line number "line", in lower case, after adding an
+    // error to "problems" if it isn't the code of one that TaskAGI has.
+    //
+    static string ParseLanguage(string value, int line, List<Problem> problems) {
+        string language = value.ToLowerInvariant();
+        if(!Languages.Contains(language)) {
+            problems.Add(Error(line, $"The language must be one of " +
+                                     $"{string.Join(", ", Languages)}, not '{value}'."));
+        }
+        return language;
     }
 
 
@@ -720,6 +742,62 @@ public static class ScriptParser {
     }
 
 
+    // PARSE PRONUNCIATIONS
+    // Reads the Pronunciations section: the part of "lines" from index "start" up to, but not
+    // including, "end". That is empty if the script has no such section. Adds any mistakes to
+    // "problems". Returns the pronunciations, in order.
+    //
+    static List<Pronunciation> ParsePronunciations(List<string>  lines,
+                                                   int           start,
+                                                   int           end,
+                                                   List<Problem> problems) {
+        var pronunciations = new List<Pronunciation>();
+        var listed = new Dictionary<object, int>();
+        for(int i = start; i < end; i++) {
+            if(lines[i] == "") continue;
+            (string word, string rest) = SplitAtColon(lines[i]);
+            if(rest is null) {
+                problems.Add(Error(i + 1, IsAnyHeading(lines[i])
+                    ? $"The '{lines[i]}' section is repeated or out of order."
+                    : "Expected 'word or phrase: how to say it'."));
+                continue;
+            }
+            List<string> parts = rest.Split(';', StringSplitOptions.TrimEntries).ToList();
+            // This is an option without any pronunciation before it.
+            if(IsHeading(parts[0].Split('=')[0].Trim(), "language") && parts[0].Contains('=')) {
+                parts.Insert(0, "");
+            }
+            var line = new Pronunciation(word, parts[0]) { Line = i + 1 };
+            var seen = new HashSet<string>();
+            foreach(string part in parts.Skip(1)) {
+                string[] setting = part.Split('=', 2, StringSplitOptions.TrimEntries);
+                string key = setting[0].ToLowerInvariant();
+                if(part == "") {
+                    problems.Add(Error(i + 1, "There is a semicolon with no option after it."));
+                } else if(!seen.Add(key)) {
+                    problems.Add(Error(i + 1, $"'{key}' is given more than once."));
+                } else if(key == MatchCaseOption && setting.Length == 1) {
+                    line = line with { MatchCase = true };
+                } else if(key == "language" && setting.Length == 2) {
+                    line = line with { Language = ParseLanguage(setting[1], i + 1, problems) };
+                } else {
+                    problems.Add(Error(i + 1, $"'{part}' isn't an option of a pronunciation. " +
+                                              "The options are match-case and language=code."));
+                }
+            }
+            // A mistake in the language has been reported already.
+            if(Pronouncer.DescribeMistake(line with { Language = "" }) is string mistake) {
+                problems.Add(Error(i + 1, char.ToUpperInvariant(mistake[0]) + mistake[1..]));
+            } else if(!listed.TryAdd(Pronouncer.KeyOf(line), i + 1)) {
+                problems.Add(Error(i + 1, $"'{word}' is already listed on line " +
+                                          $"{listed[Pronouncer.KeyOf(line)]}."));
+            }
+            pronunciations.Add(line);
+        }
+        return pronunciations;
+    }
+
+
     // CHECK FILE
     // Adds an error to "problems" if the file of "sound" isn't there or can't be used, or if the
     // trims leave nothing of it. Its path is relative to "folder".
@@ -739,9 +817,9 @@ public static class ScriptParser {
 
     // PARSE BLOCKS
     // Reads the Script section: "lines" from index "start" to the end of the file. "title" is the
-    // script's, and "characters" and "sounds" are those the other sections list. Adds any mistakes
-    // to "problems", and a warning for each character or sound that is never used, and each cue
-    // that has nothing to stop or wait for. Returns the dialogs, cues, pauses and headings, in
+    // script's, and "characters", "sounds" and "pronunciations" are those the other sections list.
+    // Adds any mistakes to "problems", and a warning for each of those that is never used, and each
+    // cue that has nothing to stop or wait for. Returns the dialogs, cues, pauses and headings, in
     // order.
     //
     static List<Block> ParseBlocks(List<string>                  lines,
@@ -749,7 +827,9 @@ public static class ScriptParser {
                                    string                        title,
                                    Dictionary<string, Character> characters,
                                    Dictionary<string, Sound>     sounds,
+                                   List<Pronunciation>           pronunciations,
                                    List<Problem>                 problems) {
+        var pronouncer = new Pronouncer(pronunciations);
         var blocks = new List<Block>();
         var used = new HashSet<object>();
         // The sounds that can be playing under the script, and the cues that started them.
@@ -821,6 +901,9 @@ public static class ScriptParser {
                 first + 1 + words.AsSpan(0, index).Count('\n'),
                 char.ToUpperInvariant(message[0]) + message[1..])));
             Dialog dialog = ParseWords(said, new Dialog(character, "", first + 1), problems);
+            dialog = dialog with {
+                Text = pronouncer.Apply(dialog.Text, dialog.Language, line => used.Add(line)),
+            };
             int length = dialog.RequestLength;
             // A mood that is the character's own default is reported on its own line.
             bool hasMood = Direction.IsMatch(dialog.Text) ||
@@ -829,7 +912,7 @@ public static class ScriptParser {
                 problems.Add(Error(first + 1,
                     $"'{character.Name}' has a cloned voice, so this dialog can't have a mood. " +
                     $"{CloneMoodReason} Its first square brackets can still have a speed, " +
-                    "tempo, pitch, volume, delay and pause."));
+                    "tempo, pitch, volume, language, delay and pause."));
             }
             if(!HasWords(dialog.Text)) {
                 problems.Add(Error(first + 1, "This dialog has no words to speak."));
@@ -858,7 +941,9 @@ public static class ScriptParser {
         WarnOfLoneMoments(blocks, problems);
         IEnumerable<(string Name, int Line)> unused =
             characters.Values.Where(c => !used.Contains(c)).Select(c => (c.Name, c.Line))
-                .Concat(sounds.Values.Where(s => !used.Contains(s)).Select(s => (s.Name, s.Line)));
+                .Concat(sounds.Values.Where(s => !used.Contains(s)).Select(s => (s.Name, s.Line)))
+                .Concat(pronunciations.Where(p => !used.Contains(p))
+                                      .Select(p => (p.Word, p.Line)));
         foreach((string name, int line) in unused) {
             problems.Add(new Problem(Severity.Warning, line,
                                      $"'{name}' is never used in the script."));
@@ -1180,8 +1265,8 @@ public static class ScriptParser {
             problems.Add(Error(line, later == ""
                 ? "The square brackets have no mood in them."
                 : IsMark(later) ? MisplacedMark
-                : "Only the first square brackets in a dialog can have a speed, tempo, volume, " +
-                  "delay or pause. The others can only have a mood."));
+                : "Only the first square brackets in a dialog can have a speed, tempo, pitch, " +
+                  "volume, language, delay or pause. The others can only have a mood."));
             return match.Value;
         });
         if(before.Trim() != "") {
@@ -1269,12 +1354,12 @@ public static class ScriptParser {
             if(part == "") {
                 problems.Add(Error(line, "There is a semicolon without a direction on each side."));
             } else if(setting.Length < 2 ||
-                      key is not ("speed" or "tempo" or "pitch" or "volume" or "delay" or
-                                  "pause")) {
+                      key is not ("speed" or "tempo" or "pitch" or "volume" or "language" or
+                                  "delay" or "pause")) {
                 problems.Add(Error(line,
                     $"'{part}' isn't a direction. They are a mood, which comes first, " +
                     "speed=number, tempo=number, pitch=number, volume=number, " +
-                    "delay=seconds, pause=seconds and #mark."));
+                    "language=code, delay=seconds, pause=seconds and #mark."));
             } else if(!seen.Add(key)) {
                 problems.Add(Error(line, $"'{key}' is given more than once."));
             } else if(key == "speed") {
@@ -1290,6 +1375,8 @@ public static class ScriptParser {
             } else if(key == "volume") {
                 double volume = ParseNumber(key, setting[1], 0, MaxVolume, line, problems);
                 dialog = dialog with { Volume = dialog.Character.Volume * volume / 100 };
+            } else if(key == "language") {
+                dialog = dialog with { Language = ParseLanguage(setting[1], line, problems) };
             } else if(key == "delay") {
                 dialog = dialog with {
                     Delay = ParseNumber(key, setting[1], double.MinValue, double.MaxValue, line,

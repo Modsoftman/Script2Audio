@@ -12,7 +12,7 @@ using System.Text.RegularExpressions;
 
 
 // DOCUMENT PROBLEM
-// A mistake in a document. Item is the VoiceEntry, SoundEntry or ScriptEntry it is in, or the
+// A mistake in a document. Item is the entry, of any section, that it is in, or the
 // document itself for the title. BlocksSaving is true if the file would be read back as
 // something else, so that saving it would lose work.
 //
@@ -61,6 +61,7 @@ public class ScriptDocumentChecker {
         checker.CheckOptions(document.SoundOptions, "Options of all the sounds");
         checker.CheckVoices(document);
         checker.CheckSounds(document, folder, files ?? new FileStates());
+        checker.CheckPronunciations(document);
         for(int i = 0; i < document.Entries.Count; i++) {
             checker.CheckEntry(document.Entries[i], i + 1, document);
         }
@@ -161,11 +162,7 @@ public class ScriptDocumentChecker {
             CheckNumber("tempo", voice.Tempo, ScriptParser.MinTempo, ScriptParser.MaxTempo);
             CheckNumber("pitch", voice.Pitch, ScriptParser.MinPitch, ScriptParser.MaxPitch);
             CheckNumber("volume", voice.Volume, 0, ScriptParser.MaxVolume);
-            string language = voice.Language.Trim().ToLowerInvariant();
-            CheckCharacters("language", language, ";[]");
-            if(language != "" && !ScriptParser.Languages.Contains(language)) {
-                Report($"the language must be one of {string.Join(", ", ScriptParser.Languages)}.");
-            }
+            CheckLanguage(voice.Language);
             if(voice.Mood.AsSpan().IndexOfAny(";[]{}=") >= 0) {
                 Report("only a mood can go in the default mood, without brackets, semicolons or " +
                        "'='.");
@@ -210,6 +207,28 @@ public class ScriptDocumentChecker {
                 Report("no file is chosen.");
             } else if(canCheck && !files.Exists(Path.Combine(folder ?? "", path))) {
                 Report($"there is no file '{path}'.");
+            }
+        }
+    }
+
+
+    // CHECK PRONUNCIATIONS
+    // Checks the pronunciations in "document".
+    //
+    void CheckPronunciations(ScriptDocument document) {
+        var keys = new HashSet<object>();
+        foreach(PronunciationEntry entry in document.Pronunciations) {
+            if(entry.Text.Trim() == "") continue;
+            (item, label) = (entry, $"Pronunciation of '{entry.Word}'");
+            CheckUnrecognized(entry.Unrecognized);
+            Pronunciation line = entry.Pronunciation;
+            if(Pronouncer.DescribeMistake(line) is string mistake) {
+                // Any of these would be read back as something else.
+                bool isSplit = line.Word.Contains(':') || line.Replacement.Contains(';') ||
+                               line.Language.Contains(';');
+                Report(mistake, blocksSaving: isSplit);
+            } else if(entry.Unrecognized.Trim() == "" && !keys.Add(Pronouncer.KeyOf(line))) {
+                Report("it is listed already.");
             }
         }
     }
@@ -290,6 +309,7 @@ public class ScriptDocumentChecker {
         CheckNumber("pitch", entry.Pitch, ScriptParser.MinPitch, ScriptParser.MaxPitch);
         CheckSum(document.VoiceOptions.Pitch, entry.Speaker?.Pitch ?? "", entry.Pitch);
         CheckNumber("volume", entry.Volume, 0, ScriptParser.MaxVolume);
+        CheckLanguage(entry.Language);
         CheckNumber("delay", entry.Delay, double.MinValue, double.MaxValue);
         CheckNumber("pause", entry.Pause, 0, double.MaxValue);
         CheckUnrecognized(entry.Unrecognized);
@@ -300,7 +320,10 @@ public class ScriptDocumentChecker {
             Report($"'{entry.Speaker.Name}' has a cloned voice, so this dialog can't have a " +
                    $"mood. {ScriptParser.CloneMoodReason}");
         }
-        if(!ScriptParser.HasWords(said)) Report("it has no words to speak.");
+        if(!ScriptParser.HasWords(said) && !ScriptParser.HasWords(
+               document.Pronouncer.Apply(said, entry.SpokenLanguage))) {
+            Report("it has no words to speak.");
+        }
         if(ScriptParser.Direction.Replace(said, "").IndexOfAny(['[', ']']) >= 0) {
             Report("it has a square bracket without another to match it.");
         }
@@ -312,7 +335,7 @@ public class ScriptDocumentChecker {
                 Report(ScriptParser.MisplacedMark);
             } else if(!ScriptParser.IsOnlyMood(mood)) {
                 Report($"'{match.Value}' can only have a mood in it. The first square brackets " +
-                       "can also have a speed, tempo, pitch, volume, delay and pause.");
+                       "can also have a speed, tempo, pitch, volume, language, delay and pause.");
             }
         }
     }
@@ -393,6 +416,18 @@ public class ScriptDocumentChecker {
                                         out double number);
         if(value == "" || (isNumber && number >= min && number <= max)) return;
         Report($"the {key} must be a number {ScriptParser.DescribeRange(min, max)}.");
+    }
+
+
+    // CHECK LANGUAGE
+    // Checks "language", the code for one. It can be left empty.
+    //
+    void CheckLanguage(string language) {
+        language = language.Trim().ToLowerInvariant();
+        CheckCharacters("language", language, ";[]");
+        if(language != "" && !ScriptParser.Languages.Contains(language)) {
+            Report($"the language must be one of {string.Join(", ", ScriptParser.Languages)}.");
+        }
     }
 
 

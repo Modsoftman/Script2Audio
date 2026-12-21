@@ -38,6 +38,8 @@ public class ScriptDocumentTests {
     [InlineData("Mara: [speed=1.2; tempo=1.1; volume=50] Hi.")]
     [InlineData("Mara: [sad; tempo=1.1; pitch=-2.5; volume=50] Hi.")]
     [InlineData("Mara: [speed=1.2; pich=3] Hi.")]
+    [InlineData("Mara: [sad; volume=50; language=fr; delay=1] Hi.")]
+    [InlineData("Mara: [language=xx] Hi.")]
     [InlineData("Mara: [sad Hi.")]
     [InlineData("Mara: [pich=3] Hi.")]
     [InlineData("Mara: [[sad] Hi.")]

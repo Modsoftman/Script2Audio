@@ -142,12 +142,12 @@ public class MainWindow: Window {
     readonly ScrollViewer scroller;
     readonly Expander problemsPanel;
     readonly ItemsControl problemsList, optionsList, voiceOptionsList, voicesList, soundOptionsList,
-                          soundsList, entriesList;
+                          soundsList, pronunciationsList, entriesList;
     readonly ContentControl entryPanel;
     readonly TextBlock panelHint;
     readonly MenuItem undoItem, redoItem, checkpointsItem, deleteCheckpointItem, restoreItem;
     readonly Separator checkpointsSeparator;
-    readonly MenuItem navigateMenu, showSoundsItem;
+    readonly MenuItem navigateMenu, showSoundsItem, showPronunciationsItem;
     readonly Separator outlineSeparator;
     readonly Grid columns;
     readonly ListBox outlineList;
@@ -239,6 +239,7 @@ public class MainWindow: Window {
 
     // Runs the tour of the tutorial, and does nothing for any other script.
     readonly TutorialGuide guide;
+    readonly PronunciationMarks pronunciationMarks;
 
     // Makes the copy of changes that haven't been saved, a while after the first that isn't in it.
     readonly DispatcherTimer recoveryTimer;
@@ -330,6 +331,7 @@ public class MainWindow: Window {
         soundOptionsList = this.FindControl<ItemsControl>("SoundOptionsList");
         voicesList = this.FindControl<ItemsControl>("VoicesList");
         soundsList = this.FindControl<ItemsControl>("SoundsList");
+        pronunciationsList = this.FindControl<ItemsControl>("PronunciationsList");
         entriesList = this.FindControl<ItemsControl>("EntriesList");
         undoItem = this.FindControl<MenuItem>("UndoItem");
         redoItem = this.FindControl<MenuItem>("RedoItem");
@@ -339,6 +341,7 @@ public class MainWindow: Window {
         restoreItem = this.FindControl<MenuItem>("RestoreItem");
         navigateMenu = this.FindControl<MenuItem>("NavigateMenu");
         showSoundsItem = this.FindControl<MenuItem>("ShowSoundsItem");
+        showPronunciationsItem = this.FindControl<MenuItem>("ShowPronunciationsItem");
         outlineSeparator = this.FindControl<Separator>("OutlineSeparator");
         this.FindControl<MenuItem>("NavigationItem")[!!MenuItem.IsCheckedProperty] =
             this[!!IsNavigationOpenProperty];
@@ -411,6 +414,7 @@ public class MainWindow: Window {
         OpenLink = url => Launcher.LaunchUriAsync(new Uri(url));
         StartSetup = StartProcess;
         guide = new TutorialGuide(this);
+        pronunciationMarks = new PronunciationMarks(this, () => Document);
         guide.Finished += async () => await EndTutorialAsync();
         ShowNewDocument();
         // This gets the voices ready for when they are wanted. If it fails, it is only then that
@@ -454,7 +458,8 @@ public class MainWindow: Window {
     }
 
     ItemsControl[] PageLists =>
-        [optionsList, voiceOptionsList, voicesList, soundOptionsList, soundsList, entriesList];
+        [optionsList, voiceOptionsList, voicesList, soundOptionsList, soundsList,
+         pronunciationsList, entriesList];
 
     // Shows the page at a path in the user's browser, and returns whether it could. The tests
     // replace it.
@@ -865,6 +870,7 @@ public class MainWindow: Window {
         ShowGenerated();
         ShowOutline();
         ShowMatchCount();
+        pronunciationMarks.Update();
         // Starting it again doesn't put it off, so a copy is made while the user goes on typing.
         if(Recovery is not null) recoveryTimer.Start();
     }
@@ -1741,6 +1747,11 @@ public class MainWindow: Window {
             (TextEntry)Document.Sounds.FirstOrDefault() ?? Document.SoundOptions));
     }
 
+    void OnShowPronunciations(object sender, RoutedEventArgs e) {
+        ShowSection("PronunciationsSection",
+                    () => SelectEntry(Document.Pronunciations.FirstOrDefault()));
+    }
+
     void OnShowScript(object sender, RoutedEventArgs e) {
         GrowRowsFrom(0);
         ShowSection("ScriptSection", () => ScriptHeading.Focus());
@@ -1821,6 +1832,7 @@ public class MainWindow: Window {
         foreach(Control container in entriesList.GetRealizedContainers()) MarkOutline(container);
         // This is when a file has the section.
         showSoundsItem.IsVisible = Document.Sounds.Count > 0 || Document.SoundOptions.Text != "";
+        showPronunciationsItem.IsVisible = Document.Pronunciations.Count > 0;
         outlineSeparator.IsVisible = outline.Count > 0;
         navigationHint.IsVisible = outline.All(item => item.IsBookmark);
         this.FindControl<MenuItem>("ExportChaptersItem").IsEnabled = Document.HasChapters;
@@ -1998,7 +2010,8 @@ public class MainWindow: Window {
     // All the entries, in the order that they are shown.
     List<TextEntry> Page => [
         Document.Options, Document.VoiceOptions, .. Document.Voices,
-        Document.SoundOptions, .. Document.Sounds, .. Document.Entries,
+        Document.SoundOptions, .. Document.Sounds, .. Document.Pronunciations,
+        .. Document.Entries,
     ];
 
     // Shows the settings of "entry" in the panel, or a hint if it is null.
@@ -2070,9 +2083,19 @@ public class MainWindow: Window {
         ShowPlayable();
     }
 
-    // Shows whether the sound in the panel, or the one of the cue there, can be played. One that
-    // has been started can always be paused, even if its file has gone.
+    // Shows whether the pronunciation or the sound in the panel, or the sound of the cue there, can
+    // be played. A sound that has been started can always be paused, even if its file has gone.
     void ShowPlayable() {
+        if(current is PronunciationEntry pronunciation) {
+            ReadSample(out string mistake);
+            CanPlaySound = mistake is null;
+            string name = DialogSampler.FindSpeaker(pronunciation, Document)?.Name;
+            PlaySoundTip = CanPlaySound
+                ? $"Hear {name} say this again and again, until you stop it. It uses your " +
+                  "TaskAGI quota the first time, and again only if you change it."
+                : $"This can't be played. {mistake}";
+            return;
+        }
         if(current is not (SoundEntry or ScriptEntry { Cue: not null })) return;
         var sample = (SoundSample)ReadSample(out string problem);
         if(sample is not null && !files.Exists(sample.Path)) {
@@ -2660,6 +2683,38 @@ public class MainWindow: Window {
         GoToEntry(sound, sound.Name.Length, sound.Name.Length);
     }
 
+    void OnAddPronunciation(object sender, RoutedEventArgs e) => AddPronunciation(null);
+
+    // Adds a pronunciation of what is selected in a dialog, or goes to the one that it has. If
+    // nothing is, this does as the button in the section does.
+    void OnAppendPronunciation(object sender, RoutedEventArgs e) {
+        string word = null;
+        if(IsEntryBox(lastTextBox) && lastTextBox.DataContext is ScriptEntry entry &&
+           entry == current) {
+            int start = lastTextBox.SelectionStart, end = lastTextBox.SelectionEnd;
+            word = Pronouncer.ReadWord(entry, Math.Min(start, end), Math.Max(start, end));
+        }
+        PronunciationEntry known = word is null ? null : Document.Pronunciations.FirstOrDefault(
+            other => other.Word.Trim().Equals(word, StringComparison.OrdinalIgnoreCase));
+        if(known is null) {
+            AddPronunciation(word);
+        } else {
+            GoToEntry(known, known.Text.Length);
+        }
+    }
+
+    // Adds a pronunciation of "word", with the cursor where to type how it is said. If that is
+    // null, the word is one to be typed over.
+    void AddPronunciation(string word) {
+        PronunciationEntry entry = null;
+        history.Do(() => entry = Document.AddPronunciation(word));
+        if(word is null) {
+            GoToEntry(entry, entry.Word.Length, entry.Word.Length);
+        } else {
+            GoToEntry(entry, entry.Text.Length);
+        }
+    }
+
     // Shows "entry" in the panel, scrolls to it and puts the cursor at "position" in its text,
     // once its box has been made. The "selected" characters before that are selected. If "canFocus"
     // is false, the focus stays where it is. If "hasCursor" is false, the row gets the focus and
@@ -2854,7 +2909,13 @@ public class MainWindow: Window {
             StopPlaying();
             return;
         }
+        // A pronunciation is only stopped, as there is nothing in it to go on from.
+        if(isSampleStarted && current is PronunciationEntry) {
+            StopPlaying();
+            return;
+        }
         // The tutorial never uses the user's minutes.
+        if(IsTutorial && current is PronunciationEntry) return;
         if(IsTutorial && current is SpeechEntry && !HasSpeech(current) &&
            current is not ScriptEntry { Cue: not null }) {
             return;
@@ -2893,24 +2954,29 @@ public class MainWindow: Window {
         isSampleStarted = IsSamplePlaying = true;
     }
 
-    // Plays the dialog in the panel, or the sample dialog as the character there would say it. It
-    // is only generated if it is new.
+    // Plays the dialog in the panel, or the sample dialog as the character there would say it, or
+    // the pronunciation there until it is stopped. It is only generated if it is new.
     async Task PlaySpeechAsync() {
         int number = playNumber;
         try {
             status.Text = GeneratingSpeech;
             IsGenerating = true;
             playingSample = ReadSample(out _);
-            byte[] speech = await (current is ScriptEntry entry
-                ? sampler.GetAsync(entry)
-                : sampler.GetAsync((VoiceEntry)current, SampleDialog, Document));
+            byte[] speech = await (current switch {
+                ScriptEntry entry                => sampler.GetAsync(entry),
+                PronunciationEntry pronunciation =>
+                    sampler.GetRepeatingAsync(pronunciation, Document),
+                _                                =>
+                    sampler.GetAsync((VoiceEntry)current, SampleDialog, Document),
+            });
             if(number != playNumber) return;
             IsGenerating = false;
-            StartSample(speech);
+            StartSample(speech, loop: current is PronunciationEntry);
         } catch(Exception ex) when(ex is TaskAgiException || IsFileError(ex)) {
             if(number != playNumber) return;
             StopPlaying();
-            status.Text = $"Couldn't play the dialog. {ex.Message}";
+            string what = current is PronunciationEntry ? "pronunciation" : "dialog";
+            status.Text = $"Couldn't play the {what}. {ex.Message}";
         } finally {
             ShowGenerated();
         }
@@ -2949,7 +3015,8 @@ public class MainWindow: Window {
     }
 
     // Returns everything about what Play would play that can be heard, as something to compare.
-    // This is null if there is a mistake in it, and "problem" is then what is wrong with a sound.
+    // This is null if there is a mistake in it, and "problem" is then what is wrong with a sound
+    // or a pronunciation.
     // It doesn't throw, as it is called after every letter that is typed.
     object ReadSample(out string problem) {
         problem = null;
@@ -2959,6 +3026,8 @@ public class MainWindow: Window {
             ScriptEntry { Cue: not null } entry =>
                 SoundSampler.TryRead(entry.Cue, Folder, out problem, Document),
             ScriptEntry entry                   => DialogSampler.ReadContents(entry),
+            PronunciationEntry pronunciation    =>
+                DialogSampler.ReadContents(pronunciation, Document, out problem),
             VoiceEntry character                =>
                 DialogSampler.ReadContents(character, SampleDialog, Document),
             _                                   => null,

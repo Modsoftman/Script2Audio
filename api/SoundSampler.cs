@@ -215,6 +215,21 @@ public static class SoundSampler {
     }
 
 
+    // ADD SILENCE
+    // Returns "wav", a WAV with 16-bit samples, with "seconds" of silence after it.
+    //
+    internal static byte[] AddSilence(byte[] wav, double seconds) {
+        using var reader = new WaveFileReader(new MemoryStream(wav));
+        using var output = new MemoryStream();
+        using(var writer = new WaveFileWriter(output, reader.WaveFormat)) {
+            reader.CopyTo(writer);
+            writer.Write(new byte[(int)(seconds * reader.WaveFormat.SampleRate) *
+                                  reader.WaveFormat.BlockAlign]);
+        }
+        return output.ToArray();
+    }
+
+
     // LOAD MP3
     // Returns the audio of "file", the contents of an MP3, with the rest of "sample" and "rate" as
     // for Load. Throws if it isn't an MP3, or if the trims leave nothing of it.

@@ -21,8 +21,9 @@ Everything that script2audio does, in brief. [Help](HELP.md) says how to use it 
 - Make a voice higher or lower, without using minutes
 - Change mood partway through a line, or add a laugh, sigh, or whisper
 - Give each character a default mood, speed, volume, and language
+- Say how to pronounce a name or a word, once for the whole script, without changing how it is written
 - Let characters interrupt and talk over each other
-- Mix languages in one script, with a different one for each character if you like
+- Mix languages in one script, with a different one for each character, or for a single line
 - Use voices that you have cloned in TaskAGI HyperVoice Studio, or made there by describing them in a prompt
 - Write what you like: TaskAGI doesn't filter adult scripts
 

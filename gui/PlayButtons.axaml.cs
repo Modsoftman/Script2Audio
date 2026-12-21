@@ -32,11 +32,15 @@ public class PlayButtons: UserControl {
         AvaloniaProperty.Register<PlayButtons, bool>(
             nameof(IsLooping), defaultBindingMode: BindingMode.TwoWay);
 
+    // Whether there is only Play, which turns into Stop. This is for what repeats by itself.
+    public static readonly StyledProperty<bool> IsOnlyPlayProperty =
+        AvaloniaProperty.Register<PlayButtons, bool>(nameof(IsOnlyPlay));
+
     // The tooltip of Play.
     public static readonly StyledProperty<string> PlayTipProperty =
         AvaloniaProperty.Register<PlayButtons, string>(nameof(PlayTip), "Play this, or pause it");
 
-    // Raised when Play or Pause is clicked, and when Rewind is.
+    // Raised when Play, Pause or Stop is clicked, and when Rewind is.
     public event EventHandler<RoutedEventArgs> PlayClick, RewindClick;
 
     public PlayButtons() {
@@ -66,6 +70,11 @@ public class PlayButtons: UserControl {
     public bool IsLooping {
         get => GetValue(IsLoopingProperty);
         set => SetValue(IsLoopingProperty, value);
+    }
+
+    public bool IsOnlyPlay {
+        get => GetValue(IsOnlyPlayProperty);
+        set => SetValue(IsOnlyPlayProperty, value);
     }
 
     public string PlayTip {

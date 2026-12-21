@@ -109,6 +109,7 @@ public class ScriptDocument: Editable {
     static readonly Regex LineBreaks = new Regex(@"[ \t]*\n\s*");
 
     string title = "";
+    Pronouncer pronouncer;
 
     // Raised when anything in the document changes.
     public event Action Changed;
@@ -130,7 +131,14 @@ public class ScriptDocument: Editable {
 
     public EditableList<VoiceEntry> Voices { get; } = new();
     public EditableList<SoundEntry> Sounds { get; } = new();
+    public EditableList<PronunciationEntry> Pronunciations { get; } = new();
     public EditableList<ScriptEntry> Entries { get; } = new();
+
+    // What finds the words that Pronunciations has, and replaces them. It is only made again when
+    // those change.
+    public Pronouncer Pronouncer => pronouncer ??= new Pronouncer(
+        Pronunciations.Where(entry => entry.Unrecognized.Trim() == "")
+                      .Select(entry => entry.Pronunciation));
 
     // The headings and the entries with a bookmark, in order. A section is in the chapter before
     // it, if there is one, and a bookmark in whatever was last started. The headings have their
@@ -178,6 +186,10 @@ public class ScriptDocument: Editable {
         SoundOptionsList.Changed += () => Changed?.Invoke();
         Voices.Changed += OnListChanged;
         Sounds.Changed += OnListChanged;
+        Pronunciations.Changed += () => {
+            pronouncer = null;
+            Changed?.Invoke();
+        };
         Entries.Changed += () => Changed?.Invoke();
     }
 
@@ -235,12 +247,13 @@ public class ScriptDocument: Editable {
     //
     public IList ListOf(TextEntry entry) {
         return entry switch {
-            VoiceOptionsEntry => VoiceOptionsList,
-            SoundOptionsEntry => SoundOptionsList,
-            OptionsEntry      => OptionsList,
-            VoiceEntry        => Voices,
-            SoundEntry        => Sounds,
-            _                 => Entries,
+            VoiceOptionsEntry  => VoiceOptionsList,
+            SoundOptionsEntry  => SoundOptionsList,
+            OptionsEntry       => OptionsList,
+            VoiceEntry         => Voices,
+            SoundEntry         => Sounds,
+            PronunciationEntry => Pronunciations,
+            _                  => Entries,
         };
     }
 
@@ -287,9 +300,10 @@ public class ScriptDocument: Editable {
         VoiceEntry speaker = null;
         for(int i = 0; i < pieces.Count; i++) {
             TextEntry piece = i == kept ? entry : entry switch {
-                VoiceEntry => new VoiceEntry(),
-                SoundEntry => new SoundEntry(),
-                _          => new ScriptEntry(this, ""),
+                VoiceEntry         => new VoiceEntry(),
+                SoundEntry         => new SoundEntry(),
+                PronunciationEntry => new PronunciationEntry(),
+                _                  => new ScriptEntry(this, ""),
             };
             piece.Text = pieces[i].Text;
             string name = "";
@@ -444,6 +458,19 @@ public class ScriptDocument: Editable {
     }
 
 
+    // ADD PRONUNCIATION
+    // Adds a pronunciation of "word", or if that is null, of a word that is only there to be typed
+    // over. It doesn't say how it is pronounced yet. Returns it.
+    //
+    public PronunciationEntry AddPronunciation(string word = null) {
+        var entry = new PronunciationEntry {
+            Word = word ?? UnusedName("word", Pronunciations.Select(p => p.Word)),
+        };
+        Pronunciations.Add(entry);
+        return entry;
+    }
+
+
     // UNUSED NAME
     // Returns "start" followed by the lowest number that makes a name not in "taken".
     //
@@ -584,13 +611,14 @@ public class SoundOptionsEntry: OptionsEntry;
 // An entry that says how words are spoken: for a character, or for one dialog.
 //
 public abstract class SpeechEntry: TextEntry {
-    string mood = "", speed = "", tempo = "", pitch = "", volume = "";
+    string mood = "", speed = "", tempo = "", pitch = "", volume = "", language = "";
 
     public string Mood { get => mood; set => SetText(ref mood, value); }
     public string Speed { get => speed; set => SetText(ref speed, value); }
     public string Tempo { get => tempo; set => SetText(ref tempo, value); }
     public string Pitch { get => pitch; set => SetText(ref pitch, value); }
     public string Volume { get => volume; set => SetText(ref volume, value); }
+    public string Language { get => language; set => SetText(ref language, value); }
 
     // The tags to offer as its mood.
     public virtual IReadOnlyList<string> OfferedTags => ScriptParser.Tags;
@@ -604,7 +632,7 @@ public abstract class SpeechEntry: TextEntry {
 // One line of the Voices section: a character, and how they sound.
 //
 public class VoiceEntry: SpeechEntry {
-    string name = "", voice = "", language = "";
+    string name = "", voice = "";
 
     public VoiceEntry() {
         PropertyChanged += (_, e) => {
@@ -614,7 +642,6 @@ public class VoiceEntry: SpeechEntry {
 
     public string Name { get => name; set => SetText(ref name, value); }
     public string Voice { get => voice; set => SetText(ref voice, value); }
-    public string Language { get => language; set => SetText(ref language, value); }
 
     public override bool TakesMoods => !ScriptParser.IsClone(Voice);
 
@@ -645,6 +672,33 @@ public class SoundEntry: TextEntry {
     protected override void ReadSettings(string text) => ScriptDocumentFile.ReadSound(text, this);
 
     protected override string WriteSettings() => ScriptDocumentFile.WriteSound(this);
+}
+
+
+// PRONUNCIATION ENTRY
+// One line of the Pronunciations section: a word or a phrase, and how to say it.
+//
+public class PronunciationEntry: TextEntry {
+    string word = "", replacement = "", language = "";
+    bool matchCase;
+
+    public string Word { get => word; set => SetText(ref word, value); }
+    public string Replacement { get => replacement; set => SetText(ref replacement, value); }
+    public bool MatchCase { get => matchCase; set => Set(ref matchCase, value); }
+
+    // The language of the dialogs that it is for, or empty for all of them.
+    public string Language { get => language; set => SetText(ref language, value); }
+
+    // The same, for Pronouncer.
+    public Pronunciation Pronunciation => new(Word, Replacement) {
+        MatchCase = MatchCase, Language = Language, Entry = this,
+    };
+
+    protected override void ReadSettings(string text) {
+        ScriptDocumentFile.ReadPronunciation(text, this);
+    }
+
+    protected override string WriteSettings() => ScriptDocumentFile.WritePronunciation(this);
 }
 
 
@@ -705,6 +759,13 @@ public class ScriptEntry: SpeechEntry {
     }
 
     public string Delay { get => delay; set => SetText(ref delay, value); }
+
+    // The language that it is spoken in, or empty if neither it nor its character says.
+    public string SpokenLanguage => Language.Trim() != "" ? Language : Speaker?.Language ?? "";
+
+    // The places in Text of the words that have a pronunciation. Only a dialog has any.
+    public IReadOnlyList<PronouncedWord> PronouncedWords => !IsDialog || Speaker is null ? []
+        : Document.Pronouncer.Find(Text, SpokenLanguage, Text.IndexOf(':') + 1);
     public string Pause { get => pause; set => SetText(ref pause, value); }
 
     // Whether it has a bookmark. This makes no difference to the audio.

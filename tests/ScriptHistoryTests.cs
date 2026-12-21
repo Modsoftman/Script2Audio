@@ -115,6 +115,35 @@ public class ScriptHistoryTests {
     }
 
     [Fact]
+    public void DescribesPronunciations() {
+        string before = Text();
+        PronunciationEntry entry = null;
+        Assert.Equal("Start a new pronunciation",
+                     Describe(() => document.Pronunciations.Add(entry = new PronunciationEntry())));
+        entry.Text = "Mara: MAH-ra";
+        history.Record();
+        history.Break();
+        Assert.Equal("Set language to “fr” for the pronunciation of “Mara”",
+                     Describe(() => entry.Language = "fr"));
+        Assert.Equal("Turn on “match case” for the pronunciation of “Mara”",
+                     Describe(() => entry.MatchCase = true));
+        Assert.Contains("“MAH-ra” to “mar”", Describe(() => entry.Replacement = "mar"));
+        Assert.Contains("“Tom”", Describe(() => document.Pronunciations.Add(
+            new PronunciationEntry { Text = "Tom: tawm" })));
+        string after = Text();
+        Assert.Equal("Change the order", Describe(() => document.Pronunciations.Move(1, 0)));
+        Assert.Contains("the pronunciation of “Mara”",
+                        Describe(() => document.Pronunciations.Remove(entry)));
+        Assert.Equal("Set language to “fr” for Mara's dialog “Who's there?”",
+                     Describe(() => Dialog.Language = "fr"));
+        history.GoTo(history.Index - 3);
+        Assert.Equal(after, Text());
+        history.GoTo(0);
+        Assert.Equal(before, Text());
+        Assert.Empty(document.Pronunciations);
+    }
+
+    [Fact]
     public void DescribesWords() {
         Assert.Equal("Add “Hello?” to Mara's dialog “Who's there? Hello?”",
                      Describe(() => Dialog.Words += " Hello?"));

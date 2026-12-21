@@ -292,10 +292,222 @@ public sealed class GuiTests: IDisposable {
         Type(window, "[Sad; speed=1.25; tempo=1.5; pause=1] ");
         Assert.Equal("Tom: [Sad; speed=1.25; tempo=1.5; pause=1] Me.", box.Text);
         Assert.Equal("Sad", InPanel<TextBox>(window, b => b.Name == "MoodBox")[0].Text);
-        Assert.Equal(["1.25", "1.5", "", "", "", "1"],
+        Assert.Equal(["1.25", "1.5", "", "", "", "", "1"],
                      InPanel<ComboBox>(window, list => list.IsEditable)
                          .Select(list => list.Text ?? ""));
         return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task ADialogCanHaveItsOwnLanguage() => Run(window => {
+        ComboBox Language() => Assert.Single(InPanel<ComboBox>(
+            window, list => list.ItemsSource == ScriptParser.Languages));
+        Enter(LineBoxes<VoiceEntry>(window)[0]);
+        Language().Text = "en";
+        TextBox box = Enter(window, 0);
+        Assert.Equal("en", Language().PlaceholderText);
+        Language().Text = "fr";
+        Dispatcher.UIThread.RunJobs();
+        Assert.StartsWith("Mara: [sad; language=fr] Who's", box.Text);
+        Enter(LineBoxes<VoiceEntry>(window)[0]);
+        Assert.Equal("en", Language().Text);
+        return Task.CompletedTask;
+    });
+
+    // A line of this section is edited like those of the others.
+    [Fact]
+    public Task PronunciationsAreEditedLikeOtherEntries() => Run(window => {
+        TextBox[] Lines() => LineBoxes<PronunciationEntry>(window);
+        string[] Texts() => Lines().Select(box => box.Text).ToArray();
+        var navigate = window.FindControl<MenuItem>("ShowPronunciationsItem");
+        Assert.Empty(Lines());
+        Assert.False(navigate.IsVisible);
+        Click(Find<Button>(window, b => b.Content as string == "Add pronunciation")[0]);
+        Type(window, "Hello");
+        Assert.True(navigate.IsVisible);
+        InPanel<TextBox>(window, box => box.Name == "ReplacementBox")[0].Text = "hel-OH";
+        InPanel<CheckBox>(window)[0].IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(["Hello: hel-OH; match-case"], Texts());
+
+        // Enter starts another line.
+        Enter(Lines()[0], Texts()[0].Length);
+        Press(window, PhysicalKey.Enter);
+        Type(window, "Me: mee; language=fr");
+        Assert.Equal(["Hello: hel-OH; match-case", "Me: mee; language=fr"], Texts());
+        Assert.Equal("mee", InPanel<TextBox>(window, b => b.Name == "ReplacementBox")[0].Text);
+        Assert.Equal("fr", Assert.Single(InPanel<ComboBox>(window)).Text);
+
+        Click(InPanel<Button>(window, b => b.Content as string == "↑ Move up")[0]);
+        Assert.StartsWith("Me:", Texts()[0]);
+        Click(InPanel<Button>(window, b => b.Content as string == "✕ Delete")[0]);
+        Assert.Equal(["Hello: hel-OH; match-case"], Texts());
+        ClickMenu(window, "Restore _Deleted Entry");
+        Assert.Equal(["Me: mee; language=fr", "Hello: hel-OH; match-case"], Texts());
+        window.FindControl<MenuItem>("UndoItem").RaiseEvent(
+            new RoutedEventArgs(MenuItem.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(["Hello: hel-OH; match-case"], Texts());
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task AppendingAPronunciationUsesWhatIsSelected() => Run(window => {
+        TextBox box = Enter(window, 0);
+        int start = box.Text.IndexOf("Hello");
+        (box.SelectionStart, box.SelectionEnd) = (start, start + 5);
+        ClickMenu(window, "P_ronunciation");
+        Assert.Equal("Hello: ", LineBoxes<PronunciationEntry>(window)[0].Text);
+        Type(window, "hel-OH");
+        Assert.Equal("Hello: hel-OH", LineBoxes<PronunciationEntry>(window)[0].Text);
+
+        // It is only listed once.
+        Enter(box);
+        (box.SelectionStart, box.SelectionEnd) = (start, start + 5);
+        ClickMenu(window, "P_ronunciation");
+        Assert.True(LineBoxes<PronunciationEntry>(window).Single().IsFocused);
+
+        // A name isn't said, so this starts one to type over.
+        Enter(box);
+        (box.SelectionStart, box.SelectionEnd) = (0, 4);
+        ClickMenu(window, "P_ronunciation");
+        Assert.Equal(2, window.Document.Pronunciations.Count);
+        Assert.DoesNotContain("Mara", window.Document.Pronunciations[1].Text);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task WordsWithAPronunciationAreMarkedAndHaveATooltip() => Run(async window => {
+        window.Height = 1000; // so that all of the script is on screen
+        var marks = new PronunciationMarks(window, () => window.Document);
+        string[] Marked() => marks.FindWords().Select(
+            found => found.Box.Text.Substring(found.Word.Start, found.Word.Length)).ToArray();
+        Assert.Empty(Marked());
+        window.Document.Pronunciations.Add(new PronunciationEntry { Text = "hello: hel-OH" });
+        window.Document.Pronunciations.Add(new PronunciationEntry { Text = "me: mee" });
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(["Hello", "Me"], Marked());
+
+        TextBox box = EntryBoxes(window)[0];
+        Rect word = Assert.Single(marks.FindWords().First().Lines);
+        Visual page = window.FindControl<TipMarks>("PronunciationMarks");
+        Point over = page.TranslatePoint(word.Center, window).Value;
+        window.MouseMove(over);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Said as “hel-OH”", ToolTip.GetTip(box));
+        // The pointer hardly ever stops as soon as it is over the word.
+        window.MouseMove(over + new Point(1, 0));
+        for(int i = 0; i < 100 && !ToolTip.GetIsOpen(box); i++) {
+            await Task.Delay(30);
+            Dispatcher.UIThread.RunJobs();
+        }
+        Assert.True(ToolTip.GetIsOpen(box));
+        window.MouseMove(over - new Point(word.Width, 0));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Null(ToolTip.GetTip(box));
+        Assert.False(ToolTip.GetIsOpen(box));
+
+        // They follow the text, and a change to the list.
+        Enter(window, 0, 6);
+        Type(window, "Me. ");
+        Assert.Equal(["Me", "Hello", "Me"], Marked());
+        window.Document.Pronunciations.RemoveAt(0);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(["Me", "Me"], Marked());
+    });
+
+    // Only those on screen are looked for.
+    [Fact]
+    public Task WordsAreMarkedWhereThePageIsScrolledTo() => Run(window => {
+        window.Document.Pronunciations.Add(new PronunciationEntry { Text = "hello: hel-OH" });
+        for(int i = 0; i < 200; i++) {
+            window.Document.Entries.Add(new ScriptEntry(window.Document, $"Mara: {i} hello."));
+        }
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        var marks = new PronunciationMarks(window, () => window.Document);
+        var scroller = window.FindControl<ScrollViewer>("ScriptScroller");
+        scroller.Offset = new Vector(0, scroller.Extent.Height / 2);
+        Dispatcher.UIThread.RunJobs();
+        var found = marks.FindWords().ToArray();
+        Assert.InRange(found.Length, 5, 60);
+        var page = window.FindControl<TipMarks>("PronunciationMarks");
+        double middle = page.TranslatePoint(found[found.Length / 2].Lines[0].Center,
+                                            scroller).Value.Y;
+        Assert.InRange(middle, 0, scroller.Viewport.Height);
+        scroller.Offset = new Vector(0, scroller.Extent.Height);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains("199", marks.FindWords().Last().Box.Text);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task APronunciationRepeatsUntilItIsStopped() => Run(async window => {
+        server.Audio = Tones.Mp3(1000, 0.5);
+        window.Document.Pronunciations.Add(new PronunciationEntry { Text = "hello: hel-OH" });
+        Dispatcher.UIThread.RunJobs();
+        Enter(LineBoxes<PronunciationEntry>(window)[0]);
+        Assert.Empty(InPanel<Button>(window, b => b.Name == "RewindSampleButton"));
+        Assert.Empty(InPanel<ToggleButton>(window, b => b.Name == "LoopSampleButton"));
+        Button play = InPanel<Button>(window, b => b.Name == "PlayButton")[0];
+        Assert.Contains("Hear Mara say", (string)ToolTip.GetTip(play));
+        async Task Play() {
+            Click(play);
+            for(int i = 0; i < 200 && player.Playing is null; i++) {
+                await Task.Delay(20);
+                Dispatcher.UIThread.RunJobs();
+            }
+            Assert.NotNull(player.Playing);
+            Assert.True(player.Loops);
+            Assert.Null(player.Seconds);
+        }
+        int Requests() => server.Requests.Count(r => r.Method == "POST");
+        await Play();
+        Assert.Contains("hel-OH", server.Requests.Last(r => r.Method == "POST").Body);
+        Assert.True(window.IsSamplePlaying);
+        Click(play);
+        Assert.Null(player.Playing);
+        Assert.False(window.IsSamplePlaying);
+        await Play();
+        Assert.Equal(1, Requests());
+
+        // A change stops it, and so does going somewhere else.
+        window.Document.Pronunciations[0].Replacement = "hal-LOW";
+        Dispatcher.UIThread.RunJobs();
+        Assert.Null(player.Playing);
+        await Play();
+        Assert.Equal(2, Requests());
+        Enter(window, 0);
+        Assert.Null(player.Playing);
+
+        Enter(LineBoxes<PronunciationEntry>(window)[0]);
+        window.Document.Pronunciations[0].Replacement = "";
+        Dispatcher.UIThread.RunJobs();
+        play = InPanel<Button>(window, b => b.Name == "PlayButton")[0];
+        Assert.False(play.IsEffectivelyEnabled);
+        Assert.Contains("It has no pronunciation", (string)ToolTip.GetTip(play));
+    });
+
+    // The bar beside it shows whether everything that it changes can be heard.
+    [Fact]
+    public Task APronunciationShowsIfItsDialogsAreGenerated() => Run(async window => {
+        server.Audio = Tones.Mp3(1000, 0.5);
+        window.Document.Pronunciations.Add(new PronunciationEntry { Text = "me: mee" });
+        Dispatcher.UIThread.RunJobs();
+        bool IsMixed() => window.RowOf(window.Document.Pronunciations[0]).Classes
+                                .Contains("mixed");
+        Assert.False(IsMixed());
+        Enter(window, 2);
+        Click(InPanel<Button>(window, b => b.Name == "PlayButton")[0]);
+        for(int i = 0; i < 200 && !IsMixed(); i++) {
+            await Task.Delay(20);
+            Dispatcher.UIThread.RunJobs();
+        }
+        Assert.True(IsMixed());
+        window.Document.Pronunciations[0].Replacement = "may";
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(IsMixed());
+        Assert.Contains("outofdate", window.RowOf(window.Document.Entries[2]).Classes);
     });
 
     // All the voices, a character and a dialog have a pitch, and the script and the sounds don't.
@@ -1302,8 +1514,9 @@ public sealed class GuiTests: IDisposable {
     // The chapters, sections and bookmarks in the Navigate menu.
     static MenuItem[] BookmarkItems(MainWindow window) {
         Dispatcher.UIThread.RunJobs();
-        return window.FindControl<MenuItem>("NavigateMenu").Items.OfType<MenuItem>().Skip(5)
-                     .ToArray();
+        return window.FindControl<MenuItem>("NavigateMenu").Items
+                     .SkipWhile(item => item is not Separator { Name: "OutlineSeparator" })
+                     .OfType<MenuItem>().ToArray();
     }
 
     static string[] BookmarkNames(MainWindow window) {

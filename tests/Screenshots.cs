@@ -44,11 +44,15 @@ public sealed class Screenshots: IDisposable {
         storm: sounds/storm.wav; volume=60
         knock: sounds/knock.wav; trim-start=0.4; trim-end=0.6
 
+        Pronunciations
+
+        Inis Mór: Inish More
+
         Script
 
         {storm; under; loop; volume=50}
 
-        Narrator: Nobody had visited the lighthouse since October.
+        Narrator: Nobody had visited Inis Mór since October.
 
         {knock; volume=150}
 
@@ -211,7 +215,12 @@ public sealed class Screenshots: IDisposable {
             Settle();
         }
         Assert.True(IsLimitShown());
+        // This is as high as all of the numbered parts need.
+        double height = window.Height;
+        window.Height = 880;
         Enter(window, window.Document.Entries[3]);
+        window.FindControl<ScrollViewer>("ScriptScroller").Offset = default;
+        Settle();
         Rect menu = AreaOf(window, Find<MenuItem>(window).Last(item => item.Parent is Menu));
         Rect title = AreaOf(window, Named(window, "TitleBox"));
         Rect status = AreaOf(window, Named(window, "Status"));
@@ -219,9 +228,12 @@ public sealed class Screenshots: IDisposable {
              new Callout(new Point(menu.Right + BadgeSize, menu.Center.Y)),
              new Callout(new Point(title.Right - 40, title.Center.Y)),
              Outline(window, "VoicesList"), Outline(window, "SoundsList"),
-             Outline(window, "EntriesList"), Outline(window, "EntryPanel"),
-             Outline(window, "Transport"),
+             Outline(window, "PronunciationsList"), Outline(window, "EntriesList"),
+             Outline(window, "EntryPanel"), Outline(window, "Transport"),
              new Callout(new Point(status.X + 640, status.Center.Y)));
+        window.Height = height;
+        Settle();
+        TakePronunciation(window);
 
         Control[] buttons = new[] {
             "GenerateButton", "RewindToStartButton", "RewindButton", "PlayMixButton", "LoopButton",
@@ -250,7 +262,7 @@ public sealed class Screenshots: IDisposable {
         Enter(window, window.Document.Entries[4]);
         TakePanel(window, "dialog", Field("Character"), Field("Mood"), Field("Speed"),
                   Field("Tempo"), Field("Pitch (semitones)"),
-                  Field("Volume %"), Field("Delay before, in seconds"),
+                  Field("Volume %"), Field("Language"), Field("Delay before, in seconds"),
                   Field("Pause after, in seconds"),
                   new Part(control => control.Name == "GeneratedText", Side.Right));
         Enter(window, window.Document.Entries[0]);
@@ -260,6 +272,29 @@ public sealed class Screenshots: IDisposable {
                   Labeled("Play it under the script"), Labeled("Loop"),
                   Field("Loop for, in seconds"), Field("Volume %"),
                   Field("Start ramp, seconds"), Field("End ramp, seconds"));
+    }
+
+    // Has the panel for a pronunciation, beside the script with the word that it is for.
+    void TakePronunciation(MainWindow window) {
+        Enter(window, window.Document.Pronunciations[0]);
+        var scroller = window.FindControl<ScrollViewer>("ScriptScroller");
+        Control heading = Named(window, "PronunciationsSection");
+        scroller.Offset = new Vector(
+            0, heading.TranslatePoint(default, (Visual)scroller.Content).Value.Y);
+        Settle();
+        Control panel = Named(window, "EntryPanel");
+        Rect section = AreaOf(window, Named(window, "PronunciationsSection"));
+        Rect dialog = AreaOf(window, Container(window, window.Document.Entries[1]));
+        Rect last = AreaOf(window, Find(panel, Labeled("✕ Delete").Matches).Single());
+        Rect area = section.Union(dialog).Union(AreaOf(window, panel)
+            .WithHeight(last.Bottom - AreaOf(window, panel).Y).Inflate(10));
+        Part[] parts = [
+            Field("Word or phrase"), Field("Say it as"), Labeled("Match case"),
+            Field("Language"),
+            new Part(control => control is Button { Name: "PlayButton" }, Side.Right),
+        ];
+        Save(window, "pronunciation", area, default,
+             parts.Select(part => Place(window, panel, part)).ToArray());
     }
 
     // Has the example script, with a mood that is the same in the text and in the panel, and a line

@@ -29,6 +29,7 @@ public class DocumentState {
 
     public IReadOnlyList<EntryState> Voices { get; private init; }
     public IReadOnlyList<EntryState> Sounds { get; private init; }
+    public IReadOnlyList<EntryState> Pronunciations { get; private init; }
     public IReadOnlyList<EntryState> Entries { get; private init; }
 
     // Characters and sounds that the script names, but that aren't listed yet.
@@ -40,7 +41,7 @@ public class DocumentState {
 
     // The entries of every section, in order.
     public IEnumerable<EntryState> All =>
-        Options.Concat(Voices).Concat(Sounds).Concat(Entries);
+        Options.Concat(Voices).Concat(Sounds).Concat(Pronunciations).Concat(Entries);
 
 
     // READ
@@ -64,9 +65,11 @@ public class DocumentState {
             Voices    = document.Voices.Select(ReadEntry).ToList(),
             Sounds    = document.Sounds.Select(ReadEntry).ToList(),
             Entries   = entries,
+            Pronunciations = document.Pronunciations.Select(ReadEntry).ToList(),
             Unlisted  = used.Where(entry => entry is not null && !listed.Contains(entry))
                             .Distinct().Select(ReadEntry).ToList(),
             IsSettled = !document.Voices.Concat<TextEntry>(document.Sounds)
+                                 .Concat(document.Pronunciations)
                                  .Concat(document.Entries).Any(ScriptDocument.CanSplit),
         };
 
@@ -85,11 +88,13 @@ public class DocumentState {
         document.Title = Title;
 
         // The script's entries follow the names of these, and look them up, so they come first.
-        foreach(EntryState state in Options.Concat(Unlisted).Concat(Voices).Concat(Sounds)) {
+        foreach(EntryState state in Options.Concat(Unlisted).Concat(Voices).Concat(Sounds)
+                                           .Concat(Pronunciations)) {
             state.Entry.Text = state.Text;
         }
         RestoreList(document.Voices, Voices);
         RestoreList(document.Sounds, Sounds);
+        RestoreList(document.Pronunciations, Pronunciations);
         foreach(EntryState state in Entries) {
             // Reading the text keeps an unlisted character who is there already, but looks up the
             // others by name, which can find another with the same one.
@@ -136,6 +141,7 @@ public class DocumentState {
     public bool IsSame(DocumentState other) {
         return Title == other.Title && AreSame(Options, other.Options) &&
                AreSame(Voices, other.Voices) && AreSame(Sounds, other.Sounds) &&
+               AreSame(Pronunciations, other.Pronunciations) &&
                AreSame(Entries, other.Entries);
 
         static bool AreSame(IReadOnlyList<EntryState> a, IReadOnlyList<EntryState> b) {

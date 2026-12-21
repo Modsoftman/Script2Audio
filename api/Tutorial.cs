@@ -391,6 +391,8 @@ public class Tutorial {
             Read(document.VoiceOptions), .. document.Voices.Select(Read),
             ("Sounds", null, "Sounds"),
             Read(document.SoundOptions), .. document.Sounds.Select(Read),
+            ("Pronunciations", null, "Pronunciations"),
+            .. document.Pronunciations.Select(Read),
             ("Script", null, "Script"),
             .. document.Entries.Select(Read),
         ];

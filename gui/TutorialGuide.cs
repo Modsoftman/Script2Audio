@@ -11,7 +11,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Media.TextFormatting;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
@@ -208,26 +207,20 @@ public class TutorialGuide {
 
         // A heading may be covered by the same one with its number, and is only marked as a whole.
         if(FindIn<TextBlock>(row, "numbered") is { IsVisible: true } numbered) {
-            return FindLines(numbered, numbered.TextLayout, 0, numbered.Text.Length, on);
+            return TipMarks.FindLines(numbered, numbered.TextLayout, 0, numbered.Text.Length, on);
         }
         if(part is TextBlock heading) {
-            return FindLines(heading, heading.TextLayout, tip.Start, tip.Length, on);
+            return TipMarks.FindLines(heading, heading.TextLayout, tip.Start, tip.Length, on);
         }
         TextPresenter words =
             part.GetVisualDescendants().OfType<TextPresenter>().FirstOrDefault();
-        return words is null ? [] : FindLines(words, words.TextLayout, tip.Start, tip.Length, on);
+        return words is null ? []
+            : TipMarks.FindLines(words, words.TextLayout, tip.Start, tip.Length, on);
     }
 
     static T FindIn<T>(Control row, string name) where T: Control {
         return row?.GetVisualDescendants().OfType<T>()
                   .FirstOrDefault(control => control.Classes.Contains(name));
-    }
-
-    static IReadOnlyList<Rect> FindLines(Visual text, TextLayout layout, int start, int length,
-                                         Visual on) {
-        if(text.TransformToVisual(on) is not Matrix matrix) return [];
-        return layout.HitTestTextRange(start, length).Where(line => line.Width > 0)
-                     .Select(line => line.TransformToAABB(matrix)).ToList();
     }
 
     static Rect PlaceOf(Visual part, Visual on) {

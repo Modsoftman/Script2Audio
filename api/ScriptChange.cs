@@ -161,9 +161,10 @@ public class ScriptChange {
     //
     static IReadOnlyList<EntryState> ListOf(DocumentState document, EntryState state) {
         return state.Entry switch {
-            VoiceEntry => document.Voices,
-            SoundEntry => document.Sounds,
-            _          => document.Entries,
+            VoiceEntry         => document.Voices,
+            SoundEntry         => document.Sounds,
+            PronunciationEntry => document.Pronunciations,
+            _                  => document.Entries,
         };
     }
 
@@ -205,9 +206,10 @@ public class ScriptChange {
         List<EntryState> written = main.Where(state => state.Text.Trim() != "").ToList();
         if(written.Count == 0) {
             return main[0].Entry switch {
-                VoiceEntry => "Start a new character",
-                SoundEntry => "Start a new sound",
-                _          => "Start a new entry",
+                VoiceEntry         => "Start a new character",
+                SoundEntry         => "Start a new sound",
+                PronunciationEntry => "Start a new pronunciation",
+                _                  => "Start a new entry",
             };
         }
         bool isSplit = changed.Count == 1 &&
@@ -375,6 +377,9 @@ public class ScriptChange {
             return voice.Name == "" ? "a character" : $"character {Quote(voice.Name)}";
         case SoundEntry sound:
             return sound.Name == "" ? "a sound" : $"sound {Quote(sound.Name)}";
+        case PronunciationEntry pronunciation:
+            return pronunciation.Word == "" ? "a pronunciation"
+                                            : $"the pronunciation of {Quote(pronunciation.Word)}";
         case ScriptEntry { Cue: SoundCue cue }:
             if(cue.IsPause) return "a pause";
             return cue.Sound.Name == "" ? "a sound cue" : $"sound cue {Quote(cue.Sound.Name)}";
@@ -431,6 +436,8 @@ public class ScriptChange {
             return new VoiceEntry { Text = state.Text };
         case SoundEntry:
             return new SoundEntry { Text = state.Text };
+        case PronunciationEntry:
+            return new PronunciationEntry { Text = state.Text };
         default:
             // An unusual name only counts as one if it is listed.
             var copy = new ScriptDocument();
@@ -494,6 +501,13 @@ public class ScriptChange {
                 new(TrimEnd, sound.TrimEnd, Unit.Seconds),
                 new(Unrecognized, sound.Unrecognized),
             ],
+            PronunciationEntry pronunciation => [
+                new("word", pronunciation.Word),
+                new("how to say it", pronunciation.Replacement),
+                Flag("“match case”", pronunciation.MatchCase),
+                new("language", pronunciation.Language),
+                new(Unrecognized, pronunciation.Unrecognized),
+            ],
             ScriptEntry { Cue: SoundCue cue } block => [
                 new("sound", cue.Sound.Name),
                 Flag("“stop”", cue.Stop),
@@ -520,6 +534,7 @@ public class ScriptChange {
                 new("tempo", dialog.Tempo, Unit.Number),
                 new("pitch", dialog.Pitch, Unit.Number),
                 new("volume", dialog.Volume, Unit.Percent),
+                new("language", dialog.Language),
                 new("delay", dialog.Delay, Unit.Seconds),
                 new("pause", dialog.Pause, Unit.Seconds),
                 Flag(Bookmark, dialog.IsMarked),

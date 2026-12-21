@@ -78,14 +78,15 @@ public abstract record Block(int Line);
 // DIALOG
 // One block of speech, which becomes one request to TaskAGI. Text is the words, with any moods
 // that come after its start still among them in square brackets. Mood is the one it starts with, or
-// null if it has none or Text starts with one. That and the speed are the character's, unless the
-// dialog's directions replace them. The volume is the character's multiplied by the one in the
-// directions, so it can be more than 200. The tempo is multiplied too, and the pitch is added
-// to the character's.
+// null if it has none or Text starts with one. That, the speed and the language are the
+// character's, unless the dialog's directions replace them. The volume is the character's
+// multiplied by the one in the directions, so it can be more than 200. The tempo is multiplied too,
+// and the pitch is added to the character's.
 //
 public record Dialog(Character Character, string Text, int Line): Block(Line) {
     public string Mood { get; init; } = Character.Mood;
     public double? Speed { get; init; } = Character.Speed;
+    public string Language { get; init; } = Character.Language;
     public double Tempo { get; init; } = Character.Tempo;
     public double Pitch { get; init; } = Character.Pitch;
     public double Volume { get; init; } = Character.Volume;

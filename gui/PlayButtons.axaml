@@ -6,6 +6,7 @@
              x:Class="PlayButtons">
   <StackPanel Orientation="Horizontal" Spacing="3">
     <Button x:Name="RewindSampleButton" Classes="skip" Click="OnRewind"
+            IsVisible="{Binding !$parent[m:PlayButtons].IsOnlyPlay}"
             AutomationProperties.Name="Go to the start of this" ToolTip.Tip="Go to the start of this">
       <Path Data="{StaticResource RewindIcon}" />
     </Button>
@@ -19,12 +20,17 @@
       <Panel>
         <TextBlock Text="▶ Play" HorizontalAlignment="Center"
                    Classes.hidden="{Binding $parent[m:PlayButtons].IsPlaying}" />
+        <TextBlock Text="■ Stop" HorizontalAlignment="Center"
+                   IsVisible="{Binding $parent[m:PlayButtons].IsOnlyPlay}"
+                   Classes.hidden="{Binding !$parent[m:PlayButtons].IsPlaying}" />
         <TextBlock Text="❚❚ Pause" HorizontalAlignment="Center"
+                   IsVisible="{Binding !$parent[m:PlayButtons].IsOnlyPlay}"
                    Classes.hidden="{Binding !$parent[m:PlayButtons].IsPlaying}" />
         <Arc Classes="spinner" />
       </Panel>
     </Button>
     <ToggleButton x:Name="LoopSampleButton" Classes="skip"
+                  IsVisible="{Binding !$parent[m:PlayButtons].IsOnlyPlay}"
                   IsChecked="{Binding $parent[m:PlayButtons].IsLooping, Mode=TwoWay}"
                   AutomationProperties.Name="Repeat this"
                   ToolTip.Tip="Play this again and again, until this is turned off">

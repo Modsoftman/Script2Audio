@@ -28,6 +28,10 @@ public sealed class LiveMix: IDisposable {
     // What is known about each entry of the script that isn't blank, as of the last change.
     Dictionary<ScriptEntry, MixState> states = new();
 
+    // Whether everything that uses each pronunciation is ready, for those that something uses. It
+    // is null until it is needed after a change.
+    Dictionary<PronunciationEntry, bool> pronunciations;
+
     // How loud the characters and the sounds are, as far as that is known.
     Dictionary<TextEntry, EntryLoudness> loudness = new();
 
@@ -95,11 +99,15 @@ public sealed class LiveMix: IDisposable {
 
 
     // IS READY
-    // Returns whether "entry", from any section, will be heard as it is now. A character or a sound
-    // is if everything that uses it is, and something does.
+    // Returns whether "entry", from any section, will be heard as it is now. A character, a sound
+    // or a pronunciation is if everything that uses it is, and something does.
     //
     public bool IsReady(TextEntry entry) {
         if(entry is ScriptEntry block) return StateOf(block) == MixState.Ready;
+        if(entry is PronunciationEntry pronunciation) {
+            pronunciations ??= FindPronunciations();
+            return pronunciations.GetValueOrDefault(pronunciation);
+        }
         bool isUsed = false;
         foreach((ScriptEntry user, MixState state) in states) {
             bool uses = user.Cue is null ? entry == user.Speaker
@@ -108,6 +116,20 @@ public sealed class LiveMix: IDisposable {
             isUsed |= uses;
         }
         return isUsed;
+    }
+
+
+    // FIND PRONUNCIATIONS
+    // Returns the pronunciations that something uses, and whether all of that is ready.
+    //
+    Dictionary<PronunciationEntry, bool> FindPronunciations() {
+        var found = new Dictionary<PronunciationEntry, bool>();
+        foreach((ScriptEntry user, MixState state) in states) {
+            foreach(PronunciationEntry entry in DialogSampler.FindPronunciations(user)) {
+                found[entry] = found.GetValueOrDefault(entry, true) && state == MixState.Ready;
+            }
+        }
+        return found;
     }
 
 
@@ -141,6 +163,7 @@ public sealed class LiveMix: IDisposable {
             ForgetLimits();
         }
         this.document = document;
+        pronunciations = null;
         List<ScriptEntry> entries = document.Entries
             .Where(entry => ScriptDocumentFile.WriteEntry(entry) != "").ToList();
         states = entries.ToDictionary(entry => entry, _ => MixState.Mistake);
@@ -203,7 +226,8 @@ public sealed class LiveMix: IDisposable {
                                      string                         folder,
                                      FileStates                     files) {
         HashSet<TextEntry> included = document.Voices.Concat<TextEntry>(document.Sounds)
-            .Concat(entries).Where(entry => ScriptDocumentChecker.GetReadiness(
+            .Concat(document.Pronunciations).Concat(entries)
+            .Where(entry => ScriptDocumentChecker.GetReadiness(
                 entry, document, problems, folder, files) != Readiness.Mistake).ToHashSet();
         for(int i = 0; i < MostTries; i++) {
             (byte[] file, SortedList<int, TextEntry> lines) =

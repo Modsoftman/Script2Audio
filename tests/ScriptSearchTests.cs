@@ -68,6 +68,15 @@ public class ScriptSearchTests {
         Assert.Empty(Find(new SearchOptions("")));
     }
 
+    // They aren't in the script, so only looking everywhere finds them.
+    [Fact]
+    public void FindsPronunciationsEverywhere() {
+        document.Pronunciations.Add(new PronunciationEntry { Text = "Victor: vik-TOR" });
+        Assert.Equal(["om: <Victor>", "<Victor>"], Find(new SearchOptions("victor")));
+        Assert.Empty(Find(new SearchOptions("victor", SearchScope.Script)));
+        Assert.Empty(Find(new SearchOptions("victor", SearchScope.Dialog)));
+    }
+
     [Fact]
     public void CaseAndWholeWordsCanMatter() {
         Assert.Equal(["the <Bell>"], Find(new SearchOptions("Bell", MatchCase: true)));

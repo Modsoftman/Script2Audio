@@ -37,7 +37,7 @@ public record SearchMatch(TextEntry Entry, int Start, int Length) {
 //
 public class ScriptSearch {
     // Brackets hold directions or refer to a heading, and nobody says what is in them.
-    static readonly Regex Brackets = new Regex(@"\[[^\[\]]*\]");
+    internal static readonly Regex Brackets = new Regex(@"\[[^\[\]]*\]");
 
     // A new line in a dialog, with any blanks around it, which all sound the same as one blank.
     const string LineBreak = @"[ \t]*\n[ \t]*";
@@ -58,7 +58,8 @@ public class ScriptSearch {
     //
     List<TextEntry> ListEntries() => [
         null, document.Options, document.VoiceOptions, .. document.Voices,
-        document.SoundOptions, .. document.Sounds, .. document.Entries,
+        document.SoundOptions, .. document.Sounds, .. document.Pronunciations,
+        .. document.Entries,
     ];
 
     string TextOf(TextEntry entry) => entry is null ? document.Title : entry.Text;
