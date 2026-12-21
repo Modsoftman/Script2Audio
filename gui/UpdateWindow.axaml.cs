@@ -45,7 +45,7 @@ public class UpdateWindow: Window {
             $"script2audio {update.Version.ToString(3)} is available.";
         this.FindControl<TextBlock>("CurrentText").Text =
             $"You have version {check?.Current.ToString(3)}.";
-        this.FindControl<TextBox>("NotesBox").Text =
+        this.FindControl<MarkdownView>("NotesView").Markdown =
             update.Notes.Trim() == "" ? "(No notes were given.)" : update.Notes.Trim();
         this.FindControl<TextBlock>("ExplanationText").Text = canInstall
             ? "Install Now downloads the setup, closes script2audio and installs the new " +

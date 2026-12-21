@@ -452,6 +452,7 @@
             <MenuItem Header="Set TaskAGI _Key…" Click="OnSetKey" />
             <Separator />
             <MenuItem Header="Check for _Updates…" Click="OnCheckForUpdates" />
+            <MenuItem Header="_Release Notes…" Click="OnReleaseNotes" />
             <MenuItem Header="_About script2audio" Click="OnAbout" />
           </MenuItem>
         </Menu>

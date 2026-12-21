@@ -28,6 +28,20 @@ sealed class FakeGitHub: HttpMessageHandler {
     // What the answer waits for, such as to be slow.
     public Task Delay { get; set; } = Task.CompletedTask;
 
+    // What the list of every release says, from the newest, which GitHub doesn't promise. It has
+    // a prerelease and a tag that isn't a version, which are left out.
+    public string ReleasesJson { get; set; } = """
+        [
+          { "tag_name": "v9.0.0", "html_url": "https://github.com/x/9.0.0",
+            "published_at": "2026-12-01T10:00:00Z", "body": "## New\n\n- **Loops** play." },
+          { "tag_name": "v9.2.0-beta", "prerelease": true, "body": "Not yet." },
+          { "tag_name": "v9.1.0", "html_url": "https://github.com/x/9.1.0",
+            "published_at": "2026-12-10T10:00:00Z", "body": "Plays faster." },
+          { "tag_name": "nightly", "body": "Not a version." },
+          { "tag_name": "v8.0", "body": "" }
+        ]
+        """;
+
     // What the setup is.
     public byte[] Setup { get; set; } = Encoding.ASCII.GetBytes("MZ setup");
 
@@ -40,6 +54,12 @@ sealed class FakeGitHub: HttpMessageHandler {
         await Delay.WaitAsync(cancel);
         if(!request.Headers.UserAgent.ToString().Contains("script2audio")) {
             return new HttpResponseMessage(HttpStatusCode.Forbidden);
+        }
+        if(url.EndsWith("/repos/Modsoftman/Script2Audio/releases?per_page=100")) {
+            if(Status is HttpStatusCode failure) return new HttpResponseMessage(failure);
+            return new HttpResponseMessage(HttpStatusCode.OK) {
+                Content = new StringContent(ReleasesJson, Encoding.UTF8, "application/json"),
+            };
         }
         if(url == SetupUrl) {
             return new HttpResponseMessage(HttpStatusCode.OK) {

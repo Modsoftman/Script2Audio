@@ -47,6 +47,26 @@ public sealed class UpdateCheckTests: IDisposable {
     }
 
     [Fact]
+    public async Task ListsTheReleasesNewestFirst() {
+        List<Release> releases = await Check().ListAsync();
+        Assert.Equal(["9.1.0", "9.0.0", "8.0.0"],
+                     releases.ConvertAll(release => release.Version.ToString(3)));
+        Assert.Equal("Plays faster.", releases[0].Notes);
+        Assert.Equal("https://github.com/x/9.1.0", releases[0].Page);
+        Assert.Equal(new DateTime(2026, 12, 10, 10, 0, 0, DateTimeKind.Utc),
+                     releases[0].Date?.ToUniversalTime());
+        // A release without a date or a page still has its notes.
+        Assert.Null(releases[2].Date);
+        Assert.Equal(UpdateCheck.ReleasesPage, releases[2].Page);
+    }
+
+    [Fact]
+    public async Task AListThatIsntOneIsAnError() {
+        gitHub.ReleasesJson = "{}";
+        await Assert.ThrowsAsync<InvalidDataException>(() => Check().ListAsync());
+    }
+
+    [Fact]
     public async Task ThereMayBeNoReleaseYet() {
         gitHub.Tag = null;
         Assert.Null(await Check().CheckAsync());

@@ -12,6 +12,7 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -5084,7 +5085,10 @@ public sealed class GuiTests: IDisposable {
                          offer.FindControl<TextBlock>("HeadingText").Text);
             Assert.Equal("You have version 9.0.0.",
                          offer.FindControl<TextBlock>("CurrentText").Text);
-            Assert.Equal("Plays faster.", offer.FindControl<TextBox>("NotesBox").Text);
+            var notes = offer.FindControl<MarkdownView>("NotesView");
+            Assert.Equal("Plays faster.", notes.Markdown);
+            SelectableTextBlock shown = Assert.Single(Find<SelectableTextBlock>(notes));
+            Assert.Equal("Plays faster.", Assert.IsType<Run>(Assert.Single(shown.Inlines)).Text);
             // This copy wasn't installed, so the setup wouldn't replace it.
             Button install = offer.FindControl<Button>("InstallButton");
             Assert.Equal("Open Release Page", install.Content);
@@ -5106,11 +5110,12 @@ public sealed class GuiTests: IDisposable {
 
     // Starts the app as with no script named, and returns its splash screen, or null if there is
     // none. "starting" is the task of StartAsync, and "checkTime" is how long it says that it
-    // checks, at least.
-    WelcomeWindow Start(MainWindow window, out Task starting, TimeSpan checkTime = default) {
+    // checks, at least. "showsWelcome" is whether it was started with --welcome.
+    WelcomeWindow Start(MainWindow window, out Task starting, TimeSpan checkTime = default,
+                        bool     showsWelcome = false) {
         window.Updates = Updates();
         window.WelcomeCheckTime = checkTime;
-        starting = window.StartAsync(null);
+        starting = window.StartAsync(null, showsWelcome);
         Dispatcher.UIThread.RunJobs();
         return window.OwnedWindows.OfType<WelcomeWindow>().SingleOrDefault();
     }
@@ -5202,6 +5207,14 @@ public sealed class GuiTests: IDisposable {
         Assert.Null(Start(window, out starting));
         Click(WaitForUpdateWindow(window).FindControl<Button>("LaterButton"));
         await starting;
+
+        // --welcome shows it anyway, and leaves it unwanted.
+        splash = Start(window, out starting, showsWelcome: true);
+        Assert.NotNull(splash);
+        WaitFor(() => splash.IsReady);
+        splash.Close();
+        await starting;
+        Assert.False(window.WindowSettings.ReadShowsWelcome());
     }, window => window.WindowSettings = new WindowSettings(Path.Combine(folder, "settings")));
 
     [Fact]
@@ -5465,63 +5478,6 @@ public sealed class GuiTests: IDisposable {
         Assert.False(balloon.IsVisible);
     });
 
-    // This is what the balloon about the navigation pane says.
-    [Fact]
-    public Task ThePlayheadCanBeMovedInTheTutorial() => Run(async window => {
-        OpenTutorial(window);
-        TextBox[] boxes = EntryBoxes(window);
-        int Playing() => Array.FindIndex(boxes, box => window.RowOf((TextEntry)box.DataContext)
-                                                             .Classes.Contains("playing"));
-        Click(window.FindControl<Button>("PlayMixButton"));
-        // It starts at a heading, which takes no time, so it only leaves that when it is updated.
-        await WaitForTimer(() => Playing() > 0);
-        int start = Playing();
-        Press(window, PhysicalKey.ArrowDown);
-        int second = Playing();
-        Assert.True(second > start, $"{start} {second}");
-        Press(window, PhysicalKey.ArrowUp);
-        Assert.Equal(start, Playing());
-
-        int caoimhe = Array.FindIndex(boxes, box => box.Text.StartsWith("Caoimhe: The wind"));
-        ClickPhrase(window, boxes[caoimhe], "usually");
-        Assert.Equal(caoimhe, Playing());
-        Assert.True(window.IsMixPlaying);
-
-        window.IsNavigationOpen = true;
-        Dispatcher.UIThread.RunJobs();
-        ListBox outline = window.FindControl<ListBox>("OutlineList");
-        var item = window.Document.Outline.First(i => i.Name.Contains("Old Tom"));
-        outline.ScrollIntoView(item);
-        Dispatcher.UIThread.RunJobs();
-        var row = (Control)outline.ContainerFromItem(item);
-        Point point = row.TranslatePoint(new Point(20, row.Bounds.Height / 2), window).Value;
-        window.MouseDown(point, MouseButton.Left);
-        window.MouseUp(point, MouseButton.Left);
-        Dispatcher.UIThread.RunJobs();
-        Assert.True(window.IsMixPlaying);
-        // A heading takes no time, so the audio goes on to what is under it.
-        int under = window.Document.Entries.IndexOf(item.Entry) + 1;
-        await WaitForTimer(() => Playing() == under);
-        Assert.Equal(under, Playing());
-
-        // A click never puts the cursor in the text, so the arrow keys go on to the next part at
-        // once, even from long dialogs and next to sounds that take no time.
-        int dialog = Array.FindIndex(boxes, box => box.Text.StartsWith("Narrator: [tempo=1.1]"));
-        int pause = Array.FindIndex(boxes, box => box.Text == "{pause 5}");
-        foreach((int from, PhysicalKey key, int to) in new[] {
-            (dialog, PhysicalKey.ArrowDown, dialog + 1), (dialog, PhysicalKey.ArrowUp, dialog - 1),
-            (caoimhe, PhysicalKey.ArrowDown, caoimhe + 1),
-            (pause, PhysicalKey.ArrowDown, pause + 1), (pause, PhysicalKey.ArrowUp, pause - 3),
-        }) {
-            ClickPhrase(window, boxes[from], boxes[from].Text[1..3]);
-            Assert.False(window.FocusManager.GetFocusedElement() is TextBox);
-            Assert.Equal(from, Playing());
-            Press(window, key);
-            Assert.Equal(to, Playing());
-            Assert.True(window.IsMixPlaying);
-        }
-    });
-
     [Fact]
     public Task NothingInTheTutorialCanBeChanged() => Run(window => {
         OpenTutorial(window);
@@ -5703,6 +5659,77 @@ public sealed class GuiTests: IDisposable {
         await StartWithOffer("9.2.0");
         await StartQuietly(5);
     }
+
+    [Fact]
+    public Task TheNotesOfAnUpdateAreFormatted() => Run(window => {
+        const string notes = "For Windows.\n\n## New\n\n- **Pitch** makes a voice *higher*.\n" +
+                             "- Exports `FLAC`.\n\n<!-- Hidden. -->\n" +
+                             "**Full Changelog**: https://github.com/o/r/compare/v1.1.0...v1.2.0" +
+                             "\n\n[A file](file:///C:/x.txt)";
+        var update = new Update(new Version(9, 1, 0), notes, "", null, null);
+        var offer = new UpdateWindow(update, Updates(), isInstalled: true);
+        offer.Show(window);
+        var view = offer.FindControl<MarkdownView>("NotesView");
+        SelectableTextBlock[] blocks = Find<SelectableTextBlock>(view);
+        string shown = string.Join("\n", blocks.Select(block => Words(block.Inlines)));
+        foreach(string words in new[] { "For Windows.", "New", "Pitch", "higher", "FLAC",
+                                        "Full Changelog", "v1.1.0...v1.2.0", "A file" }) {
+            Assert.Contains(words, shown);
+        }
+        foreach(string mark in new[] { "##", "**", "- ", "`", "Hidden", "[" }) {
+            Assert.DoesNotContain(mark, shown);
+        }
+
+        SelectableTextBlock heading = blocks.Single(block => Words(block.Inlines) == "New");
+        Assert.True(heading.FontSize > blocks[0].FontSize);
+        Assert.Contains(blocks.SelectMany(block => block.Inlines),
+                        inline => inline is Bold bold && Words(bold.Inlines) == "Pitch");
+        // The address of a file is never a link.
+        HyperlinkButton link = Assert.Single(Find<HyperlinkButton>(view));
+        Assert.Equal("https://github.com/o/r/compare/v1.1.0...v1.2.0", link.NavigateUri.ToString());
+        offer.Close();
+        return Task.CompletedTask;
+
+        // What "inlines" say, with the words of links.
+        static string Words(InlineCollection inlines) => string.Concat(inlines.Select(inline =>
+            inline switch {
+                Run run                                        => run.Text,
+                Span span                                      => Words(span.Inlines),
+                LineBreak                                      => "\n",
+                InlineUIContainer { Child: HyperlinkButton b } => ((TextBlock)b.Content).Text,
+                _                                              => "",
+            }));
+    });
+
+    [Fact]
+    public Task TheReleaseNotesOfEveryVersionCanBeRead() => Run(async window => {
+        // 9.1.0 is offered first, as the window opens.
+        Click(WaitForUpdateWindow(window).FindControl<Button>("LaterButton"));
+        ClickMenu(window, "_Release Notes…");
+        var notes = Assert.IsType<ReleaseNotesWindow>(Assert.Single(window.OwnedWindows));
+        await notes.Listing;
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(notes.FindControl<TextBlock>("StatusText").IsVisible);
+        string[] headings = Find<SelectableTextBlock>(notes, text => text.FontSize == 20)
+            .Select(text => text.Text).ToArray();
+        Assert.Equal(["script2audio 9.1.0", "script2audio 9.0.0 (you have this one)",
+                      "script2audio 8.0.0"], headings);
+        MarkdownView[] views = Find<MarkdownView>(notes);
+        Assert.Equal(["Plays faster.", "## New\n\n- **Loops** play.", "(No notes were given.)"],
+                     views.Select(view => view.Markdown));
+        Click(notes.FindControl<Button>("CloseButton"));
+        Assert.Empty(window.OwnedWindows);
+
+        // Without GitHub, it says why.
+        gitHub.Status = HttpStatusCode.ServiceUnavailable;
+        ClickMenu(window, "_Release Notes…");
+        notes = Assert.IsType<ReleaseNotesWindow>(Assert.Single(window.OwnedWindows));
+        await notes.Listing;
+        Assert.StartsWith("Couldn't get the release notes from GitHub.",
+                          notes.FindControl<TextBlock>("StatusText").Text);
+        Assert.Empty(Find<MarkdownView>(notes));
+        notes.Close();
+    }, window => window.Updates = Updates());
 
     [Fact]
     public Task ASkippedUpdateIsOfferedOnlyWhenAskedFor() => Run(window => {

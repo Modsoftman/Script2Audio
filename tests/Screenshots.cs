@@ -135,6 +135,7 @@ public sealed class Screenshots: IDisposable {
             TakeProblems(window);
             TakeKey(window);
             TakeUpdate(window);
+            await TakeReleaseNotesAsync(window);
             TakeWelcome(window);
             await TakeTutorialAsync();
             TakeCompletions(window);
@@ -518,15 +519,47 @@ public sealed class Screenshots: IDisposable {
 
     // The check is never made: the window only shows what it is given.
     void TakeUpdate(MainWindow window) {
-        var update = new Update(new Version(1, 1, 0),
-                                "- Plays sounds in a loop under several dialogs.\n" +
-                                "- Opens scripts faster.", "", "https://example.com/setup.exe",
+        const string notes = """
+            ## New
+
+            - **Loops** play a sound under several dialogs.
+            - **Pitch** makes a voice higher or lower, without using minutes.
+
+            ## Changed
+
+            - Scripts open faster.
+
+            **Full Changelog**: https://github.com/Modsoftman/Script2Audio/compare/v1.0.0...v1.1.0
+            """;
+        var update = new Update(new Version(1, 1, 0), notes, "", "https://example.com/setup.exe",
                                 "Script2Audio-Setup-1.1.0-win-x64.exe");
         var check = new UpdateCheck(null, new Version(1, 0, 0), Path.GetTempPath());
         var dialog = new UpdateWindow(update, check, isInstalled: true);
         dialog.Show(window);
         Settle();
         Take(dialog, "update");
+        dialog.Close();
+    }
+
+    // GitHub is a fake one, with notes like the real ones.
+    async Task TakeReleaseNotesAsync(MainWindow window) {
+        string notes = "## New\n\n- **Loops** play a sound under several dialogs.\n" +
+                       "- **Pitch** makes a voice higher or lower, without using minutes.\n\n" +
+                       "## Changed\n\n- Scripts open faster.";
+        var gitHub = new FakeGitHub {
+            ReleasesJson = JsonSerializer.Serialize(new[] {
+                new { tag_name = "v1.1.0", published_at = "2026-12-20T12:00:00Z", body = notes },
+                new { tag_name = "v1.0.0", published_at = "2026-12-18T12:00:00Z",
+                      body = "The first release." },
+            }),
+        };
+        var check = new UpdateCheck(new HttpClient(gitHub), new Version(1, 0, 0),
+                                    Path.GetTempPath());
+        var dialog = new ReleaseNotesWindow(check) { Height = 480 };
+        dialog.Show(window);
+        await dialog.Listing;
+        Settle();
+        Take(dialog, "release-notes");
         dialog.Close();
     }
 

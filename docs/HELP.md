@@ -151,6 +151,10 @@ Each time it opens, script2audio looks on GitHub for a newer version. If the [we
 
 Choose **Help > Check for Updates** to look straight away, whether or not you skipped a version. A copy that you built yourself, rather than installed, opens the release page instead of installing.
 
+Choose **Help > Release Notes** to read what is new in every version, newest first, as GitHub has it. The version that you have is marked.
+
+![The Release Notes window, with the notes of two versions](help/release-notes.png)
+
 ### Set your TaskAGI key
 
 You need a key to generate speech and to hear samples of the voices. You can write and edit scripts without one.

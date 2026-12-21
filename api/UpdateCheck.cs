@@ -4,9 +4,11 @@
 // its setup, which upgrades the installed copy in place. The GUI looks each time it starts, and
 // this remembers which version it last offered and when, so that it offers a new one at once but
 // the same one at most once a day. The command line app looks at most once a day, so this
-// remembers when it last did. It also remembers a version that the user chose to skip.
+// remembers when it last did. It also remembers a version that the user chose to skip. And it
+// lists every release, for the notes of each.
 
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -26,6 +28,13 @@ public record Update(Version Version, string Notes, string Page, string SetupUrl
                      string SetupName);
 
 
+// RELEASE
+// A release of any version, for its notes: its "Version", the "Date" that it was published, if
+// GitHub says, its "Notes" in Markdown and the "Page" that shows it on GitHub.
+//
+public record Release(Version Version, DateTime? Date, string Notes, string Page);
+
+
 // UPDATE CHECK
 // Asks GitHub for the latest release, which leaves out drafts and prereleases, and compares its
 // tag, such as v1.2.0, with the version that is running. What it remembers is kept in a file
@@ -36,6 +45,9 @@ public class UpdateCheck {
     public const string Repository = "Modsoftman/Script2Audio";
     public const string ReleasesPage = "https://github.com/" + Repository + "/releases";
     const string LatestUrl = "https://api.github.com/repos/" + Repository + "/releases/latest";
+
+    // There are far fewer releases than this, which is the most that GitHub gives at once.
+    const string AllUrl = "https://api.github.com/repos/" + Repository + "/releases?per_page=100";
 
     // The setup that the build makes is named Script2Audio-Setup-<version>-win-x64.exe.
     const string SetupPrefix = "Script2Audio-Setup-";
@@ -176,20 +188,67 @@ public class UpdateCheck {
     // understood, or "cancel" is cancelled.
     //
     public async Task<Update> CheckAsync(CancellationToken cancel = default) {
-        using var request = new HttpRequestMessage(HttpMethod.Get, LatestUrl);
+        string json = await GetAsync(LatestUrl, cancel);
+        // There is no release yet.
+        if(json is null) return null;
+        Update latest = Parse(json);
+        return latest.Version > Current ? latest : null;
+    }
+
+
+    // LIST ASYNC
+    // Asks GitHub for every release. Returns them newest first, without prereleases, drafts and
+    // any whose tag isn't a version number, which the update check would never offer either.
+    // Throws if GitHub can't be reached, says something that can't be understood, or "cancel" is
+    // cancelled.
+    //
+    public async Task<List<Release>> ListAsync(CancellationToken cancel = default) {
+        string json = await GetAsync(AllUrl, cancel);
+        var releases = new List<Release>();
+        if(json is null) return releases;
+        using JsonDocument document = JsonDocument.Parse(json);
+        if(document.RootElement.ValueKind != JsonValueKind.Array) {
+            throw new InvalidDataException("GitHub didn't answer with a list of releases.");
+        }
+        foreach(JsonElement release in document.RootElement.EnumerateArray()) {
+            if(IsTrue(release, "draft") || IsTrue(release, "prerelease")) continue;
+            if(!Version.TryParse(GetString(release, "tag_name")?.TrimStart('v', 'V'),
+                                 out Version version)) {
+                continue;
+            }
+            DateTime? date = DateTime.TryParse(GetString(release, "published_at"),
+                                               CultureInfo.InvariantCulture,
+                                               DateTimeStyles.RoundtripKind, out DateTime published)
+                ? published : null;
+            releases.Add(new Release(Normalize(version), date, GetString(release, "body") ?? "",
+                                     GetString(release, "html_url") ?? ReleasesPage));
+        }
+        return releases.OrderByDescending(release => release.Version).ToList();
+    }
+
+    static bool IsTrue(JsonElement element, string name) {
+        return element.ValueKind == JsonValueKind.Object &&
+               element.TryGetProperty(name, out JsonElement value) &&
+               value.ValueKind == JsonValueKind.True;
+    }
+
+
+    // GET ASYNC
+    // Returns what GitHub's API answers at "url", or null if it has nothing there. Throws if it
+    // can't be reached or gives any other error, or "cancel" is cancelled.
+    //
+    async Task<string> GetAsync(string url, CancellationToken cancel) {
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
         // GitHub refuses requests without a User-Agent.
         request.Headers.UserAgent.ParseAdd("script2audio");
         request.Headers.Accept.ParseAdd("application/vnd.github+json");
         using HttpResponseMessage response = await http.SendAsync(request, cancel);
-        // There is no release yet.
         if(response.StatusCode == HttpStatusCode.NotFound) return null;
         if(!response.IsSuccessStatusCode) {
             throw new HttpRequestException(
                 $"GitHub answered {(int)response.StatusCode} {response.ReasonPhrase}.");
         }
-        string json = await response.Content.ReadAsStringAsync(cancel);
-        Update latest = Parse(json);
-        return latest.Version > Current ? latest : null;
+        return await response.Content.ReadAsStringAsync(cancel);
     }
 
 

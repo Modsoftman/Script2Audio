@@ -28,7 +28,7 @@
             "request": "launch",
             "preLaunchTask": "build",
             "program": "${workspaceFolder}/gui/bin/Debug/net10.0/script2audio-gui.dll",
-            "args": [],
+            "args": ["--welcome"],
             "cwd": "${workspaceFolder}"
         },
         {

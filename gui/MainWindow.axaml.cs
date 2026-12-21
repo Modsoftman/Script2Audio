@@ -995,9 +995,11 @@ public class MainWindow: Window {
     // Does what comes first when the app starts, one thing at a time: offers changes to recover,
     // opens the script at "scriptPath", which is null if none was named, or else shows the splash
     // screen, and looks for a newer version. Without the splash screen, that is in the background.
-    public async Task StartAsync(string scriptPath) {
+    // "showsWelcome" shows the splash screen even if the user asked not to see it, to try it out.
+    public async Task StartAsync(string scriptPath, bool showsWelcome = false) {
         bool isRecovered = await OfferRecoveryAsync();
-        if(!isRecovered && scriptPath is null && WindowSettings?.ReadShowsWelcome() != false) {
+        showsWelcome |= WindowSettings?.ReadShowsWelcome() != false;
+        if(!isRecovered && scriptPath is null && showsWelcome) {
             await WelcomeAsync();
             return;
         }
@@ -3665,6 +3667,12 @@ public class MainWindow: Window {
 
     async void OnCheckForUpdates(object sender, RoutedEventArgs e) {
         await CheckForUpdatesAsync();
+    }
+
+    // Shows the notes of every release, which GitHub has.
+    async void OnReleaseNotes(object sender, RoutedEventArgs e) {
+        if(Updates is null) return;
+        await new ReleaseNotesWindow(Updates).ShowDialog(this);
     }
 
     // Asks GitHub whether there is a newer version, and offers it. Says what it found, or why it
