@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
-// What the main window looked like when it was last used.
+// What the main window looked like when it was last used, and whether the splash screen comes
+// first.
 
 using System;
 using System.IO;
@@ -15,17 +16,20 @@ public record NavigationPane(bool IsOpen = false, int Width = 220) {
 
 
 // WINDOW SETTINGS
-// Remembers that in a file next to the saved TaskAGI key.
+// Remembers those, each in a file next to the saved TaskAGI key.
 //
 public class WindowSettings {
-    readonly string path;
+    const string ShowsWelcome = "ShowsWelcome";
+
+    readonly string path, welcomePath;
 
 
     // CONSTRUCTOR
-    // Keeps the file in "settingsFolder".
+    // Keeps the files in "settingsFolder".
     //
     public WindowSettings(string settingsFolder) {
         path = Path.Combine(settingsFolder, "window.txt");
+        welcomePath = Path.Combine(settingsFolder, "welcome.txt");
     }
 
     public static WindowSettings Default => new WindowSettings(SettingsFile.DefaultFolder);
@@ -56,4 +60,19 @@ public class WindowSettings {
         SettingsFile.Write(path, (nameof(pane.IsOpen), pane.IsOpen),
                            (nameof(pane.Width), pane.Width));
     }
+
+
+    // READ SHOWS WELCOME
+    // Returns whether to show the splash screen, which is until the user doesn't want it any more.
+    //
+    public bool ReadShowsWelcome() {
+        return !SettingsFile.Read(welcomePath).Contains((ShowsWelcome, bool.FalseString));
+    }
+
+
+    // HIDE WELCOME
+    // Remembers that the user doesn't want the splash screen, or does nothing if the file can't be
+    // written.
+    //
+    public void HideWelcome() => SettingsFile.Write(welcomePath, (ShowsWelcome, false));
 }

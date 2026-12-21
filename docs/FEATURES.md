@@ -73,5 +73,6 @@ Everything that script2audio does, in brief. [Help](HELP.md) says how to use it 
 
 - A command line app that shares the same key and speech
 - Built-in update checks
+- An example script with its sounds and speech, to play and change without a key or using minutes
 - Complete online help, and documentation of the script file format
 - Free, with public source code

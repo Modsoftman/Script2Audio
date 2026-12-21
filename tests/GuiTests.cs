@@ -4246,6 +4246,57 @@ public sealed class GuiTests: IDisposable {
         });
     }
 
+    // The check has its answer long before the user has read the splash screen.
+    [Fact]
+    public async Task TheSplashScreenComesBeforeAnUpdateUntilItIsUnwanted() {
+        var settings = new WindowSettings(Path.Combine(folder, "settings"));
+        await Run(async window => {
+            Task welcoming = window.WelcomeAsync();
+            Click(Assert.IsType<WelcomeWindow>(Assert.Single(window.OwnedWindows))
+                        .FindControl<Button>("LaterButton"));
+            await welcoming;
+
+            welcoming = window.WelcomeAsync();
+            window.Updates = Updates();
+            Task checking = window.CheckForUpdatesAsync(quietly: true);
+            WaitFor(() => !Updates().IsDue(DateTime.UtcNow));
+            var splash = Assert.IsType<WelcomeWindow>(Assert.Single(window.OwnedWindows));
+            splash.FindControl<CheckBox>("HideBox").IsChecked = true;
+            Click(splash.FindControl<Button>("LaterButton"));
+            await welcoming;
+            Click(WaitForUpdateWindow(window).FindControl<Button>("LaterButton"));
+            await checking;
+
+            await window.WelcomeAsync();
+            Assert.Empty(window.OwnedWindows);
+        }, window => window.WindowSettings = settings);
+    }
+
+    [Fact]
+    public Task TheExampleCanBePlayedWithoutAKey() {
+        apiKey = null;
+        return Run(async window => {
+            string target = Path.Combine(folder, "example");
+            Assert.True(await window.OpenExampleInAsync(target));
+            Assert.Equal("The Keeper of Gull Rock", window.Document.CleanTitle);
+            Assert.Empty(window.FindControl<ItemsControl>("ProblemsList").Items);
+            Assert.All(window.Document.Entries.Where(entry => entry.IsDialog),
+                       entry => Assert.True(entry.WasGenerated));
+
+            // It asks before it replaces the user's version of it.
+            string path = Path.Combine(target, "example_script.s2a");
+            foreach(string answer in new[] { "Cancel", "Replace" }) {
+                File.WriteAllText(path, "mine");
+                Task<bool> opening = window.OpenExampleInAsync(target);
+                Dispatcher.UIThread.RunJobs();
+                MessageWindow question = window.OwnedWindows.OfType<MessageWindow>().Single();
+                Click(Find<Button>(question, b => b.Content as string == answer).Single());
+                Assert.Equal(answer == "Replace", await opening);
+                Assert.Equal(answer == "Cancel", File.ReadAllText(path) == "mine");
+            }
+        });
+    }
+
     [Fact]
     public Task ASkippedUpdateIsOfferedOnlyWhenAskedFor() => Run(window => {
         Click(WaitForUpdateWindow(window).FindControl<Button>("SkipButton"));

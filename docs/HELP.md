@@ -112,6 +112,20 @@ Windows may warn that the setup is from an unknown publisher, as it isn't signed
 
 To uninstall, use **Settings > Apps > Installed apps**. Your TaskAGI key and the speech you have generated stay on your computer, for if you install it again.
 
+### Open the example script
+
+When you open script2audio, it offers an example script, a short radio play with several characters and sounds.
+
+![The Welcome to script2audio window, which offers the example script](help/welcome.png)
+
+- **Choose a Folder** asks where to put the example. It copies `example_script.s2a` there, with its sounds in a folder called `sounds`, and opens it. The copy is yours to change. If the folder already has different files with the same names, it asks before it replaces them.
+- **Not Now** goes on without it.
+- **Don't show me this again** stops the window from appearing when script2audio opens.
+
+You can get the example at any time with **Help > Open Example Script**. The window doesn't appear when you open a script by double-clicking it, or recover one.
+
+The speech of the example is included, so you can press **Play** straight away, without a TaskAGI key and without using any minutes. Only what you change so that it [has to be generated again](#speech-is-only-paid-for-once) needs them.
+
 ### Update script2audio
 
 Once a day, when it opens, script2audio looks on GitHub for a newer version. If there is one, it says what is new in it.
@@ -627,5 +641,5 @@ script2audio gathers no information about you or your computer. It has no analyt
 
 - [Script file format](SCRIPT_FORMAT.md) describes everything that a script can have in it. It is also in the **Help** menu.
 - [TaskAGI HyperVoice v5 API](TASKAGI_API.md) describes how the service behaves, including what each mood does.
-- [example_script.s2a](example_script.s2a) is a longer script to learn from.
+- [example_script.s2a](example_script.s2a) is a longer script to learn from. **Help > Open Example Script** [copies and opens it](#open-the-example-script).
 - [Third-party licenses](THIRD_PARTY_NOTICES.md) lists what script2audio is built with. It is also in **Help > About script2audio**.

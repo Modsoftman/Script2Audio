@@ -41,6 +41,11 @@
              CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\docs\help\*.png" LinkBase="docs\help"
              CopyToOutputDirectory="PreserveNewest" />
+    <!-- The example script, which is with the documents, needs these. -->
+    <Content Include="..\docs\sounds\*.mp3" LinkBase="docs\sounds"
+             CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\docs\speech\*.mp3" LinkBase="docs\speech"
+             CopyToOutputDirectory="PreserveNewest" />
     <Content Include="logo.svg" Link="docs\help\logo.svg"
              CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

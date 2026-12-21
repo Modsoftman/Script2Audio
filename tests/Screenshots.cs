@@ -132,6 +132,7 @@ public sealed class Screenshots: IDisposable {
             TakeProblems(window);
             TakeKey(window);
             TakeUpdate(window);
+            TakeWelcome(window);
             TakeCompletions(window);
             await window.OpenFileAsync(Path.Combine(folder, "visitor.s2a"));
             TakeNavigation(window);
@@ -477,6 +478,14 @@ public sealed class Screenshots: IDisposable {
         dialog.Show(window);
         Settle();
         Take(dialog, "update");
+        dialog.Close();
+    }
+
+    void TakeWelcome(MainWindow window) {
+        var dialog = new WelcomeWindow();
+        dialog.Show(window);
+        Settle();
+        Take(dialog, "welcome");
         dialog.Close();
     }
 

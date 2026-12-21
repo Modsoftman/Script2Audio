@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: LicenseRef-MIT-modified
+//
+// Tests for the example script that comes with the GUI, made with the real one, which the build
+// copies next to the GUI with the documents.
+
+using System;
+using System.IO;
+using System.Linq;
+using Xunit;
+
+public sealed class ExampleScriptTests: IDisposable {
+    static readonly string Source = Path.Combine(AppContext.BaseDirectory, "docs");
+    static readonly string Storm = Path.Combine("sounds", "storm.mp3");
+
+    readonly string folder = Directory.CreateTempSubdirectory("script2audio-tests-").FullName;
+    readonly ExampleScript example = new(Source);
+
+    public void Dispose() {
+        Directory.Delete(folder, recursive: true);
+    }
+
+    // Reads the example as it is after it has been copied, with its sounds.
+    Script Copy() {
+        example.CopyTo(folder);
+        string path = ExampleScript.PathIn(folder);
+        CheckResult result = ScriptParser.Parse(File.ReadAllBytes(path), folder);
+        Assert.Empty(result.Problems);
+        return result.Script;
+    }
+
+    // Any difference would make the user pay for the example's speech, or install files for
+    // nothing. After a change to the example, generate its speech, and copy the files that this
+    // names from the folder of the speech cache to docs/speech, or delete them there.
+    [Fact]
+    public void ItsSpeechIsThatOfItsDialogs() {
+        Assert.Equal(Copy().Dialogs.Select(SpeechCache.FileName).Distinct().Order(),
+                     Directory.GetFiles(example.SpeechFolder).Select(Path.GetFileName).Order());
+    }
+
+    [Fact]
+    public void OnlyFilesThatWouldBeLostCountAsChanged() {
+        Assert.Empty(example.FindChanged(folder));
+        Copy();
+        Assert.Empty(example.FindChanged(folder));
+        File.WriteAllText(Path.Combine(folder, Storm), "mine");
+        Assert.Equal([Storm], example.FindChanged(folder));
+        Copy();
+        Assert.Empty(example.FindChanged(folder));
+    }
+
+    [Fact]
+    public void AddingItsSpeechKeepsWhatIsThere() {
+        Script script = Copy();
+        string speech = Path.Combine(folder, "speech");
+        Directory.CreateDirectory(speech);
+        string paidFor = Path.Combine(speech, SpeechCache.FileName(script.Dialogs[0]));
+        byte[] mine = FakeMp3.Clip(3);
+        File.WriteAllBytes(paidFor, mine);
+
+        var speeches = new SpeechCache(null, speech);
+        speeches.Add(example.SpeechFolder);
+        Assert.Empty(speeches.FindMissing(script.Dialogs));
+        Assert.Equal(mine, File.ReadAllBytes(paidFor));
+    }
+}

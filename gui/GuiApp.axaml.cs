@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Starts the GUI: shows the main window, with the script named on the command line if there is
-// one and nothing to recover, and has it look for a newer version.
+// one and nothing to recover, or else the splash screen, and has it look for a newer version.
 
 using System.Net.Http;
 using Avalonia;
@@ -27,7 +27,11 @@ public class GuiApp: Application {
             desktop.MainWindow = window;
             window.Opened += async (_, _) => {
                 if(await window.OfferRecoveryAsync()) return;
-                if(desktop.Args is [string path, ..]) await window.OpenFileAsync(path);
+                if(desktop.Args is [string path, ..]) {
+                    await window.OpenFileAsync(path);
+                } else {
+                    await window.WelcomeAsync();
+                }
             };
         }
         base.OnFrameworkInitializationCompleted();

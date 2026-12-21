@@ -133,6 +133,21 @@ public class SpeechCache {
     }
 
 
+    // ADD
+    // Keeps the speech in the files of "source" too, which has their names from FileName, such as
+    // what comes with the example script. Speech that is kept already stays, because it may be a
+    // performance that the user has paid for. What can't be read or kept is left out, and has to be
+    // generated like any other.
+    //
+    public void Add(string source) {
+        if(!Directory.Exists(source)) return;
+        foreach(string file in Directory.GetFiles(source, "*.mp3")) {
+            string path = Path.Combine(folder, Path.GetFileName(file));
+            if(Read(path) is null && Read(file) is byte[] speech) Write(path, speech);
+        }
+    }
+
+
     // LOAD ASYNC
     // Returns the speech for "dialog" from the file at "path", or generates it and puts it there.
     // Throws if it can't be generated.

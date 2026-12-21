@@ -395,6 +395,7 @@
           <MenuItem Header="_Help">
             <MenuItem Header="script2audio _Help" InputGesture="F1" Click="OnHelp" />
             <MenuItem Header="Script _File Format" Click="OnScriptFormat" />
+            <MenuItem Header="Open _Example Script…" Click="OnOpenExample" />
             <Separator />
             <MenuItem Header="Set TaskAGI _Key…" Click="OnSetKey" />
             <Separator />

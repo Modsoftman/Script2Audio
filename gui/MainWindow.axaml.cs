@@ -439,7 +439,8 @@ public class MainWindow: Window {
     // Remembers how the audio was last exported, or null to forget it when the window closes.
     public ExportSettings ExportSettings { get; set; }
 
-    // Remembers the navigation pane, or null to have it closed whenever the window opens.
+    // Remembers the navigation pane, and whether to show the splash screen, or null to have the
+    // pane closed and the splash screen shown whenever the window opens.
     public WindowSettings WindowSettings {
         get => windowSettings;
         set {
@@ -449,6 +450,12 @@ public class MainWindow: Window {
             windowSettings = value;
         }
     }
+
+    // Ends when the splash screen, and opening the example script from it, are over.
+    Task welcoming = Task.CompletedTask;
+
+    // The documents that come with the app.
+    static string DocumentsFolder => Path.Combine(AppContext.BaseDirectory, "docs");
 
     // How it was last exported from this window, or null if it hasn't been.
     ExportOptions exportOptions;
@@ -848,6 +855,54 @@ public class MainWindow: Window {
             });
         string newPath = files.FirstOrDefault()?.TryGetLocalPath();
         if(newPath is not null) await OpenFileAsync(newPath);
+    }
+
+    // Shows the splash screen, unless the user has asked not to see it again, and opens the example
+    // script if they want it.
+    public Task WelcomeAsync() => welcoming = ShowWelcomeAsync();
+
+    async Task ShowWelcomeAsync() {
+        if(WindowSettings?.ReadShowsWelcome() == false) return;
+        var window = new WelcomeWindow();
+        bool isWanted = await window.ShowDialog<bool>(this);
+        if(window.IsUnwanted) WindowSettings?.HideWelcome();
+        if(isWanted) await OpenExampleAsync();
+    }
+
+    // Copies the example script to a folder that the user chooses, and opens it there.
+    async Task OpenExampleAsync() {
+        if(!await ConfirmLosingChangesAsync()) return;
+        IReadOnlyList<IStorageFolder> folders = await StorageProvider.OpenFolderPickerAsync(
+            new FolderPickerOpenOptions {
+                Title                  = "Choose Where to Put the Example Script",
+                SuggestedStartLocation = await StartFolderAsync() ??
+                    await StorageProvider.TryGetWellKnownFolderAsync(WellKnownFolder.Documents),
+            });
+        string target = folders.FirstOrDefault()?.TryGetLocalPath();
+        if(target is not null) await OpenExampleInAsync(target);
+    }
+
+    // Copies the example script and its sounds to "target", keeps its speech, so that playing it
+    // costs nothing, and opens it. Returns false if the user cancels it, or, after telling them
+    // why, if it can't be done.
+    public async Task<bool> OpenExampleInAsync(string target) {
+        var example = new ExampleScript(DocumentsFolder);
+        try {
+            IReadOnlyList<string> changed = example.FindChanged(target);
+            if(changed.Count > 0) {
+                string answer = await MessageWindow.ShowAsync(this,
+                    $"{target} already has different files with these names. Do you want to " +
+                    $"replace them?\n\n{string.Join('\n', changed)}", "Replace", "Cancel");
+                if(answer != "Replace") return false;
+            }
+            example.CopyTo(target);
+        } catch(Exception ex) when(IsFileError(ex)) {
+            await MessageWindow.ShowAsync(
+                this, $"Couldn't copy the example script to {target}.\n\n{ex.Message}", "OK");
+            return false;
+        }
+        speeches.Add(example.SpeechFolder);
+        return await OpenFileAsync(ExampleScript.PathIn(target));
     }
 
     async Task NewAsync() {
@@ -2800,7 +2855,7 @@ public class MainWindow: Window {
     // made each time, because the temporary folder can be emptied, and the app updated.
     async Task ShowHelpAsync(string document) {
         try {
-            string page = HelpPages.Write(Path.Combine(AppContext.BaseDirectory, "docs"),
+            string page = HelpPages.Write(DocumentsFolder,
                                           Path.Combine(Path.GetTempPath(), "script2audio-help"),
                                           document);
             if(await OpenPage(page)) return;
@@ -2810,6 +2865,8 @@ public class MainWindow: Window {
             await MessageWindow.ShowAsync(this, $"Couldn't show the help.\n\n{ex.Message}", "OK");
         }
     }
+
+    async void OnOpenExample(object sender, RoutedEventArgs e) => await OpenExampleAsync();
 
     // The key and the rollover day aren't part of the script, so this has nothing to do with the
     // history.
@@ -2884,9 +2941,9 @@ public class MainWindow: Window {
 
     // Asks GitHub whether there is a newer version, and offers it. "quietly" is for the check when
     // the window opens: it is at most once a day, says nothing unless there is a version that the
-    // user hasn't skipped, and waits for another time if a dialog is open. Otherwise it says what
-    // it found, or why it couldn't look.
-    async Task CheckForUpdatesAsync(bool quietly) {
+    // user hasn't skipped, comes after the splash screen, and waits for another time if any other
+    // dialog is open. Otherwise it says what it found, or why it couldn't look.
+    public async Task CheckForUpdatesAsync(bool quietly) {
         if(Updates is null) return;
         if(quietly && !Updates.IsDue(DateTime.UtcNow)) return;
         Update update;
@@ -2907,6 +2964,8 @@ public class MainWindow: Window {
             }
             return;
         }
+        // Otherwise nobody who keeps the splash screen would ever be offered one.
+        if(quietly) await welcoming;
         if(quietly && (Updates.IsSkipped(update) || OwnedWindows.Count > 0)) return;
 
         PauseMix(goToEntry: false);
