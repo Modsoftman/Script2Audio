@@ -31,6 +31,8 @@ public record ScriptCompletion(string Name, string Kind, string Text, int Positi
     //
     public static IReadOnlyList<ScriptCompletion> Find(ScriptDocument document, string text,
                                                        int position, bool isAsked = false) {
+        // Nothing is offered in an entry with a comment, as a comment is no name.
+        if(ScriptComments.HasAny(text)) return [];
         string start = text[..position].TrimStart(), after = text[position..];
         if(start.StartsWith('{')) return FindSounds(document, start[1..], after, isAsked);
         if(start.IndexOfAny(Stops) >= 0) return [];

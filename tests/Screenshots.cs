@@ -143,6 +143,7 @@ public sealed class Screenshots: IDisposable {
             TakeNavigation(window);
             await TakeExportAsync(window);
             await TakeTracksAsync(window);
+            TakeComments(window);
             CloseWithoutSaving(window);
             return true;
         }, CancellationToken.None);
@@ -410,6 +411,29 @@ public sealed class Screenshots: IDisposable {
              new Callout(new Point(list.Center.X, area.Bottom - 60)),
              new Callout(new Point(splitter.Center.X, area.Bottom - 60)));
         window.IsNavigationOpen = false;
+        Settle();
+    }
+
+    // A comment by itself, which is selected, and one that is part of a dialog.
+    void TakeComments(MainWindow window) {
+        ScriptDocument document = window.Document;
+        document.Entries.Insert(0, new ScriptEntry(document, "// Act one: the storm"));
+        ScriptEntry mara = document.Entries.First(entry => entry.Words.Contains("there?"));
+        mara.Text = "// Louder each time she says it.\n" + mara.Text;
+        double height = window.Height;
+        window.Height = 880;
+        Enter(window, document.Entries[0]);
+        Rect alone = AreaOf(window, Container(window, document.Entries[0]));
+        Rect part = AreaOf(window, Container(window, mara));
+        Rect panel = AreaOf(window, Named(window, "EntryPanel"));
+        Rect button = AreaOf(window, Named(window, "UncommentButton"));
+        var area = new Rect(alone.X, panel.Y, panel.Right - alone.X,
+                            Math.Max(part.Bottom, button.Bottom + 16) - panel.Y);
+        Save(window, "comments", area, default,
+             new Callout(new Point(alone.Right - 60, alone.Center.Y)),
+             new Callout(new Point(part.Right - 60, part.Y + 20)),
+             new Callout(new Point(button.Right + BadgeSize, button.Center.Y)));
+        window.Height = height;
         Settle();
     }
 

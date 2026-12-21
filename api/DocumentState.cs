@@ -23,9 +23,16 @@ public record EntryState(TextEntry Entry, string Text, VoiceEntry Speaker, Sound
 public class DocumentState {
     public string Title { get; private init; }
 
-    // These are always three entries: the options of the script, of all the voices and of all the
-    // sounds.
-    public IReadOnlyList<EntryState> Options { get; private init; }
+    // The lines of the options of the script, of all the voices and of all the sounds. Each has the
+    // one that is always there, and any comments that stand alone in its place.
+    IReadOnlyList<EntryState> ScriptOptions { get; init; }
+    IReadOnlyList<EntryState> VoiceOptions { get; init; }
+    IReadOnlyList<EntryState> SoundOptions { get; init; }
+
+    // All of those.
+    public IReadOnlyList<EntryState> Options => [
+        .. ScriptOptions, .. VoiceOptions, .. SoundOptions,
+    ];
 
     public IReadOnlyList<EntryState> Voices { get; private init; }
     public IReadOnlyList<EntryState> Sounds { get; private init; }
@@ -60,8 +67,9 @@ public class DocumentState {
         HashSet<TextEntry> listed = [.. document.Voices, .. document.Sounds];
         return new DocumentState {
             Title     = document.Title,
-            Options   = new[] { document.Options, document.VoiceOptions, document.SoundOptions }
-                            .Select(ReadEntry).ToList(),
+            ScriptOptions = document.OptionsList.Select(ReadEntry).ToList(),
+            VoiceOptions  = document.VoiceOptionsList.Select(ReadEntry).ToList(),
+            SoundOptions  = document.SoundOptionsList.Select(ReadEntry).ToList(),
             Voices    = document.Voices.Select(ReadEntry).ToList(),
             Sounds    = document.Sounds.Select(ReadEntry).ToList(),
             Entries   = entries,
@@ -92,6 +100,9 @@ public class DocumentState {
                                            .Concat(Pronunciations)) {
             state.Entry.Text = state.Text;
         }
+        RestoreList(document.OptionsList, ScriptOptions);
+        RestoreList(document.VoiceOptionsList, VoiceOptions);
+        RestoreList(document.SoundOptionsList, SoundOptions);
         RestoreList(document.Voices, Voices);
         RestoreList(document.Sounds, Sounds);
         RestoreList(document.Pronunciations, Pronunciations);

@@ -1,0 +1,585 @@
+// SPDX-License-Identifier: LicenseRef-MIT-modified
+//
+// Tests for comments without the GUI: what each reader makes of them and on which lines, that
+// writing a script keeps every one where it was, and that nothing that is heard or sent changes.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using Xunit;
+
+public class ScriptCommentsTests {
+    // The start of a good script. Its 13 lines put the first block on line 14.
+    const string Header = "Title\n\nVoices\n\nMara: Nadia\nTom: Victor\n\nSounds\n\n" +
+                          "door: door.mp3\n\nScript\n\n";
+
+    // A script with comments everywhere that they can be, of both kinds, alone and touching
+    // entries, and with what would mean something elsewhere in them.
+    const string Everywhere = """
+        // Title? No, line 1 is always the title.
+        // About it: {not a cue} [not=options] ## not a heading
+        [tempo=1.1]
+        // Under the options
+
+        /*
+        Voices
+        */
+
+        Voices
+        // For all the voices:
+        [volume=90]
+
+        // Mara is the narrator.
+        Mara: Nadia; volume=80
+        Tom: Victor
+        // Tom's voice is a clone.
+
+        // Alone in Voices
+
+        Sounds
+
+        // Nothing for all the sounds.
+
+        door: door.mp3
+        // Old: bell: bell.mp3
+
+        Pronunciations
+
+        // Say it the old way.
+        Hello: Hullo
+
+        Script
+
+        // Before the first chapter
+
+        ## One: the start
+        // Under the heading
+
+        // Above the dialog
+        Mara: [sad] Who's there?
+        // Between its lines: [happy] {door}
+        Hello?
+        // Below the dialog
+
+        /* Commented out:
+
+        {door; under}
+
+        ## Two
+
+        Tom: Me. */
+
+        /*
+        // Inside one
+        */
+
+        {door}
+        // Under the cue
+
+        Tom: Hi. // spoken
+
+        """;
+
+    // Everywhere without its comments, as ScriptParser should see it.
+    const string Bare = """
+        // Title? No, line 1 is always the title.
+        [tempo=1.1]
+
+        Voices
+        [volume=90]
+
+        Mara: Nadia; volume=80
+        Tom: Victor
+
+        Sounds
+
+        door: door.mp3
+
+        Pronunciations
+
+        Hello: Hullo
+
+        Script
+
+        ## One: the start
+
+        Mara: [sad] Who's there?
+        Hello?
+
+        {door}
+
+        Tom: Hi. // spoken
+        """;
+
+    static CheckResult Parse(string text) => ScriptParser.Parse(Encoding.UTF8.GetBytes(text));
+
+    static ScriptDocument Read(string text) {
+        return ScriptDocumentFile.Read(Encoding.UTF8.GetBytes(text));
+    }
+
+    static string Write(ScriptDocument document) {
+        return Encoding.UTF8.GetString(ScriptDocumentFile.Write(document));
+    }
+
+    // Returns "block" without the numbers of its lines, so that blocks from different files can be
+    // compared.
+    static Block WithoutLines(Block block) => block switch {
+        Dialog dialog => dialog with { Line = 0, Character = dialog.Character with { Line = 0 } },
+        Cue cue       => cue with { Line = 0, Sound = cue.Sound with { Line = 0 } },
+        _             => block with { Line = 0 },
+    };
+
+    // Checks that "text" has exactly one error, on "line", and that it contains "message".
+    static void AssertError(string text, int line, string message) {
+        CheckResult result = Parse(text);
+        Assert.Null(result.Script);
+        Problem error = Assert.Single(result.Problems, p => p.Severity == Severity.Error);
+        Assert.Equal((line, true), (error.Line, error.Message.Contains(message)));
+    }
+
+    // The messages of what the checker finds in "document".
+    static string[] Check(ScriptDocument document) {
+        return ScriptDocumentChecker.Check(document, null).Select(p => p.Message).ToArray();
+    }
+
+    [Fact]
+    public void TheStrictReaderLeavesThemOut() {
+        CheckResult result = Parse(Everywhere);
+        Assert.Empty(result.Problems);
+        CheckResult bare = Parse(Bare);
+        Assert.Equal(bare.Script.Title, result.Script.Title);
+        Assert.Equal(bare.Script.Tempo, result.Script.Tempo);
+        Assert.Equal(bare.Script.Blocks.Select(WithoutLines),
+                     result.Script.Blocks.Select(WithoutLines));
+        Assert.Equal(bare.Script.Dialogs.Select(SpeechCache.FileName),
+                     result.Script.Dialogs.Select(SpeechCache.FileName));
+        Assert.Equal("Who's there? Hullo?", result.Script.Dialogs[0].Text);
+        Assert.Equal("Hi. // spoken", result.Script.Dialogs[1].Text);
+    }
+
+    // Each is on the line that it is on in the file.
+    [Fact]
+    public void LinesAreCountedWithTheComments() {
+        Script script = Parse(Everywhere).Script;
+        Assert.Equal([15, 16], script.Characters.Select(c => c.Line));
+        Assert.Equal(25, script.Sounds[0].Line);
+        Assert.Equal([37, 41, 58, 61], script.Blocks.Select(b => b.Line));
+    }
+
+    [Fact]
+    public void OnlyTheStartOfALineMakesAComment() {
+        Script script = Parse(Header + "Mara: // hello\n\nTom: https://example.com\n\n{door}")
+            .Script;
+        Assert.Equal(["// hello", "https://example.com"], script.Dialogs.Select(d => d.Text));
+        // A path can have them too.
+        Assert.Equal("a/*b*/.mp3", Parse(Header.Replace("door.mp3", "a/*b*/.mp3") +
+                                         "{door}\n\nMara: Hi.\n\nTom: Hi.").Script.Sounds[0].Path);
+        // So can the title.
+        Assert.Equal("/* T */", Parse("/* T */\n\nVoices\n\nA: Amina\n\nScript\n\nA: Hi.")
+                                    .Script.Title);
+    }
+
+    // A heading that is commented out isn't counted, and a dialog doesn't use its character.
+    [Fact]
+    public void WhatIsCommentedOutIsNotThere() {
+        CheckResult result = Parse(Header + "/*\n## Off\n*/\n\n## On\n\n// Tom: Hi.\n\n" +
+                                   "Mara: Chapter [##].\n\n{door}");
+        Assert.Equal("Chapter 1.", result.Script.Dialogs[0].Text);
+        Problem unused = Assert.Single(result.Problems);
+        Assert.Equal((6, "'Tom' is never used in the script."), (unused.Line, unused.Message));
+    }
+
+    // A sound plays through a comment, and the dialog after one still interrupts it.
+    [Fact]
+    public void ACommentChangesNothingThatIsHeard() {
+        string with = Header + "{door; under}\n\n// Still looping\n\nMara: Hi.\n\n" +
+                      "/*\n{door; stop}\n*/\n\nTom: [delay=-0.5] Hi.\n\n{door; stop}";
+        string without = Header + "{door; under}\n\nMara: Hi.\n\nTom: [delay=-0.5] Hi.\n\n" +
+                         "{door; stop}";
+        Assert.Equal(Parse(without).Script.Blocks.Select(WithoutLines),
+                     Parse(with).Script.Blocks.Select(WithoutLines));
+    }
+
+    // Nor is anything else that is sent.
+    [Fact]
+    public void ACommentIsNotCountedInTheLength() {
+        string note = "// " + new string('a', 2500);
+        CheckResult result = Parse(Header + note + "\nMara: Hi.\n" + note + "\n\n{door}\n\n" +
+                                   "Tom: Hi.");
+        Assert.Empty(result.Problems);
+        Assert.Equal(3, result.Script.Dialogs[0].RequestLength);
+    }
+
+    [Theory]
+    [InlineData("Mara: Hi.\n\n/* off\nTom: Hi.\n\nTom: Bye.\n\n{door}", 16, "isn't closed")]
+    [InlineData("Mara: Hi.\n/* off */\n\n{door}\n\nTom: Hi.", 15, "stand alone")]
+    [InlineData("/* off */\nMara: Hi.\n\n{door}\n\nTom: Hi.", 14, "stand alone")]
+    [InlineData("Mara: Hi.\n\n/* a\nb */\n{door}\n\nTom: Hi.", 16, "stand alone")]
+    [InlineData("Mara: Hi /* off */\n\n{door}\n\nTom: Hi.", 14, "read out loud")]
+    [InlineData("Mara: Hi\n*/ there.\n\n{door}\n\nTom: Hi.", 15, "read out loud")]
+    [InlineData("// Mara: Hi\nthere.\n\n{door}\n\nTom: Hi.", 15, "Is the line with its name")]
+    public void ReportsMistakesInTheScript(string script, int line, string message) {
+        AssertError(Header + script, line, message);
+    }
+
+    [Theory]
+    [InlineData("Title\n/* a */\n\nVoices\n\nA: B\n\nScript\n\nA: Hi.", 2, "stand alone")]
+    [InlineData("Title\n\nVoices\nA: B\n/* a */\n\nScript\n\nA: Hi.", 5, "stand alone")]
+    [InlineData("Title\n\nVoices\n\nA: B\n\n/* a\n\nScript\n\nA: Hi.", 7, "isn't closed")]
+    public void ReportsMistakesInTheLists(string text, int line, string message) {
+        AssertError(text, line, message);
+    }
+
+    // The headings of the sections are only found outside comments.
+    [Fact]
+    public void ASectionHeadingCanBeCommentedOut() {
+        CheckResult result = Parse("T\n\n/*\nScript\n\nA: No.\n*/\n\n// Sounds\n\nVoices\n\n" +
+                                   "A: Amina\n\nScript\n\nA: Hi.");
+        Assert.Empty(result.Problems);
+        Dialog dialog = Assert.Single(result.Script.Dialogs);
+        Assert.Equal(("Hi.", 17), (dialog.Text, dialog.Line));
+    }
+
+    // Nor are they in the navigation pane or the Navigate menu, even a heading that is commented
+    // out, and nor can one have a bookmark.
+    [Fact]
+    public void TheOutlineHasNoComments() {
+        ScriptDocument document = Read(Everywhere + "\n// ## Three [#mark]\n");
+        Assert.Equal(["One: the start"], document.Outline.Select(item => item.Name));
+        Assert.All(document.Entries.Where(entry => entry.IsComment),
+                   entry => Assert.Equal(DivisionLevel.None, entry.Level));
+    }
+
+    [Fact]
+    public void FilesAreWrittenBackExactly() {
+        foreach(string text in new[] { Everywhere, Everywhere.ReplaceLineEndings("\r\n") }) {
+            ScriptDocument document = Read(text);
+            Assert.Equal(text, Write(document));
+            Assert.Equal(text, Write(Read(Write(document))));
+        }
+    }
+
+    [Fact]
+    public void CommentsBelongToWhatTheyTouch() {
+        ScriptDocument document = Read(Everywhere);
+        Assert.Equal("// Mara is the narrator.\nMara: Nadia; volume=80",
+                     document.Voices[0].Text);
+        Assert.Equal("Tom: Victor\n// Tom's voice is a clone.", document.Voices[1].Text);
+        Assert.True(document.Voices[2].IsComment);
+        Assert.Equal("door: door.mp3\n// Old: bell: bell.mp3", document.Sounds[0].Text);
+        Assert.Equal("// Say it the old way.\nHello: Hullo", document.Pronunciations[0].Text);
+        Assert.Equal(["// Before the first chapter", "## One: the start\n// Under the heading",
+                      "// Above the dialog\nMara: [sad] Who's there?\n" +
+                      "// Between its lines: [happy] {door}\nHello?\n// Below the dialog"],
+                     document.Entries.Take(3).Select(e => e.Text));
+        Assert.Equal([true, false, false, true, true, false, false],
+                     document.Entries.Select(e => e.IsComment));
+        Assert.Equal("Mara: [sad] Who's there?\nHello?", document.Entries[2].Content);
+        Assert.Equal(("sad", "Who's there? Hello?"),
+                     (document.Entries[2].Mood, document.Entries[2].Words.Replace('\n', ' ')));
+        Assert.Equal("{door}\n// Under the cue", document.Entries[5].Text);
+        Assert.Equal("Tom: Hi. // spoken", document.Entries[6].Text);
+        Assert.Equal("1.1", document.Options.Tempo);
+        Assert.Equal("90", document.VoiceOptions.Volume);
+        Assert.DoesNotContain(Check(document), m => !m.Contains("file"));
+    }
+
+    // In a list, a comment between two entries is about the one below.
+    [Fact]
+    public void InAListACommentBelongsToTheEntryBelow() {
+        ScriptDocument document = Read("T\n\nVoices\n\nMara: Nadia\n// Tom\nTom: Victor\n\n" +
+                                       "Script\n\nMara: Hi.\n\nTom: Hi.");
+        Assert.Equal(["Mara: Nadia", "// Tom\nTom: Victor"], document.Voices.Select(v => v.Text));
+    }
+
+    // A list is written without blank lines, so a comment by itself has them around it.
+    [Fact]
+    public void ACommentAloneInAListIsWrittenWithBlankLines() {
+        ScriptDocument document = Read(Header + "Mara: Hi.\n\nTom: Hi.\n\n{door}");
+        document.Voices.Insert(1, new VoiceEntry { Text = "// alone" });
+        document.Sounds[0].Text = "door: door.mp3\n// below";
+        Assert.Equal("Title\n\nVoices\n\nMara: Nadia\n\n// alone\n\nTom: Victor\n\nSounds\n\n" +
+                     "door: door.mp3\n// below\n\nScript\n\nMara: Hi.\n\nTom: Hi.\n\n{door}\n",
+                     Write(document));
+        Assert.Equal(Write(document), Write(Read(Write(document))));
+    }
+
+    [Fact]
+    public void ASectionWithOnlyCommentsIsKept() {
+        string text = "T\n\nVoices\n\nA: Amina\n\nSounds\n\n// None yet\n\nPronunciations\n\n" +
+                      "// None\n\nScript\n\nA: Hi.\n";
+        Assert.Equal(text, Write(Read(text)));
+    }
+
+    // A file with a /* that isn't closed still has everything after it, and says what is wrong.
+    [Fact]
+    public void AnUnclosedCommentKeepsWhatComesAfter() {
+        string text = Header + "/* off\nTom: Hi.\n\nMara: Bye.\n\n{door}\n";
+        ScriptDocument document = Read(text);
+        Assert.Equal(["/* off\nTom: Hi.", "Mara: Bye.", "{door}"],
+                     document.Entries.Select(e => e.Text));
+        Assert.True(document.Entries[0].IsComment);
+        Assert.Contains(Check(document), m => m.Contains("isn't closed"));
+        Assert.Equal(text, Write(document));
+    }
+
+    // Typing a /* only makes a comment of the entry that it is in.
+    [Fact]
+    public void AnUnclosedCommentThatIsTypedStaysInItsEntry() {
+        ScriptDocument document = Read(Header + "Mara: Hi.\n\nTom: Hi.\n\n{door}");
+        document.Entries[0].Text = "/* Mara: Hi.";
+        Assert.Equal([true, false, false], document.Entries.Select(e => e.IsComment));
+        Assert.Contains(Check(document), m => m.Contains("isn't closed"));
+        Assert.Equal("Tom", document.Entries[1].Speaker.Name);
+    }
+
+    // A comment is never joined to a line of the text when a setting changes.
+    [Theory]
+    [InlineData("Mood", "happy", "Mara: [happy] Who's there?")]
+    [InlineData("Mood", "", "Mara: Who's there?")]
+    [InlineData("Speed", "1.2", "Mara: [sad; speed=1.2] Who's there?")]
+    [InlineData("Tempo", "1.2", "Mara: [sad; tempo=1.2] Who's there?")]
+    [InlineData("Pitch", "2", "Mara: [sad; pitch=2] Who's there?")]
+    [InlineData("Volume", "50", "Mara: [sad; volume=50] Who's there?")]
+    [InlineData("Language", "fr", "Mara: [sad; language=fr] Who's there?")]
+    [InlineData("Delay", "1", "Mara: [sad; delay=1] Who's there?")]
+    [InlineData("Pause", "2", "Mara: [sad; pause=2] Who's there?")]
+    [InlineData("Take", "2", "Mara: [sad; take=2] Who's there?")]
+    public void ChangingASettingKeepsTheComments(string setting, string value, string first) {
+        ScriptDocument document = Read(Header + "// above\nMara: [sad] Who's there?\n" +
+                                       "// between [happy]\nHello?\n// below\n");
+        ScriptEntry dialog = document.Entries[0];
+        typeof(ScriptEntry).GetProperty(setting).SetValue(dialog, value);
+        Assert.Equal($"// above\n{first}\n// between [happy]\nHello?\n// below", dialog.Text);
+        Assert.Equal(value, (string)typeof(ScriptEntry).GetProperty(setting).GetValue(dialog));
+    }
+
+    // Words that start under the name stay there, so that a comment between them does too.
+    [Fact]
+    public void ACommentUnderTheNameStaysThere() {
+        ScriptDocument document = Read(Header + "Mara: [sad]\n// note\nHello.\n");
+        ScriptEntry dialog = document.Entries[0];
+        dialog.Mood = "happy";
+        Assert.Equal("Mara: [happy]\n// note\nHello.", dialog.Text);
+        dialog.Mood = "";
+        Assert.Equal("Mara:\n// note\nHello.", dialog.Text);
+        dialog.Speaker = document.Voices[1];
+        Assert.Equal("Tom:\n// note\nHello.", dialog.Text);
+        dialog.IsMarked = true;
+        Assert.Equal("Tom: [#mark]\n// note\nHello.", dialog.Text);
+        dialog.Words = "Goodbye.";
+        Assert.Contains("// note", dialog.Text);
+    }
+
+    [Fact]
+    public void ChangingTheOtherEntriesKeepsTheirComments() {
+        ScriptDocument document = Read(Everywhere);
+        document.Voices[0].Voice = "Amina";
+        Assert.Equal("// Mara is the narrator.\nMara: Amina; volume=80", document.Voices[0].Text);
+        document.Voices[1].Volume = "70";
+        Assert.Equal("Tom: Victor; volume=70\n// Tom's voice is a clone.",
+                     document.Voices[1].Text);
+        document.Sounds[0].Volume = "60";
+        Assert.Equal("door: door.mp3; volume=60\n// Old: bell: bell.mp3",
+                     document.Sounds[0].Text);
+        document.Pronunciations[0].Replacement = "Hulloo";
+        Assert.Equal("// Say it the old way.\nHello: Hulloo", document.Pronunciations[0].Text);
+        document.Entries[1].Title = "Uno";
+        Assert.Equal("## Uno\n// Under the heading", document.Entries[1].Text);
+        document.Entries[5].Cue.Under = true;
+        Assert.Equal("{door; under}\n// Under the cue", document.Entries[5].Text);
+        document.Options.Volume = "90";
+        document.VoiceOptions.Tempo = "1.1";
+        document.SoundOptions.Volume = "50";
+        string written = Write(document);
+        foreach(string line in Everywhere.Split('\n').Where(ScriptComments.IsLineComment)) {
+            Assert.Contains(line + "\n", written);
+        }
+        Assert.Equal(written, Write(Read(written)));
+    }
+
+    // Brackets, braces and colons in a comment mean nothing.
+    [Fact]
+    public void WhatIsInACommentMeansNothing() {
+        ScriptDocument document = Read(Header + "// Tom: [happy] {door}\nMara: Hi.\n");
+        ScriptEntry dialog = document.Entries[0];
+        Assert.Equal(("Mara", "", "Hi."), (dialog.Speaker.Name, dialog.Mood, dialog.Words));
+        Assert.Null(document.StartCue(Read(Header + "// a {").Entries[0], 4));
+        var comment = new ScriptEntry(document, "// ##");
+        Assert.False(ScriptDocument.StartsDivision(comment, 5));
+        Assert.True(ScriptDocument.StartsDivision(new ScriptEntry(document, "a\n##"), 4));
+        Assert.Empty(ScriptCompletion.Find(document, "// Ma", 5));
+        Assert.Empty(ScriptCompletion.Find(document, "// a\nMa", 7));
+    }
+
+    // Split never divides a /* */, nor separates a comment from what it touches, nor gives one a
+    // name.
+    [Fact]
+    public void SplittingKeepsTheComments() {
+        ScriptDocument document = Read(Header + "Mara: Hi.\n");
+        ScriptEntry dialog = document.Entries[0];
+        dialog.Text = "Mara: Hi.\n\n/* a\n\nb */\n\n// alone\n\n// note\nthere.";
+        Assert.True(ScriptDocument.CanSplit(dialog));
+        document.Split(dialog);
+        Assert.Equal(["Mara: Hi.", "/* a\n\nb */", "// alone", "// note\nMara: there."],
+                     document.Entries.Select(e => e.Text));
+        VoiceEntry voices = document.Voices[0];
+        voices.Text = "Mara: Nadia\n// Tom\nTom: Victor\n// after";
+        document.Split(voices);
+        Assert.Equal(["Mara: Nadia", "// Tom\nTom: Victor\n// after", "Tom: Victor"],
+                     document.Voices.Select(v => v.Text));
+        // A new line after a cue or a heading starts another entry, unless it is a comment.
+        foreach(string text in new[] { "{door}", "## Two" }) {
+            ScriptEntry entry = new(document, text);
+            document.Entries.Insert(0, entry);
+            entry.Text += "\n// under";
+            Assert.False(ScriptDocument.CanSplit(entry));
+            entry.Text += "\n";
+            document.Split(entry);
+            Assert.Equal([text + "\n// under", ""], document.Entries.Take(2).Select(e => e.Text));
+        }
+    }
+
+    // Joining after a split gives back the same text.
+    [Fact]
+    public void JoiningKeepsTheComments() {
+        ScriptDocument document = Read(Header + "Mara: Hi.\n\n// note\nMara: there.\n");
+        Assert.Equal("// note\nthere.", ScriptDocument.TextToJoin(document.Entries[0],
+                                                                  document.Entries[1]));
+    }
+
+    // Commenting out and back gives back exactly what there was, for every kind of entry.
+    [Theory]
+    [InlineData(0, "Mara: [sad] Hi.")]
+    [InlineData(0, "// above\nMara: [sad] Hi.\n// between\nthere.\n// below")]
+    [InlineData(0, "{door; under}")]
+    [InlineData(0, "{door}\n// under")]
+    [InlineData(0, "## One")]
+    [InlineData(0, "## One\n// under")]
+    [InlineData(1, "Tom: Victor; volume=80")]
+    [InlineData(1, "// a clone\nTom: Victor")]
+    [InlineData(2, "bell: bell.mp3")]
+    [InlineData(2, "bell: bell.mp3\n// old")]
+    [InlineData(3, "Mara: Mah-ra")]
+    [InlineData(3, "// the old way\nMara: Mah-ra")]
+    public void CommentingOutTwiceGivesBackTheEntry(int list, string text) {
+        ScriptDocument document = Read(Header + "Mara: Hi.\n\n{door}\n\nTom: Hi.\n");
+        TextEntry entry = list switch {
+            0 => new ScriptEntry(document, text),
+            1 => new VoiceEntry { Text = text },
+            2 => new SoundEntry { Text = text },
+            _ => new PronunciationEntry { Text = text },
+        };
+        ((System.Collections.IList)(list switch {
+            0 => document.Entries,
+            1 => document.Voices,
+            2 => document.Sounds,
+            _ => (System.Collections.IList)document.Pronunciations,
+        })).Add(entry);
+        string before = Write(document);
+        var history = new ScriptHistory(document, "Start");
+
+        history.Do(() => document.ToggleComment(entry));
+        Assert.True(entry.IsComment);
+        Assert.All(entry.Text.Split('\n'), line => Assert.StartsWith("// ", line));
+        string commented = Write(document);
+        Assert.Equal(commented, Write(Read(commented)));
+        Assert.True(ScriptParser.Parse(ScriptDocumentFile.Write(document)).Script is not null);
+
+        history.Do(() => document.ToggleComment(entry));
+        Assert.Equal(text, entry.Text);
+        Assert.Equal(before, Write(document));
+        history.GoTo(history.Index - 1);
+        Assert.Equal(commented, Write(document));
+        history.GoTo(history.Index - 1);
+        Assert.Equal(before, Write(document));
+    }
+
+    // Uncommenting a /* */ makes entries of what was in it, as a file would have them.
+    [Fact]
+    public void UncommentingABlockMakesItsEntries() {
+        ScriptDocument document = Read(Header + "Mara: Hi.\n\n/* {door}\n\n## Two\n\n" +
+                                       "Tom: Me.\nAgain. */\n");
+        IReadOnlyList<TextEntry> became = document.ToggleComment(document.Entries[1]);
+        Assert.Equal(["{door}", "## Two", "Tom: Me.\nAgain."], became.Select(e => e.Text));
+        Assert.Same(document.Entries[1], became[0]);
+        Assert.Equal(4, document.Entries.Count);
+        Assert.DoesNotContain(Check(document), m => !m.Contains("file"));
+    }
+
+    // Whatever is uncommented is checked like anything else.
+    [Fact]
+    public void WhatIsUncommentedCanHaveMistakes() {
+        ScriptDocument document = Read(Header + "Mara: Hi.\n\n// Tom: [speed=9] Hi.\n\n{door}" +
+                                       "\n\nTom: Hi.");
+        document.ToggleComment(document.Entries[1]);
+        Assert.Equal("Tom: [speed=9] Hi.", document.Entries[1].Text);
+        Assert.Contains(Check(document), m => m.Contains("speed"));
+    }
+
+    [Fact]
+    public void TheCheckerFindsMistakesInComments() {
+        ScriptDocument document = Read(Header + "Mara: Hi.\n\nTom: Hi.\n\n{door}");
+        document.Entries[0].Text = "Mara: Hi.\n/* off */";
+        Assert.Contains(Check(document), m => m.Contains("has to stand alone"));
+        document.Entries[0].Text = "// Mara: Hi.\nthere.";
+        Assert.Contains(Check(document), m => m.Contains("Is the line with its name"));
+        document.Entries[0].Text = "Mara: Hi /* there.";
+        Assert.Contains(Check(document), m => m.Contains("read out loud"));
+        // The script uses Tom, so he can't be a comment.
+        document.Voices[1].Text = "// Tom: Victor";
+        Assert.Contains(ScriptDocumentChecker.Check(document, null),
+                        p => p.BlocksSaving && p.Message.Contains("can't be a comment"));
+    }
+
+    // Find looks in comments, except for what a dialog says.
+    [Fact]
+    public void FindLooksInComments() {
+        var search = new ScriptSearch(Read(Everywhere));
+        Assert.Single(search.FindAll(new SearchOptions("clone")));
+        Assert.Equal(2, search.FindAll(new SearchOptions("dialog", SearchScope.Script)).Count());
+        Assert.Empty(search.FindAll(new SearchOptions("dialog", SearchScope.Dialog)));
+        Assert.Empty(search.FindAll(new SearchOptions("lines", SearchScope.Dialog)));
+        Assert.Single(search.FindAll(new SearchOptions("hello", SearchScope.Dialog)));
+    }
+
+    // A pronunciation is never for a word in a comment.
+    [Fact]
+    public void PronunciationsAreNotInComments() {
+        ScriptDocument document = Read(Header.Replace("Script", "Pronunciations\n\nHi: high\n\n" +
+                                                      "Script") + "// Hi\nMara: Hi.\n// Hi");
+        Assert.Single(document.Entries[0].PronouncedWords);
+    }
+
+    // A dialog by itself is sent and kept just as it would be without its comments.
+    [Fact]
+    public void ADialogIsSentWithoutItsComments() {
+        ScriptDocument with = Read(Header + "// above\nMara: [sad] Who's\n// between\nthere?\n" +
+                                   "// below");
+        ScriptDocument without = Read(Header + "Mara: [sad] Who's\nthere?");
+        Dialog dialog = DialogSampler.ReadDialog(with.Entries[0]);
+        Assert.Equal("Who's there?", dialog.Text);
+        Assert.Equal(SpeechCache.FileName(DialogSampler.ReadDialog(without.Entries[0])),
+                     SpeechCache.FileName(dialog));
+        Assert.Empty(DialogSampler.ReadDialog(Read(Header + "// Hi").Entries[0])?.Text ?? "");
+    }
+
+    [Theory]
+    [InlineData("Mara: Hi.", "// Mara: Hi.")]
+    [InlineData("// Mara: Hi.", "// // Mara: Hi.")]
+    [InlineData("a\n\n  b", "// a\n\n// b")]
+    public void CommentOutAddsALevel(string text, string commented) {
+        Assert.Equal(commented, ScriptComments.CommentOut(text).Replace("//   b", "// b"));
+    }
+
+    [Theory]
+    [InlineData("// Mara: Hi.", "Mara: Hi.")]
+    [InlineData("//Mara: Hi.", "Mara: Hi.")]
+    [InlineData("// // Mara: Hi.", "// Mara: Hi.")]
+    [InlineData("/* Mara: Hi. */", "Mara: Hi.")]
+    [InlineData("/*\nMara: Hi.\n*/", "Mara: Hi.")]
+    public void UncommentTakesOffALevel(string text, string uncommented) {
+        Assert.Equal(uncommented, ScriptComments.Uncomment(text));
+    }
+}

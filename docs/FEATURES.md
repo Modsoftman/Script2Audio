@@ -13,6 +13,7 @@ Everything that script2audio does, in brief. [Help](HELP.md) says how to use it 
 - Chapters, sections, and bookmarks, to find your way around a long script
 - Chapters and sections that number themselves, with numbers and titles that a dialog can say
 - A navigation pane that lists them, takes you to each one, and follows along as the script plays
+- Comments, for notes and for turning off part of a script, which are never spoken and cost nothing; Ctrl+/ comments out an entry and back
 
 ## Voices and acting
 

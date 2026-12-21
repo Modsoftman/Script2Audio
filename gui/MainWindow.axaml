@@ -240,6 +240,16 @@
       <Setter Property="Padding" Value="14,10,58,10" />
     </Style>
 
+    <!-- A comment that stands alone is never heard, so it is dimmed, and has none of the marks
+         of what is. Its bar can still show a mistake. -->
+    <Style Selector="ContentPresenter.comment TextBox.line">
+      <Setter Property="FontStyle" Value="Italic" />
+      <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+    </Style>
+    <Style Selector="ContentPresenter.comment TextBlock.mark, ContentPresenter.comment TextBlock.loudness, ContentPresenter.comment Panel.limit, ContentPresenter.comment TextBlock.now">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+
     <!-- Where a click adds a bookmark. Only the cursor shows it until there is one, which has a
          ribbon beside the note or whatever takes its place. -->
     <Style Selector="Panel.bookmark, Panel.bookmark Path">
@@ -393,7 +403,7 @@
             <Separator />
             <MenuItem Header="E_xit" InputGesture="Alt+F4" Click="OnExit" />
           </MenuItem>
-          <MenuItem Header="_Edit">
+          <MenuItem Header="_Edit" SubmenuOpened="OnEditMenuOpened">
             <!-- MainWindow.ShowHistory adds what each of these would do. -->
             <MenuItem x:Name="UndoItem" Header="_Undo" InputGesture="Ctrl+Z" Click="OnUndo" />
             <MenuItem x:Name="RedoItem" Header="_Redo" InputGesture="Ctrl+Y" Click="OnRedo" />
@@ -414,6 +424,11 @@
             <MenuItem Classes="changes" Header="_Find…" InputGesture="Ctrl+F" Click="OnFind" />
             <MenuItem Classes="changes" Header="R_eplace…" InputGesture="Ctrl+R"
                       Click="OnReplace" />
+            <Separator />
+            <!-- MainWindow.OnEditMenuOpened says which this does, and gives its shortcut, which
+                 InputGesture can't write. -->
+            <MenuItem x:Name="CommentItem" Classes="changes" Header="Co_mment Out"
+                      Click="OnToggleComment" />
             <Separator />
             <MenuItem x:Name="RestoreItem" Header="Restore _Deleted Entry" IsEnabled="False"
                       Click="OnRestoreEntry" />
@@ -613,6 +628,9 @@
             <Button Classes="changes" Content="Add section" FontSize="12" Click="OnAddSection" />
           </WrapPanel>
         </StackPanel>
+        <!-- The comments that are part of an entry. -->
+        <m:CommentShades x:Name="CommentShades" Brush="{DynamicResource PaperBrush}"
+                         IsHitTestVisible="False" />
         <!-- The words that have a pronunciation. -->
         <m:TipMarks x:Name="PronunciationMarks" Brush="{DynamicResource BrownBrush}"
                     IsHitTestVisible="False" />
@@ -662,6 +680,17 @@
           <ContentControl x:Name="EntryPanel" IsVisible="False"
                           HorizontalContentAlignment="Stretch">
             <ContentControl.DataTemplates>
+              <!-- An entry of any section that is only a comment, which has no settings. -->
+              <DataTemplate DataType="m:CommentPanel">
+                <StackPanel>
+                  <TextBlock Classes="heading" Text="Comment" />
+                  <TextBlock TextWrapping="Wrap" Margin="0,0,0,12"
+                             Text="This is a comment. It isn't spoken or sent to TaskAGI, and nothing in it is heard." />
+                  <Button x:Name="UncommentButton" Classes="changes" Content="Uncomment"
+                          HorizontalAlignment="Left" Click="OnToggleComment"
+                          ToolTip.Tip="Turn this back into what it was before it was commented out (Ctrl+/)" />
+                </StackPanel>
+              </DataTemplate>
               <!-- These two are OptionsEntry too, so they have to come first. -->
               <DataTemplate DataType="m:VoiceOptionsEntry">
                 <StackPanel>

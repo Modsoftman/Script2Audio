@@ -5523,7 +5523,8 @@ public sealed class GuiTests: IDisposable {
         EntryBoxes(window)[3].SelectAll();
         foreach(PhysicalKey key in new[] { PhysicalKey.X, PhysicalKey.V, PhysicalKey.Z,
                                            PhysicalKey.Y, PhysicalKey.S, PhysicalKey.G,
-                                           PhysicalKey.H, PhysicalKey.F, PhysicalKey.R }) {
+                                           PhysicalKey.H, PhysicalKey.F, PhysicalKey.R,
+                                           PhysicalKey.Slash }) {
             window.KeyPressQwerty(key, RawInputModifiers.Control);
             window.KeyReleaseQwerty(key, RawInputModifiers.Control);
             AssertSame(key.ToString());
@@ -5944,6 +5945,182 @@ public sealed class GuiTests: IDisposable {
             Assert.Contains("Your latest changes couldn't be kept.", shown);
             return Task.CompletedTask;
         });
+
+    // Script with comments: alone under the title and in the script, and as parts of a character
+    // and a dialog.
+    const string Commented = """
+        The Visitor
+
+        // About the script
+
+        Voices
+
+        Mara: Nadia
+        // Tom is new.
+        Tom: Victor
+
+        Sounds
+
+        door: door.mp3
+        bell: bell.mp3
+
+        Script
+
+        // Act one
+
+        // Mara is alone.
+        Mara: [sad] Who's there?
+        // Louder:
+        Hello?
+
+        {bell; under}
+
+        Tom: Me.
+
+        """;
+
+    async Task OpenCommented(MainWindow window) {
+        File.WriteAllText(ScriptPath, Commented.ReplaceLineEndings("\n"));
+        Assert.True(await window.OpenFileAsync(ScriptPath));
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    // The boxes of the entries that are only comments.
+    static TextBox[] CommentBoxes(MainWindow window) {
+        return Find<TextBox>(window, box => box.Classes.Contains("line") &&
+                                            box.DataContext is TextEntry { IsComment: true });
+    }
+
+    // Presses Ctrl+/ as a keyboard does that has "/" where "physical" is, or Ctrl+Shift+/ if
+    // "isShifted" is true, for one that needs Shift for it.
+    static void PressComment(MainWindow window, Key key = Key.Oem2,
+                             PhysicalKey physical = PhysicalKey.Slash, string symbol = "/",
+                             bool isShifted = false) {
+        RawInputModifiers modifiers = RawInputModifiers.Control |
+                                      (isShifted ? RawInputModifiers.Shift : 0);
+        window.KeyPress(key, modifiers, physical, symbol);
+        window.KeyRelease(key, modifiers, physical, symbol);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    [Fact]
+    public Task ACommentHasARowAndAPanelOfItsOwn() => Run(async window => {
+        await OpenCommented(window);
+        TextBox[] comments = CommentBoxes(window);
+        Assert.Equal(["// About the script", "// Act one"], comments.Select(box => box.Text));
+        Assert.All(comments, box => {
+            Assert.Contains("comment", box.FindAncestorOfType<ContentPresenter>().Classes);
+            Assert.Equal(FontStyle.Italic, box.FontStyle);
+        });
+        // A dialog with comments isn't dimmed, and has everything in the panel.
+        TextBox dialog = EntryBoxes(window).Single(box => box.Text.Contains("Mara"));
+        Assert.Equal(FontStyle.Normal, dialog.FontStyle);
+        SelectRow(dialog);
+        Assert.NotEmpty(InPanel<PlayButtons>(window));
+
+        SelectRow(comments[1]);
+        Assert.Empty(InPanel<PlayButtons>(window));
+        Assert.Contains(InPanel<TextBlock>(window), text => text.Text == "Comment");
+        Click(InPanel<Button>(window, button => button.Name == "UncommentButton").Single());
+        Assert.Equal("Act one", window.Document.Entries[0].Text);
+        Assert.Empty(InPanel<Button>(window, button => button.Name == "UncommentButton"));
+        PressControl(window, PhysicalKey.Z);
+        Assert.Equal(Commented, Text(window));
+    });
+
+    // However a keyboard makes a /, Ctrl and it comments out the entry, and does it again. Each is
+    // one step to undo.
+    [Theory]
+    [InlineData(Key.Oem2, PhysicalKey.Slash, "/", false)]
+    [InlineData(Key.Oem2, PhysicalKey.Slash, null, false)]
+    [InlineData(Key.D7, PhysicalKey.Digit7, "/", true)]
+    [InlineData(Key.Divide, PhysicalKey.NumPadDivide, "/", false)]
+    public Task CtrlSlashCommentsOutAndBack(Key key, PhysicalKey physical, string symbol,
+                                            bool isShifted) => Run(async window => {
+        await OpenCommented(window);
+        ScriptEntry dialog = window.Document.Entries[1];
+        string before = dialog.Text;
+        Enter(EntryBoxes(window).Single(box => box.DataContext == dialog), 3);
+        PressComment(window, key, physical, symbol, isShifted);
+        Assert.Equal("// // Mara is alone.\n// Mara: [sad] Who's there?\n// // Louder:\n// Hello?",
+                     dialog.Text);
+        Assert.True(dialog.IsComment);
+        Assert.Contains("isn't spoken", window.FindControl<TextBlock>("Status").Text);
+        PressComment(window, key, physical, symbol, isShifted);
+        Assert.Equal(before, dialog.Text);
+        PressControl(window, PhysicalKey.Z);
+        Assert.True(dialog.IsComment);
+        PressControl(window, PhysicalKey.Z);
+        Assert.Equal(Commented, Text(window));
+    });
+
+    // Where the / key has something else, as ! on a French keyboard, it is only that.
+    [Fact]
+    public Task CtrlAndAnotherSignDoesNothing() => Run(async window => {
+        await OpenCommented(window);
+        Enter(window, 1);
+        PressComment(window, Key.Oem2, PhysicalKey.Slash, "!");
+        Assert.Equal(Commented, Text(window));
+    });
+
+    [Fact]
+    public Task WhatTheScriptUsesCantBeCommentedOut() => Run(async window => {
+        await OpenCommented(window);
+        Enter(LineBoxes<VoiceEntry>(window)[0]);
+        PressComment(window);
+        Assert.Equal(Commented, Text(window));
+        Assert.Contains("can't be commented out", window.FindControl<TextBlock>("Status").Text);
+        // A sound that it doesn't use can be.
+        Enter(LineBoxes<SoundEntry>(window)[0]);
+        PressComment(window);
+        Assert.Equal("// door: door.mp3", window.Document.Sounds[0].Text);
+        Assert.Contains("\n\n// door: door.mp3\n\nbell: bell.mp3\n", Text(window));
+    });
+
+    // The Edit menu says which it does, and has the shortcut.
+    [Fact]
+    public Task TheEditMenuCommentsOutAndBack() => Run(async window => {
+        await OpenCommented(window);
+        MenuItem edit = window.GetVisualDescendants().OfType<Menu>().Single().Items
+            .OfType<MenuItem>().Single(item => (string)item.Header == "_Edit");
+        var item = window.FindControl<MenuItem>("CommentItem");
+        string HeaderShown() {
+            edit.IsSubMenuOpen = true;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Contains(item.GetVisualDescendants().OfType<TextBlock>(),
+                            text => text.Text == "Ctrl+/");
+            edit.IsSubMenuOpen = false;
+            Dispatcher.UIThread.RunJobs();
+            return (string)item.Header;
+        }
+        SelectRow(CommentBoxes(window)[1]);
+        Assert.Equal("Unco_mment", HeaderShown());
+        Enter(window, 2);
+        Assert.Equal("Co_mment Out", HeaderShown());
+        ClickMenu(window, "Co_mment Out");
+        Assert.True(window.Document.Entries[2].IsComment);
+    });
+
+    // Typing in a script with many comments is as fast as in one without.
+    [Fact]
+    public Task CommentsDontSlowDownTyping() => Run(async window => {
+        string longPath = Path.Combine(folder, "long.s2a");
+        async Task<double> TimeTyping(Func<int, string> entry) {
+            File.WriteAllText(longPath, "Long\n\nVoices\n\nTom: Victor\n\nScript\n\n" +
+                                        string.Concat(Enumerable.Range(0, 300).Select(entry)));
+            Assert.True(await window.OpenFileAsync(longPath));
+            Dispatcher.UIThread.RunJobs();
+            Enter(window, 0, 5);
+            var time = System.Diagnostics.Stopwatch.StartNew();
+            Type(window, "Hello there, how are you today?");
+            return time.Elapsed.TotalSeconds;
+        }
+        await TimeTyping(i => $"Tom: This is line {i}.\n\n");
+        double without = await TimeTyping(i => $"Tom: This is line {i}.\n\n");
+        double with = await TimeTyping(i => $"// A note\nTom: This is line {i}.\n// More\n\n" +
+                                            $"/* Tom: Not {i}. */\n\n");
+        Assert.True(with < without * 2 + 0.5, $"{with} seconds with comments, {without} without");
+    });
 
     static string Text(MainWindow window) {
         return System.Text.Encoding.UTF8.GetString(ScriptDocumentFile.Write(window.Document));
