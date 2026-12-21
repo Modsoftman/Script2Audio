@@ -344,9 +344,9 @@
   <Panel>
   <DockPanel>
 
-    <!-- MainWindow.OnKeyDown handles the shortcuts of the File and Help menus, and of undo, redo
-         and the history. The text boxes have their own for the rest of the Edit menu. An
-         InputGesture is only shown. -->
+    <!-- MainWindow.OnKeyDown handles the shortcuts of the File and Help menus, and of undo, redo,
+         the history, find and replace. The text boxes have their own for the rest of the Edit
+         menu. An InputGesture is only shown. -->
     <Border DockPanel.Dock="Top" BorderThickness="0,0,0,1"
             BorderBrush="{DynamicResource RuleBrush}">
       <DockPanel Background="{DynamicResource PanelBrush}">
@@ -395,6 +395,10 @@
             <MenuItem Header="_Copy" InputGesture="Ctrl+C" Click="OnCopy" />
             <MenuItem Classes="changes" Header="_Paste" InputGesture="Ctrl+V" Click="OnPaste" />
             <MenuItem Header="Select _All" InputGesture="Ctrl+A" Click="OnSelectAll" />
+            <Separator />
+            <MenuItem Classes="changes" Header="_Find…" InputGesture="Ctrl+F" Click="OnFind" />
+            <MenuItem Classes="changes" Header="R_eplace…" InputGesture="Ctrl+R"
+                      Click="OnReplace" />
             <Separator />
             <MenuItem x:Name="RestoreItem" Header="Restore _Deleted Entry" IsEnabled="False"
                       Click="OnRestoreEntry" />
@@ -452,6 +456,9 @@
                    Text="Example tutorial. Click anything underlined to see what it does." />
       </DockPanel>
     </Border>
+
+    <!-- Edit > Find and Edit > Replace show this. -->
+    <m:FindBar x:Name="FindBar" DockPanel.Dock="Top" IsVisible="False" />
 
     <Border DockPanel.Dock="Bottom" Background="{DynamicResource PanelBrush}"
             BorderThickness="0,1,0,0" BorderBrush="{DynamicResource RuleBrush}">

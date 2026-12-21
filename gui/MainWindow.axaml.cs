@@ -153,6 +153,12 @@ public class MainWindow: Window {
     readonly ListBox outlineList;
     readonly TextBlock navigationHint;
 
+    // Find and replace, for the document that is open. The match is what they last went to, or null
+    // once the user has gone somewhere else.
+    readonly FindBar findBar;
+    ScriptSearch search;
+    SearchMatch match;
+
     // The entries of the script that have a row so far, or null once the window has closed. Making a
     // row takes some milliseconds, so those of a long script are made a few at a time, for about
     // SliceTime, and the window does whatever else there is to do in between.
@@ -342,6 +348,12 @@ public class MainWindow: Window {
         outlineList.ItemsSource = navigation;
         outlineList.AddHandler(PointerPressedEvent, OnOutlinePressed, RoutingStrategies.Tunnel);
         outlineList.AddHandler(KeyDownEvent, OnOutlineKeyDown, RoutingStrategies.Tunnel);
+        findBar = this.FindControl<FindBar>("FindBar");
+        findBar.Edited += FindTyped;
+        findBar.MoveRequested += FindAnother;
+        findBar.ReplaceRequested += ReplaceMatch;
+        findBar.ReplaceAllRequested += ReplaceAll;
+        findBar.CloseRequested += CloseFind;
         entryPanel = this.FindControl<ContentControl>("EntryPanel");
         panelHint = this.FindControl<TextBlock>("PanelHint");
         completionPopup = this.FindControl<Popup>("CompletionPopup");
@@ -672,6 +684,10 @@ public class MainWindow: Window {
             ControlMix(() => playback.Load(null));
         }
         Document = document;
+        search = new ScriptSearch(document);
+        match = null;
+        // Nothing can be typed in it there.
+        if(isTutorial) findBar.IsVisible = false;
         string opened = isTutorial ? TutorialName : Path.GetFileName(newPath);
         history = new ScriptHistory(
             document, newPath is null ? "New script" : $"Opened {opened}");
@@ -848,6 +864,7 @@ public class MainWindow: Window {
         ShowCurrentVoice();
         ShowGenerated();
         ShowOutline();
+        ShowMatchCount();
         // Starting it again doesn't put it off, so a copy is made while the user goes on typing.
         if(Recovery is not null) recoveryTimer.Start();
     }
@@ -1227,10 +1244,12 @@ public class MainWindow: Window {
         Close();
     }
 
-    // Whether "e" is one of the shortcuts that would change the script or save it.
+    // Whether "e" is one of the shortcuts that would change the script or save it, or that need
+    // something to be typed.
     static bool IsChange(KeyEventArgs e) {
-        return (e.KeyModifiers & ~KeyModifiers.Shift) == KeyModifiers.Control &&
-               e.Key is Key.S or Key.G or Key.Z or Key.Y or Key.H;
+        return e.Key == Key.F3 ||
+               (e.KeyModifiers & ~KeyModifiers.Shift) == KeyModifiers.Control &&
+               e.Key is Key.S or Key.G or Key.Z or Key.Y or Key.H or Key.F or Key.R;
     }
 
     protected override async void OnKeyDown(KeyEventArgs e) {
@@ -1256,6 +1275,11 @@ public class MainWindow: Window {
             (KeyModifiers.Control, Key.Y)                      => Run(Redo),
             (KeyModifiers.Control | KeyModifiers.Shift, Key.Z) => Run(Redo),
             (KeyModifiers.Control, Key.H)                      => Run(OpenHistory),
+            (KeyModifiers.Control, Key.F)                      => Run(() => OpenFind(false)),
+            (KeyModifiers.Control, Key.R)                      => Run(() => OpenFind(true)),
+            (KeyModifiers.None, Key.F3)                        => Run(() => FindAnother(true)),
+            (KeyModifiers.Shift, Key.F3)                       => Run(() => FindAnother(false)),
+            (KeyModifiers.None, Key.Escape) when findBar.IsVisible => Run(CloseFind),
             (KeyModifiers.Control | KeyModifiers.Shift, Key.O) =>
                 Run(() => IsNavigationOpen = !IsNavigationOpen),
             (KeyModifiers.None, Key.F1)                        => HelpAsync,
@@ -1294,6 +1318,11 @@ public class MainWindow: Window {
 
     void OnAnyGotFocus(object sender, RoutedEventArgs e) {
         if(e.Source is not Control control) return;
+        bool isInFindBar = findBar.IsVisualAncestorOf(control);
+        if(match is not null && !isInFindBar && control is not MenuItem &&
+           control != BoxOf(match)) {
+            ForgetMatch();
+        }
         if(control.FindAncestorOfType<TextBox>(includeSelf: true) is TextBox box) {
             if(box != lastTextBox) lastTextBox?.ClearSelection();
             lastTextBox = box;
@@ -1309,6 +1338,8 @@ public class MainWindow: Window {
             lastTextBox = control == TitleRow ? this.FindControl<TextBox>("TitleBox") : null;
             SelectHeading((Border)control);
         }
+        // Leaving the text that has the match took the selection away.
+        if(isInFindBar && match is not null) SelectMatch();
         // This is once the cursor has been put where it goes.
         Dispatcher.UIThread.Post(() => ShowCompletions());
 
@@ -1318,7 +1349,7 @@ public class MainWindow: Window {
             isPausedByMenu = true;
         }
         // Playback would take the focus away from these when it gets to the next entry.
-        if(entryPanel.IsVisualAncestorOf(control) || control is MenuItem ||
+        if(entryPanel.IsVisualAncestorOf(control) || control is MenuItem || isInFindBar ||
            control == TitleRow || control == ScriptHeading ||
            control == this.FindControl<TextBox>("TitleBox")) {
             PauseMix(goToEntry: false);
@@ -1370,6 +1401,186 @@ public class MainWindow: Window {
     }
 
 
+    // Find and replace
+
+    void OnFind(object sender, RoutedEventArgs e) => OpenFind(false);
+
+    void OnReplace(object sender, RoutedEventArgs e) => OpenFind(true);
+
+    // Opens the bar, with what is needed to replace text if "replaces" is true. Text that is
+    // selected in the script is what to find.
+    void OpenFind(bool replaces) {
+        TextBox box = lastTextBox;
+        bool isInScript = !findBar.IsKeyboardFocusWithin && box?.IsAttachedToVisualTree() == true &&
+                          (IsEntryBox(box) || box.Name == "TitleBox");
+        string selected = isInScript ? box.SelectedText ?? "" : "";
+        if(box?.DataContext is ScriptEntry { IsDialog: true }) {
+            selected = ScriptSearch.JoinLines(selected);
+        }
+        if(selected == "" || selected.Contains('\n')) {
+            findBar.Open(replaces, null);
+            ShowMatchCount();
+            return;
+        }
+        // The title has the whole document as its DataContext.
+        var entry = box.DataContext as TextEntry;
+        int start = Math.Min(box.SelectionStart, box.SelectionEnd);
+        findBar.Open(replaces, selected);
+        GoToMatch(search.FindNext(findBar.Options, entry, start));
+    }
+
+    // Closes the bar. If the cursor was in it, it goes to the match, or back to where it was.
+    void CloseFind() {
+        bool hadFocus = findBar.IsKeyboardFocusWithin;
+        SearchMatch last = match;
+        findBar.IsVisible = false;
+        if(!hadFocus) return;
+        if(last is not null) {
+            GoToMatch(last);
+        } else if(current is not null) {
+            GoToEntry(current, Math.Min(currentPosition, current.Text.Length));
+        } else {
+            (selectedHeading ?? TitleRow).Focus();
+        }
+    }
+
+    // Finds what has been typed so far, starting with the match that there was for less of it.
+    void FindTyped() {
+        (TextEntry entry, int position) = SearchPlace(isForward: false);
+        GoToMatch(search.FindNext(findBar.Options, entry, position));
+    }
+
+    // Goes to the next match, or the one before if "isForward" is false.
+    void FindAnother(bool isForward) {
+        if(findBar.Options.Text == "") {
+            OpenFind(false);
+            return;
+        }
+        (TextEntry entry, int position) = SearchPlace(isForward);
+        GoToMatch(isForward ? search.FindNext(findBar.Options, entry, position)
+                            : search.FindPrevious(findBar.Options, entry, position));
+        if(match is null) status.Text = $"'{findBar.Options.Text}' wasn't found.";
+    }
+
+    // Returns where to search from: the match, or else the cursor or what is selected. Entry is
+    // null for the title. Going forward starts at the end of it, and going back at the start.
+    (TextEntry Entry, int Position) SearchPlace(bool isForward) {
+        if(IsAtMatch) return (match.Entry, isForward ? match.End : match.Start);
+        if(FocusManager.GetFocusedElement() is TextBox box && IsEntryBox(box)) {
+            return ((TextEntry)box.DataContext,
+                    isForward ? Math.Max(box.SelectionStart, box.SelectionEnd)
+                              : Math.Min(box.SelectionStart, box.SelectionEnd));
+        }
+        if(current is not null) return (current, currentPosition);
+        return selectedHeading == ScriptHeading ? (Document.Entries.FirstOrDefault(), 0)
+                                                : (null, 0);
+    }
+
+    // Whether the match is still what the user is at. The cursor can have been moved in its text.
+    bool IsAtMatch => match is not null &&
+        (BoxOf(match) is not { IsFocused: true } box ||
+         Math.Min(box.SelectionStart, box.SelectionEnd) == match.Start &&
+         Math.Max(box.SelectionStart, box.SelectionEnd) == match.End);
+
+    // Returns the box that "found" is in, or null if it hasn't been made yet.
+    TextBox BoxOf(SearchMatch found) {
+        if(found.Entry is null) return this.FindControl<TextBox>("TitleBox");
+        return RowOf(found.Entry) is Control row ? BoxIn(row) : null;
+    }
+
+    // Shows "found", which is null if there is no match. The cursor stays in the bar if it is
+    // there.
+    void GoToMatch(SearchMatch found) {
+        ForgetMatch();
+        match = found;
+        ShowMatchCount();
+        if(match is null) return;
+        bool canFocus = !findBar.IsKeyboardFocusWithin;
+        if(match.Entry is not null) {
+            GoToEntry(match.Entry, match.End, match.Length, canFocus);
+            MarkMatch(match);
+            return;
+        }
+        SelectHeading(TitleRow);
+        TitleRow.BringIntoView();
+        if(canFocus) BoxOf(match).Focus();
+        SelectMatch();
+    }
+
+    // Selects the match in its box, once whatever is happening to the focus is over.
+    void SelectMatch() {
+        SearchMatch shown = match;
+        Dispatcher.UIThread.Post(() => {
+            if(shown != match || BoxOf(shown) is not TextBox box) return;
+            box.CaretIndex = shown.End;
+            box.SelectionStart = shown.Start;
+            box.SelectionEnd = shown.End;
+        }, DispatcherPriority.Loaded);
+    }
+
+    // Takes the selection off the match, if there is one. Searching goes on from where it started.
+    void ForgetMatch() {
+        if(match is null) return;
+        SearchMatch last = match;
+        match = null;
+        if(BoxOf(last) is { IsFocused: false } box) box.ClearSelection();
+        if(last.Entry is not null && last.Entry == current) currentPosition = last.Start;
+        MarkMatch(last);
+        ShowMatchCount();
+    }
+
+    // Shows or hides the number over the heading that "changed" is in, if it is in one.
+    void MarkMatch(SearchMatch changed) {
+        if(changed.Entry is ScriptEntry entry && RowOf(entry) is Control row) MarkOutline(row);
+    }
+
+    // Shows how many matches there are, while the bar is open. A change to the script can take
+    // away the one that it was at.
+    void ShowMatchCount() {
+        if(!findBar.IsVisible) return;
+        List<SearchMatch> matches = search.FindAll(findBar.Options);
+        if(match is not null && !matches.Contains(match)) {
+            ForgetMatch();
+            return;
+        }
+        findBar.ShowCount(match is null ? 0 : matches.IndexOf(match) + 1, matches.Count);
+    }
+
+    // Replaces the match and goes to the next one, or only goes to one if the user isn't at any.
+    void ReplaceMatch() {
+        if(!IsAtMatch || !search.FindAll(findBar.Options).Contains(match)) {
+            FindAnother(true);
+            return;
+        }
+        SearchMatch replaced = match;
+        string replacement = findBar.Replacement;
+        ForgetMatch();
+        history.Do(() => {
+            search.Replace(replaced, replacement);
+            FillIn();
+        });
+        GoToMatch(search.FindNext(findBar.Options, replaced.Entry,
+                                  replaced.Start + replacement.Length));
+    }
+
+    void ReplaceAll() {
+        SearchOptions options = findBar.Options;
+        if(options.Text == "") return;
+        ForgetMatch();
+        string message = "";
+        history.Do(() => {
+            int count = search.ReplaceAll(options, findBar.Replacement);
+            message = count == 0 ? $"'{options.Text}' wasn't found."
+                : $"Replaced {count} {(count == 1 ? "match" : "matches")}.";
+            status.Text = message;
+            FillIn();
+        }, description: ScriptSearch.Describe(options.Text, findBar.Replacement));
+        // That may have something to say about new characters and sounds.
+        if(status.Text != message) status.Text = $"{message} {status.Text}";
+        ShowMatchCount();
+    }
+
+
     // Undo, redo and the history
 
     void Undo() {
@@ -1413,8 +1624,8 @@ public class MainWindow: Window {
         SelectInPanel();
         currentText = originalText = current?.Text ?? "";
 
-        // Someone who is using the panel or the history stays there.
-        bool canFocus = historyWindow?.IsActive != true &&
+        // Someone who is using the panel, the history or find and replace stays there.
+        bool canFocus = historyWindow?.IsActive != true && !findBar.IsKeyboardFocusWithin &&
                         !(place.Entry == current && entryPanel.IsKeyboardFocusWithin);
         if(place.Entry is not null) {
             GoToEntry(place.Entry, place.Position, canFocus: canFocus);
@@ -1647,8 +1858,9 @@ public class MainWindow: Window {
         container.Classes.Set("canBookmark", entry?.CanMark == true);
         container.Classes.Set("chapter", entry?.Level == DivisionLevel.Chapter);
         container.Classes.Set("section", entry?.Level == DivisionLevel.Section);
+        // The number is over the box, where it would hide a match.
         bool isNumbered = entry?.IsDivision == true && entry.Title.Contains('#') &&
-                          titles.ContainsKey(entry);
+                          titles.ContainsKey(entry) && match?.Entry != entry;
         container.Classes.Set("numbered", isNumbered);
         SetNumberedText(container, !isNumbered ? null
             : $"{ScriptParser.SignsOf(entry.Level)} {titles[entry]}");
@@ -2025,6 +2237,11 @@ public class MainWindow: Window {
     void OnAnyLostFocus(object sender, RoutedEventArgs e) {
         if(!IsEntryBox(e.Source)) return;
         var box = (TextBox)e.Source;
+        // The selection has gone by now, but the cursor is still at one end of where it was.
+        if(match is not null && match.Entry == box.DataContext && box.CaretIndex != match.Start &&
+           box.CaretIndex != match.End) {
+            ForgetMatch();
+        }
         if(box.DataContext == current) {
             currentText = current.Text;
             currentPosition = box.CaretIndex;

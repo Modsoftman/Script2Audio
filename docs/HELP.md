@@ -242,6 +242,29 @@ An entry can also be **selected** without the cursor in it, to look at its setti
 
 A character or sound that the script uses can't be deleted. Delete what uses it first, or change that to use another.
 
+### Find and replace
+
+Press Ctrl+F, or choose **Edit > Find…**, to open a bar above the script, and type what to find. If some text is selected in the script, that is what it finds. The first match is selected as you type, and the bar says how many there are.
+
+- **Enter** or **F3** goes to the next match, and **Shift+Enter** or **Shift+F3** to the one before. After the last, it goes on from the top.
+- **Escape** closes the bar and puts the cursor at the match. F3 still works then.
+
+The list in the bar says where to look:
+
+| Choice | What it searches |
+|---|---|
+| **Dialog only** | Only the words that the characters say. Not their names, nor anything in square brackets. |
+| **Script only** | Everything under the **Script** heading: names, directions, dialog, sound cues, pauses and headings |
+| **Everywhere** | The whole file, with the title, the options, **Voices** and **Sounds** |
+
+It starts with **Dialog only**, and remembers what you choose until you close the app.
+
+**Match case** tells capitals from small letters, and **Whole words** leaves out matches that are only part of a word. A new line in a dialog counts as a blank, so a phrase is found even if it goes on to the next line. Replacing it then puts it all on one line.
+
+To replace text, press Ctrl+R or choose **Edit > Replace…**. **Replace**, or Enter in the second box, changes the match that is selected and goes to the next. **Replace All** changes every match, and one **Undo** puts them all back.
+
+To rename a character or a sound, replace the name **Everywhere** with **Replace All**, or change it in **Voices** or **Sounds**, which changes the entries that use it too. With **Script only**, the new name is a new character. Dialogs whose words have changed [need new speech](#speech-is-only-paid-for-once).
+
 ### Chapters and sections
 
 Divide a long script into chapters, and chapters into sections, so that you can see what is where and get to it quickly. A chapter starts with a line such as `## The Storm`, and a section with one such as `### Midnight`. There are several ways to add one:
@@ -599,6 +622,9 @@ If something doesn't work as this help says, or you have a suggestion, [open an 
 | Ctrl+Z | Undo |
 | Ctrl+Y or Ctrl+Shift+Z | Redo |
 | Ctrl+H | History |
+| Ctrl+F | Find |
+| Ctrl+R | Replace |
+| F3 and Shift+F3 | Go to the next match, or the one before |
 | Ctrl+Shift+O | Show or hide the navigation pane |
 | Ctrl+X, Ctrl+C, Ctrl+V | Cut, copy and paste |
 | Ctrl+A | Select all the text of the entry |

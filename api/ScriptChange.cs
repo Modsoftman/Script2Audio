@@ -401,7 +401,7 @@ public class ScriptChange {
     // QUOTE
     // Returns "text" on one line, in quotation marks, and without its end if it is long.
     //
-    static string Quote(string text) {
+    internal static string Quote(string text) {
         text = string.Join(' ', text.Split((char[])null, StringSplitOptions.RemoveEmptyEntries));
         if(text.Length > LongestQuote) {
             // This doesn't cut a character in two, as some, such as emoji, take several chars.

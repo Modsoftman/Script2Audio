@@ -101,14 +101,15 @@ public class ScriptHistory {
     // that it makes.
     //
     public void Record() {
-        Record(null);
+        Record(null, null);
     }
 
 
     // RECORD
-    // Does the same. "moved" is the entry that the user has moved, or null.
+    // Does the same. "moved" is the entry that the user has moved, or null. "description" is what
+    // to call the step, or null to describe what is different.
     //
-    void Record(TextEntry moved) {
+    void Record(TextEntry moved, string description) {
         if(isBusy) return;
         DocumentState last = steps[Index].State;
         DocumentState now = DocumentState.Read(document, last);
@@ -129,12 +130,12 @@ public class ScriptHistory {
         if(isMore) {
             steps[Index].State = now;
             if(!RemoveIfNothing()) {
-                steps[Index].Description =
+                steps[Index].Description = description ??
                     new ScriptChange(steps[Index - 1].State, now, moved).Description;
             }
         } else {
             steps.Add(new HistoryStep {
-                Description = change.Description,
+                Description = description ?? change.Description,
                 State       = now,
             });
             Index++;
@@ -172,12 +173,13 @@ public class ScriptHistory {
 
     // DO
     // Calls "change", which can change several things in the document, and makes it all one step.
-    // "moved" is the entry that it moves, so that the step can say so, or null.
+    // "moved" is the entry that it moves, so that the step can say so, or null. "description" is
+    // what to call the step, or null to describe what is different.
     //
-    public void Do(Action change, TextEntry moved = null) {
+    public void Do(Action change, TextEntry moved = null, string description = null) {
         Break();
         RunBusy(change);
-        Record(moved);
+        Record(moved, description);
         if(!isBusy) typing = null;
     }
 

@@ -1,0 +1,56 @@
+<!-- What to find in the script and what to put there instead. MainWindow does the searching. The
+     controls go on to another line in a narrow window. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="FindBar">
+  <UserControl.Styles>
+    <Style Selector="TextBox, Button, ComboBox, CheckBox">
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="CheckBox">
+      <Setter Property="MinHeight" Value="28" />
+    </Style>
+  </UserControl.Styles>
+
+  <Border Padding="12,6" Background="{DynamicResource PanelBrush}" BorderThickness="0,0,0,1"
+          BorderBrush="{DynamicResource RuleBrush}">
+    <DockPanel>
+      <Button x:Name="CloseButton" DockPanel.Dock="Right" Content="✕" VerticalAlignment="Top"
+              AutomationProperties.Name="Close" ToolTip.Tip="Close (Esc)" />
+      <StackPanel Spacing="6">
+        <WrapPanel ItemSpacing="8" LineSpacing="4">
+          <TextBox x:Name="FindBox" Width="220" PlaceholderText="Find"
+                   AutomationProperties.Name="Find" />
+          <StackPanel Orientation="Horizontal" Spacing="3">
+            <Button x:Name="PreviousButton" Content="↑" AutomationProperties.Name="Previous match"
+                    ToolTip.Tip="Previous match (Shift+F3)" />
+            <Button x:Name="NextButton" Content="↓" AutomationProperties.Name="Next match"
+                    ToolTip.Tip="Next match (F3)" />
+          </StackPanel>
+          <!-- These are in the order of SearchScope. The choice lasts until the app closes. -->
+          <ComboBox x:Name="ScopeBox" SelectedIndex="0" Width="130"
+                    AutomationProperties.Name="Where to look">
+            <ComboBoxItem Content="Dialog only"
+                          ToolTip.Tip="Only the words that the characters say, without names or anything in square brackets" />
+            <ComboBoxItem Content="Script only"
+                          ToolTip.Tip="Everything under the Script heading: names, directions, dialog, sound cues and headings" />
+            <ComboBoxItem Content="Everywhere"
+                          ToolTip.Tip="The whole file, with the title, the voices and the sounds" />
+          </ComboBox>
+          <CheckBox x:Name="CaseBox" Content="Match case" />
+          <CheckBox x:Name="WordsBox" Content="Whole words" />
+          <TextBlock x:Name="CountText" MinWidth="80" FontSize="12" VerticalAlignment="Center"
+                     Foreground="{DynamicResource MutedBrush}" />
+        </WrapPanel>
+        <WrapPanel x:Name="ReplaceRow" ItemSpacing="8" LineSpacing="4">
+          <TextBox x:Name="ReplaceBox" Width="220" PlaceholderText="Replace with"
+                   AutomationProperties.Name="Replace with" />
+          <Button x:Name="ReplaceButton" Content="Replace"
+                  ToolTip.Tip="Replace this match and go to the next (Enter)" />
+          <Button x:Name="ReplaceAllButton" Content="Replace All" />
+        </WrapPanel>
+      </StackPanel>
+    </DockPanel>
+  </Border>
+</UserControl>

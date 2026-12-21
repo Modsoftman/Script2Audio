@@ -834,6 +834,186 @@ public sealed class GuiTests: IDisposable {
         Dispatcher.UIThread.RunJobs();
     }
 
+    static T InFindBar<T>(MainWindow window, string name) where T: Control {
+        return window.FindControl<FindBar>("FindBar").FindControl<T>(name);
+    }
+
+    static string FindCount(MainWindow window) {
+        Dispatcher.UIThread.RunJobs();
+        return InFindBar<TextBlock>(window, "CountText").Text;
+    }
+
+    [Fact]
+    public Task FindGoesFromMatchToMatch() => Run(window => {
+        var bar = window.FindControl<FindBar>("FindBar");
+        Enter(window, 0);
+        PressControl(window, PhysicalKey.F);
+        Assert.True(bar.IsVisible);
+        Assert.False(InFindBar<Button>(window, "ReplaceButton").IsEffectivelyVisible);
+        var find = InFindBar<TextBox>(window, "FindBox");
+        Assert.True(find.IsFocused);
+
+        InFindBar<ComboBox>(window, "ScopeBox").SelectedIndex = (int)SearchScope.Everywhere;
+
+        // More of a word stays at the same match, and so does less of it after a mistake.
+        TextBox first = EntryBoxes(window)[0], last = EntryBoxes(window)[2];
+        Type(window, "m");
+        Assert.Equal("M", first.SelectedText);
+        Type(window, "e");
+        Assert.Equal("Me", last.SelectedText);
+        Assert.Equal("", first.SelectedText);
+        Assert.Equal("1 of 1", FindCount(window));
+        Type(window, "x");
+        Assert.Equal("No matches", FindCount(window));
+        Assert.Equal("", last.SelectedText);
+        Press(window, PhysicalKey.Backspace);
+        Assert.Equal("Me", last.SelectedText);
+        Assert.True(find.IsFocused);
+
+        // After the last entry it goes on from the title, and back.
+        find.Text = "o";
+        TextBox title = window.FindControl<TextBox>("TitleBox");
+        Assert.Equal("1 of 10", FindCount(window));
+        Assert.Equal("o", title.SelectedText);
+        Press(window, PhysicalKey.Enter);
+        Assert.Equal("2 of 10", FindCount(window));
+        Assert.Equal("", title.SelectedText);
+        foreach(string count in new[] { "1 of 10", "10 of 10" }) {
+            window.KeyPressQwerty(PhysicalKey.F3, RawInputModifiers.Shift);
+            Assert.Equal(count, FindCount(window));
+        }
+        Assert.Equal((1, 2), (last.SelectionStart, last.SelectionEnd)); // in Tom's name
+
+        // Escape leaves the cursor at the match, and F3 goes on from there without the bar.
+        Press(window, PhysicalKey.Escape);
+        Assert.False(bar.IsVisible);
+        Assert.True(last.IsFocused);
+        Assert.Equal("o", last.SelectedText);
+        Press(window, PhysicalKey.F3);
+        Assert.True(title.IsFocused);
+        Assert.Equal("o", title.SelectedText);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task FindStartsWithWhatIsSelected() => Run(async window => {
+        TextBox box = Enter(window, 0);
+        box.SelectionStart = 12;
+        box.SelectionEnd = 17;
+        PressControl(window, PhysicalKey.F);
+        Assert.Equal("Who's", InFindBar<TextBox>(window, "FindBox").Text);
+        Assert.Equal("Who's", box.SelectedText);
+        Assert.Equal("1 of 1", FindCount(window));
+
+        // Somewhere else, the match is over.
+        Enter(window, 2);
+        Assert.Equal("", box.SelectedText);
+        Assert.Equal("1 match", FindCount(window));
+
+        // It starts with only the dialog, and keeps what is chosen, for other scripts too.
+        InFindBar<TextBox>(window, "FindBox").Text = "mara";
+        Assert.Equal("No matches", FindCount(window));
+        InFindBar<ComboBox>(window, "ScopeBox").SelectedIndex = (int)SearchScope.Everywhere;
+        Assert.Equal("1 of 2", FindCount(window));
+        PressControl(window, PhysicalKey.F);
+        Press(window, PhysicalKey.Escape);
+        Assert.True(await window.OpenFileAsync(ScriptPath));
+        PressControl(window, PhysicalKey.F);
+        Assert.Equal("2 matches", FindCount(window));
+
+        // A selection can go over the end of a line.
+        box = EntryBoxes(window)[2];
+        box.Text = "Tom: It's\nme.";
+        Enter(box);
+        box.SelectionStart = 5;
+        box.SelectionEnd = 12;
+        PressControl(window, PhysicalKey.F);
+        Assert.Equal("It's me", InFindBar<TextBox>(window, "FindBox").Text);
+        Assert.Equal("It's\nme", box.SelectedText);
+    });
+
+    // The number of a heading is over its text, and would hide the match.
+    [Fact]
+    public Task FindShowsAMatchInANumberedHeading() => Run(window => {
+        window.Document.Entries.Add(new ScriptEntry(window.Document, "## Part #: the storm"));
+        Dispatcher.UIThread.RunJobs();
+        TextBlock[] Numbers() => Find<TextBlock>(window, t => t.Classes.Contains("numbered"));
+        Assert.Single(Numbers());
+        PressControl(window, PhysicalKey.F);
+        InFindBar<ComboBox>(window, "ScopeBox").SelectedIndex = (int)SearchScope.Script;
+        InFindBar<TextBox>(window, "FindBox").Focus();
+        Type(window, "storm");
+        Assert.Equal("storm", EntryBoxes(window)[^1].SelectedText);
+        Assert.Empty(Numbers());
+        Type(window, "s");
+        Assert.Single(Numbers());
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task ReplacesMatchesOneByOneOrAllAtOnce() => Run(window => {
+        string before = Text(window);
+        Enter(window, 0);
+        PressControl(window, PhysicalKey.R);
+        Type(window, "e");
+        TextBox replace = InFindBar<TextBox>(window, "ReplaceBox");
+        replace.Focus();
+        Type(window, "ee");
+        Assert.Equal("1 of 4", FindCount(window)); // there? Hello? Me.
+        // Two of them are in one word, and what was put there isn't found again.
+        Press(window, PhysicalKey.Enter);
+        Press(window, PhysicalKey.Enter);
+        TextBox box = EntryBoxes(window)[0];
+        Assert.Equal("Mara: [sad] Who's theeree? Hello?", box.Text);
+        Assert.Equal((28, 29), (box.SelectionStart, box.SelectionEnd));
+        Assert.True(replace.IsFocused);
+
+        // The keys undo the script and not the box, and the cursor stays.
+        PressControl(window, PhysicalKey.Z);
+        PressControl(window, PhysicalKey.Z);
+        Assert.Equal(before, Text(window));
+        Assert.True(replace.IsFocused);
+
+        Click(InFindBar<Button>(window, "ReplaceAllButton"));
+        Assert.Equal(["Mara: [sad] Who's theeree? Heello?", "{bell; under}", "Tom: Mee."],
+                     EntryBoxes(window).Select(b => b.Text));
+        Assert.Equal("Replaced 4 matches.", window.FindControl<TextBlock>("Status").Text);
+        PressControl(window, PhysicalKey.Z);
+        Assert.Equal(before, Text(window));
+        Assert.Equal("Undone: Replace “e” with “ee”",
+                     window.FindControl<TextBlock>("Status").Text);
+        return Task.CompletedTask;
+    });
+
+    // Playback would take the cursor out of the bar when it got to the next entry.
+    [Fact]
+    public Task FindPausesTheScript() => Run(window => {
+        Generate(window);
+        WaitForMix(window);
+        Click(Transport(window)[0]);
+        Assert.True(window.IsMixPlaying);
+        PressControl(window, PhysicalKey.F);
+        Assert.False(window.IsMixPlaying);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task FindGoesToAnEntryThatHasNoRowYet() => Run(async window => {
+        string longer = Script + string.Concat(Enumerable.Repeat("\nTom: Me.\n", 400)) +
+                        "\nTom: Zebra.\n";
+        string file = Path.Combine(folder, "long.s2a");
+        File.WriteAllText(file, longer.ReplaceLineEndings("\n"));
+        Assert.True(await window.OpenFileAsync(file));
+        ScriptEntry zebra = window.Document.Entries[^1];
+        Assert.Null(window.RowOf(zebra));
+        window.KeyPressQwerty(PhysicalKey.F, RawInputModifiers.Control);
+        window.KeyTextInput("zebra");
+        Dispatcher.UIThread.RunJobs();
+        TextBox box = window.RowOf(zebra).GetVisualDescendants().OfType<TextBox>().First();
+        Assert.Equal("Zebra", box.SelectedText);
+        Assert.True(InFindBar<TextBox>(window, "FindBox").IsFocused);
+    });
+
     static ListBox StepList(HistoryWindow history) => history.FindControl<ListBox>("StepList");
 
     static string[] Steps(HistoryWindow history) {
@@ -4685,13 +4865,15 @@ public sealed class GuiTests: IDisposable {
         EntryBoxes(window)[3].SelectAll();
         foreach(PhysicalKey key in new[] { PhysicalKey.X, PhysicalKey.V, PhysicalKey.Z,
                                            PhysicalKey.Y, PhysicalKey.S, PhysicalKey.G,
-                                           PhysicalKey.H }) {
+                                           PhysicalKey.H, PhysicalKey.F, PhysicalKey.R }) {
             window.KeyPressQwerty(key, RawInputModifiers.Control);
             window.KeyReleaseQwerty(key, RawInputModifiers.Control);
             AssertSame(key.ToString());
             Assert.Empty(window.OwnedWindows);
         }
         Assert.Contains("can't be changed", window.FindControl<TextBlock>("Status").Text);
+        Press(window, PhysicalKey.F3);
+        Assert.False(window.FindControl<FindBar>("FindBar").IsVisible);
 
         TextBox last = EntryBoxes(window)[^2];
         last.BringIntoView();

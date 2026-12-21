@@ -105,7 +105,7 @@ public record OutlineItem(ScriptEntry Entry, string Name, int Depth) {
 // A whole script file.
 //
 public class ScriptDocument: Editable {
-    static readonly Regex BlankLines = new Regex(@"\n([ \t]*\n)+");
+    internal static readonly Regex BlankLines = new Regex(@"\n([ \t]*\n)+");
     static readonly Regex LineBreaks = new Regex(@"[ \t]*\n\s*");
 
     string title = "";

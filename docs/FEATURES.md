@@ -9,6 +9,7 @@ Everything that script2audio does, in brief. [Help](HELP.md) says how to use it 
 - Suggestions for characters, sounds, and pauses as you type
 - New characters are added for you, with a voice that suits their name
 - Mistakes are listed as you write, and a click takes you to each one
+- Find and replace, in the whole file, only the script, or only the words that are spoken
 - Chapters, sections, and bookmarks, to find your way around a long script
 - Chapters and sections that number themselves, with numbers and titles that a dialog can say
 - A navigation pane that lists them, takes you to each one, and follows along as the script plays

@@ -419,6 +419,16 @@ public class ScriptHistoryTests {
     }
 
     [Fact]
+    public void AStepCanBeGivenItsDescription() {
+        history.Do(() => {
+            Dialog.Words = "Hello?";
+            document.Title = "Hello";
+        }, description: "Greet");
+        Assert.Equal("Greet", Last);
+        Assert.Equal(1, history.Index);
+    }
+
+    [Fact]
     public void AHeadingIsAStep() {
         string before = Text();
         var heading = new ScriptEntry(document, "## One");
