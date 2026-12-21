@@ -454,6 +454,10 @@ public class MainWindow: Window {
     // from their work.
     public TimeSpan WelcomeCheckLimit { get; set; } = TimeSpan.FromSeconds(5);
 
+    // How long the splash screen says that it checks, at least, unless there is an update to offer,
+    // as it would be annoying to have that only flash by.
+    public TimeSpan WelcomeCheckTime { get; set; } = TimeSpan.FromSeconds(2);
+
     // The documents that come with the app.
     static string DocumentsFolder => Path.Combine(AppContext.BaseDirectory, "docs");
 
@@ -874,14 +878,14 @@ public class MainWindow: Window {
     // Shows the splash screen, which can only be used once a newer version has been looked for and
     // any offer of it answered. Then opens the example script if the user wants it.
     async Task WelcomeAsync() {
-        var window = new WelcomeWindow { IsChecking = true };
+        var window = new WelcomeWindow();
         // The app may be closed before the check has ended.
         window.Closed += (_, _) => {
             if(window.IsUnwanted) WindowSettings?.HideWelcome();
         };
         Task<bool> answering = window.ShowDialog<bool>(this);
         await CheckForUpdatesQuietlyAsync(window);
-        window.IsChecking = false;
+        window.IsReady = true;
         if(await answering) await OpenExampleAsync();
     }
 
@@ -2978,22 +2982,31 @@ public class MainWindow: Window {
 
     // Does the same when the app starts, but says nothing unless there is a version that the user
     // hasn't skipped or been offered in the last day. It is offered over "splash", the splash
-    // screen, which this then doesn't keep waiting for long, or over this window if that is null or
-    // was closed. If any other dialog is open, it is left for the next start.
+    // screen, which this then doesn't keep waiting for long and tells what it found, or over this
+    // window if that is null or was closed. If any other dialog is open, it is left for the next start.
     public async Task CheckForUpdatesQuietlyAsync(WelcomeWindow splash = null) {
         if(Updates is null) return;
+        Task shown = splash is null ? Task.CompletedTask : Task.Delay(WelcomeCheckTime);
         Update update;
         try {
             using var limit = new CancellationTokenSource();
             if(splash is not null) limit.CancelAfter(WelcomeCheckLimit);
             update = await Updates.CheckAsync(limit.Token);
         } catch(Exception ex) when(UpdateCheck.IsFailure(ex)) {
+            await shown;
+            splash?.ShowResult("Couldn't check for a new version.");
             return;
         }
         // The app may have been closed by now.
-        if(update is null || !IsVisible || OwnedWindows.Any(window => window != splash)) return;
-        if(!Updates.ShouldOffer(update, DateTime.UtcNow)) return;
-        await OfferUpdateAsync(update, splash is { IsVisible: true } ? splash : this);
+        bool isOffered = update is not null && IsVisible &&
+                         !OwnedWindows.Any(window => window != splash) &&
+                         Updates.ShouldOffer(update, DateTime.UtcNow);
+        // An offer comes at once, as it says more than the splash screen does.
+        if(!isOffered) await shown;
+        splash?.ShowResult(update is null
+            ? "You have the latest version."
+            : $"Version {update.Version.ToString(3)} is available.");
+        if(isOffered) await OfferUpdateAsync(update, splash is { IsVisible: true } ? splash : this);
     }
 
     // Offers "update" over "owner", which is this window or the splash screen, and does what the

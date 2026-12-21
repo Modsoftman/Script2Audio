@@ -4249,9 +4249,11 @@ public sealed class GuiTests: IDisposable {
     }
 
     // Starts the app as with no script named, and returns its splash screen, or null if there is
-    // none. "starting" is the task of StartAsync.
-    WelcomeWindow Start(MainWindow window, out Task starting) {
+    // none. "starting" is the task of StartAsync, and "checkTime" is how long it says that it
+    // checks, at least.
+    WelcomeWindow Start(MainWindow window, out Task starting, TimeSpan checkTime = default) {
         window.Updates = Updates();
+        window.WelcomeCheckTime = checkTime;
         starting = window.StartAsync(null);
         Dispatcher.UIThread.RunJobs();
         return window.OwnedWindows.OfType<WelcomeWindow>().SingleOrDefault();
@@ -4261,9 +4263,10 @@ public sealed class GuiTests: IDisposable {
     public Task TheSplashScreenWaitsUntilAnUpdateIsDealtWith() => Run(async window => {
         var answer = new TaskCompletionSource();
         gitHub.Delay = answer.Task;
-        WelcomeWindow splash = Start(window, out Task starting);
+        // The offer doesn't wait for this.
+        WelcomeWindow splash = Start(window, out Task starting, TimeSpan.FromHours(1));
         Button later = splash.FindControl<Button>("LaterButton");
-        Assert.True(splash.IsChecking);
+        Assert.False(splash.IsReady);
         Assert.False(later.IsEffectivelyEnabled);
 
         answer.SetResult();
@@ -4271,11 +4274,39 @@ public sealed class GuiTests: IDisposable {
         Assert.False(later.IsEffectivelyEnabled);
         var offer = Assert.IsType<UpdateWindow>(Assert.Single(splash.OwnedWindows));
         Click(offer.FindControl<Button>("LaterButton"));
-        WaitFor(() => !splash.IsChecking);
+        WaitFor(() => splash.IsReady);
         Assert.True(later.IsEffectivelyEnabled);
         Click(later);
         await starting;
         Assert.Empty(window.OwnedWindows);
+    });
+
+    [Theory]
+    [InlineData("v9.0.0", null, "You have the latest version.")]
+    [InlineData("v9.1.0", null, "Version 9.1.0 is available.")]
+    [InlineData("v9.1.0", HttpStatusCode.ServiceUnavailable, "Couldn't check for a new version.")]
+    public Task TheSplashScreenSaysWhatItFoundButNotTooSoon(
+        string tag, HttpStatusCode? status, string expected) => Run(async window => {
+        (gitHub.Tag, gitHub.Status) = (tag, status);
+        // It isn't offered, as with a version that was put off.
+        Updates().MarkOffered(new Update(Version.Parse(tag[1..]), "", "", null, null),
+                              DateTime.UtcNow);
+        var time = System.Diagnostics.Stopwatch.StartNew();
+        WelcomeWindow splash = Start(window, out Task starting, TimeSpan.FromSeconds(1));
+        var text = splash.FindControl<TextBlock>("CheckText");
+        Assert.Equal("Checking for a new version", text.Text);
+        var dots = splash.FindControl<TextBlock>("DotsText");
+        var shown = new HashSet<string>();
+        await WaitForTimer(() => {
+            if(!splash.HasResult) shown.Add(dots.Text);
+            return splash.IsReady;
+        });
+        Assert.True(time.Elapsed >= TimeSpan.FromSeconds(0.9));
+        Assert.Equal(expected, text.Text);
+        Assert.True(shown.Count > 1);
+        Assert.False(dots.IsVisible);
+        splash.Close();
+        await starting;
     });
 
     [Fact]
@@ -4283,8 +4314,8 @@ public sealed class GuiTests: IDisposable {
         gitHub.Delay = new TaskCompletionSource().Task;
         window.WelcomeCheckLimit = TimeSpan.FromMilliseconds(50);
         WelcomeWindow splash = Start(window, out Task starting);
-        WaitFor(() => !splash.IsChecking);
-        Assert.False(splash.IsChecking);
+        WaitFor(() => splash.IsReady);
+        Assert.True(splash.IsReady);
         Click(splash.FindControl<Button>("LaterButton"));
         await starting;
 
@@ -4293,7 +4324,7 @@ public sealed class GuiTests: IDisposable {
         splash = Start(window, out starting);
         WaitFor(() => splash.OwnedWindows.Count > 0);
         Click(((UpdateWindow)splash.OwnedWindows[0]).FindControl<Button>("SkipButton"));
-        WaitFor(() => !splash.IsChecking);
+        WaitFor(() => splash.IsReady);
         splash.Close();
         await starting;
     });
@@ -4330,7 +4361,7 @@ public sealed class GuiTests: IDisposable {
         var splash = (WelcomeWindow)Assert.Single(window.OwnedWindows);
         WaitFor(() => splash.OwnedWindows.Count > 0);
         Click(((UpdateWindow)splash.OwnedWindows[0]).FindControl<Button>("LaterButton"));
-        WaitFor(() => !splash.IsChecking);
+        WaitFor(() => splash.IsReady);
         splash.Close();
         await starting;
     }, UseRecovery);
@@ -4374,7 +4405,7 @@ public sealed class GuiTests: IDisposable {
         Install();
         WaitFor(() => splash.OwnedWindows.OfType<MessageWindow>().Any());
         Click(Find<Button>((MessageWindow)splash.OwnedWindows[0])[0]);
-        WaitFor(() => !splash.IsChecking);
+        WaitFor(() => splash.IsReady);
         splash.Close();
         await starting;
 

@@ -482,7 +482,8 @@ public sealed class Screenshots: IDisposable {
     }
 
     void TakeWelcome(MainWindow window) {
-        var dialog = new WelcomeWindow();
+        var dialog = new WelcomeWindow { IsReady = true };
+        dialog.ShowResult("You have the latest version.");
         dialog.Show(window);
         Settle();
         Take(dialog, "welcome");

@@ -9,6 +9,12 @@
            RenderOptions.BitmapInterpolationMode="HighQuality" />
     <TextBlock Text="Welcome to script2audio" FontSize="22" FontWeight="SemiBold"
                HorizontalAlignment="Center" />
+    <!-- That a newer version is being looked for, and then what was found. The dots have a width of
+         their own, so that the text stays where it is while they change. -->
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+      <TextBlock x:Name="CheckText" Text="Checking for a new version" FontSize="12" />
+      <TextBlock x:Name="DotsText" FontSize="12" Width="12" />
+    </StackPanel>
     <TextBlock TextWrapping="Wrap" Margin="0,8,0,0"
                Text="Would you like to open the example script? It is a short radio play to listen to, learn from and change." />
     <TextBlock TextWrapping="Wrap"
@@ -16,13 +22,10 @@
     <TextBlock FontSize="12" TextWrapping="Wrap"
                Text="You can also do this later, with Help > Open Example Script." />
     <CheckBox x:Name="HideBox" Content="Don't show me this again" Margin="0,8,0,0" />
-    <DockPanel>
-      <StackPanel x:Name="Buttons" DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
-        <Button x:Name="OpenButton" Content="Choose a Folder…" IsDefault="True" Click="OnOpen" />
-        <Button x:Name="LaterButton" Content="Not Now" IsCancel="True" Click="OnLater" />
-      </StackPanel>
-      <TextBlock x:Name="CheckingText" Text="Checking for a new version…" FontSize="12"
-                 VerticalAlignment="Center" IsVisible="False" />
-    </DockPanel>
+    <StackPanel x:Name="Buttons" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8"
+                IsEnabled="False">
+      <Button x:Name="OpenButton" Content="Choose a Folder…" IsDefault="True" Click="OnOpen" />
+      <Button x:Name="LaterButton" Content="Not Now" IsCancel="True" Click="OnLater" />
+    </StackPanel>
   </StackPanel>
 </Window>

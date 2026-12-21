@@ -114,7 +114,7 @@ To uninstall, use **Settings > Apps > Installed apps**. Your TaskAGI key and the
 
 ### Open the example script
 
-When you open script2audio, it offers an example script, a short radio play with several characters and sounds. It first [checks for a new version](#update-script2audio), for a few seconds at most, and you can answer once that is done.
+When you open script2audio, it offers an example script, a short radio play with several characters and sounds. It first [checks for a new version](#update-script2audio), for a few seconds at most, and says under the title what it found. You can answer once that is done. If it couldn't check, such as without an internet connection, it tries again the next time that you open script2audio.
 
 ![The Welcome to script2audio window, which offers the example script](help/welcome.png)
 
