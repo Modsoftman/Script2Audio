@@ -167,8 +167,9 @@ public class Tutorial {
                 "between each one.")),
         new("## Chapter #: An Unexpected Knock",
             Stop("## Chapter #: An Unexpected Knock",
-                "The heading of a chapter. The # stands for its number, so this is Chapter " +
-                "1.")),
+                "The heading of a chapter. The ## in front makes it a chapter, and ### would " +
+                "make it a section. Its title, on the right, is \"Chapter #\": the # is " +
+                "replaced by its number, so this is Chapter 1.")),
         new("{storm; under; loop; volume=60; ramp-start=4}",
             Stop("storm",
                 "A sound cue: the sound's name in braces."),
