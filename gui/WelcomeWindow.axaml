@@ -1,4 +1,4 @@
-<!-- The splash screen, which offers the example script once a newer version was looked for. -->
+<!-- The splash screen, which offers the tutorial once a newer version was looked for. -->
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="WelcomeWindow"
@@ -16,15 +16,15 @@
       <TextBlock x:Name="DotsText" FontSize="12" Width="12" />
     </StackPanel>
     <TextBlock TextWrapping="Wrap" Margin="0,8,0,0"
-               Text="Would you like to open the example script? It is a short radio play to listen to, learn from and change." />
+               Text="Would you like a tour of an example? It is a short radio play, with balloons that explain what each part of the script does." />
     <TextBlock TextWrapping="Wrap"
-               Text="You choose a folder, and the script and its sounds are copied there. Its speech is included, so you can play it straight away, without a TaskAGI key." />
+               Text="Its speech is included, so you can play it straight away, without a TaskAGI key. At the end, you can make a copy of it to change, in a folder called script2audio-Example." />
     <TextBlock FontSize="12" TextWrapping="Wrap"
-               Text="You can also do this later, with Help > Open Example Script." />
+               Text="You can also do this later, with Help > Open Example Tutorial." />
     <CheckBox x:Name="HideBox" Content="Don't show me this again" Margin="0,8,0,0" />
     <StackPanel x:Name="Buttons" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8"
                 IsEnabled="False">
-      <Button x:Name="OpenButton" Content="Choose a Folder…" IsDefault="True" Click="OnOpen" />
+      <Button x:Name="OpenButton" Content="Open the Tutorial" IsDefault="True" Click="OnOpen" />
       <Button x:Name="LaterButton" Content="Not Now" IsCancel="True" Click="OnLater" />
     </StackPanel>
   </StackPanel>

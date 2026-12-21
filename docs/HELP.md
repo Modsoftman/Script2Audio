@@ -22,7 +22,7 @@ Each character, sound, dialog, cue, pause or heading is an **entry**. You can wr
 
 The left of the window shows the script as text, and the panel on the right shows the settings of the entry that you are in. They are two views of the same thing. Choose `sad` in the panel (2), and `[sad]` appears in the text (1). Type `[sad]` in the text, and the panel shows it. Use whichever is quicker.
 
-![The whole window, with a dialog that starts with [sad] and the panel with the mood sad](help/full-window-numbered.png)
+![The whole window, with a dialog that starts with [sad] and the panel with the mood sad](help/full-window.png)
 
 ### From script to audio
 
@@ -112,23 +112,34 @@ Windows may warn that the setup is from an unknown publisher, as it isn't signed
 
 To uninstall, use **Settings > Apps > Installed apps**. Your TaskAGI key and the speech you have generated stay on your computer, for if you install it again.
 
-### Open the example script
+### Open the example tutorial
 
-When you open script2audio, it offers an example script, a short radio play with several characters and sounds. It first [checks for a new version](#update-script2audio), for a few seconds at most, and says under the title what it found. You can answer once that is done. If it couldn't check, such as without an internet connection, it tries again the next time that you open script2audio.
+When you open script2audio, it offers a tour of an example script, a short radio play with several characters and sounds. It first [checks for a new version](#update-script2audio), for a few seconds at most, and says under the title what it found. You can answer once that is done. If it couldn't check, such as without an internet connection, it tries again the next time that you open script2audio.
 
-![The Welcome to script2audio window, which offers the example script](help/welcome.png)
+![The Welcome to script2audio window, which offers the tutorial](help/welcome.png)
 
-- **Choose a Folder** asks where to put the example. It copies `example_script.s2a` there, with its sounds in a folder called `sounds`, and opens it. The copy is yours to change. If the folder already has different files with the same names, it asks before it replaces them.
+- **Open the Tutorial** opens the example straight away.
 - **Not Now** goes on without it.
 - **Don't show me this again** stops the window from appearing when script2audio opens.
 
-You can get the example at any time with **Help > Open Example Script**. The window doesn't appear when you open a script by double-clicking it, or recover one.
+You can open the tutorial at any time with **Help > Open Example Tutorial**. The window doesn't appear when you open a script by double-clicking it, or recover one.
 
-The speech of the example is included, so you can press **Play** straight away, without a TaskAGI key and without using any minutes. Only what you change so that it [has to be generated again](#speech-is-only-paid-for-once) needs them.
+![The example tutorial, with a balloon that explains part of the script](help/tutorial.png)
+
+- **Take the tour.** A balloon explains one thing at a time. Press **Next** or **Prev** to go on or back. **Escape** closes the balloon, and **Continue Tour** at the top opens it again.
+- **Click anything with a dotted line under it** to see what it does. **Next** then goes on with the tour from there.
+- **Listen to it.** Its speech is included, so you can press **Play** straight away, without a TaskAGI key and without using any minutes. The balloons are hidden while the script plays, and come back as soon as you pause it. To [go to another part](#play-the-whole-script) while it plays, click it, or use the navigation pane or the up and down arrows.
+- **Nothing can be changed,** so feel free to look around. The settings are shown in the panel, but the buttons and menus that would change the script are off.
+
+**End Tutorial…** at the top, or **Finish** on the last balloon, asks what to do next:
+
+- **Make a Copy…** gives you a copy of the example to change, and asks where to put it. It makes a folder there called `script2audio-Example`, copies `example_script.s2a` to it, with its sounds in a folder called `sounds`, and opens the script. If `script2audio-Example` is already there and has different files with the same names, it asks before it replaces them. Only what you change so that it [has to be generated again](#speech-is-only-paid-for-once) needs a key and minutes.
+- **Close the Example** starts a new script.
+- **Cancel** goes back to the tutorial.
 
 ### Update script2audio
 
-Each time it opens, script2audio looks on GitHub for a newer version. If the [welcome window](#open-the-example-script) is shown, it waits for that. The first time it finds one, it says straight away what is new in it. After that, it offers the same version at most once a day.
+Each time it opens, script2audio looks on GitHub for a newer version. If the [welcome window](#open-the-example-tutorial) is shown, it waits for that. The first time it finds one, it says straight away what is new in it. After that, it offers the same version at most once a day.
 
 ![The Update script2audio window, offering version 1.1.0](help/update.png)
 
@@ -641,5 +652,5 @@ script2audio gathers no information about you or your computer. It has no analyt
 
 - [Script file format](SCRIPT_FORMAT.md) describes everything that a script can have in it. It is also in the **Help** menu.
 - [TaskAGI HyperVoice v5 API](TASKAGI_API.md) describes how the service behaves, including what each mood does.
-- [example_script.s2a](example_script.s2a) is a longer script to learn from. **Help > Open Example Script** [copies and opens it](#open-the-example-script).
+- [example_script.s2a](example_script.s2a) is a longer script to learn from. **Help > Open Example Tutorial** [explains it, and can make a copy to change](#open-the-example-tutorial).
 - [Third-party licenses](THIRD_PARTY_NOTICES.md) lists what script2audio is built with. It is also in **Help > About script2audio**.

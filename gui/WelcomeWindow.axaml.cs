@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
-// The splash screen, which offers the example script when the app opens. It closes with true if the
+// The splash screen, which offers the tutorial when the app opens. It closes with true if the
 // user wants it, and false if they don't.
 
 using System;

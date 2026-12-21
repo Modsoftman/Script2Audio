@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Takes the screenshots of the online help, docs/help/*.png, from the GUI's real windows without a
-// screen, and numbers full-window.png, which was taken by hand. The numbers on them are explained
-// in docs/HELP.md. This isn't really a test, so it does
+// screen. The numbers on them are explained in docs/HELP.md. This isn't really a test, so it does
 // nothing unless the environment variable SCREENSHOTS has the folder to put them in. It must run
 // alone, because the other tests run the GUI without drawing anything:
 //
@@ -124,7 +123,7 @@ public sealed class Screenshots: IDisposable {
             MainWindow window = await OpenAsync();
             TakeMainWindow(window);
             TakePanels(window);
-            NumberFullWindow();
+            await TakeFullWindowAsync();
             await TakeTrimAsync(window);
             TakeVoices(window);
             TakeBars(window);
@@ -133,19 +132,13 @@ public sealed class Screenshots: IDisposable {
             TakeKey(window);
             TakeUpdate(window);
             TakeWelcome(window);
+            await TakeTutorialAsync();
             TakeCompletions(window);
             await window.OpenFileAsync(Path.Combine(folder, "visitor.s2a"));
             TakeNavigation(window);
             TakeExport(window);
             await TakeTracksAsync(window);
-            // That stops it watching for changes to the files of sounds, as for GuiTests.
-            window.Close();
-            Dispatcher.UIThread.RunJobs();
-            if(window.OwnedWindows.OfType<MessageWindow>().SingleOrDefault() is MessageWindow
-                   question) {
-                Click(Find<Button>(question, b => b.Content as string == "Don't Save")[0]);
-            }
-            Assert.False(window.IsVisible);
+            CloseWithoutSaving(window);
             return true;
         }, CancellationToken.None);
     }
@@ -269,35 +262,34 @@ public sealed class Screenshots: IDisposable {
                   Field("Start ramp, seconds"), Field("End ramp, seconds"));
     }
 
-    // Numbers full-window.png, a screenshot of the real window that was taken by hand, as
-    // full-window-numbered.png: a dialog's mood in the text and in the panel, with a line around
-    // each. It was taken at 125%, so the places are in its pixels divided by 1.25, and have to be
-    // measured again if it is replaced.
-    void NumberFullWindow() {
-        const double scale = 1.25;
-        string source = Path.Combine(target, "full-window.png");
-        if(!File.Exists(source)) {
-            throw new FileNotFoundException("Copy full-window.png from docs/help to " + target);
-        }
-        using var screenshot = new Bitmap(source);
-        Vector dpi = new Vector(96, 96) * scale;
-        var all = new Rect(screenshot.PixelSize.ToSize(scale));
-        Rect text = new Rect(0.8, 651.2, 572.8, 60).Deflate(1.5);
-        Rect mood = new Rect(594.4, 160.8, 287.2, 108).Inflate(new Thickness(6, 9, 6, 7));
-        Callout[] callouts = [
-            new Callout(text.TopRight + new Point(-40, 0), text),
-            new Callout(mood.BottomRight + new Point(-BadgeSize, 0), mood)];
-        using var image = new RenderTargetBitmap(screenshot.PixelSize, dpi);
-        using(DrawingContext drawing = image.CreateDrawingContext()) {
-            drawing.DrawImage(screenshot, all);
-            foreach(Callout callout in callouts) {
-                drawing.DrawRectangle(new Pen(Highlight, 2), callout.Outline.Value, 4);
-            }
-            for(int i = 0; i < callouts.Length; i++) {
-                DrawBadge(drawing, i + 1, callouts[i].Badge);
-            }
-        }
-        image.Save(Path.Combine(target, "full-window-numbered.png"), new PngBitmapEncoderOptions());
+    // Has the example script, with a mood that is the same in the text and in the panel, and a line
+    // around each.
+    async Task TakeFullWindowAsync() {
+        var window = new MainWindow(
+            new HttpClient(new FakeTaskAgi()),
+            new ApiKey("key", Path.Combine(folder, "none"), folder), new SilentPlayer(),
+            new FakeMixPlayer(), Path.Combine(folder, "example-speech"));
+        window.Show();
+        Assert.True(await window.OpenExampleInAsync(folder));
+        ScriptEntry dialog = window.Document.Entries.First(
+            entry => entry.Text.StartsWith("Mara: The wind"));
+        dialog.Mood = "sad";
+        Assert.StartsWith("Mara: [sad]", dialog.Text);
+        Enter(window, dialog);
+        WaitForMix(window);
+        // The real path would have the name of whoever takes this.
+        window.FindControl<TextBlock>("Status").Text =
+            @"Opened C:\Users\Me\Documents\script2audio-Example\example_script.s2a";
+        Settle();
+
+        Rect text = AreaOf(window, Container(window, dialog)).Deflate(1.5);
+        Control panel = Named(window, "EntryPanel");
+        Rect mood = Find<ToggleButton>(panel, button => button.Classes.Contains("chip"))
+            .Append(Find(panel, Field("Mood").Matches).First())
+            .Select(control => AreaOf(window, control)).Aggregate((a, b) => a.Union(b)).Inflate(6);
+        Take(window, "full-window", new Callout(text.TopRight + new Point(-40, 0), text),
+             new Callout(mood.BottomRight + new Point(-BadgeSize, 0), mood));
+        CloseWithoutSaving(window);
     }
 
     async Task TakeTrimAsync(MainWindow window) {
@@ -490,6 +482,23 @@ public sealed class Screenshots: IDisposable {
         dialog.Close();
     }
 
+    // Has the balloon of a stop in the middle of the tour. The window is another one, as the
+    // example takes the place of the script.
+    async Task TakeTutorialAsync() {
+        var window = new MainWindow(
+            new HttpClient(new FakeTaskAgi()),
+            new ApiKey(null, Path.Combine(folder, "none"), folder), new SilentPlayer(),
+            new FakeMixPlayer(), Path.Combine(folder, "tutorial-speech"));
+        window.Show();
+        Assert.True(await window.OpenTutorialAsync());
+        Settle();
+        var balloon = window.FindControl<Balloon>("TutorialBalloon");
+        for(int i = 1; i < 12; i++) Click(balloon.Next);
+        Settle();
+        Take(window, "tutorial");
+        window.Close();
+    }
+
     // Has the list of what a new block of the script can start with.
     void TakeCompletions(MainWindow window) {
         ScriptDocument document = window.Document;
@@ -556,6 +565,17 @@ public sealed class Screenshots: IDisposable {
             Settle();
         }
         Assert.False(dialog.IsVisible);
+    }
+
+    // Closing it also stops it watching for changes to the files of sounds, as for GuiTests.
+    static void CloseWithoutSaving(MainWindow window) {
+        window.Close();
+        Dispatcher.UIThread.RunJobs();
+        if(window.OwnedWindows.OfType<MessageWindow>().SingleOrDefault() is MessageWindow
+               question) {
+            Click(Find<Button>(question, b => b.Content as string == "Don't Save")[0]);
+        }
+        Assert.False(window.IsVisible);
     }
 
     // Waits until nothing is being prepared, so that the bars don't depend on how long it takes.

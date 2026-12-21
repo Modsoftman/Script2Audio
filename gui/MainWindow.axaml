@@ -119,9 +119,9 @@
 
     <DataTemplate x:Key="MoveButtons" DataType="m:TextEntry">
       <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,24,0,0">
-        <Button Content="↑ Move up" Click="OnMoveUp" />
-        <Button Content="↓ Move down" Click="OnMoveDown" />
-        <Button Classes="danger" Content="✕ Delete" Click="OnDeleteEntry" />
+        <Button Classes="changes" Content="↑ Move up" Click="OnMoveUp" />
+        <Button Classes="changes" Content="↓ Move down" Click="OnMoveDown" />
+        <Button Classes="danger changes" Content="✕ Delete" Click="OnDeleteEntry" />
       </StackPanel>
     </DataTemplate>
   </Window.Resources>
@@ -303,6 +303,33 @@
       <Setter Property="FontSize" Value="13" />
     </Style>
 
+    <!-- Nothing can be changed in the tutorial. The settings are still there to look at. A style
+         can't change what is bound in a control, so BookmarkBox sees to it by itself. No box
+         gets the cursor, so a click selects the whole row, and the arrow keys go from one to the
+         next. MainWindow deals with the other keys. -->
+    <Style Selector=":is(Window).tutorial TextBox">
+      <Setter Property="IsReadOnly" Value="True" />
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="Cursor" Value="Arrow" />
+    </Style>
+    <Style Selector=":is(Window).tutorial Button.changes, :is(Window).tutorial MenuItem.changes, :is(Window).tutorial ContentControl#EntryPanel CheckBox, :is(Window).tutorial ContentControl#EntryPanel RadioButton, :is(Window).tutorial ContentControl#EntryPanel ToggleButton.chip">
+      <Setter Property="IsEnabled" Value="False" />
+    </Style>
+    <!-- One that is disabled would be hard to read. -->
+    <Style Selector=":is(Window).tutorial ContentControl#EntryPanel ComboBox">
+      <Setter Property="IsHitTestVisible" Value="False" />
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="Opacity" Value="0.75" />
+    </Style>
+    <Style Selector=":is(Window).tutorial ContentControl#EntryPanel ComboBox /template/ TextBox">
+      <Setter Property="IsReadOnly" Value="True" />
+      <Setter Property="Focusable" Value="False" />
+    </Style>
+    <!-- The sample dialog has no speech yet, so it would use the user's minutes. -->
+    <Style Selector=":is(Window).tutorial ContentControl.sample m|PlayButtons">
+      <Setter Property="CanPlay" Value="False" />
+    </Style>
+
     <!-- Why the mood is dimmed for a character with a cloned voice, and their dialogs. -->
     <Style Selector="TextBlock.cloneNote">
       <Setter Property="Text" Value="A cloned voice reads out whatever is in square brackets, so it can't have a mood." />
@@ -314,6 +341,7 @@
 
   </Window.Styles>
 
+  <Panel>
   <DockPanel>
 
     <!-- MainWindow.OnKeyDown handles the shortcuts of the File and Help menus, and of undo, redo
@@ -331,14 +359,16 @@
                 VerticalAlignment="Center" Fill="{DynamicResource BrownBrush}" />
         </ToggleButton>
         <Menu Closed="OnMenuClosed">
-          <MenuItem Header="_File">
+          <MenuItem x:Name="FileMenu" Header="_File">
             <MenuItem Header="_New" InputGesture="Ctrl+N" Click="OnNew" />
             <MenuItem Header="_Open…" InputGesture="Ctrl+O" Click="OnOpen" />
             <Separator />
-            <MenuItem Header="_Save" InputGesture="Ctrl+S" Click="OnSave" />
-            <MenuItem Header="Save _As…" InputGesture="Ctrl+Shift+S" Click="OnSaveAs" />
+            <MenuItem Classes="changes" Header="_Save" InputGesture="Ctrl+S" Click="OnSave" />
+            <MenuItem Classes="changes" Header="Save _As…" InputGesture="Ctrl+Shift+S"
+                      Click="OnSaveAs" />
             <Separator />
-            <MenuItem Header="_Generate Speech…" InputGesture="Ctrl+G" Click="OnGenerate" />
+            <MenuItem Classes="changes" Header="_Generate Speech…" InputGesture="Ctrl+G"
+                      Click="OnGenerate" />
             <MenuItem Header="_Export Audio…" InputGesture="Ctrl+E" Click="OnExport" />
             <!-- MainWindow.ShowOutline dims this if there are no chapters. -->
             <MenuItem x:Name="ExportChaptersItem" Header="Export _Chapters…"
@@ -352,24 +382,24 @@
             <!-- MainWindow.ShowHistory adds what each of these would do. -->
             <MenuItem x:Name="UndoItem" Header="_Undo" InputGesture="Ctrl+Z" Click="OnUndo" />
             <MenuItem x:Name="RedoItem" Header="_Redo" InputGesture="Ctrl+Y" Click="OnRedo" />
-            <MenuItem Header="_History…" InputGesture="Ctrl+H" Click="OnHistory" />
+            <MenuItem Classes="changes" Header="_History…" InputGesture="Ctrl+H" Click="OnHistory" />
             <!-- MainWindow.ShowCheckpoints lists them after the separator. -->
-            <MenuItem x:Name="CheckpointsItem" Header="Check_points">
+            <MenuItem x:Name="CheckpointsItem" Classes="changes" Header="Check_points">
               <MenuItem Header="_Add Checkpoint…" Click="OnAddCheckpoint" />
               <MenuItem x:Name="DeleteCheckpointItem" Header="_Delete Checkpoint…"
                         Click="OnDeleteCheckpoint" />
               <Separator x:Name="CheckpointsSeparator" />
             </MenuItem>
             <Separator />
-            <MenuItem Header="Cu_t" InputGesture="Ctrl+X" Click="OnCut" />
+            <MenuItem Classes="changes" Header="Cu_t" InputGesture="Ctrl+X" Click="OnCut" />
             <MenuItem Header="_Copy" InputGesture="Ctrl+C" Click="OnCopy" />
-            <MenuItem Header="_Paste" InputGesture="Ctrl+V" Click="OnPaste" />
+            <MenuItem Classes="changes" Header="_Paste" InputGesture="Ctrl+V" Click="OnPaste" />
             <MenuItem Header="Select _All" InputGesture="Ctrl+A" Click="OnSelectAll" />
             <Separator />
             <MenuItem x:Name="RestoreItem" Header="Restore _Deleted Entry" IsEnabled="False"
                       Click="OnRestoreEntry" />
           </MenuItem>
-          <MenuItem Header="_Append">
+          <MenuItem Classes="changes" Header="_Append">
             <MenuItem Header="_Character" Click="OnAddVoice" />
             <MenuItem Header="S_ound" Click="OnAddSound" />
             <Separator />
@@ -395,7 +425,7 @@
           <MenuItem Header="_Help">
             <MenuItem Header="script2audio _Help" InputGesture="F1" Click="OnHelp" />
             <MenuItem Header="Script _File Format" Click="OnScriptFormat" />
-            <MenuItem Header="Open _Example Script…" Click="OnOpenExample" />
+            <MenuItem Header="Open _Example Tutorial" Click="OnOpenExample" />
             <Separator />
             <MenuItem Header="Set TaskAGI _Key…" Click="OnSetKey" />
             <Separator />
@@ -403,6 +433,23 @@
             <MenuItem Header="_About script2audio" Click="OnAbout" />
           </MenuItem>
         </Menu>
+      </DockPanel>
+    </Border>
+
+    <!-- This is only there in the tutorial. -->
+    <Border x:Name="TutorialBar" DockPanel.Dock="Top" Padding="12,6" BorderThickness="0,0,0,1"
+            Background="{DynamicResource ChipBrush}" BorderBrush="{DynamicResource RuleBrush}"
+            IsVisible="{Binding $parent[m:MainWindow].IsTutorial}">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" Margin="12,0,0,0"
+                    VerticalAlignment="Center">
+          <Button x:Name="ContinueTourButton" Content="Continue Tour"
+                  ToolTip.Tip="Go back to where the tour was" />
+          <Button x:Name="EndTutorialButton" Content="End Tutorial…" Click="OnEndTutorial"
+                  ToolTip.Tip="Make a copy of the example to change, or close it" />
+        </StackPanel>
+        <TextBlock TextWrapping="Wrap" VerticalAlignment="Center"
+                   Text="Example tutorial. Click anything underlined to see what it does." />
       </DockPanel>
     </Border>
 
@@ -466,6 +513,7 @@
                     ResizeDirection="Columns" Background="{DynamicResource RuleBrush}" />
 
       <ScrollViewer x:Name="ScriptScroller" Grid.Column="2" Grid.RowSpan="2">
+        <Panel>
         <StackPanel>
           <!-- This can be selected without the cursor in the title, as an entry can. -->
           <Border Classes="entry heading" Focusable="True" KeyboardNavigation.IsTabStop="False"
@@ -491,7 +539,7 @@
                             ItemTemplate="{StaticResource EntryText}" />
               <ItemsControl x:Name="VoicesList" Classes="lines" ItemsSource="{Binding Voices}"
                             ItemTemplate="{StaticResource EntryText}" />
-              <Button Content="Add character" FontSize="12" Margin="18,6,0,12"
+              <Button Classes="changes" Content="Add character" FontSize="12" Margin="18,6,0,12"
                       Click="OnAddVoice" />
             </StackPanel>
           </Border>
@@ -506,7 +554,8 @@
                             ItemTemplate="{StaticResource EntryText}" />
               <ItemsControl x:Name="SoundsList" Classes="lines" ItemsSource="{Binding Sounds}"
                             ItemTemplate="{StaticResource EntryText}" />
-              <Button Content="Add sound" FontSize="12" Margin="18,6,0,12" Click="OnAddSound" />
+              <Button Classes="changes" Content="Add sound" FontSize="12" Margin="18,6,0,12"
+                      Click="OnAddSound" />
             </StackPanel>
           </Border>
 
@@ -519,13 +568,17 @@
           <!-- MainWindow.ShowRows gives it the entries, a few at a time. -->
           <ItemsControl x:Name="EntriesList" ItemTemplate="{StaticResource EntryText}" />
           <WrapPanel ItemSpacing="8" LineSpacing="8" Margin="18,12">
-            <Button Content="Add dialog" FontSize="12" Click="OnAddDialog" />
-            <Button Content="Add sound cue" FontSize="12" Click="OnAddCue" />
-            <Button Content="Add pause" FontSize="12" Click="OnAddPause" />
-            <Button Content="Add chapter" FontSize="12" Click="OnAddChapter" />
-            <Button Content="Add section" FontSize="12" Click="OnAddSection" />
+            <Button Classes="changes" Content="Add dialog" FontSize="12" Click="OnAddDialog" />
+            <Button Classes="changes" Content="Add sound cue" FontSize="12" Click="OnAddCue" />
+            <Button Classes="changes" Content="Add pause" FontSize="12" Click="OnAddPause" />
+            <Button Classes="changes" Content="Add chapter" FontSize="12" Click="OnAddChapter" />
+            <Button Classes="changes" Content="Add section" FontSize="12" Click="OnAddSection" />
           </WrapPanel>
         </StackPanel>
+        <!-- What the tutorial explains. -->
+        <m:TipMarks x:Name="TutorialMarks" Brush="{DynamicResource AmberBrush}"
+                    IsHitTestVisible="False" IsVisible="{Binding $parent[m:MainWindow].IsTutorial}" />
+        </Panel>
       </ScrollViewer>
 
       <!-- What a new block of the script can start with, under its box as it is typed.
@@ -560,7 +613,7 @@
                     Background="{DynamicResource RuleBrush}" />
 
       <!-- The settings of the current entry. MainWindow.ShowInPanel sets the content. -->
-      <ScrollViewer Grid.Column="4" Background="{DynamicResource PanelBrush}">
+      <ScrollViewer x:Name="SettingsScroller" Grid.Column="4" Background="{DynamicResource PanelBrush}">
         <Panel Margin="14,12,18,12">
           <TextBlock x:Name="PanelHint" TextWrapping="Wrap"
                      Foreground="{DynamicResource MutedBrush}"
@@ -649,7 +702,7 @@
                   <StackPanel Classes="field">
                     <TextBlock Text="Voice" />
                     <DockPanel>
-                      <Button DockPanel.Dock="Right" Content="Change…" Margin="4,0,0,0"
+                      <Button DockPanel.Dock="Right" Classes="changes" Content="Change…" Margin="4,0,0,0"
                               ToolTip.Tip="Compare all the voices, and hear samples of them"
                               Click="OnChangeVoice" />
                       <TextBlock x:Name="VoiceName" Text="{Binding Voice}" FontSize="15"
@@ -726,7 +779,7 @@
                     <TextBox x:Name="SampleBox" TextWrapping="Wrap" IsUndoEnabled="True"
                              Text="{Binding $parent[m:MainWindow].SampleDialog, Mode=TwoWay}"
                              ToolTip.Tip="Words to try the voice with. They aren't saved in the script." />
-                    <ContentControl Content="{Binding}" Margin="0,4,0,0"
+                    <ContentControl Classes="sample" Content="{Binding}" Margin="0,4,0,0"
                                     ContentTemplate="{StaticResource SpeechButtons}" />
                   </StackPanel>
                   <ContentControl Content="{Binding}"
@@ -747,13 +800,14 @@
                   <StackPanel Classes="field">
                     <TextBlock Text="File" />
                     <DockPanel>
-                      <Button DockPanel.Dock="Right" Content="Browse…" Margin="4,0,0,0"
+                      <Button DockPanel.Dock="Right" Classes="changes" Content="Browse…" Margin="4,0,0,0"
                               Click="OnBrowse" />
                       <TextBox Text="{Binding Path}"
                                ToolTip.Tip="An MP3, Ogg Vorbis, FLAC or WAV file, relative to the script's folder" />
                     </DockPanel>
                   </StackPanel>
-                  <Button x:Name="TrimButton" Content="Trim &amp; Level" Margin="0,4,0,8" Click="OnTrim"
+                  <Button x:Name="TrimButton" Classes="changes" Content="Trim &amp; Level"
+                          Margin="0,4,0,8" Click="OnTrim"
                           ToolTip.Tip="See the waveform of the file, drag its ends to leave out the start or the end, and set its volume" />
                   <WrapPanel>
                     <StackPanel Classes="field" Width="136">
@@ -991,9 +1045,16 @@
                   </ContentControl>
 
                   <CheckBox x:Name="BookmarkBox" Content="Bookmark" Margin="0,12,0,0"
-                            IsChecked="{Binding IsMarked}" IsEnabled="{Binding CanMark}"
+                            IsChecked="{Binding IsMarked}"
                             IsVisible="{Binding !IsDivision}"
-                            ToolTip.Tip="Lists this entry in the Navigate menu, to find it again. It changes nothing that is heard." />
+                            ToolTip.Tip="Lists this entry in the Navigate menu, to find it again. It changes nothing that is heard.">
+                    <CheckBox.IsEnabled>
+                      <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="CanMark" />
+                        <Binding Path="!$parent[m:MainWindow].IsTutorial" />
+                      </MultiBinding>
+                    </CheckBox.IsEnabled>
+                  </CheckBox>
                   <TextBox x:Name="BookmarkNameBox" Margin="0,4,8,0" PlaceholderText="custom name"
                            Text="{Binding BookmarkName}" IsVisible="{Binding IsMarked}"
                            AutomationProperties.Name="Custom name of the bookmark"
@@ -1061,4 +1122,14 @@
       </Border>
     </Grid>
   </DockPanel>
+
+  <!-- The balloon of the tutorial, over everything, and a line around the part of the window that
+       it is about. TutorialGuide moves them. It isn't a popup, which would stay in front of other
+       apps. -->
+  <Canvas x:Name="TutorialLayer" ClipToBounds="True">
+    <Border x:Name="TutorialOutline" IsVisible="False" IsHitTestVisible="False" CornerRadius="4"
+            BorderThickness="2" BorderBrush="{DynamicResource AmberBrush}" />
+    <m:Balloon x:Name="TutorialBalloon" IsVisible="False" />
+  </Canvas>
+  </Panel>
 </Window>

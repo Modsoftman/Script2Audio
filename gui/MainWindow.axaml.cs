@@ -111,6 +111,10 @@ public class MainWindow: Window {
     public static readonly StyledProperty<bool> IsNavigationOpenProperty =
         AvaloniaProperty.Register<MainWindow, bool>(nameof(IsNavigationOpen));
 
+    // Whether the example script is open as a tutorial, which can't be changed.
+    public static readonly StyledProperty<bool> IsTutorialProperty =
+        AvaloniaProperty.Register<MainWindow, bool>(nameof(IsTutorial));
+
     // How much of the script to show above and below the entry that is playing, if there is room.
     const double ScrollMargin = 80;
 
@@ -120,6 +124,11 @@ public class MainWindow: Window {
     const string GeneratingSpeech = "Generating the speech…";
     const string PausedAtGap = "Paused, because this can't be played yet. It needs new speech, " +
                                "or has a mistake. Play goes on after it.";
+
+    // What the tutorial is called, as where the example is installed is of no interest to the user.
+    const string TutorialName = "Example Tutorial";
+    const string TutorialNote = "The tutorial can't be changed. End Tutorial can make a copy of " +
+                                "the example that can.";
 
     static readonly FilePickerFileType ScriptFiles = new FilePickerFileType("Scripts") {
         Patterns = ["*" + ScriptParser.FileExtension],
@@ -212,11 +221,18 @@ public class MainWindow: Window {
     // Whether the script was playing until a menu was opened, which pauses it.
     bool isPausedByMenu;
 
+    // Whether the audio is being paused because the user has gone to something else, which then has
+    // to stay in sight.
+    bool isPausedToLook;
+
     // TitleRow or ScriptHeading if that is selected, or null. Nothing is current then.
     Border selectedHeading;
     int currentPosition;
 
     bool canClose;
+
+    // Runs the tour of the tutorial, and does nothing for any other script.
+    readonly TutorialGuide guide;
 
     // Makes the copy of changes that haven't been saved, a while after the first that isn't in it.
     readonly DispatcherTimer recoveryTimer;
@@ -339,6 +355,7 @@ public class MainWindow: Window {
         // What is typed after going somewhere else is another step to undo.
         AddHandler(PointerPressedEvent, (_, _) => history.Break(), RoutingStrategies.Tunnel);
         AddHandler(KeyDownEvent, OnAnyKeyDown, RoutingStrategies.Tunnel);
+        AddHandler(TextInputEvent, OnAnyTextInput, RoutingStrategies.Tunnel);
         foreach(ItemsControl list in PageLists) {
             list.AddHandler(KeyDownEvent, OnEntryKeyDown, RoutingStrategies.Tunnel);
             list.AddHandler(KeyDownEvent, OnRowKeyDown, RoutingStrategies.Tunnel);
@@ -381,6 +398,8 @@ public class MainWindow: Window {
         OpenPage = page => Launcher.LaunchFileInfoAsync(new FileInfo(page));
         OpenLink = url => Launcher.LaunchUriAsync(new Uri(url));
         StartSetup = StartProcess;
+        guide = new TutorialGuide(this);
+        guide.Finished += async () => await EndTutorialAsync();
         ShowNewDocument();
         // This gets the voices ready for when they are wanted. If it fails, it is only then that
         // the user needs to know.
@@ -415,6 +434,11 @@ public class MainWindow: Window {
         // The sample dialog isn't part of the document, so Refresh isn't called for it.
         if(change.Property == SampleDialogProperty) StopChangedSample();
         if(change.Property == IsNavigationOpenProperty) ShowNavigation();
+        if(change.Property == IsTutorialProperty) Classes.Set("tutorial", IsTutorial);
+        if(change.Property == IsMixPlayingProperty || change.Property == IsSamplePlayingProperty) {
+            guide.SetPlaying(IsMixPlaying || IsSamplePlaying,
+                scrollsBack: change.Property == IsMixPlayingProperty && !isPausedToLook);
+        }
     }
 
     ItemsControl[] PageLists =>
@@ -535,6 +559,11 @@ public class MainWindow: Window {
         set => SetValue(IsNavigationOpenProperty, value);
     }
 
+    public bool IsTutorial {
+        get => GetValue(IsTutorialProperty);
+        private set => SetValue(IsTutorialProperty, value);
+    }
+
     public bool CanGenerate {
         get => GetValue(CanGenerateProperty);
         private set => SetValue(CanGenerateProperty, value);
@@ -564,8 +593,9 @@ public class MainWindow: Window {
     }
 
     // Opens the script at "newPath" in place of the current one. Returns false, after telling the
-    // user why, if it can't be opened.
-    public async Task<bool> OpenFileAsync(string newPath) {
+    // user why, if it can't be opened. If "isTutorial" is true, it is the example script, to look
+    // at and not to change.
+    public async Task<bool> OpenFileAsync(string newPath, bool isTutorial = false) {
         string lastStatus = status.Text;
         try {
             if(!HasScriptExtension(newPath)) {
@@ -577,7 +607,7 @@ public class MainWindow: Window {
 
             // Reading a long script takes a moment. The last one mustn't look as if it could still
             // be used then, so this hides it, and waits until that can be seen.
-            status.Text = DescribeOpening(newPath);
+            status.Text = DescribeOpening(newPath, isTutorial);
             scroller.Opacity = 0;
             await Dispatcher.UIThread.InvokeAsync(() => {}, DispatcherPriority.Background);
             ScriptDocument document = ScriptDocumentFile.Read(file);
@@ -586,18 +616,20 @@ public class MainWindow: Window {
             // that a file that is only laid out differently doesn't count as modified.
             byte[] contents = ScriptDocumentFile.Write(document);
             IReadOnlyList<VoiceEntry> chosen = VoiceDefaults.Apply(document);
-            string message = $"Opened {newPath}";
+            string message = $"Opened {(isTutorial ? "the example tutorial" : newPath)}";
             if(chosen.Count > 0) {
                 message += ". Default voices were chosen for characters without one: " +
                            string.Join(", ", chosen.Select(v => $"{v.Name} ({v.Voice})"));
             }
-            ShowDocument(document, newPath, contents, message);
+            ShowDocument(document, newPath, contents, message, isTutorial);
             scroller.Opacity = 1;
             return true;
         } catch(Exception ex) when(IsFileError(ex)) {
             scroller.Opacity = 1;
             status.Text = lastStatus;
-            await MessageWindow.ShowAsync(this, $"Couldn't open {newPath}.\n\n{ex.Message}", "OK");
+            await MessageWindow.ShowAsync(this,
+                $"Couldn't open {(isTutorial ? "the example tutorial" : newPath)}.\n\n" +
+                ex.Message, "OK");
             return false;
         }
     }
@@ -631,14 +663,18 @@ public class MainWindow: Window {
         return true;
     }
 
-    void ShowDocument(ScriptDocument document, string newPath, byte[] contents, string message) {
+    void ShowDocument(ScriptDocument document, string newPath, byte[] contents, string message,
+                      bool isTutorial = false) {
+        guide.Start(null);
+        IsTutorial = isTutorial;
         if(Document is not null) {
             Document.Changed -= RefreshSoon;
             ControlMix(() => playback.Load(null));
         }
         Document = document;
+        string opened = isTutorial ? TutorialName : Path.GetFileName(newPath);
         history = new ScriptHistory(
-            document, newPath is null ? "New script" : $"Opened {Path.GetFileName(newPath)}");
+            document, newPath is null ? "New script" : $"Opened {opened}");
         history.Changed += ShowHistory;
         path = newPath;
         saved = contents;
@@ -654,10 +690,13 @@ public class MainWindow: Window {
         ShowRows(message);
         Refresh();
         KeepChanges();
+        if(isTutorial) guide.Start(document);
     }
 
-    static string DescribeOpening(string path) {
-        return $"Opening {(path is null ? "the script" : Path.GetFileName(path))}…";
+    static string DescribeOpening(string path, bool isTutorial) {
+        string name = isTutorial ? "the example tutorial"
+            : path is null ? "the script" : Path.GetFileName(path);
+        return $"Opening {name}…";
     }
 
     // Shows the entries of a document that has just been opened: enough to fill the window now, and
@@ -677,7 +716,7 @@ public class MainWindow: Window {
             status.Text = message;
             return;
         }
-        status.Text = DescribeOpening(path);
+        status.Text = DescribeOpening(path, IsTutorial);
         openingBar.Value = rows.Progress;
         openingBar.IsVisible = true;
         ShowMoreRowsSoon(rows, message);
@@ -697,7 +736,7 @@ public class MainWindow: Window {
             }
             openingBar.IsVisible = false;
             // Something else may have happened in the meantime.
-            if(status.Text == DescribeOpening(path)) status.Text = message;
+            if(status.Text == DescribeOpening(path, IsTutorial)) status.Text = message;
         }, DispatcherPriority.Background);
     }
 
@@ -785,7 +824,8 @@ public class MainWindow: Window {
     }
 
     void ShowTitle() {
-        string name = path is null ? "Untitled" : Path.GetFileName(path);
+        string name = IsTutorial ? TutorialName
+            : path is null ? "Untitled" : Path.GetFileName(path);
         Title = $"{(IsModified ? "*" : "")}{name} - script2audio";
         if(usage.Describe(DateTime.Now, rolloverDay) is string minutes) Title += $" - {minutes}";
     }
@@ -876,7 +916,7 @@ public class MainWindow: Window {
     }
 
     // Shows the splash screen, which can only be used once a newer version has been looked for and
-    // any offer of it answered. Then opens the example script if the user wants it.
+    // any offer of it answered. Then opens the tutorial if the user wants it.
     async Task WelcomeAsync() {
         var window = new WelcomeWindow();
         // The app may be closed before the check has ended.
@@ -886,26 +926,49 @@ public class MainWindow: Window {
         Task<bool> answering = window.ShowDialog<bool>(this);
         await CheckForUpdatesQuietlyAsync(window);
         window.IsReady = true;
-        if(await answering) await OpenExampleAsync();
+        if(await answering) await OpenTutorialAsync();
     }
 
-    // Copies the example script to a folder that the user chooses, and opens it there.
-    async Task OpenExampleAsync() {
-        if(!await ConfirmLosingChangesAsync()) return;
+    // Opens the example script where it is installed, to look at and listen to but not to change.
+    // Its speech is kept with the user's own, so that it can be played without a key. Returns false
+    // if the user cancels it, or, after telling them why, if it can't be opened.
+    public async Task<bool> OpenTutorialAsync() {
+        if(!await ConfirmLosingChangesAsync()) return false;
+        speeches.Add(new ExampleScript(DocumentsFolder).SpeechFolder);
+        return await OpenFileAsync(ExampleScript.PathIn(DocumentsFolder), isTutorial: true);
+    }
+
+    async void OnEndTutorial(object sender, RoutedEventArgs e) => await EndTutorialAsync();
+
+    // Leaves the tutorial, for a copy of the example or a new script, as the user chooses.
+    async Task EndTutorialAsync() {
+        StopPlaying();
+        PauseMix(goToEntry: false);
+        string answer = await MessageWindow.ShowAsync(this,
+            "Do you want a copy of the example that you can change?\n\nYou choose where, and " +
+            $"the script and its sounds are copied to a folder there called " +
+            $"{ExampleScript.FolderName}. You can come back to the tutorial with " +
+            "Help > Open Example Tutorial.", "Make a Copy…", "Close the Example", "Cancel");
+        if(answer == "Make a Copy…") await CopyExampleAsync();
+        if(answer == "Close the Example") ShowNewDocument();
+    }
+
+    // Copies the example script to a new folder where the user chooses, and opens it there.
+    async Task CopyExampleAsync() {
         IReadOnlyList<IStorageFolder> folders = await StorageProvider.OpenFolderPickerAsync(
             new FolderPickerOpenOptions {
                 Title                  = "Choose Where to Put the Example Script",
-                SuggestedStartLocation = await StartFolderAsync() ??
-                    await StorageProvider.TryGetWellKnownFolderAsync(WellKnownFolder.Documents),
+                SuggestedStartLocation = await StartFolderAsync(),
             });
-        string target = folders.FirstOrDefault()?.TryGetLocalPath();
-        if(target is not null) await OpenExampleInAsync(target);
+        string parent = folders.FirstOrDefault()?.TryGetLocalPath();
+        if(parent is not null) await OpenExampleInAsync(parent);
     }
 
-    // Copies the example script and its sounds to "target", keeps its speech, so that playing it
-    // costs nothing, and opens it. Returns false if the user cancels it, or, after telling them
-    // why, if it can't be done.
-    public async Task<bool> OpenExampleInAsync(string target) {
+    // Copies the example script and its sounds to a folder of their own in "parent", keeps its
+    // speech, so that playing it costs nothing, and opens it. Returns false if the user cancels it,
+    // or, after telling them why, if it can't be done.
+    public async Task<bool> OpenExampleInAsync(string parent) {
+        string target = Path.Combine(parent, ExampleScript.FolderName);
         var example = new ExampleScript(DocumentsFolder);
         try {
             IReadOnlyList<string> changed = example.FindChanged(target);
@@ -1132,6 +1195,9 @@ public class MainWindow: Window {
     }
 
     async Task<IStorageFolder> StartFolderAsync() {
+        if(IsTutorial) {
+            return await StorageProvider.TryGetWellKnownFolderAsync(WellKnownFolder.Documents);
+        }
         return Folder is null ? null : await StorageProvider.TryGetFolderFromPathAsync(Folder);
     }
 
@@ -1161,7 +1227,23 @@ public class MainWindow: Window {
         Close();
     }
 
+    // Whether "e" is one of the shortcuts that would change the script or save it.
+    static bool IsChange(KeyEventArgs e) {
+        return (e.KeyModifiers & ~KeyModifiers.Shift) == KeyModifiers.Control &&
+               e.Key is Key.S or Key.G or Key.Z or Key.Y or Key.H;
+    }
+
     protected override async void OnKeyDown(KeyEventArgs e) {
+        if(IsTutorial && IsChange(e)) {
+            e.Handled = true;
+            status.Text = TutorialNote;
+            return;
+        }
+        if(guide.IsOpen && e.Key == Key.Escape) {
+            e.Handled = true;
+            guide.Close();
+            return;
+        }
         Func<Task> action = (e.KeyModifiers, e.Key) switch {
             (KeyModifiers.Control, Key.N)                      => NewAsync,
             (KeyModifiers.Control, Key.O)                      => OpenAsync,
@@ -1414,9 +1496,23 @@ public class MainWindow: Window {
     }
 
     void OnAnyKeyDown(object sender, KeyEventArgs e) {
+        // These join two entries, even in a box that is only read.
+        if(IsTutorial && e.Key is Key.Back or Key.Delete) {
+            e.Handled = true;
+            status.Text = TutorialNote;
+            return;
+        }
         bool isMove = e.Key is Key.Left or Key.Right or Key.Up or Key.Down or Key.Home or Key.End or
                                Key.PageUp or Key.PageDown or Key.Tab;
         if(isMove) history.Break();
+    }
+
+
+    // Keeps what is typed out of the tutorial, before a brace or a space can start another entry.
+    void OnAnyTextInput(object sender, TextInputEventArgs e) {
+        if(!IsTutorial) return;
+        e.Handled = true;
+        status.Text = TutorialNote;
     }
 
 
@@ -1487,7 +1583,7 @@ public class MainWindow: Window {
     void OnMarginPressed(object sender, PointerPressedEventArgs e) {
         Control row = (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<Control>()
             .FirstOrDefault(control => entriesList.ItemFromContainer(control) is not null);
-        if(row?.DataContext is not ScriptEntry entry) return;
+        if(IsTutorial || row?.DataContext is not ScriptEntry entry) return;
         // The note is over the margin, and may be what was pressed, so this goes by the place.
         Panel margin = row.GetVisualDescendants().OfType<Panel>()
             .First(panel => panel.Classes.Contains("bookmark"));
@@ -2148,7 +2244,7 @@ public class MainWindow: Window {
     void ShowCompletions(bool isMoved = false) {
         IReadOnlyList<ScriptCompletion> found = [];
         var box = FocusManager?.GetFocusedElement() as TextBox;
-        if(IsActive && IsEntryBox(box) && box.DataContext is ScriptEntry entry &&
+        if(!IsTutorial && IsActive && IsEntryBox(box) && box.DataContext is ScriptEntry entry &&
            dismissed != (entry, entry.Text) && Document.Entries.Contains(entry)) {
             found = ScriptCompletion.Find(Document, entry.Text,
                                           Math.Min(box.CaretIndex, entry.Text.Length),
@@ -2360,12 +2456,12 @@ public class MainWindow: Window {
         Dispatcher.UIThread.Post(() => {
             // The user, or playback, may have gone somewhere else since.
             if(entry != current) return;
-            Control container = PageLists.Select(list => list.ContainerFromItem(entry))
-                                         .FirstOrDefault(found => found is not null);
+            Control container = RowOf(entry);
             TextBox box = container is null ? null : BoxIn(container);
             if(box is null) return;
             container.BringIntoView();
-            if(canFocus) (hasCursor ? box : container).Focus();
+            // No text has the cursor in the tutorial.
+            if(canFocus) (hasCursor && !IsTutorial ? box : container).Focus();
             box.ClearSelection();
             box.CaretIndex = position;
             if(selected > 0) {
@@ -2373,6 +2469,45 @@ public class MainWindow: Window {
                 box.SelectionEnd = position;
             }
         }, DispatcherPriority.Loaded);
+    }
+
+    // Returns the row of "entry", or null if it has none yet.
+    public Control RowOf(TextEntry entry) {
+        return PageLists.Select(list => list.ContainerFromItem(entry))
+                        .FirstOrDefault(found => found is not null);
+    }
+
+    // Returns the box of the title, or the heading of the section called "name", which is as
+    // Tutorial has it.
+    public Control HeadingOf(string name) {
+        if(name == Tutorial.Title) return this.FindControl<TextBox>("TitleBox");
+        return this.FindControl<Border>($"{name}Section").GetVisualDescendants()
+                   .OfType<TextBlock>().First(text => text.Classes.Contains("section"));
+    }
+
+    // Selects what "tip" is about, so that the panel shows its settings, and leaves the focus where
+    // it is. The audio pauses, or it would go on somewhere else.
+    public void SelectForTutorial(TutorialTip tip) {
+        StopPlaying();
+        PauseMix(goToEntry: false);
+        if(tip.Entry is not null) {
+            GoToEntry(tip.Entry, 0, canFocus: false);
+        } else if(tip.Heading == Tutorial.Title) {
+            SelectHeading(TitleRow);
+        } else if(tip.Heading == "Script") {
+            SelectHeading(ScriptHeading);
+        } else if(tip.Heading is not null) {
+            ShowInPanel(null);
+        }
+    }
+
+    // Gives the focus to what is selected, without putting the cursor in its text.
+    public void FocusCurrent() {
+        if(current is not null) {
+            SelectEntry(current);
+        } else {
+            (selectedHeading ?? TitleRow).Focus();
+        }
     }
 
     // Goes to "entry" without putting the cursor in its text. This is for whatever goes there to
@@ -2500,6 +2635,11 @@ public class MainWindow: Window {
         if(IsGenerating) return;
         if(IsReadingSound) {
             StopPlaying();
+            return;
+        }
+        // The tutorial never uses the user's minutes.
+        if(IsTutorial && current is SpeechEntry && !HasSpeech(current) &&
+           current is not ScriptEntry { Cue: not null }) {
             return;
         }
         if(isSampleStarted) {
@@ -2672,7 +2812,7 @@ public class MainWindow: Window {
         bool wasPlaying = IsMixPlaying;
         ScriptMix mix = live.Update(Document, problems, Folder, files, current as ScriptEntry);
         ControlMix(() => playback.Load(mix));
-        CanGenerate = live.NeedsSpeech;
+        CanGenerate = live.NeedsSpeech && !IsTutorial;
         if(wasPlaying && playback.State == PlaybackState.Paused) ShowGap();
     }
 
@@ -2745,7 +2885,9 @@ public class MainWindow: Window {
     // selected.
     void PauseMix(bool goToEntry) {
         if(!IsMixPlaying) return;
+        isPausedToLook = !goToEntry;
         ControlMix(playback.Pause);
+        isPausedToLook = false;
         if(goToEntry) GoToPlaying();
     }
 
@@ -2886,7 +3028,7 @@ public class MainWindow: Window {
         }
     }
 
-    async void OnOpenExample(object sender, RoutedEventArgs e) => await OpenExampleAsync();
+    async void OnOpenExample(object sender, RoutedEventArgs e) => await OpenTutorialAsync();
 
     // The key and the rollover day aren't part of the script, so this has nothing to do with the
     // history.

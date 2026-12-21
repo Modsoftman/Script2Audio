@@ -14,6 +14,9 @@ using System.Linq;
 // and is replaced by an update.
 //
 public class ExampleScript {
+    // The name of the new folder that it is copied to, in the one that the user chooses.
+    public const string FolderName = "script2audio-Example";
+
     const string ScriptName = "example_script.s2a";
     const string SoundsName = "sounds";
 

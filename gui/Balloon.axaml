@@ -1,0 +1,34 @@
+<!-- The balloon of the tutorial, with its explanation and the buttons of the tour. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Balloon" Width="320" ClipToBounds="False"
+             AutomationProperties.Name="Tutorial">
+  <Panel ClipToBounds="False">
+    <!-- The outline, which Balloon.PointAt draws. Its tail is outside the control. It is on a
+         canvas so that it takes no room, or the balloon would grow each time it was drawn. -->
+    <Canvas>
+      <Path x:Name="Shape" Fill="{DynamicResource BalloonBrush}" StrokeThickness="2"
+            Stroke="{DynamicResource AmberBrush}" StrokeJoin="Round"
+            Effect="drop-shadow(0 3 8 #50000000)" />
+    </Canvas>
+    <StackPanel Margin="16,12,16,12" Spacing="10">
+      <DockPanel>
+        <Button x:Name="CloseButton" DockPanel.Dock="Right" Content="✕" FontSize="12"
+                Padding="6,2" Margin="8,-4,-8,0" VerticalAlignment="Top"
+                Background="Transparent" BorderThickness="0"
+                AutomationProperties.Name="Close the balloon" ToolTip.Tip="Close this (Escape)" />
+        <TextBlock x:Name="TipText" TextWrapping="Wrap" LineHeight="20" />
+      </DockPanel>
+      <DockPanel>
+        <TextBlock x:Name="CountText" DockPanel.Dock="Left" FontSize="12"
+                   VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6">
+          <Button x:Name="PreviousButton" Content="◀ Prev"
+                  AutomationProperties.Name="Previous stop of the tour" />
+          <Button x:Name="NextButton" Content="Next ▶"
+                  AutomationProperties.Name="Next stop of the tour" />
+        </StackPanel>
+      </DockPanel>
+    </StackPanel>
+  </Panel>
+</UserControl>

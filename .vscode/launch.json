@@ -23,6 +23,15 @@
             "console": "integratedTerminal"
         },
         {
+            "name": "GUI: splash screen",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build",
+            "program": "${workspaceFolder}/gui/bin/Debug/net10.0/script2audio-gui.dll",
+            "args": [],
+            "cwd": "${workspaceFolder}"
+        },
+        {
             "name": "GUI: example script",
             "type": "coreclr",
             "request": "launch",

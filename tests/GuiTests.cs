@@ -4419,12 +4419,357 @@ public sealed class GuiTests: IDisposable {
         return true;
     }, default);
 
+    // Opens the tutorial in "window", as Help > Open Example Tutorial does.
+    static void OpenTutorial(MainWindow window) {
+        ClickMenu(window, "Open _Example Tutorial");
+        DropChanges(window);
+        WaitFor(() => window.IsTutorial);
+        // The whole script has its rows, and can be heard.
+        WaitFor(() => EntryBoxes(window).Length == window.Document.Entries.Count &&
+                      !window.IsPreparing);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    // Answers the question about saving changes, if there is one. Opening Script makes some.
+    static void DropChanges(MainWindow window) {
+        if(window.OwnedWindows.OfType<MessageWindow>().SingleOrDefault() is MessageWindow
+               question) {
+            Click(Find<Button>(question, b => b.Content as string == "Don't Save")[0]);
+        }
+    }
+
+    // Selects the row that "box" is in, as clicking it in the tutorial does.
+    static void SelectRow(TextBox box) {
+        box.GetVisualAncestors().OfType<Control>().First(control => control.Focusable).Focus();
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    static Balloon BalloonOf(MainWindow window) => window.FindControl<Balloon>("TutorialBalloon");
+
+    static string BalloonText(MainWindow window) {
+        return BalloonOf(window).FindControl<TextBlock>("TipText").Text;
+    }
+
+    // Clicks the middle of "phrase" in "box", after scrolling to it.
+    static void ClickPhrase(MainWindow window, TextBox box, string phrase) {
+        box.BringIntoView();
+        Dispatcher.UIThread.RunJobs();
+        TextPresenter words = box.GetVisualDescendants().OfType<TextPresenter>().First();
+        Rect place = words.TextLayout.HitTestTextRange(box.Text.IndexOf(phrase), phrase.Length)
+                          .First();
+        Point point = words.TranslatePoint(place.Center, window).Value;
+        window.MouseDown(point, MouseButton.Left);
+        window.MouseUp(point, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    [Fact]
+    public Task TheSplashScreenOpensTheTutorialWithoutAFolder() {
+        apiKey = null;
+        return Run(async window => {
+            gitHub.Tag = "v9.0.0";
+            WelcomeWindow splash = Start(window, out Task starting);
+            WaitFor(() => splash.IsReady);
+            Click(splash.FindControl<Button>("OpenButton"));
+            DropChanges(window);
+            WaitFor(() => window.IsTutorial);
+            await starting;
+            Assert.True(window.IsTutorial);
+            Assert.Equal("Example Tutorial - script2audio", window.Title);
+            WaitFor(() => !window.FindControl<TextBlock>("Status").Text.StartsWith("Opening"));
+            Assert.Equal("Opened the example tutorial",
+                         window.FindControl<TextBlock>("Status").Text);
+            Assert.Empty(window.FindControl<ItemsControl>("ProblemsList").Items);
+            Assert.StartsWith("Welcome!", BalloonText(window));
+        });
+    }
+
+    [Fact]
+    public Task TheTourGoesThroughEveryStop() => Run(window => {
+        OpenTutorial(window);
+        Balloon balloon = BalloonOf(window);
+        int count = new Tutorial(window.Document).Stops.Count;
+        for(int i = 1; i <= count; i++) {
+            Assert.Equal($"{i} of {count}", balloon.FindControl<TextBlock>("CountText").Text);
+            Assert.True(balloon.IsVisible, BalloonText(window));
+            var all = new Rect(balloon.TranslatePoint(default, window).Value, balloon.Bounds.Size);
+            Assert.True(new Rect(window.ClientSize).Contains(all), $"{i}: {all}");
+            Assert.True(balloon.Next.IsFocused);
+            // It is only as big as what it says, wherever its tail goes.
+            Size content = ((Control)balloon.FindControl<TextBlock>("TipText").Parent).Bounds.Size;
+            Assert.InRange(balloon.Bounds.Height, content.Height, content.Height + 80);
+            if(i < count) Press(window, PhysicalKey.Enter);
+        }
+        Click(balloon.Previous);
+        Assert.Equal($"{count - 1} of {count}",
+                     balloon.FindControl<TextBlock>("CountText").Text);
+        Click(balloon.Next);
+        Click(balloon.Next);
+        var question = (MessageWindow)Assert.Single(window.OwnedWindows);
+        Click(Find<Button>(question, b => b.Content as string == "Cancel")[0]);
+        Assert.True(window.IsTutorial);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task ClickingAPhraseShowsItsBalloonUntilTheScriptPlays() => Run(window => {
+        OpenTutorial(window);
+        TextBox cue = EntryBoxes(window).First(box => box.Text.StartsWith("{storm"));
+        ClickPhrase(window, cue, "loop");
+        Assert.StartsWith("Repeats the sound until", BalloonText(window));
+        Assert.Equal("", BalloonOf(window).FindControl<TextBlock>("CountText").Text);
+        Assert.Equal(cue.DataContext, window.FindControl<ContentControl>("EntryPanel").Content);
+
+        // The braces and semicolons explain nothing.
+        Press(window, PhysicalKey.Escape);
+        Assert.False(BalloonOf(window).IsVisible);
+        ClickPhrase(window, cue, ";");
+        Assert.False(BalloonOf(window).IsVisible);
+
+        var resume = window.FindControl<Button>("ContinueTourButton");
+        Click(resume);
+        Assert.True(BalloonOf(window).IsVisible);
+        Click(window.FindControl<Button>("PlayMixButton"));
+        Assert.True(window.IsMixPlaying);
+        Assert.False(BalloonOf(window).IsVisible);
+        Click(resume);
+        Assert.False(window.IsMixPlaying);
+        Assert.StartsWith("Repeats the sound until", BalloonText(window));
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task TheTutorialIsHiddenWhileTheScriptPlays() => Run(window => {
+        OpenTutorial(window);
+        Balloon balloon = BalloonOf(window);
+        var play = window.FindControl<Button>("PlayMixButton");
+        var scroller = window.FindControl<ScrollViewer>("ScriptScroller");
+        Click(balloon.Next);
+        Assert.StartsWith("These play the script", BalloonText(window));
+        Click(balloon.Next);
+        Assert.StartsWith("This opens the navigation pane", BalloonText(window));
+        Click(balloon.Next);
+        Assert.Equal("4 of 28", balloon.FindControl<TextBlock>("CountText").Text);
+        string text = BalloonText(window);
+        double offset = scroller.Offset.Y;
+
+        Click(play);
+        Assert.True(window.IsMixPlaying);
+        Assert.False(balloon.IsVisible);
+        // Only the balloon goes.
+        Assert.True(window.FindControl<Border>("TutorialBar").IsEffectivelyVisible);
+        Assert.NotEmpty(window.FindControl<TipMarks>("TutorialMarks").FindPhrases());
+        // Clicking a phrase now only moves the audio, a long way from the balloon.
+        TextBox cue = EntryBoxes(window).Last(box => box.Text == "{pounding; wait}");
+        ClickPhrase(window, cue, "wait");
+        Assert.True(window.IsMixPlaying);
+        Assert.False(balloon.IsVisible);
+        Assert.NotEqual(offset, scroller.Offset.Y);
+
+        Click(play);
+        Assert.False(window.IsMixPlaying);
+        Assert.True(balloon.IsVisible);
+        Assert.Equal(text, BalloonText(window));
+        Assert.Equal(offset, scroller.Offset.Y);
+        // Play still goes on from where it was paused.
+        Assert.Equal(cue.DataContext, window.FindControl<ContentControl>("EntryPanel").Content);
+
+        // One that the user has closed stays closed.
+        Press(window, PhysicalKey.Escape);
+        Click(play);
+        Click(play);
+        Assert.False(window.IsMixPlaying);
+        Assert.False(balloon.IsVisible);
+        return Task.CompletedTask;
+    });
+
+    // This is what the balloon about the navigation pane says.
+    [Fact]
+    public Task ThePlayheadCanBeMovedInTheTutorial() => Run(async window => {
+        OpenTutorial(window);
+        TextBox[] boxes = EntryBoxes(window);
+        int Playing() => Array.FindIndex(boxes, box => window.RowOf((TextEntry)box.DataContext)
+                                                             .Classes.Contains("playing"));
+        Click(window.FindControl<Button>("PlayMixButton"));
+        // It starts at a heading, which takes no time, so it only leaves that when it is updated.
+        await WaitForTimer(() => Playing() > 0);
+        int start = Playing();
+        Press(window, PhysicalKey.ArrowDown);
+        int second = Playing();
+        Assert.True(second > start, $"{start} {second}");
+        Press(window, PhysicalKey.ArrowUp);
+        Assert.Equal(start, Playing());
+
+        int mara = Array.FindIndex(boxes, box => box.Text.StartsWith("Mara: The wind"));
+        ClickPhrase(window, boxes[mara], "usually");
+        Assert.Equal(mara, Playing());
+        Assert.True(window.IsMixPlaying);
+
+        window.IsNavigationOpen = true;
+        Dispatcher.UIThread.RunJobs();
+        ListBox outline = window.FindControl<ListBox>("OutlineList");
+        var item = window.Document.Outline.First(i => i.Name.Contains("Old Tom"));
+        outline.ScrollIntoView(item);
+        Dispatcher.UIThread.RunJobs();
+        var row = (Control)outline.ContainerFromItem(item);
+        Point point = row.TranslatePoint(new Point(20, row.Bounds.Height / 2), window).Value;
+        window.MouseDown(point, MouseButton.Left);
+        window.MouseUp(point, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(window.IsMixPlaying);
+        // A heading takes no time, so the audio goes on to what is under it.
+        int under = window.Document.Entries.IndexOf(item.Entry) + 1;
+        await WaitForTimer(() => Playing() == under);
+        Assert.Equal(under, Playing());
+
+        // A click never puts the cursor in the text, so the arrow keys go on to the next part at
+        // once, even from long dialogs and next to sounds that take no time.
+        int dialog = Array.FindIndex(boxes, box => box.Text.StartsWith("Narrator: [tempo=1.2]"));
+        int pause = Array.FindIndex(boxes, box => box.Text == "{pause 5}");
+        foreach((int from, PhysicalKey key, int to) in new[] {
+            (dialog, PhysicalKey.ArrowDown, dialog + 1), (dialog, PhysicalKey.ArrowUp, dialog - 1),
+            (mara, PhysicalKey.ArrowDown, mara + 1), (pause, PhysicalKey.ArrowDown, pause + 1),
+            (pause, PhysicalKey.ArrowUp, pause - 3),
+        }) {
+            ClickPhrase(window, boxes[from], boxes[from].Text[1..3]);
+            Assert.False(window.FocusManager.GetFocusedElement() is TextBox);
+            Assert.Equal(from, Playing());
+            Press(window, key);
+            Assert.Equal(to, Playing());
+            Assert.True(window.IsMixPlaying);
+        }
+    });
+
+    [Fact]
+    public Task NothingInTheTutorialCanBeChanged() => Run(window => {
+        OpenTutorial(window);
+        byte[] before = ScriptDocumentFile.Write(window.Document);
+        string installed = ExampleScript.PathIn(Path.Combine(AppContext.BaseDirectory, "docs"));
+        byte[] file = File.ReadAllBytes(installed);
+        void AssertSame(string after) {
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(before.AsSpan().SequenceEqual(ScriptDocumentFile.Write(window.Document)),
+                        after);
+        }
+
+        TextBox[] boxes = Find<TextBox>(window, box => box.Classes.Contains("page"));
+        Assert.True(boxes.Length > window.Document.Entries.Count + 10);
+        foreach(TextBox box in boxes) {
+            Assert.False(box.Focus());
+            SelectRow(box);
+            Type(window, "{ x");
+            foreach(PhysicalKey key in new[] { PhysicalKey.Backspace, PhysicalKey.Delete,
+                                               PhysicalKey.Enter, PhysicalKey.Tab }) {
+                SelectRow(box);
+                Press(window, key);
+                Assert.False(window.FocusManager.GetFocusedElement() is TextBox, $"{key}");
+            }
+            SelectRow(box);
+            AssertSame(box.Text);
+            // Whatever could change it in the panel is off, and the rest works.
+            Assert.All(InPanel<TextBox>(window, b => b.IsEffectivelyEnabled),
+                       b => Assert.True(b.IsReadOnly));
+            Assert.All(InPanel<ComboBox>(window), list => {
+                Assert.False(list.IsHitTestVisible);
+                Assert.DoesNotContain(list.GetSelfAndVisualDescendants().OfType<InputElement>(),
+                                      part => part.Focusable);
+            });
+            Assert.All(InPanel<Button>(window, b => b.IsEffectivelyEnabled),
+                       b => Assert.True(b.Content as string == "Edit" ||
+                                        b.FindAncestorOfType<PlayButtons>() is not null ||
+                                        b.FindAncestorOfType<TextBox>() is not null ||
+                                        b.FindAncestorOfType<ComboBox>() is not null, $"{b}"));
+        }
+
+        SelectRow(EntryBoxes(window)[3]);
+        EntryBoxes(window)[3].SelectAll();
+        foreach(PhysicalKey key in new[] { PhysicalKey.X, PhysicalKey.V, PhysicalKey.Z,
+                                           PhysicalKey.Y, PhysicalKey.S, PhysicalKey.G,
+                                           PhysicalKey.H }) {
+            window.KeyPressQwerty(key, RawInputModifiers.Control);
+            window.KeyReleaseQwerty(key, RawInputModifiers.Control);
+            AssertSame(key.ToString());
+            Assert.Empty(window.OwnedWindows);
+        }
+        Assert.Contains("can't be changed", window.FindControl<TextBlock>("Status").Text);
+
+        TextBox last = EntryBoxes(window)[^2];
+        last.BringIntoView();
+        Dispatcher.UIThread.RunJobs();
+        Point margin = last.TranslatePoint(new Point(last.Bounds.Width - 12, 20), window).Value;
+        window.MouseDown(margin, MouseButton.Left);
+        window.MouseUp(margin, MouseButton.Left);
+        AssertSame("the margin");
+
+        foreach(Button add in Find<Button>(window, b => (b.Content as string)?.StartsWith("Add ")
+                                                        == true)) {
+            Assert.False(add.IsEffectivelyEnabled);
+        }
+        Assert.False(window.GetVisualDescendants().OfType<Menu>().Single().Items
+                           .OfType<MenuItem>().Single(i => (string)i.Header == "_Append")
+                           .IsEnabled);
+        Assert.Equal(file, File.ReadAllBytes(installed));
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task TheTutorialPlaysButNeverAsksForSpeech() => Run(window => {
+        OpenTutorial(window);
+        int CountSpeech() => server.Requests.Count(request => request.Method == "POST");
+        int before = CountSpeech();
+        Button Play() => InPanel<PlayButtons>(window)[0].FindControl<Button>("PlayButton");
+
+        SelectRow(EntryBoxes(window).First(box => box.Text.StartsWith("Narrator")));
+        Click(Play());
+        WaitFor(() => player.Playing is not null);
+        SelectRow(EntryBoxes(window).First(box => box.Text == "{knock}"));
+        Assert.Null(player.Playing);
+        Click(Play());
+        WaitFor(() => player.Playing is not null);
+
+        SelectRow(LineBoxes<VoiceEntry>(window)[0]);
+        Assert.False(Play().IsEffectivelyEnabled);
+        Click(Play());
+        Assert.Null(player.Playing);
+        Assert.False(window.FindControl<Button>("GenerateButton").IsEffectivelyEnabled);
+        Assert.Equal(before, CountSpeech());
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task LeavingTheTutorialMakesItAnOrdinaryScript() => Run(async window => {
+        OpenTutorial(window);
+        Click(window.FindControl<Button>("EndTutorialButton"));
+        var question = (MessageWindow)Assert.Single(window.OwnedWindows);
+        Click(Find<Button>(question, b => b.Content as string == "Close the Example")[0]);
+        Assert.False(window.IsTutorial);
+        Assert.False(BalloonOf(window).IsVisible);
+        Assert.StartsWith("Untitled", window.Title);
+
+        // This is what choosing a folder for the copy does.
+        OpenTutorial(window);
+        Assert.True(await window.OpenExampleInAsync(Path.Combine(folder, "copy")));
+        Assert.False(window.IsTutorial);
+        Assert.False(BalloonOf(window).IsVisible);
+        Assert.StartsWith("example_script.s2a", window.Title);
+        TextBox box = EntryBoxes(window).First(b => b.Text.StartsWith("Narrator"));
+        Enter(box, box.Text.Length);
+        Type(window, "!");
+        Assert.EndsWith("!", box.Text);
+        Assert.True(InPanel<CheckBox>(window, b => b.Name == "BookmarkBox")[0]
+                    .IsEffectivelyEnabled);
+    });
+
     [Fact]
     public Task TheExampleCanBePlayedWithoutAKey() {
         apiKey = null;
         return Run(async window => {
-            string target = Path.Combine(folder, "example");
-            Assert.True(await window.OpenExampleInAsync(target));
+            string parent = Path.Combine(folder, "example");
+            Assert.True(await window.OpenExampleInAsync(parent));
+            // Everything goes in a folder of its own there.
+            string target = Path.Combine(parent, "script2audio-Example");
+            Assert.Equal([target], Directory.GetFileSystemEntries(parent));
+            Assert.True(Directory.Exists(Path.Combine(target, "sounds")));
             Assert.Equal("The Keeper of Gull Rock", window.Document.CleanTitle);
             Assert.Empty(window.FindControl<ItemsControl>("ProblemsList").Items);
             Assert.All(window.Document.Entries.Where(entry => entry.IsDialog),
@@ -4434,7 +4779,7 @@ public sealed class GuiTests: IDisposable {
             string path = Path.Combine(target, "example_script.s2a");
             foreach(string answer in new[] { "Cancel", "Replace" }) {
                 File.WriteAllText(path, "mine");
-                Task<bool> opening = window.OpenExampleInAsync(target);
+                Task<bool> opening = window.OpenExampleInAsync(parent);
                 Dispatcher.UIThread.RunJobs();
                 MessageWindow question = window.OwnedWindows.OfType<MessageWindow>().Single();
                 Click(Find<Button>(question, b => b.Content as string == answer).Single());

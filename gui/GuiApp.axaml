@@ -30,6 +30,7 @@
           <SolidColorBrush x:Key="ChipBrush" Color="#EADFC9" />
           <SolidColorBrush x:Key="ChipHoverBrush" Color="#E0D2B6" />
           <SolidColorBrush x:Key="FieldBrush" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="BalloonBrush" Color="#FFF9E3" />
           <SolidColorBrush x:Key="FieldBorderBrush" Color="#DCD2C0" />
           <SolidColorBrush x:Key="ButtonHoverBrush" Color="#E0D2B6" />
           <SolidColorBrush x:Key="ButtonPressedBrush" Color="#D6C5A3" />
@@ -106,6 +107,7 @@
           <SolidColorBrush x:Key="ChipBrush" Color="#3A3229" />
           <SolidColorBrush x:Key="ChipHoverBrush" Color="#463C30" />
           <SolidColorBrush x:Key="FieldBrush" Color="#2A251F" />
+          <SolidColorBrush x:Key="BalloonBrush" Color="#40372B" />
           <SolidColorBrush x:Key="FieldBorderBrush" Color="#4A4236" />
           <SolidColorBrush x:Key="ButtonHoverBrush" Color="#463C30" />
           <SolidColorBrush x:Key="ButtonPressedBrush" Color="#52463A" />
