@@ -562,10 +562,31 @@ Choose **File > Export Audio** to save the whole script as one file, as it is no
     - **WAV** isn't compressed, so it loses nothing, but it is large. Any audio or video editor can open it. It can't be bigger than 4 GB, which is about 6 hours in stereo.
 2. **Channels.** **Automatic** is stereo if any sound in the script is, and mono if none are. **Mono** is always one channel, which makes a smaller file. Something that is only on one side is then half as loud. Playing the script in the app is always in stereo. An Ogg Vorbis file always has two channels, which are the same if it is mono.
 3. **Quality,** for an MP3 or an Ogg Vorbis file. The better it is, the bigger the file.
-4. **[Chapter marks](#chapter-marks).**
-5. **How long the audio is, and about how big the file will be.**
+4. **[Loudness](#loudness).** Under it is how loud the script is now.
+5. **[Chapter marks](#chapter-marks).**
+6. **How long the audio is, and about how big the file will be.**
 
 Press **Export…** to choose where to save it. The app remembers the options for the next time. Making the file of a long script can take from a few seconds to a few minutes. The app shows how much is done and about how long is left, and you can cancel it. If there was already a file with that name, it stays as it was until the new one is finished.
+
+#### Loudness
+
+Places that publish audio ask for a level, so that listeners don't have to change the volume between one thing and the next. Choose one, and the whole script is made louder or quieter by the same amount to get there. Then a limiter turns down the loudest moments, so that no peak is above the limit.
+
+| Choice | Level | Highest peak | What it is for |
+|---|---|---|---|
+| **Off** | As it is | As it is | Going on to edit the audio in another app, or when the script is as loud as you want it |
+| **Podcast** | -16 LUFS | -1 dBFS | Apple Podcasts, and most other podcast services |
+| **YouTube** | -14 LUFS | -1 dBFS | The sound of a video. YouTube turns louder audio down to this level, so going above it gains nothing. It doesn't turn quieter audio up |
+| **Audiobook** | -20 dB RMS | -3 dBFS | ACX, which sells audiobooks on Audible and wants each file to be from -23 to -18 dB RMS |
+| **Custom** | From -30 to -10 LUFS | -1 dBFS | Anywhere else that asks for a level. Type the number, such as -18.5 |
+
+LUFS say how loud something is to listen to, leaving out the pauses. RMS is a plain average of all of it, pauses too. In both, a number closer to 0 is louder, and 10 more sounds about twice as loud.
+
+- **The options show how loud the script is now,** and once the audio is exported, the bottom of the window says how loud it is, also with **Off**.
+- **Playing the script doesn't change.** The loudness is only for the file, so an exported file can be louder or quieter than what you hear in the app.
+- **If the level can't be reached,** the app says so, and how loud the audio is instead. That happens if a script has a few moments that are far louder than the rest, as getting to the level would take so much limiting that you would hear it. Turn those moments down, or the rest up, and try again. A file of the **Smaller** quality has the least room, because encoding it moves the peaks the most.
+- **Meeting the Audiobook level isn't all that ACX asks for.** It also has rules about the noise in the pauses, the kind of file and more, and about audio made with text-to-speech, so read them first.
+- **Another app may show about 3 LUFS less for a mono file,** such as -19 instead of -16. script2audio counts its one channel twice, because it is heard on both sides, so that mono and stereo sound equally loud. Some apps count it once. RMS is the same either way.
 
 #### Chapter marks
 
@@ -584,6 +605,7 @@ It asks for the same [options](#export-the-audio) as for one file, except the ch
 
 - **Played one after another, the files are the whole script.** A sound that plays on into the next chapter is cut there, and goes on in the next file. If you don't want that, stop it before the chapter ends.
 - **A chapter that takes no time** gets no file.
+- **All the chapters get the same change of [loudness](#loudness),** so a quiet chapter stays quieter than the others, and can be too quiet for an audiobook even if the whole script isn't. The app lists the chapters that aren't from -23 to -18 dB RMS when you choose **Audiobook**. To put one right, change the volumes in it.
 - **The app asks before it replaces any files,** but it doesn't delete one from before whose chapter has since gone or been renamed, so look out for old ones.
 
 ### Export a track for each character and sound
@@ -602,6 +624,7 @@ Choose **File > Multi-Track Export** to mix the script in another app, such as A
 Press **Export…** to choose where to put the tracks. They go in a folder there with the name of the script, such as `visitor-Tracks`, and are called `Voice-Mara.flac` and `Sound-storm.flac`, for example. Blanks and punctuation in a name become underscores, as in `Voice-Old_Tom.flac`, so that the files are easy to use on any system. The app asks before it replaces any, but it doesn't delete the track of a character or sound that you have since renamed or taken out, so look out for old ones.
 
 - **The tracks are stereo if any sound in the script is,** even those that are the same on both sides. Some apps play a mono track more quietly than a stereo one, which would change the balance.
+- **They have no [loudness](#loudness) to choose,** because they have to add up to the mix. Set that in the other app, once you have mixed them.
 - **In the other app, volumes are in decibels.** Halving a volume in script2audio takes away 10 decibels. To bring the tracks back up, raise the volume of all of them, or of the whole project, by the same amount, and add a limiter there if they get too loud.
 
 ## Undo and the history
@@ -690,6 +713,13 @@ The end of the audio's name says what kind of file to make: `.mp3`, `.ogg`, `.fl
 
 ```text
 script2audio visitor.s2a -o visitor.ogg --mono --quality high
+```
+
+Add `--loudness` to bring the audio to [a level](#loudness): `podcast`, `youtube`, `audiobook`, or a number from -30 to -10, which is in LUFS. It says how loud the audio is when it is finished:
+
+```text
+script2audio visitor.s2a -o visitor.mp3 --loudness podcast
+script2audio visitor.s2a -o visitor.mp3 --loudness -18
 ```
 
 If the script has chapters, the file has [a mark for each](#chapter-marks), unless you add `--no-chapter-marks`. Add `--chapters` to make [a file for each chapter](#export-a-file-for-each-chapter) instead. They go in a folder where the audio would be, which is `visitor-Chapters` here:

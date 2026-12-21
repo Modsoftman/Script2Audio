@@ -140,7 +140,7 @@ public sealed class Screenshots: IDisposable {
             TakeCompletions(window);
             await window.OpenFileAsync(Path.Combine(folder, "visitor.s2a"));
             TakeNavigation(window);
-            TakeExport(window);
+            await TakeExportAsync(window);
             await TakeTracksAsync(window);
             CloseWithoutSaving(window);
             return true;
@@ -397,13 +397,19 @@ public sealed class Screenshots: IDisposable {
     }
 
     // What kind of file to export the audio as.
-    void TakeExport(MainWindow window) {
+    async Task TakeExportAsync(MainWindow window) {
         WaitForMix(window);
         ClickMenu(window, "_Export Audio…");
         ExportOptionsWindow dialog = window.OwnedWindows.OfType<ExportOptionsWindow>().Single();
+        dialog.FindControl<ComboBox>("LoudnessBox").SelectedIndex = (int)LoudnessChoice.Podcast;
         Settle();
-        string[] names = ["FormatBox", "ChannelsBox", "QualityBox", "MarksBox",
-                          "SizeText"];
+        var levels = (TextBlock)Named(dialog, "LevelsText");
+        for(int i = 0; i < 1000 && !levels.Text.Contains("LUFS"); i++) {
+            await Task.Delay(10);
+            Settle();
+        }
+        string[] names = ["FormatBox", "ChannelsBox", "QualityBox", "LoudnessBox",
+                          "MarksBox", "SizeText"];
         Save(dialog, "export", new Rect(dialog.ClientSize), new Thickness(Margin, 0, 0, 0),
              names.Select(name => AtLeft(dialog, Named(dialog, name))).ToArray());
         dialog.Close();

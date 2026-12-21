@@ -62,9 +62,6 @@ public abstract class AudioEncoder: IDisposable {
 // Uses LAME, which the NAudio.Lame package only has for Windows.
 //
 sealed class Mp3Encoder: AudioEncoder {
-    // LAME makes everything this much quieter unless it is told to make it louder by as much.
-    const float EncoderVolume = 0.95f;
-
     readonly LameMP3FileWriter writer;
 
 
@@ -77,10 +74,17 @@ sealed class Mp3Encoder: AudioEncoder {
         // The last thing that LAME does is to change its first frame, which it finds after the tag.
         if(chapters.Count > 0) output.Write(ChapterMarks.MakeId3(chapters));
         var format = WaveFormat.CreateIeeeFloatWaveFormat(MixLayout.Rate, channels);
+        // LAME makes everything quieter by this much, which depends on the bit rate, unless it is
+        // told to make it louder by as much.
+        float volume = kilobits switch {
+            < 192 => 0.95f,
+            < 256 => 0.97f,
+            _     => 1,
+        };
         try {
             writer = new LameMP3FileWriter(output, format, new LameConfig {
                 BitRate = kilobits,
-                Scale   = 1 / EncoderVolume,
+                Scale   = 1 / volume,
             });
         } catch(Exception ex) when(ex is DllNotFoundException or TypeInitializationException or
                                    BadImageFormatException) {

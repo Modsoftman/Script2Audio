@@ -47,8 +47,19 @@ public class Limiter {
     // without it. Otherwise one could almost vanish at each loud syllable, which is easily heard.
     const float LeastOfSounds = 0.5f;
 
+    readonly float ceiling;
+
     // What the last step ended up multiplied by, and what the one after it must be, at most.
     float gain = 1, limit = 1;
+
+
+    // CONSTRUCTOR
+    // Lets nothing go further than "ceiling" from silence. Only an export with a loudness to reach
+    // has another one than the usual.
+    //
+    public Limiter(float ceiling = Ceiling) {
+        this.ceiling = ceiling;
+    }
 
 
     // FOLLOW
@@ -56,7 +67,7 @@ public class Limiter {
     // what to multiply the step by at its start and at its end, changing steadily between them.
     //
     public (float From, float To) Follow(float loudest) {
-        return FollowGain(Ceiling / Math.Max(Ceiling, loudest));
+        return FollowGain(ceiling / Math.Max(ceiling, loudest));
     }
 
 

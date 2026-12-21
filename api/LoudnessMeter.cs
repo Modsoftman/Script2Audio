@@ -7,6 +7,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 
 
 // CLIP LOUDNESS
@@ -61,10 +62,23 @@ public class LoudnessMeter {
     // ADD
     // Goes on with "samples", which must have as many for each channel.
     //
-    public void Add(ReadOnlySpan<short> samples) {
+    public void Add(ReadOnlySpan<short> samples) => Add(samples, 1 / 32768.0);
+
+
+    // ADD
+    // Does the same for "samples" that are from -1 to 1, or that go further than that.
+    //
+    public void Add(ReadOnlySpan<float> samples) => Add(samples, 1);
+
+
+    // ADD
+    // Does that for either kind of "samples", which "scale" is what to multiply by.
+    //
+    void Add<T>(ReadOnlySpan<T> samples, double scale) where T: struct, INumberBase<T> {
         while(samples.Length > 0) {
             int taken = Math.Min(Step - count, samples.Length / channels);
-            for(int c = 0; c < channels; c++) AddChannel(samples[..(taken * channels)], c);
+            ReadOnlySpan<T> part = samples[..(taken * channels)];
+            for(int c = 0; c < channels; c++) AddChannel(part, c, scale);
             samples = samples[(taken * channels)..];
             count += taken;
             if(count < Step) continue;
@@ -75,14 +89,16 @@ public class LoudnessMeter {
 
 
     // ADD CHANNEL
-    // Adds the power of channel number "channel" of "samples" to the sum. A long sound has hundreds
-    // of millions of them, so this keeps everything that it needs in local variables.
+    // Adds the power of channel number "channel" of "samples", multiplied by "scale", to the sum. A
+    // long sound has hundreds of millions of them, so this keeps everything that it needs in local
+    // variables.
     //
-    void AddChannel(ReadOnlySpan<short> samples, int channel) {
+    void AddChannel<T>(ReadOnlySpan<T> samples, int channel, double scale)
+        where T: struct, INumberBase<T> {
         (double high1, double high2, double low1, double low2) = memory[channel];
         double total = 0;
         for(int i = channel; i < samples.Length; i += channels) {
-            double value = samples[i] * (1 / 32768.0);
+            double value = double.CreateTruncating(samples[i]) * scale;
             double high = HighB0 * value + high1;
             high1 = HighB1 * value - HighA1 * high + high2;
             high2 = HighB2 * value - HighA2 * high;
@@ -93,6 +109,26 @@ public class LoudnessMeter {
         }
         memory[channel] = (high1, high2, low1, low2);
         sum += total;
+    }
+
+
+    // RESTART
+    // Forgets how loud everything that was added is, but not what the filters need to go on from
+    // there. This is for measuring audio in parts at once.
+    //
+    public void Restart() {
+        steps.Clear();
+        (sum, count) = (0, 0);
+    }
+
+
+    // JOIN
+    // Adds everything that was added to "next" since it restarted, which has to come after what was
+    // added here. That must have been a whole number of steps.
+    //
+    public void Join(LoudnessMeter next) {
+        steps.AddRange(next.steps);
+        (sum, count) = (next.sum, next.count);
     }
 
 

@@ -73,3 +73,35 @@ public class ProgressEstimate {
         return $"{number:0} {unit}{(number == 1 ? "" : "s")}";
     }
 }
+
+
+// STAGED PROGRESS
+// Makes one progress, from 0 to 1, out of the stages of some work, when it isn't known beforehand
+// how many there will be. It never goes back or jumps.
+//
+public class StagedProgress {
+    readonly Action<double> onProgress;
+    double done;
+
+
+    // CONSTRUCTOR
+    // "onProgress" is called with how much of everything is done; it may be null.
+    //
+    public StagedProgress(Action<double> onProgress) {
+        this.onProgress = onProgress;
+    }
+
+
+    // STAGE
+    // Returns what to call with how much of the next stage is done, from 0 to 1. The stage takes
+    // about as long as "cost" says, and all that comes after it as "after" does, in the same unit.
+    //
+    public Action<double> Stage(double cost, double after) {
+        double start = done, size = (1 - done) * cost / (cost + after);
+        return part => {
+            // Rounding must not keep it from getting to the end.
+            done = after == 0 && part >= 1 ? 1 : start + part * size;
+            onProgress?.Invoke(done);
+        };
+    }
+}

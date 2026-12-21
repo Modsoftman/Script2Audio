@@ -3482,7 +3482,7 @@ public sealed class GuiTests: IDisposable {
 
         Generate(window);
         Assert.True(await window.ExportFileAsync(AudioPath, Mp3));
-        Assert.Equal($"Exported {AudioPath}", window.FindControl<TextBlock>("Status").Text);
+        Assert.StartsWith($"Exported {AudioPath}\nThe ", TextOf(window, "Status"));
         Assert.Equal(4 * 0.024, Tones.Length(Tones.Decode(File.ReadAllBytes(AudioPath)).Samples),
                      0.01);
 
@@ -3558,6 +3558,86 @@ public sealed class GuiTests: IDisposable {
     }, window => window.ExportSettings = new ExportSettings(Path.Combine(folder, "settings")));
 
     [Fact]
+    public Task AsksHowLoudToExport() => Run(window => {
+        ExportOptionsWindow Open(string header = "_Export Audio…") {
+            ClickMenu(window, header);
+            return window.OwnedWindows.OfType<ExportOptionsWindow>().Single();
+        }
+        server.Audio = Tones.Mp3(1000, 1);
+        Generate(window);
+        window.Document.Entries.Insert(1, new ScriptEntry(window.Document, "## One"));
+        WaitForMix(window);
+
+        // Even without a target, it says how loud the script is now.
+        ExportOptionsWindow dialog = Open();
+        var box = dialog.FindControl<ComboBox>("LoudnessBox");
+        var level = dialog.FindControl<TextBox>("LevelBox");
+        var export = dialog.FindControl<Button>("ExportButton");
+        Assert.Equal((int)LoudnessChoice.Off, box.SelectedIndex);
+        Assert.False(level.IsEffectivelyVisible);
+        WaitFor(() => TextOf(dialog, "LevelsText").StartsWith("The script is at -"));
+        Assert.Matches(@"-\d+\.\d LUFS \(-\d+\.\d dB RMS\), with peaks at -\d+\.\d dBFS",
+                       TextOf(dialog, "LevelsText"));
+
+        // It can't be exported while the level isn't valid, unless that isn't used.
+        void Choose(LoudnessChoice choice) {
+            box.SelectedIndex = (int)choice;
+            Dispatcher.UIThread.RunJobs();
+        }
+        Choose(LoudnessChoice.Custom);
+        Assert.True(level.IsEffectivelyVisible);
+        Assert.Equal("-16", level.Text);
+        foreach(string wrong in new[] { "", "-9.9", "-31", "loud" }) {
+            level.Text = wrong;
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(export.IsEnabled);
+            Assert.Contains("from -30 to -10", TextOf(dialog, "LoudnessText"));
+        }
+        Choose(LoudnessChoice.YouTube);
+        Assert.False(level.IsEffectivelyVisible);
+        Assert.True(export.IsEnabled);
+        Choose(LoudnessChoice.Custom);
+        level.Text = "-18,5";
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(export.IsEnabled);
+        Choose(LoudnessChoice.Audiobook);
+        Click(export);
+        Assert.Equal(ExportOptions.Default with { Loudness = LoudnessChoice.Audiobook,
+                                                  CustomLevel = -18.5 },
+                     window.ExportSettings.Read());
+
+        // The files of the chapters have the same choice.
+        dialog = Open("Export _Chapters…");
+        box = dialog.FindControl<ComboBox>("LoudnessBox");
+        Assert.True(box.IsEffectivelyVisible);
+        Assert.Equal((int)LoudnessChoice.Audiobook, box.SelectedIndex);
+        Choose(LoudnessChoice.Custom);
+        Assert.Equal("-18.5", dialog.FindControl<TextBox>("LevelBox").Text);
+        Click(dialog.FindControl<Button>("CancelButton"));
+        return Task.CompletedTask;
+    }, window => window.ExportSettings = new ExportSettings(Path.Combine(folder, "settings")));
+
+    // The user has to see that a chapter isn't as loud as it has to be.
+    [Fact]
+    public Task SaysIfAChapterIsTooQuiet() => Run(async window => {
+        server.Audio = Tones.Mp3(1000, 1);
+        window.Document.Entries.Insert(1, new ScriptEntry(window.Document, "## One"));
+        window.Document.Entries.Insert(3, new ScriptEntry(window.Document, "## Two"));
+        window.Document.Entries.Insert(4, new ScriptEntry(window.Document, "Mara: [volume=20] Psst."));
+        window.Document.Entries.Insert(5, new ScriptEntry(window.Document, "## Three"));
+        Generate(window);
+        WaitForMix(window);
+        var options = new ExportOptions(AudioFormat.Wav, Loudness: LoudnessChoice.Audiobook);
+        Task<bool> exporting = window.ExportChaptersToAsync(Path.Combine(folder, "c"), options);
+        WaitFor(() => window.OwnedWindows.OfType<MessageWindow>().Any());
+        MessageWindow message = window.OwnedWindows.OfType<MessageWindow>().Single();
+        Assert.Contains(Find<TextBlock>(message), text => text.Text?.Contains("Two (-") == true);
+        Click(Find<Button>(message)[0]);
+        Assert.True(await exporting);
+        Assert.Contains("Two (-", TextOf(window, "Status"));
+    });
+
+    [Fact]
     public Task ChapterMarksNeedChapters() => Run(window => {
         var item = window.FindControl<MenuItem>("ExportChaptersItem");
         (ExportOptionsWindow, CheckBox) Open(string header) {
@@ -3617,7 +3697,7 @@ public sealed class GuiTests: IDisposable {
         string chapters = Path.Combine(folder, "a-Chapters");
         var options = new ExportOptions(AudioFormat.Flac);
         Assert.True(await window.ExportChaptersToAsync(chapters, options));
-        Assert.Equal($"Exported {chapters}", TextOf(window, "Status"));
+        Assert.StartsWith($"Exported {chapters}\nThe ", TextOf(window, "Status"));
         Assert.Equal(["00-Opening.flac", "01-The_Storm.flac"],
                      Directory.GetFiles(chapters).Select(Path.GetFileName).Order());
 

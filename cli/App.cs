@@ -19,7 +19,8 @@ using System.Threading.Tasks;
 public static class App {
     const string Usage = """
         Usage: script2audio <script.s2a> [-o <output>] [--mono] [--quality <quality>]
-                            [--chapters] [--no-chapter-marks] [--force]
+                            [--loudness <loudness>] [--chapters] [--no-chapter-marks]
+                            [--force]
                script2audio --set-key [<key>]
                script2audio --test-key
 
@@ -29,6 +30,10 @@ public static class App {
           --mono         Use one channel, even if a sound is in stereo.
           --quality      How good an .mp3 or .ogg sounds: smaller, standard or high. The better
                          it is, the bigger the file. The default is standard.
+          --loudness     Bring the audio to a level: podcast (-16 LUFS), youtube (-14 LUFS),
+                         audiobook (-20 dB RMS, for ACX), or a number from -30 to -10, which
+                         is in LUFS, such as --loudness -18. Without this, it is as loud as
+                         when the GUI plays it.
           --chapters     Make a file for each chapter, in a folder where the output would be.
                          For visitor.mp3, that is visitor-Chapters.
           --no-chapter-marks
@@ -96,6 +101,8 @@ public static class App {
         string scriptPath = null, audioPath = null;
         bool force = false, mono = false, marks = true, byChapter = false, valid = true;
         AudioQuality quality = AudioQuality.Standard;
+        var loudness = (Choice: LoudnessChoice.Off, Level: LoudnessTarget.FirstCustom);
+        string mistake = null;
         for(int i = 0; i < args.Length; i++) {
             if(args[i] is "-o" or "--output" && i + 1 < args.Length) {
                 audioPath = args[++i];
@@ -111,21 +118,30 @@ public static class App {
                       FindQuality(args[i + 1]) is AudioQuality found) {
                 quality = found;
                 i++;
+            } else if(args[i] == "--loudness" && i + 1 < args.Length) {
+                // This takes whatever comes next, as a level starts with a minus sign.
+                if(FindLoudness(args[++i]) is (LoudnessChoice, double) level) {
+                    loudness = level;
+                } else {
+                    mistake = $"The loudness can't be '{args[i]}'. It has to be podcast, youtube, " +
+                              "audiobook or a number from -30 to -10.";
+                }
             } else if(scriptPath is null && !args[i].StartsWith('-')) {
                 scriptPath = args[i];
             } else {
                 valid = false;
             }
         }
-        if(!valid || string.IsNullOrEmpty(scriptPath) || audioPath == "") {
+        if(!valid || mistake is not null || string.IsNullOrEmpty(scriptPath) || audioPath == "") {
             error.WriteLine(Usage);
+            if(mistake is not null) error.WriteLine($"\n{mistake}");
             return 2;
         }
 
         try {
             audioPath ??= Path.ChangeExtension(scriptPath, ExportOptions.Default.Extension);
             var options = new ExportOptions(ExportOptions.FindFormat(audioPath), mono, quality,
-                                            marks);
+                                            marks, loudness.Choice, loudness.Level);
             return await ConvertAsync(scriptPath, audioPath, options, byChapter, force, http,
                                       apiKey.Find(), speechFolder, output, error);
         } catch(Exception ex) when(IsExpected(ex)) {
@@ -145,6 +161,26 @@ public static class App {
             "high"     => AudioQuality.High,
             _          => null,
         };
+    }
+
+
+    // FIND LOUDNESS
+    // Returns the choice that "text" is the name of, or Custom and the level if it is a number, or
+    // null if it is neither.
+    //
+    static (LoudnessChoice Choice, double Level)? FindLoudness(string text) {
+        double level = LoudnessTarget.FirstCustom;
+        switch(text.ToLowerInvariant()) {
+        case "podcast":
+            return (LoudnessChoice.Podcast, level);
+        case "youtube":
+            return (LoudnessChoice.YouTube, level);
+        case "audiobook":
+            return (LoudnessChoice.Audiobook, level);
+        default:
+            return LoudnessTarget.ReadCustom(text) is double custom
+                ? (LoudnessChoice.Custom, custom) : null;
+        }
     }
 
 
@@ -315,13 +351,18 @@ public static class App {
             foreach(string name in ChapterMixer.FindFileNames(layout, options)) {
                 CheckSounds(Path.Combine(chaptersFolder, name));
             }
-            ChapterMixer.WriteFiles(layout, options, chaptersFolder);
+            LoudnessPlan plan = ChapterMixer.WriteFiles(layout, options, chaptersFolder);
             output.WriteLine($"Saved {layout.Chapters.Count} files in {chaptersFolder}");
+            output.WriteLine(plan.Describe());
+            if(plan.DescribeChapters() is string outside) output.WriteLine(outside);
             return 0;
         }
-        Mixer.WriteFile(audioPath,
-                        file => Mixer.Mix(check.Script, speech, folder, options, file));
+        LoudnessPlan loudness = null;
+        Mixer.WriteFile(audioPath, file => {
+            loudness = Mixer.Mix(check.Script, speech, folder, options, file).Loudness;
+        });
         output.WriteLine($"Saved {audioPath}");
+        output.WriteLine(loudness.Describe());
         return 0;
     }
 

@@ -1112,6 +1112,7 @@ public class MainWindow: Window {
     // cancels it, or, after telling them why, if it can't be made.
     public async Task<bool> ExportFileAsync(string audioPath, ExportOptions options) {
         string problem;
+        LoudnessPlan plan = null;
         try {
             // Adding the extension here could replace a file that the dialog didn't ask about.
             if(!Path.GetExtension(audioPath).Equals(options.Extension,
@@ -1122,7 +1123,7 @@ public class MainWindow: Window {
                                            Folder, audioPath);
             var window = new ExportWindow(live, "Export Audio", (layout, onProgress, cancel) => {
                 Mixer.WriteFile(audioPath, output => {
-                    Mixer.Encode(layout, options, output, onProgress, cancel);
+                    plan = Mixer.Export(layout, options, output, onProgress, cancel);
                     cancel.ThrowIfCancellationRequested();
                 });
             });
@@ -1130,12 +1131,15 @@ public class MainWindow: Window {
         } catch(Exception ex) when(IsFileError(ex)) {
             problem = ex.Message;
         }
-        return await ReportExportAsync(problem, audioPath);
+        return await ReportExportAsync(problem, audioPath, plan);
     }
 
     // Says that "exported" was made, or why not, if "problem" isn't empty. It is null if the user
-    // cancelled it. Returns whether it was made.
-    async Task<bool> ReportExportAsync(string problem, string exported) {
+    // cancelled it. "plan" is how loud it is, or null to say nothing about that, and "outside" is
+    // about chapters that aren't as loud as they have to be, or null if there are none. Returns
+    // whether it was made.
+    async Task<bool> ReportExportAsync(string problem, string exported, LoudnessPlan plan = null,
+                                       string outside = null) {
         if(problem is null) {
             status.Text = "Exporting the audio was cancelled.";
             return false;
@@ -1144,7 +1148,14 @@ public class MainWindow: Window {
             await MessageWindow.ShowAsync(this, $"Couldn't export the audio.\n\n{problem}", "OK");
             return false;
         }
-        status.Text = $"Exported {exported}";
+        List<string> lines = [$"Exported {exported}"];
+        if(plan is not null) lines.Add(plan.Describe());
+        if(outside is not null) lines.Add(outside);
+        status.Text = string.Join("\n", lines);
+        // The user has to see that it isn't what they asked for.
+        if(outside is not null || plan is { Target: not null, IsReached: false }) {
+            await MessageWindow.ShowAsync(this, string.Join("\n\n", lines), "OK");
+        }
         return true;
     }
 
@@ -1159,12 +1170,15 @@ public class MainWindow: Window {
 
     // Makes a file in "chaptersFolder" for each chapter, as "options" says. Returns false if the
     // user cancels it, or, after telling them why, if they can't be made.
-    public Task<bool> ExportChaptersToAsync(string chaptersFolder, ExportOptions options) {
-        return ExportFilesToAsync(
+    public async Task<bool> ExportChaptersToAsync(string chaptersFolder, ExportOptions options) {
+        LoudnessPlan plan = null;
+        return await ExportFilesToAsync(
             chaptersFolder, "Export Chapters", "chapters",
             layout => ChapterMixer.FindFileNames(layout, options),
             (layout, onProgress, cancel) =>
-                ChapterMixer.WriteFiles(layout, options, chaptersFolder, onProgress, cancel));
+                plan = ChapterMixer.WriteFiles(layout, options, chaptersFolder, onProgress,
+                                               cancel),
+            () => plan);
     }
 
     // Asks where to put a new folder, with "title" as the title of that dialog. "findName" makes
@@ -1206,11 +1220,13 @@ public class MainWindow: Window {
     }
 
     // Makes the files that "findNames" names in "target" with "write", which is as for
-    // ExportWindow, as is "title". "kind" is what the user calls the files. Returns false if the
-    // user cancels it, or, after telling them why, if they can't be made.
+    // ExportWindow, as is "title". "kind" is what the user calls the files. "findPlan" returns how
+    // loud they are once they are made, or is null if there is nothing to say about that. Returns
+    // false if the user cancels it, or, after telling them why, if they can't be made.
     async Task<bool> ExportFilesToAsync(
         string target, string title, string kind, Func<MixLayout, IReadOnlyList<string>> findNames,
-        Action<MixLayout, Action<double>, CancellationToken> write) {
+        Action<MixLayout, Action<double>, CancellationToken> write,
+        Func<LoudnessPlan> findPlan = null) {
         string problem;
         try {
             List<string> paths = live.Mix is null ? [] : findNames(live.Mix.Layout)
@@ -1229,7 +1245,8 @@ public class MainWindow: Window {
         } catch(Exception ex) when(IsFileError(ex)) {
             problem = ex.Message;
         }
-        return await ReportExportAsync(problem, target);
+        LoudnessPlan plan = findPlan?.Invoke();
+        return await ReportExportAsync(problem, target, plan, plan?.DescribeChapters());
     }
 
     async Task<IStorageFolder> StartFolderAsync() {

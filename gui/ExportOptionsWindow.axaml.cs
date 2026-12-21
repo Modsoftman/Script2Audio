@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // The dialog that asks what kind of file to export the audio as, or a file for each chapter, and
-// says how big that will be. It closes with the ExportOptions, or null if the user cancels.
+// says how big that will be and how loud the script is. It closes with the ExportOptions, or null if the user cancels.
 
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -13,8 +15,10 @@ using Avalonia.Markup.Xaml;
 
 public class ExportOptionsWindow: Window {
     readonly LiveMix live;
-    readonly ComboBox formatBox, channelsBox, qualityBox;
-    readonly TextBlock formatText, sizeText, marksText;
+    readonly ComboBox formatBox, channelsBox, qualityBox, loudnessBox;
+    readonly TextBlock formatText, sizeText, marksText, loudnessText, levelsText;
+    readonly TextBox levelBox;
+    readonly Button exportButton;
     readonly Control qualityPanel;
     readonly CheckBox marksBox;
     readonly bool hasChapters, isByChapter;
@@ -22,6 +26,13 @@ public class ExportOptionsWindow: Window {
     // Whether the user wants chapter marks, which the box only shows if there can be any.
     bool wantsMarks;
     bool isShowing, isClosed;
+
+    // The last level in the box that made sense, in LUFS.
+    double customLevel;
+
+    // How loud the mix is with each number of channels. That is null while it is being measured.
+    readonly Dictionary<int, MixLevels> levels = new();
+    readonly CancellationTokenSource closing = new();
 
     // The XAML loader needs a constructor without parameters.
     public ExportOptionsWindow(): this(null, ExportOptions.Default) {
@@ -36,6 +47,7 @@ public class ExportOptionsWindow: Window {
         this.hasChapters = hasChapters;
         this.isByChapter = isByChapter;
         wantsMarks = options.ChapterMarks;
+        customLevel = options.CustomLevel;
         AvaloniaXamlLoader.Load(this);
         formatBox = this.FindControl<ComboBox>("FormatBox");
         channelsBox = this.FindControl<ComboBox>("ChannelsBox");
@@ -45,6 +57,11 @@ public class ExportOptionsWindow: Window {
         qualityPanel = this.FindControl<Control>("QualityPanel");
         marksBox = this.FindControl<CheckBox>("MarksBox");
         marksText = this.FindControl<TextBlock>("MarksText");
+        loudnessBox = this.FindControl<ComboBox>("LoudnessBox");
+        loudnessText = this.FindControl<TextBlock>("LoudnessText");
+        levelsText = this.FindControl<TextBlock>("LevelsText");
+        levelBox = this.FindControl<TextBox>("LevelBox");
+        exportButton = this.FindControl<Button>("ExportButton");
         this.FindControl<Control>("MarksPanel").IsVisible = !isByChapter;
         if(isByChapter) Title = "Export Chapters";
 
@@ -54,9 +71,17 @@ public class ExportOptionsWindow: Window {
         channelsBox.SelectedIndex = options.Mono ? 1 : 0;
         qualityBox.ItemsSource = new[] { "Smaller file", "Standard", "High" };
         qualityBox.SelectedIndex = (int)options.Quality;
-        foreach(ComboBox box in new[] { formatBox, channelsBox, qualityBox }) {
+        loudnessBox.ItemsSource = Enum.GetValues<LoudnessChoice>().Select(choice => choice switch {
+            LoudnessChoice.Off    => "Off",
+            LoudnessChoice.Custom => "Custom",
+            _ => LoudnessPlan.DescribeTarget(LoudnessTarget.Find(choice, customLevel)),
+        }).ToArray();
+        loudnessBox.SelectedIndex = (int)options.Loudness;
+        levelBox.Text = LoudnessTarget.WriteCustom(customLevel);
+        foreach(ComboBox box in new[] { formatBox, channelsBox, qualityBox, loudnessBox }) {
             box.SelectionChanged += (_, _) => ShowChoice();
         }
+        levelBox.TextChanged += (_, _) => ShowChoice();
         marksBox.IsCheckedChanged += (_, _) => {
             if(!isShowing) wantsMarks = marksBox.IsChecked == true;
         };
@@ -65,12 +90,16 @@ public class ExportOptionsWindow: Window {
             formatBox.Focus();
             await WaitForMixAsync();
         };
-        Closed += (_, _) => isClosed = true;
+        Closed += (_, _) => {
+            isClosed = true;
+            closing.Cancel();
+        };
     }
 
     ExportOptions Options => new ExportOptions(
         ExportOptions.Formats[formatBox.SelectedIndex], channelsBox.SelectedIndex == 1,
-        (AudioQuality)qualityBox.SelectedIndex, wantsMarks);
+        (AudioQuality)qualityBox.SelectedIndex, wantsMarks,
+        (LoudnessChoice)loudnessBox.SelectedIndex, customLevel);
 
     public static string NameOf(AudioFormat format) {
         return format switch {
@@ -87,8 +116,56 @@ public class ExportOptionsWindow: Window {
         if(!isClosed) ShowChoice();
     }
 
+    // Finds out how loud the mix in "layout" is with "channels" channels, in the background, unless
+    // that has been done, and shows it.
+    async void Measure(MixLayout layout, int channels) {
+        if(isClosed || !levels.TryAdd(channels, null)) return;
+        CancellationToken cancel = closing.Token;
+        // An exception that left it would stop the debugger, even if something caught it.
+        MixLevels found = await Task.Run(() => {
+            try {
+                return LoudnessAnalysis.FindPlan(layout, channels, null, cancellation: cancel)
+                                       .Levels;
+            } catch(OperationCanceledException) {
+                return null;
+            }
+        });
+        levels[channels] = found;
+        if(!isClosed) ShowChoice();
+    }
+
+    // Shows what "options" do to the loudness, and how loud the script is without that.
+    void ShowLoudness(ExportOptions options) {
+        bool isCustom = options.Loudness == LoudnessChoice.Custom;
+        this.FindControl<Control>("LevelPanel").IsVisible = isCustom;
+        bool isWrong = isCustom && LoudnessTarget.ReadCustom(levelBox.Text) is null;
+        exportButton.IsEnabled = !isWrong;
+        loudnessText.Text = options.Loudness switch {
+            LoudnessChoice.Off       => "As loud as when you play it.",
+            LoudnessChoice.Podcast   => "What Apple Podcasts asks for, and right for most others.",
+            LoudnessChoice.YouTube   => "YouTube turns down anything louder, so more gains nothing.",
+            LoudnessChoice.Audiobook => "The average level and the peaks that ACX asks for. It has " +
+                                        "other rules too.",
+            _ => isWrong ? "Type a number from -30 to -10."
+                         : "From -30 to -10. The closer it is to -10, the louder.",
+        };
+
+        MixLevels now = null;
+        if(live?.IsComplete == true) {
+            MixLayout layout = live.Mix.Layout;
+            int channels = options.ChannelsFor(layout);
+            Measure(layout, channels);
+            now = levels.GetValueOrDefault(channels);
+        }
+        levelsText.Text = now is null ? "Measuring how loud the script is…"
+            : now.IsSilent ? "The script is silent."
+            : $"The script is at {LoudnessPlan.DescribeLevels(now)}.";
+    }
+
     void ShowChoice() {
+        if(LoudnessTarget.ReadCustom(levelBox.Text) is double level) customLevel = level;
         ExportOptions options = Options;
+        ShowLoudness(options);
         qualityPanel.IsVisible = options.Format is AudioFormat.Mp3 or AudioFormat.Ogg;
         formatText.Text = options.Format switch {
             AudioFormat.Mp3 => "Plays almost everywhere.",

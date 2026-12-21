@@ -39,26 +39,34 @@ public static class ChapterMixer {
     // WRITE FILES
     // Makes a file in "folder" for each chapter of "layout", as "options" says, with the names that
     // FindFileNames gives them. They have no chapter marks. "onProgress" is called often, with how
-    // much is done, from 0 to 1; it may be null. Throws if no chapter has any audio, if
-    // "cancellation" is cancelled, or if a file would be too long for its format or can't be
-    // written. What happens to the folder is as for ExportFolder.WriteFiles.
+    // much is done, from 0 to 1; it may be null. Returns how loud they are. Throws if no chapter has
+    // any audio, if "cancellation" is cancelled, or if a file would be too long for its format or
+    // can't be written. What happens to the folder is as for ExportFolder.WriteFiles.
     //
-    public static void WriteFiles(MixLayout         layout,
-                                  ExportOptions     options,
-                                  string            folder,
-                                  Action<double>    onProgress = null,
-                                  CancellationToken cancellation = default) {
+    public static LoudnessPlan WriteFiles(MixLayout         layout,
+                                          ExportOptions     options,
+                                          string            folder,
+                                          Action<double>    onProgress = null,
+                                          CancellationToken cancellation = default) {
         if(layout.Chapters.Count == 0) {
             throw new InvalidDataException("None of the chapters has any audio.");
         }
+        var progress = new StagedProgress(onProgress);
+        LoudnessPlan plan = null;
         ExportFolder.WriteFiles(folder, FindFileNames(layout, options), paths => {
+            // All of them get the same gain, or a sound that goes on would change where they join.
+            plan = LoudnessAnalysis.FindPlan(layout, options.ChannelsFor(layout), options.Target,
+                                             options.PeakMargin, progress, options.EncodingCost,
+                                             cancellation);
+            Action<double> encoding = progress.Stage(options.EncodingCost, 0);
             // Only one Ogg Vorbis file can be made at a time, so none of them are made at once.
             foreach((MixChapter chapter, string path) in layout.Chapters.Zip(paths)) {
                 using FileStream output = File.Create(path);
-                Mixer.Encode(layout, options, output, part => onProgress?.Invoke(
+                Mixer.Encode(layout, options, output, part => encoding(
                     (chapter.Start + part * (chapter.End - chapter.Start)) / layout.Length),
-                    cancellation, chapter);
+                    cancellation, chapter, plan);
             }
         }, cancellation);
+        return plan;
     }
 }

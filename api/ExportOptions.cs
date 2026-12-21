@@ -24,11 +24,15 @@ public enum AudioQuality { Smaller, Standard, High }
 // EXPORT OPTIONS
 // What the user can choose about a file. If Mono is false, it is stereo only if a sound is. If
 // ChapterMarks, it has a mark for each chapter, if there are any and its format can have them.
+// Loudness is what to bring it to. CustomLevel is the last level that the user typed, in LUFS, which
+// is only used if Loudness is Custom.
 //
-public record ExportOptions(AudioFormat  Format,
-                            bool         Mono         = false,
-                            AudioQuality Quality      = AudioQuality.Standard,
-                            bool         ChapterMarks = true) {
+public record ExportOptions(AudioFormat    Format,
+                            bool           Mono         = false,
+                            AudioQuality   Quality      = AudioQuality.Standard,
+                            bool           ChapterMarks = true,
+                            LoudnessChoice Loudness     = LoudnessChoice.Off,
+                            double         CustomLevel  = LoudnessTarget.FirstCustom) {
     // What an MP3 uses for each quality, in kilobits a second.
     static readonly int[] Mp3Mono = [96, 128, 160], Mp3Stereo = [128, 192, 256];
 
@@ -49,6 +53,27 @@ public record ExportOptions(AudioFormat  Format,
 
     // Whether a file of this format can have chapter marks.
     public bool CanHaveMarks => Format != AudioFormat.Wav;
+
+    // The loudness to bring it to, or null to leave it as it is.
+    public LoudnessTarget Target => LoudnessTarget.Find(Loudness, CustomLevel);
+
+    // How many decibels further down to keep the peaks when there is a loudness to reach, because a
+    // decoded file can go higher than what was encoded. That was up to 2.1 for the smallest files of
+    // the example, and up to 1.6 for the others in the tests, whose noise is harder to encode. Half
+    // a decibel is for the peaks between the samples, which a player can make of any file.
+    public double PeakMargin => Format switch {
+        AudioFormat.Flac or AudioFormat.Wav => 0.5,
+        _ => Quality == AudioQuality.Smaller ? 2.5 : 2,
+    };
+
+    // About how many times as long encoding takes as going through the mix to measure it, which is
+    // done on several processors at once.
+    internal double EncodingCost => LoudnessAnalysis.Workers * Format switch {
+        AudioFormat.Mp3  => 3,
+        AudioFormat.Ogg  => 5,
+        AudioFormat.Flac => 1,
+        _                => 0.5,
+    };
 
 
     // FORMATS FOR
@@ -160,6 +185,12 @@ public class ExportSettings {
             } else if(name == nameof(options.ChapterMarks) &&
                       bool.TryParse(value, out bool marks)) {
                 options = options with { ChapterMarks = marks };
+            } else if(name == nameof(options.Loudness) &&
+                      Parse(value, out LoudnessChoice loudness)) {
+                options = options with { Loudness = loudness };
+            } else if(name == nameof(options.CustomLevel) &&
+                      LoudnessTarget.ReadCustom(value) is double level) {
+                options = options with { CustomLevel = level };
             }
         }
         return options;
@@ -191,7 +222,10 @@ public class ExportSettings {
         SettingsFile.Write(path, (nameof(options.Format), options.Format),
                            (nameof(options.Mono), options.Mono),
                            (nameof(options.Quality), options.Quality),
-                           (nameof(options.ChapterMarks), options.ChapterMarks));
+                           (nameof(options.ChapterMarks), options.ChapterMarks),
+                           (nameof(options.Loudness), options.Loudness),
+                           (nameof(options.CustomLevel),
+                            LoudnessTarget.WriteCustom(options.CustomLevel)));
     }
 
 

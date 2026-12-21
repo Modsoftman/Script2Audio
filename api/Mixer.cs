@@ -20,26 +20,28 @@ public static class Mixer {
 
     // MIX
     // Writes "script" to "output" as a file that is made as "options" says, and returns where each
-    // of its blocks is in it, in order. "speech" is the MP3 for each of its dialogs, in order, and
+    // of its blocks is in it, in order, and how loud it is. "speech" is the MP3 for each of its dialogs, in order, and
     // "folder" is what the paths of its sounds are relative to. "onProgress" is called often, with
     // how much is done, from 0 to 1; it may be null. "cancellation" stops the work. Throws if the
     // speech or a sound can't be used, and the message starts with its line number, or if Encode
     // does.
     //
-    public static IReadOnlyList<MixPart> Mix(Script                script,
-                                             IReadOnlyList<byte[]> speech,
-                                             string                folder,
-                                             ExportOptions         options,
-                                             Stream                output,
-                                             Action<double>        onProgress = null,
-                                             CancellationToken     cancellation = default) {
+    public static (IReadOnlyList<MixPart> Parts, LoudnessPlan Loudness) Mix(
+        Script                script,
+        IReadOnlyList<byte[]> speech,
+        string                folder,
+        ExportOptions         options,
+        Stream                output,
+        Action<double>        onProgress = null,
+        CancellationToken     cancellation = default) {
         MixLayout layout = LayOut(script, speech, folder, i => {
             cancellation.ThrowIfCancellationRequested();
             onProgress?.Invoke(DecodingPart * i / script.Blocks.Count);
         });
-        Encode(layout, options, output,
-               part => onProgress?.Invoke(DecodingPart + (1 - DecodingPart) * part), cancellation);
-        return layout.Parts;
+        LoudnessPlan plan = Export(
+            layout, options, output,
+            part => onProgress?.Invoke(DecodingPart + (1 - DecodingPart) * part), cancellation);
+        return (layout.Parts, plan);
     }
 
 
@@ -91,46 +93,58 @@ public static class Mixer {
     }
 
 
+    // EXPORT
+    // Writes the mix in "layout" to "output" as a file that is made as "options" says, at the
+    // loudness that they ask for. "onProgress" and "cancellation" are as for Mix. Returns how loud
+    // the file is. Throws if Encode does.
+    //
+    public static LoudnessPlan Export(MixLayout         layout,
+                                      ExportOptions     options,
+                                      Stream            output,
+                                      Action<double>    onProgress = null,
+                                      CancellationToken cancellation = default) {
+        var progress = new StagedProgress(onProgress);
+        LoudnessPlan plan = LoudnessAnalysis.FindPlan(
+            layout, options.ChannelsFor(layout), options.Target, options.PeakMargin, progress,
+            options.EncodingCost, cancellation);
+        Encode(layout, options, output, progress.Stage(options.EncodingCost, 0), cancellation,
+               plan: plan);
+        return plan;
+    }
+
+
     // ENCODE
     // Writes the mix in "layout" to "output" as a file that is made as "options" says. "onProgress"
     // and "cancellation" are as for Mix. If "chapter" isn't null, only that chapter is written,
-    // without any chapter marks. Throws if there is no encoder for this system, the file would be
-    // too long or have too many marks for its format, or it can't be written.
+    // without any chapter marks. "plan" is how to reach the loudness that "options" ask for, and
+    // may only be null if they don't. Throws if there is no encoder for this system, the file would
+    // be too long or have too many marks for its format, it can't be written, or "plan" is for
+    // another loudness.
     //
     public static void Encode(MixLayout         layout,
                               ExportOptions     options,
                               Stream            output,
                               Action<double>    onProgress = null,
                               CancellationToken cancellation = default,
-                              MixChapter        chapter = null) {
+                              MixChapter        chapter = null,
+                              LoudnessPlan      plan = null) {
+        if(options.Target != plan?.Target) {
+            throw new ArgumentException("The plan is for another loudness.", nameof(plan));
+        }
         int channels = options.ChannelsFor(layout);
-        long start = chapter?.Start ?? 0, length = (chapter?.End ?? layout.Length) - start;
+        long start = chapter?.Start ?? 0, end = chapter?.End ?? layout.Length;
         using AudioEncoder encoder = AudioEncoder.Create(
-            output, options, channels, length, cancellation,
+            output, options, channels, end - start, cancellation,
             options.ChapterMarks && chapter is null ? layout.Chapters : null);
-        var renderer = new MixRenderer(layout, start, layout.Channels);
+        var mix = new FinishedMix(layout, channels, plan?.Gain ?? 1, plan?.Ceiling, start, end);
         while(true) {
             cancellation.ThrowIfCancellationRequested();
-            long left = start + length - renderer.Position;
-            onProgress?.Invoke(left <= 0 ? 1 : 1 - (double)left / length);
+            long left = end - mix.Position;
+            onProgress?.Invoke(left <= 0 ? 1 : 1 - (double)left / (end - start));
             if(left <= 0) break;
-            ReadOnlySpan<float> samples = renderer.Read();
-            // The last step goes on past the end.
-            samples = samples[..(int)Math.Min(samples.Length, left * layout.Channels)];
-            encoder.Write(channels < layout.Channels ? MakeMono(samples) : samples);
+            encoder.Write(mix.Read());
         }
         encoder.Finish();
-    }
-
-
-    // MAKE MONO
-    // Returns the average of the two channels of "samples", which can't be louder than the louder
-    // of them.
-    //
-    static float[] MakeMono(ReadOnlySpan<float> samples) {
-        var mono = new float[samples.Length / 2];
-        for(int i = 0; i < mono.Length; i++) mono[i] = (samples[2 * i] + samples[2 * i + 1]) / 2;
-        return mono;
     }
 
 

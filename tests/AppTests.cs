@@ -275,11 +275,61 @@ public sealed class AppTests: IDisposable {
     [InlineData("a.s2a", "--unknown")]
     [InlineData("a.s2a", "--quality")]
     [InlineData("a.s2a", "--quality", "best")]
+    [InlineData("a.s2a", "--loudness")]
     [InlineData("--set-key", "--test-key")]
     [InlineData("a.s2a", "--test-key")]
     public async Task ShowsUsageForABadCommandLine(params string[] args) {
         Assert.Equal(2, await RunAsync(args));
         Assert.Contains("Usage:", error.ToString());
+    }
+
+    // Returns how loud the WAV at "path" is, in LUFS.
+    static double Lufs(string path) {
+        (float[] samples, int channels) = Tones.DecodeWav(File.ReadAllBytes(path));
+        Assert.Equal(1, channels);
+        var meter = new LoudnessMeter(channels);
+        meter.Add(samples);
+        return 10 * Math.Log10(meter.Measure().Power);
+    }
+
+    [Theory]
+    [InlineData("podcast", -16)]
+    [InlineData("YouTube", -14)]
+    [InlineData("-18", -18)]
+    [InlineData("-18.5", -18.5)]
+    public async Task BringsTheAudioToALoudness(string loudness, double expected) {
+        server.Audio = Tones.Mp3(1000, 1);
+        WriteScript();
+        string path = Path.Combine(folder, "a.wav");
+        Assert.Equal(0, await RunAsync("--loudness", loudness, ScriptPath, "-o", path));
+        Assert.Equal("", error.ToString());
+        Assert.Equal(expected, Lufs(path), 0.5);
+        Assert.Contains(FormattableString.Invariant($"The loudness is {expected:0.0} LUFS."),
+                        output.ToString());
+    }
+
+    [Theory]
+    [InlineData("-31")]
+    [InlineData("-9")]
+    [InlineData("14")]
+    [InlineData("loud")]
+    [InlineData("--force")]
+    public async Task SaysWhatIsWrongWithALoudness(string loudness) {
+        WriteScript();
+        Assert.Equal(2, await RunAsync(ScriptPath, "--loudness", loudness));
+        Assert.Contains($"The loudness can't be '{loudness}'", error.ToString());
+        Assert.Contains("from -30 to -10", error.ToString());
+        Assert.Empty(server.Requests);
+    }
+
+    [Fact]
+    public async Task SaysWhichChaptersAreTooQuietForAnAudiobook() {
+        server.Audio = Tones.Mp3(1000, 1);
+        File.WriteAllText(ScriptPath, "Title\n\nVoices\n\nMara: Nadia\n\nScript\n\n" +
+                                      "## The Storm\n\nMara: Hello.\n\n## Dawn\n\nMara: [volume=40] Bye.\n");
+        Assert.Equal(0, await RunAsync(ScriptPath, "--chapters", "--loudness", "audiobook"));
+        Assert.Contains("The loudness is -20.0 dB RMS.", output.ToString());
+        Assert.Matches(@"has to be: .*Dawn \(-3\d\.\d dB RMS\)", output.ToString());
     }
 
     [Fact]
@@ -380,7 +430,8 @@ public sealed class AppTests: IDisposable {
         string[] args = [ScriptPath, "--chapters", "-o", Path.Combine(folder, "other.wav")];
         Assert.Equal(0, await RunAsync(args));
         Assert.Equal("", error.ToString());
-        Assert.EndsWith($"Saved 3 files in {chapters}", output.ToString().Trim());
+        Assert.Contains($"Saved 3 files in {chapters}", output.ToString());
+        Assert.Contains("The loudness is -", output.ToString());
         Assert.Equal(["00-Opening.wav", "01-The_Storm.wav", "02-Dawn.wav"],
                      Directory.GetFiles(chapters).Select(Path.GetFileName).Order());
         Assert.False(File.Exists(Path.Combine(folder, "other.wav")));
