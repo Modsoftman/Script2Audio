@@ -23,7 +23,10 @@ Everything that script2audio does, in brief. [Help](HELP.md) says how to use it 
 - Give each character a default mood, speed, volume, and language
 - Say how to pronounce a name or a word, once for the whole script, without changing how it is written
 - Let characters interrupt and talk over each other
-- Generate several takes of a line, see which there are, and switch between them for free
+- Generate several takes of a line, see which there are, and switch between them for free, hearing each as you choose it
+- Delete the takes that you don't want, and the rest are numbered again
+- See how much room the takes of a script use, and what they would cost to generate again, and delete all the unused ones at once
+- Delete all the speech that is kept on the computer, for every script or for all but the one that is open, to free the room
 - Mix languages in one script, with a different one for each character, or for a single line
 - Use voices that you have cloned in TaskAGI HyperVoice Studio, or made there by describing them in a prompt
 - Write what you like: TaskAGI doesn't filter adult scripts
@@ -61,7 +64,7 @@ Everything that script2audio does, in brief. [Help](HELP.md) says how to use it 
 
 - Save the whole script as one finished audio file: MP3, Ogg Vorbis, FLAC, or WAV
 - Choose the quality, and stereo or mono
-- Bring the audio to the right loudness for a podcast, YouTube or an audiobook, or to a level that you type
+- Bring the audio to the right loudness for a podcast, YouTube, or an audiobook, or to a level that you type
 - See how loud the script is before you export it
 - Chapter marks in the file, for players that can go from one chapter to another
 - Or export a separate file for each chapter

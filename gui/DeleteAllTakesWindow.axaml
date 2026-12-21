@@ -1,0 +1,35 @@
+<!-- The last warning before all the takes of a script, or of every script, are deleted. -->
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="DeleteAllTakesWindow"
+        Title="⚠ Delete All Takes" Width="500" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+  <StackPanel Margin="20" Spacing="16">
+    <Border BorderBrush="{DynamicResource DangerBrush}" BorderThickness="2" CornerRadius="6"
+            Padding="16">
+      <StackPanel Spacing="12">
+        <TextBlock x:Name="WarningText" Text="⚠ WARNING: ALL SPEECH WILL BE DELETED ⚠" FontWeight="Bold" FontSize="17"
+                   Foreground="{DynamicResource DangerBrush}" HorizontalAlignment="Center"
+                   TextAlignment="Center" TextWrapping="Wrap" />
+        <TextBlock x:Name="TotalsText" TextWrapping="Wrap" FontWeight="Bold" />
+        <TextBlock x:Name="CostText" TextWrapping="Wrap" />
+        <TextBlock TextWrapping="Wrap"
+                   Text="⚠ You will never get the same performances back. TaskAGI performs the same words differently each time." />
+        <TextBlock x:Name="OthersText" TextWrapping="Wrap"
+                   Text="⚠ Any other script with exactly the same dialogs loses their speech too." />
+        <TextBlock x:Name="UndoText" TextWrapping="Wrap"
+                   Text="⚠ Undo only works until you close this script. After that, nothing can bring the speech back." />
+      </StackPanel>
+    </Border>
+    <CheckBox x:Name="KeepScriptBox" IsChecked="True" IsVisible="False"
+              Content="Keep the takes of the script that is open" />
+    <TextBlock x:Name="MistakesText" FontSize="12" TextWrapping="Wrap" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+      <Button x:Name="DeleteAllButton" Classes="danger" Content="⚠ Delete All Takes"
+              Click="OnDelete" />
+      <!-- Enter and Escape both press this. -->
+      <Button x:Name="KeepButton" Content="Cancel" IsDefault="True" IsCancel="True"
+              Click="OnCancel" />
+    </StackPanel>
+  </StackPanel>
+</Window>

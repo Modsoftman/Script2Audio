@@ -31,7 +31,7 @@ public class DialogSampler {
 
     readonly SpeechCache speeches;
 
-    // What IsGenerated last read each entry as, and the texts that it was read from. Everything
+    // What ReadAgain last read each entry as, and the texts that it was read from. Everything
     // that is sent is in those, but a tempo or a pitch that can't be used is a mistake too, so
     // Shared has the ones of the script and of all the voices. The GUI asks about every entry after
     // each letter that is typed, and reading all of a long script again each time would be slow.
@@ -104,8 +104,28 @@ public class DialogSampler {
     // it nor generating the script pays for it. A sound cue never has any.
     //
     public bool IsGenerated(ScriptEntry entry) {
+        return ReadAgain(entry) is Dialog dialog && speeches.Contains(dialog);
+    }
+
+
+    // READ SAID
+    // Returns what tells what "entry" says, and how, from anything else, whichever take it uses.
+    // This is null if it isn't a dialog or has a mistake in it.
+    //
+    public string ReadSaid(ScriptEntry entry) {
+        return ReadAgain(entry) is Dialog dialog ? FirstName(dialog) : null;
+    }
+
+    // All the takes of a dialog have the same first one.
+    static string FirstName(Dialog dialog) => SpeechCache.FileName(dialog with { Take = 1 });
+
+
+    // READ AGAIN
+    // Returns what ReadDialog does for "entry", but only reads it if something has changed.
+    //
+    Dialog ReadAgain(ScriptEntry entry) {
         (string text, VoiceEntry speaker) = (entry.Text, entry.Speaker);
-        if(!entry.IsDialog || speaker is null) return false;
+        if(!entry.IsDialog || speaker is null) return null;
         VoiceOptionsEntry voices = entry.Document.VoiceOptions;
         var shared = (entry.Document.Options.Tempo, voices.Tempo, voices.Pitch);
         // What it says about its headings changes when they do.
@@ -122,7 +142,7 @@ public class DialogSampler {
                                 ReadDialog(entry));
             read.AddOrUpdate(entry, last);
         }
-        return last.Dialog is not null && speeches.Contains(last.Dialog);
+        return last.Dialog;
     }
 
 
@@ -132,6 +152,76 @@ public class DialogSampler {
     //
     public IReadOnlyList<int> FindTakes(ScriptEntry entry) {
         return ReadDialog(entry) is Dialog dialog ? speeches.FindTakes(dialog) : [];
+    }
+
+
+    // DELETE TAKE
+    // Deletes the speech for the take that "entry" uses, and gives each later one the number
+    // before. The dialogs of its document that share its takes go on using the same ones, under
+    // their new numbers. Those that used the one that is deleted get the next, or the last if there
+    // is none. Returns what undoes that for the speech, but not for the script. Throws if "entry"
+    // has a mistake in it or if the speech can't be deleted, and then nothing has changed.
+    //
+    public HistoryEffect DeleteTake(ScriptEntry entry) {
+        Dialog dialog = FindDialog(Read(entry));
+        List<(ScriptEntry Entry, int Take)> users = FindUsers(entry.Document, dialog);
+        byte[] deleted = speeches.DeleteTake(dialog);
+
+        IReadOnlyList<int> left = speeches.FindTakes(dialog);
+        int next = left.FirstOrDefault(take => take >= dialog.Take, left.LastOrDefault(1));
+        foreach((ScriptEntry user, int used) in users) {
+            int take = used > dialog.Take ? used - 1 : used == dialog.Take ? next : used;
+            if(take != used) user.Take = take == 1 ? "" : $"{take}";
+            // It isn't out of date, as nothing in it has changed.
+            if(!left.Contains(take)) user.WasGenerated = false;
+        }
+        return new HistoryEffect(entry, () => deleted = speeches.DeleteTake(dialog),
+                                 () => speeches.RestoreTake(dialog, deleted));
+    }
+
+
+    // FIND ALL TAKES
+    // Returns the takes that there are for all the dialogs of "document", as they are now.
+    //
+    public ScriptTakes FindAllTakes(ScriptDocument document) {
+        return new ScriptTakes(document.Entries.Where(entry => entry.IsDialog)
+                                       .Select(entry => (entry, ReadAgain(entry))), speeches);
+    }
+
+
+    // CLOSE GAPS
+    // Returns the takes that "entry" has speech for, as FindTakes does, but first gives them the
+    // numbers from 1 on, if any before them have none. The dialogs of its document go on using the
+    // same ones. If the speech can't be moved now, the gaps stay.
+    //
+    public IReadOnlyList<int> CloseGaps(ScriptEntry entry) {
+        IReadOnlyList<int> takes = FindTakes(entry);
+        if(takes.Count == 0 || takes[^1] == takes.Count) return takes;
+        Dialog dialog = ReadDialog(entry);
+        List<(ScriptEntry Entry, int Take)> users = FindUsers(entry.Document, dialog);
+        try {
+            speeches.CloseGaps(dialog, takes);
+        } catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+            return takes;
+        }
+        for(int i = 0; i < takes.Count; i++) {
+            foreach((ScriptEntry user, int used) in users) {
+                if(used == takes[i] && used != i + 1) user.Take = i == 0 ? "" : $"{i + 1}";
+            }
+        }
+        return Enumerable.Range(1, takes.Count).ToList();
+    }
+
+
+    // FIND USERS
+    // Returns the dialogs of "document" that share the takes of "dialog", and which each uses.
+    //
+    static List<(ScriptEntry Entry, int Take)> FindUsers(ScriptDocument document, Dialog dialog) {
+        string name = FirstName(dialog);
+        return document.Entries
+            .Select(user => (Entry: user, Dialog: ReadDialog(user)))
+            .Where(user => user.Dialog is not null && FirstName(user.Dialog) == name)
+            .Select(user => (user.Entry, user.Dialog.Take)).ToList();
     }
 
 

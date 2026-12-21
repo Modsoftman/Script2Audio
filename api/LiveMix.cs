@@ -282,7 +282,7 @@ public sealed class LiveMix: IDisposable {
     //
     ClipSource FindSpeech(Dialog dialog) {
         // The same speech at another tempo or pitch is other audio.
-        var key = (SpeechCache.FileName(dialog), dialog.Tempo, dialog.Pitch);
+        var key = (speeches.KeyOf(dialog), dialog.Tempo, dialog.Pitch);
 
         // If it has been decoded, there is no need to look for its file.
         if(clips.TryGet(key, out _)) return new ClipSource(key, null);

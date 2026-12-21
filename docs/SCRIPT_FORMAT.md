@@ -284,7 +284,7 @@ TaskAGI performs the same words differently each time. `take` is a whole number 
 Mara: [sad; take=2] Who's there?
 ```
 
-- **Each take is generated once and kept,** so changing back to one costs nothing.
+- **Each take is generated once and kept,** so changing back to one costs nothing. Deleting one in the GUI gives those after it the number before, and changes the numbers in the script that is open.
 - **Without a `take`, it is the first,** so `take=1` changes nothing.
 - **Dialogs that are exactly the same share their speech.** Another take makes one of them different.
 - **A take is only kept on this computer.** The number doesn't describe the performance, so on another computer it has to be generated, and sounds different.

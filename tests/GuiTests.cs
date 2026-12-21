@@ -289,10 +289,10 @@ public sealed class GuiTests: IDisposable {
     [Fact]
     public Task TypingInTheTextChangesThePanel() => Run(window => {
         TextBox box = Enter(window, 2, 5);
-        Type(window, "[Sad; speed=1.25; tempo=1.5; pause=1; take=2] ");
-        Assert.Equal("Tom: [Sad; speed=1.25; tempo=1.5; pause=1; take=2] Me.", box.Text);
+        Type(window, "[Sad; speed=1.25; tempo=1.5; pause=1; take=1] ");
+        Assert.Equal("Tom: [Sad; speed=1.25; tempo=1.5; pause=1; take=1] Me.", box.Text);
         Assert.Equal("Sad", InPanel<TextBox>(window, b => b.Name == "MoodBox")[0].Text);
-        Assert.Equal(["1.25", "1.5", "", "", "", "", "1", "2"],
+        Assert.Equal(["1.25", "1.5", "", "", "", "", "1", "1"],
                      InPanel<ComboBox>(window, list => list.IsEditable)
                          .Select(list => list.Text ?? ""));
         return Task.CompletedTask;
@@ -336,7 +336,7 @@ public sealed class GuiTests: IDisposable {
 
         Box().SelectedIndex = 1;
         Assert.StartsWith("Mara: [sad; take=2] Who's", text.Text);
-        Assert.Equal(["1♪", "2", "3"], Listed());
+        Assert.Equal(["1♪", "2"], Listed());
         Play();
         Assert.Equal(["1♪", "2♪", "3"], Listed());
         Assert.Equal("2 takes generated", window.TakesNote);
@@ -346,10 +346,11 @@ public sealed class GuiTests: IDisposable {
         var entry = (ScriptEntry)text.DataContext;
         string words = entry.Words;
         entry.Words = "Bye.";
-        Assert.Equal(["1", "2", "3"], Listed());
-        Assert.Equal(("2", "2"), (Box().Text, entry.Take));
+        Assert.Equal(["1"], Listed());
+        Assert.Equal(("", ""), (Box().Text ?? "", entry.Take));
         entry.Words = words;
         Assert.Equal(["1♪", "2♪", "3"], Listed());
+        Assert.Equal(("2", "2"), (Box().Text, entry.Take));
 
         Box().SelectedIndex = 0;
         Assert.Equal(["1♪", "2♪", "3"], Listed());
@@ -361,6 +362,339 @@ public sealed class GuiTests: IDisposable {
         Assert.Equal(["1♪", "2♪", "3"], Listed());
         Assert.Equal(("1", "1"), (Box().Text, entry.Take));
         return Task.CompletedTask;
+    });
+
+    // Has speech generated for takes 1 to "count" of the first dialog, each longer than the last,
+    // and returns the list of takes in the panel, which is at the last of them.
+    ComboBox GenerateTakes(MainWindow window, int count) {
+        Enter(window, 0);
+        ComboBox box = InPanel<ComboBox>(window, list => list.Name == "DialogTake")[0];
+        for(int take = 1; take <= count; take++) {
+            box.Text = $"{take}";
+            Dispatcher.UIThread.RunJobs();
+            server.Audio = FakeMp3.Clip(frames: take + 1);
+            Click(InPanel<Button>(window, button => button.Name == "PlayButton")[0]);
+            WaitFor(() => window.IsGenerated && !window.IsGenerating);
+        }
+        Dispatcher.UIThread.RunJobs();
+        return box;
+    }
+
+    // A new one is generated for that. Those that the user only comes past, with undo or by going
+    // to another dialog, aren't, as it would have to be paid for.
+    [Fact]
+    public Task ChoosingATakeSaysItOnce() => Run(window => {
+        ComboBox box = GenerateTakes(window, 2);
+        byte[] second = player.Playing;
+        window.IsSampleLooping = true;
+        box.Focus();
+        box.SelectedIndex = 0;
+        Dispatcher.UIThread.RunJobs();
+        WaitFor(() => window.IsSamplePlaying);
+        Assert.NotEqual(second, player.Playing);
+        Assert.False(player.IsLooping);
+        box.SelectedIndex = 1;
+        Dispatcher.UIThread.RunJobs();
+        WaitFor(() => window.IsSamplePlaying);
+        Assert.Equal(second, player.Playing);
+
+        server.Audio = FakeMp3.Clip(frames: 9);
+        box.SelectedIndex = 2;
+        Dispatcher.UIThread.RunJobs();
+        WaitFor(() => window.IsSamplePlaying);
+        Assert.Equal(server.Audio, player.Playing);
+        Assert.Equal(3, SpeechRequests.Length);
+
+        ScriptEntry entry = window.Document.Entries[0];
+        box.SelectedIndex = 3;
+        WaitFor(() => SpeechRequests.Length == 4 && window.IsSamplePlaying);
+        box.SelectedIndex = 0;
+        Dispatcher.UIThread.RunJobs();
+        WaitFor(() => window.IsSamplePlaying);
+        Enter(window, 2);
+        Enter(window, 0);
+        InPanel<ComboBox>(window, list => list.Name == "DialogTake")[0].Focus();
+        window.KeyPressQwerty(PhysicalKey.Z, RawInputModifiers.Control);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("4", entry.Take);
+        Assert.Null(player.Playing);
+        Assert.Equal(4, SpeechRequests.Length);
+        return Task.CompletedTask;
+    });
+
+    // The arrow keys can go through an open list, and only what is then chosen may be paid for.
+    [Fact]
+    public Task GoingThroughTheTakesGeneratesNothing() => Run(window => {
+        ComboBox box = GenerateTakes(window, 1);
+        box.Focus();
+        box.IsDropDownOpen = true;
+        Dispatcher.UIThread.RunJobs();
+        box.SelectedIndex = 1;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Single(SpeechRequests);
+        box.IsDropDownOpen = false;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("2", window.Document.Entries[0].Take);
+        WaitFor(() => window.IsSamplePlaying && window.IsGenerated);
+        Assert.Equal(2, SpeechRequests.Length);
+        return Task.CompletedTask;
+    });
+
+    // Only deleting all of them asks again, and Enter there is Cancel.
+    [Fact]
+    public Task TheTakesOfTheScriptCanBeDeleted() => Run(window => {
+        GenerateTakes(window, 3);
+        ScriptEntry entry = window.Document.Entries[0];
+        T Open<T>(Window owner) where T: Window {
+            Dispatcher.UIThread.RunJobs();
+            return owner.OwnedWindows.OfType<T>().Single();
+        }
+        DeleteTakesWindow OpenFromMenu() {
+            window.FindControl<MenuItem>("FileMenu").Items.OfType<MenuItem>()
+                  .Single(item => item.Header as string == "_Delete Takes…")
+                  .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            return Open<DeleteTakesWindow>(window);
+        }
+        string Status() => window.FindControl<TextBlock>("Status").Text;
+
+        DeleteTakesWindow dialog = OpenFromMenu();
+        Assert.Equal(("1", "2"), (dialog.FindControl<TextBlock>("UsedCount").Text,
+                                  dialog.FindControl<TextBlock>("UnusedCount").Text));
+        Click(dialog.FindControl<Button>("DeleteButton"));
+        Assert.False(dialog.IsVisible);
+        Assert.Equal(("", "1 take generated"), (entry.Take, window.TakesNote));
+        Assert.StartsWith("Deleted 2 unused takes.", Status());
+
+        // Now there are no unused ones, so nothing is chosen.
+        dialog = OpenFromMenu();
+        Assert.False(dialog.FindControl<RadioButton>("UnusedButton").IsEnabled);
+        Assert.False(dialog.FindControl<Button>("DeleteButton").IsEnabled);
+        dialog.FindControl<RadioButton>("AllButton").IsChecked = true;
+        Click(dialog.FindControl<Button>("DeleteButton"));
+        var warning = Open<DeleteAllTakesWindow>(dialog);
+        Assert.Contains("1 take, 0.1 MB", warning.FindControl<TextBlock>("TotalsText").Text);
+        warning.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(warning.IsVisible);
+        Assert.True(dialog.IsVisible);
+        Assert.True(window.IsGenerated);
+
+        Click(dialog.FindControl<Button>("DeleteButton"));
+        Click(Open<DeleteAllTakesWindow>(dialog).FindControl<Button>("DeleteAllButton"));
+        Assert.False(window.IsGenerated);
+        Assert.StartsWith("Deleted 1 take.", Status());
+        for(int i = 0; i < 2; i++) {
+            window.KeyPressQwerty(PhysicalKey.Z, RawInputModifiers.Control);
+            Dispatcher.UIThread.RunJobs();
+        }
+        Assert.Equal(("3", "3 takes generated"), (entry.Take, window.TakesNote));
+
+        Assert.Equal(3, SpeechRequests.Length);
+        return Task.CompletedTask;
+    });
+
+    // That is for every script, so nothing brings it back.
+    [Fact]
+    public Task AllTheSpeechCanBeDeleted() => Run(window => {
+        GenerateTakes(window, 3);
+        ScriptEntry entry = window.Document.Entries[0];
+        string Status() => window.FindControl<TextBlock>("Status").Text;
+        void Choose() {
+            window.FindControl<MenuItem>("FileMenu").Items.OfType<MenuItem>()
+                  .Single(item => item.Header as string == "De_lete ALL Takes…")
+                  .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+        }
+        DeleteAllTakesWindow Warning() =>
+            window.OwnedWindows.OfType<DeleteAllTakesWindow>().Single();
+        void Undo() {
+            window.KeyPressQwerty(PhysicalKey.Z, RawInputModifiers.Control);
+            Dispatcher.UIThread.RunJobs();
+        }
+        // Undo could bring this one back until now.
+        Click(InPanel<Button>(window, button => button.Name == "DeleteTakeButton")[0]);
+        Assert.Equal("2 takes generated", window.TakesNote);
+
+        Choose();
+        // The script's own are kept unless the user says so, and there are no others.
+        string Totals() => Warning().FindControl<TextBlock>("TotalsText").Text;
+        bool CanDelete() => Warning().FindControl<Button>("DeleteAllButton").IsEnabled;
+        CheckBox KeepBox() => Warning().FindControl<CheckBox>("KeepScriptBox");
+        Assert.True(KeepBox().IsVisible);
+        Assert.Contains("0 takes", Totals());
+        Assert.False(CanDelete());
+        KeepBox().IsChecked = false;
+        Assert.Contains("2 takes", Totals());
+        Assert.Contains("EVERY script", Totals());
+        Assert.True(CanDelete());
+        Warning().KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Empty(window.OwnedWindows);
+        Assert.Equal("2 takes generated", window.TakesNote);
+
+        // Another dialog is as good as another script.
+        string text = entry.Text;
+        entry.Text = "Narrator: Something else.";
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(window.IsGenerated);
+        Choose();
+        Assert.False(KeepBox().IsVisible);
+        Assert.Contains("2 takes", Totals());
+        Click(Warning().FindControl<Button>("KeepButton"));
+        entry.Text = text;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("2 takes generated", window.TakesNote);
+
+        Choose();
+        KeepBox().IsChecked = false;
+        Click(Warning().FindControl<Button>("DeleteAllButton"));
+        Assert.Equal("Deleted 2 takes, from all scripts.", Status());
+        Assert.Equal(("", false), (entry.Take, window.IsGenerated));
+        Undo();
+        Undo();
+        Assert.Equal(("", false), (entry.Take, window.IsGenerated));
+
+        Choose();
+        Assert.Equal("There are no takes to delete.", Status());
+        Assert.Empty(window.OwnedWindows);
+        Assert.Equal(3, SpeechRequests.Length);
+        return Task.CompletedTask;
+    });
+
+    // Clicking one in the list is how most people choose it.
+    [Fact]
+    public Task ClickingANewTakeGeneratesIt() => Run(window => {
+        ComboBox box = GenerateTakes(window, 1);
+        box.IsDropDownOpen = true;
+        Dispatcher.UIThread.RunJobs();
+        var item = (ComboBoxItem)box.ContainerFromIndex(1);
+        TopLevel root = TopLevel.GetTopLevel(item);
+        Point place = item.TranslatePoint(new Point(10, 10), root).Value;
+        root.MouseDown(place, MouseButton.Left);
+        root.MouseUp(place, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+        WaitFor(() => window.IsSamplePlaying && window.IsGenerated);
+        Assert.False(box.IsDropDownOpen);
+        Assert.Equal("2", window.Document.Entries[0].Take);
+        Assert.Equal(2, SpeechRequests.Length);
+        return Task.CompletedTask;
+    });
+
+    // Another mood has no takes, so it starts again at the first, in the same step of the history.
+    // In the text, the cursor stays where it is in the words.
+    [Fact]
+    public Task AChangedDialogStartsAgainAtItsFirstTake() => Run(window => {
+        ComboBox box = GenerateTakes(window, 2);
+        ScriptEntry entry = window.Document.Entries[0];
+        void Go(PhysicalKey key) {
+            window.KeyPressQwerty(key, RawInputModifiers.Control);
+            Dispatcher.UIThread.RunJobs();
+        }
+        box.Focus();
+        entry.Mood = "happy";
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(("", ""), (entry.Take, box.Text ?? ""));
+        Go(PhysicalKey.Z);
+        Assert.Equal(("sad", "2"), (entry.Mood, entry.Take));
+        Go(PhysicalKey.Y);
+        Assert.Equal(("happy", ""), (entry.Mood, entry.Take));
+        entry.Mood = "sad";
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(("2", "2"), (entry.Take, box.Text));
+
+        TextBox text = Enter(window, 0);
+        text.CaretIndex = text.Text.Length;
+        Type(window, "!");
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Mara: [sad] Who's there? Hello?!", text.Text.ReplaceLineEndings(" "));
+        Assert.Equal(text.Text.Length, text.CaretIndex);
+        Type(window, "?");
+        Assert.EndsWith("!?", text.Text);
+        window.KeyPressQwerty(PhysicalKey.Backspace, RawInputModifiers.None);
+        window.KeyPressQwerty(PhysicalKey.Backspace, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+        Assert.StartsWith("Mara: [sad; take=2]", text.Text);
+        Assert.Equal(text.Text.Length, text.CaretIndex);
+        return Task.CompletedTask;
+    });
+
+    // On another computer, or after a change outside the app, a script can name takes that aren't
+    // there.
+    [Fact]
+    public Task OpeningAScriptCorrectsItsTakes() => Run(async window => {
+        GenerateTakes(window, 2);
+        File.WriteAllText(ScriptPath, File.ReadAllText(ScriptPath)
+            .Replace("Mara: [sad] ", "Mara: [sad; take=5] ").Replace("Tom: ", "Tom: [take=3] "));
+        Assert.True(await window.OpenFileAsync(ScriptPath));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(["2", "", ""], window.Document.Entries.Select(entry => entry.Take));
+        Assert.True(window.IsModified);
+        Assert.Contains("2 dialogs had a take",
+                        window.FindControl<TextBlock>("Status").Text);
+    });
+
+    // The next take gets the number of the one that is deleted, and is heard.
+    [Fact]
+    public Task ATakeCanBeDeleted() => Run(window => {
+        ComboBox box = GenerateTakes(window, 3);
+        byte[] third = player.Playing;
+        ScriptEntry entry = window.Document.Entries[0];
+        Button delete = InPanel<Button>(window, button => button.Name == "DeleteTakeButton")[0];
+        void Go(PhysicalKey key) {
+            window.KeyPressQwerty(key, RawInputModifiers.Control);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        box.SelectedIndex = 3;
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(delete.IsEnabled); // there is nothing to delete yet
+        box.SelectedIndex = 1;
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(delete.IsEnabled);
+        Click(delete);
+        WaitFor(() => window.IsSamplePlaying);
+        Assert.Equal(third, player.Playing);
+        Assert.Equal(("2", "2"), (box.Text, entry.Take));
+        Assert.Equal("2 takes generated", window.TakesNote);
+        Assert.StartsWith("Deleted take 2.", window.FindControl<TextBlock>("Status").Text);
+
+        // The script is the same after this as before it, but it can still be undone.
+        Go(PhysicalKey.Z);
+        Assert.Equal(("2", "3 takes generated"), (entry.Take, window.TakesNote));
+        Go(PhysicalKey.Y);
+        Assert.Equal(("2", "2 takes generated"), (entry.Take, window.TakesNote));
+
+        // The last one leaves the one before.
+        Click(delete);
+        Assert.Equal(("", true), (entry.Take, window.IsGenerated));
+        Click(delete);
+        Assert.Equal(("", false), (entry.Take, window.IsGenerated));
+        Assert.False(delete.IsEffectivelyVisible);
+        Assert.StartsWith("Deleted take 1.", window.FindControl<TextBlock>("Status").Text);
+        for(int i = 0; i < 3; i++) Go(PhysicalKey.Z);
+        Assert.Equal(("2", "3 takes generated"), (entry.Take, window.TakesNote));
+        Assert.Equal(3, SpeechRequests.Length);
+        return Task.CompletedTask;
+    });
+
+    // The file has the numbers from before the take was deleted, so the takes have to as well.
+    // After saving, it has the new ones.
+    [Theory]
+    [InlineData(false, 3)]
+    [InlineData(true, 2)]
+    public Task LosingChangesBringsBackTheTakes(bool isSaved, int left) => Run(async window => {
+        GenerateTakes(window, 3);
+        Assert.True(await window.SaveFileAsync(ScriptPath));
+        Click(InPanel<Button>(window, button => button.Name == "DeleteTakeButton")[0]);
+        Assert.Equal("2", window.Document.Entries[0].Take);
+        if(isSaved) Assert.True(await window.SaveFileAsync(ScriptPath));
+        window.Document.Entries[0].Pause = "1";
+        Assert.True(await window.OpenFileAsync(ScriptPath));
+        Enter(window, 0);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal($"{left} takes generated", window.TakesNote);
+        Assert.Equal($"{left}", window.Document.Entries[0].Take);
+        Assert.True(window.IsGenerated);
     });
 
     // A line of this section is edited like those of the others.

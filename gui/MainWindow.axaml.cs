@@ -46,6 +46,8 @@ public class MainWindow: Window {
     // How many takes that dialog has, or empty if there are none.
     public static readonly StyledProperty<string> TakesNoteProperty =
         AvaloniaProperty.Register<MainWindow, string>(nameof(TakesNote), "");
+    public static readonly StyledProperty<bool> CanDeleteTakeProperty =
+        AvaloniaProperty.Register<MainWindow, bool>(nameof(CanDeleteTake));
 
     // Whether speech is being generated to play, which turns the Play button into a spinner.
     public static readonly StyledProperty<bool> IsGeneratingProperty =
@@ -199,6 +201,9 @@ public class MainWindow: Window {
     // The file being edited, or null if it has never been saved, and what is in it.
     string path;
     byte[] saved;
+
+    // Where the history was then.
+    HistoryStep savedStep;
     bool isRefreshing;
 
     // The mistakes in the document when it was last checked.
@@ -254,6 +259,7 @@ public class MainWindow: Window {
     TaskAgiClient client;
     readonly SpeechCache speeches;
     readonly DialogSampler sampler;
+    readonly TakeKeeper takes;
     readonly SamplePlayer player;
     Task<IReadOnlyList<VoiceChoice>> loadingVoices;
 
@@ -286,6 +292,9 @@ public class MainWindow: Window {
     // Whether ShowTakes is about to run.
     bool isTakesDue;
 
+    // The dialog that is in the panel and its take, as they last were.
+    (ScriptEntry Entry, int? Take) shownTake;
+
     // Whether UpdateMix is about to run because something has been decoded, as 1 or 0.
     int isMixDue;
 
@@ -312,6 +321,7 @@ public class MainWindow: Window {
         rolloverDay = FindRolloverDay();
         speeches = new SpeechCache(client, speechFolder);
         sampler = new DialogSampler(speeches);
+        takes = new TakeKeeper(sampler);
         // This can be while a dialog covers the window, which still shows it.
         speeches.Generated += UpdateMixSoon;
         speeches.Requested += () => Dispatcher.UIThread.Post(ReadUsage);
@@ -442,6 +452,7 @@ public class MainWindow: Window {
             rows = null;
             StopPlaying();
             live.Dispose();
+            DiscardEffects();
             ControlMix(() => playback.Load(null));
             files.Dispose();
             // By now the changes have been saved, or the user doesn't want them.
@@ -456,6 +467,10 @@ public class MainWindow: Window {
         if(change.Property == IsSampleLoopingProperty) player.IsLooping = IsSampleLooping;
         // The sample dialog isn't part of the document, so Refresh isn't called for it.
         if(change.Property == SampleDialogProperty) StopChangedSample();
+        if(change.Property == IsGeneratingProperty || change.Property == IsMixPlayingProperty ||
+           change.Property == IsTutorialProperty) {
+            ShowCanDeleteTake();
+        }
         if(change.Property == IsNavigationOpenProperty) ShowNavigation();
         if(change.Property == IsTutorialProperty) Classes.Set("tutorial", IsTutorial);
         if(change.Property == IsMixPlayingProperty || change.Property == IsSamplePlayingProperty) {
@@ -566,6 +581,12 @@ public class MainWindow: Window {
     public string TakesNote {
         get => GetValue(TakesNoteProperty);
         private set => SetValue(TakesNoteProperty, value);
+    }
+
+    // Whether the take that the dialog uses has speech to delete, and nothing else is going on.
+    public bool CanDeleteTake {
+        get => GetValue(CanDeleteTakeProperty);
+        private set => SetValue(CanDeleteTakeProperty, value);
     }
 
     // The takes to choose from for the dialog in the panel.
@@ -684,6 +705,8 @@ public class MainWindow: Window {
             await File.WriteAllBytesAsync(newPath, contents);
             path = newPath;
             saved = contents;
+            history.Break();
+            savedStep = history.Steps[history.Index];
             sampler.KeepStates(Document);
         } catch(Exception ex) when(IsFileError(ex)) {
             await MessageWindow.ShowAsync(this, $"Couldn't save {newPath}.\n\n{ex.Message}", "OK");
@@ -700,8 +723,15 @@ public class MainWindow: Window {
         guide.Start(null);
         IsTutorial = isTutorial;
         if(Document is not null) {
+            DiscardEffects();
             Document.Changed -= RefreshSoon;
             ControlMix(() => playback.Load(null));
+        }
+        // This is before the history starts, so it isn't a step to undo.
+        int moved = isTutorial ? 0 : takes.Settle(document);
+        if(moved > 0) {
+            message += $". {moved} dialog{(moved == 1 ? "" : "s")} had a take that isn't on this " +
+                       "computer, or has another number now, so the take was changed.";
         }
         Document = document;
         search = new ScriptSearch(document);
@@ -712,6 +742,12 @@ public class MainWindow: Window {
         history = new ScriptHistory(
             document, newPath is null ? "New script" : $"Opened {opened}");
         history.Changed += ShowHistory;
+        // Nothing can be changed in the tutorial.
+        if(!isTutorial) {
+            history.Settling = () => KeepCursor(() => takes.Settle(Document));
+            history.Restored = () => KeepCursor(() => takes.SettleRestored(Document));
+        }
+        savedStep = history.Steps[0];
         path = newPath;
         saved = contents;
         lastTextBox = null;
@@ -727,6 +763,22 @@ public class MainWindow: Window {
         Refresh();
         KeepChanges();
         if(isTutorial) guide.Start(document);
+    }
+
+    // Has the takes agree with the script as it was saved, if the changes since then are lost.
+    void DiscardEffects() {
+        if(IsModified) history.DiscardEffects(savedStep);
+    }
+
+    // Does "change", which can change the text that the user is typing in, and keeps the cursor
+    // where it is in that.
+    void KeepCursor(Action change) {
+        var box = FocusManager?.GetFocusedElement() as TextBox;
+        if(!IsEntryBox(box)) box = null;
+        (string before, int position) = (box?.Text ?? "", box?.CaretIndex ?? 0);
+        change();
+        if(box is null || (box.Text ?? "") == before) return;
+        box.CaretIndex = MovePosition(before, box.Text ?? "", position);
     }
 
     static string DescribeOpening(string path, bool isTutorial) {
@@ -888,6 +940,7 @@ public class MainWindow: Window {
         pronunciationMarks.Update();
         // Starting it again doesn't put it off, so a copy is made while the user goes on typing.
         if(Recovery is not null) recoveryTimer.Start();
+        SayChosenTake();
     }
 
     // Lets the user save any changes before they are lost. Returns false if they cancel.
@@ -1653,7 +1706,23 @@ public class MainWindow: Window {
         PauseMix(goToEntry: false);
         string undone = history.Steps[history.Index].Description;
         int distance = index - history.Index;
-        if(history.GoTo(index) is not HistoryPlace place) return;
+        HistoryPlace place;
+        try {
+            place = history.GoTo(index);
+        } catch(Exception ex) when(IsFileError(ex)) {
+            if(current is not null && !Document.ListOf(current).Contains(current)) {
+                ShowInPanel(null);
+            }
+            SelectInPanel();
+            shownTake = ReadShownTake();
+            status.Text = $"Couldn't {(distance < 0 ? "undo" : "redo")} it. {ex.Message}";
+            return;
+        }
+        if(place is null) return;
+        // This isn't the user choosing a take, which could have to be paid for.
+        shownTake = ReadShownTake();
+        // Deleting a take can leave the script the same.
+        RefreshSoon();
         status.Text = distance == -1 ? $"Undone: {undone}"
             : distance == 1 ? $"Redone: {history.Steps[index].Description}"
             : $"Went {(distance < 0 ? "back" : "forward")} to: {history.Steps[index].Description}";
@@ -2069,6 +2138,7 @@ public class MainWindow: Window {
         // from the last entry.
         entryPanel.Content = null;
         ShowTakes();
+        shownTake = ReadShownTake();
         entryPanel.Content = entry;
         entryPanel.IsVisible = entry is not null;
         panelHint.IsVisible = entry is null;
@@ -2122,14 +2192,163 @@ public class MainWindow: Window {
     // is used, because the box would lose its text if what is selected in it went.
     void ShowTakes() {
         var dialog = current as ScriptEntry;
-        IReadOnlyList<int> kept = dialog is null ? [] : sampler.FindTakes(dialog);
-        int last = Math.Max(kept.LastOrDefault(), ScriptParser.ReadTake(dialog?.Take ?? "") ?? 0);
-        int count = Math.Min(last + 1, ScriptParser.MaxTake);
+        IReadOnlyList<int> kept = dialog is null ? []
+            : IsTutorial ? sampler.FindTakes(dialog) : sampler.CloseGaps(dialog);
+        int count = Math.Min(ScriptParser.MaxTake, Math.Max(
+            kept.LastOrDefault() + 1, ScriptParser.ReadTake(dialog?.Take ?? "") ?? 0));
         while(Takes.Count > count) Takes.RemoveAt(Takes.Count - 1);
         while(Takes.Count < count) Takes.Add(new TakeChoice(Takes.Count + 1));
         foreach(TakeChoice take in Takes) take.IsGenerated = kept.Contains(take.Number);
         TakesNote = kept.Count == 0 ? ""
             : $"{kept.Count} take{(kept.Count == 1 ? "" : "s")} generated";
+        ShowCanDeleteTake();
+    }
+
+    void ShowCanDeleteTake() {
+        int? used = ReadShownTake().Take;
+        CanDeleteTake = !IsTutorial && !IsGenerating && !IsMixPlaying &&
+                        Takes.Any(take => take.Number == used && take.IsGenerated);
+    }
+
+    // Returns the dialog in the panel and its take, or null for what there isn't or is a mistake.
+    (ScriptEntry Entry, int? Take) ReadShownTake() {
+        if(current is not ScriptEntry { IsDialog: true } entry) return (null, null);
+        return (entry, entry.Take.Trim() == "" ? 1 : ScriptParser.ReadTake(entry.Take));
+    }
+
+    // Plays the take that the user has just chosen in the panel, once, and generates it first if it
+    // is new. That uses the user's minutes, so only choosing one there does it, and not typing in
+    // the text or going past one in the open list. While the script plays, one that has speech is
+    // only heard in that.
+    void SayChosenTake() {
+        (ScriptEntry Entry, int? Take) last = shownTake;
+        shownTake = ReadShownTake();
+        if(IsTutorial || shownTake.Entry is null || shownTake.Take is null ||
+           shownTake.Entry != last.Entry || shownTake.Take == last.Take) {
+            return;
+        }
+        ComboBox list = entryPanel.GetVisualDescendants().OfType<ComboBox>()
+                                  .FirstOrDefault(list => list.Name == "DialogTake");
+        if(list is { IsDropDownOpen: true }) {
+            // Nothing is chosen until it closes, which calls this again.
+            shownTake = last;
+            return;
+        }
+        if(list is not { IsKeyboardFocusWithin: true }) return;
+        if(HasSpeech(current)) {
+            if(!IsMixPlaying) _ = SayTakeAsync();
+            return;
+        }
+        StopPlaying();
+        PauseMix(goToEntry: false);
+        _ = PlaySpeechAsync(isOnce: true);
+    }
+
+    // The focus is back in the box, and the script has the take, only after this.
+    void OnTakesClosed(object sender, EventArgs e) => Dispatcher.UIThread.Post(SayChosenTake);
+
+    // Plays the dialog in the panel once, even if Repeat is on, unless it would have to be
+    // generated.
+    async Task SayTakeAsync() {
+        if(IsTutorial || !HasSpeech(current)) return;
+        StopPlaying();
+        await PlaySpeechAsync(isOnce: true);
+    }
+
+    // Asks which takes of the whole script to delete, and does it as one step of the history.
+    async void OnDeleteTakes(object sender, RoutedEventArgs e) {
+        if(FindAllTakes() is not ScriptTakes found) return;
+        if(await new DeleteTakesWindow(found).ShowDialog<bool?>(this) is bool isAll) {
+            DeleteTakes(found, isAll);
+        }
+    }
+
+    // Asks before it deletes the speech of every script there has been, with or without this one's.
+    // It can't be undone.
+    async void OnDeleteAllTakes(object sender, RoutedEventArgs e) {
+        if(FindAllTakes() is not ScriptTakes own) return;
+        bool isKept = false;
+        try {
+            TakeTotals all = speeches.MeasureAll(), others = speeches.MeasureAll(own.FileNames);
+            if(all.Count == 0) {
+                status.Text = "There are no takes to delete.";
+                return;
+            }
+            var warning = new DeleteAllTakesWindow(all, others, own.MistakenCount);
+            if(!await warning.ShowDialog<bool>(this)) return;
+            isKept = warning.KeepsScript;
+            string count = DeleteTakesWindow.Count((isKept ? others : all).Count, true);
+            status.Text = isKept ? $"Deleted {count}. Those of this script are still here."
+                                 : $"Deleted {count}, from all scripts.";
+            speeches.DeleteAll(isKept ? own.FileNames : null);
+        } catch(Exception ex) when(IsFileError(ex)) {
+            status.Text = $"Couldn't delete all the takes. {ex.Message}";
+        }
+        // The rest is only for this script. Some can have gone even if there was a problem.
+        if(isKept && own.MistakenCount == 0) return;
+        if(!isKept) history.ForgetEffects();
+        history.Do(() => {
+            if(!isKept) {
+                foreach(ScriptEntry entry in Document.Entries) entry.WasGenerated = false;
+            }
+            takes.SettleRestored(Document);
+        }, description: "Go back to the first takes");
+        shownTake = ReadShownTake();
+        Refresh();
+        ShowTakes();
+    }
+
+    // Stops the audio and returns the takes of the script, or null if they can't be found.
+    ScriptTakes FindAllTakes() {
+        StopPlaying();
+        PauseMix(goToEntry: false);
+        // Everything has to be read as it is now.
+        history.Break();
+        try {
+            return sampler.FindAllTakes(Document);
+        } catch(Exception ex) when(IsFileError(ex)) {
+            status.Text = $"Couldn't look for the takes. {ex.Message}";
+            return null;
+        }
+    }
+
+    // Deletes the unused takes of "found", or all of them if "isAll" is true.
+    void DeleteTakes(ScriptTakes found, bool isAll) {
+        int count = found.Unused.Count + (isAll ? found.Used.Count : 0);
+        string what = (isAll && count > 1 ? "all " : "") + DeleteTakesWindow.Count(count, isAll);
+        try {
+            history.DoWithEffect(() => found.Delete(isAll), $"Delete {what}");
+        } catch(Exception ex) when(IsFileError(ex)) {
+            status.Text = $"Couldn't delete the takes. {ex.Message}";
+            return;
+        }
+        shownTake = ReadShownTake();
+        Refresh();
+        ShowTakes();
+        status.Text = $"Deleted {what}. Until you close the script, Edit > Undo brings " +
+                      $"{(count == 1 ? "it" : "them")} back.";
+    }
+
+    async void OnDeleteTake(object sender, RoutedEventArgs e) {
+        (ScriptEntry entry, int? take) = ReadShownTake();
+        if(!CanDeleteTake) return;
+        StopPlaying();
+        try {
+            history.DoWithEffect(() => sampler.DeleteTake(entry), $"Delete take {take}");
+        } catch(Exception ex) when(ex is TaskAgiException || IsFileError(ex)) {
+            status.Text = $"Couldn't delete take {take}. {ex.Message}";
+            return;
+        }
+        // The number can be the same as before, and be another performance.
+        shownTake = ReadShownTake();
+        Refresh();
+        ShowTakes();
+        status.Text = "";
+        await SayTakeAsync();
+        // Playing it clears this, or says what is wrong.
+        if(status.Text is null or "") {
+            status.Text = $"Deleted take {take}. Edit > Undo brings it back.";
+        }
     }
 
     // Does that once, however often this is called before then, and after what the user does in the
@@ -3007,16 +3226,17 @@ public class MainWindow: Window {
 
     // Plays "audio" as SamplePlayer.Play does, and shows that.
     void StartSample(byte[] audio, bool loop = false, double? seconds = null,
-                     double rampStart = 0, double rampEnd = 0) {
-        player.IsLooping = IsSampleLooping; // the dialogs have their own
+                     double rampStart = 0, double rampEnd = 0, bool isOnce = false) {
+        player.IsLooping = IsSampleLooping && !isOnce; // the dialogs have their own
         player.Play(audio, loop, seconds, rampStart, rampEnd);
         status.Text = "";
         isSampleStarted = IsSamplePlaying = true;
     }
 
     // Plays the dialog in the panel, or the sample dialog as the character there would say it, or
-    // the pronunciation there until it is stopped. It is only generated if it is new.
-    async Task PlaySpeechAsync() {
+    // the pronunciation there until it is stopped. It is only generated if it is new. "isOnce" is
+    // whether to leave out Repeat.
+    async Task PlaySpeechAsync(bool isOnce = false) {
         int number = playNumber;
         try {
             status.Text = GeneratingSpeech;
@@ -3031,7 +3251,7 @@ public class MainWindow: Window {
             });
             if(number != playNumber) return;
             IsGenerating = false;
-            StartSample(speech, loop: current is PronunciationEntry);
+            StartSample(speech, loop: current is PronunciationEntry, isOnce: isOnce);
         } catch(Exception ex) when(ex is TaskAgiException || IsFileError(ex)) {
             if(number != playNumber) return;
             StopPlaying();

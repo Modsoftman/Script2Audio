@@ -5,6 +5,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 
 
@@ -26,7 +27,18 @@ public class HistoryStep: Editable {
     }
 
     internal DocumentState State { get; set; }
+
+    // What it did besides changing the document, or null.
+    internal HistoryEffect Effect { get; set; }
 }
+
+
+// HISTORY EFFECT
+// Something that a step did besides changing the document, such as deleting a file. Redo does it
+// again, and Undo undoes it. Both throw if they can't, and then change nothing. Entry is what it
+// was about.
+//
+public record HistoryEffect(TextEntry Entry, Action Redo, Action Undo);
 
 
 // CHECKPOINT
@@ -62,6 +74,14 @@ public class ScriptHistory {
 
     // Whether the document is in the middle of a change, when it isn't worth looking at.
     bool isBusy;
+
+    // Called before a change is recorded, to change whatever else has to change with it, so that
+    // all of it is one step. It can be null.
+    public Action Settling { private get; set; }
+
+    // Called after undo or redo, to change what can't be as it was. That is part of the step that
+    // it went to. It can be null.
+    public Action Restored { private get; set; }
 
     // Raised when the steps change, or which of them are undone.
     public event Action Changed;
@@ -101,26 +121,28 @@ public class ScriptHistory {
     // that it makes.
     //
     public void Record() {
-        Record(null, null);
+        Record(null, null, null);
     }
 
 
     // RECORD
     // Does the same. "moved" is the entry that the user has moved, or null. "description" is what
-    // to call the step, or null to describe what is different.
+    // to call the step, or null to describe what is different. "effect" is what else was done,
+    // which makes it a step even if the document is the same, or null.
     //
-    void Record(TextEntry moved, string description) {
+    void Record(TextEntry moved, string description, HistoryEffect effect) {
         if(isBusy) return;
+        if(Settling is not null) RunBusy(Settling);
         DocumentState last = steps[Index].State;
         DocumentState now = DocumentState.Read(document, last);
-        if(now.IsSame(last)) {
+        if(now.IsSame(last) && effect is null) {
             steps[Index].State = now;
             return;
         }
 
         var change = new ScriptChange(last, now, moved);
         DateTimeOffset time = clock.GetUtcNow();
-        bool isMore = CanUndo && (!last.IsSettled ||
+        bool isMore = CanUndo && effect is null && (!last.IsSettled ||
             typing is not null && change.Continues(typing, time - typedAt <= LongestPause));
         typing = change.IsTyping ? change : null;
         typedAt = time;
@@ -137,6 +159,7 @@ public class ScriptHistory {
             steps.Add(new HistoryStep {
                 Description = description ?? change.Description,
                 State       = now,
+                Effect      = effect,
             });
             Index++;
         }
@@ -145,11 +168,14 @@ public class ScriptHistory {
 
 
     // REMOVE IF NOTHING
-    // Removes the current step if the document is the same after it as before it. Returns whether
-    // it was. Its checkpoints go to the step before.
+    // Removes the current step if the document is the same after it as before it, and it did
+    // nothing else. Returns whether it was. Its checkpoints go to the step before.
     //
     bool RemoveIfNothing() {
-        if(!CanUndo || !steps[Index].State.IsSame(steps[Index - 1].State)) return false;
+        if(!CanUndo || steps[Index].Effect is not null ||
+           !steps[Index].State.IsSame(steps[Index - 1].State)) {
+            return false;
+        }
         if(steps[Index].Checkpoints.Count > 0) {
             steps[Index - 1].Checkpoints =
                 [.. steps[Index - 1].Checkpoints, .. steps[Index].Checkpoints];
@@ -179,8 +205,21 @@ public class ScriptHistory {
     public void Do(Action change, TextEntry moved = null, string description = null) {
         Break();
         RunBusy(change);
-        Record(moved, description);
+        Record(moved, description, null);
         if(!isBusy) typing = null;
+    }
+
+
+    // DO WITH EFFECT
+    // Does the same for "change", which also does something else, and returns that. It can't be
+    // part of another change. "description" is what to call the step.
+    //
+    public void DoWithEffect(Func<HistoryEffect> change, string description) {
+        Break();
+        HistoryEffect effect = null;
+        RunBusy(() => effect = change());
+        Record(null, description, effect);
+        typing = null;
     }
 
 
@@ -250,16 +289,70 @@ public class ScriptHistory {
 
     // GO TO
     // Undoes or redoes as many steps as it takes to make the document what it was after step
-    // "index". Returns where that changed it, or null if there is nothing to do.
+    // "index". Returns where that changed it, or null if there is nothing to do. Throws if one of
+    // the steps did something else that can't be undone or redone now. The document is then at that
+    // step, with the others done.
     //
     public HistoryPlace GoTo(int index) {
         Break();
         if(isBusy || index < 0 || index >= steps.Count || index == Index) return null;
-        DocumentState from = steps[Index].State, to = steps[index].State;
-        RunBusy(() => to.Restore(document));
-        Index = index;
+        int first = Index;
+        Exception problem = RunEffects(index, out int reached, out TextEntry entry);
+        if(reached == first) throw problem;
+        DocumentState from = steps[first].State, to = steps[reached].State;
+        RunBusy(() => {
+            to.Restore(document);
+            Restored?.Invoke();
+        });
+        steps[reached].State = DocumentState.Read(document, to);
+        Index = reached;
         for(int i = 0; i < steps.Count; i++) steps[i].IsUndone = i > Index;
         Changed?.Invoke();
-        return new ScriptChange(from, to).Place;
+        if(problem is not null) throw problem;
+        return to.IsSame(from) && document.Entries.Contains(entry)
+            ? new HistoryPlace(entry, 0) : new ScriptChange(from, to).Place;
+    }
+
+
+    // RUN EFFECTS
+    // Undoes or redoes what the steps from here to step "index" did besides changing the document.
+    // Sets "reached" to the step that this got to, and "entry" to what the last effect was about,
+    // or null. Returns what kept it from going further, or null.
+    //
+    Exception RunEffects(int index, out int reached, out TextEntry entry) {
+        reached = Index;
+        entry = null;
+        try {
+            while(reached != index) {
+                bool isUndo = index < reached;
+                HistoryEffect effect = steps[isUndo ? reached : reached + 1].Effect;
+                (isUndo ? effect?.Undo : effect?.Redo)?.Invoke();
+                entry = effect?.Entry ?? entry;
+                reached += isUndo ? -1 : 1;
+            }
+            return null;
+        } catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+            return ex;
+        }
+    }
+
+
+    // FORGET EFFECTS
+    // Has undo and redo only change the document from now on, because what the steps so far did
+    // besides that can't be done or undone any more.
+    //
+    public void ForgetEffects() {
+        foreach(HistoryStep step in steps) step.Effect = null;
+    }
+
+
+    // DISCARD EFFECTS
+    // Undoes or redoes what was done besides changing the document since "saved", the step at which
+    // it was saved, because the user is leaving it without saving the rest. The history can't be
+    // used after this. What can't be undone stays as it is.
+    //
+    public void DiscardEffects(HistoryStep saved) {
+        int index = steps.IndexOf(saved);
+        if(index >= 0) RunEffects(index, out _, out _);
     }
 }

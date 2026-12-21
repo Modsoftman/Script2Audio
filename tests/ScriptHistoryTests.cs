@@ -5,6 +5,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
 using Xunit;
@@ -471,5 +472,35 @@ public class ScriptHistoryTests {
         Assert.Equal((DivisionLevel.Chapter, "Two"), (heading.Level, heading.Title));
         history.GoTo(0);
         Assert.Equal(before, Text());
+    }
+
+    // Going past several steps does all of them, in order, and one that can't be undone is where it
+    // stops.
+    [Fact]
+    public void UndoesWhatElseAStepDid() {
+        var done = new List<string>();
+        bool isStuck = false;
+        void Do(string name, Action change) => history.DoWithEffect(() => {
+            change();
+            return new HistoryEffect(Dialog, () => done.Add($"+{name}"), () => {
+                if(isStuck && name == "a") throw new IOException("stuck");
+                done.Add($"-{name}");
+            });
+        }, name);
+
+        Do("a", () => {});
+        Do("b", () => Dialog.Take = "2");
+        Assert.Equal(3, history.Steps.Count);
+        history.GoTo(0);
+        history.GoTo(2);
+        Assert.Equal(["-b", "-a", "+a", "+b"], done);
+        Assert.Equal("2", Dialog.Take);
+
+        isStuck = true;
+        Assert.Throws<IOException>(() => history.GoTo(0));
+        Assert.Equal((1, ""), (history.Index, Dialog.Take));
+        Assert.Throws<IOException>(() => history.GoTo(0));
+        isStuck = false;
+        Assert.Equal(Dialog, history.GoTo(0).Entry);
     }
 }

@@ -265,6 +265,101 @@ public sealed class DialogSamplerTests: IDisposable {
         Assert.Equal(3, Sent.Count());
     }
 
+    // Makes speech for each of "takes" of Mara's "Hi.", which can be told apart by its length.
+    async Task GenerateTakesAsync(params int[] takes) {
+        foreach(int take in takes) {
+            server.Audio = FakeMp3.Clip(frames: take + 1);
+            await sampler.GetAsync(Document($"Mara: [take={take}] Hi.").Entries[0]);
+        }
+    }
+
+    // Returns which of the takes from GenerateTakesAsync each take of Mara's "Hi." is now, as
+    // "cache" has them.
+    async Task<string> FindPerformancesAsync(SpeechCache cache) {
+        Dialog dialog = DialogSampler.ReadDialog(Document("Mara: Hi.").Entries[0]);
+        var found = new List<string>();
+        foreach(int take in cache.FindTakes(dialog)) {
+            byte[] speech = await cache.GetAsync(dialog with { Take = take });
+            int made = Enumerable.Range(1, 9).Single(
+                n => speech.AsSpan().SequenceEqual(FakeMp3.Clip(frames: n + 1)));
+            found.Add($"{take}:{made}");
+        }
+        return string.Join(' ', found);
+    }
+
+    // Every dialog that shares the takes keeps its performance, under its new number.
+    [Theory]
+    [InlineData("1 2 3", 2, "1:1 2:3", "|2|2|")]
+    [InlineData("1 2 3", 1, "1:2 2:3", "||2|")]
+    [InlineData("1 2 3", 3, "1:1 2:2", "|2|2|")]
+    [InlineData("1 3", 3, "1:1", "|2||")]
+    [InlineData("1 2 4", 2, "1:1 3:4", "|3|2|")]
+    [InlineData("2", 2, "", "||2|")]
+    public async Task DeletesATake(string takes, int deleted, string left, string numbers) {
+        await GenerateTakesAsync(takes.Split(' ').Select(int.Parse).ToArray());
+        int sent = Sent.Count();
+        ScriptDocument document = Document(
+            "Mara: Hi.\n\nMara: [take=2] Hi.\n\nMara: [take=3] Hi.\n\nMara: Bye.");
+        HistoryEffect effect = sampler.DeleteTake(document.Entries[deleted - 1]);
+
+        Assert.Equal(numbers, string.Join('|', document.Entries.Select(entry => entry.Take)));
+        // It is the same in the files as in what is remembered.
+        Assert.Equal(left, await FindPerformancesAsync(new SpeechCache(null, folder)));
+        Assert.All(document.Entries, entry => Assert.False(entry.WasGenerated));
+        Assert.Equal(left == "" ? 0 : left.Split(' ').Length, Directory.GetFiles(folder).Length);
+
+        string all = string.Join(' ', takes.Split(' ').Select(take => $"{take}:{take}"));
+        effect.Undo();
+        Assert.Equal(all, await FindPerformancesAsync(new SpeechCache(null, folder)));
+        effect.Redo();
+        Assert.Equal(left, await FindPerformancesAsync(new SpeechCache(null, folder)));
+        effect.Undo();
+        Assert.Equal(all, await FindPerformancesAsync(new SpeechCache(null, folder)));
+        Assert.Equal(sent, Sent.Count());
+    }
+
+    // The speech that this has already used is remembered, and has to move too.
+    [Fact]
+    public async Task RemembersTheTakesUnderTheirNewNumbers() {
+        var cache = new SpeechCache(client, folder);
+        Dialog second =
+            DialogSampler.ReadDialog(Document("Mara: [take=2] Hi.").Entries[0]);
+        await GenerateTakesAsync(1, 2, 3);
+        Assert.Equal("1:1 2:2 3:3", await FindPerformancesAsync(cache));
+        byte[] deleted = cache.DeleteTake(second);
+        Assert.Equal("1:1 2:3", await FindPerformancesAsync(cache));
+        cache.RestoreTake(second, deleted);
+        Assert.Equal("1:1 2:2 3:3", await FindPerformancesAsync(cache));
+    }
+
+    // Half of the takes with new numbers would be worse than none. A folder is in the way here,
+    // but it could also be a file that another program is using.
+    [Fact]
+    public async Task KeepsEveryTakeIfOneCannotBeMoved() {
+        await GenerateTakesAsync(1, 2, 4);
+        ScriptDocument document = Document("Mara: Hi.\n\nMara: [take=3] Hi.");
+        Directory.CreateDirectory(Path.Combine(folder, SpeechCache.FileName(
+            DialogSampler.ReadDialog(document.Entries[1]))));
+        Assert.ThrowsAny<IOException>(() => sampler.DeleteTake(document.Entries[0]));
+        Assert.Equal("1:1 2:2 4:4", await FindPerformancesAsync(new SpeechCache(null, folder)));
+        Assert.Equal("3", document.Entries[1].Take);
+    }
+
+    // It would arrive under the number that it had, which is another take's by then.
+    [Fact]
+    public async Task DoesNotMoveATakeThatIsBeingGenerated() {
+        await GenerateTakesAsync(1);
+        ScriptDocument document = Document("Mara: Hi.\n\nMara: [take=2] Hi.");
+        var ready = new TaskCompletionSource();
+        server.Ready = ready.Task;
+        Task<byte[]> generating = sampler.GetAsync(document.Entries[1]);
+        Assert.ThrowsAny<IOException>(() => sampler.DeleteTake(document.Entries[0]));
+        ready.SetResult();
+        await generating;
+        sampler.DeleteTake(document.Entries[0]);
+        Assert.Equal([1], sampler.FindTakes(document.Entries[0]));
+    }
+
     // Speech from before there were takes has this name, and mustn't be paid for again.
     [Theory]
     [InlineData("Mara: Hi.")]

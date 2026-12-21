@@ -386,7 +386,7 @@ Click a dialog to see its directions, which say how it is spoken.
 7. **Language.** The gray code is the character's own, which applies if you leave this empty. It is for someone who says a line in another language. How well a voice does that depends on the voice, so listen to it.
 8. **Delay before:** extra silence before the dialog. A negative number starts it early, to [interrupt](SCRIPT_FORMAT.md#interruptions) whoever is speaking.
 9. **Pause after:** the length of the silence after the dialog. If this is empty, there is a short, natural pause.
-10. **Take:** which [performance](#try-another-take) of the dialog to use. If this is empty, it is the first. Those with a ♪ in the list have been generated, so they are free to choose, and the note under it says how many there are.
+10. **Take:** which [performance](#try-another-take) of the dialog to use. If this is empty, it is the first. Those with a ♪ in the list have been generated, so they are free to choose, and the note under it says how many there are. Choosing any other generates it at once, which uses your minutes. Either way, you hear it once. **Delete take** [deletes the one that is chosen](#delete-a-take).
 11. **Play** this dialog. If its speech hasn't been generated, that happens first, and uses your minutes. **♪ Audio generated** means that it is free to play.
 
 To change the mood partway through a dialog, type another one in square brackets among the words: `Mara: [happy] You're soaked. [sigh] Come in, then.`
@@ -397,13 +397,44 @@ To change the mood partway through a dialog, type another one in square brackets
 
 TaskAGI performs the same words differently each time. If you like the words and the mood of a dialog, but not how it came out, generate another take of it:
 
-1. Click the dialog, and choose **2** for its **Take** in the panel. Or type it, as in `Mara: [sad; take=2] Who's there?`
-2. Press **Play** in the panel. The new take is generated, which uses your minutes like any other speech.
-3. Choose **3** for another one, or go back to **1**. The list has a ♪ beside each take that has been generated.
+1. Click the dialog, and choose **2** for its **Take** in the panel. The new take is generated at once, which uses your minutes like any other speech, and then plays once.
+2. Choose **3** for another one, or go back to **1**. The list has a ♪ beside each take that has been generated. Choosing one of those is free, and plays it once. While the whole script is playing, you hear the change in the script instead.
 
-- **Every take is kept,** so going back to one that you have generated is free. The script uses the one that is chosen.
-- **A take belongs to what is said and how.** If you change the words, the mood, the speed, the voice or the language, there are no takes of that yet. Change it back, and they are there again.
+You can also type the take in the text, as in `Mara: [sad; take=2] Who's there?` Then nothing is generated until you press **Play**.
+
+- **Every take is kept** until you delete it, so going back to one that you have generated is free. The script uses the one that is chosen.
+- **A take belongs to what is said and how.** If you change the words, the mood, the speed, the voice or the language, there are no takes of that yet, so the dialog goes back to its first take. Change it back, and they are there again, with the one that you had chosen.
+- **There are never gaps.** You can only choose a take that has been generated, or the next one. If you open a script that uses others, as when it comes from another computer, the app changes those dialogs to the last take that there is, and says so.
 - **Dialogs that are exactly the same share their speech.** Give one of them another take to have it performed differently.
+
+#### Delete a take
+
+Choose the take in the panel, and press **Delete take** under it. The button is dimmed if the take hasn't been generated, and while speech is being generated or the script is playing.
+
+- **Later takes move down by one.** If there are three and you delete the second, the third becomes the second. That is free, as nothing is generated again.
+- **The dialog goes on to the next take,** which has the same number now, or to the last one if there is none after it. You hear it once.
+- **Other dialogs of the script that are exactly the same** keep the performances that they had, as their numbers change too. Save the script to keep the new numbers. Other scripts with the same dialog aren't changed until you open them, so check their takes then.
+- **Edit > Undo brings it back,** and its number, until you close the script. After that, it is gone, and generating another take uses your minutes. If you close the script without saving your changes, the takes go back to how they were when you last saved it.
+
+#### Delete takes of the whole script
+
+Choose **File > Delete Takes** to see how many takes there are for the dialogs of the script, how much room they use, and about how many minutes it would take to generate them again. This counts them in two parts: the **used** ones, which the dialogs have chosen, and the **unused** ones.
+
+![The dialog for deleting takes](help/delete-takes.png)
+
+- **Delete unused takes only** does so at once. The script sounds the same afterwards. The takes that are left are numbered again from 1, so `take=` goes from the dialogs. The only ones that keep a number are dialogs that are exactly the same but use different takes.
+- **Delete all takes** leaves the script without any speech, so you have to generate all of it again, which uses your minutes and sounds different. The app asks again first.
+- **Edit > Undo** brings them back until you close the script, as for a single take.
+- **Other scripts with exactly the same dialogs share their speech,** so they lose it too.
+- **Only what the script says now is counted.** Speech from before you changed a dialog is still kept, but isn't listed here. Dialogs with a mistake in them are left out too.
+
+#### Delete the takes of all scripts
+
+Choose **File > Delete ALL Takes** to delete every take that is kept on this computer, for all the scripts there have ever been, and not only the one that is open. This includes speech from before you changed a dialog. The app first says how many takes there are, how much room they use, and very roughly how many minutes it would take to generate them again, which it can only guess from the length of the audio.
+
+**Keep the takes of the script that is open** is ticked to begin with, so only the other scripts lose their speech. It keeps the unused takes too, but only of what the dialogs say now, and not of any that have a mistake in them. It isn't there if the script has no takes.
+
+**This can't be undone.** The scripts whose speech is deleted have to be generated again, which uses your minutes and sounds different.
 
 ## Pronunciations
 

@@ -27,6 +27,12 @@ public class SpeechCache {
     // one is on its way doesn't pay for another.
     readonly Dictionary<string, Task<byte[]>> speeches = new();
 
+    // How many times the speech in a file has become another take's, by the file's name.
+    readonly Dictionary<string, int> changes = new();
+
+    // The names of the files in the folder during LookOnce, and otherwise null.
+    HashSet<string> listing;
+
     // Where the front ends keep speech, so that they share it.
     public static string DefaultFolder => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData,
@@ -64,17 +70,246 @@ public class SpeechCache {
         if(speeches.TryGetValue(name, out Task<byte[]> speech) && speech.IsCompletedSuccessfully) {
             return true;
         }
-        return File.Exists(Path.Combine(folder, name));
+        return HasFile(name);
+    }
+
+    bool HasFile(string name) =>
+        listing?.Contains(name) ?? File.Exists(Path.Combine(folder, name));
+
+
+    // LOOK ONCE
+    // Does "work", which looks for many takes, with one look at what is in the folder instead of
+    // one for each take that there could be. Returns what "work" does. Throws if the folder can't
+    // be read.
+    //
+    public T LookOnce<T>(Func<T> work) {
+        listing = !Directory.Exists(folder) ? new HashSet<string>()
+            : Directory.EnumerateFiles(folder).Select(Path.GetFileName).ToHashSet();
+        try {
+            return work();
+        } finally {
+            listing = null;
+        }
     }
 
 
     // FIND TAKES
     // Returns the numbers of the takes of "dialog" that are kept, in order, whichever it uses. This
-    // looks for every one that there could be, so it is too slow to do for a whole script.
+    // looks for every one that there could be, so it is too slow to do for a whole script without
+    // LookOnce.
     //
     public IReadOnlyList<int> FindTakes(Dialog dialog) {
         return Enumerable.Range(1, ScriptParser.MaxTake)
                          .Where(take => Contains(dialog with { Take = take })).ToList();
+    }
+
+
+    // DELETE TAKE
+    // Deletes the speech for "dialog", and gives each later take of it the number before, so that
+    // nothing has to be generated again. Returns what was deleted, for RestoreTake. Throws if one
+    // of those is still being generated or if a file can't be moved, and then everything stays as
+    // it was.
+    //
+    public byte[] DeleteTake(Dialog dialog) {
+        List<string> names = ListTakes(dialog);
+        string path = Path.Combine(folder, names[0]);
+        // This also works for a damaged file, which nothing else can use.
+        byte[] deleted = File.Exists(path) ? File.ReadAllBytes(path) : Find(dialog)?.Invoke();
+
+        // It is only put aside until all the others have moved.
+        string aside = $"{path}.{Guid.NewGuid():N}.tmp";
+        MoveFiles(names.Select((name, i) => (
+            Path.Combine(folder, name),
+            i == 0 ? aside : Path.Combine(folder, names[i - 1]))));
+
+        // Speech that couldn't be kept in a file is only here.
+        speeches.Remove(names[0]);
+        for(int i = 1; i < names.Count; i++) {
+            if(speeches.Remove(names[i], out Task<byte[]> speech)) speeches[names[i - 1]] = speech;
+        }
+        NoteChanged(names);
+        try {
+            File.Delete(aside);
+        } catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+            // It is only left over.
+        }
+        return deleted;
+    }
+
+
+    // RESTORE TAKE
+    // Does the opposite: gives the take of "dialog" that has its number, and each later one, the
+    // number after, and has "speech", from DeleteTake, for "dialog" again. Throws if that can't be
+    // done, as DeleteTake does, or if there are as many takes as there can be.
+    //
+    public void RestoreTake(Dialog dialog, byte[] speech) {
+        List<string> names = ListTakes(dialog);
+        if(Contains(dialog with { Take = ScriptParser.MaxTake })) {
+            throw new IOException($"There can't be more than {ScriptParser.MaxTake} takes.");
+        }
+        MoveFiles(names.Zip(names.Skip(1), (name, next) => (
+            Path.Combine(folder, name), Path.Combine(folder, next))).Reverse());
+
+        for(int i = names.Count - 1; i > 0; i--) {
+            speeches.Remove(names[i]);
+            if(speeches.Remove(names[i - 1], out Task<byte[]> moved)) speeches[names[i]] = moved;
+        }
+        NoteChanged(names);
+        string path = Path.Combine(folder, names[0]);
+        Write(path, speech);
+        if(!File.Exists(path)) speeches[names[0]] = Task.FromResult(speech);
+    }
+
+
+    // CLOSE GAPS
+    // Gives "takes", which are all those of "dialog" that are kept, in order, the numbers from 1
+    // on. Throws as DeleteTake does.
+    //
+    public void CloseGaps(Dialog dialog, IReadOnlyList<int> takes) {
+        List<string> names = ListTakes(dialog with { Take = 1 });
+        MoveFiles(takes.Select((take, i) => (names[take - 1], names[i]))
+                       .Where(move => move.Item1 != move.Item2)
+                       .Select(move => (Path.Combine(folder, move.Item1),
+                                        Path.Combine(folder, move.Item2))));
+        for(int i = 0; i < takes.Count; i++) {
+            string from = names[takes[i] - 1];
+            if(speeches.Remove(from, out Task<byte[]> speech)) speeches[names[i]] = speech;
+        }
+        NoteChanged(names);
+    }
+
+
+    // SIZE OF
+    // Returns the size of the speech for "dialog" in bytes, or 0 if there is none.
+    //
+    public long SizeOf(Dialog dialog) {
+        var file = new FileInfo(Path.Combine(folder, FileName(dialog)));
+        return file.Exists ? file.Length : Find(dialog)?.Invoke().Length ?? 0;
+    }
+
+
+    // MEASURE ALL
+    // Returns the totals of all the speech that is kept, for every script there has been, apart
+    // from "except", names from FileName, which can be null. The minutes are a rough estimate,
+    // because the files don't say what they are of. Throws if the folder can't be read.
+    //
+    public TakeTotals MeasureAll(IReadOnlySet<string> except = null) {
+        List<FileInfo> files = FindFiles("*.mp3", except);
+        long bytes = files.Sum(file => file.Length);
+        return new TakeTotals(files.Count, bytes, UsageMeter.EstimateMinutesOf(bytes));
+    }
+
+
+    // DELETE ALL
+    // Deletes all of that for good, apart from "except" as well. Throws if some is still being
+    // generated, and then nothing has changed, or if some files can't be deleted, after deleting
+    // the rest.
+    //
+    public void DeleteAll(IReadOnlySet<string> except = null) {
+        if(speeches.Values.Any(speech => !speech.IsCompleted)) throw StillGenerating();
+        List<string> names = FindFiles("*.mp3", except).Select(file => file.Name)
+            .Union(speeches.Keys.Where(name => except?.Contains(name) != true)).ToList();
+        foreach(string name in names) speeches.Remove(name);
+        NoteChanged(names);
+        int failed = 0;
+        foreach(FileInfo file in FindFiles("*.mp3", except)
+                                      .Concat(FindFiles("*.old", except))) {
+            try {
+                file.Delete();
+            } catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+                failed++;
+            }
+        }
+        if(failed > 0) {
+            throw new IOException($"{failed} of the files couldn't be deleted. Another app may " +
+                                  "be using them.");
+        }
+    }
+
+
+    // FIND FILES
+    // Returns the files in the folder that match "pattern" and have a name from FileName, apart
+    // from the extension, that isn't in "except". Anything else there isn't ours to delete.
+    //
+    List<FileInfo> FindFiles(string pattern, IReadOnlySet<string> except) {
+        var directory = new DirectoryInfo(folder);
+        if(!directory.Exists) return [];
+        return directory.EnumerateFiles(pattern).Where(file => {
+            string name = Path.GetFileNameWithoutExtension(file.Name);
+            return name.Length == 2 * SHA256.HashSizeInBytes && name.All(char.IsAsciiHexDigit) &&
+                   except?.Contains(name + ".mp3") != true;
+        }).ToList();
+    }
+
+    static IOException StillGenerating() =>
+        new("A take is still being generated. Try again when it is done.");
+
+
+    // LIST TAKES
+    // Returns the names of the files for the take of "dialog" and those after it, up to one that
+    // comes after all that are kept, if there can be another. Throws if one of them is still being
+    // generated, because it would arrive under the number that it has now.
+    //
+    List<string> ListTakes(Dialog dialog) {
+        List<string> names = Enumerable
+            .Range(dialog.Take, ScriptParser.MaxTake - dialog.Take + 1)
+            .Select(take => FileName(dialog with { Take = take })).ToList();
+        if(names.Exists(name => speeches.TryGetValue(name, out Task<byte[]> speech) &&
+                                !speech.IsCompleted)) {
+            throw StillGenerating();
+        }
+        int last = names.FindLastIndex(
+            name => speeches.ContainsKey(name) || HasFile(name));
+        return names.Take(last + 2).ToList();
+    }
+
+
+    // MOVE FILES
+    // Moves the first of each of "moves" to the second, in order, if it is there. Throws if one
+    // can't be moved, after putting back those that were.
+    //
+    void MoveFiles(IEnumerable<(string From, string To)> moves) {
+        var moved = new Stack<(string From, string To)>();
+        try {
+            foreach((string from, string to) in moves) {
+                if(!HasFile(Path.GetFileName(from))) continue;
+                Move(from, to);
+                moved.Push((from, to));
+            }
+        } catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+            foreach((string from, string to) in moved) Move(to, from);
+            throw;
+        }
+
+        void Move(string from, string to) {
+            File.Move(from, to);
+            listing?.Remove(Path.GetFileName(from));
+            listing?.Add(Path.GetFileName(to));
+        }
+    }
+
+
+    // NOTE CHANGED
+    // Has KeyOf return something new for the takes in the files "names", and forgets what
+    // MarkOutOfDate said about them, as they were others then.
+    //
+    void NoteChanged(List<string> names) {
+        foreach(string name in names) changes[name] = changes.GetValueOrDefault(name) + 1;
+        try {
+            foreach(string name in names) File.Delete(MarkerPath(name));
+        } catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+            // This only affects what the GUI shows.
+        }
+    }
+
+
+    // KEY OF
+    // Returns what the speech for "dialog" is known by. It is the name of its file, until
+    // another take is put there, so that neither is used as the other.
+    //
+    public string KeyOf(Dialog dialog) {
+        string name = FileName(dialog);
+        return changes.TryGetValue(name, out int count) ? $"{name} {count}" : name;
     }
 
 
@@ -199,13 +434,14 @@ public class SpeechCache {
     // Keeps "speech" in the file at "path". Failing to isn't an error, because the speech has
     // been paid for and can still be used; it is then only remembered until the program ends.
     //
-    static void Write(string path, byte[] speech) {
+    void Write(string path, byte[] speech) {
         // Moving it into place means that nobody ever sees half a file.
         string temporary = $"{path}.{Guid.NewGuid():N}.tmp";
         try {
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             File.WriteAllBytes(temporary, speech);
             File.Move(temporary, path, overwrite: true);
+            listing?.Add(Path.GetFileName(path));
             File.Delete(Path.ChangeExtension(path, ".old")); // it is up to date now
         } catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
             // There is nothing more to do.

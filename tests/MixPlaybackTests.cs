@@ -22,6 +22,7 @@ public sealed class MixPlaybackTests: IDisposable {
     readonly ScriptDocument document;
     readonly MixPlayback playback;
     readonly LiveMix live;
+    readonly SpeechCache speeches;
 
     // Mara speaks for a second, the storm starts, Tom interrupts half a second before that, and the
     // storm stops after he does. Then there is a pause, and Mara speaks again.
@@ -32,8 +33,8 @@ public sealed class MixPlaybackTests: IDisposable {
             "storm: storm.mp3\n\nScript\n\nMara: One.\n\n{storm; under; loop}\n\n" +
             "Tom: [delay=-0.5] Two.\n\n{storm; stop}\n\n{pause 1}\n\nMara: [sad] Three."));
         playback = new MixPlayback(player);
-        live = new LiveMix(new SpeechCache(new TaskAgiClient(new HttpClient(server), "key"),
-                                           SpeechFolder));
+        speeches = new SpeechCache(new TaskAgiClient(new HttpClient(server), "key"), SpeechFolder);
+        live = new LiveMix(speeches);
         live.Decoded += () => decoded.Set();
         foreach(ScriptEntry entry in Entries.Where(entry => entry.IsDialog)) Speak(entry);
         Settle();
@@ -58,6 +59,20 @@ public sealed class MixPlaybackTests: IDisposable {
     void Speak(ScriptEntry entry, int frames = 42) {
         Directory.CreateDirectory(SpeechFolder);
         File.WriteAllBytes(SpeechPath(entry), FakeMp3.Clip(frames));
+    }
+
+    // The dialog says the same take number as before, but it is another performance.
+    [Fact]
+    public void PlaysTheTakeThatFollowsADeletedOne() {
+        ScriptEntry last = Entries[^1];
+        double before = live.Mix.EndOf(last);
+        last.Take = "2";
+        Speak(last, frames: 84);
+        last.Take = "";
+        new DialogSampler(speeches).DeleteTake(last);
+        Settle();
+        Assert.Equal("", last.Take);
+        Assert.InRange(live.Mix.EndOf(last) - before, 0.9, 1.2);
     }
 
     // Does what the main window does after a change, without waiting for anything to be decoded.

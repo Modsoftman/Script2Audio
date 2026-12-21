@@ -207,6 +207,22 @@ public sealed class Screenshots: IDisposable {
         Take(dialog, "generate");
         Generate(dialog);
         WaitForMix(window);
+        // The first dialogs have more takes than they use, only for this one.
+        Dialog[] dialogs = window.Document.Entries.Where(entry => entry.IsDialog).Take(2)
+                                 .Select(DialogSampler.ReadDialog).ToArray();
+        string PathOf(Dialog dialog, int take) => Path.Combine(
+            folder, "speech", SpeechCache.FileName(dialog with { Take = take }));
+        (Dialog Dialog, int Take)[] others = [(dialogs[0], 2), (dialogs[0], 3), (dialogs[1], 2)];
+        foreach((Dialog other, int take) in others) {
+            File.Copy(PathOf(other, 1), PathOf(other, take));
+        }
+        ClickMenu(window, "_Delete Takes…");
+        DeleteTakesWindow takes = window.OwnedWindows.OfType<DeleteTakesWindow>().Single();
+        Settle();
+        Take(takes, "delete-takes");
+        takes.Close();
+        foreach((Dialog other, int take) in others) File.Delete(PathOf(other, take));
+        Settle();
         // The mark of the limiter comes a moment later.
         bool IsLimitShown() => Find<Panel>(window).Any(
             panel => panel.Classes.Contains("limit") && panel.IsVisible);

@@ -20,6 +20,9 @@ public class UsageMeter {
     // This was measured: docs/TASKAGI_API.md says how.
     const double CharactersPerMinute = 750;
 
+    // TaskAGI's MP3s are always 128 kbps, and have about this many characters of text in a second.
+    const double BytesPerSecond = 16000, CharactersPerSecond = 15;
+
     AccountUsage latest;
     double sessionMinutes;
 
@@ -33,6 +36,15 @@ public class UsageMeter {
     //
     public static double EstimateMinutes(int characters) {
         return characters / CharactersPerMinute;
+    }
+
+
+    // ESTIMATE MINUTES OF
+    // Returns roughly how many minutes it took to generate MP3s with a size of "bytes" in total,
+    // when nobody knows what is said in them. How fast people speak makes a big difference.
+    //
+    public static double EstimateMinutesOf(long bytes) {
+        return bytes / BytesPerSecond * CharactersPerSecond / CharactersPerMinute;
     }
 
 
