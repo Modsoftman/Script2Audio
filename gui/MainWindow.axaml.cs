@@ -43,6 +43,10 @@ public class MainWindow: Window {
     public static readonly StyledProperty<bool> IsGeneratedProperty =
         AvaloniaProperty.Register<MainWindow, bool>(nameof(IsGenerated));
 
+    // How many takes that dialog has, or empty if there are none.
+    public static readonly StyledProperty<string> TakesNoteProperty =
+        AvaloniaProperty.Register<MainWindow, string>(nameof(TakesNote), "");
+
     // Whether speech is being generated to play, which turns the Play button into a spinner.
     public static readonly StyledProperty<bool> IsGeneratingProperty =
         AvaloniaProperty.Register<MainWindow, bool>(nameof(IsGenerating));
@@ -278,6 +282,9 @@ public class MainWindow: Window {
 
     // The entry that playback was last shown to be at, or null.
     ScriptEntry shownEntry;
+
+    // Whether ShowTakes is about to run.
+    bool isTakesDue;
 
     // Whether UpdateMix is about to run because something has been decoded, as 1 or 0.
     int isMixDue;
@@ -555,6 +562,14 @@ public class MainWindow: Window {
         get => GetValue(IsGeneratedProperty);
         private set => SetValue(IsGeneratedProperty, value);
     }
+
+    public string TakesNote {
+        get => GetValue(TakesNoteProperty);
+        private set => SetValue(TakesNoteProperty, value);
+    }
+
+    // The takes to choose from for the dialog in the panel.
+    public ObservableCollection<TakeChoice> Takes { get; } = [];
 
     public bool IsSamplePlaying {
         get => GetValue(IsSamplePlayingProperty);
@@ -2036,6 +2051,7 @@ public class MainWindow: Window {
         // Going through null makes new controls, so that none of them can carry anything over
         // from the last entry.
         entryPanel.Content = null;
+        ShowTakes();
         entryPanel.Content = entry;
         entryPanel.IsVisible = entry is not null;
         panelHint.IsVisible = entry is null;
@@ -2081,6 +2097,33 @@ public class MainWindow: Window {
         foreach(Control container in entriesList.GetRealizedContainers()) MarkGenerated(container);
         IsGenerated = HasSpeech(current);
         ShowPlayable();
+        ShowTakesSoon();
+    }
+
+    // Shows which takes the dialog in the panel has. The list goes on to the one after the last
+    // that it has, or that it uses. It is changed rather than replaced, and always has the one that
+    // is used, because the box would lose its text if what is selected in it went.
+    void ShowTakes() {
+        var dialog = current as ScriptEntry;
+        IReadOnlyList<int> kept = dialog is null ? [] : sampler.FindTakes(dialog);
+        int last = Math.Max(kept.LastOrDefault(), ScriptParser.ReadTake(dialog?.Take ?? "") ?? 0);
+        int count = Math.Min(last + 1, ScriptParser.MaxTake);
+        while(Takes.Count > count) Takes.RemoveAt(Takes.Count - 1);
+        while(Takes.Count < count) Takes.Add(new TakeChoice(Takes.Count + 1));
+        foreach(TakeChoice take in Takes) take.IsGenerated = kept.Contains(take.Number);
+        TakesNote = kept.Count == 0 ? ""
+            : $"{kept.Count} take{(kept.Count == 1 ? "" : "s")} generated";
+    }
+
+    // Does that once, however often this is called before then, and after what the user does in the
+    // meantime, because it looks for many files.
+    void ShowTakesSoon() {
+        if(isTakesDue) return;
+        isTakesDue = true;
+        Dispatcher.UIThread.Post(() => {
+            isTakesDue = false;
+            if(IsVisible) ShowTakes();
+        }, DispatcherPriority.Background);
     }
 
     // Shows whether the pronunciation or the sound in the panel, or the sound of the cue there, can

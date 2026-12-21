@@ -267,9 +267,14 @@ public class Tutorial {
                 "One of TaskAGI's own mood tags. A sigh before he speaks."),
             Tip("delay=1.5",
                 "Extra silence before he speaks.")),
-        new("Mara: [flat disbelief; pause=2] Tom. They buried you in the spring.",
+        new("Mara: [flat disbelief; pause=2; take=2] Tom. They buried you in the " +
+            "spring.",
             Tip("pause=2",
-                "A long silence after she speaks, for the news to sink in.")),
+                "A long silence after she speaks, for the news to sink in."),
+            Stop("take=2",
+                "TaskAGI performs the same words differently each time. This is the second " +
+                "performance of the line, and the first is kept too. In a copy of the example, " +
+                "you can switch between 1 and 2 for free, or choose 3 to generate another.")),
         new("{storm; loop=0; volume=130}",
             Tip("{storm; loop=0; volume=130}",
                 "A gust of wind. A loop of no length only sets the volume, so the storm " +

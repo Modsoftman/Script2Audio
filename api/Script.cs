@@ -81,7 +81,8 @@ public abstract record Block(int Line);
 // null if it has none or Text starts with one. That, the speed and the language are the
 // character's, unless the dialog's directions replace them. The volume is the character's
 // multiplied by the one in the directions, so it can be more than 200. The tempo is multiplied too,
-// and the pitch is added to the character's.
+// and the pitch is added to the character's. Take is which performance of the words to use, and is
+// never sent.
 //
 public record Dialog(Character Character, string Text, int Line): Block(Line) {
     public string Mood { get; init; } = Character.Mood;
@@ -96,6 +97,8 @@ public record Dialog(Character Character, string Text, int Line): Block(Line) {
 
     // The seconds of silence after the words, or null to leave the pause that TaskAGI made.
     public double? Pause { get; init; }
+
+    public int Take { get; init; } = 1;
 
     // The text to send: the mood goes in front of the words, in square brackets.
     public string RequestText => Mood is null ? Text : $"[{Mood}] {Text}";

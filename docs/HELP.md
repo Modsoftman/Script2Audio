@@ -42,10 +42,11 @@ script2audio keeps all the speech that it generates. A dialog is only generated 
 | The mood | The delay and the pause |
 | The speed | Sounds, cues and pauses |
 | The voice or the language | The order of the script, and the names of characters |
+| The [take](#try-another-take), to one that you haven't generated | The take, to one that you have |
 
 - **A change to a character counts for all their dialogs.** A different voice means generating everything that they say again. A different speed or default mood only affects the dialogs that don't have their own.
 - **Going back is free.** If you undo a change, the speech from before it is still there.
-- **What you hear is what you get.** TaskAGI performs the same words differently each time. The performance that you hear when you play a dialog is the one that goes in the whole script.
+- **What you hear is what you get.** TaskAGI performs the same words differently each time. The performance that you hear when you play a dialog is the one that goes in the whole script. If you don't like it, [try another take](#try-another-take).
 
 ### Defaults and exceptions
 
@@ -368,7 +369,7 @@ Press **Change…** to compare the voices. Listening to the samples doesn't use 
 
 Directable and standard are TaskAGI's own labels. Both types of voice can be given any mood. The voices that you have cloned at TaskAGI are listed too, as the type **Clone**, under every language, as they can speak any of them. A clone's sample is the recording that it was made from. Voices that you have made in TaskAGI HyperVoice Studio, by describing them in a prompt, are listed as clones too. Since a clone can't be given moods, put how the voice should sound in the prompt.
 
-A clone doesn't follow moods: it reads out whatever is in square brackets as if it were part of the words. So giving a character a clone takes away their default mood, and the mood is dimmed for them and their dialogs. A mood that one of their dialogs already has is reported as a mistake, for you to take out. Their dialogs can still have a speed, tempo, pitch, volume, language, delay and pause.
+A clone doesn't follow moods: it reads out whatever is in square brackets as if it were part of the words. So giving a character a clone takes away their default mood, and the mood is dimmed for them and their dialogs. A mood that one of their dialogs already has is reported as a mistake, for you to take out. Their dialogs can still have a speed, tempo, pitch, volume, language, delay, pause and take.
 
 ## Dialogs
 
@@ -385,11 +386,24 @@ Click a dialog to see its directions, which say how it is spoken.
 7. **Language.** The gray code is the character's own, which applies if you leave this empty. It is for someone who says a line in another language. How well a voice does that depends on the voice, so listen to it.
 8. **Delay before:** extra silence before the dialog. A negative number starts it early, to [interrupt](SCRIPT_FORMAT.md#interruptions) whoever is speaking.
 9. **Pause after:** the length of the silence after the dialog. If this is empty, there is a short, natural pause.
-10. **Play** this dialog. If its speech hasn't been generated, that happens first, and uses your minutes. **♪ Audio generated** means that it is free to play.
+10. **Take:** which [performance](#try-another-take) of the dialog to use. If this is empty, it is the first. Those with a ♪ in the list have been generated, so they are free to choose, and the note under it says how many there are.
+11. **Play** this dialog. If its speech hasn't been generated, that happens first, and uses your minutes. **♪ Audio generated** means that it is free to play.
 
 To change the mood partway through a dialog, type another one in square brackets among the words: `Mara: [happy] You're soaked. [sigh] Come in, then.`
 
 [Directions](SCRIPT_FORMAT.md#directions) in the file format has the details, and [the tags](TASKAGI_API.md#tags-for-any-library-voice) lists what each of the moods on the buttons does.
+
+### Try another take
+
+TaskAGI performs the same words differently each time. If you like the words and the mood of a dialog, but not how it came out, generate another take of it:
+
+1. Click the dialog, and choose **2** for its **Take** in the panel. Or type it, as in `Mara: [sad; take=2] Who's there?`
+2. Press **Play** in the panel. The new take is generated, which uses your minutes like any other speech.
+3. Choose **3** for another one, or go back to **1**. The list has a ♪ beside each take that has been generated.
+
+- **Every take is kept,** so going back to one that you have generated is free. The script uses the one that is chosen.
+- **A take belongs to what is said and how.** If you change the words, the mood, the speed, the voice or the language, there are no takes of that yet. Change it back, and they are there again.
+- **Dialogs that are exactly the same share their speech.** Give one of them another take to have it performed differently.
 
 ## Pronunciations
 
@@ -632,7 +646,7 @@ The app checks the script as you edit it, and lists what is wrong at the bottom 
 | A heading needs a blank line, or a title | A [chapter or a section](#chapters-and-sections) is an entry of its own. Press Enter twice before and after it, and give it a title. |
 | `#mark` has to come last | Move it to the end of the options, as everything after it is the [bookmark's](#bookmarks) name. Only the command line app says this, as the GUI moves it when it saves. |
 | A name or a word is said wrongly | Add a [pronunciation](#pronunciations) for it |
-| A dialog sounds wrong | Try another mood, or write the words another way. Playing it again without a change gives the same performance. |
+| A dialog sounds wrong | [Try another take](#try-another-take) or another mood, or write the words another way. Playing it again without a change gives the same performance. |
 | The app closed unexpectedly | Open it again, and [recover your changes](#recover-unsaved-changes) |
 | You deleted something by mistake | Use **Edit > Undo**, or **Edit > Restore Deleted Entry** if you have changed other things since |
 

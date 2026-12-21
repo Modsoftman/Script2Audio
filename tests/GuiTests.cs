@@ -289,10 +289,10 @@ public sealed class GuiTests: IDisposable {
     [Fact]
     public Task TypingInTheTextChangesThePanel() => Run(window => {
         TextBox box = Enter(window, 2, 5);
-        Type(window, "[Sad; speed=1.25; tempo=1.5; pause=1] ");
-        Assert.Equal("Tom: [Sad; speed=1.25; tempo=1.5; pause=1] Me.", box.Text);
+        Type(window, "[Sad; speed=1.25; tempo=1.5; pause=1; take=2] ");
+        Assert.Equal("Tom: [Sad; speed=1.25; tempo=1.5; pause=1; take=2] Me.", box.Text);
         Assert.Equal("Sad", InPanel<TextBox>(window, b => b.Name == "MoodBox")[0].Text);
-        Assert.Equal(["1.25", "1.5", "", "", "", "", "1"],
+        Assert.Equal(["1.25", "1.5", "", "", "", "", "1", "2"],
                      InPanel<ComboBox>(window, list => list.IsEditable)
                          .Select(list => list.Text ?? ""));
         return Task.CompletedTask;
@@ -311,6 +311,55 @@ public sealed class GuiTests: IDisposable {
         Assert.StartsWith("Mara: [sad; language=fr] Who's", box.Text);
         Enter(LineBoxes<VoiceEntry>(window)[0]);
         Assert.Equal("en", Language().Text);
+        return Task.CompletedTask;
+    });
+
+    // The list says which takes are free to choose. As it gets shorter, the take has to stay.
+    [Fact]
+    public Task ThePanelShowsWhichTakesThereAre() => Run(window => {
+        string[] Listed() {
+            Dispatcher.UIThread.RunJobs();
+            return window.Takes.Select(take => take + (take.IsGenerated ? "♪" : "")).ToArray();
+        }
+        ComboBox Box() => InPanel<ComboBox>(window, list => list.Name == "DialogTake")[0];
+        void Play() {
+            Click(InPanel<Button>(window, button => button.Name == "PlayButton")[0]);
+            WaitFor(() => window.IsGenerated && !window.IsGenerating);
+        }
+
+        TextBox text = Enter(window, 0);
+        Assert.Equal(["1"], Listed());
+        Assert.Equal("", window.TakesNote);
+        Play();
+        Assert.Equal(["1♪", "2"], Listed());
+        Assert.Equal("1 take generated", window.TakesNote);
+
+        Box().SelectedIndex = 1;
+        Assert.StartsWith("Mara: [sad; take=2] Who's", text.Text);
+        Assert.Equal(["1♪", "2", "3"], Listed());
+        Play();
+        Assert.Equal(["1♪", "2♪", "3"], Listed());
+        Assert.Equal("2 takes generated", window.TakesNote);
+        Assert.Equal("2", Box().Text);
+
+        // Other words have no takes yet.
+        var entry = (ScriptEntry)text.DataContext;
+        string words = entry.Words;
+        entry.Words = "Bye.";
+        Assert.Equal(["1", "2", "3"], Listed());
+        Assert.Equal(("2", "2"), (Box().Text, entry.Take));
+        entry.Words = words;
+        Assert.Equal(["1♪", "2♪", "3"], Listed());
+
+        Box().SelectedIndex = 0;
+        Assert.Equal(["1♪", "2♪", "3"], Listed());
+        Assert.True(window.IsGenerated);
+
+        Enter(window, 2);
+        Assert.Equal(["1"], Listed());
+        Enter(window, 0);
+        Assert.Equal(["1♪", "2♪", "3"], Listed());
+        Assert.Equal(("1", "1"), (Box().Text, entry.Take));
         return Task.CompletedTask;
     });
 
@@ -4942,7 +4991,7 @@ public sealed class GuiTests: IDisposable {
         Click(balloon.Next);
         Assert.StartsWith("This opens the navigation pane", BalloonText(window));
         Click(balloon.Next);
-        Assert.Equal("4 of 28", balloon.FindControl<TextBlock>("CountText").Text);
+        Assert.Equal("4 of 29", balloon.FindControl<TextBlock>("CountText").Text);
         string text = BalloonText(window);
         double offset = scroller.Offset.Y;
 

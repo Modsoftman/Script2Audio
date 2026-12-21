@@ -312,6 +312,10 @@ public class ScriptDocumentChecker {
         CheckLanguage(entry.Language);
         CheckNumber("delay", entry.Delay, double.MinValue, double.MaxValue);
         CheckNumber("pause", entry.Pause, 0, double.MaxValue);
+        CheckCharacters("take", entry.Take, ";[]{}");
+        if(entry.Take.Trim() != "" && ScriptParser.ReadTake(entry.Take) is null) {
+            Report($"the {ScriptParser.TakeRange}.");
+        }
         CheckUnrecognized(entry.Unrecognized);
 
         string said = divisions.Expand(entry.Words, (_, message) => Report(message));
@@ -335,7 +339,8 @@ public class ScriptDocumentChecker {
                 Report(ScriptParser.MisplacedMark);
             } else if(!ScriptParser.IsOnlyMood(mood)) {
                 Report($"'{match.Value}' can only have a mood in it. The first square brackets " +
-                       "can also have a speed, tempo, pitch, volume, language, delay and pause.");
+                       "can also have a speed, tempo, pitch, volume, language, delay, pause " +
+                       "and take.");
             }
         }
     }

@@ -23,6 +23,7 @@ Everything that script2audio does, in brief. [Help](HELP.md) says how to use it 
 - Give each character a default mood, speed, volume, and language
 - Say how to pronounce a name or a word, once for the whole script, without changing how it is written
 - Let characters interrupt and talk over each other
+- Generate several takes of a line, see which there are, and switch between them for free
 - Mix languages in one script, with a different one for each character, or for a single line
 - Use voices that you have cloned in TaskAGI HyperVoice Studio, or made there by describing them in a prompt
 - Write what you like: TaskAGI doesn't filter adult scripts

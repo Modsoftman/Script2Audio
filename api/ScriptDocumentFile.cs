@@ -21,7 +21,7 @@ public static class ScriptDocumentFile {
 
     // The settings that can be in the directions of a dialog.
     static readonly string[] DirectionNames =
-        ["speed", "tempo", "pitch", "volume", "language", "delay", "pause"];
+        ["speed", "tempo", "pitch", "volume", "language", "delay", "pause", "take"];
 
     // Names that a block of text might start with. Anything longer is probably a sentence with
     // a colon in it, after a stray blank line.
@@ -268,6 +268,7 @@ public static class ScriptDocumentFile {
         entry.Language = options.Take("language");
         entry.Delay = options.Take("delay");
         entry.Pause = options.Take("pause");
+        entry.Take = options.Take("take");
         entry.Unrecognized = isMood || options.Rest == ""
             ? (isMood ? options.Rest : options.First)
             : $"{options.First}; {options.Rest}";
@@ -479,7 +480,7 @@ public static class ScriptDocumentFile {
             OneLine(entry.Mood), Setting("speed", entry.Speed), Setting("tempo", entry.Tempo),
             Setting("pitch", entry.Pitch), Setting("volume", entry.Volume),
             Setting("language", entry.Language), Setting("delay", entry.Delay),
-            Setting("pause", entry.Pause),
+            Setting("pause", entry.Pause), Setting("take", entry.Take),
             OneLine(entry.Unrecognized), mark,
         }.Where(option => option != ""));
         if(directions != "") directions = $"[{directions}] ";

@@ -263,7 +263,7 @@ public sealed class Screenshots: IDisposable {
         TakePanel(window, "dialog", Field("Character"), Field("Mood"), Field("Speed"),
                   Field("Tempo"), Field("Pitch (semitones)"),
                   Field("Volume %"), Field("Language"), Field("Delay before, in seconds"),
-                  Field("Pause after, in seconds"),
+                  Field("Pause after, in seconds"), Field("Take"),
                   new Part(control => control.Name == "GeneratedText", Side.Right));
         Enter(window, window.Document.Entries[0]);
         TakePanel(window, "cue", Labeled("Edit", Side.Above),

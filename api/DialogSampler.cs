@@ -126,6 +126,15 @@ public class DialogSampler {
     }
 
 
+    // FIND TAKES
+    // Returns the numbers of the takes that "entry" has speech for, as it is now, in order. There
+    // are none if it isn't a dialog or has a mistake in it.
+    //
+    public IReadOnlyList<int> FindTakes(ScriptEntry entry) {
+        return ReadDialog(entry) is Dialog dialog ? speeches.FindTakes(dialog) : [];
+    }
+
+
     // GET STATE
     // Returns whether "entry" has speech. A sound cue never has any.
     //
@@ -232,7 +241,7 @@ public class DialogSampler {
     //
     internal static object ReadContents(Dialog dialog) {
         return (dialog.RequestText, dialog.Character.Voice, dialog.Speed,
-                dialog.Language, dialog.Tempo, dialog.Pitch, dialog.Volume);
+                dialog.Language, dialog.Take, dialog.Tempo, dialog.Pitch, dialog.Volume);
     }
 
 
@@ -267,6 +276,7 @@ public class DialogSampler {
             Pitch        = entry.Pitch,
             Volume       = entry.Volume,
             Language     = entry.Language,
+            Take         = entry.Take,
             Unrecognized = entry.Unrecognized,
             Words        = Pronounce(words, entry.Document, entry.SpokenLanguage),
         });

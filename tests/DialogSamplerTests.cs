@@ -9,6 +9,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
 using Xunit;
@@ -210,6 +211,9 @@ public sealed class DialogSamplerTests: IDisposable {
         Check(false, () => mara.Language = "en");
         Check(false, () => entry.Language = "en");
         Check(false, () => entry.Language = "xx");
+        Check(false, () => entry.Take = "2");
+        Check(false, () => entry.Take = "0");
+        Check(true, () => entry.Take = "1");
         Check(false, () => entry.Text = "{bell}");
         Check(false, () => entry.Text = "Hi.");
         Check(true, () => entry.Volume = "50");
@@ -237,12 +241,48 @@ public sealed class DialogSamplerTests: IDisposable {
         AssertSameAsTheScript(document);
     }
 
+    // Each take is the same request, made again and kept apart from the others.
+    [Fact]
+    public async Task KeepsEachTake() {
+        ScriptDocument document = Document("Mara: Hi.\n\nMara: [take=2] Hi.\n\nMara: [take=3] Hi.");
+        foreach(ScriptEntry entry in document.Entries) await sampler.GetAsync(entry);
+        Assert.Equal(3, Sent.Count());
+        Assert.Single(Sent.Distinct());
+        AssertSameAsTheScript(document);
+
+        Assert.All(document.Entries, entry => Assert.Equal([1, 2, 3], sampler.FindTakes(entry)));
+        document.Entries[0].Words = "Bye.";
+        Assert.Empty(sampler.FindTakes(document.Entries[0]));
+        document.Entries[0].Words = "Hi.";
+        File.Delete(Path.Combine(folder, SpeechCache.FileName(
+            DialogSampler.ReadDialog(document.Entries[1]))));
+        var reopened = new DialogSampler(new SpeechCache(null, folder));
+        Assert.Equal([1, 3], reopened.FindTakes(document.Entries[1]));
+
+        document.Entries[2].Take = "2";
+        document.Entries[1].Take = "";
+        foreach(ScriptEntry entry in document.Entries) await sampler.GetAsync(entry);
+        Assert.Equal(3, Sent.Count());
+    }
+
+    // Speech from before there were takes has this name, and mustn't be paid for again.
+    [Theory]
+    [InlineData("Mara: Hi.")]
+    [InlineData("Mara: [take=1] Hi.")]
+    public void TheFirstTakeHasTheNameFromBeforeThereWereTakes(string entry) {
+        string name = Convert.ToHexStringLower(SHA256.HashData(
+            Encoding.UTF8.GetBytes("""["[wry] Hi.","Nadia",null,null]"""))) + ".mp3";
+        Assert.Equal(name,
+                     SpeechCache.FileName(DialogSampler.ReadDialog(Document(entry).Entries[0])));
+    }
+
     // The same request has to come from a dialog by itself and from the script, or it would be paid
     // for twice.
     static void AssertSameAsTheScript(ScriptDocument document) {
         CheckResult result = ScriptParser.Parse(ScriptDocumentFile.Write(document));
         Assert.DoesNotContain(result.Problems, problem => problem.Severity == Severity.Error);
-        static object Read(Dialog dialog) => (dialog.RequestText, dialog.Language);
+        static object Read(Dialog dialog) =>
+            (dialog.RequestText, dialog.Language, dialog.Take);
         Assert.Equal(result.Script.Dialogs.Select(Read),
                      document.Entries.Where(entry => entry.IsDialog)
                              .Select(entry => Read(DialogSampler.ReadDialog(entry))));

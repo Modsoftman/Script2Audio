@@ -69,6 +69,11 @@ public static class ScriptParser {
         }
     }
 
+    // The highest number of a take, and what is wrong with one that can't be used.
+    public const int MaxTake = 99;
+    internal static readonly string TakeRange =
+        $"take must be a whole number from 1 to {MaxTake}";
+
     static readonly string[] Headings = ["Voices", "Sounds", "Pronunciations", "Script"];
 
     public static readonly string[] Languages = [
@@ -87,7 +92,7 @@ public static class ScriptParser {
 
     // A comma where a semicolon was probably meant, as in "Amina, speed=0.9".
     static readonly Regex CommaBeforeSetting =
-        new Regex(@",\s*(speed|tempo|pitch|volume|language|delay|pause|loop|seconds|" +
+        new Regex(@",\s*(speed|tempo|pitch|volume|language|delay|pause|take|loop|seconds|" +
                   @"trim-start|trim-end|ramp-start|ramp-end)\s*=", RegexOptions.IgnoreCase);
 
     // A pair of square brackets in a dialog, and what is in them, unless that refers to a heading
@@ -480,6 +485,16 @@ public static class ScriptParser {
     internal static double? ReadVolume(string text) {
         return SoundSampler.ReadNumber(text) is double volume and >= 0 and <= MaxVolume
             ? volume : null;
+    }
+
+
+    // READ TAKE
+    // Returns the number of the take that "text" gives, or null if it is empty or isn't one that
+    // can be used.
+    //
+    public static int? ReadTake(string text) {
+        return int.TryParse(text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture,
+                            out int take) && take is >= 1 and <= MaxTake ? take : null;
     }
 
 
@@ -912,7 +927,7 @@ public static class ScriptParser {
                 problems.Add(Error(first + 1,
                     $"'{character.Name}' has a cloned voice, so this dialog can't have a mood. " +
                     $"{CloneMoodReason} Its first square brackets can still have a speed, " +
-                    "tempo, pitch, volume, language, delay and pause."));
+                    "tempo, pitch, volume, language, delay, pause and take."));
             }
             if(!HasWords(dialog.Text)) {
                 problems.Add(Error(first + 1, "This dialog has no words to speak."));
@@ -1266,7 +1281,7 @@ public static class ScriptParser {
                 ? "The square brackets have no mood in them."
                 : IsMark(later) ? MisplacedMark
                 : "Only the first square brackets in a dialog can have a speed, tempo, pitch, " +
-                  "volume, language, delay or pause. The others can only have a mood."));
+                  "volume, language, delay, pause or take. The others can only have a mood."));
             return match.Value;
         });
         if(before.Trim() != "") {
@@ -1355,11 +1370,11 @@ public static class ScriptParser {
                 problems.Add(Error(line, "There is a semicolon without a direction on each side."));
             } else if(setting.Length < 2 ||
                       key is not ("speed" or "tempo" or "pitch" or "volume" or "language" or
-                                  "delay" or "pause")) {
+                                  "delay" or "pause" or "take")) {
                 problems.Add(Error(line,
                     $"'{part}' isn't a direction. They are a mood, which comes first, " +
                     "speed=number, tempo=number, pitch=number, volume=number, " +
-                    "language=code, delay=seconds, pause=seconds and #mark."));
+                    "language=code, delay=seconds, pause=seconds, take=number and #mark."));
             } else if(!seen.Add(key)) {
                 problems.Add(Error(line, $"'{key}' is given more than once."));
             } else if(key == "speed") {
@@ -1377,6 +1392,12 @@ public static class ScriptParser {
                 dialog = dialog with { Volume = dialog.Character.Volume * volume / 100 };
             } else if(key == "language") {
                 dialog = dialog with { Language = ParseLanguage(setting[1], line, problems) };
+            } else if(key == "take") {
+                int? take = ReadTake(setting[1]);
+                if(take is null) {
+                    problems.Add(Error(line, $"The {TakeRange}, not '{setting[1]}'."));
+                }
+                dialog = dialog with { Take = take ?? 1 };
             } else if(key == "delay") {
                 dialog = dialog with {
                     Delay = ParseNumber(key, setting[1], double.MinValue, double.MaxValue, line,

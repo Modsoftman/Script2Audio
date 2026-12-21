@@ -16,9 +16,9 @@ using System.Threading.Tasks;
 
 // SPEECH CACHE
 // Gets the speech for dialogs, and only generates what it doesn't have. What is kept depends on
-// everything that TaskAGI is sent and nothing else, so a change to the volume, which is applied
-// afterwards, or to the character's name doesn't matter. It must only be used from one thread at
-// a time.
+// everything that TaskAGI is sent, the number of the take and nothing else, so a change to the
+// volume, which is applied afterwards, or to the character's name doesn't matter. It must only be
+// used from one thread at a time.
 //
 public class SpeechCache {
     readonly string folder;
@@ -68,9 +68,19 @@ public class SpeechCache {
     }
 
 
+    // FIND TAKES
+    // Returns the numbers of the takes of "dialog" that are kept, in order, whichever it uses. This
+    // looks for every one that there could be, so it is too slow to do for a whole script.
+    //
+    public IReadOnlyList<int> FindTakes(Dialog dialog) {
+        return Enumerable.Range(1, ScriptParser.MaxTake)
+                         .Where(take => Contains(dialog with { Take = take })).ToList();
+    }
+
+
     // FIND MISSING
     // Returns those of "dialogs" that have to be generated, in order. Dialogs that send the same
-    // request share their speech, so only the first of them is included.
+    // request, for the same take, share their speech, so only the first of them is included.
     //
     public IReadOnlyList<Dialog> FindMissing(IEnumerable<Dialog> dialogs) {
         return dialogs.Where(dialog => !Contains(dialog)).DistinctBy(FileName).ToList();
@@ -218,12 +228,16 @@ public class SpeechCache {
 
     // FILE NAME
     // Returns the name of the file for the speech of "dialog". It is a hash of what TaskAGI is
-    // sent, which can be too long for a name, and have characters that names can't.
+    // sent, which can be too long for a name, and have characters that names can't. The number of
+    // the take is in it too, but only from the second on, so that the first has the name that
+    // speech had before there were takes, and what was paid for then is still found.
     //
     public static string FileName(Dialog dialog) {
-        byte[] request = JsonSerializer.SerializeToUtf8Bytes(new object[] {
+        var key = new List<object> {
             dialog.RequestText, dialog.Character.Voice, dialog.Speed, dialog.Language,
-        });
+        };
+        if(dialog.Take > 1) key.Add(dialog.Take);
+        byte[] request = JsonSerializer.SerializeToUtf8Bytes(key);
         return Convert.ToHexStringLower(SHA256.HashData(request)) + ".mp3";
     }
 }

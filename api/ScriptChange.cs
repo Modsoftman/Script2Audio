@@ -537,6 +537,7 @@ public class ScriptChange {
                 new("language", dialog.Language),
                 new("delay", dialog.Delay, Unit.Seconds),
                 new("pause", dialog.Pause, Unit.Seconds),
+                new("take", dialog.Take, Unit.Number),
                 Flag(Bookmark, dialog.IsMarked),
                 new(BookmarkName, dialog.BookmarkName),
                 new(Unrecognized, dialog.Unrecognized),

@@ -136,7 +136,8 @@ public class ScriptHistoryTests {
                         Describe(() => document.Pronunciations.Remove(entry)));
         Assert.Equal("Set language to “fr” for Mara's dialog “Who's there?”",
                      Describe(() => Dialog.Language = "fr"));
-        history.GoTo(history.Index - 3);
+        Assert.Contains("take", Describe(() => Dialog.Take = "2"));
+        history.GoTo(history.Index - 4);
         Assert.Equal(after, Text());
         history.GoTo(0);
         Assert.Equal(before, Text());

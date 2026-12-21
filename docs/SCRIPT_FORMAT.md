@@ -187,13 +187,13 @@ on as many lines as you like.
 
 ### Directions
 
-Directions say how a dialog is spoken. They usually go straight after the colon, in square brackets, and can contain a mood, a speed, a tempo, a pitch, a volume, a language, a delay, a pause and a [bookmark](#bookmarks):
+Directions say how a dialog is spoken. They usually go straight after the colon, in square brackets, and can contain a mood, a speed, a tempo, a pitch, a volume, a language, a delay, a pause, a [take](#takes) and a [bookmark](#bookmarks):
 
 ```text
-[mood; speed=number; tempo=number; pitch=number; volume=number; language=code; delay=seconds; pause=seconds; #mark name]
+[mood; speed=number; tempo=number; pitch=number; volume=number; language=code; delay=seconds; pause=seconds; take=number; #mark name]
 ```
 
-Use any of the nine, with the mood first and the bookmark last. The mood can contain commas, but not semicolons. The seven settings apply to the whole of this dialog, and the mood to what comes after it. The mood, speed and language each replace the character's, and the [tempo](#tempo) and the [volume](#volumes) multiply the character's, and the [pitch](#pitch) is added to it. If you leave one out, the character's setting applies.
+Use any of the ten, with the mood first and the bookmark last. The mood can contain commas, but not semicolons. The eight settings apply to the whole of this dialog, and the mood to what comes after it. The mood, speed and language each replace the character's, and the [tempo](#tempo) and the [volume](#volumes) multiply the character's, and the [pitch](#pitch) is added to it. If you leave one out, the character's setting applies.
 
 | Directions | Effect |
 |---|---|
@@ -207,6 +207,7 @@ Use any of the nine, with the mood first and the bookmark last. The mood can con
 | `[angry; delay=-0.8]` | Angry, and starting 0.8 seconds early, to [interrupt](#interruptions) |
 | `[pause=0]` | No pause at the end, so whatever comes next follows at once |
 | `[pause=1]` | A pause of one second in total at the end |
+| `[take=2]` | Another [performance](#takes) of the same words |
 | `[#mark]` | A [bookmark](#bookmarks), which changes nothing that is heard |
 
 Speed, tempo, pitch and volume have the same ranges as in `Voices`, and the language has the same codes. How well a voice speaks a language that isn't its own depends on the voice, so listen to it.
@@ -274,6 +275,19 @@ Every library voice can have both kinds, and so can default moods. TaskAGI lists
 Mara: Nadia [wry and a little tired]
 Radio Operator: Amina [fearful, through static]
 ```
+
+#### Takes
+
+TaskAGI performs the same words differently each time. `take` is a whole number from 1 to 99 that says which performance to use:
+
+```text
+Mara: [sad; take=2] Who's there?
+```
+
+- **Each take is generated once and kept,** so changing back to one costs nothing.
+- **Without a `take`, it is the first,** so `take=1` changes nothing.
+- **Dialogs that are exactly the same share their speech.** Another take makes one of them different.
+- **A take is only kept on this computer.** The number doesn't describe the performance, so on another computer it has to be generated, and sounds different.
 
 ### Sound cues
 
@@ -625,7 +639,8 @@ is sent as:
 - **The heading of a chapter or a section isn't sent.** Chapters are only used for exporting.
 - **A reference to a heading is sent as the words that it stands for.** So if the number or the title changes, the dialog is generated again.
 - **The delay and pause aren't sent**, because TaskAGI has no timed pauses. script2audio adds the delay before the audio that comes back, and trims or adds silence at its end to make the pause. For a negative delay, it mixes the two overlapping parts together.
-- **The speech is kept**, so a dialog is only generated again if something that is sent changes. The tempo, pitch, volume, delay and pause aren't sent, so changing them costs nothing. What Play generates in the GUI is used for the whole script too.
+- **The take isn't sent.** The same request is made again for each one, and what comes back is kept apart from the other takes.
+- **The speech is kept**, so a dialog is only generated again if something that is sent changes, or for a take that it hasn't had. The tempo, pitch, volume, delay and pause aren't sent, so changing them costs nothing. What Play generates in the GUI is used for the whole script too.
 - **Each request is limited to 2,000 characters**, including the moods, and with the pronunciations in place of the words. Split a
   longer speech into several dialogs.
 - **`format` and `emotion` aren't in the file format**, because TaskAGI accepts
@@ -642,6 +657,7 @@ Errors, which stop the run:
 - A file that isn't valid UTF-8
 - A name listed twice in the same section
 - An unknown setting, or a value out of range
+- A take that isn't a whole number from 1 to 99
 - Tempos that multiply to less than 0.5 or more than 2 for a dialog or a sound
 - Pitches that add up to less than -12 or more than 12 for a dialog
 - Anything but one line of options between the title and `Voices`, or options of a section that aren't on one line straight under its heading
@@ -667,7 +683,7 @@ Errors, which stop the run:
 - A mood for a character with a cloned voice, as a default mood or in one of their dialogs
 - Square brackets with nothing in them
 - `#mark` as a default mood, in square brackets that aren't the first in their dialog, or with a semicolon straight after it, because it has to come last
-- A mood that comes after a speed, tempo, pitch, volume, language, delay or pause
+- A mood that comes after a speed, tempo, pitch, volume, language, delay, pause or take
 - A pronunciation without a word, or without how to say it, or with `:`, `;`, a bracket or a brace where it can't be
 - A pronunciation of the same words as another, for the same language, unless only one of them has `match-case`
 - A comma where a semicolon is needed, as in `[sad, speed=0.8]`, which would otherwise be read as one long mood

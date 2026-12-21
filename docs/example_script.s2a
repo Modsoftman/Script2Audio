@@ -66,7 +66,7 @@ Narrator: [volume=150] [##title]
 
 Old Tom: [sigh; delay=1.5] That's better. You've let the fire go down, I see.
 
-Mara: [flat disbelief; pause=2] Tom. They buried you in the spring.
+Mara: [flat disbelief; pause=2; take=2] Tom. They buried you in the spring.
 
 {storm; loop=0; volume=130}
 

@@ -30,10 +30,13 @@ public sealed class ExampleScriptTests: IDisposable {
 
     // Any difference would make the user pay for the example's speech, or install files for
     // nothing. After a change to the example, generate its speech, and copy the files that this
-    // names from the folder of the speech cache to docs/speech, or delete them there.
+    // names from the folder of the speech cache to docs/speech, or delete them there. A dialog with
+    // a later take also has the ones before it, so that a copy can go back to them.
     [Fact]
     public void ItsSpeechIsThatOfItsDialogs() {
-        Assert.Equal(Copy().Dialogs.Select(SpeechCache.FileName).Distinct().Order(),
+        var takes = Copy().Dialogs.SelectMany(
+            dialog => Enumerable.Range(1, dialog.Take).Select(take => dialog with { Take = take }));
+        Assert.Equal(takes.Select(SpeechCache.FileName).Distinct().Order(),
                      Directory.GetFiles(example.SpeechFolder).Select(Path.GetFileName).Order());
     }
 

@@ -1003,6 +1003,26 @@
                                   ItemsSource="{x:Static m:Choices.Pauses}"
                                   ToolTip.Tip="Silence after the dialog, in place of its natural pause" />
                       </StackPanel>
+                      <StackPanel Classes="field" Width="136">
+                        <TextBlock Text="Take" />
+                        <ComboBox x:Name="DialogTake" IsEditable="True" Text="{Binding Take}"
+                                  ItemsSource="{Binding $parent[m:MainWindow].Takes}"
+                                  PlaceholderText="1"
+                                  ToolTip.Tip="1 to 99. TaskAGI performs the same words differently each time, so choose another number and generate it to hear another performance. Every take is kept, so going back to one with a ♪ is free.">
+                          <ComboBox.ItemTemplate>
+                            <DataTemplate DataType="m:TakeChoice">
+                              <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Text="{Binding Number}" />
+                                <TextBlock Text="♪" IsVisible="{Binding IsGenerated}"
+                                           AutomationProperties.Name="Audio generated" />
+                              </StackPanel>
+                            </DataTemplate>
+                          </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <TextBlock x:Name="TakesNote" FontSize="12"
+                                   Text="{Binding $parent[m:MainWindow].TakesNote}"
+                                   IsVisible="{Binding $parent[m:MainWindow].TakesNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                      </StackPanel>
                     </WrapPanel>
                     <ContentControl Content="{Binding}"
                                     ContentTemplate="{StaticResource UnrecognizedField}" />

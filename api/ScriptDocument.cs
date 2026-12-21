@@ -709,7 +709,7 @@ public class PronunciationEntry: TextEntry {
 public class ScriptEntry: SpeechEntry {
     readonly ScriptDocument document;
     VoiceEntry speaker;
-    string delay = "", pause = "", words = "", bookmarkName = "", title = "";
+    string delay = "", pause = "", take = "", words = "", bookmarkName = "", title = "";
     bool isMarked;
     DivisionLevel level;
     SoundCue cue;
@@ -767,6 +767,9 @@ public class ScriptEntry: SpeechEntry {
     public IReadOnlyList<PronouncedWord> PronouncedWords => !IsDialog || Speaker is null ? []
         : Document.Pronouncer.Find(Text, SpokenLanguage, Text.IndexOf(':') + 1);
     public string Pause { get => pause; set => SetText(ref pause, value); }
+
+    // The number of the performance to use, or empty for the first.
+    public string Take { get => take; set => SetText(ref take, value); }
 
     // Whether it has a bookmark. This makes no difference to the audio.
     public bool IsMarked {
