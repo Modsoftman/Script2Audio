@@ -24,9 +24,7 @@ Everything that script2audio does, in brief. [Help](HELP.md) says how to use it 
 - Say how to pronounce a name or a word, once for the whole script, without changing how it is written
 - Let characters interrupt and talk over each other
 - Generate several takes of a line, see which there are, and switch between them for free, hearing each as you choose it
-- Delete the takes that you don't want, and the rest are numbered again
-- See how much room the takes of a script use, and what they would cost to generate again, and delete all the unused ones at once
-- Delete all the speech that is kept on the computer, for every script or for all but the one that is open, to free the room
+- Delete the takes that you don't want: one, all the unused ones, or those of every script, after seeing how much room they use and what they would cost to generate again
 - Mix languages in one script, with a different one for each character, or for a single line
 - Use voices that you have cloned in TaskAGI HyperVoice Studio, or made there by describing them in a prompt
 - Write what you like: TaskAGI doesn't filter adult scripts
