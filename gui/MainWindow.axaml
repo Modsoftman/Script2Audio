@@ -1006,7 +1006,7 @@
                                   ItemsSource="{x:Static m:Choices.Pauses}"
                                   ToolTip.Tip="Silence after the dialog, in place of its natural pause" />
                       </StackPanel>
-                      <StackPanel Classes="field" Width="136">
+                      <StackPanel x:Name="TakeField" Classes="field" Width="136">
                         <TextBlock Text="Take" />
                         <ComboBox x:Name="DialogTake" IsEditable="True" Text="{Binding Take}"
                                   DropDownClosed="OnTakesClosed"

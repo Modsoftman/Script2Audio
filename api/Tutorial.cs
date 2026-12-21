@@ -10,10 +10,11 @@ using System.Linq;
 
 
 // TUTORIAL PART
-// What a tip is about: words of the script, or something else in the window. The loudness figure
-// and the bar are those of the tip's entry.
+// What a tip is about: words of the script, or something else in the window. The loudness figure,
+// the bar and the setting for the take are those of the tip's entry.
 //
-public enum TutorialPart { Text, Loudness, Bar, Panel, Transport, Navigation, FileMenu }
+public enum TutorialPart { Text, Loudness, Bar, Panel, Takes, Transport, Navigation,
+                           FileMenu }
 
 
 // TUTORIAL TIP
@@ -61,11 +62,11 @@ public class Tutorial {
                 "This opens the navigation pane, with the chapters, sections and " +
                 "bookmarks. While the script plays, click there or in the script, or use " +
                 "the up and down arrow keys, to move the playhead.")),
-        new("[tempo=1.2; volume=68]",
+        new("[tempo=1.2; volume=65]",
             Stop("tempo=1.2",
                 "Makes the whole script a fifth faster, at the same pitch: the speech, the " +
                 "sounds and the timing."),
-            Tip("volume=68",
+            Tip("volume=65",
                 "How loud the whole script is, as a percentage. Every other volume is " +
                 "multiplied by this one.")),
         new("Voices",
@@ -95,8 +96,8 @@ public class Tutorial {
             Stop(TutorialPart.Loudness,
                 "How loud each voice and sound is, next to the character who speaks the " +
                 "most. It helps to balance them. Point at a figure to see more.")),
-        new("Mara: Nadia [wry and a little tired]",
-            Tip("Mara: Nadia [wry and a little tired]",
+        new("Caoimhe: Nadia [wry and a little tired]",
+            Tip("Caoimhe: Nadia [wry and a little tired]",
                 "Each character has their own voice and their own default mood.")),
         new("Old Tom: Victor; speed=0.9; tempo=0.8; pitch=-2; language=en",
             Tip("Old Tom",
@@ -152,6 +153,14 @@ public class Tutorial {
                 "more insistent knock."),
             Tip("tempo=1.15",
                 "Faster than the same file is as the knock, but at the same pitch.")),
+        new("Pronunciations",
+            Tip("Pronunciations",
+                "This optional section says how to pronounce names and words, for the whole " +
+                "script.")),
+        new("Caoimhe: Keeva",
+            Stop("Caoimhe: Keeva",
+                "How to pronounce an Irish name. The script keeps the real spelling, and " +
+                "TaskAGI is sent Keeva wherever Caoimhe is spoken about.")),
         new("Script",
             Stop("Script",
                 "The Script section: dialogs, sound cues and pauses, with a blank line " +
@@ -183,19 +192,15 @@ public class Tutorial {
             Tip("[##title]",
                 "Says the title of the chapter, with its number: Chapter 1: An Unexpected " +
                 "Knock.")),
-        new("Narrator: [tempo=1.2] Nobody had visited the lighthouse at Gull Rock since " +
-            "October.\nSo when the knocking came, a little after midnight, Mara took it " +
+        new("Narrator: [tempo=1.1] Nobody had visited the lighthouse at Gull Rock since " +
+            "October. So when the knocking came, a little after midnight, Caoimhe took it " +
             "for the wind.",
             Stop("Narrator:",
                 "A dialog: the character's name, then the words to speak. TaskAGI makes " +
                 "one recording of each dialog."),
-            Tip("[tempo=1.2]",
-                "A fifth faster, for this dialog only. It multiplies the tempo of the " +
+            Tip("[tempo=1.1]",
+                "A tenth faster, for this dialog only. It multiplies the tempo of the " +
                 "whole script."),
-            Tip("So when the knocking came, a little after midnight, Mara took it for the " +
-                "wind.",
-                "A dialog can go on for several lines. The line breaks make no difference " +
-                "to the speech."),
             Stop(TutorialPart.Bar,
                 "A yellow bar means that this can be heard as it is now. In a script of " +
                 "your own, red means that it has a mistake, or has changed and needs new " +
@@ -203,21 +208,21 @@ public class Tutorial {
         new("{knock}",
             Tip("{knock}",
                 "Plays the knock once, and the script goes on when it ends.")),
-        new("Mara: The wind doesn't usually knock three times.",
-            Tip("Mara:",
-                "With no directions, Mara speaks in her default mood: wry and a little " +
+        new("Caoimhe: The wind doesn't usually knock three times.",
+            Tip("Caoimhe:",
+                "With no directions, Caoimhe speaks in her default mood: wry and a little " +
                 "tired.")),
         new("{pounding}",
             Tip("{pounding}",
                 "The same knocking, under its other name: louder, faster and longer.")),
-        new("Mara: [calling out, cautious; pause=0] Who's there?",
+        new("Caoimhe: [calling out, cautious; pause=0] Who's there?",
             Stop("calling out, cautious",
                 "Directions go in square brackets after the colon. A mood for this dialog " +
-                "replaces Mara's default one."),
+                "replaces Caoimhe's default one."),
             Tip("pause=0",
                 "No silence after she speaks, so that Tom can cut in.")),
         new("Old Tom: [hoarse, shouting over the wind; speed=1.1; tempo=0.9; volume=115; " +
-            "delay=-0.3] It's Tom! Tom Brennan!\nLet me in before I drown standing up!",
+            "delay=-0.3] It's Tom! Tom Brennan! Let me in before I drown standing up!",
             Tip("hoarse, shouting over the wind",
                 "A mood in your own words."),
             Tip("speed=1.1",
@@ -228,7 +233,7 @@ public class Tutorial {
             Tip("volume=115",
                 "115% of Tom's volume, for this dialog only."),
             Stop("delay=-0.3",
-                "Starts early, overlapping the end of Mara's line, to interrupt her.")),
+                "Starts early, overlapping the end of Caoimhe's line, to interrupt her.")),
         new("{door; under}",
             Tip("{door; under}",
                 "Plays the door once, under the script, so that the storm comes in while " +
@@ -240,13 +245,13 @@ public class Tutorial {
             Tip("ramp-start=1.5",
                 "Takes a second and a half to rise from 60 to 150."),
             Tip("ramp-end=2",
-                "Starts to change two seconds before the storm's next cue, as Mara pushes " +
-                "the door shut.")),
+                "Starts to change two seconds before the storm's next cue, as Caoimhe " +
+                "pushes the door shut.")),
         new("{pause 5}",
             Tip("{pause 5}",
                 "A pause with nothing but the storm and the door.")),
-        new("Narrator: [volume=150] The storm came in first,\nand the old man came in " +
-            "after it. Mara pushed the door shut behind him.",
+        new("Narrator: [volume=150] The storm came in first, and the old man came in " +
+            "after it. Caoimhe pushed the door shut behind him.",
             Tip("[volume=150]",
                 "The narrator speaks up to be heard over the open door.")),
         new("{storm; under; loop; volume=60; ramp-start=1; ramp-end=2}",
@@ -255,7 +260,7 @@ public class Tutorial {
                 "ramp of this one join into a single smooth change."),
             Tip("ramp-end=2",
                 "Starts to change two seconds before the next cue, in the silence after " +
-                "Mara speaks.")),
+                "Caoimhe speaks.")),
         new("## Chapter #: Old Tom",
             Tip("## Chapter #: Old Tom",
                 "The second chapter, which numbers itself as Chapter 2.")),
@@ -267,14 +272,18 @@ public class Tutorial {
                 "One of TaskAGI's own mood tags. A sigh before he speaks."),
             Tip("delay=1.5",
                 "Extra silence before he speaks.")),
-        new("Mara: [flat disbelief; pause=2; take=2] Tom. They buried you in the " +
+        new("Caoimhe: [flat disbelief; pause=2; take=2] Tom. They buried you in the " +
             "spring.",
             Tip("pause=2",
                 "A long silence after she speaks, for the news to sink in."),
             Stop("take=2",
-                "TaskAGI performs the same words differently each time. This is the second " +
-                "performance of the line, and the first is kept too. In a copy of the example, " +
-                "you can switch between 1 and 2 for free, or choose 3 to generate another.")),
+                "TaskAGI performs the same words differently each time, so you can have " +
+                "several takes of a dialog. This one uses the second."),
+            Stop(TutorialPart.Takes,
+                "The take that is used, and how many there are. In a script of your own, " +
+                "choose one that has a ♪ in the list to hear it for free, or the next number " +
+                "to generate another, which uses your minutes. You can delete those that " +
+                "you don't want.")),
         new("{storm; loop=0; volume=130}",
             Tip("{storm; loop=0; volume=130}",
                 "A gust of wind. A loop of no length only sets the volume, so the storm " +
@@ -282,6 +291,11 @@ public class Tutorial {
         new("{storm; under; loop; volume=60; ramp-start=3}",
             Tip("{storm; under; loop; volume=60; ramp-start=3}",
                 "Then the gust dies down over three seconds, behind Tom's reply.")),
+        new("Old Tom: [slowly, with quiet amusement] Did they? Well.\nI'll tell you one " +
+            "thing: it didn't take.",
+            Tip("I'll tell you one thing: it didn't take.",
+                "A dialog can go on for several lines. The line breaks make no difference " +
+                "to the speech.")),
         new("### Section #: Radio Call",
             Stop("### Section #: Radio Call",
                 "The heading of a section of the chapter, numbered 2.1. It changes nothing " +
@@ -309,7 +323,7 @@ public class Tutorial {
                 "Another of TaskAGI's mood tags."),
             Tip("delay=-0.4",
                 "Cuts in over the end of the French call.")),
-        new("Mara: [brisk and professional; tempo=0.7] Port Élise, this is Gull Rock. [a " +
+        new("Caoimhe: [brisk and professional; tempo=0.7] Port Élise, this is Gull Rock. [a " +
             "little worried] Say that again?",
             Tip("tempo=0.7",
                 "Slower, for this dialog only. The pitch of the voice stays the same."),
@@ -324,13 +338,13 @@ public class Tutorial {
         new("### Section #: The Surprise",
             Tip("### Section #: The Surprise",
                 "A second section, numbered 2.2.")),
-        new("Mara: [whispering; speed=0.8] I lit it myself an hour ago.",
+        new("Caoimhe: [whispering; speed=0.8] I lit it myself an hour ago.",
             Tip("whispering",
                 "A TaskAGI tag that makes the voice whisper."),
             Tip("speed=0.8",
                 "Slowly, for this dialog only.")),
         new("Old Tom: [laugh; delay=0.5] An hour, was it? [gently, almost kindly] Look " +
-            "again, Mara.",
+            "again, Caoimhe.",
             Tip("laugh",
                 "Another tag. He laughs before he speaks."),
             Tip("[gently, almost kindly]",

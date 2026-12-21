@@ -5367,6 +5367,28 @@ public sealed class GuiTests: IDisposable {
         return Task.CompletedTask;
     });
 
+    // They are about the dialog of the tip, so the balloon goes while the panel has another.
+    [Fact]
+    public Task TheTourShowsTheTakes() => Run(window => {
+        OpenTutorial(window);
+        while(!BalloonText(window).StartsWith("The take that is used")) {
+            Assert.NotEqual("Finish", BalloonOf(window).Next.Content);
+            Press(window, PhysicalKey.Enter);
+        }
+        Assert.Equal("2 takes generated", window.TakesNote);
+        StackPanel field = InPanel<StackPanel>(window, panel => panel.Name == "TakeField")[0];
+        var outline = window.FindControl<Border>("TutorialOutline");
+        Rect AreaOf(Control part) =>
+            new(part.TranslatePoint(default, window).Value, part.Bounds.Size);
+        Assert.True(outline.IsVisible);
+        Assert.True(AreaOf(outline).Inflate(1).Contains(AreaOf(field)));
+        Assert.False(AreaOf(BalloonOf(window)).Intersects(AreaOf(field)));
+
+        SelectRow(EntryBoxes(window).First(box => box.Text.StartsWith("Old Tom: [slowly")));
+        Assert.False(BalloonOf(window).IsVisible);
+        return Task.CompletedTask;
+    });
+
     [Fact]
     public Task ClickingAPhraseShowsItsBalloonUntilTheScriptPlays() => Run(window => {
         OpenTutorial(window);
@@ -5395,7 +5417,7 @@ public sealed class GuiTests: IDisposable {
     });
 
     [Fact]
-    public Task TheTutorialIsHiddenWhileTheScriptPlays() => Run(window => {
+    public Task TheTutorialIsHiddenWhileTheScriptPlays() => Run(async window => {
         OpenTutorial(window);
         Balloon balloon = BalloonOf(window);
         var play = window.FindControl<Button>("PlayMixButton");
@@ -5405,7 +5427,7 @@ public sealed class GuiTests: IDisposable {
         Click(balloon.Next);
         Assert.StartsWith("This opens the navigation pane", BalloonText(window));
         Click(balloon.Next);
-        Assert.Equal("4 of 29", balloon.FindControl<TextBlock>("CountText").Text);
+        Assert.Equal("4 of 31", balloon.FindControl<TextBlock>("CountText").Text);
         string text = BalloonText(window);
         double offset = scroller.Offset.Y;
 
@@ -5415,6 +5437,11 @@ public sealed class GuiTests: IDisposable {
         // Only the balloon goes.
         Assert.True(window.FindControl<Border>("TutorialBar").IsEffectivelyVisible);
         Assert.NotEmpty(window.FindControl<TipMarks>("TutorialMarks").FindPhrases());
+        // It starts at a heading, which takes no time, and scrolls when it leaves that. A click has
+        // to come after that, or it would miss.
+        Control first = window.RowOf(
+            window.Document.Entries.First(entry => entry.Cue?.IsPause == true));
+        await WaitForTimer(() => first.Classes.Contains("playing"));
         // Clicking a phrase now only moves the audio, a long way from the balloon.
         TextBox cue = EntryBoxes(window).Last(box => box.Text == "{pounding; wait}");
         ClickPhrase(window, cue, "wait");
@@ -5436,7 +5463,6 @@ public sealed class GuiTests: IDisposable {
         Click(play);
         Assert.False(window.IsMixPlaying);
         Assert.False(balloon.IsVisible);
-        return Task.CompletedTask;
     });
 
     // This is what the balloon about the navigation pane says.
@@ -5456,9 +5482,9 @@ public sealed class GuiTests: IDisposable {
         Press(window, PhysicalKey.ArrowUp);
         Assert.Equal(start, Playing());
 
-        int mara = Array.FindIndex(boxes, box => box.Text.StartsWith("Mara: The wind"));
-        ClickPhrase(window, boxes[mara], "usually");
-        Assert.Equal(mara, Playing());
+        int caoimhe = Array.FindIndex(boxes, box => box.Text.StartsWith("Caoimhe: The wind"));
+        ClickPhrase(window, boxes[caoimhe], "usually");
+        Assert.Equal(caoimhe, Playing());
         Assert.True(window.IsMixPlaying);
 
         window.IsNavigationOpen = true;
@@ -5480,12 +5506,12 @@ public sealed class GuiTests: IDisposable {
 
         // A click never puts the cursor in the text, so the arrow keys go on to the next part at
         // once, even from long dialogs and next to sounds that take no time.
-        int dialog = Array.FindIndex(boxes, box => box.Text.StartsWith("Narrator: [tempo=1.2]"));
+        int dialog = Array.FindIndex(boxes, box => box.Text.StartsWith("Narrator: [tempo=1.1]"));
         int pause = Array.FindIndex(boxes, box => box.Text == "{pause 5}");
         foreach((int from, PhysicalKey key, int to) in new[] {
             (dialog, PhysicalKey.ArrowDown, dialog + 1), (dialog, PhysicalKey.ArrowUp, dialog - 1),
-            (mara, PhysicalKey.ArrowDown, mara + 1), (pause, PhysicalKey.ArrowDown, pause + 1),
-            (pause, PhysicalKey.ArrowUp, pause - 3),
+            (caoimhe, PhysicalKey.ArrowDown, caoimhe + 1),
+            (pause, PhysicalKey.ArrowDown, pause + 1), (pause, PhysicalKey.ArrowUp, pause - 3),
         }) {
             ClickPhrase(window, boxes[from], boxes[from].Text[1..3]);
             Assert.False(window.FocusManager.GetFocusedElement() is TextBox);

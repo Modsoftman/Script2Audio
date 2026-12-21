@@ -105,6 +105,7 @@ public class TutorialGuide {
                 }
             }
         }
+        if(current.Part == TutorialPart.Takes) FindTakes(current.Entry)?.BringIntoView();
         Place();
     }
 
@@ -197,6 +198,7 @@ public class TutorialGuide {
             TutorialPart.Text       => tip.Entry is null ? window.HeadingOf(tip.Heading) : row,
             TutorialPart.Loudness   => FindIn<TextBlock>(row, "loudness"),
             TutorialPart.Bar        => FindIn<Border>(row, "bar"),
+            TutorialPart.Takes      => FindTakes(tip.Entry),
             TutorialPart.Panel      => window.FindControl<ScrollViewer>("SettingsScroller"),
             TutorialPart.Transport  => window.FindControl<Border>("Transport"),
             TutorialPart.Navigation => window.FindControl<Control>("NavigationButton"),
@@ -216,6 +218,13 @@ public class TutorialGuide {
             part.GetVisualDescendants().OfType<TextPresenter>().FirstOrDefault();
         return words is null ? []
             : TipMarks.FindLines(words, words.TextLayout, tip.Start, tip.Length, on);
+    }
+
+    // Returns the setting for the take of "entry", or null if the panel has something else.
+    Control FindTakes(TextEntry entry) {
+        return window.FindControl<ContentControl>("EntryPanel").GetVisualDescendants()
+                     .OfType<StackPanel>().FirstOrDefault(
+                         field => field.Name == "TakeField" && field.DataContext == entry);
     }
 
     static T FindIn<T>(Control row, string name) where T: Control {

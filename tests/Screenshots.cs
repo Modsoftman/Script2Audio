@@ -323,9 +323,9 @@ public sealed class Screenshots: IDisposable {
         window.Show();
         Assert.True(await window.OpenExampleInAsync(folder));
         ScriptEntry dialog = window.Document.Entries.First(
-            entry => entry.Text.StartsWith("Mara: The wind"));
+            entry => entry.Text.StartsWith("Caoimhe: The wind"));
         dialog.Mood = "sad";
-        Assert.StartsWith("Mara: [sad]", dialog.Text);
+        Assert.StartsWith("Caoimhe: [sad]", dialog.Text);
         Enter(window, dialog);
         WaitForMix(window);
         // The real path would have the name of whoever takes this.
@@ -550,7 +550,7 @@ public sealed class Screenshots: IDisposable {
         Assert.True(await window.OpenTutorialAsync());
         Settle();
         var balloon = window.FindControl<Balloon>("TutorialBalloon");
-        for(int i = 1; i < 12; i++) Click(balloon.Next);
+        for(int i = 1; i < 13; i++) Click(balloon.Next);
         Settle();
         Take(window, "tutorial");
         window.Close();
