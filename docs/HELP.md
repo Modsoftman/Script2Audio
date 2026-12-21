@@ -114,7 +114,7 @@ To uninstall, use **Settings > Apps > Installed apps**. Your TaskAGI key and the
 
 ### Open the example script
 
-When you open script2audio, it offers an example script, a short radio play with several characters and sounds.
+When you open script2audio, it offers an example script, a short radio play with several characters and sounds. It first [checks for a new version](#update-script2audio), for a few seconds at most, and you can answer once that is done.
 
 ![The Welcome to script2audio window, which offers the example script](help/welcome.png)
 
@@ -128,7 +128,7 @@ The speech of the example is included, so you can press **Play** straight away, 
 
 ### Update script2audio
 
-Each time it opens, script2audio looks on GitHub for a newer version. The first time it finds one, it says straight away what is new in it. After that, it offers the same version at most once a day.
+Each time it opens, script2audio looks on GitHub for a newer version. If the [welcome window](#open-the-example-script) is shown, it waits for that. The first time it finds one, it says straight away what is new in it. After that, it offers the same version at most once a day.
 
 ![The Update script2audio window, offering version 1.1.0](help/update.png)
 

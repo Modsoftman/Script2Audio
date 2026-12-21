@@ -1,4 +1,4 @@
-<!-- The splash screen, which offers the example script. -->
+<!-- The splash screen, which offers the example script once a newer version was looked for. -->
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="WelcomeWindow"
@@ -16,9 +16,13 @@
     <TextBlock FontSize="12" TextWrapping="Wrap"
                Text="You can also do this later, with Help > Open Example Script." />
     <CheckBox x:Name="HideBox" Content="Don't show me this again" Margin="0,8,0,0" />
-    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-      <Button x:Name="OpenButton" Content="Choose a Folder…" IsDefault="True" Click="OnOpen" />
-      <Button x:Name="LaterButton" Content="Not Now" IsCancel="True" Click="OnLater" />
-    </StackPanel>
+    <DockPanel>
+      <StackPanel x:Name="Buttons" DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+        <Button x:Name="OpenButton" Content="Choose a Folder…" IsDefault="True" Click="OnOpen" />
+        <Button x:Name="LaterButton" Content="Not Now" IsCancel="True" Click="OnLater" />
+      </StackPanel>
+      <TextBlock x:Name="CheckingText" Text="Checking for a new version…" FontSize="12"
+                 VerticalAlignment="Center" IsVisible="False" />
+    </DockPanel>
   </StackPanel>
 </Window>

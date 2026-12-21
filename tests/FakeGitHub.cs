@@ -25,31 +25,35 @@ sealed class FakeGitHub: HttpMessageHandler {
     public HttpStatusCode? Status { get; set; }
     public string Json { get; set; }
 
+    // What the answer waits for, such as to be slow.
+    public Task Delay { get; set; } = Task.CompletedTask;
+
     // What the setup is.
     public byte[] Setup { get; set; } = Encoding.ASCII.GetBytes("MZ setup");
 
     public List<string> Requests { get; } = new();
 
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
-                                                           CancellationToken  cancel) {
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
+                                                                 CancellationToken  cancel) {
         string url = request.RequestUri.ToString();
         Requests.Add(url);
+        await Delay.WaitAsync(cancel);
         if(!request.Headers.UserAgent.ToString().Contains("script2audio")) {
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Forbidden));
+            return new HttpResponseMessage(HttpStatusCode.Forbidden);
         }
         if(url == SetupUrl) {
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) {
+            return new HttpResponseMessage(HttpStatusCode.OK) {
                 Content = new ByteArrayContent(Setup),
-            });
+            };
         }
         if(!url.EndsWith("/repos/Modsoftman/Script2Audio/releases/latest")) {
             throw new HttpRequestException($"Nothing fake is at {url}.");
         }
         if(Status is HttpStatusCode status) {
-            return Task.FromResult(new HttpResponseMessage(status));
+            return new HttpResponseMessage(status);
         }
         if(Tag is null && Json is null) {
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
         }
         string asset = HasSetup ? $$"""
             {
@@ -65,8 +69,8 @@ sealed class FakeGitHub: HttpMessageHandler {
               "assets": [{{asset}}]
             }
             """;
-        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) {
+        return new HttpResponseMessage(HttpStatusCode.OK) {
             Content = new StringContent(json, Encoding.UTF8, "application/json"),
-        });
+        };
     }
 }

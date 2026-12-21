@@ -15,6 +15,17 @@ public class WelcomeWindow: Window {
     // Whether the user asked not to be shown this again, however they closed it.
     public bool IsUnwanted => this.FindControl<CheckBox>("HideBox").IsChecked == true;
 
+    // Whether a newer version is being looked for or offered. That has to be dealt with before the
+    // example, because installing one closes the app. The window can still be closed, so that
+    // nobody is stuck in it.
+    public bool IsChecking {
+        get => this.FindControl<TextBlock>("CheckingText").IsVisible;
+        set {
+            this.FindControl<TextBlock>("CheckingText").IsVisible = value;
+            this.FindControl<StackPanel>("Buttons").IsEnabled = !value;
+        }
+    }
+
     void OnOpen(object sender, RoutedEventArgs e) => Close(true);
 
     void OnLater(object sender, RoutedEventArgs e) => Close(false);

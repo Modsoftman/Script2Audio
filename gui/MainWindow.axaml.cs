@@ -383,11 +383,10 @@ public class MainWindow: Window {
         StartSetup = StartProcess;
         ShowNewDocument();
         // This gets the voices ready for when they are wanted. If it fails, it is only then that
-        // the user needs to know. The same goes for looking for a newer version.
+        // the user needs to know.
         Opened += (_, _) => {
             _ = GetVoicesAsync();
             ReadUsage();
-            _ = CheckForUpdatesAsync(quietly: true);
         };
         // The files of the sounds may have changed while another app was used.
         Activated += (_, _) => {
@@ -451,8 +450,9 @@ public class MainWindow: Window {
         }
     }
 
-    // Ends when the splash screen, and opening the example script from it, are over.
-    Task welcoming = Task.CompletedTask;
+    // How long the splash screen waits for GitHub, so that a bad connection doesn't keep the user
+    // from their work.
+    public TimeSpan WelcomeCheckLimit { get; set; } = TimeSpan.FromSeconds(5);
 
     // The documents that come with the app.
     static string DocumentsFolder => Path.Combine(AppContext.BaseDirectory, "docs");
@@ -857,16 +857,32 @@ public class MainWindow: Window {
         if(newPath is not null) await OpenFileAsync(newPath);
     }
 
-    // Shows the splash screen, unless the user has asked not to see it again, and opens the example
-    // script if they want it.
-    public Task WelcomeAsync() => welcoming = ShowWelcomeAsync();
+    // Does what comes first when the app starts, one thing at a time: offers changes to recover,
+    // opens the script at "scriptPath", which is null if none was named, or else shows the splash
+    // screen, and looks for a newer version. Without the splash screen, that is in the background.
+    public async Task StartAsync(string scriptPath) {
+        bool isRecovered = await OfferRecoveryAsync();
+        if(!isRecovered && scriptPath is null && WindowSettings?.ReadShowsWelcome() != false) {
+            await WelcomeAsync();
+            return;
+        }
+        Task checking = CheckForUpdatesQuietlyAsync();
+        if(!isRecovered && scriptPath is not null) await OpenFileAsync(scriptPath);
+        await checking;
+    }
 
-    async Task ShowWelcomeAsync() {
-        if(WindowSettings?.ReadShowsWelcome() == false) return;
-        var window = new WelcomeWindow();
-        bool isWanted = await window.ShowDialog<bool>(this);
-        if(window.IsUnwanted) WindowSettings?.HideWelcome();
-        if(isWanted) await OpenExampleAsync();
+    // Shows the splash screen, which can only be used once a newer version has been looked for and
+    // any offer of it answered. Then opens the example script if the user wants it.
+    async Task WelcomeAsync() {
+        var window = new WelcomeWindow { IsChecking = true };
+        // The app may be closed before the check has ended.
+        window.Closed += (_, _) => {
+            if(window.IsUnwanted) WindowSettings?.HideWelcome();
+        };
+        Task<bool> answering = window.ShowDialog<bool>(this);
+        await CheckForUpdatesQuietlyAsync(window);
+        window.IsChecking = false;
+        if(await answering) await OpenExampleAsync();
     }
 
     // Copies the example script to a folder that the user chooses, and opens it there.
@@ -2936,63 +2952,79 @@ public class MainWindow: Window {
     }
 
     async void OnCheckForUpdates(object sender, RoutedEventArgs e) {
-        await CheckForUpdatesAsync(quietly: false);
+        await CheckForUpdatesAsync();
     }
 
-    // Asks GitHub whether there is a newer version, and offers it. "quietly" is for the check when
-    // the window opens: it says nothing unless there is a version that the user hasn't skipped or
-    // been offered in the last day, comes after the splash screen, and waits for the next time if
-    // any other dialog is open. Otherwise it says what it found, or why it couldn't look.
-    public async Task CheckForUpdatesAsync(bool quietly) {
+    // Asks GitHub whether there is a newer version, and offers it. Says what it found, or why it
+    // couldn't look.
+    async Task CheckForUpdatesAsync() {
         if(Updates is null) return;
         Update update;
         try {
             update = await Updates.CheckAsync();
         } catch(Exception ex) when(UpdateCheck.IsFailure(ex)) {
-            if(!quietly) {
-                await MessageWindow.ShowAsync(this,
-                    $"Couldn't check for a newer version.\n\n{ex.Message}", "OK");
-            }
+            await MessageWindow.ShowAsync(this,
+                $"Couldn't check for a newer version.\n\n{ex.Message}", "OK");
             return;
         }
         if(update is null) {
-            if(!quietly) {
-                await MessageWindow.ShowAsync(this,
-                    $"You have the latest version of script2audio, {Updates.Current.ToString(3)}.",
-                    "OK");
-            }
+            await MessageWindow.ShowAsync(this,
+                $"You have the latest version of script2audio, {Updates.Current.ToString(3)}.",
+                "OK");
             return;
         }
-        // Otherwise nobody who keeps the splash screen would ever be offered one.
-        if(quietly) await welcoming;
-        DateTime now = DateTime.UtcNow;
-        if(quietly && (!Updates.ShouldOffer(update, now) || OwnedWindows.Count > 0)) return;
+        await OfferUpdateAsync(update, this);
+    }
 
-        Updates.MarkOffered(update, now);
+    // Does the same when the app starts, but says nothing unless there is a version that the user
+    // hasn't skipped or been offered in the last day. It is offered over "splash", the splash
+    // screen, which this then doesn't keep waiting for long, or over this window if that is null or
+    // was closed. If any other dialog is open, it is left for the next start.
+    public async Task CheckForUpdatesQuietlyAsync(WelcomeWindow splash = null) {
+        if(Updates is null) return;
+        Update update;
+        try {
+            using var limit = new CancellationTokenSource();
+            if(splash is not null) limit.CancelAfter(WelcomeCheckLimit);
+            update = await Updates.CheckAsync(limit.Token);
+        } catch(Exception ex) when(UpdateCheck.IsFailure(ex)) {
+            return;
+        }
+        // The app may have been closed by now.
+        if(update is null || !IsVisible || OwnedWindows.Any(window => window != splash)) return;
+        if(!Updates.ShouldOffer(update, DateTime.UtcNow)) return;
+        await OfferUpdateAsync(update, splash is { IsVisible: true } ? splash : this);
+    }
+
+    // Offers "update" over "owner", which is this window or the splash screen, and does what the
+    // user chooses.
+    async Task OfferUpdateAsync(Update update, Window owner) {
+        Updates.MarkOffered(update, DateTime.UtcNow);
         PauseMix(goToEntry: false);
         var window = new UpdateWindow(update, Updates, IsInstalled);
-        switch(await window.ShowDialog<UpdateAction>(this)) {
+        switch(await window.ShowDialog<UpdateAction>(owner)) {
         case UpdateAction.Skip:
             Updates.Skip(update);
             break;
         case UpdateAction.OpenPage:
             if(!await OpenLink(update.Page)) {
-                await MessageWindow.ShowAsync(this,
+                await MessageWindow.ShowAsync(owner,
                     $"The page couldn't be opened in a browser. It is at:\n\n{update.Page}", "OK");
             }
             break;
         case UpdateAction.Install:
-            await InstallAsync(window.SetupPath);
+            await InstallAsync(window.SetupPath, owner);
             break;
         }
     }
 
     // Closes the app, letting the user save their changes first, and runs the setup at "setup",
     // which installs the new version and opens it again. Nothing happens if the user cancels.
-    async Task InstallAsync(string setup) {
+    // "owner" is the window to say so over if it can't be run.
+    async Task InstallAsync(string setup, Window owner) {
         if(!await ConfirmLosingChangesAsync()) return;
         if(!StartSetup(setup)) {
-            await MessageWindow.ShowAsync(this,
+            await MessageWindow.ShowAsync(owner,
                 $"The setup couldn't be started. It is in this file:\n\n{setup}", "OK");
             return;
         }

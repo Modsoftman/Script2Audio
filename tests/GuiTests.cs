@@ -131,6 +131,8 @@ public sealed class GuiTests: IDisposable {
                                         Path.Combine(folder, "speech"));
             prepare?.Invoke(window);
             window.Show();
+            // As StartAsync does, which only the tests about it call.
+            _ = window.CheckForUpdatesQuietlyAsync();
             Assert.True(await window.OpenFileAsync(ScriptPath));
             Dispatcher.UIThread.RunJobs();
             await test(window);
@@ -4246,31 +4248,145 @@ public sealed class GuiTests: IDisposable {
         });
     }
 
-    // The check has its answer long before the user has read the splash screen.
-    [Fact]
-    public async Task TheSplashScreenComesBeforeAnUpdateUntilItIsUnwanted() {
-        var settings = new WindowSettings(Path.Combine(folder, "settings"));
-        await Run(async window => {
-            Task welcoming = window.WelcomeAsync();
-            Click(Assert.IsType<WelcomeWindow>(Assert.Single(window.OwnedWindows))
-                        .FindControl<Button>("LaterButton"));
-            await welcoming;
-
-            welcoming = window.WelcomeAsync();
-            window.Updates = Updates();
-            Task checking = window.CheckForUpdatesAsync(quietly: true);
-            WaitFor(() => gitHub.Requests.Count == 1);
-            var splash = Assert.IsType<WelcomeWindow>(Assert.Single(window.OwnedWindows));
-            splash.FindControl<CheckBox>("HideBox").IsChecked = true;
-            Click(splash.FindControl<Button>("LaterButton"));
-            await welcoming;
-            Click(WaitForUpdateWindow(window).FindControl<Button>("LaterButton"));
-            await checking;
-
-            await window.WelcomeAsync();
-            Assert.Empty(window.OwnedWindows);
-        }, window => window.WindowSettings = settings);
+    // Starts the app as with no script named, and returns its splash screen, or null if there is
+    // none. "starting" is the task of StartAsync.
+    WelcomeWindow Start(MainWindow window, out Task starting) {
+        window.Updates = Updates();
+        starting = window.StartAsync(null);
+        Dispatcher.UIThread.RunJobs();
+        return window.OwnedWindows.OfType<WelcomeWindow>().SingleOrDefault();
     }
+
+    [Fact]
+    public Task TheSplashScreenWaitsUntilAnUpdateIsDealtWith() => Run(async window => {
+        var answer = new TaskCompletionSource();
+        gitHub.Delay = answer.Task;
+        WelcomeWindow splash = Start(window, out Task starting);
+        Button later = splash.FindControl<Button>("LaterButton");
+        Assert.True(splash.IsChecking);
+        Assert.False(later.IsEffectivelyEnabled);
+
+        answer.SetResult();
+        WaitFor(() => splash.OwnedWindows.Count > 0);
+        Assert.False(later.IsEffectivelyEnabled);
+        var offer = Assert.IsType<UpdateWindow>(Assert.Single(splash.OwnedWindows));
+        Click(offer.FindControl<Button>("LaterButton"));
+        WaitFor(() => !splash.IsChecking);
+        Assert.True(later.IsEffectivelyEnabled);
+        Click(later);
+        await starting;
+        Assert.Empty(window.OwnedWindows);
+    });
+
+    [Fact]
+    public Task ABadConnectionDoesNotHoldUpTheSplashScreen() => Run(async window => {
+        gitHub.Delay = new TaskCompletionSource().Task;
+        window.WelcomeCheckLimit = TimeSpan.FromMilliseconds(50);
+        WelcomeWindow splash = Start(window, out Task starting);
+        WaitFor(() => !splash.IsChecking);
+        Assert.False(splash.IsChecking);
+        Click(splash.FindControl<Button>("LaterButton"));
+        await starting;
+
+        // It looks again at the next start.
+        gitHub.Delay = Task.CompletedTask;
+        splash = Start(window, out starting);
+        WaitFor(() => splash.OwnedWindows.Count > 0);
+        Click(((UpdateWindow)splash.OwnedWindows[0]).FindControl<Button>("SkipButton"));
+        WaitFor(() => !splash.IsChecking);
+        splash.Close();
+        await starting;
+    });
+
+    // The app can go on being used if the splash screen is closed while it checks.
+    [Fact]
+    public Task AnUnwantedSplashScreenStaysAwayButUpdatesAreStillOffered() => Run(async window => {
+        var answer = new TaskCompletionSource();
+        gitHub.Delay = answer.Task;
+        WelcomeWindow splash = Start(window, out Task starting);
+        splash.FindControl<CheckBox>("HideBox").IsChecked = true;
+        splash.Close();
+        Assert.False(window.WindowSettings.ReadShowsWelcome());
+        answer.SetResult();
+        Click(WaitForUpdateWindow(window).FindControl<Button>("LaterButton"));
+        await starting;
+
+        gitHub.Tag = "v9.2.0";
+        Assert.Null(Start(window, out starting));
+        Click(WaitForUpdateWindow(window).FindControl<Button>("LaterButton"));
+        await starting;
+    }, window => window.WindowSettings = new WindowSettings(Path.Combine(folder, "settings")));
+
+    [Fact]
+    public Task RecoveryComesBeforeTheUpdateAndTheSplashScreen() => Run(async window => {
+        using(var store = new RecoveryStore(RecoveryFolder)) {
+            store.Keep(null, File.ReadAllBytes(ScriptPath));
+        }
+        Assert.Null(Start(window, out Task starting));
+        Assert.Empty(gitHub.Requests);
+        var question = (MessageWindow)Assert.Single(window.OwnedWindows);
+        Click(Find<Button>(question, b => b.Content as string == "Discard")[0]);
+        WaitFor(() => window.OwnedWindows.OfType<WelcomeWindow>().Any());
+        var splash = (WelcomeWindow)Assert.Single(window.OwnedWindows);
+        WaitFor(() => splash.OwnedWindows.Count > 0);
+        Click(((UpdateWindow)splash.OwnedWindows[0]).FindControl<Button>("LaterButton"));
+        WaitFor(() => !splash.IsChecking);
+        splash.Close();
+        await starting;
+    }, UseRecovery);
+
+    // The answer comes when there is no window left to offer it over.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task TheAppCanBeClosedWhileItChecks(bool hasSplash) => Session.Dispatch(async () => {
+        var answer = new TaskCompletionSource();
+        gitHub.Delay = answer.Task;
+        var settings = new WindowSettings(Path.Combine(folder, "settings"));
+        if(!hasSplash) settings.HideWelcome();
+        var window = new MainWindow(new HttpClient(server), Keys, player, mixPlayer,
+                                    Path.Combine(folder, "speech")) { WindowSettings = settings };
+        window.Show();
+        Assert.Equal(hasSplash, Start(window, out Task starting) is not null);
+        window.Close();
+        answer.SetResult();
+        WaitFor(() => starting.IsCompleted);
+        await starting;
+        Assert.True(Updates().ShouldOffer(new Update(new Version(9, 1, 0), "", "", null, null),
+                                          DateTime.UtcNow));
+        return true;
+    }, default);
+
+    [Fact]
+    public Task AnUpdateCanBeInstalledFromTheSplashScreen() => Session.Dispatch(async () => {
+        bool canStart = false;
+        var window = new MainWindow(new HttpClient(server), Keys, player, mixPlayer,
+                                    Path.Combine(folder, "speech")) {
+            IsInstalled = true,
+            StartSetup  = _ => canStart,
+        };
+        window.Show();
+        WelcomeWindow splash = Start(window, out Task starting);
+        void Install() {
+            WaitFor(() => splash.OwnedWindows.Count > 0);
+            Click(((UpdateWindow)splash.OwnedWindows[0]).FindControl<Button>("InstallButton"));
+        }
+        Install();
+        WaitFor(() => splash.OwnedWindows.OfType<MessageWindow>().Any());
+        Click(Find<Button>((MessageWindow)splash.OwnedWindows[0])[0]);
+        WaitFor(() => !splash.IsChecking);
+        splash.Close();
+        await starting;
+
+        canStart = true;
+        gitHub.Tag = "v9.2.0";
+        splash = Start(window, out starting);
+        Install();
+        WaitFor(() => starting.IsCompleted);
+        await starting;
+        Assert.False(window.IsVisible);
+        return true;
+    }, default);
 
     [Fact]
     public Task TheExampleCanBePlayedWithoutAKey() {
