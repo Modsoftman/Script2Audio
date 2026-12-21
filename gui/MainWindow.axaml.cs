@@ -2940,15 +2940,14 @@ public class MainWindow: Window {
     }
 
     // Asks GitHub whether there is a newer version, and offers it. "quietly" is for the check when
-    // the window opens: it is at most once a day, says nothing unless there is a version that the
-    // user hasn't skipped, comes after the splash screen, and waits for another time if any other
-    // dialog is open. Otherwise it says what it found, or why it couldn't look.
+    // the window opens: it says nothing unless there is a version that the user hasn't skipped or
+    // been offered in the last day, comes after the splash screen, and waits for the next time if
+    // any other dialog is open. Otherwise it says what it found, or why it couldn't look.
     public async Task CheckForUpdatesAsync(bool quietly) {
         if(Updates is null) return;
-        if(quietly && !Updates.IsDue(DateTime.UtcNow)) return;
         Update update;
         try {
-            update = await Updates.CheckAsync(DateTime.UtcNow);
+            update = await Updates.CheckAsync();
         } catch(Exception ex) when(UpdateCheck.IsFailure(ex)) {
             if(!quietly) {
                 await MessageWindow.ShowAsync(this,
@@ -2966,8 +2965,10 @@ public class MainWindow: Window {
         }
         // Otherwise nobody who keeps the splash screen would ever be offered one.
         if(quietly) await welcoming;
-        if(quietly && (Updates.IsSkipped(update) || OwnedWindows.Count > 0)) return;
+        DateTime now = DateTime.UtcNow;
+        if(quietly && (!Updates.ShouldOffer(update, now) || OwnedWindows.Count > 0)) return;
 
+        Updates.MarkOffered(update, now);
         PauseMix(goToEntry: false);
         var window = new UpdateWindow(update, Updates, IsInstalled);
         switch(await window.ShowDialog<UpdateAction>(this)) {

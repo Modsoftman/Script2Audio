@@ -128,13 +128,13 @@ The speech of the example is included, so you can press **Play** straight away, 
 
 ### Update script2audio
 
-Once a day, when it opens, script2audio looks on GitHub for a newer version. If there is one, it says what is new in it.
+Each time it opens, script2audio looks on GitHub for a newer version. The first time it finds one, it says straight away what is new in it. After that, it offers the same version at most once a day.
 
 ![The Update script2audio window, offering version 1.1.0](help/update.png)
 
 - **Install Now** downloads the new setup, closes script2audio, installs the new version and opens it again. If your script has changes, you can save them first.
 - **Skip This Version** doesn't offer that version again by itself. A later one still is.
-- **Later** asks again tomorrow.
+- **Later** asks again the next time that you open script2audio, once a day has passed.
 
 Choose **Help > Check for Updates** to look straight away, whether or not you skipped a version. A copy that you built yourself, rather than installed, opens the release page instead of installing.
 
@@ -635,7 +635,7 @@ script2audio --test-key
 script2audio gathers no information about you or your computer. It has no analytics or tracking, and the author never sees your scripts, your audio or your key. It only connects to two services:
 
 - **TaskAGI,** to list its voices and generate speech, using your own private account and [key](#set-your-taskagi-key). It is sent the words of each dialog, with the voice, mood, speed and language to say them in.
-- **GitHub,** once a day, to look for a [newer version](#update-script2audio), and to download it if you choose to install it. Nothing from your scripts or your computer is sent.
+- **GitHub,** each time the window opens, and once a day from the command line app, to look for a [newer version](#update-script2audio), and to download it if you choose to install it. Nothing from your scripts or your computer is sent.
 
 ## More information
 

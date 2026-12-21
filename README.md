@@ -41,7 +41,7 @@ The setup isn't signed, so Windows may warn about it. Choose **More info**, then
 script2audio gathers no information about you or your computer. It has no analytics or tracking, and the author never sees your scripts, your audio or your key. It only connects to two services:
 
 - **TaskAGI,** to list its voices and generate speech, using your own private account and key. It is sent the words of each dialog, with the voice, mood, speed and language to say them in.
-- **GitHub,** once a day, to look for a newer version, and to download it if you choose to install it. Nothing from your scripts or your computer is sent.
+- **GitHub,** each time the window opens, and once a day from the command line app, to look for a newer version, and to download it if you choose to install it. Nothing from your scripts or your computer is sent.
 
 ## What you need
 

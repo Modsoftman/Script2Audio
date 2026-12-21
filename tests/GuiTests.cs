@@ -4259,7 +4259,7 @@ public sealed class GuiTests: IDisposable {
             welcoming = window.WelcomeAsync();
             window.Updates = Updates();
             Task checking = window.CheckForUpdatesAsync(quietly: true);
-            WaitFor(() => !Updates().IsDue(DateTime.UtcNow));
+            WaitFor(() => gitHub.Requests.Count == 1);
             var splash = Assert.IsType<WelcomeWindow>(Assert.Single(window.OwnedWindows));
             splash.FindControl<CheckBox>("HideBox").IsChecked = true;
             Click(splash.FindControl<Button>("LaterButton"));
@@ -4298,11 +4298,40 @@ public sealed class GuiTests: IDisposable {
     }
 
     [Fact]
+    public async Task EveryStartLooksButOffersTheSameUpdateOnceADay() {
+        void UseUpdates(MainWindow window) => window.Updates = Updates();
+
+        // Starts the app, and checks that it looks but offers nothing.
+        Task StartQuietly(int requests) => Run(window => {
+            WaitFor(() => gitHub.Requests.Count == requests);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Empty(window.OwnedWindows);
+            return Task.CompletedTask;
+        }, UseUpdates);
+
+        // Starts the app, and checks that it offers an update.
+        Task StartWithOffer(string version) => Run(window => {
+            UpdateWindow offer = WaitForUpdateWindow(window);
+            Assert.Equal($"script2audio {version} is available.",
+                         offer.FindControl<TextBlock>("HeadingText").Text);
+            Click(offer.FindControl<Button>("LaterButton"));
+            return Task.CompletedTask;
+        }, UseUpdates);
+
+        gitHub.Tag = "v9.0.0";
+        await StartQuietly(1);
+        gitHub.Tag = "v9.1.0";
+        await StartWithOffer("9.1.0");
+        await StartQuietly(3);
+        gitHub.Tag = "v9.2.0";
+        await StartWithOffer("9.2.0");
+        await StartQuietly(5);
+    }
+
+    [Fact]
     public Task ASkippedUpdateIsOfferedOnlyWhenAskedFor() => Run(window => {
         Click(WaitForUpdateWindow(window).FindControl<Button>("SkipButton"));
         Assert.Empty(window.OwnedWindows);
-        // It isn't due again today, and is skipped anyway.
-        window.Updates = Updates();
         Assert.True(Updates().IsSkipped(new Update(new Version(9, 1, 0), "", "", null, null)));
 
         ClickMenu(window, "Check for _Updates…");

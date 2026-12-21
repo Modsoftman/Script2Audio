@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Finds out whether a newer version of script2audio has been released on GitHub, and downloads
-// its setup, which upgrades the installed copy in place. It remembers when it last looked, so
-// that the GUI and the command line app each look at most once a day, and a version that the user
-// chose to skip.
+// its setup, which upgrades the installed copy in place. The GUI looks each time it starts, and
+// this remembers which version it last offered and when, so that it offers a new one at once but
+// the same one at most once a day. The command line app looks at most once a day, so this
+// remembers when it last did. It also remembers a version that the user chose to skip.
 
 using System;
 using System.Globalization;
@@ -44,41 +45,35 @@ public class UpdateCheck {
     const string Uninstaller = "unins000.exe";
 
     const string FileName = "update.txt";
-    const string GuiCheckedVariable = "CHECKED";
     const string CliCheckedVariable = "CLI_CHECKED";
+    const string OfferedVariable = "OFFERED";
+    const string OfferedAtVariable = "OFFERED_AT";
     const string SkippedVariable = "SKIPPED";
 
-    // How often each app looks by itself.
+    // How often the command line app looks, and the GUI offers the same version again.
     public static readonly TimeSpan Interval = TimeSpan.FromDays(1);
 
     readonly HttpClient http;
     readonly string path;
-    readonly string checkedVariable;
 
 
     // CONSTRUCTOR
     // Asks GitHub through "http" whether there is a version newer than "current", and keeps what
-    // it remembers in "settingsFolder". "isCli" is whether it is for the command line app, which
-    // remembers when it last looked apart from the GUI. Otherwise, using it every day would keep
-    // the GUI from ever offering to install an update.
+    // it remembers in "settingsFolder".
     //
-    public UpdateCheck(HttpClient http,
-                       Version    current,
-                       string     settingsFolder,
-                       bool       isCli = false) {
+    public UpdateCheck(HttpClient http, Version current, string settingsFolder) {
         this.http = http;
         Current = Normalize(current);
         path = Path.Combine(settingsFolder, FileName);
-        checkedVariable = isCli ? CliCheckedVariable : GuiCheckedVariable;
     }
 
     // The real one, for the version that is running, in the folder that ApiKey.Default saves the
-    // key in. "isCli" is as for the constructor.
-    public static UpdateCheck Default(HttpClient http, bool isCli = false) => new UpdateCheck(
+    // key in.
+    public static UpdateCheck Default(HttpClient http) => new UpdateCheck(
         http, typeof(UpdateCheck).Assembly.GetName().Version,
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData,
                                                Environment.SpecialFolderOption.Create),
-                     "script2audio"), isCli);
+                     "script2audio"));
 
     // The version that is running, as major.minor.patch.
     public Version Current { get; }
@@ -104,11 +99,45 @@ public class UpdateCheck {
 
 
     // IS DUE
-    // Returns whether a day has passed since this app last asked GitHub, as of "now", or it never
-    // did. A time in the future means the clock has been changed, so it is due then too.
+    // Returns whether the command line app should look again, because a day has passed since it
+    // last did, as of "now", or it never did.
     //
-    public bool IsDue(DateTime now) {
-        string text = Read(checkedVariable);
+    public bool IsDue(DateTime now) => HasDayPassed(CliCheckedVariable, now);
+
+
+    // MARK CHECKED
+    // Remembers that the command line app looked at "now". This is apart from what the GUI
+    // remembers, or using that app every day would keep the GUI from offering an update.
+    //
+    public void MarkChecked(DateTime now) => WriteTime(CliCheckedVariable, now);
+
+
+    // SHOULD OFFER
+    // Returns whether the GUI should offer "update" by itself, as of "now". It does so at once for
+    // a version that it didn't offer last, and otherwise once a day, but never for a version that
+    // the user chose to skip.
+    //
+    public bool ShouldOffer(Update update, DateTime now) {
+        if(IsSkipped(update)) return false;
+        return !IsVersion(OfferedVariable, update) || HasDayPassed(OfferedAtVariable, now);
+    }
+
+
+    // MARK OFFERED
+    // Remembers that the GUI offered "update" at "now".
+    //
+    public void MarkOffered(Update update, DateTime now) {
+        Write(OfferedVariable, update.Version.ToString(3));
+        WriteTime(OfferedAtVariable, now);
+    }
+
+
+    // HAS DAY PASSED
+    // Returns whether a day has passed, as of "now", since the time in "variable", or it has none.
+    // A time in the future means the clock has been changed, so it counts as passed then too.
+    //
+    bool HasDayPassed(string variable, DateTime now) {
+        string text = Read(variable);
         if(!DateTime.TryParse(text, CultureInfo.InvariantCulture,
                               DateTimeStyles.RoundtripKind, out DateTime last)) {
             return true;
@@ -122,9 +151,15 @@ public class UpdateCheck {
     // Returns whether the user chose to skip "update", so that it isn't offered by itself again.
     // A later version still is.
     //
-    public bool IsSkipped(Update update) {
-        return Version.TryParse(Read(SkippedVariable), out Version skipped) &&
-               Normalize(skipped) == update.Version;
+    public bool IsSkipped(Update update) => IsVersion(SkippedVariable, update);
+
+
+    // IS VERSION
+    // Returns whether the version in "variable" is that of "update".
+    //
+    bool IsVersion(string variable, Update update) {
+        return Version.TryParse(Read(variable), out Version version) &&
+               Normalize(version) == update.Version;
     }
 
 
@@ -136,28 +171,24 @@ public class UpdateCheck {
 
 
     // CHECK ASYNC
-    // Asks GitHub for the latest release, and remembers that it did at "now". Returns it if it is
-    // newer than Current, or null if it isn't or there isn't one. Throws if GitHub can't be
-    // reached, or says something that can't be understood.
+    // Asks GitHub for the latest release. Returns it if it is newer than Current, or null if it
+    // isn't or there isn't one. Throws if GitHub can't be reached, says something that can't be
+    // understood, or "cancel" is cancelled.
     //
-    public async Task<Update> CheckAsync(DateTime now, CancellationToken cancel = default) {
+    public async Task<Update> CheckAsync(CancellationToken cancel = default) {
         using var request = new HttpRequestMessage(HttpMethod.Get, LatestUrl);
         // GitHub refuses requests without a User-Agent.
         request.Headers.UserAgent.ParseAdd("script2audio");
         request.Headers.Accept.ParseAdd("application/vnd.github+json");
         using HttpResponseMessage response = await http.SendAsync(request, cancel);
         // There is no release yet.
-        if(response.StatusCode == HttpStatusCode.NotFound) {
-            Write(checkedVariable, now.ToUniversalTime().ToString("o"));
-            return null;
-        }
+        if(response.StatusCode == HttpStatusCode.NotFound) return null;
         if(!response.IsSuccessStatusCode) {
             throw new HttpRequestException(
                 $"GitHub answered {(int)response.StatusCode} {response.ReasonPhrase}.");
         }
         string json = await response.Content.ReadAsStringAsync(cancel);
         Update latest = Parse(json);
-        Write(checkedVariable, now.ToUniversalTime().ToString("o"));
         return latest.Version > Current ? latest : null;
     }
 
@@ -285,7 +316,11 @@ public class UpdateCheck {
             File.WriteAllText(path, string.Join("", others.Select(line => line + "\n")) +
                                     $"{variable}={value}\n");
         } catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) {
-            // Next time it looks again.
+            // Next time it looks or offers again.
         }
+    }
+
+    void WriteTime(string variable, DateTime time) {
+        Write(variable, time.ToUniversalTime().ToString("o"));
     }
 }
