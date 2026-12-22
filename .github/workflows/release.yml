@@ -3,12 +3,16 @@
 # Publishes a release when a tag such as v1.2.0 is pushed: it runs the tests, builds the Windows
 # setup with installer/build.ps1, and attaches it to a new GitHub release, which is what the GUI's
 # update check finds. The tag has to match VERSION.
+#
+# Run by hand, from the Actions page or with "gh workflow run release.yml", it does all of that
+# except publishing, to try it out. The setup is then kept with the run for a few days.
 
 name: Release
 
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -24,6 +28,7 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Check that the tag matches VERSION
+        if: github.event_name == 'push'
         shell: pwsh
         run: |
           $version = (Get-Content VERSION -Raw).Trim()
@@ -47,7 +52,16 @@ jobs:
         shell: pwsh
         run: ./installer/build.ps1
 
+      - name: Keep the setup of a trial
+        if: github.event_name != 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: trial-setup
+          path: installer/out/*.exe
+          retention-days: 3
+
       - name: Publish the release
+        if: github.event_name == 'push'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
