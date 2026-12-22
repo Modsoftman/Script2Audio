@@ -3777,17 +3777,23 @@ public class MainWindow: Window {
 
     Task HelpAsync() => ShowHelpAsync(HelpPages.Help);
 
+    async void OnStoryHelp(object sender, RoutedEventArgs e) {
+        await ShowHelpAsync(HelpPages.Help, HelpPages.StoryHeading);
+    }
+
     async void OnScriptFormat(object sender, RoutedEventArgs e) {
         await ShowHelpAsync(HelpPages.ScriptFormat);
     }
 
-    // Shows the page of "document", one of those in HelpPages, in the user's browser. The pages are
-    // made each time, because the temporary folder can be emptied, and the app updated.
-    async Task ShowHelpAsync(string document) {
+    // Shows the page of "document", one of those in HelpPages, in the browser, at "heading" if
+    // there is one. The pages are made each time, because the temporary folder can be emptied, and
+    // the app updated.
+    async Task ShowHelpAsync(string document, string heading = null) {
         try {
             string page = HelpPages.Write(DocumentsFolder,
                                           Path.Combine(Path.GetTempPath(), "script2audio-help"),
                                           document);
+            if(heading is not null) page = HelpPages.WriteJump(page, heading);
             if(await OpenPage(page)) return;
             await MessageWindow.ShowAsync(this,
                 $"The help couldn't be opened in a browser. It is in this file:\n\n{page}", "OK");

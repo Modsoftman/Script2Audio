@@ -27,6 +27,9 @@ public static class HelpPages {
     public const string Help = "help/HELP.md";
     public const string ScriptFormat = "SCRIPT_FORMAT.md";
 
+    // The address of the heading in the help that the Help menu goes straight to.
+    public const string StoryHeading = "turn-a-story-into-a-script-with-ai";
+
     // The one that the About window opens.
     public const string Notices = "THIRD_PARTY_NOTICES.md";
 
@@ -84,6 +87,7 @@ public static class HelpPages {
         pre { background: var(--soft); border: 1px solid var(--line); border-radius: 6px;
               padding: 12px 14px; overflow-x: auto; }
         pre code { background: none; padding: 0; }
+        pre .language-prompt { white-space: pre-wrap; overflow-wrap: anywhere; }
         table { border-collapse: collapse; display: block; overflow-x: auto; }
         th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left;
                  vertical-align: top; }
@@ -124,6 +128,30 @@ public static class HelpPages {
                               MakePage(name, contents, listed, home));
         }
         return Path.Combine(target, PageOf(document));
+    }
+
+
+    // WRITE JUMP
+    // Makes a page that goes straight on to "heading", the address of a heading in the page at the
+    // path "page", and returns its path. It is needed because Windows opens a file in the browser
+    // without the part of its address after the #. Throws if it can't be written.
+    //
+    public static string WriteJump(string page, string heading) {
+        string path = Path.Combine(Path.GetDirectoryName(page), $"{heading}.html");
+        string target = $"{Path.GetFileName(page)}#{heading}";
+        File.WriteAllText(path, $"""
+            <!DOCTYPE html>
+            <html lang="en">
+            <head>
+            <meta charset="utf-8">
+            <meta http-equiv="refresh" content="0; url={target}">
+            <title>script2audio Help</title>
+            </head>
+            <body><a href="{target}">Go to the help</a></body>
+            </html>
+
+            """);
+        return path;
     }
 
 

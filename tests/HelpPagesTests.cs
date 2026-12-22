@@ -40,6 +40,15 @@ public sealed class HelpPagesTests: IDisposable {
                      HelpPages.Write(Source, folder, HelpPages.ScriptFormat));
     }
 
+    // The heading can be renamed in the help without anyone thinking of the menu.
+    [Fact]
+    public void TheMenuGoesToAHeadingThatIsThere() {
+        string page = HelpPages.Write(Source, folder, HelpPages.Help);
+        string jump = File.ReadAllText(HelpPages.WriteJump(page, HelpPages.StoryHeading));
+        string[] target = FindAll(jump, "href=\"([^\"]*)\"")[0].Split('#');
+        Assert.Contains($"id=\"{target[1]}\"", File.ReadAllText(Path.Combine(folder, target[0])));
+    }
+
     // A heading that is renamed, or a document that isn't included, would break a link.
     [Fact]
     public void EveryLinkAndImageGoesSomewhere() {

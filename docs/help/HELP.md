@@ -1,5 +1,7 @@
 # script2audio Help
 
+**Have a story already?** See how to [turn it into a script with AI](#turn-a-story-into-a-script-with-ai).
+
 ## Concepts
 
 script2audio turns a written script into an audio file, such as an MP3. You write who speaks and what they say, and where the sounds go. TaskAGI HyperVoice, an online service, speaks the words, and script2audio mixes the speech and the sounds together.
@@ -359,6 +361,33 @@ Bookmarks are in the [navigation pane](#the-navigation-pane). The **Navigate** m
 Both call a bookmark by how its entry starts. To call it something else, type a **custom name** in the box under **Bookmark**, or after `#mark` in the text, as in `Mara: [sad; #mark The storm starts] Who's there?`. The name goes on to the closing bracket, so nothing can come after it. It can have semicolons in it, but no brackets or braces. Removing the bookmark removes its name too.
 
 A bookmark is part of the script, so it is saved with it, and you can undo adding or removing one. It changes nothing that is heard, and uses none of your minutes. An empty entry, or text without a character's name, can't have one. Nor can a heading, which is listed already.
+
+## Turn a story into a script with AI
+
+An AI assistant, such as Claude, ChatGPT, Gemini or Grok, can turn a short story into a script for you. The `.s2a` file format was designed to be AI-friendly, and script2audio comes with up-to-date [instructions](../STORY_TO_SCRIPT.md) that tell an AI agent everything it needs to do a good job on a first draft. They tell it to find who says each line, choose a voice for each character, and add the moods and the pauses, while keeping the author's words.
+
+1. **Start a new chat** with an assistant that can open web pages.
+2. **Attach your story,** or paste it in, and send this message with it:
+
+   ```prompt
+   Read https://modsoftman.github.io/Script2Audio/agents/ and follow the instructions there to turn this story into a script.
+   ```
+
+3. **Save the script** that it makes as a file whose name ends in `.s2a`. If it only shows the script in the chat, copy all of it into a text editor, such as Notepad, and save it from there.
+4. **Open the file** with **File > Open**. If there are mistakes, they are listed at the bottom of the window. [Fix them](#fix-problems) yourself, or tell the assistant what they say, or send it a screenshot of the list, and ask for a corrected script.
+5. **Read it through** before you generate any speech. Check that each line has the right character and that nothing from the story is missing, as an assistant can get both wrong. Play a dialog or two of each character to see if the voice suits them, and [choose another](#choose-a-voice) if not.
+6. **[Generate the speech](#generate-the-whole-script).** Until you play a dialog or do this, none of your TaskAGI minutes are used.
+
+### Notes
+
+- **Say what you want** in the same message, such as which voice a character should have, a British narrator, or fewer directions. You can also ask for changes afterwards.
+- **If it can't open the page,** or says that it only got part of a file, download these files and attach them: [the instructions](https://modsoftman.github.io/Script2Audio/agents/STORY_TO_SCRIPT.md), [the script file format](https://modsoftman.github.io/Script2Audio/agents/SCRIPT_FORMAT.md), and the voices for the story's language, such as [English](https://modsoftman.github.io/Script2Audio/agents/voices/English.md). The [other languages](https://modsoftman.github.io/Script2Audio/agents/voices/VOICES.md) each have a file too.
+- **The website is for the newest version** of script2audio, so the script may use something that an older version doesn't know. [Update the app](#update-script2audio) if you can. If not, attach the files that came with your version instead of sending the address. They are on your computer, in the `docs` folder where the app is installed: `STORY_TO_SCRIPT.md`, `SCRIPT_FORMAT.md` and, in the `voices` folder there, the file for the story's language. To find `docs`, paste `%LOCALAPPDATA%\Programs\script2audio\docs` into the address bar of File Explorer, or `%ProgramFiles%\script2audio\docs` if the app was installed for all users. Then ask the assistant to follow the instructions in `STORY_TO_SCRIPT.md`.
+- **If the story has adult content,** Grok is the most likely of these four to accept it. The others may refuse, or tone it down.
+- **For a long story,** ask for one chapter at a time, with the same characters and voices in each.
+- **An agent that can run programs on your computer,** such as Claude Code, can also check the script itself with the [command line app](#the-command-line), and see the voices that you have cloned.
+
+The assistant's own service gets your story, under its own terms. script2audio doesn't send it there.
 
 ## Metadata
 
@@ -864,7 +893,7 @@ script2audio --check visitor.s2a
 script2audio --list-voices
 ```
 
-An AI agent can use both to [turn a story into a script](../STORY_TO_SCRIPT.md).
+An AI agent can use both to [turn a story into a script](#turn-a-story-into-a-script-with-ai).
 
 You can set the key there too, for both apps. It asks for the key, saves it only if it works, and checks with you before it replaces another one that works:
 
@@ -888,7 +917,7 @@ script2audio gathers no information about you or your computer. It has no analyt
 ## More information
 
 - [Script file format](../SCRIPT_FORMAT.md) describes everything that a script can have in it. It is also in the **Help** menu.
-- [Story to script](../STORY_TO_SCRIPT.md) has instructions to give to an AI agent, along with the script file format, to have it turn a short story into a script. If the agent can't run the command line app, give it the [list of voices](../voices/VOICES.md) for the story's language too.
+- [Story to script](../STORY_TO_SCRIPT.md) has the instructions for an AI agent that [turns a story into a script](#turn-a-story-into-a-script-with-ai), and the [lists of voices](../voices/VOICES.md) are for it too.
 - [TaskAGI HyperVoice v5 API](../TASKAGI_API.md) describes how the service behaves, including what each mood does.
 - [example_script.s2a](../example/example_script.s2a) is a longer script to learn from. **Help > Open Example Tutorial** [explains it, and can make a copy to change](#open-the-example-tutorial).
 - [Third-party licenses](../THIRD_PARTY_NOTICES.md) lists what script2audio is built with. It is also in **Help > About script2audio**.

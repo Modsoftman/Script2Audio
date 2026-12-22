@@ -466,6 +466,7 @@
           </MenuItem>
           <MenuItem Header="_Help">
             <MenuItem Header="script2audio _Help" InputGesture="F1" Click="OnHelp" />
+            <MenuItem Header="_Turn a Story into a Script with AI" Click="OnStoryHelp" />
             <MenuItem Header="Script _File Format" Click="OnScriptFormat" />
             <MenuItem Header="Open _Example Tutorial" Click="OnOpenExample" />
             <Separator />
