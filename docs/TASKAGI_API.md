@@ -81,8 +81,9 @@ Text in square brackets controls how the words are spoken, and isn't read aloud.
 | `[surprised]` | Slower and higher |
 | `[whispering]` | Much quieter and breathier |
 | `[awe]` | Changes the delivery of the whole line |
-| `[laugh]` | Adds a giggle at the start and end |
+| `[laugh]` | Adds a giggle where it is. At the start of the text, it sometimes adds another at the end. In the middle of a sentence, there is only the one. |
 | `[sigh]`, `[yawn]`, `[cough]`, `[breathe]` | Makes the sound, then continues normally |
+| `[clear_throat]`, `[gasp]`, `[sniff]`, `[inhale]`, `[exhale]` | The same. Only the studio lists these, but all five made real sounds through the API, in one line by Nadia. |
 
 Put the tag at the start of the text, or at the words where it should take effect. TaskAGI shows several in one text, which scripts can have too (*untested* through the API):
 
@@ -101,6 +102,17 @@ A description in your own words shapes what comes next. For example:
 ```
 
 TaskAGI says that this is for voices with `"directable": true`. The other library voices seemed to follow it just as well when they were tried by ear on TaskAGI's website, so script2audio allows it for them all.
+
+### TaskAGI's own advice
+
+This comes from the tips and the lists in TaskAGI's studio, as they were on 2026-12-22. They aren't in its documentation. The studio calls itself version 6, but there is no version 6 of this API. Apart from the sounds, what is new here is *untested* through it.
+
+- **Punctuation is timing.** A comma makes a pause, an em dash a beat, and an ellipsis a hesitation.
+- **Directions can be combined,** one straight after the other. `[whisper][excited]` sounds conspiratorial.
+- **One emotion for each request works best,** at the start of the text. Sounds, such as `[sigh]` and `[laugh]`, can go anywhere in it.
+- **The sounds that it lists** are `[clear_throat]`, `[cough]`, `[sigh]`, `[breathe]`, `[laugh]`, `[yawn]`, `[gasp]`, `[sniff]`, `[inhale]` and `[exhale]`.
+- **The short directions that it suggests** are `[excited]`, `[surprised]`, `[warm]`, `[angry]`, `[sad]`, `[curious]`, `[deadpan]` and `[sarcastic]`.
+- **Its longer ones are written as if to an actor,** such as `[trail off, unsure of yourself]`.
 
 ### Limits
 

@@ -76,6 +76,20 @@ Sarah: Where have you been?
 Narrator: She put down her glass.
 ```
 
+Never leave a narrator's line that only makes sense as the end of the sentence before, such as "he asked, not turning round." The listener has just heard who spoke. Take out the verb of speaking, and make what is left a complete sentence. If the action happens while the character speaks, put it before the speech.
+
+> “Is it still raining?” he asked, not turning round.
+
+becomes:
+
+```text
+Narrator: Peter didn't turn round.
+
+Peter: Is it still raining?
+```
+
+If the action only matters for how the line sounds, make it a direction instead, such as `[distracted]`.
+
 Where attribution interrupts a continuous utterance without contributing meaningful information, join the utterance.
 
 > “I suppose,” he said, “that we could try again.”
@@ -141,17 +155,52 @@ Sarah: [coldly, quite deliberately] Get out.
 - Respect subtext, irony, sarcasm and emotional ambiguity.
 - Allow emotions to develop naturally across successive exchanges.
 - Avoid exaggerating emotions merely because the subject matter is dramatic.
-- Avoid directing every line.
-- Trust the voice to interpret straightforward dialogue.
-- Use changes of mood within a dialog when the emotional delivery changes.
-- Use laughter, sighs, breaths and similar vocalizations sparingly and only where justified.
+- Direct most lines of dialogue in an emotional scene, and any line whose words alone don't show how it is said. A voice sees only its own dialog, and knows nothing of the story or of the line before.
+- Leave a line without a direction only when the character's default mood already suits it.
+- Vary the directions as the scene develops, rather than repeating the same one.
+- Give each dialog one main emotion, at its start, as that works best. When the feeling changes partway through a speech, start a new dialog for the same character with its own direction, and `[pause=0.1]` on the one before if there shouldn't be a gap. Use a second mood within a dialog only for a brief change.
+- Short directions such as `[warm]`, `[curious]`, `[deadpan]` or `[sarcastic]` work, and so do longer ones, written as if to an actor, such as `[trail off, unsure of yourself]`. Two can be combined, as in `[whispering] [excited]`.
 - Never put physical actions or visual stage directions into mood brackets.
 
-Direct the narrator as carefully as the characters. Adapt the narration to suspense, intimacy, humour, reflection and action while maintaining a consistent narrative voice.
+These tags make a real sound, which a mood in your own words, such as `[nervous laugh]`, may not:
+
+| Tag | What is heard |
+|---|---|
+| `[laugh]` | A laugh, and then the words. At the start of a dialog, it sometimes adds another at the end. |
+| `[sigh]` | A sigh, and then the words |
+| `[breathe]` | A breath, and then the words |
+| `[yawn]` | A yawn, and then the words |
+| `[cough]` | A cough, and then the words |
+| `[clear_throat]` | The throat being cleared, and then the words |
+| `[gasp]` | A gasp, and then the words |
+| `[sniff]` | A sniff, and then the words |
+| `[inhale]`, `[exhale]` | A breath in or out, and then the words |
+
+Use one wherever the story says or clearly implies that sound: "she laughed", "he let out a breath", "she cleared her throat". Put it at the words where it is heard, which can be in the middle of a sentence, apart from the mood at the start of the dialog:
+
+```text
+Sarah: [embarrassed] I can't believe [laugh] I said that.
+
+James: [trying to sound calm] It's fine. [breathe] It's fine.
+```
+
+For a single laugh, put `[laugh]` after the first few words, as Sarah has it here, and not at the start.
+
+Don't also have the narrator say that the character laughed or sighed, unless the narration adds something more. Where the story has no such sound, add one only occasionally, where a person would naturally make it. A cloned voice can't have these tags, as it would read them out.
+
+Direct the narrator as carefully as the characters. The default mood is only a starting point: give a passage its own direction when its feeling changes, such as `[hushed, building suspense]` or `[warm, amused]`. Adapt the narration to suspense, intimacy, humour, reflection and action while maintaining a consistent narrative voice.
 
 ## 6. Pace the performance
 
-Use punctuation and the natural rhythm of speech as the primary means of controlling pacing.
+Use punctuation and the natural rhythm of speech as the primary means of controlling pacing. The voices take their timing from it:
+
+| Punctuation | Effect |
+|---|---|
+| Comma | A pause |
+| Em dash (—) | A beat |
+| Ellipsis (…) | A hesitation |
+
+Keep the author's punctuation where it already does this. Change it only where the effect would be wrong, such as an ellipsis in a line that is meant to sound confident. A dash at the end of a line doesn't cut the speaker off by itself. For that, use an interruption, as in the table below.
 
 TaskAGI ends the speech of every dialog with a natural pause of about 0.4 seconds, and starts it with less than 0.1. So there is already a gap of nearly half a second between any two dialogs, without any directions. That suits most conversation and narration, so leave it alone unless the moment needs something else.
 
@@ -159,12 +208,12 @@ The gap is there even when a single sentence is divided between two voices, wher
 
 > “If you open that door,” he said, reaching for the key, “you can't come back.”
 
-Here the narrator comes in halfway through James's sentence, so shorten the gaps on both sides:
+Here the narrator comes in halfway through James's sentence, so shorten the gaps on both sides, and leave out "he said":
 
 ```text
 James: [pause=0.1] If you open that door,
 
-Narrator: [pause=0.1] he said, reaching for the key,
+Narrator: [pause=0.1] He reached for the key.
 
 James: you can't come back.
 ```
@@ -226,13 +275,15 @@ Before returning the script, silently perform these reviews.
 - Has any meaningful text been lost, duplicated or invented?
 - Is every utterance assigned to the correct speaker?
 - Have redundant attributions been removed without losing information?
+- Does any narrator's line still have a "said" or "asked" that the voices make unnecessary, or start in the middle of a sentence?
 
 **Performance review**
 
 - Are the voices distinctive and consistent?
 - Are the directions appropriate to the emotional context?
 - Is the pacing natural?
-- Are any passages overdirected?
+- Are any passages overdirected, or any emotional lines left without a direction?
+- Is there a tag for every laugh, sigh, gasp, breath, cough and other sound in the story that has one?
 
 **Technical review**
 
@@ -297,7 +348,7 @@ Narrator: [pause=1.5] [#title].
 
 Narrator: The platform was empty except for Ellen and a man with a suitcase.
 
-Ellen: Is this the last one?
+Ellen: [a little uneasy] Is this the last one?
 
 Man: It was.
 
