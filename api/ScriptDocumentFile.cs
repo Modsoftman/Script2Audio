@@ -45,56 +45,224 @@ public static class ScriptDocumentFile {
         };
         bool hasTitle = !ScriptParser.IsAnyHeading(lines[0]);
         if(hasTitle) document.Title = lines[0];
-
-        // The lists have to be complete before the script is read, so collect its blocks first.
-        // Text that comes before any heading is treated as part of the script.
-        string section = "Script";
-        var blocks = new List<List<string>>();
-        int start = hasTitle ? 1 : 0;
-
-        // The options can only come straight after the title. Anywhere else they are a mistake to
-        // keep.
-        int second = lines.FindIndex(start, line => line != "");
-        if(hasTitle && second > 0 && IsOptionsLine(lines[second])) {
-            document.Options.Text = lines[second];
-            document.Options.Finish();
-            start = second + 1;
-        }
-        for(int i = start; i < lines.Count; i++) {
-            if(lines[i] == "") continue;
-            if(ScriptParser.IsAnyHeading(lines[i])) {
-                section = lines[i];
-            } else if(ScriptParser.IsHeading(section, "Details")) {
-                document.Details.Add(new DetailEntry { Text = lines[i] });
-            } else if(ScriptParser.IsHeading(section, "Voices") && IsOptionsLine(lines[i]) &&
-                      document.Voices.Count == 0 && document.VoiceOptions.Text == "") {
-                document.VoiceOptions.Text = lines[i];
-                document.VoiceOptions.Finish();
-            } else if(ScriptParser.IsHeading(section, "Voices")) {
-                document.Voices.Add(new VoiceEntry { Text = lines[i] });
-            } else if(ScriptParser.IsHeading(section, "Sounds") && IsOptionsLine(lines[i]) &&
-                      document.Sounds.Count == 0 && document.SoundOptions.Text == "") {
-                document.SoundOptions.Text = lines[i];
-                document.SoundOptions.Finish();
-            } else if(ScriptParser.IsHeading(section, "Sounds")) {
-                document.Sounds.Add(new SoundEntry { Text = lines[i] });
-            } else if(ScriptParser.IsHeading(section, "Pronunciations")) {
-                document.Pronunciations.Add(new PronunciationEntry { Text = lines[i] });
-            } else {
-                int first = i;
-                // Nothing else can be in a block with a heading, so what is under it is another.
-                bool isDivision =
-                    ScriptParser.SplitDivision(lines[i]) is (not DivisionLevel.None, _);
-                while(!isDivision && i + 1 < lines.Count && lines[i + 1] != "") i++;
-                blocks.Add(lines.GetRange(first, i - first + 1));
-            }
-        }
-        foreach(List<string> block in blocks) {
-            document.Entries.Add(new ScriptEntry(document, string.Join('\n', block)));
-        }
+        new Reader(document, lines, hasTitle ? 1 : 0).Read();
+        document.Options.Finish();
+        document.VoiceOptions.Finish();
+        document.SoundOptions.Finish();
         foreach(ScriptEntry entry in document.Entries) entry.Finish();
         document.AddMissing();
         return document;
+    }
+
+
+    // READER
+    // Reads the lines of a file into a document, after its title. The lists have to be complete
+    // before the script is read, so it collects the blocks of that first. Text that comes before
+    // any heading is treated as part of the script, apart from the options and the comments
+    // straight under the title.
+    //
+    // A comment that touches an entry is part of it: in the lists, where nothing has blank lines
+    // between, that is the one below it if it touches two. One with blank lines around it, or
+    // that touches only the title or a heading, stands alone, as an entry of its own.
+    //
+    class Reader {
+        readonly ScriptDocument document;
+        readonly List<string> lines;
+        readonly int start;
+        readonly bool[] isComment;
+        readonly Dictionary<int, CommentSpan> spans;
+        readonly List<string> blocks = new();
+
+        // The section that the lines are in now, "" before any heading.
+        string section = "";
+
+        // Whether the options of the script could still come.
+        bool canBeOptions = true;
+
+        // The comments since the last line that wasn't one, in this paragraph.
+        readonly List<string> pending = new();
+
+        // The entry of a list that the last line made, if there has been no blank line or heading
+        // since.
+        TextEntry last;
+
+        public Reader(ScriptDocument document, List<string> lines, int start) {
+            this.document = document;
+            this.lines = lines;
+            this.start = start;
+            List<CommentSpan> found = ScriptComments.Find(lines, start, isEntry: false);
+            isComment = ScriptComments.Mark(lines, found);
+            spans = found.ToDictionary(span => span.First);
+        }
+
+
+        // READ
+        // Reads every paragraph, which is lines with no blank line between them, except in a
+        // comment.
+        //
+        public void Read() {
+            for(int i = start; i < lines.Count; i++) {
+                if(lines[i] == "") continue;
+                var paragraph = new List<int>();
+                for(; i < lines.Count && lines[i] != ""; i++) {
+                    int end = spans.TryGetValue(i, out CommentSpan span) ? span.Last : i;
+                    for(int j = i; j <= end; j++) paragraph.Add(j);
+                    i = end;
+                }
+                ReadParagraph(paragraph);
+            }
+            foreach(string block in blocks) {
+                document.Entries.Add(new ScriptEntry(document, block));
+            }
+        }
+
+
+        // READ PARAGRAPH
+        // Reads "paragraph", the indexes of its lines.
+        //
+        void ReadParagraph(List<int> paragraph) {
+            last = null;
+            for(int k = 0; k < paragraph.Count; k++) {
+                int i = paragraph[k];
+                if(isComment[i]) {
+                    pending.Add(lines[i]);
+                } else if(ScriptParser.IsAnyHeading(lines[i]) &&
+                          (!IsScript || pending.Count == k)) {
+                    EndComments();
+                    section = lines[i];
+                    canBeOptions = false;
+                    last = null;
+                } else if(section == "" && canBeOptions && IsOptionsLine(lines[i])) {
+                    canBeOptions = false;
+                    AddTo(document.Options, lines[i]);
+                } else if(IsScript || section == "") {
+                    canBeOptions = false;
+                    section = "Script";
+                    ReadBlocks(paragraph.GetRange(k, paragraph.Count - k));
+                    return;
+                } else {
+                    ReadListLine(lines[i]);
+                }
+            }
+            EndComments();
+        }
+
+        bool IsScript => ScriptParser.IsHeading(section, "Script") ||
+                         section != "" && !IsList;
+
+        bool IsList => ScriptParser.IsHeading(section, "Details") ||
+                       ScriptParser.IsHeading(section, "Voices") ||
+                       ScriptParser.IsHeading(section, "Sounds") ||
+                       ScriptParser.IsHeading(section, "Pronunciations");
+
+
+        // READ LIST LINE
+        // Reads "line", which is in one of the lists, with the comments before it.
+        //
+        void ReadListLine(string line) {
+            if(ScriptParser.IsHeading(section, "Details")) {
+                document.Details.Add(Add(new DetailEntry(), line));
+            } else if(ScriptParser.IsHeading(section, "Voices") && IsOptionsLine(line) &&
+               document.Voices.All(voice => voice.IsComment) && document.VoiceOptions.Text == "") {
+                AddTo(document.VoiceOptions, line);
+            } else if(ScriptParser.IsHeading(section, "Voices")) {
+                document.Voices.Add(Add(new VoiceEntry(), line));
+            } else if(ScriptParser.IsHeading(section, "Sounds") && IsOptionsLine(line) &&
+                      document.Sounds.All(sound => sound.IsComment) &&
+                      document.SoundOptions.Text == "") {
+                AddTo(document.SoundOptions, line);
+            } else if(ScriptParser.IsHeading(section, "Sounds")) {
+                document.Sounds.Add(Add(new SoundEntry(), line));
+            } else {
+                document.Pronunciations.Add(Add(new PronunciationEntry(), line));
+            }
+        }
+
+
+        // ADD
+        // Gives "entry" the text of "line", with the comments before it. Returns the entry.
+        //
+        T Add<T>(T entry, string line) where T: TextEntry {
+            AddTo(entry, line);
+            return entry;
+        }
+
+        void AddTo(TextEntry entry, string line) {
+            pending.Add(line);
+            entry.Text = string.Join('\n', pending);
+            pending.Clear();
+            last = entry;
+        }
+
+
+        // END COMMENTS
+        // Puts the comments since the last line somewhere, as a blank line or a heading comes
+        // after them: after the entry that they touch, if they touch one, or else in an entry of
+        // their own.
+        //
+        void EndComments() {
+            if(pending.Count == 0) return;
+            string text = string.Join('\n', pending);
+            pending.Clear();
+            if(last is not null) {
+                last.Text += "\n" + text;
+            } else if(ScriptParser.IsHeading(section, "Details")) {
+                document.Details.Add(new DetailEntry { Text = text });
+            } else if(ScriptParser.IsHeading(section, "Voices")) {
+                bool isFirst = document.Voices.All(voice => voice.IsComment) &&
+                               document.VoiceOptions.Text == "";
+                if(isFirst) {
+                    document.VoiceOptionsList.Insert(document.VoiceOptionsList.IndexOf(
+                        document.VoiceOptions), new VoiceOptionsEntry { Text = text });
+                } else {
+                    document.Voices.Add(new VoiceEntry { Text = text });
+                }
+            } else if(ScriptParser.IsHeading(section, "Sounds")) {
+                bool isFirst = document.Sounds.All(sound => sound.IsComment) &&
+                               document.SoundOptions.Text == "";
+                if(isFirst) {
+                    document.SoundOptionsList.Insert(document.SoundOptionsList.IndexOf(
+                        document.SoundOptions), new SoundOptionsEntry { Text = text });
+                } else {
+                    document.Sounds.Add(new SoundEntry { Text = text });
+                }
+            } else if(ScriptParser.IsHeading(section, "Pronunciations")) {
+                document.Pronunciations.Add(new PronunciationEntry { Text = text });
+            } else if(section == "") {
+                var comment = new OptionsEntry { Text = text };
+                if(canBeOptions) {
+                    document.OptionsList.Insert(document.OptionsList.IndexOf(document.Options),
+                                                comment);
+                } else {
+                    document.OptionsList.Add(comment);
+                }
+            } else {
+                blocks.Add(text);
+            }
+            last = null;
+        }
+
+
+        // READ BLOCKS
+        // Reads "paragraph", the indexes of lines of the script, with the comments before the
+        // first. Nothing else can be in a block with a heading, so what is under it is another,
+        // apart from the comments straight under it.
+        //
+        void ReadBlocks(List<int> paragraph) {
+            var block = new List<string>(pending);
+            pending.Clear();
+            int k = 0;
+            bool isDivision =
+                ScriptParser.SplitDivision(lines[paragraph[0]]) is (not DivisionLevel.None, _);
+            for(; k < paragraph.Count; k++) {
+                int i = paragraph[k];
+                if(isDivision && k > 0 && !isComment[i]) break;
+                block.Add(lines[i]);
+            }
+            blocks.Add(string.Join('\n', block));
+            last = null;
+            if(k < paragraph.Count) ReadBlocks(paragraph.GetRange(k, paragraph.Count - k));
+        }
     }
 
 
@@ -221,9 +389,19 @@ public static class ScriptDocumentFile {
         entry.SetSpeaker(speaker);
 
         string directions = "", words = entry.IsDialog ? text : "";
+        bool isOnNewLine = false;
         if(speaker is not null) {
-            (directions, words) = SplitDirections(text[(text.IndexOf(':') + 1)..]);
+            string said = text[(text.IndexOf(':') + 1)..];
+            (directions, words) = SplitDirections(said);
+            // A dialog whose words start on the line under its name keeps them there, so that the
+            // comments between its lines stay where they are when its settings are written again.
+            Match first = ScriptParser.Direction.Match(said);
+            string lead = words[..(words.Length - words.TrimStart().Length)];
+            isOnNewLine = words.Trim() != "" &&
+                          (lead.Contains('\n') ||
+                           directions != "" && first.Success && said[..first.Index].Contains('\n'));
         }
+        entry.WordsOnNewLine = isOnNewLine;
         bookmark = ReadDirections(directions, entry) ?? bookmark;
         entry.IsMarked = bookmark is not null;
         entry.BookmarkName = bookmark ?? "";
@@ -327,27 +505,47 @@ public static class ScriptDocumentFile {
     //
     public static byte[] Write(ScriptDocument document) {
         var blocks = new List<string>();
-        string details = WriteLines(document.Details.Select(WriteDetail));
+        string details = WriteGroup(null, document.Details);
         if(details != "") blocks.AddRange(["Details", details]);
-        blocks.AddRange([WriteLines(["Voices", WriteOptionsLine(document.VoiceOptions)]),
-                         WriteLines(document.Voices.Select(WriteVoice))]);
-        string soundOptions = WriteOptionsLine(document.SoundOptions);
-        string sounds = WriteLines(document.Sounds.Select(WriteSound));
+        blocks.AddRange([WriteGroup("Voices", document.VoiceOptionsList),
+                         WriteGroup(null, document.Voices)]);
+        string soundOptions = WriteGroup(null, document.SoundOptionsList);
+        string sounds = WriteGroup(null, document.Sounds);
         if(soundOptions != "" || sounds != "") {
-            blocks.AddRange([WriteLines(["Sounds", soundOptions]), sounds]);
+            blocks.AddRange([WriteGroup("Sounds", document.SoundOptionsList), sounds]);
         }
-        string pronunciations = WriteLines(document.Pronunciations.Select(WritePronunciation));
+        string pronunciations = WriteGroup(null, document.Pronunciations);
         if(pronunciations != "") blocks.AddRange(["Pronunciations", pronunciations]);
         blocks.Add("Script");
-        blocks.AddRange(document.Entries.Select(WriteEntry));
+        blocks.AddRange(document.Entries.Select(entry => entry.WriteWithComments()));
 
         // Line 1 is the title's, even if it is missing.
-        string options = WriteOptionsLine(document.Options);
-        if(options != "") options += "\n";
-        string text = OneLine(document.Title) + "\n" + options + "\n" +
+        string text = WriteGroup(OneLine(document.Title), document.OptionsList) + "\n\n" +
                       string.Join("\n\n", blocks.Where(block => block != "")) + "\n";
         byte[] bytes = Encoding.UTF8.GetBytes(text.Replace("\n", document.NewLine));
         return document.HasByteOrderMark ? [.. Encoding.UTF8.Preamble, .. bytes] : bytes;
+    }
+
+
+    // WRITE GROUP
+    // Returns "first", unless it is null, followed by the lines of "entries", with their comments.
+    // Those are on lines of their own with nothing between them, apart from a comment that stands
+    // alone, which has a blank line before and after it, and an entry that ends with a comment,
+    // which has one after it, or the comment would touch the next and belong to that when the file
+    // is read again. Entries with nothing in them are left out.
+    //
+    static string WriteGroup(string first, IEnumerable<TextEntry> entries) {
+        var text = new StringBuilder(first ?? "");
+        bool hasAny = first is not null, needsBlank = false;
+        foreach(TextEntry entry in entries) {
+            string written = entry.WriteWithComments();
+            if(written == "") continue;
+            if(hasAny) text.Append(needsBlank || entry.IsComment ? "\n\n" : "\n");
+            text.Append(written);
+            hasAny = true;
+            needsBlank = entry.IsComment || ScriptComments.EndsWithComment(written);
+        }
+        return text.ToString();
     }
 
 
@@ -509,7 +707,9 @@ public static class ScriptDocumentFile {
             OneLine(entry.Unrecognized), mark,
         }.Where(option => option != ""));
         if(directions != "") directions = $"[{directions}] ";
-        return $"{OneLine(entry.Speaker.Name)}: {directions}{words}".TrimEnd();
+        string named = $"{OneLine(entry.Speaker.Name)}: {directions}";
+        if(entry.WordsOnNewLine && words != "") return named.TrimEnd() + "\n" + words;
+        return (named + words).TrimEnd();
     }
 
 

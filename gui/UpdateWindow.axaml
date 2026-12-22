@@ -1,6 +1,7 @@
 <!-- The dialog that offers a newer version of script2audio, and downloads its setup. -->
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:m="using:"
         x:Class="UpdateWindow"
         Title="Update script2audio" Width="480" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
@@ -8,8 +9,14 @@
     <TextBlock x:Name="HeadingText" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
     <TextBlock x:Name="CurrentText" TextWrapping="Wrap" />
     <TextBlock Text="What's new:" Margin="0,8,0,0" />
-    <TextBox x:Name="NotesBox" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True"
-             Height="160" AutomationProperties.Name="Release notes" />
+    <!-- The notes are Markdown, which MarkdownView shows formatted. -->
+    <Border BorderBrush="{DynamicResource TextControlBorderBrush}" BorderThickness="1"
+            CornerRadius="4">
+      <ScrollViewer Height="240" Focusable="True" HorizontalScrollBarVisibility="Disabled"
+                    AutomationProperties.Name="Release notes">
+        <m:MarkdownView x:Name="NotesView" Margin="10,8" />
+      </ScrollViewer>
+    </Border>
     <TextBlock x:Name="ExplanationText" FontSize="12" TextWrapping="Wrap" />
     <ProgressBar x:Name="DownloadBar" Minimum="0" Maximum="1" IsVisible="False" />
     <TextBlock x:Name="ErrorText" FontSize="12" TextWrapping="Wrap" IsVisible="False" />

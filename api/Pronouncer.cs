@@ -98,11 +98,12 @@ public class Pronouncer {
     // pronunciation can be for, or else null. It has to be in what a dialog says.
     //
     public static string ReadWord(ScriptEntry entry, int start, int end) {
+        string said = ScriptComments.Mask(entry.Text);
         if(!entry.IsDialog || entry.Speaker is null || end > entry.Text.Length ||
-           start <= entry.Text.IndexOf(':')) {
+           start <= said.IndexOf(':') || said[start..end] != entry.Text[start..end]) {
             return null;
         }
-        bool isInBrackets = ScriptSearch.Brackets.Matches(entry.Text).Any(
+        bool isInBrackets = ScriptSearch.Brackets.Matches(said).Any(
             brackets => brackets.Index < end && brackets.Index + brackets.Length > start);
         string word = string.Join(' ', SplitWords(entry.Text[start..end]));
         bool isWord = DescribeMistake(new Pronunciation(word, "a")) is null;

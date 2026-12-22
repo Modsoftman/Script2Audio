@@ -262,10 +262,12 @@ public class ScriptDocument: Editable {
 
 
     // ENDS OF
-    // Returns what finds the places in the text of "entry" where the file format would end it.
+    // Returns what finds the places in the text of "entry" where the file format would end it. A
+    // comment in the script can have several lines, as a dialog can.
     //
     static Regex EndsOf(TextEntry entry) {
-        return entry is ScriptEntry { IsDialog: true } ? BlankLines : LineBreaks;
+        return entry is ScriptEntry { IsDialog: true } or ScriptEntry { IsComment: true }
+            ? BlankLines : LineBreaks;
     }
 
 
@@ -273,27 +275,95 @@ public class ScriptDocument: Editable {
     // Returns whether Split would divide "entry". A line of options is only ever one.
     //
     public static bool CanSplit(TextEntry entry) {
-        return entry is not OptionsEntry && EndsOf(entry).IsMatch(entry.Text);
+        return entry is not OptionsEntry && EndsOf(entry).IsMatch(entry.Text) &&
+               FindPieces(entry).Count > 1;
+    }
+
+
+    // FIND PIECES
+    // Returns the pieces that Split divides "entry" into, with where each starts in its text. A
+    // /* */ is never divided. Where every new line ends an entry, comments that touch one are kept
+    // with it: with the one below, if there is one, or else with the one above.
+    //
+    static List<(string Text, int Start)> FindPieces(TextEntry entry) {
+        string text = entry.Text;
+        var blocks = new List<(int Start, int End)>();
+        if(ScriptComments.HasAny(text)) {
+            string[] lines = text.Split('\n');
+            int[] starts = new int[lines.Length];
+            for(int i = 1; i < lines.Length; i++) {
+                starts[i] = starts[i - 1] + lines[i - 1].Length + 1;
+            }
+            foreach(CommentSpan span in ScriptComments.Find(lines, 0, isEntry: true)) {
+                if(span.IsBlock) {
+                    blocks.Add((starts[span.First], starts[span.Last] + lines[span.Last].Length));
+                }
+            }
+        }
+        var pieces = new List<(string Text, int Start)>();
+        int start = 0;
+        foreach(Match match in EndsOf(entry).Matches(text)) {
+            int newLine = text.IndexOf('\n', match.Index);
+            if(blocks.Exists(block => newLine >= block.Start && newLine < block.End)) continue;
+            pieces.Add((text[start..match.Index], start));
+            start = match.Index + match.Length;
+        }
+        pieces.Add((text[start..], start));
+        if(pieces.Count == 1 || EndsOf(entry) == BlankLines) return pieces;
+
+        // The lists, cues and headings. A comment that is joined to another piece takes the text
+        // between them with it, so that every piece is still a part of the text.
+        int EndOf(int i) => pieces[i].Start + pieces[i].Text.Length;
+        bool Touch(int first, int second) {
+            return text[EndOf(first)..pieces[second].Start].Count(c => c == '\n') == 1;
+        }
+        bool IsContent(int i) {
+            return pieces[i].Text.Trim() != "" && !ScriptComments.IsComment(pieces[i].Text);
+        }
+        var joined = new List<(string Text, int Start)>();
+        for(int i = 0; i < pieces.Count; i++) {
+            if(!ScriptComments.IsComment(pieces[i].Text)) {
+                joined.Add(pieces[i]);
+                continue;
+            }
+            int last = i;
+            while(last + 1 < pieces.Count && ScriptComments.IsComment(pieces[last + 1].Text) &&
+                  Touch(last, last + 1)) {
+                last++;
+            }
+            int first = i, end = last;
+            if(last + 1 < pieces.Count && IsContent(last + 1) && Touch(last, last + 1)) {
+                end = last + 1;
+            } else if(i > 0 && IsContent(i - 1) && Touch(i - 1, i) &&
+                      joined[^1].Start + joined[^1].Text.Length == EndOf(i - 1)) {
+                first = i - 1;
+            }
+            int from = pieces[first].Start, to = EndOf(end);
+            if(first < i) {
+                // What is above may have taken comments from above it already.
+                from = joined[^1].Start;
+                joined.RemoveAt(joined.Count - 1);
+            }
+            joined.Add((text[from..to], from));
+            i = end;
+        }
+        return joined;
     }
 
 
     // SPLIT
     // Divides "entry" where the file format would, if its text has got that far: at a blank line
-    // after a dialog, or at any new line after a sound cue or a heading, or in the lists. "entry"
+    // after a dialog or a comment, or at any new line after a sound cue or a heading, or in the
+    // lists, but never in a /* */, nor between a comment and what it touches there. "entry"
     // itself becomes the first piece that isn't blank, so that whatever uses a character or sound
-    // still does. A dialog that is split off with words but no character's name is given the name of
-    // the dialog before it. Returns the entries it became, in order, where each one started in
-    // its text, and how much was added in front of it.
+    // still does. A dialog that is split off with words but no character's name is given the name
+    // of the dialog before it, in front of its first line that isn't a comment, unless "addsNames"
+    // is false. Returns the entries it became, in order, where each one started in its text, and
+    // how much was added in front of it.
     //
-    public IReadOnlyList<(TextEntry Entry, int Start, int Added)> Split(TextEntry entry) {
-        string text = entry.Text;
-        var pieces = new List<(string Text, int Start)>();
-        int start = 0;
-        foreach(Match match in EndsOf(entry).Matches(text)) {
-            pieces.Add((text[start..match.Index], start));
-            start = match.Index + match.Length;
-        }
-        pieces.Add((text[start..], start));
+    public IReadOnlyList<(TextEntry Entry, int Start, int Added)> Split(TextEntry entry,
+                                                                        bool addsNames = true) {
+        List<(string Text, int Start)> pieces = FindPieces(entry);
         if(pieces.Count == 1) return [(entry, 0, 0)];
 
         IList list = ListOf(entry);
@@ -311,10 +381,12 @@ public class ScriptDocument: Editable {
             };
             piece.Text = pieces[i].Text;
             string name = "";
-            if(piece is ScriptEntry { IsDialog: true } dialog && dialog.Text.Trim() != "") {
-                if(dialog.Speaker is null && speaker is not null) {
+            if(piece is ScriptEntry { IsDialog: true } dialog && dialog.Content.Trim() != "") {
+                if(dialog.Speaker is null && speaker is not null && addsNames) {
                     name = speaker.Name + ": ";
-                    dialog.Text = name + dialog.Text;
+                    string masked = ScriptComments.Mask(dialog.Text);
+                    int at = masked.Length - masked.TrimStart().Length;
+                    dialog.Text = dialog.Text.Insert(at, name);
                 }
                 speaker = dialog.Speaker;
             }
@@ -327,14 +399,34 @@ public class ScriptDocument: Editable {
 
     // TEXT TO JOIN
     // Returns the text of "second" to add to the end of "first": without the character's name if
-    // both are the same character's dialogs, as Split gives them.
+    // both are the same character's dialogs, as Split gives them. Its comments stay as they are.
     //
     public static string TextToJoin(TextEntry first, TextEntry second) {
         bool isSame = first is ScriptEntry { IsDialog: true, Speaker: not null } a &&
                       second is ScriptEntry { IsDialog: true, Speaker: not null } b &&
                       b.Speaker.Name.Equals(a.Speaker.Name, StringComparison.OrdinalIgnoreCase);
         string text = second.Text;
-        return isSame ? text[(text.IndexOf(':') + 1)..].TrimStart() : text;
+        if(!isSame) return text;
+        int colon = ScriptComments.Mask(text).IndexOf(':');
+        int line = text.LastIndexOf('\n', colon) + 1;
+        return text[..line] + text[(colon + 1)..].TrimStart();
+    }
+
+
+    // TOGGLE COMMENT
+    // Makes "entry" a comment, with // in front of each of its lines, or, if it is only a comment
+    // already, takes one level of comments off it. A /* */ that had blank lines in it becomes
+    // entries of its own, as the format divides it, without names that it didn't have. Returns
+    // the entries that it became, in order, which start with "entry".
+    //
+    public IReadOnlyList<TextEntry> ToggleComment(TextEntry entry) {
+        if(!entry.IsComment) {
+            entry.Text = ScriptComments.CommentOut(entry.Text);
+            return [entry];
+        }
+        entry.Text = ScriptComments.Uncomment(entry.Text);
+        if(!CanSplit(entry)) return [entry];
+        return Split(entry, addsNames: false).Select(piece => piece.Entry).ToList();
     }
 
 
@@ -345,7 +437,7 @@ public class ScriptDocument: Editable {
     // heading, as a title can have braces in it.
     //
     public ScriptEntry StartCue(ScriptEntry entry, int position) {
-        if(entry.IsDivision) return null;
+        if(entry.IsDivision || ScriptComments.IsInComment(entry.Text, position)) return null;
         bool isBefore = entry.Text[..position].Trim() == "";
         if(!isBefore && entry.Text[position..].Trim() != "") return null;
 
@@ -363,7 +455,7 @@ public class ScriptDocument: Editable {
     // far, or all that a character says. An entry that is already a heading needs nothing done.
     //
     public static bool StartsDivision(ScriptEntry entry, int position) {
-        if(entry.IsDivision) return false;
+        if(entry.IsDivision || ScriptComments.IsInComment(entry.Text, position)) return false;
         string before = entry.Text[..position];
         return ScriptParser.IsSigns(before[(before.LastIndexOf('\n') + 1)..]) ||
                HasOnlySigns(entry, position);
@@ -519,6 +611,12 @@ public abstract class TextEntry: Editable {
     string written = "";
     bool isReading;
 
+    // The comments in Text, which the settings know nothing about, and where they are among the
+    // other lines, so that writing the settings again puts them back where they were.
+    List<CommentLine> comments = new();
+    string content = "";
+    bool isComment;
+
 
     // CONSTRUCTOR
     // Makes an empty entry.
@@ -529,20 +627,47 @@ public abstract class TextEntry: Editable {
         };
     }
 
-    // The whole entry, with lines that end in "\n".
+    // The whole entry, with lines that end in "\n". Its comments are part of it, but the settings
+    // are only read from the rest.
     public string Text {
         get => text;
         set {
             value = (value ?? "").ReplaceLineEndings("\n");
             if(value == text) return;
+            bool wasComment = isComment;
             text = value;
+            (content, comments) = ScriptComments.Separate(text);
+            isComment = comments.Count > 0 && content.Trim() == "";
             isReading = true;
-            ReadSettings(text);
+            ReadSettings(content);
             isReading = false;
             written = WriteSettings();
             Raise(nameof(Text));
+            if(isComment != wasComment) Raise(nameof(IsComment));
         }
     }
+
+    // The lines of Text that are comments, with where each is among the others.
+    public IReadOnlyList<CommentLine> AttachedComments => comments;
+
+    // Text without its comments, which is all that the settings are read from.
+    public string Content => content;
+
+    // Whether the entry is only a comment, which stands alone: it has no settings, and nothing in
+    // it is ever heard.
+    public bool IsComment => isComment;
+
+    // WRITE WITH COMMENTS
+    // Returns the entry as it is written in a file, with its comments where they are in Text.
+    //
+    internal string WriteWithComments() => ScriptComments.Weave(WriteSettings(), comments);
+
+
+    // SET CONTENT
+    // Replaces the part of Text that isn't comments with "value", and leaves the comments where
+    // they are.
+    //
+    protected void SetContent(string value) => Text = ScriptComments.Weave(value, comments);
 
     public string Unrecognized { get => unrecognized; set => SetText(ref unrecognized, value); }
 
@@ -574,10 +699,11 @@ public abstract class TextEntry: Editable {
         // If there is nothing after the name and directions yet, leave a space to type after.
         bool needsSpace = now.EndsWith(':') || now.EndsWith(']') && this is ScriptEntry ||
                           this is ScriptEntry { IsDivision: true, Title: "" };
-        text = needsSpace ? now + " " : now;
+        content = needsSpace ? now + " " : now;
+        text = ScriptComments.Weave(content, comments);
         if(ReadsDifferently) {
             isReading = true;
-            ReadSettings(text);
+            ReadSettings(content);
             isReading = false;
             written = WriteSettings();
         }
@@ -605,9 +731,10 @@ public class OptionsEntry: TextEntry {
     // Puts in any brackets that were left out, and makes it one line.
     //
     public void Finish() {
-        string now = Text.Trim();
+        if(IsComment) return;
+        string now = Content.Trim();
         bool isWhole = now.StartsWith('[') && now.EndsWith(']') && !now.Contains('\n');
-        if(!isWhole || WriteSettings() == "") Text = WriteSettings();
+        if(!isWhole || WriteSettings() == "") SetContent(WriteSettings());
     }
 }
 
@@ -775,10 +902,10 @@ public class ScriptEntry: SpeechEntry {
     public override bool TakesMoods => speaker is null || speaker.TakesMoods;
 
     // True for a cue that is still being typed, and hasn't got its closing brace.
-    public bool IsUnfinished => Cue is not null && !Text.TrimEnd().EndsWith('}');
+    public bool IsUnfinished => Cue is not null && !Content.TrimEnd().EndsWith('}');
 
-    // False if the entry is a sound cue, a pause or a heading.
-    public bool IsDialog => Cue is null && !IsDivision;
+    // False if the entry is a sound cue, a pause, a heading or a comment.
+    public bool IsDialog => Cue is null && !IsDivision && !IsComment;
 
     // Whether it is the heading of a chapter or a section, which Level says, and its title. Level
     // is None and the title empty for anything else.
@@ -802,8 +929,14 @@ public class ScriptEntry: SpeechEntry {
     public string SpokenLanguage => Language.Trim() != "" ? Language : Speaker?.Language ?? "";
 
     // The places in Text of the words that have a pronunciation. Only a dialog has any.
-    public IReadOnlyList<PronouncedWord> PronouncedWords => !IsDialog || Speaker is null ? []
-        : Document.Pronouncer.Find(Text, SpokenLanguage, Text.IndexOf(':') + 1);
+    public IReadOnlyList<PronouncedWord> PronouncedWords {
+        get {
+            if(!IsDialog || Speaker is null) return [];
+            // What is found in this is where it is in Text, and never in a comment.
+            string said = ScriptComments.Mask(Text);
+            return Document.Pronouncer.Find(said, SpokenLanguage, said.IndexOf(':') + 1);
+        }
+    }
     public string Pause { get => pause; set => SetText(ref pause, value); }
 
     // The number of the performance to use, or empty for the first.
@@ -825,7 +958,11 @@ public class ScriptEntry: SpeechEntry {
     }
 
     // False if the text has nowhere to say that it has a bookmark. A heading doesn't need one.
-    public bool CanMark => IsDialog ? Speaker is not null : !IsDivision && !IsUnfinished;
+    public bool CanMark => IsDialog ? Speaker is not null
+                                    : !IsDivision && !IsUnfinished && !IsComment;
+
+    // Whether its words start on the line under its name, where they are written again.
+    internal bool WordsOnNewLine { get; set; }
 
     // True once the entry has had speech, even if it has changed since. It isn't part of the
     // script: DialogSampler uses it to tell speech that is out of date from speech that never was.
@@ -854,6 +991,7 @@ public class ScriptEntry: SpeechEntry {
     public string Summary {
         get {
             if(IsDivision) return Title.Trim() == "" ? $"{Level}" : Title.Trim();
+            if(IsComment) return AttachedComments[0].Text.Trim();
             if(Cue is not null) {
                 string sound = Cue.Sound.Name;
                 return Cue.IsPause ? Cue.Seconds == "" ? "Pause"
@@ -894,7 +1032,7 @@ public class ScriptEntry: SpeechEntry {
     // Closes a cue that was left without its closing brace.
     //
     public void Finish() {
-        if(IsUnfinished) Text = WriteSettings();
+        if(IsUnfinished) SetContent(WriteSettings());
     }
 }
 

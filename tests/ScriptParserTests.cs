@@ -118,7 +118,7 @@ public class ScriptParserTests {
     [Fact]
     public void ReadsTheDetails() {
         CheckResult result = Parse(
-            "Title\n[tempo=1.1]\n\nDETAILS\n\nauthor : Zoé Doe\nNarrator: The Cast\n" +
+            "Title\n[tempo=1.1]\n\nDETAILS\n\nauthor : Zoé Doe\n// Voices\nNarrator: The Cast\n" +
             "Cover: art/cover.jpg\nYear: 2026-12-21\nGenre: Audiobook\n" +
             "Description: A storm; a knock [at midnight].\nCopyright: © 2026\nPublisher: Me\n\n" +
             Header[7..] + "Mara: Hi.\n\nOld Tom: Hi.");
@@ -137,7 +137,7 @@ public class ScriptParserTests {
         Assert.Equal(BookDetails.None, plain.Details);
         Assert.Equal(plain.Dialogs.Select(d => (d.Text, d.Tempo, d.Character.Name)),
                      result.Script.Dialogs.Select(d => (d.Text, d.Tempo, d.Character.Name)));
-        Assert.Equal(plain.Dialogs.Select(d => d.Line + 11),
+        Assert.Equal(plain.Dialogs.Select(d => d.Line + 12),
                      result.Script.Dialogs.Select(d => d.Line));
     }
 

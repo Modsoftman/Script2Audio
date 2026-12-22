@@ -406,11 +406,11 @@ public class Tutorial {
         // Everything on the page, in order.
         List<(string Heading, TextEntry Entry, string Text)> page = [
             (Title, null, document.Title),
-            Read(document.Options),
+            .. document.OptionsList.Select(Read),
             ("Voices", null, "Voices"),
-            Read(document.VoiceOptions), .. document.Voices.Select(Read),
+            .. document.VoiceOptionsList.Select(Read), .. document.Voices.Select(Read),
             ("Sounds", null, "Sounds"),
-            Read(document.SoundOptions), .. document.Sounds.Select(Read),
+            .. document.SoundOptionsList.Select(Read), .. document.Sounds.Select(Read),
             ("Pronunciations", null, "Pronunciations"),
             .. document.Pronunciations.Select(Read),
             ("Script", null, "Script"),
@@ -422,7 +422,10 @@ public class Tutorial {
         foreach(Line line in Lines) {
             (string heading, TextEntry entry, string text) = (null, null, null);
             if(line.Text is not null) {
-                int index = page.FindIndex(next, place => place.Text == line.Text);
+                // Comments that are part of an entry are left out, so that adding one keeps the
+                // tips, but the places of the phrases are in the whole text, as it is shown.
+                int index = page.FindIndex(
+                    next, place => (place.Entry?.Content ?? place.Text) == line.Text);
                 if(index < 0) {
                     missing.Add(line.Text);
                     continue;
@@ -434,7 +437,7 @@ public class Tutorial {
             foreach(Note note in line.Notes) {
                 int start = 0, length = 0;
                 if(note.Phrase is not null) {
-                    start = text.IndexOf(note.Phrase, from, StringComparison.Ordinal);
+                    start = FindPhrase(text, note.Phrase, from);
                     if(start < 0) {
                         missing.Add(note.Phrase);
                         continue;
@@ -451,6 +454,18 @@ public class Tutorial {
         Missing = missing;
 
         static (string, TextEntry, string) Read(TextEntry entry) => (null, entry, entry.Text);
+    }
+
+
+    // FIND PHRASE
+    // Returns where "phrase" is in "text", from "from" on, but not in a comment, or -1 if it isn't.
+    //
+    static int FindPhrase(string text, string phrase, int from) {
+        int at = text.IndexOf(phrase, from, StringComparison.Ordinal);
+        while(at >= 0 && ScriptComments.IsInComment(text, at)) {
+            at = text.IndexOf(phrase, at + 1, StringComparison.Ordinal);
+        }
+        return at;
     }
 
 

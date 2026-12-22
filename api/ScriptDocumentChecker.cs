@@ -54,8 +54,18 @@ public class ScriptDocumentChecker {
                                                        FileStates files = null) {
         var checker = new ScriptDocumentChecker {
             divisions = new DivisionCounter(document.Title),
+            IsUsed    = document.IsUsed,
         };
         checker.CheckTitle(document);
+        OptionsEntry[] options = [document.Options, document.VoiceOptions, document.SoundOptions];
+        foreach(OptionsEntry other in document.OptionsList.Concat(document.VoiceOptionsList)
+                                              .Concat(document.SoundOptionsList)
+                                              .Where(entry => !options.Contains(entry))) {
+            // These are comments that stand alone, unless one has been uncommented.
+            if(checker.CheckComments(other, "Options") || other.Text.Trim() == "") continue;
+            checker.Report("there can only be one line of them. Comment this out again, or " +
+                           "delete it.", blocksSaving: true);
+        }
         checker.CheckOptions(document.Options, "Script options");
         checker.CheckDetails(document, folder);
         checker.CheckOptions(document.VoiceOptions, "Options of all the voices");
@@ -126,11 +136,44 @@ public class ScriptDocumentChecker {
     }
 
 
+    // Whether the script uses an entry, which is looked up in the document that is being checked.
+    Func<TextEntry, bool> IsUsed = _ => false;
+
+
+    // CHECK COMMENTS
+    // Checks the comments of "entry", and makes the messages about it start with "name", or with
+    // "Comment" if it is only a comment. Returns whether it is, as it then has nothing else to
+    // check.
+    //
+    bool CheckComments(TextEntry entry, string name) {
+        (item, label) = (entry, entry.IsComment ? "Comment" : name);
+        if(entry.AttachedComments.Count == 0) return false;
+        string[] lines = entry.Text.Split('\n');
+        List<CommentSpan> spans = ScriptComments.Find(lines, 0, isEntry: true);
+        foreach(CommentSpan span in spans.Where(span => span.IsBlock)) {
+            bool isAlone = lines.Where((line, i) => i < span.First || i > span.Last)
+                                .All(line => line.Trim() == "");
+            if(!span.IsClosed) {
+                Report(Lower(ScriptComments.Unclosed));
+            } else if(!isAlone) {
+                Report(Lower(ScriptComments.NotAlone));
+            }
+        }
+        if(entry.IsComment && entry is VoiceEntry or SoundEntry && IsUsed(entry)) {
+            Report("the script uses it, so it can't be a comment.", blocksSaving: true);
+        }
+        return entry.IsComment;
+
+        static string Lower(string message) => char.ToLowerInvariant(message[0]) + message[1..];
+    }
+
+
     // CHECK OPTIONS
     // Checks "options", which are for the whole script or for a section. "name" is what to call
     // them.
     //
     void CheckOptions(OptionsEntry options, string name) {
+        if(CheckComments(options, name)) return;
         (item, label) = (options, name);
         CheckNumber("tempo", options.Tempo, ScriptParser.MinTempo, ScriptParser.MaxTempo);
         if(options is VoiceOptionsEntry voices) {
@@ -149,6 +192,7 @@ public class ScriptDocumentChecker {
         foreach(VoiceEntry voice in document.Voices) {
             // An empty line isn't saved, so it only matters if the script needs it.
             if(voice.Text.Trim() == "" && !document.IsUsed(voice)) continue;
+            if(CheckComments(voice, $"Voice '{voice.Name}'")) continue;
             (item, label) = (voice, $"Voice '{voice.Name}'");
             CheckName(voice.Name, ":[]{}", names);
             if(ScriptParser.StartsLikeDivision(voice.Name)) {
@@ -186,6 +230,7 @@ public class ScriptDocumentChecker {
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach(SoundEntry sound in document.Sounds) {
             if(sound.Text.Trim() == "" && !document.IsUsed(sound)) continue;
+            if(CheckComments(sound, $"Sound '{sound.Name}'")) continue;
             (item, label) = (sound, $"Sound '{sound.Name}'");
             CheckName(sound.Name, ":;[]{}", names);
             if(ScriptParser.IsPause(sound.Name.Trim())) {
@@ -220,9 +265,8 @@ public class ScriptDocumentChecker {
     void CheckDetails(ScriptDocument document, string folder) {
         var given = new HashSet<string>();
         foreach(DetailEntry entry in document.Details) {
-            if(entry.Text.Trim() == "") continue;
             string field = BookDetails.FindField(entry.Field);
-            (item, label) = (entry, field ?? "Detail");
+            if(CheckComments(entry, field ?? "Detail") || entry.Content.Trim() == "") continue;
             if(BookDetails.DescribeMistake(entry.Field, entry.Value, folder) is string mistake) {
                 Report(mistake);
             } else if(!given.Add(field)) {
@@ -239,7 +283,9 @@ public class ScriptDocumentChecker {
         var keys = new HashSet<object>();
         foreach(PronunciationEntry entry in document.Pronunciations) {
             if(entry.Text.Trim() == "") continue;
+            if(CheckComments(entry, $"Pronunciation of '{entry.Word}'")) continue;
             (item, label) = (entry, $"Pronunciation of '{entry.Word}'");
+            CheckStart(entry.Word);
             CheckUnrecognized(entry.Unrecognized);
             Pronunciation line = entry.Pronunciation;
             if(Pronouncer.DescribeMistake(line) is string mistake) {
@@ -280,8 +326,9 @@ public class ScriptDocumentChecker {
     //
     void CheckEntry(ScriptEntry entry, int number, ScriptDocument document) {
         if(entry.Text.Trim() == "") return;
+        if(CheckComments(entry, $"Entry {number}")) return;
         (item, label) = (entry, $"Entry {number}");
-        string[] lines = entry.Text.Split('\n', StringSplitOptions.TrimEntries);
+        string[] lines = entry.Content.Split('\n', StringSplitOptions.TrimEntries);
         if(ScriptParser.IsAnyHeading(lines.First(line => line != ""))) {
             Report("it can't start with the name of a section.", blocksSaving: true);
         }
@@ -316,7 +363,16 @@ public class ScriptDocumentChecker {
             // Without a speaker, this is more likely to be a sound than a dialog.
             if(entry.Speaker is null) return;
         }
-        if(entry.Speaker is null) Report("it doesn't start with a character's name and a colon.");
+        if(entry.Speaker is null && IsNameCommented(entry, document)) {
+            Report(char.ToLowerInvariant(ScriptComments.NameCommented[0]) +
+                   ScriptComments.NameCommented[1..]);
+        } else if(entry.Speaker is null) {
+            Report("it doesn't start with a character's name and a colon.");
+        }
+        if(lines.Any(ScriptComments.IsInDialog)) {
+            string message = ScriptComments.InDialog;
+            Report(char.ToLowerInvariant(message[0]) + message[1..]);
+        }
         CheckCharacters("mood", entry.Mood, ";[]{}=");
         if(ScriptParser.IsMark(entry.Mood)) {
             // It would be read back as a bookmark.
@@ -363,6 +419,19 @@ public class ScriptDocumentChecker {
                        "and take.");
             }
         }
+    }
+
+
+    // IS NAME COMMENTED
+    // Returns whether "entry", a dialog without a character, has a comment before its first line
+    // that starts with the name of a character of "document" and a colon, which was probably its
+    // first line.
+    //
+    static bool IsNameCommented(ScriptEntry entry, ScriptDocument document) {
+        return entry.AttachedComments.Any(comment => comment.Before == 0 &&
+            ScriptComments.IsLineComment(comment.Text) &&
+            ScriptParser.SplitAtColon(ScriptComments.Uncomment(comment.Text)) is
+                (string name, string _) && document.FindVoice(name) is not null);
     }
 
 
@@ -421,10 +490,24 @@ public class ScriptDocumentChecker {
     //
     void CheckName(string name, string forbidden, HashSet<string> names) {
         CheckCharacters("name", name, forbidden);
+        CheckStart(name);
         if(name.Trim() == "") {
             Report("it needs a name.", blocksSaving: true);
         } else if(!names.Add(name.Trim())) {
             Report("the name is used twice.", blocksSaving: true);
+        }
+    }
+
+
+    // CHECK START
+    // Checks that "name", which starts a line, doesn't start a comment as well.
+    //
+    void CheckStart(string name) {
+        string start = name.TrimStart();
+        if(start.StartsWith(ScriptComments.LineStart) ||
+           start.StartsWith(ScriptComments.BlockStart)) {
+            Report($"it can't start with '{start[..2]}', which would make the line a comment.",
+                   blocksSaving: true);
         }
     }
 

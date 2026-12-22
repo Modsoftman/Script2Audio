@@ -439,6 +439,7 @@ public class MainWindow: Window {
         StartSetup = StartProcess;
         guide = new TutorialGuide(this);
         pronunciationMarks = new PronunciationMarks(this, () => Document);
+        this.FindControl<CommentShades>("CommentShades").Attach(scroller, PageLists);
         guide.Finished += async () => await EndTutorialAsync();
         ShowNewDocument();
         // This gets the voices ready for when they are wanted. If it fails, it is only then that
@@ -1002,9 +1003,11 @@ public class MainWindow: Window {
     // Does what comes first when the app starts, one thing at a time: offers changes to recover,
     // opens the script at "scriptPath", which is null if none was named, or else shows the splash
     // screen, and looks for a newer version. Without the splash screen, that is in the background.
-    public async Task StartAsync(string scriptPath) {
+    // "showsWelcome" shows the splash screen even if the user asked not to see it, to try it out.
+    public async Task StartAsync(string scriptPath, bool showsWelcome = false) {
         bool isRecovered = await OfferRecoveryAsync();
-        if(!isRecovered && scriptPath is null && WindowSettings?.ReadShowsWelcome() != false) {
+        showsWelcome |= WindowSettings?.ReadShowsWelcome() != false;
+        if(!isRecovered && scriptPath is null && showsWelcome) {
             await WelcomeAsync();
             return;
         }
@@ -1361,9 +1364,18 @@ public class MainWindow: Window {
     // Whether "e" is one of the shortcuts that would change the script or save it, or that need
     // something to be typed.
     static bool IsChange(KeyEventArgs e) {
-        return e.Key == Key.F3 ||
+        return e.Key == Key.F3 || IsCommentKey(e) ||
                (e.KeyModifiers & ~KeyModifiers.Shift) == KeyModifiers.Control &&
                e.Key is Key.S or Key.G or Key.Z or Key.Y or Key.H or Key.F or Key.R;
+    }
+
+    // Whether "e" is Ctrl+/, which comments out the current entry, or uncomments it. On many
+    // keyboards / needs Shift, and on some the key that has it on others has something else.
+    static bool IsCommentKey(KeyEventArgs e) {
+        if((e.KeyModifiers & ~KeyModifiers.Shift) != KeyModifiers.Control) return false;
+        if(e.KeySymbol == "/" || e.Key == Key.Divide) return true;
+        bool isSymbol = !string.IsNullOrEmpty(e.KeySymbol) && !char.IsControl(e.KeySymbol[0]);
+        return e.Key == Key.Oem2 && e.KeyModifiers == KeyModifiers.Control && !isSymbol;
     }
 
     protected override async void OnKeyDown(KeyEventArgs e) {
@@ -1397,6 +1409,7 @@ public class MainWindow: Window {
             (KeyModifiers.Control | KeyModifiers.Shift, Key.O) =>
                 Run(() => IsNavigationOpen = !IsNavigationOpen),
             (KeyModifiers.None, Key.F1)                        => HelpAsync,
+            _ when IsCommentKey(e)                             => Run(ToggleComment),
             _                                                  => null,
         };
         e.Handled = action is not null;
@@ -1471,6 +1484,45 @@ public class MainWindow: Window {
     }
 
     void OnMenuClosed(object sender, RoutedEventArgs e) => ForgetMenuPause();
+
+    void OnEditMenuOpened(object sender, RoutedEventArgs e) {
+        var item = this.FindControl<MenuItem>("CommentItem");
+        item.Header = current?.IsComment == true ? "Unco_mment" : "Co_mment Out";
+        // Avalonia writes Key.OemQuestion by its name, so the shortcut is written once the item
+        // has its parts.
+        item.InputGesture ??= new KeyGesture(Key.OemQuestion, KeyModifiers.Control);
+        Dispatcher.UIThread.Post(() => {
+            string name = item.InputGesture.ToString("p", null);
+            foreach(TextBlock text in item.GetVisualDescendants().OfType<TextBlock>()) {
+                if(text.Text == name) text.Text = CommentKey;
+            }
+        }, DispatcherPriority.Loaded);
+    }
+
+    // The shortcut of Edit > Comment Out, as the menu shows it.
+    internal const string CommentKey = "Ctrl+/";
+
+    void OnToggleComment(object sender, RoutedEventArgs e) => ToggleComment();
+
+    // Makes the current entry a comment, or what it was before if it is one, as one step to undo.
+    // A character or a sound that the script uses can't be, as the script would lose its name.
+    void ToggleComment() {
+        if(IsTutorial || current is null || !Document.ListOf(current).Contains(current)) return;
+        if(!current.IsComment && Document.IsUsed(current)) {
+            string name = current is VoiceEntry voice ? voice.Name : ((SoundEntry)current).Name;
+            status.Text = $"'{name}' can't be commented out, because the script uses it.";
+            return;
+        }
+        TextEntry entry = current;
+        IReadOnlyList<TextEntry> became = [];
+        history.Do(() => became = Document.ToggleComment(entry));
+        // The panel changes to suit what the entry is now.
+        ShowInPanel(null);
+        status.Text = entry.IsComment
+            ? "Commented out. It isn't spoken or sent to TaskAGI. Ctrl+/ uncomments it."
+            : "Uncommented.";
+        GoToEntry(became[0], 0, hasCursor: false);
+    }
 
     // This is once whatever was chosen in the menu has been told.
     void ForgetMenuPause() => Dispatcher.UIThread.Post(() => isPausedByMenu = false);
@@ -2139,8 +2191,9 @@ public class MainWindow: Window {
 
     // All the entries, in the order that they are shown.
     List<TextEntry> Page => [
-        Document.Options, .. Document.Details, Document.VoiceOptions, .. Document.Voices,
-        Document.SoundOptions, .. Document.Sounds, .. Document.Pronunciations,
+        .. Document.OptionsList, .. Document.Details, .. Document.VoiceOptionsList,
+        .. Document.Voices, .. Document.SoundOptionsList, .. Document.Sounds,
+        .. Document.Pronunciations,
         .. Document.Entries,
     ];
 
@@ -2168,7 +2221,7 @@ public class MainWindow: Window {
         entryPanel.Content = null;
         ShowTakes();
         shownTake = ReadShownTake();
-        entryPanel.Content = entry;
+        entryPanel.Content = PanelContentOf(entry);
         entryPanel.IsVisible = entry is not null;
         panelHint.IsVisible = entry is null;
         ShowCurrentVoice();
@@ -2178,6 +2231,19 @@ public class MainWindow: Window {
         if(entry is not null && !isFollowing) MoveMix(entry);
         // What comes after this is prepared first. The focus is still moving now.
         if(entry is ScriptEntry && live.IsPreparing) UpdateMixSoon();
+    }
+
+    // Returns what the panel shows for "entry": its settings, or what a comment has instead.
+    static object PanelContentOf(TextEntry entry) {
+        return entry is { IsComment: true } ? new CommentPanel(entry) : entry;
+    }
+
+    // Shows the panel again if the current entry has become a comment as it was typed, or stopped
+    // being one.
+    void ShowPanelKind() {
+        if(current is null || (entryPanel.Content is CommentPanel) == current.IsComment) return;
+        entryPanel.Content = null;
+        entryPanel.Content = PanelContentOf(current);
     }
 
     Border ScriptHeading => this.FindControl<Border>("ScriptSection");
@@ -2429,6 +2495,7 @@ public class MainWindow: Window {
         Readiness readiness =
             ScriptDocumentChecker.GetReadiness(entry, Document, problems, Folder, files);
         container.Classes.Set("ready", readiness == Readiness.Ready);
+        container.Classes.Set("comment", entry.IsComment);
         // Some mistakes are only found when the file of a sound is read.
         container.Classes.Set("mistake", readiness == Readiness.Mistake ||
             entry is ScriptEntry block && live.StateOf(block) == MixState.Mistake);
@@ -2497,7 +2564,7 @@ public class MainWindow: Window {
         EntryLoudness loudness = live.LoudnessOf(entry);
         container.Classes.Set("partial", loudness?.Missing > 0);
         if(loudness is null) {
-            SetLoudnessText(container, entry.Text.Trim() == "" ? "" : "–");
+            SetLoudnessText(container, entry.Content.Trim() == "" ? "" : "–");
             SetLoudnessTip(container, entry is VoiceEntry
                 ? "This will show how loud the voice is, once its dialogs have speech"
                 : "This will show how loud the sound is, once it can be played and a dialog has " +
@@ -2613,6 +2680,7 @@ public class MainWindow: Window {
         if(!IsEntryBox(e.Source)) return;
         var box = (TextBox)e.Source;
         var entry = (TextEntry)box.DataContext;
+        if(entry == current) ShowPanelKind();
         if(box.IsFocused) {
             Dispatcher.UIThread.Post(() => {
                 SplitEntry(box, entry);
@@ -3725,6 +3793,12 @@ public class MainWindow: Window {
 
     async void OnCheckForUpdates(object sender, RoutedEventArgs e) {
         await CheckForUpdatesAsync();
+    }
+
+    // Shows the notes of every release, which GitHub has.
+    async void OnReleaseNotes(object sender, RoutedEventArgs e) {
+        if(Updates is null) return;
+        await new ReleaseNotesWindow(Updates).ShowDialog(this);
     }
 
     // Asks GitHub whether there is a newer version, and offers it. Says what it found, or why it

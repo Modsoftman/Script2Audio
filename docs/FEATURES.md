@@ -13,6 +13,7 @@ Everything that script2audio does, in brief. [Help](HELP.md) says how to use it 
 - Chapters, sections, and bookmarks, to find your way around a long script
 - Chapters and sections that number themselves, with numbers and titles that a dialog can say
 - A navigation pane that lists them, takes you to each one, and follows along as the script plays
+- Comments, for notes and for turning off part of a script, which are never spoken and cost nothing; Ctrl+/ comments out an entry and back
 
 ## Voices and acting
 
@@ -79,7 +80,7 @@ Everything that script2audio does, in brief. [Help](HELP.md) says how to use it 
 ## Also included
 
 - A command line app that shares the same key and speech
-- Built-in update checks
+- Built-in update checks, and the release notes of every version
 - A tutorial that explains an example script, with a tour and a balloon for each part that you click
 - The example comes with its sounds and speech, to play without a key or using minutes, and you can make a copy to change
 - Complete online help, and documentation of the script file format

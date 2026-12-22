@@ -43,6 +43,14 @@ public class ScriptDocumentTests {
         Assert.Equal("Title\n[tempo=1.1]\n\nDetails\n\nAuthor: Zoé; and others\nWriter: Me\n" +
                      "Year:\n\nVoices\n\nMara: Nadia\n\nScript\n\nMara: Hi.\n", Write(document));
 
+        // A comment is kept where it is, and isn't a detail.
+        string commented = "Title\n\nDetails\n\n// Who made it\nAuthor: Zoé\n\n// To do\n\n" +
+                           "Voices\n\nMara: Nadia\n\nScript\n\nMara: Hi.\n";
+        ScriptDocument withComments = Read(commented);
+        Assert.Equal(commented, Write(withComments));
+        Assert.Equal(new BookDetails { Author = "Zoé" }, withComments.FindBookDetails(null));
+        Assert.Empty(ScriptDocumentChecker.Check(withComments, null));
+
         DetailEntry author = document.Details[0];
         author.Field = "Narrator";
         Assert.Equal("Narrator: Zoé; and others", author.Text);

@@ -135,6 +135,7 @@ public sealed class Screenshots: IDisposable {
             TakeProblems(window);
             TakeKey(window);
             TakeUpdate(window);
+            await TakeReleaseNotesAsync(window);
             TakeWelcome(window);
             await TakeTutorialAsync();
             TakeCompletions(window);
@@ -142,6 +143,7 @@ public sealed class Screenshots: IDisposable {
             TakeNavigation(window);
             await TakeExportAsync(window);
             await TakeTracksAsync(window);
+            TakeComments(window);
             CloseWithoutSaving(window);
             return true;
         }, CancellationToken.None);
@@ -412,6 +414,29 @@ public sealed class Screenshots: IDisposable {
         Settle();
     }
 
+    // A comment by itself, which is selected, and one that is part of a dialog.
+    void TakeComments(MainWindow window) {
+        ScriptDocument document = window.Document;
+        document.Entries.Insert(0, new ScriptEntry(document, "// Act one: the storm"));
+        ScriptEntry mara = document.Entries.First(entry => entry.Words.Contains("there?"));
+        mara.Text = "// Louder each time she says it.\n" + mara.Text;
+        double height = window.Height;
+        window.Height = 880;
+        Enter(window, document.Entries[0]);
+        Rect alone = AreaOf(window, Container(window, document.Entries[0]));
+        Rect part = AreaOf(window, Container(window, mara));
+        Rect panel = AreaOf(window, Named(window, "EntryPanel"));
+        Rect button = AreaOf(window, Named(window, "UncommentButton"));
+        var area = new Rect(alone.X, panel.Y, panel.Right - alone.X,
+                            Math.Max(part.Bottom, button.Bottom + 16) - panel.Y);
+        Save(window, "comments", area, default,
+             new Callout(new Point(alone.Right - 60, alone.Center.Y)),
+             new Callout(new Point(part.Right - 60, part.Y + 20)),
+             new Callout(new Point(button.Right + BadgeSize, button.Center.Y)));
+        window.Height = height;
+        Settle();
+    }
+
     // What kind of file to export the audio as.
     async Task TakeExportAsync(MainWindow window) {
         WaitForMix(window);
@@ -518,15 +543,47 @@ public sealed class Screenshots: IDisposable {
 
     // The check is never made: the window only shows what it is given.
     void TakeUpdate(MainWindow window) {
-        var update = new Update(new Version(1, 1, 0),
-                                "- Plays sounds in a loop under several dialogs.\n" +
-                                "- Opens scripts faster.", "", "https://example.com/setup.exe",
+        const string notes = """
+            ## New
+
+            - **Loops** play a sound under several dialogs.
+            - **Pitch** makes a voice higher or lower, without using minutes.
+
+            ## Changed
+
+            - Scripts open faster.
+
+            **Full Changelog**: https://github.com/Modsoftman/Script2Audio/compare/v1.0.0...v1.1.0
+            """;
+        var update = new Update(new Version(1, 1, 0), notes, "", "https://example.com/setup.exe",
                                 "Script2Audio-Setup-1.1.0-win-x64.exe");
         var check = new UpdateCheck(null, new Version(1, 0, 0), Path.GetTempPath());
         var dialog = new UpdateWindow(update, check, isInstalled: true);
         dialog.Show(window);
         Settle();
         Take(dialog, "update");
+        dialog.Close();
+    }
+
+    // GitHub is a fake one, with notes like the real ones.
+    async Task TakeReleaseNotesAsync(MainWindow window) {
+        string notes = "## New\n\n- **Loops** play a sound under several dialogs.\n" +
+                       "- **Pitch** makes a voice higher or lower, without using minutes.\n\n" +
+                       "## Changed\n\n- Scripts open faster.";
+        var gitHub = new FakeGitHub {
+            ReleasesJson = JsonSerializer.Serialize(new[] {
+                new { tag_name = "v1.1.0", published_at = "2026-12-20T12:00:00Z", body = notes },
+                new { tag_name = "v1.0.0", published_at = "2026-12-18T12:00:00Z",
+                      body = "The first release." },
+            }),
+        };
+        var check = new UpdateCheck(new HttpClient(gitHub), new Version(1, 0, 0),
+                                    Path.GetTempPath());
+        var dialog = new ReleaseNotesWindow(check) { Height = 480 };
+        dialog.Show(window);
+        await dialog.Listing;
+        Settle();
+        Take(dialog, "release-notes");
         dialog.Close();
     }
 

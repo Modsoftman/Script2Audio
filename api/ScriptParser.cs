@@ -164,48 +164,64 @@ public static class ScriptParser {
         string title = CleanTitle(lines[0]);
         if(title == "") problems.Add(Error(1, "The title is missing. It must be on line 1."));
 
+        // The comments come first, as a /* */ can have anything in it, even a section's heading.
+        // Everything else passes over them, and they are never part of the Script.
+        List<CommentSpan> spans = ScriptComments.Find(lines, 1, isEntry: false);
+        bool[] isComment = ScriptComments.Mark(lines, spans);
+        foreach(CommentProblem problem in ScriptComments.FindProblems(lines, spans)) {
+            problems.Add(Error(problem.Line + 1, problem.Message));
+        }
+        int Find(int from, Func<string, bool> isWanted) {
+            for(int i = from; i < lines.Count; i++) {
+                if(!isComment[i] && isWanted(lines[i])) return i;
+            }
+            return -1;
+        }
+
         // These are indexes into lines, so line numbers are one higher.
-        int voices = lines.FindIndex(1, line => line != "");
+        int voices = Find(1, line => line != "");
         var shared = new SharedOptions();
         if(voices > 0 && lines[voices].StartsWith('[')) {
             shared = ParseOptions(lines[voices], "the script", voices + 1, problems);
-            voices = lines.FindIndex(voices + 1, line => line != "");
+            voices = Find(voices + 1, line => line != "");
         }
+        // The lists have no comments in them, in place of which there are blank lines.
+        List<string> listed = lines.Select((line, i) => isComment[i] ? "" : line).ToList();
         BookDetails details = BookDetails.None;
         if(voices > 0 && IsHeading(lines[voices], "Details")) {
             int start = voices + 1;
-            voices = lines.FindIndex(start, IsAnyHeading);
-            details = ParseDetails(lines, start, voices < 0 ? lines.Count : voices, folder,
+            voices = Find(start, IsAnyHeading);
+            details = ParseDetails(listed, start, voices < 0 ? lines.Count : voices, folder,
                                    problems);
         }
         if(voices < 0 || !IsHeading(lines[voices], "Voices")) {
-            problems.Add(DescribeMissingVoices(lines, voices));
+            problems.Add(DescribeMissingVoices(lines, voices, Find));
             return null;
         }
-        int script = lines.FindIndex(voices + 1, line => IsHeading(line, "Script"));
+        int script = Find(voices + 1, line => IsHeading(line, "Script"));
         int listsEnd = script < 0 ? lines.Count : script;
         int pronunciations = FindSection("Pronunciations", listsEnd);
         int sounds = FindSection("Sounds", pronunciations);
 
         // An optional section that isn't there has nothing in it, and is where the next one is.
         int FindSection(string heading, int next) {
-            int index = lines.FindIndex(voices + 1, line => IsHeading(line, heading));
+            int index = Find(voices + 1, line => IsHeading(line, heading));
             return index < 0 || index > next ? next : index;
         }
 
         Dictionary<string, Character> characters =
-            ParseVoices(lines, voices + 1, sounds, shared, problems);
+            ParseVoices(listed, voices + 1, sounds, shared, problems);
         Dictionary<string, Sound> listedSounds =
-            ParseSounds(lines, sounds + 1, pronunciations, shared, problems);
+            ParseSounds(listed, sounds + 1, pronunciations, shared, problems);
         List<Pronunciation> pronounced =
-            ParsePronunciations(lines, pronunciations + 1, listsEnd, problems);
+            ParsePronunciations(listed, pronunciations + 1, listsEnd, problems);
         if(script < 0) {
             problems.Add(Error(lines.Count, "The Script section is missing."));
             return null;
         }
 
-        List<Block> blocks = ParseBlocks(lines, script + 1, title, characters, listedSounds,
-                                         pronounced, problems);
+        List<Block> blocks = ParseBlocks(lines, isComment, spans, script + 1, title, characters,
+                                         listedSounds, pronounced, problems);
         if(!isUnfinished && !blocks.OfType<Dialog>().Any() &&
            problems.All(p => p.Severity != Severity.Error)) {
             problems.Add(Error(script + 1, "The Script section has no dialog."));
@@ -220,20 +236,24 @@ public static class ScriptParser {
     // DESCRIBE MISSING VOICES
     // Works out why the Voices section isn't straight after the title. "lines" is the whole
     // file, and "firstContent" is the index of the first line after the title and the options that
-    // isn't blank, or negative if there is none. Returns the error that best explains it.
+    // isn't blank or a comment, or negative if there is none. "find" returns the index of the first
+    // line from an index on that isn't a comment and that a test is true for, or -1. Returns the
+    // error that best explains it.
     //
-    static Problem DescribeMissingVoices(List<string> lines, int firstContent) {
+    static Problem DescribeMissingVoices(List<string> lines, int firstContent,
+                                         Func<int, Func<string, bool>, int> find) {
         if(IsAnyHeading(lines[0])) {
             return Error(1, "The title is missing. It must be on line 1, before the " +
                             $"{lines[0]} section.");
         }
 
-        int voices = lines.FindIndex(1, line => IsHeading(line, "Voices"));
+        int voices = find(1, line => IsHeading(line, "Voices"));
         if(voices < 0) {
             return Error(firstContent < 0 ? lines.Count : firstContent + 1,
                 "The Voices section is missing. It must come straight after the title.");
         }
-        if(lines.Take(voices).Skip(1).Any(IsAnyHeading)) {
+        int other = find(1, IsAnyHeading);
+        if(other >= 0 && other < voices) {
             return Error(voices + 1,
                 "The sections are out of order. They must be Details if there is one, then " +
                 "Voices, then Sounds and Pronunciations if there are any, then Script.");
@@ -877,13 +897,16 @@ public static class ScriptParser {
 
 
     // PARSE BLOCKS
-    // Reads the Script section: "lines" from index "start" to the end of the file. "title" is the
-    // script's, and "characters", "sounds" and "pronunciations" are those the other sections list.
-    // Adds any mistakes to "problems", and a warning for each of those that is never used, and each
-    // cue that has nothing to stop or wait for. Returns the dialogs, cues, pauses and headings, in
-    // order.
+    // Reads the Script section: "lines" from index "start" to the end of the file. "isComment" says
+    // which lines are comments, and "spans" are those comments. "title" is the script's, and
+    // "characters", "sounds" and "pronunciations" are those the other sections list. Adds any
+    // mistakes to "problems", and a warning for each of those that is never used, and each cue that
+    // has nothing to stop or wait for. Returns the dialogs, cues, pauses and headings, in order,
+    // without the comments, which change nothing that is heard.
     //
     static List<Block> ParseBlocks(List<string>                  lines,
+                                   bool[]                        isComment,
+                                   List<CommentSpan>             spans,
                                    int                           start,
                                    string                        title,
                                    Dictionary<string, Character> characters,
@@ -898,28 +921,44 @@ public static class ScriptParser {
         // Whether there is something that a dialog can overlap.
         bool canOverlap = false;
         var divisions = new DivisionCounter(title);
+        Dictionary<int, CommentSpan> spanAt = spans.ToDictionary(span => span.First);
         for(int i = start; i < lines.Count; i++) {
             if(lines[i] == "") continue;
 
-            // A block goes on to the next blank line. Afterwards i is its last line.
-            int first = i;
-            while(i + 1 < lines.Count && lines[i + 1] != "") i++;
+            // A block goes on to the next blank line, unless that is in a comment. Afterwards i is
+            // its last line.
+            int top = i;
+            while(true) {
+                if(spanAt.TryGetValue(i, out CommentSpan span)) i = span.Last;
+                if(i + 1 >= lines.Count || lines[i + 1] == "") break;
+                i++;
+            }
+            // The numbers of the lines that aren't comments. Without any, it is a comment that
+            // stands alone.
+            List<int> numbers = Enumerable.Range(top, i - top + 1)
+                                          .Where(j => !isComment[j]).Select(j => j + 1).ToList();
+            if(numbers.Count == 0) continue;
+            int first = numbers[0] - 1;
             if(SplitDivision(lines[first]) is (DivisionLevel level, string heading)) {
                 if(DescribeDivisionMistake(level, heading) is string wrong) {
                     problems.Add(Error(first + 1, char.ToUpperInvariant(wrong[0]) + wrong[1..]));
                 }
                 if(level == DivisionLevel.None) continue;
                 blocks.Add(new Division(level, divisions.Add(level, heading), first + 1));
-                if(i == first) continue;
-                problems.Add(Error(first + 2, "There must be a blank line after a heading."));
+                if(numbers.Count == 1) continue;
+                problems.Add(Error(numbers[1], "There must be a blank line after a heading."));
                 // What is under it is read as a block of its own, as ScriptDocumentFile does.
                 i = first;
                 continue;
             }
-            List<string> block = lines.GetRange(first, i - first + 1);
+            List<string> block = numbers.Select(number => lines[number - 1]).ToList();
+            bool isNameCommented = Enumerable.Range(top, first - top).Any(
+                j => ScriptComments.IsLineComment(lines[j]) &&
+                     SplitAtColon(ScriptComments.Uncomment(lines[j])) is (string name, string _) &&
+                     characters.ContainsKey(name));
             for(int j = 0; j < block.Count; j++) {
-                CheckDialogLine(block[j], first + j + 1, j == 0, block.Count == 1, characters,
-                                problems);
+                CheckDialogLine(block[j], numbers[j], j == 0, block.Count == 1, characters,
+                                problems, isNameCommented);
             }
 
             if(IsCue(block[0]) && block.Count == 1) {
@@ -956,12 +995,18 @@ public static class ScriptParser {
             if(text is null || !characters.TryGetValue(name, out Character character)) continue;
 
             used.Add(character);
+            for(int j = 0; j < block.Count; j++) {
+                if(ScriptComments.IsInDialog(block[j])) {
+                    problems.Add(Error(numbers[j], ScriptComments.InDialog));
+                }
+            }
             block[0] = text;
             string words = string.Join('\n', block);
             string said = divisions.Expand(words, (index, message) => problems.Add(Error(
-                first + 1 + words.AsSpan(0, index).Count('\n'),
+                numbers[words.AsSpan(0, index).Count('\n')],
                 char.ToUpperInvariant(message[0]) + message[1..])));
-            Dialog dialog = ParseWords(said, new Dialog(character, "", first + 1), problems);
+            Dialog dialog = ParseWords(said, new Dialog(character, "", first + 1), numbers,
+                                       problems);
             dialog = dialog with {
                 Text = pronouncer.Apply(dialog.Text, dialog.Language, line => used.Add(line)),
             };
@@ -1296,11 +1341,16 @@ public static class ScriptParser {
 
     // PARSE WORDS
     // Reads "text", the lines of a dialog without its character's name, into "dialog", which has
-    // no words yet. The first pair of square brackets can have every kind of direction, and the
-    // others only a mood. Adds any mistakes to "problems". Returns the dialog. Its Mood is how it
-    // starts, and the moods that come later stay among the words, for TaskAGI to find there.
+    // no words yet. "numbers" are the numbers of those lines in the file, which needn't follow on,
+    // as comments can be between them. The first pair of square brackets can have every kind of
+    // direction, and the others only a mood. Adds any mistakes to "problems". Returns the dialog.
+    // Its Mood is how it starts, and the moods that come later stay among the words, for TaskAGI
+    // to find there.
     //
-    static Dialog ParseWords(string text, Dialog dialog, List<Problem> problems) {
+    static Dialog ParseWords(string             text,
+                             Dialog             dialog,
+                             IReadOnlyList<int> numbers,
+                             List<Problem>      problems) {
         // This leaves only the brackets that aren't in pairs, without moving anything.
         string[] lines = Direction.Replace(text, " ${text} ").Split('\n');
         bool isPaired = true;
@@ -1308,7 +1358,7 @@ public static class ScriptParser {
             int stray = lines[i].IndexOfAny(['[', ']']);
             if(stray < 0) continue;
             isPaired = false;
-            problems.Add(Error(dialog.Line + i, lines[i][stray] == '['
+            problems.Add(Error(numbers[i], lines[i][stray] == '['
                 ? "The square bracket isn't closed."
                 : "This square bracket closes nothing. Put a '[' before the directions."));
         }
@@ -1339,7 +1389,7 @@ public static class ScriptParser {
         if(mood is not null || words.StartsWith('[')) dialog = dialog with { Mood = mood };
         return dialog with { Text = words };
 
-        int LineAt(int index) => dialog.Line + text.AsSpan(0, index).Count('\n');
+        int LineAt(int index) => numbers[text.AsSpan(0, index).Count('\n')];
     }
 
 
@@ -1360,12 +1410,14 @@ public static class ScriptParser {
 
     // JOIN AROUND
     // Returns the words "before" and "after" a pair of square brackets with only "mood" left in
-    // them. If that is null or empty, the brackets go too.
+    // them. If that is null or empty, the brackets go too, and if they were at the end or the start
+    // of a line, the new line stays, so that the words are on the same lines as before.
     //
     internal static string JoinAround(string before, string mood, string after) {
-        return string.IsNullOrEmpty(mood)
-            ? $"{before.TrimEnd()} {after.TrimStart()}"
-            : $"{before}[{mood}]{after}";
+        if(!string.IsNullOrEmpty(mood)) return $"{before}[{mood}]{after}";
+        bool isNewLine = before[before.TrimEnd().Length..].Contains('\n') ||
+                         after[..(after.Length - after.TrimStart().Length)].Contains('\n');
+        return before.TrimEnd() + (isNewLine ? "\n" : " ") + after.TrimStart();
     }
 
 
@@ -1463,14 +1515,16 @@ public static class ScriptParser {
     // Checks "line", one line of a block in the Script section, and adds any mistakes to
     // "problems". "lineNumber" is its place in the file, "isFirst" is whether it starts the
     // block, "isAlone" is whether it is the whole block, and "characters" are those the Voices
-    // section lists.
+    // section lists. "isNameCommented" is whether a comment before it in the block names one of
+    // those, which was probably its first line.
     //
     static void CheckDialogLine(string                        line,
                                 int                           lineNumber,
                                 bool                          isFirst,
                                 bool                          isAlone,
                                 Dictionary<string, Character> characters,
-                                List<Problem>                 problems) {
+                                List<Problem>                 problems,
+                                bool                          isNameCommented) {
         if(line.IndexOfAny(['{', '}']) >= 0 && !(isAlone && IsCue(line))) {
             problems.Add(Error(lineNumber, isAlone && line[0] == '{' && !line.Contains('}')
                 ? "The brace isn't closed."
@@ -1489,9 +1543,9 @@ public static class ScriptParser {
             problems.Add(Error(lineNumber,
                 $"The '{line}' section is repeated or out of order."));
         } else if(isFirst && !startsWithCharacter && !line.StartsWith('{')) {
-            problems.Add(Error(lineNumber,
-                "This doesn't start with the name of a character listed in Voices and a " +
-                "colon. Is there a stray blank line before it?"));
+            problems.Add(Error(lineNumber, isNameCommented ? ScriptComments.NameCommented
+                : "This doesn't start with the name of a character listed in Voices and a " +
+                  "colon. Is there a stray blank line before it?"));
         }
     }
 

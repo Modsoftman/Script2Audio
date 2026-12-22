@@ -216,6 +216,10 @@ public class ScriptChange {
         }
         bool isSplit = changed.Count == 1 &&
                        written.All(state => changed[0].Before.Text.Contains(Unnamed(state)));
+        if(isSplit && ScriptComments.IsComment(changed[0].Before.Text) &&
+           !ScriptComments.IsComment(changed[0].After.Text)) {
+            return $"Uncomment {written.Count + 1} entries";
+        }
         if(isSplit) return $"Split {Name(changed[0].Before, before)}";
         return written.Count == 1 ? $"Add {Name(written[0], after)}"
                                   : $"Add {written.Count} entries";
@@ -266,6 +270,13 @@ public class ScriptChange {
     //
     string DescribeChanged() {
         (EntryState old, EntryState now) = changed[0];
+        bool wasComment = ScriptComments.IsComment(old.Text);
+        bool isComment = ScriptComments.IsComment(now.Text);
+        if(old.Text.Trim() != "" && now.Text.Trim() != "") {
+            if(isComment && !wasComment) return $"Comment out {Name(old, before)}";
+            if(wasComment && !isComment) return $"Uncomment {Name(now, after)}";
+            if(isComment) return $"Change {Name(old, before)}";
+        }
         if(now.Entry is OptionsEntry) {
             // This line is always there, so it isn't added or cleared.
             if(settings.Count == 0) return $"Change the options of {Name(now, after)}";
@@ -278,6 +289,15 @@ public class ScriptChange {
 
         string name = Name(now, after);
         if(settings.Count == 0) {
+            int added = ScriptComments.Separate(now.Text).Comments.Count -
+                        ScriptComments.Separate(old.Text).Comments.Count;
+            if(added != 0) {
+                return added > 0 ? $"Add a comment to {name}" : $"Remove a comment from {name}";
+            }
+            if(ScriptComments.Separate(now.Text).Content ==
+               ScriptComments.Separate(old.Text).Content) {
+                return $"Change a comment of {name}";
+            }
             bool hasNewLine = now.Text.Count(c => c == '\n') > old.Text.Count(c => c == '\n');
             return hasNewLine ? $"Add a new line to {name}" : $"Change the spacing of {name}";
         }
@@ -368,6 +388,7 @@ public class ScriptChange {
     // "Mara's dialog “Who's there?”".
     //
     static string Name(EntryState state, DocumentState document) {
+        if(ScriptComments.IsComment(state.Text)) return $"comment {Quote(state.Text)}";
         switch(Parse(state, document)) {
         case VoiceOptionsEntry:
             return "all the voices";

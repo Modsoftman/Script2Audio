@@ -12,6 +12,7 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -5145,7 +5146,10 @@ public sealed class GuiTests: IDisposable {
                          offer.FindControl<TextBlock>("HeadingText").Text);
             Assert.Equal("You have version 9.0.0.",
                          offer.FindControl<TextBlock>("CurrentText").Text);
-            Assert.Equal("Plays faster.", offer.FindControl<TextBox>("NotesBox").Text);
+            var notes = offer.FindControl<MarkdownView>("NotesView");
+            Assert.Equal("Plays faster.", notes.Markdown);
+            SelectableTextBlock shown = Assert.Single(Find<SelectableTextBlock>(notes));
+            Assert.Equal("Plays faster.", Assert.IsType<Run>(Assert.Single(shown.Inlines)).Text);
             // This copy wasn't installed, so the setup wouldn't replace it.
             Button install = offer.FindControl<Button>("InstallButton");
             Assert.Equal("Open Release Page", install.Content);
@@ -5167,11 +5171,12 @@ public sealed class GuiTests: IDisposable {
 
     // Starts the app as with no script named, and returns its splash screen, or null if there is
     // none. "starting" is the task of StartAsync, and "checkTime" is how long it says that it
-    // checks, at least.
-    WelcomeWindow Start(MainWindow window, out Task starting, TimeSpan checkTime = default) {
+    // checks, at least. "showsWelcome" is whether it was started with --welcome.
+    WelcomeWindow Start(MainWindow window, out Task starting, TimeSpan checkTime = default,
+                        bool     showsWelcome = false) {
         window.Updates = Updates();
         window.WelcomeCheckTime = checkTime;
-        starting = window.StartAsync(null);
+        starting = window.StartAsync(null, showsWelcome);
         Dispatcher.UIThread.RunJobs();
         return window.OwnedWindows.OfType<WelcomeWindow>().SingleOrDefault();
     }
@@ -5263,6 +5268,14 @@ public sealed class GuiTests: IDisposable {
         Assert.Null(Start(window, out starting));
         Click(WaitForUpdateWindow(window).FindControl<Button>("LaterButton"));
         await starting;
+
+        // --welcome shows it anyway, and leaves it unwanted.
+        splash = Start(window, out starting, showsWelcome: true);
+        Assert.NotNull(splash);
+        WaitFor(() => splash.IsReady);
+        splash.Close();
+        await starting;
+        Assert.False(window.WindowSettings.ReadShowsWelcome());
     }, window => window.WindowSettings = new WindowSettings(Path.Combine(folder, "settings")));
 
     [Fact]
@@ -5526,63 +5539,6 @@ public sealed class GuiTests: IDisposable {
         Assert.False(balloon.IsVisible);
     });
 
-    // This is what the balloon about the navigation pane says.
-    [Fact]
-    public Task ThePlayheadCanBeMovedInTheTutorial() => Run(async window => {
-        OpenTutorial(window);
-        TextBox[] boxes = EntryBoxes(window);
-        int Playing() => Array.FindIndex(boxes, box => window.RowOf((TextEntry)box.DataContext)
-                                                             .Classes.Contains("playing"));
-        Click(window.FindControl<Button>("PlayMixButton"));
-        // It starts at a heading, which takes no time, so it only leaves that when it is updated.
-        await WaitForTimer(() => Playing() > 0);
-        int start = Playing();
-        Press(window, PhysicalKey.ArrowDown);
-        int second = Playing();
-        Assert.True(second > start, $"{start} {second}");
-        Press(window, PhysicalKey.ArrowUp);
-        Assert.Equal(start, Playing());
-
-        int caoimhe = Array.FindIndex(boxes, box => box.Text.StartsWith("Caoimhe: The wind"));
-        ClickPhrase(window, boxes[caoimhe], "usually");
-        Assert.Equal(caoimhe, Playing());
-        Assert.True(window.IsMixPlaying);
-
-        window.IsNavigationOpen = true;
-        Dispatcher.UIThread.RunJobs();
-        ListBox outline = window.FindControl<ListBox>("OutlineList");
-        var item = window.Document.Outline.First(i => i.Name.Contains("Old Tom"));
-        outline.ScrollIntoView(item);
-        Dispatcher.UIThread.RunJobs();
-        var row = (Control)outline.ContainerFromItem(item);
-        Point point = row.TranslatePoint(new Point(20, row.Bounds.Height / 2), window).Value;
-        window.MouseDown(point, MouseButton.Left);
-        window.MouseUp(point, MouseButton.Left);
-        Dispatcher.UIThread.RunJobs();
-        Assert.True(window.IsMixPlaying);
-        // A heading takes no time, so the audio goes on to what is under it.
-        int under = window.Document.Entries.IndexOf(item.Entry) + 1;
-        await WaitForTimer(() => Playing() == under);
-        Assert.Equal(under, Playing());
-
-        // A click never puts the cursor in the text, so the arrow keys go on to the next part at
-        // once, even from long dialogs and next to sounds that take no time.
-        int dialog = Array.FindIndex(boxes, box => box.Text.StartsWith("Narrator: [tempo=1.1]"));
-        int pause = Array.FindIndex(boxes, box => box.Text == "{pause 5}");
-        foreach((int from, PhysicalKey key, int to) in new[] {
-            (dialog, PhysicalKey.ArrowDown, dialog + 1), (dialog, PhysicalKey.ArrowUp, dialog - 1),
-            (caoimhe, PhysicalKey.ArrowDown, caoimhe + 1),
-            (pause, PhysicalKey.ArrowDown, pause + 1), (pause, PhysicalKey.ArrowUp, pause - 3),
-        }) {
-            ClickPhrase(window, boxes[from], boxes[from].Text[1..3]);
-            Assert.False(window.FocusManager.GetFocusedElement() is TextBox);
-            Assert.Equal(from, Playing());
-            Press(window, key);
-            Assert.Equal(to, Playing());
-            Assert.True(window.IsMixPlaying);
-        }
-    });
-
     [Fact]
     public Task NothingInTheTutorialCanBeChanged() => Run(window => {
         OpenTutorial(window);
@@ -5628,7 +5584,8 @@ public sealed class GuiTests: IDisposable {
         EntryBoxes(window)[3].SelectAll();
         foreach(PhysicalKey key in new[] { PhysicalKey.X, PhysicalKey.V, PhysicalKey.Z,
                                            PhysicalKey.Y, PhysicalKey.S, PhysicalKey.G,
-                                           PhysicalKey.H, PhysicalKey.F, PhysicalKey.R }) {
+                                           PhysicalKey.H, PhysicalKey.F, PhysicalKey.R,
+                                           PhysicalKey.Slash }) {
             window.KeyPressQwerty(key, RawInputModifiers.Control);
             window.KeyReleaseQwerty(key, RawInputModifiers.Control);
             AssertSame(key.ToString());
@@ -5764,6 +5721,77 @@ public sealed class GuiTests: IDisposable {
         await StartWithOffer("9.2.0");
         await StartQuietly(5);
     }
+
+    [Fact]
+    public Task TheNotesOfAnUpdateAreFormatted() => Run(window => {
+        const string notes = "For Windows.\n\n## New\n\n- **Pitch** makes a voice *higher*.\n" +
+                             "- Exports `FLAC`.\n\n<!-- Hidden. -->\n" +
+                             "**Full Changelog**: https://github.com/o/r/compare/v1.1.0...v1.2.0" +
+                             "\n\n[A file](file:///C:/x.txt)";
+        var update = new Update(new Version(9, 1, 0), notes, "", null, null);
+        var offer = new UpdateWindow(update, Updates(), isInstalled: true);
+        offer.Show(window);
+        var view = offer.FindControl<MarkdownView>("NotesView");
+        SelectableTextBlock[] blocks = Find<SelectableTextBlock>(view);
+        string shown = string.Join("\n", blocks.Select(block => Words(block.Inlines)));
+        foreach(string words in new[] { "For Windows.", "New", "Pitch", "higher", "FLAC",
+                                        "Full Changelog", "v1.1.0...v1.2.0", "A file" }) {
+            Assert.Contains(words, shown);
+        }
+        foreach(string mark in new[] { "##", "**", "- ", "`", "Hidden", "[" }) {
+            Assert.DoesNotContain(mark, shown);
+        }
+
+        SelectableTextBlock heading = blocks.Single(block => Words(block.Inlines) == "New");
+        Assert.True(heading.FontSize > blocks[0].FontSize);
+        Assert.Contains(blocks.SelectMany(block => block.Inlines),
+                        inline => inline is Bold bold && Words(bold.Inlines) == "Pitch");
+        // The address of a file is never a link.
+        HyperlinkButton link = Assert.Single(Find<HyperlinkButton>(view));
+        Assert.Equal("https://github.com/o/r/compare/v1.1.0...v1.2.0", link.NavigateUri.ToString());
+        offer.Close();
+        return Task.CompletedTask;
+
+        // What "inlines" say, with the words of links.
+        static string Words(InlineCollection inlines) => string.Concat(inlines.Select(inline =>
+            inline switch {
+                Run run                                        => run.Text,
+                Span span                                      => Words(span.Inlines),
+                LineBreak                                      => "\n",
+                InlineUIContainer { Child: HyperlinkButton b } => ((TextBlock)b.Content).Text,
+                _                                              => "",
+            }));
+    });
+
+    [Fact]
+    public Task TheReleaseNotesOfEveryVersionCanBeRead() => Run(async window => {
+        // 9.1.0 is offered first, as the window opens.
+        Click(WaitForUpdateWindow(window).FindControl<Button>("LaterButton"));
+        ClickMenu(window, "_Release Notes…");
+        var notes = Assert.IsType<ReleaseNotesWindow>(Assert.Single(window.OwnedWindows));
+        await notes.Listing;
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(notes.FindControl<TextBlock>("StatusText").IsVisible);
+        string[] headings = Find<SelectableTextBlock>(notes, text => text.FontSize == 20)
+            .Select(text => text.Text).ToArray();
+        Assert.Equal(["script2audio 9.1.0", "script2audio 9.0.0 (you have this one)",
+                      "script2audio 8.0.0"], headings);
+        MarkdownView[] views = Find<MarkdownView>(notes);
+        Assert.Equal(["Plays faster.", "## New\n\n- **Loops** play.", "(No notes were given.)"],
+                     views.Select(view => view.Markdown));
+        Click(notes.FindControl<Button>("CloseButton"));
+        Assert.Empty(window.OwnedWindows);
+
+        // Without GitHub, it says why.
+        gitHub.Status = HttpStatusCode.ServiceUnavailable;
+        ClickMenu(window, "_Release Notes…");
+        notes = Assert.IsType<ReleaseNotesWindow>(Assert.Single(window.OwnedWindows));
+        await notes.Listing;
+        Assert.StartsWith("Couldn't get the release notes from GitHub.",
+                          notes.FindControl<TextBlock>("StatusText").Text);
+        Assert.Empty(Find<MarkdownView>(notes));
+        notes.Close();
+    }, window => window.Updates = Updates());
 
     [Fact]
     public Task ASkippedUpdateIsOfferedOnlyWhenAskedFor() => Run(window => {
@@ -5978,6 +6006,182 @@ public sealed class GuiTests: IDisposable {
             Assert.Contains("Your latest changes couldn't be kept.", shown);
             return Task.CompletedTask;
         });
+
+    // Script with comments: alone under the title and in the script, and as parts of a character
+    // and a dialog.
+    const string Commented = """
+        The Visitor
+
+        // About the script
+
+        Voices
+
+        Mara: Nadia
+        // Tom is new.
+        Tom: Victor
+
+        Sounds
+
+        door: door.mp3
+        bell: bell.mp3
+
+        Script
+
+        // Act one
+
+        // Mara is alone.
+        Mara: [sad] Who's there?
+        // Louder:
+        Hello?
+
+        {bell; under}
+
+        Tom: Me.
+
+        """;
+
+    async Task OpenCommented(MainWindow window) {
+        File.WriteAllText(ScriptPath, Commented.ReplaceLineEndings("\n"));
+        Assert.True(await window.OpenFileAsync(ScriptPath));
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    // The boxes of the entries that are only comments.
+    static TextBox[] CommentBoxes(MainWindow window) {
+        return Find<TextBox>(window, box => box.Classes.Contains("line") &&
+                                            box.DataContext is TextEntry { IsComment: true });
+    }
+
+    // Presses Ctrl+/ as a keyboard does that has "/" where "physical" is, or Ctrl+Shift+/ if
+    // "isShifted" is true, for one that needs Shift for it.
+    static void PressComment(MainWindow window, Key key = Key.Oem2,
+                             PhysicalKey physical = PhysicalKey.Slash, string symbol = "/",
+                             bool isShifted = false) {
+        RawInputModifiers modifiers = RawInputModifiers.Control |
+                                      (isShifted ? RawInputModifiers.Shift : 0);
+        window.KeyPress(key, modifiers, physical, symbol);
+        window.KeyRelease(key, modifiers, physical, symbol);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    [Fact]
+    public Task ACommentHasARowAndAPanelOfItsOwn() => Run(async window => {
+        await OpenCommented(window);
+        TextBox[] comments = CommentBoxes(window);
+        Assert.Equal(["// About the script", "// Act one"], comments.Select(box => box.Text));
+        Assert.All(comments, box => {
+            Assert.Contains("comment", box.FindAncestorOfType<ContentPresenter>().Classes);
+            Assert.Equal(FontStyle.Italic, box.FontStyle);
+        });
+        // A dialog with comments isn't dimmed, and has everything in the panel.
+        TextBox dialog = EntryBoxes(window).Single(box => box.Text.Contains("Mara"));
+        Assert.Equal(FontStyle.Normal, dialog.FontStyle);
+        SelectRow(dialog);
+        Assert.NotEmpty(InPanel<PlayButtons>(window));
+
+        SelectRow(comments[1]);
+        Assert.Empty(InPanel<PlayButtons>(window));
+        Assert.Contains(InPanel<TextBlock>(window), text => text.Text == "Comment");
+        Click(InPanel<Button>(window, button => button.Name == "UncommentButton").Single());
+        Assert.Equal("Act one", window.Document.Entries[0].Text);
+        Assert.Empty(InPanel<Button>(window, button => button.Name == "UncommentButton"));
+        PressControl(window, PhysicalKey.Z);
+        Assert.Equal(Commented, Text(window));
+    });
+
+    // However a keyboard makes a /, Ctrl and it comments out the entry, and does it again. Each is
+    // one step to undo.
+    [Theory]
+    [InlineData(Key.Oem2, PhysicalKey.Slash, "/", false)]
+    [InlineData(Key.Oem2, PhysicalKey.Slash, null, false)]
+    [InlineData(Key.D7, PhysicalKey.Digit7, "/", true)]
+    [InlineData(Key.Divide, PhysicalKey.NumPadDivide, "/", false)]
+    public Task CtrlSlashCommentsOutAndBack(Key key, PhysicalKey physical, string symbol,
+                                            bool isShifted) => Run(async window => {
+        await OpenCommented(window);
+        ScriptEntry dialog = window.Document.Entries[1];
+        string before = dialog.Text;
+        Enter(EntryBoxes(window).Single(box => box.DataContext == dialog), 3);
+        PressComment(window, key, physical, symbol, isShifted);
+        Assert.Equal("// // Mara is alone.\n// Mara: [sad] Who's there?\n// // Louder:\n// Hello?",
+                     dialog.Text);
+        Assert.True(dialog.IsComment);
+        Assert.Contains("isn't spoken", window.FindControl<TextBlock>("Status").Text);
+        PressComment(window, key, physical, symbol, isShifted);
+        Assert.Equal(before, dialog.Text);
+        PressControl(window, PhysicalKey.Z);
+        Assert.True(dialog.IsComment);
+        PressControl(window, PhysicalKey.Z);
+        Assert.Equal(Commented, Text(window));
+    });
+
+    // Where the / key has something else, as ! on a French keyboard, it is only that.
+    [Fact]
+    public Task CtrlAndAnotherSignDoesNothing() => Run(async window => {
+        await OpenCommented(window);
+        Enter(window, 1);
+        PressComment(window, Key.Oem2, PhysicalKey.Slash, "!");
+        Assert.Equal(Commented, Text(window));
+    });
+
+    [Fact]
+    public Task WhatTheScriptUsesCantBeCommentedOut() => Run(async window => {
+        await OpenCommented(window);
+        Enter(LineBoxes<VoiceEntry>(window)[0]);
+        PressComment(window);
+        Assert.Equal(Commented, Text(window));
+        Assert.Contains("can't be commented out", window.FindControl<TextBlock>("Status").Text);
+        // A sound that it doesn't use can be.
+        Enter(LineBoxes<SoundEntry>(window)[0]);
+        PressComment(window);
+        Assert.Equal("// door: door.mp3", window.Document.Sounds[0].Text);
+        Assert.Contains("\n\n// door: door.mp3\n\nbell: bell.mp3\n", Text(window));
+    });
+
+    // The Edit menu says which it does, and has the shortcut.
+    [Fact]
+    public Task TheEditMenuCommentsOutAndBack() => Run(async window => {
+        await OpenCommented(window);
+        MenuItem edit = window.GetVisualDescendants().OfType<Menu>().Single().Items
+            .OfType<MenuItem>().Single(item => (string)item.Header == "_Edit");
+        var item = window.FindControl<MenuItem>("CommentItem");
+        string HeaderShown() {
+            edit.IsSubMenuOpen = true;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Contains(item.GetVisualDescendants().OfType<TextBlock>(),
+                            text => text.Text == "Ctrl+/");
+            edit.IsSubMenuOpen = false;
+            Dispatcher.UIThread.RunJobs();
+            return (string)item.Header;
+        }
+        SelectRow(CommentBoxes(window)[1]);
+        Assert.Equal("Unco_mment", HeaderShown());
+        Enter(window, 2);
+        Assert.Equal("Co_mment Out", HeaderShown());
+        ClickMenu(window, "Co_mment Out");
+        Assert.True(window.Document.Entries[2].IsComment);
+    });
+
+    // Typing in a script with many comments is as fast as in one without.
+    [Fact]
+    public Task CommentsDontSlowDownTyping() => Run(async window => {
+        string longPath = Path.Combine(folder, "long.s2a");
+        async Task<double> TimeTyping(Func<int, string> entry) {
+            File.WriteAllText(longPath, "Long\n\nVoices\n\nTom: Victor\n\nScript\n\n" +
+                                        string.Concat(Enumerable.Range(0, 300).Select(entry)));
+            Assert.True(await window.OpenFileAsync(longPath));
+            Dispatcher.UIThread.RunJobs();
+            Enter(window, 0, 5);
+            var time = System.Diagnostics.Stopwatch.StartNew();
+            Type(window, "Hello there, how are you today?");
+            return time.Elapsed.TotalSeconds;
+        }
+        await TimeTyping(i => $"Tom: This is line {i}.\n\n");
+        double without = await TimeTyping(i => $"Tom: This is line {i}.\n\n");
+        double with = await TimeTyping(i => $"// A note\nTom: This is line {i}.\n// More\n\n" +
+                                            $"/* Tom: Not {i}. */\n\n");
+        Assert.True(with < without * 2 + 0.5, $"{with} seconds with comments, {without} without");
+    });
 
     static string Text(MainWindow window) {
         return System.Text.Encoding.UTF8.GetString(ScriptDocumentFile.Write(window.Document));

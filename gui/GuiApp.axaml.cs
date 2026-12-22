@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Starts the GUI: shows the main window, and tells it which script was named on the command line.
+// "--welcome" shows the splash screen even if the user asked not to see it, to try it out.
 
+using System.Linq;
 using System.Net.Http;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -24,9 +26,10 @@ public class GuiApp: Application {
             };
             CrashHandler.Default.KeepChanges = window.KeepChanges;
             desktop.MainWindow = window;
-            window.Opened += async (_, _) => {
-                await window.StartAsync(desktop.Args is [string path, ..] ? path : null);
-            };
+            const string Welcome = "--welcome";
+            string path = desktop.Args?.FirstOrDefault(arg => arg != Welcome);
+            bool showsWelcome = desktop.Args?.Contains(Welcome) == true;
+            window.Opened += async (_, _) => await window.StartAsync(path, showsWelcome);
         }
         base.OnFrameworkInitializationCompleted();
     }

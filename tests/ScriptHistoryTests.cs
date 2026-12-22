@@ -78,6 +78,26 @@ public class ScriptHistoryTests {
     }
 
     [Fact]
+    public void DescribesComments() {
+        Assert.Equal("Comment out Mara's dialog “Who's there?”",
+                     Describe(() => document.ToggleComment(Dialog)));
+        Assert.Equal("Uncomment Mara's dialog “Who's there?”",
+                     Describe(() => document.ToggleComment(Dialog)));
+        Assert.Equal("Comment out sound “door”",
+                     Describe(() => document.ToggleComment(Door)));
+        Assert.Equal("Change comment “// door: door.mp3”", Describe(() => Door.Text += "3"));
+        Assert.Equal("Add a comment to Mara's dialog “Who's there?”",
+                     Describe(() => Dialog.Text = "// note\n" + Dialog.Text));
+        Assert.Equal("Change a comment of Mara's dialog “Who's there?”",
+                     Describe(() => Dialog.Text = Dialog.Text.Replace("note", "nope")));
+        Assert.Equal("Remove a comment from Mara's dialog “Who's there?”",
+                     Describe(() => Dialog.Text = Dialog.Text.Replace("// nope\n", "")));
+        var block = new ScriptEntry(document, "/* {door}\n\n## Two */");
+        Describe(() => document.Entries.Add(block));
+        Assert.Equal("Uncomment 2 entries", Describe(() => document.ToggleComment(block)));
+    }
+
+    [Fact]
     public void DescribesSettings() {
         Assert.Equal("Set volume to 80% for the script",
                      Describe(() => document.Options.Volume = "80"));

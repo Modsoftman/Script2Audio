@@ -75,6 +75,26 @@ public sealed class MixPlaybackTests: IDisposable {
         Assert.InRange(live.Mix.EndOf(last) - before, 0.9, 1.2);
     }
 
+    // Comments are never heard, and never wait for speech, wherever they are. A dialog keeps its
+    // speech when it gains some.
+    [Fact]
+    public void CommentsChangeNothingThatIsHeard() {
+        ScriptEntry last = Entries[^1];
+        double end = live.Mix.EndOf(last);
+        ScriptEntry[] ready = Ready().Select(i => Entries[i]).ToArray();
+        Entries[0].Text = "// above\n" + Entries[0].Text + "\n// below";
+        ScriptEntry[] comments = [
+            new(document, "// Alone"), new(document, "/*\n{storm; stop}\n*/"),
+            new(document, "// Mara: Never spoken."),
+        ];
+        Entries.Insert(1, comments[0]);
+        Entries.Insert(3, comments[1]);
+        Entries.Add(comments[2]);
+        Assert.Equal(ready, Ready().Select(i => Entries[i]));
+        Assert.Equal(end, live.Mix.EndOf(last), 3);
+        Assert.All(comments, comment => Assert.Null(live.Mix.StateOf(comment)));
+    }
+
     // Does what the main window does after a change, without waiting for anything to be decoded.
     void Change(ScriptEntry place = null) {
         playback.Load(live.Update(document, ScriptDocumentChecker.Check(document, folder), folder,

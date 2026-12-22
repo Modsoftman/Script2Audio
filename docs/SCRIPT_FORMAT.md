@@ -45,6 +45,7 @@ General rules:
 - Names and headings can be in upper or lower case: `MARA` and `Mara` are the same character.
 - Spaces at the start and end of a line are ignored, and a line of only spaces counts as blank.
 - In `Details`, `Voices`, `Sounds` and `Pronunciations`, each entry is one line, and blank lines are ignored.
+- A line that starts with `//` is a [comment](#comments), anywhere after the title.
 - Semicolons separate options everywhere: in `Voices`, `Sounds`, `Pronunciations`, directions and sound cues. Spaces around them are optional. Commas have no special meaning, so a mood can contain them. Semicolons in the spoken text are just punctuation.
 - The file's name must end in `.s2a`, in upper or lower case. The rest of the name doesn't matter.
 
@@ -635,6 +636,57 @@ Giant: [pitch=2] Who's there?
 - **The speech takes as long as it did,** so nothing else in the script moves. The [tempo](#tempo) changes that separately.
 - **Changing it costs nothing,** because it isn't sent to TaskAGI.
 
+## Comments
+
+A comment is a note in the script, or a part of it that is turned off. It is never spoken, sent to TaskAGI or heard, so adding, changing or removing one costs nothing.
+
+```text
+The Visitor
+// A first draft, for two voices.
+
+Voices
+
+Narrator: Amina
+// Mara needs to sound older.
+Mara: Nadia [wry]
+
+Script
+
+// Act one
+
+Narrator: It was a little after midnight.
+// Slower here?
+The house was quiet.
+
+/* Not yet:
+
+{knock}
+
+Mara: Who's there? */
+```
+
+A line that starts with `//` is a comment, after any spaces. It can be anywhere after the title, which is always line 1, even if it starts with `//`.
+
+- **Only the start of a line makes a comment.** Elsewhere, `//` is part of the text, so `Mara: // hello` is spoken, and a web address in a dialog is read out.
+- **A comment that touches an entry belongs to it,** above it, below it or between the lines of a dialog. One with a blank line before and after it stands alone.
+- **In `Voices`, `Sounds` and `Pronunciations`,** a comment between two entries belongs to the one below.
+- **A comment isn't a blank line,** so the blank line between two blocks of the script is still needed when there is a comment between them.
+
+A comment of many lines starts a line with `/*` and ends one with `*/`, which can be the same line:
+
+- **It can have anything in it,** including blank lines, headings and `//`, and stands alone, with a blank line, or the start or end of the file, before and after it.
+- **It ends at the first line that ends with `*/`,** so one can't be put inside another.
+- **`/*` or `*/` anywhere else in a dialog is a mistake,** as it would be read out loud. Elsewhere, as in the path of a sound or in the title, they are only text.
+
+What is commented out isn't there at all:
+
+- **A heading that is commented out isn't counted,** so the ones after it are numbered as if it weren't there.
+- **A dialog that is commented out doesn't use its character,** nor its sounds or pronunciations.
+- **A sound goes on playing under a comment,** and the dialog after one can still [interrupt](#interruptions) what is before it.
+- **A dialog whose first line is commented out has no character,** as the name is on that line, so it is a mistake if the rest isn't commented out too.
+
+Up to version 1.2.0, a line of a dialog that started with `//` was spoken. It is a comment now.
+
 ## How a script maps to the API
 
 Each dialog becomes one `POST /tts` request. For example, this dialog:
@@ -669,6 +721,7 @@ is sent as:
   an audio file can hold, it gets quieter for that moment, rather than being distorted. The sounds are turned down first, by up to half, to leave room for the speech. Only if that isn't enough does the whole mix get quieter, speech included. Play, in the GUI, turns down a sound or a cue that is too loud by itself. The GUI also [marks where this happens](HELP.md#find-what-is-too-loud), and says what volume would avoid it.
 - **A bookmark isn't sent**, and nothing is done with it.
 - **The [details](#details) aren't sent.** They are only for the tags of the files.
+- **A comment isn't sent**, nor counted in the 2,000 characters, so the words of a dialog are sent as if it weren't there.
 - **The heading of a chapter or a section isn't sent.** Chapters are only used for exporting.
 - **A reference to a heading is sent as the words that it stands for.** So if the number or the title changes, the dialog is generated again.
 - **The delay and pause aren't sent**, because TaskAGI has no timed pauses. script2audio adds the delay before the audio that comes back, and trims or adds silence at its end to make the pause. For a negative delay, it mixes the two overlapping parts together.
@@ -722,6 +775,10 @@ Errors, which stop the run:
 - A pronunciation of the same words as another, for the same language, unless only one of them has `match-case`
 - A comma where a semicolon is needed, as in `[sad, speed=0.8]`, which would otherwise be read as one long mood
 - A dialog with no words to speak
+- A `/*` that is never closed, which is reported on its line, with everything after it still read as usual from the next blank line
+- A comment in `/*` and `*/` that doesn't have a blank line before and after it
+- `/*` or `*/` in a dialog, apart from a comment of its own
+- A dialog whose first line, with the character's name, is commented out, but not the rest
 - More than 2,000 characters in one request
 - A voice that isn't in the `voices` or `clones` lists from `GET /voices`. This includes standard voices.
 

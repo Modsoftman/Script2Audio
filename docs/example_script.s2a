@@ -55,6 +55,7 @@ Narrator: [tempo=1.1] She lifted the bar off the door, opened it, and stepped ba
 
 {pause 5}
 
+// The volume goes up so he can be hear over the storm
 Narrator: [volume=150] The storm came in first, and the old man came in after it. Caoimhe pushed the door shut behind him.
 
 {storm; under; loop; volume=60; ramp-start=1; ramp-end=2}
@@ -110,6 +111,8 @@ Narrator: And somebody knocked on the door again.
 {pounding; under; loop; volume=150}
 
 Narrator: [tempo=0.85; volume=150; delay=0; pause=1] The End
+
+// Now fade out the two sounds, the pounding quicker, the storm slower.
 
 {pounding; stop; under; ramp-start=2}
 

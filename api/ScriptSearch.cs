@@ -57,8 +57,9 @@ public class ScriptSearch {
     // Returns all the entries in the order that they are shown, after null for the title.
     //
     List<TextEntry> ListEntries() => [
-        null, document.Options, .. document.Details, document.VoiceOptions, .. document.Voices,
-        document.SoundOptions, .. document.Sounds, .. document.Pronunciations,
+        null, .. document.OptionsList, .. document.Details, .. document.VoiceOptionsList,
+        .. document.Voices, .. document.SoundOptionsList, .. document.Sounds,
+        .. document.Pronunciations,
         .. document.Entries,
     ];
 
@@ -113,13 +114,24 @@ public class ScriptSearch {
         if(scope == SearchScope.Script) return [(0, text.Length)];
         if(!part.IsDialog) return [];
 
+        // Nobody says a comment either. The masked text has its brackets and colons where they
+        // are in the text, without any that are in a comment.
+        string said = ScriptComments.Mask(text);
         var parts = new List<(int, int)>();
-        int start = part.Speaker is null ? 0 : text.IndexOf(':') + 1;
-        foreach(Match brackets in Brackets.Matches(text, start)) {
+        int start = part.Speaker is null ? 0 : said.IndexOf(':') + 1;
+        foreach(Match brackets in Brackets.Matches(said, start)) {
             parts.Add((start, brackets.Index));
             start = brackets.Index + brackets.Length;
         }
         parts.Add((start, text.Length));
+        // The comments are taken out of the parts that they are in.
+        foreach((int at, int length) in ScriptComments.FindRanges(text)) {
+            int end = at + length;
+            parts = parts.SelectMany(p => p.Item2 <= at || p.Item1 >= end
+                ? [p]
+                : new[] { (p.Item1, Math.Max(p.Item1, at)), (Math.Min(p.Item2, end), p.Item2) }
+                      .Where(q => q.Item1 < q.Item2)).ToList();
+        }
         return parts;
     }
 

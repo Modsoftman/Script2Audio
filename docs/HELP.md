@@ -152,6 +152,10 @@ Each time it opens, script2audio looks on GitHub for a newer version. If the [we
 
 Choose **Help > Check for Updates** to look straight away, whether or not you skipped a version. A copy that you built yourself, rather than installed, opens the release page instead of installing.
 
+Choose **Help > Release Notes** to read what is new in every version, newest first, as GitHub has it. The version that you have is marked.
+
+![The Release Notes window, with the notes of two versions](help/release-notes.png)
+
 ### Set your TaskAGI key
 
 You need a key to generate speech and to hear samples of the voices. You can write and edit scripts without one.
@@ -242,10 +246,27 @@ An entry can also be **selected** without the cursor in it, to look at its setti
 | Add or remove a bookmark | Click at the far right of the entry, where the pointer turns into a hand, or use **Bookmark** in the panel. See [Bookmarks](#bookmarks). |
 | Go to a chapter, a section or a bookmark | Use the [navigation pane](#the-navigation-pane) or the **Navigate** menu |
 | Move or delete an entry | Use the buttons at the bottom of the panel |
+| Comment out an entry, or uncomment it | Press Ctrl+/, or choose **Edit > Comment Out** or **Edit > Uncomment**. See [Comments](#comments). |
 
 ![The list of what a new entry can start with](help/completions.png)
 
 A character or sound that the script uses can't be deleted. Delete what uses it first, or change that to use another.
+
+### Comments
+
+A comment is a note for yourself, or a part of the script that is turned off for now. It is never spoken, sent to TaskAGI or heard, so it uses none of your minutes. Comments can go in every section, and between the title and **Voices**.
+
+- **Type `//` at the start of a line** to make that line a comment. Elsewhere in a line, `//` is part of the text.
+- **Type `/*` at the start of a line and `*/` at the end of a later one** to make all the lines between a comment, even blank ones. A comment like this stands alone, with a blank line before and after it.
+- **Press Ctrl+/, or choose Edit > Comment Out,** to turn the entry that you are in off, or that is selected. It puts `//` in front of each of its lines, even those that are comments already. Press it again, or choose **Edit > Uncomment**, to take one `//` off each line, and the entry is back as it was. Uncommenting a comment in `/*` and `*/` takes those away, and what was inside becomes entries of its own. One **Undo** puts back either.
+
+![A comment by itself, and one that is part of a dialog](help/comments.png)
+
+1. **A comment with a blank line before and after it** has a row of its own, in dim slanting letters.
+2. **A comment that touches an entry,** above it, below it or between the lines of a dialog, is part of that entry. It is in the same box, dimmed, and goes with the entry when it is moved, cut, copied or deleted. The entry keeps all its settings in the panel, and its speech, as the comment changes nothing that is sent.
+3. **The panel of a comment by itself** only has an **Uncomment** button.
+
+A character or a sound that the script uses can't be commented out, as the script would lose it. A heading that is commented out isn't numbered, and isn't in the [navigation pane](#the-navigation-pane) or the **Navigate** menu. [Find and replace](#find-and-replace) looks in comments too, unless it is set to **Dialog only**.
 
 ### Find and replace
 
@@ -258,7 +279,7 @@ The list in the bar says where to look:
 
 | Choice | What it searches |
 |---|---|
-| **Dialog only** | Only the words that the characters say. Not their names, nor anything in square brackets. |
+| **Dialog only** | Only the words that the characters say. Not their names, nor anything in square brackets, nor comments. |
 | **Script only** | Everything under the **Script** heading: names, directions, dialog, sound cues, pauses and headings |
 | **Everywhere** | The whole file, with the title, the options, **Details**, **Voices**, **Sounds** and **Pronunciations** |
 
@@ -762,6 +783,7 @@ If something doesn't work as this help says, or you have a suggestion, [open an 
 | Ctrl+R | Replace |
 | F3 and Shift+F3 | Go to the next match, or the one before |
 | Ctrl+Shift+O | Show or hide the navigation pane |
+| Ctrl+/ | Comment out the entry, or uncomment it. On a keyboard where `/` needs Shift, Ctrl+Shift and that key does it too. |
 | Ctrl+X, Ctrl+C, Ctrl+V | Cut, copy and paste |
 | Ctrl+A | Select all the text of the entry |
 | Up and down arrows | Go to the entry before or after, when the cursor isn't in the text of one |
