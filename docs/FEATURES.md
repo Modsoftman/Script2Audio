@@ -66,6 +66,7 @@ Everything that script2audio does, in brief. [Help](help/HELP.md) says how to us
 - Bring the audio to the right loudness for a podcast, YouTube, or an audiobook, or to a level that you type
 - See how loud the script is before you export it
 - Chapter marks in the file, for players that can go from one chapter to another
+- Subtitles in an SRT file, timed to the speech, with the names of the speakers if you want them
 - Tags with the title, author, narrator, cover, year, genre, description, copyright, and publisher
 - Or export a separate file for each chapter, as an audiobook folder with numbered tracks, the cover, and a playlist
 - Or export a separate track for each character and sound, to mix in an app such as Audacity or Reaper

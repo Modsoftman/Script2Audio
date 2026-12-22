@@ -33,6 +33,16 @@ public record ExportOptions(AudioFormat    Format,
                             bool           ChapterMarks = true,
                             LoudnessChoice Loudness     = LoudnessChoice.Off,
                             double         CustomLevel  = LoudnessTarget.FirstCustom) {
+    // Whether to put subtitles beside the audio, and whether they say who speaks whenever that
+    // changes.
+    public bool Subtitles { get; init; }
+    public bool SpeakerNames { get; init; }
+
+    // The name of the one character that they leave out all the same, such as the narrator. It is
+    // empty until something is chosen, and Nobody, which can't be a name, if that was none.
+    public string Unnamed { get; init; } = "";
+    public const string Nobody = ":";
+
     // What an MP3 uses for each quality, in kilobits a second.
     static readonly int[] Mp3Mono = [96, 128, 160], Mp3Stereo = [128, 192, 256];
 
@@ -218,6 +228,14 @@ public class ExportSettings {
             } else if(name == nameof(options.CustomLevel) &&
                       LoudnessTarget.ReadCustom(value) is double level) {
                 options = options with { CustomLevel = level };
+            } else if(name == nameof(options.Subtitles) &&
+                      bool.TryParse(value, out bool subtitles)) {
+                options = options with { Subtitles = subtitles };
+            } else if(name == nameof(options.SpeakerNames) &&
+                      bool.TryParse(value, out bool names)) {
+                options = options with { SpeakerNames = names };
+            } else if(name == nameof(options.Unnamed)) {
+                options = options with { Unnamed = value };
             }
         }
         return options;
@@ -252,7 +270,10 @@ public class ExportSettings {
                            (nameof(options.ChapterMarks), options.ChapterMarks),
                            (nameof(options.Loudness), options.Loudness),
                            (nameof(options.CustomLevel),
-                            LoudnessTarget.WriteCustom(options.CustomLevel)));
+                            LoudnessTarget.WriteCustom(options.CustomLevel)),
+                           (nameof(options.Subtitles), options.Subtitles),
+                           (nameof(options.SpeakerNames), options.SpeakerNames),
+                           (nameof(options.Unnamed), options.Unnamed));
     }
 
 

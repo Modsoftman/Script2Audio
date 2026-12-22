@@ -322,6 +322,9 @@ public class MixLayout {
     // The speech or the sound that each block starts, or null if it doesn't start any.
     internal IReadOnlyList<MixClip> BlockClips { get; }
 
+    // The dialogs that can be heard, with their speech, in the order that they start.
+    internal IReadOnlyList<(Dialog Dialog, MixClip Clip)> Speech { get; }
+
     // A track for each character and each sound that can be heard, in the order that they start,
     // with the characters first.
     public IReadOnlyList<MixTrack> Tracks { get; }
@@ -378,6 +381,10 @@ public class MixLayout {
             ToSeconds(place.Start), ToSeconds(place.Next),
             place.IsSound && place.Clip is not null ? ToSeconds(place.Clip.End) : null)).ToList();
         BlockClips = places.Select(place => place.Clip).ToList();
+        Speech = script.Blocks.Zip(BlockClips)
+            .Where(pair => pair.First is Dialog && pair.Second is { MostGain: > 0 })
+            .Select(pair => ((Dialog)pair.First, pair.Second))
+            .OrderBy(pair => pair.Second.Start).ToList();
         Tracks = FindTracks(script);
         Chapters = FindChapters(script, places.Select(place => place.Start).ToList());
     }

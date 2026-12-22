@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // The dialog that asks what kind of file to export the audio as, or a file for each chapter, and
-// says how big that will be and how loud the script is. It closes with the ExportOptions, or null if the user cancels.
+// says how big that will be and how loud the script is. It closes with the ExportOptions, or null if
+// the user cancels.
 
 using System;
 using System.Collections.Generic;
@@ -15,15 +16,19 @@ using Avalonia.Markup.Xaml;
 
 public class ExportOptionsWindow: Window {
     readonly LiveMix live;
-    readonly ComboBox formatBox, channelsBox, qualityBox, loudnessBox;
+    readonly ComboBox formatBox, channelsBox, qualityBox, loudnessBox, unnamedBox;
     readonly TextBlock formatText, sizeText, marksText, loudnessText, levelsText, tagsText;
     readonly TextBox levelBox;
     readonly Button exportButton;
     readonly Control qualityPanel;
-    readonly CheckBox marksBox;
+    readonly CheckBox marksBox, subtitlesBox, namesBox;
     readonly bool hasChapters, isByChapter;
     readonly IReadOnlyList<AudioFormat> formats;
     readonly BookMetadata metadata;
+
+    // The characters whose names can be left out of the subtitles, and what was chosen before.
+    readonly List<string> characters;
+    readonly string firstUnnamed;
 
     // Whether the user wants chapter marks, which the box only shows if there can be any.
     bool wantsMarks;
@@ -42,9 +47,11 @@ public class ExportOptionsWindow: Window {
 
     // Asks how to export the mix of "live", which can be null, and suggests "options".
     // "hasChapters" is whether the script has any chapters. If "isByChapter", each of them gets a
-    // file of its own. "metadata" is what the files are tagged with, apart from the title.
+    // file of its own. "metadata" is what the files are tagged with, apart from the title, and
+    // "characters" is the names of those in the script.
     public ExportOptionsWindow(LiveMix live, ExportOptions options, bool hasChapters = false,
-                               bool isByChapter = false, BookMetadata metadata = null) {
+                               bool isByChapter = false, BookMetadata metadata = null,
+                               IEnumerable<string> characters = null) {
         this.live = live;
         this.hasChapters = hasChapters;
         this.isByChapter = isByChapter;
@@ -66,6 +73,8 @@ public class ExportOptionsWindow: Window {
         tagsText = this.FindControl<TextBlock>("TagsText");
         levelBox = this.FindControl<TextBox>("LevelBox");
         exportButton = this.FindControl<Button>("ExportButton");
+        subtitlesBox = this.FindControl<CheckBox>("SubtitlesBox");
+        namesBox = this.FindControl<CheckBox>("NamesBox");
         this.FindControl<Control>("MarksPanel").IsVisible = !isByChapter;
         if(isByChapter) Title = "Export Chapters";
 
@@ -91,6 +100,20 @@ public class ExportOptionsWindow: Window {
         marksBox.IsCheckedChanged += (_, _) => {
             if(!isShowing) wantsMarks = marksBox.IsChecked == true;
         };
+        subtitlesBox.IsChecked = options.Subtitles;
+        namesBox.IsChecked = options.SpeakerNames;
+        this.FindControl<TextBlock>("SubtitlesText").Text = isByChapter
+            ? "An .srt file beside each chapter, with the same name."
+            : "An .srt file beside the audio, with the same name.";
+        this.characters = (characters ?? []).Where(name => name != "")
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        firstUnnamed = options.Unnamed;
+        unnamedBox = this.FindControl<ComboBox>("UnnamedBox");
+        unnamedBox.ItemsSource = this.characters.Prepend("None").ToArray();
+        unnamedBox.SelectedIndex = 1 + this.characters.FindIndex(name =>
+            name.Equals(options.Unnamed, StringComparison.OrdinalIgnoreCase));
+        subtitlesBox.IsCheckedChanged += (_, _) => ShowChoice();
+        namesBox.IsCheckedChanged += (_, _) => ShowChoice();
         ShowChoice();
         Opened += async (_, _) => {
             formatBox.Focus();
@@ -105,7 +128,13 @@ public class ExportOptionsWindow: Window {
     ExportOptions Options => new ExportOptions(
         formats[formatBox.SelectedIndex], channelsBox.SelectedIndex == 1,
         (AudioQuality)qualityBox.SelectedIndex, wantsMarks,
-        (LoudnessChoice)loudnessBox.SelectedIndex, customLevel);
+        (LoudnessChoice)loudnessBox.SelectedIndex, customLevel) {
+        Subtitles    = subtitlesBox.IsChecked == true,
+        SpeakerNames = namesBox.IsChecked == true,
+        Unnamed      = characters.Count == 0 ? firstUnnamed
+            : unnamedBox.SelectedIndex > 0   ? characters[unnamedBox.SelectedIndex - 1]
+            : ExportOptions.Nobody,
+    };
 
     public static string NameOf(AudioFormat format) {
         return format switch {
@@ -190,6 +219,9 @@ public class ExportOptionsWindow: Window {
         marksText.Text = !hasChapters ? "This script has no chapters."
             : !options.CanHaveMarks   ? "A WAV can't have them."
             : "Let players that know chapters show them and go from one to another.";
+        this.FindControl<Control>("NamesPanel").IsVisible = options.Subtitles;
+        this.FindControl<Control>("UnnamedPanel").IsVisible = options.SpeakerNames &&
+                                                              characters.Count > 0;
         tagsText.Text = DescribeTags(options.Format, metadata, isByChapter);
 
         // A mix that isn't complete would give the wrong length.

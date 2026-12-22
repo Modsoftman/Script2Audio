@@ -296,7 +296,9 @@ public sealed class ExportTests: IDisposable {
         var settings = new ExportSettings(Path.Combine(folder, "settings"));
         Assert.Equal(ExportOptions.Default, settings.Read());
         var options = new ExportOptions(AudioFormat.Ogg, true, AudioQuality.High,
-                                        ChapterMarks: false);
+                                        ChapterMarks: false) {
+            Subtitles = true, SpeakerNames = true, Unnamed = "Old Tom",
+        };
         settings.Write(options);
         Assert.Equal(options, settings.Read());
 

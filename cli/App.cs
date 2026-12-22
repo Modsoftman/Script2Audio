@@ -21,6 +21,7 @@ public static class App {
     const string Usage = """
         Usage: script2audio <script.s2a> [-o <output>] [--mono] [--quality <quality>]
                             [--loudness <loudness>] [--chapters] [--no-chapter-marks]
+                            [--subtitles] [--speaker-names] [--unnamed <character>]
                             [--force]
                script2audio --check <script.s2a>
                script2audio --list-voices
@@ -45,6 +46,11 @@ public static class App {
           --no-chapter-marks
                          Leave out the marks that let a player show the chapters. An .mp3, .m4b,
                          .ogg or .flac has them if the script has chapters.
+          --subtitles    Also make a file of subtitles, beside the audio and with the same name,
+                         but ending in .srt. With --chapters, there is one for each chapter.
+          --speaker-names
+                         The same, and have the subtitles say who speaks when that changes.
+          --unnamed      The same, but never name this character, such as --unnamed Narrator.
           --force        Replace the output file, or the files in the folder of chapters, if
                          they already exist.
           --check        List the mistakes in the script, and say how much speech it still needs,
@@ -117,6 +123,8 @@ public static class App {
 
         string scriptPath = null, audioPath = null;
         bool force = false, mono = false, marks = true, byChapter = false, valid = true;
+        bool subtitles = false, names = false;
+        string unnamed = null;
         AudioQuality quality = AudioQuality.Standard;
         var loudness = (Choice: LoudnessChoice.Off, Level: LoudnessTarget.FirstCustom);
         string mistake = null;
@@ -131,6 +139,14 @@ public static class App {
                 byChapter = true;
             } else if(args[i] == "--no-chapter-marks") {
                 marks = false;
+            } else if(args[i] == "--subtitles") {
+                subtitles = true;
+            } else if(args[i] == "--speaker-names") {
+                subtitles = names = true;
+            } else if(args[i] == "--unnamed" && i + 1 < args.Length) {
+                subtitles = names = true;
+                if(unnamed is not null) mistake = "Only one character can be left unnamed.";
+                unnamed = args[++i].Trim();
             } else if(args[i] == "--quality" && i + 1 < args.Length &&
                       FindQuality(args[i + 1]) is AudioQuality found) {
                 quality = found;
@@ -158,7 +174,11 @@ public static class App {
         try {
             audioPath ??= Path.ChangeExtension(scriptPath, ExportOptions.Default.Extension);
             var options = new ExportOptions(ExportOptions.FindFormat(audioPath), mono, quality,
-                                            marks, loudness.Choice, loudness.Level);
+                                            marks, loudness.Choice, loudness.Level) {
+                Subtitles    = subtitles,
+                SpeakerNames = names,
+                Unnamed      = unnamed ?? "",
+            };
             if(byChapter) ChapterMixer.CheckFormat(options.Format);
             return await ConvertAsync(scriptPath, audioPath, options, byChapter, force, http,
                                       apiKey.Find(), speechFolder, output, error);
@@ -397,7 +417,7 @@ public static class App {
         string chaptersFolder = !byChapter ? null : Path.Combine(
             Path.GetDirectoryName(audioPath),
             ChapterMixer.FindFolderName(Path.GetFileNameWithoutExtension(audioPath)));
-        CheckAudioPath(scriptPath, audioPath, chaptersFolder, force);
+        CheckAudioPath(scriptPath, audioPath, options, chaptersFolder, force);
 
         if(string.IsNullOrWhiteSpace(apiKey)) {
             // The file can still be checked for most mistakes without a key.
@@ -414,6 +434,11 @@ public static class App {
             block => block is Division { Level: DivisionLevel.Chapter })) {
             throw new InvalidDataException(
                 "The script has no chapters. One starts with a line such as '## The Storm'.");
+        }
+        if(options.Unnamed != "" && !check.Script.Characters.Any(character =>
+               character.Name.Equals(options.Unnamed, StringComparison.OrdinalIgnoreCase))) {
+            throw new InvalidDataException(
+                $"The script has no character called '{options.Unnamed}'.");
         }
         void CheckSounds(string path) {
             ScriptConverter.CheckAudioPath(check.Script.Sounds.Select(s => (s.Name, s.Path)),
@@ -436,16 +461,21 @@ public static class App {
             }
             LoudnessPlan plan = ChapterMixer.WriteFiles(layout, options, chaptersFolder,
                                                         tags: tags);
-            output.WriteLine($"Saved {layout.Chapters.Count} files in {chaptersFolder}");
+            int count = layout.Chapters.Count;
+            output.WriteLine(options.Subtitles
+                ? $"Saved {count} files and their subtitles in {chaptersFolder}"
+                : $"Saved {count} files in {chaptersFolder}");
             output.WriteLine(plan.Describe());
             if(plan.DescribeChapters() is string outside) output.WriteLine(outside);
             return 0;
         }
         LoudnessPlan loudness = null;
         Mixer.WriteFile(audioPath, file => {
-            loudness = Mixer.Mix(check.Script, speech, folder, options, file).Loudness;
+            (MixLayout layout, loudness) = Mixer.Mix(check.Script, speech, folder, options, file);
+            Subtitles.WriteFile(layout, options, audioPath);
         });
         output.WriteLine($"Saved {audioPath}");
+        if(options.Subtitles) output.WriteLine($"Saved {Subtitles.PathFor(audioPath)}");
         output.WriteLine(loudness.Describe());
         return 0;
     }
@@ -468,10 +498,10 @@ public static class App {
     // Finds problems with the output file before any speech is paid for, or with "chaptersFolder",
     // the folder of chapters, if it isn't null. Throws if "audioPath" is the script itself, at
     // "scriptPath", if its folder doesn't exist, or if what would be made does and "force" is
-    // false.
+    // false. "options" say if there will be subtitles.
     //
-    static void CheckAudioPath(string scriptPath, string audioPath, string chaptersFolder,
-                               bool force) {
+    static void CheckAudioPath(string scriptPath, string audioPath, ExportOptions options,
+                               string chaptersFolder, bool force) {
         string fullPath = Path.GetFullPath(audioPath);
         if(fullPath.Equals(Path.GetFullPath(scriptPath), StringComparison.OrdinalIgnoreCase)) {
             throw new IOException("The output file can't be the script itself.");
@@ -484,8 +514,10 @@ public static class App {
             throw new IOException($"The folder {chaptersFolder} already exists. Use --force to " +
                                   "replace the chapters in it, or -o to choose another name.");
         }
-        if(File.Exists(fullPath) && !force) {
-            throw new IOException($"{audioPath} already exists. Use --force to replace it, or " +
+        string[] paths = options.Subtitles ? [audioPath, Subtitles.PathFor(audioPath)]
+                                           : [audioPath];
+        if(paths.FirstOrDefault(File.Exists) is string existing && !force) {
+            throw new IOException($"{existing} already exists. Use --force to replace it, or " +
                                   "-o to choose another name.");
         }
     }

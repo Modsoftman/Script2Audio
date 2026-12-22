@@ -653,8 +653,9 @@ Choose **File > Export Audio** to save the whole script as one file, as it is no
 3. **Quality,** for an MP3, an M4B or an Ogg Vorbis file. The better it is, the bigger the file.
 4. **[Loudness](#loudness).** Under it is how loud the script is now.
 5. **[Chapter marks](#chapter-marks).**
-6. **[Tags](#tags):** what the file is tagged with.
-7. **How long the audio is, and about how big the file will be.**
+6. **[Subtitles](#subtitles),** in a file beside the audio.
+7. **[Tags](#tags):** what the file is tagged with.
+8. **How long the audio is, and about how big the file will be.**
 
 Press **Export…** to choose where to save it. The app remembers the options for the next time. Making the file of a long script can take from a few seconds to a few minutes. The app shows how much is done and about how long is left, and you can cancel it. If there was already a file with that name, it stays as it was until the new one is finished.
 
@@ -687,6 +688,20 @@ If the script has [chapters](#chapters-and-sections), the file can have a mark w
 - **An MP3 can have up to 255 marks,** and an Ogg Vorbis file or a FLAC up to 999. An M4B can have any number, but some players only show them if there are no more than 255.
 - **Sections and bookmarks** don't get one.
 
+#### Subtitles
+
+The app can make subtitles along with the audio, such as `visitor.srt` beside `visitor.mp3`. Keep both files in the same folder, and a player such as mpv or VLC can show them. In VLC, turn on one of **Audio > Visualizations** first, as audio has no picture to put them on. Most video editors and YouTube can add them to a video. It is an SRT file, which is plain text, so you can change it in any text editor.
+
+- **They follow the speech.** The app finds the pauses in each dialog and matches them to the words, so the subtitles keep up even if a long narration speeds up and slows down. Now and then one can be up to about half a second early or late.
+- **They are easy to read.** Each has one or two lines of up to 42 letters, and ends with a sentence or a phrase where it can.
+- **They have the words as you wrote them,** without moods, and without the changes that [pronunciations](#pronunciations) make to them. Sounds have no subtitles.
+- **When two people speak at once,** they share a subtitle, with a dash in front of what each says.
+- **Making them is free.** It uses none of your minutes.
+
+Turn on **Say who speaks, when that changes** to have the name of the character in front, as in `Mara: Who's there?`. It is only there when someone else starts to speak. Under it, choose the character whose name to leave out, or **None**. The app suggests the narrator or, if there is none, whoever has the most to say.
+
+If there are subtitles with that name already, the app asks before it replaces them, as you may have changed them.
+
 #### Tags
 
 An MP3, an M4B, an Ogg Vorbis file or a FLAC is tagged with the title of the script and its [metadata](#metadata), so that players show who wrote it, who narrates it and its cover. A WAV can't have tags.
@@ -703,6 +718,7 @@ It asks for the same [options](#export-the-audio) as for one file, except the ch
 
 - **Played one after another, the files are the whole script.** A sound that plays on into the next chapter is cut there, and goes on in the next file. If you don't want that, stop it before the chapter ends.
 - **A chapter that takes no time** gets no file.
+- **With [subtitles](#subtitles),** each chapter has its own file of them, such as `01-The_Storm.srt`, timed from the start of the chapter.
 - **All the chapters get the same change of [loudness](#loudness),** so a quiet chapter stays quieter than the others, and can be too quiet for an audiobook even if the whole script isn't. The app lists the chapters that aren't from -23 to -18 dB RMS when you choose **Audiobook**. To put one right, change the volumes in it.
 - **The app asks before it replaces any files,** but it doesn't delete one from before whose chapter has since gone or been renamed, so look out for old ones.
 
@@ -829,6 +845,12 @@ If the script has chapters, the file has [a mark for each](#chapter-marks), unle
 
 ```text
 script2audio visitor.s2a -o visitor.mp3 --chapters
+```
+
+Add `--subtitles` to make [subtitles](#subtitles) too, which are in `visitor.srt` here. Add `--speaker-names` instead to have them say who speaks when that changes, and `--unnamed` with the name of a character to leave that one out:
+
+```text
+script2audio visitor.s2a -o visitor.mp3 --unnamed Narrator
 ```
 
 It uses the same key and the same speech as this app, so nothing is paid for twice. Unlike this app, it doesn't ask before it uses your minutes. Run `script2audio --help` for its options.

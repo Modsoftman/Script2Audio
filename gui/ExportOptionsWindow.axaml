@@ -37,6 +37,18 @@
       <TextBlock x:Name="MarksText" FontSize="12" TextWrapping="Wrap" />
     </StackPanel>
     <StackPanel Spacing="2">
+      <CheckBox x:Name="SubtitlesBox" Content="Subtitles" />
+      <TextBlock x:Name="SubtitlesText" FontSize="12" TextWrapping="Wrap" />
+      <StackPanel x:Name="NamesPanel" Margin="28,0,0,0" Spacing="2">
+        <CheckBox x:Name="NamesBox" Content="Say who speaks, when that changes" />
+        <DockPanel x:Name="UnnamedPanel" HorizontalSpacing="8">
+          <TextBlock Text="Except for" VerticalAlignment="Center" />
+          <ComboBox x:Name="UnnamedBox" HorizontalAlignment="Stretch"
+                    AutomationProperties.Name="Except for" />
+        </DockPanel>
+      </StackPanel>
+    </StackPanel>
+    <StackPanel Spacing="2">
       <TextBlock Text="Tags" />
       <TextBlock x:Name="TagsText" FontSize="12" TextWrapping="Wrap" />
     </StackPanel>

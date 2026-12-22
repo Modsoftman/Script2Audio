@@ -473,6 +473,42 @@ public sealed class AppTests: IDisposable {
     }
 
     [Fact]
+    public async Task MakesSubtitles() {
+        WriteScript();
+        server.Audio = Tones.Mp3(1000, 1);
+        // A mistake in a name is found before anything is paid for.
+        Assert.Equal(1, await RunAsync(ScriptPath, "--unnamed", "Tim"));
+        Assert.Contains("no character called 'Tim'", error.ToString());
+        Assert.DoesNotContain(server.Requests, request => request.Method == "POST");
+
+        Assert.Equal(0, await RunAsync(ScriptPath, "--unnamed", "tom"));
+        string path = Path.Combine(folder, "play.srt");
+        Assert.Matches(@"^1\r\n00:00:00,\d{3} --> 00:00:01,\d{3}\r\nMara: Who's there\?\r\n\r\n" +
+                       @"2\r\n00:00:01,\d{3} --> 00:00:02,\d{3}\r\nHello\.\r\n\r\n$",
+                       File.ReadAllText(path));
+
+        // Subtitles that are there may have been put right by hand.
+        File.Delete(AudioPath);
+        File.WriteAllText(path, "mine");
+        Assert.Equal(1, await RunAsync(ScriptPath, "--subtitles"));
+        Assert.Contains("play.srt already exists", error.ToString());
+        Assert.Equal(0, await RunAsync(ScriptPath));
+        Assert.Equal("mine", File.ReadAllText(path));
+    }
+
+    [Fact]
+    public async Task MakesSubtitlesForEachChapter() {
+        WriteChapters();
+        Assert.Equal(0, await RunAsync(ScriptPath, "--chapters", "--subtitles"));
+        string chapters = Path.Combine(folder, "play-Chapters");
+        Assert.Equal(["00-Opening.srt", "01-The_Storm.srt", "02-Dawn.srt"],
+                     Directory.GetFiles(chapters, "*.srt").Select(Path.GetFileName).Order());
+        // Its times are from the start of the chapter.
+        Assert.StartsWith("1\r\n00:00:00,",
+                          File.ReadAllText(Path.Combine(chapters, "02-Dawn.srt")));
+    }
+
+    [Fact]
     public async Task TagsTheFilesWithTheMetadata() {
         WriteChapters();
         string script = File.ReadAllText(ScriptPath);

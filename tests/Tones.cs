@@ -19,10 +19,16 @@ static class Tones {
 
     // Returns an MP3 like TaskAGI's: "seconds" of a tone of "pitch" Hz, then "silence" seconds.
     public static byte[] Mp3(int pitch, double seconds, double silence = 0, double level = 0.25) {
+        return Mp3(pitch, seconds, _ => level, silence);
+    }
+
+    // Returns the same, with "levelAt" giving how loud it is at each time.
+    public static byte[] Mp3(int pitch, double seconds, Func<double, double> levelAt,
+                             double silence = 0) {
         using var output = new MemoryStream();
         var format = WaveFormat.CreateIeeeFloatWaveFormat(Rate, 1);
         using(var writer = new LameMP3FileWriter(output, format, Config)) {
-            float[] samples = Samples(format, pitch, seconds, silence, _ => level);
+            float[] samples = Samples(format, pitch, seconds, silence, levelAt);
             writer.Write(MemoryMarshal.AsBytes(samples.AsSpan()).ToArray(), 0, samples.Length * 4);
         }
         return output.ToArray();

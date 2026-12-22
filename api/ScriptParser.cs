@@ -1012,11 +1012,11 @@ public static class ScriptParser {
                 char.ToUpperInvariant(message[0]) + message[1..])));
             Dialog dialog = ParseWords(said, new Dialog(character, "", first + 1), numbers,
                                        problems);
-            dialog = dialog with {
-                // This comes last, as what a pronunciation puts there can have blanks in it too.
-                Text = CollapseBlanks(
-                    pronouncer.Apply(dialog.Text, dialog.Language, line => used.Add(line))),
-            };
+            string written = CollapseBlanks(dialog.Text);
+            // This comes last, as what a pronunciation puts there can have blanks in it too.
+            string sent = CollapseBlanks(
+                pronouncer.Apply(dialog.Text, dialog.Language, line => used.Add(line)));
+            dialog = dialog with { Text = sent, Written = sent == written ? null : written };
             int length = dialog.RequestLength;
             // A mood that is the character's own default is reported on its own line.
             bool hasMood = Direction.IsMatch(dialog.Text) ||

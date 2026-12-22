@@ -1160,8 +1160,12 @@ public class MainWindow: Window {
     async Task<ExportOptions> AskHowToExportAsync(bool isByChapter) {
         if(!await PrepareExportAsync()) return null;
         ExportOptions suggested = exportOptions ?? ExportSettings?.Read() ?? ExportOptions.Default;
+        suggested = suggested with {
+            Unnamed = Subtitles.SuggestUnnamed(Document, suggested.Unnamed),
+        };
         var window = new ExportOptionsWindow(live, suggested, Document.HasChapters, isByChapter,
-                                             Document.FindBookMetadata(Folder));
+                                             Document.FindBookMetadata(Folder),
+                                             Document.Voices.Select(v => v.Name.Trim()));
         ExportOptions options = await window.ShowDialog<ExportOptions>(this);
         if(options is null) return null;
         exportOptions = options;
@@ -1200,10 +1204,19 @@ public class MainWindow: Window {
             }
             ScriptConverter.CheckAudioPath(Document.Sounds.Select(s => (s.Name, s.Path.Trim())),
                                            Folder, audioPath);
+            // The dialog that asked where to put the audio only asked about that.
+            string subtitlesPath = Subtitles.PathFor(audioPath);
+            if(options.Subtitles && File.Exists(subtitlesPath)) {
+                string answer = await MessageWindow.ShowAsync(this,
+                    $"{subtitlesPath} already exists. Do you want to replace these subtitles too?",
+                    "Replace", "Cancel");
+                if(answer != "Replace") return false;
+            }
             FileTags tags = MakeTags();
             var window = new ExportWindow(live, "Export Audio", (layout, onProgress, cancel) => {
                 Mixer.WriteFile(audioPath, output => {
                     plan = Mixer.Export(layout, options, output, onProgress, cancel, tags);
+                    Subtitles.WriteFile(layout, options, audioPath, cancel);
                     cancel.ThrowIfCancellationRequested();
                 });
             });
@@ -1211,7 +1224,8 @@ public class MainWindow: Window {
         } catch(Exception ex) when(IsFileError(ex)) {
             problem = ex.Message;
         }
-        return await ReportExportAsync(problem, audioPath, plan);
+        string subtitles = options.Subtitles ? " and its subtitles" : "";
+        return await ReportExportAsync(problem, audioPath + subtitles, plan);
     }
 
     // Returns what to tag the files with: the title and the metadata that has no mistakes. Throws

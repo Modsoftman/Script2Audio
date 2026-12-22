@@ -451,7 +451,10 @@ public sealed class Screenshots: IDisposable {
             Settle();
         }
         string[] names = ["FormatBox", "ChannelsBox", "QualityBox", "LoudnessBox",
-                          "MarksBox", "TagsText", "SizeText"];
+                          "MarksBox", "SubtitlesBox", "TagsText", "SizeText"];
+        ((CheckBox)Named(dialog, "SubtitlesBox")).IsChecked = true;
+        ((CheckBox)Named(dialog, "NamesBox")).IsChecked = true;
+        Settle();
         Save(dialog, "export", new Rect(dialog.ClientSize), new Thickness(Margin, 0, 0, 0),
              names.Select(name => AtLeft(dialog, Named(dialog, name))).ToArray());
         dialog.Close();

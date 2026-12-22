@@ -29,7 +29,7 @@ It has a window to write scripts in, hear the voices and generate the audio, and
 - **See what is ready.** Colored bars beside the script show which entries can be heard, which need new speech, and which have mistakes.
 - **Find your way around** a long script, with numbered chapters and sections, bookmarks, and a pane that lists them.
 - **Undo anything,** go back to any step in the History window, and name checkpoints to go back to.
-- **Export** the whole script as an MP3, an M4B audiobook, an Ogg Vorbis file, a FLAC or a WAV, with marks for its chapters, at the right loudness for a podcast, YouTube or an audiobook. Or export a file for each chapter, or a track for each character and sound, to mix in another app.
+- **Export** the whole script as an MP3, an M4B audiobook, an Ogg Vorbis file, a FLAC or a WAV, with marks for its chapters, at the right loudness for a podcast, YouTube or an audiobook, and with subtitles. Or export a file for each chapter, or a track for each character and sound, to mix in another app.
 
 ## Install
 

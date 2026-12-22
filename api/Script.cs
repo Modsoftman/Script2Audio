@@ -103,6 +103,10 @@ public record Dialog(Character Character, string Text, int Line): Block(Line) {
 
     public int Take { get; init; } = 1;
 
+    // Text as it was before the pronunciations replaced any words, for the subtitles, or null if
+    // they didn't.
+    public string Written { get; init; }
+
     // The text to send: the mood goes in front of the words, in square brackets.
     public string RequestText => Mood is null ? Text : $"[{Mood}] {Text}";
 

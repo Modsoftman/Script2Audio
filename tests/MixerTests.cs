@@ -462,8 +462,8 @@ public sealed class MixerTests: IDisposable {
             new(2.3, 2.55, null), new(2.55, 2.55, null), new(2.55, 3.05, 3.05),
             new(3.05, 3.05, 6.05),
         ];
-        (IReadOnlyList<MixPart> parts, _) = Mixer.Mix(script, Speech(script), folder, Mp3,
-                                                 new MemoryStream());
+        (MixLayout layout, _) = Mixer.Mix(script, Speech(script), folder, Mp3, new MemoryStream());
+        IReadOnlyList<MixPart> parts = layout.Parts;
         Assert.Equal(expected.Length, parts.Count);
         for(int i = 0; i < expected.Length; i++) {
             Assert.Equal(expected[i].Start, parts[i].Start, 0.03);
