@@ -771,9 +771,6 @@ public abstract class SpeechEntry: TextEntry {
     public string Volume { get => volume; set => SetText(ref volume, value); }
     public string Language { get => language; set => SetText(ref language, value); }
 
-    // The tags to offer as its mood.
-    public virtual IReadOnlyList<string> OfferedTags => ScriptParser.Tags;
-
     // False if its voice is a clone, which reads moods out instead of following them.
     public abstract bool TakesMoods { get; }
 }
@@ -795,9 +792,6 @@ public class VoiceEntry: SpeechEntry {
     public string Voice { get => voice; set => SetText(ref voice, value); }
 
     public override bool TakesMoods => !ScriptParser.IsClone(Voice);
-
-    // Nobody laughs or coughs on every line, so those are only offered for a dialog.
-    public override IReadOnlyList<string> OfferedTags => ScriptParser.LastingTags;
 
     protected override void ReadSettings(string text) => ScriptDocumentFile.ReadVoice(text, this);
 
@@ -941,6 +935,44 @@ public class ScriptEntry: SpeechEntry {
         }
     }
     public string Pause { get => pause; set => SetText(ref pause, value); }
+
+    // Returns whether one of ScriptParser.SoundTags can go at "position" in Text: among the words
+    // of a dialog, but not inside one, nor in brackets or a comment. The first brackets are the
+    // only ones that can have settings, so it can't go in front of those, nor of a mood that the
+    // dialog starts with. A clone would read it out.
+    public bool CanInsertSound(int position) {
+        if(!IsDialog || Speaker is null || !TakesMoods || position > Text.Length) return false;
+        if(ScriptComments.FindRanges(Text).Any(
+               range => position >= range.Start && position <= range.Start + range.Length)) {
+            return false;
+        }
+        string said = ScriptComments.Mask(Text);
+        int words = said.IndexOf(':') + 1;
+        if(words == 0 || position < words) return false;
+        if(said.LastIndexOf('[', Math.Max(position - 1, 0)) >
+           said.LastIndexOf(']', Math.Max(position - 1, 0))) {
+            return false;
+        }
+        Match first = ScriptParser.Direction.Match(said, words);
+        if(first.Success && position <= first.Index &&
+           (said[words..first.Index].Trim() == "" ||
+            !ScriptParser.IsOnlyMood(first.Groups["text"].Value))) {
+            return false;
+        }
+        return position == words || position == said.Length ||
+               char.IsWhiteSpace(said[position - 1]) || char.IsWhiteSpace(said[position]) ||
+               said[position - 1] is ']' or '—' or '…' || said[position] == '[';
+    }
+
+    // Puts "tag", one of ScriptParser.SoundTags, at "position" in Text, where CanInsertSound has to
+    // be true, with a blank on each side. Returns the position after it.
+    public int InsertSound(string tag, int position) {
+        string before = Text[..position], after = Text[position..];
+        string added = (char.IsWhiteSpace(before[^1]) ? "" : " ") + $"[{tag}]" +
+                       (after != "" && char.IsWhiteSpace(after[0]) ? "" : " ");
+        Text = before + added + after;
+        return position + added.Length;
+    }
 
     // The number of the performance to use, or empty for the first.
     public string Take { get => take; set => SetText(ref take, value); }

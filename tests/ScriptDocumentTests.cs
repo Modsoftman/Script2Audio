@@ -31,6 +31,32 @@ public class ScriptDocumentTests {
         Assert.Equal(file, ScriptDocumentFile.Write(document));
     }
 
+    // Each ^ is a place where a vocal sound can go, and there are no others.
+    [Theory]
+    [InlineData("Mara:^ ^Well,^ ^no.^")]
+    [InlineData("Mara: [sad; speed=0.9]^ ^No^ ^[quietly]^ ^way.^")]
+    [InlineData("Mara: No [pause=1]^ ^way.^")]
+    [InlineData("Mara:^ ^No^\n// Not here\n^way.^")]
+    [InlineData("{door}")]
+    [InlineData("Nobody says this.")]
+    public void PutsAVocalSoundAmongTheWords(string marked) {
+        string text = marked.Replace("^", "");
+        ScriptEntry entry = Read(Header + text + "\n").Entries[0];
+        int[] places = Enumerable.Range(0, text.Length + 1).Where(entry.CanInsertSound).ToArray();
+        string found = text;
+        foreach(int place in places.Reverse()) found = found.Insert(place, "^");
+        Assert.Equal(marked, found);
+
+        // Wherever it goes, the script can still be read, and TaskAGI is sent the sound.
+        foreach(int place in places) {
+            ScriptDocument document = Read(Header + text + "\n");
+            document.Entries[0].InsertSound("gasp", place);
+            CheckResult result = ScriptParser.Parse(ScriptDocumentFile.Write(document));
+            Dialog dialog = result.Script.Dialogs.Single();
+            Assert.Contains("[gasp]", $"[{dialog.Mood}] {dialog.Text}");
+        }
+    }
+
     // The section is written before Voices, wherever it was, and keeps what it doesn't know.
     [Fact]
     public void ReadsAndWritesTheMetadata() {

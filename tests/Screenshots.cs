@@ -278,7 +278,8 @@ public sealed class Screenshots: IDisposable {
         TakePanel(window, "sound", Field("Name"), Field("File"),
                   Labeled("Trim & Level"), Field("Tempo"), Field("Volume %"), LoopButton);
         Enter(window, window.Document.Entries[4]);
-        TakePanel(window, "dialog", Field("Character"), Field("Mood"), Field("Speed"),
+        TakePanel(window, "dialog", Field("Character"), Field("Mood"),
+                  Labeled("Insert Vocal Sound"), Field("Speed"),
                   Field("Tempo"), Field("Pitch (semitones)"),
                   Field("Volume %"), Field("Language"), Field("Delay before, in seconds"),
                   Field("Pause after, in seconds"), Field("Take"),

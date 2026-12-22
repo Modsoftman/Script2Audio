@@ -121,6 +121,10 @@ public class MainWindow: Window {
     public static readonly StyledProperty<bool> IsTutorialProperty =
         AvaloniaProperty.Register<MainWindow, bool>(nameof(IsTutorial));
 
+    // Whether a vocal sound can go where the cursor is.
+    public static readonly StyledProperty<bool> CanInsertSoundProperty =
+        AvaloniaProperty.Register<MainWindow, bool>(nameof(CanInsertSound));
+
     // How much of the script to show above and below the entry that is playing, if there is room.
     const double ScrollMargin = 80;
 
@@ -625,6 +629,11 @@ public class MainWindow: Window {
         set => SetValue(IsNavigationOpenProperty, value);
     }
 
+    public bool CanInsertSound {
+        get => GetValue(CanInsertSoundProperty);
+        private set => SetValue(CanInsertSoundProperty, value);
+    }
+
     public bool IsTutorial {
         get => GetValue(IsTutorialProperty);
         private set => SetValue(IsTutorialProperty, value);
@@ -947,6 +956,7 @@ public class MainWindow: Window {
         }
         UpdateMix();
         ShowCurrentVoice();
+        ShowCanInsertSound();
         ShowGenerated();
         ShowOutline();
         ShowMatchCount();
@@ -1458,7 +1468,11 @@ public class MainWindow: Window {
         if(control.FindAncestorOfType<TextBox>(includeSelf: true) is TextBox box) {
             if(box != lastTextBox) lastTextBox?.ClearSelection();
             lastTextBox = box;
-            if(IsEntryBox(box)) ShowInPanel((TextEntry)box.DataContext);
+            if(IsEntryBox(box)) {
+                ShowInPanel((TextEntry)box.DataContext);
+                box.PropertyChanged -= OnEntryBoxChanged;
+                box.PropertyChanged += OnEntryBoxChanged;
+            }
         } else if(IsRow(control)) {
             // The Edit menu works on the text of the entry that is selected.
             TextBox text = BoxIn(control);
@@ -1470,6 +1484,7 @@ public class MainWindow: Window {
             lastTextBox = control == TitleRow ? this.FindControl<TextBox>("TitleBox") : null;
             SelectHeading((Border)control);
         }
+        ShowCanInsertSound();
         // Leaving the text that has the match took the selection away.
         if(isInFindBar && match is not null) SelectMatch();
         // This is once the cursor has been put where it goes.
@@ -3455,6 +3470,46 @@ public class MainWindow: Window {
         var entry = (SpeechEntry)current;
         bool isChosen = entry.Mood.Equals(mood, StringComparison.OrdinalIgnoreCase);
         entry.Mood = isChosen ? "" : mood;
+    }
+
+    void OnEntryBoxChanged(object sender, AvaloniaPropertyChangedEventArgs e) {
+        if(e.Property == TextBox.CaretIndexProperty) ShowCanInsertSound();
+    }
+
+    // Returns where the cursor is in the text of the current entry, or was before the focus went to
+    // the panel. If something is selected, it is the start of that.
+    int FindCursor() {
+        if(lastTextBox is null || !IsEntryBox(lastTextBox) || lastTextBox.DataContext != current) {
+            return currentPosition;
+        }
+        return Math.Min(lastTextBox.CaretIndex,
+                        Math.Min(lastTextBox.SelectionStart, lastTextBox.SelectionEnd));
+    }
+
+    void ShowCanInsertSound() {
+        CanInsertSound = !IsTutorial && current is ScriptEntry entry &&
+                         entry.CanInsertSound(FindCursor());
+    }
+
+    // Lists the vocal sounds under the button, and puts the one that is chosen where the cursor is.
+    void OnInsertSound(object sender, RoutedEventArgs e) {
+        var menu = new MenuFlyout();
+        foreach(string tag in ScriptParser.SoundTags) {
+            string name = tag.Replace('_', ' ');
+            var item = new MenuItem { Header = char.ToUpperInvariant(name[0]) + name[1..] };
+            item.Click += (_, _) => InsertSound(tag);
+            menu.Items.Add(item);
+        }
+        menu.ShowAt((Control)sender);
+    }
+
+    void InsertSound(string tag) {
+        ShowCanInsertSound();
+        if(!CanInsertSound) return;
+        var entry = (ScriptEntry)current;
+        int position = FindCursor();
+        history.Do(() => position = entry.InsertSound(tag, position));
+        GoToEntry(entry, position);
     }
 
     void OnChooseLevel(object sender, RoutedEventArgs e) {

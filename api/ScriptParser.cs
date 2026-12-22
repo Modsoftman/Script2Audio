@@ -86,10 +86,14 @@ public static class ScriptParser {
         "happy", "sad", "angry", "fearful", "disgusted", "surprised", "whispering", "awe",
     ];
 
-    // TaskAGI's own names for moods. Any other words work too.
-    public static readonly string[] Tags = [
-        .. LastingTags, "laugh", "sigh", "yawn", "cough", "breathe",
+    // The tags that make a sound where they are, and leave the words after them as they were.
+    public static readonly string[] SoundTags = [
+        "laugh", "sigh", "gasp", "breathe", "inhale", "exhale", "cough", "clear_throat", "sniff",
+        "yawn",
     ];
+
+    // TaskAGI's own names for moods. Any other words work too.
+    public static readonly string[] Tags = [.. LastingTags, .. SoundTags];
 
     // A comma where a semicolon was probably meant, as in "Amina, speed=0.9".
     static readonly Regex CommaBeforeSetting =

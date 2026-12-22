@@ -297,7 +297,8 @@ There are two kinds of mood:
 
 - **Tags** are TaskAGI's own names for moods. They are `[happy]`, `[sad]`, `[angry]`,
   `[fearful]`, `[disgusted]`, `[surprised]`, `[whispering]`, `[awe]`, `[laugh]`,
-  `[sigh]`, `[yawn]`, `[cough]` and `[breathe]`. TASKAGI_API.md describes the
+  `[sigh]`, `[yawn]`, `[cough]`, `[breathe]`, `[inhale]`, `[exhale]`, `[gasp]`,
+  `[sniff]` and `[clear_throat]`. TASKAGI_API.md describes the
   [effect of each one](TASKAGI_API.md#tags-for-any-library-voice).
 - **Free-form moods** are anything else, written in your own words, such as `[slowly, with quiet menace]`.
 

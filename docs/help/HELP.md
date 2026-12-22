@@ -422,19 +422,33 @@ Click a dialog to see its directions, which say how it is spoken.
 
 1. **Character.** **Edit** goes to the settings of the character.
 2. **Mood.** Press a button, or describe it in your own words, such as `slowly, with quiet menace`. If this is empty, the character's default mood applies. It is dimmed for a character with a cloned voice, who would read it out.
-3. **Speed.** The gray number is the character's own speed, which applies if you leave this empty.
-4. **Tempo,** which [multiplies the character's own](#speed-and-tempo). Changing it uses none of your minutes.
-5. **Pitch,** which is [added to the character's own](#pitch). This is free to change too.
-6. **Volume,** as a percentage of the character's own.
-7. **Language.** The gray code is the character's own, which applies if you leave this empty. It is for someone who says a line in another language. How well a voice does that depends on the voice, so listen to it.
-8. **Delay before:** extra silence before the dialog. A negative number starts it early, to [interrupt](../SCRIPT_FORMAT.md#interruptions) whoever is speaking.
-9. **Pause after:** the length of the silence after the dialog. If this is empty, there is a short, natural pause.
-10. **Take:** which [performance](#try-another-take) of the dialog to use. If this is empty, it is the first. Those with a ♪ in the list have been generated, so they are free to choose, and the note under it says how many there are. Choosing any other generates it at once, which uses your minutes. Either way, you hear it once. **Delete take** [deletes the one that is chosen](#delete-a-take).
-11. **Play** this dialog. If its speech hasn't been generated, that happens first, and uses your minutes. **♪ Audio generated** means that it is free to play.
+3. **Insert Vocal Sound** puts a laugh, a sigh or [another sound](#add-a-laugh-or-a-sigh) among the words, where the cursor is.
+4. **Speed.** The gray number is the character's own speed, which applies if you leave this empty.
+5. **Tempo,** which [multiplies the character's own](#speed-and-tempo). Changing it uses none of your minutes.
+6. **Pitch,** which is [added to the character's own](#pitch). This is free to change too.
+7. **Volume,** as a percentage of the character's own.
+8. **Language.** The gray code is the character's own, which applies if you leave this empty. It is for someone who says a line in another language. How well a voice does that depends on the voice, so listen to it.
+9. **Delay before:** extra silence before the dialog. A negative number starts it early, to [interrupt](../SCRIPT_FORMAT.md#interruptions) whoever is speaking.
+10. **Pause after:** the length of the silence after the dialog. If this is empty, there is a short, natural pause.
+11. **Take:** which [performance](#try-another-take) of the dialog to use. If this is empty, it is the first. Those with a ♪ in the list have been generated, so they are free to choose, and the note under it says how many there are. Choosing any other generates it at once, which uses your minutes. Either way, you hear it once. **Delete take** [deletes the one that is chosen](#delete-a-take).
+12. **Play** this dialog. If its speech hasn't been generated, that happens first, and uses your minutes. **♪ Audio generated** means that it is free to play.
 
-To change the mood partway through a dialog, type another one in square brackets among the words: `Mara: [happy] You're soaked. [sigh] Come in, then.`
+To change the mood partway through a dialog, type another one in square brackets among the words: `Mara: [happy] You're soaked. [gently] Come in, then.`
 
 [Directions](../SCRIPT_FORMAT.md#directions) in the file format has the details, and [the tags](../TASKAGI_API.md#tags-for-any-library-voice) lists what each of the moods on the buttons does.
+
+### Add a laugh or a sigh
+
+The voices can make sounds as well as speak: laugh, sigh, gasp, breathe, inhale, exhale, cough, clear their throat, sniff and yawn. To add one:
+
+1. Click in the text of the dialog, between two words, where you want to hear it.
+2. Choose it from **Insert Vocal Sound** in the panel.
+
+It goes into the text in square brackets, such as `Mara: I can't believe [laugh] I said that.` You can type it yourself too, and delete it like any other text.
+
+- **The button is dimmed where a sound can't go,** such as inside a word, in a character's name, among the settings at the start, or for a character with a cloned voice, who would read it out.
+- **A sound at the very start takes the place of the character's default mood.** Put it after the first few words to keep that, or give the dialog a mood of its own first.
+- **A laugh at the very start sometimes adds another at the end.** One among the words doesn't.
 
 ### Try another take
 
