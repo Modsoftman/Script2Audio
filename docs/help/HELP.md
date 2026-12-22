@@ -852,7 +852,7 @@ script2audio gathers no information about you or your computer. It has no analyt
 ## More information
 
 - [Script file format](../SCRIPT_FORMAT.md) describes everything that a script can have in it. It is also in the **Help** menu.
-- [Story to script](../STORY_TO_SCRIPT.md) has instructions to give to an AI agent, along with the script file format, to have it turn a short story into a script.
+- [Story to script](../STORY_TO_SCRIPT.md) has instructions to give to an AI agent, along with the script file format, to have it turn a short story into a script. If the agent can't run the command line app, give it the [list of voices](../VOICES.md) too.
 - [TaskAGI HyperVoice v5 API](../TASKAGI_API.md) describes how the service behaves, including what each mood does.
 - [example_script.s2a](../example/example_script.s2a) is a longer script to learn from. **Help > Open Example Tutorial** [explains it, and can make a copy to change](#open-the-example-tutorial).
 - [Third-party licenses](../THIRD_PARTY_NOTICES.md) lists what script2audio is built with. It is also in **Help > About script2audio**.
