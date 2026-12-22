@@ -94,7 +94,7 @@ git push origin v1.1.0
 - [Features](docs/FEATURES.md): everything that it does, in brief.
 - [Help](docs/help/HELP.md): how to use the app. It is also in its **Help** menu.
 - [Script file format](docs/SCRIPT_FORMAT.md): everything that a script can have in it.
-- [example_script.s2a](docs/example/example_script.s2a): a longer script to learn from, and [what it sounds like](docs/example/example_script.mp3). **Help > Open Example Tutorial** in the app explains it, plays it without a key, and can make a copy for you to change.
+- [example_script.s2a](docs/example/example_script.s2a): a longer script to learn from, and [what it sounds like](docs/example/example_script.mp3), also [as an M4B audiobook](docs/example/example_script.m4b). **Help > Open Example Tutorial** in the app explains it, plays it without a key, and can make a copy for you to change.
 - [TaskAGI HyperVoice v5 API](docs/TASKAGI_API.md): how the service behaves, including what each mood does.
 - [AGENTS.md](AGENTS.md) and [conventions](docs/conventions.md): how the code is organized and written.
 

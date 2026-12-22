@@ -7,4 +7,5 @@ env.dev
 !docs/example/sounds/*.mp3
 !docs/example/speech/*.mp3
 !docs/example/example_script.mp3
+!docs/example/example_script.m4b
 installer/out/
