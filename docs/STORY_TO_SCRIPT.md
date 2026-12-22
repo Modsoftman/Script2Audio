@@ -201,7 +201,7 @@ Each dialog is a separate speech synthesis request.
 - Avoid fragmenting narration into individual sentences unnecessarily.
 - Aim for approximately 200–800 characters for substantial narration blocks.
 - Use shorter blocks where dramatic pacing or changes of delivery justify them.
-- Never exceed 2,000 characters per request, including moods and pronunciation substitutions.
+- Keep every dialog under about 1,200 characters, or 200 words. The real limit is 2,000 characters per request, including moods and pronunciation substitutions, but it is easy to misjudge a length, so stay well below it. Split a longer paragraph between two sentences.
 - Separate every dialog with a blank line.
 - Write each dialog on a single line, however long it is. A later line could otherwise be taken for a comment or for another character.
 - A blank line ends a dialog. When a speech or a passage of narration has several paragraphs, either join them into one dialog or start each one with the character's name again. Repeat the mood too if it should carry on.
@@ -238,8 +238,10 @@ Before returning the script, silently perform these reviews.
 
 - Does the complete script conform to `SCRIPT_FORMAT.md`?
 - Are all speakers declared and all voices valid?
+- Does everyone in `Voices` speak at least once? Take out anyone who doesn't, such as a character who is only talked about or whose side of a phone call isn't heard.
+- Is there a blank line between every two dialogs, including two in a row by the same character? Go through the whole script for this, as one is easily missed in a long one.
 - Are directions, settings, headings and blank lines syntactically correct?
-- Are all dialogs within the request length limit?
+- Is every dialog under about 1,200 characters? Look again at the longest paragraphs of the story.
 
 If you can run commands, save the script and check it too. This uses none of the account's minutes:
 
@@ -249,11 +251,13 @@ script2audio --check story.s2a
 
 Correct any problems found, and check it again until there are no errors. Never run `script2audio` on the script without `--check` unless the user asks for the audio, because that generates the speech and uses their minutes.
 
+If you can't run commands, ask the user to run that command, or to open the script in the app, which lists the same mistakes, and to send you what it reports. Then correct the script.
+
 ## 10. Output
 
 If you can write files, save the script as UTF-8 in a file whose name ends in `.s2a`. Then tell the user where it is, and list anything that needs their judgment.
 
-Otherwise, return the complete script as plain text, ready to be saved and opened in Script2Audio, without Markdown fences, introductory remarks, explanations or a summary.
+Otherwise, return the complete script as plain text, ready to be saved and opened in Script2Audio, without Markdown fences, introductory remarks, explanations or a summary. Ask for the check in a separate message, or after the script if you can only send one, clearly apart from it.
 
 Either way, line 1 is the title, with nothing before it.
 
