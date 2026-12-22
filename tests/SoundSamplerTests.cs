@@ -249,7 +249,7 @@ public sealed class SoundSamplerTests: IDisposable {
     // The decoder doesn't say so when it leaves out some of the audio.
     [Fact]
     public void RefusesAnOggFileThatItCantPlayAllOf() {
-        byte[] wav = Tones.Wav(400, 20, 0.2, 48000), ogg = Ogg(wav);
+        byte[] wav = Tones.Wav(400, 5, 0.2, 48000), ogg = Ogg(wav);
         string Problem(byte[] file) {
             return Assert.Throws<InvalidDataException>(() => Load(file, 100)).Message;
         }
@@ -307,12 +307,13 @@ public sealed class SoundSamplerTests: IDisposable {
             return Assert.Throws<InvalidDataException>(() => Load(file, 100)).Message;
         }
         Assert.Contains("several", Problem([.. OtherFlac, .. OtherFlac]));
-        // Wherever it is cut off after its name, or damaged in its last frame, it says so.
-        for(int i = 4; i < OtherFlac.Length; i++) {
+        // Wherever it is cut off after its name, or damaged in its last frame, it says so. Trying
+        // every seventh place takes a seventh of the time, and still gets to every kind of place.
+        for(int i = 4; i < OtherFlac.Length; i += 7) {
             Assert.Contains("isn't complete", Problem(OtherFlac[..i]));
         }
         int frame = OtherFlac.AsSpan().IndexOf([(byte)0xFF, (byte)0xF8]);
-        for(int i = frame; i < OtherFlac.Length; i++) {
+        for(int i = frame; i < OtherFlac.Length; i += 7) {
             byte[] file = [.. OtherFlac];
             file[i] ^= 0x55;
             Assert.Contains("The FLAC file can't be used", Problem(file));

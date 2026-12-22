@@ -18,6 +18,7 @@ public class UpdateWindow: Window {
     readonly Update update;
     readonly UpdateCheck check;
     readonly bool canInstall;
+    readonly string folder;
     readonly Button installButton, skipButton, laterButton;
     readonly ProgressBar downloadBar;
     readonly TextBlock errorText;
@@ -25,14 +26,15 @@ public class UpdateWindow: Window {
 
     // The XAML loader needs a constructor without parameters.
     public UpdateWindow(): this(new Update(new Version(1, 0, 0), "", "", null, null), null,
-                                false) {
+                                false, null) {
     }
 
     // Offers "update", which "check" downloads. "isInstalled" is whether the running copy was put
-    // there by the setup, so that the new setup would replace it.
-    public UpdateWindow(Update update, UpdateCheck check, bool isInstalled) {
+    // there by the setup, so that the new setup would replace it. "folder" is where to put that.
+    public UpdateWindow(Update update, UpdateCheck check, bool isInstalled, string folder) {
         this.update = update;
         this.check = check;
+        this.folder = folder;
         canInstall = isInstalled && update.SetupUrl is not null;
         AvaloniaXamlLoader.Load(this);
         installButton = this.FindControl<Button>("InstallButton");
@@ -78,9 +80,7 @@ public class UpdateWindow: Window {
             downloadBar.Value = part;
         });
         try {
-            SetupPath = await check.DownloadAsync(
-                update, Path.Combine(Path.GetTempPath(), "script2audio-update"), progress,
-                downloading.Token);
+            SetupPath = await check.DownloadAsync(update, folder, progress, downloading.Token);
             Close(UpdateAction.Install);
         } catch(Exception ex) when(UpdateCheck.IsFailure(ex) || ex is OperationCanceledException) {
             if(!IsVisible) return;

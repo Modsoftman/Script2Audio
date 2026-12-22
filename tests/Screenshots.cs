@@ -558,7 +558,7 @@ public sealed class Screenshots: IDisposable {
         var update = new Update(new Version(1, 1, 0), notes, "", "https://example.com/setup.exe",
                                 "Script2Audio-Setup-1.1.0-win-x64.exe");
         var check = new UpdateCheck(null, new Version(1, 0, 0), Path.GetTempPath());
-        var dialog = new UpdateWindow(update, check, isInstalled: true);
+        var dialog = new UpdateWindow(update, check, isInstalled: true, folder);
         dialog.Show(window);
         Settle();
         Take(dialog, "update");

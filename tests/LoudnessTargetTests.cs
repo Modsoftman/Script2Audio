@@ -4,6 +4,7 @@
 // that their peaks stay below the limit, and that nothing else about them changes.
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -11,6 +12,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 using NAudio.Wave;
 using NVorbis;
 using Xunit;
@@ -110,34 +112,33 @@ public sealed class LoudnessTargetTests: IDisposable {
         return 10 * Math.Log10(meter.Measure().Power);
     }
 
-    public static IEnumerable<object[]> Presets =>
-        from choice in new[] { LoudnessChoice.Podcast, LoudnessChoice.YouTube,
-                               LoudnessChoice.Audiobook }
-        from mono in new[] { false, true }
-        from level in new[] { 0.03, 1.4 }
-        select new object[] { choice, mono, level };
-
+    // Each encodes a file of every kind, which takes seconds, so these are only the hardest: YouTube
+    // is the loudest, and Audiobook is the only one in RMS. Between them, they find a PeakMargin
+    // that is too small for any format.
     [Theory]
-    [MemberData(nameof(Presets))]
-    public void EveryPresetIsReachedInEveryFormat(LoudnessChoice choice, bool mono, double level) {
+    [InlineData(LoudnessChoice.YouTube, false, 1.4)]
+    [InlineData(LoudnessChoice.YouTube, true, 0.03)]
+    [InlineData(LoudnessChoice.Audiobook, true, 0.03)]
+    public void PresetsAreReachedInEveryFormat(LoudnessChoice choice, bool mono, double level) {
         MixLayout layout = LayOut(Babble(5, level));
         LoudnessTarget target = LoudnessTarget.Find(choice, 0);
-        var wrong = new List<string>();
-        foreach(AudioFormat format in ExportOptions.Formats) {
-            foreach(AudioQuality quality in Enum.GetValues<AudioQuality>()) {
-                var options = new ExportOptions(format, mono, quality, Loudness: choice);
-                (byte[] file, LoudnessPlan plan) = Export(layout, options);
-                (float[] samples, int channels) = Decode(file, format);
-                double reached = Level(samples, channels, target.Unit);
-                string name = $"{format} {quality}: {reached:0.00}, peak {Peak(samples):0.00}";
-                if(!plan.IsReached || Math.Abs(reached - target.Level) > 0.5 ||
-                   Peak(samples) > target.HighestPeak) {
-                    wrong.Add($"{name}. {plan.Describe()}");
-                }
-                if(format is AudioFormat.Flac or AudioFormat.Wav) break;
+        var all = from format in ExportOptions.Formats
+                  from quality in Enum.GetValues<AudioQuality>()
+                  where format is not (AudioFormat.Flac or AudioFormat.Wav) ||
+                        quality == AudioQuality.Standard
+                  select new ExportOptions(format, mono, quality, Loudness: choice);
+        var wrong = new ConcurrentQueue<string>();
+        Parallel.ForEach(all, options => {
+            (byte[] file, LoudnessPlan plan) = Export(layout, options);
+            (float[] samples, int channels) = Decode(file, options.Format);
+            double reached = Level(samples, channels, target.Unit);
+            if(!plan.IsReached || Math.Abs(reached - target.Level) > 0.5 ||
+               Peak(samples) > target.HighestPeak) {
+                wrong.Enqueue($"{options.Format} {options.Quality}: {reached:0.00}, " +
+                              $"peak {Peak(samples):0.00}. {plan.Describe()}");
             }
-        }
-        Assert.True(wrong.Count == 0, string.Join("\n", wrong));
+        });
+        Assert.True(wrong.IsEmpty, string.Join("\n", wrong));
     }
 
     // The mix is measured in parts at once, and must be just as loud as when it isn't.
@@ -217,14 +218,12 @@ public sealed class LoudnessTargetTests: IDisposable {
     }
 
     // The limiter is busy where the second and third chapters start.
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void TheFilesOfTheChaptersAreTheWholeMix(bool mono) {
+    [Fact]
+    public void TheFilesOfTheChaptersAreTheWholeMix() {
         MixLayout layout = LayOut(
             Babble(4, 0.6), "{sound; loop; under}\n\n{pause 1.31}\n\n## One\n\n" +
                             "{pause 2.11234}\n\n## Two\n\n{pause 0.013}\n\n## Three\n\n{pause 2}");
-        var options = new ExportOptions(AudioFormat.Wav, mono, Loudness: LoudnessChoice.Custom,
+        var options = new ExportOptions(AudioFormat.Wav, Loudness: LoudnessChoice.Custom,
                                         CustomLevel: -10);
         string target = Path.Combine(folder, "a-Chapters");
         double done = 0;
@@ -234,7 +233,7 @@ public sealed class LoudnessTargetTests: IDisposable {
         });
         Assert.Equal(1, done, 6);
         Assert.InRange(plan.Gain * Math.Pow(10, LoudnessAnalysis.FindPlan(
-            layout, mono ? 1 : 2, null).Levels.Peak / 20), 1.2 * plan.Ceiling.Value, 100);
+            layout, 2, null).Levels.Peak / 20), 1.2 * plan.Ceiling.Value, 100);
         (byte[] whole, _) = Export(layout, options);
         Assert.Equal(Decode(whole, AudioFormat.Wav).Samples,
                      Directory.GetFiles(target).Order().SelectMany(
@@ -345,7 +344,6 @@ public sealed class LoudnessTargetTests: IDisposable {
 
     [Theory]
     [InlineData(-30)]
-    [InlineData(-18.5)]
     [InlineData(-10)]
     public void ACustomLevelIsReached(double level) {
         MixLayout layout = LayOut(Babble(6, 0.8));

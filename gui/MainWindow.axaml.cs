@@ -547,6 +547,10 @@ public class MainWindow: Window {
     // replace it.
     public Func<string, bool> StartSetup { get; set; }
 
+    // Where the setup of a newer version is downloaded to.
+    public string UpdateFolder { get; set; } =
+        Path.Combine(Path.GetTempPath(), "script2audio-update");
+
     // Whether this copy was installed by the setup, so that a newer setup can replace it.
     public bool IsInstalled { get; set; } = UpdateCheck.IsInstalled(AppContext.BaseDirectory);
 
@@ -3857,7 +3861,7 @@ public class MainWindow: Window {
     async Task OfferUpdateAsync(Update update, Window owner) {
         Updates.MarkOffered(update, DateTime.UtcNow);
         PauseMix(goToEntry: false);
-        var window = new UpdateWindow(update, Updates, IsInstalled);
+        var window = new UpdateWindow(update, Updates, IsInstalled, UpdateFolder);
         switch(await window.ShowDialog<UpdateAction>(owner)) {
         case UpdateAction.Skip:
             Updates.Skip(update);

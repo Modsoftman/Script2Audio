@@ -8,6 +8,7 @@ How code is written in script2audio. They are adapted from minihax's. The projec
 - Comments explain why, in plain sentences.
 - When behavior changes, add or update a test, and update the documents that describe it.
 - A test should fail for a mistake that someone could make. Don't repeat a constant or a message from the code, or add a row that takes the same branch as another.
+- A test must pass however slow or busy the computer is. Wait for what should happen, with `WaitFor` or `WaitForTimer` in the GUI's tests, which fail if it never does, and not for a length of time. Never check that something in the background hasn't finished yet, unless the test itself holds it up, nor how fast something is.
 
 ## C#
 
