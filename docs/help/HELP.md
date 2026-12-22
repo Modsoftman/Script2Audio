@@ -346,9 +346,52 @@ A chapter can be in a file of its own, whose name ends in `.s2b`, and the script
 - **The chapter goes on to the next one.** If you start another chapter in the middle of it, what comes after that goes to the script's own file.
 - **It has to stay a chapter.** To make it a section, bring it back into the script first.
 - **To open a chapter,** open its file. That opens the whole script, at that chapter. If the script has no link to it, the app offers to add it as the last chapter.
-- **File > Save As** makes a copy of the chapters' files for the new script, so that the two don't share any. If there is already a file with the same name there, the copy gets a number.
+- **File > Save As** makes a copy of the chapters' files for the new script, so that the two don't share any. If there is already a file with the same name there, the copy gets a number. To copy the sounds and the cover too, use [**File > Save As Directory**](#save-a-copy-with-all-its-files).
 
 If another app changes the script or one of its chapters while you have it open, this app asks what to do when you come back to it. **Reload** reads what has changed again, and keeps what you haven't saved in the other files, but starts a new [history](#undo-and-the-history). It then scrolls to the chapter that changed. **Keep Mine** leaves everything as you have it, and asks you before you save over the other app's changes.
+
+#### Copy a chapter to or from another script
+
+You can make a script of its own from a chapter, or put a whole script in a chapter. Both make a copy: unlike a [chapter in its own file](#keep-a-chapter-in-its-own-file), it isn't linked to where it came from, so changing one doesn't change the other.
+
+**To export a chapter,** click its heading, press **Export to Script File…** in the panel, and choose a name that ends in `.s2a`. The new script has:
+
+- the title, the options and the metadata of this script
+- the chapter, with its heading, even if it is in a file of its own here
+- only the characters, the sounds and the pronunciations that the chapter uses
+
+**To import a script,** add a chapter where you want it, such as with **Append > Chapter**, press **Import from Script File…** in the panel, and choose the script. The button is dimmed unless the chapter is empty, without comments or sections either. The script's chapters take the place of the empty one:
+
+- **If it starts with a chapter,** that and the others keep their titles. If there is anything before its first chapter, even a comment, that becomes a chapter with the title of the script.
+- **Its characters, sounds, pronunciations and metadata are added to yours.** What is the same in both is only there once.
+- **If something differs, the app asks you,** one thing at a time. You can keep yours or use the imported one, for the whole script. With a character or a sound, you can also keep both, and give either one another name, which its dialogs and cues then use. The app also asks about the [options](../SCRIPT_FORMAT.md#options-for-the-whole-script) for the whole script, all the voices and all the sounds. **Cancel** imports nothing.
+- **Chapters in files of their own stay in files,** but this script gets copies of them, next to it, which are made when you save it. If there is already a file with the same name, the copy gets a number.
+- **The script that you import is never changed.** It has to have a title, and names that are only listed once.
+- **Edit > Undo** takes the whole import back.
+
+The files of sounds and the cover aren't copied either way. The script gets the paths to where they are, so to take it to another computer, take those files too.
+
+Speech that you have already is used again, unless what is said changes. That can happen if a dialog [refers to a heading](#refer-to-a-heading-in-a-dialog), as the chapters can have other numbers and the script another title. It can also happen if you choose another voice for a character. And pronunciations are for the whole script, so an imported one also changes your own dialogs that have the word.
+
+### Save a copy with all its files
+
+**File > Save As** doesn't copy the files of the sounds or the cover, so a script that you save in another folder may not find them. To make a copy that has everything, such as to give to someone else, to keep, or to use on another computer, choose **File > Save As Directory…**. It asks where to put what:
+
+- **Choose Directory…** is where the copy goes. You can make a new directory there. Its full path is then shown. The script goes directly in it, under the name that it has, and so do the subdirectories below.
+- **Sounds** is the subdirectory for the file of every sound in the list, even one that isn't used. It is `sounds` unless you choose otherwise.
+- **Cover** is the one for the cover, which goes next to the script unless you choose otherwise.
+- **Chapters** is the one for the chapters that have [files of their own](#keep-a-chapter-in-its-own-file). It is `chapters` unless you choose otherwise.
+- **Generated speech** is **Don't copy** unless you choose `genspeech`, which is then a subdirectory with all the takes of the script.
+
+For the first three, you can also type another name. If you leave one empty, its files go next to the script. The paths in the copy are changed to match.
+
+If a different sound, cover or chapter with the same name is there already, it stays, and the copy gets a number, as in `storm_2.wav`. The app asks before it replaces a script. If it can't find a file, it says so at the bottom of the window, and copies the rest.
+
+You then go on with the copy, as after **Save As**. What you hadn't saved is only in the copy, and the script that it came from stays as it was.
+
+**The speech comes along.** Whenever you open a script that has a subdirectory called `genspeech` next to it, the app adds the speech in that to what is [kept on your computer](#speech-is-only-paid-for-once), so that nobody has to generate it again. What you have already is never replaced. This happens each time, so a take that you delete comes back when you next open the script, unless you delete `genspeech` too. New speech isn't added to it: save the script as a directory again for that.
+
+The menu item is dimmed until you have saved the script once, as it has no name before that.
 
 ### The navigation pane
 
@@ -899,7 +942,7 @@ Add `--subtitles` to make [subtitles](#subtitles) too, which are in `visitor.srt
 script2audio visitor.s2a -o visitor.mp3 --unnamed Narrator
 ```
 
-It uses the same key and the same speech as this app, so nothing is paid for twice. Unlike this app, it doesn't ask before it uses your minutes. Run `script2audio --help` for its options.
+It uses the same key and the same speech as this app, so nothing is paid for twice. That includes the speech in a [`genspeech` directory](#save-a-copy-with-all-its-files) next to the script. Unlike this app, it doesn't ask before it uses your minutes. Run `script2audio --help` for its options.
 
 Once a day, it also looks on GitHub for a newer version. If there is one that you haven't skipped in this app, it says where to get it and carries on. It never installs it.
 

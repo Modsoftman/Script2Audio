@@ -76,5 +76,10 @@ public sealed class ExampleScriptTests: IDisposable {
         speeches.Add(example.SpeechFolder);
         Assert.Empty(speeches.FindMissing(script.Dialogs));
         Assert.Equal(mine, File.ReadAllBytes(paidFor));
+
+        // Whatever else is in such a folder isn't speech of ours.
+        File.WriteAllBytes(Path.Combine(folder, "song.mp3"), mine);
+        speeches.Add(folder);
+        Assert.False(File.Exists(Path.Combine(speech, "song.mp3")));
     }
 }

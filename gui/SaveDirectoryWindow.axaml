@@ -1,0 +1,42 @@
+<!-- The dialog that asks where File > Save As Directory puts everything. -->
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="SaveDirectoryWindow"
+        Title="Save As Directory" Width="520" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+  <StackPanel Margin="20" Spacing="14">
+    <TextBlock TextWrapping="Wrap"
+               Text="Saves a copy of the script in a directory, together with the files that it uses. You then go on with the copy." />
+    <StackPanel Spacing="6">
+      <Button x:Name="ChooseButton" Content="Choose _Directory…" Click="OnChoose" />
+      <TextBlock x:Name="DirectoryText" TextWrapping="Wrap" FontWeight="SemiBold" />
+      <TextBlock x:Name="ExplanationText" FontSize="12" TextWrapping="Wrap" />
+    </StackPanel>
+    <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto"
+          ColumnSpacing="12" RowSpacing="8">
+      <TextBlock Grid.Row="0" Text="Sounds" VerticalAlignment="Center" />
+      <ComboBox Grid.Row="0" Grid.Column="1" x:Name="SoundsBox" IsEditable="True"
+                HorizontalAlignment="Stretch" PlaceholderText="In the directory itself"
+                AutomationProperties.Name="Subdirectory for sounds" />
+      <TextBlock Grid.Row="1" Text="Cover" VerticalAlignment="Center" />
+      <ComboBox Grid.Row="1" Grid.Column="1" x:Name="CoverBox" IsEditable="True"
+                HorizontalAlignment="Stretch" PlaceholderText="In the directory itself"
+                AutomationProperties.Name="Subdirectory for the cover" />
+      <TextBlock Grid.Row="2" Text="Chapters" VerticalAlignment="Center" />
+      <ComboBox Grid.Row="2" Grid.Column="1" x:Name="ChaptersBox" IsEditable="True"
+                HorizontalAlignment="Stretch" PlaceholderText="In the directory itself"
+                AutomationProperties.Name="Subdirectory for chapters" />
+      <TextBlock Grid.Row="3" Text="Generated speech" VerticalAlignment="Center" />
+      <ComboBox Grid.Row="3" Grid.Column="1" x:Name="SpeechBox" HorizontalAlignment="Stretch"
+                AutomationProperties.Name="Generated speech" />
+    </Grid>
+    <TextBlock FontSize="12" TextWrapping="Wrap"
+               Text="Choose a subdirectory for each, or type another name. Leave it empty to put the files next to the script. Chapters are only those in files of their own. With the speech, the script can be played on another computer without generating it again." />
+    <TextBlock x:Name="MistakeText" TextWrapping="Wrap"
+               Foreground="{DynamicResource DangerBrush}" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+      <Button x:Name="SaveButton" Content="Save" IsDefault="True" Click="OnSave" />
+      <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" Click="OnCancel" />
+    </StackPanel>
+  </StackPanel>
+</Window>

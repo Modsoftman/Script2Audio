@@ -177,7 +177,8 @@ public class MainWindow: Window {
                           soundOptionsList, soundsList, pronunciationsList, entriesList;
     readonly ContentControl entryPanel;
     readonly TextBlock panelHint;
-    readonly MenuItem undoItem, redoItem, checkpointsItem, deleteCheckpointItem, restoreItem;
+    readonly MenuItem undoItem, redoItem, checkpointsItem, deleteCheckpointItem, restoreItem,
+                      saveAsDirectoryItem;
     readonly Separator checkpointsSeparator;
     readonly MenuItem navigateMenu, showMetadataItem, showSoundsItem, showPronunciationsItem;
     readonly Separator outlineSeparator;
@@ -389,6 +390,7 @@ public class MainWindow: Window {
         deleteCheckpointItem = this.FindControl<MenuItem>("DeleteCheckpointItem");
         checkpointsSeparator = this.FindControl<Separator>("CheckpointsSeparator");
         restoreItem = this.FindControl<MenuItem>("RestoreItem");
+        saveAsDirectoryItem = this.FindControl<MenuItem>("SaveAsDirectoryItem");
         navigateMenu = this.FindControl<MenuItem>("NavigateMenu");
         showMetadataItem = this.FindControl<MenuItem>("ShowMetadataItem");
         showSoundsItem = this.FindControl<MenuItem>("ShowSoundsItem");
@@ -737,6 +739,10 @@ public class MainWindow: Window {
             status.Text = DescribeOpening(newPath, isTutorial);
             scroller.Opacity = 0;
             await Dispatcher.UIThread.InvokeAsync(() => {}, DispatcherPriority.Background);
+            // Its takes are looked for as soon as it is shown.
+            string speech = Path.Combine(Path.GetDirectoryName(newPath),
+                                         SpeechCache.PortableFolder);
+            await Task.Run(() => speeches.Add(speech));
             (ScriptDocument document, ScriptFiles opened) = ScriptFiles.Open(newPath);
             IReadOnlyList<VoiceEntry> chosen = VoiceDefaults.Apply(document);
             string message = $"Opened {(isTutorial ? "the example tutorial" : newPath)}";
@@ -825,15 +831,7 @@ public class MainWindow: Window {
     // the user why, if it can't be saved, or if they don't want to write over what another app has
     // changed.
     public async Task<bool> SaveFileAsync(string newPath) {
-        FinishEntries();
-        List<string> blocking = ScriptDocumentChecker.Check(Document, Folder, files)
-            .Where(problem => problem.BlocksSaving).Select(problem => problem.Message).ToList();
-        if(blocking.Count > 0) {
-            await MessageWindow.ShowAsync(this,
-                "The script can't be saved until these are put right, because they would be " +
-                "read back as something else:\n\n" + string.Join('\n', blocking), "OK");
-            return false;
-        }
+        if(!await CheckCanSaveAsync()) return false;
 
         bool isSame = path is not null &&
                       ChapterLinks.IsSameFile(Path.GetFullPath(newPath), Path.GetFullPath(path));
@@ -852,20 +850,106 @@ public class MainWindow: Window {
             } else {
                 scriptFiles.SaveAs(Document, newPath);
             }
-            history.Break();
-            savedStep = history.Steps[history.Index];
-            sampler.KeepStates(Document);
         } catch(Exception ex) when(IsFileError(ex)) {
             await MessageWindow.ShowAsync(this, $"Couldn't save {newPath}.\n\n{ex.Message}", "OK");
             return false;
         }
-        status.Text = $"Saved {newPath}";
+        string message = $"Saved {newPath}";
         if(left.Count > 0) {
-            status.Text += $". Not deleted, as another app has changed or is using it: " +
-                           string.Join(", ", left);
+            message += $". Not deleted, as another app has changed or is using it: " +
+                       string.Join(", ", left);
         }
+        FinishSaving(message);
+        return true;
+    }
+
+    // Returns false, after telling the user why, if the script has something in it that can't be
+    // saved.
+    async Task<bool> CheckCanSaveAsync() {
+        FinishEntries();
+        List<string> blocking = ScriptDocumentChecker.Check(Document, Folder, files)
+            .Where(problem => problem.BlocksSaving).Select(problem => problem.Message).ToList();
+        if(blocking.Count == 0) return true;
+        await MessageWindow.ShowAsync(this,
+            "The script can't be saved until these are put right, because they would be " +
+            "read back as something else:\n\n" + string.Join('\n', blocking), "OK");
+        return false;
+    }
+
+    // Remembers that the document has just been saved as it is, and shows "message".
+    void FinishSaving(string message) {
+        history.Break();
+        savedStep = history.Steps[history.Index];
+        sampler.KeepStates(Document);
+        status.Text = message;
         Refresh();
         KeepChanges();
+    }
+
+    // Saves the script in "newFolder", which isn't the one that it is in, under the name that it
+    // has, with the files of its chapters, its sounds, its cover and maybe its speech, where
+    // "folders" says. The script has to have been saved before. Returns false, after telling the
+    // user why, if it can't be done, or if they don't want to replace a script there.
+    async Task<bool> SaveInFolderAsync(string newFolder, AssetFolders folders) {
+        string newPath = Path.Combine(newFolder, Path.GetFileName(path));
+        if(!await CheckCanSaveAsync()) return false;
+        if(File.Exists(newPath)) {
+            string answer = await MessageWindow.ShowAsync(this,
+                $"{newPath} is there already. Do you want to replace it?", "Replace", "Cancel");
+            if(answer != "Replace") return false;
+        }
+
+        IReadOnlyList<string> speech = [];
+        if(folders.Speech) {
+            if(FindAllTakes() is not ScriptTakes takes) return false;
+            speech = speeches.FindPaths(takes.FileNames);
+        }
+        var assets = new ScriptAssets(Document, Folder, newFolder, folders, speech);
+        status.Text = "Copying the files…";
+        // Nothing may change until the copy is saved. Long sounds can take a while.
+        var focused = FocusManager?.GetFocusedElement() as Control;
+        IsEnabled = false;
+        if(historyWindow is not null) historyWindow.IsEnabled = false;
+        string problem = null;
+        try {
+            // An exception that left the task would stop the debugger, even if it is caught here.
+            problem = await Task.Run(() => {
+                try {
+                    assets.Copy();
+                    return null;
+                } catch(Exception ex) when(IsFileError(ex)) {
+                    return ex.Message;
+                }
+            });
+            if(problem is null) {
+                // The new paths aren't a step of their own, as undoing them would lead nowhere.
+                history.Amend(() => {
+                    assets.Apply();
+                    try {
+                        scriptFiles.SaveAs(Document, newPath, folders.Chapters);
+                    } catch {
+                        assets.Undo();
+                        throw;
+                    }
+                });
+            }
+        } catch(Exception ex) when(IsFileError(ex)) {
+            problem = ex.Message;
+        } finally {
+            IsEnabled = true;
+            if(historyWindow is not null) historyWindow.IsEnabled = true;
+            focused?.Focus();
+        }
+        if(problem is not null) {
+            status.Text = "";
+            await MessageWindow.ShowAsync(this, $"Couldn't save {newPath}.\n\n{problem}", "OK");
+            return false;
+        }
+        string message = $"Saved {newPath}, with its files";
+        if(assets.Missing.Count > 0) {
+            message += $". Not copied, as they weren't found: {string.Join(", ", assets.Missing)}";
+        }
+        FinishSaving(message);
         return true;
     }
 
@@ -1029,6 +1113,11 @@ public class MainWindow: Window {
         try {
             (ScriptDocument document, ScriptFiles recovered) =
                 ScriptFiles.Recover(copy.ScriptPath, File.ReadAllBytes(copy.File));
+            if(copy.ScriptPath is not null) {
+                string speech = Path.Combine(Path.GetDirectoryName(copy.ScriptPath),
+                                             SpeechCache.PortableFolder);
+                await Task.Run(() => speeches.Add(speech));
+            }
             ShowDocument(document, recovered, "Recovered your changes, which aren't saved yet");
         } catch(Exception ex) when(IsFileError(ex)) {
             await MessageWindow.ShowAsync(this,
@@ -1044,7 +1133,7 @@ public class MainWindow: Window {
     // Asks whether to reload the files of the script that another app has changed, if any. That can
     // wait until the user is here and nothing else is open.
     async Task CheckDiskAsync() {
-        if(isCheckingDisk || IsTutorial || !IsActive ||
+        if(isCheckingDisk || IsTutorial || !IsActive || !IsEnabled ||
            OwnedWindows.Any(window => window != historyWindow)) {
             return;
         }
@@ -1153,6 +1242,7 @@ public class MainWindow: Window {
         history.Record();
         restoreItem.IsEnabled = FindDeleted() >= 0;
         ShowTitle();
+        saveAsDirectoryItem.IsEnabled = path is not null && !IsTutorial;
         StopChangedSample();
 
         WatchFiles();
@@ -1211,6 +1301,13 @@ public class MainWindow: Window {
             return false;
         }
         return await SaveFileAsync(newPath);
+    }
+
+    async void OnSaveAsDirectory(object sender, RoutedEventArgs e) {
+        var window = new SaveDirectoryWindow(path);
+        if(await window.ShowDialog<AssetFolders>(this) is AssetFolders folders) {
+            await SaveInFolderAsync(window.Directory, folders);
+        }
     }
 
     async Task OpenAsync() {
@@ -1587,7 +1684,9 @@ public class MainWindow: Window {
     // closed, when the copy of the changes has been deleted.
     protected override void OnClosing(WindowClosingEventArgs e) {
         base.OnClosing(e);
-        if(canClose || !IsModified) return;
+        // SaveInFolderAsync is copying files, which would be left half done.
+        if(!IsEnabled) e.Cancel = true;
+        if(canClose || !IsEnabled || !IsModified) return;
 
         // The window has to stay open while the question is asked, and is then closed again.
         e.Cancel = true;
@@ -1618,6 +1717,11 @@ public class MainWindow: Window {
     }
 
     protected override async void OnKeyDown(KeyEventArgs e) {
+        // The script is being copied, and the shortcuts would work all the same.
+        if(!IsEnabled) {
+            e.Handled = true;
+            return;
+        }
         if(IsTutorial && IsChange(e)) {
             e.Handled = true;
             status.Text = TutorialNote;
@@ -3938,6 +4042,104 @@ public class MainWindow: Window {
         history.Do(() => heading.File = null);
         status.Text = $"The chapter is in the script again. {link} is left as it is, and " +
                       "isn't used.";
+    }
+
+    // Makes a script of its own from the current chapter, in a file that the user chooses.
+    async void OnExportToScript(object sender, RoutedEventArgs e) {
+        var heading = (ScriptEntry)current;
+        FinishEntries();
+        IStorageFolder start = await StartFolderAsync();
+        string startPath = start?.TryGetLocalPath();
+        string name = ChapterLinks.SuggestName(
+            heading.Title,
+            Document.FindChapter(Document.Entries.IndexOf(heading))
+                    .Where(entry => entry.IsDialog).Select(entry => entry.Words),
+            name => startPath is not null &&
+                    File.Exists(Path.Combine(startPath, name + ScriptParser.FileExtension)));
+        IStorageFile file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions {
+            Title                  = "Export Chapter to Script File",
+            SuggestedFileName      = name,
+            SuggestedStartLocation = start,
+            DefaultExtension       = ScriptParser.FileExtension[1..],
+            FileTypeChoices        = [ScriptTypes],
+            ShowOverwritePrompt    = true,
+        });
+        string chosen = file?.TryGetLocalPath();
+        if(chosen is null || !Document.Entries.Contains(heading)) return;
+        chosen = Path.GetFullPath(chosen);
+        string mistake =
+            !HasScriptExtension(chosen)
+                ? $"A script file's name must end in {ScriptParser.FileExtension}."
+            : path is not null && ChapterLinks.IsSameFile(chosen, Path.GetFullPath(path))
+                ? "That is the script that you have open. Choose another name."
+            : null;
+        try {
+            if(mistake is null) {
+                ScriptFiles.WriteSafely(
+                    [(chosen, ChapterExporter.Export(Document, heading, Folder, chosen))]);
+            }
+        } catch(Exception ex) when(IsFileError(ex)) {
+            mistake = $"Couldn't export the chapter.\n\n{ex.Message}";
+        }
+        if(mistake is not null) {
+            await MessageWindow.ShowAsync(this, mistake, "OK");
+            return;
+        }
+        status.Text = $"Exported a copy of the chapter to {chosen}";
+    }
+
+    // Puts a copy of a script that the user chooses in place of the current chapter, which is
+    // empty.
+    async void OnImportScript(object sender, RoutedEventArgs e) {
+        var heading = (ScriptEntry)current;
+        IReadOnlyList<IStorageFile> chosen = await StorageProvider.OpenFilePickerAsync(
+            new FilePickerOpenOptions {
+                Title                  = "Import from Script File",
+                SuggestedStartLocation = await StartFolderAsync(),
+                FileTypeFilter         = [ScriptTypes],
+            });
+        string file = chosen.FirstOrDefault()?.TryGetLocalPath();
+        if(file is not null) await ImportScriptAsync(heading, file);
+    }
+
+    // Imports the script at "file" into the empty chapter that "heading" starts, once the user has
+    // said what to do about each thing that both scripts have, but not the same. Nothing changes
+    // before that.
+    async Task ImportScriptAsync(ScriptEntry heading, string file) {
+        string name = Path.GetFileName(file);
+        ScriptImporter importer;
+        try {
+            if(!HasScriptExtension(file)) {
+                throw new InvalidDataException(
+                    $"A script file's name must end in {ScriptParser.FileExtension}.");
+            }
+            importer = ScriptImporter.Open(file);
+        } catch(Exception ex) when(IsFileError(ex)) {
+            await MessageWindow.ShowAsync(this, $"Couldn't import {file}.\n\n{ex.Message}", "OK");
+            return;
+        }
+        if(importer.HasLinks && !await SaveForLinksAsync()) return;
+        FinishEntries();
+        IReadOnlyList<ImportConflict> conflicts = importer.FindConflicts(Document, Folder);
+        for(int i = 0; i < conflicts.Count; i++) {
+            var window = new ImportConflictWindow(importer, conflicts[i], name, i + 1,
+                                                  conflicts.Count);
+            if(!await window.ShowDialog<bool>(this)) {
+                status.Text = "Nothing was imported";
+                return;
+            }
+        }
+        if(!Document.CanLinkToFile(heading)) return;
+        int count = 0;
+        history.Do(() => {
+            count = importer.Apply(heading);
+            FillIn();
+        }, description: $"Import {name}");
+        GoToEntry(heading, 0, hasCursor: false);
+        status.Text = $"Imported {count} chapter{(count == 1 ? "" : "s")} from {name}";
+        if(importer.HasLinks) {
+            status.Text += ". The copies of its chapters' files are made when you save the script.";
+        }
     }
 
     // Puts a chapter in place of the link to it that the user has typed.

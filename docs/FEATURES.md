@@ -12,6 +12,8 @@ Everything that script2audio does, in brief. [Help](help/HELP.md) says how to us
 - Find and replace, in the whole file, only the script, or only the words that are spoken
 - Chapters, sections, and bookmarks, to find your way around a long script
 - Chapters can be in files of their own, to work on one at a time or share the work, and still be edited and played as one script
+- Export a chapter as a script of its own, or import another script as chapters, with its characters, sounds, and pronunciations merged into yours
+- Save a copy of a script in a folder of its own, with its chapters, sounds, cover, and speech, to give to someone else or use on another computer
 - Chapters and sections that number themselves, with numbers and titles that a dialog can say
 - A navigation pane that lists them, takes you to each one, and follows along as the script plays
 - Comments, for notes and for turning off part of a script, which are never spoken and cost nothing; Ctrl+/ comments out an entry and back

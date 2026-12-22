@@ -21,6 +21,9 @@ using System.Threading.Tasks;
 // used from one thread at a time.
 //
 public class SpeechCache {
+    // The folder next to a script that can have a copy of its speech, for another computer.
+    public const string PortableFolder = "genspeech";
+
     readonly string folder;
 
     // The speech used so far, by the name of its file. These are tasks so that asking again while
@@ -234,11 +237,15 @@ public class SpeechCache {
     List<FileInfo> FindFiles(string pattern, IReadOnlySet<string> except) {
         var directory = new DirectoryInfo(folder);
         if(!directory.Exists) return [];
-        return directory.EnumerateFiles(pattern).Where(file => {
-            string name = Path.GetFileNameWithoutExtension(file.Name);
-            return name.Length == 2 * SHA256.HashSizeInBytes && name.All(char.IsAsciiHexDigit) &&
-                   except?.Contains(name + ".mp3") != true;
-        }).ToList();
+        return directory.EnumerateFiles(pattern).Where(
+            file => IsSpeechName(file.Name) &&
+                    except?.Contains(Path.ChangeExtension(file.Name, ".mp3")) != true).ToList();
+    }
+
+    // Whether "file" has a name from FileName, apart from the extension.
+    static bool IsSpeechName(string file) {
+        string name = Path.GetFileNameWithoutExtension(file);
+        return name.Length == 2 * SHA256.HashSizeInBytes && name.All(char.IsAsciiHexDigit);
     }
 
     static IOException StillGenerating() =>
@@ -382,14 +389,33 @@ public class SpeechCache {
     // Keeps the speech in the files of "source" too, which has their names from FileName, such as
     // what comes with the example script. Speech that is kept already stays, because it may be a
     // performance that the user has paid for. What can't be read or kept is left out, and has to be
-    // generated like any other.
+    // generated like any other. Unlike the rest, this can run in the background.
     //
     public void Add(string source) {
-        if(!Directory.Exists(source)) return;
-        foreach(string file in Directory.GetFiles(source, "*.mp3")) {
-            string path = Path.Combine(folder, Path.GetFileName(file));
-            if(Read(path) is null && Read(file) is byte[] speech) Write(path, speech);
+        try {
+            if(!Directory.Exists(source)) return;
+            foreach(FileInfo file in new DirectoryInfo(source).EnumerateFiles("*.mp3")) {
+                // Anything else would only take up room, as nothing would ever look for it.
+                if(!IsSpeechName(file.Name)) continue;
+                var kept = new FileInfo(Path.Combine(folder, file.Name.ToLowerInvariant()));
+                // This is what usually happens, each time that a script is opened, so it is quick.
+                if(kept.Exists && kept.Length == file.Length) continue;
+                if(Read(kept.FullName) is null && Read(file.FullName) is byte[] speech) {
+                    TryWrite(kept.FullName, speech);
+                }
+            }
+        } catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+            // The rest has to be generated.
         }
+    }
+
+
+    // FIND PATHS
+    // Returns the full paths of those of "names", from FileName, that there are files for.
+    //
+    public IReadOnlyList<string> FindPaths(IEnumerable<string> names) {
+        return names.Where(HasFile).Select(name => Path.GetFullPath(Path.Combine(folder, name)))
+                    .ToList();
     }
 
 
@@ -435,17 +461,22 @@ public class SpeechCache {
     // been paid for and can still be used; it is then only remembered until the program ends.
     //
     void Write(string path, byte[] speech) {
+        if(TryWrite(path, speech)) listing?.Add(Path.GetFileName(path));
+    }
+
+    // Does that, and returns whether it could.
+    static bool TryWrite(string path, byte[] speech) {
         // Moving it into place means that nobody ever sees half a file.
         string temporary = $"{path}.{Guid.NewGuid():N}.tmp";
         try {
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             File.WriteAllBytes(temporary, speech);
             File.Move(temporary, path, overwrite: true);
-            listing?.Add(Path.GetFileName(path));
             File.Delete(Path.ChangeExtension(path, ".old")); // it is up to date now
         } catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
             // There is nothing more to do.
         }
+        return File.Exists(path);
     }
 
 

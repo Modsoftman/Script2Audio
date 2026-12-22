@@ -979,6 +979,7 @@ public class ScriptEntry: SpeechEntry {
             Raise(nameof(IsLinked));
             Raise(nameof(UnfollowedLink));
             Raise(nameof(CanMoveToFile));
+            Raise(nameof(IsWholeChapter));
             Raise(nameof(CanMark));
         };
         Text = text;
@@ -1015,6 +1016,7 @@ public class ScriptEntry: SpeechEntry {
             Raise(nameof(IsLinked));
             Raise(nameof(UnfollowedLink));
             Raise(nameof(CanMoveToFile));
+            Raise(nameof(IsWholeChapter));
         }
     }
     public bool HasFile => File is not null;
@@ -1026,6 +1028,9 @@ public class ScriptEntry: SpeechEntry {
 
     // Whether it starts a chapter that is in the script's own file.
     public bool CanMoveToFile => StartsChapter && !IsLinked && UnfollowedLink is null;
+
+    // Whether it starts a chapter that is all here, wherever it is kept.
+    public bool IsWholeChapter => IsLinked || CanMoveToFile;
 
     // The link that couldn't be followed when the script was read, and why, or null. What is wrong
     // with a file that isn't there isn't kept, as it can turn up.

@@ -216,8 +216,8 @@ public sealed class ScriptFilesTests: IDisposable {
         Write("copy/b.s2b", "Taken");
         files.SaveAs(document, PathOf("copy/copy.s2a"));
         AssertUntouched();
-        Assert.Equal(B.Replace("[book", "[copy"), Read("copy/b 2.s2b"));
-        Assert.Contains("## [b 2.s2b]", Read("copy/copy.s2a"));
+        Assert.Equal(B.Replace("[book", "[copy"), Read("copy/b_2.s2b"));
+        Assert.Contains("## [b_2.s2b]", Read("copy/copy.s2a"));
 
         history.GoTo(0);
         Find("Two.").Words = "Second.";
@@ -232,7 +232,7 @@ public sealed class ScriptFilesTests: IDisposable {
         Open();
         files.SaveAs(document, PathOf("copy.s2a"));
         AssertUntouched();
-        Assert.Contains("[../copy.s2a]", Read("chapters/a 2.s2b"));
+        Assert.Contains("[../copy.s2a]", Read("chapters/a_2.s2b"));
     }
 
     [Fact]

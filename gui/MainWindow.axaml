@@ -402,6 +402,9 @@
             <MenuItem Classes="changes" Header="_Save" InputGesture="Ctrl+S" Click="OnSave" />
             <MenuItem Classes="changes" Header="Save _As…" InputGesture="Ctrl+Shift+S"
                       Click="OnSaveAs" />
+            <!-- MainWindow.Refresh dims this until the script has been saved once. -->
+            <MenuItem x:Name="SaveAsDirectoryItem" Classes="changes"
+                      Header="Save As _Directory…" Click="OnSaveAsDirectory" />
             <Separator />
             <MenuItem Classes="changes" Header="_Generate Speech…" InputGesture="Ctrl+G"
                       Click="OnGenerate" />
@@ -1176,10 +1179,21 @@
                             IsEnabled="{Binding $parent[m:MainWindow].CanLinkToFile}"
                             ToolTip.ShowOnDisabled="True"
                             ToolTip.Tip="Put a chapter that is already in a file here, with its own title. This chapter has to be empty, without comments either." />
+                    <Button x:Name="ImportScriptButton" Classes="changes"
+                            Content="Import from Script File…" Margin="0,4,0,0"
+                            Click="OnImportScript" IsVisible="{Binding CanMoveToFile}"
+                            IsEnabled="{Binding $parent[m:MainWindow].CanLinkToFile}"
+                            ToolTip.ShowOnDisabled="True"
+                            ToolTip.Tip="Put a copy of another script here, with its chapters, characters, sounds and pronunciations. The other script stays as it is. This chapter has to be empty, without comments either." />
                     <Button x:Name="BringBackButton" Classes="changes"
                             Content="Bring Back into Script" Margin="0,4,0,0" Click="OnBringBack"
                             IsVisible="{Binding HasFile}"
                             ToolTip.Tip="Keep this chapter in the script's own file again. The chapter's file stays where it is, but isn't used." />
+                    <Button x:Name="ExportToScriptButton" Classes="changes"
+                            Content="Export to Script File…" Margin="0,4,0,0"
+                            Click="OnExportToScript"
+                            IsVisible="{Binding IsWholeChapter}"
+                            ToolTip.Tip="Make a script of its own from a copy of this chapter, with the characters, sounds and pronunciations that it uses. This script stays as it is." />
                     <Button x:Name="LoadChapterButton" Classes="changes" Content="Load Chapter"
                             Margin="0,12,0,0" Click="OnLoadChapter"
                             IsVisible="{Binding UnfollowedLink, Converter={x:Static ObjectConverters.IsNotNull}}"

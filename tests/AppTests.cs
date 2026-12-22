@@ -188,6 +188,19 @@ public sealed class AppTests: IDisposable {
         Assert.Empty(server.Requests);
     }
 
+    // As on another computer, which has none of it yet.
+    [Fact]
+    public async Task UsesTheSpeechNextToAScript() {
+        WriteScript();
+        Assert.Equal(0, await RunAsync(ScriptPath));
+        Directory.Move(Path.Combine(folder, "speech"), Path.Combine(folder, "genspeech"));
+        File.Delete(AudioPath);
+        int count = server.Requests.Count(r => r.Method == "POST");
+        Assert.Equal(0, await RunAsync(ScriptPath));
+        Assert.Equal(count, server.Requests.Count(r => r.Method == "POST"));
+        Assert.True(File.Exists(AudioPath));
+    }
+
     [Fact]
     public async Task ChecksAScriptWithoutGenerating() {
         WriteScript();

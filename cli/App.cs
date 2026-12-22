@@ -316,6 +316,7 @@ public static class App {
         bool hasKey = !string.IsNullOrWhiteSpace(apiKey);
         TaskAgiClient client = hasKey ? new TaskAgiClient(http, apiKey) : null;
         var speeches = new SpeechCache(client, speechFolder);
+        speeches.Add(Path.Combine(source.Folder, SpeechCache.PortableFolder));
         CheckResult check = hasKey
             ? await new ScriptConverter(client, speeches).CheckAsync(source)
             : ScriptParser.Parse(source);
@@ -435,7 +436,9 @@ public static class App {
         }
 
         var client = new TaskAgiClient(http, apiKey);
-        var converter = new ScriptConverter(client, new SpeechCache(client, speechFolder));
+        var speeches = new SpeechCache(client, speechFolder);
+        speeches.Add(Path.Combine(folder, SpeechCache.PortableFolder));
+        var converter = new ScriptConverter(client, speeches);
         CheckResult check = await converter.CheckAsync(source);
         WriteProblems(check, scriptPath, error);
         if(check.Script is null) return 1;

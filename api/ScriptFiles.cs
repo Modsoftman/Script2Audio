@@ -170,10 +170,20 @@ public sealed class ScriptFiles {
 
 
     // REPLACE
-    // Writes "contents", the full paths of files and what goes in them, in that order. If this
-    // throws, no file is damaged.
+    // Writes "contents", the full paths of files and what goes in them, in that order, and
+    // remembers what is in them. If this throws, no file is damaged.
     //
     void Replace(IEnumerable<(string Path, byte[] Contents)> contents) {
+        WriteSafely(contents, (path, bytes) => states[path] = new State(bytes, bytes));
+    }
+
+
+    // WRITE SAFELY
+    // Writes "contents", as for Replace. "written" is called for each file once it is there, if it
+    // isn't null. If this throws, no file is damaged.
+    //
+    public static void WriteSafely(IEnumerable<(string Path, byte[] Contents)> contents,
+                                   Action<string, byte[]> written = null) {
         var files = contents
             .Select(file => (file.Path, file.Contents, Temporary: file.Path + ".tmp")).ToList();
         try {
@@ -187,7 +197,7 @@ public sealed class ScriptFiles {
             // in both, but never in neither.
             foreach((string path, byte[] bytes, string temporary) in files) {
                 File.Move(temporary, path, overwrite: true);
-                states[path] = new State(bytes, bytes);
+                written?.Invoke(path, bytes);
             }
         } finally {
             foreach((_, _, string temporary) in files) TryDelete(temporary);
@@ -207,10 +217,11 @@ public sealed class ScriptFiles {
     // SAVE AS
     // Saves "document" as the script at "path", in place of any that is there, with chapters' files
     // of its own, so that those of the script that it was stay as they are. They keep their places
-    // next to the script, unless that is taken or outside its folder. If this throws, the document
-    // is still the script that it was.
+    // next to the script, unless that is taken or outside its folder, or go in "chapters", a folder
+    // relative to the script's, if that isn't null. If this throws, the document is still the
+    // script that it was.
     //
-    public void SaveAs(ScriptDocument document, string path) {
+    public void SaveAs(ScriptDocument document, string path, string chapters = null) {
         path = Path.GetFullPath(path);
         if(ScriptPath is not null && ChapterLinks.IsSameFile(path, ScriptPath)) {
             Save(document);
@@ -225,13 +236,15 @@ public sealed class ScriptFiles {
         try {
             var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach((ChapterFile file, string link) in old) {
-                string start = link.Split('/').Contains("..") ? Path.GetFileName(link) : link;
+                string start =
+                    chapters is not null
+                        ? Path.Combine(chapters, Path.GetFileName(link)).Replace('\\', '/')
+                    : link.Split('/').Contains("..") ? Path.GetFileName(link)
+                    : link;
                 start = start[..^ChapterLinks.FileExtension.Length];
-                string name = start;
-                for(int i = 2; File.Exists(Path.Combine(folder, name + ChapterLinks.FileExtension))
-                               || !taken.Add(name); i++) {
-                    name = $"{start} {i}";
-                }
+                string name = ChapterLinks.FindFreeName(start, name =>
+                    File.Exists(Path.Combine(folder, name + ChapterLinks.FileExtension)) ||
+                    !taken.Add(name));
                 file.Path = name + ChapterLinks.FileExtension;
             }
             copy.Save(document);

@@ -1,0 +1,42 @@
+<!-- The dialog that asks what to do about one thing that differs in an imported script. -->
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="ImportConflictWindow"
+        Title="Import from Script File" Width="520" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+  <StackPanel Margin="20" Spacing="14">
+    <TextBlock x:Name="QuestionText" TextWrapping="Wrap" />
+    <StackPanel Spacing="4">
+      <TextBlock Text="In this script" FontWeight="SemiBold" />
+      <TextBlock x:Name="OwnText" TextWrapping="Wrap" />
+    </StackPanel>
+    <StackPanel Spacing="4">
+      <TextBlock x:Name="ImportedLabel" FontWeight="SemiBold" TextWrapping="Wrap" />
+      <TextBlock x:Name="ImportedText" TextWrapping="Wrap" />
+    </StackPanel>
+    <StackPanel Spacing="2">
+      <RadioButton x:Name="KeepOwnButton" GroupName="Choice" IsChecked="True"
+                   Content="Keep this script's, for both" />
+      <RadioButton x:Name="UseImportedButton" GroupName="Choice"
+                   Content="Use the imported one, for both" />
+      <RadioButton x:Name="RenameImportedButton" GroupName="Choice"
+                   Content="Keep both, and rename the imported one" />
+      <RadioButton x:Name="RenameOwnButton" GroupName="Choice"
+                   Content="Keep both, and rename this script's" />
+    </StackPanel>
+    <StackPanel x:Name="NamePanel" Spacing="4">
+      <TextBlock Text="New name" />
+      <TextBox x:Name="NameBox" AutomationProperties.Name="New name" />
+      <TextBlock x:Name="MistakeText" FontSize="12" TextWrapping="Wrap" />
+    </StackPanel>
+    <TextBlock x:Name="NoteText" FontSize="12" TextWrapping="Wrap" />
+    <DockPanel>
+      <TextBlock x:Name="CountText" VerticalAlignment="Center" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button x:Name="NextButton" Content="Next" IsDefault="True" Click="OnNext" />
+        <Button Content="Cancel" IsCancel="True" Click="OnCancel"
+                ToolTip.Tip="Import nothing" />
+      </StackPanel>
+    </DockPanel>
+  </StackPanel>
+</Window>
