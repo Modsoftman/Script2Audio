@@ -672,14 +672,15 @@ public static class ScriptParser {
 
 
     // PARSE MOOD
-    // Checks "mood", from line number "line". Returns it, with a tag in lower case, or null after
-    // adding an error to "problems".
+    // Checks "mood", from line number "line". Returns it, with single blanks and a tag in lower
+    // case, or null after adding an error to "problems".
     //
     static string ParseMood(string mood, int line, List<Problem> problems) {
         if(mood.IndexOfAny(['[', '{', '}']) >= 0) {
             problems.Add(Error(line, "A mood can't contain brackets or braces."));
             return null;
         }
+        mood = CollapseBlanks(mood);
         string tag = mood.ToLowerInvariant();
         return Tags.Contains(tag) ? tag : mood;
     }
@@ -1008,7 +1009,9 @@ public static class ScriptParser {
             Dialog dialog = ParseWords(said, new Dialog(character, "", first + 1), numbers,
                                        problems);
             dialog = dialog with {
-                Text = pronouncer.Apply(dialog.Text, dialog.Language, line => used.Add(line)),
+                // This comes last, as what a pronunciation puts there can have blanks in it too.
+                Text = CollapseBlanks(
+                    pronouncer.Apply(dialog.Text, dialog.Language, line => used.Add(line))),
             };
             int length = dialog.RequestLength;
             // A mood that is the character's own default is reported on its own line.
@@ -1406,6 +1409,15 @@ public static class ScriptParser {
         return string.Join(' ', text.Split('\n', StringSplitOptions.TrimEntries |
                                                  StringSplitOptions.RemoveEmptyEntries));
     }
+
+
+    // COLLAPSE BLANKS
+    // Returns "text" with one space in place of each run of spaces and tabs. They make no
+    // difference to how it is said, but speech is kept under exactly what TaskAGI is sent, so one
+    // more would have it generated, and paid for, again. Other kinds of space, such as those that
+    // don't break, are left as they are, because they are there on purpose.
+    //
+    static string CollapseBlanks(string text) => Regex.Replace(text, @"[ \t]+", " ");
 
 
     // JOIN AROUND

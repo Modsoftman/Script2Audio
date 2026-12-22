@@ -214,6 +214,7 @@ on as many lines as you like.
 - The name must be listed in `Voices`.
 - The directions are optional. [Moods](#moods) can go anywhere in the words too.
 - Line breaks within a dialog have no effect on the speech. The lines are joined with spaces.
+- Several spaces or tabs in a row count as one space, in the words, in moods and in what pronunciations put in their place. So adding one doesn't mean that the speech has to be generated again.
 - A blank line ends the dialog. To continue with the same character, start the next block with their name again.
 - Only the first colon matters, so the text can contain colons of its own.
 - Square brackets are only for directions, and braces only for sound cues and pauses, so neither can be part of the spoken text.

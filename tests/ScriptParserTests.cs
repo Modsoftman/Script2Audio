@@ -386,6 +386,21 @@ public class ScriptParserTests {
         Assert.Equal((sent, speed), (dialog.RequestText, dialog.Speed));
     }
 
+    // Otherwise a stray blank would have the speech generated again. A space that doesn't break is
+    // there on purpose.
+    [Theory]
+    [InlineData("Hi.  Come \t in.", "[very sad] Hi. Come in.")]
+    [InlineData("Hi. [a  bit   happier]  Bye.", "[very sad] Hi. [a bit happier] Bye.")]
+    [InlineData("[so \t so]  Hi.", "[so so] Hi.")]
+    [InlineData("Hi, Siobhan.", "[very sad] Hi, shi vawn.")]
+    [InlineData("Hi\u00a0!", "[very sad] Hi\u00a0!")]
+    public void RunsOfBlanksAreSentAsOne(string words, string sent) {
+        CheckResult result = Parse("Title\nVoices\nA: Amina [very  sad]\nPronunciations\n" +
+                                   $"Siobhan: shi   vawn\nScript\nA: {words}");
+        Assert.DoesNotContain(result.Problems, p => p.Severity == Severity.Error);
+        Assert.Equal(sent, Assert.Single(result.Script.Dialogs).RequestText);
+    }
+
     // A script with a sound on line 5, and "block" on line 7.
     static string WithSound(string sound, string block) {
         return $"Title\nVoices\nA: B\nSounds\n{sound}\nScript\n{block}\n\nA: Hi.";
