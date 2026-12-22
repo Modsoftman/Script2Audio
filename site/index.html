@@ -11,7 +11,7 @@
         --soft: light-dark(#f4f6f8, #22252a); --link: light-dark(#1a5fb4, #8ab8f5); }
 body { margin: 0; font: 16px/1.55 "Segoe UI", system-ui, sans-serif;
        background: light-dark(#fff, #181a1e); color: light-dark(#1d2025, #e2e4e8); }
-main { max-width: 760px; margin: 0 auto; padding: 48px 24px 80px; }
+main { max-width: 760px; margin: 0 auto; padding: 48px 24px 80px; overflow-wrap: anywhere; }
 h1 { margin: 12px 0 0; }
 h2 { margin-top: 2em; }
 a { color: var(--link); }
@@ -35,7 +35,8 @@ li strong { display: block; color: var(--link); }
 </ul>
 <h2>Turn a story into a script with an AI agent</h2>
 <p>Give your story to an AI assistant that can open web pages, with this message:</p>
-<p><q>Read {address}/agents/ and follow the instructions there to turn my story into a script.</q></p>
+<p><q>Read <a href="agents/">{address}/agents/</a> and follow the instructions there to turn my story into a script.</q></p>
+<p>The files there are raw Markdown, in UTF-8, for an assistant to read. To read the instructions yourself, see <a href="STORY_TO_SCRIPT.html">Story to Script</a>.</p>
 <h2>Get the app</h2>
 <p><a href="https://github.com/Modsoftman/Script2Audio/releases/latest">Download the latest version</a> for Windows 10 or 11, or see <a href="https://github.com/Modsoftman/Script2Audio">the source code</a>.</p>
 </main>
