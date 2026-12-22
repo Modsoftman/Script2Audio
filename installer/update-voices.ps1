@@ -58,7 +58,7 @@ $index = @(
     ''
     'Read only the languages that the story needs. The code is what a script has as the `language`, but only those in the [script file format](../SCRIPT_FORMAT.md#voices) can be used there.'
     ''
-    '`installer/update-voices.ps1` writes these files, so don''t edit them by hand.'
+    '<!-- installer/update-voices.ps1 writes these files, so don''t edit them by hand. -->'
     ''
     '| Language | Code | Voices |'
     '|---|---|---|'

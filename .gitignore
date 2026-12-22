@@ -9,3 +9,4 @@ env.dev
 !docs/example/example_script.mp3
 !docs/example/example_script.m4b
 installer/out/
+site/out/

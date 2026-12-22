@@ -100,9 +100,12 @@ public static class HelpPages {
     // WRITE
     // Makes the pages of the documents in the folder "source", in the folder "target", in place of
     // any that were made before. Returns the path of the page of "document", which is one of the
-    // names above. Throws if a document can't be read, or a page can't be written.
+    // names above. "home" is the page that the website starts with, which the table of contents
+    // then links to, or null in the app, which has none. Throws if a document can't be read, or a
+    // page can't be written.
     //
-    public static string Write(string source, string target, string document) {
+    public static string Write(string source, string target, string document,
+                               string home = null) {
         Directory.CreateDirectory(Path.Combine(target, ImageFolder));
         foreach(string image in Directory.GetFiles(
                     Path.Combine(source, Path.GetDirectoryName(Help), ImageFolder))) {
@@ -118,7 +121,7 @@ public static class HelpPages {
         var listed = all.Where(document => Documents.Contains(document.Name)).ToList();
         foreach((string name, MarkdownDocument contents) in all) {
             File.WriteAllText(Path.Combine(target, PageOf(name)),
-                              MakePage(name, contents, listed));
+                              MakePage(name, contents, listed, home));
         }
         return Path.Combine(target, PageOf(document));
     }
@@ -160,11 +163,15 @@ public static class HelpPages {
 
     // MAKE PAGE
     // Returns the page of "contents", the document called "name". "all" is the documents that
-    // the table of contents has.
+    // the table of contents has, and "home" is as for Write.
     //
     static string MakePage(string name, MarkdownDocument contents,
-                           IEnumerable<(string Name, MarkdownDocument Contents)> all) {
+                           IEnumerable<(string Name, MarkdownDocument Contents)> all,
+                           string home) {
         var list = new StringBuilder();
+        if(home is not null) {
+            list.Append($"<li><a class=\"document\" href=\"{home}\">Start page</a></li>\n");
+        }
         foreach((string other, MarkdownDocument otherContents) in all) {
             string current = other == name ? " aria-current=\"page\"" : "";
             string title = ToHtml(FindTitle(otherContents).Inline);

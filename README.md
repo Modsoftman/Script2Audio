@@ -105,6 +105,12 @@ git tag v1.1.0
 git push origin v1.1.0
 ```
 
+Once the release is out, `.github/workflows/site.yml` publishes the online help and the documents for AI agents at <https://modsoftman.github.io/Script2Audio>. To see that site first, build it with an address of your own, and serve `site/out` there with any web server:
+
+```powershell
+dotnet run site/build.cs http://localhost:8123
+```
+
 ## Learn more
 
 - [Features](docs/FEATURES.md): everything that it does, in brief.

@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: LicenseRef-MIT-modified
+#
+# Publishes the website, https://modsoftman.github.io/Script2Audio, which site/build.cs makes, once
+# release.yml has published a release. It is a workflow of its own because GitHub only lets the
+# default branch publish to Pages, and a release runs for a tag.
+#
+# Run by hand, from the Actions page or with "gh workflow run site.yml", it publishes the site as it
+# is on main, at once, even if that describes what hasn't been released yet.
+
+name: Site
+
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+
+jobs:
+  publish:
+    # A release that was only tried out, by hand, publishes nothing.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push')
+    runs-on: windows-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # What was released, or else what the workflow is run for.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build the site
+        run: dotnet run site/build.cs
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site/out
+
+      - id: deploy
+        uses: actions/deploy-pages@v4
