@@ -22,8 +22,9 @@ using Markdig.Syntax.Inlines;
 // Turns the folder of documents that comes with the GUI into a folder of pages for a web browser.
 //
 public static class HelpPages {
-    // The documents that the Help menu opens.
-    public const string Help = "HELP.md";
+    // The documents that the Help menu opens. These are paths in the folder of documents. The pages
+    // are all in one folder, under the names of the files.
+    public const string Help = "help/HELP.md";
     public const string ScriptFormat = "SCRIPT_FORMAT.md";
 
     // The one that the About window opens.
@@ -32,10 +33,11 @@ public static class HelpPages {
     // Every document, in the order that the pages list them. The API and the example are there
     // because the script format links to them.
     static readonly string[] Documents =
-        [Help, ScriptFormat, "TASKAGI_API.md", "example_script.s2a", Notices];
+        [Help, ScriptFormat, "TASKAGI_API.md", "example/example_script.s2a", Notices];
 
-    // Where the screenshots and the logo are, in both folders.
-    const string ImageFolder = "help";
+    // Where the screenshots and the logo are: beside the help, which has links to them, and beside
+    // its page.
+    const string ImageFolder = "screenshots";
 
     // The logo, which is at the top of every page.
     const string Logo = "logo.svg";
@@ -96,13 +98,14 @@ public static class HelpPages {
     //
     public static string Write(string source, string target, string document) {
         Directory.CreateDirectory(Path.Combine(target, ImageFolder));
-        foreach(string image in Directory.GetFiles(Path.Combine(source, ImageFolder))) {
+        foreach(string image in Directory.GetFiles(
+                    Path.Combine(source, Path.GetDirectoryName(Help), ImageFolder))) {
             File.Copy(image, Path.Combine(target, ImageFolder, Path.GetFileName(image)),
                       overwrite: true);
         }
 
         List<(string Name, MarkdownDocument Contents)> all =
-            Documents.Select(name => (name, Read(Path.Combine(source, name)))).ToList();
+            Documents.Select(name => (name, Read(source, name))).ToList();
         foreach((string name, MarkdownDocument contents) in all) {
             File.WriteAllText(Path.Combine(target, PageOf(name)), MakePage(name, contents, all));
         }
@@ -111,10 +114,12 @@ public static class HelpPages {
 
 
     // READ
-    // Returns the document at "path", with its links to other documents changed to be to their
-    // pages. A script becomes a document that shows its text. Throws if it can't be read.
+    // Returns the document "name" in the folder "source", with its links to other documents changed
+    // to be to their pages. A script becomes a document that shows its text. Throws if it can't be
+    // read.
     //
-    static MarkdownDocument Read(string path) {
+    static MarkdownDocument Read(string source, string name) {
+        string path = Path.Combine(source, name);
         string text = File.ReadAllText(path);
         if(Path.GetExtension(path) == ScriptParser.FileExtension) {
             text = $"# Example: {Path.GetFileName(path)}\n\n```text\n{text}\n```\n";
@@ -122,8 +127,12 @@ public static class HelpPages {
         MarkdownDocument contents = Markdown.Parse(text, Pipeline);
         foreach(LinkInline link in contents.Descendants<LinkInline>()) {
             string[] parts = link.Url.Split('#', 2);
-            if(!Documents.Contains(parts[0])) continue;
-            parts[0] = PageOf(parts[0]);
+            if(parts[0] == "" || Uri.IsWellFormedUriString(parts[0], UriKind.Absolute)) continue;
+            // A link is from the folder that the document is in.
+            string linked = Path.GetRelativePath(
+                source, Path.Combine(Path.GetDirectoryName(path), parts[0])).Replace('\\', '/');
+            if(!Documents.Contains(linked)) continue;
+            parts[0] = PageOf(linked);
             link.Url = string.Join('#', parts);
         }
         return contents;
@@ -133,7 +142,9 @@ public static class HelpPages {
     // PAGE OF
     // Returns the name of the page for "document".
     //
-    static string PageOf(string document) => Path.ChangeExtension(document, ".html");
+    static string PageOf(string document) {
+        return Path.GetFileNameWithoutExtension(document) + ".html";
+    }
 
 
     // MAKE PAGE

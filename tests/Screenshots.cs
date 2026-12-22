@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
-// Takes the screenshots of the online help, docs/help/*.png, from the GUI's real windows without a
-// screen. The numbers on them are explained in docs/HELP.md. This isn't really a test, so it does
+// Takes the screenshots of the online help, docs/help/screenshots/*.png, from the GUI's real windows without a
+// screen. The numbers on them are explained in docs/help/HELP.md. This isn't really a test, so it does
 // nothing unless the environment variable SCREENSHOTS has the folder to put them in. It must run
 // alone, because the other tests run the GUI without drawing anything:
 //
-//   $env:SCREENSHOTS = "$pwd/docs/help"; dotnet test --filter Screenshots; $env:SCREENSHOTS = $null
+//   $env:SCREENSHOTS = "$pwd/docs/help/screenshots"; dotnet test --filter Screenshots; $env:SCREENSHOTS = $null
 
 using System;
 using System.Collections.Generic;
@@ -607,7 +607,7 @@ public sealed class Screenshots: IDisposable {
         Assert.True(await window.OpenTutorialAsync());
         Settle();
         var balloon = window.FindControl<Balloon>("TutorialBalloon");
-        for(int i = 1; i < 13; i++) Click(balloon.Next);
+        for(int i = 1; i < 14; i++) Click(balloon.Next);
         Settle();
         Take(window, "tutorial");
         window.Close();

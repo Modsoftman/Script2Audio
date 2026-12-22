@@ -106,6 +106,9 @@ public class TutorialGuide {
             }
         }
         if(current.Part == TutorialPart.Takes) FindTakes(current.Entry)?.BringIntoView();
+        // Until this has been done, everything is still where it was before scrolling, and the
+        // balloon could stay hidden, when it can't get the focus.
+        scroller.UpdateLayout();
         Place();
     }
 

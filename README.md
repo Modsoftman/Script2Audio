@@ -6,7 +6,7 @@ script2audio turns a written script into an audio file, like a radio play. You w
 
 It has a window to write scripts in, hear the voices and generate the audio, and a command line app that turns a script into audio without opening a window.
 
-![The main window of script2audio, with its parts numbered](docs/help/main-window.png)
+![The main window of script2audio, with its parts numbered](docs/help/screenshots/main-window.png)
 
 1. **The menus.** File, Edit, Append, Navigate and Help. The button beside them shows the navigation pane.
 2. **The title** of the script.
@@ -65,7 +65,7 @@ dotnet run --project gui
 Or turn a script into audio from the command line. Unlike the window, it doesn't ask before it uses your minutes:
 
 ```powershell
-dotnet run --project cli -- docs/example_script.s2a -o example_script.mp3
+dotnet run --project cli -- docs/example/example_script.s2a -o example_script.mp3
 ```
 
 Run the tests, which need no key and never use the network:
@@ -92,9 +92,9 @@ git push origin v1.1.0
 ## Learn more
 
 - [Features](docs/FEATURES.md): everything that it does, in brief.
-- [Help](docs/HELP.md): how to use the app. It is also in its **Help** menu.
+- [Help](docs/help/HELP.md): how to use the app. It is also in its **Help** menu.
 - [Script file format](docs/SCRIPT_FORMAT.md): everything that a script can have in it.
-- [example_script.s2a](docs/example_script.s2a): a longer script to learn from, and [what it sounds like](docs/example_script.mp3). **Help > Open Example Tutorial** in the app explains it, plays it without a key, and can make a copy for you to change.
+- [example_script.s2a](docs/example/example_script.s2a): a longer script to learn from, and [what it sounds like](docs/example/example_script.mp3). **Help > Open Example Tutorial** in the app explains it, plays it without a key, and can make a copy for you to change.
 - [TaskAGI HyperVoice v5 API](docs/TASKAGI_API.md): how the service behaves, including what each mood does.
 - [AGENTS.md](AGENTS.md) and [conventions](docs/conventions.md): how the code is organized and written.
 

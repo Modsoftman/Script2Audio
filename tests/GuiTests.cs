@@ -761,40 +761,43 @@ public sealed class GuiTests: IDisposable {
     });
 
     [Fact]
-    public Task AppendingADetailShowsTheSection() => Run(window => {
-        var section = window.FindControl<Control>("DetailsSection");
+    public Task AppendingMetadataShowsTheSection() => Run(window => {
+        var section = window.FindControl<Control>("MetadataSection");
         Assert.False(section.IsVisible);
-        Assert.False(window.FindControl<MenuItem>("ShowDetailsItem").IsVisible);
-        ClickMenu(window, "De_tail");
+        Assert.False(window.FindControl<MenuItem>("ShowMetadataItem").IsVisible);
+        // The Navigate menu has an item with the same words.
+        window.FindControl<MenuItem>("AddMetadataItem").RaiseEvent(
+            new RoutedEventArgs(MenuItem.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
         Assert.True(section.IsVisible);
-        TextBox box = LineBoxes<DetailEntry>(window).Single();
+        TextBox box = LineBoxes<MetadataEntry>(window).Single();
         Assert.True(box.IsFocused);
-        Assert.Equal(BookDetails.Fields, Completions(window));
+        Assert.Equal(BookMetadata.Fields, Completions(window));
         Type(window, "au");
         Assert.Equal(["Author"], Completions(window));
         Press(window, PhysicalKey.Enter);
         Type(window, "Zoé Doe");
         Assert.Equal("Author: Zoé Doe", box.Text);
-        Assert.Contains("Details\n\nAuthor: Zoé Doe\n\nVoices", Text(window));
-        Assert.True(window.FindControl<MenuItem>("ShowDetailsItem").IsVisible);
+        Assert.Contains("Metadata\n\nAuthor: Zoé Doe\n\nVoices", Text(window));
+        Assert.True(window.FindControl<MenuItem>("ShowMetadataItem").IsVisible);
 
         // Enter starts another line.
         Press(window, PhysicalKey.Enter);
         Assert.DoesNotContain("Author", Completions(window));
         Type(window, "Narrator: Me");
         Assert.Equal(["Author: Zoé Doe", "Narrator: Me"],
-                     LineBoxes<DetailEntry>(window).Select(b => b.Text));
-        window.Document.Details.RemoveAt(1);
+                     LineBoxes<MetadataEntry>(window).Select(b => b.Text));
+        window.Document.Metadata.RemoveAt(1);
         Dispatcher.UIThread.RunJobs();
-        box = Enter(LineBoxes<DetailEntry>(window).Single());
+        box = Enter(LineBoxes<MetadataEntry>(window).Single());
 
         // Only the cover has a file to choose.
         bool CanBrowse() => InPanel<Button>(window, button => button.Name == "CoverButton").Any();
         Assert.False(CanBrowse());
-        window.Document.Details[0].Field = "cover";
+        window.Document.Metadata[0].Field = "cover";
         Assert.True(CanBrowse());
 
-        window.Document.Details.Clear();
+        window.Document.Metadata.Clear();
         Dispatcher.UIThread.RunJobs();
         Assert.False(section.IsVisible);
         return Task.CompletedTask;
@@ -802,23 +805,23 @@ public sealed class GuiTests: IDisposable {
 
     [Fact]
     public void TheExportDialogSaysWhatFilesAreTaggedWith() {
-        string Describe(AudioFormat format, BookDetails details, bool isByChapter = false) =>
-            ExportOptionsWindow.DescribeTags(format, details, isByChapter);
-        var details = new BookDetails { Cover = "c.jpg", Year = "2026", Author = "Me" };
+        string Describe(AudioFormat format, BookMetadata metadata, bool isByChapter = false) =>
+            ExportOptionsWindow.DescribeTags(format, metadata, isByChapter);
+        var metadata = new BookMetadata { Cover = "c.jpg", Year = "2026", Author = "Me" };
 
         // What is given, in the order of the fields, and the hint only when nothing is.
         Assert.Contains("the title, the author, the cover and the year.",
-                        Describe(AudioFormat.Flac, details));
-        Assert.DoesNotContain("Add a Details section", Describe(AudioFormat.Flac, details));
-        Assert.Contains("tagged with the title. Add a Details section",
-                        Describe(AudioFormat.Ogg, BookDetails.None, true));
+                        Describe(AudioFormat.Flac, metadata));
+        Assert.DoesNotContain("Add a Metadata section", Describe(AudioFormat.Flac, metadata));
+        Assert.Contains("tagged with the title. Add a Metadata section",
+                        Describe(AudioFormat.Ogg, BookMetadata.None, true));
 
         // A folder of chapters has the cover beside the files only if there is one, and a WAV
         // has no tags.
-        Assert.Contains("also has a playlist", Describe(AudioFormat.Ogg, BookDetails.None, true));
-        Assert.Contains("also has the cover", Describe(AudioFormat.Wav, details, true));
-        Assert.DoesNotContain("folder", Describe(AudioFormat.Mp3, details));
-        Assert.DoesNotContain("tagged with", Describe(AudioFormat.Wav, details));
+        Assert.Contains("also has a playlist", Describe(AudioFormat.Ogg, BookMetadata.None, true));
+        Assert.Contains("also has the cover", Describe(AudioFormat.Wav, metadata, true));
+        Assert.DoesNotContain("folder", Describe(AudioFormat.Mp3, metadata));
+        Assert.DoesNotContain("tagged with", Describe(AudioFormat.Wav, metadata));
     }
 
     [Fact]
@@ -5501,7 +5504,7 @@ public sealed class GuiTests: IDisposable {
         Click(balloon.Next);
         Assert.StartsWith("This opens the navigation pane", BalloonText(window));
         Click(balloon.Next);
-        Assert.Equal("4 of 31", balloon.FindControl<TextBlock>("CountText").Text);
+        Assert.Equal("4 of 32", balloon.FindControl<TextBlock>("CountText").Text);
         string text = BalloonText(window);
         double offset = scroller.Offset.Y;
 
@@ -5543,7 +5546,8 @@ public sealed class GuiTests: IDisposable {
     public Task NothingInTheTutorialCanBeChanged() => Run(window => {
         OpenTutorial(window);
         byte[] before = ScriptDocumentFile.Write(window.Document);
-        string installed = ExampleScript.PathIn(Path.Combine(AppContext.BaseDirectory, "docs"));
+        string installed = ExampleScript.PathIn(
+            Path.Combine(AppContext.BaseDirectory, "docs", "example"));
         byte[] file = File.ReadAllBytes(installed);
         void AssertSame(string after) {
             Dispatcher.UIThread.RunJobs();

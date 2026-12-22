@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
-// The example script that comes with the GUI, with its sounds and its speech, for users to learn
-// from and change.
+// The example script that comes with the GUI, with its sounds, its cover and its speech, for
+// users to learn from and change.
 
 using System;
 using System.Collections.Generic;
@@ -18,7 +18,9 @@ public class ExampleScript {
     public const string FolderName = "script2audio-Example";
 
     const string ScriptName = "example_script.s2a";
-    const string SoundsName = "sounds";
+
+    // The folders of the files that the script names.
+    static readonly string[] FolderNames = ["sounds", "art"];
 
     readonly string source;
 
@@ -27,7 +29,7 @@ public class ExampleScript {
 
 
     // CONSTRUCTOR
-    // "source" is the folder of documents that comes with the GUI, which the example is in.
+    // "source" is the folder that the example is in, which comes with the GUI.
     //
     public ExampleScript(string source) {
         this.source = source;
@@ -52,12 +54,14 @@ public class ExampleScript {
 
 
     // COPY TO
-    // Copies the script to "folder", and its sounds to a folder in that, both of which are made if
-    // they aren't there. Files with the same names are replaced. Throws if a file can't be read or
-    // written.
+    // Copies the script to "folder", and its sounds and its cover to folders in that, all of which
+    // are made if they aren't there. Files with the same names are replaced. Throws if a file
+    // can't be read or written.
     //
     public void CopyTo(string folder) {
-        Directory.CreateDirectory(Path.Combine(folder, SoundsName));
+        foreach(string name in FolderNames) {
+            Directory.CreateDirectory(Path.Combine(folder, name));
+        }
         foreach(string name in FindNames()) {
             // This also makes it safe to choose the folder that the example comes from.
             if(IsSame(name, folder)) continue;
@@ -69,12 +73,13 @@ public class ExampleScript {
 
 
     // FIND NAMES
-    // Returns the names of the files to copy, from the folder of documents. The script is last, so
-    // that it is only there once its sounds are. Throws if the sounds can't be found.
+    // Returns the names of the files to copy, from the folder of the example. The script is last, so
+    // that it is only there once the files that it names are. Throws if those can't be found.
     //
     IEnumerable<string> FindNames() {
-        return Directory.GetFiles(Path.Combine(source, SoundsName))
-            .Select(file => Path.Combine(SoundsName, Path.GetFileName(file)))
+        return FolderNames
+            .SelectMany(name => Directory.GetFiles(Path.Combine(source, name)))
+            .Select(file => Path.GetRelativePath(source, file))
             .Append(ScriptName);
     }
 

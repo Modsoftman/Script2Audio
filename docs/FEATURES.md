@@ -1,6 +1,6 @@
 # Features
 
-Everything that script2audio does, in brief. [Help](HELP.md) says how to use it all.
+Everything that script2audio does, in brief. [Help](help/HELP.md) says how to use it all.
 
 ## Writing
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
-// The tags of an exported file: its title, the script's details and its cover, as an MP3 has them
+// The tags of an exported file: its title, the script's metadata and its cover, as an MP3 has them
 // in its ID3 tag, as "ID3 tag version 2.3.0" describes, and an Ogg Vorbis file or a FLAC in its
 // comments, as "Ogg Vorbis I format specification: comment field and header specification" and the
 // usual names for them describe. A FLAC has its cover in a block of its own, as RFC 9639 describes,
@@ -19,7 +19,7 @@ using System.Text;
 // and Album is the script's. Track is the number of the file among TrackCount, counting from 1, or
 // 0 if it isn't one of several. Cover is the bytes of the picture, or null.
 //
-public record FileTags(string Title, string Album, BookDetails Details) {
+public record FileTags(string Title, string Album, BookMetadata Metadata) {
     // "The front cover", among the kinds of picture that ID3 and FLAC have.
     const byte FrontCover = 3;
 
@@ -33,15 +33,15 @@ public record FileTags(string Title, string Album, BookDetails Details) {
 
 
     // CREATE
-    // Returns the tags of a whole script called "title", with "details". The path of the cover is
+    // Returns the tags of a whole script called "title", with "metadata". The path of the cover is
     // relative to "folder". Throws if the cover can't be read or used.
     //
-    public static FileTags Create(string title, BookDetails details, string folder) {
-        details ??= BookDetails.None;
-        var tags = new FileTags(title, title, details);
-        if(details.Cover is null) return tags;
+    public static FileTags Create(string title, BookMetadata metadata, string folder) {
+        metadata ??= BookMetadata.None;
+        var tags = new FileTags(title, title, metadata);
+        if(metadata.Cover is null) return tags;
         (byte[] bytes, string type) =
-            BookDetails.ReadCover(Path.Combine(folder ?? "", details.Cover));
+            BookMetadata.ReadCover(Path.Combine(folder ?? "", metadata.Cover));
         return tags with { Cover = bytes, CoverType = type };
     }
 
@@ -66,29 +66,29 @@ public record FileTags(string Title, string Album, BookDetails Details) {
         }
         Add("TIT2", Title);
         Add("TALB", Album);
-        Add("TPE1", Details.Author);
-        Add("TPE2", Details.Author);
+        Add("TPE1", Metadata.Author);
+        Add("TPE2", Metadata.Author);
         // Audiobook players take the composer to be the narrator, but some look for this instead.
-        Add("TCOM", Details.Narrator);
-        if(Details.Narrator is not null) {
+        Add("TCOM", Metadata.Narrator);
+        if(Metadata.Narrator is not null) {
             frames.AddRange(ChapterMarks.Frame("TXXX", [
-                1, .. Utf16("NARRATOR"), 0, 0, .. Utf16(Details.Narrator),
+                1, .. Utf16("NARRATOR"), 0, 0, .. Utf16(Metadata.Narrator),
             ]));
         }
         // Version 2.3 has the year and the day and month apart.
-        if(Details.Year is string year) {
+        if(Metadata.Year is string year) {
             Add("TYER", year[..4]);
             if(year.Length > 4) Add("TDAT", year[8..10] + year[5..7]);
         }
-        Add("TCON", Details.Genre);
-        if(Details.Description is not null) {
+        Add("TCON", Metadata.Genre);
+        if(Metadata.Description is not null) {
             // It is in English, and has no short description of its own.
             frames.AddRange(ChapterMarks.Frame("COMM", [
-                1, .. "eng"u8, .. Utf16(""), 0, 0, .. Utf16(Details.Description),
+                1, .. "eng"u8, .. Utf16(""), 0, 0, .. Utf16(Metadata.Description),
             ]));
         }
-        Add("TCOP", Details.Copyright);
-        Add("TPUB", Details.Publisher);
+        Add("TCOP", Metadata.Copyright);
+        Add("TPUB", Metadata.Publisher);
         if(Track > 0) Add("TRCK", $"{Track}/{TrackCount}");
         if(Cover is not null) {
             // The description is empty, in ISO-8859-1, which the 0 at the start says.
@@ -117,16 +117,16 @@ public record FileTags(string Title, string Album, BookDetails Details) {
         }
         Add("TITLE", Title);
         Add("ALBUM", Album);
-        Add("ARTIST", Details.Author);
-        Add("ALBUMARTIST", Details.Author);
-        Add("PERFORMER", Details.Narrator);
-        Add("COMPOSER", Details.Narrator);
-        Add("DATE", Details.Year);
-        Add("GENRE", Details.Genre);
-        Add("DESCRIPTION", Details.Description);
-        Add("COMMENT", Details.Description);
-        Add("COPYRIGHT", Details.Copyright);
-        Add("ORGANIZATION", Details.Publisher);
+        Add("ARTIST", Metadata.Author);
+        Add("ALBUMARTIST", Metadata.Author);
+        Add("PERFORMER", Metadata.Narrator);
+        Add("COMPOSER", Metadata.Narrator);
+        Add("DATE", Metadata.Year);
+        Add("GENRE", Metadata.Genre);
+        Add("DESCRIPTION", Metadata.Description);
+        Add("COMMENT", Metadata.Description);
+        Add("COPYRIGHT", Metadata.Copyright);
+        Add("ORGANIZATION", Metadata.Publisher);
         if(Track > 0) {
             Add("TRACKNUMBER", Track.ToString());
             Add("TRACKTOTAL", TrackCount.ToString());
@@ -169,7 +169,7 @@ public record FileTags(string Title, string Album, BookDetails Details) {
     //
     public static (int Width, int Height, int Depth) MeasurePicture(byte[] bytes) {
         ReadOnlySpan<byte> data = bytes;
-        if(BookDetails.MimeTypeOf(bytes) == "image/png") {
+        if(BookMetadata.MimeTypeOf(bytes) == "image/png") {
             // The first chunk is always the header, with the size, the bits of each channel and
             // which channels there are.
             if(data.Length < 26) return (0, 0, 0);

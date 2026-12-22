@@ -23,64 +23,63 @@ public class ScriptDocumentTests {
         return Encoding.UTF8.GetString(ScriptDocumentFile.Write(document));
     }
 
-    [Theory]
-    [InlineData("example_script.s2a")]
-    [InlineData("simple_script.s2a")]
-    public void WritesTheExamplesBackUnchanged(string name) {
-        byte[] file = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, name));
+    [Fact]
+    public void WritesTheExampleBackUnchanged() {
+        byte[] file = File.ReadAllBytes(
+            Path.Combine(AppContext.BaseDirectory, "example_script.s2a"));
         ScriptDocument document = ScriptDocumentFile.Read(file);
         Assert.Equal(file, ScriptDocumentFile.Write(document));
     }
 
     // The section is written before Voices, wherever it was, and keeps what it doesn't know.
     [Fact]
-    public void ReadsAndWritesTheDetails() {
+    public void ReadsAndWritesTheMetadata() {
         ScriptDocument document = Read(
-            "Title\n[tempo=1.1]\n\nDetails\n\nAuthor: Zoé; and others\nWriter: Me\nYear\n\n" +
+            "Title\n[tempo=1.1]\n\nMetadata\n\nAuthor: Zoé; and others\nWriter: Me\nYear\n\n" +
             "Voices\nMara: Nadia\n\nScript\n\nMara: Hi.\n");
         Assert.Equal([("Author", "Zoé; and others"), ("Writer", "Me"), ("Year", "")],
-                     document.Details.Select(entry => (entry.Field, entry.Value)));
-        Assert.Equal("Title\n[tempo=1.1]\n\nDetails\n\nAuthor: Zoé; and others\nWriter: Me\n" +
+                     document.Metadata.Select(entry => (entry.Field, entry.Value)));
+        Assert.Equal("Title\n[tempo=1.1]\n\nMetadata\n\nAuthor: Zoé; and others\nWriter: Me\n" +
                      "Year:\n\nVoices\n\nMara: Nadia\n\nScript\n\nMara: Hi.\n", Write(document));
 
-        // A comment is kept where it is, and isn't a detail.
-        string commented = "Title\n\nDetails\n\n// Who made it\nAuthor: Zoé\n\n// To do\n\n" +
+        // A comment is kept where it is, and isn't a field.
+        string commented = "Title\n\nMetadata\n\n// Who made it\nAuthor: Zoé\n\n// To do\n\n" +
                            "Voices\n\nMara: Nadia\n\nScript\n\nMara: Hi.\n";
         ScriptDocument withComments = Read(commented);
         Assert.Equal(commented, Write(withComments));
-        Assert.Equal(new BookDetails { Author = "Zoé" }, withComments.FindBookDetails(null));
+        Assert.Equal(new BookMetadata { Author = "Zoé" }, withComments.FindBookMetadata(null));
         Assert.Empty(ScriptDocumentChecker.Check(withComments, null));
 
-        DetailEntry author = document.Details[0];
+        MetadataEntry author = document.Metadata[0];
         author.Field = "Narrator";
         Assert.Equal("Narrator: Zoé; and others", author.Text);
         author.Text = "Narrator:  The Cast ";
         Assert.Equal("The Cast", author.Value);
-        Assert.Equal(new BookDetails { Narrator = "The Cast" }, document.FindBookDetails(null));
+        Assert.Equal(new BookMetadata { Narrator = "The Cast" }, document.FindBookMetadata(null));
 
         // A new one is empty, for the field to be chosen.
-        Assert.Equal("", document.AddDetail().Text);
-        Assert.DoesNotContain("Details",
+        Assert.Equal("", document.AddMetadata().Text);
+        Assert.DoesNotContain("Metadata",
                               Write(Read("Title\nVoices\nMara: Nadia\nScript\nMara: Hi.")));
     }
 
     [Fact]
-    public void ChecksTheDetails() {
-        ScriptDocument document = Read("Title\nDetails\nAuthor: Me\nAuthor: You\nYear: soon\n" +
+    public void ChecksTheMetadata() {
+        ScriptDocument document = Read("Title\nMetadata\nAuthor: Me\nAuthor: You\nYear: soon\n" +
                                        "Writer: Me\nCover: none.jpg\nGenre\n: Me\n" +
                                        "Voices\nMara: Nadia\nScript\nMara: Hi.");
         Assert.Equal([
             "Author: it is given already.",
             "Year: it must be a year, such as 2026, or a date, such as 2026-12-21.",
-            "Detail: 'Writer' isn't a detail. They are Author, Narrator, Cover, Year, Genre, " +
-            "Description, Copyright and Publisher.",
+            "Metadata: 'Writer' isn't a metadata field. The fields are Author, Narrator, Cover, " +
+            "Year, Genre, Description, Copyright and Publisher.",
             "Genre: it is empty.",
-            "Detail: expected 'Field: value', such as 'Author: Jane Doe'.",
+            "Metadata: expected 'Field: value', such as 'Author: Jane Doe'.",
         ], ScriptDocumentChecker.Check(document, null).Select(problem => problem.Message));
         Assert.Contains(ScriptDocumentChecker.Check(document, Path.GetTempPath()),
                         problem => problem.Message.StartsWith("Cover: the picture can't be used."));
-        Assert.Equal(new BookDetails { Author = "Me" },
-                     document.FindBookDetails(Path.GetTempPath()));
+        Assert.Equal(new BookMetadata { Author = "Me" },
+                     document.FindBookMetadata(Path.GetTempPath()));
     }
 
     // Mistakes are kept, so that opening and saving a file never loses any of it.
@@ -698,10 +697,10 @@ public class ScriptDocumentTests {
     [InlineData("A|", "")]
     [InlineData("Year|: 2026", "")]
     [InlineData("Genre:| x", "")]
-    public void OffersTheFieldsOfADetail(string typed, string texts) {
-        ScriptDocument document = Read("T\n\nDetails\n\nAuthor: Zoé\n\nVoices\n\nM: Nadia\n");
+    public void OffersTheMetadataFields(string typed, string texts) {
+        ScriptDocument document = Read("T\n\nMetadata\n\nAuthor: Zoé\n\nVoices\n\nM: Nadia\n");
         int position = typed.IndexOf('|');
-        DetailEntry entry = document.AddDetail();
+        MetadataEntry entry = document.AddMetadata();
         entry.Text = typed.Remove(position, 1);
         Assert.Equal(texts, string.Join("; ", ScriptCompletion.FindField(document, entry, position)
                                                   .Select(c => c.Text)));

@@ -43,9 +43,9 @@ public static class Choices {
     public static readonly IValueConverter NameOrHint = new FuncValueConverter<string, string>(
         name => string.IsNullOrEmpty(name) ? "Choose a sound" : name);
 
-    // Whether a detail is the cover, which has a file to choose.
+    // Whether a metadata field is the cover, which has a file to choose.
     public static readonly IValueConverter IsCover = new FuncValueConverter<string, bool>(
-        field => BookDetails.FindField(field ?? "") == "Cover");
+        field => BookMetadata.FindField(field ?? "") == "Cover");
 
     // The margin of something in the navigation pane that is this deep.
     public static readonly IValueConverter Indent = new FuncValueConverter<int, Thickness>(

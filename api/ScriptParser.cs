@@ -75,7 +75,7 @@ public static class ScriptParser {
         $"take must be a whole number from 1 to {MaxTake}";
 
     static readonly string[] Headings =
-        ["Details", "Voices", "Sounds", "Pronunciations", "Script"];
+        ["Metadata", "Voices", "Sounds", "Pronunciations", "Script"];
 
     public static readonly string[] Languages = [
         "en", "fr", "de", "es", "it", "pt", "ja", "zh", "ko",
@@ -187,12 +187,12 @@ public static class ScriptParser {
         }
         // The lists have no comments in them, in place of which there are blank lines.
         List<string> listed = lines.Select((line, i) => isComment[i] ? "" : line).ToList();
-        BookDetails details = BookDetails.None;
-        if(voices > 0 && IsHeading(lines[voices], "Details")) {
+        BookMetadata metadata = BookMetadata.None;
+        if(voices > 0 && IsHeading(lines[voices], "Metadata")) {
             int start = voices + 1;
             voices = Find(start, IsAnyHeading);
-            details = ParseDetails(listed, start, voices < 0 ? lines.Count : voices, folder,
-                                   problems);
+            metadata = ParseMetadata(listed, start, voices < 0 ? lines.Count : voices, folder,
+                                     problems);
         }
         if(voices < 0 || !IsHeading(lines[voices], "Voices")) {
             problems.Add(DescribeMissingVoices(lines, voices, Find));
@@ -228,7 +228,7 @@ public static class ScriptParser {
         }
         return new Script(title, characters.Values.OrderBy(c => c.Line).ToList(),
                           listedSounds.Values.OrderBy(s => s.Line).ToList(), blocks) {
-            Tempo = shared.Tempo, Volume = shared.Volume, Details = details,
+            Tempo = shared.Tempo, Volume = shared.Volume, Metadata = metadata,
         };
     }
 
@@ -255,11 +255,11 @@ public static class ScriptParser {
         int other = find(1, IsAnyHeading);
         if(other >= 0 && other < voices) {
             return Error(voices + 1,
-                "The sections are out of order. They must be Details if there is one, then " +
+                "The sections are out of order. They must be Metadata if there is one, then " +
                 "Voices, then Sounds and Pronunciations if there are any, then Script.");
         }
         return Error(firstContent + 1,
-            "Only blank lines, one line of options, as in [tempo=1.2], and the Details section " +
+            "Only blank lines, one line of options, as in [tempo=1.2], and the Metadata section " +
             "can come between the title and the Voices section.");
     }
 
@@ -334,34 +334,34 @@ public static class ScriptParser {
     }
 
 
-    // PARSE DETAILS
-    // Reads the Details section: the part of "lines" from index "start" up to, but not including,
+    // PARSE METADATA
+    // Reads the Metadata section: the part of "lines" from index "start" up to, but not including,
     // "end". The path of a cover is relative to "folder", as for Parse. Adds any mistakes to
-    // "problems". Returns the details.
+    // "problems". Returns the metadata.
     //
-    static BookDetails ParseDetails(List<string>  lines,
-                                    int           start,
-                                    int           end,
-                                    string        folder,
-                                    List<Problem> problems) {
-        BookDetails details = BookDetails.None;
+    static BookMetadata ParseMetadata(List<string>  lines,
+                                      int           start,
+                                      int           end,
+                                      string        folder,
+                                      List<Problem> problems) {
+        BookMetadata metadata = BookMetadata.None;
         var listed = new Dictionary<string, int>();
         for(int i = start; i < end; i++) {
             if(lines[i] == "") continue;
             (string name, string value) = SplitAtColon(lines[i]);
-            string mistake = BookDetails.DescribeMistake(name, value ?? "", folder);
+            string mistake = BookMetadata.DescribeMistake(name, value ?? "", folder);
             if(mistake is not null) {
                 problems.Add(Error(i + 1, char.ToUpperInvariant(mistake[0]) + mistake[1..]));
                 continue;
             }
-            string field = BookDetails.FindField(name);
+            string field = BookMetadata.FindField(name);
             if(!listed.TryAdd(field, i + 1)) {
                 problems.Add(Error(i + 1, $"{field} is already given on line {listed[field]}."));
                 continue;
             }
-            details = details.With(field, value);
+            metadata = metadata.With(field, value);
         }
-        return details;
+        return metadata;
     }
 
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
-// The Details section of a script: who wrote and narrated it, its cover, and the like. They are
-// only for the tags of the files that are exported, so they never change the audio or what TaskAGI
+// The Metadata section of a script: who wrote and narrated it, its cover, and the like. It is
+// only for the tags of the files that are exported, so it never changes the audio or what TaskAGI
 // is sent.
 
 using System;
@@ -11,11 +11,11 @@ using System.IO;
 using System.Linq;
 
 
-// BOOK DETAILS
-// The details of a script. One that the script leaves out is null. Cover is the path of the
+// BOOK METADATA
+// The metadata of a script. A field that the script leaves out is null. Cover is the path of the
 // picture as the script has it, relative to the script's folder.
 //
-public record BookDetails {
+public record BookMetadata {
     // The fields, in the order that they are suggested and written in tags.
     public static readonly string[] Fields = [
         "Author", "Narrator", "Cover", "Year", "Genre", "Description", "Copyright", "Publisher",
@@ -37,7 +37,7 @@ public record BookDetails {
     public string Copyright { get; init; }
     public string Publisher { get; init; }
 
-    public static BookDetails None { get; } = new();
+    public static BookMetadata None { get; } = new();
 
 
     // FIND FIELD
@@ -68,9 +68,9 @@ public record BookDetails {
 
 
     // WITH
-    // Returns these details with "value" for "field", which is one of Fields.
+    // Returns this metadata with "value" for "field", which is one of Fields.
     //
-    public BookDetails With(string field, string value) {
+    public BookMetadata With(string field, string value) {
         return field switch {
             "Author"      => this with { Author = value },
             "Narrator"    => this with { Narrator = value },
@@ -95,8 +95,8 @@ public record BookDetails {
         if(field is null) {
             return name.Trim() == ""
                 ? "expected 'Field: value', such as 'Author: Jane Doe'."
-                : $"'{name.Trim()}' isn't a detail. They are {string.Join(", ", Fields[..^1])} " +
-                  $"and {Fields[^1]}.";
+                : $"'{name.Trim()}' isn't a metadata field. The fields are " +
+                  $"{string.Join(", ", Fields[..^1])} and {Fields[^1]}.";
         }
         value = value.Trim();
         if(value == "") return "it is empty.";
@@ -155,17 +155,18 @@ public record BookDetails {
 
 
     // FROM
-    // Returns the details of "lines", the fields and values of a script's Details section, leaving
-    // out any that has a mistake, as DescribeMistake finds it with "folder".
+    // Returns the metadata of "lines", the fields and values of a script's Metadata section,
+    // leaving out any that has a mistake, as DescribeMistake finds it with "folder".
     //
-    public static BookDetails From(IEnumerable<(string Field, string Value)> lines, string folder) {
-        BookDetails details = None;
+    public static BookMetadata From(IEnumerable<(string Field, string Value)> lines,
+                                    string folder) {
+        BookMetadata metadata = None;
         foreach((string name, string value) in lines) {
             string field = FindField(name);
-            if(field is null || details.Get(field) is not null ||
+            if(field is null || metadata.Get(field) is not null ||
                DescribeMistake(name, value, folder) is not null) continue;
-            details = details.With(field, value.Trim());
+            metadata = metadata.With(field, value.Trim());
         }
-        return details;
+        return metadata;
     }
 }

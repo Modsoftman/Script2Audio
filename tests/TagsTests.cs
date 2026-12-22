@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
-// Tests for the tags of exported files, from the script's title and details, and for the folder
+// Tests for the tags of exported files, from the script's title and metadata, and for the folder
 // of chapters as an audiobook.
 
 using System;
@@ -15,7 +15,7 @@ using Xunit;
 public sealed class TagsTests: IDisposable {
     readonly string folder = Directory.CreateTempSubdirectory("script2audio-tests-").FullName;
 
-    static readonly BookDetails Details = new() {
+    static readonly BookMetadata Metadata = new() {
         Author      = "Zoé Doe",
         Narrator    = "The Cast",
         Cover       = "art/cover.png",
@@ -50,7 +50,7 @@ public sealed class TagsTests: IDisposable {
                 .. new byte[9]];
     }
 
-    // Writes the cover that Details names, and returns its bytes.
+    // Writes the cover that Metadata names, and returns its bytes.
     byte[] WriteCover(int padding = 0) {
         byte[] cover = Png(600, 400, padding);
         Directory.CreateDirectory(Path.Combine(folder, "art"));
@@ -125,7 +125,7 @@ public sealed class TagsTests: IDisposable {
     public void FilesAreTaggedWithoutChangingTheAudio(AudioFormat format) {
         byte[] cover = WriteCover(padding: 200_000);
         MixLayout layout = LayOut();
-        FileTags tags = FileTags.Create("Zoé’s Storm", Details, folder);
+        FileTags tags = FileTags.Create("Zoé’s Storm", Metadata, folder);
         var options = new ExportOptions(format);
         byte[] plain = Encode(layout, options), tagged = Encode(layout, options, tags);
         Assert.Equal(Decode(plain, format), Decode(tagged, format));
@@ -215,7 +215,7 @@ public sealed class TagsTests: IDisposable {
         byte[] cover = WriteCover();
         MixLayout layout = LayOut();
         var options = new ExportOptions(AudioFormat.Flac);
-        FileTags tags = FileTags.Create("Zoé’s Storm", Details, folder);
+        FileTags tags = FileTags.Create("Zoé’s Storm", Metadata, folder);
         string[] names = ["00-Opening.flac", "01-The_Storm.flac", "02-Dawn.flac", "cover.png",
                           "Zoé’s_Storm.m3u8"];
         Assert.Equal(names, ChapterMixer.FindFileNames(layout, options, tags));
@@ -267,7 +267,7 @@ public sealed class TagsTests: IDisposable {
 
     [Fact]
     public void FindsWhatIsWrongWithACover() {
-        string Mistake(string path) => BookDetails.DescribeMistake("cover", path, folder);
+        string Mistake(string path) => BookMetadata.DescribeMistake("cover", path, folder);
         WriteCover();
         Assert.Null(Mistake("art/cover.png"));
         File.WriteAllBytes(Path.Combine(folder, "photo.jpg"), Jpeg(10, 10));
@@ -276,11 +276,11 @@ public sealed class TagsTests: IDisposable {
         File.WriteAllText(Path.Combine(folder, "text.jpg"), "not a picture");
         Assert.Contains("JPEG or a PNG", Mistake("text.jpg"));
         File.WriteAllBytes(Path.Combine(folder, "big.png"),
-                           Png(1, 1, (int)BookDetails.MostCoverBytes));
+                           Png(1, 1, (int)BookMetadata.MostCoverBytes));
         Assert.Contains("bigger than", Mistake("big.png"));
         // Without the script's folder, only a full path is looked at.
-        Assert.Null(BookDetails.DescribeMistake("Cover", "missing.jpg", null));
-        Assert.NotNull(BookDetails.DescribeMistake("Cover", Path.Combine(folder, "missing.jpg"),
+        Assert.Null(BookMetadata.DescribeMistake("Cover", "missing.jpg", null));
+        Assert.NotNull(BookMetadata.DescribeMistake("Cover", Path.Combine(folder, "missing.jpg"),
                                                    null));
     }
 }

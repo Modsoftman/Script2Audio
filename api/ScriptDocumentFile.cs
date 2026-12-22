@@ -150,7 +150,7 @@ public static class ScriptDocumentFile {
         bool IsScript => ScriptParser.IsHeading(section, "Script") ||
                          section != "" && !IsList;
 
-        bool IsList => ScriptParser.IsHeading(section, "Details") ||
+        bool IsList => ScriptParser.IsHeading(section, "Metadata") ||
                        ScriptParser.IsHeading(section, "Voices") ||
                        ScriptParser.IsHeading(section, "Sounds") ||
                        ScriptParser.IsHeading(section, "Pronunciations");
@@ -160,8 +160,8 @@ public static class ScriptDocumentFile {
         // Reads "line", which is in one of the lists, with the comments before it.
         //
         void ReadListLine(string line) {
-            if(ScriptParser.IsHeading(section, "Details")) {
-                document.Details.Add(Add(new DetailEntry(), line));
+            if(ScriptParser.IsHeading(section, "Metadata")) {
+                document.Metadata.Add(Add(new MetadataEntry(), line));
             } else if(ScriptParser.IsHeading(section, "Voices") && IsOptionsLine(line) &&
                document.Voices.All(voice => voice.IsComment) && document.VoiceOptions.Text == "") {
                 AddTo(document.VoiceOptions, line);
@@ -206,8 +206,8 @@ public static class ScriptDocumentFile {
             pending.Clear();
             if(last is not null) {
                 last.Text += "\n" + text;
-            } else if(ScriptParser.IsHeading(section, "Details")) {
-                document.Details.Add(new DetailEntry { Text = text });
+            } else if(ScriptParser.IsHeading(section, "Metadata")) {
+                document.Metadata.Add(new MetadataEntry { Text = text });
             } else if(ScriptParser.IsHeading(section, "Voices")) {
                 bool isFirst = document.Voices.All(voice => voice.IsComment) &&
                                document.VoiceOptions.Text == "";
@@ -294,11 +294,11 @@ public static class ScriptDocumentFile {
     }
 
 
-    // READ DETAIL
-    // Sets everything in "entry" from "line", a line of the Details section. The value is all that
+    // READ METADATA
+    // Sets everything in "entry" from "line", a line of the Metadata section. The value is all that
     // comes after the colon, semicolons and all.
     //
-    internal static void ReadDetail(string line, DetailEntry entry) {
+    internal static void ReadMetadata(string line, MetadataEntry entry) {
         (string field, string value) = ScriptParser.SplitAtColon(OneLine(line));
         entry.Field = field;
         entry.Value = value ?? "";
@@ -505,8 +505,8 @@ public static class ScriptDocumentFile {
     //
     public static byte[] Write(ScriptDocument document) {
         var blocks = new List<string>();
-        string details = WriteGroup(null, document.Details);
-        if(details != "") blocks.AddRange(["Details", details]);
+        string metadata = WriteGroup(null, document.Metadata);
+        if(metadata != "") blocks.AddRange(["Metadata", metadata]);
         blocks.AddRange([WriteGroup("Voices", document.VoiceOptionsList),
                          WriteGroup(null, document.Voices)]);
         string soundOptions = WriteGroup(null, document.SoundOptionsList);
@@ -553,7 +553,7 @@ public static class ScriptDocumentFile {
     // Returns a script file with only the entries of "document" that "include" returns true for,
     // from any section, and the numbers of the lines that those start on. If there is no title that
     // can be used, the file has another. An option of the script, or of a whole section, is left
-    // out if it has a mistake or isn't recognized. The details are always left out, as they can't
+    // out if it has a mistake or isn't recognized. The metadata is always left out, as it can't
     // be heard.
     //
     internal static (byte[] File, SortedList<int, TextEntry> Lines) WriteSome(
@@ -623,11 +623,11 @@ public static class ScriptDocumentFile {
     }
 
 
-    // WRITE DETAIL
-    // Returns the line of the Details section for "entry", or an empty string if it has nothing in
+    // WRITE METADATA
+    // Returns the line of the Metadata section for "entry", or an empty string if it has nothing in
     // it.
     //
-    internal static string WriteDetail(DetailEntry entry) {
+    internal static string WriteMetadata(MetadataEntry entry) {
         string field = OneLine(entry.Field).Trim(), value = OneLine(entry.Value).Trim();
         return field == "" && value == "" ? "" : $"{field}: {value}".TrimEnd();
     }

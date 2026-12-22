@@ -9,7 +9,8 @@ using System.Linq;
 using Xunit;
 
 public sealed class ExampleScriptTests: IDisposable {
-    static readonly string Source = Path.Combine(AppContext.BaseDirectory, "docs");
+    static readonly string Source = Path.Combine(AppContext.BaseDirectory, "docs",
+                                                  "example");
     static readonly string Storm = Path.Combine("sounds", "storm.mp3");
 
     readonly string folder = Directory.CreateTempSubdirectory("script2audio-tests-").FullName;
@@ -30,8 +31,8 @@ public sealed class ExampleScriptTests: IDisposable {
 
     // Any difference would make the user pay for the example's speech, or install files for
     // nothing. After a change to the example, generate its speech, and copy the files that this
-    // names from the folder of the speech cache to docs/speech, or delete them there. A dialog with
-    // a later take also has the ones before it, so that a copy can go back to them.
+    // names from the folder of the speech cache to docs/example/speech, or delete them there. A
+    // dialog with a later take also has the ones before it, so that a copy can go back to them.
     [Fact]
     public void ItsSpeechIsThatOfItsDialogs() {
         var takes = Copy().Dialogs.SelectMany(

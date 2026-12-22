@@ -24,7 +24,7 @@ public static class Mixer {
     // "folder" is what the paths of its sounds are relative to. "onProgress" is called often, with
     // how much is done, from 0 to 1; it may be null. "cancellation" stops the work. Throws if the
     // speech or a sound can't be used, and the message starts with its line number, or if Encode
-    // does. The file is tagged with the script's title and details.
+    // does. The file is tagged with the script's title and metadata.
     //
     public static (IReadOnlyList<MixPart> Parts, LoudnessPlan Loudness) Mix(
         Script                script,
@@ -41,7 +41,7 @@ public static class Mixer {
         LoudnessPlan plan = Export(
             layout, options, output,
             part => onProgress?.Invoke(DecodingPart + (1 - DecodingPart) * part), cancellation,
-            FileTags.Create(script.Title, script.Details, folder));
+            FileTags.Create(script.Title, script.Metadata, folder));
         return (layout.Parts, plan);
     }
 

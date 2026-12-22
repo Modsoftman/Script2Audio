@@ -166,21 +166,21 @@ public class ScriptHistoryTests {
     }
 
     [Fact]
-    public void DescribesDetails() {
+    public void DescribesMetadata() {
         string before = Text();
-        DetailEntry entry = null;
-        Assert.Equal("Start a new detail", Describe(() => entry = document.AddDetail()));
+        MetadataEntry entry = null;
+        Assert.Equal("Start a new metadata field", Describe(() => entry = document.AddMetadata()));
         Assert.Equal("Add the author", Describe(() => entry.Field = "Author"));
         Assert.Equal("Set value to “Zoé Doe” for the author",
                      Describe(() => entry.Value = "Zoé Doe"));
         Assert.Equal("Change field from “Author” to “Narrator” for the narrator",
                      Describe(() => entry.Field = "Narrator"));
-        Assert.Equal("Add the cover", Describe(() => document.Details.Add(
-            new DetailEntry { Text = "Cover: cover.jpg" })));
-        Assert.Contains("Details\n\nNarrator: Zoé Doe\nCover: cover.jpg\n\nVoices", Text());
+        Assert.Equal("Add the cover", Describe(() => document.Metadata.Add(
+            new MetadataEntry { Text = "Cover: cover.jpg" })));
+        Assert.Contains("Metadata\n\nNarrator: Zoé Doe\nCover: cover.jpg\n\nVoices", Text());
         history.GoTo(0);
         Assert.Equal(before, Text());
-        Assert.Empty(document.Details);
+        Assert.Empty(document.Metadata);
     }
 
     [Fact]

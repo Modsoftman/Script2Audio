@@ -69,6 +69,18 @@ public class Tutorial {
             Tip("volume=65",
                 "How loud the whole script is, as a percentage. Every other volume is " +
                 "multiplied by this one.")),
+        new("Metadata",
+            Stop("Metadata",
+                "This optional section says who wrote the script, what it is about and the " +
+                "like. Exported files are tagged with it, for players and audiobook apps to " +
+                "show. It changes nothing that is heard.")),
+        new("Narrator: The script2audio cast",
+            Tip("Narrator",
+                "Who reads it, which audiobook players show. This isn't a character.")),
+        new("Cover: art/cover.jpg",
+            Tip("Cover: art/cover.jpg",
+                "A JPEG or PNG picture, in a folder next to the script. It goes in every " +
+                "exported file, and beside those of an audiobook.")),
         new("Voices",
             Stop("Voices",
                 "The Voices section has one line for each character, with the TaskAGI " +
@@ -369,6 +381,10 @@ public class Tutorial {
                 "The settings of whatever you click, here the last dialog. In a script of " +
                 "your own, you can change them here or in the text on the left, and the " +
                 "other always follows.")),
+        new("/*\nNow fade out the two sounds,\nthe pounding quicker, the storm slower\n*/",
+            Tip("Now fade out the two sounds,",
+                "A comment, between /* and */: a note that is never spoken and costs " +
+                "nothing. One that is a single line starts with // instead.")),
         new("{pounding; stop; under; ramp-start=2}",
             Tip("under",
                 "The script doesn't wait for the pounding to fade, so the storm starts to " +
@@ -407,6 +423,8 @@ public class Tutorial {
         List<(string Heading, TextEntry Entry, string Text)> page = [
             (Title, null, document.Title),
             .. document.OptionsList.Select(Read),
+            ("Metadata", null, "Metadata"),
+            .. document.Metadata.Select(Read),
             ("Voices", null, "Voices"),
             .. document.VoiceOptionsList.Select(Read), .. document.Voices.Select(Read),
             ("Sounds", null, "Sounds"),
@@ -425,7 +443,8 @@ public class Tutorial {
                 // Comments that are part of an entry are left out, so that adding one keeps the
                 // tips, but the places of the phrases are in the whole text, as it is shown.
                 int index = page.FindIndex(
-                    next, place => (place.Entry?.Content ?? place.Text) == line.Text);
+                    next, place => (place.Entry is { IsComment: false } found
+                                        ? found.Content : place.Text) == line.Text);
                 if(index < 0) {
                     missing.Add(line.Text);
                     continue;
@@ -437,7 +456,9 @@ public class Tutorial {
             foreach(Note note in line.Notes) {
                 int start = 0, length = 0;
                 if(note.Phrase is not null) {
-                    start = FindPhrase(text, note.Phrase, from);
+                    start = entry?.IsComment == true
+                        ? text.IndexOf(note.Phrase, from, StringComparison.Ordinal)
+                        : FindPhrase(text, note.Phrase, from);
                     if(start < 0) {
                         missing.Add(note.Phrase);
                         continue;

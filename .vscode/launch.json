@@ -3,16 +3,6 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "CLI: simple script",
-            "type": "coreclr",
-            "request": "launch",
-            "preLaunchTask": "build",
-            "program": "${workspaceFolder}/cli/bin/Debug/net10.0/script2audio.dll",
-            "args": ["docs/simple_script.s2a", "--force"],
-            "cwd": "${workspaceFolder}",
-            "console": "integratedTerminal"
-        },
-        {
             "name": "CLI: open file",
             "type": "coreclr",
             "request": "launch",
@@ -37,7 +27,7 @@
             "request": "launch",
             "preLaunchTask": "build",
             "program": "${workspaceFolder}/gui/bin/Debug/net10.0/script2audio-gui.dll",
-            "args": ["docs/example_script.s2a"],
+            "args": ["docs/example/example_script.s2a"],
             "cwd": "${workspaceFolder}"
         }
     ]

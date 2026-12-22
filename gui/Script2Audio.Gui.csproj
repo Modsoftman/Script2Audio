@@ -36,17 +36,22 @@
 
   <!-- The documents that HelpPages makes the online help of. -->
   <ItemGroup>
-    <Content Include="..\docs\*.md;..\docs\example_script.s2a"
-             Exclude="..\docs\conventions.md" LinkBase="docs"
+    <Content Include="..\docs\*.md" Exclude="..\docs\conventions.md" LinkBase="docs"
              CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\docs\help\*.png" LinkBase="docs\help"
+    <Content Include="..\docs\help\*.md" LinkBase="docs\help"
              CopyToOutputDirectory="PreserveNewest" />
-    <!-- The example script, which is with the documents, needs these. -->
-    <Content Include="..\docs\sounds\*.mp3" LinkBase="docs\sounds"
+    <Content Include="..\docs\help\screenshots\*.png" LinkBase="docs\help\screenshots"
              CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\docs\speech\*.mp3" LinkBase="docs\speech"
+    <!-- The example script, which the help has too, and what it needs. -->
+    <Content Include="..\docs\example\example_script.s2a" LinkBase="docs\example"
              CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="logo.svg" Link="docs\help\logo.svg"
+    <Content Include="..\docs\example\sounds\*.mp3" LinkBase="docs\example\sounds"
+             CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\docs\example\art\*.jpg" LinkBase="docs\example\art"
+             CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\docs\example\speech\*.mp3" LinkBase="docs\example\speech"
+             CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="logo.svg" Link="docs\help\screenshots\logo.svg"
              CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

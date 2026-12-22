@@ -67,7 +67,7 @@ public class ScriptDocumentChecker {
                            "delete it.", blocksSaving: true);
         }
         checker.CheckOptions(document.Options, "Script options");
-        checker.CheckDetails(document, folder);
+        checker.CheckMetadata(document, folder);
         checker.CheckOptions(document.VoiceOptions, "Options of all the voices");
         checker.CheckOptions(document.SoundOptions, "Options of all the sounds");
         checker.CheckVoices(document);
@@ -258,16 +258,16 @@ public class ScriptDocumentChecker {
     }
 
 
-    // CHECK DETAILS
-    // Checks the details in "document". The path of the cover is relative to "folder", as for
+    // CHECK METADATA
+    // Checks the metadata in "document". The path of the cover is relative to "folder", as for
     // Check.
     //
-    void CheckDetails(ScriptDocument document, string folder) {
+    void CheckMetadata(ScriptDocument document, string folder) {
         var given = new HashSet<string>();
-        foreach(DetailEntry entry in document.Details) {
-            string field = BookDetails.FindField(entry.Field);
-            if(CheckComments(entry, field ?? "Detail") || entry.Content.Trim() == "") continue;
-            if(BookDetails.DescribeMistake(entry.Field, entry.Value, folder) is string mistake) {
+        foreach(MetadataEntry entry in document.Metadata) {
+            string field = BookMetadata.FindField(entry.Field);
+            if(CheckComments(entry, field ?? "Metadata") || entry.Content.Trim() == "") continue;
+            if(BookMetadata.DescribeMistake(entry.Field, entry.Value, folder) is string mistake) {
                 Report(mistake);
             } else if(!given.Add(field)) {
                 Report("it is given already.");

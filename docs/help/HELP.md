@@ -10,7 +10,7 @@ A script is one plain text file, whose name ends in `.s2a`. It has a title and u
 
 | Section | What is in it |
 |---|---|
-| **Details** | Who wrote it, its cover and the like, for the [tags of the files](#details). You may not need any. |
+| **Metadata** | Who wrote it, its cover and the like, for the [tags of the files](#metadata). You may not need any. |
 | **Voices** | The characters, and the voice that each one has. A narrator is a character too. |
 | **Sounds** | The audio files that the script plays, each with a short name |
 | **Pronunciations** | Words that TaskAGI says wrongly, and how to say them. You may not need any. |
@@ -18,13 +18,13 @@ A script is one plain text file, whose name ends in `.s2a`. It has a title and u
 
 The script can be divided into [chapters and sections](#chapters-and-sections), to find your way around it.
 
-Each character, sound, pronunciation, dialog, cue, pause or heading is an **entry**. You can write a script in any text editor, but you don't need to know the format to use the app. [Script file format](SCRIPT_FORMAT.md) describes all of it.
+Each character, sound, pronunciation, dialog, cue, pause or heading is an **entry**. You can write a script in any text editor, but you don't need to know the format to use the app. [Script file format](../SCRIPT_FORMAT.md) describes all of it.
 
 ### The text and the panel are the same thing
 
 The left of the window shows the script as text, and the panel on the right shows the settings of the entry that you are in. They are two views of the same thing. Choose `sad` in the panel (2), and `[sad]` appears in the text (1). Type `[sad]` in the text, and the panel shows it. Use whichever is quicker.
 
-![The whole window, with a dialog that starts with [sad] and the panel with the mood sad](help/full-window.png)
+![The whole window, with a dialog that starts with [sad] and the panel with the mood sad](screenshots/full-window.png)
 
 ### From script to audio
 
@@ -119,7 +119,7 @@ To uninstall, use **Settings > Apps > Installed apps**. Your TaskAGI key and the
 
 When you open script2audio, it offers a tour of an example script, a short radio play with several characters and sounds. It first [checks for a new version](#update-script2audio), for a few seconds at most, and says under the title what it found. You can answer once that is done. If it couldn't check, such as without an internet connection, it tries again the next time that you open script2audio.
 
-![The Welcome to script2audio window, which offers the tutorial](help/welcome.png)
+![The Welcome to script2audio window, which offers the tutorial](screenshots/welcome.png)
 
 - **Open the Tutorial** opens the example straight away.
 - **Not Now** goes on without it.
@@ -127,7 +127,7 @@ When you open script2audio, it offers a tour of an example script, a short radio
 
 You can open the tutorial at any time with **Help > Open Example Tutorial**. The window doesn't appear when you open a script by double-clicking it, or recover one.
 
-![The example tutorial, with a balloon that explains part of the script](help/tutorial.png)
+![The example tutorial, with a balloon that explains part of the script](screenshots/tutorial.png)
 
 - **Take the tour.** A balloon explains one thing at a time. Press **Next** or **Prev** to go on or back. **Escape** closes the balloon, and **Continue Tour** at the top opens it again.
 - **Click anything with a dotted line under it** to see what it does. **Next** then goes on with the tour from there.
@@ -136,7 +136,7 @@ You can open the tutorial at any time with **Help > Open Example Tutorial**. The
 
 **End Tutorial…** at the top, or **Finish** on the last balloon, asks what to do next:
 
-- **Make a Copy…** gives you a copy of the example to change, and asks where to put it. It makes a folder there called `script2audio-Example`, copies `example_script.s2a` to it, with its sounds in a folder called `sounds`, and opens the script. If `script2audio-Example` is already there and has different files with the same names, it asks before it replaces them. Only what you change so that it [has to be generated again](#speech-is-only-paid-for-once) needs a key and minutes.
+- **Make a Copy…** gives you a copy of the example to change, and asks where to put it. It makes a folder there called `script2audio-Example`, copies `example_script.s2a` to it, with its sounds in a folder called `sounds` and its cover in one called `art`, and opens the script. If `script2audio-Example` is already there and has different files with the same names, it asks before it replaces them. Only what you change so that it [has to be generated again](#speech-is-only-paid-for-once) needs a key and minutes.
 - **Close the Example** starts a new script.
 - **Cancel** goes back to the tutorial.
 
@@ -144,7 +144,7 @@ You can open the tutorial at any time with **Help > Open Example Tutorial**. The
 
 Each time it opens, script2audio looks on GitHub for a newer version. If the [welcome window](#open-the-example-tutorial) is shown, it waits for that. The first time it finds one, it says straight away what is new in it. After that, it offers the same version at most once a day.
 
-![The Update script2audio window, offering version 1.1.0](help/update.png)
+![The Update script2audio window, offering version 1.1.0](screenshots/update.png)
 
 - **Install Now** downloads the new setup, closes script2audio, installs the new version and opens it again. If your script has changes, you can save them first.
 - **Skip This Version** doesn't offer that version again by itself. A later one still is.
@@ -154,7 +154,7 @@ Choose **Help > Check for Updates** to look straight away, whether or not you sk
 
 Choose **Help > Release Notes** to read what is new in every version, newest first, as GitHub has it. The version that you have is marked.
 
-![The Release Notes window, with the notes of two versions](help/release-notes.png)
+![The Release Notes window, with the notes of two versions](screenshots/release-notes.png)
 
 ### Set your TaskAGI key
 
@@ -164,7 +164,7 @@ script2audio doesn't speak the words itself. TaskAGI HyperVoice, an online AI se
 
 **If you don't have an account yet,** the author would appreciate it if you signed up with [the author's affiliate link](https://taskagi.net/go/modsoftman). TaskAGI then pays the author a share of what you pay in your first year, which helps keep script2audio going. Once you have an account, sign in at taskagi.net, open the Studio, and create a key on its API page.
 
-![The Set TaskAGI Key window](help/key.png)
+![The Set TaskAGI Key window](screenshots/key.png)
 
 Choose **Help > Set TaskAGI Key**.
 
@@ -187,10 +187,10 @@ The title bar then shows how many minutes you have used in this session and this
 
 ## The main window
 
-![The main window, with its parts numbered](help/main-window.png)
+![The main window, with its parts numbered](screenshots/main-window.png)
 
 1. **The menus.** Anything that has a keyboard shortcut shows it there. They are all [listed below](#keyboard-shortcuts). The button with three lines beside them shows the [navigation pane](#the-navigation-pane).
-2. **The title** of the script, and under it a line for options that apply to all of it, such as the [tempo](#speed-and-tempo) and the volume. If the script has [details](#details), they are under that.
+2. **The title** of the script, and under it a line for options that apply to all of it, such as the [tempo](#speed-and-tempo) and the volume. If the script has [metadata](#metadata), it is under that.
 3. **Voices:** a line for each character. The blue figure is [how loud they are](#compare-how-loud-things-are). The line above them is for options of all the voices.
 4. **Sounds:** a line for each audio file, with the same figure. The line above them is for options of all the sounds.
 5. **Pronunciations:** a line for each word that is [said another way](#pronunciations).
@@ -231,7 +231,7 @@ An entry can also be **selected** without the cursor in it, to look at its setti
 
 | To do this | Do this |
 |---|---|
-| Start a new entry | Press Enter twice. In **Details**, **Voices**, **Sounds** and **Pronunciations**, press it once. |
+| Start a new entry | Press Enter twice. In **Metadata**, **Voices**, **Sounds** and **Pronunciations**, press it once. |
 | Start an entry with a character, a sound, a pause or a heading | In a new entry of the script, a list of them appears, which gets shorter as you type. Press the up and down arrows to choose one and Tab or Enter to use it, or click one. Press Escape to close the list, and Tab to open it again. Tab also opens it in the name at the start of an entry that is already right, to change it for another. |
 | Change who says a dialog | Change the name before the colon. While it isn't the name of a character, a list of the characters appears, as for a new entry, and the rest of the dialog is kept. |
 | Change the sound of a cue | Change its name, inside the braces. While it isn't the name of a sound, a list of the sounds appears, and the cue's options are kept. |
@@ -248,7 +248,7 @@ An entry can also be **selected** without the cursor in it, to look at its setti
 | Move or delete an entry | Use the buttons at the bottom of the panel |
 | Comment out an entry, or uncomment it | Press Ctrl+/, or choose **Edit > Comment Out** or **Edit > Uncomment**. See [Comments](#comments). |
 
-![The list of what a new entry can start with](help/completions.png)
+![The list of what a new entry can start with](screenshots/completions.png)
 
 A character or sound that the script uses can't be deleted. Delete what uses it first, or change that to use another.
 
@@ -260,7 +260,7 @@ A comment is a note for yourself, or a part of the script that is turned off for
 - **Type `/*` at the start of a line and `*/` at the end of a later one** to make all the lines between a comment, even blank ones. A comment like this stands alone, with a blank line before and after it.
 - **Press Ctrl+/, or choose Edit > Comment Out,** to turn the entry that you are in off, or that is selected. It puts `//` in front of each of its lines, even those that are comments already. Press it again, or choose **Edit > Uncomment**, to take one `//` off each line, and the entry is back as it was. Uncommenting a comment in `/*` and `*/` takes those away, and what was inside becomes entries of its own. One **Undo** puts back either.
 
-![A comment by itself, and one that is part of a dialog](help/comments.png)
+![A comment by itself, and one that is part of a dialog](screenshots/comments.png)
 
 1. **A comment with a blank line before and after it** has a row of its own, in dim slanting letters.
 2. **A comment that touches an entry,** above it, below it or between the lines of a dialog, is part of that entry. It is in the same box, dimmed, and goes with the entry when it is moved, cut, copied or deleted. The entry keeps all its settings in the panel, and its speech, as the comment changes nothing that is sent.
@@ -281,7 +281,7 @@ The list in the bar says where to look:
 |---|---|
 | **Dialog only** | Only the words that the characters say. Not their names, nor anything in square brackets, nor comments. |
 | **Script only** | Everything under the **Script** heading: names, directions, dialog, sound cues, pauses and headings |
-| **Everywhere** | The whole file, with the title, the options, **Details**, **Voices**, **Sounds** and **Pronunciations** |
+| **Everywhere** | The whole file, with the title, the options, **Metadata**, **Voices**, **Sounds** and **Pronunciations** |
 
 It starts with **Dialog only**, and remembers what you choose until you close the app.
 
@@ -336,7 +336,7 @@ The script always shows them as you typed them. TaskAGI is sent the words that t
 
 The navigation pane lists the title, the chapters, the sections and the [bookmarks](#bookmarks), in the order of the script. To show or hide it, press the button with three lines to the left of the menus, choose **Navigate > Navigation Pane**, or press Ctrl+Shift+O.
 
-![The navigation pane, beside the script](help/navigation.png)
+![The navigation pane, beside the script](screenshots/navigation.png)
 
 1. **This button** shows or hides the pane.
 2. **The list.** Click anything in it to go there. It is selected and scrolled to the top, but the cursor isn't put in its text until you click there. If the script is playing, the audio goes there too, and the title takes it back to the start of the script. The highlight shows the part of the script that is at the top of the window, or, while the script plays, the part that is playing.
@@ -354,19 +354,19 @@ Give an entry of the script a bookmark to find it again quickly. Any of these do
 
 The entry then has a blue ribbon on its right. Click there again to remove the bookmark.
 
-Bookmarks are in the [navigation pane](#the-navigation-pane). The **Navigate** menu has them too: first the title, **Details**, **Voices**, **Sounds**, **Pronunciations** and **Script**, and then the chapters, the sections and the bookmarks in the order of the script. Choosing one does the same as [clicking it in the pane](#the-navigation-pane).
+Bookmarks are in the [navigation pane](#the-navigation-pane). The **Navigate** menu has them too: first the title, **Metadata**, **Voices**, **Sounds**, **Pronunciations** and **Script**, and then the chapters, the sections and the bookmarks in the order of the script. Choosing one does the same as [clicking it in the pane](#the-navigation-pane).
 
 Both call a bookmark by how its entry starts. To call it something else, type a **custom name** in the box under **Bookmark**, or after `#mark` in the text, as in `Mara: [sad; #mark The storm starts] Who's there?`. The name goes on to the closing bracket, so nothing can come after it. It can have semicolons in it, but no brackets or braces. Removing the bookmark removes its name too.
 
 A bookmark is part of the script, so it is saved with it, and you can undo adding or removing one. It changes nothing that is heard, and uses none of your minutes. An empty entry, or text without a character's name, can't have one. Nor can a heading, which is listed already.
 
-## Details
+## Metadata
 
-The details of a script are who wrote it, who narrates it, its cover and the like. The files that you export are tagged with them, so that players and audiobook apps show them. They never change the audio, and nothing that you change in them uses your minutes.
+The metadata of a script is who wrote it, who narrates it, its cover and the like. The files that you export are tagged with it, so that players and audiobook apps show it. It never changes the audio, and nothing that you change in it uses your minutes.
 
-1. Choose **Append > Detail**. That starts a **Details** section under the title, and adds a line each time, with a list of the details that the section doesn't have yet.
+1. Choose **Append > Metadata**. That starts a **Metadata** section under the title, and adds a line each time, with a list of the fields that the section doesn't have yet.
 2. Choose one from the list, or type the start of its name and press Enter. Then type the value after the colon, as in `Author: Jane Doe`. Press Enter at the end of the line to start another.
-3. To change which detail a line is, choose another **Field** in the panel. For the **Cover**, press **Browse…** to choose a JPEG or PNG picture.
+3. To change which field a line is, choose another **Field** in the panel. For the **Cover**, press **Browse…** to choose a JPEG or PNG picture.
 
 | Field | What to type |
 |---|---|
@@ -379,13 +379,13 @@ The details of a script are who wrote it, who narrates it, its cover and the lik
 | **Copyright** | Such as `© 2026 Jane Doe` |
 | **Publisher** | Who publishes it |
 
-The title is always in the tags too. A detail with a mistake is left out of them, and [Details](SCRIPT_FORMAT.md#details) in the file format says how they are written.
+The title is always in the tags too. A field with a mistake is left out of them, and [Metadata](../SCRIPT_FORMAT.md#metadata) in the file format says how they are written.
 
 ## Characters and voices
 
 Click a line in **Voices** to see the character's settings. They apply to everything that the character says.
 
-![The panel for a character](help/character.png)
+![The panel for a character](screenshots/character.png)
 
 1. **Name.** If you change it here, it changes throughout the script.
 2. **Voice,** and what is known about it. **Change…** lets you [compare all the voices](#choose-a-voice).
@@ -402,7 +402,7 @@ Click a line in **Voices** to see the character's settings. They apply to everyt
 
 Press **Change…** to compare the voices. Listening to the samples doesn't use any of your minutes.
 
-![The window for choosing a voice](help/voices.png)
+![The window for choosing a voice](screenshots/voices.png)
 
 1. **Filters** for the type, gender, age and language of the voices. Only English voices are listed at first. The number beside each choice is how many voices it would list, with the other filters and the search as they are.
 2. **Search** for words that describe the voice, such as `warm`. **Clear** goes back to all the English voices.
@@ -418,7 +418,7 @@ A clone doesn't follow moods: it reads out whatever is in square brackets as if 
 
 Click a dialog to see its directions, which say how it is spoken.
 
-![The panel for a dialog](help/dialog.png)
+![The panel for a dialog](screenshots/dialog.png)
 
 1. **Character.** **Edit** goes to the settings of the character.
 2. **Mood.** Press a button, or describe it in your own words, such as `slowly, with quiet menace`. If this is empty, the character's default mood applies. It is dimmed for a character with a cloned voice, who would read it out.
@@ -427,14 +427,14 @@ Click a dialog to see its directions, which say how it is spoken.
 5. **Pitch,** which is [added to the character's own](#pitch). This is free to change too.
 6. **Volume,** as a percentage of the character's own.
 7. **Language.** The gray code is the character's own, which applies if you leave this empty. It is for someone who says a line in another language. How well a voice does that depends on the voice, so listen to it.
-8. **Delay before:** extra silence before the dialog. A negative number starts it early, to [interrupt](SCRIPT_FORMAT.md#interruptions) whoever is speaking.
+8. **Delay before:** extra silence before the dialog. A negative number starts it early, to [interrupt](../SCRIPT_FORMAT.md#interruptions) whoever is speaking.
 9. **Pause after:** the length of the silence after the dialog. If this is empty, there is a short, natural pause.
 10. **Take:** which [performance](#try-another-take) of the dialog to use. If this is empty, it is the first. Those with a ♪ in the list have been generated, so they are free to choose, and the note under it says how many there are. Choosing any other generates it at once, which uses your minutes. Either way, you hear it once. **Delete take** [deletes the one that is chosen](#delete-a-take).
 11. **Play** this dialog. If its speech hasn't been generated, that happens first, and uses your minutes. **♪ Audio generated** means that it is free to play.
 
 To change the mood partway through a dialog, type another one in square brackets among the words: `Mara: [happy] You're soaked. [sigh] Come in, then.`
 
-[Directions](SCRIPT_FORMAT.md#directions) in the file format has the details, and [the tags](TASKAGI_API.md#tags-for-any-library-voice) lists what each of the moods on the buttons does.
+[Directions](../SCRIPT_FORMAT.md#directions) in the file format has the details, and [the tags](../TASKAGI_API.md#tags-for-any-library-voice) lists what each of the moods on the buttons does.
 
 ### Try another take
 
@@ -463,7 +463,7 @@ Choose the take in the panel, and press **Delete take** under it. The button is 
 
 Choose **File > Delete Takes** to see how many takes there are for the dialogs of the script, how much room they use, and about how many minutes it would take to generate them again. This counts them in two parts: the **used** ones, which the dialogs have chosen, and the **unused** ones.
 
-![The dialog for deleting takes](help/delete-takes.png)
+![The dialog for deleting takes](screenshots/delete-takes.png)
 
 - **Delete unused takes only** does so at once. The script sounds the same afterwards. The takes that are left are numbered again from 1, so `take=` goes from the dialogs. The only ones that keep a number are dialogs that are exactly the same but use different takes.
 - **Delete all takes** leaves the script without any speech, so you have to generate all of it again, which uses your minutes and sounds different. The app asks again first.
@@ -490,7 +490,7 @@ TaskAGI reads most names well, but not all of them. If it gets a word wrong, say
 
 The word then has a dotted line under it wherever a character says it. Hold the mouse over one to see how it is said.
 
-![The panel for a pronunciation, beside a dialog with the word underlined](help/pronunciation.png)
+![The panel for a pronunciation, beside a dialog with the word underlined](screenshots/pronunciation.png)
 
 1. **Word or phrase,** as it is written in the dialogs. Only whole words change, so `Tom` is also said in `Tom's`, but not in `Tomorrow`.
 2. **Say it as** this. TaskAGI is sent it in place of the word.
@@ -505,7 +505,7 @@ There are no special symbols for sounds, only other ways to spell. These often h
 - **Spell out letters:** `you ess` for US.
 - **Try it in a dialog too,** as the words around it can change how it is said.
 
-Changing a pronunciation means that the dialogs with the word [need new speech](#speech-is-only-paid-for-once), and no others do. [Pronunciations](SCRIPT_FORMAT.md#pronunciations) in the file format says which line is used if several fit.
+Changing a pronunciation means that the dialogs with the word [need new speech](#speech-is-only-paid-for-once), and no others do. [Pronunciations](../SCRIPT_FORMAT.md#pronunciations) in the file format says which line is used if several fit.
 
 ## Sounds
 
@@ -515,7 +515,7 @@ A sound takes two things: a line in **Sounds**, which names the audio file, and 
 
 Press **Add sound**, and then **Browse…** in the panel to find an MP3, Ogg Vorbis, FLAC or WAV file.
 
-![The panel for a sound](help/sound.png)
+![The panel for a sound](screenshots/sound.png)
 
 1. **Name.** This is what the cues call it.
 2. **File.** Its path is relative to the folder of the script, so you can move the whole folder somewhere else.
@@ -528,7 +528,7 @@ Press **Add sound**, and then **Browse…** in the panel to find an MP3, Ogg Vor
 
 **Trim & Level** shows the waveform of the whole file, as high as its volume makes it. It shows and plays the sound as it is in the file, without any tempo. What is faint is left out. The lines above and below are the loudest that audio can be. Anything past the dotted lines, at 95% of that, is too loud, so a limiter turns the sound down for a moment there, rather than letting it distort.
 
-![The dialog that trims a sound and sets its volume](help/trim.png)
+![The dialog that trims a sound and sets its volume](screenshots/trim.png)
 
 1. **The handles,** above the waveform. Drag them, or the lines under them, to where the sound should start and end. The arrow keys move the one that you used last by a hundredth of a second.
 2. **How much** is left out at each end, and how much is kept.
@@ -543,7 +543,7 @@ Press **Add sound**, and then **Browse…** in the panel to find an MP3, Ogg Vor
 
 A cue is the name of a sound in braces, such as `{knock}`. Normally the script waits until the sound ends. The panel has the other choices:
 
-![The panel for a sound cue](help/cue.png)
+![The panel for a sound cue](screenshots/cue.png)
 
 1. **Which sound** to play. **Edit** goes to its settings.
 2. **Stop it:** end a sound that was started earlier. To fade it out, give it a start ramp too.
@@ -571,7 +571,7 @@ Mara: Who's there?
 
 To fade the storm in and out, use `{storm; under; loop; volume=50; ramp-start=3}` and `{storm; stop; ramp-start=4}`. The script waits for a sound to fade out, unless the cue also has `under`.
 
-[Sound cues](SCRIPT_FORMAT.md#sound-cues) and [Ramps](SCRIPT_FORMAT.md#ramps) in the file format have more examples.
+[Sound cues](../SCRIPT_FORMAT.md#sound-cues) and [Ramps](../SCRIPT_FORMAT.md#ramps) in the file format have more examples.
 
 ### Pauses
 
@@ -581,7 +581,7 @@ Choose **Append > Pause** for a silence after the entry that you are in, and set
 
 Press **Generate…** at the bottom right, or choose **File > Generate Speech**. The app works out which dialogs have no speech yet, and about how many minutes they will use. Nothing is sent until you press **Proceed**.
 
-![The window that says what generating will cost](help/generate.png)
+![The window that says what generating will cost](screenshots/generate.png)
 
 - The button is dimmed while nothing new has to be spoken.
 - If you cancel, or something goes wrong, the speech that has already been generated is kept. Trying again costs less.
@@ -591,7 +591,7 @@ Press **Generate…** at the bottom right, or choose **File > Generate Speech**.
 
 The bar on the left of each entry shows whether it can be heard:
 
-![Entries with a yellow bar, a blue bar, a red bar and no bar](help/bars.png)
+![Entries with a yellow bar, a blue bar, a red bar and no bar](screenshots/bars.png)
 
 1. **Yellow:** will be heard just as it is now.
 2. **Blue:** being prepared. Its speech or sound is there, and turns yellow in a moment. When you open a long script, the bars turn yellow one after another, from the entry that you are in to the end, and then from the start.
@@ -602,7 +602,7 @@ A line in **Voices**, **Sounds** or **Pronunciations** can have a yellow bar too
 
 ### Play the whole script
 
-![The controls for the whole script](help/transport.png)
+![The controls for the whole script](screenshots/transport.png)
 
 1. **Generate** the speech that is missing.
 2. Go to the **start of the script**.
@@ -614,7 +614,7 @@ A line in **Voices**, **Sounds** or **Pronunciations** can have a yellow bar too
 
 While it plays, the script shows where it has got to:
 
-![The script while it plays](help/playing.png)
+![The script while it plays](screenshots/playing.png)
 
 1. A **sound** (♫) that can be heard under the script.
 2. The **entry** (▶) that is playing.
@@ -627,7 +627,7 @@ The audio pauses when it gets to an entry that needs new speech, or that has a m
 
 Choose **File > Export Audio** to save the whole script as one file, as it is now. If any speech is missing, the app first says what generating it will cost. Then it asks what kind of file to make:
 
-![The options for exporting the audio](help/export.png)
+![The options for exporting the audio](screenshots/export.png)
 
 1. **Format.**
     - **MP3** plays almost everywhere, so it is the best one to share. It can only be made on Windows.
@@ -674,7 +674,7 @@ If the script has [chapters](#chapters-and-sections), the file can have a mark w
 
 #### Tags
 
-An MP3, an Ogg Vorbis file or a FLAC is tagged with the title of the script and its [details](#details), so that players show who wrote it, who narrates it and its cover. A WAV can't have tags.
+An MP3, an Ogg Vorbis file or a FLAC is tagged with the title of the script and its [metadata](#metadata), so that players show who wrote it, who narrates it and its cover. A WAV can't have tags.
 
 - **The title** is both the title and the album of the file.
 - **The author** is the artist, and **the narrator** is the composer, which is where audiobook players look for one. An MP3 also has the narrator in a tag of its own.
@@ -699,7 +699,7 @@ Players that take a folder to be one book, such as BookPlayer on an iPhone, Smar
 
 Choose **File > Multi-Track Export** to mix the script in another app, such as Audacity or Reaper. It makes a file for each character and for each sound, with their volumes, fades and places in the script already in them. All of them start with the script and are equally long, so add them all to a project in the other app, each at the very start, and they play together as the script does.
 
-![The options for exporting the tracks](help/tracks.png)
+![The options for exporting the tracks](screenshots/tracks.png)
 
 1. **Format.** Only those that lose nothing, as you will be changing the audio and saving it again. In a **FLAC**, silence takes almost no room, and tracks are mostly silence, so it is much smaller. Choose **WAV** if the other app can't open a FLAC, as some video editors can't.
 2. **Avoid all limiting.** Where everything together is too loud, [a limiter turns it down](#find-what-is-too-loud) for a moment in the mix.
@@ -718,7 +718,7 @@ Press **Export…** to choose where to put the tracks. They go in a folder there
 
 **Edit > Undo** takes back one change at a time, whether you typed it or made it in the panel. **Edit > History** lists all of the changes since you opened the script:
 
-![The History window](help/history.png)
+![The History window](screenshots/history.png)
 
 1. A **checkpoint** (⚑): a name for how the script was at that time. Add one with **Edit > Checkpoints > Add Checkpoint** before you try something. The same menu takes you back to it.
 2. **Where the script is now.**
@@ -742,7 +742,7 @@ If something goes wrong in the app itself, it says so, and then closes. The mess
 
 The app checks the script as you edit it, and lists what is wrong at the bottom of the window. Click a problem to go to it.
 
-![The list of problems](help/problems.png)
+![The list of problems](screenshots/problems.png)
 
 | Problem | What to do |
 |---|---|
@@ -810,7 +810,7 @@ script2audio visitor.s2a -o visitor.mp3 --loudness podcast
 script2audio visitor.s2a -o visitor.mp3 --loudness -18
 ```
 
-If the script has chapters, the file has [a mark for each](#chapter-marks), unless you add `--no-chapter-marks`. Add `--chapters` to make [a file for each chapter](#export-a-file-for-each-chapter) instead, as an audiobook. They go in a folder where the audio would be, which is `visitor-Chapters` here. The files are [tagged](#tags) with the script's details, as they are in this app:
+If the script has chapters, the file has [a mark for each](#chapter-marks), unless you add `--no-chapter-marks`. Add `--chapters` to make [a file for each chapter](#export-a-file-for-each-chapter) instead, as an audiobook. They go in a folder where the audio would be, which is `visitor-Chapters` here. The files are [tagged](#tags) with the script's metadata, as they are in this app:
 
 ```text
 script2audio visitor.s2a -o visitor.mp3 --chapters
@@ -841,7 +841,7 @@ script2audio gathers no information about you or your computer. It has no analyt
 
 ## More information
 
-- [Script file format](SCRIPT_FORMAT.md) describes everything that a script can have in it. It is also in the **Help** menu.
-- [TaskAGI HyperVoice v5 API](TASKAGI_API.md) describes how the service behaves, including what each mood does.
-- [example_script.s2a](example_script.s2a) is a longer script to learn from. **Help > Open Example Tutorial** [explains it, and can make a copy to change](#open-the-example-tutorial).
-- [Third-party licenses](THIRD_PARTY_NOTICES.md) lists what script2audio is built with. It is also in **Help > About script2audio**.
+- [Script file format](../SCRIPT_FORMAT.md) describes everything that a script can have in it. It is also in the **Help** menu.
+- [TaskAGI HyperVoice v5 API](../TASKAGI_API.md) describes how the service behaves, including what each mood does.
+- [example_script.s2a](../example/example_script.s2a) is a longer script to learn from. **Help > Open Example Tutorial** [explains it, and can make a copy to change](#open-the-example-tutorial).
+- [Third-party licenses](../THIRD_PARTY_NOTICES.md) lists what script2audio is built with. It is also in **Help > About script2audio**.

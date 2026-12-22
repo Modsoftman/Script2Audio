@@ -150,13 +150,13 @@ public class MainWindow: Window {
     readonly ProgressBar openingBar;
     readonly ScrollViewer scroller;
     readonly Expander problemsPanel;
-    readonly ItemsControl problemsList, optionsList, detailsList, voiceOptionsList, voicesList,
+    readonly ItemsControl problemsList, optionsList, metadataList, voiceOptionsList, voicesList,
                           soundOptionsList, soundsList, pronunciationsList, entriesList;
     readonly ContentControl entryPanel;
     readonly TextBlock panelHint;
     readonly MenuItem undoItem, redoItem, checkpointsItem, deleteCheckpointItem, restoreItem;
     readonly Separator checkpointsSeparator;
-    readonly MenuItem navigateMenu, showDetailsItem, showSoundsItem, showPronunciationsItem;
+    readonly MenuItem navigateMenu, showMetadataItem, showSoundsItem, showPronunciationsItem;
     readonly Separator outlineSeparator;
     readonly Grid columns;
     readonly ListBox outlineList;
@@ -347,7 +347,7 @@ public class MainWindow: Window {
         problemsPanel = this.FindControl<Expander>("ProblemsPanel");
         problemsList = this.FindControl<ItemsControl>("ProblemsList");
         optionsList = this.FindControl<ItemsControl>("OptionsList");
-        detailsList = this.FindControl<ItemsControl>("DetailsList");
+        metadataList = this.FindControl<ItemsControl>("MetadataList");
         voiceOptionsList = this.FindControl<ItemsControl>("VoiceOptionsList");
         soundOptionsList = this.FindControl<ItemsControl>("SoundOptionsList");
         voicesList = this.FindControl<ItemsControl>("VoicesList");
@@ -361,7 +361,7 @@ public class MainWindow: Window {
         checkpointsSeparator = this.FindControl<Separator>("CheckpointsSeparator");
         restoreItem = this.FindControl<MenuItem>("RestoreItem");
         navigateMenu = this.FindControl<MenuItem>("NavigateMenu");
-        showDetailsItem = this.FindControl<MenuItem>("ShowDetailsItem");
+        showMetadataItem = this.FindControl<MenuItem>("ShowMetadataItem");
         showSoundsItem = this.FindControl<MenuItem>("ShowSoundsItem");
         showPronunciationsItem = this.FindControl<MenuItem>("ShowPronunciationsItem");
         outlineSeparator = this.FindControl<Separator>("OutlineSeparator");
@@ -419,7 +419,7 @@ public class MainWindow: Window {
         entriesList.AddHandler(TextInputEvent, OnEntryTextInput, RoutingStrategies.Tunnel);
         // What a block can start with depends on where the cursor is in it, and the box moves it
         // after these.
-        foreach(ItemsControl list in new[] { entriesList, detailsList }) {
+        foreach(ItemsControl list in new[] { entriesList, metadataList }) {
             list.AddHandler(KeyUpEvent, (_, _) => ShowCompletions(), handledEventsToo: true);
             list.AddHandler(PointerReleasedEvent, (_, _) => ShowCompletions(),
                             handledEventsToo: true);
@@ -488,7 +488,7 @@ public class MainWindow: Window {
     }
 
     ItemsControl[] PageLists =>
-        [optionsList, detailsList, voiceOptionsList, voicesList, soundOptionsList, soundsList,
+        [optionsList, metadataList, voiceOptionsList, voicesList, soundOptionsList, soundsList,
          pronunciationsList, entriesList];
 
     // Shows the page at a path in the user's browser, and returns whether it could. The tests
@@ -531,6 +531,7 @@ public class MainWindow: Window {
 
     // The documents that come with the app.
     static string DocumentsFolder => Path.Combine(AppContext.BaseDirectory, "docs");
+    static string ExampleFolder => Path.Combine(DocumentsFolder, "example");
 
     // How it was last exported from this window, or null if it hasn't been.
     ExportOptions exportOptions;
@@ -1035,8 +1036,8 @@ public class MainWindow: Window {
     // if the user cancels it, or, after telling them why, if it can't be opened.
     public async Task<bool> OpenTutorialAsync() {
         if(!await ConfirmLosingChangesAsync()) return false;
-        speeches.Add(new ExampleScript(DocumentsFolder).SpeechFolder);
-        return await OpenFileAsync(ExampleScript.PathIn(DocumentsFolder), isTutorial: true);
+        speeches.Add(new ExampleScript(ExampleFolder).SpeechFolder);
+        return await OpenFileAsync(ExampleScript.PathIn(ExampleFolder), isTutorial: true);
     }
 
     async void OnEndTutorial(object sender, RoutedEventArgs e) => await EndTutorialAsync();
@@ -1065,12 +1066,12 @@ public class MainWindow: Window {
         if(parent is not null) await OpenExampleInAsync(parent);
     }
 
-    // Copies the example script and its sounds to a folder of their own in "parent", keeps its
-    // speech, so that playing it costs nothing, and opens it. Returns false if the user cancels it,
+    // Copies the example script, its sounds and its cover to a folder of their own in "parent",
+    // keeps its speech, so that playing it costs nothing, and opens it. Returns false if the user cancels it,
     // or, after telling them why, if it can't be done.
     public async Task<bool> OpenExampleInAsync(string parent) {
         string target = Path.Combine(parent, ExampleScript.FolderName);
-        var example = new ExampleScript(DocumentsFolder);
+        var example = new ExampleScript(ExampleFolder);
         try {
             IReadOnlyList<string> changed = example.FindChanged(target);
             if(changed.Count > 0) {
@@ -1146,7 +1147,7 @@ public class MainWindow: Window {
         if(!await PrepareExportAsync()) return null;
         ExportOptions suggested = exportOptions ?? ExportSettings?.Read() ?? ExportOptions.Default;
         var window = new ExportOptionsWindow(live, suggested, Document.HasChapters, isByChapter,
-                                             Document.FindBookDetails(Folder));
+                                             Document.FindBookMetadata(Folder));
         ExportOptions options = await window.ShowDialog<ExportOptions>(this);
         if(options is null) return null;
         exportOptions = options;
@@ -1199,12 +1200,12 @@ public class MainWindow: Window {
         return await ReportExportAsync(problem, audioPath, plan);
     }
 
-    // Returns what to tag the files with: the title and the details that have no mistakes. Throws
+    // Returns what to tag the files with: the title and the metadata that has no mistakes. Throws
     // if the cover can't be read.
     FileTags MakeTags() {
         string title = Document.CleanTitle;
         if(title == "") title = path is null ? "Untitled" : Path.GetFileNameWithoutExtension(path);
-        return FileTags.Create(title, Document.FindBookDetails(Folder), Folder);
+        return FileTags.Create(title, Document.FindBookMetadata(Folder), Folder);
     }
 
     // Says that "exported" was made, or why not, if "problem" isn't empty. It is null if the user
@@ -1913,8 +1914,8 @@ public class MainWindow: Window {
 
     void OnShowTitle(object sender, RoutedEventArgs e) => ChooseInMenu(navigation[0]);
 
-    void OnShowDetails(object sender, RoutedEventArgs e) {
-        ShowSection("DetailsSection", () => SelectEntry(Document.Details.FirstOrDefault()));
+    void OnShowMetadata(object sender, RoutedEventArgs e) {
+        ShowSection("MetadataSection", () => SelectEntry(Document.Metadata.FirstOrDefault()));
     }
 
     void OnShowVoices(object sender, RoutedEventArgs e) {
@@ -2013,8 +2014,8 @@ public class MainWindow: Window {
         // This is when a file has the section.
         showSoundsItem.IsVisible = Document.Sounds.Count > 0 || Document.SoundOptions.Text != "";
         showPronunciationsItem.IsVisible = Document.Pronunciations.Count > 0;
-        showDetailsItem.IsVisible = Document.Details.Count > 0;
-        ShowDetailsSection();
+        showMetadataItem.IsVisible = Document.Metadata.Count > 0;
+        ShowMetadataSection();
         outlineSeparator.IsVisible = outline.Count > 0;
         navigationHint.IsVisible = outline.All(item => item.IsBookmark);
         this.FindControl<MenuItem>("ExportChaptersItem").IsEnabled = Document.HasChapters;
@@ -2191,7 +2192,7 @@ public class MainWindow: Window {
 
     // All the entries, in the order that they are shown.
     List<TextEntry> Page => [
-        .. Document.OptionsList, .. Document.Details, .. Document.VoiceOptionsList,
+        .. Document.OptionsList, .. Document.Metadata, .. Document.VoiceOptionsList,
         .. Document.Voices, .. Document.SoundOptionsList, .. Document.Sounds,
         .. Document.Pronunciations,
         .. Document.Entries,
@@ -2866,8 +2867,8 @@ public class MainWindow: Window {
             bool isAsked = asked == (entry, entry.Text);
             if(entry is ScriptEntry && Document.Entries.Contains(entry)) {
                 found = ScriptCompletion.Find(Document, entry.Text, position, isAsked);
-            } else if(entry is DetailEntry detail && Document.Details.Contains(detail)) {
-                found = ScriptCompletion.FindField(Document, detail, position, isAsked);
+            } else if(entry is MetadataEntry metadata && Document.Metadata.Contains(metadata)) {
+                found = ScriptCompletion.FindField(Document, metadata, position, isAsked);
             }
         }
         if(found.Count == 0) {
@@ -3051,16 +3052,16 @@ public class MainWindow: Window {
         GoToEntry(entry, entry.Text.Length);
     }
 
-    void OnAddDetail(object sender, RoutedEventArgs e) {
-        DetailEntry detail = null;
-        history.Do(() => detail = Document.AddDetail());
-        ShowDetailsSection();
-        GoToEntry(detail, 0);
+    void OnAddMetadata(object sender, RoutedEventArgs e) {
+        MetadataEntry metadata = null;
+        history.Do(() => metadata = Document.AddMetadata());
+        ShowMetadataSection();
+        GoToEntry(metadata, 0);
         Dispatcher.UIThread.Post(() => ShowCompletions());
     }
 
-    void ShowDetailsSection() {
-        this.FindControl<Control>("DetailsSection").IsVisible = Document.Details.Count > 0;
+    void ShowMetadataSection() {
+        this.FindControl<Control>("MetadataSection").IsVisible = Document.Metadata.Count > 0;
     }
 
     void OnAddVoice(object sender, RoutedEventArgs e) {
@@ -3485,7 +3486,7 @@ public class MainWindow: Window {
 
 
     async void OnBrowseCover(object sender, RoutedEventArgs e) {
-        var detail = (DetailEntry)current;
+        var metadata = (MetadataEntry)current;
         IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(
             new FilePickerOpenOptions {
                 Title                  = "Choose a Cover",
@@ -3495,7 +3496,7 @@ public class MainWindow: Window {
         string picturePath = files.FirstOrDefault()?.TryGetLocalPath();
         if(picturePath is null) return;
         if(Folder is not null) picturePath = Path.GetRelativePath(Folder, picturePath);
-        detail.Value = picturePath.Replace(Path.DirectorySeparatorChar, '/');
+        metadata.Value = picturePath.Replace(Path.DirectorySeparatorChar, '/');
     }
 
 

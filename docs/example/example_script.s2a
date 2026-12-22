@@ -1,9 +1,15 @@
 # The Keeper of Gull Rock
 [tempo=1.2; volume=65]
 
-Details
+Metadata
 
-Author: David A. Penny
+Author: Claude Code Opus 5.5
+Narrator: The script2audio cast
+Cover: art/cover.jpg
+Year: 2026
+Genre: Audiobook
+Description: A tale of mysterious events in a lighthouse
+Publisher: Modsoftman
 
 Voices
 [volume=150]
@@ -59,7 +65,7 @@ Narrator: [tempo=1.1] She lifted the bar off the door, opened it, and stepped ba
 
 {pause 5}
 
-// The volume goes up so he can be hear over the storm
+// The volume goes up so he can be heard over the storm
 Narrator: [volume=150] The storm came in first, and the old man came in after it. Caoimhe pushed the door shut behind him.
 
 {storm; under; loop; volume=60; ramp-start=1; ramp-end=2}
@@ -116,7 +122,10 @@ Narrator: And somebody knocked on the door again.
 
 Narrator: [tempo=0.85; volume=150; delay=0; pause=1] The End
 
-// Now fade out the two sounds, the pounding quicker, the storm slower.
+/*
+Now fade out the two sounds,
+the pounding quicker, the storm slower
+*/
 
 {pounding; stop; under; ramp-start=2}
 

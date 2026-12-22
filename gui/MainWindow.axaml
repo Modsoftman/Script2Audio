@@ -222,7 +222,7 @@
     <Style Selector="ItemsControl#OptionsList TextBox.line, ItemsControl#SoundOptionsList TextBox.line">
       <Setter Property="PlaceholderText" Value="[tempo=number; volume=number]" />
     </Style>
-    <Style Selector="ItemsControl#DetailsList TextBox.line">
+    <Style Selector="ItemsControl#MetadataList TextBox.line">
       <Setter Property="PlaceholderText" Value="Field: value, such as Author: Jane Doe" />
     </Style>
     <Style Selector="ItemsControl#VoiceOptionsList TextBox.line">
@@ -437,7 +437,7 @@
                       Click="OnRestoreEntry" />
           </MenuItem>
           <MenuItem Classes="changes" Header="_Append">
-            <MenuItem Header="De_tail" Click="OnAddDetail" />
+            <MenuItem x:Name="AddMetadataItem" Header="_Metadata" Click="OnAddMetadata" />
             <MenuItem Header="_Character" Click="OnAddVoice" />
             <MenuItem Header="S_ound" Click="OnAddSound" />
             <MenuItem Header="P_ronunciation" Click="OnAppendPronunciation" />
@@ -453,7 +453,7 @@
                after the last separator. -->
           <MenuItem x:Name="NavigateMenu" Header="_Navigate">
             <MenuItem Header="_Title" Click="OnShowTitle" />
-            <MenuItem x:Name="ShowDetailsItem" Header="_Details" Click="OnShowDetails" />
+            <MenuItem x:Name="ShowMetadataItem" Header="_Metadata" Click="OnShowMetadata" />
             <MenuItem Header="_Voices" Click="OnShowVoices" />
             <MenuItem x:Name="ShowSoundsItem" Header="_Sounds" Click="OnShowSounds" />
             <MenuItem x:Name="ShowPronunciationsItem" Header="_Pronunciations"
@@ -576,15 +576,15 @@
                           ItemTemplate="{StaticResource EntryText}" />
           </Border>
 
-          <!-- This is only here when there are some, as few scripts need it, and it would push
-               everything else down. Append > Detail starts it. -->
-          <Border x:Name="DetailsSection" Classes="entry" IsVisible="False">
+          <!-- This is only here when there is some, as few scripts need it, and it would push
+               everything else down. Append > Metadata starts it. -->
+          <Border x:Name="MetadataSection" Classes="entry" IsVisible="False">
             <StackPanel>
-              <TextBlock Classes="section" Text="Details" />
-              <ItemsControl x:Name="DetailsList" Classes="lines" ItemsSource="{Binding Details}"
+              <TextBlock Classes="section" Text="Metadata" />
+              <ItemsControl x:Name="MetadataList" Classes="lines" ItemsSource="{Binding Metadata}"
                             ItemTemplate="{StaticResource EntryText}" />
-              <Button Classes="changes" Content="Add detail" FontSize="12" Margin="18,6,0,12"
-                      Click="OnAddDetail" />
+              <Button Classes="changes" Content="Add metadata" FontSize="12" Margin="18,6,0,12"
+                      Click="OnAddMetadata" />
             </StackPanel>
           </Border>
 
@@ -932,9 +932,9 @@
                 </StackPanel>
               </DataTemplate>
 
-              <DataTemplate DataType="m:DetailEntry">
+              <DataTemplate DataType="m:MetadataEntry">
                 <StackPanel>
-                  <TextBlock Classes="heading" Text="Detail" />
+                  <TextBlock Classes="heading" Text="Metadata" />
                   <TextBlock FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8"
                              Foreground="{DynamicResource MutedBrush}"
                              Text="The exported files are tagged with it. It doesn't change the audio." />
@@ -942,7 +942,7 @@
                     <TextBlock Text="Field" />
                     <ComboBox IsEditable="True" Text="{Binding Field}"
                               HorizontalAlignment="Stretch"
-                              ItemsSource="{x:Static m:BookDetails.Fields}" />
+                              ItemsSource="{x:Static m:BookMetadata.Fields}" />
                   </StackPanel>
                   <StackPanel Classes="field">
                     <TextBlock Text="Value" />

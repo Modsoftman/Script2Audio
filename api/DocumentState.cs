@@ -34,7 +34,7 @@ public class DocumentState {
         .. ScriptOptions, .. VoiceOptions, .. SoundOptions,
     ];
 
-    public IReadOnlyList<EntryState> Details { get; private init; }
+    public IReadOnlyList<EntryState> Metadata { get; private init; }
     public IReadOnlyList<EntryState> Voices { get; private init; }
     public IReadOnlyList<EntryState> Sounds { get; private init; }
     public IReadOnlyList<EntryState> Pronunciations { get; private init; }
@@ -49,7 +49,7 @@ public class DocumentState {
 
     // The entries of every section, in order.
     public IEnumerable<EntryState> All =>
-        Options.Concat(Details).Concat(Voices).Concat(Sounds).Concat(Pronunciations)
+        Options.Concat(Metadata).Concat(Voices).Concat(Sounds).Concat(Pronunciations)
                .Concat(Entries);
 
 
@@ -72,14 +72,14 @@ public class DocumentState {
             ScriptOptions = document.OptionsList.Select(ReadEntry).ToList(),
             VoiceOptions  = document.VoiceOptionsList.Select(ReadEntry).ToList(),
             SoundOptions  = document.SoundOptionsList.Select(ReadEntry).ToList(),
-            Details       = document.Details.Select(ReadEntry).ToList(),
+            Metadata      = document.Metadata.Select(ReadEntry).ToList(),
             Voices    = document.Voices.Select(ReadEntry).ToList(),
             Sounds    = document.Sounds.Select(ReadEntry).ToList(),
             Entries   = entries,
             Pronunciations = document.Pronunciations.Select(ReadEntry).ToList(),
             Unlisted  = used.Where(entry => entry is not null && !listed.Contains(entry))
                             .Distinct().Select(ReadEntry).ToList(),
-            IsSettled = !document.Details.Concat<TextEntry>(document.Voices)
+            IsSettled = !document.Metadata.Concat<TextEntry>(document.Voices)
                                  .Concat(document.Sounds)
                                  .Concat(document.Pronunciations)
                                  .Concat(document.Entries).Any(ScriptDocument.CanSplit),
@@ -100,14 +100,14 @@ public class DocumentState {
         document.Title = Title;
 
         // The script's entries follow the names of these, and look them up, so they come first.
-        foreach(EntryState state in Options.Concat(Details).Concat(Unlisted).Concat(Voices)
+        foreach(EntryState state in Options.Concat(Metadata).Concat(Unlisted).Concat(Voices)
                                            .Concat(Sounds).Concat(Pronunciations)) {
             state.Entry.Text = state.Text;
         }
         RestoreList(document.OptionsList, ScriptOptions);
         RestoreList(document.VoiceOptionsList, VoiceOptions);
         RestoreList(document.SoundOptionsList, SoundOptions);
-        RestoreList(document.Details, Details);
+        RestoreList(document.Metadata, Metadata);
         RestoreList(document.Voices, Voices);
         RestoreList(document.Sounds, Sounds);
         RestoreList(document.Pronunciations, Pronunciations);
@@ -156,7 +156,7 @@ public class DocumentState {
     //
     public bool IsSame(DocumentState other) {
         return Title == other.Title && AreSame(Options, other.Options) &&
-               AreSame(Details, other.Details) &&
+               AreSame(Metadata, other.Metadata) &&
                AreSame(Voices, other.Voices) && AreSame(Sounds, other.Sounds) &&
                AreSame(Pronunciations, other.Pronunciations) &&
                AreSame(Entries, other.Entries);

@@ -447,11 +447,11 @@ public sealed class AppTests: IDisposable {
     }
 
     [Fact]
-    public async Task TagsTheFilesWithTheDetails() {
+    public async Task TagsTheFilesWithTheMetadata() {
         WriteChapters();
         string script = File.ReadAllText(ScriptPath);
         File.WriteAllText(ScriptPath, script.Replace(
-            "Title\n\n", "Title\n\nDetails\n\nAuthor: Zoé Doe\nCover: cover.jpg\n\n"));
+            "Title\n\n", "Title\n\nMetadata\n\nAuthor: Zoé Doe\nCover: cover.jpg\n\n"));
         byte[] cover = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3];
         File.WriteAllBytes(Path.Combine(folder, "cover.jpg"), cover);
 

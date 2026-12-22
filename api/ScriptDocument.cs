@@ -129,7 +129,7 @@ public class ScriptDocument: Editable {
     public SoundOptionsEntry SoundOptions { get; } = new();
     public EditableList<OptionsEntry> SoundOptionsList { get; } = new();
 
-    public EditableList<DetailEntry> Details { get; } = new();
+    public EditableList<MetadataEntry> Metadata { get; } = new();
     public EditableList<VoiceEntry> Voices { get; } = new();
     public EditableList<SoundEntry> Sounds { get; } = new();
     public EditableList<PronunciationEntry> Pronunciations { get; } = new();
@@ -185,7 +185,7 @@ public class ScriptDocument: Editable {
         VoiceOptionsList.Changed += () => Changed?.Invoke();
         SoundOptionsList.Add(SoundOptions);
         SoundOptionsList.Changed += () => Changed?.Invoke();
-        Details.Changed += () => Changed?.Invoke();
+        Metadata.Changed += () => Changed?.Invoke();
         Voices.Changed += OnListChanged;
         Sounds.Changed += OnListChanged;
         Pronunciations.Changed += () => {
@@ -252,7 +252,7 @@ public class ScriptDocument: Editable {
             VoiceOptionsEntry  => VoiceOptionsList,
             SoundOptionsEntry  => SoundOptionsList,
             OptionsEntry       => OptionsList,
-            DetailEntry        => Details,
+            MetadataEntry      => Metadata,
             VoiceEntry         => Voices,
             SoundEntry         => Sounds,
             PronunciationEntry => Pronunciations,
@@ -373,7 +373,7 @@ public class ScriptDocument: Editable {
         VoiceEntry speaker = null;
         for(int i = 0; i < pieces.Count; i++) {
             TextEntry piece = i == kept ? entry : entry switch {
-                DetailEntry        => new DetailEntry(),
+                MetadataEntry      => new MetadataEntry(),
                 VoiceEntry         => new VoiceEntry(),
                 SoundEntry         => new SoundEntry(),
                 PronunciationEntry => new PronunciationEntry(),
@@ -554,22 +554,23 @@ public class ScriptDocument: Editable {
     }
 
 
-    // ADD DETAIL
-    // Adds an empty detail, for the field to be chosen from the list of them, and returns it.
+    // ADD METADATA
+    // Adds an empty line of metadata, for the field to be chosen from the list of them, and
+    // returns it.
     //
-    public DetailEntry AddDetail() {
-        var entry = new DetailEntry();
-        Details.Add(entry);
+    public MetadataEntry AddMetadata() {
+        var entry = new MetadataEntry();
+        Metadata.Add(entry);
         return entry;
     }
 
 
-    // FIND BOOK DETAILS
-    // Returns the details, leaving out those that have a mistake. The path of the cover is
-    // relative to "folder", as for BookDetails.DescribeMistake.
+    // FIND BOOK METADATA
+    // Returns the metadata, leaving out the fields that have a mistake. The path of the cover is
+    // relative to "folder", as for BookMetadata.DescribeMistake.
     //
-    public BookDetails FindBookDetails(string folder) {
-        return BookDetails.From(Details.Select(entry => (entry.Field, entry.Value)), folder);
+    public BookMetadata FindBookMetadata(string folder) {
+        return BookMetadata.From(Metadata.Select(entry => (entry.Field, entry.Value)), folder);
     }
 
 
@@ -825,18 +826,20 @@ public class SoundEntry: TextEntry {
 }
 
 
-// DETAIL ENTRY
-// One line of the Details section: one of BookDetails.Fields, such as the author, and its value.
+// METADATA ENTRY
+// One line of the Metadata section: one of BookMetadata.Fields, such as the author, and its value.
 //
-public class DetailEntry: TextEntry {
+public class MetadataEntry: TextEntry {
     string name = "", value = "";
 
     public string Field { get => name; set => SetText(ref name, value); }
     public string Value { get => this.value; set => SetText(ref this.value, value); }
 
-    protected override void ReadSettings(string text) => ScriptDocumentFile.ReadDetail(text, this);
+    protected override void ReadSettings(string text) {
+        ScriptDocumentFile.ReadMetadata(text, this);
+    }
 
-    protected override string WriteSettings() => ScriptDocumentFile.WriteDetail(this);
+    protected override string WriteSettings() => ScriptDocumentFile.WriteMetadata(this);
 }
 
 

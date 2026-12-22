@@ -27,16 +27,16 @@ Mara: [calling out, cautious] Who's there?
 I'm not expecting anyone.
 ```
 
-[example_script.s2a](example_script.s2a) is a longer one, with several characters,
+[example_script.s2a](example/example_script.s2a) is a longer one, with several characters,
 many kinds of directions, and sounds that play between the dialogs and under them.
 
 ## Overall layout
 
 1. Line 1 is the title. It can have a `#` and a space in front of it, as in `# The Visitor`, which aren't part of it. The line under it can have [options for the whole script](#options-for-the-whole-script), such as `[tempo=1.2]`.
-2. Next come the sections `Details`, `Voices`, `Sounds`, `Pronunciations` and `Script`, in that order. Each
+2. Next come the sections `Metadata`, `Voices`, `Sounds`, `Pronunciations` and `Script`, in that order. Each
    starts with its name alone on a line.
 
-`Voices` and `Script` are required. Leave out `Details`, `Sounds` or `Pronunciations`, heading and all, if the
+`Voices` and `Script` are required. Leave out `Metadata`, `Sounds` or `Pronunciations`, heading and all, if the
 script doesn't use any.
 
 General rules:
@@ -44,7 +44,7 @@ General rules:
 - The file is UTF-8, so accented letters can be used anywhere, including in names: `Zoé: Hélène; language=fr`. Plain ASCII files are already valid UTF-8.
 - Names and headings can be in upper or lower case: `MARA` and `Mara` are the same character.
 - Spaces at the start and end of a line are ignored, and a line of only spaces counts as blank.
-- In `Details`, `Voices`, `Sounds` and `Pronunciations`, each entry is one line, and blank lines are ignored.
+- In `Metadata`, `Voices`, `Sounds` and `Pronunciations`, each entry is one line, and blank lines are ignored.
 - A line that starts with `//` is a [comment](#comments), anywhere after the title.
 - Semicolons separate options everywhere: in `Voices`, `Sounds`, `Pronunciations`, directions and sound cues. Spaces around them are optional. Commas have no special meaning, so a mood can contain them. Semicolons in the spoken text are just punctuation.
 - The file's name must end in `.s2a`, in upper or lower case. The rest of the name doesn't matter.
@@ -65,12 +65,12 @@ They can be in any order. Leave the line out if you don't need it.
 | `tempo` | 0.5 to 2. [How many times faster](#tempo) to make the whole script: the speech, the sounds, and the seconds of delays, pauses, loops and ramps. All the other tempos multiply it. |
 | `volume` | 0 to 200. [How loud](#volumes) to make the whole script, as a percentage. All the other volumes multiply it. |
 
-## Details
+## Metadata
 
-Who wrote the script, who narrates it, its cover and the like. They are only for the [tags of the files](HELP.md#tags) that are exported, so they never change the audio or what TaskAGI is sent:
+Who wrote the script, who narrates it, its cover and the like. It is only for the [tags of the files](help/HELP.md#tags) that are exported, so it never changes the audio or what TaskAGI is sent:
 
 ```text
-Details
+Metadata
 
 Author: Jane Doe
 Narrator: The script2audio cast
@@ -532,7 +532,7 @@ Narrator: [sad] [#title]. [##title]. This is chapter [##].
 - A new chapter has no section until the next `###`.
 - Brackets and braces in a title become round brackets, as they would mean something else in a dialog.
 
-The GUI lists the headings in its navigation pane and its **Navigate** menu. An exported file can have [a mark for each chapter](HELP.md#chapter-marks), or there can be [a file for each](HELP.md#export-a-file-for-each-chapter). Sections aren't part of the export.
+The GUI lists the headings in its navigation pane and its **Navigate** menu. An exported file can have [a mark for each chapter](help/HELP.md#chapter-marks), or there can be [a file for each](help/HELP.md#export-a-file-for-each-chapter). Sections aren't part of the export.
 
 A chapter starts at the time that the script has got to at its heading. What can be heard before the first chapter is called `Opening` in an export. A chapter that takes no time is left out of it.
 
@@ -718,9 +718,9 @@ is sent as:
   applies it when it mixes the script. Play, in the GUI, rounds the volume of a dialog to
   the nearest step of about 1.5 decibels, so there a volume from about 95 to 105 changes nothing.
 - **What would be too loud is turned down.** If everything that is playing at once is louder than
-  an audio file can hold, it gets quieter for that moment, rather than being distorted. The sounds are turned down first, by up to half, to leave room for the speech. Only if that isn't enough does the whole mix get quieter, speech included. Play, in the GUI, turns down a sound or a cue that is too loud by itself. The GUI also [marks where this happens](HELP.md#find-what-is-too-loud), and says what volume would avoid it.
+  an audio file can hold, it gets quieter for that moment, rather than being distorted. The sounds are turned down first, by up to half, to leave room for the speech. Only if that isn't enough does the whole mix get quieter, speech included. Play, in the GUI, turns down a sound or a cue that is too loud by itself. The GUI also [marks where this happens](help/HELP.md#find-what-is-too-loud), and says what volume would avoid it.
 - **A bookmark isn't sent**, and nothing is done with it.
-- **The [details](#details) aren't sent.** They are only for the tags of the files.
+- **The [metadata](#metadata) isn't sent.** It is only for the tags of the files.
 - **A comment isn't sent**, nor counted in the 2,000 characters, so the words of a dialog are sent as if it weren't there.
 - **The heading of a chapter or a section isn't sent.** Chapters are only used for exporting.
 - **A reference to a heading is sent as the words that it stands for.** So if the number or the title changes, the dialog is generated again.
@@ -740,14 +740,14 @@ line numbers for what it finds.
 Errors, which stop the run:
 
 - A missing title, a missing `Voices` or `Script` section, or sections out of order
-- A detail that isn't one of the fields, is given twice or has no value, a year that isn't a year or a date, or a cover that isn't there, isn't a JPEG or PNG, or is bigger than 10 MB
+- A line of metadata that isn't one of the fields, is given twice or has no value, a year that isn't a year or a date, or a cover that isn't there, isn't a JPEG or PNG, or is bigger than 10 MB
 - A file that isn't valid UTF-8
 - A name listed twice in the same section
 - An unknown setting, or a value out of range
 - A take that isn't a whole number from 1 to 99
 - Tempos that multiply to less than 0.5 or more than 2 for a dialog or a sound
 - Pitches that add up to less than -12 or more than 12 for a dialog
-- Anything but one line of options and the `Details` section between the title and `Voices`, or options of a section that aren't on one line straight under its heading
+- Anything but one line of options and the `Metadata` section between the title and `Voices`, or options of a section that aren't on one line straight under its heading
 - A heading without a title, with one `#` or more than three, or that isn't on a line of its own with blank lines around it
 - A character whose name looks like a heading, such as `# 1`
 - `[#]` in a dialog, or another misspelled reference to a heading, such as `[##name]`

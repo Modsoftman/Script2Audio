@@ -348,7 +348,7 @@ public static class App {
         output.WriteLine("Mixing");
         if(byChapter) {
             MixLayout layout = Mixer.LayOut(check.Script, speech, folder);
-            var tags = FileTags.Create(check.Script.Title, check.Script.Details, folder);
+            var tags = FileTags.Create(check.Script.Title, check.Script.Metadata, folder);
             // How many there are depends on which have any audio.
             foreach(string name in ChapterMixer.FindFileNames(layout, options, tags)) {
                 CheckSounds(Path.Combine(chaptersFolder, name));

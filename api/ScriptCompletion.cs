@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // What a block of the script can start with, for the list that the GUI shows as its name is typed:
-// the characters, the sounds, a pause and a heading. And what a line of the Details section can
+// the characters, the sounds, a pause and a heading. And what a line of the Metadata section can
 // start with: the fields.
 
 using System;
@@ -58,28 +58,28 @@ public record ScriptCompletion(string Name, string Kind, string Text, int Positi
     }
 
     // FIND FIELD
-    // Returns the fields that the line of the Details section in "document" whose text is "text"
+    // Returns the fields that the line of the Metadata section in "document" whose text is "text"
     // can start with, when the cursor is at "position" in it: those whose names start with what
     // comes before the cursor, in upper or lower case, apart from those that other lines give
     // already. The value is kept. Nothing is offered once the cursor is past the colon, nor for a
     // field that is already right, unless "isAsked" is true, as for Find.
     //
     public static IReadOnlyList<ScriptCompletion> FindField(ScriptDocument document,
-                                                            DetailEntry entry, int position,
+                                                            MetadataEntry entry, int position,
                                                             bool isAsked = false) {
         string text = entry.Text, start = text[..position].TrimStart();
         if(start.Contains(':')) return [];
         int colon = text.IndexOf(':', position);
         string field = colon < 0 ? text.Trim() : text[..colon].Trim();
         string value = colon < 0 ? "" : text[(colon + 1)..].Trim();
-        if(colon >= 0 && BookDetails.FindField(field) is not null && !isAsked) return [];
+        if(colon >= 0 && BookMetadata.FindField(field) is not null && !isAsked) return [];
 
-        var given = document.Details.Where(other => other != entry)
-                                    .Select(other => BookDetails.FindField(other.Field))
-                                    .ToHashSet();
+        var given = document.Metadata.Where(other => other != entry)
+                                     .Select(other => BookMetadata.FindField(other.Field))
+                                     .ToHashSet();
         string Line(string name) => $"{name}: {value}";
-        return Matching(BookDetails.Fields.Where(name => !given.Contains(name))
-            .Select(name => new ScriptCompletion(name, "detail", Line(name), name.Length + 2,
+        return Matching(BookMetadata.Fields.Where(name => !given.Contains(name))
+            .Select(name => new ScriptCompletion(name, "metadata", Line(name), name.Length + 2,
                                                  0)),
             start);
     }
