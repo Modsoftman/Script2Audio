@@ -46,19 +46,21 @@ public sealed class ExportTests: IDisposable {
     static (float[] Samples, int Channels) Decode(byte[] file, AudioFormat format) {
         return format switch {
             AudioFormat.Mp3  => Tones.Decode(file),
+            AudioFormat.M4b  => Tones.DecodeM4b(file),
             AudioFormat.Ogg  => Tones.DecodeOgg(file),
             AudioFormat.Flac => Tones.DecodeFlac(file),
             _                => Tones.DecodeWav(file),
         };
     }
 
-    // Only MP3 and Ogg Vorbis have qualities.
+    // Those that lose nothing have no qualities.
     public static IEnumerable<object[]> AllOptions =>
         from format in ExportOptions.Formats
         from channels in new[] { 1, 2 }
         from mono in new[] { false, true }
         from quality in Enum.GetValues<AudioQuality>()
-        where format is AudioFormat.Mp3 or AudioFormat.Ogg || quality == AudioQuality.Standard
+        where format is AudioFormat.Mp3 or AudioFormat.M4b or AudioFormat.Ogg ||
+              quality == AudioQuality.Standard
         select new object[] { format, channels, mono, quality };
 
     [Theory]
@@ -219,13 +221,56 @@ public sealed class ExportTests: IDisposable {
     public void EstimatesTheSize() {
         MixLayout layout = LayOut(Tones.Wav(Tone, 1), pause: 60);
         // Those of the others depend on what there is to hear.
-        foreach(AudioFormat format in new[] { AudioFormat.Mp3, AudioFormat.Wav }) {
+        foreach(AudioFormat format in new[] { AudioFormat.Mp3, AudioFormat.M4b,
+                                              AudioFormat.Wav }) {
             foreach(AudioQuality quality in Enum.GetValues<AudioQuality>()) {
                 var options = new ExportOptions(format, false, quality);
                 double size = Encode(layout, options).Length;
                 Assert.InRange(options.EstimateSize(layout) / size, 0.98, 1.02);
             }
         }
+    }
+
+    // The first and the last moments are as they were, however full the last frame is.
+    [Theory]
+    [InlineData(1024)]
+    [InlineData(1025)]
+    [InlineData(100_000)]
+    [InlineData(48 * 1024 * 3 - 1024)]
+    [InlineData(48 * 1024 * 3)]
+    public void AnM4bStartsAndEndsWithTheMix(int length) {
+        if(!ExportOptions.Formats.Contains(AudioFormat.M4b)) return;
+        foreach(int channels in new[] { 1, 2 }) {
+            float[] samples = Enumerable.Range(0, length * channels).Select(
+                i => 0.5f * (float)Math.Cos(2 * Math.PI * 300 * (i / channels) / 48000)).ToArray();
+            using var output = new MemoryStream();
+            using(var encoder = AudioEncoder.Create(output, new(AudioFormat.M4b), channels, length,
+                                                    default)) {
+                foreach(float[] part in samples.Chunk(960)) encoder.Write(part);
+                encoder.Finish();
+            }
+            float[] made = Mp4Reader.Read(output.ToArray()).Samples;
+            Assert.Equal(samples.Length, made.Length);
+            double error = samples.Zip(made).Max(pair => Math.Abs(pair.First - pair.Second));
+            Assert.InRange(error, 0, 0.1);
+        }
+    }
+
+    [Fact]
+    public void RefusesAnM4bThatIsTooLong() {
+        MixLayout layout = LayOut(Tones.Wav(Tone, 1), pause: 25 * 3600);
+        var ex = Assert.Throws<InvalidDataException>(() => Mixer.Encode(
+            layout, new(AudioFormat.M4b), new MemoryStream()));
+        Assert.Contains("too long", ex.Message);
+    }
+
+    // It is for all of them in one file.
+    [Fact]
+    public void AChapterCantBeAnM4b() {
+        string target = Path.Combine(folder, "a-Chapters");
+        Assert.Throws<InvalidDataException>(() => ChapterMixer.WriteFiles(
+            LayOutChapters(Story), new(AudioFormat.M4b), target));
+        Assert.False(Directory.Exists(target));
     }
 
     // Seven hours in stereo are more than 4 GB.
@@ -238,8 +283,9 @@ public sealed class ExportTests: IDisposable {
     }
 
     [Fact]
-    public void OnlyMp3NeedsWindows() {
-        Assert.Equal([AudioFormat.Mp3, AudioFormat.Ogg, AudioFormat.Flac, AudioFormat.Wav],
+    public void OnlyMp3AndM4bNeedWindows() {
+        Assert.Equal([AudioFormat.Mp3, AudioFormat.M4b, AudioFormat.Ogg, AudioFormat.Flac,
+                      AudioFormat.Wav],
                      ExportOptions.FormatsFor(isWindows: true));
         Assert.Equal([AudioFormat.Ogg, AudioFormat.Flac, AudioFormat.Wav],
                      ExportOptions.FormatsFor(isWindows: false));
@@ -307,6 +353,11 @@ public sealed class ExportTests: IDisposable {
     // Returns the times and the titles of the marks in "file".
     static List<(string Time, string Title)> ReadMarks(byte[] file, AudioFormat format) {
         if(format == AudioFormat.Mp3) return ReadId3(file);
+        if(format == AudioFormat.M4b) {
+            return Mp4Reader.ReadChapters(file).Select(mark => (
+                TimeSpan.FromSeconds(mark.Start / 48000.0).ToString(@"hh\:mm\:ss\.fff"),
+                mark.Title)).ToList();
+        }
         IReadOnlyList<string> comments;
         if(format == AudioFormat.Flac) {
             comments = FlacReader.ReadComments(file);
@@ -406,6 +457,17 @@ public sealed class ExportTests: IDisposable {
         if(format == AudioFormat.Mp3) {
             byte[] plain = Encode(layout, new(format, ChapterMarks: false));
             Assert.Equal(plain, file[^plain.Length..]);
+        }
+
+        if(format == AudioFormat.M4b) {
+            // Nero's list has as much of a title as fits, and can't have any more chapters.
+            List<(long Start, string Title)> list = Mp4Reader.ReadNeroChapters(file);
+            Assert.Equal(255, list.Count);
+            Assert.Equal((25_400_000, new string('é', 127)), list[^1]);
+            file = Encode(Make(1000), new(format));
+            Assert.Null(Mp4Reader.ReadNeroChapters(file));
+            Assert.Equal(("00:00:09.990", $"{title} 1000"), ReadMarks(file, format)[^1]);
+            return;
         }
 
         int most = format == AudioFormat.Mp3 ? 255 : 999;

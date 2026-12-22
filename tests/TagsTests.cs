@@ -77,6 +77,7 @@ public sealed class TagsTests: IDisposable {
     static float[] Decode(byte[] file, AudioFormat format) {
         (float[] samples, _) = format switch {
             AudioFormat.Mp3  => Tones.Decode(file),
+            AudioFormat.M4b  => Tones.DecodeM4b(file),
             AudioFormat.Ogg  => Tones.DecodeOgg(file),
             AudioFormat.Flac => Tones.DecodeFlac(file),
             _                => Tones.DecodeWav(file),
@@ -170,6 +171,30 @@ public sealed class TagsTests: IDisposable {
             return;
         }
 
+        if(format == AudioFormat.M4b) {
+            Dictionary<string, (uint Type, byte[] Value)> found = Mp4Reader.ReadTags(tagged);
+            string Text(string name) {
+                Assert.Equal(1u, found[name].Type); // UTF-8
+                return Encoding.UTF8.GetString(found[name].Value);
+            }
+            Assert.Equal("Zoé’s Storm", Text("©nam"));
+            Assert.Equal("Zoé’s Storm", Text("©alb"));
+            Assert.Equal("Zoé Doe", Text("©ART"));
+            Assert.Equal("Zoé Doe", Text("aART"));
+            Assert.Equal("The Cast", Text("©wrt"));
+            Assert.Equal("The Cast", Text("©nrt"));
+            Assert.Equal("2026-12-21", Text("©day"));
+            Assert.Equal("Audiobook", Text("©gen"));
+            Assert.Equal("A storm; a knock.", Text("desc"));
+            Assert.Equal("© 2026 Zoé Doe", Text("cprt"));
+            Assert.Equal("Modsoftman", Text("©pub"));
+            Assert.Equal(14u, found["covr"].Type); // a PNG
+            Assert.Equal(cover, found["covr"].Value);
+            Assert.Equal([2], found["stik"].Value); // an audiobook
+            Assert.Equal(3, Mp4Reader.ReadChapters(tagged).Count);
+            return;
+        }
+
         Dictionary<string, string> comments = ReadComments(tagged, format);
         Assert.Equal("Zoé’s Storm", comments["TITLE"]);
         Assert.Equal("Zoé’s Storm", comments["ALBUM"]);
@@ -202,6 +227,8 @@ public sealed class TagsTests: IDisposable {
                              FileTags.Create("Title", null, folder));
         if(format == AudioFormat.Mp3) {
             Assert.Equal(["TIT2", "TALB"], Id3Reader.Read(file).Frames.Select(frame => frame.Name));
+        } else if(format == AudioFormat.M4b) {
+            Assert.Equal(["©nam", "©alb", "stik"], Mp4Reader.ReadTags(file).Keys);
         } else if(format == AudioFormat.Flac) {
             Assert.Equal(["TITLE=Title", "ALBUM=Title"], FlacReader.ReadComments(file));
             Assert.Null(FlacReader.ReadPicture(file));

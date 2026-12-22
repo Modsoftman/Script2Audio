@@ -61,7 +61,7 @@ Everything that script2audio does, in brief. [Help](help/HELP.md) says how to us
 
 ## Exporting
 
-- Save the whole script as one finished audio file: MP3, Ogg Vorbis, FLAC, or WAV
+- Save the whole script as one finished audio file: MP3, M4B audiobook, Ogg Vorbis, FLAC, or WAV
 - Choose the quality, and stereo or mono
 - Bring the audio to the right loudness for a podcast, YouTube, or an audiobook, or to a level that you type
 - See how loud the script is before you export it

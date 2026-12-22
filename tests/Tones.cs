@@ -96,6 +96,14 @@ static class Tones {
         return (samples, channels);
     }
 
+    // Does the same for "file", an M4B.
+    public static (float[] Samples, int Channels) DecodeM4b(byte[] file) {
+        (float[] all, int channels) = Mp4Reader.Read(file);
+        var samples = new float[all.Length / channels];
+        for(int i = 0; i < samples.Length; i++) samples[i] = all[i * channels];
+        return (samples, channels);
+    }
+
     public static double Length(float[] samples) => (double)samples.Length / Rate;
 
     // Returns how loud the tone of "pitch" Hz is in the 50 ms of "samples" around "time" seconds.

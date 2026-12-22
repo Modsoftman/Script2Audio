@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
-// Writes samples as an MP3, an Ogg Vorbis file, a FLAC or a WAV, as they come. Only MP3s need
-// Windows. FlacEncoder has a file of its own.
+// Writes samples as an MP3, an M4B, an Ogg Vorbis file, a FLAC or a WAV, as they come. Only MP3s
+// and M4Bs need Windows. AacEncoder, for M4Bs, and FlacEncoder have files of their own.
 
 using System;
 using System.Collections.Generic;
@@ -20,7 +20,8 @@ using Encoding = System.Text.Encoding; // OggVorbisEncoder has one too
 //
 public abstract class AudioEncoder: IDisposable {
     // CREATE
-    // Returns an encoder that writes a file to "output", which stays open, as "options" says.
+    // Returns an encoder that writes a file to "output", which stays open, as "options" says. For
+    // an M4B, "output" has to be able to go back.
     // "channels" is how many channels the samples have, and "length" is how many samples of each
     // there will be. "cancellation" stops it waiting for another encoder. Unless it is a WAV, the
     // file gets a mark for each of "chapters" and is tagged with "tags"; either can be null.
@@ -38,6 +39,8 @@ public abstract class AudioEncoder: IDisposable {
         return options.Format switch {
             AudioFormat.Mp3  => new Mp3Encoder(output, channels, options.Mp3Kilobits(channels),
                                                chapters, tags),
+            AudioFormat.M4b  => new AacEncoder(output, channels, length,
+                                               options.AacKilobits(channels), chapters, tags),
             AudioFormat.Ogg  => new OggEncoder(output, channels, options.Quality, chapters, tags,
                                                cancellation),
             AudioFormat.Flac => new FlacEncoder(output, channels, length, chapters, tags),

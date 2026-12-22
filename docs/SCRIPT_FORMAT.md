@@ -87,7 +87,7 @@ Each line is a field, a colon and its value, which is all the rest of the line, 
 | Field | Value |
 |---|---|
 | `Author` | Who wrote it. Players show it as the artist. |
-| `Narrator` | Who reads it. Audiobook players show it, from the composer of an MP3. |
+| `Narrator` | Who reads it. Audiobook players show it, from the composer of an MP3 or an M4B. |
 | `Cover` | A JPEG or PNG picture, of at most 10 MB, relative to the script's folder, like the sound files. Every file has it. |
 | `Year` | A year, such as `2026`, or a date, such as `2026-12-21`. |
 | `Genre` | Such as `Audiobook` or `Drama`. |

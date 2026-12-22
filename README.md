@@ -29,7 +29,7 @@ It has a window to write scripts in, hear the voices and generate the audio, and
 - **See what is ready.** Colored bars beside the script show which entries can be heard, which need new speech, and which have mistakes.
 - **Find your way around** a long script, with numbered chapters and sections, bookmarks, and a pane that lists them.
 - **Undo anything,** go back to any step in the History window, and name checkpoints to go back to.
-- **Export** the whole script as an MP3, an Ogg Vorbis file, a FLAC or a WAV, with marks for its chapters, at the right loudness for a podcast, YouTube or an audiobook. Or export a file for each chapter, or a track for each character and sound, to mix in another app.
+- **Export** the whole script as an MP3, an M4B audiobook, an Ogg Vorbis file, a FLAC or a WAV, with marks for its chapters, at the right loudness for a podcast, YouTube or an audiobook. Or export a file for each chapter, or a track for each character and sound, to mix in another app.
 
 ## Install
 
@@ -46,7 +46,7 @@ script2audio gathers no information about you or your computer. It has no analyt
 
 ## What you need
 
-- **Windows.** The setup is only for Windows, and so is LAME, which encodes the MP3s. Ogg Vorbis files, FLACs and WAVs don't need it.
+- **Windows.** The setup is only for Windows, and so are LAME, which encodes the MP3s, and the encoder for M4Bs, which is part of Windows. Ogg Vorbis files, FLACs and WAVs don't need it.
 - **The [.NET 10 SDK](https://dotnet.microsoft.com/download),** only to build it yourself.
 - **A TaskAGI account and its key,** to generate speech. You can write and edit scripts without one. If you don't have an account yet, the author would appreciate it if you signed up with [the author's affiliate link](https://taskagi.net/go/modsoftman). TaskAGI then pays the author a share of what you pay in your first year, which helps keep script2audio going. Then choose **Help > Set TaskAGI Key** in the app, and paste your key there, or run `script2audio --set-key`.
 

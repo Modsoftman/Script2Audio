@@ -31,6 +31,11 @@ jobs:
             throw "The tag ${{ github.ref_name }} doesn't match VERSION, which is $version."
           }
 
+      # The tests, which building the setup runs, encode M4Bs with it. Windows Server leaves it out.
+      - name: Install Media Foundation
+        shell: pwsh
+        run: Install-WindowsFeature Server-Media-Foundation
+
       - name: Install Inno Setup
         shell: pwsh
         run: |

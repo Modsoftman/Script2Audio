@@ -25,21 +25,23 @@ public static class App {
                script2audio --test-key
 
           -o, --output   Where to save the audio. Its name says what kind of file to make: .mp3
-                         (on Windows only), .ogg, .flac or .wav. The default is the script's
-                         name with .mp3 on Windows, and .ogg on other systems.
+                         or .m4b, an audiobook in one file (both on Windows only), .ogg, .flac
+                         or .wav. The default is the script's name with .mp3 on Windows, and
+                         .ogg on other systems.
           --mono         Use one channel, even if a sound is in stereo.
-          --quality      How good an .mp3 or .ogg sounds: smaller, standard or high. The better
-                         it is, the bigger the file. The default is standard.
+          --quality      How good an .mp3, .m4b or .ogg sounds: smaller, standard or high. The
+                         better it is, the bigger the file. The default is standard.
           --loudness     Bring the audio to a level: podcast (-16 LUFS), youtube (-14 LUFS),
                          audiobook (-20 dB RMS, for ACX), or a number from -30 to -10, which
                          is in LUFS, such as --loudness -18. Without this, it is as loud as
                          when the GUI plays it.
           --chapters     Make a file for each chapter, in a folder where the output would be.
                          For visitor.mp3, that is visitor-Chapters. The files are tracks of
-                         an audiobook, with the cover and a playlist beside them.
+                         an audiobook, with the cover and a playlist beside them. They can't
+                         be .m4b, which has all the chapters in one file.
           --no-chapter-marks
-                         Leave out the marks that let a player show the chapters. An .mp3, .ogg
-                         or .flac has them if the script has chapters.
+                         Leave out the marks that let a player show the chapters. An .mp3, .m4b,
+                         .ogg or .flac has them if the script has chapters.
           --force        Replace the output file, or the files in the folder of chapters, if
                          they already exist.
           --set-key      Save your TaskAGI key, or ask for it if you leave it out. It is only
@@ -143,6 +145,7 @@ public static class App {
             audioPath ??= Path.ChangeExtension(scriptPath, ExportOptions.Default.Extension);
             var options = new ExportOptions(ExportOptions.FindFormat(audioPath), mono, quality,
                                             marks, loudness.Choice, loudness.Level);
+            if(byChapter) ChapterMixer.CheckFormat(options.Format);
             return await ConvertAsync(scriptPath, audioPath, options, byChapter, force, http,
                                       apiKey.Find(), speechFolder, output, error);
         } catch(Exception ex) when(IsExpected(ex)) {

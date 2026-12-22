@@ -9,14 +9,14 @@ using System.Linq;
 
 
 // AUDIO FORMAT
-// The kinds of file that the audio can be exported as.
+// The kinds of file that the audio can be exported as. An M4B is one for a whole audiobook.
 //
-public enum AudioFormat { Mp3, Ogg, Flac, Wav }
+public enum AudioFormat { Mp3, M4b, Ogg, Flac, Wav }
 
 
 // AUDIO QUALITY
-// How good an MP3 or an Ogg Vorbis file sounds. The better it is, the bigger the file. A FLAC
-// or a WAV loses nothing, so it is always the same.
+// How good an MP3, an M4B or an Ogg Vorbis file sounds. The better it is, the bigger the file. A
+// FLAC or a WAV loses nothing, so it is always the same.
 //
 public enum AudioQuality { Smaller, Standard, High }
 
@@ -36,6 +36,12 @@ public record ExportOptions(AudioFormat    Format,
     // What an MP3 uses for each quality, in kilobits a second.
     static readonly int[] Mp3Mono = [96, 128, 160], Mp3Stereo = [128, 192, 256];
 
+    // The same for the AAC in an M4B, which sounds as good with less. The encoder only has some.
+    static readonly int[] AacMono = [64, 96, 128], AacStereo = [96, 128, 192];
+
+    // About what the index of an M4B adds to that.
+    const double IndexKilobits = 1.5;
+
     // About what Ogg Vorbis uses, going by some speech. It depends on what there is to hear.
     static readonly int[] OggMono = [70, 80, 95], OggStereo = [90, 110, 145];
 
@@ -45,6 +51,10 @@ public record ExportOptions(AudioFormat    Format,
     // The formats that can be made on this system, with the one to suggest first.
     public static IReadOnlyList<AudioFormat> Formats { get; } =
         FormatsFor(OperatingSystem.IsWindows());
+
+    // Those that a file for each chapter can have. An M4B is for having all of them in one.
+    public static IReadOnlyList<AudioFormat> ChapterFormats { get; } =
+        Formats.Where(format => format != AudioFormat.M4b).ToArray();
 
     public static ExportOptions Default { get; } = new ExportOptions(Formats[0]);
 
@@ -59,10 +69,12 @@ public record ExportOptions(AudioFormat    Format,
 
     // How many decibels further down to keep the peaks when there is a loudness to reach, because a
     // decoded file can go higher than what was encoded. That was up to 2.1 for the smallest files of
-    // the example, and up to 1.6 for the others in the tests, whose noise is harder to encode. Half
-    // a decibel is for the peaks between the samples, which a player can make of any file.
+    // the example, and up to 1.6 for the others in the tests, whose noise is harder to encode. In
+    // an M4B, it was only up to 1.2. Half a decibel is for the peaks between the samples, which a
+    // player can make of any file.
     public double PeakMargin => Format switch {
         AudioFormat.Flac or AudioFormat.Wav => 0.5,
+        AudioFormat.M4b => Quality == AudioQuality.Smaller ? 2 : 1.5,
         _ => Quality == AudioQuality.Smaller ? 2.5 : 2,
     };
 
@@ -70,6 +82,7 @@ public record ExportOptions(AudioFormat    Format,
     // done on several processors at once.
     internal double EncodingCost => LoudnessAnalysis.Workers * Format switch {
         AudioFormat.Mp3  => 3,
+        AudioFormat.M4b  => 2,
         AudioFormat.Ogg  => 5,
         AudioFormat.Flac => 1,
         _                => 0.5,
@@ -78,10 +91,12 @@ public record ExportOptions(AudioFormat    Format,
 
     // FORMATS FOR
     // Returns the formats that can be made on Windows, if "isWindows" is true, or on any other
-    // system. The MP3 encoder only comes for Windows. The others run wherever .NET does.
+    // system. The MP3 encoder only comes for Windows, and the one for an M4B is part of it. The
+    // others run wherever .NET does.
     //
     public static IReadOnlyList<AudioFormat> FormatsFor(bool isWindows) {
-        return isWindows ? [AudioFormat.Mp3, AudioFormat.Ogg, AudioFormat.Flac, AudioFormat.Wav]
+        return isWindows ? [AudioFormat.Mp3, AudioFormat.M4b, AudioFormat.Ogg, AudioFormat.Flac,
+                            AudioFormat.Wav]
                          : [AudioFormat.Ogg, AudioFormat.Flac, AudioFormat.Wav];
     }
 
@@ -92,6 +107,7 @@ public record ExportOptions(AudioFormat    Format,
     public static string ExtensionOf(AudioFormat format) {
         return format switch {
             AudioFormat.Mp3  => ".mp3",
+            AudioFormat.M4b  => ".m4b",
             AudioFormat.Ogg  => ".ogg",
             AudioFormat.Flac => ".flac",
             _                => ".wav",
@@ -132,6 +148,14 @@ public record ExportOptions(AudioFormat    Format,
     }
 
 
+    // AAC KILOBITS
+    // Returns the same for the audio of an M4B.
+    //
+    public int AacKilobits(int channels) {
+        return (channels == 1 ? AacMono : AacStereo)[(int)Quality];
+    }
+
+
     // ESTIMATE SIZE
     // Returns about how many bytes a file of the mix in "layout" has.
     //
@@ -140,8 +164,11 @@ public record ExportOptions(AudioFormat    Format,
         long samples = layout.Length * channels * sizeof(short);
         if(Format == AudioFormat.Wav) return samples;
         if(Format == AudioFormat.Flac) return (long)(samples * FlacPart);
-        int kilobits = Format == AudioFormat.Mp3
-            ? Mp3Kilobits(channels) : (channels == 1 ? OggMono : OggStereo)[(int)Quality];
+        double kilobits = Format switch {
+            AudioFormat.Mp3 => Mp3Kilobits(channels),
+            AudioFormat.M4b => AacKilobits(channels) + IndexKilobits,
+            _               => (channels == 1 ? OggMono : OggStereo)[(int)Quality],
+        };
         return (long)(layout.Seconds * kilobits * 1000 / 8);
     }
 }

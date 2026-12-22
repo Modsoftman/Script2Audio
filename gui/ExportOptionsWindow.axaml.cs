@@ -22,6 +22,7 @@ public class ExportOptionsWindow: Window {
     readonly Control qualityPanel;
     readonly CheckBox marksBox;
     readonly bool hasChapters, isByChapter;
+    readonly IReadOnlyList<AudioFormat> formats;
     readonly BookMetadata metadata;
 
     // Whether the user wants chapter marks, which the box only shows if there can be any.
@@ -68,8 +69,10 @@ public class ExportOptionsWindow: Window {
         this.FindControl<Control>("MarksPanel").IsVisible = !isByChapter;
         if(isByChapter) Title = "Export Chapters";
 
-        formatBox.ItemsSource = ExportOptions.Formats.Select(NameOf).ToArray();
-        formatBox.SelectedIndex = ExportOptions.Formats.ToList().IndexOf(options.Format);
+        formats = isByChapter ? ExportOptions.ChapterFormats : ExportOptions.Formats;
+        formatBox.ItemsSource = formats.Select(NameOf).ToArray();
+        // The last choice may have been for one file, and not be there for chapters.
+        formatBox.SelectedIndex = Math.Max(0, formats.ToList().IndexOf(options.Format));
         channelsBox.ItemsSource = new[] { "Automatic: stereo if a sound is", "Mono" };
         channelsBox.SelectedIndex = options.Mono ? 1 : 0;
         qualityBox.ItemsSource = new[] { "Smaller file", "Standard", "High" };
@@ -100,13 +103,14 @@ public class ExportOptionsWindow: Window {
     }
 
     ExportOptions Options => new ExportOptions(
-        ExportOptions.Formats[formatBox.SelectedIndex], channelsBox.SelectedIndex == 1,
+        formats[formatBox.SelectedIndex], channelsBox.SelectedIndex == 1,
         (AudioQuality)qualityBox.SelectedIndex, wantsMarks,
         (LoudnessChoice)loudnessBox.SelectedIndex, customLevel);
 
     public static string NameOf(AudioFormat format) {
         return format switch {
             AudioFormat.Mp3  => "MP3",
+            AudioFormat.M4b  => "M4B audiobook",
             AudioFormat.Ogg  => "Ogg Vorbis",
             AudioFormat.Flac => "FLAC",
             _                => "WAV",
@@ -169,9 +173,12 @@ public class ExportOptionsWindow: Window {
         if(LoudnessTarget.ReadCustom(levelBox.Text) is double level) customLevel = level;
         ExportOptions options = Options;
         ShowLoudness(options);
-        qualityPanel.IsVisible = options.Format is AudioFormat.Mp3 or AudioFormat.Ogg;
+        qualityPanel.IsVisible = options.Format is AudioFormat.Mp3 or AudioFormat.M4b
+                                                 or AudioFormat.Ogg;
         formatText.Text = options.Format switch {
             AudioFormat.Mp3 => "Plays almost everywhere.",
+            AudioFormat.M4b => "One file for a whole audiobook, for audiobook players such as " +
+                               "BookPlayer.",
             AudioFormat.Ogg => "About as small as an MP3, but some players, such as Apple's, may " +
                                "not play it.",
             _               => DescribeLossless(options.Format),

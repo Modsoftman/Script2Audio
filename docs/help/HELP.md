@@ -31,7 +31,7 @@ The left of the window shows the script as text, and the panel on the right show
 1. **Generate the speech.** Each dialog is sent to TaskAGI, which returns a recording of it. This needs an internet connection and a [TaskAGI key](#set-your-taskagi-key), and uses the minutes of your TaskAGI plan.
 2. **Listen and change.** Play the script in the app, and edit it, even while it plays. Your computer puts the speech, sounds and pauses together as you go. This costs nothing.
 3. **Generate what is new.** Only dialogs whose speech would be different have to be generated again.
-4. **Export.** Save the finished audio as an MP3, an Ogg Vorbis file, a FLAC or a WAV, or as [a file for each chapter](#export-a-file-for-each-chapter) or [a track for each character and sound](#export-a-track-for-each-character-and-sound).
+4. **Export.** Save the finished audio as an MP3, an M4B audiobook, an Ogg Vorbis file, a FLAC or a WAV, or as [a file for each chapter](#export-a-file-for-each-chapter) or [a track for each character and sound](#export-a-track-for-each-character-and-sound).
 
 ### Speech is only paid for once
 
@@ -631,11 +631,12 @@ Choose **File > Export Audio** to save the whole script as one file, as it is no
 
 1. **Format.**
     - **MP3** plays almost everywhere, so it is the best one to share. It can only be made on Windows.
+    - **M4B** is for a whole audiobook in one file, with its [chapters](#chapter-marks), its cover and who wrote it. Audiobook players such as BookPlayer open it, and so does VLC. Apple Books can too, but an iPhone or iPad only gets an audiobook of your own into it from a Mac: add it to Books there, and then sync the device in Finder. It can only be made on Windows, and can't be longer than 24 hours. The N editions of Windows need the Media Feature Pack for it, which is free, from **Optional features** in the Windows settings.
     - **Ogg Vorbis** is about as small as an MP3, and can be made on any system, but some players, such as Apple's, may not play it.
     - **FLAC** loses nothing, like a WAV, but is often about half as big. Most audio editors can open it, and so can many players.
     - **WAV** isn't compressed, so it loses nothing, but it is large. Any audio or video editor can open it. It can't be bigger than 4 GB, which is about 6 hours in stereo.
 2. **Channels.** **Automatic** is stereo if any sound in the script is, and mono if none are. **Mono** is always one channel, which makes a smaller file. Something that is only on one side is then half as loud. Playing the script in the app is always in stereo. An Ogg Vorbis file always has two channels, which are the same if it is mono.
-3. **Quality,** for an MP3 or an Ogg Vorbis file. The better it is, the bigger the file.
+3. **Quality,** for an MP3, an M4B or an Ogg Vorbis file. The better it is, the bigger the file.
 4. **[Loudness](#loudness).** Under it is how loud the script is now.
 5. **[Chapter marks](#chapter-marks).**
 6. **[Tags](#tags):** what the file is tagged with.
@@ -667,24 +668,24 @@ LUFS say how loud something is to listen to, leaving out the pauses. RMS is a pl
 
 If the script has [chapters](#chapters-and-sections), the file can have a mark where each one starts, with its title. Players that know about chapters, such as many of those for podcasts and audiobooks, can then list them and go from one to another. Others ignore the marks, and the audio is the same either way.
 
-- **An MP3, an Ogg Vorbis file or a FLAC can have them.** A WAV can't, so the box is dimmed for one, and also if the script has no chapters.
+- **An MP3, an M4B, an Ogg Vorbis file or a FLAC can have them.** A WAV can't, so the box is dimmed for one, and also if the script has no chapters.
 - **Anything before the first chapter** gets a mark too, called `Opening`.
-- **An MP3 can have up to 255 marks,** and the others up to 999.
+- **An MP3 can have up to 255 marks,** and an Ogg Vorbis file or a FLAC up to 999. An M4B can have any number, but some players only show them if there are no more than 255.
 - **Sections and bookmarks** don't get one.
 
 #### Tags
 
-An MP3, an Ogg Vorbis file or a FLAC is tagged with the title of the script and its [metadata](#metadata), so that players show who wrote it, who narrates it and its cover. A WAV can't have tags.
+An MP3, an M4B, an Ogg Vorbis file or a FLAC is tagged with the title of the script and its [metadata](#metadata), so that players show who wrote it, who narrates it and its cover. A WAV can't have tags.
 
 - **The title** is both the title and the album of the file.
-- **The author** is the artist, and **the narrator** is the composer, which is where audiobook players look for one. An MP3 also has the narrator in a tag of its own.
+- **The author** is the artist, and **the narrator** is the composer, which is where audiobook players look for one. An MP3 and an M4B also have the narrator in a tag of its own.
 - **The cover** is in the file, so it shows wherever the file goes.
 
 ### Export a file for each chapter
 
 Choose **File > Export Chapters** to make a file of each chapter instead, such as for the episodes of a series or the tracks of an audiobook. It is dimmed if the script has no chapters.
 
-It asks for the same [options](#export-the-audio) as for one file, except the chapter marks, and then where to put the files. They go in a folder there with the name of the script, such as `visitor-Chapters`, and are called `01-The_Storm.mp3`, `02-Morning.mp3` and so on. Blanks and punctuation in a title become underscores. If there is anything before the first chapter, it goes in `00-Opening.mp3`.
+It asks for the same [options](#export-the-audio) as for one file, except the chapter marks, and without M4B, which is for having all the chapters in one file. Then it asks where to put the files. They go in a folder there with the name of the script, such as `visitor-Chapters`, and are called `01-The_Storm.mp3`, `02-Morning.mp3` and so on. Blanks and punctuation in a title become underscores. If there is anything before the first chapter, it goes in `00-Opening.mp3`.
 
 - **Played one after another, the files are the whole script.** A sound that plays on into the next chapter is cut there, and goes on in the next file. If you don't want that, stop it before the chapter ends.
 - **A chapter that takes no time** gets no file.
@@ -693,7 +694,7 @@ It asks for the same [options](#export-the-audio) as for one file, except the ch
 
 The folder is made to be an audiobook. Each file is [tagged](#tags) as a numbered track of one album, which is the script's title, with the title of its chapter. The cover is in each file, and also beside them, as `cover.jpg` or `cover.png`. A playlist, such as `The_Visitor.m3u8`, lists them in order.
 
-Players that take a folder to be one book, such as BookPlayer on an iPhone, Smart AudioBook Player on Android and the Audiobookshelf server, then show it as one, with its chapters, its cover and where you got to. Copy the whole folder to them. Apple Books doesn't, as it wants a single file of another kind, M4B, which script2audio can't make yet. Most of those players can also play one file of the whole script with [chapter marks](#chapter-marks).
+Players that take a folder to be one book, such as BookPlayer on an iPhone, Smart AudioBook Player on Android and the Audiobookshelf server, then show it as one, with its chapters, its cover and where you got to. Copy the whole folder to them. For one file instead, use **File > Export Audio** and choose **M4B**.
 
 ### Export a track for each character and sound
 
@@ -797,7 +798,7 @@ There is also a command line app, which turns a script into audio without openin
 script2audio visitor.s2a -o visitor.mp3
 ```
 
-The end of the audio's name says what kind of file to make: `.mp3`, `.ogg`, `.flac` or `.wav`. Add `--mono` for one channel, and `--quality smaller` or `--quality high` to change the quality of an MP3 or an Ogg Vorbis file:
+The end of the audio's name says what kind of file to make: `.mp3`, `.m4b`, `.ogg`, `.flac` or `.wav`. Add `--mono` for one channel, and `--quality smaller` or `--quality high` to change the quality of an MP3, an M4B or an Ogg Vorbis file:
 
 ```text
 script2audio visitor.s2a -o visitor.ogg --mono --quality high

@@ -3956,6 +3956,25 @@ public sealed class GuiTests: IDisposable {
         return Task.CompletedTask;
     }, window => window.ExportSettings = new ExportSettings(Path.Combine(folder, "settings")));
 
+    // An M4B has all the chapters in one file, so it isn't there for a file of each, even if it is
+    // what was chosen last. What is chosen has to be what the list says.
+    [Fact]
+    public Task ChaptersCantBeExportedAsM4bs() => Run(async window => {
+        if(!ExportOptions.Formats.Contains(AudioFormat.M4b)) return;
+        foreach((bool isByChapter, AudioFormat chosen, AudioFormat expected) in new[] {
+            (false, AudioFormat.M4b, AudioFormat.M4b), (true, AudioFormat.M4b, AudioFormat.Mp3),
+            (true, AudioFormat.Ogg, AudioFormat.Ogg),
+        }) {
+            var dialog = new ExportOptionsWindow(null, new(chosen), true, isByChapter);
+            Task<ExportOptions> asking = dialog.ShowDialog<ExportOptions>(window);
+            var box = dialog.FindControl<ComboBox>("FormatBox");
+            Assert.Equal(!isByChapter, box.Items.Contains("M4B audiobook"));
+            Assert.Equal(ExportOptionsWindow.NameOf(expected), box.SelectedItem);
+            Click(dialog.FindControl<Button>("ExportButton"));
+            Assert.Equal(expected, (await asking).Format);
+        }
+    });
+
     [Fact]
     public Task AsksHowLoudToExport() => Run(window => {
         ExportOptionsWindow Open(string header = "_Export Audio…") {

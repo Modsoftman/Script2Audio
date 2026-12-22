@@ -198,6 +198,7 @@ public sealed class AppTests: IDisposable {
     [InlineData("a.WAV", false)]
     [InlineData("a.wav", true)]
     [InlineData("a.flac", false)]
+    [InlineData("a.m4b", false)]
     public async Task TheNameOfTheAudioSaysWhatKindItIs(string name, bool mono) {
         server.Audio = Tones.Mp3(1000, 1);
         File.WriteAllBytes(Path.Combine(folder, "bell.wav"), Tones.Wav(2000, 1, channels: 2));
@@ -209,7 +210,8 @@ public sealed class AppTests: IDisposable {
         byte[] file = File.ReadAllBytes(path);
         (float[] samples, int channels) =
             name.EndsWith("ogg") ? Tones.DecodeOgg(file)
-            : name.EndsWith("flac") ? Tones.DecodeFlac(file) : Tones.DecodeWav(file);
+            : name.EndsWith("flac") ? Tones.DecodeFlac(file)
+            : name.EndsWith("m4b") ? Tones.DecodeM4b(file) : Tones.DecodeWav(file);
         Assert.Equal(mono ? 1 : 2, channels);
         Assert.Equal(0.25, Tones.Level(samples, 2000, 0.5), 0.02);
         Assert.Equal(0.25, Tones.Level(samples, 1000, 1.5), 0.02);
@@ -222,6 +224,15 @@ public sealed class AppTests: IDisposable {
         WriteScript();
         Assert.Equal(1, await RunAsync(ScriptPath, "-o", Path.Combine(folder, "a.m4a")));
         Assert.Contains("must end in", error.ToString());
+        Assert.Empty(server.Requests);
+    }
+
+    [Fact]
+    public async Task RefusesAnM4bForEachChapter() {
+        WriteScript();
+        Assert.Equal(1, await RunAsync(ScriptPath, "--chapters", "-o",
+                                       Path.Combine(folder, "a.m4b")));
+        Assert.Contains(".m4b", error.ToString());
         Assert.Empty(server.Requests);
     }
 

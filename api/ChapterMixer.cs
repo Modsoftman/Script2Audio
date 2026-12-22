@@ -47,6 +47,17 @@ public static class ChapterMixer {
     }
 
 
+    // CHECK FORMAT
+    // Throws if a file for each chapter can't be of "format".
+    //
+    public static void CheckFormat(AudioFormat format) {
+        if(ExportOptions.ChapterFormats.Contains(format)) return;
+        throw new InvalidDataException(
+            $"A file for each chapter can't be an {ExportOptions.ExtensionOf(format)}, which is " +
+            "for having all the chapters in one file. Choose another format, or make one file.");
+    }
+
+
     // MAKE PLAYLIST
     // Returns a playlist of the chapters of "layout", whose files are called "names", in UTF-8, as
     // the extended M3U format has it.
@@ -68,9 +79,9 @@ public static class ChapterMixer {
     // FindFileNames gives them. They have no chapter marks. If there are "tags", which may be null,
     // each file is tagged with them as a track with the chapter's title, and the cover and the
     // playlist are written too. "onProgress" is called often, with how much is done, from 0 to 1;
-    // it may be null. Returns how loud they are. Throws if no chapter has any audio, if
-    // "cancellation" is cancelled, or if a file would be too long for its format or can't be
-    // written. What happens to the folder is as for ExportFolder.WriteFiles.
+    // it may be null. Returns how loud they are. Throws if CheckFormat does, if no chapter has any
+    // audio, if "cancellation" is cancelled, or if a file would be too long for its format or
+    // can't be written. What happens to the folder is as for ExportFolder.WriteFiles.
     //
     public static LoudnessPlan WriteFiles(MixLayout         layout,
                                           ExportOptions     options,
@@ -78,6 +89,7 @@ public static class ChapterMixer {
                                           Action<double>    onProgress = null,
                                           CancellationToken cancellation = default,
                                           FileTags          tags = null) {
+        CheckFormat(options.Format);
         if(layout.Chapters.Count == 0) {
             throw new InvalidDataException("None of the chapters has any audio.");
         }

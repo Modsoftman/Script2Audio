@@ -86,6 +86,8 @@ public sealed class LoudnessTargetTests: IDisposable {
             }
             return (samples.ToArray(), ogg.Channels);
         }
+        // Its decoder doesn't hide what is too loud either.
+        if(format == AudioFormat.M4b) return Mp4Reader.Read(file);
         if(format == AudioFormat.Mp3) {
             file = SoundSampler.LoadMp3(file, new SoundSample(null, 100, false, null));
         }
