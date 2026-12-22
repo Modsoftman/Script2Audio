@@ -6,6 +6,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -21,6 +22,8 @@ public static class App {
         Usage: script2audio <script.s2a> [-o <output>] [--mono] [--quality <quality>]
                             [--loudness <loudness>] [--chapters] [--no-chapter-marks]
                             [--force]
+               script2audio --check <script.s2a>
+               script2audio --list-voices
                script2audio --set-key [<key>]
                script2audio --test-key
 
@@ -44,6 +47,11 @@ public static class App {
                          .ogg or .flac has them if the script has chapters.
           --force        Replace the output file, or the files in the folder of chapters, if
                          they already exist.
+          --check        List the mistakes in the script, and say how much speech it still needs,
+                         without making any audio. This uses none of your quota. Without a
+                         key, it can't check that TaskAGI has the voices.
+          --list-voices  List the voices that a script can use, one on each line, with tabs
+                         between what is known about each. This uses none of your quota.
           --set-key      Save your TaskAGI key, or ask for it if you leave it out. It is only
                          saved if it works, and you are asked before it replaces another key
                          that works.
@@ -87,6 +95,12 @@ public static class App {
 
         try {
             if(args is ["--test-key"]) return await TestKeyAsync(http, apiKey, output);
+            if(args is ["--list-voices"]) return await ListVoicesAsync(http, apiKey, output);
+            if((args is ["--check", string path] && !path.StartsWith('-')) ||
+               (args is [string first, "--check"] && !first.StartsWith('-'))) {
+                return await CheckAsync(args.First(arg => arg != "--check"), http, apiKey.Find(),
+                                        speechFolder, output, error);
+            }
             if(args is ["--set-key"]) {
                 output.Write("TaskAGI key: ");
                 return await SetKeyAsync(input.ReadLine() ?? "", http, apiKey, input, output,
@@ -230,6 +244,74 @@ public static class App {
     }
 
 
+    // LIST VOICES ASYNC
+    // Writes to "output" every voice that a script can use, which it asks for through "http" with
+    // the key that "apiKey" finds. Each is on a line of its own, with its name first, as a script
+    // has it, and tabs between the columns, so that a program can read it. Returns the exit code.
+    // Throws if there is no key, or TaskAGI can't list its voices.
+    //
+    static async Task<int> ListVoicesAsync(HttpClient http, ApiKey apiKey, TextWriter output) {
+        string key = apiKey.Find() ?? throw new TaskAgiException(ApiKey.Missing);
+        VoiceList list = await new TaskAgiClient(http, key).GetVoicesAsync();
+        void WriteRow(params string[] columns) {
+            // A tab or a new line in a description would look like another column or voice.
+            output.WriteLine(string.Join('\t', columns.Select(column => string.Join(
+                ' ', (column ?? "").Split((char[])null, StringSplitOptions.RemoveEmptyEntries)))));
+        }
+
+        WriteRow("Voice", "Kind", "Gender", "Age", "Language", "Description");
+        foreach(LibraryVoice voice in list.Voices) {
+            WriteRow(voice.Name, "library", voice.Gender, voice.Age, voice.Language,
+                     voice.Description);
+        }
+        foreach(ClonedVoice clone in list.Clones ?? []) {
+            WriteRow(clone.Voice, "clone", "", "", string.Join(", ", clone.Languages ?? []),
+                     "Can't be given moods");
+        }
+        return 0;
+    }
+
+
+    // CHECK ASYNC
+    // Checks the script at "scriptPath" without generating anything, and writes how much speech it
+    // still needs to "output". "apiKey" is the TaskAGI key, or null if there isn't one, and then
+    // the voices aren't looked up. The other parameters are as for RunAsync. Returns the exit code,
+    // which is 1 if the script has errors. Throws if the script can't be read or has the wrong
+    // extension, or TaskAGI can't list its voices.
+    //
+    static async Task<int> CheckAsync(string     scriptPath,
+                                      HttpClient http,
+                                      string     apiKey,
+                                      string     speechFolder,
+                                      TextWriter output,
+                                      TextWriter error) {
+        CheckExtension(scriptPath);
+        byte[] file = await File.ReadAllBytesAsync(scriptPath);
+        string folder = Path.GetDirectoryName(Path.GetFullPath(scriptPath));
+        bool hasKey = !string.IsNullOrWhiteSpace(apiKey);
+        TaskAgiClient client = hasKey ? new TaskAgiClient(http, apiKey) : null;
+        var speeches = new SpeechCache(client, speechFolder);
+        CheckResult check = hasKey
+            ? await new ScriptConverter(client, speeches).CheckAsync(file, folder)
+            : ScriptParser.Parse(file, folder);
+        WriteProblems(check, scriptPath, error);
+        if(check.Script is null) return 1;
+
+        output.WriteLine("The script has no errors.");
+        IReadOnlyList<Dialog> missing = speeches.FindMissing(check.Script.Dialogs);
+        if(missing.Count == 0) {
+            output.WriteLine("All its speech has been generated already.");
+            return 0;
+        }
+        double minutes = UsageMeter.EstimateMinutes(missing.Sum(dialog => dialog.RequestLength));
+        output.WriteLine(string.Create(CultureInfo.InvariantCulture,
+            $"Dialogs that need speech: {missing.Count}. That will use about {minutes:0.00} " +
+            $"minutes of your TaskAGI quota."));
+        if(!hasKey) output.WriteLine($"The voices weren't checked. {ApiKey.Missing}");
+        return 0;
+    }
+
+
     // SET KEY ASYNC
     // Saves "key" with "apiKey", where the GUI finds it too, if TaskAGI, asked through "http",
     // accepts it. If another one is saved, and TaskAGI doesn't say that it is wrong, the user has
@@ -309,11 +391,7 @@ public static class App {
                                         string        speechFolder,
                                         TextWriter    output,
                                         TextWriter    error) {
-        if(!Path.GetExtension(scriptPath).Equals(ScriptParser.FileExtension,
-                                                 StringComparison.OrdinalIgnoreCase)) {
-            throw new IOException($"{scriptPath} isn't a script file. Its name must end in " +
-                                  $"{ScriptParser.FileExtension}.");
-        }
+        CheckExtension(scriptPath);
         byte[] file = await File.ReadAllBytesAsync(scriptPath);
         string folder = Path.GetDirectoryName(Path.GetFullPath(scriptPath));
         string chaptersFolder = !byChapter ? null : Path.Combine(
@@ -370,6 +448,19 @@ public static class App {
         output.WriteLine($"Saved {audioPath}");
         output.WriteLine(loudness.Describe());
         return 0;
+    }
+
+
+    // CHECK EXTENSION
+    // Throws if the name of the file at "scriptPath" doesn't end as a script's does.
+    //
+    static void CheckExtension(string scriptPath) {
+        if(Path.GetExtension(scriptPath).Equals(ScriptParser.FileExtension,
+                                                StringComparison.OrdinalIgnoreCase)) {
+            return;
+        }
+        throw new IOException($"{scriptPath} isn't a script file. Its name must end in " +
+                              $"{ScriptParser.FileExtension}.");
     }
 
 

@@ -6,6 +6,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Text;
 using Xunit;
 
 public sealed class ExampleScriptTests: IDisposable {
@@ -39,6 +40,16 @@ public sealed class ExampleScriptTests: IDisposable {
             dialog => Enumerable.Range(1, dialog.Take).Select(take => dialog with { Take = take }));
         Assert.Equal(takes.Select(SpeechCache.FileName).Distinct().Order(),
                      Directory.GetFiles(example.SpeechFolder).Select(Path.GetFileName).Order());
+    }
+
+    // An AI agent copies how it is written, so a change to the format mustn't leave it wrong.
+    [Fact]
+    public void TheScriptInTheInstructionsForAnAgentHasNoMistakes() {
+        string text = File.ReadAllText(Path.Combine(Source, "..", "STORY_TO_SCRIPT.md"));
+        string script = text.ReplaceLineEndings("\n").Split("```text\n")[^1].Split("```")[0];
+        CheckResult result = ScriptParser.Parse(Encoding.UTF8.GetBytes(script));
+        Assert.Empty(result.Problems);
+        Assert.Equal("The Late Train.", result.Script.Dialogs.First().Text);
     }
 
     [Fact]

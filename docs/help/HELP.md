@@ -821,6 +821,15 @@ It uses the same key and the same speech as this app, so nothing is paid for twi
 
 Once a day, it also looks on GitHub for a newer version. If there is one that you haven't skipped in this app, it says where to get it and carries on. It never installs it.
 
+To look for mistakes in a script without making any audio, use `--check`. It also says how much speech still has to be generated, and about how many minutes that will use. To see the voices that a script can use, with the gender, age, language and description of each, use `--list-voices`. Neither uses any of your minutes:
+
+```text
+script2audio --check visitor.s2a
+script2audio --list-voices
+```
+
+An AI agent can use both to [turn a story into a script](../STORY_TO_SCRIPT.md).
+
 You can set the key there too, for both apps. It asks for the key, saves it only if it works, and checks with you before it replaces another one that works:
 
 ```powershell
@@ -843,6 +852,7 @@ script2audio gathers no information about you or your computer. It has no analyt
 ## More information
 
 - [Script file format](../SCRIPT_FORMAT.md) describes everything that a script can have in it. It is also in the **Help** menu.
+- [Story to script](../STORY_TO_SCRIPT.md) has instructions to give to an AI agent, along with the script file format, to have it turn a short story into a script.
 - [TaskAGI HyperVoice v5 API](../TASKAGI_API.md) describes how the service behaves, including what each mood does.
 - [example_script.s2a](../example/example_script.s2a) is a longer script to learn from. **Help > Open Example Tutorial** [explains it, and can make a copy to change](#open-the-example-tutorial).
 - [Third-party licenses](../THIRD_PARTY_NOTICES.md) lists what script2audio is built with. It is also in **Help > About script2audio**.

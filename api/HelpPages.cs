@@ -30,10 +30,12 @@ public static class HelpPages {
     // The one that the About window opens.
     public const string Notices = "THIRD_PARTY_NOTICES.md";
 
-    // Every document, in the order that the pages list them. The API and the example are there
-    // because the script format links to them.
+    // Every document, in the order that the pages list them. The API, the example and the
+    // instructions for an AI agent are there because the first two link to them, and the voices
+    // because the instructions do.
     static readonly string[] Documents =
-        [Help, ScriptFormat, "TASKAGI_API.md", "example/example_script.s2a", Notices];
+        [Help, ScriptFormat, "STORY_TO_SCRIPT.md", "VOICES.md", "TASKAGI_API.md",
+         "example/example_script.s2a", Notices];
 
     // Where the screenshots and the logo are: beside the help, which has links to them, and beside
     // its page.

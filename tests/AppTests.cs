@@ -171,6 +171,21 @@ public sealed class AppTests: IDisposable {
     }
 
     [Fact]
+    public async Task ChecksAScriptWithoutGenerating() {
+        WriteScript();
+        Assert.Equal(0, await RunAsync("--check", ScriptPath));
+        Assert.Contains("need speech: 2.", output.ToString());
+        Assert.Equal("", error.ToString());
+
+        WriteScript(voice: "Nobody");
+        Assert.Equal(1, await RunAsync(ScriptPath, "--check"));
+        Assert.Contains("line 6: error: ", error.ToString());
+
+        Assert.DoesNotContain(server.Requests, r => r.Method == "POST");
+        Assert.False(File.Exists(AudioPath));
+    }
+
+    [Fact]
     public async Task NamesTheLineWhenSpeechFails() {
         WriteScript();
         server.Audio = "not audio"u8.ToArray();

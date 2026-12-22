@@ -68,6 +68,16 @@ Or turn a script into audio from the command line. Unlike the window, it doesn't
 dotnet run --project cli -- docs/example/example_script.s2a -o example_script.mp3
 ```
 
+Look for mistakes in a script, or list the voices that it can use, without using any minutes:
+
+```powershell
+dotnet run --project cli -- --check docs/example/example_script.s2a
+```
+
+```powershell
+dotnet run --project cli -- --list-voices
+```
+
 Run the tests, which need no key and never use the network:
 
 ```powershell
@@ -82,7 +92,13 @@ GitHub builds the setup for each release, so you only need to build it yourself 
 
 ## Release
 
-Change the version in `VERSION`, commit it, and push a tag of the same version. GitHub then runs the tests, builds the setup and publishes the release, which the app finds when it looks for updates:
+Update [the list of voices](docs/VOICES.md), which needs a TaskAGI key but uses none of your minutes:
+
+```powershell
+powershell -File installer/update-voices.ps1
+```
+
+Change the version in `VERSION`, commit both, and push a tag of the same version. GitHub then runs the tests, builds the setup and publishes the release, which the app finds when it looks for updates:
 
 ```powershell
 git tag v1.1.0
@@ -94,6 +110,7 @@ git push origin v1.1.0
 - [Features](docs/FEATURES.md): everything that it does, in brief.
 - [Help](docs/help/HELP.md): how to use the app. It is also in its **Help** menu.
 - [Script file format](docs/SCRIPT_FORMAT.md): everything that a script can have in it.
+- [Story to script](docs/STORY_TO_SCRIPT.md): instructions to give to an AI agent, along with the script file format, to have it turn a short story into a script. If it can't run the command line app, give it the [list of voices](docs/VOICES.md) too.
 - [example_script.s2a](docs/example/example_script.s2a): a longer script to learn from, and [what it sounds like](docs/example/example_script.mp3), also [as an M4B audiobook](docs/example/example_script.m4b). **Help > Open Example Tutorial** in the app explains it, plays it without a key, and can make a copy for you to change.
 - [TaskAGI HyperVoice v5 API](docs/TASKAGI_API.md): how the service behaves, including what each mood does.
 - [AGENTS.md](AGENTS.md) and [conventions](docs/conventions.md): how the code is organized and written.
