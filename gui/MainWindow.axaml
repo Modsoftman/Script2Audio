@@ -32,6 +32,12 @@
                 </MultiBinding>
               </TextBlock.IsVisible>
             </TextBlock>
+            <!-- The file that a chapter is in, under its heading. -->
+            <TextBlock Classes="file" IsHitTestVisible="False" VerticalAlignment="Bottom"
+                       FontSize="12" Margin="14,0,58,6" TextTrimming="CharacterEllipsis"
+                       Foreground="{DynamicResource MutedBrush}"
+                       Text="{Binding $parent[ContentPresenter].(m:MainWindow.FileText)}"
+                       IsVisible="{Binding $parent[ContentPresenter].(m:MainWindow.FileText), Converter={x:Static ObjectConverters.IsNotNull}}" />
             <!-- The margin of an entry of the script, which adds or removes its bookmark. The
                  transparent background is for clicks. -->
             <Panel Classes="bookmark" Width="34" HorizontalAlignment="Right"
@@ -293,6 +299,11 @@
     <Style Selector="ContentPresenter.section TextBox.line">
       <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}" />
       <Setter Property="FontSize" Value="17" />
+    </Style>
+
+    <!-- This leaves room for the name of the file. -->
+    <Style Selector="ContentPresenter.linked TextBox.line">
+      <Setter Property="Padding" Value="14,10,58,24" />
     </Style>
 
     <!-- The button for the navigation pane is part of the menu bar, so it has no outline. -->
@@ -1140,8 +1151,39 @@
                       <RadioButton Content="Section" GroupName="Level" Click="OnChooseLevel"
                                    Tag="{x:Static m:DivisionLevel.Section}"
                                    IsChecked="{Binding Level, Mode=OneWay, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static m:DivisionLevel.Section}}"
-                                   ToolTip.Tip="Part of a chapter. It is only for getting around the script." />
+                                   ToolTip.ShowOnDisabled="True"
+                                   ToolTip.Tip="Part of a chapter. It is only for getting around the script. A chapter in a file of its own can't be one, unless you bring it back into the script first.">
+                        <RadioButton.IsEnabled>
+                          <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="!HasFile" />
+                            <Binding Path="!$parent[m:MainWindow].IsTutorial" />
+                          </MultiBinding>
+                        </RadioButton.IsEnabled>
+                      </RadioButton>
                     </StackPanel>
+                    <StackPanel Classes="field" Margin="0,12,0,0" IsVisible="{Binding HasFile}">
+                      <TextBlock Text="File" />
+                      <TextBlock x:Name="ChapterFileName" Text="{Binding File.Path, FallbackValue=''}"
+                                 FontWeight="SemiBold" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <Button x:Name="MoveToFileButton" Classes="changes" Content="Move to File…"
+                            Margin="0,12,0,0" Click="OnMoveToFile"
+                            IsVisible="{Binding CanMoveToFile}"
+                            ToolTip.Tip="Keep this chapter in a file of its own, which the script links to. It stays part of the script, and changes nothing that is heard." />
+                    <Button x:Name="LinkToFileButton" Classes="changes"
+                            Content="Link to Existing File…" Margin="0,4,0,0" Click="OnLinkToFile"
+                            IsVisible="{Binding CanMoveToFile}"
+                            IsEnabled="{Binding $parent[m:MainWindow].CanLinkToFile}"
+                            ToolTip.ShowOnDisabled="True"
+                            ToolTip.Tip="Put a chapter that is already in a file here, with its own title. This chapter has to be empty, without comments either." />
+                    <Button x:Name="BringBackButton" Classes="changes"
+                            Content="Bring Back into Script" Margin="0,4,0,0" Click="OnBringBack"
+                            IsVisible="{Binding HasFile}"
+                            ToolTip.Tip="Keep this chapter in the script's own file again. The chapter's file stays where it is, but isn't used." />
+                    <Button x:Name="LoadChapterButton" Classes="changes" Content="Load Chapter"
+                            Margin="0,12,0,0" Click="OnLoadChapter"
+                            IsVisible="{Binding UnfollowedLink, Converter={x:Static ObjectConverters.IsNotNull}}"
+                            ToolTip.Tip="Put the chapter that is in this file here" />
                   </StackPanel>
 
                   <ContentControl Content="{Binding Cue}" HorizontalContentAlignment="Stretch">

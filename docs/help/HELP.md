@@ -8,7 +8,7 @@ script2audio turns a written script into an audio file, such as an MP3. You writ
 
 ### A script is a text file
 
-A script is one plain text file, whose name ends in `.s2a`. It has a title and up to five sections:
+A script is a plain text file, whose name ends in `.s2a`. It has a title and up to five sections:
 
 | Section | What is in it |
 |---|---|
@@ -18,7 +18,7 @@ A script is one plain text file, whose name ends in `.s2a`. It has a title and u
 | **Pronunciations** | Words that TaskAGI says wrongly, and how to say them. You may not need any. |
 | **Script** | What is heard, in order: dialogs, sound cues and pauses |
 
-The script can be divided into [chapters and sections](#chapters-and-sections), to find your way around it.
+The script can be divided into [chapters and sections](#chapters-and-sections), to find your way around it. A chapter can also be in [a file of its own](#keep-a-chapter-in-its-own-file).
 
 Each character, sound, pronunciation, dialog, cue, pause or heading is an **entry**. You can write a script in any text editor, but you don't need to know the format to use the app. [Script file format](../SCRIPT_FORMAT.md) describes all of it.
 
@@ -303,7 +303,7 @@ Divide a long script into chapters, and chapters into sections, so that you can 
 
 The menu and the buttons give it a title for you to type over.
 
-In the panel, you can change the title, and make a chapter a section or the other way round. You can also move a heading up or down, or delete it. Only the heading moves or goes, and not what is under it.
+In the panel, you can change the title, and make a chapter a section or the other way round. You can also move a heading up or down, or delete it. Only the heading moves or goes, and not what is under it, unless you delete a chapter that is in [its own file](#keep-a-chapter-in-its-own-file).
 
 A heading is silent. It takes no time, uses none of your minutes and changes nothing that you hear. Sounds play on through it. But an export can have [a mark for each chapter](#chapter-marks), or be [a file for each chapter](#export-a-file-for-each-chapter).
 
@@ -333,6 +333,22 @@ A dialog can say the title of the script, or the number or the title of the chap
 For example, `Narrator: [#title]. [##title].` after the heading `## Chapter #` says "The Visitor. Chapter 2."
 
 The script always shows them as you typed them. TaskAGI is sent the words that they stand for, so when a number or a title changes, the dialogs that say it have to be generated again.
+
+#### Keep a chapter in its own file
+
+A chapter can be in a file of its own, whose name ends in `.s2b`, and the script then has only a link to it. That makes a long script easier to handle outside this app: you can give one chapter to someone else, or to an AI agent, while you work on another. Here, nothing else changes. You still see, edit, play and export the whole script as one, and **File > Save** puts each change in the file that it belongs to.
+
+- **To move a chapter to a file,** click its heading and press **Move to File…** in the panel. The app suggests its title as the name, without the number, which would change if you moved the chapter. If the chapter only has a number, it suggests the first words that are spoken in it. The file is made at once, even if the chapter has nothing in it yet. Nothing else is saved, so the script only links to it on the disk once you save. Its name is then shown under the heading.
+- **To put it back,** press **Bring Back into Script**. That leaves the chapter's file where it is, so delete it yourself if you don't need it.
+- **To delete the chapter,** click its heading and press **Delete** in the panel. Everything in it goes, and not only the heading, as with other chapters. The app asks whether to delete its file from the disk too, which happens when you save the script. **Edit > Undo** brings the chapter back, even after that, and saving then makes the file again.
+- **To add a chapter that is in a file already,** add a chapter where you want it, such as with **Append > Chapter**, and press **Link to Existing File…** in the panel. The button is dimmed unless the chapter is empty, without comments or sections either. The title in the file replaces the one in the script. If the file has no link back to this script, saving adds it. If it belongs to another script, the app offers to make a copy for this one. You can also type the link yourself, such as `## [chapters/storm.s2b]`, and press **Load Chapter**.
+- **The characters, the sounds and all the other settings** stay in the script's own file.
+- **The chapter goes on to the next one.** If you start another chapter in the middle of it, what comes after that goes to the script's own file.
+- **It has to stay a chapter.** To make it a section, bring it back into the script first.
+- **To open a chapter,** open its file. That opens the whole script, at that chapter. If the script has no link to it, the app offers to add it as the last chapter.
+- **File > Save As** makes a copy of the chapters' files for the new script, so that the two don't share any. If there is already a file with the same name there, the copy gets a number.
+
+If another app changes the script or one of its chapters while you have it open, this app asks what to do when you come back to it. **Reload** reads what has changed again, and keeps what you haven't saved in the other files, but starts a new [history](#undo-and-the-history). It then scrolls to the chapter that changed. **Keep Mine** leaves everything as you have it, and asks you before you save over the other app's changes.
 
 ### The navigation pane
 
@@ -384,7 +400,7 @@ An AI assistant, such as Claude, ChatGPT, Gemini or Grok, can turn a short story
 - **If it can't open the page,** or says that it only got part of a file, download these files and attach them: [the instructions](https://modsoftman.github.io/Script2Audio/agents/STORY_TO_SCRIPT.md), [the script file format](https://modsoftman.github.io/Script2Audio/agents/SCRIPT_FORMAT.md), and the voices for the story's language, such as [English](https://modsoftman.github.io/Script2Audio/agents/voices/English.md). The [other languages](https://modsoftman.github.io/Script2Audio/agents/voices/VOICES.md) each have a file too.
 - **The website is for the newest version** of script2audio, so the script may use something that an older version doesn't know. [Update the app](#update-script2audio) if you can. If not, attach the files that came with your version instead of sending the address. They are on your computer, in the `docs` folder where the app is installed: `STORY_TO_SCRIPT.md`, `SCRIPT_FORMAT.md` and, in the `voices` folder there, the file for the story's language. To find `docs`, paste `%LOCALAPPDATA%\Programs\script2audio\docs` into the address bar of File Explorer, or `%ProgramFiles%\script2audio\docs` if the app was installed for all users. Then ask the assistant to follow the instructions in `STORY_TO_SCRIPT.md`.
 - **If the story has adult content,** Grok is the most likely of these four to accept it. The others may refuse, or tone it down.
-- **For a long story,** ask for one chapter at a time, with the same characters and voices in each.
+- **For a long story,** ask for one chapter at a time, with the same characters and voices in each. An agent that can write files can put each chapter in [its own file](#keep-a-chapter-in-its-own-file).
 - **An agent that can run programs on your computer,** such as Claude Code, can also check the script itself with the [command line app](#the-command-line), and see the voices that you have cloned.
 
 The assistant's own service gets your story, under its own terms. script2audio doesn't send it there.
@@ -814,6 +830,7 @@ The app checks the script as you edit it, and lists what is wrong at the bottom 
 | `[#mark]` is a bookmark, not a mood | Only the first square brackets of a dialog can have a [bookmark](#bookmarks). Delete it, and tick **Bookmark** in the panel instead. |
 | `[##]` or another reference has nothing to refer to | It is for a [chapter or a section](#refer-to-a-heading-in-a-dialog) that the dialog is in, so there has to be one above it. A new chapter starts without a section. |
 | A heading needs a blank line, or a title | A [chapter or a section](#chapters-and-sections) is an entry of its own. Press Enter twice before and after it, and give it a title. |
+| A chapter's file doesn't exist, or can't be used | Check the path in the link, and that the first two lines of the file are its title and a link to this script. Then press **Load Chapter**. The rest of the script can still be saved, and that never changes the chapter's file. See [Keep a chapter in its own file](#keep-a-chapter-in-its-own-file). |
 | `#mark` has to come last | Move it to the end of the options, as everything after it is the [bookmark's](#bookmarks) name. Only the command line app says this, as the GUI moves it when it saves. |
 | A name or a word is said wrongly | Add a [pronunciation](#pronunciations) for it |
 | A dialog sounds wrong | [Try another take](#try-another-take) or another mood, or write the words another way. Playing it again without a change gives the same performance. |
@@ -886,7 +903,7 @@ It uses the same key and the same speech as this app, so nothing is paid for twi
 
 Once a day, it also looks on GitHub for a newer version. If there is one that you haven't skipped in this app, it says where to get it and carries on. It never installs it.
 
-To look for mistakes in a script without making any audio, use `--check`. It also says how much speech still has to be generated, and about how many minutes that will use. To see the voices that a script can use, with the gender, age, language and description of each, use `--list-voices`. Neither uses any of your minutes:
+To look for mistakes in a script without making any audio, use `--check`. It also says how much speech still has to be generated, and about how many minutes that will use. To see the voices that a script can use, with the gender, age, language and description of each, use `--list-voices`. If the script has [chapters in their own files](#keep-a-chapter-in-its-own-file), `--check` looks at those too, and you can also give it one of them to check the script that it is in. Neither uses any of your minutes:
 
 ```text
 script2audio --check visitor.s2a

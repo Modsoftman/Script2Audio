@@ -32,6 +32,9 @@ public class ScriptChange {
 
     bool IsTitleChanged => before.Title != after.Title;
 
+    // Whether a chapter went to a file of its own, or came back from one.
+    bool IsFileChanged => changed.Exists(pair => pair.Before.File != pair.After.File);
+
     // Whether only one thing changed, and what: an entry, or null for the title.
     readonly bool isSingle;
     readonly TextEntry subject;
@@ -64,7 +67,7 @@ public class ScriptChange {
         added = after.All.Where(state => !old.ContainsKey(state.Entry)).ToList();
         removed = before.All.Where(state => !now.Contains(state.Entry)).ToList();
         changed = after.All.Where(state => old.TryGetValue(state.Entry, out EntryState last) &&
-                                           last.Text != state.Text)
+                                           (last.Text, last.File) != (state.Text, state.File))
                            .Select(state => (old[state.Entry], state)).ToList();
 
         // Changing a name changes it in the script too, which doesn't need to be said.
@@ -79,7 +82,7 @@ public class ScriptChange {
             subject = changed[0].After.Entry;
             settings = CompareSettings(changed[0].Before, changed[0].After);
         }
-        IsTyping = isSingle && ListTexts().Any(texts => {
+        IsTyping = isSingle && !IsFileChanged && ListTexts().Any(texts => {
             (_, _, string come) = Compare(texts.Before, texts.After);
             return come.Length <= 1 && come != "\n";
         });
@@ -244,6 +247,11 @@ public class ScriptChange {
         if(written.Count == 0 || changed.Count == 1 && changed[0].Before.Text.Trim() == "") {
             return "Delete an empty entry";
         }
+        // A chapter in a file of its own goes as a whole.
+        if(written.Count > 1 && written[0].File is not null &&
+           written.Count(state => state.File is not null) == 1) {
+            return $"Delete {Name(written[0], before)} and all that is in it";
+        }
         if(written.Count > 1) return $"Delete {written.Count} entries";
         bool isJoined = changed.Count == 1 &&
                         changed[0].After.Text.Contains(Unnamed(written[0]));
@@ -270,6 +278,10 @@ public class ScriptChange {
     //
     string DescribeChanged() {
         (EntryState old, EntryState now) = changed[0];
+        if(old.File != now.File) {
+            return now.File is null ? $"Bring {Name(now, after)} back into the script"
+                                    : $"Move {Name(now, after)} to a file";
+        }
         bool wasComment = ScriptComments.IsComment(old.Text);
         bool isComment = ScriptComments.IsComment(now.Text);
         if(old.Text.Trim() != "" && now.Text.Trim() != "") {

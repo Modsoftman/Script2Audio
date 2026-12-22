@@ -25,10 +25,11 @@ public sealed record RecoveryCopy(string   File,
 
 
 // RECOVERY STORE
-// Keeps one copy, for one window, and finds those that others left behind. A copy is a script file
-// with a name of its own, beside a file with the path of the script it is a copy of. While its app
-// runs, that also holds a lock file open, which Windows lets go of however the app ends. It must
-// only be used from one thread at a time.
+// Keeps one copy, for one window, and finds those that others left behind. A copy is what
+// ScriptFiles.Pack makes, a script or a zip file of one and its chapters, with a name of its own,
+// beside a file with the path of the script it is a copy of. While its app runs, that also holds a
+// lock file open, which Windows lets go of however the app ends. It must only be used from one
+// thread at a time.
 //
 public sealed class RecoveryStore: IDisposable {
     const string PathExtension = ".path";
@@ -175,8 +176,9 @@ public sealed class RecoveryStore: IDisposable {
         byte[] contents = File.ReadAllBytes(copy.File);
         try {
             return copy.ScriptPath is not null &&
-                   File.ReadAllBytes(copy.ScriptPath).AsSpan().SequenceEqual(contents);
-        } catch(Exception ex) when(IsFileError(ex)) {
+                   ScriptFiles.Unpack(copy.ScriptPath, contents).All(
+                       file => File.ReadAllBytes(file.Key).AsSpan().SequenceEqual(file.Value));
+        } catch(Exception ex) when(IsFileError(ex) || ex is InvalidDataException) {
             return false;
         }
     }

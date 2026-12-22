@@ -87,6 +87,15 @@ public class MainWindow: Window {
         row.SetValue(NumberedTextProperty, text);
     }
 
+    // The file that the chapter of a heading's row is in, or null if it is the script's own.
+    public static readonly AttachedProperty<string> FileTextProperty =
+        AvaloniaProperty.RegisterAttached<MainWindow, Control, string>("FileText");
+
+    public static string GetFileText(Control row) => row.GetValue(FileTextProperty);
+    public static void SetFileText(Control row, string text) {
+        row.SetValue(FileTextProperty, text);
+    }
+
     // What the row of a voice or sound says about how loud it is, and what that means.
     public static readonly AttachedProperty<string> LoudnessTextProperty =
         AvaloniaProperty.RegisterAttached<MainWindow, Control, string>("LoudnessText");
@@ -125,6 +134,10 @@ public class MainWindow: Window {
     public static readonly StyledProperty<bool> CanInsertSoundProperty =
         AvaloniaProperty.Register<MainWindow, bool>(nameof(CanInsertSound));
 
+    // Whether the current chapter is empty, so that one in a file can take its place.
+    public static readonly StyledProperty<bool> CanLinkToFileProperty =
+        AvaloniaProperty.Register<MainWindow, bool>(nameof(CanLinkToFile));
+
     // How much of the script to show above and below the entry that is playing, if there is room.
     const double ScrollMargin = 80;
 
@@ -140,8 +153,14 @@ public class MainWindow: Window {
     const string TutorialNote = "The tutorial can't be changed. End Tutorial can make a copy of " +
                                 "the example that can.";
 
-    static readonly FilePickerFileType ScriptFiles = new FilePickerFileType("Scripts") {
+    static readonly FilePickerFileType ScriptTypes = new FilePickerFileType("Scripts") {
         Patterns = ["*" + ScriptParser.FileExtension],
+    };
+    static readonly FilePickerFileType ChapterTypes = new FilePickerFileType("Chapters") {
+        Patterns = ["*" + ChapterLinks.FileExtension],
+    };
+    static readonly FilePickerFileType OpenTypes = new FilePickerFileType("Scripts and chapters") {
+        Patterns = ["*" + ScriptParser.FileExtension, "*" + ChapterLinks.FileExtension],
     };
     static readonly FilePickerFileType SoundFiles = new FilePickerFileType("Sounds") {
         Patterns = ["*.mp3", "*.ogg", "*.flac", "*.wav"],
@@ -180,7 +199,8 @@ public class MainWindow: Window {
     static readonly TimeSpan SliceTime = TimeSpan.FromMilliseconds(30);
 
     // The entries that have been deleted, and where they were. Some may be back in the document.
-    readonly List<(TextEntry Entry, int Index)> deleted = new();
+    // There is more than one together only for a chapter in a file of its own, heading first.
+    readonly List<(IReadOnlyList<TextEntry> Entries, int Index)> deleted = new();
 
     // What can be undone and redone, and the window that lists it, or null if that isn't open.
     ScriptHistory history;
@@ -205,9 +225,14 @@ public class MainWindow: Window {
     WindowSettings windowSettings;
     int navigationWidth = new NavigationPane().Width;
 
-    // The file being edited, or null if it has never been saved, and what is in it.
-    string path;
-    byte[] saved;
+    // The files being edited, and the path of the script's own, or null if it was never saved.
+    ScriptFiles scriptFiles;
+    string path => scriptFiles?.ScriptPath;
+
+    // What other apps have put in those files that the user chose not to reload, so that they are
+    // only asked once.
+    readonly Dictionary<string, byte[]> declined = new(StringComparer.OrdinalIgnoreCase);
+    bool isCheckingDisk;
 
     // Where the history was then.
     HistoryStep savedStep;
@@ -457,9 +482,16 @@ public class MainWindow: Window {
             files.Forget();
             Refresh();
             ShowCompletions();
+            Dispatcher.UIThread.Post(() => _ = CheckDiskAsync(), DispatcherPriority.Background);
         };
         // Or while this one was, by something in the background, such as a folder that syncs.
-        files.Changed += () => Dispatcher.UIThread.Post(RefreshSoon);
+        files.Changed += () => Dispatcher.UIThread.Post(() => {
+            RefreshSoon();
+            // What another app writes can take it a moment.
+            DispatcherTimer.RunOnce(() => {
+                if(IsVisible) _ = CheckDiskAsync();
+            }, TimeSpan.FromSeconds(1));
+        });
         Closed += (_, _) => {
             rows = null;
             StopPlaying();
@@ -559,6 +591,7 @@ public class MainWindow: Window {
     public bool IsInstalled { get; set; } = UpdateCheck.IsInstalled(AppContext.BaseDirectory);
 
     public ScriptDocument Document { get; private set; }
+    public ScriptFiles Files => scriptFiles;
 
     public VoiceChoice CurrentVoice {
         get => GetValue(CurrentVoiceProperty);
@@ -634,6 +667,11 @@ public class MainWindow: Window {
         private set => SetValue(CanInsertSoundProperty, value);
     }
 
+    public bool CanLinkToFile {
+        get => GetValue(CanLinkToFileProperty);
+        private set => SetValue(CanLinkToFileProperty, value);
+    }
+
     public bool IsTutorial {
         get => GetValue(IsTutorialProperty);
         private set => SetValue(IsTutorialProperty, value);
@@ -652,8 +690,7 @@ public class MainWindow: Window {
         private set => SetValue(IsMixPlayingProperty, value);
     }
 
-    public bool IsModified =>
-        !ScriptDocumentFile.Write(Document).AsSpan().SequenceEqual(saved);
+    public bool IsModified => scriptFiles.IsModified(Document);
 
     // The folder that the paths of sounds are relative to, or null before the first save.
     public string Folder => path is null ? null : Path.GetDirectoryName(path);
@@ -664,7 +701,7 @@ public class MainWindow: Window {
     void ShowNewDocument() {
         var document = new ScriptDocument { Title = "Untitled" };
         document.Entries.Add(new ScriptEntry(document, document.AddVoice().Name + ": "));
-        ShowDocument(document, null, ScriptDocumentFile.Write(document), "New script");
+        ShowDocument(document, new ScriptFiles(document), "New script");
     }
 
     // Opens the script at "newPath" in place of the current one. Returns false, after telling the
@@ -672,32 +709,44 @@ public class MainWindow: Window {
     // at and not to change.
     public async Task<bool> OpenFileAsync(string newPath, bool isTutorial = false) {
         string lastStatus = status.Text;
+        string chapter = null;
         try {
+            if(ChapterLinks.IsChapterFile(newPath)) {
+                chapter = Path.GetFullPath(newPath);
+                (newPath, bool hasLink) = ChapterLinks.FindOwner(chapter);
+                if(path is not null && ChapterLinks.IsSameFile(newPath, path)) {
+                    if(GoToChapterIn(chapter)) return true;
+                    // If the script on disk has a link that this one hasn't, it is read again.
+                    if(!hasLink) {
+                        await OfferToAddAsync(chapter);
+                        return true;
+                    }
+                }
+            }
             if(!HasScriptExtension(newPath)) {
                 throw new InvalidDataException(
-                    $"A script file's name must end in {ScriptParser.FileExtension}.");
+                    $"A script file's name must end in {ScriptParser.FileExtension}, and a " +
+                    $"chapter's in {ChapterLinks.FileExtension}.");
             }
             newPath = Path.GetFullPath(newPath);
-            byte[] file = await File.ReadAllBytesAsync(newPath);
+            // If it can't be read, the last script stays as it is.
+            await File.ReadAllBytesAsync(newPath);
 
             // Reading a long script takes a moment. The last one mustn't look as if it could still
             // be used then, so this hides it, and waits until that can be seen.
             status.Text = DescribeOpening(newPath, isTutorial);
             scroller.Opacity = 0;
             await Dispatcher.UIThread.InvokeAsync(() => {}, DispatcherPriority.Background);
-            ScriptDocument document = ScriptDocumentFile.Read(file);
-
-            // This is compared with what would be written, rather than with the file itself, so
-            // that a file that is only laid out differently doesn't count as modified.
-            byte[] contents = ScriptDocumentFile.Write(document);
+            (ScriptDocument document, ScriptFiles opened) = ScriptFiles.Open(newPath);
             IReadOnlyList<VoiceEntry> chosen = VoiceDefaults.Apply(document);
             string message = $"Opened {(isTutorial ? "the example tutorial" : newPath)}";
             if(chosen.Count > 0) {
                 message += ". Default voices were chosen for characters without one: " +
                            string.Join(", ", chosen.Select(v => $"{v.Name} ({v.Voice})"));
             }
-            ShowDocument(document, newPath, contents, message, isTutorial);
+            ShowDocument(document, opened, message, isTutorial);
             scroller.Opacity = 1;
+            if(chapter is not null && !GoToChapterIn(chapter)) await OfferToAddAsync(chapter);
             return true;
         } catch(Exception ex) when(IsFileError(ex)) {
             scroller.Opacity = 1;
@@ -709,8 +758,72 @@ public class MainWindow: Window {
         }
     }
 
-    // Saves the script as "newPath". Returns false, after telling the user why, if it can't be
-    // saved.
+    // Selects the chapter that is in the file at "chapter", a full path. Returns false if the
+    // script that is open has none.
+    bool GoToChapterIn(string chapter) {
+        OutlineItem item = Document.Outline.FirstOrDefault(
+            item => item.Entry is { IsLinked: true } entry &&
+                    ChapterLinks.IsSameFile(
+                        ChapterLinks.Resolve(Folder, entry.File.Path), chapter));
+        if(item is null) return false;
+        GoToItem(item);
+        return true;
+    }
+
+    // Asks whether to add the chapter in the file at "chapter", a full path, to the end of the
+    // script, which it says it belongs to, but which has no link to it.
+    async Task OfferToAddAsync(string chapter) {
+        string link = ChapterLinks.Relate(Folder, chapter);
+        ChapterText text = await ReadChapterAsync(chapter, link, File.ReadAllBytes);
+        if(text is not { Mistake: null }) return;
+        string title = text.Title;
+        string message = $"{link} says that it is a chapter of this script, but the script has " +
+                         "no link to it. Do you want to add it as the last chapter?";
+        if(Document.Entries.Any(entry => entry.StartsChapter && entry.Title == title)) {
+            message += $"\n\nThere is already a chapter called “{title}”, which may be " +
+                       "the same one.";
+        }
+        if(await MessageWindow.ShowAsync(this, message, "Add Chapter", "Cancel") !=
+           "Add Chapter") {
+            return;
+        }
+        LinkToFile(null, link, text);
+    }
+
+    // Returns the chapter in the file at "chapter", a full path, which "link" leads to from the
+    // script, and which "read" returns the bytes of. Returns null, after telling the user why, if
+    // it can't be used, unless that is because it belongs to another script.
+    async Task<ChapterText> ReadChapterAsync(string chapter, string link,
+                                             Func<string, byte[]> read) {
+        ChapterText text = ChapterLinks.Open(path, link, read, new HashSet<string>());
+        string mistake = text.Owner is not null ? null
+            : text.Mistake ?? (ChapterLinks.HasOtherChapters(text.Lines)
+                ? "There is more than one chapter in it, and a file can only have one." : null);
+        if(mistake is null) return text;
+        await MessageWindow.ShowAsync(this, $"{chapter} can't be used.\n\n{mistake}", "OK");
+        return null;
+    }
+
+    // Puts "chapter", which is in the file that "link" leads to, in place of the empty one that
+    // "heading" starts, or at the end of the script if that is null.
+    void LinkToFile(ScriptEntry heading, string link, ChapterText chapter) {
+        scriptFiles.Accept(chapter.FullPath);
+        ScriptEntry added = null;
+        history.Do(() => {
+            if(heading is null) {
+                heading = new ScriptEntry(Document, "## Chapter");
+                Document.Entries.Add(heading);
+            }
+            added = Document.LinkToFile(heading, link, chapter);
+            FillIn();
+        }, description: $"Link to {link}");
+        status.Text = $"Linked to {link}. The script itself isn't saved yet.";
+        GoToEntry(added, 0, hasCursor: false);
+    }
+
+    // Saves the script as "newPath", with the files of its chapters. Returns false, after telling
+    // the user why, if it can't be saved, or if they don't want to write over what another app has
+    // changed.
     public async Task<bool> SaveFileAsync(string newPath) {
         FinishEntries();
         List<string> blocking = ScriptDocumentChecker.Check(Document, Folder, files)
@@ -722,11 +835,23 @@ public class MainWindow: Window {
             return false;
         }
 
+        bool isSame = path is not null &&
+                      ChapterLinks.IsSameFile(Path.GetFullPath(newPath), Path.GetFullPath(path));
+        if(isSame && scriptFiles.FindConflicts(Document) is { Count: > 0 } conflicts) {
+            string answer = await MessageWindow.ShowAsync(this,
+                "Another app has changed what you are about to save over:\n\n" +
+                $"{string.Join('\n', conflicts)}\n\nIf you save anyway, those changes are lost.",
+                "Save Anyway", "Cancel");
+            if(answer != "Save Anyway") return false;
+        }
+
+        IReadOnlyList<string> left = [];
         try {
-            byte[] contents = ScriptDocumentFile.Write(Document);
-            await File.WriteAllBytesAsync(newPath, contents);
-            path = newPath;
-            saved = contents;
+            if(isSame) {
+                left = scriptFiles.Save(Document);
+            } else {
+                scriptFiles.SaveAs(Document, newPath);
+            }
             history.Break();
             savedStep = history.Steps[history.Index];
             sampler.KeepStates(Document);
@@ -735,17 +860,24 @@ public class MainWindow: Window {
             return false;
         }
         status.Text = $"Saved {newPath}";
+        if(left.Count > 0) {
+            status.Text += $". Not deleted, as another app has changed or is using it: " +
+                           string.Join(", ", left);
+        }
         Refresh();
         KeepChanges();
         return true;
     }
 
-    void ShowDocument(ScriptDocument document, string newPath, byte[] contents, string message,
-                      bool isTutorial = false) {
+    // Shows "document", which is in "newFiles", in place of the one before. "isReload" is whether
+    // it is the same one, with whatever isn't saved still in it.
+    void ShowDocument(ScriptDocument document, ScriptFiles newFiles, string message,
+                      bool isTutorial = false, bool isReload = false) {
+        string newPath = newFiles.ScriptPath;
         guide.Start(null);
         IsTutorial = isTutorial;
         if(Document is not null) {
-            DiscardEffects();
+            if(!isReload) DiscardEffects();
             Document.Changed -= RefreshSoon;
             ControlMix(() => playback.Load(null));
         }
@@ -770,8 +902,8 @@ public class MainWindow: Window {
             history.Restored = () => KeepCursor(() => takes.SettleRestored(Document));
         }
         savedStep = history.Steps[0];
-        path = newPath;
-        saved = contents;
+        scriptFiles = newFiles;
+        declined.Clear();
         lastTextBox = null;
         ShowInPanel(null);
         deleted.Clear();
@@ -860,12 +992,11 @@ public class MainWindow: Window {
     // there are none.
     public bool? KeepChanges() {
         recoveryTimer.Stop();
-        byte[] contents = ScriptDocumentFile.Write(Document);
-        if(contents.AsSpan().SequenceEqual(saved)) {
+        if(!IsModified) {
             Recovery?.Remove();
             return null;
         }
-        return Recovery?.Keep(path, contents) ?? false;
+        return Recovery?.Keep(path, scriptFiles.Pack(Document)) ?? false;
     }
 
     // Offers the changes that were left behind when the app last stopped unexpectedly, if there
@@ -896,9 +1027,9 @@ public class MainWindow: Window {
     // can't be opened.
     async Task<bool> RecoverAsync(RecoveryCopy copy) {
         try {
-            ScriptDocument document = ScriptDocumentFile.Read(File.ReadAllBytes(copy.File));
-            ShowDocument(document, copy.ScriptPath, ReadSaved(copy.ScriptPath),
-                         "Recovered your changes, which aren't saved yet");
+            (ScriptDocument document, ScriptFiles recovered) =
+                ScriptFiles.Recover(copy.ScriptPath, File.ReadAllBytes(copy.File));
+            ShowDocument(document, recovered, "Recovered your changes, which aren't saved yet");
         } catch(Exception ex) when(IsFileError(ex)) {
             await MessageWindow.ShowAsync(this,
                 $"The changes couldn't be recovered.\n\n{ex.Message}\n\n" +
@@ -910,15 +1041,92 @@ public class MainWindow: Window {
         return true;
     }
 
-    // Returns what would be written for the script at "scriptPath" as it is now, or nothing if it
-    // can't be read or was never saved, so that whatever is recovered counts as a change to it.
-    static byte[] ReadSaved(string scriptPath) {
-        if(scriptPath is null) return [];
+    // Asks whether to reload the files of the script that another app has changed, if any. That can
+    // wait until the user is here and nothing else is open.
+    async Task CheckDiskAsync() {
+        if(isCheckingDisk || IsTutorial || !IsActive ||
+           OwnedWindows.Any(window => window != historyWindow)) {
+            return;
+        }
+        isCheckingDisk = true;
         try {
-            return ScriptDocumentFile.Write(
-                ScriptDocumentFile.Read(File.ReadAllBytes(scriptPath)));
+            List<ChangedFile> changed = scriptFiles.FindChanged(Document)
+                .Where(file => !declined.TryGetValue(file.Path, out byte[] last) ||
+                               !last.AsSpan().SequenceEqual(file.Contents)).ToList();
+            if(changed.Count == 0) return;
+            string text = "Another app has changed what you have open:\n\n" +
+                          $"{string.Join('\n', changed.Select(file => file.Name))}\n\n" +
+                          "Do you want to reload it? This also starts a new history.";
+            List<string> edited =
+                changed.Where(file => file.IsEdited).Select(file => file.Name).ToList();
+            if(edited.Count > 0) {
+                text += "\n\nThis would lose the changes that you haven't saved in " +
+                        $"{string.Join(", ", edited)}.";
+            }
+            ScriptDocument asked = Document;
+            string answer = await MessageWindow.ShowAsync(this, text, "Reload", "Keep Mine");
+            if(Document != asked) return;
+            if(answer == "Reload" && await ReloadAsync(changed)) return;
+            foreach(ChangedFile file in changed) declined[file.Path] = file.Contents;
+        } finally {
+            isCheckingDisk = false;
+        }
+    }
+
+    // Reads "changed" again, and keeps what isn't saved in the other files. Returns false if that
+    // can't be done, or the user would rather keep what would be lost.
+    async Task<bool> ReloadAsync(IReadOnlyList<ChangedFile> changed) {
+        try {
+            (ScriptDocument document, ScriptFiles next) = scriptFiles.Reload(Document, changed);
+            IReadOnlyList<string> dropped = scriptFiles.FindDropped(Document, next);
+            if(dropped.Count > 0) {
+                string answer = await MessageWindow.ShowAsync(this,
+                    "The script doesn't link to these any more, and you have changes in them " +
+                    $"that aren't saved:\n\n{string.Join('\n', dropped)}\n\n" +
+                    "Reloading would lose them.",
+                    "Reload Anyway", "Keep Mine");
+                if(answer != "Reload Anyway") return false;
+            }
+            // This goes to the chapter that was reloaded. If there are several, it is the one that
+            // is on the screen or else the first, and if there are none, the user stays in the
+            // chapter that is on the screen. The cursor may be somewhere else.
+            ScriptEntry top = Document.Entries.LastOrDefault(IsAtTop);
+            ScriptEntry shown = top is null ? null : Document.ChapterOf(top);
+            string shownPath = shown?.IsLinked == true
+                ? ChapterLinks.Resolve(Folder, shown.File.Path) : null;
+            List<string> reloaded = changed.Select(file => file.Path)
+                .Where(ChapterLinks.IsChapterFile)
+                .OrderByDescending(file => shownPath is not null &&
+                                           ChapterLinks.IsSameFile(file, shownPath)).ToList();
+            int row = Document.Entries.IndexOf(top);
+            int chapter = Document.Entries.Where(e => e.StartsChapter).ToList().IndexOf(shown);
+            Vector offset = scroller.Offset;
+            VoiceDefaults.Apply(document);
+            ShowDocument(document, next, "Reloaded what had changed", isReload: true);
+            // The script may have no link to it any more.
+            if(reloaded.Any(GoToChapterIn)) return true;
+            OutlineItem item = chapter < 0
+                ? null : Document.Outline.Where(i => i.IsChapter).ElementAtOrDefault(chapter);
+            if(item is not null) {
+                GoToItem(item);
+            } else {
+                GrowRowsFrom(row);
+                Dispatcher.UIThread.Post(() => scroller.Offset = offset,
+                                         DispatcherPriority.Background);
+            }
+            return true;
         } catch(Exception ex) when(IsFileError(ex)) {
-            return [];
+            await MessageWindow.ShowAsync(this, $"Couldn't reload it.\n\n{ex.Message}", "OK");
+            return false;
+        }
+    }
+
+    // Has "files" watch the folders of the script and its chapters.
+    void WatchFiles() {
+        if(path is null) return;
+        files.Exists(path);
+        foreach(ScriptEntry entry in Document.Entries.Where(entry => entry.IsLinked)) {
+            files.Exists(ChapterLinks.Resolve(Folder, entry.File.Path));
         }
     }
 
@@ -947,6 +1155,7 @@ public class MainWindow: Window {
         ShowTitle();
         StopChangedSample();
 
+        WatchFiles();
         problems = ScriptDocumentChecker.Check(Document, Folder, files);
         problemsPanel.IsVisible = problems.Count > 0;
         problemsPanel.Header = problems.Count == 1 ? "1 problem" : $"{problems.Count} problems";
@@ -957,6 +1166,7 @@ public class MainWindow: Window {
         UpdateMix();
         ShowCurrentVoice();
         ShowCanInsertSound();
+        ShowCanLinkToFile();
         ShowGenerated();
         ShowOutline();
         ShowMatchCount();
@@ -989,7 +1199,7 @@ public class MainWindow: Window {
             SuggestedFileName      = path is null ? "Untitled" : Path.GetFileName(path),
             SuggestedStartLocation = await StartFolderAsync(),
             DefaultExtension       = ScriptParser.FileExtension[1..],
-            FileTypeChoices        = [ScriptFiles],
+            FileTypeChoices        = [ScriptTypes],
             ShowOverwritePrompt    = true,
         });
         string newPath = file?.TryGetLocalPath();
@@ -1009,7 +1219,7 @@ public class MainWindow: Window {
             new FilePickerOpenOptions {
                 Title                  = "Open Script",
                 SuggestedStartLocation = await StartFolderAsync(),
-                FileTypeFilter         = [ScriptFiles],
+                FileTypeFilter         = [OpenTypes],
             });
         string newPath = files.FirstOrDefault()?.TryGetLocalPath();
         if(newPath is not null) await OpenFileAsync(newPath);
@@ -1499,6 +1709,7 @@ public class MainWindow: Window {
             SelectHeading((Border)control);
         }
         ShowCanInsertSound();
+        ShowCanLinkToFile();
         // Leaving the text that has the match took the selection away.
         if(isInFindBar && match is not null) SelectMatch();
         // This is once the cursor has been put where it goes.
@@ -1585,11 +1796,20 @@ public class MainWindow: Window {
     void OnRestoreEntry(object sender, RoutedEventArgs e) {
         int last = FindDeleted();
         if(last < 0) return;
-        (TextEntry entry, int index) = deleted[last];
+        (IReadOnlyList<TextEntry> entries, int index) = deleted[last];
+        IList list = Document.ListOf(entries[0]);
+        index = Math.Min(index, list.Count);
+        if(entries[0] is ScriptEntry { HasFile: true }) {
+            // It mustn't divide another chapter, or it would get the rest of that.
+            while(index < list.Count && !Document.Entries[index].StartsChapter) index++;
+        }
         history.Do(() => {
-            // What it names may have been renamed or deleted since.
-            entry.UpdateText();
-            InsertEntry(Math.Min(index, Document.ListOf(entry).Count), entry);
+            foreach(TextEntry entry in entries.Where(entry => !list.Contains(entry))) {
+                // What it names may have been renamed or deleted since.
+                entry.UpdateText();
+                list.Insert(index++, entry);
+            }
+            GoToEntry(entries[0], entries[0].Text.Length);
             FillIn();
         });
     }
@@ -1597,7 +1817,8 @@ public class MainWindow: Window {
     // Returns which of the deleted entries was the last, leaving out those that are back in the
     // document, or -1 if there are none.
     int FindDeleted() {
-        return deleted.FindLastIndex(item => !Document.ListOf(item.Entry).Contains(item.Entry));
+        return deleted.FindLastIndex(
+            item => !Document.ListOf(item.Entries[0]).Contains(item.Entries[0]));
     }
 
 
@@ -2092,6 +2313,8 @@ public class MainWindow: Window {
         container.Classes.Set("numbered", isNumbered);
         SetNumberedText(container, !isNumbered ? null
             : $"{ScriptParser.SignsOf(entry.Level)} {titles[entry]}");
+        container.Classes.Set("linked", entry?.IsLinked == true);
+        SetFileText(container, entry?.IsLinked == true ? entry.File.Path : null);
     }
 
     // Opens or closes the navigation pane, as IsNavigationOpen says.
@@ -2194,14 +2417,15 @@ public class MainWindow: Window {
         if(outlineList.SelectedIndex == index) return;
         outlineList.SelectedIndex = index;
         outlineList.ScrollIntoView(index);
+    }
 
-        // One that has no row yet is further down.
-        bool IsAtTop(ScriptEntry entry) {
-            const double slack = 2;
-            Point? place = entriesList.ContainerFromItem(entry)
-                                      ?.TranslatePoint(default, (Visual)scroller.Content);
-            return place?.Y <= scroller.Offset.Y + slack;
-        }
+    // Returns whether "entry" is at the top of what is on the screen, or above it. One that has no
+    // row yet is further down.
+    bool IsAtTop(ScriptEntry entry) {
+        const double slack = 2;
+        Point? place = entriesList.ContainerFromItem(entry)
+                                  ?.TranslatePoint(default, (Visual)scroller.Content);
+        return place?.Y <= scroller.Offset.Y + slack;
     }
 
 
@@ -3230,11 +3454,31 @@ public class MainWindow: Window {
         IList list = Document.ListOf(current);
         int index = list.IndexOf(current);
         if(index < 0) return;
-        TextEntry entry = current;
-        deleted.RemoveAll(item => item.Entry == entry);
-        deleted.Add((entry, index));
-        history.Do(() => list.RemoveAt(index));
-        status.Text = "Deleted an entry. Edit > Undo or Restore Deleted Entry brings it back.";
+        IReadOnlyList<TextEntry> entries = [current];
+        string what = "an entry", later = "";
+        if(current is ScriptEntry { HasFile: true } heading) {
+            string file = heading.File.Path;
+            bool isUnwanted = false;
+            if(File.Exists(ChapterLinks.Resolve(Folder, file))) {
+                string answer = await MessageWindow.ShowAsync(this,
+                    "This deletes the whole chapter from the script. Do you want to delete its " +
+                    $"file from the disk too?\n\n{file}\n\nThe file is only deleted when you " +
+                    "save the script.", "Delete File Too", "Keep File", "Cancel");
+                if(answer is not ("Delete File Too" or "Keep File")) return;
+                isUnwanted = answer == "Delete File Too";
+            }
+            scriptFiles.SetUnwanted(heading.File, isUnwanted);
+            entries = Document.FindChapter(index);
+            what = "a chapter";
+            if(isUnwanted) later = $" {file} will be deleted when you save the script.";
+        }
+        deleted.RemoveAll(item => item.Entries[0] == entries[0]);
+        deleted.Add((entries, index));
+        history.Do(() => {
+            for(int i = entries.Count; i > 0; i--) list.RemoveAt(index);
+        });
+        status.Text = $"Deleted {what}. Edit > Undo or Restore Deleted Entry brings it back." +
+                      later;
 
         ShowInPanel(null);
         if(list.Count > 0) SelectEntry((TextEntry)list[Math.Min(index, list.Count - 1)]);
@@ -3505,6 +3749,11 @@ public class MainWindow: Window {
                          entry.CanInsertSound(FindCursor());
     }
 
+    void ShowCanLinkToFile() {
+        CanLinkToFile = !IsTutorial && current is ScriptEntry entry &&
+                        Document.CanLinkToFile(entry);
+    }
+
     // Lists the vocal sounds under the button, and puts the one that is chosen where the cursor is.
     void OnInsertSound(object sender, RoutedEventArgs e) {
         var menu = new MenuFlyout();
@@ -3528,6 +3777,191 @@ public class MainWindow: Window {
 
     void OnChooseLevel(object sender, RoutedEventArgs e) {
         ((ScriptEntry)current).Level = (DivisionLevel)((Control)sender).Tag;
+    }
+
+    // The folder that the last linked chapter is in, or the script's if there is none.
+    string ChapterFolder =>
+        Document.Entries.LastOrDefault(entry => entry.IsLinked)?.File.Path is string last
+            ? Path.GetDirectoryName(ChapterLinks.Resolve(Folder, last)) : Folder;
+
+    // Returns the heading of the chapter that is in the file at "full", a full path, or null.
+    ScriptEntry FindChapterIn(string full) {
+        return Document.Entries.FirstOrDefault(entry => entry.IsLinked && ChapterLinks.IsSameFile(
+            ChapterLinks.Resolve(Folder, entry.File.Path), full));
+    }
+
+    // A chapter's file may not have been saved yet.
+    bool IsTaken(string full) => File.Exists(full) || FindChapterIn(full) is not null;
+
+    // Has the user save a script that has never been saved. Returns false if they don't.
+    async Task<bool> SaveForLinksAsync() {
+        if(path is not null) return true;
+        string answer = await MessageWindow.ShowAsync(this,
+            "The script has to be saved first, because the links to its chapters start from " +
+            "its folder.", "Save", "Cancel");
+        return answer == "Save" && await SaveAsync();
+    }
+
+    // Puts a chapter from a file that the user chooses in place of the current one, which is empty.
+    async void OnLinkToFile(object sender, RoutedEventArgs e) {
+        var heading = (ScriptEntry)current;
+        if(!await SaveForLinksAsync()) return;
+        IReadOnlyList<IStorageFile> chosen = await StorageProvider.OpenFilePickerAsync(
+            new FilePickerOpenOptions {
+                Title                  = "Link to Existing File",
+                SuggestedStartLocation =
+                    await StorageProvider.TryGetFolderFromPathAsync(ChapterFolder),
+                FileTypeFilter         = [ChapterTypes],
+            });
+        string file = chosen.FirstOrDefault()?.TryGetLocalPath();
+        if(file is not null) await LinkToFileAsync(heading, Path.GetFullPath(file));
+    }
+
+    // Links the empty chapter that "heading" starts to the file at "chosen", a full path, or to a
+    // copy of that if it can't be used where it is.
+    async Task LinkToFileAsync(ScriptEntry heading, string chosen) {
+        if(!Document.CanLinkToFile(heading)) return;
+        if(FindChapterIn(chosen) is ScriptEntry other) {
+            await MessageWindow.ShowAsync(this,
+                $"{Path.GetFileName(chosen)} is already in this script, as the chapter " +
+                $"“{titles[other]}”. A file can only be linked to once.", "OK");
+            return;
+        }
+        if(!ChapterLinks.IsChapterFile(chosen)) {
+            await MessageWindow.ShowAsync(this,
+                $"The name of a chapter's file must end in {ChapterLinks.FileExtension}.", "OK");
+            return;
+        }
+        string link = ChapterLinks.Relate(Folder, chosen);
+        bool canLink = ChapterLinks.Split($"[{link}]") is not null &&
+                       ChapterLinks.Resolve(Folder, link) is not null;
+        ChapterText chapter = null;
+        if(canLink) {
+            chapter = await ReadChapterAsync(chosen, link, File.ReadAllBytes);
+            if(chapter is null) return;
+        }
+        if(!canLink || chapter.Owner is not null) {
+            string reason = canLink
+                ? $"It is a chapter of another script, {chapter.Owner}."
+                : "The script can't link to it where it is. It has to be on the same drive, " +
+                  "without square brackets in its path.";
+            string folder = ChapterFolder;
+            string name = ChapterLinks.FindFreeName(
+                Path.GetFileNameWithoutExtension(chosen).Replace('[', '_').Replace(']', '_'),
+                name => IsTaken(Path.Combine(folder, name + ChapterLinks.FileExtension)));
+            string copy = Path.Combine(folder, name + ChapterLinks.FileExtension);
+            link = ChapterLinks.Relate(Folder, copy);
+            string answer = await MessageWindow.ShowAsync(this,
+                $"{chosen}\n\n{reason}\n\nDo you want to make a copy of it for this script, " +
+                $"{link}? The file itself stays as it is.", "Link to Copy", "Cancel");
+            if(answer != "Link to Copy") return;
+            try {
+                byte[] contents = ChapterLinks.MakeCopy(File.ReadAllBytes(chosen), copy, path);
+                chapter = await ReadChapterAsync(chosen, link, _ => contents);
+                if(chapter is null) return;
+                using var stream = new FileStream(copy, FileMode.CreateNew);
+                stream.Write(contents);
+            } catch(Exception ex) when(IsFileError(ex)) {
+                await MessageWindow.ShowAsync(this, $"Couldn't make {link}.\n\n{ex.Message}", "OK");
+                return;
+            }
+        }
+        LinkToFile(heading, link, chapter);
+    }
+
+    // Puts the current chapter in a file of its own, which the user chooses.
+    async void OnMoveToFile(object sender, RoutedEventArgs e) {
+        var heading = (ScriptEntry)current;
+        if(!await SaveForLinksAsync()) return;
+        string start = ChapterFolder;
+        string name = ChapterLinks.SuggestName(
+            heading.Title,
+            Document.FindChapter(Document.Entries.IndexOf(heading))
+                    .Where(entry => entry.IsDialog).Select(entry => entry.Words),
+            name => IsTaken(Path.Combine(start, name + ChapterLinks.FileExtension)));
+        IStorageFile file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions {
+            Title                  = "Move Chapter to File",
+            SuggestedFileName      = name,
+            SuggestedStartLocation = await StorageProvider.TryGetFolderFromPathAsync(start),
+            DefaultExtension       = ChapterLinks.FileExtension[1..],
+            FileTypeChoices        = [ChapterTypes],
+            ShowOverwritePrompt    = true,
+        });
+        string chosen = file?.TryGetLocalPath();
+        if(chosen is null || !Document.Entries.Contains(heading)) return;
+        await MoveToFileAsync(heading, chosen);
+    }
+
+    // Puts the chapter that "heading" starts in the file at "chosen", in place of any that is
+    // there, and writes that at once. Nothing else is saved, so the script on disk has the chapter
+    // itself until the user saves it.
+    async Task MoveToFileAsync(ScriptEntry heading, string chosen) {
+        string link = ChapterLinks.Relate(Folder, chosen);
+        string mistake =
+            !ChapterLinks.IsChapterFile(chosen)
+                ? $"The name of a chapter's file must end in {ChapterLinks.FileExtension}."
+            : ChapterLinks.Split($"[{link}]") is null
+                ? "The path of a chapter's file can't have square brackets in it."
+            : ChapterLinks.Resolve(Folder, link) is null
+                ? "A chapter's file has to be on the same drive as the script."
+            : FindChapterIn(Path.GetFullPath(chosen)) is not null
+                ? "Another chapter of this script is in that file."
+            : null;
+        if(mistake is not null) {
+            await MessageWindow.ShowAsync(this, mistake, "OK");
+            return;
+        }
+        // The file dialog has asked about replacing it.
+        scriptFiles.Accept(chosen);
+        history.Do(() => Document.MoveToFile(heading, link));
+        List<TextEntry> chapter =
+            [.. Document.FindChapter(Document.Entries.IndexOf(heading))];
+        if(ScriptDocumentChecker.Check(Document, Folder, files).Any(
+               problem => problem.BlocksSaving && chapter.Contains(problem.Item))) {
+            status.Text = $"{link} will be made when you save the script, as the chapter has " +
+                          "mistakes that have to be put right first.";
+            return;
+        }
+        try {
+            scriptFiles.SaveChapter(Document, heading.File);
+        } catch(Exception ex) when(IsFileError(ex)) {
+            await MessageWindow.ShowAsync(this, $"Couldn't save {link}.\n\n{ex.Message}", "OK");
+            return;
+        }
+        status.Text = $"Saved the chapter in {link}. The script itself isn't saved yet.";
+        Refresh();
+    }
+
+    void OnBringBack(object sender, RoutedEventArgs e) {
+        var heading = (ScriptEntry)current;
+        string link = heading.File.Path;
+        history.Do(() => heading.File = null);
+        status.Text = $"The chapter is in the script again. {link} is left as it is, and " +
+                      "isn't used.";
+    }
+
+    // Puts a chapter in place of the link to it that the user has typed.
+    async void OnLoadChapter(object sender, RoutedEventArgs e) {
+        var entry = (ScriptEntry)current;
+        if(path is null) {
+            await MessageWindow.ShowAsync(this,
+                "Save the script first, because the link starts from its folder.", "OK");
+            return;
+        }
+        HashSet<string> used = Document.Entries.Where(other => other.IsLinked)
+            .Select(other => ChapterLinks.Resolve(Folder, other.File.Path).ToUpperInvariant())
+            .ToHashSet();
+        ChapterText chapter =
+            ChapterLinks.Open(path, entry.UnfollowedLink, File.ReadAllBytes, used);
+        if(chapter.Mistake is not null) {
+            await MessageWindow.ShowAsync(this, chapter.Mistake, "OK");
+            return;
+        }
+        scriptFiles.Accept(chapter.FullPath);
+        ScriptEntry heading = null;
+        history.Do(() => heading = ScriptDocumentFile.LoadChapter(Document, entry, chapter),
+                   description: $"Load {entry.UnfollowedLink}");
+        GoToEntry(heading, 0, hasCursor: false);
     }
 
     void OnEditSpeaker(object sender, RoutedEventArgs e) {

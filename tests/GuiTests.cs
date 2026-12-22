@@ -515,6 +515,37 @@ public sealed class GuiTests: IDisposable {
             """.ReplaceLineEndings("\n"), File.ReadAllText(ScriptPath));
     });
 
+    // Another app's changes to a chapter must not be lost without asking, nor the user's own.
+    [Fact]
+    public Task SavingAsksBeforeItLosesWhatAnotherAppWrote() => Run(async window => {
+        string chapter = Path.Combine(folder, "b.s2b");
+        const string text = "## Storm\n[a.s2a]\n\nMara: Hi.\n";
+        File.WriteAllText(chapter, text);
+        File.AppendAllText(ScriptPath, "\n## [b.s2b]\n");
+        Assert.True(await window.OpenFileAsync(chapter));
+        Assert.Equal(ScriptPath, window.Files.ScriptPath);
+        window.Document.Entries[^1].Words = "Mine.";
+        File.WriteAllText(chapter, text.Replace("Hi.", "Theirs."));
+
+        void Answer(string answer) {
+            MessageWindow question = window.OwnedWindows.OfType<MessageWindow>().Single();
+            Click(Find<Button>(question, b => b.Content as string == answer)[0]);
+            Dispatcher.UIThread.RunJobs();
+        }
+        Task<bool> saving = window.SaveFileAsync(ScriptPath);
+        Answer("Cancel");
+        Assert.False(await saving);
+        // Coming back to the window offers to reload the chapter.
+        Answer("Keep Mine");
+        Assert.Contains("Theirs.", File.ReadAllText(chapter));
+        Assert.True(window.IsModified);
+
+        saving = window.SaveFileAsync(ScriptPath);
+        Answer("Save Anyway");
+        Assert.True(await saving);
+        Assert.Equal(text.Replace("Hi.", "Mine."), File.ReadAllText(chapter));
+    });
+
     // The controls of a moved or deleted entry are taken off screen, which must not change it.
     [Fact]
     public Task MovesDeletesAndRestoresEntries() => Run(window => {

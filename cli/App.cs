@@ -23,7 +23,7 @@ public static class App {
                             [--loudness <loudness>] [--chapters] [--no-chapter-marks]
                             [--subtitles] [--speaker-names] [--unnamed <character>]
                             [--force]
-               script2audio --check <script.s2a>
+               script2audio --check <script.s2a or chapter.s2b>
                script2audio --list-voices
                script2audio --set-key [<key>]
                script2audio --test-key
@@ -54,7 +54,8 @@ public static class App {
           --force        Replace the output file, or the files in the folder of chapters, if
                          they already exist.
           --check        List the mistakes in the script, and say how much speech it still needs,
-                         without making any audio. This uses none of your quota. Without a
+                         without making any audio. For a chapter's file, this checks the whole
+                         script that it is in. This uses none of your quota. Without a
                          key, it can't check that TaskAGI has the voices.
           --list-voices  List the voices that a script can use, one on each line, with tabs
                          between what is known about each. This uses none of your quota.
@@ -293,9 +294,10 @@ public static class App {
 
 
     // CHECK ASYNC
-    // Checks the script at "scriptPath" without generating anything, and writes how much speech it
-    // still needs to "output". "apiKey" is the TaskAGI key, or null if there isn't one, and then
-    // the voices aren't looked up. The other parameters are as for RunAsync. Returns the exit code,
+    // Checks the script at "scriptPath", or the one that it is a chapter of, without generating
+    // anything, and writes how much speech it still needs to "output". "apiKey" is the TaskAGI
+    // key, or null if there isn't one, and then the voices aren't looked up. The other parameters
+    // are as for RunAsync. Returns the exit code,
     // which is 1 if the script has errors. Throws if the script can't be read or has the wrong
     // extension, or TaskAGI can't list its voices.
     //
@@ -305,15 +307,18 @@ public static class App {
                                       string     speechFolder,
                                       TextWriter output,
                                       TextWriter error) {
+        if(ChapterLinks.IsChapterFile(scriptPath)) {
+            scriptPath = ChapterLinks.FindScript(scriptPath);
+            output.WriteLine($"This is a chapter, so the whole script is checked: {scriptPath}");
+        }
         CheckExtension(scriptPath);
-        byte[] file = await File.ReadAllBytesAsync(scriptPath);
-        string folder = Path.GetDirectoryName(Path.GetFullPath(scriptPath));
+        ScriptSource source = ScriptSource.Load(scriptPath);
         bool hasKey = !string.IsNullOrWhiteSpace(apiKey);
         TaskAgiClient client = hasKey ? new TaskAgiClient(http, apiKey) : null;
         var speeches = new SpeechCache(client, speechFolder);
         CheckResult check = hasKey
-            ? await new ScriptConverter(client, speeches).CheckAsync(file, folder)
-            : ScriptParser.Parse(file, folder);
+            ? await new ScriptConverter(client, speeches).CheckAsync(source)
+            : ScriptParser.Parse(source);
         WriteProblems(check, scriptPath, error);
         if(check.Script is null) return 1;
 
@@ -411,9 +416,13 @@ public static class App {
                                         string        speechFolder,
                                         TextWriter    output,
                                         TextWriter    error) {
+        if(ChapterLinks.IsChapterFile(scriptPath)) {
+            throw new IOException($"{scriptPath} is only a chapter. Make the audio from its " +
+                                  $"script, {ChapterLinks.FindScript(scriptPath)}.");
+        }
         CheckExtension(scriptPath);
-        byte[] file = await File.ReadAllBytesAsync(scriptPath);
-        string folder = Path.GetDirectoryName(Path.GetFullPath(scriptPath));
+        ScriptSource source = ScriptSource.Load(scriptPath);
+        string folder = source.Folder;
         string chaptersFolder = !byChapter ? null : Path.Combine(
             Path.GetDirectoryName(audioPath),
             ChapterMixer.FindFolderName(Path.GetFileNameWithoutExtension(audioPath)));
@@ -421,13 +430,13 @@ public static class App {
 
         if(string.IsNullOrWhiteSpace(apiKey)) {
             // The file can still be checked for most mistakes without a key.
-            WriteProblems(ScriptParser.Parse(file, folder), scriptPath, error);
+            WriteProblems(ScriptParser.Parse(source), scriptPath, error);
             throw new TaskAgiException(ApiKey.Missing);
         }
 
         var client = new TaskAgiClient(http, apiKey);
         var converter = new ScriptConverter(client, new SpeechCache(client, speechFolder));
-        CheckResult check = await converter.CheckAsync(file, folder);
+        CheckResult check = await converter.CheckAsync(source);
         WriteProblems(check, scriptPath, error);
         if(check.Script is null) return 1;
         if(byChapter && !check.Script.Blocks.Any(
@@ -446,38 +455,48 @@ public static class App {
         }
         if(!byChapter) CheckSounds(audioPath);
 
-        IReadOnlyList<byte[]> speech = await converter.GenerateAsync(check.Script, progress => {
-            if(progress.Next is null) return;
-            output.WriteLine($"[{progress.Number}/{progress.Count}] " +
-                             progress.Next.Character.Name);
-        });
-        output.WriteLine("Mixing");
-        if(byChapter) {
-            MixLayout layout = Mixer.LayOut(check.Script, speech, folder);
-            var tags = FileTags.Create(check.Script.Title, check.Script.Metadata, folder);
-            // How many there are depends on which have any audio.
-            foreach(string name in ChapterMixer.FindFileNames(layout, options, tags)) {
-                CheckSounds(Path.Combine(chaptersFolder, name));
-            }
-            LoudnessPlan plan = ChapterMixer.WriteFiles(layout, options, chaptersFolder,
-                                                        tags: tags);
-            int count = layout.Chapters.Count;
-            output.WriteLine(options.Subtitles
-                ? $"Saved {count} files and their subtitles in {chaptersFolder}"
-                : $"Saved {count} files in {chaptersFolder}");
-            output.WriteLine(plan.Describe());
-            if(plan.DescribeChapters() is string outside) output.WriteLine(outside);
-            return 0;
+        try {
+            await MakeAsync();
+        } catch(ScriptException ex) {
+            // Its line is that of the script with its chapters in it.
+            throw new InvalidDataException($"{source.DescribeLine(ex.Line)}: {ex.Reason}", ex);
         }
-        LoudnessPlan loudness = null;
-        Mixer.WriteFile(audioPath, file => {
-            (MixLayout layout, loudness) = Mixer.Mix(check.Script, speech, folder, options, file);
-            Subtitles.WriteFile(layout, options, audioPath);
-        });
-        output.WriteLine($"Saved {audioPath}");
-        if(options.Subtitles) output.WriteLine($"Saved {Subtitles.PathFor(audioPath)}");
-        output.WriteLine(loudness.Describe());
         return 0;
+
+        async Task MakeAsync() {
+            IReadOnlyList<byte[]> speech = await converter.GenerateAsync(check.Script, progress => {
+                if(progress.Next is null) return;
+                output.WriteLine($"[{progress.Number}/{progress.Count}] " +
+                                 progress.Next.Character.Name);
+            });
+            output.WriteLine("Mixing");
+            if(byChapter) {
+                MixLayout layout = Mixer.LayOut(check.Script, speech, folder);
+                var tags = FileTags.Create(check.Script.Title, check.Script.Metadata, folder);
+                // How many there are depends on which have any audio.
+                foreach(string name in ChapterMixer.FindFileNames(layout, options, tags)) {
+                    CheckSounds(Path.Combine(chaptersFolder, name));
+                }
+                LoudnessPlan plan = ChapterMixer.WriteFiles(layout, options, chaptersFolder,
+                                                            tags: tags);
+                int count = layout.Chapters.Count;
+                output.WriteLine(options.Subtitles
+                    ? $"Saved {count} files and their subtitles in {chaptersFolder}"
+                    : $"Saved {count} files in {chaptersFolder}");
+                output.WriteLine(plan.Describe());
+                if(plan.DescribeChapters() is string outside) output.WriteLine(outside);
+                return;
+            }
+            LoudnessPlan loudness = null;
+            Mixer.WriteFile(audioPath, file => {
+                (MixLayout layout, loudness) =
+                    Mixer.Mix(check.Script, speech, folder, options, file);
+                Subtitles.WriteFile(layout, options, audioPath);
+            });
+            output.WriteLine($"Saved {audioPath}");
+            if(options.Subtitles) output.WriteLine($"Saved {Subtitles.PathFor(audioPath)}");
+            output.WriteLine(loudness.Describe());
+        }
     }
 
 
@@ -524,9 +543,14 @@ public static class App {
 
 
     // WRITE PROBLEMS
-    // Writes each problem in "check" to "error", after "scriptPath", the file it is in.
+    // Writes each problem in "check" to "error", after the file it is in, which is the script at
+    // "scriptPath" or one of its chapters.
     //
     static void WriteProblems(CheckResult check, string scriptPath, TextWriter error) {
-        foreach(Problem problem in check.Problems) error.WriteLine($"{scriptPath}: {problem}");
+        string folder = Path.GetDirectoryName(scriptPath) ?? "";
+        foreach(Problem problem in check.Problems) {
+            string path = problem.File is null ? scriptPath : Path.Combine(folder, problem.File);
+            error.WriteLine($"{path}: {problem}");
+        }
     }
 }

@@ -78,6 +78,24 @@ public sealed class AppTests: IDisposable {
         Assert.Contains(voice, speech[1].Body);
     }
 
+    // Only the script can be converted, as converting a chapter could use up a whole script's
+    // minutes, but checking either checks both.
+    [Fact]
+    public async Task ConvertsAScriptWithAChapterInAFile() {
+        string chapter = Path.Combine(folder, "storm.s2b");
+        File.WriteAllText(ScriptPath, "Title\nVoices\nMara: Nadia\nScript\n\n## [storm.s2b]\n");
+        File.WriteAllText(chapter, "## Storm\n[play.s2a]\n\nMara: Hi.\n\nTom: Hi.\n");
+        Assert.Equal(1, await RunAsync("--check", chapter));
+        Assert.Contains($"{chapter}: line 6: error", error.ToString());
+
+        File.WriteAllText(chapter, "## Storm\n[play.s2a]\n\nMara: Hi.\n");
+        Assert.Equal(1, await RunAsync(chapter));
+        Assert.DoesNotContain(server.Requests, r => r.Method == "POST");
+        Assert.Equal(0, await RunAsync(ScriptPath));
+        Assert.Single(server.Requests, r => r.Method == "POST");
+        Assert.True(File.Exists(AudioPath));
+    }
+
     [Fact]
     public async Task TellsOnceADayOfANewerVersionAndCarriesOn() {
         updates = Updates();

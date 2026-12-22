@@ -44,10 +44,27 @@ public class ScriptConverter {
     // and there is something to generate. "cancellation" stops the request. Returns the script and
     // its problems. Throws if TaskAGI can't list its voices.
     //
-    public async Task<CheckResult> CheckAsync(byte[]            file,
-                                              string            folder,
-                                              CancellationToken cancellation = default) {
-        CheckResult result = ScriptParser.Parse(file, folder);
+    public Task<CheckResult> CheckAsync(byte[]            file,
+                                        string            folder,
+                                        CancellationToken cancellation = default) {
+        return CheckAsync(ScriptParser.Parse(file, folder), cancellation);
+    }
+
+
+    // CHECK ASYNC
+    // Does the same for "source", a script with its chapters.
+    //
+    public Task<CheckResult> CheckAsync(ScriptSource      source,
+                                        CancellationToken cancellation = default) {
+        return CheckAsync(ScriptParser.Parse(source), cancellation);
+    }
+
+
+    // CHECK ASYNC
+    // Does the rest of the work of both, which is to look up the voices. "result" is what the
+    // parser found.
+    //
+    async Task<CheckResult> CheckAsync(CheckResult result, CancellationToken cancellation) {
         if(result.Script is null || speeches.FindMissing(result.Script.Dialogs).Count == 0) {
             return result;
         }
@@ -59,8 +76,9 @@ public class ScriptConverter {
             .Where(problem => problem is not null)
             .ToList();
         if(voiceProblems.Count == 0) return result;
-        return new CheckResult(
-            null, result.Problems.Concat(voiceProblems).OrderBy(p => p.Line).ToList());
+        // The voices are in the script's own file, whose problems come before the chapters'.
+        return new CheckResult(null, result.Problems.Concat(voiceProblems)
+            .OrderBy(p => p.File is not null).ThenBy(p => p.File is null ? p.Line : 0).ToList());
     }
 
 

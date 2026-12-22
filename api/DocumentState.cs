@@ -12,9 +12,10 @@ using System.Linq;
 // ENTRY STATE
 // What one entry was: its text, which its settings are read from, and the character and sound that
 // it uses, which are null if it has none. The text alone doesn't say which of those it is when two
-// have the same name.
+// have the same name. File is the one that the chapter it starts is in, or null.
 //
-public record EntryState(TextEntry Entry, string Text, VoiceEntry Speaker, SoundEntry Sound);
+public record EntryState(TextEntry Entry, string Text, VoiceEntry Speaker, SoundEntry Sound,
+                         ChapterFile File);
 
 
 // DOCUMENT STATE
@@ -87,7 +88,8 @@ public class DocumentState {
 
         EntryState ReadEntry(TextEntry entry) {
             var script = entry as ScriptEntry;
-            var state = new EntryState(entry, entry.Text, script?.Speaker, script?.Cue?.Sound);
+            var state = new EntryState(entry, entry.Text, script?.Speaker, script?.Cue?.Sound,
+                                       script?.File);
             return known.TryGetValue(entry, out EntryState same) && same == state ? same : state;
         }
     }
@@ -123,12 +125,13 @@ public class DocumentState {
 
 
     // RESTORE USES
-    // Gives the entry of "state", which is one of the script's, its character and sound.
+    // Gives the entry of "state", which is one of the script's, its character, sound and file.
     //
     static void RestoreUses(EntryState state) {
         var entry = (ScriptEntry)state.Entry;
         entry.SetSpeaker(state.Speaker);
         if(entry.Cue is not null) entry.Cue.Sound = state.Sound;
+        entry.File = state.File;
     }
 
 
@@ -162,8 +165,8 @@ public class DocumentState {
                AreSame(Entries, other.Entries);
 
         static bool AreSame(IReadOnlyList<EntryState> a, IReadOnlyList<EntryState> b) {
-            return a.Select(state => (state.Entry, state.Text))
-                    .SequenceEqual(b.Select(state => (state.Entry, state.Text)));
+            return a.Select(state => (state.Entry, state.Text, state.File))
+                    .SequenceEqual(b.Select(state => (state.Entry, state.Text, state.File)));
         }
     }
 }

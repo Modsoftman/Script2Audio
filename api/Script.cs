@@ -163,6 +163,10 @@ public enum Severity { Warning, Error }
 // A mistake found in a script file.
 //
 public record Problem(Severity Severity, int Line, string Message) {
+    // The chapter's file that it is in, relative to the script's folder, or null if it is in the
+    // script's own file.
+    public string File { get; init; }
+
     public override string ToString() {
         return $"line {Line}: {Severity.ToString().ToLowerInvariant()}: {Message}";
     }

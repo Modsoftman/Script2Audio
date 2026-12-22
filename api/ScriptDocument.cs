@@ -101,8 +101,29 @@ public record OutlineItem(ScriptEntry Entry, string Name, int Depth) {
 }
 
 
+// CHAPTER FILE
+// The file that a chapter is in, instead of the script's own. It stays the same one if it is given
+// another path, as when the script is saved as another, so that undo can never bring back a link to
+// a file of the script that this was a copy of.
+//
+public class ChapterFile: Editable {
+    string path;
+
+    // As the link in the script has it, relative to the script's folder.
+    public string Path { get => path; internal set => Set(ref path, value); }
+
+    // How the file was written, as for ScriptDocument.
+    public string NewLine { get; init; } = "\n";
+    public bool HasByteOrderMark { get; init; }
+
+    // The lines of the comments that touch the link in the script, above it and below it.
+    public IReadOnlyList<string> CommentsBefore { get; init; } = [];
+    public IReadOnlyList<string> CommentsAfter { get; init; } = [];
+}
+
+
 // SCRIPT DOCUMENT
-// A whole script file.
+// A whole script, with the chapters that are in files of their own.
 //
 public class ScriptDocument: Editable {
     internal static readonly Regex BlankLines = new Regex(@"\n([ \t]*\n)+");
@@ -168,6 +189,10 @@ public class ScriptDocument: Editable {
     }
 
     public bool HasChapters => Entries.Any(entry => entry.Level == DivisionLevel.Chapter);
+
+    // Every file that a chapter of this has been in since it was opened, including those that only
+    // undo or redo can bring back.
+    public List<ChapterFile> ChapterFiles { get; } = new();
 
     // How the file was written, so that saving it doesn't change every line.
     public string NewLine { get; init; } = "\n";
@@ -506,6 +531,68 @@ public class ScriptDocument: Editable {
     // Returns a title for a new heading of "level", with a sign for its number, to be typed over.
     //
     public static string MakeTitle(DivisionLevel level) => $"{level} #";
+
+
+    // CHAPTER OF
+    // Returns the heading of the chapter that "entry" is in, which can be itself, or null if it is
+    // before the first.
+    //
+    public ScriptEntry ChapterOf(ScriptEntry entry) {
+        int index = Entries.IndexOf(entry);
+        while(index >= 0 && !Entries[index].StartsChapter) index--;
+        return index < 0 ? null : Entries[index];
+    }
+
+
+    // FIND CHAPTER
+    // Returns the entries of the chapter that is in a file of its own, and whose heading is number
+    // "index", from that on. The comments after it that are in the script's own file aren't in it.
+    //
+    public IReadOnlyList<ScriptEntry> FindChapter(int index) {
+        int end = index + 1;
+        while(end < Entries.Count && !Entries[end].StartsChapter) end++;
+        while(end > index + 1 && Entries[end - 1] is { IsInScript: true, IsComment: true }) end--;
+        return Entries.Skip(index).Take(end - index).ToList();
+    }
+
+
+    // CAN LINK TO FILE
+    // Returns whether the chapter that "heading" starts can be replaced by one in a file, because
+    // there is nothing in it yet. Blank entries don't count, but comments do.
+    //
+    public bool CanLinkToFile(ScriptEntry heading) {
+        int index = Entries.IndexOf(heading);
+        return index >= 0 && heading.CanMoveToFile && heading.AttachedComments.Count == 0 &&
+               Entries.Skip(index + 1).TakeWhile(entry => !entry.StartsChapter)
+                      .All(entry => entry.Text.Trim() == "");
+    }
+
+
+    // LINK TO FILE
+    // Replaces the chapter that "heading" starts, which CanLinkToFile, with "chapter", which has no
+    // mistakes. "link" is the path of its file from the script's folder. Returns its heading.
+    //
+    public ScriptEntry LinkToFile(ScriptEntry heading, string link, ChapterText chapter) {
+        int next = Entries.IndexOf(heading) + 1;
+        while(next < Entries.Count && !Entries[next].StartsChapter) Entries.RemoveAt(next);
+        heading.Text = $"## [{link}]";
+        return ScriptDocumentFile.LoadChapter(this, heading, chapter);
+    }
+
+
+    // MOVE TO FILE
+    // Puts the chapter that "heading" starts in a file of its own, once the script is saved. "path"
+    // is relative to the script's folder. It goes on to the next chapter.
+    //
+    public void MoveToFile(ScriptEntry heading, string path) {
+        var file = new ChapterFile {
+            Path = path,
+            NewLine = NewLine,
+            HasByteOrderMark = HasByteOrderMark,
+        };
+        ChapterFiles.Add(file);
+        heading.File = file;
+    }
 
 
     // COUNT DIVISIONS
@@ -875,6 +962,7 @@ public class ScriptEntry: SpeechEntry {
     bool isMarked;
     DivisionLevel level;
     SoundCue cue;
+    ChapterFile file;
 
 
     // CONSTRUCTOR
@@ -887,6 +975,10 @@ public class ScriptEntry: SpeechEntry {
             if(e.PropertyName != nameof(Text)) return;
             Raise(nameof(IsDialog));
             Raise(nameof(IsDivision));
+            Raise(nameof(StartsChapter));
+            Raise(nameof(IsLinked));
+            Raise(nameof(UnfollowedLink));
+            Raise(nameof(CanMoveToFile));
             Raise(nameof(CanMark));
         };
         Text = text;
@@ -909,6 +1001,39 @@ public class ScriptEntry: SpeechEntry {
     public bool IsDivision => Level != DivisionLevel.None;
     public DivisionLevel Level { get => level; set => Set(ref level, value); }
     public string Title { get => title; set => SetText(ref title, value); }
+
+    // Whether it starts a chapter, and the file that it is in, or null if it is the script's own.
+    // The file isn't in Text, which has the title. It only counts while this starts a chapter, but
+    // is kept, so that typing the signs again, or a comment that is taken away, doesn't lose it.
+    // Until then, the script can't be saved, as what is in the chapter would go to another file.
+    public bool StartsChapter => Level == DivisionLevel.Chapter && !IsComment;
+    public ChapterFile File {
+        get => file;
+        set {
+            Set(ref file, value);
+            Raise(nameof(HasFile));
+            Raise(nameof(IsLinked));
+            Raise(nameof(UnfollowedLink));
+            Raise(nameof(CanMoveToFile));
+        }
+    }
+    public bool HasFile => File is not null;
+    public bool IsLinked => HasFile && StartsChapter;
+
+    // The path of the file that this heading links to, if that hasn't taken its place, or null.
+    public string UnfollowedLink =>
+        StartsChapter && !IsLinked ? ChapterLinks.Split(Title) : null;
+
+    // Whether it starts a chapter that is in the script's own file.
+    public bool CanMoveToFile => StartsChapter && !IsLinked && UnfollowedLink is null;
+
+    // The link that couldn't be followed when the script was read, and why, or null. What is wrong
+    // with a file that isn't there isn't kept, as it can turn up.
+    internal (string Link, string Mistake)? LinkMistake { get; set; }
+
+    // Whether a comment that comes after a link is in the script's own file, and not at the end of
+    // the chapter's.
+    internal bool IsInScript { get; set; }
 
     // Who speaks. This is null in a sound cue, and in text that isn't given to anyone. Setting it
     // to null does nothing, because a list box does that when it is taken off screen, or when the

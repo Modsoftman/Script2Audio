@@ -117,9 +117,36 @@ public static class ScriptParser {
     // Returns the script and every problem found, in line order. Mistakes in the file never throw.
     //
     public static CheckResult Parse(byte[] file, string folder = null, bool isUnfinished = false) {
+        return Parse(file, folder, isUnfinished, line => $"line {line}");
+    }
+
+
+    // PARSE
+    // Does the same for "source", a script with its chapters. Each problem says which file it is
+    // in, and its line there. The lines in the script are those of the source, whose Locate finds
+    // where they came from.
+    //
+    public static CheckResult Parse(ScriptSource source) {
+        CheckResult result = Parse(source.File, source.Folder, false, source.DescribeLine);
+        List<Problem> problems = result.Problems.Concat(source.Problems).OrderBy(p => p.Line)
+            .Select(problem => {
+                (string path, int line) = source.Locate(problem.Line);
+                return problem with { File = path, Line = line };
+            }).ToList();
+        bool hasError = problems.Any(p => p.Severity == Severity.Error);
+        return new CheckResult(hasError ? null : result.Script, problems);
+    }
+
+
+    // PARSE
+    // Does the work of both. "describeLine" returns what to call a line that a message mentions.
+    //
+    static CheckResult Parse(byte[] file, string folder, bool isUnfinished,
+                             Func<int, string> describeLine) {
         var problems = new List<Problem>();
         List<string> lines = DecodeLines(file, problems);
-        Script script = lines is null ? null : ParseLines(lines, folder, problems, isUnfinished);
+        Script script = lines is null
+            ? null : ParseLines(lines, folder, problems, isUnfinished, describeLine);
         if(script is not null && folder is not null) {
             foreach(Sound sound in script.Sounds) CheckFile(sound, folder, problems);
         }
@@ -158,13 +185,14 @@ public static class ScriptParser {
     // PARSE LINES
     // Finds the sections in "lines", the whole file, and reads each one, adding any mistakes
     // to "problems". Returns the script, or null if a section is missing or out of place. A
-    // script can be returned even if there are errors, and shouldn't be used then. "folder" and
-    // "isUnfinished" are as for Parse.
+    // script can be returned even if there are errors, and shouldn't be used then. "folder",
+    // "isUnfinished" and "describeLine" are as for Parse.
     //
-    static Script ParseLines(List<string>  lines,
-                             string        folder,
-                             List<Problem> problems,
-                             bool          isUnfinished) {
+    static Script ParseLines(List<string>      lines,
+                             string            folder,
+                             List<Problem>     problems,
+                             bool              isUnfinished,
+                             Func<int, string> describeLine) {
         string title = CleanTitle(lines[0]);
         if(title == "") problems.Add(Error(1, "The title is missing. It must be on line 1."));
 
@@ -225,7 +253,7 @@ public static class ScriptParser {
         }
 
         List<Block> blocks = ParseBlocks(lines, isComment, spans, script + 1, title, characters,
-                                         listedSounds, pronounced, problems);
+                                         listedSounds, pronounced, describeLine, problems);
         if(!isUnfinished && !blocks.OfType<Dialog>().Any() &&
            problems.All(p => p.Severity != Severity.Error)) {
             problems.Add(Error(script + 1, "The Script section has no dialog."));
@@ -904,10 +932,11 @@ public static class ScriptParser {
     // PARSE BLOCKS
     // Reads the Script section: "lines" from index "start" to the end of the file. "isComment" says
     // which lines are comments, and "spans" are those comments. "title" is the script's, and
-    // "characters", "sounds" and "pronunciations" are those the other sections list. Adds any
-    // mistakes to "problems", and a warning for each of those that is never used, and each cue that
-    // has nothing to stop or wait for. Returns the dialogs, cues, pauses and headings, in order,
-    // without the comments, which change nothing that is heard.
+    // "characters", "sounds" and "pronunciations" are those the other sections list, and
+    // "describeLine" is as for Parse. Adds any mistakes to "problems", and a warning for each of
+    // those that is never used, and each cue that has nothing to stop or wait for. Returns the
+    // dialogs, cues, pauses and headings, in order, without the comments, which change nothing
+    // that is heard.
     //
     static List<Block> ParseBlocks(List<string>                  lines,
                                    bool[]                        isComment,
@@ -917,6 +946,7 @@ public static class ScriptParser {
                                    Dictionary<string, Character> characters,
                                    Dictionary<string, Sound>     sounds,
                                    List<Pronunciation>           pronunciations,
+                                   Func<int, string>             describeLine,
                                    List<Problem>                 problems) {
         var pronouncer = new Pronouncer(pronunciations);
         var blocks = new List<Block>();
@@ -949,6 +979,7 @@ public static class ScriptParser {
                     problems.Add(Error(first + 1, char.ToUpperInvariant(wrong[0]) + wrong[1..]));
                 }
                 if(level == DivisionLevel.None) continue;
+                if(level == DivisionLevel.Chapter) CheckLink(heading, first + 1, problems);
                 blocks.Add(new Division(level, divisions.Add(level, heading), first + 1));
                 if(numbers.Count == 1) continue;
                 problems.Add(Error(numbers[1], "There must be a blank line after a heading."));
@@ -982,7 +1013,8 @@ public static class ScriptParser {
                         $"nothing to {(cue.Stop ? "stop" : "wait for")}."));
                 } else if(cue.Wait && started.Loop && started.LoopSeconds is null) {
                     problems.Add(Error(cue.Line,
-                        $"This would wait forever, because the cue on line {started.Line} loops " +
+                        $"This would wait forever, because the cue on " +
+                        $"{describeLine(started.Line)} loops " +
                         $"'{cue.Sound.Name}' until it is stopped. Give that a number of " +
                         "seconds, as in loop=5, or stop the sound here instead."));
                     // It is still playing, so a later cue can stop it.
@@ -1065,6 +1097,20 @@ public static class ScriptParser {
     }
 
 
+    // CHECK LINK
+    // Adds an error to "problems" if "title", that of the chapter on line number "line", is a link
+    // to a file. ScriptSource puts the chapter in place of one that can be followed, so its words
+    // would be missing here.
+    //
+    static void CheckLink(string title, int line, List<Problem> problems) {
+        if(ChapterLinks.Split(title) is string link) {
+            problems.Add(Error(line, $"The chapter's file '{link}' isn't in the script yet."));
+        } else if(ChapterLinks.IsMiswritten(title)) {
+            problems.Add(Error(line, ChapterLinks.Miswritten));
+        }
+    }
+
+
     // CLEAN TITLE
     // Returns the title of the script without the number sign that "line", the first of the file,
     // can have in front of it, as in "# The Visitor". A title can start with one that has no space
@@ -1121,6 +1167,9 @@ public static class ScriptParser {
         if(level == DivisionLevel.None) {
             return "a heading here starts with '##' for a chapter, or '###' for a section. One " +
                    "'#' is for the title of the script, on line 1.";
+        }
+        if(level == DivisionLevel.Section && ChapterLinks.HasLink(title)) {
+            return ChapterLinks.InSection;
         }
         return title != "" ? null
             : level == DivisionLevel.Chapter ? "the chapter needs a title, as in '## The Storm'."
@@ -1558,6 +1607,8 @@ public static class ScriptParser {
         } else if(isFirst && !startsWithCharacter && IsAnyHeading(line)) {
             problems.Add(Error(lineNumber,
                 $"The '{line}' section is repeated or out of order."));
+        } else if(isFirst && ChapterLinks.SplitBack(line) is not null) {
+            problems.Add(Error(lineNumber, ChapterLinks.Misplaced));
         } else if(isFirst && !startsWithCharacter && !line.StartsWith('{')) {
             problems.Add(Error(lineNumber, isNameCommented ? ScriptComments.NameCommented
                 : "This doesn't start with the name of a character listed in Voices and a " +

@@ -262,6 +262,7 @@ Each dialog is a separate speech synthesis request.
 - Include available, factual metadata.
 - Use section headings for significant scene changes where helpful for navigation.
 - Do not invent chapter divisions merely to subdivide a short story.
+- For a long story with chapters, if you can write files, you can put each chapter in a file of its own, as "Chapters in files of their own" in `SCRIPT_FORMAT.md` describes. Each is then short enough to write, check and correct by itself. Every character still goes in `Voices` in the script. Otherwise, use a single file.
 - Use bookmarks for particularly important dramatic moments or passages that warrant auditioning.
 - Add pronunciation entries only when the intended pronunciation is known and likely to cause difficulty.
 - Do not introduce sound effects, music or external files unless explicitly requested and supplied.
@@ -300,7 +301,7 @@ If you can run commands, save the script and check it too. This uses none of the
 script2audio --check story.s2a
 ```
 
-Correct any problems found, and check it again until there are no errors. Never run `script2audio` on the script without `--check` unless the user asks for the audio, because that generates the speech and uses their minutes.
+That checks the chapters that are in files of their own too, and says which file each problem is in. Correct any problems found, and check it again until there are no errors. Never run `script2audio` on the script without `--check` unless the user asks for the audio, because that generates the speech and uses their minutes.
 
 If you can't run commands, ask the user to run that command, or to open the script in the app, which lists the same mistakes, and to send you what it reports. Then correct the script.
 
@@ -310,7 +311,7 @@ If you can write files, save the script as UTF-8 in a file whose name ends in `.
 
 Otherwise, return the complete script as plain text, ready to be saved and opened in Script2Audio, without Markdown fences, introductory remarks, explanations or a summary. Ask for the check in a separate message, or after the script if you can only send one, clearly apart from it.
 
-Either way, line 1 is the title, with nothing before it.
+Either way, line 1 of the script is the title, with nothing before it.
 
 Use `//` comments within the script to flag any significant uncertainty requiring human editorial judgment.
 

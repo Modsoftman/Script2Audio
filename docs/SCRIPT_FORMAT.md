@@ -48,6 +48,7 @@ General rules:
 - A line that starts with `//` is a [comment](#comments), anywhere after the title.
 - Semicolons separate options everywhere: in `Voices`, `Sounds`, `Pronunciations`, directions and sound cues. Spaces around them are optional. Commas have no special meaning, so a mood can contain them. Semicolons in the spoken text are just punctuation.
 - The file's name must end in `.s2a`, in upper or lower case. The rest of the name doesn't matter.
+- A chapter can be in [a file of its own](#chapters-in-files-of-their-own), whose name ends in `.s2b`.
 
 ## Options for the whole script
 
@@ -538,6 +539,57 @@ The GUI lists the headings in its navigation pane and its **Navigate** menu. An 
 
 A chapter starts at the time that the script has got to at its heading. What can be heard before the first chapter is called `Opening` in an export. A chapter that takes no time is left out of it.
 
+### Chapters in files of their own
+
+A chapter can be in a file of its own, whose name ends in `.s2b`. The script has a link in its place, and the chapter's file links back to the script. This is `book.s2a`:
+
+```text
+The Visitor
+
+Voices
+
+Narrator: Amina
+
+Script
+
+## Opening
+
+Narrator: It began with a storm.
+
+## [chapters/storm.s2b]
+
+## Morning
+
+Narrator: By then, it was over.
+```
+
+And this is `chapters/storm.s2b`:
+
+```text
+## Chapter #: The Storm
+[../book.s2a]
+
+Narrator: It was a little after midnight.
+
+### The knock
+
+Narrator: Then somebody knocked.
+```
+
+The result is the same as with the chapter in place of the link, so moving one to a file or back changes nothing that is heard or sent, and costs nothing.
+
+- **In the script, a link is `##`, a space and the path of the chapter's file in square brackets,** with nothing else on the line. Like any heading, it is on a line of its own, with a blank line before and after it. The title is only in the chapter's file.
+- **In the chapter's file, line 1 is the title,** after `##` and a space, and **line 2 is the path of the script** in square brackets. Then come a blank line and the rest of the chapter, written as in the `Script` section, but without that heading.
+- **Each path is relative to the file that it is in,** with `/` or `\` between folders. It can't be a full path, or have square brackets in it.
+- **A chapter's file has one chapter.** It can have sections, but no other `##` and no links, so there is only one level of files. A section can't be in a file of its own.
+- **Everything else is in the script:** `Metadata`, `Voices`, `Sounds`, `Pronunciations` and all the options. The paths of sounds are always relative to the script's folder, wherever the chapter is.
+- **Only another chapter can come after a link,** whether it is a link or an ordinary heading, as anything else would be part of the linked chapter. [Comments](#comments) can.
+- **A script can have both kinds of chapter,** in any order. They are numbered together.
+- **A file can only be linked to once,** and belongs to one script.
+- **To leave a chapter out,** comment out its link. The chapters after it are numbered as if it weren't there.
+
+Up to version 1.3.0, a line such as `## [storm.s2b]` was a chapter with that title, and those versions leave out what is in the file without saying so.
+
 ### Bookmarks
 
 The option `#mark` gives a dialog, a sound cue or a pause a bookmark, which the GUI lists in its **Navigate** menu:
@@ -737,7 +789,7 @@ is sent as:
 ## Mistakes to report
 
 script2audio should check the whole file before making any requests, and give
-line numbers for what it finds.
+line numbers for what it finds, and the name of the file if a chapter is in its own.
 
 Errors, which stop the run:
 
@@ -752,6 +804,10 @@ Errors, which stop the run:
 - Anything but one line of options and the `Metadata` section between the title and `Voices`, or options of a section that aren't on one line straight under its heading
 - A heading without a title, with one `#` or more than three, or that isn't on a line of its own with blank lines around it
 - A character whose name looks like a heading, such as `# 1`
+- A link to a [chapter's file](#chapters-in-files-of-their-own) that doesn't exist, can't be read, has a full path, or is linked to already, or a link with anything else on its line
+- Anything but a comment or another chapter after a link
+- A section with a link, in its title or under it, as only a chapter can be in a file of its own
+- A chapter's file that doesn't start with `##` and a title, that has another `##` or a link to a chapter in it, or whose line 2 isn't a link to a script, or is one to another script that exists
 - `[#]` in a dialog, or another misspelled reference to a heading, such as `[##name]`
 - A reference to a chapter or a section that isn't there, such as `[###]` in a chapter before its first section
 - A block in the script that starts with neither a listed character, a brace nor a `#`. This is often a stray blank line in the middle of a dialog.
@@ -788,6 +844,7 @@ Warnings:
 
 - A character, a sound or a pronunciation that is listed but never used
 - A `stop` or `wait` cue that can never have anything to stop or wait for, because that sound wasn't started with `under` earlier in the script, or has already been stopped or waited for
+- A chapter's file whose line 2 is a link to a script that doesn't exist, as when the script has been renamed
 - A cue with `loop=0` that has no other loop of the same sound before or after it, so that it does nothing
 
 ---

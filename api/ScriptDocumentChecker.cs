@@ -71,10 +71,11 @@ public class ScriptDocumentChecker {
         checker.CheckOptions(document.VoiceOptions, "Options of all the voices");
         checker.CheckOptions(document.SoundOptions, "Options of all the sounds");
         checker.CheckVoices(document);
-        checker.CheckSounds(document, folder, files ?? new FileStates());
+        files ??= new FileStates();
+        checker.CheckSounds(document, folder, files);
         checker.CheckPronunciations(document);
         for(int i = 0; i < document.Entries.Count; i++) {
-            checker.CheckEntry(document.Entries[i], i + 1, document);
+            checker.CheckEntry(document.Entries[i], i + 1, document, folder, files);
         }
         return checker.problems;
     }
@@ -320,11 +321,49 @@ public class ScriptDocumentChecker {
     }
 
 
+    // CHECK LINK
+    // Checks "entry", the heading of a chapter, if it is a link to a file, or if the chapter is in
+    // one. "folder" and "files" are as for Check.
+    //
+    void CheckLink(ScriptEntry entry, string folder, FileStates files) {
+        if(entry.IsLinked) {
+            if(ChapterLinks.Split(entry.Title) is not null) {
+                Report("the title of a chapter in a file can't be a link to another.",
+                       blocksSaving: true);
+            }
+            return;
+        }
+        if(ChapterLinks.IsMiswritten(entry.Title)) {
+            Report(char.ToLowerInvariant(ChapterLinks.Miswritten[0]) +
+                   ChapterLinks.Miswritten[1..]);
+        }
+        if(entry.UnfollowedLink is not string link) return;
+        string path = folder is null ? null : ChapterLinks.Resolve(folder, link);
+        if(folder is null) {
+            Report("save the script first, as the link is relative to its folder.");
+        } else if(path is not null && !files.Exists(path)) {
+            Report($"the chapter's file '{link}' doesn't exist.");
+        } else if(entry.LinkMistake is (string last, string mistake) && last == link) {
+            Report($"the chapter's file '{link}' can't be used. {mistake}");
+        } else {
+            Report($"the chapter's file '{link}' isn't in the script yet. Choose Load Chapter.");
+        }
+    }
+
+
     // CHECK ENTRY
     // Checks "entry", which is number "number" in "document", counting from 1. An empty entry
     // isn't a mistake, as it isn't saved.
     //
-    void CheckEntry(ScriptEntry entry, int number, ScriptDocument document) {
+    void CheckEntry(ScriptEntry entry, int number, ScriptDocument document, string folder,
+                    FileStates files) {
+        (item, label) = (entry, $"Entry {number}");
+        if(entry.HasFile && !entry.StartsChapter) {
+            Report("it has to stay a chapter, with '##' and a title, as it is in " +
+                   $"'{entry.File.Path}'. To change that, make it one again, and choose Bring " +
+                   "Back into Script.",
+                   blocksSaving: true);
+        }
         if(entry.Text.Trim() == "") return;
         if(CheckComments(entry, $"Entry {number}")) return;
         (item, label) = (entry, $"Entry {number}");
@@ -335,9 +374,16 @@ public class ScriptDocumentChecker {
         (DivisionLevel Level, string Title)? division =
             ScriptParser.SplitDivision(lines.First(line => line != ""));
         if(division is (DivisionLevel level, string title)) {
-            string mistake = ScriptParser.DescribeDivisionMistake(level, title);
-            if(mistake is not null) Report(mistake);
+            // While it is typed, it can have more lines, which become part of the title.
+            string mistake = ScriptParser.DescribeDivisionMistake(level, entry.Title);
+            if(mistake is not null) Report(mistake, blocksSaving: entry.IsLinked);
+            if(level == DivisionLevel.Chapter) CheckLink(entry, folder, files);
             divisions.Add(level, title);
+            return;
+        }
+        if(ChapterLinks.SplitBack(lines.First(line => line != "")) is not null) {
+            Report(char.ToLowerInvariant(ChapterLinks.Misplaced[0]) +
+                   ChapterLinks.Misplaced[1..]);
             return;
         }
         foreach(string line in lines.Skip(1)) {

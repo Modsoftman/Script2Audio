@@ -34,18 +34,48 @@ public static class ScriptDocumentFile {
     // sounds that are cued, but aren't listed, are added to the lists, without a voice or a
     // path. Throws if the file isn't valid UTF-8.
     //
-    public static ScriptDocument Read(byte[] file) {
+    public static ScriptDocument Read(byte[] file) => Read(file, null);
+
+
+    // READ FILES
+    // Does the same for the script at "scriptPath" and the files that its chapters are in. "read"
+    // returns the bytes of a file, and throws if it can't be read. A link that can't be followed
+    // stays as it is. Returns the document, and the files that something has to be moved to or from
+    // or put right in, which have to be saved even if nothing else changes: null is the script's
+    // own. Throws if that can't be read.
+    //
+    public static (ScriptDocument Document, IReadOnlySet<ChapterFile> Unsettled) ReadFiles(
+        string scriptPath, Func<string, byte[]> read) {
+        var unsettled = new HashSet<ChapterFile>();
+        var used = new HashSet<string>();
+        ScriptDocument document = Read(read(scriptPath), (document, blocks) => AddLinked(
+            document, blocks, unsettled,
+            link => ChapterLinks.Open(scriptPath, link, read, used)));
+        return (document, unsettled);
+    }
+
+
+    // READ
+    // Does the work of both. "addBlocks" adds the blocks of the script to the document, or is null
+    // to add them as they are.
+    //
+    static ScriptDocument Read(byte[] file, Action<ScriptDocument, List<string>> addBlocks) {
         var problems = new List<Problem>();
         List<string> lines = ScriptParser.DecodeLines(file, problems);
         if(lines is null) throw new InvalidDataException(problems[0].ToString());
 
         var document = new ScriptDocument {
-            NewLine          = file.AsSpan().IndexOf("\r\n"u8) >= 0 ? "\r\n" : "\n",
+            NewLine          = NewLineOf(file),
             HasByteOrderMark = file.AsSpan().StartsWith(Encoding.UTF8.Preamble),
         };
         bool hasTitle = !ScriptParser.IsAnyHeading(lines[0]);
         if(hasTitle) document.Title = lines[0];
-        new Reader(document, lines, hasTitle ? 1 : 0).Read();
+        var reader = new Reader(document, lines, hasTitle ? 1 : 0);
+        reader.Read();
+        addBlocks ??= (document, blocks) => {
+            foreach(string block in blocks) document.Entries.Add(new ScriptEntry(document, block));
+        };
+        addBlocks(document, reader.Blocks);
         document.Options.Finish();
         document.VoiceOptions.Finish();
         document.SoundOptions.Finish();
@@ -53,6 +83,93 @@ public static class ScriptDocumentFile {
         document.AddMissing();
         return document;
     }
+
+
+    // ADD LINKED
+    // Adds "blocks", those of the script's own file, to "document", with each chapter in place of
+    // the link to it, which "open" follows. Adds the files that have to be saved to "unsettled".
+    //
+    static void AddLinked(ScriptDocument document, List<string> blocks,
+                          HashSet<ChapterFile> unsettled, Func<string, ChapterText> open) {
+        // The file of the last chapter so far, if the last thing in the script's was its link.
+        ChapterFile last = null;
+        foreach(string block in blocks) {
+            var entry = new ScriptEntry(document, block);
+            if(entry.UnfollowedLink is string link) {
+                ChapterText chapter = open(link);
+                if(chapter.Mistake is null) {
+                    last = AddChapter(document, document.Entries.Count, entry, chapter, unsettled);
+                    continue;
+                }
+                if(chapter.Bytes is not null) entry.LinkMistake = (link, chapter.Mistake);
+            }
+            if(entry.StartsChapter) {
+                last = null;
+            } else if(last is not null && entry.IsComment) {
+                entry.IsInScript = true;
+            } else if(last is not null) {
+                // It is part of the chapter, so saving moves it to the chapter's file.
+                unsettled.UnionWith([null, last]);
+            }
+            document.Entries.Add(entry);
+        }
+    }
+
+
+    // ADD CHAPTER
+    // Adds "chapter" to "document" at "index" in its entries. "link" is the entry that links to it,
+    // which isn't added. Adds its file to "unsettled" if it has to be saved. Returns that file.
+    //
+    static ChapterFile AddChapter(ScriptDocument document, int index, ScriptEntry link,
+                                  ChapterText chapter, HashSet<ChapterFile> unsettled) {
+        ILookup<bool, string> comments =
+            link.AttachedComments.ToLookup(line => line.Before == 0, line => line.Text);
+        var file = new ChapterFile {
+            Path             = link.UnfollowedLink.Replace('\\', '/'),
+            NewLine          = NewLineOf(chapter.Bytes),
+            HasByteOrderMark = chapter.Bytes.AsSpan().StartsWith(Encoding.UTF8.Preamble),
+            CommentsBefore   = comments[true].ToList(),
+            CommentsAfter    = comments[false].ToList(),
+        };
+        document.ChapterFiles.Add(file);
+        if(chapter.BackMistake is not null) unsettled.Add(file);
+
+        // The link back to the script isn't shown, as it is written again whenever this is saved.
+        List<string> lines =
+            chapter.Lines.Where((_, i) => i != 1 || !chapter.HasBackLink).ToList();
+        var reader = new Reader(document, lines);
+        reader.Read();
+        bool isFirst = true;
+        foreach(string block in reader.Blocks) {
+            var entry = new ScriptEntry(document, block);
+            if(isFirst) {
+                entry.File = file;
+            } else if(entry.StartsChapter) {
+                // A file has only one chapter, so this one and the rest go to the script's.
+                unsettled.UnionWith([null, file]);
+            }
+            document.Entries.Insert(index++, entry);
+            isFirst = false;
+        }
+        return file;
+    }
+
+
+    // LOAD CHAPTER
+    // Puts "chapter", which has no mistakes, in place of "entry", which links to it, in "document".
+    // Returns its heading.
+    //
+    public static ScriptEntry LoadChapter(ScriptDocument document, ScriptEntry entry,
+                                          ChapterText chapter) {
+        int index = document.Entries.IndexOf(entry);
+        AddChapter(document, index, entry, chapter, new HashSet<ChapterFile>());
+        document.Entries.Remove(entry);
+        foreach(ScriptEntry added in document.Entries) added.Finish();
+        document.AddMissing();
+        return document.Entries[index];
+    }
+
+    static string NewLineOf(byte[] file) => file.AsSpan().IndexOf("\r\n"u8) >= 0 ? "\r\n" : "\n";
 
 
     // READER
@@ -71,7 +188,10 @@ public static class ScriptDocumentFile {
         readonly int start;
         readonly bool[] isComment;
         readonly Dictionary<int, CommentSpan> spans;
-        readonly List<string> blocks = new();
+        readonly bool isChapter;
+
+        // The blocks of the script, once it has been read.
+        public List<string> Blocks { get; } = new();
 
         // The section that the lines are in now, "" before any heading.
         string section = "";
@@ -95,6 +215,12 @@ public static class ScriptDocumentFile {
             spans = found.ToDictionary(span => span.First);
         }
 
+        // Is for the file of a chapter, which has only blocks of the script.
+        public Reader(ScriptDocument document, List<string> lines): this(document, lines, 0) {
+            isChapter = true;
+            section = "Script";
+        }
+
 
         // READ
         // Reads every paragraph, which is lines with no blank line between them, except in a
@@ -111,9 +237,6 @@ public static class ScriptDocumentFile {
                 }
                 ReadParagraph(paragraph);
             }
-            foreach(string block in blocks) {
-                document.Entries.Add(new ScriptEntry(document, block));
-            }
         }
 
 
@@ -126,7 +249,7 @@ public static class ScriptDocumentFile {
                 int i = paragraph[k];
                 if(isComment[i]) {
                     pending.Add(lines[i]);
-                } else if(ScriptParser.IsAnyHeading(lines[i]) &&
+                } else if(!isChapter && ScriptParser.IsAnyHeading(lines[i]) &&
                           (!IsScript || pending.Count == k)) {
                     EndComments();
                     section = lines[i];
@@ -237,7 +360,7 @@ public static class ScriptDocumentFile {
                     document.OptionsList.Add(comment);
                 }
             } else {
-                blocks.Add(text);
+                Blocks.Add(text);
             }
             last = null;
         }
@@ -259,7 +382,7 @@ public static class ScriptDocumentFile {
                 if(isDivision && k > 0 && !isComment[i]) break;
                 block.Add(lines[i]);
             }
-            blocks.Add(string.Join('\n', block));
+            Blocks.Add(string.Join('\n', block));
             last = null;
             if(k < paragraph.Count) ReadBlocks(paragraph.GetRange(k, paragraph.Count - k));
         }
@@ -499,11 +622,66 @@ public static class ScriptDocumentFile {
 
 
     // WRITE
-    // Returns "document" as the bytes of a script file. Entries with nothing in them are left
-    // out. ScriptDocumentChecker finds the values that can't be written without being read back
-    // as something else.
+    // Returns "document" as the bytes of one script file, which has the chapters that are in files
+    // of their own too, without the links to them. Entries with nothing in them are left out.
+    // ScriptDocumentChecker finds the values that can't be written without being read back as
+    // something else.
     //
     public static byte[] Write(ScriptDocument document) {
+        return Encode(WriteScript(document, document.Entries.Select(e => e.WriteWithComments())),
+                      document.NewLine, document.HasByteOrderMark);
+    }
+
+
+    // WRITE FILES
+    // Returns "document" as the bytes of the script at "scriptPath", which is null in what is
+    // returned for it, and of each file that a chapter is in. The script's comes last.
+    //
+    public static IReadOnlyList<(ChapterFile File, byte[] Contents)> WriteFiles(
+        ScriptDocument document, string scriptPath) {
+        var files = new List<(ChapterFile, byte[])>();
+        var script = new List<string>();
+        for(int i = 0; i < document.Entries.Count; i++) {
+            ScriptEntry entry = document.Entries[i];
+            if(!entry.IsLinked) {
+                script.Add(entry.WriteWithComments());
+                continue;
+            }
+            ChapterFile file = entry.File;
+            script.Add(string.Join('\n', [
+                .. file.CommentsBefore, $"## [{file.Path}]", .. file.CommentsAfter,
+            ]));
+            IReadOnlyList<ScriptEntry> chapter = document.FindChapter(i);
+
+            // The first line has to be the title, so a comment above it goes below.
+            string folder = Path.GetDirectoryName(
+                ChapterLinks.Resolve(Path.GetDirectoryName(scriptPath), file.Path));
+            string heading = string.Join('\n', [
+                WriteEntry(entry), $"[{ChapterLinks.Relate(folder, scriptPath)}]",
+                .. entry.AttachedComments.Select(line => line.Text),
+            ]);
+            IEnumerable<string> blocks = chapter.Skip(1).Select(e => e.WriteWithComments())
+                .Where(block => block != "").Prepend(heading);
+            files.Add((file, Encode(string.Join("\n\n", blocks) + "\n", file.NewLine,
+                                    file.HasByteOrderMark)));
+            i += chapter.Count - 1;
+        }
+        files.Add((null, Encode(WriteScript(document, script), document.NewLine,
+                                document.HasByteOrderMark)));
+        return files;
+    }
+
+    static byte[] Encode(string text, string newLine, bool hasByteOrderMark) {
+        byte[] bytes = Encoding.UTF8.GetBytes(text.Replace("\n", newLine));
+        return hasByteOrderMark ? [.. Encoding.UTF8.Preamble, .. bytes] : bytes;
+    }
+
+
+    // WRITE SCRIPT
+    // Returns the text of a script file with everything in "document" but its entries, for which it
+    // has "entries".
+    //
+    static string WriteScript(ScriptDocument document, IEnumerable<string> entries) {
         var blocks = new List<string>();
         string metadata = WriteGroup(null, document.Metadata);
         if(metadata != "") blocks.AddRange(["Metadata", metadata]);
@@ -517,13 +695,11 @@ public static class ScriptDocumentFile {
         string pronunciations = WriteGroup(null, document.Pronunciations);
         if(pronunciations != "") blocks.AddRange(["Pronunciations", pronunciations]);
         blocks.Add("Script");
-        blocks.AddRange(document.Entries.Select(entry => entry.WriteWithComments()));
+        blocks.AddRange(entries);
 
         // Line 1 is the title's, even if it is missing.
-        string text = WriteGroup(OneLine(document.Title), document.OptionsList) + "\n\n" +
-                      string.Join("\n\n", blocks.Where(block => block != "")) + "\n";
-        byte[] bytes = Encoding.UTF8.GetBytes(text.Replace("\n", document.NewLine));
-        return document.HasByteOrderMark ? [.. Encoding.UTF8.Preamble, .. bytes] : bytes;
+        return WriteGroup(OneLine(document.Title), document.OptionsList) + "\n\n" +
+               string.Join("\n\n", blocks.Where(block => block != "")) + "\n";
     }
 
 
