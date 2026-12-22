@@ -32,6 +32,49 @@ public class ScriptDocumentTests {
         Assert.Equal(file, ScriptDocumentFile.Write(document));
     }
 
+    // The section is written before Voices, wherever it was, and keeps what it doesn't know.
+    [Fact]
+    public void ReadsAndWritesTheDetails() {
+        ScriptDocument document = Read(
+            "Title\n[tempo=1.1]\n\nDetails\n\nAuthor: Zoé; and others\nWriter: Me\nYear\n\n" +
+            "Voices\nMara: Nadia\n\nScript\n\nMara: Hi.\n");
+        Assert.Equal([("Author", "Zoé; and others"), ("Writer", "Me"), ("Year", "")],
+                     document.Details.Select(entry => (entry.Field, entry.Value)));
+        Assert.Equal("Title\n[tempo=1.1]\n\nDetails\n\nAuthor: Zoé; and others\nWriter: Me\n" +
+                     "Year:\n\nVoices\n\nMara: Nadia\n\nScript\n\nMara: Hi.\n", Write(document));
+
+        DetailEntry author = document.Details[0];
+        author.Field = "Narrator";
+        Assert.Equal("Narrator: Zoé; and others", author.Text);
+        author.Text = "Narrator:  The Cast ";
+        Assert.Equal("The Cast", author.Value);
+        Assert.Equal(new BookDetails { Narrator = "The Cast" }, document.FindBookDetails(null));
+
+        // A new one is empty, for the field to be chosen.
+        Assert.Equal("", document.AddDetail().Text);
+        Assert.DoesNotContain("Details",
+                              Write(Read("Title\nVoices\nMara: Nadia\nScript\nMara: Hi.")));
+    }
+
+    [Fact]
+    public void ChecksTheDetails() {
+        ScriptDocument document = Read("Title\nDetails\nAuthor: Me\nAuthor: You\nYear: soon\n" +
+                                       "Writer: Me\nCover: none.jpg\nGenre\n: Me\n" +
+                                       "Voices\nMara: Nadia\nScript\nMara: Hi.");
+        Assert.Equal([
+            "Author: it is given already.",
+            "Year: it must be a year, such as 2026, or a date, such as 2026-12-21.",
+            "Detail: 'Writer' isn't a detail. They are Author, Narrator, Cover, Year, Genre, " +
+            "Description, Copyright and Publisher.",
+            "Genre: it is empty.",
+            "Detail: expected 'Field: value', such as 'Author: Jane Doe'.",
+        ], ScriptDocumentChecker.Check(document, null).Select(problem => problem.Message));
+        Assert.Contains(ScriptDocumentChecker.Check(document, Path.GetTempPath()),
+                        problem => problem.Message.StartsWith("Cover: the picture can't be used."));
+        Assert.Equal(new BookDetails { Author = "Me" },
+                     document.FindBookDetails(Path.GetTempPath()));
+    }
+
     // Mistakes are kept, so that opening and saving a file never loses any of it.
     [Theory]
     [InlineData("Mara: [sad; speed=1.2; volume=50; delay=-0.5; pause=0] Hi.")]
@@ -636,6 +679,29 @@ public class ScriptDocumentTests {
     public void OffersWhatANewBlockCanStartWith(string typed, string names) {
         Assert.Equal(names, string.Join(" ", ScriptCompletion.Find(Names, typed, typed.Length)
                                                   .Select(c => c.Name)));
+    }
+
+    // The bar is the cursor. The fields that other lines give are left out, and the value is
+    // kept.
+    [Theory]
+    [InlineData("|", "Narrator: ; Cover: ; Year: ; Genre: ; Description: ; Copyright: ; Publisher: ")]
+    [InlineData("  p|", "Publisher: ")]
+    [InlineData("C|: Me", "Cover: Me; Copyright: Me")]
+    [InlineData("A|", "")]
+    [InlineData("Year|: 2026", "")]
+    [InlineData("Genre:| x", "")]
+    public void OffersTheFieldsOfADetail(string typed, string texts) {
+        ScriptDocument document = Read("T\n\nDetails\n\nAuthor: Zoé\n\nVoices\n\nM: Nadia\n");
+        int position = typed.IndexOf('|');
+        DetailEntry entry = document.AddDetail();
+        entry.Text = typed.Remove(position, 1);
+        Assert.Equal(texts, string.Join("; ", ScriptCompletion.FindField(document, entry, position)
+                                                  .Select(c => c.Text)));
+        // One that is right already is offered when the list is asked for.
+        if(typed == "Year|: 2026") {
+            Assert.Equal("Year: 2026", Assert.Single(
+                ScriptCompletion.FindField(document, entry, position, true)).Text);
+        }
     }
 
     static readonly ScriptDocument Names = Read(

@@ -36,6 +36,10 @@
       <CheckBox x:Name="MarksBox" Content="Chapter marks" />
       <TextBlock x:Name="MarksText" FontSize="12" TextWrapping="Wrap" />
     </StackPanel>
+    <StackPanel Spacing="2">
+      <TextBlock Text="Tags" />
+      <TextBlock x:Name="TagsText" FontSize="12" TextWrapping="Wrap" />
+    </StackPanel>
     <TextBlock x:Name="SizeText" TextWrapping="Wrap" />
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
       <Button x:Name="ExportButton" Content="Export…" IsDefault="True" Click="OnExport" />

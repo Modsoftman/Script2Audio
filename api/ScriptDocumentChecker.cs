@@ -57,6 +57,7 @@ public class ScriptDocumentChecker {
         };
         checker.CheckTitle(document);
         checker.CheckOptions(document.Options, "Script options");
+        checker.CheckDetails(document, folder);
         checker.CheckOptions(document.VoiceOptions, "Options of all the voices");
         checker.CheckOptions(document.SoundOptions, "Options of all the sounds");
         checker.CheckVoices(document);
@@ -207,6 +208,25 @@ public class ScriptDocumentChecker {
                 Report("no file is chosen.");
             } else if(canCheck && !files.Exists(Path.Combine(folder ?? "", path))) {
                 Report($"there is no file '{path}'.");
+            }
+        }
+    }
+
+
+    // CHECK DETAILS
+    // Checks the details in "document". The path of the cover is relative to "folder", as for
+    // Check.
+    //
+    void CheckDetails(ScriptDocument document, string folder) {
+        var given = new HashSet<string>();
+        foreach(DetailEntry entry in document.Details) {
+            if(entry.Text.Trim() == "") continue;
+            string field = BookDetails.FindField(entry.Field);
+            (item, label) = (entry, field ?? "Detail");
+            if(BookDetails.DescribeMistake(entry.Field, entry.Value, folder) is string mistake) {
+                Report(mistake);
+            } else if(!given.Add(field)) {
+                Report("it is given already.");
             }
         }
     }

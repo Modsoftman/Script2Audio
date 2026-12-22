@@ -74,7 +74,8 @@ public static class ScriptParser {
     internal static readonly string TakeRange =
         $"take must be a whole number from 1 to {MaxTake}";
 
-    static readonly string[] Headings = ["Voices", "Sounds", "Pronunciations", "Script"];
+    static readonly string[] Headings =
+        ["Details", "Voices", "Sounds", "Pronunciations", "Script"];
 
     public static readonly string[] Languages = [
         "en", "fr", "de", "es", "it", "pt", "ja", "zh", "ko",
@@ -114,7 +115,7 @@ public static class ScriptParser {
     public static CheckResult Parse(byte[] file, string folder = null, bool isUnfinished = false) {
         var problems = new List<Problem>();
         List<string> lines = DecodeLines(file, problems);
-        Script script = lines is null ? null : ParseLines(lines, problems, isUnfinished);
+        Script script = lines is null ? null : ParseLines(lines, folder, problems, isUnfinished);
         if(script is not null && folder is not null) {
             foreach(Sound sound in script.Sounds) CheckFile(sound, folder, problems);
         }
@@ -153,10 +154,13 @@ public static class ScriptParser {
     // PARSE LINES
     // Finds the sections in "lines", the whole file, and reads each one, adding any mistakes
     // to "problems". Returns the script, or null if a section is missing or out of place. A
-    // script can be returned even if there are errors, and shouldn't be used then. "isUnfinished"
-    // is as for Parse.
+    // script can be returned even if there are errors, and shouldn't be used then. "folder" and
+    // "isUnfinished" are as for Parse.
     //
-    static Script ParseLines(List<string> lines, List<Problem> problems, bool isUnfinished) {
+    static Script ParseLines(List<string>  lines,
+                             string        folder,
+                             List<Problem> problems,
+                             bool          isUnfinished) {
         string title = CleanTitle(lines[0]);
         if(title == "") problems.Add(Error(1, "The title is missing. It must be on line 1."));
 
@@ -166,6 +170,13 @@ public static class ScriptParser {
         if(voices > 0 && lines[voices].StartsWith('[')) {
             shared = ParseOptions(lines[voices], "the script", voices + 1, problems);
             voices = lines.FindIndex(voices + 1, line => line != "");
+        }
+        BookDetails details = BookDetails.None;
+        if(voices > 0 && IsHeading(lines[voices], "Details")) {
+            int start = voices + 1;
+            voices = lines.FindIndex(start, IsAnyHeading);
+            details = ParseDetails(lines, start, voices < 0 ? lines.Count : voices, folder,
+                                   problems);
         }
         if(voices < 0 || !IsHeading(lines[voices], "Voices")) {
             problems.Add(DescribeMissingVoices(lines, voices));
@@ -201,7 +212,7 @@ public static class ScriptParser {
         }
         return new Script(title, characters.Values.OrderBy(c => c.Line).ToList(),
                           listedSounds.Values.OrderBy(s => s.Line).ToList(), blocks) {
-            Tempo = shared.Tempo, Volume = shared.Volume,
+            Tempo = shared.Tempo, Volume = shared.Volume, Details = details,
         };
     }
 
@@ -212,9 +223,9 @@ public static class ScriptParser {
     // isn't blank, or negative if there is none. Returns the error that best explains it.
     //
     static Problem DescribeMissingVoices(List<string> lines, int firstContent) {
-        if(IsHeading(lines[0], "Voices")) {
-            return Error(1, "The title is missing. It must be on line 1, before the Voices " +
-                            "section.");
+        if(IsAnyHeading(lines[0])) {
+            return Error(1, "The title is missing. It must be on line 1, before the " +
+                            $"{lines[0]} section.");
         }
 
         int voices = lines.FindIndex(1, line => IsHeading(line, "Voices"));
@@ -224,12 +235,12 @@ public static class ScriptParser {
         }
         if(lines.Take(voices).Skip(1).Any(IsAnyHeading)) {
             return Error(voices + 1,
-                "The sections are out of order. They must be Voices, then Sounds and " +
-                "Pronunciations if there are any, then Script.");
+                "The sections are out of order. They must be Details if there is one, then " +
+                "Voices, then Sounds and Pronunciations if there are any, then Script.");
         }
         return Error(firstContent + 1,
-            "Only blank lines and one line of options, as in [tempo=1.2], can come between the " +
-            "title and the Voices section.");
+            "Only blank lines, one line of options, as in [tempo=1.2], and the Details section " +
+            "can come between the title and the Voices section.");
     }
 
 
@@ -303,6 +314,37 @@ public static class ScriptParser {
     }
 
 
+    // PARSE DETAILS
+    // Reads the Details section: the part of "lines" from index "start" up to, but not including,
+    // "end". The path of a cover is relative to "folder", as for Parse. Adds any mistakes to
+    // "problems". Returns the details.
+    //
+    static BookDetails ParseDetails(List<string>  lines,
+                                    int           start,
+                                    int           end,
+                                    string        folder,
+                                    List<Problem> problems) {
+        BookDetails details = BookDetails.None;
+        var listed = new Dictionary<string, int>();
+        for(int i = start; i < end; i++) {
+            if(lines[i] == "") continue;
+            (string name, string value) = SplitAtColon(lines[i]);
+            string mistake = BookDetails.DescribeMistake(name, value ?? "", folder);
+            if(mistake is not null) {
+                problems.Add(Error(i + 1, char.ToUpperInvariant(mistake[0]) + mistake[1..]));
+                continue;
+            }
+            string field = BookDetails.FindField(name);
+            if(!listed.TryAdd(field, i + 1)) {
+                problems.Add(Error(i + 1, $"{field} is already given on line {listed[field]}."));
+                continue;
+            }
+            details = details.With(field, value);
+        }
+        return details;
+    }
+
+
     // PARSE VOICES
     // Reads the Voices section: the part of "lines" from index "start" up to, but not
     // including, "end". "shared" is the script's options. Adds any mistakes to "problems". Returns
@@ -323,7 +365,9 @@ public static class ScriptParser {
 
             (string name, string voice) = SplitAtColon(lines[i]);
             if(voice is null || name == "") {
-                problems.Add(Error(i + 1, "Expected 'Name: voice'."));
+                problems.Add(Error(i + 1, IsAnyHeading(lines[i])
+                    ? $"The '{lines[i]}' section is repeated or out of order."
+                    : "Expected 'Name: voice'."));
                 continue;
             }
 
@@ -677,7 +721,9 @@ public static class ScriptParser {
 
             (string name, string entry) = SplitAtColon(lines[i]);
             if(entry is null || name == "") {
-                problems.Add(Error(i + 1, "Expected 'name: path to file'."));
+                problems.Add(Error(i + 1, IsAnyHeading(lines[i])
+                    ? $"The '{lines[i]}' section is repeated or out of order."
+                    : "Expected 'name: path to file'."));
                 continue;
             }
             if(name.IndexOfAny([';', '[', ']', '{', '}']) >= 0) {

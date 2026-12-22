@@ -77,6 +77,15 @@ public class ScriptParserTests {
     [InlineData("Title\nVoices\nA: B", 3, "Script section is missing")]
     [InlineData("Title\nVoices\nA: B\nScript\n", 4, "no dialog")]
     [InlineData("Title\nVoices\nA: B\nScript\nA: Hi.\n\nVoices", 7, "out of order")]
+    [InlineData("Details\nAuthor: Me\nVoices\nA: B\nScript\nA: Hi.", 1,
+                "before the Details section")]
+    [InlineData("Title\nDetails\nAuthor: Me\nSounds\nVoices\nA: B\nScript\nA: Hi.", 5,
+                "out of order")]
+    [InlineData("Title\nDetails\nAuthor: Me", 3, "Voices section is missing")]
+    [InlineData("Title\nVoices\nA: B\nDetails\nAuthor: Me\nScript\nA: Hi.", 4,
+                "'Details' section is repeated or out of order")]
+    [InlineData("Title\nVoices\nA: B\nSounds\nDetails\nScript\nA: Hi.", 5,
+                "'Details' section is repeated or out of order")]
     public void ReportsLayoutMistakes(string text, int line, string message) {
         CheckResult result = Parse(text);
         Assert.Null(result.Script);
@@ -103,6 +112,64 @@ public class ScriptParserTests {
     [InlineData("A: Amina [a [b]", "can't contain")]
     public void ReportsVoiceMistakes(string entry, string message) {
         AssertError($"Title\nVoices\nMara: Nadia\n{entry}\nScript\nMara: Hi.", 4, message);
+    }
+
+    // The value is the whole rest of the line, so it can have semicolons and brackets.
+    [Fact]
+    public void ReadsTheDetails() {
+        CheckResult result = Parse(
+            "Title\n[tempo=1.1]\n\nDETAILS\n\nauthor : Zoé Doe\nNarrator: The Cast\n" +
+            "Cover: art/cover.jpg\nYear: 2026-12-21\nGenre: Audiobook\n" +
+            "Description: A storm; a knock [at midnight].\nCopyright: © 2026\nPublisher: Me\n\n" +
+            Header[7..] + "Mara: Hi.\n\nOld Tom: Hi.");
+        Assert.Empty(result.Problems);
+        Assert.Equal(new BookDetails {
+            Author = "Zoé Doe", Narrator = "The Cast", Cover = "art/cover.jpg",
+            Year = "2026-12-21", Genre = "Audiobook",
+            Description = "A storm; a knock [at midnight].", Copyright = "© 2026",
+            Publisher = "Me",
+        }, result.Script.Details);
+        Assert.Equal(1.1, result.Script.Tempo);
+
+        // They change nothing that is sent or heard.
+        Script plain = Parse("Title\n[tempo=1.1]\n\n" + Header[7..] +
+                             "Mara: Hi.\n\nOld Tom: Hi.").Script;
+        Assert.Equal(BookDetails.None, plain.Details);
+        Assert.Equal(plain.Dialogs.Select(d => (d.Text, d.Tempo, d.Character.Name)),
+                     result.Script.Dialogs.Select(d => (d.Text, d.Tempo, d.Character.Name)));
+        Assert.Equal(plain.Dialogs.Select(d => d.Line + 11),
+                     result.Script.Dialogs.Select(d => d.Line));
+    }
+
+    [Theory]
+    [InlineData(": Me", "Expected 'Field: value'")]
+    [InlineData("Author", "It is empty")]
+    [InlineData("Writer: Me", "'Writer' isn't a detail. They are Author, Narrator")]
+    [InlineData("Author:", "It is empty")]
+    [InlineData("Author: Me\nAUTHOR: You", "Author is already given on line 3", 4)]
+    [InlineData("Year: 26", "It must be a year")]
+    [InlineData("Year: 2026-02-30", "It must be a year")]
+    public void ReportsDetailMistakes(string lines, string message, int line = 3) {
+        AssertError($"Title\nDetails\n{lines}\nVoices\nMara: Nadia\nScript\nMara: Hi.", line,
+                    message);
+    }
+
+    [Fact]
+    public void ChecksTheCoverInTheScriptsFolder() {
+        string folder = Directory.CreateTempSubdirectory("script2audio-tests-").FullName;
+        try {
+            byte[] text = Encoding.UTF8.GetBytes("Title\nDetails\nCover: cover.jpg\n" +
+                                                 "Voices\nMara: Nadia\nScript\nMara: Hi.");
+            Problem problem = Assert.Single(ScriptParser.Parse(text, folder).Problems);
+            Assert.Equal(3, problem.Line);
+            Assert.Contains("The picture can't be used", problem.Message);
+            // Without a folder, it isn't looked for.
+            Assert.Empty(ScriptParser.Parse(text).Problems);
+            File.WriteAllBytes(Path.Combine(folder, "cover.jpg"), [0xFF, 0xD8, 0xFF, 0xE0]);
+            Assert.Equal("cover.jpg", ScriptParser.Parse(text, folder).Script.Details.Cover);
+        } finally {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     [Fact]

@@ -64,6 +64,8 @@ public static class ScriptDocumentFile {
             if(lines[i] == "") continue;
             if(ScriptParser.IsAnyHeading(lines[i])) {
                 section = lines[i];
+            } else if(ScriptParser.IsHeading(section, "Details")) {
+                document.Details.Add(new DetailEntry { Text = lines[i] });
             } else if(ScriptParser.IsHeading(section, "Voices") && IsOptionsLine(lines[i]) &&
                       document.Voices.Count == 0 && document.VoiceOptions.Text == "") {
                 document.VoiceOptions.Text = lines[i];
@@ -121,6 +123,17 @@ public static class ScriptDocumentFile {
         if(entry is VoiceOptionsEntry voices) voices.Pitch = options.Take("pitch");
         entry.Volume = options.Take("volume");
         entry.Unrecognized = options.Rest;
+    }
+
+
+    // READ DETAIL
+    // Sets everything in "entry" from "line", a line of the Details section. The value is all that
+    // comes after the colon, semicolons and all.
+    //
+    internal static void ReadDetail(string line, DetailEntry entry) {
+        (string field, string value) = ScriptParser.SplitAtColon(OneLine(line));
+        entry.Field = field;
+        entry.Value = value ?? "";
     }
 
 
@@ -313,10 +326,11 @@ public static class ScriptDocumentFile {
     // as something else.
     //
     public static byte[] Write(ScriptDocument document) {
-        var blocks = new List<string> {
-            WriteLines(["Voices", WriteOptionsLine(document.VoiceOptions)]),
-            WriteLines(document.Voices.Select(WriteVoice)),
-        };
+        var blocks = new List<string>();
+        string details = WriteLines(document.Details.Select(WriteDetail));
+        if(details != "") blocks.AddRange(["Details", details]);
+        blocks.AddRange([WriteLines(["Voices", WriteOptionsLine(document.VoiceOptions)]),
+                         WriteLines(document.Voices.Select(WriteVoice))]);
         string soundOptions = WriteOptionsLine(document.SoundOptions);
         string sounds = WriteLines(document.Sounds.Select(WriteSound));
         if(soundOptions != "" || sounds != "") {
@@ -341,7 +355,8 @@ public static class ScriptDocumentFile {
     // Returns a script file with only the entries of "document" that "include" returns true for,
     // from any section, and the numbers of the lines that those start on. If there is no title that
     // can be used, the file has another. An option of the script, or of a whole section, is left
-    // out if it has a mistake or isn't recognized.
+    // out if it has a mistake or isn't recognized. The details are always left out, as they can't
+    // be heard.
     //
     internal static (byte[] File, SortedList<int, TextEntry> Lines) WriteSome(
         ScriptDocument document, Func<TextEntry, bool> include) {
@@ -407,6 +422,16 @@ public static class ScriptDocumentFile {
             Setting("volume", entry.Volume), OneLine(entry.Unrecognized),
         }.Where(option => option != ""));
         return text == "" ? "" : $"[{text}]";
+    }
+
+
+    // WRITE DETAIL
+    // Returns the line of the Details section for "entry", or an empty string if it has nothing in
+    // it.
+    //
+    internal static string WriteDetail(DetailEntry entry) {
+        string field = OneLine(entry.Field).Trim(), value = OneLine(entry.Value).Trim();
+        return field == "" && value == "" ? "" : $"{field}: {value}".TrimEnd();
     }
 
 

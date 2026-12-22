@@ -47,11 +47,11 @@ sealed class FlacEncoder: AudioEncoder {
 
 
     // CONSTRUCTOR
-    // Writes to "output", with "channels" channels, 1 or 2, "length" samples of each, and marks for
-    // "chapters". Throws if there are too many of those.
+    // Writes to "output", with "channels" channels, 1 or 2, "length" samples of each, marks for
+    // "chapters" and "tags", which may be null. Throws if there are too many chapters.
     //
     public FlacEncoder(Stream output, int channels, long length,
-                       IReadOnlyList<MixChapter> chapters) {
+                       IReadOnlyList<MixChapter> chapters, FileTags tags) {
         this.output = output;
         this.channels = channels;
         start = output.CanSeek ? output.Position : 0;
@@ -62,9 +62,13 @@ sealed class FlacEncoder: AudioEncoder {
             parts[i] = new FlacChannel(FrameLength, i == 3 ? Bits + 1 : Bits);
         }
 
+        List<(string, string)> comments = [
+            .. tags?.MakeComments(withCover: false) ?? [], .. ChapterMarks.MakeComments(chapters),
+        ];
+        byte[] picture = tags?.MakeFlacPicture();
         bits.Write(0x664C6143, 32); // "fLaC"
-        // The first header, which is also the last one if there are no comments.
-        bits.Write(chapters.Count == 0 ? 0x80u : 0, 8);
+        // The first header, which is also the last one if there is nothing else.
+        bits.Write(comments.Count == 0 && picture is null ? 0x80u : 0, 8);
         bits.Write(HeaderLength, 24);
         bits.Write(FrameLength, 16); // the least, and then the most, in a frame
         bits.Write(FrameLength, 16);
@@ -77,14 +81,15 @@ sealed class FlacEncoder: AudioEncoder {
         bits.Write((uint)length, 32);
         for(int i = 0; i < 4; i++) bits.Write(0, 32); // the checksum, which Finish writes
         output.Write(bits.Bytes);
-        if(chapters.Count > 0) WriteComments(ChapterMarks.MakeComments(chapters));
+        if(comments.Count > 0) WriteComments(comments, isLast: picture is null);
+        if(picture is not null) WriteHeader(6, picture, isLast: true);
     }
 
 
     // WRITE COMMENTS
-    // Writes the last header, with "comments".
+    // Writes the header with "comments", which is the last one if "isLast".
     //
-    void WriteComments(IReadOnlyList<(string Name, string Value)> comments) {
+    void WriteComments(IReadOnlyList<(string Name, string Value)> comments, bool isLast) {
         using var block = new MemoryStream();
         // Unlike the rest of the file, its numbers start with the lowest byte, as this does.
         using var writer = new BinaryWriter(block);
@@ -97,12 +102,20 @@ sealed class FlacEncoder: AudioEncoder {
         writer.Write(comments.Count);
         foreach((string name, string value) in comments) WriteText($"{name}={value}");
         writer.Flush();
+        WriteHeader(4, block.ToArray(), isLast);
+    }
 
+
+    // WRITE HEADER
+    // Writes a header of the kind numbered "type", with "content", which is the last one if
+    // "isLast".
+    //
+    void WriteHeader(uint type, byte[] content, bool isLast) {
         bits.Clear();
-        bits.Write(0x84, 8);
-        bits.Write((uint)block.Length, 24);
+        bits.Write(isLast ? 0x80 | type : type, 8);
+        bits.Write((uint)content.Length, 24);
         output.Write(bits.Bytes);
-        output.Write(block.ToArray());
+        output.Write(content);
     }
 
     public override void Write(ReadOnlySpan<float> added) {

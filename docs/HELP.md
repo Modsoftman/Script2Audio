@@ -6,10 +6,11 @@ script2audio turns a written script into an audio file, such as an MP3. You writ
 
 ### A script is a text file
 
-A script is one plain text file, whose name ends in `.s2a`. It has a title and four sections:
+A script is one plain text file, whose name ends in `.s2a`. It has a title and up to five sections:
 
 | Section | What is in it |
 |---|---|
+| **Details** | Who wrote it, its cover and the like, for the [tags of the files](#details). You may not need any. |
 | **Voices** | The characters, and the voice that each one has. A narrator is a character too. |
 | **Sounds** | The audio files that the script plays, each with a short name |
 | **Pronunciations** | Words that TaskAGI says wrongly, and how to say them. You may not need any. |
@@ -185,7 +186,7 @@ The title bar then shows how many minutes you have used in this session and this
 ![The main window, with its parts numbered](help/main-window.png)
 
 1. **The menus.** Anything that has a keyboard shortcut shows it there. They are all [listed below](#keyboard-shortcuts). The button with three lines beside them shows the [navigation pane](#the-navigation-pane).
-2. **The title** of the script, and under it a line for options that apply to all of it, such as the [tempo](#speed-and-tempo) and the volume.
+2. **The title** of the script, and under it a line for options that apply to all of it, such as the [tempo](#speed-and-tempo) and the volume. If the script has [details](#details), they are under that.
 3. **Voices:** a line for each character. The blue figure is [how loud they are](#compare-how-loud-things-are). The line above them is for options of all the voices.
 4. **Sounds:** a line for each audio file, with the same figure. The line above them is for options of all the sounds.
 5. **Pronunciations:** a line for each word that is [said another way](#pronunciations).
@@ -226,7 +227,7 @@ An entry can also be **selected** without the cursor in it, to look at its setti
 
 | To do this | Do this |
 |---|---|
-| Start a new entry | Press Enter twice. In **Voices**, **Sounds** and **Pronunciations**, press it once. |
+| Start a new entry | Press Enter twice. In **Details**, **Voices**, **Sounds** and **Pronunciations**, press it once. |
 | Start an entry with a character, a sound, a pause or a heading | In a new entry of the script, a list of them appears, which gets shorter as you type. Press the up and down arrows to choose one and Tab or Enter to use it, or click one. Press Escape to close the list, and Tab to open it again. Tab also opens it in the name at the start of an entry that is already right, to change it for another. |
 | Change who says a dialog | Change the name before the colon. While it isn't the name of a character, a list of the characters appears, as for a new entry, and the rest of the dialog is kept. |
 | Change the sound of a cue | Change its name, inside the braces. While it isn't the name of a sound, a list of the sounds appears, and the cue's options are kept. |
@@ -259,7 +260,7 @@ The list in the bar says where to look:
 |---|---|
 | **Dialog only** | Only the words that the characters say. Not their names, nor anything in square brackets. |
 | **Script only** | Everything under the **Script** heading: names, directions, dialog, sound cues, pauses and headings |
-| **Everywhere** | The whole file, with the title, the options, **Voices**, **Sounds** and **Pronunciations** |
+| **Everywhere** | The whole file, with the title, the options, **Details**, **Voices**, **Sounds** and **Pronunciations** |
 
 It starts with **Dialog only**, and remembers what you choose until you close the app.
 
@@ -332,11 +333,32 @@ Give an entry of the script a bookmark to find it again quickly. Any of these do
 
 The entry then has a blue ribbon on its right. Click there again to remove the bookmark.
 
-Bookmarks are in the [navigation pane](#the-navigation-pane). The **Navigate** menu has them too: first the title, **Voices**, **Sounds**, **Pronunciations** and **Script**, and then the chapters, the sections and the bookmarks in the order of the script. Choosing one does the same as [clicking it in the pane](#the-navigation-pane).
+Bookmarks are in the [navigation pane](#the-navigation-pane). The **Navigate** menu has them too: first the title, **Details**, **Voices**, **Sounds**, **Pronunciations** and **Script**, and then the chapters, the sections and the bookmarks in the order of the script. Choosing one does the same as [clicking it in the pane](#the-navigation-pane).
 
 Both call a bookmark by how its entry starts. To call it something else, type a **custom name** in the box under **Bookmark**, or after `#mark` in the text, as in `Mara: [sad; #mark The storm starts] Who's there?`. The name goes on to the closing bracket, so nothing can come after it. It can have semicolons in it, but no brackets or braces. Removing the bookmark removes its name too.
 
 A bookmark is part of the script, so it is saved with it, and you can undo adding or removing one. It changes nothing that is heard, and uses none of your minutes. An empty entry, or text without a character's name, can't have one. Nor can a heading, which is listed already.
+
+## Details
+
+The details of a script are who wrote it, who narrates it, its cover and the like. The files that you export are tagged with them, so that players and audiobook apps show them. They never change the audio, and nothing that you change in them uses your minutes.
+
+1. Choose **Append > Detail**. That starts a **Details** section under the title, and adds a line each time, with a list of the details that the section doesn't have yet.
+2. Choose one from the list, or type the start of its name and press Enter. Then type the value after the colon, as in `Author: Jane Doe`. Press Enter at the end of the line to start another.
+3. To change which detail a line is, choose another **Field** in the panel. For the **Cover**, press **Browse…** to choose a JPEG or PNG picture.
+
+| Field | What to type |
+|---|---|
+| **Author** | Who wrote it |
+| **Narrator** | Who reads it |
+| **Cover** | A JPEG or PNG picture of at most 10 MB, such as a square one of 1400 by 1400 pixels. Its path is relative to the script's folder, like the sound files |
+| **Year** | A year, such as `2026`, or a date, such as `2026-12-21` |
+| **Genre** | Such as `Audiobook` or `Drama` |
+| **Description** | What it is about, in a sentence or two |
+| **Copyright** | Such as `© 2026 Jane Doe` |
+| **Publisher** | Who publishes it |
+
+The title is always in the tags too. A detail with a mistake is left out of them, and [Details](SCRIPT_FORMAT.md#details) in the file format says how they are written.
 
 ## Characters and voices
 
@@ -595,7 +617,8 @@ Choose **File > Export Audio** to save the whole script as one file, as it is no
 3. **Quality,** for an MP3 or an Ogg Vorbis file. The better it is, the bigger the file.
 4. **[Loudness](#loudness).** Under it is how loud the script is now.
 5. **[Chapter marks](#chapter-marks).**
-6. **How long the audio is, and about how big the file will be.**
+6. **[Tags](#tags):** what the file is tagged with.
+7. **How long the audio is, and about how big the file will be.**
 
 Press **Export…** to choose where to save it. The app remembers the options for the next time. Making the file of a long script can take from a few seconds to a few minutes. The app shows how much is done and about how long is left, and you can cancel it. If there was already a file with that name, it stays as it was until the new one is finished.
 
@@ -628,6 +651,14 @@ If the script has [chapters](#chapters-and-sections), the file can have a mark w
 - **An MP3 can have up to 255 marks,** and the others up to 999.
 - **Sections and bookmarks** don't get one.
 
+#### Tags
+
+An MP3, an Ogg Vorbis file or a FLAC is tagged with the title of the script and its [details](#details), so that players show who wrote it, who narrates it and its cover. A WAV can't have tags.
+
+- **The title** is both the title and the album of the file.
+- **The author** is the artist, and **the narrator** is the composer, which is where audiobook players look for one. An MP3 also has the narrator in a tag of its own.
+- **The cover** is in the file, so it shows wherever the file goes.
+
 ### Export a file for each chapter
 
 Choose **File > Export Chapters** to make a file of each chapter instead, such as for the episodes of a series or the tracks of an audiobook. It is dimmed if the script has no chapters.
@@ -638,6 +669,10 @@ It asks for the same [options](#export-the-audio) as for one file, except the ch
 - **A chapter that takes no time** gets no file.
 - **All the chapters get the same change of [loudness](#loudness),** so a quiet chapter stays quieter than the others, and can be too quiet for an audiobook even if the whole script isn't. The app lists the chapters that aren't from -23 to -18 dB RMS when you choose **Audiobook**. To put one right, change the volumes in it.
 - **The app asks before it replaces any files,** but it doesn't delete one from before whose chapter has since gone or been renamed, so look out for old ones.
+
+The folder is made to be an audiobook. Each file is [tagged](#tags) as a numbered track of one album, which is the script's title, with the title of its chapter. The cover is in each file, and also beside them, as `cover.jpg` or `cover.png`. A playlist, such as `The_Visitor.m3u8`, lists them in order.
+
+Players that take a folder to be one book, such as BookPlayer on an iPhone, Smart AudioBook Player on Android and the Audiobookshelf server, then show it as one, with its chapters, its cover and where you got to. Copy the whole folder to them. Apple Books doesn't, as it wants a single file of another kind, M4B, which script2audio can't make yet. Most of those players can also play one file of the whole script with [chapter marks](#chapter-marks).
 
 ### Export a track for each character and sound
 
@@ -753,7 +788,7 @@ script2audio visitor.s2a -o visitor.mp3 --loudness podcast
 script2audio visitor.s2a -o visitor.mp3 --loudness -18
 ```
 
-If the script has chapters, the file has [a mark for each](#chapter-marks), unless you add `--no-chapter-marks`. Add `--chapters` to make [a file for each chapter](#export-a-file-for-each-chapter) instead. They go in a folder where the audio would be, which is `visitor-Chapters` here:
+If the script has chapters, the file has [a mark for each](#chapter-marks), unless you add `--no-chapter-marks`. Add `--chapters` to make [a file for each chapter](#export-a-file-for-each-chapter) instead, as an audiobook. They go in a folder where the audio would be, which is `visitor-Chapters` here. The files are [tagged](#tags) with the script's details, as they are in this app:
 
 ```text
 script2audio visitor.s2a -o visitor.mp3 --chapters

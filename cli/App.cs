@@ -35,7 +35,8 @@ public static class App {
                          is in LUFS, such as --loudness -18. Without this, it is as loud as
                          when the GUI plays it.
           --chapters     Make a file for each chapter, in a folder where the output would be.
-                         For visitor.mp3, that is visitor-Chapters.
+                         For visitor.mp3, that is visitor-Chapters. The files are tracks of
+                         an audiobook, with the cover and a playlist beside them.
           --no-chapter-marks
                          Leave out the marks that let a player show the chapters. An .mp3, .ogg
                          or .flac has them if the script has chapters.
@@ -347,11 +348,13 @@ public static class App {
         output.WriteLine("Mixing");
         if(byChapter) {
             MixLayout layout = Mixer.LayOut(check.Script, speech, folder);
+            var tags = FileTags.Create(check.Script.Title, check.Script.Details, folder);
             // How many there are depends on which have any audio.
-            foreach(string name in ChapterMixer.FindFileNames(layout, options)) {
+            foreach(string name in ChapterMixer.FindFileNames(layout, options, tags)) {
                 CheckSounds(Path.Combine(chaptersFolder, name));
             }
-            LoudnessPlan plan = ChapterMixer.WriteFiles(layout, options, chaptersFolder);
+            LoudnessPlan plan = ChapterMixer.WriteFiles(layout, options, chaptersFolder,
+                                                        tags: tags);
             output.WriteLine($"Saved {layout.Chapters.Count} files in {chaptersFolder}");
             output.WriteLine(plan.Describe());
             if(plan.DescribeChapters() is string outside) output.WriteLine(outside);

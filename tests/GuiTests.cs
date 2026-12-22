@@ -760,6 +760,67 @@ public sealed class GuiTests: IDisposable {
     });
 
     [Fact]
+    public Task AppendingADetailShowsTheSection() => Run(window => {
+        var section = window.FindControl<Control>("DetailsSection");
+        Assert.False(section.IsVisible);
+        Assert.False(window.FindControl<MenuItem>("ShowDetailsItem").IsVisible);
+        ClickMenu(window, "De_tail");
+        Assert.True(section.IsVisible);
+        TextBox box = LineBoxes<DetailEntry>(window).Single();
+        Assert.True(box.IsFocused);
+        Assert.Equal(BookDetails.Fields, Completions(window));
+        Type(window, "au");
+        Assert.Equal(["Author"], Completions(window));
+        Press(window, PhysicalKey.Enter);
+        Type(window, "Zoé Doe");
+        Assert.Equal("Author: Zoé Doe", box.Text);
+        Assert.Contains("Details\n\nAuthor: Zoé Doe\n\nVoices", Text(window));
+        Assert.True(window.FindControl<MenuItem>("ShowDetailsItem").IsVisible);
+
+        // Enter starts another line.
+        Press(window, PhysicalKey.Enter);
+        Assert.DoesNotContain("Author", Completions(window));
+        Type(window, "Narrator: Me");
+        Assert.Equal(["Author: Zoé Doe", "Narrator: Me"],
+                     LineBoxes<DetailEntry>(window).Select(b => b.Text));
+        window.Document.Details.RemoveAt(1);
+        Dispatcher.UIThread.RunJobs();
+        box = Enter(LineBoxes<DetailEntry>(window).Single());
+
+        // Only the cover has a file to choose.
+        bool CanBrowse() => InPanel<Button>(window, button => button.Name == "CoverButton").Any();
+        Assert.False(CanBrowse());
+        window.Document.Details[0].Field = "cover";
+        Assert.True(CanBrowse());
+
+        window.Document.Details.Clear();
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(section.IsVisible);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public void TheExportDialogSaysWhatFilesAreTaggedWith() {
+        string Describe(AudioFormat format, BookDetails details, bool isByChapter = false) =>
+            ExportOptionsWindow.DescribeTags(format, details, isByChapter);
+        var details = new BookDetails { Cover = "c.jpg", Year = "2026", Author = "Me" };
+
+        // What is given, in the order of the fields, and the hint only when nothing is.
+        Assert.Contains("the title, the author, the cover and the year.",
+                        Describe(AudioFormat.Flac, details));
+        Assert.DoesNotContain("Add a Details section", Describe(AudioFormat.Flac, details));
+        Assert.Contains("tagged with the title. Add a Details section",
+                        Describe(AudioFormat.Ogg, BookDetails.None, true));
+
+        // A folder of chapters has the cover beside the files only if there is one, and a WAV
+        // has no tags.
+        Assert.Contains("also has a playlist", Describe(AudioFormat.Ogg, BookDetails.None, true));
+        Assert.Contains("also has the cover", Describe(AudioFormat.Wav, details, true));
+        Assert.DoesNotContain("folder", Describe(AudioFormat.Mp3, details));
+        Assert.DoesNotContain("tagged with", Describe(AudioFormat.Wav, details));
+    }
+
+    [Fact]
     public Task WordsWithAPronunciationAreMarkedAndHaveATooltip() => Run(async window => {
         window.Height = 1000; // so that all of the script is on screen
         var marks = new PronunciationMarks(window, () => window.Document);
@@ -4032,7 +4093,7 @@ public sealed class GuiTests: IDisposable {
         var options = new ExportOptions(AudioFormat.Flac);
         Assert.True(await window.ExportChaptersToAsync(chapters, options));
         Assert.StartsWith($"Exported {chapters}\nThe ", TextOf(window, "Status"));
-        Assert.Equal(["00-Opening.flac", "01-The_Storm.flac"],
+        Assert.Equal(["00-Opening.flac", "01-The_Storm.flac", "The_Visitor.m3u8"],
                      Directory.GetFiles(chapters).Select(Path.GetFileName).Order());
 
         // It asks before it replaces any of them.

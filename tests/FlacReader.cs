@@ -16,6 +16,7 @@ sealed class FlacReader {
     readonly byte[] file;
     long place; // in bits
     readonly List<string> comments = new();
+    byte[] picture;
 
     FlacReader(byte[] file) {
         this.file = file;
@@ -32,6 +33,14 @@ sealed class FlacReader {
         var reader = new FlacReader(file);
         reader.Read();
         return reader.comments;
+    }
+
+    // Returns what the block of the picture in "file" has in it, after its header, or null if
+    // there is none.
+    public static byte[] ReadPicture(byte[] file) {
+        var reader = new FlacReader(file);
+        reader.Read();
+        return reader.picture;
     }
 
     long Bits(int count) {
@@ -57,11 +66,20 @@ sealed class FlacReader {
         long length = Bits(36);
         byte[] checksum = file[(int)(place / 8)..(int)(place / 8 + 16)];
         place += 128;
-        if(!isLast) {
-            Assert.Equal((1, 4), (Bits(1), Bits(7)));
-            long end = Bits(24) * 8 + place;
-            ReadText(); // the encoder's name
-            for(long left = ReadLittleNumber(); left > 0; left--) comments.Add(ReadText());
+        // The other blocks can be the comments and a picture, once each.
+        while(!isLast) {
+            isLast = Bits(1) == 1;
+            long type = Bits(7), size = Bits(24), end = size * 8 + place;
+            if(type == 4) {
+                Assert.Empty(comments);
+                ReadText(); // the encoder's name
+                for(long left = ReadLittleNumber(); left > 0; left--) comments.Add(ReadText());
+            } else {
+                Assert.Equal(6, type);
+                Assert.Null(picture);
+                picture = file[(int)(place / 8)..(int)(end / 8)];
+                place = end;
+            }
             Assert.Equal(end, place);
         }
         var samples = new List<short>();

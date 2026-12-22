@@ -24,6 +24,9 @@ public record Script(string                   Title,
     // multiplied by this already, so it must not be applied again.
     public double Volume { get; init; } = 100;
 
+    // Who wrote it, its cover and the like, for the tags of its files. They never change the audio.
+    public BookDetails Details { get; init; } = BookDetails.None;
+
     public IReadOnlyList<Dialog> Dialogs { get; } = Blocks.OfType<Dialog>().ToList();
 }
 

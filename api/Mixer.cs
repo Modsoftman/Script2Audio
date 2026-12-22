@@ -24,7 +24,7 @@ public static class Mixer {
     // "folder" is what the paths of its sounds are relative to. "onProgress" is called often, with
     // how much is done, from 0 to 1; it may be null. "cancellation" stops the work. Throws if the
     // speech or a sound can't be used, and the message starts with its line number, or if Encode
-    // does.
+    // does. The file is tagged with the script's title and details.
     //
     public static (IReadOnlyList<MixPart> Parts, LoudnessPlan Loudness) Mix(
         Script                script,
@@ -40,7 +40,8 @@ public static class Mixer {
         });
         LoudnessPlan plan = Export(
             layout, options, output,
-            part => onProgress?.Invoke(DecodingPart + (1 - DecodingPart) * part), cancellation);
+            part => onProgress?.Invoke(DecodingPart + (1 - DecodingPart) * part), cancellation,
+            FileTags.Create(script.Title, script.Details, folder));
         return (layout.Parts, plan);
     }
 
@@ -95,20 +96,21 @@ public static class Mixer {
 
     // EXPORT
     // Writes the mix in "layout" to "output" as a file that is made as "options" says, at the
-    // loudness that they ask for. "onProgress" and "cancellation" are as for Mix. Returns how loud
-    // the file is. Throws if Encode does.
+    // loudness that they ask for, and tagged with "tags", which may be null. "onProgress" and
+    // "cancellation" are as for Mix. Returns how loud the file is. Throws if Encode does.
     //
     public static LoudnessPlan Export(MixLayout         layout,
                                       ExportOptions     options,
                                       Stream            output,
                                       Action<double>    onProgress = null,
-                                      CancellationToken cancellation = default) {
+                                      CancellationToken cancellation = default,
+                                      FileTags          tags = null) {
         var progress = new StagedProgress(onProgress);
         LoudnessPlan plan = LoudnessAnalysis.FindPlan(
             layout, options.ChannelsFor(layout), options.Target, options.PeakMargin, progress,
             options.EncodingCost, cancellation);
         Encode(layout, options, output, progress.Stage(options.EncodingCost, 0), cancellation,
-               plan: plan);
+               plan: plan, tags: tags);
         return plan;
     }
 
@@ -117,9 +119,9 @@ public static class Mixer {
     // Writes the mix in "layout" to "output" as a file that is made as "options" says. "onProgress"
     // and "cancellation" are as for Mix. If "chapter" isn't null, only that chapter is written,
     // without any chapter marks. "plan" is how to reach the loudness that "options" ask for, and
-    // may only be null if they don't. Throws if there is no encoder for this system, the file would
-    // be too long or have too many marks for its format, it can't be written, or "plan" is for
-    // another loudness.
+    // may only be null if they don't. The file is tagged with "tags", which may be null. Throws if
+    // there is no encoder for this system, the file would be too long or have too many marks for
+    // its format, it can't be written, or "plan" is for another loudness.
     //
     public static void Encode(MixLayout         layout,
                               ExportOptions     options,
@@ -127,7 +129,8 @@ public static class Mixer {
                               Action<double>    onProgress = null,
                               CancellationToken cancellation = default,
                               MixChapter        chapter = null,
-                              LoudnessPlan      plan = null) {
+                              LoudnessPlan      plan = null,
+                              FileTags          tags = null) {
         if(options.Target != plan?.Target) {
             throw new ArgumentException("The plan is for another loudness.", nameof(plan));
         }
@@ -135,7 +138,7 @@ public static class Mixer {
         long start = chapter?.Start ?? 0, end = chapter?.End ?? layout.Length;
         using AudioEncoder encoder = AudioEncoder.Create(
             output, options, channels, end - start, cancellation,
-            options.ChapterMarks && chapter is null ? layout.Chapters : null);
+            options.ChapterMarks && chapter is null ? layout.Chapters : null, tags);
         var mix = new FinishedMix(layout, channels, plan?.Gain ?? 1, plan?.Ceiling, start, end);
         while(true) {
             cancellation.ThrowIfCancellationRequested();

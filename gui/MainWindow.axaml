@@ -222,6 +222,9 @@
     <Style Selector="ItemsControl#OptionsList TextBox.line, ItemsControl#SoundOptionsList TextBox.line">
       <Setter Property="PlaceholderText" Value="[tempo=number; volume=number]" />
     </Style>
+    <Style Selector="ItemsControl#DetailsList TextBox.line">
+      <Setter Property="PlaceholderText" Value="Field: value, such as Author: Jane Doe" />
+    </Style>
     <Style Selector="ItemsControl#VoiceOptionsList TextBox.line">
       <Setter Property="PlaceholderText" Value="[tempo=number; pitch=number; volume=number]" />
     </Style>
@@ -419,6 +422,7 @@
                       Click="OnRestoreEntry" />
           </MenuItem>
           <MenuItem Classes="changes" Header="_Append">
+            <MenuItem Header="De_tail" Click="OnAddDetail" />
             <MenuItem Header="_Character" Click="OnAddVoice" />
             <MenuItem Header="S_ound" Click="OnAddSound" />
             <MenuItem Header="P_ronunciation" Click="OnAppendPronunciation" />
@@ -434,6 +438,7 @@
                after the last separator. -->
           <MenuItem x:Name="NavigateMenu" Header="_Navigate">
             <MenuItem Header="_Title" Click="OnShowTitle" />
+            <MenuItem x:Name="ShowDetailsItem" Header="_Details" Click="OnShowDetails" />
             <MenuItem Header="_Voices" Click="OnShowVoices" />
             <MenuItem x:Name="ShowSoundsItem" Header="_Sounds" Click="OnShowSounds" />
             <MenuItem x:Name="ShowPronunciationsItem" Header="_Pronunciations"
@@ -553,6 +558,18 @@
             <ItemsControl x:Name="OptionsList" Classes="lines" Margin="0,0,0,8"
                           ItemsSource="{Binding OptionsList}"
                           ItemTemplate="{StaticResource EntryText}" />
+          </Border>
+
+          <!-- This is only here when there are some, as few scripts need it, and it would push
+               everything else down. Append > Detail starts it. -->
+          <Border x:Name="DetailsSection" Classes="entry" IsVisible="False">
+            <StackPanel>
+              <TextBlock Classes="section" Text="Details" />
+              <ItemsControl x:Name="DetailsList" Classes="lines" ItemsSource="{Binding Details}"
+                            ItemTemplate="{StaticResource EntryText}" />
+              <Button Classes="changes" Content="Add detail" FontSize="12" Margin="18,6,0,12"
+                      Click="OnAddDetail" />
+            </StackPanel>
           </Border>
 
           <Border x:Name="VoicesSection" Classes="entry">
@@ -880,6 +897,33 @@
                                   ContentTemplate="{StaticResource SoundButtons}" />
                   <ContentControl Content="{Binding}"
                                   ContentTemplate="{StaticResource UnrecognizedField}" />
+                  <ContentControl Content="{Binding}"
+                                  ContentTemplate="{StaticResource MoveButtons}" />
+                </StackPanel>
+              </DataTemplate>
+
+              <DataTemplate DataType="m:DetailEntry">
+                <StackPanel>
+                  <TextBlock Classes="heading" Text="Detail" />
+                  <TextBlock FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8"
+                             Foreground="{DynamicResource MutedBrush}"
+                             Text="The exported files are tagged with it. It doesn't change the audio." />
+                  <StackPanel Classes="field">
+                    <TextBlock Text="Field" />
+                    <ComboBox IsEditable="True" Text="{Binding Field}"
+                              HorizontalAlignment="Stretch"
+                              ItemsSource="{x:Static m:BookDetails.Fields}" />
+                  </StackPanel>
+                  <StackPanel Classes="field">
+                    <TextBlock Text="Value" />
+                    <DockPanel>
+                      <Button x:Name="CoverButton" DockPanel.Dock="Right" Classes="changes"
+                              Content="Browse…" Margin="4,0,0,0" Click="OnBrowseCover"
+                              IsVisible="{Binding Field, Converter={x:Static m:Choices.IsCover}}" />
+                      <TextBox x:Name="ValueBox" Text="{Binding Value}"
+                               ToolTip.Tip="For the cover, a JPEG or PNG picture, relative to the script's folder. For the year, such as 2026 or 2026-12-21." />
+                    </DockPanel>
+                  </StackPanel>
                   <ContentControl Content="{Binding}"
                                   ContentTemplate="{StaticResource MoveButtons}" />
                 </StackPanel>

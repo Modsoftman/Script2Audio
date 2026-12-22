@@ -2,7 +2,8 @@
 //
 // The marks in an audio file that let a player show its chapters and go from one to another. An MP3
 // has them in an ID3 tag, as "ID3v2 Chapter Frame Addendum" describes, and an Ogg Vorbis file or a
-// FLAC in its comments, as most programs that know chapters write and read them there.
+// FLAC in its comments, as most programs that know chapters write and read them there. The ID3 tag
+// also has the frames of FileTags, as a file has only one.
 
 using System;
 using System.Buffers.Binary;
@@ -24,23 +25,25 @@ static class ChapterMarks {
 
 
     // MAKE ID3
-    // Returns an ID3 tag with "chapters", to go before the audio of an MP3. Throws if there are too
-    // many for one.
+    // Returns an ID3 tag with "chapters" and the frames of "tags", which may be null, to go before
+    // the audio of an MP3. Throws if there are too many chapters for one.
     //
-    public static byte[] MakeId3(IReadOnlyList<MixChapter> chapters) {
+    public static byte[] MakeId3(IReadOnlyList<MixChapter> chapters, FileTags tags = null) {
         Check(chapters, MostInId3, "an MP3", "a FLAC or an Ogg Vorbis file");
         string[] names = Enumerable.Range(1, chapters.Count).Select(i => $"chapter{i}\0").ToArray();
+        IEnumerable<byte> all = tags?.MakeId3Frames() ?? [];
         // The list of them is the first of its kind, and they are in order.
-        byte[] frames = Frame("CTOC", [.. "chapters\0"u8, 3, (byte)chapters.Count,
-                                       .. Encoding.ASCII.GetBytes(string.Concat(names))]);
-        IEnumerable<byte> all = frames.Concat(chapters.Zip(names).SelectMany(pair => {
+        if(chapters.Count > 0) {
+            all = all.Concat(Frame("CTOC", [.. "chapters\0"u8, 3, (byte)chapters.Count,
+                                            .. Encoding.ASCII.GetBytes(string.Concat(names))]));
+        }
+        all = all.Concat(chapters.Zip(names).SelectMany(pair => {
             (MixChapter chapter, string name) = pair;
             return Frame("CHAP", [
                 .. Encoding.ASCII.GetBytes(name),
                 .. Number((uint)Milliseconds(chapter.Start)),
                 .. Number((uint)Milliseconds(chapter.End)), .. Number(NoPlace), .. Number(NoPlace),
-                // The text is in UTF-16, after the mark that says which way round its bytes are.
-                .. Frame("TIT2", [1, 0xFF, 0xFE, .. Encoding.Unicode.GetBytes(chapter.Title)]),
+                .. TextFrame("TIT2", chapter.Title),
             ]);
         }));
         byte[] tag = all.ToArray();
@@ -51,10 +54,19 @@ static class ChapterMarks {
     }
 
 
+    // TEXT FRAME
+    // Returns the part of an ID3 tag that is called "name" and has "text", in UTF-16, which the 1
+    // at its start says.
+    //
+    internal static byte[] TextFrame(string name, string text) {
+        return Frame(name, [1, .. FileTags.Utf16(text)]);
+    }
+
+
     // FRAME
     // Returns the part of an ID3 tag that is called "name" and has "content".
     //
-    static byte[] Frame(string name, byte[] content) {
+    internal static byte[] Frame(string name, byte[] content) {
         return [.. Encoding.ASCII.GetBytes(name), .. Number((uint)content.Length), 0, 0,
                 .. content];
     }

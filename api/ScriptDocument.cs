@@ -129,6 +129,7 @@ public class ScriptDocument: Editable {
     public SoundOptionsEntry SoundOptions { get; } = new();
     public EditableList<OptionsEntry> SoundOptionsList { get; } = new();
 
+    public EditableList<DetailEntry> Details { get; } = new();
     public EditableList<VoiceEntry> Voices { get; } = new();
     public EditableList<SoundEntry> Sounds { get; } = new();
     public EditableList<PronunciationEntry> Pronunciations { get; } = new();
@@ -184,6 +185,7 @@ public class ScriptDocument: Editable {
         VoiceOptionsList.Changed += () => Changed?.Invoke();
         SoundOptionsList.Add(SoundOptions);
         SoundOptionsList.Changed += () => Changed?.Invoke();
+        Details.Changed += () => Changed?.Invoke();
         Voices.Changed += OnListChanged;
         Sounds.Changed += OnListChanged;
         Pronunciations.Changed += () => {
@@ -250,6 +252,7 @@ public class ScriptDocument: Editable {
             VoiceOptionsEntry  => VoiceOptionsList,
             SoundOptionsEntry  => SoundOptionsList,
             OptionsEntry       => OptionsList,
+            DetailEntry        => Details,
             VoiceEntry         => Voices,
             SoundEntry         => Sounds,
             PronunciationEntry => Pronunciations,
@@ -300,6 +303,7 @@ public class ScriptDocument: Editable {
         VoiceEntry speaker = null;
         for(int i = 0; i < pieces.Count; i++) {
             TextEntry piece = i == kept ? entry : entry switch {
+                DetailEntry        => new DetailEntry(),
                 VoiceEntry         => new VoiceEntry(),
                 SoundEntry         => new SoundEntry(),
                 PronunciationEntry => new PronunciationEntry(),
@@ -455,6 +459,25 @@ public class ScriptDocument: Editable {
         var sound = new SoundEntry { Name = UnusedName("sound", Sounds.Select(s => s.Name)) };
         Sounds.Add(sound);
         return sound;
+    }
+
+
+    // ADD DETAIL
+    // Adds an empty detail, for the field to be chosen from the list of them, and returns it.
+    //
+    public DetailEntry AddDetail() {
+        var entry = new DetailEntry();
+        Details.Add(entry);
+        return entry;
+    }
+
+
+    // FIND BOOK DETAILS
+    // Returns the details, leaving out those that have a mistake. The path of the cover is
+    // relative to "folder", as for BookDetails.DescribeMistake.
+    //
+    public BookDetails FindBookDetails(string folder) {
+        return BookDetails.From(Details.Select(entry => (entry.Field, entry.Value)), folder);
     }
 
 
@@ -672,6 +695,21 @@ public class SoundEntry: TextEntry {
     protected override void ReadSettings(string text) => ScriptDocumentFile.ReadSound(text, this);
 
     protected override string WriteSettings() => ScriptDocumentFile.WriteSound(this);
+}
+
+
+// DETAIL ENTRY
+// One line of the Details section: one of BookDetails.Fields, such as the author, and its value.
+//
+public class DetailEntry: TextEntry {
+    string name = "", value = "";
+
+    public string Field { get => name; set => SetText(ref name, value); }
+    public string Value { get => this.value; set => SetText(ref this.value, value); }
+
+    protected override void ReadSettings(string text) => ScriptDocumentFile.ReadDetail(text, this);
+
+    protected override string WriteSettings() => ScriptDocumentFile.WriteDetail(this);
 }
 
 

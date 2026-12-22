@@ -432,7 +432,7 @@ public sealed class AppTests: IDisposable {
         Assert.Equal("", error.ToString());
         Assert.Contains($"Saved 3 files in {chapters}", output.ToString());
         Assert.Contains("The loudness is -", output.ToString());
-        Assert.Equal(["00-Opening.wav", "01-The_Storm.wav", "02-Dawn.wav"],
+        Assert.Equal(["00-Opening.wav", "01-The_Storm.wav", "02-Dawn.wav", "Title.m3u8"],
                      Directory.GetFiles(chapters).Select(Path.GetFileName).Order());
         Assert.False(File.Exists(Path.Combine(folder, "other.wav")));
 
@@ -443,7 +443,29 @@ public sealed class AppTests: IDisposable {
         Assert.Contains("already exists", error.ToString());
         Assert.Equal(requests, server.Requests.Count);
         Assert.Equal(0, await RunAsync([.. args, "--force"]));
-        Assert.Equal(3, Directory.GetFiles(chapters).Length);
+        Assert.Equal(4, Directory.GetFiles(chapters).Length);
+    }
+
+    [Fact]
+    public async Task TagsTheFilesWithTheDetails() {
+        WriteChapters();
+        string script = File.ReadAllText(ScriptPath);
+        File.WriteAllText(ScriptPath, script.Replace(
+            "Title\n\n", "Title\n\nDetails\n\nAuthor: Zoé Doe\nCover: cover.jpg\n\n"));
+        byte[] cover = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3];
+        File.WriteAllBytes(Path.Combine(folder, "cover.jpg"), cover);
+
+        string audio = Path.Combine(folder, "other.flac");
+        Assert.Equal(0, await RunAsync(ScriptPath, "-o", audio));
+        Assert.Contains("ARTIST=Zoé Doe", FlacReader.ReadComments(File.ReadAllBytes(audio)));
+        Assert.Contains("TITLE=Title", FlacReader.ReadComments(File.ReadAllBytes(audio)));
+
+        Assert.Equal(0, await RunAsync(ScriptPath, "-o", audio, "--chapters"));
+        string chapters = Path.Combine(folder, "other-Chapters");
+        Assert.Equal(cover, File.ReadAllBytes(Path.Combine(chapters, "cover.jpg")));
+        Assert.Contains("TRACKNUMBER=2", FlacReader.ReadComments(
+            File.ReadAllBytes(Path.Combine(chapters, "01-The_Storm.flac"))));
+        Assert.StartsWith("#EXTM3U\n", File.ReadAllText(Path.Combine(chapters, "Title.m3u8")));
     }
 
     [Fact]

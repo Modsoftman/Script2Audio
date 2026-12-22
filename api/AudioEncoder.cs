@@ -6,6 +6,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 using NAudio.Lame;
@@ -21,23 +22,25 @@ public abstract class AudioEncoder: IDisposable {
     // CREATE
     // Returns an encoder that writes a file to "output", which stays open, as "options" says.
     // "channels" is how many channels the samples have, and "length" is how many samples of each
-    // there will be. "cancellation" stops it waiting for another encoder. The file gets a mark for
-    // each of "chapters", which can be null, unless it is a WAV. Throws if there is no encoder for
-    // this system, or if the file would be too long or have too many marks for its format.
+    // there will be. "cancellation" stops it waiting for another encoder. Unless it is a WAV, the
+    // file gets a mark for each of "chapters" and is tagged with "tags"; either can be null.
+    // Throws if there is no encoder for this system, or if the file would be too long or have too
+    // many marks for its format.
     //
     public static AudioEncoder Create(Stream                    output,
                                       ExportOptions             options,
                                       int                       channels,
                                       long                      length,
                                       CancellationToken         cancellation,
-                                      IReadOnlyList<MixChapter> chapters = null) {
+                                      IReadOnlyList<MixChapter> chapters = null,
+                                      FileTags                  tags = null) {
         chapters ??= [];
         return options.Format switch {
             AudioFormat.Mp3  => new Mp3Encoder(output, channels, options.Mp3Kilobits(channels),
-                                               chapters),
-            AudioFormat.Ogg  => new OggEncoder(output, channels, options.Quality, chapters,
+                                               chapters, tags),
+            AudioFormat.Ogg  => new OggEncoder(output, channels, options.Quality, chapters, tags,
                                                cancellation),
-            AudioFormat.Flac => new FlacEncoder(output, channels, length, chapters),
+            AudioFormat.Flac => new FlacEncoder(output, channels, length, chapters, tags),
             _                => new WavEncoder(output, channels, length),
         };
     }
@@ -66,13 +69,16 @@ sealed class Mp3Encoder: AudioEncoder {
 
 
     // CONSTRUCTOR
-    // Writes to "output", with "channels" channels, "kilobits" kilobits a second and marks for
-    // "chapters". Throws if LAME isn't there for this system, or if there are too many chapters.
+    // Writes to "output", with "channels" channels, "kilobits" kilobits a second, marks for
+    // "chapters" and "tags", which may be null. Throws if LAME isn't there for this system, or if
+    // there are too many chapters.
     //
     public Mp3Encoder(Stream output, int channels, int kilobits,
-                      IReadOnlyList<MixChapter> chapters) {
+                      IReadOnlyList<MixChapter> chapters, FileTags tags) {
         // The last thing that LAME does is to change its first frame, which it finds after the tag.
-        if(chapters.Count > 0) output.Write(ChapterMarks.MakeId3(chapters));
+        if(chapters.Count > 0 || tags is not null) {
+            output.Write(ChapterMarks.MakeId3(chapters, tags));
+        }
         var format = WaveFormat.CreateIeeeFloatWaveFormat(MixLayout.Rate, channels);
         // LAME makes everything quieter by this much, which depends on the bit rate, unless it is
         // told to make it louder by as much.
@@ -129,18 +135,20 @@ sealed class OggEncoder: AudioEncoder {
 
     // CONSTRUCTOR
     // Writes to "output" at "quality". "sourceChannels" is how many channels the samples have, 1
-    // or 2. It has marks for "chapters". It waits until no other file is being made, unless
-    // "cancellation" stops it. Throws if there are too many chapters.
+    // or 2. It has marks for "chapters", and "tags", which may be null. It waits until no other
+    // file is being made, unless "cancellation" stops it. Throws if there are too many chapters.
     //
     public OggEncoder(Stream                    output,
                       int                       sourceChannels,
                       AudioQuality              quality,
                       IReadOnlyList<MixChapter> chapters,
+                      FileTags                  tags,
                       CancellationToken         cancellation) {
         this.output = output;
         this.sourceChannels = sourceChannels;
         var comments = new Comments();
-        foreach((string name, string value) in ChapterMarks.MakeComments(chapters)) {
+        foreach((string name, string value) in (tags?.MakeComments(withCover: true) ?? [])
+                                               .Concat(ChapterMarks.MakeComments(chapters))) {
             // It only writes the lowest byte of each letter, so each is made to be one of UTF-8's.
             comments.AddTag(name, Encoding.Latin1.GetString(Encoding.UTF8.GetBytes(value)));
         }

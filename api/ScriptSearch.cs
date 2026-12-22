@@ -57,7 +57,7 @@ public class ScriptSearch {
     // Returns all the entries in the order that they are shown, after null for the title.
     //
     List<TextEntry> ListEntries() => [
-        null, document.Options, document.VoiceOptions, .. document.Voices,
+        null, document.Options, .. document.Details, document.VoiceOptions, .. document.Voices,
         document.SoundOptions, .. document.Sounds, .. document.Pronunciations,
         .. document.Entries,
     ];

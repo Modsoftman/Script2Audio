@@ -425,7 +425,7 @@ public sealed class Screenshots: IDisposable {
             Settle();
         }
         string[] names = ["FormatBox", "ChannelsBox", "QualityBox", "LoudnessBox",
-                          "MarksBox", "SizeText"];
+                          "MarksBox", "TagsText", "SizeText"];
         Save(dialog, "export", new Rect(dialog.ClientSize), new Thickness(Margin, 0, 0, 0),
              names.Select(name => AtLeft(dialog, Named(dialog, name))).ToArray());
         dialog.Close();

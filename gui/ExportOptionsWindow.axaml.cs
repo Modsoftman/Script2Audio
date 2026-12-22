@@ -16,12 +16,13 @@ using Avalonia.Markup.Xaml;
 public class ExportOptionsWindow: Window {
     readonly LiveMix live;
     readonly ComboBox formatBox, channelsBox, qualityBox, loudnessBox;
-    readonly TextBlock formatText, sizeText, marksText, loudnessText, levelsText;
+    readonly TextBlock formatText, sizeText, marksText, loudnessText, levelsText, tagsText;
     readonly TextBox levelBox;
     readonly Button exportButton;
     readonly Control qualityPanel;
     readonly CheckBox marksBox;
     readonly bool hasChapters, isByChapter;
+    readonly BookDetails details;
 
     // Whether the user wants chapter marks, which the box only shows if there can be any.
     bool wantsMarks;
@@ -40,12 +41,13 @@ public class ExportOptionsWindow: Window {
 
     // Asks how to export the mix of "live", which can be null, and suggests "options".
     // "hasChapters" is whether the script has any chapters. If "isByChapter", each of them gets a
-    // file of its own.
+    // file of its own. "details" are what the files are tagged with, apart from the title.
     public ExportOptionsWindow(LiveMix live, ExportOptions options, bool hasChapters = false,
-                               bool isByChapter = false) {
+                               bool isByChapter = false, BookDetails details = null) {
         this.live = live;
         this.hasChapters = hasChapters;
         this.isByChapter = isByChapter;
+        this.details = details ?? BookDetails.None;
         wantsMarks = options.ChapterMarks;
         customLevel = options.CustomLevel;
         AvaloniaXamlLoader.Load(this);
@@ -60,6 +62,7 @@ public class ExportOptionsWindow: Window {
         loudnessBox = this.FindControl<ComboBox>("LoudnessBox");
         loudnessText = this.FindControl<TextBlock>("LoudnessText");
         levelsText = this.FindControl<TextBlock>("LevelsText");
+        tagsText = this.FindControl<TextBlock>("TagsText");
         levelBox = this.FindControl<TextBox>("LevelBox");
         exportButton = this.FindControl<Button>("ExportButton");
         this.FindControl<Control>("MarksPanel").IsVisible = !isByChapter;
@@ -180,10 +183,30 @@ public class ExportOptionsWindow: Window {
         marksText.Text = !hasChapters ? "This script has no chapters."
             : !options.CanHaveMarks   ? "A WAV can't have them."
             : "Let players that know chapters show them and go from one to another.";
+        tagsText.Text = DescribeTags(options.Format, details, isByChapter);
 
         // A mix that isn't complete would give the wrong length.
         sizeText.Text = live?.IsComplete == true ? DescribeFiles(options, live.Mix.Layout)
                                                  : "Working out the size…";
+    }
+
+    // Says what files of "format" are tagged with, when the script has "details", and if
+    // "isByChapter", what else is in their folder.
+    public static string DescribeTags(AudioFormat format, BookDetails details, bool isByChapter) {
+        string folder = !isByChapter ? ""
+            : details.Cover is null ? " The folder also has a playlist."
+            : " The folder also has the cover and a playlist.";
+        if(format == AudioFormat.Wav) return "A WAV can't have tags." + folder;
+        List<string> parts = ["the title"];
+        parts.AddRange(BookDetails.Fields.Where(field => details.Get(field) is not null)
+                                         .Select(field => "the " + field.ToLowerInvariant()));
+        string list = parts.Count == 1 ? parts[0]
+            : string.Join(", ", parts.SkipLast(1)) + " and " + parts[^1];
+        string start = isByChapter ? $"Tracks of an audiobook, tagged with {list}."
+                                   : $"Tagged with {list}.";
+        string hint = parts.Count > 1 ? ""
+            : " Add a Details section to the script for the author, the cover and more.";
+        return start + hint + folder;
     }
 
     string DescribeFiles(ExportOptions options, MixLayout layout) {

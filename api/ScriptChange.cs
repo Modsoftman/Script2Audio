@@ -161,6 +161,7 @@ public class ScriptChange {
     //
     static IReadOnlyList<EntryState> ListOf(DocumentState document, EntryState state) {
         return state.Entry switch {
+            DetailEntry        => document.Details,
             VoiceEntry         => document.Voices,
             SoundEntry         => document.Sounds,
             PronunciationEntry => document.Pronunciations,
@@ -206,6 +207,7 @@ public class ScriptChange {
         List<EntryState> written = main.Where(state => state.Text.Trim() != "").ToList();
         if(written.Count == 0) {
             return main[0].Entry switch {
+                DetailEntry        => "Start a new detail",
                 VoiceEntry         => "Start a new character",
                 SoundEntry         => "Start a new sound",
                 PronunciationEntry => "Start a new pronunciation",
@@ -373,6 +375,9 @@ public class ScriptChange {
             return "all the sounds";
         case OptionsEntry:
             return "the script";
+        case DetailEntry detail:
+            return BookDetails.FindField(detail.Field) is string field
+                ? $"the {field.ToLowerInvariant()}" : "a detail";
         case VoiceEntry voice:
             return voice.Name == "" ? "a character" : $"character {Quote(voice.Name)}";
         case SoundEntry sound:
@@ -432,6 +437,8 @@ public class ScriptChange {
             return new SoundOptionsEntry { Text = state.Text };
         case OptionsEntry:
             return new OptionsEntry { Text = state.Text };
+        case DetailEntry:
+            return new DetailEntry { Text = state.Text };
         case VoiceEntry:
             return new VoiceEntry { Text = state.Text };
         case SoundEntry:
@@ -480,6 +487,10 @@ public class ScriptChange {
                 new("tempo", options.Tempo, Unit.Number),
                 new("volume", options.Volume, Unit.Percent),
                 new(Unrecognized, options.Unrecognized),
+            ],
+            DetailEntry detail => [
+                new("field", detail.Field),
+                new("value", detail.Value),
             ],
             VoiceEntry voice => [
                 new("name", voice.Name),
