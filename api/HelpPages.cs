@@ -34,8 +34,12 @@ public static class HelpPages {
     // instructions for an AI agent are there because the first two link to them, and the voices
     // because the instructions do.
     static readonly string[] Documents =
-        [Help, ScriptFormat, "STORY_TO_SCRIPT.md", "VOICES.md", "TASKAGI_API.md",
+        [Help, ScriptFormat, "STORY_TO_SCRIPT.md", "voices/VOICES.md", "TASKAGI_API.md",
          "example/example_script.s2a", Notices];
+
+    // Where the lists of voices are. Those of the languages have pages too, but only VOICES.md,
+    // which links to them, is in the table of contents, as there are so many.
+    const string VoicesFolder = "voices";
 
     // Where the screenshots and the logo are: beside the help, which has links to them, and beside
     // its page.
@@ -106,21 +110,26 @@ public static class HelpPages {
                       overwrite: true);
         }
 
+        List<string> names = Documents.Union(
+            Directory.GetFiles(Path.Combine(source, VoicesFolder), "*.md")
+                     .Select(path => $"{VoicesFolder}/{Path.GetFileName(path)}")).ToList();
         List<(string Name, MarkdownDocument Contents)> all =
-            Documents.Select(name => (name, Read(source, name))).ToList();
+            names.Select(name => (name, Read(source, name, names))).ToList();
+        var listed = all.Where(document => Documents.Contains(document.Name)).ToList();
         foreach((string name, MarkdownDocument contents) in all) {
-            File.WriteAllText(Path.Combine(target, PageOf(name)), MakePage(name, contents, all));
+            File.WriteAllText(Path.Combine(target, PageOf(name)),
+                              MakePage(name, contents, listed));
         }
         return Path.Combine(target, PageOf(document));
     }
 
 
     // READ
-    // Returns the document "name" in the folder "source", with its links to other documents changed
-    // to be to their pages. A script becomes a document that shows its text. Throws if it can't be
-    // read.
+    // Returns the document "name" in the folder "source", with its links to others of "names", all
+    // the documents, changed to be to their pages. A script becomes a document that shows its
+    // text. Throws if it can't be read.
     //
-    static MarkdownDocument Read(string source, string name) {
+    static MarkdownDocument Read(string source, string name, List<string> names) {
         string path = Path.Combine(source, name);
         string text = File.ReadAllText(path);
         if(Path.GetExtension(path) == ScriptParser.FileExtension) {
@@ -133,7 +142,7 @@ public static class HelpPages {
             // A link is from the folder that the document is in.
             string linked = Path.GetRelativePath(
                 source, Path.Combine(Path.GetDirectoryName(path), parts[0])).Replace('\\', '/');
-            if(!Documents.Contains(linked)) continue;
+            if(!names.Contains(linked)) continue;
             parts[0] = PageOf(linked);
             link.Url = string.Join('#', parts);
         }
@@ -150,8 +159,8 @@ public static class HelpPages {
 
 
     // MAKE PAGE
-    // Returns the page of "contents", the document called "name". "all" is every document, for the
-    // table of contents.
+    // Returns the page of "contents", the document called "name". "all" is the documents that
+    // the table of contents has.
     //
     static string MakePage(string name, MarkdownDocument contents,
                            IEnumerable<(string Name, MarkdownDocument Contents)> all) {

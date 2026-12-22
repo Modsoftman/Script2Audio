@@ -38,6 +38,8 @@
   <ItemGroup>
     <Content Include="..\docs\*.md" Exclude="..\docs\conventions.md" LinkBase="docs"
              CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\docs\voices\*.md" LinkBase="docs\voices"
+             CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\docs\help\*.md" LinkBase="docs\help"
              CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\docs\help\screenshots\*.png" LinkBase="docs\help\screenshots"

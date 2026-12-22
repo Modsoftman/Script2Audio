@@ -788,3 +788,7 @@ Warnings:
 - A character, a sound or a pronunciation that is listed but never used
 - A `stop` or `wait` cue that can never have anything to stop or wait for, because that sound wasn't started with `under` earlier in the script, or has already been stopped or waited for
 - A cue with `loop=0` that has no other loop of the same sound before or after it, so that it does nothing
+
+---
+
+End of SCRIPT_FORMAT.md
