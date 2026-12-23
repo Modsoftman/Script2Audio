@@ -76,7 +76,9 @@ public static class ChapterExporter {
     // saved.
     //
     internal static void MovePaths(ScriptDocument document, string from, string to) {
-        foreach(SoundEntry sound in document.Sounds) sound.Path = Rebase(sound.Path, from, to);
+        foreach(SoundEntry sound in document.Sounds) {
+            if(!SoundSampler.IsTbd(sound.Path)) sound.Path = Rebase(sound.Path, from, to);
+        }
         foreach(MetadataEntry entry in document.Metadata) {
             if(IsCover(entry)) entry.Value = Rebase(entry.Value, from, to);
         }

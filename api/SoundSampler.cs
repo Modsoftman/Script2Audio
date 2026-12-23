@@ -37,6 +37,32 @@ public static class SoundSampler {
     // How long the end of a loop takes to fade into its start, which hides the cut between them.
     const double LoopFadeSeconds = 0.01;
 
+    // How much silence a loop of a sound that is still to be found repeats.
+    const double TbdLoopSeconds = 0.1;
+
+    // What a script has in place of the path of a sound that is still to be found. A file that
+    // really has that name can be written as ./tbd.
+    public const string Tbd = "tbd";
+
+
+    // IS TBD
+    // Returns whether "path", that of a sound, says that it is still to be found, in upper or lower
+    // case. It is then a sound of 0 seconds, but a loop of it still takes its time, in silence.
+    //
+    public static bool IsTbd(string path) {
+        return path.Trim().Equals(Tbd, StringComparison.OrdinalIgnoreCase);
+    }
+
+
+    // RESOLVE
+    // Returns the full path of "path", which is relative to "folder" or to the current one if that
+    // is null, or Tbd if it is that, whatever the folder.
+    //
+    public static string Resolve(string folder, string path) {
+        return IsTbd(path) ? Tbd : Path.Combine(folder ?? "", path.Trim());
+    }
+
+
     // READ
     // Returns what "sound" plays, at its default volume. Its path is relative to "folder", the
     // script's, which is null if the script has never been saved. Throws if no file is chosen, or
@@ -151,14 +177,29 @@ public static class SoundSampler {
     // WAV with 16-bit samples, for a SoundQueue to play once or repeat. If it repeats, its end leads
     // into its start. "rate" is how many samples a second to have, or null for as many as the file
     // has.
+    // One that is still to be found has no samples, or some silence to repeat if it loops, and its
+    // trims don't matter.
     // Throws if its file can't be read, or isn't an MP3, Ogg Vorbis file, FLAC or WAV that can be
     // used, or if the trims leave nothing of it.
     //
     public static byte[] Load(SoundSample sample, int? rate = null) {
+        if(IsTbd(sample.Path)) return MakeTbd(sample, rate ?? MixLayout.Rate);
         byte[] file = ReadSound(sample.Path);
         if(!IsWav(file)) return LoadMp3(file, sample, rate);
         return UseWav(file, wav => WriteWav(wav.ToSampleProvider(), wav.TotalTime.TotalSeconds,
                                             sample, rate));
+    }
+
+
+    // MAKE TBD
+    // Returns what Load does for "sample" if it is still to be found, with "rate" samples a second.
+    //
+    static byte[] MakeTbd(SoundSample sample, int rate) {
+        using var output = new MemoryStream();
+        using(var writer = new WaveFileWriter(output, new WaveFormat(rate, 16, 1))) {
+            if(sample.Loop) writer.Write(new byte[(int)(TbdLoopSeconds * rate) * sizeof(short)]);
+        }
+        return output.ToArray();
     }
 
 
@@ -516,6 +557,10 @@ public static class SoundSampler {
         if(path == "") {
             problem = sound.Name.Trim() == ""
                 ? "No sound is chosen." : $"No file is chosen for '{sound.Name.Trim()}'.";
+            return null;
+        }
+        if(IsTbd(path)) {
+            problem = $"'{sound.Name.Trim()}' is {Tbd}, so it is silent until you choose a file.";
             return null;
         }
         if(folder is null && !Path.IsPathRooted(path)) {

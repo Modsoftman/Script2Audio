@@ -36,6 +36,7 @@ Everything that script2audio does, in brief. [Help](help/HELP.md) says how to us
 ## Sound
 
 - Use MP3, FLAC, WAV, and Ogg Vorbis files
+- Put a sound in the script before you have its file, and delete a sound along with all of its cues
 - Trim and level sounds on a waveform, without changing the file
 - Play sounds between lines, under the dialog, or in a loop, with any number at once
 - Fade sounds in and out, or from one volume to another

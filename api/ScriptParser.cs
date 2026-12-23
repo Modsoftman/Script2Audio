@@ -914,10 +914,12 @@ public static class ScriptParser {
 
     // CHECK FILE
     // Adds an error to "problems" if the file of "sound" isn't there or can't be used, or if the
-    // trims leave nothing of it. Its path is relative to "folder".
+    // trims leave nothing of it. Its path is relative to "folder". One that is still to be found
+    // has no file to check.
     //
     static void CheckFile(Sound sound, string folder, List<Problem> problems) {
         if(sound.Path == "") return; // this has been reported
+        if(SoundSampler.IsTbd(sound.Path)) return;
         try {
             double length = SoundSampler.Measure(Path.Combine(folder, sound.Path));
             if(sound.TrimStart + sound.TrimEnd < length) return;

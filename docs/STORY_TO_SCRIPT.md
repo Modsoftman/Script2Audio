@@ -265,7 +265,44 @@ Each dialog is a separate speech synthesis request.
 - For a long story with chapters, if you can write files, you can put each chapter in a file of its own, as "Chapters in files of their own" in `SCRIPT_FORMAT.md` describes. Each is then short enough to write, check and correct by itself. Every character still goes in `Voices` in the script. Otherwise, use a single file.
 - Use bookmarks for particularly important dramatic moments or passages that warrant auditioning.
 - Add pronunciation entries only when the intended pronunciation is known and likely to cause difficulty.
-- Do not introduce sound effects, music or external files unless explicitly requested and supplied.
+
+### Choose the sounds
+
+Decide which sounds the story needs, and add them, even if the user hasn't supplied any. Add only those that are central to it: a sound that the plot turns on, that a scene is built around, or that the characters react to, such as the storm that traps them or the knock that nobody expected. Most stories need a handful at most, and many need none.
+
+- Leave out what is only mentioned in passing, such as footsteps, doors, cups and rustling clothes. If the scene would work as well without a sound, don't add it. Don't add music unless the user asks for it.
+- Leave out what the voices do themselves, such as laughs and sighs. Those are tags in the dialog.
+- If the user has supplied files, use those that fit, with the paths that they gave you. For any other sound, write `tbd` as the path, as "Sounds still to be found" in `SCRIPT_FORMAT.md` describes. Never make up a path.
+- Put a `//` comment straight above each `tbd` sound, on one line, that says what to look for: what is heard, its character, from where, about how long, and whether it has to loop.
+- Give each sound a short, plain name that says what it is. The user can delete a sound with all of its cues at once, so use a separate sound for each thing that they may not want.
+- Keep the author's words, even where a sound now says the same.
+- Put the cue where the sound is heard, just before anyone reacts to it. A cue can't go inside a dialog, so if it is heard partway through one, divide that between two sentences.
+- Play a short sound by itself, so that the script waits for it, or with `under` if the words should go on over it.
+- For a background, use `under` and `loop`, at a volume of about 20 to 40, so that the words stay clear. Bring it in and out with ramps, and stop it when the scene ends, or it goes on to the end of the script.
+- When a sound is repeated, cue each one if the story tells them one by one. If it only says that they went on, use one loop under the narration.
+
+For example:
+
+```text
+Sounds
+
+// Three slow, heavy knocks on a thick wooden door, heard from inside. About 2 seconds.
+knock: tbd
+// Heavy rain and distant thunder, heard from indoors. A minute or more, to loop.
+storm: tbd; volume=30
+
+Script
+
+{storm; under; loop; ramp-start=3}
+
+Narrator: The storm had cut off the road by nightfall.
+
+{knock}
+
+Ellen: [whispering] Nobody could have come through that.
+
+{storm; stop; under; ramp-start=4}
+```
 
 ## 9. Review your work
 
@@ -285,6 +322,12 @@ Before returning the script, silently perform these reviews.
 - Is the pacing natural?
 - Are any passages overdirected, or any emotional lines left without a direction?
 - Is there a tag for every laugh, sigh, gasp, breath, cough and other sound in the story that has one?
+
+**Sound review**
+
+- Is every sound central to the story? Take out any that the listener wouldn't miss.
+- Does every `tbd` sound have a comment above it that says what to look for?
+- Is every loop stopped where its scene ends?
 
 **Technical review**
 
@@ -307,9 +350,9 @@ If you can't run commands, ask the user to run that command, or to open the scri
 
 ## 10. Output
 
-If you can write files, save the script as UTF-8 in a file whose name ends in `.s2a`. Then tell the user where it is, and list anything that needs their judgment.
+If you can write files, save the script as UTF-8 in a file whose name ends in `.s2a`. Then tell the user where it is, and list anything that needs their judgment, and the sounds that you added, with those that still need a file.
 
-Otherwise, return the complete script as plain text, ready to be saved and opened in Script2Audio, without Markdown fences, introductory remarks, explanations or a summary. Ask for the check in a separate message, or after the script if you can only send one, clearly apart from it.
+Otherwise, return the complete script as plain text, ready to be saved and opened in Script2Audio, without Markdown fences, introductory remarks, explanations or a summary. Ask for the check, and list the sounds that you added, in a separate message, or after the script if you can only send one, clearly apart from it.
 
 Either way, line 1 of the script is the title, with nothing before it.
 

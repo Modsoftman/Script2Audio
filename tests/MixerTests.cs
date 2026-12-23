@@ -503,6 +503,27 @@ public sealed class MixerTests: IDisposable {
         Assert.Empty(Render(whole.Length / channels));
     }
 
+    // A sound that is still to be found takes no time, but its loops do. The trims, which would
+    // leave nothing, don't matter.
+    [Theory]
+    [InlineData("{later}", 1.4)]
+    [InlineData("{later; ramp-start=1}", 1.4)]
+    [InlineData("{later; loop=2}", 3.4)]
+    [InlineData("{later; under; loop=1; ramp-end=1}", 1.4)]
+    [InlineData("{later; under; loop=2}\n\n{later; wait}", 3.4)]
+    [InlineData("{later; under; loop}\n\n{pause 1}\n\n{later; stop}", 2.4)]
+    [InlineData("{later; loop=1}\n\n{later; loop=1; volume=50}", 3.4)]
+    public void ASoundWithoutAFileIsSilentButKeepsItsTime(string cues, double start) {
+        CheckResult check = ScriptParser.Parse(Encoding.UTF8.GetBytes(
+            "Title\nVoices\nMara: Nadia\nTom: Amina\nSounds\nlater: TBD; trim-start=1; tempo=2\n" +
+            $"Script\nMara: Hi.\n\n{cues}\n\nTom: Hi."), folder);
+        Assert.Empty(check.Problems);
+        float[] mix = Tones.Decode(MakeMp3(check.Script, Speech(check.Script))).Samples;
+        AssertHeard(mix, Mara, 0, 1);
+        AssertHeard(mix, Tom, start, start + 1);
+        AssertLength(start + 1.4, mix);
+    }
+
     [Fact]
     public void ReportsProgress() {
         Script script = Read("{storm}\n\nMara: Hi.");

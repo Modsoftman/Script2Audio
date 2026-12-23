@@ -72,6 +72,13 @@ public sealed class ScriptAssetsTests: IDisposable {
     }
 
     [Fact]
+    public void HasNothingToCopyForASoundWithoutAFile() {
+        Open("later: tbd", "");
+        Assert.Empty(Copy().Missing);
+        Assert.Equal("tbd", document.Sounds[0].Path);
+    }
+
+    [Fact]
     public void NeverReplacesAFile() {
         Write("old/a.wav", "mine");
         Write("old/b.wav", "same");

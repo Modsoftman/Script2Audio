@@ -85,7 +85,7 @@ public static class Mixer {
     // to "folder". The volume and how long a loop lasts are left to MixLayout.
     //
     public static SoundSample ReadSample(Cue cue, string folder) {
-        return new SoundSample(Path.Combine(folder ?? "", cue.Sound.Path), 100, cue.Loop,
+        return new SoundSample(SoundSampler.Resolve(folder, cue.Sound.Path), 100, cue.Loop,
                                Seconds: null) {
             Tempo     = cue.Sound.Tempo,
             TrimStart = cue.Sound.TrimStart,

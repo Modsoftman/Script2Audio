@@ -201,7 +201,9 @@ public class MainWindow: Window {
 
     // The entries that have been deleted, and where they were. Some may be back in the document.
     // There is more than one together only for a chapter in a file of its own, heading first.
-    readonly List<(IReadOnlyList<TextEntry> Entries, int Index)> deleted = new();
+    // Sound is null unless it is a sound that went with its cues.
+    readonly List<(IReadOnlyList<TextEntry> Entries, int Index, DeletedSound Sound)> deleted =
+        new();
 
     // What can be undone and redone, and the window that lists it, or null if that isn't open.
     ScriptHistory history;
@@ -1900,7 +1902,15 @@ public class MainWindow: Window {
     void OnRestoreEntry(object sender, RoutedEventArgs e) {
         int last = FindDeleted();
         if(last < 0) return;
-        (IReadOnlyList<TextEntry> entries, int index) = deleted[last];
+        (IReadOnlyList<TextEntry> entries, int index, DeletedSound sound) = deleted[last];
+        if(sound is not null) {
+            history.Do(() => {
+                Document.RestoreSound(sound);
+                GoToEntry(sound.Sound, sound.Sound.Text.Length);
+                FillIn();
+            }, description: $"Restore the sound '{sound.Sound.Name}' and its cues");
+            return;
+        }
         IList list = Document.ListOf(entries[0]);
         index = Math.Min(index, list.Count);
         if(entries[0] is ScriptEntry { HasFile: true }) {
@@ -3547,9 +3557,34 @@ public class MainWindow: Window {
         return Document.Sounds.FirstOrDefault(sound => sound.Name != "") ?? Document.AddSound();
     }
 
+    // Deletes "sound", which the script uses, along with all of its cues, if the user agrees.
+    async Task DeleteSoundAsync(SoundEntry sound) {
+        int count = Document.FindCues(sound).Count, index = Document.Sounds.IndexOf(sound);
+        string cues = count == 1 ? "its cue" : $"its {count} cues";
+        string answer = await MessageWindow.ShowAsync(this,
+            $"The script uses '{sound.Name}'. Do you want to delete it and {cues}?", "Delete",
+            "Cancel");
+        if(answer != "Delete") return;
+        DeletedSound gone = null;
+        history.Do(() => gone = Document.DeleteSound(sound),
+                   description: $"Delete the sound '{sound.Name}' and {cues}");
+        status.Text = $"Deleted '{sound.Name}' and {cues}. Edit > Undo or Restore Deleted " +
+                      "Entry brings them back.";
+        deleted.RemoveAll(item => item.Entries[0] == sound);
+        deleted.Add(([sound], index, gone));
+        ShowInPanel(null);
+        if(Document.Sounds.Count > 0) {
+            SelectEntry(Document.Sounds[Math.Min(index, Document.Sounds.Count - 1)]);
+        }
+    }
+
     async void OnDeleteEntry(object sender, RoutedEventArgs e) {
+        if(current is SoundEntry sound && Document.IsUsed(sound)) {
+            await DeleteSoundAsync(sound);
+            return;
+        }
         if(Document.IsUsed(current)) {
-            string name = current is VoiceEntry voice ? voice.Name : ((SoundEntry)current).Name;
+            string name = ((VoiceEntry)current).Name;
             await MessageWindow.ShowAsync(this,
                 $"The script uses '{name}'. Delete those entries, or change them to use another, " +
                 "first.", "OK");
@@ -3577,7 +3612,7 @@ public class MainWindow: Window {
             if(isUnwanted) later = $" {file} will be deleted when you save the script.";
         }
         deleted.RemoveAll(item => item.Entries[0] == entries[0]);
-        deleted.Add((entries, index));
+        deleted.Add((entries, index, null));
         history.Do(() => {
             for(int i = entries.Count; i > 0; i--) list.RemoveAt(index);
         });

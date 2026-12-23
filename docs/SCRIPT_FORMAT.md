@@ -148,13 +148,29 @@ name: path to file; tempo=number; volume=number; trim-start=seconds; trim-end=se
 | Part | Required | Meaning |
 |---|---|---|
 | name | Yes | The name used in the script. It can contain spaces, but not `:` `;` `[` `]` `{` or `}`. It can't be `pause`, or start with the word `pause`, in upper or lower case, because that is for [pauses](#pauses). |
-| path | Yes | An MP3, Ogg Vorbis, FLAC or WAV file, relative to the folder the script is in. It can contain spaces and commas, but not `;`, and doesn't need quotes. |
+| path | Yes | An MP3, Ogg Vorbis, FLAC or WAV file, relative to the folder the script is in. It can contain spaces and commas, but not `;`, and doesn't need quotes. Or `tbd`, for a sound that is [still to be found](#sounds-still-to-be-found). |
 | `tempo` | No | 0.5 to 2. [How many times faster](#tempo) to play it, at the same pitch. 1 is the default. The tempos of the script and of all the sounds multiply it. |
 | `volume` | No | [How loud it sounds](#volumes), as a percentage from 0 to 200. 100 plays the file as recorded and is the default. The volumes of the script, of all the sounds and of a cue [multiply it](#volumes). |
 | `trim-start` | No | How many seconds to leave out at the start of the file, whatever the tempo. 0 is the default. |
 | `trim-end` | No | How many seconds to leave out at the end of the file, whatever the tempo. 0 is the default. |
 
 The options can be in any order. The trims can have decimals: with `trim-start=0.5; trim-end=1.25`, a file of 4 seconds plays from 0.5 to 2.75 seconds. They apply to every cue, and a sound that loops repeats only the part that is left. Where it repeats, the last hundredth of a second fades into the start, so that there is no click. The last hundredth of a second before a sound ends fades out for the same reason. The short silence that an encoder adds to each end of an MP3 is left out too, if the file says how long it is. The file itself isn't changed.
+
+### Sounds still to be found
+
+A sound whose path is `tbd`, in upper or lower case, has no file yet. It is silent, and everything else about it works, so a script can have its cues in place before there is anything to play. A comment above it can say what to look for:
+
+```text
+Sounds
+
+// A heavy storm from indoors: steady rain and distant thunder. A minute or more, to loop.
+storm: tbd; volume=40
+```
+
+- **It lasts 0 seconds,** so `{storm}` takes no time.
+- **A loop still takes its time, in silence.** With `{storm; loop=20}`, the script waits for 20 seconds, and with `{storm; under; loop=20}`, it goes on.
+- **It can have every option,** and so can its cues. They count once `tbd` is replaced with a path. Until then, the trims are ignored.
+- **It isn't a mistake,** and nothing warns about it.
 
 ### Options for all the sounds
 
@@ -814,7 +830,7 @@ Errors, which stop the run:
 - A later line of a dialog that starts with a listed character's name and a colon. This usually means the blank line before it is missing.
 - A sound cue or pause that isn't on a line of its own with blank lines around it, including one inside a dialog
 - A negative delay on a dialog with no dialog or sound before it to overlap
-- A cue for a sound that isn't listed, or a sound file that doesn't exist
+- A cue for a sound that isn't listed, or a sound file that doesn't exist, unless its path is `tbd`
 - Trims that leave nothing of a sound
 - A sound called `pause`
 - A pause without a number of seconds, or with any option but `#mark`

@@ -151,6 +151,13 @@ public sealed class TrackMixerTests: IDisposable {
     }
 
     [Fact]
+    public void ASoundWithoutAFileHasNoTrack() {
+        MixLayout layout = LayOutFile("Title\nVoices\nTom: Amina\nSounds\nlater: tbd\nScript\n" +
+                                      "{later; under; loop=1}\n\nTom: Hi.", 0.5);
+        Assert.Equal(["Tom"], layout.Tracks.Select(track => track.Name));
+    }
+
+    [Fact]
     public void TheFilesHaveTheNamesOfTheTracks() {
         LayOut("Mara: Hi."); // writes the sounds
         string longName = new string('x', 120);

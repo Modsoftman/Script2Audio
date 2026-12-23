@@ -52,6 +52,12 @@ public sealed class ChapterExporterTests: IDisposable {
     }
 
     [Fact]
+    public void ASoundWithoutAFileStaysSo() {
+        Write("book.s2a", Script.Replace("sounds/knock.wav", "tbd"));
+        Assert.Contains("\nknock: tbd; volume=80\n", Export("Siobhan", "out/new.s2a"));
+    }
+
+    [Fact]
     public void PutsALinkedChapterInTheFile() {
         Write("book.s2a", "Title\n\nVoices\n\nMara: Nadia\n\nScript\n\n## [a.s2b]\n\n// After\n");
         Write("a.s2b", "## Storm\n[book.s2a]\n\nMara: Two.\n");

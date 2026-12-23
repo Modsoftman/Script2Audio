@@ -105,6 +105,7 @@ public class ScriptDocumentChecker {
         }
         if(HasMistake(cue.Sound)) return Readiness.Mistake;
         string path = cue.Sound.Path.Trim();
+        if(SoundSampler.IsTbd(path)) return Readiness.Ready;
         bool isThere = path != "" && (folder is not null || Path.IsPathRooted(path)) &&
                        (files ?? new FileStates()).Exists(Path.Combine(folder ?? "", path));
         return isThere ? Readiness.Ready : Readiness.Unknown;
@@ -249,6 +250,7 @@ public class ScriptDocumentChecker {
             CheckUnrecognized(sound.Unrecognized);
 
             string path = sound.Path.Trim();
+            if(SoundSampler.IsTbd(path)) continue;
             bool canCheck = Path.IsPathRooted(path) || folder is not null;
             if(path == "") {
                 Report("no file is chosen.");

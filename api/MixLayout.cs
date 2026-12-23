@@ -64,6 +64,9 @@ public class ClipAudio {
     internal long Length { get; }
     internal long SpokenLength { get; }
 
+    // Whether it is a sound that is still to be found, which is silent.
+    internal bool IsTbd { get; private init; }
+
 
     // CONSTRUCTOR
     // Is for speech if "samples", its 16-bit samples of "channels" channels, isn't null, and
@@ -105,7 +108,9 @@ public class ClipAudio {
     // volume and its seconds don't matter here. Throws if the file can't be used.
     //
     public static ClipAudio LoadSound(SoundSample sample) {
-        return new ClipAudio(SoundSampler.Load(sample, MixLayout.Rate), null, 0);
+        return new ClipAudio(SoundSampler.Load(sample, MixLayout.Rate), null, 0) {
+            IsTbd = SoundSampler.IsTbd(sample.Path),
+        };
     }
 
 
@@ -421,7 +426,9 @@ public class MixLayout {
         foreach((Block block, MixClip clip) in script.Blocks.Zip(BlockClips)
                                                      .Where(pair => pair.Second is not null)
                                                      .OrderBy(pair => pair.Second.Start)) {
-            if(clip.End <= clip.Start || clip.MostGain == 0) continue;
+            if(clip.End <= clip.Start || clip.MostGain == 0 || clip.Audio is { IsTbd: true }) {
+                continue;
+            }
             (bool, string) owner = block is Dialog dialog ? (true, dialog.Character.Name)
                                                           : (false, ((Cue)block).Sound.Name);
             if(!owners.ContainsKey(owner)) owners[owner] = new List<MixClip>();

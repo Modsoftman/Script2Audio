@@ -671,6 +671,15 @@ public class ScriptDocumentTests {
         Assert.Equal("Sound 'door': there is no file 'a.mp3'.", problem.Message);
     }
 
+    [Fact]
+    public void ASoundWithoutAFileIsNoMistake() {
+        ScriptDocument document = Read(Header + "{door}");
+        document.Sounds[0].Path = "tbd";
+        Assert.Empty(ScriptDocumentChecker.Check(document, AppContext.BaseDirectory));
+        Assert.Equal(Readiness.Ready, ScriptDocumentChecker.GetReadiness(
+            document.Entries[0], document, [], AppContext.BaseDirectory));
+    }
+
     // Each of these would be read back as something other than what was typed.
     [Fact]
     public void FindsWhatCantBeSaved() {

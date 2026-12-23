@@ -252,7 +252,7 @@ An entry can also be **selected** without the cursor in it, to look at its setti
 
 ![The list of what a new entry can start with](screenshots/completions.png)
 
-A character or sound that the script uses can't be deleted. Delete what uses it first, or change that to use another.
+A character that the script uses can't be deleted. Delete what uses it first, or change that to use another. A sound that the script uses [can be deleted along with its cues](#delete-a-sound).
 
 ### Comments
 
@@ -423,7 +423,7 @@ A bookmark is part of the script, so it is saved with it, and you can undo addin
 
 ## Turn a story into a script with AI
 
-An AI assistant, such as Claude, ChatGPT, Gemini or Grok, can turn a short story into a script for you. The `.s2a` file format was designed to be AI-friendly, and script2audio comes with up-to-date [instructions](../STORY_TO_SCRIPT.md) that tell an AI agent everything it needs to do a good job on a first draft. They tell it to find who says each line, choose a voice for each character, and add the moods and the pauses, while keeping the author's words.
+An AI assistant, such as Claude, ChatGPT, Gemini or Grok, can turn a short story into a script for you. The `.s2a` file format was designed to be AI-friendly, and script2audio comes with up-to-date [instructions](../STORY_TO_SCRIPT.md) that tell an AI agent everything it needs to do a good job on a first draft. They tell it to find who says each line, choose a voice for each character, and add the moods, the pauses and the most important sounds, while keeping the author's words.
 
 1. **Start a new chat** with an assistant that can open web pages.
 2. **Attach your story,** or paste it in, and send this message with it:
@@ -435,7 +435,8 @@ An AI assistant, such as Claude, ChatGPT, Gemini or Grok, can turn a short story
 3. **Save the script** that it makes as a file whose name ends in `.s2a`. If it only shows the script in the chat, copy all of it into a text editor, such as Notepad, and save it from there.
 4. **Open the file** with **File > Open**. If there are mistakes, they are listed at the bottom of the window. [Fix them](#fix-problems) yourself, or tell the assistant what they say, or send it a screenshot of the list, and ask for a corrected script.
 5. **Read it through** before you generate any speech. Check that each line has the right character and that nothing from the story is missing, as an assistant can get both wrong. Play a dialog or two of each character to see if the voice suits them, and [choose another](#choose-a-voice) if not.
-6. **[Generate the speech](#generate-the-whole-script).** Until you play a dialog or do this, none of your TaskAGI minutes are used.
+6. **Look through the sounds** that the assistant added. Those that say `tbd` [are silent until you choose a file](#add-a-sound-before-you-have-its-file), and the comment above each says what to look for. [Delete](#delete-a-sound) any that you don't want, along with their cues.
+7. **[Generate the speech](#generate-the-whole-script).** Until you play a dialog or do this, none of your TaskAGI minutes are used.
 
 ### Notes
 
@@ -625,6 +626,16 @@ Press **Add sound**, and then **Browse…** in the panel to find an MP3, Ogg Vor
 4. **Tempo,** from 0.5 to 2, for every cue that plays this sound. The [tempos of the script and of all the sounds](#speed-and-tempo) multiply it.
 5. **Volume,** for every cue that plays this sound.
 6. **Play** the sound as it is now, at its tempo, or repeat it. Changing a setting stops it, so press **Play** again to hear the change. If the button is dimmed, hold the pointer over it to see why. A long sound can take a few seconds to read, which the button shows, and pressing it again stops that.
+
+### Add a sound before you have its file
+
+Type `tbd` as the **File** of a sound that you still have to find. It is silent until you choose a file, but you can already put its cues in the script, and set their volumes and ramps. A cue takes no time, except that one that loops for a number of seconds still takes that long. The script can be played and exported as usual.
+
+An AI assistant that [turns a story into a script](#turn-a-story-into-a-script-with-ai) uses this for the sounds that it thinks the story needs, with a comment above each that says what to look for.
+
+### Delete a sound
+
+Click the sound under **Sounds**, and press **Delete**. If the script uses it, the app asks whether to delete all of its cues too, wherever they are, including in chapters that are in their own files. This is a quick way to get rid of a sound that an AI assistant added and you don't want. The dialogs stay as they are, so no speech has to be generated again. **Edit > Undo** brings all of it back, and so does **Edit > Restore Deleted Entry** if you have changed other things since. Each cue then goes after the entry that it used to follow, or as near to there as it can.
 
 ### Trim and level a sound
 

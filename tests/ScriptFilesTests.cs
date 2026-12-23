@@ -52,6 +52,46 @@ public sealed class ScriptFilesTests: IDisposable {
         Assert.Equal(b, Read("b.s2b"));
     }
 
+    // The comment and the options of a cue go with it, in whichever file it is.
+    [Fact]
+    public void DeletesASoundWithItsCuesInEveryFile() {
+        string script = Script.Replace("Script\n\n", "Sounds\n\nhail: hail.wav\n\nScript\n\n");
+        string sound = "// Loud\nknock: tbd\n";
+        Write("book.s2a", script.Replace("hail: hail.wav\n", "hail: hail.wav\n" + sound)
+                                .Replace("Mara: One.\n\n",
+                                         "{hail}\n\n{knock; under}\n\nMara: One.\n\n"));
+        Write("chapters/a.s2b", A.Replace("Mara: Two.\n\n",
+            "Mara: Two.\n\n// Again\n{KNOCK; volume=50}\n\n"));
+        Open();
+        var history = new ScriptHistory(document, "Start");
+        string before = Encoding.UTF8.GetString(ScriptDocumentFile.Write(document));
+        history.Do(() => document.DeleteSound(document.FindSound("knock")));
+        files.Save(document);
+        AssertUntouched(script.Replace("Mara: One.\n\n", "{hail}\n\nMara: One.\n\n"));
+
+        history.GoTo(0);
+        Assert.Equal(before, Encoding.UTF8.GetString(ScriptDocumentFile.Write(document)));
+    }
+
+    // What was before a cue can have gone, or changed, since.
+    [Fact]
+    public void ADeletedSoundComesBackAmongLaterChanges() {
+        Write("book.s2a", Header.Replace("Script", "Sounds\n\nknock: tbd\nhail: tbd\n\nScript") +
+              "{knock; under}\n\nMara: One.\n\nMara: Two.\n\n{knock; stop}\n\n{knock}\n\n" +
+              "## [chapters/a.s2b]\n");
+        Write("chapters/a.s2b", "## Storm\n[../book.s2a]\n\n{knock; loop=1}\n\nMara: Three.\n");
+        Open();
+        DeletedSound gone = document.DeleteSound(document.FindSound("knock"));
+        document.Entries.Remove(Find("Two."));
+        Find("One.").Words = "Uno.";
+        document.Entries.Insert(1, new ScriptEntry(document, "{hail}"));
+        document.RestoreSound(gone);
+        Assert.Equal(["{knock; under}", "Mara: Uno.", "{knock; stop}", "{knock}", "{hail}",
+                      "Storm", "{knock; loop=1}", "Mara: Three."],
+                     document.Entries.Select(e => e.IsDivision ? e.Title : e.Text));
+        Assert.Equal(["knock", "hail"], document.Sounds.Select(sound => sound.Name));
+    }
+
     [Fact]
     public void WritesTheSameBytes() {
         Assert.Equal(["One.", "Two.", "Three.", "Four."],

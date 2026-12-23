@@ -616,6 +616,47 @@ public class ScriptDocument: Editable {
     }
 
 
+    // FIND CUES
+    // Returns the entries of the script that are cues of "sound", those that stop it or wait for it
+    // too.
+    //
+    public IReadOnlyList<ScriptEntry> FindCues(SoundEntry sound) {
+        return Entries.Where(entry => entry.Cue?.Sound == sound).ToList();
+    }
+
+
+    // DELETE SOUND
+    // Deletes "sound" and all of its cues, wherever they are. The dialogs stay exactly as they are,
+    // even two that a cue was between, because joining them would need new speech. Returns what
+    // RestoreSound needs.
+    //
+    public DeletedSound DeleteSound(SoundEntry sound) {
+        var deleted = new DeletedSound(sound, Sounds.IndexOf(sound), FindCues(sound),
+                                       Entries.ToList());
+        foreach(ScriptEntry cue in deleted.Cues) Entries.Remove(cue);
+        Sounds.Remove(sound);
+        return deleted;
+    }
+
+
+    // RESTORE SOUND
+    // Brings back "deleted", whatever has changed since. Each cue goes after the entry that it was
+    // after, or the nearest one before that which is still there, or else to the start.
+    //
+    public void RestoreSound(DeletedSound deleted) {
+        if(!Sounds.Contains(deleted.Sound)) {
+            Sounds.Insert(Math.Clamp(deleted.Index, 0, Sounds.Count), deleted.Sound);
+        }
+        // The first cues are back by the time that others look for them.
+        foreach(ScriptEntry cue in deleted.Cues.Where(cue => !Entries.Contains(cue))) {
+            ScriptEntry before = deleted.Order.TakeWhile(entry => entry != cue)
+                                              .LastOrDefault(Entries.Contains);
+            cue.UpdateText();
+            Entries.Insert(before is null ? 0 : Entries.IndexOf(before) + 1, cue);
+        }
+    }
+
+
     // ADD VOICE
     // Adds a character with a name that isn't taken and a default voice. Returns it.
     //
@@ -884,6 +925,14 @@ public class VoiceEntry: SpeechEntry {
 
     protected override string WriteSettings() => ScriptDocumentFile.WriteVoice(this);
 }
+
+
+// DELETED SOUND
+// A sound that was deleted with its Cues. Index is where it was in the list of sounds, and Order all
+// the entries of the script from before.
+//
+public record DeletedSound(SoundEntry Sound, int Index, IReadOnlyList<ScriptEntry> Cues,
+                           IReadOnlyList<ScriptEntry> Order);
 
 
 // SOUND ENTRY

@@ -905,7 +905,7 @@
                       <Button DockPanel.Dock="Right" Classes="changes" Content="Browse…" Margin="4,0,0,0"
                               Click="OnBrowse" />
                       <TextBox Text="{Binding Path}"
-                               ToolTip.Tip="An MP3, Ogg Vorbis, FLAC or WAV file, relative to the script's folder" />
+                               ToolTip.Tip="An MP3, Ogg Vorbis, FLAC or WAV file, relative to the script's folder, or tbd for a silent sound until you have a file" />
                     </DockPanel>
                   </StackPanel>
                   <Button x:Name="TrimButton" Classes="changes" Content="Trim &amp; Level"

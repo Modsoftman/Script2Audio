@@ -265,10 +265,11 @@ public sealed class LiveMix: IDisposable {
             if(source is null) return (MixState.NoSpeech, null);
         } else if(block is Cue { Stop: false, Wait: false } cue) {
             SoundSample sample = Mixer.ReadSample(cue, folder);
-            if(files.GetChanged(sample.Path) is not DateTime changed) {
-                return (MixState.Mistake, null);
-            }
-            source = SoundSource(sample, changed);
+            // One that is still to be found has no file to look at.
+            DateTime? changed = SoundSampler.IsTbd(sample.Path) ? default(DateTime)
+                                                                : files.GetChanged(sample.Path);
+            if(changed is null) return (MixState.Mistake, null);
+            source = SoundSource(sample, changed.Value);
         } else {
             return (MixState.Ready, null);
         }

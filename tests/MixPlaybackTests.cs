@@ -75,6 +75,17 @@ public sealed class MixPlaybackTests: IDisposable {
         Assert.InRange(live.Mix.EndOf(last) - before, 0.9, 1.2);
     }
 
+    // The script can be played with a sound that is still to be found, and nobody hears a mistake.
+    [Fact]
+    public void PlaysASoundWithoutAFileAsSilence() {
+        document.Sounds[0].Path = "tbd";
+        Entries[1].Text = "{storm; loop=3}";
+        Settle();
+        Assert.Equal(Entries.Count, Ready().Length);
+        Assert.InRange(live.Mix.EndOf(Entries[1]) - live.Mix.EndOf(Entries[0]), 2.9, 3.1);
+        Assert.Null(live.LoudnessOf(document.Sounds[0]));
+    }
+
     // Comments are never heard, and never wait for speech, wherever they are. A dialog keeps its
     // speech when it gains some.
     [Fact]
