@@ -115,7 +115,7 @@ Download `Script2Audio-Setup-<version>-win-x64.exe` from the [releases on GitHub
 
 Windows may warn that the setup is from an unknown publisher, as it isn't signed. Choose **More info**, then **Run anyway**.
 
-To uninstall, use **Settings > Apps > Installed apps**. Your TaskAGI key and the speech you have generated stay on your computer, for if you install it again.
+To uninstall, use **Settings > Apps > Installed apps**. You are asked whether to delete your TaskAGI key, your settings and all the speech you have generated too. Choose **No** to keep them, for if you install it again, as generating the speech again would use your TaskAGI minutes. You can still delete them later: the question says which folder they are in, and how big it is. Your scripts and exported audio are never deleted.
 
 ### Open the example tutorial
 

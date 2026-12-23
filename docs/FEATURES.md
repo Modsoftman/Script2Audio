@@ -78,6 +78,7 @@ Everything that script2audio does, in brief. [Help](help/HELP.md) says how to us
 
 - Undo, a full history, and named checkpoints
 - Unsaved changes can be recovered after a crash
+- Uninstalling asks whether to delete your key, settings, and speech too, or keep them for later
 - No analytics or tracking
 - Your scripts go straight to your own TaskAGI account, and the author never sees them
 
