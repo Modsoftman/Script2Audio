@@ -2,6 +2,7 @@
 //
 // What the notes of a synthesized sound come to: what is heard, when and how loud.
 
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -15,6 +16,13 @@ public readonly record struct SynthPitch(double Start, double Frequency, double 
                                          double EndFrequency) {
     // Is for one that stays the same.
     public SynthPitch(double start, double frequency): this(start, frequency, start, frequency) {
+    }
+
+    // Returns the frequency at "time". It goes up or down by as many half steps in each moment.
+    public double At(double time) {
+        if(time >= End || EndFrequency == Frequency) return EndFrequency;
+        return Frequency * Math.Pow(EndFrequency / Frequency,
+                                    Math.Max(0, time - Start) / (End - Start));
     }
 }
 
@@ -66,6 +74,10 @@ public class SynthTune {
     public const string Open = "{", Next = "|", Close = "}";
     public const string DefaultLength = "4";
 
+    // How many seconds before the end of a note its key comes up, and the most of the note that
+    // this can be. Without it, a key that is struck again would just seem to be held.
+    const double KeyUp = 0.07, MostKeyUp = 0.3;
+
     static readonly Regex Token =
         new(@"[-+]?[0-9][^\s(){|}]*\{|[{|}]|\([^(){|}]*\)?[^\s{|}]*|[^\s{|}]+");
 
@@ -94,6 +106,22 @@ public class SynthTune {
                        IReadOnlyList<IReadOnlyList<SynthSpan>> pans, double seconds,
                        IReadOnlyDictionary<int, double> lengths) {
         (Notes, Volumes, Pans, Seconds, Lengths) = (notes, volumes, pans, seconds, lengths);
+    }
+
+
+    // FIND KEYS
+    // Returns the keys that are down on a piano that plays this, "time" seconds into it. A note
+    // that glides goes from key to key.
+    //
+    public IReadOnlyList<int> FindKeys(double time) {
+        return Notes.Where(note => {
+            double end = note.Start + note.Seconds - Math.Min(KeyUp, note.Seconds * MostKeyUp);
+            return time >= note.Start && time < end;
+        }).Select(note => {
+            SynthPitch pitch = note.Pitches.LastOrDefault(pitch => pitch.Start <= time,
+                                                          note.Pitches[0]);
+            return SynthTuneReader.ToKey(pitch.At(time));
+        }).Distinct().Order().ToList();
     }
 
 

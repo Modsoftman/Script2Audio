@@ -152,10 +152,26 @@ public class SynthEditorTests {
     }
 
     [Fact]
-    public void AnotherSoundStartsBlankAndGetsItsOwnBack() {
+    public void AnotherInstrumentTakesOverTheNotesUnlessItHasItsOwn() {
         SynthEditor editor = Open("harp, t=90 C4 E4|");
         editor.Choose(Kind("bell"));
-        Assert.Equal("bell, ", editor.Text);
+        Assert.Equal("bell, t=90 C4 E4", editor.Text);
+        // Moving the cursor doesn't make them its own, but changing them does.
+        editor.Set(editor.Text, 0, 0);
+        editor.Choose(Kind("harp"));
+        editor.Set("harp, G4", 8, 8);
+        editor.Choose(Kind("bell"));
+        Assert.Equal("bell, G4", editor.Text);
+        editor.Set("bell, A4", 8, 8);
+        editor.Choose(Kind("harp"));
+        Assert.Equal("harp, G4", editor.Text);
+        editor.Choose(Kind("bell"));
+        Assert.Equal("bell, A4", editor.Text);
+    }
+
+    [Fact]
+    public void ASoundWithoutNotesStartsBlankAndAllGetTheirOwnBack() {
+        SynthEditor editor = Open("harp, t=90 C4 E4|");
         editor.Choose(Kind("morse"));
         Assert.Equal("morse, ", editor.Text);
         editor.Words = "SOS, help";

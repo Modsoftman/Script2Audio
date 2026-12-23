@@ -82,7 +82,8 @@ public class SynthEditor {
     }
 
     // What came after the name of each sound when it was last chosen, so that choosing another one
-    // for a moment doesn't lose it.
+    // for a moment doesn't lose it. Notes that an instrument only took over from another aren't
+    // here until they are changed.
     readonly Dictionary<SynthKind, string> remembered = new();
 
     // The length of the notes to add, or null for the one that is in effect where they go.
@@ -100,14 +101,11 @@ public class SynthEditor {
     // have selected in it, in either order.
     //
     public void Set(string text, int start, int end) {
+        bool isChanged = text != Text;
         Text = text;
         SelectionStart = Math.Clamp(Math.Min(start, end), 0, text.Length);
         SelectionEnd = Math.Clamp(Math.Max(start, end), 0, text.Length);
-        Remember();
-    }
-
-    void Remember() {
-        if(Kind is SynthKind kind) remembered[kind] = Settings;
+        if(isChanged && Kind is SynthKind kind) remembered[kind] = Settings;
     }
 
 
@@ -139,13 +137,16 @@ public class SynthEditor {
 
 
     // CHOOSE
-    // Makes the text one for "kind", with nothing after its name unless that sound was chosen
-    // before. Then it gets back what it had.
+    // Makes the text one for "kind". If that sound was chosen before, it gets back what it had. An
+    // instrument without any notes takes over those of the instrument before it.
     //
     public void Choose(SynthKind kind) {
         if(Kind == kind) return;
         string settings = remembered.GetValueOrDefault(kind, "");
+        bool takesOver = settings == "" && kind.IsInstrument && Kind is { IsInstrument: true };
+        if(takesOver) settings = Settings;
         Write(kind.Name + (kind.Example is null ? "" : $", {settings}"));
+        if(takesOver) remembered.Remove(kind);
     }
 
 

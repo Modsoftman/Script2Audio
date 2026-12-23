@@ -255,6 +255,27 @@ public class SynthTuneTests {
         Assert.Contains(message, mistake);
     }
 
+    // The first number is when, in milliseconds. A quarter note takes half a second here.
+    [Theory]
+    [InlineData("C4 (E4 G4)", 0, "C4")]
+    [InlineData("C4 (E4 G4)", 700, "E4 G4")]
+    [InlineData("C4 (E4 G4)", 1000, "")]
+    [InlineData("C4 R E4", 700, "")]
+    // The key comes up before it is struck again, but not if the note is held on.
+    [InlineData("C4 C4", 480, "")]
+    [InlineData("C4:64 C4:64", 15, "C4")]
+    [InlineData("C4~ C4", 480, "C4")]
+    [InlineData("C4~ E4", 480, "C4")]
+    [InlineData("C4~ E4", 510, "E4")]
+    [InlineData("{ C2:2 | R C7 }", 600, "C2 C7")]
+    [InlineData("2{ C4 F#4 }", 1600, "F#4")]
+    // Halfway through a glide
+    [InlineData("C4/C5:2", 500, "F#4")]
+    public void KnowsWhichKeysAreDown(string text, int time, string keys) {
+        Assert.Equal(keys, string.Join(' ', Read(text).FindKeys(time / 1000.0)
+                                                      .Select(SynthRecipe.NameKey)));
+    }
+
     // A mistake like this must never end the app, which running out of stack would.
     [Fact]
     public void SaysSoIfPartsAreTooDeep() {

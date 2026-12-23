@@ -637,7 +637,7 @@ Press **Synthesize…** in the panel of a sound, and choose one from the list. W
 
 ![The dialog that synthesizes a sound](screenshots/synthesize.png)
 
-1. **Sound.** Choosing another one doesn't lose the notes of the first, if you go back to it before you close the dialog.
+1. **Sound.** If you change from one instrument to another, the new one gets the same notes, unless it has its own from before. Each sound keeps what you gave it until you close the dialog, so you can go back to it.
 2. **Recipe.** What goes in the script. The controls below only change this text, and always agree with it, and **Ctrl+Z** undoes what they did too. Click a note to hear it, or go from one to the next with the arrow keys. Under it is how long the sound takes, or what is wrong with it.
 3. **Insert Example** shows what the notes look like. It asks before it replaces yours.
 4. **Tempo, Duration, Volume** and **Pan** do nothing until you press **Insert**, which puts them where the cursor is, for all the notes after it. Pan is where the notes are heard, from -100, the left, to 100, the right. For a change that comes little by little, press **Start … Ramp**, add some notes, and then insert the tempo, volume or pan to end at.
@@ -646,7 +646,7 @@ Press **Synthesize…** in the panel of a sound, and choose one from the list. W
 7. **Chord** has each key add to the note at the cursor, or take it out. Holding **Shift** does the same, and so does typing a `+` after a note.
 8. **Tie** holds the note at the cursor on into the next one. **Glide** has it slide to the next key that you click. Both undo it if you press them again.
 9. **Rest** adds a silence. **Parallel** adds `{ | }`, for parts that are played together, and **Repeat** adds `2{ }`, for notes that are played twice, or as often as the number says. If notes are selected, these go around them.
-10. **Play** or repeat the sound as it is now. It can take a few seconds to make. When the whole script plays, its sounds are made beforehand, so there is no delay.
+10. **Play** or repeat the sound as it is now. The piano shows the keys as they are played. It can take a few seconds to make. When the whole script plays, its sounds are made beforehand, so there is no delay.
 11. **Use This Sound** puts it in the script.
 
 [Musical notation](../MUSIC_NOTATION.md) describes everything that you can type in the recipe. You can write it in the script itself too, after the name of the sound and in square brackets, on as many lines as you like. To hear what is possible, open [synthesized_sounds.s2a](../example/synthesized_sounds.s2a), which has every sound and an example of all of the notation. It is in the `docs\example` folder where the app is installed.

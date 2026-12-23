@@ -57,6 +57,13 @@ public class SynthWindow: Window {
     // Whether the sound has been started, and hasn't ended. It can be paused.
     bool isStarted;
 
+    // While the sound is started, its notes, or null if it has none, how many seconds of them go by
+    // in each second, and how long the audio is before it repeats. The timer has the piano follow
+    // it.
+    SynthTune playingTune;
+    double playingTempo, playingSeconds;
+    readonly DispatcherTimer keysTimer = new() { Interval = TimeSpan.FromMilliseconds(30) };
+
     // Goes up whenever a sound starts or stops, so that audio that is still being made can tell
     // that it isn't wanted any more.
     int playNumber;
@@ -134,6 +141,7 @@ public class SynthWindow: Window {
             ReleaseKeys();
             ShowControls();
         };
+        keysTimer.Tick += (_, _) => ShowKeys();
         wordsBox.PropertyChanged += (_, e) => {
             if(!isShowing && e.Property == TextBox.TextProperty) {
                 Change(() => editor.Words = wordsBox.Text ?? "");
@@ -220,7 +228,7 @@ public class SynthWindow: Window {
         volumeRampButton.IsEnabled = editor.CanStartRamp(SynthEditor.Volume);
         panRampButton.IsEnabled = editor.CanStartRamp(SynthEditor.Pan);
         glideButton.IsEnabled = editor.CanGlide;
-        piano.Lit = editor.FindKeys(chordButton.IsChecked == true).Union(pressedKeys).ToList();
+        piano.Lit = FindLitKeys();
         piano.RevealLit();
         ShowOctaves();
 
@@ -238,6 +246,26 @@ public class SynthWindow: Window {
             if(shown == "" && box.IsKeyboardFocusWithin) return;
             if(shown != text) box.SetCurrentValue(property, text);
         }
+    }
+
+    // Returns the keys that are down where the sound has got to or, if it isn't started, those of
+    // the note at the cursor.
+    IReadOnlyList<int> FindLitKeys() {
+        if(isStarted && playingTune is not null) {
+            double time = (player.Position ?? 0) % playingSeconds * playingTempo;
+            return playingTune.FindKeys(time);
+        }
+        return editor.FindKeys(chordButton.IsChecked == true).Union(pressedKeys).ToList();
+    }
+
+    // Brings the piano up to date. It only moves when other keys are lit, so that the user can look
+    // at the rest of it.
+    void ShowKeys() {
+        IReadOnlyList<int> keys = FindLitKeys();
+        if(piano.Lit.SequenceEqual(keys)) return;
+        piano.Lit = keys;
+        piano.RevealLit();
+        ShowOctaves();
     }
 
     static string DescribeLength(SynthRecipe recipe) {
@@ -393,7 +421,8 @@ public class SynthWindow: Window {
         int number = playNumber;
         playButtons.IsBusy = true;
         bool isLooping = playButtons.IsLooping;
-        (byte[] audio, string problem) = await LoadAsync(Recipe, isLooping);
+        string recipe = Recipe;
+        (byte[] audio, string problem) = await LoadAsync(recipe, isLooping);
         if(number != playNumber) return;
         playButtons.IsBusy = false;
         if(problem is not null) {
@@ -403,6 +432,10 @@ public class SynthWindow: Window {
         ControlSound(() => {
             Play(audio, isLooping);
             isStarted = playButtons.IsPlaying = true;
+            playingTune = SynthRecipe.Parse(recipe).Tune;
+            playingTempo = FindTempo(recipe);
+            playingSeconds = FindSeconds(audio);
+            if(playingTune is not null) keysTimer.Start();
         });
     }
 
@@ -412,8 +445,7 @@ public class SynthWindow: Window {
     double? PlayNote(bool isBefore) {
         if(editor.Preview(isBefore, out string recipe) is not SynthRecipe note) return null;
         StopSound();
-        double tempo = SoundSampler.TryRead(MakeSound(recipe), null, out _, document)?.Tempo ?? 1;
-        double seconds = note.Seconds / tempo;
+        double seconds = note.Seconds / FindTempo(recipe);
         PlayFor(recipe, seconds);
         return seconds;
     }
@@ -427,9 +459,7 @@ public class SynthWindow: Window {
             return;
         }
         // A long note can fade away before its time is up, and mustn't start again then.
-        using(var wav = new WaveFileReader(new MemoryStream(audio))) {
-            seconds = Math.Min(seconds, wav.TotalTime.TotalSeconds);
-        }
+        seconds = Math.Min(seconds, FindSeconds(audio));
         ControlSound(() => {
             player.IsLooping = false;
             player.Play(audio, loop: true, seconds, rampEnd: Math.Min(NoteFade, seconds / 2));
@@ -452,6 +482,17 @@ public class SynthWindow: Window {
         Volume = sound.Volume,
         Tempo  = sound.Tempo,
     };
+
+    // Returns how many times faster "recipe" is played, because of the sound and the script.
+    double FindTempo(string recipe) {
+        return SoundSampler.TryRead(MakeSound(recipe), null, out _, document)?.Tempo ?? 1;
+    }
+
+    // Returns how long "audio" is, the contents of a WAV.
+    static double FindSeconds(byte[] audio) {
+        using var wav = new WaveFileReader(new MemoryStream(audio));
+        return wav.TotalTime.TotalSeconds;
+    }
 
     // Returns the audio of "recipe" with the volume and the tempo of the sound, to be repeated if
     // "isLooping" is true, or what is wrong with it. It is made in the background.
@@ -490,11 +531,15 @@ public class SynthWindow: Window {
 
     // Stops the sound, whether it is playing, paused or still being made.
     void StopSound() {
+        bool wasStarted = isStarted;
         playNumber++;
         player?.Stop();
         isStarted = playButtons.IsPlaying = playButtons.IsBusy = false;
+        playingTune = null;
+        keysTimer.Stop();
         playProblem = null;
         ReleaseKeys();
+        if(wasStarted) ShowKeys();
     }
 
 

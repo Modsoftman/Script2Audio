@@ -202,7 +202,7 @@ class SynthGlide(IReadOnlyList<SynthPitch> pitches, double start) {
 
     // FOLLOW
     // Returns the pitch at each of "count" samples, in Hz, from "from" seconds after the start of
-    // the note. It goes up or down by as many half steps in each moment.
+    // the note.
     //
     public double[] Follow(double from, int count) {
         var result = new double[count];
@@ -210,12 +210,7 @@ class SynthGlide(IReadOnlyList<SynthPitch> pitches, double start) {
         for(int i = 0; i < count; i++) {
             double time = start + from + (double)i / Synthesizer.Rate;
             while(k + 1 < pitches.Count && time >= pitches[k + 1].Start) k++;
-            SynthPitch part = pitches[k];
-            result[i] = time >= part.End || part.EndFrequency == part.Frequency
-                ? part.EndFrequency
-                : part.Frequency * Math.Pow(part.EndFrequency / part.Frequency,
-                                            Math.Max(0, time - part.Start) /
-                                            (part.End - part.Start));
+            result[i] = pitches[k].At(time);
         }
         return result;
     }

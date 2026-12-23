@@ -614,4 +614,9 @@ class SynthTuneReader {
 
     // A4 is 440 Hz, and 9 half steps above C4.
     static double ToPitch(int key) => 440 * Math.Pow(2, (key - 12 * 4 - 9) / 12.0);
+
+    // Returns the key that is the closest to "pitch", in Hz.
+    internal static int ToKey(double pitch) {
+        return (int)Math.Round(12 * Math.Log2(pitch / 440)) + 12 * 4 + 9;
+    }
 }
