@@ -36,15 +36,14 @@ many kinds of directions, and sounds that play between the dialogs and under the
 2. Next come the sections `Metadata`, `Voices`, `Sounds`, `Pronunciations` and `Script`, in that order. Each
    starts with its name alone on a line.
 
-`Voices` and `Script` are required. Leave out `Metadata`, `Sounds` or `Pronunciations`, heading and all, if the
-script doesn't use any.
+Only the title is required. Leave out any section, heading and all, that the script has nothing for. A script without `Voices` can still play sounds.
 
 General rules:
 
 - The file is UTF-8, so accented letters can be used anywhere, including in names: `Zoé: Hélène; language=fr`. Plain ASCII files are already valid UTF-8.
 - Names and headings can be in upper or lower case: `MARA` and `Mara` are the same character.
 - Spaces at the start and end of a line are ignored, and a line of only spaces counts as blank.
-- In `Metadata`, `Voices`, `Sounds` and `Pronunciations`, each entry is one line, and blank lines are ignored.
+- In `Metadata`, `Voices`, `Sounds` and `Pronunciations`, each entry is one line, and blank lines are ignored. Only a [synthesized sound](#synthesized-sounds) can go over several lines.
 - A line that starts with `//` is a [comment](#comments), anywhere after the title.
 - Semicolons separate options everywhere: in `Voices`, `Sounds`, `Pronunciations`, directions and sound cues. Spaces around them are optional. Commas have no special meaning, so a mood can contain them. Semicolons in the spoken text are just punctuation.
 - The file's name must end in `.s2a`, in upper or lower case. The rest of the name doesn't matter.
@@ -139,16 +138,16 @@ They are `tempo`, from 0.5 to 2, `pitch`, from -12 to 12, and `volume`, from 0 t
 
 ## Sounds
 
-This section is optional. It has one line for each audio file.
+This section is optional. It has an entry for each sound, which is an audio file or [is synthesized](#synthesized-sounds).
 
 ```text
-name: path to file; tempo=number; volume=number; trim-start=seconds; trim-end=seconds
+name: path to file or [what to synthesize]; tempo=number; volume=number; trim-start=seconds; trim-end=seconds
 ```
 
 | Part | Required | Meaning |
 |---|---|---|
 | name | Yes | The name used in the script. It can contain spaces, but not `:` `;` `[` `]` `{` or `}`. It can't be `pause`, or start with the word `pause`, in upper or lower case, because that is for [pauses](#pauses). |
-| path | Yes | An MP3, Ogg Vorbis, FLAC or WAV file, relative to the folder the script is in. It can contain spaces and commas, but not `;`, and doesn't need quotes. Or `tbd`, for a sound that is [still to be found](#sounds-still-to-be-found). |
+| path | Yes | An MP3, Ogg Vorbis, FLAC or WAV file, relative to the folder the script is in. It can contain spaces and commas, but not `;`, and doesn't need quotes. Or, in square brackets, [what to synthesize](#synthesized-sounds), or `[tbd]` for a sound that is [still to be found](#sounds-still-to-be-found). |
 | `tempo` | No | 0.5 to 2. [How many times faster](#tempo) to play it, at the same pitch. 1 is the default. The tempos of the script and of all the sounds multiply it. |
 | `volume` | No | [How loud it sounds](#volumes), as a percentage from 0 to 200. 100 plays the file as recorded and is the default. The volumes of the script, of all the sounds and of a cue [multiply it](#volumes). |
 | `trim-start` | No | How many seconds to leave out at the start of the file, whatever the tempo. 0 is the default. |
@@ -156,20 +155,59 @@ name: path to file; tempo=number; volume=number; trim-start=seconds; trim-end=se
 
 The options can be in any order. The trims can have decimals: with `trim-start=0.5; trim-end=1.25`, a file of 4 seconds plays from 0.5 to 2.75 seconds. They apply to every cue, and a sound that loops repeats only the part that is left. Where it repeats, the last hundredth of a second fades into the start, so that there is no click. The last hundredth of a second before a sound ends fades out for the same reason. The short silence that an encoder adds to each end of an MP3 is left out too, if the file says how long it is. The file itself isn't changed.
 
+### Synthesized sounds
+
+script2audio can make some sounds itself, so they need no file. They are free, use none of the account's minutes, and are the same each time. Write one in square brackets in place of the path, with any options after the `]`:
+
+```text
+Sounds
+
+doorbell: [chime, t=90 E5 C5:2]
+wind: [wind]; volume=40
+signal: [morse, SOS]
+theme: [music box, t=90
+  { d=2 (C3 E3 G3) (G3 B3 D4)
+  | d=8 C5 B4 A4 G4 A4 B4 D5 G4 }
+]; volume=60
+```
+
+| Write | Sound |
+|---|---|
+| `[harp, notes]` | Plucked strings that ring on, for stings, dreams and changes of scene |
+| `[music box, notes]` | Small, bright and a little eerie. Best from C5 up. |
+| `[bell, notes]` | A church bell. Low notes, such as E3, sound the largest. |
+| `[chime, notes]` | Soft metal bars, for a doorbell or an announcement |
+| `[pad, notes]` | Soft chords that are held for as long as you say, to put under a scene |
+| `[morse, words]` | The words in Morse code. They can have letters, digits and most punctuation. |
+| `[monitor]` | The beep of a heart monitor |
+| `[heartbeat]` | A heart, heard from inside |
+| `[phone]` | The bell of an old telephone, in the room |
+| `[ringing]` | What a caller hears until somebody answers |
+| `[wind]` | Wind that rises and falls |
+| `[surf]` | Waves that break on a beach |
+| `[static]` | The hiss and crackle of a radio between stations |
+| `[drone]` | A low, uneasy hum |
+
+- **The notes of the first five** are written like `t=90 C4 (E4 G4):2 R C5`. [Musical notation](MUSIC_NOTATION.md) describes everything that they can have.
+- **All of them can be looped,** without a gap or a click. Wind, surf, static and the drone last 12 to 27 seconds each time.
+- **All of it goes in the brackets,** up to the `]`, which is the last thing before the options or the end of the line. It can go over several lines, but without a blank line. [Comments](#comments) can be on lines of their own in between.
+- **A file whose name starts with a bracket** is still a file if anything comes after the `]`, as in `[old] knock.mp3`.
+- **They are in stereo,** so a script with one is exported in stereo unless you choose mono.
+
 ### Sounds still to be found
 
-A sound whose path is `tbd`, in upper or lower case, has no file yet. It is silent, and everything else about it works, so a script can have its cues in place before there is anything to play. A comment above it can say what to look for:
+A sound that is `[tbd]`, in upper or lower case, has no file yet. It is silent, and everything else about it works, so a script can have its cues in place before there is anything to play. A comment above it can say what to look for:
 
 ```text
 Sounds
 
 // A heavy storm from indoors: steady rain and distant thunder. A minute or more, to loop.
-storm: tbd; volume=40
+storm: [tbd]; volume=40
 ```
 
 - **It lasts 0 seconds,** so `{storm}` takes no time.
 - **A loop still takes its time, in silence.** With `{storm; loop=20}`, the script waits for 20 seconds, and with `{storm; under; loop=20}`, it goes on.
-- **It can have every option,** and so can its cues. They count once `tbd` is replaced with a path. Until then, the trims are ignored.
+- **It can have every option,** and so can its cues. They count once `[tbd]` is replaced with a path or a sound to synthesize. Until then, the trims are ignored.
 - **It isn't a mistake,** and nothing warns about it.
 
 ### Options for all the sounds
@@ -809,7 +847,7 @@ line numbers for what it finds, and the name of the file if a chapter is in its 
 
 Errors, which stop the run:
 
-- A missing title, a missing `Voices` or `Script` section, or sections out of order
+- A missing title, or sections out of order
 - A line of metadata that isn't one of the fields, is given twice or has no value, a year that isn't a year or a date, or a cover that isn't there, isn't a JPEG or PNG, or is bigger than 10 MB
 - A file that isn't valid UTF-8
 - A name listed twice in the same section
@@ -830,7 +868,9 @@ Errors, which stop the run:
 - A later line of a dialog that starts with a listed character's name and a colon. This usually means the blank line before it is missing.
 - A sound cue or pause that isn't on a line of its own with blank lines around it, including one inside a dialog
 - A negative delay on a dialog with no dialog or sound before it to overlap
-- A cue for a sound that isn't listed, or a sound file that doesn't exist, unless its path is `tbd`
+- A cue for a sound that isn't listed, or a sound file that doesn't exist, unless it is `[tbd]`
+- A sound to synthesize that doesn't exist, whose `[` isn't closed, or that has a mistake in its [notes](MUSIC_NOTATION.md)
+- Options of a synthesized sound that are inside its brackets
 - Trims that leave nothing of a sound
 - A sound called `pause`
 - A pause without a number of seconds, or with any option but `#mark`

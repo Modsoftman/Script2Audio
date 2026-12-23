@@ -35,6 +35,19 @@ public static class Choices {
 
     public static readonly string[] Ramps = ["0", "0.5", "1", "2", "3", "4", "5", "10"];
 
+    // For the notes of synthesized sounds.
+    public static readonly string[] NoteLengths =
+        ["1", "2.", "2", "4.", "4", "4t", "8.", "8", "8t", "8*4/5", "16"];
+
+    public static readonly string[] NoteTempos =
+        ["60", "80", "90", "100", "120", "140", "160", "200"];
+
+    public static readonly string[] NoteVolumes =
+        ["0", "10", "20", "30", "40", "50", "60", "70", "80", "90", "100"];
+
+    public static readonly string[] NotePans =
+        ["-100", "-75", "-50", "-25", "0", "25", "50", "75", "100"];
+
     // Whether two moods are the same, so that the button of the current one can be shown pressed.
     public static readonly IMultiValueConverter AreSame = new FuncMultiValueConverter<string, bool>(
         values => values.Distinct(StringComparer.OrdinalIgnoreCase).Count() == 1);

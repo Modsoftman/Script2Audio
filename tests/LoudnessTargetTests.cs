@@ -260,13 +260,10 @@ public sealed class LoudnessTargetTests: IDisposable {
 
     // What is too quiet to be heard at all must not become loud noise.
     [Theory]
-    [InlineData(1, 0)]
-    [InlineData(1, 0.0001)]
-    [InlineData(0, 0)]
-    public void NeverAmplifiesSilence(double seconds, double level) {
-        MixLayout layout = LayOut(Babble(1, level),
-                                  seconds == 0 ? "{sound; loop=0; under}" : "{sound}");
-        Assert.Equal(seconds, layout.Seconds);
+    [InlineData(0)]
+    [InlineData(0.0001)]
+    public void NeverAmplifiesSilence(double level) {
+        MixLayout layout = LayOut(Babble(1, level));
         foreach(LoudnessChoice choice in Enum.GetValues<LoudnessChoice>()) {
             var options = new ExportOptions(AudioFormat.Wav, Loudness: choice);
             (byte[] file, LoudnessPlan plan) = Export(layout, options);

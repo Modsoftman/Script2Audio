@@ -15,11 +15,12 @@ using NVorbis;
 
 
 // SOUND SAMPLE
-// What to play: the file at "Path", at "Volume", a percentage that can be up to 400. If "Loop" is
-// true it repeats, for "Seconds" in total, or until it is stopped if that is null. TrimStart and
-// TrimEnd are the seconds to leave out at each end of the file, every time it repeats. What is left
-// is played Tempo times faster, at the same pitch. RampStart and RampEnd are the seconds that it
-// takes, with every repeat, to rise from silence and to fall to it. Its player has to do that.
+// What to play: the file at "Path", or what the recipe there makes, at "Volume", a percentage that
+// can be up to 400. If "Loop" is true it repeats, for "Seconds" in total, or until it is stopped if
+// that is null. TrimStart and TrimEnd are the seconds to leave out at each end, every time it
+// repeats. What is left is played Tempo times faster, at the same pitch. RampStart and RampEnd are
+// the seconds that it takes, with every repeat, to rise from silence and to fall to it. Its player
+// has to do that.
 //
 public record SoundSample(string Path, double Volume, bool Loop, double? Seconds) {
     public double Tempo { get; init; } = 1;
@@ -40,9 +41,8 @@ public static class SoundSampler {
     // How much silence a loop of a sound that is still to be found repeats.
     const double TbdLoopSeconds = 0.1;
 
-    // What a script has in place of the path of a sound that is still to be found. A file that
-    // really has that name can be written as ./tbd.
-    public const string Tbd = "tbd";
+    // What a script has in place of the path of a sound that is still to be found.
+    public const string Tbd = "[tbd]";
 
 
     // IS TBD
@@ -50,16 +50,25 @@ public static class SoundSampler {
     // case. It is then a sound of 0 seconds, but a loop of it still takes its time, in silence.
     //
     public static bool IsTbd(string path) {
-        return path.Trim().Equals(Tbd, StringComparison.OrdinalIgnoreCase);
+        return SynthRecipe.IsRecipe(path) && SynthRecipe.Unwrap(path).Trim().Equals(
+            SynthRecipe.TbdName, StringComparison.OrdinalIgnoreCase);
     }
+
+
+    // IS FILE
+    // Returns whether "path", that of a sound, is that of a file, even if it is empty. Otherwise it
+    // is a recipe to synthesize, which can also say that the sound is still to be found.
+    //
+    public static bool IsFile(string path) => !SynthRecipe.IsRecipe(path);
 
 
     // RESOLVE
     // Returns the full path of "path", which is relative to "folder" or to the current one if that
-    // is null, or Tbd if it is that, whatever the folder.
+    // is null, or what it is if it isn't a file, whatever the folder.
     //
     public static string Resolve(string folder, string path) {
-        return IsTbd(path) ? Tbd : Path.Combine(folder ?? "", path.Trim());
+        return IsTbd(path) ? Tbd : IsFile(path) ? Path.Combine(folder ?? "", path.Trim())
+                                                : path.Trim();
     }
 
 
@@ -184,7 +193,7 @@ public static class SoundSampler {
     //
     public static byte[] Load(SoundSample sample, int? rate = null) {
         if(IsTbd(sample.Path)) return MakeTbd(sample, rate ?? MixLayout.Rate);
-        byte[] file = ReadSound(sample.Path);
+        byte[] file = ReadSound(sample.Path, sample.Loop);
         if(!IsWav(file)) return LoadMp3(file, sample, rate);
         return UseWav(file, wav => WriteWav(wav.ToSampleProvider(), wav.TotalTime.TotalSeconds,
                                             sample, rate));
@@ -291,8 +300,8 @@ public static class SoundSampler {
 
 
     // MEASURE
-    // Returns how many seconds long the sound file at "path" is, before any trimming. Throws if it
-    // can't be read, or isn't one that can be used.
+    // Returns how many seconds long the sound file at "path" is, before any trimming, or a recipe
+    // that is played once. Throws if it can't be read, or isn't one that can be used.
     //
     public static double Measure(string path) {
         byte[] file = ReadSound(path);
@@ -304,11 +313,12 @@ public static class SoundSampler {
 
 
     // DECODE
-    // Returns the whole of the sound file at "path". Throws if it can't be read, or isn't one that
-    // can be used. SoundCache calls this, and keeps it.
+    // Returns the whole of the sound file at "path", or of a recipe, for which "loop" is as for
+    // ReadSound. Throws if it can't be read, or isn't one that can be used. SoundCache calls this,
+    // and keeps it.
     //
-    internal static DecodedSound Decode(string path) {
-        byte[] file = ReadSound(path);
+    internal static DecodedSound Decode(string path, bool loop) {
+        byte[] file = ReadSound(path, loop);
         if(IsWav(file)) {
             return UseWav(file, wav => new DecodedSound(ReadSamples(wav), Make16Bit(wav.WaveFormat),
                                                         wav.TotalTime.TotalSeconds, default));
@@ -373,15 +383,35 @@ public static class SoundSampler {
 
     // READ SOUND
     // Returns the contents of the file at "path", as a WAV if it is an Ogg file or a FLAC, so that
-    // only MP3s and WAVs have to be handled from there. Throws if there is none, it can't be read,
-    // or it is an Ogg file or a FLAC that can't be used.
+    // only MP3s and WAVs have to be handled from there. If "path" is a recipe, returns what it
+    // makes, also as a WAV, and "loop" is whether that is to be repeated, which only matters here.
+    // Throws if there is no file, it can't be read, or it is an Ogg file or a FLAC that can't be
+    // used, or if the recipe has a mistake.
     //
-    static byte[] ReadSound(string path) {
+    static byte[] ReadSound(string path, bool loop = false) {
+        if(SynthRecipe.IsRecipe(path)) return Synthesize(SynthRecipe.Parse(path), loop);
         if(!File.Exists(path)) throw new InvalidDataException($"There is no file '{path}'.");
         byte[] file = File.ReadAllBytes(path);
         if(file.AsSpan().StartsWith("OggS"u8)) return DecodeOgg(file);
         int flac = FlacDecoder.FindStart(file);
         return flac >= 0 ? FlacDecoder.Decode(file, flac) : file;
+    }
+
+
+    // SYNTHESIZE
+    // Returns the audio of "recipe" as a WAV with 16-bit samples. If "loop" is true, it has as much
+    // more at the end as JoinEnds takes off, so that it stays in time and nothing changes where it
+    // repeats.
+    //
+    static byte[] Synthesize(SynthRecipe recipe, bool loop) {
+        short[] samples = Synthesizer.Render(recipe, loop,
+                                             (int)(LoopFadeSeconds * Synthesizer.Rate));
+        using var output = new MemoryStream();
+        var format = new WaveFormat(Synthesizer.Rate, 16, Synthesizer.Channels);
+        using(var writer = new WaveFileWriter(output, format)) {
+            writer.Write(MemoryMarshal.AsBytes(samples.AsSpan()));
+        }
+        return output.ToArray();
     }
 
 
@@ -539,8 +569,8 @@ public static class SoundSampler {
 
 
     // FIND FILE
-    // Returns the full path of the file of "sound", which is relative to "folder". Throws if there
-    // is no telling what it is.
+    // Returns the full path of the file of "sound", which is relative to "folder", or its recipe.
+    // Throws if there is no telling what it is, or if the recipe has a mistake.
     //
     public static string FindFile(SoundEntry sound, string folder) {
         return FindFile(sound, folder, out string problem) ??
@@ -560,8 +590,11 @@ public static class SoundSampler {
             return null;
         }
         if(IsTbd(path)) {
-            problem = $"'{sound.Name.Trim()}' is {Tbd}, so it is silent until you choose a file.";
+            problem = $"'{sound.Name.Trim()}' is {Tbd}, so it is silent until you choose a sound.";
             return null;
+        }
+        if(SynthRecipe.IsRecipe(path)) {
+            return SynthRecipe.TryParse(path, out problem) is null ? null : path;
         }
         if(folder is null && !Path.IsPathRooted(path)) {
             problem = $"Save the script first, because '{path}' is relative to its folder.";

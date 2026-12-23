@@ -47,8 +47,8 @@ public class SoundCache {
     const long DefaultBytes = 400_000_000;
 
     // A file as it was when it was decoded, and the sound in it, which is decoded when it is first
-    // needed.
-    record Entry(string Path, DateTime Changed, long Size, Lazy<DecodedSound> Sound);
+    // needed. A recipe has no time or size, but is other audio if it loops.
+    record Entry(string Path, bool Loop, DateTime Changed, long Size, Lazy<DecodedSound> Sound);
 
     readonly object locker = new();
     readonly long mostBytes;
@@ -67,20 +67,28 @@ public class SoundCache {
 
 
     // GET
-    // Returns the sound in the file at "path". If another thread is already decoding it, this waits
-    // for that. Throws if there is no such file, it can't be read, or it isn't one that can be
-    // used.
+    // Returns the sound in the file at "path", or what the recipe there makes, to be repeated if
+    // "loop" is true. If another thread is already decoding it, this waits for that. Throws if
+    // there is no such file, it can't be read, or it isn't one that can be used, or if the recipe
+    // has a mistake.
     //
-    public DecodedSound Get(string path) {
-        var file = new FileInfo(path);
-        if(!file.Exists) throw new InvalidDataException($"There is no file '{path}'.");
-        (DateTime changed, long size) = (file.LastWriteTimeUtc, file.Length);
+    public DecodedSound Get(string path, bool loop = false) {
+        (DateTime changed, long size) = (default, 0);
+        if(SynthRecipe.IsRecipe(path)) {
+            _ = SynthRecipe.Parse(path);
+        } else {
+            var file = new FileInfo(path);
+            if(!file.Exists) throw new InvalidDataException($"There is no file '{path}'.");
+            (changed, size) = (file.LastWriteTimeUtc, file.Length);
+            loop = false;
+        }
         Entry entry;
         lock(locker) {
-            entry = entries.Find(e => e.Path == path && e.Changed == changed && e.Size == size) ??
-                    new Entry(path, changed, size,
-                              new Lazy<DecodedSound>(() => SoundSampler.Decode(path)));
-            entries.RemoveAll(e => e.Path == path);
+            entry = entries.Find(e => e.Path == path && e.Loop == loop && e.Changed == changed &&
+                                      e.Size == size) ??
+                    new Entry(path, loop, changed, size,
+                              new Lazy<DecodedSound>(() => SoundSampler.Decode(path, loop)));
+            entries.RemoveAll(e => e.Path == path && e.Loop == loop);
             entries.Add(entry);
         }
         try {

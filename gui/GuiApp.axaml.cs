@@ -29,6 +29,7 @@ public class GuiApp: Application {
             const string Welcome = "--welcome";
             string path = desktop.Args?.FirstOrDefault(arg => arg != Welcome);
             bool showsWelcome = desktop.Args?.Contains(Welcome) == true;
+            _ = AudioOutput.PrepareAsync();
             window.Opened += async (_, _) => await window.StartAsync(path, showsWelcome);
         }
         base.OnFrameworkInitializationCompleted();

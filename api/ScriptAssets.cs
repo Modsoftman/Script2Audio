@@ -74,7 +74,7 @@ public sealed class ScriptAssets {
         this.folders = folders;
         this.speech = folders.Speech ? speech : [];
         foreach(SoundEntry sound in document.Sounds) {
-            if(!SoundSampler.IsTbd(sound.Path)) Add(sound, sound.Path.Trim());
+            if(SoundSampler.IsFile(sound.Path)) Add(sound, sound.Path.Trim());
         }
         foreach(MetadataEntry entry in document.Metadata.Where(ChapterExporter.IsCover)) {
             Add(entry, entry.Value.Trim());

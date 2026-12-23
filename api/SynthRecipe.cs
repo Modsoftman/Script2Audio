@@ -1,0 +1,282 @@
+// SPDX-License-Identifier: LicenseRef-MIT-modified
+//
+// Reads the recipes of sounds that the app makes by itself, such as [bell, C4 E4]. A script has one
+// in place of the path of a sound's file. It can go over several lines.
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+
+
+// SYNTH RECIPE
+// What to synthesize. This is the only thing that decides what is a recipe and what is wrong with
+// one, so that both ways of reading a script agree.
+//
+public class SynthRecipe {
+    const string MorseName = "morse";
+    const char Open = '[', Close = ']';
+    const double MostSeconds = 120;
+
+    // How long a dot of Morse code is, in seconds. The rest is counted in dots.
+    internal const double DotSeconds = 0.08;
+    const int LetterGap = 3, WordGap = 7;
+
+    public static IReadOnlyList<string> Instruments { get; } =
+        ["harp", "music box", "bell", "chime", "pad"];
+
+    // The one that is still to be found. It is silent, and SoundSampler sees to that.
+    public const string TbdName = "tbd";
+
+    // Those that only have a name.
+    static readonly string[] Plain = [
+        "monitor", "ringing", "phone", "wind", "surf", "static", "drone", "heartbeat", TbdName,
+    ];
+
+    public static IReadOnlyList<string> Names { get; } = [..Instruments, MorseName, ..Plain];
+
+    // The range that the instruments sound good in, C2 to C7, in half steps above C0.
+    public const int LowestKey = 12 * 2, HighestKey = 12 * 7;
+
+    static readonly string[] KeyNames =
+        ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+
+    // How the path of a file ends.
+    static readonly Regex SoundFile = new(@"\.(mp3|ogg|oga|flac|wav)$", RegexOptions.IgnoreCase);
+
+    static readonly Regex Tone = new("^([A-G])([#b]?)([0-9])$");
+
+    static readonly Dictionary<char, string> MorseCode = new() {
+        ['A'] = ".-",     ['B'] = "-...",   ['C'] = "-.-.",   ['D'] = "-..",    ['E'] = ".",
+        ['F'] = "..-.",   ['G'] = "--.",    ['H'] = "....",   ['I'] = "..",     ['J'] = ".---",
+        ['K'] = "-.-",    ['L'] = ".-..",   ['M'] = "--",     ['N'] = "-.",     ['O'] = "---",
+        ['P'] = ".--.",   ['Q'] = "--.-",   ['R'] = ".-.",    ['S'] = "...",    ['T'] = "-",
+        ['U'] = "..-",    ['V'] = "...-",   ['W'] = ".--",    ['X'] = "-..-",   ['Y'] = "-.--",
+        ['Z'] = "--..",   ['0'] = "-----",  ['1'] = ".----",  ['2'] = "..---",  ['3'] = "...--",
+        ['4'] = "....-",  ['5'] = ".....",  ['6'] = "-....",  ['7'] = "--...",  ['8'] = "---..",
+        ['9'] = "----.",  ['.'] = ".-.-.-", [','] = "--..--", ['?'] = "..--..", ['\''] = ".----.",
+        ['!'] = "-.-.--", ['/'] = "-..-.",  ['('] = "-.--.",  [')'] = "-.--.-", ['&'] = ".-...",
+        [':'] = "---...", ['='] = "-...-",  ['+'] = ".-.-.",  ['-'] = "-....-", ['"'] = ".-..-.",
+        ['@'] = ".--.-.",
+    };
+
+    // One of Names.
+    public string Name { get; }
+
+    // What an instrument plays, or null for the other sounds.
+    public SynthTune Tune { get; private set; }
+
+    // For Morse code, where each dot or dash starts and how long it is, in dots, and how long all
+    // of it takes, with the gap after a word.
+    public IReadOnlyList<(int Start, int Length)> Signals { get; private set; } = [];
+    public int Dots { get; private set; }
+
+    public bool IsInstrument => Instruments.Contains(Name);
+
+    // How long the notes or the words take, without what goes on ringing, or 0 for the other
+    // sounds.
+    public double Seconds => Tune?.Seconds ?? Dots * DotSeconds;
+
+
+    // CONSTRUCTOR
+    // Is for the sound called "name", without any notes.
+    //
+    SynthRecipe(string name) {
+        Name = name;
+    }
+
+
+    // IS RECIPE
+    // Returns whether "path", that of a sound, is a recipe and not a file, even if the recipe has a
+    // mistake. All of it is in square brackets, or would be if they were closed.
+    //
+    public static bool IsRecipe(string path) {
+        path = path.Trim();
+        if(!path.StartsWith(Open)) return false;
+        int close = path.IndexOf(Close);
+        return close == path.Length - 1 || close < 0 && !SoundFile.IsMatch(path);
+    }
+
+
+    // SPLIT
+    // Divides "entry", what comes after a sound's name, into the path or the recipe, and what comes
+    // after the semicolon behind that, or null if there is none.
+    //
+    internal static (string Path, string Settings) Split(string entry) {
+        entry = entry.Trim();
+        int close = entry.StartsWith(Open) ? entry.IndexOf(Close) : -1;
+        int end = entry.IndexOf(';', Math.Max(0, close));
+        return end < 0 ? (entry, null) : (entry[..end].Trim(), entry[(end + 1)..]);
+    }
+
+
+    // FIND LAST
+    // Returns the index of the last line of the sound that starts at the index "first" of "lines",
+    // as a recipe goes on until its bracket is closed. "isComment" says which of the lines are
+    // comments. If the bracket is never closed, it goes on to the next blank line, heading or
+    // sound, so that everything after it is still read. If "isEntry" is true, the lines are only
+    // those of one entry, which is being typed, and the last of them can be blank so far.
+    //
+    internal static int FindLast(IReadOnlyList<string> lines, bool[] isComment, int first,
+                                 bool isEntry) {
+        string start = ScriptParser.SplitAtColon(lines[first]).After;
+        if(start is null || start.Contains(Close) || !IsRecipe(Split(start).Path)) return first;
+        int last = first;
+        for(int i = first + 1; i < lines.Count; i++) {
+            if(isComment[i]) continue;
+            string line = lines[i].Trim();
+            if(line == "") return isEntry && i == lines.Count - 1 ? i : last;
+            if(ScriptParser.IsAnyHeading(line) || line.Contains(Open) ||
+               line.Contains(':') && SoundFile.IsMatch(Split(line).Path)) {
+                return last;
+            }
+            last = i;
+            if(line.Contains(Close)) return last;
+        }
+        return last;
+    }
+
+
+    // WRAP
+    // Returns the recipe that has "text" in its brackets, as it goes in a script.
+    //
+    public static string Wrap(string text) {
+        return Tidy(Open + text.Trim(' ', '\t') + Close);
+    }
+
+
+    // UNWRAP
+    // Returns what is in the brackets of "path", for which IsRecipe has to be true.
+    //
+    public static string Unwrap(string path) => path.Trim().TrimStart(Open).TrimEnd(Close);
+
+
+    // TIDY
+    // Returns the recipe "path" without blank lines, which would end it, or blanks at the ends of
+    // its lines. The others stay, so that it can be laid out.
+    //
+    internal static string Tidy(string path) {
+        return string.Join('\n', path.Trim().ReplaceLineEndings("\n").Split('\n')
+                                      .Select(line => line.TrimEnd()).Where(line => line != ""));
+    }
+
+
+    // PARSE
+    // Returns the recipe in "path", for which IsRecipe has to be true. Throws if it has a mistake.
+    //
+    public static SynthRecipe Parse(string path) {
+        return TryParse(path, out string mistake) ?? throw new InvalidDataException(mistake);
+    }
+
+
+    // TRY PARSE
+    // Does the same, but returns null if there is a mistake, and sets "mistake" to a sentence that
+    // says what it is, or to null if there is none. The GUI asks this after every letter that is
+    // typed.
+    //
+    public static SynthRecipe TryParse(string path, out string mistake) {
+        SynthRecipe recipe = Read(path.Trim(), out mistake);
+        // It can quote something that goes over the end of a line.
+        if(mistake is not null) mistake = Regex.Replace(mistake, @"\s+", " ");
+        return recipe;
+    }
+
+    static SynthRecipe Read(string path, out string mistake) {
+        if(!path.EndsWith(Close)) {
+            mistake = "The square bracket isn't closed. A ] has to come after what to " +
+                      "synthesize, without any blank lines before it, as in [wind].";
+            return null;
+        }
+        if(path.Contains(';')) {
+            mistake = "The settings of a sound go after the ], as in [wind]; volume=50.";
+            return null;
+        }
+        string[] parts = Unwrap(path).Split(',', 2, StringSplitOptions.TrimEntries);
+        string name = Regex.Replace(parts[0], @"\s+", " ").ToLowerInvariant();
+        string rest = parts.Length > 1 ? parts[1] : null;
+        if(!Names.Contains(name)) {
+            string problem = name == "" ? "Say what to synthesize."
+                                        : $"'{parts[0]}' can't be synthesized.";
+            mistake = $"{problem} The choices are {string.Join(", ", Names.SkipLast(1))} and " +
+                      $"{Names[^1]}, with a comma before anything else.";
+            return null;
+        }
+        var recipe = new SynthRecipe(name);
+        if(recipe.IsInstrument) {
+            recipe.Tune = SynthTune.TryParse(rest ?? "", out mistake);
+            mistake ??= DescribeLength(recipe.Seconds);
+            return mistake is null ? recipe : null;
+        }
+        mistake = name == MorseName ? recipe.ReadMorse(rest ?? "") :
+                  rest is null      ? null
+                                    : $"Nothing can come after '{name}' in [{name}].";
+        return mistake is null ? recipe : null;
+    }
+
+
+    // READ KEY
+    // Returns how many half steps the note called "name" is above C0, or null if there
+    // is none, or it is outside the range that the instruments sound good in.
+    //
+    public static int? ReadKey(string name) {
+        Match match = Tone.Match(name);
+        if(!match.Success) return null;
+        int key = Array.IndexOf(KeyNames, match.Groups[1].Value);
+        key += match.Groups[2].Value switch { "" => 0, "#" => 1, _ => -1 };
+        key += 12 * (match.Groups[3].Value[0] - '0');
+        return key is >= LowestKey and <= HighestKey ? key : null;
+    }
+
+
+    // NAME KEY
+    // Returns the name of the note that is "key" half steps above C0. Those between two letters are
+    // written as sharps.
+    //
+    public static string NameKey(int key) => $"{KeyNames[key % 12]}{key / 12}";
+
+
+    // WRITE MORSE
+    // Returns the dots and dashes for "words", to show to the user, with spaces between the
+    // letters. What has no code is left out.
+    //
+    public static string WriteMorse(string words) {
+        IEnumerable<string> written = words
+            .Split((char[])null, StringSplitOptions.RemoveEmptyEntries)
+            .Select(word => string.Join("  ", word.Select(char.ToUpperInvariant)
+                                                  .Where(MorseCode.ContainsKey)
+                                                  .Select(letter => MorseCode[letter])));
+        return string.Join("  /  ", written).Replace('.', '•').Replace('-', '–');
+    }
+
+
+    // READ MORSE
+    // Reads "text", the words to send. Returns what is wrong with it, or null if nothing is.
+    //
+    string ReadMorse(string text) {
+        var signals = new List<(int, int)>();
+        foreach(string word in text.Split((char[])null, StringSplitOptions.RemoveEmptyEntries)) {
+            foreach(char letter in word) {
+                if(!MorseCode.TryGetValue(char.ToUpperInvariant(letter), out string code)) {
+                    return $"There is no Morse code for '{letter}'.";
+                }
+                foreach(char signal in code) {
+                    int length = signal == '.' ? 1 : 3;
+                    signals.Add((Dots, length));
+                    Dots += length + 1;
+                }
+                Dots += LetterGap - 1;
+            }
+            Dots += WordGap - LetterGap;
+        }
+        if(signals.Count == 0) return "There are no words to send, as in [morse, SOS].";
+        Signals = signals;
+        return DescribeLength(Dots * DotSeconds);
+    }
+
+    static string DescribeLength(double seconds) {
+        return seconds <= MostSeconds ? null : string.Create(CultureInfo.InvariantCulture,
+            $"It would take {seconds:0} seconds, and the most is {MostSeconds}.");
+    }
+}

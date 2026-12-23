@@ -70,7 +70,8 @@ public static class ScriptDocumentFile {
         };
         bool hasTitle = !ScriptParser.IsAnyHeading(lines[0]);
         if(hasTitle) document.Title = lines[0];
-        var reader = new Reader(document, lines, hasTitle ? 1 : 0);
+        List<string> indented = ScriptParser.DecodeLines(file, problems, keepsIndents: true);
+        var reader = new Reader(document, lines, indented, hasTitle ? 1 : 0);
         reader.Read();
         addBlocks ??= (document, blocks) => {
             foreach(string block in blocks) document.Entries.Add(new ScriptEntry(document, block));
@@ -184,7 +185,7 @@ public static class ScriptDocumentFile {
     //
     class Reader {
         readonly ScriptDocument document;
-        readonly List<string> lines;
+        readonly List<string> lines, indented;
         readonly int start;
         readonly bool[] isComment;
         readonly Dictionary<int, CommentSpan> spans;
@@ -206,9 +207,13 @@ public static class ScriptDocumentFile {
         // since.
         TextEntry last;
 
-        public Reader(ScriptDocument document, List<string> lines, int start) {
+        // "indented" is the same lines with the blanks in front of them, which only matter where a
+        // sound goes over several lines.
+        public Reader(ScriptDocument document, List<string> lines, List<string> indented,
+                      int start) {
             this.document = document;
             this.lines = lines;
+            this.indented = indented;
             this.start = start;
             List<CommentSpan> found = ScriptComments.Find(lines, start, isEntry: false);
             isComment = ScriptComments.Mark(lines, found);
@@ -216,7 +221,8 @@ public static class ScriptDocumentFile {
         }
 
         // Is for the file of a chapter, which has only blocks of the script.
-        public Reader(ScriptDocument document, List<string> lines): this(document, lines, 0) {
+        public Reader(ScriptDocument document, List<string> lines):
+            this(document, lines, lines, 0) {
             isChapter = true;
             section = "Script";
         }
@@ -264,7 +270,12 @@ public static class ScriptDocumentFile {
                     ReadBlocks(paragraph.GetRange(k, paragraph.Count - k));
                     return;
                 } else {
-                    ReadListLine(lines[i]);
+                    // Only a sound can go over several lines, which can have comments among them.
+                    int last = !ScriptParser.IsHeading(section, "Sounds") ? i
+                        : SynthRecipe.FindLast(lines, isComment, i, isEntry: false);
+                    ReadListLine(string.Join('\n', indented[(i + 1)..(last + 1)]
+                                                       .Prepend(lines[i])));
+                    k += last - i;
                 }
             }
             EndComments();
@@ -280,7 +291,8 @@ public static class ScriptDocumentFile {
 
 
         // READ LIST LINE
-        // Reads "line", which is in one of the lists, with the comments before it.
+        // Reads "line", or all of the lines of a sound, which is in one of the lists, with the
+        // comments before it.
         //
         void ReadListLine(string line) {
             if(ScriptParser.IsHeading(section, "Metadata")) {
@@ -453,13 +465,17 @@ public static class ScriptDocumentFile {
 
 
     // READ SOUND
-    // Sets everything in "sound" from "line", a line of the Sounds section.
+    // Sets everything in "sound" from "text", its line of the Sounds section, or all of its lines.
     //
-    internal static void ReadSound(string line, SoundEntry sound) {
-        (string name, string entry) = ScriptParser.SplitAtColon(line.Trim());
-        Options options = Options.Read(entry ?? "", "tempo", "volume", "trim-start", "trim-end");
+    internal static void ReadSound(string text, SoundEntry sound) {
+        (string name, string entry) = ScriptParser.SplitAtColon(text.Trim());
+        (string path, string settings) = SynthRecipe.Split(entry ?? "");
+        bool isRecipe = SynthRecipe.IsRecipe(path);
+        Options options = isRecipe
+            ? Options.Read(";" + settings)
+            : Options.Read(entry ?? "", "tempo", "volume", "trim-start", "trim-end");
         sound.Name = name;
-        sound.Path = options.First;
+        sound.Path = isRecipe ? path : options.First;
         sound.Tempo = options.Take("tempo");
         sound.Volume = options.Take("volume");
         sound.TrimStart = options.Take("trim-start");
@@ -679,27 +695,29 @@ public static class ScriptDocumentFile {
 
     // WRITE SCRIPT
     // Returns the text of a script file with everything in "document" but its entries, for which it
-    // has "entries".
+    // has "entries". A section with nothing in it is left out.
     //
     static string WriteScript(ScriptDocument document, IEnumerable<string> entries) {
         var blocks = new List<string>();
         string metadata = WriteGroup(null, document.Metadata);
         if(metadata != "") blocks.AddRange(["Metadata", metadata]);
-        blocks.AddRange([WriteGroup("Voices", document.VoiceOptionsList),
-                         WriteGroup(null, document.Voices)]);
-        string soundOptions = WriteGroup(null, document.SoundOptionsList);
-        string sounds = WriteGroup(null, document.Sounds);
-        if(soundOptions != "" || sounds != "") {
-            blocks.AddRange([WriteGroup("Sounds", document.SoundOptionsList), sounds]);
-        }
+        AddSection("Voices", document.VoiceOptionsList, document.Voices);
+        AddSection("Sounds", document.SoundOptionsList, document.Sounds);
         string pronunciations = WriteGroup(null, document.Pronunciations);
         if(pronunciations != "") blocks.AddRange(["Pronunciations", pronunciations]);
-        blocks.Add("Script");
-        blocks.AddRange(entries);
+        List<string> written = entries.Where(entry => entry != "").ToList();
+        if(written.Count > 0) blocks.AddRange(["Script", .. written]);
+
+        void AddSection(string heading, IEnumerable<TextEntry> options,
+                        IEnumerable<TextEntry> list) {
+            string lines = WriteGroup(null, list);
+            if(lines == "" && WriteGroup(null, options) == "") return;
+            blocks.AddRange([WriteGroup(heading, options), lines]);
+        }
 
         // Line 1 is the title's, even if it is missing.
-        return WriteGroup(OneLine(document.Title), document.OptionsList) + "\n\n" +
-               string.Join("\n\n", blocks.Where(block => block != "")) + "\n";
+        blocks.Insert(0, WriteGroup(OneLine(document.Title), document.OptionsList));
+        return string.Join("\n\n", blocks.Where((block, i) => i == 0 || block != "")) + "\n";
     }
 
 
@@ -830,11 +848,14 @@ public static class ScriptDocumentFile {
     // it.
     //
     internal static string WriteSound(SoundEntry sound) {
-        string options = WriteOptions(sound.Path, Setting("tempo", sound.Tempo),
+        string path = SynthRecipe.IsRecipe(sound.Path) ? SynthRecipe.Tidy(sound.Path)
+                                                       : OneLine(sound.Path);
+        // With nothing first, it starts with the semicolon.
+        string options = WriteOptions("", Setting("tempo", sound.Tempo),
                                       Setting("volume", sound.Volume),
                                       Setting("trim-start", sound.TrimStart),
                                       Setting("trim-end", sound.TrimEnd), sound.Unrecognized);
-        return WriteNamed(sound.Name, options);
+        return WriteNamed(sound.Name, path + options);
     }
 
 

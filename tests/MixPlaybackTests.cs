@@ -78,7 +78,7 @@ public sealed class MixPlaybackTests: IDisposable {
     // The script can be played with a sound that is still to be found, and nobody hears a mistake.
     [Fact]
     public void PlaysASoundWithoutAFileAsSilence() {
-        document.Sounds[0].Path = "tbd";
+        document.Sounds[0].Path = "[tbd]";
         Entries[1].Text = "{storm; loop=3}";
         Settle();
         Assert.Equal(Entries.Count, Ready().Length);

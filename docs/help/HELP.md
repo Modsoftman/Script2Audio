@@ -435,15 +435,15 @@ An AI assistant, such as Claude, ChatGPT, Gemini or Grok, can turn a short story
 3. **Save the script** that it makes as a file whose name ends in `.s2a`. If it only shows the script in the chat, copy all of it into a text editor, such as Notepad, and save it from there.
 4. **Open the file** with **File > Open**. If there are mistakes, they are listed at the bottom of the window. [Fix them](#fix-problems) yourself, or tell the assistant what they say, or send it a screenshot of the list, and ask for a corrected script.
 5. **Read it through** before you generate any speech. Check that each line has the right character and that nothing from the story is missing, as an assistant can get both wrong. Play a dialog or two of each character to see if the voice suits them, and [choose another](#choose-a-voice) if not.
-6. **Look through the sounds** that the assistant added. Those that say `tbd` [are silent until you choose a file](#add-a-sound-before-you-have-its-file), and the comment above each says what to look for. [Delete](#delete-a-sound) any that you don't want, along with their cues.
+6. **Look through the sounds** that the assistant added. Those that say `[tbd]` [are silent until you choose a file](#add-a-sound-before-you-have-its-file), and the comment above each says what to look for. [Delete](#delete-a-sound) any that you don't want, along with their cues.
 7. **Look at the cover,** if the assistant made one. It is the **Cover** line in **Metadata**, which you can delete, or [change to another picture](#metadata). If it only gave you a picture or a prompt in the chat, you can add the cover there yourself.
 8. **[Generate the speech](#generate-the-whole-script).** Until you play a dialog or do this, none of your TaskAGI minutes are used.
 
 ### Notes
 
 - **Say what you want** in the same message, such as which voice a character should have, a British narrator, or fewer directions. You can also ask for changes afterwards.
-- **If it can't open the page,** or says that it only got part of a file, download these files and attach them: [the instructions](https://modsoftman.github.io/Script2Audio/agents/STORY_TO_SCRIPT.md), [the script file format](https://modsoftman.github.io/Script2Audio/agents/SCRIPT_FORMAT.md), and the voices for the story's language, such as [English](https://modsoftman.github.io/Script2Audio/agents/voices/English.md). The [other languages](https://modsoftman.github.io/Script2Audio/agents/voices/VOICES.md) each have a file too.
-- **The website is for the newest version** of script2audio, so the script may use something that an older version doesn't know. [Update the app](#update-script2audio) if you can. If not, attach the files that came with your version instead of sending the address. They are on your computer, in the `docs` folder where the app is installed: `STORY_TO_SCRIPT.md`, `SCRIPT_FORMAT.md` and, in the `voices` folder there, the file for the story's language. To find `docs`, paste `%LOCALAPPDATA%\Programs\script2audio\docs` into the address bar of File Explorer, or `%ProgramFiles%\script2audio\docs` if the app was installed for all users. Then ask the assistant to follow the instructions in `STORY_TO_SCRIPT.md`.
+- **If it can't open the page,** or says that it only got part of a file, download these files and attach them: [the instructions](https://modsoftman.github.io/Script2Audio/agents/STORY_TO_SCRIPT.md), [the script file format](https://modsoftman.github.io/Script2Audio/agents/SCRIPT_FORMAT.md), [the musical notation](https://modsoftman.github.io/Script2Audio/agents/MUSIC_NOTATION.md), and the voices for the story's language, such as [English](https://modsoftman.github.io/Script2Audio/agents/voices/English.md). The [other languages](https://modsoftman.github.io/Script2Audio/agents/voices/VOICES.md) each have a file too.
+- **The website is for the newest version** of script2audio, so the script may use something that an older version doesn't know. [Update the app](#update-script2audio) if you can. If not, attach the files that came with your version instead of sending the address. They are on your computer, in the `docs` folder where the app is installed: `STORY_TO_SCRIPT.md`, `SCRIPT_FORMAT.md`, `MUSIC_NOTATION.md` and, in the `voices` folder there, the file for the story's language. To find `docs`, paste `%LOCALAPPDATA%\Programs\script2audio\docs` into the address bar of File Explorer, or `%ProgramFiles%\script2audio\docs` if the app was installed for all users. Then ask the assistant to follow the instructions in `STORY_TO_SCRIPT.md`.
 - **If the story has adult content,** Grok is the most likely of these four to accept it. The others may refuse, or tone it down.
 - **For a long story,** ask for one chapter at a time, with the same characters and voices in each. An agent that can write files can put each chapter in [its own file](#keep-a-chapter-in-its-own-file).
 - **An agent that can run programs on your computer,** such as Claude Code, can also check the script itself with the [command line app](#the-command-line), and see the voices that you have cloned.
@@ -613,24 +613,47 @@ Changing a pronunciation means that the dialogs with the word [need new speech](
 
 ## Sounds
 
-A sound takes two things: a line in **Sounds**, which names the audio file, and a cue in the script for each time that it is heard.
+A sound takes two things: a line in **Sounds**, which names the audio file or says [what to synthesize](#synthesize-a-sound), and a cue in the script for each time that it is heard.
 
 ### Add a sound
 
-Press **Add sound**, and then **Browse…** in the panel to find an MP3, Ogg Vorbis, FLAC or WAV file.
+Press **Add sound**, and then **Browse…** in the panel to find an MP3, Ogg Vorbis, FLAC or WAV file, or **Synthesize…** to [make one](#synthesize-a-sound).
 
 ![The panel for a sound](screenshots/sound.png)
 
 1. **Name.** This is what the cues call it.
-2. **File.** Its path is relative to the folder of the script, so you can move the whole folder somewhere else.
-3. **Trim & Level** shows the waveform, to [trim the sound and set its volume](#trim-and-level-a-sound). You can also type how many seconds to leave out at the start and the end. These are seconds of the file itself, whatever the tempo. The file isn't changed.
-4. **Tempo,** from 0.5 to 2, for every cue that plays this sound. The [tempos of the script and of all the sounds](#speed-and-tempo) multiply it.
-5. **Volume,** for every cue that plays this sound.
-6. **Play** the sound as it is now, at its tempo, or repeat it. Changing a setting stops it, so press **Play** again to hear the change. If the button is dimmed, hold the pointer over it to see why. A long sound can take a few seconds to read, which the button shows, and pressing it again stops that.
+2. **Source.** Where the sound comes from: the path of a file, or a sound that the app makes, in square brackets. A path is relative to the folder of the script, so you can move the whole folder somewhere else. **Browse…** finds a file.
+3. **Synthesize…** makes [a sound without a file](#synthesize-a-sound).
+4. **Trim & Level** shows the waveform, to [trim the sound and set its volume](#trim-and-level-a-sound). You can also type how many seconds to leave out at the start and the end. These are seconds of the file itself, whatever the tempo. The file isn't changed.
+5. **Tempo,** from 0.5 to 2, for every cue that plays this sound. The [tempos of the script and of all the sounds](#speed-and-tempo) multiply it.
+6. **Volume,** for every cue that plays this sound.
+7. **Play** the sound as it is now, at its tempo, or repeat it. Changing a setting stops it, so press **Play** again to hear the change. If the button is dimmed, hold the pointer over it to see why. A long sound can take a few seconds to read or to make, which the button shows, and pressing it again stops that.
+
+### Synthesize a sound
+
+The app can make some sounds itself: a harp, a music box, a church bell, a doorbell chime and soft chords, which play any notes that you like, and Morse code, a heartbeat, a heart monitor, telephones, wind, surf, radio static and a drone. They need no file, are free, and use none of your minutes.
+
+Press **Synthesize…** in the panel of a sound, and choose one from the list. Wind and the like need nothing else. For Morse code, type the words. An instrument needs notes, which you can click on the piano, type, or both:
+
+![The dialog that synthesizes a sound](screenshots/synthesize.png)
+
+1. **Sound.** Choosing another one doesn't lose the notes of the first, if you go back to it before you close the dialog.
+2. **Recipe.** What goes in the script. The controls below only change this text, and always agree with it, and **Ctrl+Z** undoes what they did too. Click a note to hear it, or go from one to the next with the arrow keys. Under it is how long the sound takes, or what is wrong with it.
+3. **Insert Example** shows what the notes look like. It asks before it replaces yours.
+4. **Tempo, Duration, Volume** and **Pan** do nothing until you press **Insert**, which puts them where the cursor is, for all the notes after it. Pan is where the notes are heard, from -100, the left, to 100, the right. For a change that comes little by little, press **Start … Ramp**, add some notes, and then insert the tempo, volume or pan to end at.
+5. **The piano.** A key adds a note at the cursor. If a note is selected, the key changes it. The arrows beside it go to lower and higher notes.
+6. **Note duration,** for the next note, or for the one that the cursor is in.
+7. **Chord** has each key add to the note at the cursor, or take it out. Holding **Shift** does the same, and so does typing a `+` after a note.
+8. **Tie** holds the note at the cursor on into the next one. **Glide** has it slide to the next key that you click. Both undo it if you press them again.
+9. **Rest** adds a silence. **Parallel** adds `{ | }`, for parts that are played together, and **Repeat** adds `2{ }`, for notes that are played twice, or as often as the number says. If notes are selected, these go around them.
+10. **Play** or repeat the sound as it is now. It can take a few seconds to make. When the whole script plays, its sounds are made beforehand, so there is no delay.
+11. **Use This Sound** puts it in the script.
+
+[Musical notation](../MUSIC_NOTATION.md) describes everything that you can type in the recipe. You can write it in the script itself too, after the name of the sound and in square brackets, on as many lines as you like. To hear what is possible, open [synthesized_sounds.s2a](../example/synthesized_sounds.s2a), which has every sound and an example of all of the notation. It is in the `docs\example` folder where the app is installed.
 
 ### Add a sound before you have its file
 
-Type `tbd` as the **File** of a sound that you still have to find. It is silent until you choose a file, but you can already put its cues in the script, and set their volumes and ramps. A cue takes no time, except that one that loops for a number of seconds still takes that long. The script can be played and exported as usual.
+Type `[tbd]` as the **Source** of a sound that you still have to find, or choose **Nothing yet** under **Synthesize…**. It is silent until you choose a file or a sound to synthesize, but you can already put its cues in the script, and set their volumes and ramps. A cue takes no time, except that one that loops for a number of seconds still takes that long. The script can be played and exported as usual.
 
 An AI assistant that [turns a story into a script](#turn-a-story-into-a-script-with-ai) uses this for the sounds that it thinks the story needs, with a comment above each that says what to look for.
 
@@ -989,6 +1012,7 @@ script2audio gathers no information about you or your computer. It has no analyt
 ## More information
 
 - [Script file format](../SCRIPT_FORMAT.md) describes everything that a script can have in it. It is also in the **Help** menu.
+- [Musical notation](../MUSIC_NOTATION.md) describes the notes of [synthesized sounds](#synthesize-a-sound).
 - [Story to script](../STORY_TO_SCRIPT.md) has the instructions for an AI agent that [turns a story into a script](#turn-a-story-into-a-script-with-ai), and the [lists of voices](../voices/VOICES.md) are for it too.
 - [TaskAGI HyperVoice v5 API](../TASKAGI_API.md) describes how the service behaves, including what each mood does.
 - [example_script.s2a](../example/example_script.s2a) is a longer script to learn from. **Help > Open Example Tutorial** [explains it, and can make a copy to change](#open-the-example-tutorial).

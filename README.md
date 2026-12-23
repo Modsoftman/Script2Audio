@@ -23,6 +23,7 @@ It has a window to write scripts in, hear the voices and generate the audio, and
 - **Choose a voice for each character,** from TaskAGI's library or your own cloned voices, and hear a sample of each one for free.
 - **Direct each line** with a mood, in your own words or from the buttons, and a speed, a tempo, a pitch, a volume, a delay and a pause. A negative delay makes one character interrupt another.
 - **Try another take** of a line, for a different performance of the same words, and go back to any of them for free.
+- **Synthesize sounds** without a file, such as a harp, bells, soft chords, wind or a heartbeat, with a piano to write the notes.
 - **Add sounds,** trim them and set their volume on a waveform, and play them once, under the script, or in a loop, with ramps to fade them in and out.
 - **Pay for speech only once.** Every recording is kept, so playing a line again, undoing a change or changing only a volume, a tempo or a pitch uses none of your minutes. Before it generates anything, the app says about how many minutes it will use.
 - **Hear changes as you make them.** Change a volume, a tempo, a pitch, a pause or the order of the script while it plays, and you hear it almost at once.
@@ -116,6 +117,7 @@ dotnet run site/build.cs http://localhost:8123
 - [Features](docs/FEATURES.md): everything that it does, in brief.
 - [Help](docs/help/HELP.md): how to use the app. It is also in its **Help** menu.
 - [Script file format](docs/SCRIPT_FORMAT.md): everything that a script can have in it.
+- [Musical notation](docs/MUSIC_NOTATION.md): the notes of synthesized sounds.
 - [Story to script](docs/STORY_TO_SCRIPT.md): instructions to give to an AI agent, along with the script file format, to have it turn a short story into a script. If it can't run the command line app, give it the [list of voices](docs/voices/VOICES.md) for the story's language too.
 - [example_script.s2a](docs/example/example_script.s2a): a longer script to learn from, and [what it sounds like](docs/example/example_script.mp3), also [as an M4B audiobook](docs/example/example_script.m4b). **Help > Open Example Tutorial** in the app explains it, plays it without a key, and can make a copy for you to change.
 - [TaskAGI HyperVoice v5 API](docs/TASKAGI_API.md): how the service behaves, including what each mood does.

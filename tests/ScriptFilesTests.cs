@@ -56,7 +56,7 @@ public sealed class ScriptFilesTests: IDisposable {
     [Fact]
     public void DeletesASoundWithItsCuesInEveryFile() {
         string script = Script.Replace("Script\n\n", "Sounds\n\nhail: hail.wav\n\nScript\n\n");
-        string sound = "// Loud\nknock: tbd\n";
+        string sound = "// Loud\nknock: [tbd]\n";
         Write("book.s2a", script.Replace("hail: hail.wav\n", "hail: hail.wav\n" + sound)
                                 .Replace("Mara: One.\n\n",
                                          "{hail}\n\n{knock; under}\n\nMara: One.\n\n"));
@@ -76,7 +76,8 @@ public sealed class ScriptFilesTests: IDisposable {
     // What was before a cue can have gone, or changed, since.
     [Fact]
     public void ADeletedSoundComesBackAmongLaterChanges() {
-        Write("book.s2a", Header.Replace("Script", "Sounds\n\nknock: tbd\nhail: tbd\n\nScript") +
+        Write("book.s2a", Header.Replace(
+                  "Script", "Sounds\n\nknock: [tbd]\nhail: [tbd]\n\nScript") +
               "{knock; under}\n\nMara: One.\n\nMara: Two.\n\n{knock; stop}\n\n{knock}\n\n" +
               "## [chapters/a.s2b]\n");
         Write("chapters/a.s2b", "## Storm\n[../book.s2a]\n\n{knock; loop=1}\n\nMara: Three.\n");

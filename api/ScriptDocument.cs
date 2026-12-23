@@ -306,23 +306,33 @@ public class ScriptDocument: Editable {
 
 
     // FIND PIECES
-    // Returns the pieces that Split divides "entry" into, with where each starts in its text. A
-    // /* */ is never divided. Where every new line ends an entry, comments that touch one are kept
-    // with it: with the one below, if there is one, or else with the one above.
+    // Returns the pieces that Split divides "entry" into, with where each starts in its text. A /*
+    // */ is never divided, nor is a sound that is synthesized, before its ]. Where every new line
+    // ends an entry, comments that touch one are kept with it: with the one below, if there is one,
+    // or else with the one above.
     //
     static List<(string Text, int Start)> FindPieces(TextEntry entry) {
         string text = entry.Text;
         var blocks = new List<(int Start, int End)>();
-        if(ScriptComments.HasAny(text)) {
+        if(entry is SoundEntry || ScriptComments.HasAny(text)) {
             string[] lines = text.Split('\n');
             int[] starts = new int[lines.Length];
             for(int i = 1; i < lines.Length; i++) {
                 starts[i] = starts[i - 1] + lines[i - 1].Length + 1;
             }
-            foreach(CommentSpan span in ScriptComments.Find(lines, 0, isEntry: true)) {
-                if(span.IsBlock) {
-                    blocks.Add((starts[span.First], starts[span.Last] + lines[span.Last].Length));
-                }
+            void AddBlock(int first, int last) {
+                blocks.Add((starts[first], starts[last] + lines[last].Length));
+            }
+            List<CommentSpan> spans = ScriptComments.Find(lines, 0, isEntry: true);
+            foreach(CommentSpan span in spans.Where(span => span.IsBlock)) {
+                AddBlock(span.First, span.Last);
+            }
+            bool[] isComment = ScriptComments.Mark(lines, spans);
+            for(int i = 0; entry is SoundEntry && i < lines.Length; i++) {
+                if(isComment[i]) continue;
+                int last = SynthRecipe.FindLast(lines, isComment, i, isEntry: true);
+                if(last > i) AddBlock(i, last);
+                i = last;
             }
         }
         var pieces = new List<(string Text, int Start)>();
@@ -379,12 +389,12 @@ public class ScriptDocument: Editable {
     // SPLIT
     // Divides "entry" where the file format would, if its text has got that far: at a blank line
     // after a dialog or a comment, or at any new line after a sound cue or a heading, or in the
-    // lists, but never in a /* */, nor between a comment and what it touches there. "entry"
-    // itself becomes the first piece that isn't blank, so that whatever uses a character or sound
-    // still does. A dialog that is split off with words but no character's name is given the name
-    // of the dialog before it, in front of its first line that isn't a comment, unless "addsNames"
-    // is false. Returns the entries it became, in order, where each one started in its text, and
-    // how much was added in front of it.
+    // lists, but never in a /* */ or a [ ] with a sound, nor between a comment and what it touches
+    // there. "entry" itself becomes the first piece that isn't blank, so that whatever uses a
+    // character or sound still does. A dialog that is split off with words but no character's name
+    // is given the name of the dialog before it, in front of its first line that isn't a comment,
+    // unless "addsNames" is false. Returns the entries it became, in order, where each one started
+    // in its text, and how much was added in front of it.
     //
     public IReadOnlyList<(TextEntry Entry, int Start, int Added)> Split(TextEntry entry,
                                                                         bool addsNames = true) {
@@ -936,7 +946,8 @@ public record DeletedSound(SoundEntry Sound, int Index, IReadOnlyList<ScriptEntr
 
 
 // SOUND ENTRY
-// One line of the Sounds section. Path is relative to the script's folder.
+// A sound in the Sounds section. Path is relative to the script's folder, or is a recipe in square
+// brackets, which can go over several lines.
 //
 public class SoundEntry: TextEntry {
     string name = "", path = "", tempo = "", volume = "", trimStart = "", trimEnd = "";

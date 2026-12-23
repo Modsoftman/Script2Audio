@@ -33,12 +33,13 @@ public static class HelpPages {
     // The one that the About window opens.
     public const string Notices = "THIRD_PARTY_NOTICES.md";
 
-    // Every document, in the order that the pages list them. The API, the example and the
+    // Every document, in the order that the pages list them. The API, the examples and the
     // instructions for an AI agent are there because the first two link to them, and the voices
     // because the instructions do.
     static readonly string[] Documents =
-        [Help, ScriptFormat, "STORY_TO_SCRIPT.md", "voices/VOICES.md", "TASKAGI_API.md",
-         "example/example_script.s2a", Notices];
+        [Help, ScriptFormat, "MUSIC_NOTATION.md", "STORY_TO_SCRIPT.md", "voices/VOICES.md",
+         "TASKAGI_API.md", "example/example_script.s2a", "example/synthesized_sounds.s2a",
+         Notices];
 
     // Where the lists of voices are. Those of the languages have pages too, but only VOICES.md,
     // which links to them, is in the table of contents, as there are so many.

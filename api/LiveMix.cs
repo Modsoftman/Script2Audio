@@ -232,7 +232,7 @@ public sealed class LiveMix: IDisposable {
         for(int i = 0; i < MostTries; i++) {
             (byte[] file, SortedList<int, TextEntry> lines) =
                 ScriptDocumentFile.WriteSome(document, included.Contains);
-            CheckResult result = ScriptParser.Parse(file, isUnfinished: true);
+            CheckResult result = ScriptParser.Parse(file);
             TextEntry FindEntry(int line) {
                 return lines.LastOrDefault(pair => pair.Key <= line).Value;
             }
@@ -265,9 +265,7 @@ public sealed class LiveMix: IDisposable {
             if(source is null) return (MixState.NoSpeech, null);
         } else if(block is Cue { Stop: false, Wait: false } cue) {
             SoundSample sample = Mixer.ReadSample(cue, folder);
-            // One that is still to be found has no file to look at.
-            DateTime? changed = SoundSampler.IsTbd(sample.Path) ? default(DateTime)
-                                                                : files.GetChanged(sample.Path);
+            DateTime? changed = FindChanged(sample, files);
             if(changed is null) return (MixState.Mistake, null);
             source = SoundSource(sample, changed.Value);
         } else {
@@ -291,6 +289,15 @@ public sealed class LiveMix: IDisposable {
         if(read is null) return null;
         return new ClipSource(key, () => Measure(
             ClipAudio.LoadSpeech(read(), dialog.Tempo, dialog.Pitch)));
+    }
+
+
+    // FIND CHANGED
+    // Returns when the file of "sample" was last written, from "files", or null if there is none.
+    // One that is still to be found or is synthesized has no file to look at, and never changes.
+    //
+    static DateTime? FindChanged(SoundSample sample, FileStates files) {
+        return SoundSampler.IsFile(sample.Path) ? files.GetChanged(sample.Path) : default(DateTime);
     }
 
 
@@ -323,7 +330,7 @@ public sealed class LiveMix: IDisposable {
         var sounds = new List<(SoundEntry, double, ClipSource)>();
         foreach(SoundEntry sound in document.Sounds) {
             SoundSample sample = SoundSampler.TryRead(sound, folder, out _, document);
-            if(sample is null || files.GetChanged(sample.Path) is not DateTime changed) continue;
+            if(sample is null || FindChanged(sample, files) is not DateTime changed) continue;
             SoundSample once = sample with { Volume = 100 }, loop = once with { Loop = true };
             bool isLoop = keys.Contains((loop, changed)) && !keys.Contains((once, changed));
             sounds.Add((sound, sample.Volume, SoundSource(isLoop ? loop : once, changed)));

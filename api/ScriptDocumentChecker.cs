@@ -105,7 +105,7 @@ public class ScriptDocumentChecker {
         }
         if(HasMistake(cue.Sound)) return Readiness.Mistake;
         string path = cue.Sound.Path.Trim();
-        if(SoundSampler.IsTbd(path)) return Readiness.Ready;
+        if(!SoundSampler.IsFile(path)) return Readiness.Ready;
         bool isThere = path != "" && (folder is not null || Path.IsPathRooted(path)) &&
                        (files ?? new FileStates()).Exists(Path.Combine(folder ?? "", path));
         return isThere ? Readiness.Ready : Readiness.Unknown;
@@ -240,7 +240,8 @@ public class ScriptDocumentChecker {
                 Report("a name that starts with 'pause' is for pauses.",
                        blocksSaving: document.IsUsed(sound));
             }
-            CheckCharacters("path", sound.Path, ";");
+            // What is wrong with a recipe is reported below.
+            if(SoundSampler.IsFile(sound.Path)) CheckCharacters("path", sound.Path, ";");
             CheckNumber("tempo", sound.Tempo, ScriptParser.MinTempo, ScriptParser.MaxTempo);
             CheckProduct(ScriptParser.SoundTempos,
                          document.Options.Tempo, document.SoundOptions.Tempo, sound.Tempo);
@@ -250,7 +251,11 @@ public class ScriptDocumentChecker {
             CheckUnrecognized(sound.Unrecognized);
 
             string path = sound.Path.Trim();
-            if(SoundSampler.IsTbd(path)) continue;
+            if(SynthRecipe.IsRecipe(path) &&
+               SynthRecipe.TryParse(path, out string mistake) is null) {
+                Report(char.ToLowerInvariant(mistake[0]) + mistake[1..]);
+            }
+            if(!SoundSampler.IsFile(path)) continue;
             bool canCheck = Path.IsPathRooted(path) || folder is not null;
             if(path == "") {
                 Report("no file is chosen.");

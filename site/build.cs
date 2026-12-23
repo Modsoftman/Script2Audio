@@ -29,8 +29,9 @@ WritePage("index.html", Path.Combine(output, "index.html"));
 
 // They keep their folders, so that the links between them work. The help isn't one of them, as it
 // is about the window, so the links to it go to its web page.
-string[] documents = ["STORY_TO_SCRIPT.md", "SCRIPT_FORMAT.md", "TASKAGI_API.md",
-                      "example/example_script.s2a"];
+string[] documents = ["STORY_TO_SCRIPT.md", "SCRIPT_FORMAT.md", "MUSIC_NOTATION.md",
+                      "TASKAGI_API.md", "example/example_script.s2a",
+                      "example/synthesized_sounds.s2a"];
 foreach(string name in documents.Concat(
             Directory.GetFiles(Path.Combine("docs", "voices"), "*.md")
                      .Select(path => $"voices/{Path.GetFileName(path)}"))) {

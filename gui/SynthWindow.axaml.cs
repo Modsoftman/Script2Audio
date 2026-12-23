@@ -1,0 +1,506 @@
+// SPDX-License-Identifier: LicenseRef-MIT-modified
+//
+// The dialog that makes a recipe for a sound without a file, with a piano for the notes. The
+// recipe is text, and SynthEditor does everything to it, so this only shows what that says. It
+// closes with true if the user wants the recipe, and false if they cancel. It doesn't change the
+// sound.
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
+using NAudio.Wave;
+
+public class SynthWindow: Window {
+    // How many seconds a key that is clicked stays lit at least, and how long a note that is played
+    // by itself takes to fade when its time is up.
+    const double ShortestPress = 0.25, NoteFade = 0.08;
+
+    readonly SynthEditor editor = new();
+    readonly SoundEntry sound;
+    readonly ScriptDocument document;
+    readonly SoundCache sounds;
+    readonly SamplePlayer player;
+
+    readonly ComboBox kindBox, lengthBox;
+    readonly TextBox recipeBox, wordsBox;
+    readonly TextBlock aboutText, status, morseText;
+    readonly Control wordsPanel, notesPanel;
+    readonly Button useButton, exampleButton, deleteButton, tieButton, tempoRampButton,
+                    volumeRampButton, panRampButton, glideButton, downButton, upButton;
+    readonly ToggleButton chordButton;
+    readonly PianoKeys piano;
+    readonly PlayButtons playButtons;
+
+    // Whether this is changing the controls, and not the user.
+    bool isShowing;
+
+    // What is wrong with playing it, until something changes.
+    string playProblem;
+
+    // The keys that were just clicked, which stay lit for as long as their note is held.
+    IReadOnlyList<int> pressedKeys = [];
+    readonly DispatcherTimer pressTimer = new();
+
+    // Whether Chord is on because the user typed a +.
+    bool isChordTyped;
+
+    // Whether the sound has been started, and hasn't ended. It can be paused.
+    bool isStarted;
+
+    // Goes up whenever a sound starts or stops, so that audio that is still being made can tell
+    // that it isn't wanted any more.
+    int playNumber;
+
+    // The XAML loader needs a constructor without parameters.
+    public SynthWindow(): this(new SoundEntry(), new ScriptDocument(), new SoundCache(), null) {
+    }
+
+    // Starts with the recipe of "sound", if it has one. "document" is the script that it is in,
+    // "sounds" makes the audio, and "player" plays it.
+    public SynthWindow(SoundEntry sound, ScriptDocument document, SoundCache sounds,
+                       SamplePlayer player) {
+        this.sound = sound;
+        this.document = document;
+        this.sounds = sounds;
+        this.player = player;
+        AvaloniaXamlLoader.Load(this);
+        kindBox = this.FindControl<ComboBox>("KindBox");
+        lengthBox = this.FindControl<ComboBox>("LengthBox");
+        recipeBox = this.FindControl<TextBox>("RecipeBox");
+        wordsBox = this.FindControl<TextBox>("WordsBox");
+        aboutText = this.FindControl<TextBlock>("AboutText");
+        status = this.FindControl<TextBlock>("Status");
+        morseText = this.FindControl<TextBlock>("MorseText");
+        wordsPanel = this.FindControl<Control>("WordsPanel");
+        notesPanel = this.FindControl<Control>("NotesPanel");
+        useButton = this.FindControl<Button>("UseButton");
+        exampleButton = this.FindControl<Button>("ExampleButton");
+        deleteButton = this.FindControl<Button>("DeleteButton");
+        tieButton = this.FindControl<Button>("TieButton");
+        tempoRampButton = this.FindControl<Button>("TempoRampButton");
+        volumeRampButton = this.FindControl<Button>("VolumeRampButton");
+        panRampButton = this.FindControl<Button>("PanRampButton");
+        glideButton = this.FindControl<Button>("GlideButton");
+        downButton = this.FindControl<Button>("DownButton");
+        upButton = this.FindControl<Button>("UpButton");
+        chordButton = this.FindControl<ToggleButton>("ChordButton");
+        piano = this.FindControl<PianoKeys>("Piano");
+        playButtons = this.FindControl<PlayButtons>("PlayButtons");
+
+        Title = sound.Name.Trim() == "" ? "Synthesize" : $"Synthesize: {sound.Name.Trim()}";
+        kindBox.ItemsSource = SynthKind.All;
+        if(SynthRecipe.IsRecipe(sound.Path)) {
+            string recipe = SynthRecipe.Unwrap(sound.Path);
+            editor.Set(recipe, recipe.Length, recipe.Length);
+            recipeBox.Text = recipe;
+            recipeBox.CaretIndex = recipe.Length;
+        }
+        recipeBox.PropertyChanged += (_, e) => {
+            if(isShowing || e.Property != TextBox.TextProperty &&
+               e.Property != TextBox.SelectionStartProperty &&
+               e.Property != TextBox.SelectionEndProperty) {
+                return;
+            }
+            if(e.Property == TextBox.TextProperty) StopSound();
+            pressedKeys = [];
+            editor.Set(recipeBox.Text ?? "", recipeBox.SelectionStart, recipeBox.SelectionEnd);
+            ShowControls();
+        };
+        // The box itself handles these first. Every click on a note plays it, but a key only does
+        // when it moves the cursor to another one.
+        recipeBox.AddHandler(PointerPressedEvent, (_, e) => {
+            if(e.GetCurrentPoint(recipeBox).Properties.IsLeftButtonPressed) PlayNote(false);
+        }, RoutingStrategies.Bubble, handledEventsToo: true);
+        int? place = null;
+        recipeBox.AddHandler(KeyDownEvent, (_, _) => place = editor.Place,
+                             RoutingStrategies.Tunnel);
+        recipeBox.AddHandler(KeyDownEvent, (_, e) => {
+            bool isMove = e.Key is Key.Left or Key.Right or Key.Up or Key.Down or Key.Home or
+                                   Key.End && !e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+            if(isMove && editor.Place != place) PlayNote(false);
+        }, RoutingStrategies.Bubble, handledEventsToo: true);
+        recipeBox.AddHandler(TextInputEvent, TypeInRecipe, RoutingStrategies.Tunnel);
+        pressTimer.Tick += (_, _) => {
+            ReleaseKeys();
+            ShowControls();
+        };
+        wordsBox.PropertyChanged += (_, e) => {
+            if(!isShowing && e.Property == TextBox.TextProperty) {
+                Change(() => editor.Words = wordsBox.Text ?? "");
+            }
+        };
+        lengthBox.PropertyChanged += (_, e) => {
+            if(!isShowing && e.Property == ComboBox.TextProperty) {
+                Change(() => editor.Length = lengthBox.Text ?? "");
+            }
+        };
+        ConnectSetting(SynthEditor.Tempo, "TempoBox", "TempoButton");
+        ConnectSetting(SynthEditor.Duration, "DurationBox", "DurationButton");
+        ConnectSetting(SynthEditor.Volume, "VolumeBox", "VolumeButton");
+        ConnectSetting(SynthEditor.Pan, "PanBox", "PanButton");
+        playButtons.PropertyChanged += (_, e) => {
+            // A sound that repeats is made differently, so that its last notes ring over the start.
+            if(e.Property != PlayButtons.IsLoopingProperty || !isStarted) return;
+            StopSound();
+            OnPlay(this, null);
+        };
+        piano.Pressed += PressKey;
+        if(player is not null) player.Finished += StopSound;
+        Closed += (_, _) => {
+            if(player is not null) player.Finished -= StopSound;
+            StopSound();
+        };
+        Opened += (_, _) => (editor.Kind is null ? (Control)kindBox : recipeBox).Focus();
+        ShowControls();
+    }
+
+    // The recipe, as it goes in the script.
+    public string Recipe => editor.Recipe;
+
+
+    // Changing the recipe
+
+    // Does "change" to the recipe, and shows what comes of it. If "returnsToText" is true, the text
+    // gets the focus back.
+    void Change(Action change, bool returnsToText = false) {
+        string before = editor.Text;
+        change();
+        if(editor.Text != before) StopSound();
+        ShowText();
+        ShowControls();
+        if(returnsToText) recipeBox.Focus();
+    }
+
+    // Brings the box up to date with the recipe. It only replaces what is different, as if the user
+    // had typed it, so that Ctrl+Z works.
+    void ShowText() {
+        isShowing = true;
+        string old = recipeBox.Text ?? "", text = editor.Text;
+        if(old != text) {
+            int shorter = Math.Min(old.Length, text.Length), start = 0, end = 0;
+            while(start < shorter && old[start] == text[start]) start++;
+            while(end < shorter - start && old[^(end + 1)] == text[^(end + 1)]) end++;
+            recipeBox.SelectionStart = start;
+            recipeBox.SelectionEnd = old.Length - end;
+            recipeBox.SelectedText = text[start..^end];
+        }
+        recipeBox.CaretIndex = editor.SelectionEnd;
+        recipeBox.SelectionStart = editor.SelectionStart;
+        recipeBox.SelectionEnd = editor.SelectionEnd;
+        isShowing = false;
+    }
+
+    // Brings everything but the text up to date with it.
+    void ShowControls() {
+        isShowing = true;
+        SynthKind kind = editor.Kind;
+        kindBox.SelectedItem = kind;
+        aboutText.Text = kind?.About ??
+                         "These sounds need no file. The app makes them itself, for free.";
+        notesPanel.IsVisible = kind is { IsInstrument: true };
+        wordsPanel.IsVisible = kind is { IsInstrument: false, Example: not null };
+        exampleButton.IsVisible = kind is { Example: not null };
+
+        ShowIn(lengthBox, ComboBox.TextProperty, editor.Length);
+        ShowIn(wordsBox, TextBox.TextProperty, wordsPanel.IsVisible ? editor.Words : "");
+        morseText.Text = SynthRecipe.WriteMorse(wordsPanel.IsVisible ? editor.Words : "");
+        deleteButton.IsEnabled = editor.HasTarget;
+        tieButton.IsEnabled = editor.CanTie;
+        tempoRampButton.IsEnabled = editor.CanStartRamp(SynthEditor.Tempo);
+        volumeRampButton.IsEnabled = editor.CanStartRamp(SynthEditor.Volume);
+        panRampButton.IsEnabled = editor.CanStartRamp(SynthEditor.Pan);
+        glideButton.IsEnabled = editor.CanGlide;
+        piano.Lit = editor.FindKeys(chordButton.IsChecked == true).Union(pressedKeys).ToList();
+        piano.RevealLit();
+        ShowOctaves();
+
+        string mistake = editor.Mistake;
+        useButton.IsEnabled = mistake is null;
+        playButtons.IsEnabled = mistake is null && !SoundSampler.IsTbd(Recipe);
+        status.Text = editor.Text.Trim() == "" ? "" : mistake ?? playProblem ??
+                      DescribeLength(SynthRecipe.Parse(Recipe));
+        isShowing = false;
+
+        // What the user is typing may have a blank at its end that isn't in the recipe, or be empty
+        // for a moment.
+        static void ShowIn(Control box, StyledProperty<string> property, string text) {
+            string shown = (box.GetValue(property) ?? "").Trim();
+            if(shown == "" && box.IsKeyboardFocusWithin) return;
+            if(shown != text) box.SetCurrentValue(property, text);
+        }
+    }
+
+    static string DescribeLength(SynthRecipe recipe) {
+        bool isRinging = recipe.Tune is { Notes.Count: > 0 } tune &&
+                         tune.Volumes.Any(part => part[^1].To > 0);
+        return recipe.Seconds == 0 ? "" : string.Create(CultureInfo.InvariantCulture,
+            $"{recipe.Seconds:0.0#} seconds{(isRinging ? ", and then it fades" : "")}");
+    }
+
+    void ShowOctaves() {
+        downButton.IsEnabled = piano.CanGoDown;
+        upButton.IsEnabled = piano.CanGoUp;
+    }
+
+    void OnChooseKind(object sender, SelectionChangedEventArgs e) {
+        if(!isShowing && kindBox.SelectedItem is SynthKind kind) Change(() => editor.Choose(kind));
+    }
+
+    async void OnInsertExample(object sender, RoutedEventArgs e) {
+        if(editor.Settings != "" && editor.Settings != editor.Kind.Example) {
+            string answer = await MessageWindow.ShowAsync(
+                this, "Do you want to replace what is in the recipe with the example?",
+                "Replace", "Cancel");
+            if(answer != "Replace") return;
+        }
+        Change(editor.InsertExample, returnsToText: true);
+    }
+
+    void OnInsertRest(object sender, RoutedEventArgs e) {
+        Change(editor.InsertRest, returnsToText: true);
+    }
+
+    void OnDeleteNote(object sender, RoutedEventArgs e) {
+        Change(editor.DeleteNote, returnsToText: true);
+    }
+
+    // Has the button called "buttonName" put "setting" in the recipe, with what is in the box
+    // called "boxName", which does nothing until then. Enter in the box does the same.
+    void ConnectSetting(string setting, string boxName, string buttonName) {
+        var box = this.FindControl<ComboBox>(boxName);
+        var button = this.FindControl<Button>(buttonName);
+        string Value() => (box.Text ?? "").Trim();
+        void Insert() {
+            Change(() => editor.InsertSetting(setting, Value()), returnsToText: true);
+        }
+        button.Click += (_, _) => Insert();
+        box.PropertyChanged += (_, e) => {
+            if(e.Property == ComboBox.TextProperty) {
+                button.IsEnabled = SynthEditor.CanInsert(setting, Value());
+            }
+        };
+        box.AddHandler(KeyDownEvent, (_, e) => {
+            if(e.Key != Key.Enter || box.IsDropDownOpen) return;
+            e.Handled = true;
+            if(button.IsEnabled) Insert();
+        }, RoutingStrategies.Tunnel);
+    }
+
+    void OnTie(object sender, RoutedEventArgs e) {
+        Change(editor.SwitchTie, returnsToText: true);
+    }
+
+    void OnStartTempoRamp(object sender, RoutedEventArgs e) {
+        Change(() => editor.StartRamp(SynthEditor.Tempo), returnsToText: true);
+    }
+
+    void OnStartVolumeRamp(object sender, RoutedEventArgs e) {
+        Change(() => editor.StartRamp(SynthEditor.Volume), returnsToText: true);
+    }
+
+    void OnStartPanRamp(object sender, RoutedEventArgs e) {
+        Change(() => editor.StartRamp(SynthEditor.Pan), returnsToText: true);
+    }
+
+    void OnGlide(object sender, RoutedEventArgs e) {
+        Change(editor.SwitchGlide, returnsToText: true);
+    }
+
+    void OnInsertRepeat(object sender, RoutedEventArgs e) {
+        Change(editor.InsertRepeat, returnsToText: true);
+    }
+
+    void OnInsertParallel(object sender, RoutedEventArgs e) {
+        Change(editor.InsertParallel, returnsToText: true);
+    }
+
+    // Typing a + adds to the note before the cursor, and a ( starts a new chord. Both turn Chord
+    // on, and a ) or a space after the chord turns it off again, unless the button was used to turn
+    // it on.
+    void TypeInRecipe(object sender, TextInputEventArgs e) {
+        if(editor.Kind is not { IsInstrument: true }) return;
+        if(e.Text == ")") {
+            Change(() => e.Handled = editor.CloseChord());
+            if(isChordTyped) chordButton.IsChecked = false;
+        } else if(e.Text == "+" || e.Text == "(" && !editor.IsInChord) {
+            e.Handled = true;
+            Change(e.Text == "+" ? editor.StartChord : editor.OpenChord);
+            if(chordButton.IsChecked == true) return;
+            chordButton.IsChecked = true;
+            isChordTyped = true;
+        } else if(e.Text == " " && isChordTyped && !editor.IsInChord) {
+            chordButton.IsChecked = false;
+        }
+    }
+
+    void OnChord(object sender, RoutedEventArgs e) {
+        isChordTyped = false;
+        ShowControls();
+        recipeBox.Focus();
+    }
+
+    void OnGoDown(object sender, RoutedEventArgs e) {
+        piano.GoDown();
+        ShowOctaves();
+    }
+
+    void OnGoUp(object sender, RoutedEventArgs e) {
+        piano.GoUp();
+        ShowOctaves();
+    }
+
+    // Changes the recipe as "key" does, and plays what its note is now, with the rest of its chord.
+    void PressKey(int key, bool isShiftDown) {
+        bool isChord = isShiftDown || chordButton.IsChecked == true, isHeard = false;
+        Change(() => isHeard = editor.Press(key, isChord), returnsToText: true);
+        StopSound();
+        if(!isHeard || PlayNote(true) is not double seconds) return;
+        pressedKeys = editor.FindKeys(true);
+        pressTimer.Interval = TimeSpan.FromSeconds(Math.Max(ShortestPress, seconds));
+        pressTimer.Start();
+        ShowControls();
+    }
+
+    void ReleaseKeys() {
+        pressTimer.Stop();
+        pressedKeys = [];
+    }
+
+
+    // Playing it
+
+    // Plays the sound from its start, or pauses it, and then goes on with it. If it is still being
+    // made, this stops waiting for that.
+    async void OnPlay(object sender, RoutedEventArgs e) {
+        if(isStarted) {
+            ControlSound(playButtons.IsPlaying ? player.Pause : player.Resume);
+            playButtons.IsPlaying = isStarted && !playButtons.IsPlaying;
+            return;
+        }
+        bool isWaiting = playButtons.IsBusy;
+        StopSound();
+        if(isWaiting || editor.Mistake is not null) return;
+        int number = playNumber;
+        playButtons.IsBusy = true;
+        bool isLooping = playButtons.IsLooping;
+        (byte[] audio, string problem) = await LoadAsync(Recipe, isLooping);
+        if(number != playNumber) return;
+        playButtons.IsBusy = false;
+        if(problem is not null) {
+            ShowPlayProblem(problem);
+            return;
+        }
+        ControlSound(() => {
+            Play(audio, isLooping);
+            isStarted = playButtons.IsPlaying = true;
+        });
+    }
+
+    // Plays the note that the cursor touches or, if "isBefore" is true, that or the last one before
+    // it, for as long as it is held. Returns how many seconds that is, or null if there is nothing
+    // to play.
+    double? PlayNote(bool isBefore) {
+        if(editor.Preview(isBefore, out string recipe) is not SynthRecipe note) return null;
+        StopSound();
+        double tempo = SoundSampler.TryRead(MakeSound(recipe), null, out _, document)?.Tempo ?? 1;
+        double seconds = note.Seconds / tempo;
+        PlayFor(recipe, seconds);
+        return seconds;
+    }
+
+    async void PlayFor(string recipe, double seconds) {
+        int number = playNumber;
+        (byte[] audio, string problem) = await LoadAsync(recipe, isLooping: false);
+        if(number != playNumber) return;
+        if(problem is not null) {
+            ShowPlayProblem(problem);
+            return;
+        }
+        // A long note can fade away before its time is up, and mustn't start again then.
+        using(var wav = new WaveFileReader(new MemoryStream(audio))) {
+            seconds = Math.Min(seconds, wav.TotalTime.TotalSeconds);
+        }
+        ControlSound(() => {
+            player.IsLooping = false;
+            player.Play(audio, loop: true, seconds, rampEnd: Math.Min(NoteFade, seconds / 2));
+        });
+    }
+
+    void Play(byte[] audio, bool isLooping) {
+        player.IsLooping = false; // the main window has its own
+        player.Play(audio, isLooping);
+    }
+
+    void OnRewind(object sender, RoutedEventArgs e) {
+        if(isStarted) ControlSound(player.Rewind);
+    }
+
+    // Returns a sound like the one in the script, but with "recipe" and no trims.
+    SoundEntry MakeSound(string recipe) => new() {
+        Name   = sound.Name,
+        Path   = recipe,
+        Volume = sound.Volume,
+        Tempo  = sound.Tempo,
+    };
+
+    // Returns the audio of "recipe" with the volume and the tempo of the sound, to be repeated if
+    // "isLooping" is true, or what is wrong with it. It is made in the background.
+    async Task<(byte[] Audio, string Problem)> LoadAsync(string recipe, bool isLooping) {
+        SoundSample sample = SoundSampler.TryRead(MakeSound(recipe), null, out string mistake,
+                                                  document);
+        if(sample is null) return (null, mistake);
+        sample = sample with { Loop = isLooping };
+        return await Task.Run<(byte[], string)>(() => {
+            try {
+                return (SoundSampler.LoadToPlay(sounds.Get(sample.Path, isLooping), sample), null);
+            } catch(Exception ex) when(IsSoundError(ex)) {
+                return (null, ex.Message);
+            }
+        });
+    }
+
+    static bool IsSoundError(Exception ex) {
+        return ex is IOException or InvalidDataException or UnauthorizedAccessException;
+    }
+
+    // Does "action", which uses the player.
+    void ControlSound(Action action) {
+        try {
+            action();
+        } catch(Exception ex) when(IsSoundError(ex)) {
+            StopSound();
+            ShowPlayProblem(ex.Message);
+        }
+    }
+
+    void ShowPlayProblem(string problem) {
+        playProblem = $"Couldn't play the sound. {problem}";
+        ShowControls();
+    }
+
+    // Stops the sound, whether it is playing, paused or still being made.
+    void StopSound() {
+        playNumber++;
+        player?.Stop();
+        isStarted = playButtons.IsPlaying = playButtons.IsBusy = false;
+        playProblem = null;
+        ReleaseKeys();
+    }
+
+
+    // The other buttons
+
+    void OnUse(object sender, RoutedEventArgs e) => Close(true);
+
+    void OnCancel(object sender, RoutedEventArgs e) => Close(false);
+}

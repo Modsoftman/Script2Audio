@@ -1,0 +1,483 @@
+Synthesized Sounds
+
+// Every sound that script2audio can make by itself, without a file. Nobody speaks in this script,
+// so playing it uses none of your minutes. The headings only say what comes next.
+
+Sounds
+
+// Instruments play notes. C4:2 is a half note, C4:8. a dotted eighth, C4:8t one of a triplet,
+// (A3 C5) a chord, and R a rest. A ~ ties a note to the next one, which isn't struck again, even if
+// it is another note. t= is the tempo, in quarter notes a minute, d= the length of the notes that
+// don't say, and v= the volume. After v~, the volume goes little by little to the next v=.
+harp: [harp, t=160 C4 E4 G4 C5:2.]
+harp tune: [harp, t=130 A4 (A3 C5):2 D5 (A3 E5):4. F5:8 E5 (G3 D5):2 B4 (G3 G4):4. A4:8 B4 (A3 C5):2.]
+harp loop: [harp, t=100 (A3 C4) E4 A4 E4]
+harp ramp: [harp, t=110 d=8t v=15 v~ C4 E4 G4 D4 F4 A4 E4 G4 B4 v=100 C5:2]
+music box: [music box, A5 (A4 C6):2 D6 (A4 E6):4. F6:8 E6 (G4 D6):2 B5 (G4 G5):4. A5:8 B5 (A4 C6):2.]
+bell: [bell, t=80 d=1 E3 E3 E3]
+chime: [chime, t=90 E5 C5:2]
+pad: [pad, t=90 d=1 (A3 C4 E4) (F3 A3 C4) (C3 G3 E4) (G3 B3 D4)]
+pad swell: [pad, t=60 v=0 v~ (C4 E4 G4):1~ v=100 v~ (C4 E4 G4):1 v=0]
+
+// More of what the notation can do
+ascending: [harp, C4 D4 E4 F4 G4 A4 B4 C5:2]
+descending: [harp, t=90 d=8 C5 B4 A4 G4 R F4 E4 D4 C4:2]
+progression: [pad, t=80 d=2 (C4 E4 G4) (F4 A4 C5) (G4 B4 D5) (C4 E4 G4):1]
+triplets: [music box, t=120 d=8t C4 E4 G4 D4 F4 A4 E4 G4 B4 C5:2]
+crescendo: [harp, t=100 d=8 v=20 v~ C4 D4 E4 F4 G4 A4 B4 v=100 C5:2]
+held: [pad, t=120 C4:2~ t=60 C4:2]
+shaped: [pad, t=90 v=0 v~ C4:8~ v=100 v~ C4:4~ v=60 C4:2~ v~ C4:4 v=0]
+plucked: [harp, t=100 C4 E4 G4 E4 C4:2]
+slurred: [harp, t=100 C4~ E4~ G4~ E4~ C4:2]
+slurred chords: [pad, t=80 d=2 (C4 E4 G4)~ (C4 F4 A4)~ (B3 D4 G4)~ (C4 E4 G4):1]
+
+// Parts between { and }, with a | between them, are played together. What each one sets is only for
+// itself. After t~, the tempo goes little by little to the next t=. C4:8*4/5 is four fifths of an
+// eighth note, so that five of them take as long as four. What is in the square brackets can have as
+// many lines as you like, but no blank ones.
+bass: [pad, t=100
+  { v=50 C3:1
+  | v=90 C4 D4 E4 F4 }
+]
+accompanied: [music box, t=90
+  { d=2 (C3 E3 G3) (G3 B3 D4)
+  | d=8 C5 B4 A4 G4 A4 B4 D5 G4 }
+]
+crossing: [pad, t=80
+  { v=0 v~ C3:1 v=100
+  | v=100 v~ G4:1 v=0 }
+]
+faster: [harp, t=60 t~
+  { C3:1
+  | d=8 C4 D4 E4 F4 G4 A4 B4 C5 } t=180
+]
+faster louder: [harp, t=60 v=10 t~ v~
+  { C3:1
+  | d=8 C4 D4 E4 F4 G4 A4 B4 C5 } t=180 v=100
+]
+five on three: [music box, t=100
+  { v=60 d=4t C3 E3 G3
+  | v=90 d=8*4/5 C4 D4 E4 F4 G4 }
+]
+fading under: [pad,
+  { v=80 v~ (C3 E3 G3):1 v=0
+  | t=60 t~ d=8 C4 D4 E4 F4 G4 A4 B4 C5 t=180 }
+]
+
+// A number right in front of a { repeats what is in it, as if it were written that often.
+arpeggio: [harp, t=140 d=8 4{ C4 E4 G4 C5 }]
+repeated chords: [pad, d=2 3{ (C4 E4 G4) (F4 A4 C5) (G4 B4 D5) (C4 E4 G4) }]
+repeat then end: [harp, d=8 3{ C4 E4 G4 E4 } C5:1]
+nested: [music box, d=8 2{ C5 3{ E5 G5 } C6 }]
+four crescendos: [pad, 4{ v=0 v~ C4:2 v=100 }]
+accompaniment: [pad,
+  { d=8 4{ C3 E3 G3 E3 }
+  | C4:1~ C4/G4:1 }
+]
+
+// p= is where the notes are heard: -100 is the left, 0 the middle and 100 the right. After p~, that
+// moves little by little to the next p=.
+left and right: [harp, p=-100 C4 p=100 E4 p=-100 G4 p=100 C5]
+across: [harp, p=-100 C4 p=-50 D4 p=0 E4 p=50 F4 p=100 G4]
+echoes: [music box, d=8 4{ p=-80 C5 R p=80 E5 R }]
+three places: [harp,
+  { p=0 C3:1
+  | p=-60 E4 F4 G4 A4
+  | p=60 G4 A4 B4 C5 }
+]
+moving chord: [pad, t=60 p=-100 p~ (C4 E4 G4):1 p=100]
+back and forth: [pad, p=-100 p~ C4:1~ p=100 p~ C4:1 p=-100]
+passing: [pad, t=60
+  { p=-100 p~ C4:1 p=100
+  | p=100 p~ G4:1 p=-100 }
+]
+
+// C4/G4 glides from the one note to the other, through every pitch in between.
+glide up: [pad, C4/C5:1]
+falling: [pad, t=60 C6/C2:1]
+hold and glide: [harp, C4:4~ C4/G4:2~ G4:4]
+siren: [pad, t=120 4{ A4/A5:2~ A5/A4:2~ } A4:4]
+rising: [music box, t=120 4{ C5/C6:2 }]
+gliding chord: [pad,
+  { C4/D4:2~ D4:2
+  | E4/F#4:2~ F#4:2
+  | G4/A4:2~ A4:2 }
+]
+crossing glides: [pad, t=60
+  { p=-100 p~ C3/C5:1 p=100
+  | p=100 p~ C5/C3:1 p=-100 }
+]
+everything: [pad, t=60 v=0 p=-100 t~ v~ p~ C2/C6:1 t=180 v=100 p=100]
+passing by: [pad, p=-100 v=0
+  p~ v~ A4/A5:1~ p=0 v=100
+  p~ v~ A5/A4:1 p=100 v=0
+]
+
+// The words to send
+morse: [morse, SOS]
+
+// These only have a name.
+monitor: [monitor]
+heartbeat: [heartbeat]
+phone: [phone]
+ringing: [ringing]
+wind: [wind]
+surf: [surf]
+static: [static]
+drone: [drone]
+
+Script
+
+## Instruments
+
+### Harp, a sting
+
+{harp}
+
+{pause 1}
+
+### Harp, a tune
+
+{harp tune}
+
+{pause 1}
+
+### Harp, four notes that repeat
+
+{harp loop; loop=9.6}
+
+{pause 1}
+
+### Harp, triplets that get louder
+
+{harp ramp}
+
+{pause 1}
+
+### Music box
+
+{music box}
+
+{pause 1}
+
+### Church bell
+
+{bell}
+
+{pause 1}
+
+### Doorbell chime
+
+{chime}
+
+{pause 1}
+
+### Pad
+
+{pad}
+
+{pause 1}
+
+### Pad, one chord that swells and fades
+
+{pad swell}
+
+{pause 1}
+
+## Notation
+
+### A melody that goes up
+
+{ascending}
+
+{pause 1}
+
+### A melody that goes down, with a rest
+
+{descending}
+
+{pause 1}
+
+### Chords
+
+{progression}
+
+{pause 1}
+
+### Triplets
+
+{triplets}
+
+{pause 1}
+
+### Notes that get louder
+
+{crescendo}
+
+{pause 1}
+
+### A tempo that changes while a note is held
+
+{held}
+
+{pause 1}
+
+### A held note whose volume rises, falls, stays and fades
+
+{shaped}
+
+{pause 1}
+
+### Notes that are each plucked, and then the same notes tied
+
+{plucked}
+
+{pause 1}
+
+{slurred}
+
+{pause 1}
+
+### Chords that are tied
+
+{slurred chords}
+
+{pause 1}
+
+## Parts, tempo ramps and fractions
+
+### A tune over a bass note
+
+{bass}
+
+{pause 1}
+
+### A tune over chords
+
+{accompanied}
+
+{pause 1}
+
+### One note that gets louder and one that gets quieter
+
+{crossing}
+
+{pause 1}
+
+### Two parts that get faster together
+
+{faster}
+
+{pause 1}
+
+### The same, getting louder too
+
+{faster louder}
+
+{pause 1}
+
+### Five notes against three
+
+{five on three}
+
+{pause 1}
+
+### A chord that fades under a tune that gets faster
+
+{fading under}
+
+{pause 1}
+
+## Repeats
+
+### Four notes, four times
+
+{arpeggio}
+
+{pause 1}
+
+### Chords, three times
+
+{repeated chords}
+
+{pause 1}
+
+### A phrase that repeats, and then ends
+
+{repeat then end}
+
+{pause 1}
+
+### A repeat in a repeat
+
+{nested}
+
+{pause 1}
+
+### Four crescendos
+
+{four crescendos}
+
+{pause 1}
+
+### A repeated accompaniment under a melody
+
+{accompaniment}
+
+{pause 1}
+
+## Left and right
+
+### One side and then the other
+
+{left and right}
+
+{pause 1}
+
+### Step by step from left to right
+
+{across}
+
+{pause 1}
+
+### Echoes on both sides
+
+{echoes}
+
+{pause 1}
+
+### Three parts in three places
+
+{three places}
+
+{pause 1}
+
+### A chord that moves from left to right
+
+{moving chord}
+
+{pause 1}
+
+### A note that moves there and back
+
+{back and forth}
+
+{pause 1}
+
+### Two notes that pass each other
+
+{passing}
+
+{pause 1}
+
+## Glides
+
+### Up an octave
+
+{glide up}
+
+{pause 1}
+
+### A long fall
+
+{falling}
+
+{pause 1}
+
+### Hold, glide and hold
+
+{hold and glide}
+
+{pause 1}
+
+### A siren
+
+{siren}
+
+{pause 1}
+
+### A rise that is struck each time
+
+{rising}
+
+{pause 1}
+
+### A chord that glides
+
+{gliding chord}
+
+{pause 1}
+
+### Two glides that cross, from side to side
+
+{crossing glides}
+
+{pause 1}
+
+### Faster, higher, louder and to the right
+
+{everything}
+
+{pause 1}
+
+### Something that passes by
+
+{passing by}
+
+{pause 1}
+
+## Signals
+
+### Morse code
+
+{morse}
+
+{pause 1}
+
+### Heart monitor
+
+{monitor; loop=6}
+
+{pause 1}
+
+### Heartbeat
+
+{heartbeat; loop=6}
+
+{pause 1}
+
+### Old telephone
+
+{phone}
+
+{pause 1}
+
+### Ringing, heard in the phone
+
+{ringing}
+
+{pause 1}
+
+## Backgrounds
+
+### Wind
+
+{wind; loop=8; ramp-start=1; ramp-end=2}
+
+{pause 1}
+
+### Surf
+
+{surf; loop=12; ramp-start=1; ramp-end=2}
+
+{pause 1}
+
+### Radio static
+
+{static; loop=5; ramp-end=1}
+
+{pause 1}
+
+### Drone
+
+{drone; loop=8; ramp-start=1; ramp-end=2}

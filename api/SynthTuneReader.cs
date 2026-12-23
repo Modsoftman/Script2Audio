@@ -1,0 +1,617 @@
+// SPDX-License-Identifier: LicenseRef-MIT-modified
+//
+// Reads the notation for the notes of synthesized sounds, such as "t=90 d=8 C4 (E4 G4):2~". It
+// keeps nothing that only a musician would need, just what is heard and when.
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Numerics;
+using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
+
+
+// SYNTH TUNE READER
+// Reads one tune. This is the only thing that decides what is wrong with the notes of a recipe. Its
+// methods return a sentence that says what that is, or null if nothing is.
+//
+class SynthTuneReader {
+    const int DefaultTempo = 120, MostLevel = 100;
+
+    // Each tone takes some milliseconds to make.
+    const int MostTones = 500;
+
+    // How many words there can be once everything that repeats is written out, as a few letters can
+    // stand for more than there is time for.
+    const int MostItems = 20000;
+
+    // A loop that is shorter than this would only be a buzz.
+    const double LeastSeconds = 0.025;
+
+    // Two parts that end this close to each other, in seconds, end together.
+    const double SameTime = 1e-9;
+
+    static readonly Regex Event = new(@"^(\([^()]*\)|[^:~()]+)(?::([^~]*))?(~?)$");
+    static readonly Regex Length =
+        new(@"^([1-9][0-9]*)(?:(\.+)|(t)|\*([1-9][0-9]*)/([1-9][0-9]*))?$");
+    static readonly Regex MixedLength =
+        new(@"^[1-9][0-9]*(\.+[t*]|t[.t*]|\*[0-9]+/[0-9]+[.t*])");
+    static readonly Regex Positive = new("^[1-9][0-9]*$");
+
+    // ITEM
+    // A word of the notation or, if "Parts" isn't null, everything from a { to its }. What repeats
+    // isn't one of these, but is written out.
+    //
+    record Item(SynthToken Token, List<List<Item>> Parts = null) {
+        public string Text => Token.Text;
+    }
+
+    // SCALE
+    // What there is to know about the volume or the pan, which are read in the same way. "What" is
+    // its name, "Ramp" what starts a ramp of it, "Example" one that ends it, and "Value" its
+    // values, from "Least" up. "Spans" gets what is read.
+    //
+    record Scale(string What, string Ramp, string Example, int Least, Regex Value) {
+        public List<List<SynthSpan>> Spans { get; } = [];
+    }
+
+    // LEVEL
+    // The volume or the pan where a part has been read up to: its value, since when it has been
+    // that or has been ramping from it, and which of the lists of spans it is written to. "IsFixed"
+    // is whether a ramp of it started outside this part, which then can't set its own.
+    //
+    class Level {
+        public double Value, Start;
+        public bool IsRamping, IsFixed;
+        public int Index;
+    }
+
+    // STATE
+    // What is in effect where a part has been read up to. Each part starts with a copy of what is
+    // in effect around it, and whatever it changes is only for itself.
+    //
+    class State {
+        public SynthClock Clock = new(Fraction.Zero, 0, DefaultTempo);
+        public Fraction Place = Fraction.Zero;
+        public Fraction Length = new(1, 1);
+
+        // Whether the tempo is ramping, and whether that started outside this part, which then
+        // can't set its own.
+        public bool IsTempoRamping, IsTempoFixed;
+
+        public Level Volume = new() { Value = MostLevel }, Pan = new();
+
+        // The last note or chord, as it is written, if something has to be tied to it, and the keys
+        // that are held in it, each with the index of its note.
+        public string Tied;
+        public bool IsTiedGlide;
+        public List<(int Key, int Note)> Held = [];
+
+        public double Seconds => Clock.SecondsAt(Place);
+    }
+
+    readonly List<SynthNote> notes = [];
+    readonly Scale volume = new("volume", SynthTune.VolumeRamp, "v=100", 0, new("^()([0-9]+)$"));
+    readonly Scale pan =
+        new("pan", SynthTune.PanRamp, "p=100", -MostLevel, new("^([-+]?)([0-9]+)$"));
+    readonly Dictionary<int, double> lengths = new();
+
+    // How many items have been gone through.
+    int itemCount;
+
+
+    // READ
+    // Returns the tune in "text", as SynthTune.TryParse does.
+    //
+    public SynthTune Read(string text, out string mistake) {
+        var state = new State();
+        volume.Spans.Add([]);
+        pan.Spans.Add([]);
+        mistake = ReadItems(SynthTune.FindTokens(text), out List<Item> items) ??
+                  ReadPart(items, state);
+        if(mistake is null && notes.Sum(note => note.Pitches.Count) > MostTones) {
+            mistake = $"There can be at most {MostTones} notes.";
+        }
+        if(mistake is null && state.Seconds < LeastSeconds) {
+            mistake = "The notes are too short to hear.";
+        }
+        if(mistake is not null) return null;
+        AddSpan(volume, state.Volume, double.PositiveInfinity, state.Volume.Value);
+        AddSpan(pan, state.Pan, double.PositiveInfinity, state.Pan.Value);
+        return new SynthTune(notes, volume.Spans, pan.Spans, state.Seconds, lengths);
+    }
+
+
+    // READ ITEMS
+    // Sets "items" to "tokens", with the parts between brackets put together, and what repeats
+    // written out. So everything after this reads a repeat as if the user had copied it.
+    //
+    static string ReadItems(List<SynthToken> tokens, out List<Item> items) {
+        items = [];
+        // What is around the part that is being read: the items, and those of the { it is in.
+        var outer = new Stack<(List<Item> Items, Item Group)>();
+        SynthToken last = null;
+        foreach(SynthToken token in tokens) {
+            switch(token.Text) {
+                case SynthTune.Open when last is not null && last.Text.All(char.IsAsciiDigit):
+                    return $"There can't be a blank between '{last.Text}' and the {{, as in " +
+                           "4{ C4 E4 }.";
+                case [.., '{']:
+                    if(token.IsRepeat && !Positive.IsMatch(token.Text[..^1])) {
+                        return $"The count in '{token.Text}' must be a whole number above 0, as " +
+                               "in 4{ C4 E4 }.";
+                    }
+                    var group = new Item(token, [[]]);
+                    if(!token.IsRepeat) items.Add(group);
+                    outer.Push((items, group));
+                    items = group.Parts[0];
+                    break;
+                case SynthTune.Next:
+                    if(outer.Count == 0) return "A | can only be between a { and its }.";
+                    Item around = outer.Peek().Group;
+                    if(around.Token.IsRepeat) {
+                        return $"Parts that repeat need a {{ and a }} of their own, as in " +
+                               $"{around.Text} {{ C3:1 | E4 G4 }} }}.";
+                    }
+                    items = [];
+                    around.Parts.Add(items);
+                    break;
+                case SynthTune.Close:
+                    if(outer.Count == 0) return "There is a } without a { in front of it.";
+                    (items, Item closed) = outer.Pop();
+                    if(closed.Token.IsRepeat) {
+                        if(Repeat(closed, items) is string mistake) return mistake;
+                    } else if(closed.Parts.Count < 2) {
+                        return "There must be a | between the { and the }, with notes on both " +
+                               "sides, as in { C3:1 | E4 G4 }, or a count right in front of the " +
+                               "{, as in 4{ C4 E4 }.";
+                    }
+                    break;
+                case [':' or '~', ..] when last?.Text == SynthTune.Close:
+                    return "A length or a tie can't come after a }. Put it after the notes inside.";
+                default:
+                    items.Add(new Item(token));
+                    break;
+            }
+            last = token;
+        }
+        return outer.Count > 0 ? "There is a { without a } after it." : null;
+    }
+
+    static bool HasNotes(List<Item> items) {
+        return items.Exists(item => item.Parts is not null || item.Token.IsEvent);
+    }
+
+    // Adds what is in "group" to "items", as many times as the count in front of its { says.
+    static string Repeat(Item group, List<Item> items) {
+        List<Item> part = group.Parts[0];
+        if(!HasNotes(part)) return $"There are no notes between '{group.Text}' and its }}.";
+        if(!TryReadNumber(group.Text[..^1], out long count) ||
+           count > (MostItems - items.Count) / part.Count) {
+            return DescribeTooLong();
+        }
+        for(int i = 0; i < count; i++) items.AddRange(part);
+        return null;
+    }
+
+    static string DescribeTooLong() {
+        return $"This is too long with everything that repeats. There can be at most {MostTones} " +
+               "notes.";
+    }
+
+
+    // READ PART
+    // Reads "items", the whole tune or a part of it, with "state" as what is in effect.
+    //
+    string ReadPart(List<Item> items, State state, bool isInside = false) {
+        if(!RuntimeHelpers.TryEnsureSufficientExecutionStack()) {
+            return "There are too many { inside each other.";
+        }
+        if(!HasNotes(items)) {
+            return isInside ? "There are no notes in one of the parts between { and }."
+                            : "There are no notes, such as C4 E4 G4.";
+        }
+        for(int i = 0; i < items.Count; i++) {
+            Item item = items[i];
+            if(++itemCount > MostItems) return DescribeTooLong();
+            string mistake =
+                item.Parts is not null           ? ReadParts(item.Parts, state) :
+                item.Text == SynthTune.TempoRamp ? StartTempoRamp(items, i, state) :
+                item.Token.IsControl             ? ReadControl(item.Text, state)
+                                                 : ReadEvent(item.Token, state);
+            if(mistake is not null) return mistake;
+        }
+        if(state.Tied is not null) {
+            return $"'{state.Tied}' is tied to nothing. Another note has to come after its ~.";
+        }
+        return DescribeOpenRamp(volume, state.Volume) ?? DescribeOpenRamp(pan, state.Pan);
+    }
+
+    static string DescribeOpenRamp(Scale scale, Level level) {
+        return level.IsRamping ? $"The {scale.What} ramp that starts at the last {scale.Ramp} " +
+                                 $"needs an end, such as {scale.Example}." : null;
+    }
+
+
+    // READ PARTS
+    // Reads "parts", which all start at once. What comes after them starts when the longest ends.
+    //
+    string ReadParts(List<List<Item>> parts, State state) {
+        if(state.Tied is not null) {
+            return $"'{state.Tied}' is tied to a {{, and not to another note.";
+        }
+        var ends = new List<State>();
+        foreach(List<Item> part in parts) {
+            var own = new State {
+                Clock        = state.Clock,
+                Place        = state.Place,
+                Length       = state.Length,
+                Volume       = EnterPart(volume, state.Volume, part, state.Seconds),
+                Pan          = EnterPart(pan, state.Pan, part, state.Seconds),
+                IsTempoFixed = state.IsTempoFixed || state.IsTempoRamping,
+            };
+            if(ReadPart(part, own, isInside: true) is string mistake) return mistake;
+            LeavePart(volume, state.Volume, own.Volume);
+            LeavePart(pan, state.Pan, own.Pan);
+            ends.Add(own);
+        }
+
+        // Where the longest part ends is exact if it has kept to the tempo around it.
+        double end = ends.Max(own => own.Seconds);
+        State longest = ends.Where(own => own.Clock == state.Clock)
+                            .MaxBy(own => own.Seconds);
+        if(longest is not null && longest.Seconds > end - SameTime) {
+            state.Place = longest.Place;
+        } else {
+            state.Clock = new SynthClock(state.Place, end, state.Clock.Tempo);
+        }
+        return null;
+    }
+
+
+    // Returns what "level" is in "part", which starts at "now". If that sets its own, it gets a
+    // list of spans for it.
+    static Level EnterPart(Scale scale, Level level, List<Item> part, double now) {
+        var own = new Level {
+            Value   = level.Value,
+            Start   = now,
+            IsFixed = level.IsFixed || level.IsRamping,
+            Index   = level.Index,
+        };
+        if(part.Exists(item => item.Token.IsControl && item.Text[0] == scale.Ramp[0])) {
+            own.Index = scale.Spans.Count;
+            scale.Spans.Add([]);
+        }
+        return own;
+    }
+
+    // Finishes the spans of "own", which is what "level" is in a part, if it has its own.
+    static void LeavePart(Scale scale, Level level, Level own) {
+        if(own.Index != level.Index) AddSpan(scale, own, double.PositiveInfinity, own.Value);
+    }
+
+
+    // The tempo, the length, the volume and the pan
+
+    // READ CONTROL
+    // Reads "text", which sets something from here on.
+    //
+    string ReadControl(string text, State state) {
+        return text[0] switch {
+            't' => SetTempo(text, state),
+            'd' => ReadLength(text[2..], text, out state.Length),
+            'v' => ReadLevel(text, volume, state.Volume, state.Seconds),
+            _   => ReadLevel(text, pan, state.Pan, state.Seconds),
+        };
+    }
+
+    string SetTempo(string text, State state) {
+        if(state.IsTempoFixed) return DescribeFixed(text, "tempo");
+        if(ReadTempo(text, out long tempo) is string mistake) return mistake;
+        state.Clock = new SynthClock(state.Place, state.Seconds, tempo);
+        state.IsTempoRamping = false;
+        return null;
+    }
+
+    static string ReadTempo(string text, out long tempo) {
+        tempo = 0;
+        return Positive.IsMatch(text[2..]) && TryReadNumber(text[2..], out tempo) ? null
+            : $"The tempo in '{text}' must be a whole number of quarter notes a minute, such as " +
+              "t=120.";
+    }
+
+
+    // START TEMPO RAMP
+    // Starts the ramp whose t~ is the item "index" of "items". How fast it goes depends on where it
+    // ends, so this has to look ahead.
+    //
+    string StartTempoRamp(List<Item> items, int index, State state) {
+        const string ramp = SynthTune.TempoRamp;
+        if(state.IsTempoFixed) return DescribeFixed(ramp, "tempo");
+        int end = items.FindIndex(index + 1, item => item.Token.IsControl && item.Text[0] == 't');
+        if(end < 0) {
+            return $"The tempo ramp that starts at the last {ramp} needs an end, such as t=90.";
+        }
+        if(items[end].Text == ramp) {
+            return $"There is a second {ramp} before the first tempo ramp has ended. End it with " +
+                   "a tempo, such as t=90.";
+        }
+        if(ReadTempo(items[end].Text, out long tempo) is string mistake) return mistake;
+        // If something in it can't be read, that is reported when it is its turn.
+        if(!Measure(items[(index + 1)..end], state.Length, out Fraction beats)) return null;
+        if(beats == Fraction.Zero) return DescribeEmptyRamp(ramp, items[end].Text);
+        state.Clock = new SynthClock(state.Place, state.Seconds, state.Clock.Tempo, tempo,
+                                     beats.ToDouble());
+        state.IsTempoRamping = true;
+        return null;
+    }
+
+
+    // MEASURE
+    // Sets "beats" to how many quarter notes "items" take, if notes have "length" where they start.
+    // Returns false if that can't be told.
+    //
+    bool Measure(List<Item> items, Fraction length, out Fraction beats) {
+        beats = Fraction.Zero;
+        if(!RuntimeHelpers.TryEnsureSufficientExecutionStack()) return false;
+        foreach(Item item in items) {
+            if(++itemCount > MostItems) return false;
+            if(item.Parts is not null) {
+                Fraction longest = Fraction.Zero;
+                foreach(List<Item> part in item.Parts) {
+                    if(!Measure(part, length, out Fraction own)) return false;
+                    if(own > longest) longest = own;
+                }
+                beats += longest;
+            } else if(item.Token.IsEvent) {
+                Match match = Event.Match(item.Text);
+                Fraction own = length;
+                if(!match.Success || match.Groups[2].Success &&
+                   ReadLength(match.Groups[2].Value, item.Text, out own) is not null) {
+                    return false;
+                }
+                beats += own;
+            } else if(item.Text[0] == 'd' &&
+                      ReadLength(item.Text[2..], item.Text, out length) is not null) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+
+    // READ LEVEL
+    // Reads "text", which sets the volume or the pan, as "scale" says, or starts a ramp of it.
+    // "level" is what it is now.
+    //
+    static string ReadLevel(string text, Scale scale, Level level, double now) {
+        if(level.IsFixed) return DescribeFixed(text, scale.What);
+        if(text == scale.Ramp) {
+            if(level.IsRamping) {
+                return $"There is a second {scale.Ramp} before the first {scale.What} ramp has " +
+                       $"ended. End it with a {scale.What}, such as {scale.Example}.";
+            }
+            AddSpan(scale, level, now, level.Value);
+            level.IsRamping = true;
+            return null;
+        }
+        Match match = scale.Value.Match(text[2..]);
+        if(!match.Success || !TryReadNumber(match.Groups[2].Value, out long next) ||
+           next > MostLevel) {
+            return $"The {scale.What} in '{text}' must be a whole number from {scale.Least} to " +
+                   $"{MostLevel}.";
+        }
+        if(match.Groups[1].Value == "-") next = -next;
+        if(level.IsRamping && now <= level.Start) return DescribeEmptyRamp(scale.Ramp, text);
+        AddSpan(scale, level, now, level.IsRamping ? next : level.Value);
+        level.Value = next;
+        level.IsRamping = false;
+        return null;
+    }
+
+    // Has "level" go from what it is to "to" between where it was last set and "end".
+    static void AddSpan(Scale scale, Level level, double end, double to) {
+        if(end > level.Start) {
+            scale.Spans[level.Index].Add(new SynthSpan(level.Start, end, level.Value, to));
+        }
+        level.Start = end;
+    }
+
+    static string DescribeEmptyRamp(string ramp, string end) {
+        return $"There has to be a note or a rest between {ramp} and '{end}', for the ramp to " +
+               "last.";
+    }
+
+    static string DescribeFixed(string text, string what) {
+        return $"'{text}' can't be between {{ and }} while a {what} ramp from outside goes on.";
+    }
+
+    static bool TryReadNumber(string digits, out long number) {
+        return long.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out number);
+    }
+
+
+    // READ LENGTH
+    // Sets "beats" to how many quarter notes "length" is, which is in "text".
+    //
+    static string ReadLength(string length, string text, out Fraction beats) {
+        beats = Fraction.Zero;
+        if(MixedLength.IsMatch(length)) {
+            return $"The length in '{text}' can have dots, a t or a fraction, but only one of " +
+                   "them.";
+        }
+        Match match = Length.Match(length);
+        if(!match.Success && length.Contains('*')) {
+            return $"The length in '{text}' must have a fraction of two whole numbers above 0 " +
+                   "after the *, as in 8*4/5.";
+        }
+        if(!match.Success || !TryReadNumber(match.Groups[1].Value, out long part) ||
+           !BitOperations.IsPow2(part)) {
+            return $"The length in '{text}' must be 1, 2, 4, 8, 16 and so on, for a whole note, " +
+                   "a half, a quarter and shorter ones. Dots, a t or a fraction such as *4/5 can " +
+                   "come after it.";
+        }
+        (BigInteger top, BigInteger bottom) = (1, 1);
+        if(match.Groups[2].Success) {
+            bottom = BigInteger.Pow(2, match.Groups[2].Length);
+            top = 2 * bottom - 1;
+        } else if(match.Groups[3].Success) {
+            (top, bottom) = (2, 3);
+        } else if(match.Groups[4].Success) {
+            top = BigInteger.Parse(match.Groups[4].Value, CultureInfo.InvariantCulture);
+            bottom = BigInteger.Parse(match.Groups[5].Value, CultureInfo.InvariantCulture);
+        }
+        beats = new Fraction(4 * top, part * bottom);
+        return null;
+    }
+
+
+    // The notes
+
+    // READ EVENT
+    // Reads "token", which is a note, a chord or a rest.
+    //
+    string ReadEvent(SynthToken token, State state) {
+        string text = token.Text;
+        if(text[0] == '(' && !text.Contains(')')) return $"The chord '{text}' has no ) at its end.";
+        Match match = Event.Match(text);
+        if(!match.Success) return DescribeUnknown(text);
+        string name = match.Groups[1].Value;
+        bool isTied = match.Groups[3].Length > 0;
+
+        var keys = new List<int>();
+        if(name == SynthTune.Rest) {
+            if(isTied) return $"'{text}' is a rest, which can't be tied.";
+            if(state.Tied is not null) {
+                return $"'{state.Tied}' is tied to a rest, and not to another note.";
+            }
+        } else if((IsGlide(name) ? ReadGlide(name, text, keys)
+                                 : ReadKeys(name, text, keys)) is string mistake) {
+            return mistake;
+        }
+        // The two pitches of a glide, which are the same if it isn't one.
+        (int from, int to) = keys.Count == 0 ? (0, 0) : (keys[0], keys[^1]);
+        bool isGlide = IsGlide(name) && from != to;
+        if(IsGlide(name)) keys.RemoveAt(1);
+        if(state.Tied is not null && (isGlide || state.IsTiedGlide) &&
+           !state.Held.Exists(tone => keys.Contains(tone.Key))) {
+            return $"'{state.Tied}' can't be tied to '{text}', as a glide has to go on from the " +
+                   "pitch where the last note ends.";
+        }
+
+        Fraction beats = state.Length;
+        if(match.Groups[2].Success &&
+           ReadLength(match.Groups[2].Value, text, out beats) is string problem) {
+            return problem;
+        }
+        double start = state.Seconds;
+        state.Place += beats;
+        lengths.TryAdd(token.Start, state.Seconds - start);
+        if(name == SynthTune.Rest) return null;
+        Hold(keys, start, state);
+        if(isGlide) Bend(state, from, to, start);
+        (state.Tied, state.IsTiedGlide) = (isTied ? text : null, isGlide);
+        return null;
+    }
+
+
+    // HOLD
+    // Adds notes for "keys", from "start" until now. If the last ones are tied to them, those that
+    // are in both go on, and the others change to the new ones, the highest to the highest and so
+    // on down. If there are more new ones, the rest are struck, and if there are fewer, the rest
+    // of the old ones end.
+    //
+    void Hold(List<int> keys, double start, State state) {
+        List<(int Key, int Note)> held = state.Tied is null ? [] : state.Held;
+        List<(int Key, int Note)> next = held.Where(tone => keys.Contains(tone.Key)).ToList();
+        List<int> added = keys.Where(key => !held.Exists(tone => tone.Key == key)).ToList();
+        var changes = held.Except(next).OrderByDescending(tone => tone.Key)
+                          .Zip(added.OrderDescending()).ToList();
+        foreach(((_, int note), int key) in changes) {
+            notes[note] = notes[note] with {
+                Pitches = [..notes[note].Pitches, new SynthPitch(start, ToPitch(key))],
+            };
+            next.Add((key, note));
+            added.Remove(key);
+        }
+        foreach(int key in added) {
+            next.Add((key, notes.Count));
+            notes.Add(new SynthNote(start, 0, keys.Count, state.Volume.Index,
+                                    state.Pan.Index, [new SynthPitch(start, ToPitch(key))]));
+        }
+        foreach((_, int note) in next) {
+            notes[note] = notes[note] with { Seconds = state.Seconds - notes[note].Start };
+        }
+        state.Held = next;
+    }
+
+
+    // BEND
+    // Has the only note that is held now glide from the key "from" to "to", from "start" until now.
+    //
+    void Bend(State state, int from, int to, double start) {
+        int note = state.Held[0].Note;
+        var glide = new SynthPitch(start, ToPitch(from), state.Seconds, ToPitch(to));
+        // A note that has just been struck has only the pitch that it glides from.
+        IEnumerable<SynthPitch> before = notes[note].Pitches;
+        if(notes[note].Pitches[^1] == new SynthPitch(start, glide.Frequency)) {
+            before = before.SkipLast(1);
+        }
+        notes[note] = notes[note] with { Pitches = [..before, glide] };
+        state.Held = [(to, note)];
+    }
+
+    static bool IsGlide(string name) => name[0] != '(' && name.Contains(SynthTune.Glide);
+
+    // Adds both keys of "name", a glide such as C4/G4, to "keys". "text" is as for ReadKeys.
+    static string ReadGlide(string name, string text, List<int> keys) {
+        string[] ends = name.Split(SynthTune.Glide);
+        if(ends.Length > 2) {
+            return $"'{text}' can only glide once. For more, tie another glide to it, as in " +
+                   "C4/E4~ E4/G4.";
+        }
+        foreach(string end in ends) {
+            if(end is "" or SynthTune.Rest) {
+                return $"The glide '{text}' needs a note on each side of the /, as in C4/G4:2.";
+            }
+            if(SynthRecipe.ReadKey(end) is not int key) return DescribeUnknown(end);
+            keys.Add(key);
+        }
+        return null;
+    }
+
+
+    // READ KEYS
+    // Adds the keys of "name", a note or a chord, to "keys", as SynthRecipe.ReadKey numbers them.
+    // Those that sound the same are only added once. "text" is the name with what comes after it.
+    //
+    static string ReadKeys(string name, string text, List<int> keys) {
+        bool isChord = name[0] == '(';
+        string[] tones = isChord
+            ? name[1..^1].Split((char[])null, StringSplitOptions.RemoveEmptyEntries) : [name];
+        foreach(string tone in tones) {
+            if(isChord && (tone.Contains(':') || tone.Contains(SynthTune.Tie))) {
+                return $"'{tone}' is in a chord, whose length and tie go after it, as in " +
+                       "(C4 E4 G4):2~.";
+            }
+            if(isChord && tone.Contains(SynthTune.Glide)) {
+                return $"'{tone}' can't glide in a chord. Write parts that glide together, as in " +
+                       "{ C4/D4 | E4/F#4 }.";
+            }
+            if(SynthRecipe.ReadKey(tone) is not int key) return DescribeUnknown(tone);
+            if(!keys.Contains(key)) keys.Add(key);
+        }
+        return isChord && tones.Length < 2
+            ? $"The chord '{text}' needs at least two notes, as in (C4 E4)." : null;
+    }
+
+    static string DescribeUnknown(string text) {
+        return $"'{text}' isn't a note. They are written like C4, F#4 or Bb3, from C2 to C7, " +
+               "with chords like (C4 E4 G4), and R for a rest. A length goes after a colon, " +
+               "as in C4:2.";
+    }
+
+    // A4 is 440 Hz, and 9 half steps above C4.
+    static double ToPitch(int key) => 440 * Math.Pow(2, (key - 12 * 4 - 9) / 12.0);
+}

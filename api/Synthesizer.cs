@@ -1,0 +1,891 @@
+// SPDX-License-Identifier: LicenseRef-MIT-modified
+//
+// Makes sounds without any recordings, from the recipes that SynthRecipe reads. A script has only
+// the recipe, so any change here changes how the scripts that people have already made sound. The
+// same recipe always gives the same samples.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+
+// SYNTHESIZER
+// Makes the audio of a recipe, in stereo and at the rate of the mix. A sound is either made of
+// strikes, notes or beeps that die away, or is noise that goes on, such as wind.
+//
+static class Synthesizer {
+    public const int Rate = MixLayout.Rate, Channels = 2;
+
+    // How far from silence the loudest sample may be. The average level of what goes on for long is
+    // set too, so that it can be behind speech.
+    const double Peak = 0.7;
+
+    // The same for one side of a tune that is panned, as all of it can be on that one.
+    const double PannedPeak = 0.98;
+
+    // Anything this much quieter than the loudest sample is the end of a sound that dies away.
+    const double Quiet = 0.002;
+
+    // How long the last echoes get to die away.
+    const double EchoSeconds = 1.5;
+
+    // How long before a note the volume starts to go to a new one, so that what still rings doesn't
+    // click. The note itself has all of the new volume.
+    const double VolumeSlideSeconds = 0.005;
+
+    // How long it takes to come and go if it is noise that is played once.
+    const double NoiseFadeSeconds = 1;
+
+    // How long a note that is tied to a different one takes to change to that.
+    const double SlurSeconds = 0.03;
+
+    // STRIKE
+    // Something that is heard from "Start", in seconds, with its samples, level and place. "Volume"
+    // is which of the volumes of a tune it has, and "Path" how the tune pans it, if it does.
+    //
+    readonly record struct Strike(double Start, double[] Samples, double Level = 1, double Pan = 0,
+                                  int Volume = 0, SynthPath Path = null);
+
+    // PARTIAL
+    // One of the tones that something rings with: how many times higher it is than the note, how
+    // loud, and how many seconds it takes to fall by 60 decibels.
+    //
+    readonly record struct Partial(double Ratio, double Level, double Seconds);
+
+
+    // RENDER
+    // Returns the 16-bit samples of "recipe". If "loop" is false, it is to be played once, and has
+    // everything until it has died away. Otherwise it is to be repeated, and is exactly as long as
+    // its notes, with the end of the last note going on over the start. It then has "overlap" more
+    // samples of each channel, which are those of its start again, to fade into it.
+    //
+    public static short[] Render(SynthRecipe recipe, bool loop, int overlap = 0) {
+        return recipe.Name switch {
+            "wind"      => FinishNoise(MakeWind(), -23, loop, overlap),
+            "surf"      => FinishNoise(MakeSurf(), -23, loop, overlap),
+            "static"    => FinishNoise(MakeStatic(), -26, loop, overlap),
+            "drone"     => FinishNoise(MakeDrone(), -23, loop, overlap),
+            "heartbeat" => MakeHeartbeat(loop, overlap),
+            "monitor"   => MakeMonitor(loop, overlap),
+            "ringing"   => MakeRinging(loop, overlap),
+            "phone"     => MakePhone(loop, overlap),
+            "morse"     => MakeMorse(recipe, loop, overlap),
+            _           => MakeTune(recipe, loop, overlap),
+        };
+    }
+
+
+    // MAKE TUNE
+    // Returns the notes of "recipe", with the other parameters and the samples as for Render. All
+    // the sounds below that are made of strikes are like this.
+    //
+    static short[] MakeTune(SynthRecipe recipe, bool loop, int overlap) {
+        (double echo, double room) = recipe.Name switch {
+            "harp"      => (0.5, 0.8),
+            "music box" => (0.35, 0.7),
+            "bell"      => (0.75, 0.87),
+            "chime"     => (0.25, 0.5),
+            _           => (0.6, 0.85),
+        };
+        var random = new SynthRandom(7);
+        var strikes = new List<Strike>();
+        bool isPanned = recipe.Tune.Pans.Any(
+            pan => pan.Any(span => span is not { From: 0, To: 0 }));
+        foreach(SynthNote note in recipe.Tune.Notes) {
+            double level = 1;
+            List<List<SynthPitch>> pieces = FindPieces(note);
+            SynthPath path = isPanned
+                ? new SynthPath(recipe.Tune.Pans[note.Pan], note.Start, note.Start + note.Seconds)
+                : null;
+            for(int k = 0; k < pieces.Count; k++) {
+                // A note that changes its pitch is a part of each of several, as old as it would be
+                // if it had always been that one, so that nothing is struck again.
+                (double from, double to) = (0, double.PositiveInfinity);
+                if(k > 0) {
+                    from = Math.Max(0, pieces[k][0].Start - note.Start - SlurSeconds / 2);
+                }
+                bool isLast = k == pieces.Count - 1;
+                if(!isLast) to = pieces[k + 1][0].Start - note.Start + SlurSeconds / 2;
+                double pitch = pieces[k][0].Frequency;
+                SynthGlide glide = pieces[k].Exists(part => part.EndFrequency != part.Frequency)
+                    ? new SynthGlide(pieces[k], note.Start) : null;
+                IEnumerable<Strike> tone = recipe.Name switch {
+                    "harp"      => [PluckHarp(pitch, random, glide)],
+                    "music box" => [PluckMusicBox(pitch, random, glide)],
+                    "bell"      => [StrikeBell(pitch, glide)],
+                    "chime"     => [StrikeChime(pitch, glide)],
+                    _           => HoldPad(pitch, note.Seconds, from, to, random, glide),
+                };
+                // The notes of a chord share its loudness, and none are quite alike.
+                if(k == 0) level = (0.9 + 0.1 * random.Next()) / Math.Sqrt(note.ChordSize);
+                strikes.AddRange(tone.Select(part => part with {
+                    Start   = note.Start + from,
+                    Samples = Slur(recipe.Name == "pad" ? part.Samples
+                                                        : Cut(part.Samples, from, to),
+                                   fadesIn: k > 0, fadesOut: !isLast),
+                    Level   = part.Level * level,
+                    Volume  = note.Volume,
+                    Path    = path,
+                }));
+            }
+        }
+        return FinishStrikes(strikes, recipe.Seconds, echo, room, 0.35, null, loop, overlap,
+                             recipe.Tune.Volumes);
+    }
+
+
+    // FIND PIECES
+    // Returns the pitches of "note", with those together that glide on from one to the next. Where
+    // one piece ends and another starts, the pitch jumps.
+    //
+    static List<List<SynthPitch>> FindPieces(SynthNote note) {
+        var pieces = new List<List<SynthPitch>>();
+        foreach(SynthPitch pitch in note.Pitches) {
+            if(pieces.Count == 0 || pieces[^1][^1].EndFrequency != pitch.Frequency) pieces.Add([]);
+            pieces[^1].Add(pitch);
+        }
+        return pieces;
+    }
+
+
+    // CUT
+    // Returns the part of "samples" from "from" to "to", in seconds, as far as they go.
+    //
+    static double[] Cut(double[] samples, double from, double to) {
+        int first = (int)Math.Min(samples.Length, Math.Round(from * Rate));
+        int last = (int)Math.Min(samples.Length, Math.Round(to * Rate));
+        return samples[first..Math.Max(first, last)];
+    }
+
+
+    // SLUR
+    // Fades the start or the end of "samples", or both, so that two different tones that overlap
+    // there stay as loud. Returns them.
+    //
+    static double[] Slur(double[] samples, bool fadesIn, bool fadesOut) {
+        int count = (int)(SlurSeconds * Rate);
+        for(int i = 0; i < Math.Min(count, samples.Length); i++) {
+            double gain = Math.Sin(Math.PI / 2 * i / count);
+            if(fadesIn) samples[i] *= gain;
+            if(fadesOut) samples[^(i + 1)] *= gain;
+        }
+        return samples;
+    }
+
+
+    // PLUCK HARP
+    // Returns a string of "pitch" Hz. A burst of noise goes round a line that is as long as one
+    // wave, and gets duller each time, as Karplus and Strong found. "random" gives the noise. If
+    // "glide" isn't null, that is how the pitch changes.
+    //
+    static Strike PluckHarp(double pitch, SynthRandom random, SynthGlide glide) {
+        double soften = pitch < 500 ? 0.4 : 0.25;
+        double gain = GainOfHarp(pitch, soften);
+
+        // The line has whole samples, so a filter adds the rest, or high notes would be off.
+        double wave = Rate / pitch - soften;
+        int length = (int)(wave - 0.3);
+        double rest = wave - length, delay = (1 - rest) / (1 + rest);
+
+        var noise = new double[length];
+        for(int i = 0; i < length; i++) noise[i] = random.Noise();
+        double dull = 1 - Math.Exp(-2 * Math.PI * Math.Min(9 * pitch + 700, 9000) / Rate), last = 0;
+        // The second time round, the filter follows on from the end.
+        for(int i = 0; i < 2 * length; i++) {
+            last += dull * (noise[i % length] - last);
+            noise[i % length] = last;
+        }
+
+        // It is plucked about a quarter of the way along, which takes out some of the harmonics.
+        int place = Math.Max(1, (int)(length * 0.28));
+        double[] line = noise.Select((n, i) => n - noise[(i + length - place) % length]).ToArray();
+        double middle = line.Average();
+        double level = 4 * Math.Sqrt(line.Average(n => (n - middle) * (n - middle)));
+        for(int i = 0; i < length; i++) line[i] = (line[i] - middle) / level;
+
+        if(glide is not null) {
+            double[] bent = BendHarp(line, soften, glide);
+            Fade(bent, 0.0008, 0.1);
+            return new Strike(0, bent, Pan: PanOf(pitch, 350, 0.25));
+        }
+
+        var samples = new double[(int)(Math.Min(SecondsOfHarp(pitch), 5) * Rate)];
+        double before = 0, into = 0, outOf = 0;
+        for(int i = 0; i < samples.Length; i++) {
+            double sample = line[i % length];
+            samples[i] = sample;
+            double softened = gain * ((1 - soften) * sample + soften * before);
+            before = sample;
+            outOf = delay * softened + into - delay * outOf;
+            into = softened;
+            line[i % length] = outOf;
+        }
+        Fade(samples, 0.0008, 0.1);
+        return new Strike(0, samples, Pan: PanOf(pitch, 350, 0.25));
+    }
+
+
+    // How long a string takes to fall by 60 decibels.
+    static double SecondsOfHarp(double pitch) => Math.Clamp(6 * Math.Sqrt(220 / pitch), 1.5, 7);
+
+    // Returns what to multiply a string by, each time round. Softening takes something away from
+    // the note itself, which this puts back.
+    static double GainOfHarp(double pitch, double soften) {
+        double turn = 2 * Math.PI * pitch / Rate;
+        double kept = Math.Sqrt((1 - soften) * (1 - soften) + soften * soften +
+                                2 * soften * (1 - soften) * Math.Cos(turn));
+        return Math.Min(FallPerSample(SecondsOfHarp(pitch) * pitch / Rate) / kept, 0.99995);
+    }
+
+
+    // BEND HARP
+    // Returns a string that starts with "line", one wave of it, and whose pitch changes as "glide"
+    // says, as the line gets shorter or longer. "soften" is how much duller it gets each time.
+    //
+    static double[] BendHarp(double[] line, double soften, SynthGlide glide) {
+        int start = line.Length;
+        int count = (int)(Math.Min(SecondsOfHarp(glide.Lowest), 5) * Rate);
+        double[] pitches = glide.Follow(0, count);
+        var samples = new double[count];
+        Array.Copy(line, samples, start);
+        double gain = 0;
+        for(int i = start; i < count; i++) {
+            // What comes round now has had, on average, the pitch of half a wave ago.
+            double pitch = pitches[Math.Max(0, i - (int)(Rate / pitches[i] / 2))];
+            if((i - start) % 32 == 0) gain = GainOfHarp(pitch, soften);
+            double place = i - Rate / pitch + soften;
+            samples[i] = gain * ((1 - soften) * ReadAt(place) + soften * ReadAt(place - 1));
+        }
+        return samples;
+
+        // Returns the sample at "place", between two of them, from the two on each side of it.
+        double ReadAt(double place) {
+            int first = (int)Math.Floor(place);
+            double part = place - first;
+            double Get(int i) => i < 0 ? line[(i % start + start) % start] : samples[i];
+            return -part * (part - 1) * (part - 2) / 6 * Get(first - 1) +
+                   (part + 1) * (part - 1) * (part - 2) / 2 * Get(first) -
+                   (part + 1) * part * (part - 2) / 2 * Get(first + 1) +
+                   (part + 1) * part * (part - 1) / 6 * Get(first + 2);
+        }
+    }
+
+
+    // PLUCK MUSIC BOX
+    // Returns a tooth of a music box of "pitch" Hz, with a click from "random" as the pin lets go.
+    // "glide" is as for Ring.
+    //
+    static Strike PluckMusicBox(double pitch, SynthRandom random, SynthGlide glide) {
+        double longer = Math.Pow(800 / pitch, 0.4);
+        double[] samples = Ring(pitch, 2.6 * longer, [
+            new(1, 0.6, 2.6 * longer), new(1.0015, 0.2, 2.2 * longer), new(2, 0.1, 1.2 * longer),
+            new(3.01, 0.05, 0.7 * longer), new(6.27, 0.14, 0.25), new(17.55, 0.05, 0.05),
+        ], glide, 0.4);
+        for(int i = 0; i < 300; i++) samples[i] += random.Noise() * 0.05 * Math.Exp(-i / 50.0);
+        return new Strike(0, samples, Pan: PanOf(pitch, 900, 0.3));
+    }
+
+
+    // STRIKE BELL
+    // Returns a church bell whose note is "pitch" Hz. The pairs of tones that are almost the same
+    // beat against each other, as those of a real bell do. "glide" is as for Ring.
+    //
+    static Strike StrikeBell(double pitch, SynthGlide glide) {
+        double longer = Math.Sqrt(330 / pitch);
+        return new Strike(0, Ring(pitch, 7 * longer, [
+            new(0.5, 0.22, 9 * longer),  new(0.5015, 0.1, 9 * longer), new(1, 0.3, 6 * longer),
+            new(1.003, 0.12, 6 * longer), new(1.19, 0.25, 4.5 * longer), new(1.5, 0.08, 3 * longer),
+            new(2, 0.35, 3.2 * longer),  new(2.006, 0.12, 3 * longer),
+            new(2.51, 0.12, 1.8 * longer), new(3.01, 0.16, 1.5 * longer), new(4.1, 0.13, longer),
+            new(5.4, 0.09, 0.6 * longer), new(6.8, 0.06, 0.35 * longer),
+            new(8.2, 0.05, 0.2 * longer),
+        ], glide, 0.5));
+    }
+
+
+    // STRIKE CHIME
+    // Returns a metal bar of "pitch" Hz, like those of a doorbell. "glide" is as for Ring.
+    //
+    static Strike StrikeChime(double pitch, SynthGlide glide) {
+        return new Strike(0, Ring(pitch, 3, [
+            new(1, 0.6, 3), new(1.002, 0.15, 3), new(2.756, 0.2, 1), new(5.404, 0.1, 0.35),
+            new(8.93, 0.05, 0.12),
+        ], glide, 0));
+    }
+
+
+    // HOLD PAD
+    // Returns a soft tone of "pitch" Hz, which swells, is held until "held" seconds and fades. It
+    // is five that are slightly out of tune with each other, in different places. "random" gives
+    // where in their waves they start. Only what is heard from "from" to "to" seconds is made.
+    // If "glide" isn't null, that is how the pitch changes.
+    //
+    static IEnumerable<Strike> HoldPad(double pitch, double held, double from, double to,
+                                       SynthRandom random, SynthGlide glide) {
+        // A short note swells sooner, or it would end before it is there, and fades sooner, or it
+        // would pile up on the next ones.
+        double swell = Math.Min(0.5, 0.4 * held), release = Math.Min(1.4, 0.4 + held);
+        var level = new double[(int)((Math.Min(held + release, to) - from) * Rate)];
+        for(int i = 0; i < level.Length; i++) {
+            double time = from + (double)i / Rate;
+            level[i] = time < held ? Ease(time / swell)
+                                   : Ease(held / swell) * (1 - Ease((time - held) / release));
+        }
+        double[] pitches = glide?.Follow(from, level.Length);
+        double lowest = glide?.Lowest ?? pitch;
+        var layers = new List<Strike>();
+        foreach((double cents, double pan) in new[] {
+            (-7.0, -0.8), (0.0, 0.0), (6.0, 0.8), (-3.0, 0.4), (3.5, -0.4),
+        }) {
+            double own = pitch * Math.Pow(2, cents / 1200);
+            var samples = new double[level.Length];
+            for(int h = 1; h <= 14 && own * lowest / pitch * h < 6000; h++) {
+                double phase = random.Next() * 2 * Math.PI;
+                double loud = 0.12 / Math.Pow(h, 1.35) * Math.Exp(-own * h / 2200);
+                var tone = new Wave(own * h, phase);
+                var tremble = new Wave(0.1 + 0.07 * h % 0.3, phase);
+                if(pitches is not null) {
+                    // As it glides, it gets as dull or as bright as a note of its own would be.
+                    double detune = own / pitch, turns = phase / (2 * Math.PI);
+                    for(int i = 0; i < samples.Length; i++) {
+                        double now = pitches[i] * detune * h;
+                        samples[i] += 0.12 / Math.Pow(h, 1.35) * Math.Exp(-now / 2200) *
+                                      Math.Clamp((6500 - now) / 1000, 0, 1) *
+                                      (1 + 0.3 * tremble.Next()) * Math.Sin(2 * Math.PI * turns);
+                        turns += now / Rate;
+                    }
+                    continue;
+                }
+                for(int i = 0; i < samples.Length; i++) {
+                    samples[i] += loud * (1 + 0.3 * tremble.Next()) * tone.Next();
+                }
+            }
+            for(int i = 0; i < samples.Length; i++) samples[i] *= level[i];
+            layers.Add(new Strike(0, samples, Pan: pan));
+        }
+
+        // The layers can start by nearly cancelling each other out, which a short note has no time
+        // to get over. So each note is made as strong as the others while it is held.
+        const double strength = 0.17;
+        var mix = new double[(int)Math.Min(level.Length, Math.Max(1, (held - from) * Rate))];
+        foreach(Strike layer in layers) {
+            for(int i = 0; i < mix.Length; i++) mix[i] += layer.Samples[i];
+        }
+        double average = Math.Sqrt(mix.Sum(sample => sample * sample) /
+                                   Math.Max(1e-9, level.Take(mix.Length).Sum(part => part * part)));
+        double gain = average > 0 ? strength / average : 1;
+        return layers.Select(layer => layer with { Level = gain });
+
+        // Goes smoothly from 0 to 1 as "part" does.
+        static double Ease(double part) => 0.5 - 0.5 * Math.Cos(Math.PI * Math.Clamp(part, 0, 1));
+    }
+
+
+    // MAKE MONITOR
+    // Returns the beeps of a heart monitor.
+    //
+    static short[] MakeMonitor(bool loop, int overlap) {
+        const double beat = 0.9;
+        double[] beep = Beep(0.1, 988);
+        IEnumerable<Strike> strikes =
+            Enumerable.Range(0, 4).Select(i => new Strike(i * beat, beep));
+        return FinishStrikes(strikes, 4 * beat, 0.15, 0.4, 0.5, null, loop, overlap);
+    }
+
+
+    // MAKE RINGING
+    // Returns what a caller hears while a phone rings, as in North America: 2 seconds of two tones,
+    // and then, if it loops, 4 of silence.
+    //
+    static short[] MakeRinging(bool loop, int overlap) {
+        return FinishStrikes([new Strike(0, Beep(2, 440, 480))], loop ? 6 : 2, 0, 0, 0, null, loop,
+                             overlap);
+    }
+
+
+    // MAKE PHONE
+    // Returns two rings of an old telephone, whose hammer strikes two bells in turn, 20 times a
+    // second.
+    //
+    static short[] MakePhone(bool loop, int overlap) {
+        const double ring = 2.35;
+        var random = new SynthRandom(11);
+        double[][] bells = new[] { 1180.0, 1490.0 }.Select(pitch => Ring(pitch, 0.9, [
+            new(1, 0.4, 0.8), new(1.006, 0.2, 0.7), new(2.32, 0.35, 0.5), new(3.9, 0.25, 0.3),
+            new(5.7, 0.12, 0.15),
+        ])).ToArray();
+        var strikes = new List<Strike>();
+        for(int i = 0; i < 64; i++) {
+            double start = i / 32 * ring + i % 32 / 20.0 + random.Next() * 0.002;
+            strikes.Add(new Strike(start, bells[i % 2], 0.8 + 0.2 * random.Next(),
+                                   i % 2 == 0 ? -0.15 : 0.15));
+        }
+        return FinishStrikes(strikes, 2 * ring, 0.3, 0.6, 0.4, null, loop, overlap);
+    }
+
+
+    // MAKE MORSE
+    // Returns the Morse code of "recipe".
+    //
+    static short[] MakeMorse(SynthRecipe recipe, bool loop, int overlap) {
+        const double dot = SynthRecipe.DotSeconds;
+        double[] shortBeep = Beep(dot, 650), longBeep = Beep(3 * dot, 650);
+        IEnumerable<Strike> strikes = recipe.Signals.Select(
+            signal => new Strike(signal.Start * dot, signal.Length == 1 ? shortBeep : longBeep));
+        return FinishStrikes(strikes, recipe.Dots * dot, 0.05, 0.4, 0.5, null, loop, overlap);
+    }
+
+
+    // MAKE HEARTBEAT
+    // Returns six beats of a heart, each of which is two thumps that fall in pitch.
+    //
+    static short[] MakeHeartbeat(bool loop, int overlap) {
+        const double beat = 60 / 68.0;
+        double[] first = Thump(110, 48, 0.055, 1), second = Thump(130, 60, 0.035, 0.7);
+        IEnumerable<Strike> strikes = Enumerable.Range(0, 6).SelectMany(i => new[] {
+            new Strike(i * beat, first), new Strike(i * beat + 0.3, second),
+        });
+        return FinishStrikes(strikes, 6 * beat, 0.15, 0.4, 0.8, -20, loop, overlap);
+
+        // Returns a thump that falls from "high" to "low" Hz and dies away in about "seconds".
+        static double[] Thump(double high, double low, double seconds, double level) {
+            var samples = new double[(int)(0.3 * Rate)];
+            double phase = 0;
+            for(int i = 0; i < samples.Length; i++) {
+                double time = (double)i / Rate;
+                phase += 2 * Math.PI * (low + (high - low) * Math.Exp(-time / 0.025)) / Rate;
+                // The tanh adds higher tones, which small speakers can play.
+                samples[i] = level * Math.Tanh(2.2 * Math.Sin(phase) * Math.Min(1, time / 0.006) *
+                                               Math.Exp(-time / seconds));
+            }
+            Fade(samples, 0, 0.05);
+            return samples;
+        }
+    }
+
+
+    // MAKE WIND
+    // Returns a loop of wind: noise through filters that rise with its gusts, one of which is
+    // narrow enough to whistle.
+    //
+    static SynthTrack MakeWind() {
+        const double seconds = 24;
+        var random = new SynthRandom(21);
+        SynthCurve gusts = SynthCurve.Drift(seconds, 1, 6, random);
+        SynthCurve flutter = SynthCurve.Drift(seconds, 12, 40, random);
+        SynthCurve whistle = SynthCurve.Drift(seconds, 2, 9, random);
+        return MakeNoise(seconds, 2, side => {
+            var body = new SynthFilter();
+            var rumble = new SynthFilter().Tune(130, 0.7);
+            var narrow = new SynthFilter();
+            return i => {
+                // A gust reaches one side a little before the other.
+                double gust = gusts.At(i + side * Rate / 4), noise = random.Noise();
+                if(i % SynthCurve.Step == 0) {
+                    body.Tune(220 + 500 * gust, 1.6);
+                    narrow.Tune(620 + 500 * whistle.At(i), 14);
+                }
+                body.Add(noise);
+                rumble.Add(noise);
+                narrow.Add(noise);
+                return (0.15 + gust * gust * (0.75 + 0.5 * flutter.At(i))) *
+                       (1.4 * body.Band + 1.2 * rumble.Low + 0.5 * gust * narrow.Band);
+            };
+        });
+    }
+
+
+    // MAKE SURF
+    // Returns a loop of three waves that break on a beach: each gets louder and brighter, and
+    // leaves some foam that hisses.
+    //
+    static SynthTrack MakeSurf() {
+        const double seconds = 27;
+        var random = new SynthRandom(31);
+        var breaking = new SynthCurve(seconds, time => WavesAt(time, 3, 1.4));
+        var foam = new SynthCurve(seconds, time => WavesAt(time - 0.3, 3.4, 2.6));
+        return MakeNoise(seconds, 1.5, side => {
+            var water = new SynthFilter();
+            var hiss = new SynthFilter().Tune(2600, 0.7);
+            var rumble = new SynthFilter().Tune(110, 0.7);
+            return i => {
+                double wave = breaking.At(i + side * Rate / 7), noise = random.Noise();
+                if(i % SynthCurve.Step == 0) water.Tune(250 + 1700 * Math.Min(1, wave), 0.6);
+                water.Add(noise);
+                hiss.Add(noise);
+                rumble.Add(noise);
+                return 0.9 * (0.12 + wave) * water.Low + 0.5 * rumble.Low +
+                       0.22 * foam.At(i + (1 - side) * Rate / 5) * hiss.High;
+            };
+        });
+
+        // Returns how high the waves are at "time", if they take "rise" seconds to rise, and fall
+        // to about a third in "fall".
+        static double WavesAt(double time, double rise, double fall) {
+            double height = 0;
+            foreach((double start, double size) in new[] { (1, 0.8), (9.5, 1.0), (19, 0.65) }) {
+                double since = ((time - start) % seconds + seconds) % seconds;
+                height += size * (since < rise ? Math.Pow(since / rise, 2)
+                                               : Math.Exp(-(since - rise) / fall));
+            }
+            return height;
+        }
+    }
+
+
+    // MAKE STATIC
+    // Returns a loop of the noise of a radio that isn't tuned in, with some crackles.
+    //
+    static SynthTrack MakeStatic() {
+        const double seconds = 12, cracklesPerSecond = 14;
+        var random = new SynthRandom(41);
+        SynthCurve level = SynthCurve.Drift(seconds, 2, 14, random);
+        return MakeNoise(seconds, 1, side => {
+            var top = new SynthFilter().Tune(3800, 0.8);
+            var bottom = new SynthFilter().Tune(450, 0.7);
+            double crackle = 0;
+            return i => {
+                if(random.Next() < cracklesPerSecond / Rate) crackle = random.Noise() * 5;
+                crackle *= 0.9;
+                top.Add(random.Noise() * (0.6 + 0.4 * level.At(i)) + crackle);
+                bottom.Add(top.Low);
+                return bottom.High;
+            };
+        });
+    }
+
+
+    // MAKE DRONE
+    // Returns a loop of low tones that come and go, two of which don't go together, in a big room.
+    //
+    static SynthTrack MakeDrone() {
+        const double seconds = 20;
+        var random = new SynthRandom(51);
+        var track = new SynthTrack((int)(seconds * Rate));
+        foreach((double pitch, double level) in new[] {
+            (55.0, 1.0), (82.4, 0.6), (110.0, 0.5), (116.5, 0.16),
+        }) {
+            for(int h = 1; h <= 9; h++) {
+                foreach(int side in new[] { -1, 1 }) {
+                    // Whole waves in the loop, so that the end leads into the start.
+                    double own = Math.Round(pitch * h * (1 + side * 0.0025) * seconds) / seconds;
+                    var wave = new Wave(own, random.Next() * 2 * Math.PI);
+                    double[] samples = SynthCurve.Drift(seconds, 1, 4, random).ToSamples();
+                    for(int i = 0; i < samples.Length; i++) samples[i] *= samples[i] * wave.Next();
+                    track.Add(samples, 0, level / Math.Pow(h, 1.1), side * 0.6);
+                }
+            }
+        }
+        SynthCurve breath = SynthCurve.Drift(seconds, 1, 4, random);
+        SynthTrack air = MakeNoise(seconds, 2, side => {
+            var filter = new SynthFilter();
+            return i => {
+                if(i % SynthCurve.Step == 0) filter.Tune(300 + 500 * breath.At(i), 3);
+                filter.Add(random.Noise());
+                return 0.5 * filter.Band;
+            };
+        });
+        for(int i = 0; i < track.Length; i++) {
+            track.Left[i] += air.Left[i];
+            track.Right[i] += air.Right[i];
+        }
+        track.AddReverb(0.7, 0.9, 0.5, isLoop: true);
+        return track;
+    }
+
+
+    // MAKE NOISE
+    // Returns a loop of "seconds", a whole number of them. "start" is called for the left side, 0,
+    // and then the right, 1, and returns what gives each sample, by its place in the loop. That is
+    // called for "overlap" seconds more, which then fade out over the start as it fades in, so that
+    // the noise never stops where the loop repeats.
+    //
+    static SynthTrack MakeNoise(double seconds, double overlap,
+                                Func<int, Func<int, double>> start) {
+        var track = new SynthTrack((int)(seconds * Rate));
+        int length = track.Length, extra = (int)(overlap * Rate);
+        for(int side = 0; side < 2; side++) {
+            float[] samples = side == 0 ? track.Left : track.Right;
+            Func<int, double> next = start(side);
+            // The filters take a moment to settle.
+            for(int i = length - Rate / 2; i < length; i++) next(i);
+            for(int i = 0; i < length; i++) samples[i] = (float)next(i);
+            for(int i = 0; i < extra; i++) {
+                // Noises that differ add up to the same loudness like this.
+                double part = Math.PI / 2 * i / extra;
+                samples[i] = (float)(samples[i] * Math.Sin(part) + next(i) * Math.Cos(part));
+            }
+        }
+        return track;
+    }
+
+
+    // FINISH STRIKES
+    // Returns "strikes" as samples, for Render. "seconds" is how long they take before they repeat,
+    // and "echo", "room" and "damping" are as for SynthTrack.AddReverb. "decibels" is their average
+    // level, or null for as loud as the peaks can be. It is as loud once as when it loops.
+    // "volumes" is for a tune, whose rests at the end count too. They change everything that is
+    // heard at the time, with what still rings. The tune is then as loud as it can be at its
+    // highest volume, so that a part that is turned down doesn't keep the others from that. What is
+    // panned stays as strong as it would be in the middle, so one side of it can be louder.
+    //
+    static short[] FinishStrikes(IEnumerable<Strike> strikes, double seconds, double echo,
+                                 double room, double damping, double? decibels, bool loop,
+                                 int overlap,
+                                 IReadOnlyList<IReadOnlyList<SynthSpan>> volumes = null) {
+        List<Strike> all = strikes.ToList();
+        int period = (int)Math.Round(seconds * Rate);
+        SynthTrack track = MakeTrack(all, 0, period, echo, room, damping);
+
+        SynthTrack middle = track;
+        bool isPanned = all.Exists(strike => strike.Path is not null);
+        if(isPanned) {
+            middle = MakeTrack(all.Select(strike => strike with { Path = null }).ToList(), 0,
+                               period, echo, room, damping);
+        }
+        SynthTrack repeated = middle.Fold(period);
+        double peak = Math.Max(middle.FindPeak(), repeated.FindPeak()), gain = 1;
+        if(peak > 0) gain = Peak / peak; // not if there are only rests
+        if(decibels is double level) gain = Math.Min(gain, ToGain(level) / repeated.FindLevel());
+        if(volumes is not null) {
+            track = SetVolumes(track, all, volumes, echo, room, damping);
+            repeated = track.Fold(period);
+            peak = Math.Max(track.FindPeak(), repeated.FindPeak());
+            double highest = all.Select(strike => strike.Volume).Distinct()
+                                .SelectMany(index => volumes[index])
+                                .Where(part => part.Start < seconds)
+                                .Select(part => Math.Max(part.From, part.To))
+                                .DefaultIfEmpty().Max();
+            // There is a limit, as only an echo may be left when the volume gets that high.
+            const double most = 2;
+            if(peak > 0) {
+                gain *= Math.Clamp(Peak * Loudness.ToGain(highest) / (peak * gain), 1, most);
+            }
+        }
+        if(isPanned && peak * gain > PannedPeak) gain = PannedPeak / peak;
+        if(loop) return ToSamples(repeated, period + overlap, gain);
+
+        int length = track.Length, shortest = volumes is null ? 1 : period;
+        while(length > shortest && Math.Abs(track.Left[length - 1]) <= peak * Quiet &&
+              Math.Abs(track.Right[length - 1]) <= peak * Quiet) {
+            length--;
+        }
+        return ToSamples(track, length, gain, fadeOut: Math.Min(length, Rate / 20));
+    }
+
+
+    // MAKE TRACK
+    // Returns "strikes" from the sample "first" on, for at least "shortest" samples and then until
+    // they have died away, with echoes as for FinishStrikes.
+    //
+    static SynthTrack MakeTrack(IReadOnlyList<Strike> strikes, int first, int shortest, double echo,
+                                double room, double damping) {
+        int end = strikes.Select(strike => PlaceOf(strike) + strike.Samples.Length - first)
+                         .DefaultIfEmpty().Max();
+        var track = new SynthTrack(Math.Max(shortest, end) + (int)(EchoSeconds * Rate));
+        foreach(Strike strike in strikes) {
+            track.Add(strike.Samples, PlaceOf(strike) - first, strike.Level, strike.Pan,
+                      strike.Path, strike.Start);
+        }
+        if(echo > 0) track.AddReverb(echo, room, damping);
+        return track;
+    }
+
+    static int PlaceOf(Strike strike) => (int)Math.Round(strike.Start * Rate);
+
+
+    // SET VOLUMES
+    // Returns "track", which is all of "strikes", with "volumes" applied. If there are several,
+    // each is for its own strikes and their echoes, which then have to be made apart. The other
+    // parameters are as for FinishStrikes.
+    //
+    static SynthTrack SetVolumes(SynthTrack track, IReadOnlyList<Strike> strikes,
+                                 IReadOnlyList<IReadOnlyList<SynthSpan>> volumes, double echo,
+                                 double room, double damping) {
+        if(volumes.Count == 1) {
+            SetVolume(track, 0, volumes[0]);
+            return track;
+        }
+        var all = new SynthTrack(track.Length);
+        foreach(IGrouping<int, Strike> group in strikes.GroupBy(strike => strike.Volume)) {
+            List<Strike> own = group.ToList();
+            int first = own.Min(PlaceOf);
+            SynthTrack part = MakeTrack(own, first, 0, echo, room, damping);
+            SetVolume(part, first, volumes[group.Key]);
+            all.Add(part, first);
+        }
+        return all;
+    }
+
+
+    // SET VOLUME
+    // Applies "volumes" to "track", which starts at the sample "start", sample by sample.
+    //
+    static void SetVolume(SynthTrack track, int start, IReadOnlyList<SynthSpan> volumes) {
+        int slide = (int)(VolumeSlideSeconds * Rate);
+        for(int k = 0; k < volumes.Count; k++) {
+            SynthSpan part = volumes[k];
+            int first = PlaceOf(part.Start), last = PlaceOf(part.End);
+            double steady = Loudness.ToGain(part.From);
+            double next = k + 1 < volumes.Count ? Loudness.ToGain(volumes[k + 1].From) : 0;
+            bool isStep = k + 1 < volumes.Count && volumes[k + 1].From != part.To;
+            for(int i = first; i < last; i++) {
+                double gain = steady;
+                if(part.From != part.To) {
+                    double done = Math.Clamp(((start + i) / (double)Rate - part.Start) /
+                                             (part.End - part.Start), 0, 1);
+                    gain = Loudness.ToGain(part.From + done * (part.To - part.From));
+                }
+                int left = last - i;
+                if(isStep && left < slide) gain += (next - gain) * (1 - left / (double)slide);
+                track.Left[i] = (float)(track.Left[i] * gain);
+                track.Right[i] = (float)(track.Right[i] * gain);
+            }
+        }
+
+        int PlaceOf(double seconds) {
+            return (int)Math.Clamp(Math.Round(seconds * Rate) - start, 0, track.Length);
+        }
+    }
+
+
+    // FINISH NOISE
+    // Returns "track", a loop, as samples at an average level of "decibels", for Render.
+    //
+    static short[] FinishNoise(SynthTrack track, double decibels, bool loop, int overlap) {
+        double gain = Math.Min(Peak / track.FindPeak(), ToGain(decibels) / track.FindLevel());
+        if(loop) return ToSamples(track, track.Length + overlap, gain);
+        const int fade = (int)(NoiseFadeSeconds * Rate);
+        return ToSamples(track, track.Length, gain, fade, fade);
+    }
+
+
+    // TO SAMPLES
+    // Returns the first "length" samples of each channel of "track", from its start again if it is
+    // shorter, multiplied by "gain". The first "fadeIn" and the last "fadeOut" of them fade.
+    //
+    static short[] ToSamples(SynthTrack track, int length, double gain, int fadeIn = 0,
+                             int fadeOut = 0) {
+        var samples = new short[length * Channels];
+        for(int i = 0; i < length; i++) {
+            double level = gain * short.MaxValue;
+            if(i < fadeIn) level *= (double)i / fadeIn;
+            if(length - 1 - i < fadeOut) level *= (double)(length - 1 - i) / fadeOut;
+            samples[2 * i] = ToShort(track.Left[i % track.Length] * level);
+            samples[2 * i + 1] = ToShort(track.Right[i % track.Length] * level);
+        }
+        return samples;
+
+        // The volumes of a tune can keep tones from cancelling out, and make a peak higher.
+        static short ToShort(double sample) {
+            return (short)Math.Round(Math.Clamp(sample, short.MinValue, short.MaxValue));
+        }
+    }
+
+
+    // RING
+    // Returns "seconds" of something that was struck, whose note is "pitch" Hz, and which rings
+    // with "partials". If "glide" isn't null, that is how the pitch changes. How long it rings then
+    // changes too, by the pitch to the power of -"shorter", as it does from note to note.
+    //
+    static double[] Ring(double pitch, double seconds, ReadOnlySpan<Partial> partials,
+                         SynthGlide glide = null, double shorter = 0) {
+        if(glide is not null) return RingGliding(pitch, seconds, partials, glide, shorter);
+        var samples = new double[(int)(seconds * Rate)];
+        foreach(Partial partial in partials) {
+            // A tone above half the rate would come back as a wrong one.
+            if(pitch * partial.Ratio > 20000) continue;
+            var wave = new Wave(pitch * partial.Ratio, 0, FallPerSample(partial.Seconds));
+            for(int i = 0; i < samples.Length; i++) samples[i] += partial.Level * wave.Next();
+        }
+        Fade(samples, 0.0005, 0.05);
+        return samples;
+    }
+
+
+    // Does what Ring does for a "glide". All the tones keep their place in their waves, so nothing
+    // jumps.
+    static double[] RingGliding(double pitch, double seconds, ReadOnlySpan<Partial> partials,
+                                SynthGlide glide, double shorter) {
+        double longest = seconds * Math.Pow(glide.Lowest / pitch, -shorter);
+        double[] pitches = glide.Follow(0, (int)(longest * Rate));
+        var samples = new double[pitches.Length];
+        // How many waves the note has gone through, and how much of its ringing.
+        double turns = 0, age = 0;
+        for(int i = 0; i < samples.Length; i++) {
+            foreach(Partial partial in partials) {
+                double heard = Math.Clamp((20000 - pitches[i] * partial.Ratio) / 2000, 0, 1);
+                if(heard == 0) continue;
+                samples[i] += heard * partial.Level * Math.Pow(10, -3 * age / partial.Seconds) *
+                              Math.Sin(2 * Math.PI * turns * partial.Ratio);
+            }
+            turns += pitches[i] / Rate;
+            age += (shorter == 0 ? 1 : Math.Pow(pitches[i] / pitch, shorter)) / Rate;
+        }
+        Fade(samples, 0.0005, 0.05);
+        return samples;
+    }
+
+
+    // BEEP
+    // Returns "seconds" of steady tones of "pitches", in Hz.
+    //
+    static double[] Beep(double seconds, params double[] pitches) {
+        var samples = new double[(int)(seconds * Rate)];
+        foreach(double pitch in pitches) {
+            var wave = new Wave(pitch, 0);
+            for(int i = 0; i < samples.Length; i++) samples[i] += wave.Next() / pitches.Length;
+        }
+        Fade(samples, 0.005, 0.005);
+        return samples;
+    }
+
+
+    // FADE
+    // Fades the first "start" and the last "end" seconds of "samples", so that they don't click.
+    //
+    static void Fade(double[] samples, double start, double end) {
+        int first = (int)(start * Rate), last = (int)(end * Rate);
+        for(int i = 0; i < first; i++) samples[i] *= (double)i / first;
+        for(int i = 0; i < last; i++) samples[^(i + 1)] *= (double)i / last;
+    }
+
+
+    // FALL PER SAMPLE
+    // Returns what to multiply each sample by to fall by 60 decibels in "seconds".
+    //
+    static double FallPerSample(double seconds) => Math.Pow(10, -3 / (seconds * Rate));
+
+    static double ToGain(double decibels) => Math.Pow(10, decibels / 20);
+
+    // Returns how far a note is to one side: the higher, the more it is to the right.
+    static double PanOf(double pitch, double middle, double spread) {
+        return Math.Clamp(Math.Log2(pitch / middle) * spread, -0.5, 0.5);
+    }
+
+
+    // WAVE
+    // A sine wave of "pitch" Hz that starts at "phase", in radians. "fall" is what each sample is
+    // multiplied by to die away. Each is worked out from the two before it, which is several times
+    // faster than asking for the sine, and most of the time here is spent on it.
+    //
+    struct Wave {
+        readonly double turn, fall;
+        double next, after;
+
+        public Wave(double pitch, double phase, double fall = 1) {
+            double angle = 2 * Math.PI * pitch / Rate;
+            turn = 2 * fall * Math.Cos(angle);
+            this.fall = fall * fall;
+            next = Math.Sin(phase);
+            after = fall * Math.Sin(phase + angle);
+        }
+
+        public double Next() {
+            double now = next;
+            next = after;
+            after = turn * after - fall * now;
+            return now;
+        }
+    }
+}

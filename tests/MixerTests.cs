@@ -49,6 +49,12 @@ public sealed class MixerTests: IDisposable {
 
     static readonly ExportOptions Mp3 = new ExportOptions(AudioFormat.Mp3);
 
+    [Fact]
+    public void AScriptWithNothingToHearIsNotExported() {
+        Script script = Read("## One");
+        Assert.Throws<InvalidDataException>(() => MakeMp3(script, []));
+    }
+
     byte[] MakeMp3(Script script, IReadOnlyList<byte[]> speech) {
         using var output = new MemoryStream();
         Mixer.Mix(script, speech, folder, Mp3, output);
@@ -515,7 +521,8 @@ public sealed class MixerTests: IDisposable {
     [InlineData("{later; loop=1}\n\n{later; loop=1; volume=50}", 3.4)]
     public void ASoundWithoutAFileIsSilentButKeepsItsTime(string cues, double start) {
         CheckResult check = ScriptParser.Parse(Encoding.UTF8.GetBytes(
-            "Title\nVoices\nMara: Nadia\nTom: Amina\nSounds\nlater: TBD; trim-start=1; tempo=2\n" +
+            "Title\nVoices\nMara: Nadia\nTom: Amina\n" +
+            "Sounds\nlater: [TBD]; trim-start=1; tempo=2\n" +
             $"Script\nMara: Hi.\n\n{cues}\n\nTom: Hi."), folder);
         Assert.Empty(check.Problems);
         float[] mix = Tones.Decode(MakeMp3(check.Script, Speech(check.Script))).Samples;

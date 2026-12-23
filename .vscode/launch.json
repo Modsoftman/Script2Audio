@@ -29,6 +29,15 @@
             "program": "${workspaceFolder}/gui/bin/Debug/net10.0/script2audio-gui.dll",
             "args": ["docs/example/example_script.s2a"],
             "cwd": "${workspaceFolder}"
+        },
+        {
+            "name": "GUI: synthesized sounds",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build",
+            "program": "${workspaceFolder}/gui/bin/Debug/net10.0/script2audio-gui.dll",
+            "args": ["docs/example/synthesized_sounds.s2a"],
+            "cwd": "${workspaceFolder}"
         }
     ]
 }

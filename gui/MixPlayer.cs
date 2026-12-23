@@ -10,7 +10,7 @@ using System.Threading;
 
 // Everything in this is for the GUI's thread. Another thread makes the audio.
 public sealed class MixPlayer: IMixPlayer {
-    const int Channels = 2;
+    internal const int Channels = 2;
 
     // How much audio to have ready. With less, it could run out while the computer is busy, and
     // with more, changes would take longer to be heard.

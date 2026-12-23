@@ -5,10 +5,15 @@
 
 using System;
 using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 using SDL;
 
 // It starts paused. Everything throws an IOException if there is no device, or it doesn't work.
 public sealed unsafe class AudioOutput: IDisposable {
+    // Held while a device is opened, as SDL can only be started by one thread at a time.
+    static readonly Lock Opening = new();
+
     readonly int frameSize;
     readonly SDL_AudioStream* stream;
 
@@ -22,19 +27,31 @@ public sealed unsafe class AudioOutput: IDisposable {
     // Takes samples from -1 to 1, with "channels" channels and "rate" samples a second of each.
     public AudioOutput(int channels, int rate) {
         frameSize = channels * sizeof(float);
-        Check(SDL3.SDL_InitSubSystem(SDL_InitFlags.SDL_INIT_AUDIO));
         var format = new SDL_AudioSpec {
             format = SDL3.SDL_AUDIO_F32, channels = channels, freq = rate,
         };
-        stream = SDL3.SDL_OpenAudioDeviceStream(SDL3.SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &format,
-                                                null, 0);
-        Check(stream is not null);
+        lock(Opening) {
+            Check(SDL3.SDL_InitSubSystem(SDL_InitFlags.SDL_INIT_AUDIO));
+            stream = SDL3.SDL_OpenAudioDeviceStream(SDL3.SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &format,
+                                                    null, 0);
+            Check(stream is not null);
+        }
         SDL_AudioSpec device;
         int size = 0;
         if(SDL3.SDL_GetAudioDeviceFormat(SDL3.SDL_GetAudioStreamDevice(stream), &device, &size)) {
             taken = (int)((long)size * rate / Math.Max(1, device.freq));
         }
     }
+
+    // Opens a device once in the background, without a sound. The first time takes more than a
+    // second, and the first sound that the user plays would otherwise be that late.
+    public static Task PrepareAsync() => Task.Run(() => {
+        try {
+            new AudioOutput(MixPlayer.Channels, MixLayout.Rate).Dispose();
+        } catch(IOException) {
+            // The user is told when they play something.
+        }
+    });
 
     // How many samples of each channel haven't been taken by the device yet.
     public long Queued => Math.Max(0, SDL3.SDL_GetAudioStreamQueued(stream) / frameSize);

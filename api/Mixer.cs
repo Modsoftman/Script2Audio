@@ -17,6 +17,8 @@ public static class Mixer {
     // encoding the mix the rest.
     const double DecodingPart = 0.35;
 
+    public const string NothingToExport = "There is nothing in the script to hear yet.";
+
 
     // MIX
     // Writes "script" to "output" as a file that is made as "options" says, and returns the
@@ -94,10 +96,20 @@ public static class Mixer {
     }
 
 
+    // CHECK LENGTH
+    // Throws if "layout" has nothing in it, as that of a script with only a title does. Some
+    // players can't open a file without any audio.
+    //
+    public static void CheckLength(MixLayout layout) {
+        if(layout.Length == 0) throw new InvalidDataException(NothingToExport);
+    }
+
+
     // EXPORT
     // Writes the mix in "layout" to "output" as a file that is made as "options" says, at the
     // loudness that they ask for, and tagged with "tags", which may be null. "onProgress" and
-    // "cancellation" are as for Mix. Returns how loud the file is. Throws if Encode does.
+    // "cancellation" are as for Mix. Returns how loud the file is. Throws if there is nothing to
+    // hear, or if Encode does.
     //
     public static LoudnessPlan Export(MixLayout         layout,
                                       ExportOptions     options,
@@ -105,6 +117,7 @@ public static class Mixer {
                                       Action<double>    onProgress = null,
                                       CancellationToken cancellation = default,
                                       FileTags          tags = null) {
+        CheckLength(layout);
         var progress = new StagedProgress(onProgress);
         LoudnessPlan plan = LoudnessAnalysis.FindPlan(
             layout, options.ChannelsFor(layout), options.Target, options.PeakMargin, progress,

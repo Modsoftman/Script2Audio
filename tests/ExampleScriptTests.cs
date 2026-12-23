@@ -82,4 +82,14 @@ public sealed class ExampleScriptTests: IDisposable {
         speeches.Add(folder);
         Assert.False(File.Exists(Path.Combine(speech, "song.mp3")));
     }
+
+    // It has every sound that can be synthesized, and the examples of the notation in the help.
+    [Fact]
+    public void TheSynthesizedSoundsHaveNoMistakes() {
+        CheckResult result = ScriptParser.Parse(File.ReadAllBytes(
+            Path.Combine(AppContext.BaseDirectory, "synthesized_sounds.s2a")), folder);
+        Assert.Empty(result.Problems);
+        Assert.Empty(SynthRecipe.Names.Except([SynthRecipe.TbdName]).Except(
+            result.Script.Sounds.Select(sound => SynthRecipe.Parse(sound.Path).Name)));
+    }
 }

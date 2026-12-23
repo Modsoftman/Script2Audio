@@ -129,6 +129,7 @@ public sealed class Screenshots: IDisposable {
             TakePanels(window);
             await TakeFullWindowAsync();
             await TakeTrimAsync(window);
+            TakeSynthesize(window);
             TakeVoices(window);
             TakeBars(window);
             TakeHistory(window);
@@ -275,7 +276,8 @@ public sealed class Screenshots: IDisposable {
                   Field("Volume %"), Field("Language"), Field("Sample dialog"),
                   Labeled("✕ Delete"));
         Enter(window, window.Document.Sounds[1]);
-        TakePanel(window, "sound", Field("Name"), Field("File"),
+        TakePanel(window, "sound", Field("Name"), Field("Source"),
+                  Labeled("Synthesize…", Side.Above),
                   Labeled("Trim & Level"), Field("Tempo"), Field("Volume %"), LoopButton);
         Enter(window, window.Document.Entries[4]);
         TakePanel(window, "dialog", Field("Character"), Field("Mood"),
@@ -372,6 +374,31 @@ public sealed class Screenshots: IDisposable {
              Place(dialog, dialog, LoopButton),
              Place(dialog, Named(dialog, "OkButton"), Side.Above));
         dialog.Close();
+    }
+
+    // The harp, with a tune over a bass note that repeats. This leaves the sound as it was.
+    void TakeSynthesize(MainWindow window) {
+        Enter(window, window.Document.Sounds[1]);
+        Click(Named(window, "SynthesizeButton"));
+        SynthWindow dialog = window.OwnedWindows.OfType<SynthWindow>().Single();
+        var recipe = (TextBox)Named(dialog, "RecipeBox");
+        recipe.Text = "harp, t=100 d=8\n  { 2{ C3 G3 C4 G3 }\n" +
+                      "  | v=60 v~ (C4 E4 G4):2~ G4/C5:2 v=100 }";
+        recipe.CaretIndex = recipe.Text.IndexOf(" G4):2");
+        Settle();
+        Take(dialog, "synthesize", Place(dialog, Named(dialog, "KindBox"), Side.Right),
+             Place(dialog, recipe, Side.Corner),
+             Place(dialog, Named(dialog, "ExampleButton"), Side.Above),
+             Place(dialog, Named(dialog, "TempoButton"), Side.Above),
+             Place(dialog, Named(dialog, "Piano"), Side.Above),
+             Place(dialog, Named(dialog, "LengthBox"), Side.Corner),
+             Place(dialog, Named(dialog, "ChordButton"), Side.Above),
+             Place(dialog, Named(dialog, "TieButton"), Side.Above),
+             Place(dialog, dialog, Labeled("Rest", Side.Above)),
+             Place(dialog, dialog, LoopButton),
+             Place(dialog, Named(dialog, "UseButton"), Side.Above));
+        dialog.Close();
+        Settle();
     }
 
     void TakeVoices(MainWindow window) {

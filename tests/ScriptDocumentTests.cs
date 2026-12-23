@@ -315,7 +315,7 @@ public class ScriptDocumentTests {
 
     [Fact]
     public void ReadsAnEmptyFile() {
-        Assert.Equal("\n\nVoices\n\nScript\n", Write(Read("")));
+        Assert.Equal("\n", Write(Read("")));
     }
 
     // A blank line would end the dialog, and what came after it would be nobody's.
@@ -671,10 +671,12 @@ public class ScriptDocumentTests {
         Assert.Equal("Sound 'door': there is no file 'a.mp3'.", problem.Message);
     }
 
-    [Fact]
-    public void ASoundWithoutAFileIsNoMistake() {
+    [Theory]
+    [InlineData("[tbd]")]
+    [InlineData("[wind]")]
+    public void ASoundWithoutAFileIsNoMistake(string path) {
         ScriptDocument document = Read(Header + "{door}");
-        document.Sounds[0].Path = "tbd";
+        document.Sounds[0].Path = path;
         Assert.Empty(ScriptDocumentChecker.Check(document, AppContext.BaseDirectory));
         Assert.Equal(Readiness.Ready, ScriptDocumentChecker.GetReadiness(
             document.Entries[0], document, [], AppContext.BaseDirectory));

@@ -71,11 +71,13 @@ public sealed class ScriptAssetsTests: IDisposable {
         Assert.StartsWith("## Storm\n[../../book.s2a]\n", Read("new/text/all/a.s2b"));
     }
 
-    [Fact]
-    public void HasNothingToCopyForASoundWithoutAFile() {
-        Open("later: tbd", "");
+    [Theory]
+    [InlineData("[tbd]")]
+    [InlineData("[harp, C4]")]
+    public void HasNothingToCopyForASoundWithoutAFile(string path) {
+        Open("later: " + path, "");
         Assert.Empty(Copy().Missing);
-        Assert.Equal("tbd", document.Sounds[0].Path);
+        Assert.Equal(path, document.Sounds[0].Path);
     }
 
     [Fact]

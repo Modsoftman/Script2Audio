@@ -51,10 +51,12 @@ public sealed class ChapterExporterTests: IDisposable {
             Export("Siobhan", "out/new.s2a"));
     }
 
-    [Fact]
-    public void ASoundWithoutAFileStaysSo() {
-        Write("book.s2a", Script.Replace("sounds/knock.wav", "tbd"));
-        Assert.Contains("\nknock: tbd; volume=80\n", Export("Siobhan", "out/new.s2a"));
+    [Theory]
+    [InlineData("[tbd]")]
+    [InlineData("[harp, C4]")]
+    public void ASoundWithoutAFileStaysSo(string path) {
+        Write("book.s2a", Script.Replace("sounds/knock.wav", path));
+        Assert.Contains($"\nknock: {path}; volume=80\n", Export("Siobhan", "out/new.s2a"));
     }
 
     [Fact]

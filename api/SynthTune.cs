@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: LicenseRef-MIT-modified
+//
+// What the notes of a synthesized sound come to: what is heard, when and how loud.
+
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+
+
+// SYNTH PITCH
+// A frequency, in Hz, which a note has from "Start" on, in seconds of the tune. If "End" is after
+// that, it glides from there to "EndFrequency" at the end, by as many half steps in each moment.
+//
+public readonly record struct SynthPitch(double Start, double Frequency, double End,
+                                         double EndFrequency) {
+    // Is for one that stays the same.
+    public SynthPitch(double start, double frequency): this(start, frequency, start, frequency) {
+    }
+}
+
+
+// SYNTH NOTE
+// A note that is struck once, "Start" seconds into the tune, and is held for "Seconds", with all
+// that is tied to it. It has the first of "Pitches" when it starts, and the others are those of the
+// different notes that it is tied to. "ChordSize" is how many notes start with it, and itself.
+// "Volume" and "Pan" are which of the volumes and the pans of the tune it has.
+//
+public record SynthNote(double Start, double Seconds, int ChordSize, int Volume, int Pan,
+                        IReadOnlyList<SynthPitch> Pitches);
+
+
+// SYNTH SPAN
+// The volume or the pan from "Start" to "End", in seconds, which goes evenly from "From" to "To".
+// They are the same if it isn't a ramp. A volume is a percentage of how loud it sounds, and a pan
+// is from -100, the left, to 100, the right.
+//
+public record SynthSpan(double Start, double End, double From, double To);
+
+
+// SYNTH TOKEN
+// A word of the notation, or a whole chord, which has blanks in it. It is from the index "Start" of
+// the text up to "End".
+//
+public record SynthToken(int Start, int End, string Text) {
+    // Whether it sets something, and takes no time.
+    public bool IsControl => Text is SynthTune.TempoRamp or SynthTune.VolumeRamp or
+                                     SynthTune.PanRamp or ['t' or 'd' or 'v' or 'p', '=', ..];
+
+    // Whether it is a {, with or without the count of a repeat in front of it.
+    public bool IsOpen => Text.EndsWith(SynthTune.Open);
+    public bool IsRepeat => IsOpen && Text != SynthTune.Open;
+
+    // Whether it is around parts that are played together or notes that repeat, or between parts.
+    public bool IsBracket => IsOpen || Text is SynthTune.Next or SynthTune.Close;
+
+    public bool IsEvent => !IsControl && !IsBracket;
+}
+
+
+// SYNTH TUNE
+// The notes of a recipe, in any order.
+//
+public class SynthTune {
+    public const string Rest = "R", Tie = "~", Glide = "/";
+    public const string TempoRamp = "t~", VolumeRamp = "v~", PanRamp = "p~";
+    public const string Open = "{", Next = "|", Close = "}";
+    public const string DefaultLength = "4";
+
+    static readonly Regex Token =
+        new(@"[-+]?[0-9][^\s(){|}]*\{|[{|}]|\([^(){|}]*\)?[^\s{|}]*|[^\s{|}]+");
+
+    public IReadOnlyList<SynthNote> Notes { get; }
+
+    // The volumes of the whole tune, and then those of each part that sets its own. Each has them
+    // one after the other, and the last one never ends.
+    public IReadOnlyList<IReadOnlyList<SynthSpan>> Volumes { get; }
+
+    // The pans, in the same way.
+    public IReadOnlyList<IReadOnlyList<SynthSpan>> Pans { get; }
+
+    // How long the notes and the rests take.
+    public double Seconds { get; }
+
+    // How long each note, chord or rest takes, by where it is in the text. If it repeats, this is
+    // for the first time.
+    public IReadOnlyDictionary<int, double> Lengths { get; }
+
+
+    // CONSTRUCTOR
+    // Is for SynthTuneReader, which knows all of these.
+    //
+    internal SynthTune(IReadOnlyList<SynthNote> notes,
+                       IReadOnlyList<IReadOnlyList<SynthSpan>> volumes,
+                       IReadOnlyList<IReadOnlyList<SynthSpan>> pans, double seconds,
+                       IReadOnlyDictionary<int, double> lengths) {
+        (Notes, Volumes, Pans, Seconds, Lengths) = (notes, volumes, pans, seconds, lengths);
+    }
+
+
+    // FIND TOKENS
+    // Returns the words and the chords in "text" from the index "start" on, mistakes and all.
+    //
+    public static List<SynthToken> FindTokens(string text, int start = 0) {
+        return Token.Matches(text, start).Select(match => new SynthToken(
+            match.Index, match.Index + match.Length, match.Value)).ToList();
+    }
+
+
+    // TRY PARSE
+    // Returns the tune in "text", or null if there is a mistake in it, and sets "mistake" to a
+    // sentence that says what it is, or to null if there is none.
+    //
+    public static SynthTune TryParse(string text, out string mistake) {
+        return new SynthTuneReader().Read(text, out mistake);
+    }
+}

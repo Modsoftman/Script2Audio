@@ -63,7 +63,7 @@ public class ScriptParserTests {
     [InlineData("", 1, "title is missing")]
     [InlineData("\nVoices\nA: B\nScript\nA: Hi.", 1, "title is missing")]
     [InlineData("Voices\nA: B\nScript\nA: Hi.", 1, "title is missing")]
-    [InlineData("Title\nScript\nA: Hi.", 2, "Voices section is missing")]
+    [InlineData("Title\nA: Hi.", 2, "under the heading Script")]
     [InlineData("Title\nScript\nA: Hi.\n\nVoices\nA: B", 5, "out of order")]
     [InlineData("Title\nBy me\nVoices\nA: B\nScript\nA: Hi.", 2, "Only blank lines")]
     [InlineData("Title\n[tempo=1]\n[tempo=1]\nVoices\nA: B\nScript\nA: Hi.", 3, "one line of")]
@@ -74,14 +74,11 @@ public class ScriptParserTests {
     [InlineData("Title\n[pich=1]\nVoices\nA: B\nScript\nA: Hi.", 2, "'pich=1' isn't an option")]
     [InlineData("Title\n[tempo=1; tempo=1]\nVoices\nA: B\nScript\nA: Hi.", 2, "more than once")]
     [InlineData("Title\n[tempo=x]\nVoices\nA: B\nScript\nA: Hi.", 2, "from 0.5 to 2, not 'x'")]
-    [InlineData("Title\nVoices\nA: B", 3, "Script section is missing")]
-    [InlineData("Title\nVoices\nA: B\nScript\n", 4, "no dialog")]
     [InlineData("Title\nVoices\nA: B\nScript\nA: Hi.\n\nVoices", 7, "out of order")]
     [InlineData("Metadata\nAuthor: Me\nVoices\nA: B\nScript\nA: Hi.", 1,
                 "before the Metadata section")]
     [InlineData("Title\nMetadata\nAuthor: Me\nSounds\nVoices\nA: B\nScript\nA: Hi.", 5,
                 "out of order")]
-    [InlineData("Title\nMetadata\nAuthor: Me", 3, "Voices section is missing")]
     [InlineData("Title\nVoices\nA: B\nMetadata\nAuthor: Me\nScript\nA: Hi.", 4,
                 "'Metadata' section is repeated or out of order")]
     [InlineData("Title\nVoices\nA: B\nSounds\nMetadata\nScript\nA: Hi.", 5,
@@ -90,6 +87,25 @@ public class ScriptParserTests {
         CheckResult result = Parse(text);
         Assert.Null(result.Script);
         Assert.Contains(result.Problems, p => p.Line == line && p.Message.Contains(message));
+    }
+
+    [Theory]
+    [InlineData("Title", 0)]
+    [InlineData("Title\n[tempo=1]\n\n// Nothing yet", 0)]
+    [InlineData("Title\nMetadata\nAuthor: Me", 0)]
+    [InlineData("Title\nVoices\nA: B", 0)]
+    [InlineData("Title\nPronunciations\na: b", 0)]
+    [InlineData("Title\nSounds\ns: [tbd]\nScript\n\n## One\n\n{s}", 2)]
+    [InlineData("Title\nScript\n\n{pause 1}", 1)]
+    public void OnlyTheTitleIsNeeded(string text, int blocks) {
+        CheckResult result = Parse(text);
+        Assert.DoesNotContain(result.Problems, p => p.Severity == Severity.Error);
+        Assert.Equal(blocks, result.Script.Blocks.Count);
+        // It is written back with no headings of its own.
+        string written = Encoding.UTF8.GetString(ScriptDocumentFile.Write(
+            ScriptDocumentFile.Read(Encoding.UTF8.GetBytes(text))));
+        Assert.Equal(text.Split('\n').Where(line => line != ""),
+                     written.Split('\n').Where(line => line != ""));
     }
 
     [Theory]
@@ -660,7 +676,6 @@ public class ScriptParserTests {
     [InlineData("# One\n\nMara: Hi.", 10, "A heading here starts with '##'")]
     [InlineData("## One\nMara: Hi.", 11, "There must be a blank line after a heading")]
     [InlineData("Mara: Hi.\n## One", 11, "A heading needs a blank line before it")]
-    [InlineData("## One", 8, "has no dialog")]
     public void ReportsHeadingMistakes(string blocks, int line, string message) {
         AssertError(Header + blocks, line, message);
     }

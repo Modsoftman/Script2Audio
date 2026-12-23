@@ -113,11 +113,10 @@ public static class ScriptParser {
     // PARSE
     // Reads a script from "file", the bytes of the whole file. "folder" is the one the script is
     // in, which the paths of its sounds are relative to; if it is null, their files aren't checked.
-    // "isUnfinished" is for a script that is still being written, which needn't have a dialog yet.
     // Returns the script and every problem found, in line order. Mistakes in the file never throw.
     //
-    public static CheckResult Parse(byte[] file, string folder = null, bool isUnfinished = false) {
-        return Parse(file, folder, isUnfinished, line => $"line {line}");
+    public static CheckResult Parse(byte[] file, string folder = null) {
+        return Parse(file, folder, line => $"line {line}");
     }
 
 
@@ -127,7 +126,7 @@ public static class ScriptParser {
     // where they came from.
     //
     public static CheckResult Parse(ScriptSource source) {
-        CheckResult result = Parse(source.File, source.Folder, false, source.DescribeLine);
+        CheckResult result = Parse(source.File, source.Folder, source.DescribeLine);
         List<Problem> problems = result.Problems.Concat(source.Problems).OrderBy(p => p.Line)
             .Select(problem => {
                 (string path, int line) = source.Locate(problem.Line);
@@ -141,12 +140,11 @@ public static class ScriptParser {
     // PARSE
     // Does the work of both. "describeLine" returns what to call a line that a message mentions.
     //
-    static CheckResult Parse(byte[] file, string folder, bool isUnfinished,
-                             Func<int, string> describeLine) {
+    static CheckResult Parse(byte[] file, string folder, Func<int, string> describeLine) {
         var problems = new List<Problem>();
         List<string> lines = DecodeLines(file, problems);
         Script script = lines is null
-            ? null : ParseLines(lines, folder, problems, isUnfinished, describeLine);
+            ? null : ParseLines(lines, folder, problems, describeLine);
         if(script is not null && folder is not null) {
             foreach(Sound sound in script.Sounds) CheckFile(sound, folder, problems);
         }
@@ -157,11 +155,13 @@ public static class ScriptParser {
 
 
     // DECODE LINES
-    // Splits "file" into lines, without the spaces at their ends. Each line is decoded
-    // separately, so that invalid UTF-8 can be reported with its line number. Returns null if
-    // there is any, after adding the error to "problems".
+    // Splits "file" into lines, without the spaces at their ends, or only without those after them
+    // if "keepsIndents" is true. Each line is decoded separately, so that invalid UTF-8 can be
+    // reported with its line number. Returns null if there is any, after adding the error to
+    // "problems".
     //
-    internal static List<string> DecodeLines(byte[] file, List<Problem> problems) {
+    internal static List<string> DecodeLines(byte[] file, List<Problem> problems,
+                                             bool keepsIndents = false) {
         var utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false,
                                     throwOnInvalidBytes: true);
         ReadOnlySpan<byte> bytes = file;
@@ -171,7 +171,8 @@ public static class ScriptParser {
         var lines = new List<string>();
         foreach(Range range in bytes.Split((byte)'\n')) {
             try {
-                lines.Add(utf8.GetString(bytes[range]).Trim());
+                string line = utf8.GetString(bytes[range]).TrimEnd();
+                lines.Add(keepsIndents ? line : line.TrimStart());
             } catch(DecoderFallbackException) {
                 problems.Add(Error(lines.Count + 1,
                     "This isn't valid UTF-8. Save the file with UTF-8 encoding."));
@@ -184,14 +185,13 @@ public static class ScriptParser {
 
     // PARSE LINES
     // Finds the sections in "lines", the whole file, and reads each one, adding any mistakes
-    // to "problems". Returns the script, or null if a section is missing or out of place. A
-    // script can be returned even if there are errors, and shouldn't be used then. "folder",
-    // "isUnfinished" and "describeLine" are as for Parse.
+    // to "problems". Returns the script, or null if something is out of place. A script
+    // can be returned even if there are errors, and shouldn't be used then. "folder" and
+    // "describeLine" are as for Parse.
     //
     static Script ParseLines(List<string>      lines,
                              string            folder,
                              List<Problem>     problems,
-                             bool              isUnfinished,
                              Func<int, string> describeLine) {
         string title = CleanTitle(lines[0]);
         if(title == "") problems.Add(Error(1, "The title is missing. It must be on line 1."));
@@ -210,54 +210,48 @@ public static class ScriptParser {
             return -1;
         }
 
-        // These are indexes into lines, so line numbers are one higher.
-        int voices = Find(1, line => line != "");
-        var shared = new SharedOptions();
-        if(voices > 0 && lines[voices].StartsWith('[')) {
-            shared = ParseOptions(lines[voices], "the script", voices + 1, problems);
-            voices = Find(voices + 1, line => line != "");
-        }
-        // The lists have no comments in them, in place of which there are blank lines.
-        List<string> listed = lines.Select((line, i) => isComment[i] ? "" : line).ToList();
-        BookMetadata metadata = BookMetadata.None;
-        if(voices > 0 && IsHeading(lines[voices], "Metadata")) {
-            int start = voices + 1;
-            voices = Find(start, IsAnyHeading);
-            metadata = ParseMetadata(listed, start, voices < 0 ? lines.Count : voices, folder,
-                                     problems);
-        }
-        if(voices < 0 || !IsHeading(lines[voices], "Voices")) {
-            problems.Add(DescribeMissingVoices(lines, voices, Find));
+        if(IsAnyHeading(lines[0])) {
+            problems.Add(Error(1, "The title is missing. It must be on line 1, before the " +
+                                  $"{lines[0]} section."));
             return null;
         }
-        int script = Find(voices + 1, line => IsHeading(line, "Script"));
-        int listsEnd = script < 0 ? lines.Count : script;
-        int pronunciations = FindSection("Pronunciations", listsEnd);
-        int sounds = FindSection("Sounds", pronunciations);
 
-        // An optional section that isn't there has nothing in it, and is where the next one is.
+        // These are indexes into lines, so line numbers are one higher.
+        int first = Find(1, line => line != "");
+        var shared = new SharedOptions();
+        if(first > 0 && lines[first].StartsWith('[')) {
+            shared = ParseOptions(lines[first], "the script", first + 1, problems);
+            first = Find(first + 1, line => line != "");
+        }
+        if(first < 0) first = lines.Count;
+        int script = FindSection("Script", lines.Count);
+        if(DescribeLayoutMistake(lines, isComment, first, script) is Problem mistake) {
+            problems.Add(mistake);
+            return null;
+        }
+        int pronunciations = FindSection("Pronunciations", script);
+        int sounds = FindSection("Sounds", pronunciations);
+        int voices = FindSection("Voices", sounds);
+        int start = FindSection("Metadata", voices);
+
+        // A section that isn't there has nothing in it, and is where the next one is.
         int FindSection(string heading, int next) {
-            int index = Find(voices + 1, line => IsHeading(line, heading));
+            int index = Find(first, line => IsHeading(line, heading));
             return index < 0 || index > next ? next : index;
         }
 
+        // The lists have no comments in them, in place of which there are blank lines.
+        List<string> listed = lines.Select((line, i) => isComment[i] ? "" : line).ToList();
+        BookMetadata metadata = start == voices
+            ? BookMetadata.None : ParseMetadata(listed, start + 1, voices, folder, problems);
         Dictionary<string, Character> characters =
             ParseVoices(listed, voices + 1, sounds, shared, problems);
         Dictionary<string, Sound> listedSounds =
-            ParseSounds(listed, sounds + 1, pronunciations, shared, problems);
+            ParseSounds(listed, isComment, sounds + 1, pronunciations, shared, problems);
         List<Pronunciation> pronounced =
-            ParsePronunciations(listed, pronunciations + 1, listsEnd, problems);
-        if(script < 0) {
-            problems.Add(Error(lines.Count, "The Script section is missing."));
-            return null;
-        }
-
+            ParsePronunciations(listed, pronunciations + 1, script, problems);
         List<Block> blocks = ParseBlocks(lines, isComment, spans, script + 1, title, characters,
                                          listedSounds, pronounced, describeLine, problems);
-        if(!isUnfinished && !blocks.OfType<Dialog>().Any() &&
-           problems.All(p => p.Severity != Severity.Error)) {
-            problems.Add(Error(script + 1, "The Script section has no dialog."));
-        }
         return new Script(title, characters.Values.OrderBy(c => c.Line).ToList(),
                           listedSounds.Values.OrderBy(s => s.Line).ToList(), blocks) {
             Tempo = shared.Tempo, Volume = shared.Volume, Metadata = metadata,
@@ -265,34 +259,33 @@ public static class ScriptParser {
     }
 
 
-    // DESCRIBE MISSING VOICES
-    // Works out why the Voices section isn't straight after the title. "lines" is the whole
-    // file, and "firstContent" is the index of the first line after the title and the options that
-    // isn't blank or a comment, or negative if there is none. "find" returns the index of the first
-    // line from an index on that isn't a comment and that a test is true for, or -1. Returns the
-    // error that best explains it.
+    // DESCRIBE LAYOUT MISTAKE
+    // Finds the first mistake in where the sections are in "lines", the whole file. "isComment"
+    // says which of those are comments, "first" is the index of the first line after the title and
+    // the options that isn't blank or a comment, and "script" that of the heading of the Script
+    // section. Both are the number of lines if there is none. The headings after that are left to
+    // ParseBlocks. Returns the error, or null if there is none.
     //
-    static Problem DescribeMissingVoices(List<string> lines, int firstContent,
-                                         Func<int, Func<string, bool>, int> find) {
-        if(IsAnyHeading(lines[0])) {
-            return Error(1, "The title is missing. It must be on line 1, before the " +
-                            $"{lines[0]} section.");
+    static Problem DescribeLayoutMistake(List<string> lines, bool[] isComment, int first,
+                                         int script) {
+        if(first < lines.Count && !IsAnyHeading(lines[first])) {
+            return Error(first + 1,
+                "Only blank lines and one line of options, as in [tempo=1.2], can come between " +
+                "the title and the first section. The dialogs go under the heading Script.");
         }
-
-        int voices = find(1, line => IsHeading(line, "Voices"));
-        if(voices < 0) {
-            return Error(firstContent < 0 ? lines.Count : firstContent + 1,
-                "The Voices section is missing. It must come straight after the title.");
+        int last = -1;
+        for(int i = first; i <= script && i < lines.Count; i++) {
+            if(isComment[i]) continue;
+            int section = Array.FindIndex(Headings, heading => IsHeading(lines[i], heading));
+            if(section < 0) continue;
+            if(section <= last) {
+                return Error(i + 1,
+                    $"The '{lines[i]}' section is repeated or out of order. Those that a script " +
+                    "has must be in the order Metadata, Voices, Sounds, Pronunciations, Script.");
+            }
+            last = section;
         }
-        int other = find(1, IsAnyHeading);
-        if(other >= 0 && other < voices) {
-            return Error(voices + 1,
-                "The sections are out of order. They must be Metadata if there is one, then " +
-                "Voices, then Sounds and Pronunciations if there are any, then Script.");
-        }
-        return Error(firstContent + 1,
-            "Only blank lines, one line of options, as in [tempo=1.2], and the Metadata section " +
-            "can come between the title and the Voices section.");
+        return null;
     }
 
 
@@ -417,9 +410,7 @@ public static class ScriptParser {
 
             (string name, string voice) = SplitAtColon(lines[i]);
             if(voice is null || name == "") {
-                problems.Add(Error(i + 1, IsAnyHeading(lines[i])
-                    ? $"The '{lines[i]}' section is repeated or out of order."
-                    : "Expected 'Name: voice'."));
+                problems.Add(Error(i + 1, "Expected 'Name: voice'."));
                 continue;
             }
 
@@ -756,10 +747,12 @@ public static class ScriptParser {
 
     // PARSE SOUNDS
     // Reads the Sounds section: the part of "lines" from index "start" up to, but not including,
-    // "end", which has nothing in it if the script has no such section. "shared" is the script's
-    // options. Adds any mistakes to "problems". Returns the sounds by name, in upper or lower case.
+    // "end", which has nothing in it if the script has no such section. "isComment" says which of
+    // the lines were comments, and "shared" is the script's options. Adds any mistakes to
+    // "problems". Returns the sounds by name, in upper or lower case.
     //
     static Dictionary<string, Sound> ParseSounds(List<string>  lines,
+                                                 bool[]        isComment,
                                                  int           start,
                                                  int           end,
                                                  SharedOptions shared,
@@ -774,24 +767,27 @@ public static class ScriptParser {
 
             (string name, string entry) = SplitAtColon(lines[i]);
             if(entry is null || name == "") {
-                problems.Add(Error(i + 1, IsAnyHeading(lines[i])
-                    ? $"The '{lines[i]}' section is repeated or out of order."
-                    : "Expected 'name: path to file'."));
+                problems.Add(Error(i + 1, "Expected 'name: path to file'."));
                 continue;
             }
+            // What is synthesized can go over several lines.
+            int line = i + 1, last = SynthRecipe.FindLast(lines, isComment, i, isEntry: false);
+            while(i < last) {
+                if(!isComment[++i]) entry += "\n" + lines[i];
+            }
             if(name.IndexOfAny([';', '[', ']', '{', '}']) >= 0) {
-                problems.Add(Error(i + 1,
+                problems.Add(Error(line,
                     "A sound's name can't contain semicolons, square brackets or braces."));
             }
             if(IsPause(name)) {
-                problems.Add(Error(i + 1,
+                problems.Add(Error(line,
                     $"A sound can't be called '{name}', because a name that starts with " +
                     $"'{PauseName}' is for pauses."));
             }
 
             // It is kept even if there are errors, for the same reason as a character.
-            if(!sounds.TryAdd(name, ParseSound(name, entry, i + 1, shared, problems))) {
-                problems.Add(Error(i + 1,
+            if(!sounds.TryAdd(name, ParseSound(name, entry, line, shared, problems))) {
+                problems.Add(Error(line,
                     $"'{name}' is already listed on line {sounds[name].Line}."));
             }
         }
@@ -800,8 +796,8 @@ public static class ScriptParser {
 
 
     // PARSE SOUND
-    // Reads "entry", the part of a line in the Sounds section after the colon: a path, then options
-    // in any order. "name" is the sound's name, "line" the line's number, and "shared" the
+    // Reads "entry", what comes after the colon of a sound: a path or a recipe, then options in any
+    // order. "name" is the sound's name, "line" the line's number, and "shared" the
     // options of all the sounds. Adds any mistakes to "problems". Returns the sound, which is only
     // good for its name if there were any.
     //
@@ -810,18 +806,19 @@ public static class ScriptParser {
                             int           line,
                             SharedOptions shared,
                             List<Problem> problems) {
-        string[] parts = entry.Split(';', StringSplitOptions.TrimEntries);
-        var sound = new Sound(name, parts[0], line) {
-            Tempo = shared.Tempo, Volume = shared.Volume,
-        };
-        if(parts[0] == "") problems.Add(Error(line, $"'{name}' has no file."));
+        (string path, string settings) = SynthRecipe.Split(entry);
+        var sound = new Sound(name, path, line) { Tempo = shared.Tempo, Volume = shared.Volume };
+        if(path == "") problems.Add(Error(line, $"'{name}' has no file."));
+        if(SynthRecipe.IsRecipe(path) && SynthRecipe.TryParse(path, out string mistake) is null) {
+            problems.Add(Error(line, mistake));
+        }
         if(CommaBeforeSetting.IsMatch(entry)) {
             problems.Add(Error(line, "Use a semicolon, not a comma, before each setting."));
             return sound;
         }
 
         var seen = new HashSet<string>();
-        foreach(string part in parts.Skip(1)) {
+        foreach(string part in settings?.Split(';', StringSplitOptions.TrimEntries) ?? []) {
             string[] setting = part.Split('=', 2, StringSplitOptions.TrimEntries);
             string key = setting[0].ToLowerInvariant();
             if(part == "") {
@@ -871,9 +868,7 @@ public static class ScriptParser {
             if(lines[i] == "") continue;
             (string word, string rest) = SplitAtColon(lines[i]);
             if(rest is null) {
-                problems.Add(Error(i + 1, IsAnyHeading(lines[i])
-                    ? $"The '{lines[i]}' section is repeated or out of order."
-                    : "Expected 'word or phrase: how to say it'."));
+                problems.Add(Error(i + 1, "Expected 'word or phrase: how to say it'."));
                 continue;
             }
             List<string> parts = rest.Split(';', StringSplitOptions.TrimEntries).ToList();
@@ -915,13 +910,18 @@ public static class ScriptParser {
     // CHECK FILE
     // Adds an error to "problems" if the file of "sound" isn't there or can't be used, or if the
     // trims leave nothing of it. Its path is relative to "folder". One that is still to be found
-    // has no file to check.
+    // has no file to check, and the mistakes in a recipe have been reported.
     //
     static void CheckFile(Sound sound, string folder, List<Problem> problems) {
         if(sound.Path == "") return; // this has been reported
         if(SoundSampler.IsTbd(sound.Path)) return;
+        if(SynthRecipe.IsRecipe(sound.Path)) {
+            // Its length is only known once it has been made.
+            bool isTrimmed = sound.TrimStart > 0 || sound.TrimEnd > 0;
+            if(!isTrimmed || SynthRecipe.TryParse(sound.Path, out _) is null) return;
+        }
         try {
-            double length = SoundSampler.Measure(Path.Combine(folder, sound.Path));
+            double length = SoundSampler.Measure(SoundSampler.Resolve(folder, sound.Path));
             if(sound.TrimStart + sound.TrimEnd < length) return;
             problems.Add(Error(sound.Line, SoundSampler.NothingLeft(length)));
         } catch(Exception ex) when(ex is IOException or InvalidDataException or

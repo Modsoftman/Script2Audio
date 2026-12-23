@@ -324,6 +324,10 @@ public static class App {
         if(check.Script is null) return 1;
 
         output.WriteLine("The script has no errors.");
+        if(check.Script.Dialogs.Count == 0) {
+            output.WriteLine("It has no dialogs, so it needs no speech.");
+            return 0;
+        }
         IReadOnlyList<Dialog> missing = speeches.FindMissing(check.Script.Dialogs);
         if(missing.Count == 0) {
             output.WriteLine("All its speech has been generated already.");
@@ -429,13 +433,15 @@ public static class App {
             ChapterMixer.FindFolderName(Path.GetFileNameWithoutExtension(audioPath)));
         CheckAudioPath(scriptPath, audioPath, options, chaptersFolder, force);
 
-        if(string.IsNullOrWhiteSpace(apiKey)) {
+        bool hasKey = !string.IsNullOrWhiteSpace(apiKey);
+        if(!hasKey && ScriptParser.Parse(source) is var parsed &&
+           parsed.Script?.Dialogs.Count != 0) {
             // The file can still be checked for most mistakes without a key.
-            WriteProblems(ScriptParser.Parse(source), scriptPath, error);
+            WriteProblems(parsed, scriptPath, error);
             throw new TaskAgiException(ApiKey.Missing);
         }
 
-        var client = new TaskAgiClient(http, apiKey);
+        TaskAgiClient client = hasKey ? new TaskAgiClient(http, apiKey) : null;
         var speeches = new SpeechCache(client, speechFolder);
         speeches.Add(Path.Combine(folder, SpeechCache.PortableFolder));
         var converter = new ScriptConverter(client, speeches);

@@ -45,7 +45,7 @@
     <Content Include="..\docs\help\screenshots\*.png" LinkBase="docs\help\screenshots"
              CopyToOutputDirectory="PreserveNewest" />
     <!-- The example script, which the help has too, and what it needs. -->
-    <Content Include="..\docs\example\example_script.s2a" LinkBase="docs\example"
+    <Content Include="..\docs\example\*.s2a" LinkBase="docs\example"
              CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\docs\example\sounds\*.mp3" LinkBase="docs\example\sounds"
              CopyToOutputDirectory="PreserveNewest" />

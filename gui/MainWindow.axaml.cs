@@ -1447,7 +1447,8 @@ public class MainWindow: Window {
                 "right.", "OK");
             return false;
         }
-        if(path is null && Document.Sounds.Any(s => !Path.IsPathRooted(s.Path.Trim()))) {
+        if(path is null && Document.Sounds.Any(s => SoundSampler.IsFile(s.Path) &&
+                                                    !Path.IsPathRooted(s.Path.Trim()))) {
             string answer = await MessageWindow.ShowAsync(this,
                 "The script has to be saved first, because its sounds are found from its folder.",
                 "Save", "Cancel");
@@ -1460,6 +1461,10 @@ public class MainWindow: Window {
     // user wants it to be. Returns false if the script can't be exported yet.
     async Task<bool> PrepareExportAsync() {
         if(!await FinishScriptAsync()) return false;
+        if(!Document.Entries.Any(entry => entry.IsDialog || entry.Cue is not null)) {
+            await MessageWindow.ShowAsync(this, Mixer.NothingToExport, "OK");
+            return false;
+        }
         if(live.NeedsSpeech) await GenerateAsync();
         return !live.NeedsSpeech;
     }
@@ -2844,7 +2849,7 @@ public class MainWindow: Window {
         }
         if(current is not (SoundEntry or ScriptEntry { Cue: not null })) return;
         var sample = (SoundSample)ReadSample(out string problem);
-        if(sample is not null && !files.Exists(sample.Path)) {
+        if(sample is not null && SoundSampler.IsFile(sample.Path) && !files.Exists(sample.Path)) {
             problem = $"There is no file '{sample.Path}'.";
         }
         CanPlaySound = problem is null || isSampleStarted;
@@ -3818,7 +3823,7 @@ public class MainWindow: Window {
     // PlaySoundAsync would catch it.
     (byte[] Audio, string Problem) LoadSound(SoundSample sample) {
         try {
-            return (SoundSampler.LoadToPlay(sounds.Get(sample.Path), sample), null);
+            return (SoundSampler.LoadToPlay(sounds.Get(sample.Path, sample.Loop), sample), null);
         } catch(Exception ex) when(IsFileError(ex)) {
             return (null, ex.Message);
         }
@@ -4226,6 +4231,22 @@ public class MainWindow: Window {
         // Scripts use forward slashes, which work on every system.
         if(Folder is not null) soundPath = Path.GetRelativePath(Folder, soundPath);
         sound.Path = soundPath.Replace(Path.DirectorySeparatorChar, '/');
+    }
+
+    // Opens the dialog for a sound that needs no file.
+    async void OnSynthesize(object sender, RoutedEventArgs e) {
+        StopPlaying();
+        PauseMix(goToEntry: false);
+        var sound = (SoundEntry)current;
+        var window = new SynthWindow(sound, Document, sounds, player);
+        if(!await window.ShowDialog<bool>(this)) return;
+        history.Do(() => {
+            // The trims were for the file that it had.
+            if(SoundSampler.IsFile(sound.Path) || SoundSampler.IsTbd(sound.Path)) {
+                sound.TrimStart = sound.TrimEnd = "";
+            }
+            sound.Path = window.Recipe;
+        });
     }
 
 

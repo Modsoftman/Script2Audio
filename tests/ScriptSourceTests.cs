@@ -78,7 +78,6 @@ public sealed class ScriptSourceTests: IDisposable {
                 "chapters/a.s2b", 4, "isn't closed")]
     public void ReportsAMistakeWhereItIs(string script, string chapter, string file, int line,
                                          string message) {
-        // Something always speaks, as having no dialog is a mistake of its own.
         CheckResult result = Parse($"Mara: Hi.\n\n{script}", chapter);
         Assert.Null(result.Script);
         Problem error = Assert.Single(result.Problems, p => p.Severity == Severity.Error);

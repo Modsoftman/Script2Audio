@@ -900,17 +900,21 @@
                              ToolTip.Tip="Changing this changes it in the script too" />
                   </StackPanel>
                   <StackPanel Classes="field">
-                    <TextBlock Text="File" />
-                    <DockPanel>
-                      <Button DockPanel.Dock="Right" Classes="changes" Content="Browse…" Margin="4,0,0,0"
-                              Click="OnBrowse" />
-                      <TextBox Text="{Binding Path}"
-                               ToolTip.Tip="An MP3, Ogg Vorbis, FLAC or WAV file, relative to the script's folder, or tbd for a silent sound until you have a file" />
-                    </DockPanel>
+                    <TextBlock Text="Source" />
+                    <TextBox x:Name="SourceBox" Text="{Binding Path}" TextWrapping="Wrap" Height="96"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto"
+                             ToolTip.Tip="Where the sound comes from: an MP3, Ogg Vorbis, FLAC or WAV file, relative to the script's folder, one that the app makes itself, such as [bell, C4 E4], or [tbd], which is silent until you find a sound" />
                   </StackPanel>
-                  <Button x:Name="TrimButton" Classes="changes" Content="Trim &amp; Level"
-                          Margin="0,4,0,8" Click="OnTrim"
-                          ToolTip.Tip="See the waveform of the file, drag its ends to leave out the start or the end, and set its volume" />
+                  <WrapPanel Margin="0,0,0,8">
+                    <Button Classes="changes" Content="Browse…" Margin="0,4,4,0" Click="OnBrowse"
+                            ToolTip.Tip="Choose the file of a sound" />
+                    <Button x:Name="SynthesizeButton" Classes="changes" Content="Synthesize…"
+                            Margin="0,4,4,0" Click="OnSynthesize"
+                            ToolTip.Tip="Make a sound that needs no file, such as notes on a harp, a bell or the wind" />
+                    <Button x:Name="TrimButton" Classes="changes" Content="Trim &amp; Level"
+                            Margin="0,4,0,0" Click="OnTrim"
+                            ToolTip.Tip="See the waveform of the sound, drag its ends to leave out the start or the end, and set its volume" />
+                  </WrapPanel>
                   <WrapPanel>
                     <StackPanel Classes="field" Width="136">
                       <TextBlock Text="Trim start (seconds)" />

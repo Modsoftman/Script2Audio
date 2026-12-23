@@ -278,6 +278,7 @@ public class TrackMixer {
                                   string            folder,
                                   Action<double>    onProgress = null,
                                   CancellationToken cancellation = default) {
+        Mixer.CheckLength(layout);
         ExportFolder.WriteFiles(folder, FindFileNames(layout, options), paths => {
             var outputs = new List<Stream>();
             try {
