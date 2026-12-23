@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
-// The dialog that makes a recipe for a sound without a file, with a piano for the notes. The
-// recipe is text, and SynthEditor does everything to it, so this only shows what that says. It
+// The dialog that makes a recipe for a sound without a file, with a piano or drums for the notes.
+// The recipe is text, and SynthEditor does everything to it, so this only shows what that says. It
 // closes with true if the user wants the recipe, and false if they cancel. It doesn't change the
 // sound.
 
@@ -34,11 +34,12 @@ public class SynthWindow: Window {
     readonly ComboBox kindBox, lengthBox;
     readonly TextBox recipeBox, wordsBox;
     readonly TextBlock aboutText, status, morseText;
-    readonly Control wordsPanel, notesPanel;
+    readonly Control wordsPanel, notesPanel, pianoPanel, keysHelp, padsHelp;
     readonly Button useButton, exampleButton, deleteButton, tieButton, tempoRampButton,
                     volumeRampButton, panRampButton, glideButton, downButton, upButton;
     readonly ToggleButton chordButton;
     readonly PianoKeys piano;
+    readonly DrumPads pads;
     readonly PlayButtons playButtons;
 
     // Whether this is changing the controls, and not the user.
@@ -102,10 +103,24 @@ public class SynthWindow: Window {
         upButton = this.FindControl<Button>("UpButton");
         chordButton = this.FindControl<ToggleButton>("ChordButton");
         piano = this.FindControl<PianoKeys>("Piano");
+        pianoPanel = this.FindControl<Control>("PianoPanel");
+        keysHelp = this.FindControl<Control>("KeysHelp");
+        pads = this.FindControl<DrumPads>("Pads");
+        padsHelp = this.FindControl<Control>("PadsHelp");
         playButtons = this.FindControl<PlayButtons>("PlayButtons");
 
         Title = sound.Name.Trim() == "" ? "Synthesize" : $"Synthesize: {sound.Name.Trim()}";
-        kindBox.ItemsSource = SynthKind.All;
+        foreach((string heading, IReadOnlyList<SynthKind> kinds) in SynthKind.Groups) {
+            if(heading is not null) {
+                var item = new ComboBoxItem { Content = heading, IsEnabled = false };
+                // Otherwise, typing its first letter would choose it.
+                TextSearch.SetText(item, " ");
+                kindBox.Items.Add(item);
+            }
+            foreach(SynthKind kind in kinds) {
+                kindBox.Items.Add(new ComboBoxItem { Content = kind.Title, Tag = kind });
+            }
+        }
         if(SynthRecipe.IsRecipe(sound.Path)) {
             string recipe = SynthRecipe.Unwrap(sound.Path);
             editor.Set(recipe, recipe.Length, recipe.Length);
@@ -163,6 +178,7 @@ public class SynthWindow: Window {
             OnPlay(this, null);
         };
         piano.Pressed += PressKey;
+        pads.Pressed += PressKey;
         if(player is not null) player.Finished += StopSound;
         Closed += (_, _) => {
             if(player is not null) player.Finished -= StopSound;
@@ -212,12 +228,16 @@ public class SynthWindow: Window {
     void ShowControls() {
         isShowing = true;
         SynthKind kind = editor.Kind;
-        kindBox.SelectedItem = kind;
+        kindBox.SelectedItem = kindBox.Items.OfType<ComboBoxItem>().FirstOrDefault(
+            item => item.Tag is SynthKind own && own == kind);
         aboutText.Text = kind?.About ??
                          "These sounds need no file. The app makes them itself, for free.";
         notesPanel.IsVisible = kind is { IsInstrument: true };
         wordsPanel.IsVisible = kind is { IsInstrument: false, Example: not null };
         exampleButton.IsVisible = kind is { Example: not null };
+        pads.IsVisible = padsHelp.IsVisible = kind is { IsDrums: true };
+        pianoPanel.IsVisible = keysHelp.IsVisible = tieButton.IsVisible = glideButton.IsVisible =
+            !pads.IsVisible;
 
         ShowIn(lengthBox, ComboBox.TextProperty, editor.Length);
         ShowIn(wordsBox, TextBox.TextProperty, wordsPanel.IsVisible ? editor.Words : "");
@@ -228,9 +248,7 @@ public class SynthWindow: Window {
         volumeRampButton.IsEnabled = editor.CanStartRamp(SynthEditor.Volume);
         panRampButton.IsEnabled = editor.CanStartRamp(SynthEditor.Pan);
         glideButton.IsEnabled = editor.CanGlide;
-        piano.Lit = FindLitKeys();
-        piano.RevealLit();
-        ShowOctaves();
+        LightKeys(FindLitKeys());
 
         string mistake = editor.Mistake;
         useButton.IsEnabled = mistake is null;
@@ -258,11 +276,18 @@ public class SynthWindow: Window {
         return editor.FindKeys(chordButton.IsChecked == true).Union(pressedKeys).ToList();
     }
 
-    // Brings the piano up to date. It only moves when other keys are lit, so that the user can look
-    // at the rest of it.
+    // Brings the piano or the drums up to date. The piano only moves when other keys are lit, so
+    // that the user can look at the rest of it.
     void ShowKeys() {
         IReadOnlyList<int> keys = FindLitKeys();
-        if(piano.Lit.SequenceEqual(keys)) return;
+        if(!(pads.IsVisible ? pads.Lit : piano.Lit).SequenceEqual(keys)) LightKeys(keys);
+    }
+
+    void LightKeys(IReadOnlyList<int> keys) {
+        if(pads.IsVisible) {
+            pads.Lit = keys;
+            return;
+        }
         piano.Lit = keys;
         piano.RevealLit();
         ShowOctaves();
@@ -281,7 +306,9 @@ public class SynthWindow: Window {
     }
 
     void OnChooseKind(object sender, SelectionChangedEventArgs e) {
-        if(!isShowing && kindBox.SelectedItem is SynthKind kind) Change(() => editor.Choose(kind));
+        if(!isShowing && kindBox.SelectedItem is ComboBoxItem { Tag: SynthKind kind }) {
+            Change(() => editor.Choose(kind));
+        }
     }
 
     async void OnInsertExample(object sender, RoutedEventArgs e) {
@@ -446,7 +473,8 @@ public class SynthWindow: Window {
         if(editor.Preview(isBefore, out string recipe) is not SynthRecipe note) return null;
         StopSound();
         double seconds = note.Seconds / FindTempo(recipe);
-        PlayFor(recipe, seconds);
+        // A drum isn't held, so it is heard until it has died away.
+        PlayFor(recipe, note.IsDrums ? double.PositiveInfinity : seconds);
         return seconds;
     }
 

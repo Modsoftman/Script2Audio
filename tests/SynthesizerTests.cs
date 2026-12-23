@@ -3,6 +3,7 @@
 // Tests for sounds that are made from a recipe instead of a file.
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -42,6 +43,7 @@ public class SynthesizerTests {
     [InlineData("[ Music  Box ,t=90 C4 Bb3:8 R (F#4 A4):2.~ t=60 (Gb4 A4) ]")]
     [InlineData("[harp, C2 C7]")]
     [InlineData("[morse, Yes, no?]")]
+    [InlineData("[drums, d=8 2{ (kick hat) hat:16. { snare | v=50 R open } }]")]
     public void ReadsARecipe(string recipe) {
         CheckResult result = Parse(recipe + "; volume=50");
         Assert.Empty(result.Problems);
@@ -53,6 +55,10 @@ public class SynthesizerTests {
     [InlineData("[trumpet, C4]", "'trumpet' can't")]
     [InlineData("[wind, C4]", "Nothing can come after")]
     [InlineData("[harp, C4 H4]", "'H4' isn't")]
+    [InlineData("[harp, C4 kick]", "'kick' isn't")]
+    [InlineData("[drums, kick C4]", "'C4' isn't a drum")]
+    [InlineData("[drums, kick~ kick]", "'kick~' can't be tied")]
+    [InlineData("[drums, high/low:2]", "'high/low:2' can't be tied or glide")]
     [InlineData("[harp, t=1 C4:2.]", "180 seconds")]
     [InlineData("[morse, S%S]", "'%'")]
     [InlineData("[synth wind]", "'synth wind' can't")]
@@ -154,19 +160,47 @@ public class SynthesizerTests {
     [InlineData("bell")]
     [InlineData("chime")]
     [InlineData("pad")]
+    [InlineData("guitar")]
+    [InlineData("marimba")]
+    [InlineData("flute")]
+    [InlineData("organ")]
+    [InlineData("choir")]
+    [InlineData("choir ooh")]
+    [InlineData("strings")]
+    [InlineData("timpani")]
     public void InstrumentsAreInTune(string name) {
         foreach((string note, double pitch) in new[] {
             ("C2", 65.406), ("A3", 220), ("F#5", 739.989), ("C7", 2093.005),
         }) {
-            float[] samples = Load($"[{name}, t=60 {note}:2]")[4800..52800];
-            double best = Enumerable.Range(-30, 61)
-                .MaxBy(cents => LevelAt(samples, pitch * Math.Pow(2, cents / 1200.0)));
-            // The pad is out of tune with itself on purpose, and the echoes get in the way of
-            // measuring a low note.
-            int most = name == "pad" ? 10 : pitch < 100 ? 6 : 3;
+            // Those that play together are each a little off, and drift, so it is the middle of
+            // them over some seconds that counts, on both sides.
+            double best;
+            if(IsGroup(name)) {
+                string recipe = $"[{name}, t=30 {note}:1]";
+                float[][] sides = [Load(recipe), Load(recipe, isRight: true)];
+                var levels = Enumerable.Range(-12, 25).Select(i => 5 * i).ToDictionary(
+                    cents => cents, cents => sides.Sum(side => Enumerable.Range(1, 6).Sum(
+                        second => LevelAt(side[(second * Rate)..((second + 1) * Rate)],
+                                          pitch * Math.Pow(2, cents / 1200.0)))));
+                best = levels.Sum(level => level.Key * level.Value) / levels.Values.Sum();
+            } else {
+                float[] samples = Load($"[{name}, t=60 {note}:2]")[4800..52800];
+                best = Enumerable.Range(-30, 61)
+                    .MaxBy(cents => LevelAt(samples, pitch * Math.Pow(2, cents / 1200.0)));
+            }
+            // The echoes get in the way of measuring a low note, and the skin of a kettledrum is
+            // tighter just after it is hit.
+            int most = pitch < 100 || name == "timpani" || IsGroup(name) ? 6 : 3;
             Assert.True(Math.Abs(best) <= most, $"{note} is {best} cents off");
         }
     }
+
+    // Whether it is several at once that aren't quite in tune with each other.
+    static bool IsGroup(string name) => name is "pad" or "choir" or "choir ooh" or "strings";
+
+    // All but the drums, which have no notes.
+    static IEnumerable<string> Pitched =>
+        SynthRecipe.Instruments.Where(name => name != SynthRecipe.DrumsName);
 
     // Returns how much of "samples" is a tone of "pitch" Hz.
     static double LevelAt(float[] samples, double pitch) {
@@ -182,6 +216,8 @@ public class SynthesizerTests {
     [Theory]
     [InlineData("[harp, t=100 C3:2 (E3 G3) R:8]", 2.1)]
     [InlineData("[pad, v=20 v~ C4:2 v=90 E4]", 1.5)]
+    [InlineData("[choir, t=100 C3:2 (E3 G3) R:8]", 2.1)]
+    [InlineData("[drums, kick (snare crash)]", 1)]
     [InlineData("[morse, E T]", 1.44)]
     public void ALoopIsAsLongAsItsNotesAndHasTheEndOverItsStart(string recipe, double seconds) {
         float[] once = Load(recipe), loop = Load(recipe, loop: true);
@@ -216,6 +252,15 @@ public class SynthesizerTests {
     [InlineData("bell, C4 (E4 G4)", 7.14, -22.6, -47.7)]
     [InlineData("chime, E5 C5", 3.03, -17.7, -39.3)]
     [InlineData("pad, C4 (E4 G4)", 3.40, -19.8, -44.0)]
+    [InlineData("guitar, C4 (E4 G4)", 2.70, -21.3, -43.2)]
+    [InlineData("marimba, C4 (E4 G4)", 1.97, -17.8, -45.4)]
+    [InlineData("flute, C5 (E5 G5)", 3.03, -16.5, -37.2)]
+    [InlineData("organ, C4 (E4 G4)", 6.80, -23.2, -41.4)]
+    [InlineData("choir, C4 (E4 G4)", 4.53, -24.2, -42.6)]
+    [InlineData("choir ooh, C4 (E4 G4)", 4.89, -20.5, -47.8)]
+    [InlineData("strings, C4 (E4 G4)", 3.60, -19.5, -39.5)]
+    [InlineData("timpani, C3 G2", 3.98, -15.3, -47.4)]
+    [InlineData("drums, d=8 kick hat snare open clap high mid low ride crash", 4.02, -24.1, -28.8)]
     [InlineData("monitor", 3.62, -16.4, -34.2)]
     [InlineData("ringing", 2.00, -9.2, -33.6)]
     [InlineData("phone", 5.16, -18.9, -28.6)]
@@ -266,7 +311,7 @@ public class SynthesizerTests {
 
     [Fact]
     public void ATiedNoteIsOneNote() {
-        foreach(string name in SynthRecipe.Instruments) {
+        foreach(string name in Pitched) {
             Assert.Equal(Load($"[{name}, C4:2]"), Load($"[{name}, C4~ v=100 C4:8~ B#3:8]"));
         }
     }
@@ -274,16 +319,26 @@ public class SynthesizerTests {
     // A tie to a different note changes the pitch, and strikes nothing.
     [Fact]
     public void ATieToAnotherNoteChangesOnlyThePitch() {
-        foreach(string name in SynthRecipe.Instruments) {
-            float[] tied = Load($"[{name}, t=60 C5~ E5:2]"), one = Load($"[{name}, C5]");
-            float[] before = tied[24000..46000], after = tied[50000..72000];
-            Assert.True(LevelAt(before, 523.251) > 20 * LevelAt(before, 659.255), name);
-            Assert.True(LevelAt(after, 659.255) > 20 * LevelAt(after, 523.251), name);
-            // It never gets louder than it was, as it would if it were struck, nor stops. The pad
+        // The marimba has died away by then.
+        foreach(string name in Pitched.Where(name => name != "marimba")) {
+            // Real players vary their pitch, and the last note echoes in their room for longer.
+            bool isVaried = IsGroup(name) && name != "pad";
+            int least = isVaried ? 5 : 20;
+            float[] tied = Load($"[{name}, t=60 C5~ E5:2]");
+            float[] before = tied[24000..46000];
+            float[] after = isVaried ? tied[108000..130000] : tied[50000..72000];
+            Assert.True(Tone(before, 523.251) > least * Tone(before, 659.255), name);
+            Assert.True(Tone(after, 659.255) > least * Tone(after, 523.251), name);
+            // It never gets louder than it was, as it would if it were struck, nor stops. A group
             // comes and goes a little all the time, also without a tie.
             double[] levels = LevelsOf(tied[43200..52800], 0.02, 10);
-            Assert.True(name == "pad" || levels[5..].Max() < levels[..5].Max() + 1, name);
-            Assert.True(levels.Min() > levels.Max() - (name == "pad" ? 20 : 10), name);
+            Assert.True(IsGroup(name) || levels[5..].Max() < levels[..5].Max() + 1, name);
+            Assert.True(levels.Min() > levels.Max() - (IsGroup(name) ? 20 : 10), name);
+
+            double Tone(float[] part, double pitch) => !isVaried
+                ? LevelAt(part, pitch)
+                : new[] { -40, -30, -20, -10, 0, 10, 20, 30, 40 }.Sum(
+                      cents => LevelAt(part, pitch * Math.Pow(2, cents / 1200.0)));
         }
     }
 
@@ -383,7 +438,7 @@ public class SynthesizerTests {
     // The whole range at once, which would show anything that goes wrong at either end of it.
     [Fact]
     public void AGlideOverFiveOctavesDoesNotClick() {
-        foreach(string name in SynthRecipe.Instruments) {
+        foreach(string name in Pitched) {
             foreach(string note in new[] { "C2/C7:1", "C7/C2:1" }) {
                 float[] samples = Load($"[{name}, t=60 {note}]");
                 Assert.InRange(samples.Max(Math.Abs), 0.3, 0.98);
@@ -432,5 +487,29 @@ public class SynthesizerTests {
         float[] right = Load(jump, isRight: true)[(int)(1.2 * Rate)..(2 * Rate)];
         Assert.True(LevelAt(left, 523.251) > 100 * LevelAt(right, 523.251));
         Assert.True(LevelAt(right, 130.813) > 100 * LevelAt(left, 130.813));
+    }
+
+    // Each has to be a sound of its own, heard when the notes say, and not be turned down because
+    // another is hit with it.
+    [Fact]
+    public void EveryDrumIsHeardWhenItIsHit() {
+        foreach(string drum in SynthRecipe.Drums) {
+            float[] samples = Load($"[drums, t=60 R {drum}]");
+            Assert.True(samples[..(Rate - 100)].Max(Math.Abs) < 0.001, drum);
+            Assert.True(samples[Rate..(Rate + 4800)].Max(Math.Abs) > 0.3, drum);
+        }
+        float[] both = Load("[drums, t=60 kick (kick hat)]");
+        double[] low = new[] { both[..9600], both[Rate..(Rate + 9600)] }
+            .Select(part => LevelAt(part, 55)).ToArray();
+        Assert.InRange(low[1] / low[0], 0.7, 1.4);
+    }
+
+    // They are made several at a time, which mustn't change what comes of it.
+    [Fact]
+    public void ManyNotesAtOnceAreTheSameEachTime() {
+        const string recipe = "[strings, t=200 6{ (C3 E3 G3) (D3 F3 A3) }]";
+        float[] first = Load(recipe);
+        last = default;
+        Assert.Equal(first, Load(recipe));
     }
 }

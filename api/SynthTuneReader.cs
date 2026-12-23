@@ -14,9 +14,10 @@ using System.Text.RegularExpressions;
 
 // SYNTH TUNE READER
 // Reads one tune. This is the only thing that decides what is wrong with the notes of a recipe. Its
-// methods return a sentence that says what that is, or null if nothing is.
+// methods return a sentence that says what that is, or null if nothing is. If "isDrums" is true,
+// the notes are the names of drums, which can't be tied or glide.
 //
-class SynthTuneReader {
+class SynthTuneReader(bool isDrums = false) {
     const int DefaultTempo = 120, MostLevel = 100;
 
     // Each tone takes some milliseconds to make.
@@ -210,6 +211,7 @@ class SynthTuneReader {
         }
         if(!HasNotes(items)) {
             return isInside ? "There are no notes in one of the parts between { and }."
+                 : isDrums ? "There are no drums, such as kick hat snare hat."
                             : "There are no notes, such as C4 E4 G4.";
         }
         for(int i = 0; i < items.Count; i++) {
@@ -486,6 +488,8 @@ class SynthTuneReader {
             if(state.Tied is not null) {
                 return $"'{state.Tied}' is tied to a rest, and not to another note.";
             }
+        } else if(isDrums && (isTied || IsGlide(name))) {
+            return $"'{text}' can't be tied or glide, as a drum is only hit.";
         } else if((IsGlide(name) ? ReadGlide(name, text, keys)
                                  : ReadKeys(name, text, keys)) is string mistake) {
             return mistake;
@@ -565,7 +569,7 @@ class SynthTuneReader {
     static bool IsGlide(string name) => name[0] != '(' && name.Contains(SynthTune.Glide);
 
     // Adds both keys of "name", a glide such as C4/G4, to "keys". "text" is as for ReadKeys.
-    static string ReadGlide(string name, string text, List<int> keys) {
+    string ReadGlide(string name, string text, List<int> keys) {
         string[] ends = name.Split(SynthTune.Glide);
         if(ends.Length > 2) {
             return $"'{text}' can only glide once. For more, tie another glide to it, as in " +
@@ -575,7 +579,7 @@ class SynthTuneReader {
             if(end is "" or SynthTune.Rest) {
                 return $"The glide '{text}' needs a note on each side of the /, as in C4/G4:2.";
             }
-            if(SynthRecipe.ReadKey(end) is not int key) return DescribeUnknown(end);
+            if(SynthRecipe.ReadKey(end, isDrums) is not int key) return DescribeUnknown(end);
             keys.Add(key);
         }
         return null;
@@ -586,7 +590,7 @@ class SynthTuneReader {
     // Adds the keys of "name", a note or a chord, to "keys", as SynthRecipe.ReadKey numbers them.
     // Those that sound the same are only added once. "text" is the name with what comes after it.
     //
-    static string ReadKeys(string name, string text, List<int> keys) {
+    string ReadKeys(string name, string text, List<int> keys) {
         bool isChord = name[0] == '(';
         string[] tones = isChord
             ? name[1..^1].Split((char[])null, StringSplitOptions.RemoveEmptyEntries) : [name];
@@ -599,14 +603,21 @@ class SynthTuneReader {
                 return $"'{tone}' can't glide in a chord. Write parts that glide together, as in " +
                        "{ C4/D4 | E4/F#4 }.";
             }
-            if(SynthRecipe.ReadKey(tone) is not int key) return DescribeUnknown(tone);
+            if(SynthRecipe.ReadKey(tone, isDrums) is not int key) return DescribeUnknown(tone);
             if(!keys.Contains(key)) keys.Add(key);
         }
         return isChord && tones.Length < 2
-            ? $"The chord '{text}' needs at least two notes, as in (C4 E4)." : null;
+            ? $"The chord '{text}' needs at least two notes, as in " +
+              $"{(isDrums ? "(kick hat)" : "(C4 E4)")}." : null;
     }
 
-    static string DescribeUnknown(string text) {
+    string DescribeUnknown(string text) {
+        if(isDrums) {
+            string drums = string.Join(", ", SynthRecipe.Drums);
+            return $"'{text}' isn't a drum. The choices are {drums}, with R for a rest, and " +
+                   "parentheses around those that are hit together, as in (kick hat). A length " +
+                   "goes after a colon, as in kick:8.";
+        }
         return $"'{text}' isn't a note. They are written like C4, F#4 or Bb3, from C2 to C7, " +
                "with chords like (C4 E4 G4), and R for a rest. A length goes after a colon, " +
                "as in C4:2.";

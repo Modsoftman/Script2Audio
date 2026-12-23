@@ -1,0 +1,182 @@
+# Instruments and synthesized sounds
+
+What each sound that script2audio can make by itself sounds like, how it behaves, and what it is good for. It is for choosing one without hearing it, such as when an AI agent writes a script, and for getting the most out of it.
+
+[Synthesized sounds](SCRIPT_FORMAT.md#synthesized-sounds) says how to write one in a script, and [Musical notation](MUSIC_NOTATION.md) how to write its notes. To hear them all, open [synthesized_sounds.s2a](example/synthesized_sounds.s2a) in the app.
+
+## Two kinds of instruments
+
+**Struck or plucked:** harp, music box, bell, chime, guitar, marimba, timpani and drums.
+
+- A note is loudest as it starts, and dies away by itself. Its duration says when the next note comes, and not how long it is heard.
+- Notes ring on over the ones after them. That suits notes that go together, such as those of a chord. For low notes that don't, leave more time between them.
+- To keep a sound going, repeat short notes: `t=100 16{ D2:32 }` is a roll on the timpani.
+- A volume that rises over a single long note does little, as the note is dying away. Let it rise over many short ones.
+
+**Held:** pad, flute, organ, choir, choir ooh and strings.
+
+- A note goes on for exactly as long as its duration, and then fades. So these can fill any length of time, and swell: `v=0 v~ C4:1 v=100`.
+- They start more slowly, so fast notes run together, most of all on the choir. For a clear rhythm, use something struck.
+- Tie notes for a smooth line that isn't started again at each note: `C5~ D5~ E5:2`.
+- Notes that aren't tied each start again, even if they are the same.
+
+## The instruments at a glance
+
+The best range is where each sounds the most like itself. All of them can play from `C2` to `C7`. The last column is about how long a short note is still heard, at `C3`, `C4` and `C5`, with the echo of the room. For a held instrument, that is counted from the end of the note.
+
+| Instrument | Kind | Best range | Start | Heard for, in seconds |
+|---|---|---|---|---|
+| `harp` | Plucked | C3 to C6 | At once | 4.4, 3.5, 2.7 |
+| `music box` | Plucked | C5 to C7 | At once | 3.5, 2.9, 2.0 |
+| `bell` | Struck | C3 to C5 | At once | 7.7, 5.4, 4.4 |
+| `chime` | Struck | C4 to C6 | At once | 1.8, 2.1, 2.1 |
+| `guitar` | Plucked | E2 to E5 | At once | 2.7, 2.1, 1.6 |
+| `marimba` | Struck | C3 to C6 | At once | 2.2, 1.4, 1.0 |
+| `timpani` | Struck | C2 to C3 | At once | 2.5, 2.3, 2.2 |
+| `pad` | Held | C3 to C5 | Slow, about half a second | 2 |
+| `flute` | Held | C4 to C6 | Quick | 1.5 |
+| `organ` | Held | C2 to C6 | Quick | 4.5 |
+| `choir` | Held | C3 to G5 | Soft, about a quarter of a second | 3 |
+| `choir ooh` | Held | C3 to G5 | Soft, about a quarter of a second | 3 |
+| `strings` | Held | C2 to C6 | Soft, about a sixth of a second | 2 |
+
+## Each instrument
+
+### harp
+
+Bright strings that ring into each other in a medium-sized room. Rising notes or a broken chord make a sting, a dream or a change of scene. Low notes add warmth under a tune.
+
+`[harp, t=160 C4 E4 G4 C5:2.]`
+
+### music box
+
+Small, clear and metallic, with a click at the start of each note. It suggests childhood, memory, or something eerie if the tune is slow or in a minor key. Below C5 it stops sounding like a music box.
+
+`[music box, t=90 A5 C6:2 D6 E6:4. F6:8 E6:2]`
+
+### bell
+
+A big church bell in a large space. Its tones clash a little, as a real bell's do, so chords and fast tunes sound muddy. One note at a time, a second or more apart, is best. E3 is a good note for a bell that tolls.
+
+`[bell, t=60 d=2 E3 E3 E3]`
+
+### chime
+
+Soft metal bars, with little echo. Two falling notes are a doorbell, and three or four an announcement in a station or a shop.
+
+`[chime, t=90 E5 C5:2]`
+
+### guitar
+
+A nylon-string guitar, close and warm. Single notes ring on, for fingerpicking. A chord is strummed from the lowest note up and stops at the end of its duration, so short chords make a rhythm. Chords of four to six notes between E2 and E5 sound the most natural, such as `(C3 E3 G3 C4 E4)`, `(G2 B2 D3 G3 B3 G4)` and `(A2 E3 A3 C4 E4)`.
+
+`[guitar, t=92 { A2:1 | d=8 R E3 A3 C4 E4 C4 A3 E3 }]`
+
+### marimba
+
+Warm wooden bars that fade quickly, so fast tunes stay clear. It is light, playful or curious, and suits sneaking about, a puzzle or a comic moment. Repeat notes quickly for a roll.
+
+`[marimba, t=132 d=8 C5 E5 G5 E5 A5 G5 E5 C5]`
+
+### timpani
+
+Kettledrums with a deep, clear pitch. One hit marks a shock or an ending. A roll that gets louder builds up to one. Two notes a fourth apart, such as `C3 G2`, are a march or a fanfare. Small speakers play the lowest notes weakly.
+
+`[timpani, t=100 v=15 v~ 32{ D2:32 } v=100 D2:1]`
+
+### pad
+
+Smooth, wide and electronic, with no beat of its own. It is the most neutral one to put under words. Use slow chords of three or four notes.
+
+`[pad, t=60 d=1 (A3 C4 E4) (F3 A3 C4) (C3 G3 E4)]`
+
+### flute
+
+One flute, with breath and a vibrato that comes in on longer notes. It is lonely, pastoral or gentle. Write a single tune for it, as chords are several flutes. The higher the note, the purer it sounds.
+
+`[flute, t=76 E5:4. D5:8 E5:8 G5:8 A5:2]`
+
+### organ
+
+A pipe organ in a big church, whose echo goes on for seconds. Each note also sounds an octave below and several above, so chords are huge. It suits a church, a wedding, a funeral or gothic horror. Leave about 4 seconds for the echo before words that have to be clear.
+
+`[organ, t=72 d=2 (C3 E4 G4 C5) (F2 F4 A4 C5) (G2 D4 G4 B4) (C3 E4 G4 C5)]`
+
+### choir and choir ooh
+
+About nine singers for each note, on one vowel and without words. Notes below about G3 are men, and those above become women. `choir` sings an open "aah", which is grand, holy or awed. `choir ooh` is darker and softer, and stays further behind words. Chords of three or four notes, at a tempo of 50 to 80 with half or whole notes, sound the best. Fast notes blur.
+
+`[choir, t=66 d=2 (C3 G3 E4) (F3 A3 F4) (G3 B3 D4) (C3 G3 E4)]`
+
+### strings
+
+A string section, with about nine players for each note: basses and cellos below about C3, and violins higher up. It is the most dramatic one. Let slow chords swell for emotion, hold one low note for dread, and repeat short low notes for suspense. It is a section, and doesn't sound like a single violin.
+
+`[strings, t=60 v=10 v~ (D3 A3 D4 F4):1 v=100 (C#3 A3 E4 G4):2]`
+
+## Drums
+
+`drums` is a drum machine with the [names of drums](MUSIC_NOTATION.md#drums) in place of notes. It sounds like one, and not like a drummer in a room. A drum isn't quieter because another is hit with it.
+
+| Drum | Sounds like | Dies away in about |
+|---|---|---|
+| `kick` | A deep thump with a click | 0.6 seconds |
+| `snare` | A crack with a rattle | 0.4 seconds |
+| `hat` | A short tick | 0.2 seconds |
+| `open` | The same cymbals, hissing on | 0.5 seconds |
+| `clap` | A few hands at once | 0.5 seconds |
+| `high` `mid` `low` | Toms that drop in pitch, for fills | 0.5 to 0.6 seconds |
+| `ride` | A clear ping, to keep time on | 1 second |
+| `crash` | A big splash, for the first beat after a fill | 1.5 seconds |
+
+In most beats, the kick is on the first and third quarter notes, the snare on the second and fourth, and the hat on every eighth. These are all one bar:
+
+```text
+rock: [drums, t=112 d=8 4{ (kick hat) hat (snare hat) hat (kick hat) kick (snare hat) hat }]
+dance: [drums, t=124 d=8 4{ kick open (kick clap) open kick open (kick clap) open }]
+march: [drums, t=110 d=8 4{ snare snare:16 snare:16 snare snare kick snare (kick snare) R }]
+fill: [drums, t=120 d=16 high high high high mid mid mid mid low low low low (kick crash):4]
+```
+
+## Sounds without notes
+
+These only have a name, except for `morse`, which is followed by the words to send. All can be looped without a gap.
+
+| Sound | What is heard | Lasts, in seconds |
+|---|---|---|
+| `[wind]` | Wind outdoors that rises and falls, with a faint whistle | 24 |
+| `[surf]` | Waves that break on a beach and draw back | 27 |
+| `[static]` | Hiss and crackle between radio stations | 12 |
+| `[drone]` | A low, uneasy hum, for dread | 20 |
+| `[heartbeat]` | Six beats of a heart, from inside, at 68 a minute | 5.5 |
+| `[monitor]` | Four beeps of a heart monitor, at 67 a minute | 3.6 |
+| `[phone]` | Two rings of an old telephone bell, in the room | 5.2 |
+| `[ringing]` | One ring, as the caller hears it in North America. A loop adds 4 seconds of silence after each. | 2 |
+| `[morse, SOS]` | Beeps. The words set how long it takes. | 2.9 for SOS |
+
+## How loud they are
+
+At the same volume, all the instruments sound about equally loud, and the drums a little quieter. `wind`, `surf`, `static` and `drone` are quieter already, as they go under words. `ringing` is the loudest by far, so turn it down.
+
+Everything is made as loud as it can be, so for music under a voice, start at `volume=25` to `volume=35` for the sound in the script. High and busy notes get in the way of words more than low and slow ones. The `v=` in the notes only sets how loud some are next to the others.
+
+## Choosing one
+
+| For | Try |
+|---|---|
+| A change of scene | `harp`, a few rising notes |
+| Tenderness or sadness | `guitar`, `flute`, or slow `strings` |
+| Memory or childhood | `music box` |
+| Suspense | `strings`, short low notes that repeat, or `drone` |
+| A shock | `timpani`, one hit, or `(kick crash)` on `drums` |
+| Awe or something holy | `choir` or `organ` |
+| Mystery or a ghost | `choir ooh`, or slow notes on `music box` |
+| Comedy or sneaking about | `marimba` |
+| A neutral mood under words | `pad` |
+| Energy | `drums` |
+
+Several cues can play at once, with `under`, so a bass on one instrument and a tune on another can be two sounds. In one sound, all the notes are on the same instrument.
+
+---
+
+End of INSTRUMENTS.md

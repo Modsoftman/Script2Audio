@@ -389,6 +389,20 @@ class SynthTrack(int length) {
     }
 
 
+    // SQUEEZE
+    // Pushes what gets close to "peak" down, the more the higher "drive" is, and makes everything
+    // louder so that "peak" stays where it is.
+    //
+    public void Squeeze(double drive, double peak) {
+        double most = peak / Math.Tanh(drive);
+        foreach(float[] side in new[] { Left, Right }) {
+            for(int i = 0; i < side.Length; i++) {
+                side[i] = (float)(most * Math.Tanh(drive * side[i] / peak));
+            }
+        }
+    }
+
+
     // FIND PEAK
     // Returns how far from silence the loudest sample is.
     //

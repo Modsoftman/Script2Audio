@@ -19,6 +19,29 @@ chime: [chime, t=90 E5 C5:2]
 pad: [pad, t=90 d=1 (A3 C4 E4) (F3 A3 C4) (C3 G3 E4) (G3 B3 D4)]
 pad swell: [pad, t=60 v=0 v~ (C4 E4 G4):1~ v=100 v~ (C4 E4 G4):1 v=0]
 
+// These sound like real instruments. The flute, organ, choir and strings are held for as long as
+// the notes say, and a chord on the guitar is strummed.
+guitar: [guitar, t=92
+  { d=1 A2 F2 C3 G2
+  | d=8 R E3 A3 C4 E4 C4 A3 E3 R C3 F3 A3 C4 A3 F3 C3 R G3 C4 E4 G4 E4 C4 G3 R D3 G3 B3 D4 B3 G3 D3 }
+  (A2 E3 A3 C4 E4):1
+]
+strummed: [guitar, t=104 2{
+  v=100 (G2 B2 D3 G3 B3 G4) v=75 d=8 2{ (D3 G3 B3 G4) }
+  v=100 (C3 E3 G3 C4 E4):4 v=75 2{ (G3 C4 E4) } v=100 d=4
+} (G2 B2 D3 G3 B3 G4):2]
+marimba: [marimba, t=132 d=8 C5 E5 G5 E5 A5 G5 E5 C5 D5 F5 A5 F5 G5 E5 D5 B4 (C4 C5):2]
+flute: [flute, t=76 E5:4. D5:8 E5:8 G5:8 A5:2 G5:8 E5:8 D5:4. C5:8 D5:2]
+organ: [organ, t=72 d=2 (C3 E4 G4 C5) (F2 F4 A4 C5) (G2 D4 G4 B4) (C3 E4 G4 C5)]
+choir: [choir, t=66 d=2 (C3 G3 E4) (F3 A3 F4) (G3 B3 D4) (C3 G3 E4)]
+choir ooh: [choir ooh, t=66 d=2 (C3 G3 E4) (F3 A3 F4) (G3 B3 D4) (C3 G3 E4)]
+strings: [strings, t=60 v=10 v~ (D3 A3 D4 F4):1 v=100 (C#3 A3 E4 G4):2 (D3 A3 D4 F4):2]
+suspense: [strings, t=126 d=8 2{ A3 A3 C4 A3 D4 A3 E4 D4 } A3:2]
+timpani: [timpani, t=100 v=15 v~ 32{ D2:32 } v=100 D2:1]
+// Drums have names in place of notes. In parentheses, they are hit together.
+every drum: [drums, t=100 kick snare hat open clap high mid low ride crash:1]
+beat: [drums, t=112 d=8 4{ (kick hat) hat (snare hat) hat (kick hat) kick (snare hat) open }]
+
 // More of what the notation can do
 ascending: [harp, C4 D4 E4 F4 G4 A4 B4 C5:2]
 descending: [harp, t=90 d=8 C5 B4 A4 G4 R F4 E4 D4 C4:2]
@@ -181,6 +204,78 @@ Script
 ### Pad, one chord that swells and fades
 
 {pad swell}
+
+{pause 1}
+
+### Guitar, plucked
+
+{guitar}
+
+{pause 1}
+
+### Guitar, strummed
+
+{strummed}
+
+{pause 1}
+
+### Marimba
+
+{marimba}
+
+{pause 1}
+
+### Flute
+
+{flute}
+
+{pause 1}
+
+### Church organ
+
+{organ}
+
+{pause 1}
+
+### Choir, aah
+
+{choir}
+
+{pause 1}
+
+### Choir, ooh
+
+{choir ooh}
+
+{pause 1}
+
+### Strings that swell
+
+{strings}
+
+{pause 1}
+
+### Strings, for suspense
+
+{suspense}
+
+{pause 1}
+
+### Timpani, a roll and a hit
+
+{timpani}
+
+{pause 1}
+
+### Each drum
+
+{every drum}
+
+{pause 1}
+
+### A beat
+
+{beat}
 
 {pause 1}
 

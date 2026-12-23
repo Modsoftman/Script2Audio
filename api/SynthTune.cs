@@ -136,9 +136,10 @@ public class SynthTune {
 
     // TRY PARSE
     // Returns the tune in "text", or null if there is a mistake in it, and sets "mistake" to a
-    // sentence that says what it is, or to null if there is none.
+    // sentence that says what it is, or to null if there is none. If "isDrums" is true, it is for
+    // the drums, whose notes have other names.
     //
-    public static SynthTune TryParse(string text, out string mistake) {
-        return new SynthTuneReader().Read(text, out mistake);
+    public static SynthTune TryParse(string text, out string mistake, bool isDrums = false) {
+        return new SynthTuneReader(isDrums).Read(text, out mistake);
     }
 }

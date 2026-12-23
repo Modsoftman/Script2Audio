@@ -59,6 +59,31 @@ public class SynthEditorTests {
     }
 
     [Theory]
+    [InlineData("drums|", "kick", false, "drums, kick |")]
+    [InlineData("drums, kick:8 |", "hat", true, "drums, (kick hat):8 |")]
+    [InlineData("drums, (kick hat)| snare", "kick", true, "drums, hat| snare")]
+    [InlineData("drums, |kick| snare", "ride", false, "drums, |ride| snare")]
+    public void APadAddsADrum(string before, string drum, bool isChord, string after) {
+        SynthEditor editor = Open(before);
+        editor.Press(SynthRecipe.ReadKey(drum, isDrums: true).Value, isChord);
+        Assert.Equal(after, Show(editor));
+        Assert.Null(editor.Mistake);
+        Assert.False(editor.CanTie || editor.CanGlide);
+        Assert.NotNull(editor.Preview(isBefore: true, out _));
+    }
+
+    // The drums can't play the notes of the other instruments, nor the other way round.
+    [Fact]
+    public void NotesAreNotKeptForTheDrums() {
+        SynthEditor editor = Open("harp, C4 E4|");
+        editor.Choose(Kind("drums"));
+        Assert.Equal("", editor.Settings);
+        editor.InsertExample();
+        editor.Choose(Kind("organ"));
+        Assert.Equal("", editor.Settings);
+    }
+
+    [Theory]
     [InlineData("pad, A3:2~ |", "C4", "pad, (A3 C4):2~ |")]
     [InlineData("pad, A|3 E4", "C4", "pad, (|A3 C4) E4")]
     [InlineData("pad, (A3 Gb4):2 |", "F#4", "pad, A3:2 |")]

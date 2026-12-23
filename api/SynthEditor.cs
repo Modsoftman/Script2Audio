@@ -16,49 +16,102 @@ using System.Text.RegularExpressions;
 // name, or null if nothing can.
 //
 public record SynthKind(string Name, string Title, string About, string Example = null) {
-    public static IReadOnlyList<SynthKind> All { get; } = [
-        new("harp", "Harp",
-            "Plucked strings that ring on. Good for stings, dreams and changes of scene.",
-            "t=160 C4 E4 G4 C5:2."),
-        new("music box", "Music box",
-            "Small, bright and a little eerie. It sounds best from C5 up.",
-            "A5 (A4 C6):2 D6 (A4 E6):4. F6:8 E6"),
-        new("bell", "Church bell",
-            "A big bell that rings for a long time. Low notes, such as E3, sound the largest. " +
-            "Repeat one for a bell that tolls.",
-            "t=80 d=1 E3 E3"),
-        new("chime", "Doorbell chime",
-            "Soft metal bars. Two notes make a doorbell, and more an announcement.",
-            "t=90 E5 C5:2"),
-        new("pad", "Pad (soft chords)",
-            "Soft chords, to put under a scene. They are held for as long as you say, while the " +
-            "other instruments only ring, so this is the best one for a volume that swells.",
-            "t=90 d=1 v=30 v~ (A3 C4 E4) v=100 (F3 A3 C4)"),
-        new("morse", "Morse code",
-            "Beeps the words that you type, which can have letters, digits and most punctuation.",
-            "SOS"),
-        new("monitor", "Heart monitor",
-            "The beep of a monitor beside a hospital bed. Loop it, to keep the patient alive."),
-        new("heartbeat", "Heartbeat",
-            "A heart, heard from inside. Loop it, and use the sound's tempo to make it race."),
-        new("phone", "Old telephone",
-            "The bell of an old telephone, in the room."),
-        new("ringing", "Ringing, heard in the phone",
-            "What a caller hears until somebody answers."),
-        new("wind", "Wind",
-            "Wind that rises and falls. Loop it under a scene."),
-        new("surf", "Surf",
-            "Waves that break on a beach. Loop it under a scene."),
-        new("static", "Radio static",
-            "The hiss and crackle of a radio between stations. Loop it under a voice."),
-        new("drone", "Drone",
-            "A low, uneasy hum. Loop it under a scene where something is wrong."),
-        new(SynthRecipe.TbdName, "Nothing yet",
-            "Silence, for a sound that you still have to find. It keeps its place in the script " +
-            "until then."),
+    // The list, under its headings. The first has none.
+    public static IReadOnlyList<(string Heading, IReadOnlyList<SynthKind> Kinds)> Groups { get; } =
+    [
+        (null, [
+            new(SynthRecipe.TbdName, "Nothing yet",
+                "Silence, for a sound that you still have to find. It keeps its place in the " +
+                "script until then."),
+        ]),
+        ("Plucked and struck", [
+            new("harp", "Harp",
+                "Plucked strings that ring on. Good for stings, dreams and changes of scene.",
+                "t=160 C4 E4 G4 C5:2."),
+            new("guitar", "Guitar",
+                "Nylon strings. A chord is strummed, and stops at its end. Single notes ring on.",
+                "t=92 { A2:1 | d=8 R E3 A3 C4 E4 C4 A3 E3 } (E3 A3 C4 E4):1"),
+            new("music box", "Music box",
+                "Small, bright and a little eerie. It sounds best from C5 up.",
+                "A5 (A4 C6):2 D6 (A4 E6):4. F6:8 E6"),
+            new("marimba", "Marimba",
+                "Wooden bars, warm and light. Repeat short notes quickly for a roll.",
+                "t=132 d=8 C5 E5 G5 E5 A5 G5 E5 C5"),
+            new("chime", "Doorbell chime",
+                "Soft metal bars. Two notes make a doorbell, and more an announcement.",
+                "t=90 E5 C5:2"),
+            new("bell", "Church bell",
+                "A big bell that rings for a long time. Low notes, such as E3, sound the " +
+                "largest. Repeat one for a bell that tolls.",
+                "t=80 d=1 E3 E3"),
+            new("timpani", "Timpani (kettledrums)",
+                "Deep drums that have a pitch, for a big moment. They sound best from C2 to C3. " +
+                "Repeat short notes for a roll.",
+                "t=100 v=15 v~ 16{ D2:32 } v=100 D2:1"),
+        ]),
+        ("Held", [
+            new("flute", "Flute",
+                "Soft and breathy, for a lonely tune. It sounds best from C4 up. Tie the notes " +
+                "to play them in one breath.",
+                "t=76 E5:4. D5:8 E5:8 G5:8 A5:2 G5:8 E5:8 D5:2"),
+            new("strings", "Strings",
+                "The violins, cellos and basses of an orchestra, held for as long as you say. " +
+                "Let them swell for drama, or repeat short notes for suspense.",
+                "t=60 v=10 v~ (D3 A3 D4 F4):1 v=100 (C#3 A3 E4 G4):2 (D3 A3 D4 F4):2"),
+            new("choir", "Choir, aah",
+                "Voices that sing without words, held for as long as you say. The low notes are " +
+                "men and the high ones women.",
+                "t=66 d=2 (C3 G3 E4) (F3 A3 F4) (G3 B3 D4) (C3 G3 E4)"),
+            new("choir ooh", "Choir, ooh",
+                "The same voices with their mouths nearly closed, which is softer and further " +
+                "away.",
+                "t=66 d=2 (C3 G3 E4) (F3 A3 F4) (G3 B3 D4) (C3 G3 E4)"),
+            new("organ", "Church organ",
+                "Pipes in a big church. The notes are held for as long as you say.",
+                "t=72 d=2 (C3 E4 G4 C5) (F2 F4 A4 C5) (G2 D4 G4 B4) (C3 E4 G4 C5)"),
+            new("pad", "Pad (soft chords)",
+                "Soft chords, to put under a scene. They are held for as long as you say, while " +
+                "the other instruments only ring, so this is the best one for a volume that " +
+                "swells.",
+                "t=90 d=1 v=30 v~ (A3 C4 E4) v=100 (F3 A3 C4)"),
+        ]),
+        ("Rhythm", [
+            new(SynthRecipe.DrumsName, "Drum machine",
+                "Drums and cymbals. Each note is the name of a drum, and a chord is several that " +
+                "are hit together. Repeat a bar for a beat.",
+                "t=112 d=8 2{ (kick hat) hat (snare hat) hat (kick hat) kick (snare hat) open }"),
+        ]),
+        ("Places and moods", [
+            new("wind", "Wind",
+                "Wind that rises and falls. Loop it under a scene."),
+            new("surf", "Surf",
+                "Waves that break on a beach. Loop it under a scene."),
+            new("static", "Radio static",
+                "The hiss and crackle of a radio between stations. Loop it under a voice."),
+            new("drone", "Drone",
+                "A low, uneasy hum. Loop it under a scene where something is wrong."),
+        ]),
+        ("Signals and machines", [
+            new("phone", "Old telephone",
+                "The bell of an old telephone, in the room."),
+            new("ringing", "Ringing, heard in the phone",
+                "What a caller hears until somebody answers."),
+            new("monitor", "Heart monitor",
+                "The beep of a monitor beside a hospital bed. Loop it, to keep the patient alive."),
+            new("heartbeat", "Heartbeat",
+                "A heart, heard from inside. Loop it, and use the sound's tempo to make it race."),
+            new("morse", "Morse code",
+                "Beeps the words that you type, which can have letters, digits and most " +
+                "punctuation.",
+                "SOS"),
+        ]),
     ];
 
+    public static IReadOnlyList<SynthKind> All { get; } =
+        [.. Groups.SelectMany(group => group.Kinds)];
+
     public bool IsInstrument => SynthRecipe.Instruments.Contains(Name);
+    public bool IsDrums => Name == SynthRecipe.DrumsName;
 }
 
 
@@ -138,12 +191,14 @@ public class SynthEditor {
 
     // CHOOSE
     // Makes the text one for "kind". If that sound was chosen before, it gets back what it had. An
-    // instrument without any notes takes over those of the instrument before it.
+    // instrument without any notes takes over those of the instrument before it, but not between
+    // the drums and the others, whose notes have other names.
     //
     public void Choose(SynthKind kind) {
         if(Kind == kind) return;
         string settings = remembered.GetValueOrDefault(kind, "");
-        bool takesOver = settings == "" && kind.IsInstrument && Kind is { IsInstrument: true };
+        bool takesOver = settings == "" && kind.IsInstrument && Kind is { IsInstrument: true } &&
+                         kind.IsDrums == Kind.IsDrums;
         if(takesOver) settings = Settings;
         Write(kind.Name + (kind.Example is null ? "" : $", {settings}"));
         if(takesOver) remembered.Remove(kind);
@@ -401,8 +456,11 @@ public class SynthEditor {
 
     // Whether there is anything to delete, and to tie to what comes after it.
     public bool HasTarget => Target is not null;
-    public bool CanTie => Target is { IsRest: false };
-    public bool CanGlide => Target is { IsRest: false, Tones.Count: 1 };
+    public bool CanTie => !IsDrums && Target is { IsRest: false };
+    public bool CanGlide => !IsDrums && Target is { IsRest: false, Tones.Count: 1 };
+
+    // Whether the notes are the names of drums.
+    bool IsDrums => Kind is { IsDrums: true };
 
     // Which note the cursor touches, counting from 0, or null if it is in none, to tell whether it
     // has moved to another.
@@ -431,7 +489,7 @@ public class SynthEditor {
             tempo = null;
             SynthRecipe atMinute =
                 SynthRecipe.TryParse(SynthRecipe.Wrap($"{start}{Tempo}60 {name}"), out _);
-            SynthTune tune = SynthTune.TryParse(Text[NotesStart..], out _);
+            SynthTune tune = SynthTune.TryParse(Text[NotesStart..], out _, IsDrums);
             if(atMinute is not null && tune is not null) {
                 double ratio = atMinute.Seconds / tune.Lengths[note.Start - NotesStart];
                 tempo = Tempo + Math.Max(1, (long)Math.Round(60 * ratio));
@@ -449,7 +507,7 @@ public class SynthEditor {
     public IReadOnlyList<int> FindKeys(bool isChord) {
         Note note = isChord ? Target : Selected.FirstOrDefault();
         return note is null ? [] : note.Tones.SelectMany(tone => tone.Split(SynthTune.Glide))
-                                             .Select(SynthRecipe.ReadKey)
+                                             .Select(tone => SynthRecipe.ReadKey(tone, IsDrums))
                                              .Where(key => key is not null)
                                              .Select(key => key.Value).ToList();
     }
@@ -489,14 +547,14 @@ public class SynthEditor {
 
 
     // PRESS
-    // Is for a click on "key" of the piano. If "isChord" is true, it adds the tone to the note
-    // before the cursor, or takes it out of there. Otherwise it changes the notes that are
-    // selected to that one or, if none are, adds it at the cursor. After SwitchGlide, it is what
-    // the note glides to. Returns whether there is a note to hear, which there isn't if its only
-    // tone was taken out, or it is a glide, which can't be in a chord.
+    // Is for a click on "key" of the piano, or on that drum. If "isChord" is true, it adds the
+    // tone to the note before the cursor, or takes it out of there. Otherwise it changes the notes
+    // that are selected to that one or, if none are, adds it at the cursor. After SwitchGlide, it
+    // is what the note glides to. Returns whether there is a note to hear, which there isn't if its
+    // only tone was taken out, or it is a glide, which can't be in a chord.
     //
     public bool Press(int key, bool isChord) {
-        string name = SynthRecipe.NameKey(key);
+        string name = SynthRecipe.NameKey(key, IsDrums);
         if(SelectionStart == SelectionEnd && Selected is [{ IsOpenGlide: true } open]) {
             string glide = WriteNote([open.Tones[0] + name], open.Length, open.IsTied);
             Replace(open.Start, open.End, glide);
@@ -505,7 +563,7 @@ public class SynthEditor {
             return false;
         } else if(isChord && Target is { IsRest: false } target) {
             List<string> tones = target.Tones.Where(
-                tone => SynthRecipe.ReadKey(tone) != key).ToList();
+                tone => SynthRecipe.ReadKey(tone, IsDrums) != key).ToList();
             if(tones.Count == target.Tones.Count) tones.Add(name);
             if(tones.Count == 0) {
                 DeleteWord(target.Start, target.End);

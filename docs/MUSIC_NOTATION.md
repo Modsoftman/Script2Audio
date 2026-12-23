@@ -9,7 +9,7 @@ sting: [harp, t=160 C4 E4 G4 C5:2.]
 doorbell: [chime, t=90 E5 C5:2]
 ```
 
-This page describes the notes. The instruments, and the other sounds that can be made like this, are in [Synthesized sounds](SCRIPT_FORMAT.md#synthesized-sounds). In the app, **Synthesize…** writes all of this for you, [with a piano](help/HELP.md#synthesize-a-sound). [synthesized_sounds.s2a](example/synthesized_sounds.s2a) has an example of everything here, to open and play.
+This page describes the notes. The instruments, and the other sounds that can be made like this, are in [Synthesized sounds](SCRIPT_FORMAT.md#synthesized-sounds), and [Instruments and synthesized sounds](INSTRUMENTS.md) says what each is like and good for. In the app, **Synthesize…** writes all of this for you, [with a piano](help/HELP.md#synthesize-a-sound). [synthesized_sounds.s2a](example/synthesized_sounds.s2a) has an example of everything here, to open and play.
 
 ## In brief
 
@@ -24,6 +24,7 @@ This page describes the notes. The instruments, and the other sounds that can be
 | `C4/G4:2` | A glide from one note to another, through every pitch in between |
 | `4{ C4 E4 }` | Notes that repeat, here four times |
 | `{ C3:1 \| E4 G4 }` | Parts that are played together |
+| `kick` `(snare hat):8` | For `drums` only: [a drum](#drums) in place of a note |
 | `t=90` | The tempo, in quarter notes a minute. It starts at 120. |
 | `d=8` | The duration of the notes that don't have their own. It starts at 4. |
 | `v=50` | The volume, from 0 to 100, where it starts |
@@ -83,7 +84,28 @@ siren: [pad, t=120 4{ A4/A5:2~ A5/A4:2~ } A4:4]
 
 - **Ties make longer shapes:** `C4:4~ C4/G4:2~ G4:4` holds, glides and holds. The glide has to start at the pitch where the last note ends, and what comes after it has to start where it ended.
 - **A glide can't be in a chord.** Write a part for each note: `{ C4/D4:2 | E4/F#4:2 | G4/A4:2 }`.
-- **The pad is best for long glides,** because it is held for as long as you say. The other instruments fade, so a long glide on them may be too quiet to hear by the end.
+- **The instruments that are held are best for long glides:** the pad, flute, organ, choir and strings. The others fade, so a long glide on them may be too quiet to hear by the end.
+
+## Drums
+
+`drums` has the names of drums in place of notes, in small letters:
+
+| Write | For |
+|---|---|
+| `kick` | The big drum that is played with a foot |
+| `snare` | The sharp, rattling one |
+| `hat` `open` | A pair of small cymbals, closed and open |
+| `clap` | Hands |
+| `high` `mid` `low` | Three toms, from the highest down |
+| `ride` `crash` | A cymbal to keep time on, and one for a big moment |
+
+```text
+beat: [drums, t=112 d=8 4{ (kick hat) hat (snare hat) hat (kick hat) kick (snare hat) open }]
+```
+
+- **A chord is drums that are hit together,** and `R` is a rest.
+- **A duration only says when the next one comes,** as a drum rings for as long as it does.
+- **Repeats, parts and settings work as they do for notes,** but a drum can't be tied or glide.
 
 ## Settings
 

@@ -25,7 +25,15 @@ public class SynthRecipe {
     const int LetterGap = 3, WordGap = 7;
 
     public static IReadOnlyList<string> Instruments { get; } =
-        ["harp", "music box", "bell", "chime", "pad"];
+        ["harp", "music box", "bell", "chime", "pad", "guitar", "marimba", "flute", "organ",
+         "choir", "choir ooh", "strings", "timpani", DrumsName];
+
+    // The instrument that has drums to hit in place of notes.
+    public const string DrumsName = "drums";
+
+    // What its notes are called. Each has its index here as its key.
+    public static IReadOnlyList<string> Drums { get; } =
+        ["kick", "snare", "hat", "open", "clap", "high", "mid", "low", "ride", "crash"];
 
     // The one that is still to be found. It is silent, and SoundSampler sees to that.
     public const string TbdName = "tbd";
@@ -74,6 +82,7 @@ public class SynthRecipe {
     public int Dots { get; private set; }
 
     public bool IsInstrument => Instruments.Contains(Name);
+    public bool IsDrums => Name == DrumsName;
 
     // How long the notes or the words take, without what goes on ringing, or 0 for the other
     // sounds.
@@ -205,7 +214,7 @@ public class SynthRecipe {
         }
         var recipe = new SynthRecipe(name);
         if(recipe.IsInstrument) {
-            recipe.Tune = SynthTune.TryParse(rest ?? "", out mistake);
+            recipe.Tune = SynthTune.TryParse(rest ?? "", out mistake, recipe.IsDrums);
             mistake ??= DescribeLength(recipe.Seconds);
             return mistake is null ? recipe : null;
         }
@@ -218,8 +227,14 @@ public class SynthRecipe {
 
     // READ KEY
     // Returns how many half steps the note called "name" is above C0, or null if there
-    // is none, or it is outside the range that the instruments sound good in.
+    // is none, or it is outside the range that the instruments sound good in. If "isDrums" is true,
+    // it is the name of a drum, and this returns which one that is.
     //
+    public static int? ReadKey(string name, bool isDrums) {
+        if(isDrums) return Drums.Contains(name) ? Drums.ToList().IndexOf(name) : null;
+        return ReadKey(name);
+    }
+
     public static int? ReadKey(string name) {
         Match match = Tone.Match(name);
         if(!match.Success) return null;
@@ -235,6 +250,9 @@ public class SynthRecipe {
     // written as sharps.
     //
     public static string NameKey(int key) => $"{KeyNames[key % 12]}{key / 12}";
+
+    // Does the same for a drum, if "isDrums" is true.
+    public static string NameKey(int key, bool isDrums) => isDrums ? Drums[key] : NameKey(key);
 
 
     // WRITE MORSE

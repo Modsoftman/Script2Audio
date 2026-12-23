@@ -397,6 +397,11 @@ public sealed class Screenshots: IDisposable {
              Place(dialog, dialog, Labeled("Rest", Side.Above)),
              Place(dialog, dialog, LoopButton),
              Place(dialog, Named(dialog, "UseButton"), Side.Above));
+        recipe.Text = "drums, t=112 d=8\n  4{ (kick hat) hat (snare hat) hat " +
+                      "(kick hat) kick (snare hat) open }";
+        recipe.CaretIndex = recipe.Text.IndexOf(" hat) hat (kick");
+        Settle();
+        Take(dialog, "synthesize-drums");
         dialog.Close();
         Settle();
     }

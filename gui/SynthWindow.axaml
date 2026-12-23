@@ -21,13 +21,18 @@
         <StackPanel Classes="field">
           <TextBlock Text="Sound" />
           <ComboBox x:Name="KindBox" Width="280" HorizontalAlignment="Left"
-                    PlaceholderText="Choose a sound"
+                    MaxDropDownHeight="600" PlaceholderText="Choose a sound"
                     SelectionChanged="OnChooseKind">
-            <ComboBox.ItemTemplate>
-              <DataTemplate DataType="m:SynthKind">
-                <TextBlock Text="{Binding Title}" />
-              </DataTemplate>
-            </ComboBox.ItemTemplate>
+            <ComboBox.Styles>
+              <Style Selector="ComboBoxItem">
+                <Setter Property="Padding" Value="24,4" />
+              </Style>
+              <!-- The headings, which can't be chosen. -->
+              <Style Selector="ComboBoxItem:disabled">
+                <Setter Property="Padding" Value="11,8,11,2" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+              </Style>
+            </ComboBox.Styles>
           </ComboBox>
         </StackPanel>
         <TextBlock x:Name="AboutText" TextWrapping="Wrap" Margin="0,0,0,10" />
@@ -108,10 +113,14 @@
               </StackPanel>
             </StackPanel>
           </WrapPanel>
-          <TextBlock TextWrapping="Wrap" FontSize="12" Margin="0,0,0,6"
+          <TextBlock x:Name="KeysHelp" TextWrapping="Wrap" FontSize="12" Margin="0,0,0,6"
                      Foreground="{DynamicResource MutedBrush}"
                      Text="Click a key to add a note where the cursor is. Click a note in the recipe to hear it, or select it and click a key to change it. With Chord on, or Shift held, a key adds to the note at the cursor, or takes it out of there." />
-          <DockPanel Height="116">
+          <TextBlock x:Name="PadsHelp" TextWrapping="Wrap" FontSize="12" Margin="0,0,0,6"
+                     Foreground="{DynamicResource MutedBrush}"
+                     Text="Click a drum to add it where the cursor is. Click a drum in the recipe to hear it, or select it and click another to change it. With Chord on, or Shift held, a drum is hit together with the one at the cursor, or is taken out of there." />
+          <m:DrumPads x:Name="Pads" Height="116" LitBrush="{DynamicResource AmberBrush}" />
+          <DockPanel x:Name="PianoPanel" Height="116">
             <Button x:Name="DownButton" Content="‹" VerticalAlignment="Stretch"
                     VerticalContentAlignment="Center" Margin="0,0,4,0" Click="OnGoDown"
                     AutomationProperties.Name="Lower notes" ToolTip.Tip="Lower notes" />
@@ -128,7 +137,7 @@
             </StackPanel>
             <ToggleButton x:Name="ChordButton" Content="Chord" VerticalAlignment="Bottom"
                           Margin="0,0,8,6" IsCheckedChanged="OnChord"
-                          ToolTip.Tip="Have each key add to the note before the cursor, or take it out. Holding Shift does this too, and so does typing a + after a note." />
+                          ToolTip.Tip="Have each key or drum add to the note before the cursor, or take it out. Holding Shift does this too, and so does typing a + after a note." />
             <Button x:Name="TieButton" Content="Tie" VerticalAlignment="Bottom" Margin="0,0,8,6"
                     Click="OnTie"
                     ToolTip.Tip="Holds the note at the cursor on into the next one, which isn't struck again, or undoes that. If the next one is different, only the pitch changes." />

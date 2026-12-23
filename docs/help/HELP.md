@@ -442,8 +442,8 @@ An AI assistant, such as Claude, ChatGPT, Gemini or Grok, can turn a short story
 ### Notes
 
 - **Say what you want** in the same message, such as which voice a character should have, a British narrator, or fewer directions. You can also ask for changes afterwards.
-- **If it can't open the page,** or says that it only got part of a file, download these files and attach them: [the instructions](https://modsoftman.github.io/Script2Audio/agents/STORY_TO_SCRIPT.md), [the script file format](https://modsoftman.github.io/Script2Audio/agents/SCRIPT_FORMAT.md), [the musical notation](https://modsoftman.github.io/Script2Audio/agents/MUSIC_NOTATION.md), and the voices for the story's language, such as [English](https://modsoftman.github.io/Script2Audio/agents/voices/English.md). The [other languages](https://modsoftman.github.io/Script2Audio/agents/voices/VOICES.md) each have a file too.
-- **The website is for the newest version** of script2audio, so the script may use something that an older version doesn't know. [Update the app](#update-script2audio) if you can. If not, attach the files that came with your version instead of sending the address. They are on your computer, in the `docs` folder where the app is installed: `STORY_TO_SCRIPT.md`, `SCRIPT_FORMAT.md`, `MUSIC_NOTATION.md` and, in the `voices` folder there, the file for the story's language. To find `docs`, paste `%LOCALAPPDATA%\Programs\script2audio\docs` into the address bar of File Explorer, or `%ProgramFiles%\script2audio\docs` if the app was installed for all users. Then ask the assistant to follow the instructions in `STORY_TO_SCRIPT.md`.
+- **If it can't open the page,** or says that it only got part of a file, download these files and attach them: [the instructions](https://modsoftman.github.io/Script2Audio/agents/STORY_TO_SCRIPT.md), [the script file format](https://modsoftman.github.io/Script2Audio/agents/SCRIPT_FORMAT.md), [the musical notation](https://modsoftman.github.io/Script2Audio/agents/MUSIC_NOTATION.md), [the instruments](https://modsoftman.github.io/Script2Audio/agents/INSTRUMENTS.md), and the voices for the story's language, such as [English](https://modsoftman.github.io/Script2Audio/agents/voices/English.md). The [other languages](https://modsoftman.github.io/Script2Audio/agents/voices/VOICES.md) each have a file too.
+- **The website is for the newest version** of script2audio, so the script may use something that an older version doesn't know. [Update the app](#update-script2audio) if you can. If not, attach the files that came with your version instead of sending the address. They are on your computer, in the `docs` folder where the app is installed: `STORY_TO_SCRIPT.md`, `SCRIPT_FORMAT.md`, `MUSIC_NOTATION.md`, `INSTRUMENTS.md` and, in the `voices` folder there, the file for the story's language. To find `docs`, paste `%LOCALAPPDATA%\Programs\script2audio\docs` into the address bar of File Explorer, or `%ProgramFiles%\script2audio\docs` if the app was installed for all users. Then ask the assistant to follow the instructions in `STORY_TO_SCRIPT.md`.
 - **If the story has adult content,** Grok is the most likely of these four to accept it. The others may refuse, or tone it down.
 - **For a long story,** ask for one chapter at a time, with the same characters and voices in each. An agent that can write files can put each chapter in [its own file](#keep-a-chapter-in-its-own-file).
 - **An agent that can run programs on your computer,** such as Claude Code, can also check the script itself with the [command line app](#the-command-line), and see the voices that you have cloned.
@@ -631,9 +631,9 @@ Press **Add sound**, and then **Browse…** in the panel to find an MP3, Ogg Vor
 
 ### Synthesize a sound
 
-The app can make some sounds itself: a harp, a music box, a church bell, a doorbell chime and soft chords, which play any notes that you like, and Morse code, a heartbeat, a heart monitor, telephones, wind, surf, radio static and a drone. They need no file, are free, and use none of your minutes.
+The app can make some sounds itself: a harp, a music box, a church bell, a doorbell chime, soft chords, a guitar, a marimba, a flute, a church organ, a choir, strings and timpani, which play any notes that you like, a drum machine, and Morse code, a heartbeat, a heart monitor, telephones, wind, surf, radio static and a drone. They need no file, are free, and use none of your minutes.
 
-Press **Synthesize…** in the panel of a sound, and choose one from the list. Wind and the like need nothing else. For Morse code, type the words. An instrument needs notes, which you can click on the piano, type, or both:
+Press **Synthesize…** in the panel of a sound, and choose one from the list. Under **Plucked and struck** are the instruments whose notes die away by themselves, and under **Held** those whose notes last as long as you say. Wind and the like need nothing else. For Morse code, type the words. An instrument needs notes, which you can click on the piano, type, or both:
 
 ![The dialog that synthesizes a sound](screenshots/synthesize.png)
 
@@ -648,6 +648,10 @@ Press **Synthesize…** in the panel of a sound, and choose one from the list. W
 9. **Rest** adds a silence. **Parallel** adds `{ | }`, for parts that are played together, and **Repeat** adds `2{ }`, for notes that are played twice, or as often as the number says. If notes are selected, these go around them.
 10. **Play** or repeat the sound as it is now. The piano shows the keys as they are played. It can take a few seconds to make. When the whole script plays, its sounds are made beforehand, so there is no delay.
 11. **Use This Sound** puts it in the script.
+
+The **Drum machine** has ten drums and cymbals in place of the piano. They work like the keys: click one to add it, or turn on **Chord** to hit several together. Select a bar and press **Repeat** to make a beat of it.
+
+![The drums, in place of the piano](screenshots/synthesize-drums.png)
 
 [Musical notation](../MUSIC_NOTATION.md) describes everything that you can type in the recipe. You can write it in the script itself too, after the name of the sound and in square brackets, on as many lines as you like. To hear what is possible, open [synthesized_sounds.s2a](../example/synthesized_sounds.s2a), which has every sound and an example of all of the notation. It is in the `docs\example` folder where the app is installed.
 
@@ -1012,7 +1016,7 @@ script2audio gathers no information about you or your computer. It has no analyt
 ## More information
 
 - [Script file format](../SCRIPT_FORMAT.md) describes everything that a script can have in it. It is also in the **Help** menu.
-- [Musical notation](../MUSIC_NOTATION.md) describes the notes of [synthesized sounds](#synthesize-a-sound).
+- [Musical notation](../MUSIC_NOTATION.md) describes the notes of [synthesized sounds](#synthesize-a-sound), and [Instruments and synthesized sounds](../INSTRUMENTS.md) what each of them is like.
 - [Story to script](../STORY_TO_SCRIPT.md) has the instructions for an AI agent that [turns a story into a script](#turn-a-story-into-a-script-with-ai), and the [lists of voices](../voices/VOICES.md) are for it too.
 - [TaskAGI HyperVoice v5 API](../TASKAGI_API.md) describes how the service behaves, including what each mood does.
 - [example_script.s2a](../example/example_script.s2a) is a longer script to learn from. **Help > Open Example Tutorial** [explains it, and can make a copy to change](#open-the-example-tutorial).

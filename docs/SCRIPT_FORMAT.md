@@ -178,6 +178,15 @@ theme: [music box, t=90
 | `[bell, notes]` | A church bell. Low notes, such as E3, sound the largest. |
 | `[chime, notes]` | Soft metal bars, for a doorbell or an announcement |
 | `[pad, notes]` | Soft chords that are held for as long as you say, to put under a scene |
+| `[guitar, notes]` | Nylon strings. A chord is strummed and stops at its end, and single notes ring on. |
+| `[marimba, notes]` | Wooden bars, warm and light |
+| `[flute, notes]` | Soft and breathy, for a lonely tune. Best from C4 up. |
+| `[organ, notes]` | A church organ, held for as long as you say |
+| `[choir, notes]` | Voices that sing "aah", held for as long as you say |
+| `[choir ooh, notes]` | The same voices, softer, on "ooh" |
+| `[strings, notes]` | The strings of an orchestra, held for as long as you say, for drama or suspense |
+| `[timpani, notes]` | Kettledrums, for a big moment or a roll. Best from C2 to C3. |
+| `[drums, notes]` | A drum machine. Its notes are the [names of drums](MUSIC_NOTATION.md#drums), such as `kick` and `snare`. |
 | `[morse, words]` | The words in Morse code. They can have letters, digits and most punctuation. |
 | `[monitor]` | The beep of a heart monitor |
 | `[heartbeat]` | A heart, heard from inside |
@@ -188,7 +197,7 @@ theme: [music box, t=90
 | `[static]` | The hiss and crackle of a radio between stations |
 | `[drone]` | A low, uneasy hum |
 
-- **The notes of the first five** are written like `t=90 C4 (E4 G4):2 R C5`. [Musical notation](MUSIC_NOTATION.md) describes everything that they can have.
+- **The notes of the instruments,** the first fourteen, are written like `t=90 C4 (E4 G4):2 R C5`. [Musical notation](MUSIC_NOTATION.md) describes everything that they can have. [Instruments and synthesized sounds](INSTRUMENTS.md) says more about what each sounds like, its best range and how long it rings.
 - **All of them can be looped,** without a gap or a click. Wind, surf, static and the drone last 12 to 27 seconds each time.
 - **All of it goes in the brackets,** up to the `]`, which is the last thing before the options or the end of the line. It can go over several lines, but without a blank line. [Comments](#comments) can be on lines of their own in between.
 - **A file whose name starts with a bracket** is still a file if anything comes after the `]`, as in `[old] knock.mp3`.
