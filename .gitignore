@@ -10,3 +10,5 @@ env.dev
 !docs/example/example_script.m4b
 installer/out/
 site/out/
+# What Claude Code keeps here, such as its worktrees.
+.claude/
