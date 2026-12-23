@@ -436,7 +436,8 @@ An AI assistant, such as Claude, ChatGPT, Gemini or Grok, can turn a short story
 4. **Open the file** with **File > Open**. If there are mistakes, they are listed at the bottom of the window. [Fix them](#fix-problems) yourself, or tell the assistant what they say, or send it a screenshot of the list, and ask for a corrected script.
 5. **Read it through** before you generate any speech. Check that each line has the right character and that nothing from the story is missing, as an assistant can get both wrong. Play a dialog or two of each character to see if the voice suits them, and [choose another](#choose-a-voice) if not.
 6. **Look through the sounds** that the assistant added. Those that say `tbd` [are silent until you choose a file](#add-a-sound-before-you-have-its-file), and the comment above each says what to look for. [Delete](#delete-a-sound) any that you don't want, along with their cues.
-7. **[Generate the speech](#generate-the-whole-script).** Until you play a dialog or do this, none of your TaskAGI minutes are used.
+7. **Look at the cover,** if the assistant made one. It is the **Cover** line in **Metadata**, which you can delete, or [change to another picture](#metadata). If it only gave you a picture or a prompt in the chat, you can add the cover there yourself.
+8. **[Generate the speech](#generate-the-whole-script).** Until you play a dialog or do this, none of your TaskAGI minutes are used.
 
 ### Notes
 

@@ -304,6 +304,17 @@ Ellen: [whispering] Nobody could have come through that.
 {storm; stop; under; ramp-start=4}
 ```
 
+### Make a cover
+
+Exported files can have a cover, which players show. If the user has supplied one, use that. Otherwise, if you can generate images, make one without being asked. The user can always delete it.
+
+- Make it square, about 1400 by 1400 pixels, as a JPEG or PNG of at most 10 MB.
+- Show the mood, the place or an important object of the story, in a style that suits it. Keep it simple enough to recognize when it is small, and don't give away the ending.
+- Put the title on it, and the author if you know who that is. Look at the result, and if any of the text is misspelled or garbled, make it again or leave the text out.
+- If you can write files, save it in a folder next to the script, such as `art/cover.jpg`, and add it to `Metadata`, as in `Cover: art/cover.jpg`.
+- If you can generate images but not write files, show the cover to the user, and leave `Cover` out of the script. Tell them to save the picture and choose it as the cover in the app.
+- If you can't generate images, leave `Cover` out, and give the user a prompt for an image generator. Never name a file that isn't there, as that is a mistake in the script.
+
 ## 9. Review your work
 
 Before returning the script, silently perform these reviews.
@@ -336,6 +347,7 @@ Before returning the script, silently perform these reviews.
 - Does everyone in `Voices` speak at least once? Take out anyone who doesn't, such as a character who is only talked about or whose side of a phone call isn't heard.
 - Is there a blank line between every two dialogs, including two in a row by the same character? Go through the whole script for this, as one is easily missed in a long one.
 - Are directions, settings, headings and blank lines syntactically correct?
+- If there is a `Cover`, is its file there, under exactly that path?
 - Is every dialog under about 1,200 characters? Look again at the longest paragraphs of the story.
 
 If you can run commands, save the script and check it too. This uses none of the account's minutes:
@@ -350,9 +362,9 @@ If you can't run commands, ask the user to run that command, or to open the scri
 
 ## 10. Output
 
-If you can write files, save the script as UTF-8 in a file whose name ends in `.s2a`. Then tell the user where it is, and list anything that needs their judgment, and the sounds that you added, with those that still need a file.
+If you can write files, save the script as UTF-8 in a file whose name ends in `.s2a`. Then tell the user where it is, and list anything that needs their judgment, and the sounds that you added, with those that still need a file. Mention the cover too, if you made one, or give the prompt for it.
 
-Otherwise, return the complete script as plain text, ready to be saved and opened in Script2Audio, without Markdown fences, introductory remarks, explanations or a summary. Ask for the check, and list the sounds that you added, in a separate message, or after the script if you can only send one, clearly apart from it.
+Otherwise, return the complete script as plain text, ready to be saved and opened in Script2Audio, without Markdown fences, introductory remarks, explanations or a summary. Ask for the check, list the sounds that you added, and give the cover or the prompt for it, in a separate message, or after the script if you can only send one, clearly apart from it.
 
 Either way, line 1 of the script is the title, with nothing before it.
 
