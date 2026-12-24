@@ -9,6 +9,8 @@ sting: [harp, t=160 C4 E4 G4 C5:2.]
 doorbell: [chime, t=90 E5 C5:2]
 ```
 
+A sound that is used only once can be in [its cue](SCRIPT_FORMAT.md#sounds-in-a-cue) instead, as in `{[chime, t=90 E5 C5:2]}`.
+
 This page describes the notes. The instruments, and the other sounds that can be made like this, are in [Synthesized sounds](SCRIPT_FORMAT.md#synthesized-sounds), and [Instruments and synthesized sounds](INSTRUMENTS.md) says what each is like and good for. In the app, **Synthesize…** writes all of this for you, [with a piano](help/HELP.md#synthesize-a-sound). [synthesized_sounds.s2a](example/synthesized_sounds.s2a) has an example of everything here, to open and play.
 
 ## In brief

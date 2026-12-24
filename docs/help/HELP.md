@@ -240,6 +240,7 @@ An entry can also be **selected** without the cursor in it, to look at its setti
 | Split a dialog in two | Press Enter twice in the middle of it. The second part is given the same name, mood and other settings, which go again if you join them. If there is a pause there, [the speech is divided too](#divide-a-dialog-with-its-speech). |
 | Join an entry to the one before | Press Backspace at its start |
 | Add a sound cue | Type `{` at the start of a line, and then the name of the sound |
+| Add a sound to synthesize that is only used here | Choose **Append > Synthesized Sound…**, or type `{[` and [what to synthesize](#use-a-synthesized-sound-only-once) |
 | Add a pause | Type `{pause 2}`, or choose **Append > Pause** |
 | Say how to pronounce a word | Select it in a dialog, and choose **Append > Pronunciation**. See [Pronunciations](#pronunciations). |
 | Add an entry after the one that you are in | Use the **Append** menu |
@@ -667,6 +668,28 @@ The **Drum machine** has ten drums and cymbals in place of the piano. They work 
 ![Foley, with its force and how uneven it is](screenshots/synthesize-foley.png)
 
 [Musical notation](../MUSIC_NOTATION.md) describes everything that you can type in the recipe. You can write it in the script itself too, after the name of the sound and in square brackets, on as many lines as you like. To hear what is possible, open [synthesized_sounds.s2a](../example/synthesized_sounds.s2a), which has every sound and an example of all of the notation. It is in the `docs\example` folder where the app is installed.
+
+### Use a synthesized sound only once
+
+A synthesized sound that you need in only one place doesn't have to be listed in **Sounds**. Choose **Append > Synthesized Sound…**, make the sound, and press **Use This Sound**. The cue that this adds has the sound in it:
+
+```text
+{[harp, t=160 C4 E4 G4 C5:2.]; volume=60}
+```
+
+You can type it as well. In the panel, **Synthesize…** changes the sound, and the rest is as for [any other cue](#cue-a-sound).
+
+To stop the sound later on, or wait for it to end, give it a **Name** in the panel, which goes in front in the text. That is only for while the sound plays:
+
+```text
+{gale: [wind]; under; loop}
+
+Mara: Listen to that.
+
+{gale; stop; ramp-start=3}
+```
+
+If you want to use the sound again, press **Name Sound**. It moves the sound to **Sounds**, and asks for a name if it doesn't have one yet. The script sounds the same as before, and any cue can now play the sound.
 
 ### Add a sound before you have its file
 

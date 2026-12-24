@@ -59,16 +59,23 @@ public record Character(string Name, string Voice, int Line) {
 
 
 // SOUND
-// One line of the Sounds section. Path is as in the file, so it can be relative to the script's
-// folder. Volume is a percentage. Tempo is how many times faster to play it, at the same pitch.
-// Both are the one on the line multiplied by those of the script and of all the sounds. The trims
-// are in seconds of the file, whatever the tempo.
+// One line of the Sounds section, or a sound that is in a cue. Path is as in the file, so
+// it can be relative to the script's folder. Volume is a percentage. Tempo is how many times faster
+// to play it, at the same pitch. Both are the one on the line multiplied by those of the script and
+// of all the sounds. The trims are in seconds of the file, whatever the tempo.
 //
 public record Sound(string Name, string Path, int Line) {
     public double Volume { get; init; } = 100;
     public double Tempo { get; init; } = 1;
     public double TrimStart { get; init; }
     public double TrimEnd { get; init; }
+
+    // Whether it is in a cue, and not in Sounds. Its name can then be empty.
+    public bool IsInline { get; init; }
+
+    // What to call it: its name, or without one, what it is that it synthesizes, such as harp.
+    public string Label => Name != "" ? Name
+        : SynthRecipe.TryParse(Path, out _)?.Name ?? SoundSampler.Tbd;
 }
 
 

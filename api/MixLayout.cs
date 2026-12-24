@@ -422,15 +422,18 @@ public class MixLayout {
     // Returns what Tracks is, for "script".
     //
     List<MixTrack> FindTracks(Script script) {
-        var owners = new Dictionary<(bool IsVoice, string Name), List<MixClip>>();
+        // Sounds in cues that have no name share a track with those of the same instrument, but not
+        // with one that has that as its name.
+        var owners = new Dictionary<(bool IsVoice, string Name, bool IsNamed), List<MixClip>>();
         foreach((Block block, MixClip clip) in script.Blocks.Zip(BlockClips)
                                                      .Where(pair => pair.Second is not null)
                                                      .OrderBy(pair => pair.Second.Start)) {
             if(clip.End <= clip.Start || clip.MostGain == 0 || clip.Audio is { IsTbd: true }) {
                 continue;
             }
-            (bool, string) owner = block is Dialog dialog ? (true, dialog.Character.Name)
-                                                          : (false, ((Cue)block).Sound.Name);
+            Sound sound = (block as Cue)?.Sound;
+            (bool, string, bool) owner = block is Dialog dialog
+                ? (true, dialog.Character.Name, true) : (false, sound.Label, sound.Name != "");
             if(!owners.ContainsKey(owner)) owners[owner] = new List<MixClip>();
             owners[owner].Add(clip);
         }

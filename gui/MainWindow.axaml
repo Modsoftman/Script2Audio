@@ -458,6 +458,7 @@
             <Separator />
             <MenuItem Header="_Dialog" Click="OnAppendDialog" />
             <MenuItem Header="_Sound Cue" Click="OnAppendCue" />
+            <MenuItem Header="S_ynthesized Sound…" Click="OnAppendSynthesized" />
             <MenuItem Header="_Pause" Click="OnAppendPause" />
             <Separator />
             <MenuItem Header="C_hapter" Click="OnAppendChapter" />
@@ -1222,7 +1223,29 @@
                                           ToolTip.Tip="Silence before the script continues. Sounds that are playing under it carry on." />
                               </StackPanel>
                               <StackPanel IsVisible="{Binding !IsPause}">
-                                <DockPanel Margin="0,0,0,6">
+                                <StackPanel IsVisible="{Binding IsInline}">
+                                  <StackPanel Classes="field">
+                                    <TextBlock Text="Name (optional)" />
+                                    <TextBox x:Name="InlineNameBox" Text="{Binding Sound.Name}"
+                                             ToolTip.Tip="Only for later cues to stop this sound, wait for it or carry on its loop, while it plays" />
+                                  </StackPanel>
+                                  <StackPanel Classes="field">
+                                    <TextBlock Text="Sound" />
+                                    <TextBox x:Name="InlineSourceBox" Text="{Binding Sound.Path}"
+                                             TextWrapping="Wrap" Height="72"
+                                             ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                             ToolTip.Tip="What to synthesize, such as [bell, C4 E4]. A file has to be listed in Sounds." />
+                                  </StackPanel>
+                                  <WrapPanel Margin="0,0,0,8">
+                                    <Button Classes="changes" Content="Synthesize…" Margin="0,4,4,0"
+                                            Click="OnSynthesize"
+                                            ToolTip.Tip="Change the sound, with a piano or drums for the notes" />
+                                    <Button Classes="changes" Content="Name Sound" Margin="0,4,0,0"
+                                            Click="OnNameSound"
+                                            ToolTip.Tip="Move the sound to Sounds, with a name, to use it as often as you like" />
+                                  </WrapPanel>
+                                </StackPanel>
+                                <DockPanel Margin="0,0,0,6" IsVisible="{Binding !IsInline}">
                                   <Button DockPanel.Dock="Right" Content="Edit" Margin="4,0,0,0"
                                           ToolTip.Tip="Go to this sound" Click="OnEditSound" />
                                   <ComboBox HorizontalAlignment="Stretch"
@@ -1237,8 +1260,10 @@
                                   </ComboBox>
                                 </DockPanel>
                                 <CheckBox Content="Stop it, instead of playing it"
+                                          IsVisible="{Binding !IsInline}"
                                           IsChecked="{Binding Stop}" />
                                 <CheckBox Content="Wait for it to end, instead of playing it"
+                                          IsVisible="{Binding !IsInline}"
                                           IsChecked="{Binding Wait}"
                                           ToolTip.Tip="For a sound that was started under the script. It can't be one that loops until it is stopped." />
                                 <CheckBox Content="Play it under the script" IsChecked="{Binding Under}"

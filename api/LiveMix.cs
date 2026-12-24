@@ -378,12 +378,15 @@ public sealed class LiveMix: IDisposable {
                     List<(SoundEntry Sound, double Volume, ClipSource Source)> sounds) {
         // Those of the script that play something, by each entry whose volume they have.
         var blocks = new Dictionary<TextEntry, List<int>>();
+        // A sound that is in a cue has only the volume of the cue.
+        HashSet<TextEntry> inline = [.. document.InlineSounds];
         for(int i = 0; i < read.Count; i++) {
             if(layout.BlockClips[i] is null) continue;
             TextEntry[] levels = read[i].IsDialog
                 ? [read[i], read[i].Speaker, document.VoiceOptions, document.Options]
                 : [read[i], read[i].Cue.Sound, document.SoundOptions, document.Options];
-            foreach(TextEntry level in levels.Where(level => level is not null)) {
+            foreach(TextEntry level in levels.Where(
+                        level => level is not null && !inline.Contains(level))) {
                 if(!blocks.ContainsKey(level)) blocks[level] = new List<int>();
                 blocks[level].Add(i);
             }

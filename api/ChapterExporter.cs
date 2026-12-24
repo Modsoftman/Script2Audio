@@ -50,6 +50,10 @@ public static class ChapterExporter {
         foreach(SoundEntry sound in document.Sounds.Where(used.Contains)) {
             copy.Sounds.Add(new SoundEntry { Text = sound.Text });
         }
+        // Those that another chapter has in a cue.
+        IEnumerable<SoundEntry> left = document.InlineSounds.Where(used.Contains).Except(
+            chapter.Where(entry => entry.Cue is { IsInline: true }).Select(e => e.Cue.Sound));
+        foreach(SoundEntry sound in left) copy.Sounds.Add(new SoundEntry { Text = sound.Text });
         foreach(PronunciationEntry entry in document.Pronunciations.Where(used.Contains)) {
             copy.Pronunciations.Add(new PronunciationEntry { Text = entry.Text });
         }

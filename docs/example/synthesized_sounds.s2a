@@ -630,3 +630,31 @@ Script
 ### Drone
 
 {drone; loop=8; ramp-start=1; ramp-end=2}
+
+{pause 1}
+
+## Sounds in a cue
+
+// A sound that is used only once can be in its cue, and doesn't have to be in the list.
+{[harp, t=160 C4 E4 G4 C5:2.]; volume=80}
+
+{pause 1}
+
+// It can go over several lines.
+{[music box, t=90
+  { d=2 (C3 E3 G3) (G3 B3 D4)
+  | d=8 C5 B4 A4 G4 A4 B4 D5 G4 }
+]; volume=60}
+
+{pause 1}
+
+// With a name, later cues can stop it, wait for it or carry on its loop, for as long as it plays.
+{gale: [wind]; under; loop; volume=40; ramp-start=2}
+
+{pause 4}
+
+{gale; under; loop; ramp-start=2}
+
+{pause 4}
+
+{gale; stop; ramp-start=3}

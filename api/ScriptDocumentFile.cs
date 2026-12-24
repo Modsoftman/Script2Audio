@@ -136,9 +136,11 @@ public static class ScriptDocumentFile {
         if(chapter.BackMistake is not null) unsettled.Add(file);
 
         // The link back to the script isn't shown, as it is written again whenever this is saved.
-        List<string> lines =
-            chapter.Lines.Where((_, i) => i != 1 || !chapter.HasBackLink).ToList();
-        var reader = new Reader(document, lines);
+        List<string> WithoutLink(IReadOnlyList<string> lines) {
+            return lines.Where((_, i) => i != 1 || !chapter.HasBackLink).ToList();
+        }
+        var reader = new Reader(document, WithoutLink(chapter.Lines), WithoutLink(
+            ScriptParser.DecodeLines(chapter.Bytes, new List<Problem>(), keepsIndents: true)));
         reader.Read();
         bool isFirst = true;
         foreach(string block in reader.Blocks) {
@@ -221,8 +223,8 @@ public static class ScriptDocumentFile {
         }
 
         // Is for the file of a chapter, which has only blocks of the script.
-        public Reader(ScriptDocument document, List<string> lines):
-            this(document, lines, lines, 0) {
+        public Reader(ScriptDocument document, List<string> lines, List<string> indented):
+            this(document, lines, indented, 0) {
             isChapter = true;
             section = "Script";
         }
@@ -389,10 +391,15 @@ public static class ScriptDocumentFile {
             int k = 0;
             bool isDivision =
                 ScriptParser.SplitDivision(lines[paragraph[0]]) is (not DivisionLevel.None, _);
+            // The lines of a recipe can be laid out, and so can the comments among them. Nothing
+            // else can.
+            List<int> content = paragraph.Where(i => !isComment[i]).ToList();
+            bool isInline =
+                InlineSound.Find(string.Join('\n', content.Select(i => lines[i]))) is not null;
             for(; k < paragraph.Count; k++) {
                 int i = paragraph[k];
                 if(isDivision && k > 0 && !isComment[i]) break;
-                block.Add(lines[i]);
+                block.Add(isInline && i > content[0] && i <= content[^1] ? indented[i] : lines[i]);
             }
             Blocks.Add(string.Join('\n', block));
             last = null;
@@ -511,9 +518,12 @@ public static class ScriptDocumentFile {
         entry.Title = entry.IsDivision ? OneLine(text.TrimStart().TrimStart('#')) : "";
 
         // The same cue is kept while it is typed, so that the GUI's controls for it are too.
+        InlineSound inline = InlineSound.Find(text);
         Match match = Cue.Match(text);
-        SoundCue cue = match.Success ? entry.Cue ?? new SoundCue() : null;
-        string bookmark = cue is null ? null : ReadCue(match, cue, document);
+        SoundCue cue = inline is not null || match.Success ? entry.Cue ?? new SoundCue() : null;
+        string bookmark = cue is null      ? null
+                        : inline is not null ? ReadInline(inline, cue)
+                                             : ReadCue(match, cue, document);
         entry.Cue = cue;
 
         (string name, string firstWords) = ScriptParser.SplitAtColon(start);
@@ -614,16 +624,46 @@ public static class ScriptDocumentFile {
     // the entry's and not the cue's.
     //
     static string ReadCue(Match match, SoundCue cue, ScriptDocument document) {
-        (string text, string bookmark, _) = ScriptParser.SplitMark(match.Groups[2].Value);
-        Options options = Options.Read(text);
+        // If it had a sound of its own, that isn't in it any more, so it can't be found there.
+        cue.IsInline = false;
         string name = match.Groups[1].Value.Trim();
         (string Word, string Seconds)? pause = ScriptParser.SplitPause(name);
         bool isPause = pause is not null;
-        string loopSeconds = isPause ? "" : options.Take("loop");
+        SoundEntry known = isPause || name == "" ? null : document.FindSound(name);
+        // One whose cue has gone is kept, so that it can still be found when that comes back.
+        if(known is null && cue.Sound is { IsRecipe: true } last && SameName(last.Name, name)) {
+            known = last;
+        }
         cue.Sound = isPause ? new SoundEntry { Name = pause.Value.Word }
-                            : (name == "" ? null : document.FindSound(name)) ??
-                              new SoundEntry { Name = name };
+                            : known ?? new SoundEntry { Name = name };
         cue.Seconds = isPause ? pause.Value.Seconds : "";
+        return ReadCueOptions(match.Groups[2].Value, cue, isPause);
+    }
+
+
+    // READ INLINE
+    // Sets everything in "cue" from "inline", which has a sound of its own. That stays the same one
+    // while it is typed, so that the cues that use its name follow it. Returns the name of the
+    // bookmark, as ReadCue does.
+    //
+    static string ReadInline(InlineSound inline, SoundCue cue) {
+        if(!cue.IsInline) cue.Sound = new SoundEntry();
+        cue.IsInline = true;
+        cue.Sound.Name = inline.Name;
+        cue.Sound.Path = inline.Path;
+        cue.Seconds = "";
+        return ReadCueOptions(";" + inline.Settings, cue, isPause: false);
+    }
+
+
+    // READ CUE OPTIONS
+    // Sets the options of "cue" from "text", in which each comes after a semicolon. "isPause" is
+    // whether it is a pause, which has none. Returns the name of the bookmark, as ReadCue does.
+    //
+    static string ReadCueOptions(string text, SoundCue cue, bool isPause) {
+        (text, string bookmark, _) = ScriptParser.SplitMark(text);
+        Options options = Options.Read(text);
+        string loopSeconds = isPause ? "" : options.Take("loop");
         cue.Stop = !isPause && options.TakeFlag("stop");
         cue.Wait = !isPause && options.TakeFlag("wait");
         cue.Under = !isPause && options.TakeFlag("under");
@@ -921,11 +961,26 @@ public static class ScriptDocumentFile {
         }
         string seconds = OneLine(cue.LoopSeconds);
         string loop = !cue.Loop ? "" : seconds == "" ? "loop" : $"loop={seconds}";
-        return "{" + WriteOptions(cue.Sound.Name, cue.Stop ? "stop" : "", cue.Wait ? "wait" : "",
+        // With nothing first, it starts with the semicolon.
+        return "{" + (cue.IsInline ? WriteInline(cue.Sound) : OneLine(cue.Sound.Name)) +
+               WriteOptions("", cue.Stop ? "stop" : "", cue.Wait ? "wait" : "",
                                   cue.Under ? "under" : "", loop,
                                   Setting("volume", cue.Volume),
                                   Setting("ramp-start", cue.RampStart),
                                   Setting("ramp-end", cue.RampEnd), cue.Unrecognized, mark) + "}";
+    }
+
+
+    // WRITE INLINE
+    // Returns "sound", which is in a cue, as it is written there: its name, if it has one, and its
+    // recipe. That always has its brackets, or it would be read back as the name of a sound.
+    //
+    static string WriteInline(SoundEntry sound) {
+        string name = OneLine(sound.Name), path = sound.Path.Trim();
+        bool isRecipe = SynthRecipe.IsRecipe(path);
+        path = isRecipe ? SynthRecipe.Tidy(path) : OneLine(path);
+        if(path == "" || name == "" && !path.StartsWith('[')) path = $"[{path}]";
+        return name == "" ? path : $"{name}: {path}";
     }
 
 

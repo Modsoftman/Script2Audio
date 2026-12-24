@@ -99,7 +99,7 @@ public class ScriptDocumentChecker {
             return HasMistake(used.Speaker) ? Readiness.Mistake : Readiness.Unknown;
         }
         if(cue.IsPause) return Readiness.Ready;
-        if(cue.Stop || cue.Wait) {
+        if(cue.Stop || cue.Wait || !cue.IsInline && document.FindInline(cue.Sound) is not null) {
             ScriptEntry start = FindStart(used, document);
             if(start is not null) return GetReadiness(start, document, problems, folder, files);
         }
@@ -136,6 +136,15 @@ public class ScriptDocumentChecker {
             Report("it can't be the name of a section.", blocksSaving: true);
         }
     }
+
+
+    // The cues of the script so far whose sounds can still be playing under it, for those that are
+    // in cues, and those that were, but have been stopped or waited for.
+    readonly Dictionary<SoundEntry, SoundCue> playing = new();
+    readonly HashSet<SoundEntry> ended = new();
+
+    // The names of all the sounds so far.
+    readonly HashSet<string> soundNames = new(StringComparer.OrdinalIgnoreCase);
 
 
     // Whether the script uses an entry, which is looked up in the document that is being checked.
@@ -229,17 +238,11 @@ public class ScriptDocumentChecker {
     // up in.
     //
     void CheckSounds(ScriptDocument document, string folder, FileStates files) {
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach(SoundEntry sound in document.Sounds) {
             if(sound.Text.Trim() == "" && !document.IsUsed(sound)) continue;
             if(CheckComments(sound, $"Sound '{sound.Name}'")) continue;
             (item, label) = (sound, $"Sound '{sound.Name}'");
-            CheckName(sound.Name, ":;[]{}", names);
-            if(ScriptParser.IsPause(sound.Name.Trim())) {
-                // Its cues would be read back as pauses.
-                Report("a name that starts with 'pause' is for pauses.",
-                       blocksSaving: document.IsUsed(sound));
-            }
+            CheckSoundName(sound, document);
             // What is wrong with a recipe is reported below.
             if(SoundSampler.IsFile(sound.Path)) CheckCharacters("path", sound.Path, ";");
             CheckNumber("tempo", sound.Tempo, ScriptParser.MinTempo, ScriptParser.MaxTempo);
@@ -263,6 +266,38 @@ public class ScriptDocumentChecker {
                 Report($"there is no file '{path}'.");
             }
         }
+    }
+
+
+    // CHECK SOUND NAME
+    // Checks the name of "sound", which "document" lists or has in a cue.
+    //
+    void CheckSoundName(SoundEntry sound, ScriptDocument document) {
+        CheckName(sound.Name, ":;[]{}", soundNames);
+        if(ScriptParser.IsPause(sound.Name.Trim())) {
+            // Its cues would be read back as pauses.
+            Report("a name that starts with 'pause' is for pauses.",
+                   blocksSaving: document.IsUsed(sound));
+        }
+    }
+
+
+    // DESCRIBE NAME MISTAKE
+    // Returns why "name" can't be the name of "sound", which is in a cue of "document", as a
+    // sentence, or null if it can.
+    //
+    public static string DescribeNameMistake(ScriptDocument document, SoundEntry sound,
+                                             string name) {
+        var checker = new ScriptDocumentChecker { item = document, label = "" };
+        checker.soundNames.UnionWith(document.Sounds.Concat(document.InlineSounds)
+                                             .Where(other => other != sound)
+                                             .Select(other => other.Name.Trim()));
+        if(checker.soundNames.Contains(name.Trim())) {
+            return "There is already a sound with this name.";
+        }
+        checker.CheckSoundName(new SoundEntry { Name = name }, document);
+        string mistake = checker.problems.FirstOrDefault()?.Message[": ".Length..];
+        return mistake is null ? null : char.ToUpperInvariant(mistake[0]) + mistake[1..];
     }
 
 
@@ -500,7 +535,14 @@ public class ScriptDocumentChecker {
             CheckUnrecognized(cue.Unrecognized);
             return;
         }
-        if(name == "") Report("no sound is chosen.");
+        if(cue.IsInline) {
+            CheckInline(cue, document);
+            name = cue.Label;
+        } else if(name == "") {
+            Report("no sound is chosen.");
+        } else if(!document.Sounds.Contains(cue.Sound)) {
+            CheckUse(cue, document);
+        }
         double? rampStart = SoundSampler.ReadNumber(cue.RampStart);
         double? rampEnd = SoundSampler.ReadNumber(cue.RampEnd);
         bool hasPlayOptions = cue.Loop || cue.Volume.Trim() != "";
@@ -517,7 +559,7 @@ public class ScriptDocumentChecker {
         } else if(cue.Stop && cue.Under && rampStart is null) {
             Report($"to stop '{name}' under the script, {ScriptParser.UnderNeedsRamp}");
         }
-        if(cue.Wait) {
+        if(cue.Wait && !cue.IsInline) {
             SoundCue last = document.Entries.TakeWhile(e => e != entry).Select(e => e.Cue)
                 .LastOrDefault(e => e is { Wait: false } && e.Sound == cue.Sound);
             if(last is { Stop: false, Under: true, Loop: true } && last.LoopSeconds.Trim() == "") {
@@ -534,6 +576,66 @@ public class ScriptDocumentChecker {
         CheckNumber("ramp-start", cue.RampStart, 0, double.MaxValue);
         CheckNumber("ramp-end", cue.RampEnd, 0, double.MaxValue);
         CheckUnrecognized(cue.Unrecognized);
+    }
+
+
+    // CHECK INLINE
+    // Checks the sound that is in "cue", from "document".
+    //
+    void CheckInline(SoundCue cue, ScriptDocument document) {
+        SoundEntry sound = cue.Sound;
+        if(sound.Name.Trim() != "") CheckSoundName(sound, document);
+        string path = sound.Path.Trim();
+        if(!sound.IsRecipe) {
+            // What ends the cue, or its recipe, would end it too soon.
+            bool isSplit = path.AsSpan().IndexOfAny(";{}") >= 0;
+            string message = InlineSound.NotARecipe;
+            Report(char.ToLowerInvariant(message[0]) + message[1..], blocksSaving: isSplit);
+        } else if(SynthRecipe.TryParse(path, out string mistake) is null) {
+            Report(char.ToLowerInvariant(mistake[0]) + mistake[1..],
+                   blocksSaving: path.Contains(';'));
+        }
+        CheckProduct(ScriptParser.SoundTempos, document.Options.Tempo,
+                     document.SoundOptions.Tempo);
+        if(cue.Stop || cue.Wait) {
+            Report(char.ToLowerInvariant(InlineSound.StartsIt[0]) + InlineSound.StartsIt[1..]);
+        }
+        if(cue.Under) playing[sound] = cue;
+    }
+
+
+    // CHECK USE
+    // Checks that "cue", which uses the name of a sound that isn't listed in "document", does so
+    // while the cue that has it is playing.
+    //
+    void CheckUse(SoundCue cue, ScriptDocument document) {
+        SoundEntry sound = cue.Sound;
+        if(document.FindInline(sound) is null) {
+            // While its name is typed, it isn't listed yet.
+            if(sound.IsRecipe) {
+                Report($"the cue that had '{sound.Name}' in it has gone. Put it back, or list " +
+                       "the sound in Sounds.");
+            }
+            return;
+        }
+        bool isPlaying = playing.Remove(sound, out SoundCue started);
+        bool canCarryOn =
+            started is { Stop: false, Loop: true } && started.LoopSeconds.Trim() == "";
+        string misuse = InlineSound.DescribeUse(sound.Name, isPlaying, ended.Contains(sound),
+                                                cue.Stop || cue.Wait, cue.Loop, canCarryOn);
+        if(misuse is not null) {
+            Report(misuse);
+            if(isPlaying) playing.Add(sound, started);
+            return;
+        }
+        if(cue.Under) {
+            playing[sound] = cue;
+        } else if(cue.Wait && canCarryOn || SoundSampler.ReadNumber(cue.LoopSeconds) == 0) {
+            // The first is a mistake, and the second only sets the volume.
+            playing[sound] = started;
+        } else {
+            ended.Add(sound);
+        }
     }
 
 

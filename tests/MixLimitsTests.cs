@@ -108,6 +108,17 @@ public sealed class MixLimitsTests: IDisposable {
         Assert.Null(Of(document.Sounds[0]));
     }
 
+    // A sound that is in a cue has no volume but the cue's.
+    [Fact]
+    public void FindsASoundThatIsInACue() {
+        Open("Mara: One.\n\n{[pad, (C3 E3 G3 C4)]; volume=200}");
+        LimitInfo cue = OfBlock(1);
+        Assert.True(cue.IsFixable);
+        document.Entries[1].Cue.Volume = $"{cue.Volume}";
+        Search();
+        Assert.Null(OfBlock(1));
+    }
+
     // While sounds make room for speech, the voice isn't turned down.
     [Fact]
     public void AVoiceIsOnlyLimitedIfItIsTurnedDown() {

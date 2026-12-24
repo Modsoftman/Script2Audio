@@ -69,6 +69,27 @@ public sealed class ScriptImporterTests: IDisposable {
 
     string Written => Encoding.UTF8.GetString(ScriptDocumentFile.Write(document));
 
+    // A name that is given in a cue is only for that, so one that both scripts have is listed.
+    [Theory]
+    [InlineData("", "{knock: [wind]; under}|{knock; stop}", "knock: [wind]", "{knock; under}")]
+    [InlineData("{gale: [surf]; under}", "{gale: [wind]; under}|{gale; stop}", "gale: [wind]",
+                "{gale; under}")]
+    [InlineData("", "{gale: [wind]; under}|{gale; stop}", null, "{gale: [wind]; under}")]
+    public void ANameInACueCanClash(string own, string imported, string sound, string cue) {
+        if(own != "") document.Entries.Insert(0, new ScriptEntry(document, own));
+        IReadOnlyList<ImportConflict> conflicts = Import(
+            With("## A\n\n" + imported.Replace("|", "\n\n") + "\n"), ImportChoice.RenameImported);
+        Assert.Equal(sound is null ? 0 : 1, conflicts.Count);
+        string name = sound?.Split(':')[0];
+        Assert.Equal(sound is null ? cue : cue.Replace(name, name + " 2"), Imported[1]);
+        if(sound is not null) {
+            Assert.Contains(sound.Replace(name, name + " 2"), document.Sounds.Select(s => s.Text));
+        }
+        Assert.DoesNotContain(ScriptDocumentChecker.Check(document, PathOf("book")),
+                              problem => problem.Message.Contains("twice"));
+        if(own != "") Assert.Equal("{gale; under}", document.Entries[0].Text);
+    }
+
     [Theory]
     [InlineData("## A\n\nMara: Two.\n\n## B\n\nMara: Three.\n",
                 "## A|Mara: Two.|## B|Mara: Three.")]

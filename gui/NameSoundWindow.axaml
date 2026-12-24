@@ -1,0 +1,18 @@
+<!-- The dialog that asks for the name of a sound that is in a cue, to list it in Sounds. -->
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="NameSoundWindow"
+        Title="Name Sound" Width="380" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+  <StackPanel Margin="20" Spacing="8">
+    <TextBlock Text="Name the sound, to list it in Sounds and use it in any cue:"
+               TextWrapping="Wrap" />
+    <TextBox x:Name="NameBox" MaxLength="80" AutomationProperties.Name="Name" />
+    <!-- This keeps its place when there is nothing to say, so that the window stays the same. -->
+    <TextBlock x:Name="MistakeText" Text=" " FontSize="12" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+      <Button x:Name="NameButton" Content="Name Sound" IsDefault="True" Click="OnName" />
+      <Button Content="Cancel" IsCancel="True" Click="OnCancel" />
+    </StackPanel>
+  </StackPanel>
+</Window>

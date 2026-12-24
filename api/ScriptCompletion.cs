@@ -28,14 +28,16 @@ public record ScriptCompletion(string Name, string Kind, string Text, int Positi
     // that is kept. Nothing is offered once the cursor is past the name, nor for the name of a
     // character or sound that is listed, as it is already right, nor when nothing fits. If
     // "isAsked" is true, the user has asked for the list, so a name that is listed is offered
-    // too, to be changed for another.
+    // too, to be changed for another. "entry" is the one that the text is of, or null if it isn't
+    // in the document.
     //
     public static IReadOnlyList<ScriptCompletion> Find(ScriptDocument document, string text,
-                                                       int position, bool isAsked = false) {
+                                                       int position, bool isAsked = false,
+                                                       ScriptEntry entry = null) {
         // Nothing is offered in an entry with a comment, as a comment is no name.
         if(ScriptComments.HasAny(text)) return [];
         string start = text[..position].TrimStart(), after = text[position..];
-        if(start.StartsWith('{')) return FindSounds(document, start[1..], after, isAsked);
+        if(start.StartsWith('{')) return FindSounds(document, start[1..], after, isAsked, entry);
         if(start.IndexOfAny(Stops) >= 0) return [];
 
         // The name goes on to a colon, if there is one before any directions. Without one, what
@@ -91,7 +93,7 @@ public record ScriptCompletion(string Name, string Kind, string Text, int Positi
     // A sound that is listed is only offered if "isAsked" is true.
     //
     static List<ScriptCompletion> FindSounds(ScriptDocument document, string start,
-                                             string after, bool isAsked) {
+                                             string after, bool isAsked, ScriptEntry entry) {
         if(start.IndexOfAny(Stops) >= 0) return [];
         int end = after.IndexOfAny([';', '}']);
         if(end < 0) end = after.Length;
@@ -102,7 +104,7 @@ public record ScriptCompletion(string Name, string Kind, string Text, int Positi
         bool isListed = document.FindSound(name) is not null || ScriptParser.IsPause(name);
         if(rest != "" && name != "" && isListed && !isAsked) return [];
 
-        IEnumerable<ScriptCompletion> sounds = Sounds(document);
+        IEnumerable<ScriptCompletion> sounds = Sounds(document).Concat(Inline(document, entry));
         if(!isWhole) {
             sounds = sounds.Select(c => c with {
                 Text = "{" + c.Name + rest, Position = c.Name.Length + 1,
@@ -136,6 +138,28 @@ public record ScriptCompletion(string Name, string Kind, string Text, int Positi
             .Where(name => !ScriptParser.IsPause(name))
             .Select(name => new ScriptCompletion(name, "sound", "{" + name + "}",
                                                  name.Length + 2, 0));
+    }
+
+
+    // INLINE
+    // Returns a cue that stops each of the sounds that "document" has in a cue with a name and that
+    // can still be playing at "entry", or none if that is null, as the name is only for that.
+    //
+    static IEnumerable<ScriptCompletion> Inline(ScriptDocument document, ScriptEntry entry) {
+        if(entry is null) return [];
+        var playing = new List<SoundEntry>();
+        foreach(SoundCue cue in document.Entries.TakeWhile(other => other != entry)
+                                                .Select(other => other.Cue)) {
+            if(cue is null) continue;
+            if(cue.IsInline && cue.Under) {
+                playing.Add(cue.Sound);
+            } else if(cue.Stop || cue.Wait) {
+                playing.Remove(cue.Sound);
+            }
+        }
+        return playing.Select(sound => sound.Name.Trim()).Where(name => name != "")
+            .Select(name => new ScriptCompletion(name, "sound", "{" + name + "; stop}",
+                                                 name.Length + 8, 0));
     }
 
 

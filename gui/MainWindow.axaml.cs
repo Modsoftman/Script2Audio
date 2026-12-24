@@ -3248,7 +3248,8 @@ public class MainWindow: Window {
             int position = Math.Min(box.CaretIndex, entry.Text.Length);
             bool isAsked = asked == (entry, entry.Text);
             if(entry is ScriptEntry && Document.Entries.Contains(entry)) {
-                found = ScriptCompletion.Find(Document, entry.Text, position, isAsked);
+                found = ScriptCompletion.Find(Document, entry.Text, position, isAsked,
+                                              (ScriptEntry)entry);
             } else if(entry is MetadataEntry metadata && Document.Metadata.Contains(metadata)) {
                 found = ScriptCompletion.FindField(Document, metadata, position, isAsked);
             }
@@ -3372,6 +3373,20 @@ public class MainWindow: Window {
     void OnAppendDialog(object sender, RoutedEventArgs e) => InsertDialog(IndexAfterCurrent());
 
     void OnAppendCue(object sender, RoutedEventArgs e) => InsertCue(IndexAfterCurrent());
+
+    // Adds a cue with a sound that the user makes for it, unless they cancel.
+    async void OnAppendSynthesized(object sender, RoutedEventArgs e) {
+        StopPlaying();
+        PauseMix(goToEntry: false);
+        int index = IndexAfterCurrent();
+        var window = new SynthWindow(new SoundEntry(), Document, sounds, player);
+        if(!await window.ShowDialog<bool>(this)) return;
+        history.Do(() => {
+            var entry = new ScriptEntry(Document, $"{{{SoundSampler.Tbd}}}");
+            entry.Cue.Sound.Path = window.Recipe;
+            InsertEntry(index, entry);
+        });
+    }
 
     void OnAppendPause(object sender, RoutedEventArgs e) => InsertPause(IndexAfterCurrent());
 
@@ -4233,7 +4248,29 @@ public class MainWindow: Window {
     void OnEditSound(object sender, RoutedEventArgs e) {
         SoundEntry sound = ((SoundCue)((Control)sender).DataContext).Sound;
         // A cue that has only just been started has no sound yet.
-        if(Document.Sounds.Contains(sound)) SelectEntry(sound);
+        if(Document.Sounds.Contains(sound)) {
+            SelectEntry(sound);
+        } else if(Document.FindInline(sound) is ScriptEntry entry) {
+            SelectEntry(entry);
+        }
+    }
+
+    // Moves the sound that is in the current cue to the list, and asks for its name if it has none
+    // that can be used.
+    async void OnNameSound(object sender, RoutedEventArgs e) {
+        var entry = (ScriptEntry)current;
+        SoundEntry sound = entry.Cue.Sound;
+        string name = sound.Name.Trim();
+        if(ScriptDocumentChecker.DescribeNameMistake(Document, sound, name) is not null) {
+            name = await new NameSoundWindow(Document, sound).ShowDialog<string>(this);
+            if(name is null) return;
+        }
+        history.Do(() => {
+            entry.Finish();
+            Document.NameSound(entry, name);
+        }, description: $"Name the sound '{name}'");
+        SelectInPanel();
+        status.Text = $"'{name}' is in Sounds now, so any cue can play it.";
     }
 
     async void OnBrowse(object sender, RoutedEventArgs e) {
@@ -4256,7 +4293,7 @@ public class MainWindow: Window {
     async void OnSynthesize(object sender, RoutedEventArgs e) {
         StopPlaying();
         PauseMix(goToEntry: false);
-        var sound = (SoundEntry)current;
+        SoundEntry sound = current as SoundEntry ?? ((ScriptEntry)current).Cue.Sound;
         var window = new SynthWindow(sound, Document, sounds, player);
         if(!await window.ShowDialog<bool>(this)) return;
         history.Do(() => {

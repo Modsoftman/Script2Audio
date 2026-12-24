@@ -43,7 +43,7 @@ General rules:
 - The file is UTF-8, so accented letters can be used anywhere, including in names: `Zoé: Hélène; language=fr`. Plain ASCII files are already valid UTF-8.
 - Names and headings can be in upper or lower case: `MARA` and `Mara` are the same character.
 - Spaces at the start and end of a line are ignored, and a line of only spaces counts as blank.
-- In `Metadata`, `Voices`, `Sounds` and `Pronunciations`, each entry is one line, and blank lines are ignored. Only a [synthesized sound](#synthesized-sounds) can go over several lines.
+- In `Metadata`, `Voices`, `Sounds` and `Pronunciations`, each entry is one line, and blank lines are ignored. Only a [synthesized sound](#synthesized-sounds) can go over several lines, there and [in a cue](#sounds-in-a-cue).
 - A line that starts with `//` is a [comment](#comments), anywhere after the title.
 - Semicolons separate options everywhere: in `Voices`, `Sounds`, `Pronunciations`, directions and sound cues. Spaces around them are optional. Commas have no special meaning, so a mood can contain them. Semicolons in the spoken text are just punctuation.
 - The file's name must end in `.s2a`, in upper or lower case. The rest of the name doesn't matter.
@@ -200,6 +200,7 @@ theme: [music box, t=90
 | `[drone]` | A low, uneasy hum |
 
 - **The notes of the instruments,** the first sixteen, are written like `t=90 C4 (E4 G4):2 R C5`. [Musical notation](MUSIC_NOTATION.md) describes everything that they can have. [Instruments and synthesized sounds](INSTRUMENTS.md) says more about what each sounds like, its best range and how long it rings.
+- **One that is used only once** can be [in its cue](#sounds-in-a-cue) instead, as in `{[harp, C4 E4 G4]}`.
 - **All of them can be looped,** without a gap or a click. Wind, surf, static and the drone last 12 to 27 seconds each time.
 - **All of it goes in the brackets,** up to the `]`, which is the last thing before the options or the end of the line. It can go over several lines, but without a blank line. [Comments](#comments) can be on lines of their own in between.
 - **A file whose name starts with a bracket** is still a file if anything comes after the `]`, as in `[old] knock.mp3`.
@@ -435,6 +436,30 @@ For example:
 | `{static; loop=5}` | Five seconds of static, then the script continues |
 | `{storm; under; loop=20}` | A storm behind the next 20 seconds of the script |
 | `{storm; under; loop; volume=40}` | A storm at 40% of its usual volume, which lasts until it is stopped |
+
+#### Sounds in a cue
+
+A [synthesized sound](#synthesized-sounds) that is used only once doesn't need an entry in `Sounds`. It can be in the cue itself, in place of the name, with the cue's options after the `]`:
+
+```text
+{[harp, t=160 C4 E4 G4 C5:2.]; volume=60}
+
+{gale: [wind]; under; loop; volume=40}
+
+Mara: Listen to that.
+
+{gale; stop; ramp-start=3}
+```
+
+- **Every option of a cue can be used,** except `stop` and `wait`, as this cue is what starts the sound. `tempo` and the trims aren't options of a cue, so a sound that needs its own has to be in `Sounds`. The tempo and the volume of [all the sounds](#options-for-all-the-sounds) apply as usual.
+- **Without a name,** each cue is a sound of its own, so two can overlap, even with the same notes.
+- **A name in front,** with a colon, is for later cues to use the sound while it plays under the script. They can stop it, wait for it or, if it has a plain `loop`, carry that on, as in `{gale; under; loop; volume=20; ramp-start=2}`. The name can't be used before this cue, after the sound has been stopped or waited for, or to play it again. A sound that needs any of that has to be in `Sounds`.
+- **The name has to be different** from that of every other sound, in `Sounds` or in a cue, even once the sound has stopped. The same names are allowed as in `Sounds`.
+- **It can go over several lines,** as in `Sounds`, with [comments](#comments) in between but no blank line. The options and the `}` go on the line with the `]`.
+- **It can be `[tbd]`,** for a sound that is [still to be found](#sounds-still-to-be-found), but not a file, which has to be listed in `Sounds`.
+- **Version 1.5.0 of the app and older ones** report such a cue as a mistake.
+
+#### Several sounds at once
 
 Any number of sounds can play at once. Here the storm and the fire play together,
 the knock is heard over both, and the fire carries on after the storm stops:
@@ -882,6 +907,9 @@ Errors, which stop the run:
 - A cue for a sound that isn't listed, or a sound file that doesn't exist, unless it is `[tbd]`
 - A sound to synthesize that doesn't exist, whose `[` isn't closed, or that has a mistake in its [notes](MUSIC_NOTATION.md)
 - Options of a synthesized sound that are inside its brackets
+- A file in a cue, instead of in `Sounds`, or a cue that has both a sound to synthesize and `stop` or `wait`
+- A name that is given to a sound in a cue and that another sound has too
+- A cue that uses such a name before the sound starts, after it has been stopped or waited for, or to play it again
 - Trims that leave nothing of a sound
 - A sound called `pause`
 - A pause without a number of seconds, or with any option but `#mark`

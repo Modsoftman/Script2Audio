@@ -426,7 +426,7 @@ public class ScriptChange {
                                             : $"the pronunciation of {Quote(pronunciation.Word)}";
         case ScriptEntry { Cue: SoundCue cue }:
             if(cue.IsPause) return "a pause";
-            return cue.Sound.Name == "" ? "a sound cue" : $"sound cue {Quote(cue.Sound.Name)}";
+            return cue.Label == "" ? "a sound cue" : $"sound cue {Quote(cue.Label)}";
         case ScriptEntry { IsDivision: true } division:
             string level = LevelName(division);
             return division.Title == "" ? $"a {level}" : $"{level} {Quote(division.Title)}";
@@ -560,6 +560,7 @@ public class ScriptChange {
             ],
             ScriptEntry { Cue: SoundCue cue } block => [
                 new("sound", cue.Sound.Name),
+                new("recipe", cue.IsInline ? cue.Sound.Path : ""),
                 Flag("“stop”", cue.Stop),
                 Flag("“wait”", cue.Wait),
                 Flag("“under”", cue.Under),

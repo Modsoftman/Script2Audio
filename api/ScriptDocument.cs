@@ -232,7 +232,8 @@ public class ScriptDocument: Editable {
 
     // ADD MISSING
     // Lists the characters and sounds that the entries name but the document doesn't list. This
-    // isn't done as an entry is typed, or it would list every half-typed name.
+    // isn't done as an entry is typed, or it would list every half-typed name. A sound that is in a
+    // cue is never listed, even if that cue has gone, as it could come back.
     //
     public void AddMissing() {
         foreach(ScriptEntry entry in Entries.Where(entry => !entry.IsUnfinished).ToList()) {
@@ -241,10 +242,11 @@ public class ScriptDocument: Editable {
                 if(listed is null) Voices.Add(entry.Speaker);
                 entry.Speaker = listed ?? entry.Speaker;
             }
-            if(entry.Cue is SoundCue { IsPause: false } cue && cue.Sound.Name != "" &&
-               !Sounds.Contains(cue.Sound)) {
+            if(entry.Cue is SoundCue { IsPause: false, IsInline: false } cue &&
+               cue.Sound.Name != "" && !Sounds.Contains(cue.Sound) &&
+               FindInline(cue.Sound) is null) {
                 SoundEntry listed = FindSound(cue.Sound.Name);
-                if(listed is null) Sounds.Add(cue.Sound);
+                if(listed is null && !cue.Sound.IsRecipe) Sounds.Add(cue.Sound);
                 cue.Sound = listed ?? cue.Sound;
             }
         }
@@ -261,11 +263,71 @@ public class ScriptDocument: Editable {
 
 
     // FIND SOUND
-    // Returns the first sound called "name", in upper or lower case, or null.
+    // Returns the first sound called "name", in upper or lower case, or null. It can be in a cue
+    // instead of the list.
     //
     public SoundEntry FindSound(string name) {
-        return Sounds.FirstOrDefault(
+        return Sounds.Concat(InlineSounds.Where(sound => sound.Name != "")).FirstOrDefault(
             sound => sound.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+    }
+
+    // The sounds that are in the cues that start them, and not in the list.
+    public IEnumerable<SoundEntry> InlineSounds =>
+        Entries.Where(entry => entry.Cue is { IsInline: true }).Select(entry => entry.Cue.Sound);
+
+
+    // FIND INLINE
+    // Returns the entry whose cue has "sound" in it, or null if none has.
+    //
+    public ScriptEntry FindInline(SoundEntry sound) {
+        return Entries.FirstOrDefault(
+            entry => entry.Cue is { IsInline: true } cue && cue.Sound == sound);
+    }
+
+
+    // ON INLINE CHANGED
+    // Puts any new name of "sound", which is in the cue of an entry, into the text of the others
+    // that use it.
+    //
+    internal void OnInlineChanged(SoundEntry sound) {
+        foreach(ScriptEntry entry in Entries) {
+            if(entry.Cue is { IsInline: false } cue && cue.Sound == sound) entry.UpdateText();
+        }
+    }
+
+
+    // SUGGEST SOUND NAME
+    // Returns a name for "sound", which has none, that isn't taken: what it synthesizes, such as
+    // harp, with a number after it if that is needed.
+    //
+    public string SuggestSoundName(SoundEntry sound) {
+        string name = SynthRecipe.IsRecipe(sound.Path) && !SoundSampler.IsTbd(sound.Path)
+            ? SynthRecipe.TryParse(sound.Path, out _)?.Name ?? "sound" : "sound";
+        if(FindSound(name) is null) return name;
+        int number = 2;
+        while(FindSound($"{name} {number}") is not null) number++;
+        return $"{name} {number}";
+    }
+
+
+    // NAME SOUND
+    // Moves the sound that is in the cue of "entry" to the end of the list, as "name", so that it
+    // can be used anywhere. The cue keeps its options, and refers to it by name, so nothing that is
+    // heard changes. The comments among the lines of its recipe go with it. Returns the sound.
+    //
+    public SoundEntry NameSound(ScriptEntry entry, string name) {
+        SoundCue cue = entry.Cue;
+        SoundEntry sound = cue.Sound;
+        int last = entry.Content.Split('\n').Length;
+        List<CommentLine> among =
+            entry.AttachedComments.Where(line => line.Before > 0 && line.Before < last).ToList();
+        List<CommentLine> around = entry.AttachedComments.Except(among).ToList();
+        sound.Name = name.Trim();
+        sound.Text = ScriptComments.Weave(sound.Text, among);
+        Sounds.Add(sound);
+        cue.IsInline = false;
+        if(among.Count > 0) entry.Text = ScriptComments.Weave(entry.Content, around);
+        return sound;
     }
 
 
@@ -314,7 +376,8 @@ public class ScriptDocument: Editable {
     static List<(string Text, int Start)> FindPieces(TextEntry entry) {
         string text = entry.Text;
         var blocks = new List<(int Start, int End)>();
-        if(entry is SoundEntry || ScriptComments.HasAny(text)) {
+        bool isInline = entry is ScriptEntry { Cue.IsInline: true };
+        if(entry is SoundEntry || isInline || ScriptComments.HasAny(text)) {
             string[] lines = text.Split('\n');
             int[] starts = new int[lines.Length];
             for(int i = 1; i < lines.Length; i++) {
@@ -328,9 +391,10 @@ public class ScriptDocument: Editable {
                 AddBlock(span.First, span.Last);
             }
             bool[] isComment = ScriptComments.Mark(lines, spans);
-            for(int i = 0; entry is SoundEntry && i < lines.Length; i++) {
+            for(int i = 0; (entry is SoundEntry || isInline) && i < lines.Length; i++) {
                 if(isComment[i]) continue;
-                int last = SynthRecipe.FindLast(lines, isComment, i, isEntry: true);
+                int last = isInline ? InlineSound.FindLast(lines, isComment, i)
+                                    : SynthRecipe.FindLast(lines, isComment, i, isEntry: true);
                 if(last > i) AddBlock(i, last);
                 i = last;
             }
@@ -556,11 +620,12 @@ public class ScriptDocument: Editable {
     // Adds a sound cue, with only an opening brace in it, before or after "entry", depending on
     // whether "position" is at the start or the end of its text. Returns the cue, or null if
     // there are words on both sides, because a cue can't go inside a dialog. It is also null for a
-    // heading, as a title can have braces in it.
+    // heading, as a title can have braces in it, and inside a recipe, which can have them too.
     //
     public ScriptEntry StartCue(ScriptEntry entry, int position) {
         if(entry.IsDivision || ScriptComments.IsInComment(entry.Text, position)) return null;
         bool isBefore = entry.Text[..position].Trim() == "";
+        if(!isBefore && entry is { Cue.IsInline: true, IsUnfinished: true }) return null;
         if(!isBefore && entry.Text[position..].Trim() != "") return null;
 
         var cue = new ScriptEntry(this, "{");
@@ -1033,8 +1098,9 @@ public record DeletedSound(SoundEntry Sound, int Index, IReadOnlyList<ScriptEntr
 
 
 // SOUND ENTRY
-// A sound in the Sounds section. Path is relative to the script's folder, or is a recipe in square
-// brackets, which can go over several lines.
+// A sound in the Sounds section, or in the cue that starts it, as SoundCue.IsInline says. Path is
+// relative to the script's folder, or is a recipe in square brackets, which can go over several
+// lines.
 //
 public class SoundEntry: TextEntry {
     string name = "", path = "", tempo = "", volume = "", trimStart = "", trimEnd = "";
@@ -1047,6 +1113,9 @@ public class SoundEntry: TextEntry {
     // How many seconds of the file to leave out at each end, whatever the tempo.
     public string TrimStart { get => trimStart; set => SetText(ref trimStart, value); }
     public string TrimEnd { get => trimEnd; set => SetText(ref trimEnd, value); }
+
+    // Whether it is synthesized, or still to be found, and has no file.
+    public bool IsRecipe => SynthRecipe.IsRecipe(Path);
 
     protected override void ReadSettings(string text) => ScriptDocumentFile.ReadSound(text, this);
 
@@ -1139,7 +1208,9 @@ public class ScriptEntry: SpeechEntry {
     public override bool TakesMoods => speaker is null || speaker.TakesMoods;
 
     // True for a cue that is still being typed, and hasn't got its closing brace.
-    public bool IsUnfinished => Cue is not null && !Content.TrimEnd().EndsWith('}');
+    // A recipe can have braces of its own.
+    public bool IsUnfinished => Cue is not null && !(InlineSound.Find(Content)?.IsClosed ??
+                                                     Content.TrimEnd().EndsWith('}'));
 
     // False if the entry is a sound cue, a pause, a heading or a comment.
     public bool IsDialog => Cue is null && !IsDivision && !IsComment;
@@ -1293,7 +1364,10 @@ public class ScriptEntry: SpeechEntry {
         }
     }
 
-    void OnCueChanged(object sender, PropertyChangedEventArgs e) => Raise(nameof(Cue));
+    void OnCueChanged(object sender, PropertyChangedEventArgs e) {
+        Raise(nameof(Cue));
+        if(Cue is { IsInline: true }) document.OnInlineChanged(Cue.Sound);
+    }
 
 
     // SUMMARY
@@ -1305,7 +1379,7 @@ public class ScriptEntry: SpeechEntry {
             if(IsDivision) return Title.Trim() == "" ? $"{Level}" : Title.Trim();
             if(IsComment) return AttachedComments[0].Text.Trim();
             if(Cue is not null) {
-                string sound = Cue.Sound.Name;
+                string sound = Cue.Label;
                 return Cue.IsPause ? Cue.Seconds == "" ? "Pause"
                         : $"Pause {Cue.Seconds} second{(Cue.Seconds == "1" ? "" : "s")}"
                     : Cue.Stop ? $"Stop {sound}"
@@ -1341,10 +1415,15 @@ public class ScriptEntry: SpeechEntry {
 
 
     // FINISH
-    // Closes a cue that was left without its closing brace.
+    // Closes a cue that was left without its closing brace, and the bracket of a recipe in it.
     //
     public void Finish() {
-        if(IsUnfinished) SetContent(WriteSettings());
+        if(!IsUnfinished) return;
+        if(Cue is { IsInline: true, Sound: { IsRecipe: true } sound } &&
+           !sound.Path.TrimEnd().EndsWith(']')) {
+            sound.Path = sound.Path.TrimEnd() + "]";
+        }
+        SetContent(WriteSettings());
     }
 }
 
@@ -1353,10 +1432,12 @@ public class ScriptEntry: SpeechEntry {
 // What a cue such as {storm; under; loop=20} says. LoopSeconds is empty if it loops until stopped.
 // A pause, such as {pause 2}, is one too, as it is written the same way. Its sound is only the word
 // pause, which is never listed, and all it has is Seconds, which follows that. Nothing else has it.
+// If IsInline is true, the cue has the recipe of its sound in it, as in {gale: [wind]}. Its sound
+// is then only in here, and not in the list. Other cues can use its name, if it has one.
 //
 public class SoundCue: Editable {
     SoundEntry sound;
-    bool stop, wait, under, loop;
+    bool stop, wait, under, loop, isInline;
     string loopSeconds = "", seconds = "", volume = "", unrecognized = "";
     string rampStart = "", rampEnd = "";
 
@@ -1365,13 +1446,37 @@ public class SoundCue: Editable {
         get => sound;
         set {
             if(value is null) return;
+            if(sound is not null) sound.PropertyChanged -= OnSoundChanged;
+            if(IsInline) value.PropertyChanged += OnSoundChanged;
             Set(ref sound, value);
             Raise(nameof(IsPause));
             Raise(nameof(PlaysSound));
         }
     }
 
-    public bool IsPause => ScriptParser.IsPause(Sound.Name);
+    public bool IsInline {
+        get => isInline;
+        internal set {
+            if(value == isInline) return;
+            // The list says when one that is in it changes.
+            if(value) {
+                Sound.PropertyChanged += OnSoundChanged;
+            } else if(Sound is not null) {
+                Sound.PropertyChanged -= OnSoundChanged;
+            }
+            Set(ref isInline, value);
+            Raise(nameof(IsPause));
+            Raise(nameof(PlaysSound));
+        }
+    }
+
+    void OnSoundChanged(object sender, PropertyChangedEventArgs e) => Raise(nameof(Sound));
+
+    // What to call its sound: the name, or without one, its recipe on one line.
+    public string Label => Sound.Name.Trim() != "" || !IsInline ? Sound.Name
+        : string.Join(' ', Sound.Path.Split((char[])null, StringSplitOptions.RemoveEmptyEntries));
+
+    public bool IsPause => !IsInline && ScriptParser.IsPause(Sound.Name);
 
     // Whether it starts its sound, rather than stopping it, waiting for it, or being a pause.
     public bool PlaysSound => !Stop && !Wait && !IsPause;

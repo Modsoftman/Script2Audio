@@ -277,7 +277,8 @@ Decide which sounds the story needs, and add them, even if the user hasn't suppl
 - For every other sound, write `[tbd]` in place of the path, as "Sounds still to be found" there describes.
 - Put a `//` comment straight above each `[tbd]` sound, on one line, that says what to look for: what is heard, its character, from where, about how long, and whether it has to loop.
 - If you do write notes, keep them short and simple, and write only what you are sure of, as you can't hear the result. A few notes on `harp`, `chime` or `bell`, or one hit on `timpani`, are enough for a moment, and two or three slow chords on `pad`, `strings` or `choir` for a mood. If a character plays or hums a tune, write the tune only if it is in the public domain and you know its notes, and otherwise use `[tbd]`.
-- Give each sound a short, plain name that says what it is. The user can delete a sound with all of its cues at once, so use a separate sound for each thing that they may not want.
+- If a synthesized sound is heard only once, you can write it in its cue, as "Sounds in a cue" in `SCRIPT_FORMAT.md` describes, and leave it out of `Sounds`. Give it a name there only if a later cue has to stop it or wait for it.
+- Give each sound in `Sounds` a short, plain name that says what it is. The user can delete a sound with all of its cues at once, so use a separate sound for each thing that they may not want.
 - Keep the author's words, even where a sound now says the same.
 - Put the cue where the sound is heard, just before anyone reacts to it. A cue can't go inside a dialog, so if it is heard partway through one, divide that between two sentences.
 - Play a short sound by itself, so that the script waits for it, or with `under` if the words should go on over it.
@@ -293,8 +294,6 @@ Sounds
 knock: [tbd]
 // Heavy rain and distant thunder, heard from indoors. A minute or more, to loop.
 storm: [tbd]; volume=30
-// Synthesized, so there is nothing to look for.
-tolling: [bell, t=60 d=2 E3 E3 E3]; volume=50
 
 Script
 
@@ -302,7 +301,7 @@ Script
 
 Narrator: The storm had cut off the road by nightfall.
 
-{tolling; under}
+{[bell, t=60 d=2 E3 E3 E3]; under; volume=50}
 
 Narrator: Far away, the church bell struck three.
 

@@ -115,6 +115,17 @@ public sealed class ScriptImporter {
         this.folder = folder;
         ChapterExporter.MovePaths(source, sourceFolder, folder);
 
+        // A name that both have is settled as for any others, once the one here is listed.
+        foreach(ScriptEntry entry in source.Entries.ToList()) {
+            if(entry.Cue is not { IsInline: true }) continue;
+            string name = entry.Cue.Sound.Name;
+            if(name != "" && document.FindSound(name) is not null) source.NameSound(entry, name);
+        }
+        // So is one here that is the same as one in a cue there, which Apply lists.
+        List<SoundEntry> own = [
+            .. document.Sounds, .. document.InlineSounds.Where(sound => sound.Name != ""),
+        ];
+
         const string script = "the whole script", voices = "all the voices",
                      sounds = "all the sounds";
         CompareOption($"Tempo of {script}", document.Options, source.Options, o => o.Tempo,
@@ -137,7 +148,7 @@ public sealed class ScriptImporter {
                 IsSame);
         Compare(ImportKind.Voice, document.Voices, source.Voices, voice => voice.Name,
                 voice => voice.Name.ToUpperInvariant(), IsSame);
-        Compare(ImportKind.Sound, document.Sounds, source.Sounds, sound => sound.Name,
+        Compare(ImportKind.Sound, own, source.Sounds, sound => sound.Name,
                 sound => sound.Name.ToUpperInvariant(), IsSame);
         Compare(ImportKind.Pronunciation, document.Pronunciations, source.Pronunciations,
                 entry => entry.Word, entry => Pronouncer.KeyOf(entry.Pronunciation), IsSame);
@@ -280,7 +291,8 @@ public sealed class ScriptImporter {
     bool IsTaken(ImportConflict conflict, string name) {
         IEnumerable<string> names = conflict.Kind == ImportKind.Voice
             ? document.Voices.Concat(source.Voices).Select(voice => voice.Name)
-            : document.Sounds.Concat(source.Sounds).Select(sound => sound.Name);
+            : document.Sounds.Concat(document.InlineSounds).Concat(source.Sounds)
+                      .Concat(source.InlineSounds).Select(sound => sound.Name);
         return names.Concat(conflicts.Where(other => other != conflict && other.IsRename &&
                                                      other.Kind == conflict.Kind)
                                      .Select(other => other.NewName))
@@ -298,6 +310,12 @@ public sealed class ScriptImporter {
     public int Apply(ScriptEntry heading) {
         foreach(ImportConflict conflict in conflicts) {
             if(conflict.Choice == ImportChoice.UseImported) conflict.UseOption?.Invoke();
+        }
+        // A name in a cue is only for that, so what both use has to be listed.
+        foreach(SoundEntry sound in matches.Values.OfType<SoundEntry>()) {
+            if(document.FindInline(sound) is ScriptEntry entry) {
+                document.NameSound(entry, sound.Name);
+            }
         }
         Merge(document.Metadata, source.Metadata, () => new MetadataEntry());
         AddComments(document.Voices, source.VoiceOptionsList, () => new VoiceEntry());

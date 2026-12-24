@@ -590,7 +590,8 @@ public static class SoundSampler {
             return null;
         }
         if(IsTbd(path)) {
-            problem = $"'{sound.Name.Trim()}' is {Tbd}, so it is silent until you choose a sound.";
+            string name = sound.Name.Trim() == "" ? "This sound" : $"'{sound.Name.Trim()}'";
+            problem = $"{name} is {Tbd}, so it is silent until you choose a sound.";
             return null;
         }
         if(SynthRecipe.IsRecipe(path)) {

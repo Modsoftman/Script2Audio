@@ -38,6 +38,7 @@ Everything that script2audio does, in brief. [Help](help/HELP.md) says how to us
 
 - Use MP3, FLAC, WAV, and Ogg Vorbis files
 - Synthesize sounds without a file: fourteen instruments that play any notes, such as a piano, a harp, a guitar, a flute, an organ, a choir, and strings, written on a piano or as text, which light up as they play, with glides and stereo movement; a drum machine; foley, with adjustable strength, speed, and variation; or Morse code, a heartbeat, telephones, wind, surf, and more
+- Write a synthesized sound right in the script where it is heard, and name it once you want to use it again
 - Put a sound in the script before you have its file, and delete a sound along with all of its cues
 - Trim and level sounds on a waveform, without changing the file
 - Play sounds between lines, under the dialog, or in a loop, with any number at once

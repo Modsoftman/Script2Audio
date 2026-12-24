@@ -156,7 +156,13 @@ public class SynthRecipe {
     //
     internal static int FindLast(IReadOnlyList<string> lines, bool[] isComment, int first,
                                  bool isEntry) {
-        string start = ScriptParser.SplitAtColon(lines[first]).After;
+        return FindLast(lines, isComment, first, ScriptParser.SplitAtColon(lines[first]).After,
+                        isEntry);
+    }
+
+    // Does the same for a sound that starts with "start" on its first line, or null.
+    internal static int FindLast(IReadOnlyList<string> lines, bool[] isComment, int first,
+                                 string start, bool isEntry) {
         if(start is null || start.Contains(Close) || !IsRecipe(Split(start).Path)) return first;
         int last = first;
         for(int i = first + 1; i < lines.Count; i++) {
