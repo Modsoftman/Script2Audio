@@ -25,11 +25,13 @@ This page describes the notes. The instruments, and the other sounds that can be
 | `4{ C4 E4 }` | Notes that repeat, here four times |
 | `{ C3:1 \| E4 G4 }` | Parts that are played together |
 | `kick` `(snare hat):8` | For `drums` only: [a drum](#drums) in place of a note |
+| `woodstep` | For `foley` only: [what is heard](#foley) in place of a note |
+| `f=80` `u=10` | For `foley` only: how hard the steps are, and how uneven |
 | `t=90` | The tempo, in quarter notes a minute. It starts at 120. |
 | `d=8` | The duration of the notes that don't have their own. It starts at 4. |
 | `v=50` | The volume, from 0 to 100, where it starts |
 | `p=-50` | The pan, from -100, the left, to 100, the right. It starts at 0, the middle. |
-| `t~` `v~` `p~` | The start of a ramp, which ends at the next `t=`, `v=` or `p=` |
+| `t~` `v~` `p~` `f~` | The start of a ramp, which ends at the next `t=`, `v=`, `p=` or `f=` |
 
 Everything has a blank or a new line on each side, and nothing has a blank inside it, except for chords and what is in braces. Capitals matter: notes and `R` are capitals, and everything else is small.
 
@@ -107,17 +109,45 @@ beat: [drums, t=112 d=8 4{ (kick hat) hat (snare hat) hat (kick hat) kick (snare
 - **A duration only says when the next one comes,** as a drum rings for as long as it does.
 - **Repeats, parts and settings work as they do for notes,** but a drum can't be tied or glide.
 
+## Foley
+
+`foley` is for sound effects rather than music. It works like `drums`, but plays real recordings. It has two:
+
+| Write | For |
+|---|---|
+| `woodstep` | A footstep in boots on a wooden floor |
+| `stonestep` | A footstep in shoes on stone or concrete |
+
+```text
+walking: [foley, t=110 u=6 f=50 10{ woodstep }]
+walking past: [foley, t=105 u=6 f=50 p=-80 p~ 11{ stonestep } p=80 stonestep]
+```
+
+At `d=4`, the tempo is how many steps there are in a minute. There are several recordings, and each step is one of them, changed a little, so that no two are the same. Two settings are only for foley:
+
+- **The force,** `f=`, is how hard the steps are, from 0 to 100. It starts at 70. A harder one is louder, and also brighter, which a volume can't do. 0 is the gentlest, and not silent.
+- **How uneven they are,** `u=`, is how early or late each can be, as a percentage of its duration, from 0 to 50. It starts at 0, which is as exact as a machine. 5 to 15 sounds like a person. The sound as a whole stays as long as it was.
+
+`f~` starts a [ramp](#ramps) of the force. With one of the tempo, steps get faster and harder:
+
+```text
+breaking into a run: [foley, u=6 t=90 f=30 t~ f~ 14{ woodstep } t=170 f=90 woodstep]
+in bursts: [foley, t=170 u=6 f=75 3{ 5{ stonestep } R:1 }]
+```
+
+As with the volume, only the differences in loudness count: the whole sound is made as loud as it can be, so a sound with nothing but gentle steps needs a lower `volume` in the script.
+
 ## Settings
 
-`t=`, `d=`, `v=` and `p=` hold from where they are until they change. They take no time themselves.
+`t=`, `d=`, `v=` and `p=`, and `f=` and `u=` for [foley](#foley), hold from where they are until they change. They take no time themselves.
 
 - **The tempo** is any whole number above 0. The [tempo of the sound](SCRIPT_FORMAT.md#tempo) in the script multiplies it.
-- **The volume** says how loud it sounds, so 50 is about half as loud. It changes everything that is heard at the time, along with the notes that still ring. A tune is made as loud as it can be at its highest volume, so only the differences count. For how loud the whole sound is, use its `volume` in the script, after the `]`.
+- **The volume** says how loud it sounds, so 50 is about half as loud. It changes everything that is heard at the time, along with the notes that still ring. A tune is made as loud as it can be at its highest volume, so only the differences count. On the piano, notes at a lower volume are also mellower, as with a softer touch. For how loud the whole sound is, use its `volume` in the script, after the `]`.
 - **The pan** is where the notes are heard. The strength stays the same, wherever that is. A note follows the pan for as long as it is held. After that, what still rings stays where it is if the pan jumps, but goes on moving with a ramp. A mono export has both sides in one, so nothing is lost there, but notes far to one side are a little quieter.
 
 ### Ramps
 
-`v~` has the volume change evenly from there to the next `v=`, `t~` the tempo to the next `t=`, and `p~` the pan to the next `p=`:
+`v~` has the volume change evenly from there to the next `v=`, `t~` the tempo to the next `t=`, `p~` the pan to the next `p=`, and `f~` the [force](#foley) to the next `f=`:
 
 ```text
 crescendo: [harp, d=8 v=20 v~ C4 D4 E4 F4 G4 A4 B4 v=100 C5:2]
@@ -129,8 +159,8 @@ passing by: [pad, p=-100 v=0
 
 - **It goes on through notes that are held,** and doesn't only change from one to the next.
 - **It needs an end,** with at least one note or rest before that.
-- **Ramps of the volume, the tempo and the pan can overlap,** but not two of the same.
-- **The volume and the pan change evenly in time, and the tempo from beat to beat.**
+- **Ramps of the volume, the tempo, the pan and the force can overlap,** but not two of the same.
+- **The volume, the pan and the force change evenly in time, and the tempo from beat to beat.**
 
 ## Repeats
 

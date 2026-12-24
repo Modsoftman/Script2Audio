@@ -25,8 +25,8 @@ public class SynthRecipe {
     const int LetterGap = 3, WordGap = 7;
 
     public static IReadOnlyList<string> Instruments { get; } =
-        ["harp", "music box", "bell", "chime", "pad", "guitar", "marimba", "flute", "organ",
-         "choir", "choir ooh", "strings", "timpani", DrumsName];
+        ["harp", "piano", "music box", "bell", "chime", "pad", "guitar", "marimba", "flute",
+         "organ", "choir", "choir ooh", "strings", "timpani", DrumsName, FoleyName];
 
     // The instrument that has drums to hit in place of notes.
     public const string DrumsName = "drums";
@@ -34,6 +34,12 @@ public class SynthRecipe {
     // What its notes are called. Each has its index here as its key.
     public static IReadOnlyList<string> Drums { get; } =
         ["kick", "snare", "hat", "open", "clap", "high", "mid", "low", "ride", "crash"];
+
+    // The one that has footsteps and the like, in the same way. Each needs its recordings.
+    // FoleyExperimental can add more, but only as the app starts, before anything reads them.
+    public const string FoleyName = "foley";
+    public static IReadOnlyList<string> Foley => foley;
+    static readonly List<string> foley = ["woodstep", "stonestep"];
 
     // The one that is still to be found. It is silent, and SoundSampler sees to that.
     public const string TbdName = "tbd";
@@ -82,7 +88,9 @@ public class SynthRecipe {
     public int Dots { get; private set; }
 
     public bool IsInstrument => Instruments.Contains(Name);
-    public bool IsDrums => Name == DrumsName;
+
+    // The names that it has in place of notes, or null if it has notes.
+    public IReadOnlyList<string> Hits => FindHits(Name);
 
     // How long the notes or the words take, without what goes on ringing, or 0 for the other
     // sounds.
@@ -94,6 +102,24 @@ public class SynthRecipe {
     //
     SynthRecipe(string name) {
         Name = name;
+    }
+
+
+    // FIND HITS
+    // Returns the names of what the instrument called "name" can hit, or null if it plays notes.
+    //
+    public static IReadOnlyList<string> FindHits(string name) => name switch {
+        DrumsName => Drums,
+        FoleyName => Foley,
+        _         => null,
+    };
+
+
+    // ADD FOLEY
+    // Adds the hit "name" to Foley. Its recordings have to be there already.
+    //
+    internal static void AddFoley(string name) {
+        if(!foley.Contains(name)) foley.Add(name);
     }
 
 
@@ -214,7 +240,7 @@ public class SynthRecipe {
         }
         var recipe = new SynthRecipe(name);
         if(recipe.IsInstrument) {
-            recipe.Tune = SynthTune.TryParse(rest ?? "", out mistake, recipe.IsDrums);
+            recipe.Tune = SynthTune.TryParse(rest ?? "", out mistake, recipe.Hits);
             mistake ??= DescribeLength(recipe.Seconds);
             return mistake is null ? recipe : null;
         }
@@ -227,11 +253,11 @@ public class SynthRecipe {
 
     // READ KEY
     // Returns how many half steps the note called "name" is above C0, or null if there
-    // is none, or it is outside the range that the instruments sound good in. If "isDrums" is true,
-    // it is the name of a drum, and this returns which one that is.
+    // is none, or it is outside the range that the instruments sound good in. If "hits" isn't null,
+    // it is one of those, and this returns its index.
     //
-    public static int? ReadKey(string name, bool isDrums) {
-        if(isDrums) return Drums.Contains(name) ? Drums.ToList().IndexOf(name) : null;
+    public static int? ReadKey(string name, IReadOnlyList<string> hits) {
+        if(hits is not null) return hits.Contains(name) ? hits.ToList().IndexOf(name) : null;
         return ReadKey(name);
     }
 
@@ -251,8 +277,8 @@ public class SynthRecipe {
     //
     public static string NameKey(int key) => $"{KeyNames[key % 12]}{key / 12}";
 
-    // Does the same for a drum, if "isDrums" is true.
-    public static string NameKey(int key, bool isDrums) => isDrums ? Drums[key] : NameKey(key);
+    // Does the same for one of "hits", if that isn't null.
+    public static string NameKey(int key, IReadOnlyList<string> hits) => hits?[key] ?? NameKey(key);
 
 
     // WRITE MORSE
@@ -266,6 +292,12 @@ public class SynthRecipe {
                                                   .Where(MorseCode.ContainsKey)
                                                   .Select(letter => MorseCode[letter])));
         return string.Join("  /  ", written).Replace('.', '•').Replace('-', '–');
+    }
+
+
+    // Returns whether there is Morse code for "letter".
+    internal static bool HasMorse(char letter) {
+        return MorseCode.ContainsKey(char.ToUpperInvariant(letter));
     }
 
 

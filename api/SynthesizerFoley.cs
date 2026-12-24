@@ -1,0 +1,141 @@
+// SPDX-License-Identifier: LicenseRef-MIT-modified
+//
+// The foley of Synthesizer. Unlike everything else there, it is made from recordings, which are in
+// the folder "foley", as noise and tones never sound like the real thing. Each hit is one of them,
+// changed a little, so that no two are the same.
+
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using NAudio.Wave;
+
+
+static partial class Synthesizer {
+    // How many recordings on each side of the one for a force can be used for it.
+    const int FoleyReach = 2;
+
+    // The longest recording, in seconds, that can die away as fast as a hit. A longer one does so
+    // more slowly, or its end would be lost.
+    const double FoleyFade = 0.35;
+
+    // The recordings of each of SynthRecipe.Foley, from the softest hit to the hardest. All are
+    // about as loud, as the force decides that.
+    static readonly ConcurrentDictionary<string, Lazy<IReadOnlyList<double[]>>> FoleyRecordings =
+        new();
+
+
+    // FIND FOLEY
+    // Returns the recordings of the one of SynthRecipe.Foley that is called "name", which are only
+    // decoded once.
+    //
+    static IReadOnlyList<double[]> FindFoley(string name) {
+        return FoleyRecordings.GetOrAdd(name, _ => new Lazy<IReadOnlyList<double[]>>(
+            () => (FoleyExperimental.Find(name) ?? ReadFoley(name)).Select(DecodeFoley).ToList()))
+            .Value;
+    }
+
+
+    // READ FOLEY
+    // Returns the files of the recordings that are built in for the hit "name". They are in the
+    // order of their names, woodstep-01.flac and so on.
+    //
+    static IEnumerable<byte[]> ReadFoley(string name) {
+        Assembly assembly = typeof(Synthesizer).Assembly;
+        return assembly.GetManifestResourceNames()
+            .Where(file => file.StartsWith($"foley/{name}-", StringComparison.Ordinal))
+            .Order(StringComparer.Ordinal).Select(file => {
+                using Stream stream = assembly.GetManifestResourceStream(file);
+                var bytes = new byte[stream.Length];
+                stream.ReadExactly(bytes);
+                return bytes;
+            });
+    }
+
+
+    // DECODE FOLEY
+    // Returns the samples of the recording in "bytes", a FLAC.
+    //
+    static double[] DecodeFoley(byte[] bytes) {
+        using var reader = new WaveFileReader(new MemoryStream(
+            FlacDecoder.Decode(bytes, FlacDecoder.FindStart(bytes))));
+        var pcm = new byte[reader.Length];
+        reader.ReadExactly(pcm);
+        return MemoryMarshal.Cast<byte, short>(pcm).ToArray()
+                            .Select(sample => sample / 32768.0).ToArray();
+    }
+
+
+    // MAKE FOLEY
+    // Returns the hits that the notes of "tune" name, each as hard as it says there, and as early
+    // or late as "random" has it. Those of a chord land together.
+    //
+    static IEnumerable<Strike> MakeFoley(SynthTune tune, SynthRandom random) {
+        double start = double.NaN, late = 0;
+        var last = new Dictionary<string, double[]>();
+        foreach(SynthNote note in tune.Notes) {
+            double luck = random.Noise();
+            if(note.Start != start) (start, late) = (note.Start, luck * note.Stray);
+            string name = SynthRecipe.Foley[SynthTuneReader.ToKey(note.Pitches[0].Frequency)];
+            double force = LevelAt(tune.Forces[note.Force], note.Start) / 100;
+
+            // The same recording twice in a row would be noticed.
+            IReadOnlyList<double[]> all = FindFoley(name);
+            int middle = (int)Math.Round(force * (all.Count - 1));
+            List<double[]> near = all.Where(
+                (hit, i) => Math.Abs(i - middle) <= FoleyReach &&
+                            hit != last.GetValueOrDefault(name)).ToList();
+            double[] recording = last[name] = near[(int)(random.Next() * near.Count)];
+            yield return new Strike(Math.Max(0, start + late), VaryHit(recording, force, random),
+                                    Pan: 0.1 * random.Noise());
+        }
+    }
+
+
+    // LEVEL AT
+    // Returns what "spans" say at "time", where one that starts then counts and one that ends then
+    // doesn't.
+    //
+    static double LevelAt(IReadOnlyList<SynthSpan> spans, double time) {
+        SynthSpan span = spans.LastOrDefault(span => span.Start <= time, spans[0]);
+        if(span.From == span.To) return span.To;
+        return span.From + (span.To - span.From) * (time - span.Start) / (span.End - span.Start);
+    }
+
+
+    // VARY HIT
+    // Returns "recording" as if it had been hit with "force", from 0 to 1: a harder one is louder
+    // and brighter. "random" also makes it a little higher or lower, brighter or duller, and
+    // quicker to die away. The pitch changes so little that a row of them never seems a tune.
+    //
+    static double[] VaryHit(double[] recording, double force, SynthRandom random) {
+        double speed = Math.Pow(2, random.Noise() / 24);
+        double level = ToGain(-16 * (1 - force) + random.Noise());
+        double bright = ToGain(-9 * (1 - force) + 1.5 * random.Noise());
+        double slower = Math.Min(1, FoleyFade * Rate / recording.Length);
+        double less = Math.Exp(-6 * random.Next() / Rate * slower);
+        double part = 1 - Math.Exp(-2 * Math.PI * 1800 / Rate), low = 0;
+        var samples = new double[(int)(recording.Length / speed)];
+        for(int i = 0; i < samples.Length; i++) {
+            double sample = ReadAt(i * speed);
+            low += part * (sample - low);
+            samples[i] = level * (low + bright * (sample - low));
+            level *= less;
+        }
+        return samples;
+
+        // Returns the sample at "place", on a curve through the two on each side of it.
+        double ReadAt(double place) {
+            int first = (int)place;
+            double t = place - first;
+            double Get(int i) => i < 0 || i >= recording.Length ? 0 : recording[i];
+            (double a, double b, double c, double d) =
+                (Get(first - 1), Get(first), Get(first + 1), Get(first + 2));
+            return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d +
+                                               t * (3 * (b - c) + d - a)));
+        }
+    }
+}

@@ -28,6 +28,10 @@ public record SynthKind(string Name, string Title, string About, string Example 
             new("harp", "Harp",
                 "Plucked strings that ring on. Good for stings, dreams and changes of scene.",
                 "t=160 C4 E4 G4 C5:2."),
+            new("piano", "Piano",
+                "A grand piano. A note is held for as long as you say, and then stops. The lower " +
+                "the volume, the softer the touch.",
+                "t=84 { v=60 C3:1 | v=60 d=8 R G3 C4 E4 | v=90 G4:2. E4:4 } (C3 G3 C4 E4 C5):1"),
             new("guitar", "Guitar",
                 "Nylon strings. A chord is strummed, and stops at its end. Single notes ring on.",
                 "t=92 { A2:1 | d=8 R E3 A3 C4 E4 C4 A3 E3 } (E3 A3 C4 E4):1"),
@@ -80,6 +84,10 @@ public record SynthKind(string Name, string Title, string About, string Example 
                 "Drums and cymbals. Each note is the name of a drum, and a chord is several that " +
                 "are hit together. Repeat a bar for a beat.",
                 "t=112 d=8 2{ (kick hat) hat (snare hat) hat (kick hat) kick (snare hat) open }"),
+            new(SynthRecipe.FoleyName, "Foley (footsteps)",
+                "Footsteps on wood and stone, from recordings. Set the force for how hard they " +
+                "are, and make them uneven, as a person would be.",
+                "t=110 u=6 f=30 f~ 8{ woodstep } f=80 woodstep"),
         ]),
         ("Places and moods", [
             new("wind", "Wind",
@@ -111,7 +119,9 @@ public record SynthKind(string Name, string Title, string About, string Example 
         [.. Groups.SelectMany(group => group.Kinds)];
 
     public bool IsInstrument => SynthRecipe.Instruments.Contains(Name);
-    public bool IsDrums => Name == SynthRecipe.DrumsName;
+
+    // The names that it has in place of notes, or null if it has notes.
+    public IReadOnlyList<string> Hits => SynthRecipe.FindHits(Name);
 }
 
 
@@ -120,7 +130,8 @@ public record SynthKind(string Name, string Title, string About, string Example 
 //
 public class SynthEditor {
     // What starts each setting that holds from where it is on.
-    public const string Tempo = "t=", Duration = "d=", Volume = "v=", Pan = "p=";
+    public const string Tempo = "t=", Duration = "d=", Volume = "v=", Pan = "p=",
+                        Force = "f=", Uneven = "u=";
 
     // A note, a chord or a rest in the text, from the index "Start" up to "End". "Tones" are the
     // names in it, and "Length" is its own, which is empty if it isn't given. A glide has only one
@@ -185,20 +196,61 @@ public class SynthEditor {
         }
     }
 
+
+    // FIND MISTAKE
+    // Returns where in the text what Mistake is about is, from "Start" up to "End", or null if
+    // there is none, or it isn't about any part of the text.
+    //
+    public (int Start, int End)? FindMistake() {
+        if(Mistake is null) return null;
+        int semicolon = Text.IndexOf(';');
+        if(semicolon >= 0) return (semicolon, semicolon + 1);
+        if(Kind is not SynthKind kind) return FindText(0, Text.Split(',')[0].Length);
+        if(kind.IsInstrument) {
+            SynthTune.TryParse(Text, NotesStart, Hits, out _, out SynthToken token);
+            return token is null ? null : (token.Start, token.End);
+        }
+        // Nothing can come after the name of the others.
+        if(kind.Example is null) return FindText(NotesStart, Text.Length);
+        for(int i = NotesStart; i < Text.Length; i++) {
+            if(!char.IsWhiteSpace(Text[i]) && !SynthRecipe.HasMorse(Text[i])) return (i, i + 1);
+        }
+        return null;
+    }
+
+    // Returns what is between "start" and "end" without the blanks around it, or null if there is
+    // nothing else.
+    (int Start, int End)? FindText(int start, int end) {
+        while(start < end && char.IsWhiteSpace(Text[start])) start++;
+        while(end > start && char.IsWhiteSpace(Text[end - 1])) end--;
+        return start < end ? (start, end) : null;
+    }
+
+
+    // READ TUNE
+    // Returns the notes, whose words are where they are in the text, or null if it has a mistake or
+    // isn't for an instrument.
+    //
+    public SynthTune ReadTune() {
+        return Kind is { IsInstrument: true }
+            ? SynthTune.TryParse(Text, NotesStart, Hits, out _, out _) : null;
+    }
+
+
     // Everything after the name and its comma, which an example would replace.
     public string Settings => Text.Contains(',') ? Text[(Text.IndexOf(',') + 1)..].Trim() : "";
 
 
     // CHOOSE
     // Makes the text one for "kind". If that sound was chosen before, it gets back what it had. An
-    // instrument without any notes takes over those of the instrument before it, but not between
-    // the drums and the others, whose notes have other names.
+    // instrument without any notes takes over those of the instrument before it, if their notes
+    // have the same names, which those of the drums and of foley don't.
     //
     public void Choose(SynthKind kind) {
         if(Kind == kind) return;
         string settings = remembered.GetValueOrDefault(kind, "");
         bool takesOver = settings == "" && kind.IsInstrument && Kind is { IsInstrument: true } &&
-                         kind.IsDrums == Kind.IsDrums;
+                         kind.Hits == Kind.Hits;
         if(takesOver) settings = Settings;
         Write(kind.Name + (kind.Example is null ? "" : $", {settings}"));
         if(takesOver) remembered.Remove(kind);
@@ -302,10 +354,14 @@ public class SynthEditor {
         return current;
     }
 
-    // Returns what starts a ramp of "setting", which is any but Duration.
+    // Whether "setting" can change little by little.
+    static bool HasRamp(string setting) => setting is not (Duration or Uneven);
+
+    // Returns what starts a ramp of "setting", for which HasRamp has to be true.
     static string RampOf(string setting) => setting switch {
         Tempo  => SynthTune.TempoRamp,
         Volume => SynthTune.VolumeRamp,
+        Force  => SynthTune.ForceRamp,
         _      => SynthTune.PanRamp,
     };
 
@@ -314,14 +370,16 @@ public class SynthEditor {
     // Returns whether "value" is a good one for "setting", one of those above.
     //
     public static bool CanInsert(string setting, string value) {
+        // Foley can have all of them.
         return !value.Any(char.IsWhiteSpace) &&
-               SynthTune.TryParse($"{setting}{value} C4", out _) is not null;
+               SynthTune.TryParse($"{setting}{value} {SynthRecipe.Foley[0]}", out _,
+                                  SynthRecipe.Foley) is not null;
     }
 
 
     // INSERT SETTING
     // Adds "setting" with "value" at the cursor, for everything after it, or changes the one that
-    // is there already. All but Duration can be the end of a ramp.
+    // is there already. Those that have ramps can be the end of one.
     //
     public void InsertSetting(string setting, string value) {
         FinishName();
@@ -333,15 +391,15 @@ public class SynthEditor {
             Replace(old.Start, old.End, setting + value);
         } else {
             // Straight after the start of a ramp, it is where that starts from.
-            SynthToken ramp = setting == Duration
-                ? null : before.Find(token => token.Text == RampOf(setting));
+            SynthToken ramp = HasRamp(setting)
+                ? before.Find(token => token.Text == RampOf(setting)) : null;
             InsertWord(ramp?.Start ?? place, setting + value);
         }
         // The notes that are added next have the new one.
         if(setting == Duration) nextLength = null;
     }
 
-    // Whether a ramp of "setting", which is any but Duration, can start where the cursor is.
+    // Whether a ramp of "setting", for which HasRamp has to be true, can start where the cursor is.
     public bool CanStartRamp(string setting) {
         return FindSetting(ControlPlace, setting) != RampOf(setting) &&
                FindControls(ControlPlace).After.All(token => token.Text != RampOf(setting));
@@ -456,11 +514,11 @@ public class SynthEditor {
 
     // Whether there is anything to delete, and to tie to what comes after it.
     public bool HasTarget => Target is not null;
-    public bool CanTie => !IsDrums && Target is { IsRest: false };
-    public bool CanGlide => !IsDrums && Target is { IsRest: false, Tones.Count: 1 };
+    public bool CanTie => Hits is null && Target is { IsRest: false };
+    public bool CanGlide => Hits is null && Target is { IsRest: false, Tones.Count: 1 };
 
-    // Whether the notes are the names of drums.
-    bool IsDrums => Kind is { IsDrums: true };
+    // The names that there are in place of notes, or null if there are notes.
+    IReadOnlyList<string> Hits => Kind?.Hits;
 
     // Which note the cursor touches, counting from 0, or null if it is in none, to tell whether it
     // has moved to another.
@@ -483,13 +541,16 @@ public class SynthEditor {
         if(FindSetting(note.Start, Pan) is string pan && pan != SynthTune.PanRamp) {
             start += pan + " ";
         }
+        if(FindSetting(note.Start, Force) is string force && force != SynthTune.ForceRamp) {
+            start += force + " ";
+        }
         string name = WriteNote(note.Tones, LengthOf(note), isTied: false);
         if(tempo == SynthTune.TempoRamp) {
             // The tempo at which it takes as long as it does there, if that can be told yet.
             tempo = null;
             SynthRecipe atMinute =
                 SynthRecipe.TryParse(SynthRecipe.Wrap($"{start}{Tempo}60 {name}"), out _);
-            SynthTune tune = SynthTune.TryParse(Text[NotesStart..], out _, IsDrums);
+            SynthTune tune = SynthTune.TryParse(Text[NotesStart..], out _, Hits);
             if(atMinute is not null && tune is not null) {
                 double ratio = atMinute.Seconds / tune.Lengths[note.Start - NotesStart];
                 tempo = Tempo + Math.Max(1, (long)Math.Round(60 * ratio));
@@ -507,7 +568,7 @@ public class SynthEditor {
     public IReadOnlyList<int> FindKeys(bool isChord) {
         Note note = isChord ? Target : Selected.FirstOrDefault();
         return note is null ? [] : note.Tones.SelectMany(tone => tone.Split(SynthTune.Glide))
-                                             .Select(tone => SynthRecipe.ReadKey(tone, IsDrums))
+                                             .Select(tone => SynthRecipe.ReadKey(tone, Hits))
                                              .Where(key => key is not null)
                                              .Select(key => key.Value).ToList();
     }
@@ -547,14 +608,14 @@ public class SynthEditor {
 
 
     // PRESS
-    // Is for a click on "key" of the piano, or on that drum. If "isChord" is true, it adds the
+    // Is for a click on "key" of the piano, or on that pad. If "isChord" is true, it adds the
     // tone to the note before the cursor, or takes it out of there. Otherwise it changes the notes
     // that are selected to that one or, if none are, adds it at the cursor. After SwitchGlide, it
     // is what the note glides to. Returns whether there is a note to hear, which there isn't if its
     // only tone was taken out, or it is a glide, which can't be in a chord.
     //
     public bool Press(int key, bool isChord) {
-        string name = SynthRecipe.NameKey(key, IsDrums);
+        string name = SynthRecipe.NameKey(key, Hits);
         if(SelectionStart == SelectionEnd && Selected is [{ IsOpenGlide: true } open]) {
             string glide = WriteNote([open.Tones[0] + name], open.Length, open.IsTied);
             Replace(open.Start, open.End, glide);
@@ -563,7 +624,7 @@ public class SynthEditor {
             return false;
         } else if(isChord && Target is { IsRest: false } target) {
             List<string> tones = target.Tones.Where(
-                tone => SynthRecipe.ReadKey(tone, IsDrums) != key).ToList();
+                tone => SynthRecipe.ReadKey(tone, Hits) != key).ToList();
             if(tones.Count == target.Tones.Count) tones.Add(name);
             if(tones.Count == 0) {
                 DeleteWord(target.Start, target.End);

@@ -465,6 +465,7 @@ public class MainWindow: Window {
             if(completionPopup.IsOpen) Dispatcher.UIThread.Post(() => ShowCompletions(true));
             FollowOutline();
         };
+        scroller.SizeChanged += (_, e) => KeepCurrentInView(e.PreviousSize.Height);
         // A popup is a window of its own, which would stay in front of other apps.
         Deactivated += (_, _) => completionPopup.IsOpen = false;
         OpenPage = page => Launcher.LaunchFileInfoAsync(new FileInfo(page));
@@ -3510,6 +3511,18 @@ public class MainWindow: Window {
                 box.SelectionEnd = position;
             }
         }, DispatcherPriority.Loaded);
+    }
+
+    // Scrolls to the current entry if all of it could be seen while the script was "oldHeight"
+    // high, as the list of problems takes some of that when it appears. That is just after a sound
+    // is added, which has no file yet.
+    void KeepCurrentInView(double oldHeight) {
+        Control row = current is null ? null : RowOf(current);
+        if(row?.TranslatePoint(default, scroller) is not Point top || top.Y < 0) return;
+        double bottom = top.Y + row.Bounds.Height;
+        if(bottom <= oldHeight && bottom > scroller.Bounds.Height) {
+            Dispatcher.UIThread.Post(row.BringIntoView, DispatcherPriority.Loaded);
+        }
     }
 
     // Returns the row of "entry", or null if it has none yet.

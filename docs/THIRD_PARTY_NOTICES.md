@@ -23,6 +23,8 @@ The setup installs the full text of each license that isn't below in the `licens
 | [ANGLE](https://chromium.googlesource.com/angle/angle) | Draws the windows | © 2018 The ANGLE Project Authors | BSD 3-Clause, in `licenses` |
 | [SkiaSharp and HarfBuzzSharp](https://github.com/mono/SkiaSharp), with Skia and HarfBuzz | Draw the windows and their text | © 2015-2016 Xamarin, Inc., © 2017-2018 Microsoft Corporation, and others | MIT and others, in `licenses` |
 | [.NET](https://github.com/dotnet/runtime) | Runs the app | © .NET Foundation and Contributors | MIT and others, in `licenses` |
+| [Footsteps - Wood](https://freesound.org/people/Fewes/sounds/234263/) on Freesound | The `woodstep` of foley | © 2014 Fewes, © 2012 DWOBoyle | [CC BY 3.0 and 4.0](#recordings) |
+| [Footsteps - Stone, Rock, Concrete, Cement](https://freesound.org/people/SecureSubset/sounds/813622/) on Freesound | The `stonestep` of foley | SecureSubset | [CC0](#recordings) |
 
 ## LAME
 
@@ -31,6 +33,14 @@ script2audio uses LAME, unchanged, to encode MP3s. LAME is free software under t
 LAME is in files of its own, `libmp3lame.64.dll` and `libmp3lame.32.dll`, so you can replace it with another version of it. Nothing in script2audio's license stops you from changing LAME, or from reverse engineering script2audio to find out why a changed LAME doesn't work with it.
 
 Its source code is [lame-3.100.tar.gz](https://sourceforge.net/projects/lame/files/lame/3.100/), from the LAME project.
+
+## Recordings
+
+The `woodstep` of foley is made from [Footsteps - Wood](https://freesound.org/people/Fewes/sounds/234263/) by Fewes on Freesound, under the [Creative Commons Attribution 3.0 license](https://creativecommons.org/licenses/by/3.0/). Fewes mixed that from [Footsteps-Stairs-Wooden-Hollow-05.wav](https://freesound.org/people/DWOBoyle/sounds/152788/) by DWOBoyle, under the [Creative Commons Attribution 4.0 International license](https://creativecommons.org/licenses/by/4.0/), and [Footsteps](https://freesound.org/people/jmdh/sounds/178990/) by jmdh, which is in the public domain ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)). It was changed: cut into steps, which were brought to the same level.
+
+Its `stonestep` is made from [Footsteps - Stone, Rock, Concrete, Cement](https://freesound.org/people/SecureSubset/sounds/813622/) by SecureSubset on Freesound, which is in the public domain (CC0), in the same way.
+
+The app also varies the pitch, the brightness and the loudness of each recording as it plays.
 
 ## MIT License
 

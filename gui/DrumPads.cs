@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
-// The drums of the drum machine, to click on. Like PianoKeys, it only draws them and says which is
-// pressed. They are numbered as in SynthRecipe.Drums.
+// The drums of the drum machine, or the hits of foley, to click on. Like PianoKeys, it only draws
+// them and says which is pressed. They are numbered as in the list that it is given.
 
 using System;
 using System.Collections.Generic;
@@ -25,6 +25,7 @@ public class DrumPads: Control {
     static readonly Pen Edge = new(new SolidColorBrush(Color.Parse("#A89878")));
 
     IReadOnlyList<int> lit = [];
+    IReadOnlyList<string> names = SynthRecipe.Drums;
 
     static DrumPads() {
         AffectsRender<DrumPads>(LitBrushProperty);
@@ -38,6 +39,16 @@ public class DrumPads: Control {
         set => SetValue(LitBrushProperty, value);
     }
 
+    // What the pads are for, one of the lists of SynthRecipe.
+    public IReadOnlyList<string> Names {
+        get => names;
+        set {
+            if(names == value) return;
+            names = value;
+            InvalidateVisual();
+        }
+    }
+
     public IReadOnlyList<int> Lit {
         get => lit;
         set {
@@ -47,32 +58,35 @@ public class DrumPads: Control {
         }
     }
 
-    static string TitleOf(string drum) => drum switch {
-        "kick"  => "Kick",
-        "snare" => "Snare",
-        "hat"   => "Closed hat",
-        "open"  => "Open hat",
-        "clap"  => "Clap",
-        "high"  => "High tom",
-        "mid"   => "Middle tom",
-        "low"   => "Low tom",
-        "ride"  => "Ride cymbal",
-        "crash" => "Crash cymbal",
-        _       => drum,
+    static string TitleOf(string name) => name switch {
+        "kick"   => "Kick",
+        "snare"  => "Snare",
+        "hat"    => "Closed hat",
+        "open"   => "Open hat",
+        "clap"   => "Clap",
+        "high"   => "High tom",
+        "mid"    => "Middle tom",
+        "low"    => "Low tom",
+        "ride"   => "Ride cymbal",
+        "crash"  => "Crash cymbal",
+        "woodstep"  => "Step on wood",
+        "stonestep" => "Step on stone",
+        _        => char.ToUpperInvariant(name[0]) + name[1..],
     };
 
     Rect AreaOf(int drum) {
-        int rows = (SynthRecipe.Drums.Count + Columns - 1) / Columns;
+        // One row alone isn't any higher than each of two.
+        int rows = Math.Max(2, (names.Count + Columns - 1) / Columns);
         double width = (Bounds.Width + Gap) / Columns, height = (Bounds.Height + Gap) / rows;
         return new Rect(drum % Columns * width, drum / Columns * height, width - Gap, height - Gap);
     }
 
     public override void Render(DrawingContext context) {
-        for(int drum = 0; drum < SynthRecipe.Drums.Count; drum++) {
+        for(int drum = 0; drum < names.Count; drum++) {
             Rect area = AreaOf(drum);
             context.DrawRectangle(lit.Contains(drum) ? LitBrush : Skin, Edge, area.Deflate(0.5), 6);
             var title = new FormattedText(
-                TitleOf(SynthRecipe.Drums[drum]), CultureInfo.InvariantCulture,
+                TitleOf(names[drum]), CultureInfo.InvariantCulture,
                 FlowDirection.LeftToRight, Typeface.Default, TitleSize, Ink);
             context.DrawText(title, new Point(area.Center.X - title.Width / 2,
                                               area.Center.Y - title.Height / 2));
@@ -84,7 +98,7 @@ public class DrumPads: Control {
         if(!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
         // The text keeps the focus, so that its cursor stays in sight.
         e.Handled = true;
-        for(int drum = 0; drum < SynthRecipe.Drums.Count; drum++) {
+        for(int drum = 0; drum < names.Count; drum++) {
             if(!AreaOf(drum).Contains(e.GetPosition(this))) continue;
             Pressed?.Invoke(drum, e.KeyModifiers.HasFlag(KeyModifiers.Shift));
             return;

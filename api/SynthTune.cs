@@ -31,16 +31,18 @@ public readonly record struct SynthPitch(double Start, double Frequency, double 
 // A note that is struck once, "Start" seconds into the tune, and is held for "Seconds", with all
 // that is tied to it. It has the first of "Pitches" when it starts, and the others are those of the
 // different notes that it is tied to. "ChordSize" is how many notes start with it, and itself.
-// "Volume" and "Pan" are which of the volumes and the pans of the tune it has.
+// "Volume", "Pan" and "Force" are which of the volumes, the pans and the forces of the tune it has.
+// "Stray" is how many seconds too early or too late it can land, which "Start" leaves out.
 //
 public record SynthNote(double Start, double Seconds, int ChordSize, int Volume, int Pan,
-                        IReadOnlyList<SynthPitch> Pitches);
+                        int Force, double Stray, IReadOnlyList<SynthPitch> Pitches);
 
 
 // SYNTH SPAN
-// The volume or the pan from "Start" to "End", in seconds, which goes evenly from "From" to "To".
-// They are the same if it isn't a ramp. A volume is a percentage of how loud it sounds, and a pan
-// is from -100, the left, to 100, the right.
+// The volume, the pan or the force from "Start" to "End", in seconds, which goes evenly from "From"
+// to "To".
+// They are the same if it isn't a ramp. A volume is a percentage of how loud it sounds, a pan is
+// from -100, the left, to 100, the right, and a force is from 0 to 100.
 //
 public record SynthSpan(double Start, double End, double From, double To);
 
@@ -52,7 +54,8 @@ public record SynthSpan(double Start, double End, double From, double To);
 public record SynthToken(int Start, int End, string Text) {
     // Whether it sets something, and takes no time.
     public bool IsControl => Text is SynthTune.TempoRamp or SynthTune.VolumeRamp or
-                                     SynthTune.PanRamp or ['t' or 'd' or 'v' or 'p', '=', ..];
+                                     SynthTune.PanRamp or SynthTune.ForceRamp or
+                                     ['t' or 'd' or 'v' or 'p' or 'f' or 'u', '=', ..];
 
     // Whether it is a {, with or without the count of a repeat in front of it.
     public bool IsOpen => Text.EndsWith(SynthTune.Open);
@@ -65,12 +68,19 @@ public record SynthToken(int Start, int End, string Text) {
 }
 
 
+// SYNTH WORD
+// When a note, a chord or a rest, "Token", is played, from "Start" to "End", in seconds. What
+// repeats has one of these for each time.
+//
+public record SynthWord(SynthToken Token, double Start, double End);
+
+
 // SYNTH TUNE
 // The notes of a recipe, in any order.
 //
 public class SynthTune {
     public const string Rest = "R", Tie = "~", Glide = "/";
-    public const string TempoRamp = "t~", VolumeRamp = "v~", PanRamp = "p~";
+    public const string TempoRamp = "t~", VolumeRamp = "v~", PanRamp = "p~", ForceRamp = "f~";
     public const string Open = "{", Next = "|", Close = "}";
     public const string DefaultLength = "4";
 
@@ -90,6 +100,9 @@ public class SynthTune {
     // The pans, in the same way.
     public IReadOnlyList<IReadOnlyList<SynthSpan>> Pans { get; }
 
+    // How hard things are hit, in the same way. Only foley can set it.
+    public IReadOnlyList<IReadOnlyList<SynthSpan>> Forces { get; }
+
     // How long the notes and the rests take.
     public double Seconds { get; }
 
@@ -97,15 +110,19 @@ public class SynthTune {
     // for the first time.
     public IReadOnlyDictionary<int, double> Lengths { get; }
 
+    readonly IReadOnlyList<SynthWord> words;
+
 
     // CONSTRUCTOR
     // Is for SynthTuneReader, which knows all of these.
     //
     internal SynthTune(IReadOnlyList<SynthNote> notes,
                        IReadOnlyList<IReadOnlyList<SynthSpan>> volumes,
-                       IReadOnlyList<IReadOnlyList<SynthSpan>> pans, double seconds,
-                       IReadOnlyDictionary<int, double> lengths) {
-        (Notes, Volumes, Pans, Seconds, Lengths) = (notes, volumes, pans, seconds, lengths);
+                       IReadOnlyList<IReadOnlyList<SynthSpan>> pans,
+                       IReadOnlyList<IReadOnlyList<SynthSpan>> forces, double seconds,
+                       IReadOnlyDictionary<int, double> lengths, IReadOnlyList<SynthWord> words) {
+        (Notes, Volumes, Pans, Forces) = (notes, volumes, pans, forces);
+        (Seconds, Lengths, this.words) = (seconds, lengths, words);
     }
 
 
@@ -125,6 +142,17 @@ public class SynthTune {
     }
 
 
+    // FIND WORDS
+    // Returns the notes, the chords and the rests in the text that this has got to, "time" seconds
+    // into it, from the first in the text to the last. Parts that are played together each have
+    // one.
+    //
+    public IReadOnlyList<SynthToken> FindWords(double time) {
+        return words.Where(word => time >= word.Start && time < word.End)
+                    .Select(word => word.Token).OrderBy(token => token.Start).ToList();
+    }
+
+
     // FIND TOKENS
     // Returns the words and the chords in "text" from the index "start" on, mistakes and all.
     //
@@ -136,10 +164,19 @@ public class SynthTune {
 
     // TRY PARSE
     // Returns the tune in "text", or null if there is a mistake in it, and sets "mistake" to a
-    // sentence that says what it is, or to null if there is none. If "isDrums" is true, it is for
-    // the drums, whose notes have other names.
+    // sentence that says what it is, or to null if there is none. If "hits" isn't null, it
+    // has those in place of notes, and is one of the lists of SynthRecipe.
     //
-    public static SynthTune TryParse(string text, out string mistake, bool isDrums = false) {
-        return new SynthTuneReader(isDrums).Read(text, out mistake);
+    public static SynthTune TryParse(string text, out string mistake,
+                                     IReadOnlyList<string> hits = null) {
+        return TryParse(text, 0, hits, out mistake, out _);
+    }
+
+    // Does the same for the notes in "text" from the index "start" on. Also sets "mistaken" to the
+    // word to blame for the mistake, or to null if there is none, or it isn't about a single word,
+    // such as one about how long it all is.
+    public static SynthTune TryParse(string text, int start, IReadOnlyList<string> hits,
+                                     out string mistake, out SynthToken mistaken) {
+        return new SynthTuneReader(hits).Read(text, start, out mistake, out mistaken);
     }
 }

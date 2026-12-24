@@ -174,6 +174,7 @@ theme: [music box, t=90
 | Write | Sound |
 |---|---|
 | `[harp, notes]` | Plucked strings that ring on, for stings, dreams and changes of scene |
+| `[piano, notes]` | A grand piano. A note is held for as long as you say, and a lower `v=` is also a softer touch. |
 | `[music box, notes]` | Small, bright and a little eerie. Best from C5 up. |
 | `[bell, notes]` | A church bell. Low notes, such as E3, sound the largest. |
 | `[chime, notes]` | Soft metal bars, for a doorbell or an announcement |
@@ -187,6 +188,7 @@ theme: [music box, t=90
 | `[strings, notes]` | The strings of an orchestra, held for as long as you say, for drama or suspense |
 | `[timpani, notes]` | Kettledrums, for a big moment or a roll. Best from C2 to C3. |
 | `[drums, notes]` | A drum machine. Its notes are the [names of drums](MUSIC_NOTATION.md#drums), such as `kick` and `snare`. |
+| `[foley, notes]` | Footsteps on wood or stone, as hard, as fast and as uneven as you say, from recordings. It has [`woodstep` and `stonestep`](MUSIC_NOTATION.md#foley) in place of notes. |
 | `[morse, words]` | The words in Morse code. They can have letters, digits and most punctuation. |
 | `[monitor]` | The beep of a heart monitor |
 | `[heartbeat]` | A heart, heard from inside |
@@ -197,7 +199,7 @@ theme: [music box, t=90
 | `[static]` | The hiss and crackle of a radio between stations |
 | `[drone]` | A low, uneasy hum |
 
-- **The notes of the instruments,** the first fourteen, are written like `t=90 C4 (E4 G4):2 R C5`. [Musical notation](MUSIC_NOTATION.md) describes everything that they can have. [Instruments and synthesized sounds](INSTRUMENTS.md) says more about what each sounds like, its best range and how long it rings.
+- **The notes of the instruments,** the first sixteen, are written like `t=90 C4 (E4 G4):2 R C5`. [Musical notation](MUSIC_NOTATION.md) describes everything that they can have. [Instruments and synthesized sounds](INSTRUMENTS.md) says more about what each sounds like, its best range and how long it rings.
 - **All of them can be looped,** without a gap or a click. Wind, surf, static and the drone last 12 to 27 seconds each time.
 - **All of it goes in the brackets,** up to the `]`, which is the last thing before the options or the end of the line. It can go over several lines, but without a blank line. [Comments](#comments) can be on lines of their own in between.
 - **A file whose name starts with a bracket** is still a file if anything comes after the `]`, as in `[old] knock.mp3`.

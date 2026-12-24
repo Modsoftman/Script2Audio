@@ -631,27 +631,31 @@ Press **Add sound**, and then **Browse…** in the panel to find an MP3, Ogg Vor
 
 ### Synthesize a sound
 
-The app can make some sounds itself: a harp, a music box, a church bell, a doorbell chime, soft chords, a guitar, a marimba, a flute, a church organ, a choir, strings and timpani, which play any notes that you like, a drum machine, and Morse code, a heartbeat, a heart monitor, telephones, wind, surf, radio static and a drone. They need no file, are free, and use none of your minutes.
+The app can make some sounds itself: a harp, a piano, a music box, a church bell, a doorbell chime, soft chords, a guitar, a marimba, a flute, a church organ, a choir, strings and timpani, which play any notes that you like, a drum machine, footsteps, and Morse code, a heartbeat, a heart monitor, telephones, wind, surf, radio static and a drone. They need no file, are free, and use none of your minutes.
 
 Press **Synthesize…** in the panel of a sound, and choose one from the list. Under **Plucked and struck** are the instruments whose notes die away by themselves, and under **Held** those whose notes last as long as you say. Wind and the like need nothing else. For Morse code, type the words. An instrument needs notes, which you can click on the piano, type, or both:
 
 ![The dialog that synthesizes a sound](screenshots/synthesize.png)
 
 1. **Sound.** If you change from one instrument to another, the new one gets the same notes, unless it has its own from before. Each sound keeps what you gave it until you close the dialog, so you can go back to it.
-2. **Recipe.** What goes in the script. The controls below only change this text, and always agree with it, and **Ctrl+Z** undoes what they did too. Click a note to hear it, or go from one to the next with the arrow keys. Under it is how long the sound takes, or what is wrong with it.
+2. **Recipe.** What goes in the script. The controls below only change this text, and always agree with it, and **Ctrl+Z** undoes what they did too. Click a note to hear it, or go from one to the next with the arrow keys. Under it is how long the sound takes, or what is wrong with it, and the part to blame is marked in red.
 3. **Insert Example** shows what the notes look like. It asks before it replaces yours.
 4. **Tempo, Duration, Volume** and **Pan** do nothing until you press **Insert**, which puts them where the cursor is, for all the notes after it. Pan is where the notes are heard, from -100, the left, to 100, the right. For a change that comes little by little, press **Start … Ramp**, add some notes, and then insert the tempo, volume or pan to end at.
-5. **The piano.** A key adds a note at the cursor. If a note is selected, the key changes it. The arrows beside it go to lower and higher notes.
+5. **The piano.** A key adds a note at the cursor. If a note is selected, the key changes it. It grows with the window. If that is too narrow for all of the keys, arrows beside them go to lower and higher notes.
 6. **Note duration,** for the next note, or for the one that the cursor is in.
 7. **Chord** has each key add to the note at the cursor, or take it out. Holding **Shift** does the same, and so does typing a `+` after a note.
 8. **Tie** holds the note at the cursor on into the next one. **Glide** has it slide to the next key that you click. Both undo it if you press them again.
 9. **Rest** adds a silence. **Parallel** adds `{ | }`, for parts that are played together, and **Repeat** adds `2{ }`, for notes that are played twice, or as often as the number says. If notes are selected, these go around them.
-10. **Play** or repeat the sound as it is now. The piano shows the keys as they are played. It can take a few seconds to make. When the whole script plays, its sounds are made beforehand, so there is no delay.
+10. **Play** or repeat the sound as it is now. The piano shows the keys as they are played, and the recipe lights up the notes and rests that it has got to, and scrolls along with them. It can take a few seconds to make. When the whole script plays, its sounds are made beforehand, so there is no delay.
 11. **Use This Sound** puts it in the script.
 
 The **Drum machine** has ten drums and cymbals in place of the piano. They work like the keys: click one to add it, or turn on **Chord** to hit several together. Select a bar and press **Repeat** to make a beat of it.
 
 ![The drums, in place of the piano](screenshots/synthesize-drums.png)
+
+**Foley** is real recordings, changed a little each time, so no two are the same: footsteps on wood and on stone. There is a pad for each, which works in the same way, and two more settings, which also go where the cursor is when you press **Insert**. **Force** is how hard they are, from 0 to 100: a harder one is louder and brighter. **Start Force Ramp** has them get harder or softer little by little, up to the next force. **Uneven %** is how early or late each can be, so that they don't sound like a machine. The tempo is how many quarter notes there are in a minute, so with a duration of 4, it is how many steps. In a script, the name for these is `foley`.
+
+![Foley, with its force and how uneven it is](screenshots/synthesize-foley.png)
 
 [Musical notation](../MUSIC_NOTATION.md) describes everything that you can type in the recipe. You can write it in the script itself too, after the name of the sound and in square brackets, on as many lines as you like. To hear what is possible, open [synthesized_sounds.s2a](../example/synthesized_sounds.s2a), which has every sound and an example of all of the notation. It is in the `docs\example` folder where the app is installed.
 

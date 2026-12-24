@@ -13,6 +13,7 @@ static class GuiProgram {
     static int Main(string[] args) {
         CrashHandler.Default.Attach();
         try {
+            FoleyExperimental.Unlock(FoleyExperimental.DefaultFolder);
             return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         } catch(Exception ex) {
             CrashHandler.Default.Handle(ex);

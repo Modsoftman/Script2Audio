@@ -45,6 +45,8 @@ public static class Choices {
     public static readonly string[] NoteVolumes =
         ["0", "10", "20", "30", "40", "50", "60", "70", "80", "90", "100"];
 
+    public static readonly string[] Unevenness = ["0", "5", "10", "15", "20", "30", "50"];
+
     public static readonly string[] NotePans =
         ["-100", "-75", "-50", "-25", "0", "25", "50", "75", "100"];
 

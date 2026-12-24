@@ -6,9 +6,10 @@ What each sound that script2audio can make by itself sounds like, how it behaves
 
 ## Two kinds of instruments
 
-**Struck or plucked:** harp, music box, bell, chime, guitar, marimba, timpani and drums.
+**Struck or plucked:** harp, piano, music box, bell, chime, guitar, marimba, timpani, drums and foley.
 
 - A note is loudest as it starts, and dies away by itself. Its duration says when the next note comes, and not how long it is heard.
+- The piano is the exception: its notes die away too, but stop when their duration ends, as when a key is let go.
 - Notes ring on over the ones after them. That suits notes that go together, such as those of a chord. For low notes that don't, leave more time between them.
 - To keep a sound going, repeat short notes: `t=100 16{ D2:32 }` is a roll on the timpani.
 - A volume that rises over a single long note does little, as the note is dying away. Let it rise over many short ones.
@@ -22,11 +23,12 @@ What each sound that script2audio can make by itself sounds like, how it behaves
 
 ## The instruments at a glance
 
-The best range is where each sounds the most like itself. All of them can play from `C2` to `C7`. The last column is about how long a short note is still heard, at `C3`, `C4` and `C5`, with the echo of the room. For a held instrument, that is counted from the end of the note.
+The best range is where each sounds the most like itself. All of them can play from `C2` to `C7`. The last column is about how long a short note is still heard, at `C3`, `C4` and `C5`, with the echo of the room. For a held instrument and the piano, that is counted from the end of the note.
 
 | Instrument | Kind | Best range | Start | Heard for, in seconds |
 |---|---|---|---|---|
 | `harp` | Plucked | C3 to C6 | At once | 4.4, 3.5, 2.7 |
+| `piano` | Struck | C2 to C7 | At once | 1 |
 | `music box` | Plucked | C5 to C7 | At once | 3.5, 2.9, 2.0 |
 | `bell` | Struck | C3 to C5 | At once | 7.7, 5.4, 4.4 |
 | `chime` | Struck | C4 to C6 | At once | 1.8, 2.1, 2.1 |
@@ -47,6 +49,12 @@ The best range is where each sounds the most like itself. All of them can play f
 Bright strings that ring into each other in a medium-sized room. Rising notes or a broken chord make a sting, a dream or a change of scene. Low notes add warmth under a tune.
 
 `[harp, t=160 C4 E4 G4 C5:2.]`
+
+### piano
+
+A grand piano, close by and with little echo, so that each note is distinct. It suits almost any mood, from a lonely tune to a grand ending, and a scene where somebody plays one. A note stops when its duration ends, so for what a pianist would do with the pedal, give each note a part of its own that lasts until the end of the bar, as in `{ G5:2. | R F#5:2 | R:2 C#5 }`. That suits slow, tender music, and fast music is clearer without it. The highest notes, from F6 up, ring on for two or three seconds in any case, as those of a real piano do. A lower `v=` is a softer touch, and so mellower as well as quieter: play the accompaniment at 40 to 60 and the tune at 80 to 100. Keep chords below about C3 open, such as `(C2 G2 C3)`, or they sound muddy.
+
+`[piano, t=84 { v=60 C3:1 | v=60 d=8 R G3 C4 E4 | v=90 G4:2. E4:4 } (C3 G3 C4 E4 C5):1]`
 
 ### music box
 
@@ -138,6 +146,24 @@ march: [drums, t=110 d=8 4{ snare snare:16 snare:16 snare snare kick snare (kick
 fill: [drums, t=120 d=16 high high high high mid mid mid mid low low low low (kick crash):4]
 ```
 
+## Foley
+
+`foley` has [footsteps](MUSIC_NOTATION.md#foley) in place of notes, and is the only sound here that is made from recordings. There are several, from soft to hard, and each step is one of them, a little higher or lower, brighter or duller. So a long row of them doesn't sound like one recording that repeats. It has `woodstep`, a boot on a wooden floor, with a hollow knock, and `stonestep`, a shoe on stone or concrete, hard and dry.
+
+- **The force,** `f=`, makes the most difference. About 30 is somebody creeping, 50 is walking, and 90 is stamping.
+- **Set `u=` from 4 to 8,** or it sounds like a machine.
+- **The tempo is the number of steps in a minute.** About 80 is a stroll, 110 is an ordinary walk, 130 is a hurry, and 170 or more is a run.
+- **A ramp of the pan** has them cross the room, and one of the volume has them come or go.
+- **For a long walk, write more steps** rather than looping a few, as a loop repeats them exactly.
+
+```text
+walking: [foley, t=110 u=6 f=50 10{ woodstep }]
+pacing, then a stop: [foley, t=85 u=8 f=45 6{ woodstep } R f=60 woodstep]
+walking past: [foley, t=105 u=6 f=50 p=-80 p~ 11{ stonestep } p=80 stonestep]
+going away: [foley, t=110 u=6 f=50 v~ 14{ stonestep } v=5 stonestep]
+running: [foley, t=175 u=5 f=85 16{ stonestep }]
+```
+
 ## Sounds without notes
 
 These only have a name, except for `morse`, which is followed by the words to send. All can be looped without a gap.
@@ -165,7 +191,7 @@ Everything is made as loud as it can be, so for music under a voice, start at `v
 | For | Try |
 |---|---|
 | A change of scene | `harp`, a few rising notes |
-| Tenderness or sadness | `guitar`, `flute`, or slow `strings` |
+| Tenderness or sadness | `piano`, `guitar`, `flute`, or slow `strings` |
 | Memory or childhood | `music box` |
 | Suspense | `strings`, short low notes that repeat, or `drone` |
 | A shock | `timpani`, one hit, or `(kick crash)` on `drums` |
@@ -174,6 +200,7 @@ Everything is made as loud as it can be, so for music under a voice, start at `v
 | Comedy or sneaking about | `marimba` |
 | A neutral mood under words | `pad` |
 | Energy | `drums` |
+| Footsteps on wood or stone | `foley`, with `woodstep` or `stonestep` |
 
 Several cues can play at once, with `under`, so a bass on one instrument and a tune on another can be two sounds. In one sound, all the notes are on the same instrument.
 

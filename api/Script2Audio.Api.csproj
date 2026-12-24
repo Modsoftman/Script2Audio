@@ -11,6 +11,13 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
+  <!-- The recordings that foley is made from. They are in the library, so that no file can be
+       missing. -->
+  <ItemGroup>
+    <EmbeddedResource Include="foley/*.flac" LogicalName="foley/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="foley/experimental.bin" LogicalName="foley/experimental.bin" />
+  </ItemGroup>
+
   <!-- Reads MP3 frames and WAVs, and changes their sample rate. -->
   <ItemGroup>
     <PackageReference Include="NAudio.Core" Version="3.3.0" />

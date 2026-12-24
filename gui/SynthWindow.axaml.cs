@@ -25,6 +25,11 @@ public class SynthWindow: Window {
     // by itself takes to fade when its time is up.
     const double ShortestPress = 0.25, NoteFade = 0.08;
 
+    // The least heights of the piano and of the recipe, how high that is for a sound without notes,
+    // and the room that is left under everything, for a mistake that takes another line.
+    const double LeastPianoHeight = 150, LeastRecipeHeight = 128, PlainRecipeHeight = 186,
+                 SpareHeight = 20;
+
     readonly SynthEditor editor = new();
     readonly SoundEntry sound;
     readonly ScriptDocument document;
@@ -34,12 +39,15 @@ public class SynthWindow: Window {
     readonly ComboBox kindBox, lengthBox;
     readonly TextBox recipeBox, wordsBox;
     readonly TextBlock aboutText, status, morseText;
-    readonly Control wordsPanel, notesPanel, pianoPanel, keysHelp, padsHelp;
+    readonly Control wordsPanel, notesPanel, pianoPanel, keysHelp, padsHelp, foleyPanel;
     readonly Button useButton, exampleButton, deleteButton, tieButton, tempoRampButton,
-                    volumeRampButton, panRampButton, glideButton, downButton, upButton;
+                    volumeRampButton, panRampButton, forceRampButton, glideButton,
+                    downButton, upButton;
     readonly ToggleButton chordButton;
     readonly PianoKeys piano;
+    readonly ScrollViewer scroller;
     readonly DrumPads pads;
+    readonly RecipeMarks marks;
     readonly PlayButtons playButtons;
 
     // Whether this is changing the controls, and not the user.
@@ -58,9 +66,9 @@ public class SynthWindow: Window {
     // Whether the sound has been started, and hasn't ended. It can be paused.
     bool isStarted;
 
-    // While the sound is started, its notes, or null if it has none, how many seconds of them go by
-    // in each second, and how long the audio is before it repeats. The timer has the piano follow
-    // it.
+    // While the sound is started, its notes, whose words are where they are in the box, or null if
+    // it has none, how many seconds of them go by in each second, and how long the audio is before
+    // it repeats, if it does. The timer has the piano and the recipe follow it.
     SynthTune playingTune;
     double playingTempo, playingSeconds;
     readonly DispatcherTimer keysTimer = new() { Interval = TimeSpan.FromMilliseconds(30) };
@@ -98,16 +106,22 @@ public class SynthWindow: Window {
         tempoRampButton = this.FindControl<Button>("TempoRampButton");
         volumeRampButton = this.FindControl<Button>("VolumeRampButton");
         panRampButton = this.FindControl<Button>("PanRampButton");
+        forceRampButton = this.FindControl<Button>("ForceRampButton");
         glideButton = this.FindControl<Button>("GlideButton");
         downButton = this.FindControl<Button>("DownButton");
         upButton = this.FindControl<Button>("UpButton");
         chordButton = this.FindControl<ToggleButton>("ChordButton");
         piano = this.FindControl<PianoKeys>("Piano");
+        piano.Height = LeastPianoHeight;
+        scroller = this.FindControl<ScrollViewer>("Scroller");
         pianoPanel = this.FindControl<Control>("PianoPanel");
         keysHelp = this.FindControl<Control>("KeysHelp");
         pads = this.FindControl<DrumPads>("Pads");
         padsHelp = this.FindControl<Control>("PadsHelp");
+        foleyPanel = this.FindControl<Control>("FoleyPanel");
         playButtons = this.FindControl<PlayButtons>("PlayButtons");
+        marks = this.FindControl<RecipeMarks>("Marks");
+        marks.Attach(recipeBox);
 
         Title = sound.Name.Trim() == "" ? "Synthesize" : $"Synthesize: {sound.Name.Trim()}";
         foreach((string heading, IReadOnlyList<SynthKind> kinds) in SynthKind.Groups) {
@@ -171,6 +185,8 @@ public class SynthWindow: Window {
         ConnectSetting(SynthEditor.Duration, "DurationBox", "DurationButton");
         ConnectSetting(SynthEditor.Volume, "VolumeBox", "VolumeButton");
         ConnectSetting(SynthEditor.Pan, "PanBox", "PanButton");
+        ConnectSetting(SynthEditor.Force, "ForceBox", "ForceButton");
+        ConnectSetting(SynthEditor.Uneven, "UnevenBox", "UnevenButton");
         playButtons.PropertyChanged += (_, e) => {
             // A sound that repeats is made differently, so that its last notes ring over the start.
             if(e.Property != PlayButtons.IsLoopingProperty || !isStarted) return;
@@ -178,7 +194,19 @@ public class SynthWindow: Window {
             OnPlay(this, null);
         };
         piano.Pressed += PressKey;
+        piano.PropertyChanged += (_, e) => {
+            if(e.Property == PianoKeys.FirstProperty || e.Property == BoundsProperty) ShowOctaves();
+        };
         pads.Pressed += PressKey;
+        scroller.SizeChanged += (_, _) => ShareHeight();
+        aboutText.PropertyChanged += (_, e) => {
+            // Another sound has other things around the recipe, which have to be laid out first.
+            if(e.Property != TextBlock.TextProperty) return;
+            Dispatcher.UIThread.Post(() => {
+                UpdateLayout();
+                ShareHeight();
+            }, DispatcherPriority.Loaded);
+        };
         if(player is not null) player.Finished += StopSound;
         Closed += (_, _) => {
             if(player is not null) player.Finished -= StopSound;
@@ -235,7 +263,9 @@ public class SynthWindow: Window {
         notesPanel.IsVisible = kind is { IsInstrument: true };
         wordsPanel.IsVisible = kind is { IsInstrument: false, Example: not null };
         exampleButton.IsVisible = kind is { Example: not null };
-        pads.IsVisible = padsHelp.IsVisible = kind is { IsDrums: true };
+        pads.IsVisible = padsHelp.IsVisible = kind?.Hits is not null;
+        if(pads.IsVisible) pads.Names = kind.Hits;
+        foleyPanel.IsVisible = kind?.Hits == SynthRecipe.Foley;
         pianoPanel.IsVisible = keysHelp.IsVisible = tieButton.IsVisible = glideButton.IsVisible =
             !pads.IsVisible;
 
@@ -247,10 +277,12 @@ public class SynthWindow: Window {
         tempoRampButton.IsEnabled = editor.CanStartRamp(SynthEditor.Tempo);
         volumeRampButton.IsEnabled = editor.CanStartRamp(SynthEditor.Volume);
         panRampButton.IsEnabled = editor.CanStartRamp(SynthEditor.Pan);
+        forceRampButton.IsEnabled = editor.CanStartRamp(SynthEditor.Force);
         glideButton.IsEnabled = editor.CanGlide;
         LightKeys(FindLitKeys());
 
         string mistake = editor.Mistake;
+        marks.Mistake = editor.FindMistake();
         useButton.IsEnabled = mistake is null;
         playButtons.IsEnabled = mistake is null && !SoundSampler.IsTbd(Recipe);
         status.Text = editor.Text.Trim() == "" ? "" : mistake ?? playProblem ??
@@ -269,18 +301,19 @@ public class SynthWindow: Window {
     // Returns the keys that are down where the sound has got to or, if it isn't started, those of
     // the note at the cursor.
     IReadOnlyList<int> FindLitKeys() {
-        if(isStarted && playingTune is not null) {
-            double time = (player.Position ?? 0) % playingSeconds * playingTempo;
-            return playingTune.FindKeys(time);
-        }
+        if(isStarted && playingTune is not null) return playingTune.FindKeys(PlayingTime);
         return editor.FindKeys(chordButton.IsChecked == true).Union(pressedKeys).ToList();
     }
 
-    // Brings the piano or the drums up to date. The piano only moves when other keys are lit, so
-    // that the user can look at the rest of it.
+    // How many seconds of the notes have gone by where the sound has got to.
+    double PlayingTime => (player.Position ?? 0) % playingSeconds * playingTempo;
+
+    // Brings the piano or the drums, and the notes that are lit in the recipe, up to date. The
+    // piano only moves when other keys are lit, so that the user can look at the rest of it.
     void ShowKeys() {
         IReadOnlyList<int> keys = FindLitKeys();
         if(!(pads.IsVisible ? pads.Lit : piano.Lit).SequenceEqual(keys)) LightKeys(keys);
+        marks.Light(isStarted && playingTune is not null ? playingTune.FindWords(PlayingTime) : []);
     }
 
     void LightKeys(IReadOnlyList<int> keys) {
@@ -290,7 +323,6 @@ public class SynthWindow: Window {
         }
         piano.Lit = keys;
         piano.RevealLit();
-        ShowOctaves();
     }
 
     static string DescribeLength(SynthRecipe recipe) {
@@ -303,6 +335,24 @@ public class SynthWindow: Window {
     void ShowOctaves() {
         downButton.IsEnabled = piano.CanGoDown;
         upButton.IsEnabled = piano.CanGoUp;
+    }
+
+    // Makes the piano as wide as the window, if there is room for how high that is, and has the
+    // recipe take the height that is left. The arrows are only there if the window is too narrow
+    // for all of the keys at their smallest.
+    void ShareHeight() {
+        bool hasPiano = notesPanel.IsVisible && pianoPanel.IsVisible;
+        double others = ((Control)scroller.Content).DesiredSize.Height - recipeBox.Height -
+                        (hasPiano ? piano.Height : 0);
+        double room = scroller.Bounds.Height - others - SpareHeight, width = scroller.Bounds.Width;
+        if(hasPiano) {
+            piano.Height = Math.Max(LeastPianoHeight, Math.Min(width / PianoKeys.Shape,
+                                                               room - LeastRecipeHeight));
+            downButton.IsVisible = upButton.IsVisible = width < LeastPianoHeight * PianoKeys.Shape;
+            room -= piano.Height;
+        }
+        recipeBox.Height = notesPanel.IsVisible ? Math.Max(LeastRecipeHeight, room)
+                                                : PlainRecipeHeight;
     }
 
     void OnChooseKind(object sender, SelectionChangedEventArgs e) {
@@ -367,6 +417,10 @@ public class SynthWindow: Window {
         Change(() => editor.StartRamp(SynthEditor.Pan), returnsToText: true);
     }
 
+    void OnStartForceRamp(object sender, RoutedEventArgs e) {
+        Change(() => editor.StartRamp(SynthEditor.Force), returnsToText: true);
+    }
+
     void OnGlide(object sender, RoutedEventArgs e) {
         Change(editor.SwitchGlide, returnsToText: true);
     }
@@ -406,12 +460,10 @@ public class SynthWindow: Window {
 
     void OnGoDown(object sender, RoutedEventArgs e) {
         piano.GoDown();
-        ShowOctaves();
     }
 
     void OnGoUp(object sender, RoutedEventArgs e) {
         piano.GoUp();
-        ShowOctaves();
     }
 
     // Changes the recipe as "key" does, and plays what its note is now, with the rest of its chord.
@@ -459,9 +511,11 @@ public class SynthWindow: Window {
         ControlSound(() => {
             Play(audio, isLooping);
             isStarted = playButtons.IsPlaying = true;
-            playingTune = SynthRecipe.Parse(recipe).Tune;
+            playingTune = editor.ReadTune();
             playingTempo = FindTempo(recipe);
-            playingSeconds = FindSeconds(audio);
+            // Without a repeat, the player goes on for a moment after the end, with silence, which
+            // mustn't light up the first notes again.
+            playingSeconds = isLooping ? FindSeconds(audio) : double.PositiveInfinity;
             if(playingTune is not null) keysTimer.Start();
         });
     }
@@ -473,8 +527,8 @@ public class SynthWindow: Window {
         if(editor.Preview(isBefore, out string recipe) is not SynthRecipe note) return null;
         StopSound();
         double seconds = note.Seconds / FindTempo(recipe);
-        // A drum isn't held, so it is heard until it has died away.
-        PlayFor(recipe, note.IsDrums ? double.PositiveInfinity : seconds);
+        // A hit isn't held, so it is heard until it has died away.
+        PlayFor(recipe, note.Hits is not null ? double.PositiveInfinity : seconds);
         return seconds;
     }
 

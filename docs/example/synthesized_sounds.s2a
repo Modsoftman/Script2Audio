@@ -13,6 +13,14 @@ harp: [harp, t=160 C4 E4 G4 C5:2.]
 harp tune: [harp, t=130 A4 (A3 C5):2 D5 (A3 E5):4. F5:8 E5 (G3 D5):2 B4 (G3 G4):4. A4:8 B4 (A3 C5):2.]
 harp loop: [harp, t=100 (A3 C4) E4 A4 E4]
 harp ramp: [harp, t=110 d=8t v=15 v~ C4 E4 G4 D4 F4 A4 E4 G4 B4 v=100 C5:2]
+// A note on the piano stops when its time is up, so the tune is in parts that overlap, which sounds
+// like the pedal. A lower volume is also a softer touch.
+piano: [piano, t=76
+  { v=45 5{ G2:2. D2:2. } (D2 D3):2.
+  | v=38 5{ R (B3 D4 F#4):2 R (A3 C#4 F#4):2 } R (A3 D4 F#4):2
+  | v=80 4{ R:2. } { R F#5:2 | R:2 A5 } { G5:2. | R F#5:2 | R:2 C#5 } { B4:2. | R C#5:2 | R:2 D5 }
+    A4:2. F#4:2.~ F#4:2.~ F#4:2. }
+]
 music box: [music box, A5 (A4 C6):2 D6 (A4 E6):4. F6:8 E6 (G4 D6):2 B5 (G4 G5):4. A5:8 B5 (A4 C6):2.]
 silent night: [music box, t=84
   { v=90 d=4 p=15 2{ G4:4. A4:8 G4 E4:2. } D5:2 D5 B4:2. C5:2 C5 G4:2. 2{ A4:2 A4 C5:4. B4:8 A4
@@ -52,6 +60,11 @@ timpani: [timpani, t=100 v=15 v~ 32{ D2:32 } v=100 D2:1]
 // Drums have names in place of notes. In parentheses, they are hit together.
 every drum: [drums, t=100 kick snare hat open clap high mid low ride crash:1]
 beat: [drums, t=112 d=8 4{ (kick hat) hat (snare hat) hat (kick hat) kick (snare hat) open }]
+// Foley has footsteps, from recordings. f= is how hard, from 0 to 100, and f~ starts a ramp of
+// it. u= is how early or late each can be, as a percentage of its length.
+steps on wood: [foley, t=110 u=6 f=50 8{ woodstep }]
+steps going past: [foley, t=105 u=6 f=50 p=-80 p~ 9{ stonestep } p=80 stonestep]
+breaking into a run: [foley, u=6 t=90 f=30 t~ f~ 12{ woodstep } t=170 f=90 woodstep]
 
 // More of what the notation can do
 ascending: [harp, C4 D4 E4 F4 G4 A4 B4 C5:2]
@@ -188,6 +201,12 @@ Script
 
 {pause 1}
 
+### Piano: Gymnopédie No. 1, by Erik Satie
+
+{piano}
+
+{pause 1}
+
 ### Music box
 
 {music box}
@@ -293,6 +312,24 @@ Script
 ### A beat
 
 {beat}
+
+{pause 1}
+
+### Steps on a wooden floor
+
+{steps on wood}
+
+{pause 1}
+
+### Steps on stone that go past
+
+{steps going past}
+
+{pause 1}
+
+### Steps that get faster and harder
+
+{breaking into a run}
 
 {pause 1}
 

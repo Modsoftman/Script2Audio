@@ -16,7 +16,7 @@
       </StackPanel>
     </Grid>
 
-    <ScrollViewer>
+    <ScrollViewer x:Name="Scroller">
       <StackPanel>
         <StackPanel Classes="field">
           <TextBlock Text="Sound" />
@@ -29,8 +29,15 @@
               </Style>
               <!-- The headings, which can't be chosen. -->
               <Style Selector="ComboBoxItem:disabled">
-                <Setter Property="Padding" Value="11,8,11,2" />
-                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Padding" Value="11,6" />
+                <Setter Property="Margin" Value="0,6,0,2" />
+                <Setter Property="FontSize" Value="16" />
+                <Setter Property="FontWeight" Value="Bold" />
+              </Style>
+              <!-- Otherwise they would be dimmed, like anything else that is disabled. -->
+              <Style Selector="ComboBoxItem:disabled /template/ ContentPresenter">
+                <Setter Property="Foreground" Value="{DynamicResource BrownBrush}" />
+                <Setter Property="Background" Value="{DynamicResource ChipBrush}" />
               </Style>
             </ComboBox.Styles>
           </ComboBox>
@@ -39,9 +46,14 @@
 
         <StackPanel Classes="field">
           <TextBlock Text="Recipe" />
-          <TextBox x:Name="RecipeBox" TextWrapping="Wrap" Height="186" AcceptsReturn="True"
-                   NewLine="&#10;" ScrollViewer.VerticalScrollBarVisibility="Auto"
-                   ToolTip.Tip="What goes in the script, in square brackets. It can have several lines. Change it here or with the controls below, which always agree with it." />
+          <Panel>
+            <TextBox x:Name="RecipeBox" TextWrapping="Wrap" Height="186" AcceptsReturn="True"
+                     NewLine="&#10;" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                     ToolTip.Tip="What goes in the script, in square brackets. It can have several lines. Change it here or with the controls below, which always agree with it." />
+            <m:RecipeMarks x:Name="Marks" IsHitTestVisible="False"
+                           LitBrush="{DynamicResource AmberBrush}"
+                           MistakeBrush="{DynamicResource DangerBrush}" />
+          </Panel>
         </StackPanel>
         <DockPanel Margin="0,2,0,10">
           <Button x:Name="ExampleButton" DockPanel.Dock="Right" Content="Insert Example"
@@ -113,14 +125,41 @@
               </StackPanel>
             </StackPanel>
           </WrapPanel>
+          <WrapPanel x:Name="FoleyPanel">
+            <StackPanel Classes="field" Margin="0,0,16,6">
+              <TextBlock Text="Force" />
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <ComboBox x:Name="ForceBox" Width="84" VerticalAlignment="Center" IsEditable="True" Text="70"
+                          ItemsSource="{x:Static m:Choices.NoteVolumes}"
+                          ToolTip.Tip="How hard they are hit, from 0 to 100. A harder hit is louder and brighter." />
+                <Button x:Name="ForceButton" Content="Insert"
+                        AutomationProperties.Name="Insert Force"
+                        ToolTip.Tip="Puts this where the cursor is, for everything after it" />
+                <Button x:Name="ForceRampButton" Content="Start Force Ramp"
+                        Click="OnStartForceRamp"
+                        ToolTip.Tip="Has the hits get harder or softer little by little from the cursor on. Add some, and then insert the force to end at." />
+              </StackPanel>
+            </StackPanel>
+            <StackPanel Classes="field" Margin="0,0,16,6">
+              <TextBlock Text="Uneven %" />
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <ComboBox x:Name="UnevenBox" Width="84" VerticalAlignment="Center" IsEditable="True" Text="10"
+                          ItemsSource="{x:Static m:Choices.Unevenness}"
+                          ToolTip.Tip="How early or late a hit can be, as a percentage of its duration, from 0 to 50. 0 is as exact as a machine." />
+                <Button x:Name="UnevenButton" Content="Insert"
+                        AutomationProperties.Name="Insert Uneven %"
+                        ToolTip.Tip="Puts this where the cursor is, for everything after it" />
+              </StackPanel>
+            </StackPanel>
+          </WrapPanel>
           <TextBlock x:Name="KeysHelp" TextWrapping="Wrap" FontSize="12" Margin="0,0,0,6"
                      Foreground="{DynamicResource MutedBrush}"
                      Text="Click a key to add a note where the cursor is. Click a note in the recipe to hear it, or select it and click a key to change it. With Chord on, or Shift held, a key adds to the note at the cursor, or takes it out of there." />
           <TextBlock x:Name="PadsHelp" TextWrapping="Wrap" FontSize="12" Margin="0,0,0,6"
                      Foreground="{DynamicResource MutedBrush}"
-                     Text="Click a drum to add it where the cursor is. Click a drum in the recipe to hear it, or select it and click another to change it. With Chord on, or Shift held, a drum is hit together with the one at the cursor, or is taken out of there." />
+                     Text="Click a pad to add its hit where the cursor is. Click a hit in the recipe to hear it, or select it and click another pad to change it. With Chord on, or Shift held, a pad is hit together with the one at the cursor, or is taken out of there." />
           <m:DrumPads x:Name="Pads" Height="116" LitBrush="{DynamicResource AmberBrush}" />
-          <DockPanel x:Name="PianoPanel" Height="116">
+          <DockPanel x:Name="PianoPanel" HorizontalAlignment="Left">
             <Button x:Name="DownButton" Content="‹" VerticalAlignment="Stretch"
                     VerticalContentAlignment="Center" Margin="0,0,4,0" Click="OnGoDown"
                     AutomationProperties.Name="Lower notes" ToolTip.Tip="Lower notes" />

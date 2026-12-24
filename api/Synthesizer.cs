@@ -91,6 +91,7 @@ static partial class Synthesizer {
             "bell"                 => new(0.75, 0.87, 0.35),
             "chime"                => new(0.25, 0.5, 0.35),
             "pad"                  => new(0.6, 0.85, 0.35),
+            "piano"                => new(0.08, 0.75, 0.45, 3),
             "guitar"               => new(0.35, 0.6, 0.5, 3),
             "marimba"              => new(0.3, 0.6, 0.5, 3),
             "timpani"              => new(0.5, 0.8, 0.4, 4),
@@ -98,6 +99,7 @@ static partial class Synthesizer {
             "organ"                => new(1, 0.95, 0.2, 7),
             "choir" or "choir ooh" => new(0.7, 0.88, 0.35, 5),
             "strings"              => new(0.55, 0.8, 0.4, 4),
+            SynthRecipe.FoleyName  => new(0.05, 0.3, 0.7), // the recordings have a little too
             _                      => new(0.12, 0.35, 0.6), // the drums
         };
         var random = new SynthRandom(7);
@@ -132,6 +134,7 @@ static partial class Synthesizer {
                     "music box" => [PluckMusicBox(pitch, random, glide)],
                     "bell"      => [StrikeBell(pitch, glide)],
                     "chime"     => [StrikeChime(pitch, glide)],
+                    "piano"     => StrikePiano(pitch, note.Seconds, TouchOf(note), random, glide),
                     "guitar"    => [PluckGuitar(pitch, note.Seconds, FindOrder(note),
                                                 note.ChordSize, random, glide)],
                     "marimba"   => [StrikeMarimba(pitch, random, glide)],
@@ -157,6 +160,15 @@ static partial class Synthesizer {
             ? new SynthPath(recipe.Tune.Pans[note.Pan], note.Start, note.Start + note.Seconds)
             : null;
 
+        // Returns how hard "note" is played, from 0 to 1, which is what its volume is as it starts.
+        double TouchOf(SynthNote note) {
+            SynthSpan span = recipe.Tune.Volumes[note.Volume].LastOrDefault(
+                part => part.Start <= note.Start + 1e-9, recipe.Tune.Volumes[note.Volume][0]);
+            double done = span.From == span.To
+                ? 0 : Math.Clamp((note.Start - span.Start) / (span.End - span.Start), 0, 1);
+            return (span.From + done * (span.To - span.From)) / 100;
+        }
+
         // Returns which note of its chord "note" is, from the lowest up.
         int FindOrder(SynthNote note) => note.ChordSize == 1 ? 0 : recipe.Tune.Notes.Count(
             other => other.Start == note.Start && other.ChordSize == note.ChordSize &&
@@ -171,14 +183,15 @@ static partial class Synthesizer {
 
     // FIND WHOLE
     // Returns the tones of "recipe" with the note that each is for, if it is for one of the
-    // instruments that make the whole of a note at once, with all its pitches, or for the drums.
+    // instruments that make the whole of a note at once, with all its pitches, or for what is hit.
     // Otherwise returns null. They take long to make, so several are made at a time, each with its
     // own random numbers, which come from "random", so that the order doesn't matter.
     //
     static IEnumerable<(SynthNote Note, Strike Tone)> FindWhole(SynthRecipe recipe,
                                                                 SynthRandom random) {
         IReadOnlyList<SynthNote> notes = recipe.Tune.Notes;
-        if(recipe.IsDrums) return notes.Zip(MakeDrums(notes, random));
+        if(recipe.Hits == SynthRecipe.Drums) return notes.Zip(MakeDrums(notes, random));
+        if(recipe.Hits == SynthRecipe.Foley) return notes.Zip(MakeFoley(recipe.Tune, random));
         Func<SynthNote, SynthRandom, IEnumerable<Strike>> play = recipe.Name switch {
             "flute"     => BlowFlute,
             "organ"     => BlowOrgan,
