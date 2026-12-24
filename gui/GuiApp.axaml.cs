@@ -23,6 +23,7 @@ public class GuiApp: Application {
                 Recovery       = new RecoveryStore(RecoveryStore.DefaultFolder),
                 ExportSettings = ExportSettings.Default,
                 WindowSettings = WindowSettings.Default,
+                RecentFiles    = RecentFiles.Default,
             };
             CrashHandler.Default.KeepChanges = window.KeepChanges;
             desktop.MainWindow = window;

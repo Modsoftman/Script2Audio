@@ -395,9 +395,11 @@
                 VerticalAlignment="Center" Fill="{DynamicResource BrownBrush}" />
         </ToggleButton>
         <Menu Closed="OnMenuClosed">
-          <MenuItem x:Name="FileMenu" Header="_File">
+          <MenuItem x:Name="FileMenu" Header="_File" SubmenuOpened="OnFileMenuOpened">
             <MenuItem Header="_New" InputGesture="Ctrl+N" Click="OnNew" />
             <MenuItem Header="_Open…" InputGesture="Ctrl+O" Click="OnOpen" />
+            <!-- MainWindow.OnFileMenuOpened fills this, and dims it if there is nothing in it. -->
+            <MenuItem x:Name="OpenRecentItem" Header="Open _Recent" IsEnabled="False" />
             <Separator />
             <MenuItem Classes="changes" Header="_Save" InputGesture="Ctrl+S" Click="OnSave" />
             <MenuItem Classes="changes" Header="Save _As…" InputGesture="Ctrl+Shift+S"

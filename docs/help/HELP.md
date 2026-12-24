@@ -225,6 +225,10 @@ Where everything that plays at once is louder than audio can be, a limiter turns
 
 The marks appear a moment after a change, and only count speech that has been generated.
 
+### Open a recent script
+
+**File > Open Recent** lists up to 10 scripts that you opened or saved last, with the latest first. The one that is open now isn't in the list, and neither is one that has been moved, renamed or deleted. A script on a drive that isn't connected is listed again once the drive is back. The submenu is dimmed if there is nothing to list.
+
 ## Write the script
 
 The script works like one page of text. Click in an entry to put the cursor there and type, and the arrow keys then go from one entry to the next.

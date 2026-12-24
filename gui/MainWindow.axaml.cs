@@ -144,6 +144,9 @@ public class MainWindow: Window {
     // How much of a step or a checkpoint's name fits in the menu. The history shows it all.
     const int LongestMenuText = 45;
 
+    // How long to look for the scripts in File > Open Recent, in case a network drive is gone.
+    static readonly TimeSpan RecentSearchLimit = TimeSpan.FromSeconds(1);
+
     const string GeneratingSpeech = "Generating the speech…";
     const string PausedAtGap = "Paused, because this can't be played yet. It needs new speech, " +
                                "or has a mistake. Play goes on after it.";
@@ -178,7 +181,7 @@ public class MainWindow: Window {
     readonly ContentControl entryPanel;
     readonly TextBlock panelHint;
     readonly MenuItem undoItem, redoItem, checkpointsItem, deleteCheckpointItem, restoreItem,
-                      saveAsDirectoryItem;
+                      saveAsDirectoryItem, openRecentItem;
     readonly Separator checkpointsSeparator;
     readonly MenuItem navigateMenu, showMetadataItem, showSoundsItem, showPronunciationsItem;
     readonly Separator outlineSeparator;
@@ -393,6 +396,7 @@ public class MainWindow: Window {
         checkpointsSeparator = this.FindControl<Separator>("CheckpointsSeparator");
         restoreItem = this.FindControl<MenuItem>("RestoreItem");
         saveAsDirectoryItem = this.FindControl<MenuItem>("SaveAsDirectoryItem");
+        openRecentItem = this.FindControl<MenuItem>("OpenRecentItem");
         navigateMenu = this.FindControl<MenuItem>("NavigateMenu");
         showMetadataItem = this.FindControl<MenuItem>("ShowMetadataItem");
         showSoundsItem = this.FindControl<MenuItem>("ShowSoundsItem");
@@ -549,6 +553,9 @@ public class MainWindow: Window {
 
     // Remembers how the audio was last exported, or null to forget it when the window closes.
     public ExportSettings ExportSettings { get; set; }
+
+    // Remembers the scripts for File > Open Recent, or null to list none.
+    public RecentFiles RecentFiles { get; set; }
 
     // Remembers the navigation pane, and whether to show the splash screen, or null to have the
     // pane closed and the splash screen shown whenever the window opens.
@@ -754,6 +761,7 @@ public class MainWindow: Window {
                            string.Join(", ", chosen.Select(v => $"{v.Name} ({v.Voice})"));
             }
             ShowDocument(document, opened, message, isTutorial);
+            if(!isTutorial) RecentFiles?.Add(newPath);
             scroller.Opacity = 1;
             if(chapter is not null && !GoToChapterIn(chapter)) await OfferToAddAsync(chapter);
             return true;
@@ -884,6 +892,7 @@ public class MainWindow: Window {
         history.Break();
         savedStep = history.Steps[history.Index];
         sampler.KeepStates(Document);
+        RecentFiles?.Add(Path.GetFullPath(path));
         status.Text = message;
         Refresh();
         KeepChanges();
@@ -1776,6 +1785,46 @@ public class MainWindow: Window {
     async void OnNew(object sender, RoutedEventArgs e) => await NewAsync();
 
     async void OnOpen(object sender, RoutedEventArgs e) => await OpenAsync();
+
+    async void OnFileMenuOpened(object sender, RoutedEventArgs e) {
+        // The submenu's own opening comes here too, and mustn't change what is in it.
+        if(e.Source == sender) await ShowRecentAsync();
+    }
+
+    // Lists the scripts that were open last in File > Open Recent, apart from the one that is open
+    // and any that aren't there now.
+    async Task ShowRecentAsync() {
+        openRecentItem.IsEnabled = false;
+        if(RecentFiles is null) return;
+        IReadOnlyList<string> found = await RecentFiles.FindAsync(RecentSearchLimit);
+        openRecentItem.Items.Clear();
+        foreach(string recent in found) {
+            if(path is not null && ChapterLinks.IsSameFile(recent, path)) continue;
+            // The number is the key for the item, which is 0 for the tenth.
+            int number = openRecentItem.Items.Count + 1;
+            var item = new MenuItem {
+                Header = $"{(number < 10 ? $"_{number}" : "1_0")}  " +
+                         $"{MenuText(Path.GetFileName(recent))}  –  " +
+                         MenuText(ShortenFolder(Path.GetDirectoryName(recent))),
+            };
+            ToolTip.SetTip(item, recent);
+            item.Click += async (_, _) => await OpenRecentAsync(recent);
+            openRecentItem.Items.Add(item);
+        }
+        openRecentItem.IsEnabled = openRecentItem.Items.Count > 0;
+    }
+
+    // Returns as much of the end of "folder" as fits in a menu, as that says more than its start.
+    static string ShortenFolder(string folder) {
+        if(folder.Length <= LongestMenuText) return folder;
+        string end = folder[^(LongestMenuText - 1)..];
+        int slash = end.IndexOf(Path.DirectorySeparatorChar);
+        return "…" + (slash >= 0 ? end[slash..] : end);
+    }
+
+    async Task OpenRecentAsync(string recent) {
+        if(await ConfirmLosingChangesAsync()) await OpenFileAsync(recent);
+    }
 
     async void OnSave(object sender, RoutedEventArgs e) => await SaveAsync();
 
