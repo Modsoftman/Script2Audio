@@ -60,11 +60,12 @@ timpani: [timpani, t=100 v=15 v~ 32{ D2:32 } v=100 D2:1]
 // Drums have names in place of notes. In parentheses, they are hit together.
 every drum: [drums, t=100 kick snare hat open clap high mid low ride crash:1]
 beat: [drums, t=112 d=8 4{ (kick hat) hat (snare hat) hat (kick hat) kick (snare hat) open }]
-// Foley has footsteps, from recordings. f= is how hard, from 0 to 100, and f~ starts a ramp of
-// it. u= is how early or late each can be, as a percentage of its length.
+// Foley has footsteps and slaps, from recordings. f= is how hard, from 0 to 100, and f~ starts a
+// ramp of it. u= is how early or late each can be, as a percentage of its length.
 steps on wood: [foley, t=110 u=6 f=50 8{ woodstep }]
 steps going past: [foley, t=105 u=6 f=50 p=-80 p~ 9{ stonestep } p=80 stonestep]
 breaking into a run: [foley, u=6 t=90 f=30 t~ f~ 12{ woodstep } t=170 f=90 woodstep]
+slaps: [foley, t=65 u=12 f=50 5{ slap } f=90 slap]
 
 // More of what the notation can do
 ascending: [harp, C4 D4 E4 F4 G4 A4 B4 C5:2]
@@ -330,6 +331,12 @@ Script
 ### Steps that get faster and harder
 
 {breaking into a run}
+
+{pause 1}
+
+### Slaps
+
+{slaps}
 
 {pause 1}
 

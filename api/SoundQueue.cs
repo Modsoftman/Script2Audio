@@ -22,7 +22,8 @@ public record SoundPiece(byte[] Samples, int? Times = 1);
 //
 public class SoundQueue {
     // The fade at the start is short, so that a knock still sounds like one.
-    const double FadeInSeconds = 0.003, FadeOutSeconds = 0.01;
+    internal const double FadeInSeconds = 0.003;
+    const double FadeOutSeconds = 0.01;
 
     // Anything this much quieter than the loudest sample counts as silence at the end of a sound.
     const double Quiet = 0.002;

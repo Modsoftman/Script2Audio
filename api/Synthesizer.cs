@@ -192,7 +192,8 @@ static partial class Synthesizer {
         // The strength of the timpani is in tones so low that it seems quiet for its peaks.
         short[] Finish() => FinishStrikes(strikes, recipe.Seconds, room, null, loop, overlap,
                                           recipe.Tune.Volumes,
-                                          squeeze: recipe.Name == "timpani" ? 1.4 : 0);
+                                          squeeze: recipe.Name == "timpani" ? 1.4 : 0,
+                                          hardest: HasSlaps(recipe) ? HardestSlap : 0);
     }
 
 
@@ -207,7 +208,7 @@ static partial class Synthesizer {
             SynthRecipe recipe, SynthRandom random, CancellationToken cancel) {
         IReadOnlyList<SynthNote> notes = recipe.Tune.Notes;
         if(recipe.Hits == SynthRecipe.Drums) return notes.Zip(MakeDrums(notes, random));
-        if(recipe.Hits == SynthRecipe.Foley) return notes.Zip(MakeFoley(recipe.Tune, random));
+        if(recipe.Hits == SynthRecipe.Foley) return notes.Zip(MakeFoley(recipe, random));
         Func<SynthNote, SynthRandom, IEnumerable<Strike>> play = recipe.Name switch {
             "flute"     => BlowFlute,
             "organ"     => BlowOrgan,
@@ -755,12 +756,14 @@ static partial class Synthesizer {
     // as it can be at its highest volume, so that a part that is turned down doesn't keep the
     // others from that. What is panned stays as strong as it would be in the middle, so one side of
     // it can be louder. If "squeeze" isn't 0, the highest peaks are pushed down, the more the
-    // higher it is, and everything else is louder for it.
+    // higher it is, and everything else is louder for it. If "hardest" isn't 0, that is the peak
+    // that is made as loud as can be without the limiter, instead of the highest one here, so that
+    // what is softer stays as much quieter. Only a higher peak still turns everything down.
     //
     static short[] FinishStrikes(IEnumerable<Strike> strikes, double seconds, Room room,
                                  double? decibels, bool loop, int overlap,
                                  IReadOnlyList<IReadOnlyList<SynthSpan>> volumes = null,
-                                 double squeeze = 0) {
+                                 double squeeze = 0, double hardest = 0) {
         List<Strike> all = strikes.ToList();
         int period = (int)Math.Round(seconds * Rate);
         SynthTrack track = MakeTrack(all, 0, period, room);
@@ -774,6 +777,7 @@ static partial class Synthesizer {
         SynthTrack repeated = middle.Fold(period);
         double peak = Math.Max(middle.FindPeak(), repeated.FindPeak()), gain = 1;
         if(peak > 0) gain = Peak / peak; // not if there are only rests
+        if(hardest > 0) gain = Limiter.Ceiling / Math.Max(peak, hardest);
         if(decibels is double level) gain = Math.Min(gain, ToGain(level) / repeated.FindLevel());
         if(volumes is not null) {
             track = SetVolumes(track, all, volumes, room);
@@ -786,7 +790,7 @@ static partial class Synthesizer {
                                 .DefaultIfEmpty().Max();
             // There is a limit, as only an echo may be left when the volume gets that high.
             const double most = 2;
-            if(peak > 0) {
+            if(peak > 0 && hardest == 0) {
                 gain *= Math.Clamp(Peak * Loudness.ToGain(highest) / (peak * gain), 1, most);
             }
         }

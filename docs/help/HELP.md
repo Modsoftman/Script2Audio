@@ -665,7 +665,7 @@ Press **Add sound**, and then **Browse…** in the panel to find an MP3, Ogg Vor
 
 ### Synthesize a sound
 
-The app can make some sounds itself: a harp, a piano, a music box, a church bell, a doorbell chime, soft chords, a guitar, a marimba, a flute, a church organ, a choir, strings and timpani, which play any notes that you like, a drum machine, footsteps, and Morse code, a heartbeat, a heart monitor, telephones, wind, surf, radio static and a drone. They need no file, are free, and use none of your minutes.
+The app can make some sounds itself: a harp, a piano, a music box, a church bell, a doorbell chime, soft chords, a guitar, a marimba, a flute, a church organ, a choir, strings and timpani, which play any notes that you like, a drum machine, footsteps, slaps, and Morse code, a heartbeat, a heart monitor, telephones, wind, surf, radio static and a drone. They need no file, are free, and use none of your minutes.
 
 Press **Synthesize…** in the panel of a sound, and choose one from the list. Under **Plucked and struck** are the instruments whose notes die away by themselves, and under **Held** those whose notes last as long as you say. Wind and the like need nothing else. For Morse code, type the words. An instrument needs notes, which you can click on the piano, type, or both:
 
@@ -687,7 +687,7 @@ The **Drum machine** has ten drums and cymbals in place of the piano. They work 
 
 ![The drums, in place of the piano](screenshots/synthesize-drums.png)
 
-**Foley** is real recordings, changed a little each time, so no two are the same: footsteps on wood and on stone. There is a pad for each, which works in the same way, and two more settings, which also go where the cursor is when you press **Insert**. **Force** is how hard they are, from 0 to 100: a harder one is louder and brighter. **Start Force Ramp** has them get harder or softer little by little, up to the next force. **Uneven %** is how early or late each can be, so that they don't sound like a machine. The tempo is how many quarter notes there are in a minute, so with a duration of 4, it is how many steps. In a script, the name for these is `foley`.
+**Foley** is real recordings, changed a little each time, so no two are the same: footsteps on wood and on stone, and slaps. There is a pad for each, which works in the same way, and two more settings, which also go where the cursor is when you press **Insert**. **Force** is how hard they are, from 0 to 100: a harder one is louder and brighter. **Start Force Ramp** has them get harder or softer little by little, up to the next force. **Uneven %** is how early or late each can be, so that they don't sound like a machine. The tempo is how many quarter notes there are in a minute, so with a duration of 4, it is how many steps or slaps. In a script, the name for these is `foley`.
 
 ![Foley, with its force and how uneven it is](screenshots/synthesize-foley.png)
 

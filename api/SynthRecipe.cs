@@ -35,11 +35,11 @@ public class SynthRecipe {
     public static IReadOnlyList<string> Drums { get; } =
         ["kick", "snare", "hat", "open", "clap", "high", "mid", "low", "ride", "crash"];
 
-    // The one that has footsteps and the like, in the same way. Each needs its recordings.
+    // The one that has footsteps, slaps and the like, in the same way. Each needs its recordings.
     // FoleyExperimental can add more, but only as the app starts, before anything reads them.
     public const string FoleyName = "foley";
     public static IReadOnlyList<string> Foley => foley;
-    static readonly List<string> foley = ["woodstep", "stonestep"];
+    static readonly List<string> foley = ["woodstep", "stonestep", "slap"];
 
     // The one that is still to be found. It is silent, and SoundSampler sees to that.
     public const string TbdName = "tbd";

@@ -27,8 +27,8 @@ This page describes the notes. The instruments, and the other sounds that can be
 | `4{ C4 E4 }` | Notes that repeat, here four times |
 | `{ C3:1 \| E4 G4 }` | Parts that are played together |
 | `kick` `(snare hat):8` | For `drums` only: [a drum](#drums) in place of a note |
-| `woodstep` | For `foley` only: [what is heard](#foley) in place of a note |
-| `f=80` `u=10` | For `foley` only: how hard the steps are, and how uneven |
+| `woodstep` `slap` | For `foley` only: [what is heard](#foley) in place of a note |
+| `f=80` `u=10` | For `foley` only: how hard the steps or slaps are, and how uneven |
 | `t=90` | The tempo, in quarter notes a minute. It starts at 120. |
 | `d=8` | The duration of the notes that don't have their own. It starts at 4. |
 | `v=50` | The volume, from 0 to 100, where it starts |
@@ -113,31 +113,33 @@ beat: [drums, t=112 d=8 4{ (kick hat) hat (snare hat) hat (kick hat) kick (snare
 
 ## Foley
 
-`foley` is for sound effects rather than music. It works like `drums`, but plays real recordings. It has two:
+`foley` is for sound effects rather than music. It works like `drums`, but plays real recordings. It has three:
 
 | Write | For |
 |---|---|
 | `woodstep` | A footstep in boots on a wooden floor |
 | `stonestep` | A footstep in shoes on stone or concrete |
+| `slap` | An open hand on skin |
 
 ```text
 walking: [foley, t=110 u=6 f=50 10{ woodstep }]
 walking past: [foley, t=105 u=6 f=50 p=-80 p~ 11{ stonestep } p=80 stonestep]
+slaps: [foley, t=65 u=12 f=50 8{ slap } f=90 slap]
 ```
 
-At `d=4`, the tempo is how many steps there are in a minute. There are several recordings, and each step is one of them, changed a little, so that no two are the same. Two settings are only for foley:
+At `d=4`, the tempo is how many steps or slaps there are in a minute. There are several recordings of each, and every hit is one of them, changed a little, so that no two are the same. Two settings are only for foley:
 
-- **The force,** `f=`, is how hard the steps are, from 0 to 100. It starts at 70. A harder one is louder, and also brighter, which a volume can't do. 0 is the gentlest, and not silent.
+- **The force,** `f=`, is how hard the hits are, from 0 to 100. It starts at 70. A harder one is louder, and also brighter, which a volume can't do. 0 is the gentlest, and not silent.
 - **How uneven they are,** `u=`, is how early or late each can be, as a percentage of its duration, from 0 to 50. It starts at 0, which is as exact as a machine. 5 to 15 sounds like a person. The sound as a whole stays as long as it was.
 
-`f~` starts a [ramp](#ramps) of the force. With one of the tempo, steps get faster and harder:
+`f~` starts a [ramp](#ramps) of the force. With one of the tempo, they get faster and harder:
 
 ```text
 breaking into a run: [foley, u=6 t=90 f=30 t~ f~ 14{ woodstep } t=170 f=90 woodstep]
 in bursts: [foley, t=170 u=6 f=75 3{ 5{ stonestep } R:1 }]
 ```
 
-As with the volume, only the differences in loudness count: the whole sound is made as loud as it can be, so a sound with nothing but gentle steps needs a lower `volume` in the script.
+As with the volume, only the differences in loudness count: the whole sound is made as loud as it can be, so a sound with nothing but gentle steps needs a lower `volume` in the script. Slaps are different: a sound with any in it is as loud as their force says, so a gentle one by itself is as quiet as it is next to a hard one.
 
 ## Settings
 

@@ -148,11 +148,11 @@ fill: [drums, t=120 d=16 high high high high mid mid mid mid low low low low (ki
 
 ## Foley
 
-`foley` has [footsteps](MUSIC_NOTATION.md#foley) in place of notes, and is the only sound here that is made from recordings. There are several, from soft to hard, and each step is one of them, a little higher or lower, brighter or duller. So a long row of them doesn't sound like one recording that repeats. It has `woodstep`, a boot on a wooden floor, with a hollow knock, and `stonestep`, a shoe on stone or concrete, hard and dry.
+`foley` has [footsteps and slaps](MUSIC_NOTATION.md#foley) in place of notes, and is the only sound here that is made from recordings. There are several of each, from soft to hard, and every hit is one of them, a little higher or lower, brighter or duller. So a long row of them doesn't sound like one recording that repeats. It has `woodstep`, a boot on a wooden floor, with a hollow knock, and `stonestep`, a shoe on stone or concrete, hard and dry. Its `slap` is an open hand on bare skin, a bright, sharp crack that starts at once and is gone in about a third of a second, with no voice in it.
 
-- **The force,** `f=`, makes the most difference. About 30 is somebody creeping, 50 is walking, and 90 is stamping.
-- **Set `u=` from 4 to 8,** or it sounds like a machine.
-- **The tempo is the number of steps in a minute.** About 80 is a stroll, 110 is an ordinary walk, 130 is a hurry, and 170 or more is a run.
+- **The force,** `f=`, makes the most difference. About 30 is somebody creeping, 50 is walking, and 90 is stamping. A slap is a light tap below 30, firm from about 60, and a loud crack from 80.
+- **Set `u=` from 4 to 8,** or 8 to 15 for slaps, or it sounds like a machine.
+- **The tempo is the number of steps or slaps in a minute.** About 80 is a stroll, 110 is an ordinary walk, 130 is a hurry, and 170 or more is a run. Slaps are slow at 45, steady at 65 and quick from 150.
 - **A ramp of the pan** has them cross the room, and one of the volume has them come or go.
 - **For a long walk, write more steps** rather than looping a few, as a loop repeats them exactly.
 
@@ -162,6 +162,8 @@ pacing, then a stop: [foley, t=85 u=8 f=45 6{ woodstep } R f=60 woodstep]
 walking past: [foley, t=105 u=6 f=50 p=-80 p~ 11{ stonestep } p=80 stonestep]
 going away: [foley, t=110 u=6 f=50 v~ 14{ stonestep } v=5 stonestep]
 running: [foley, t=175 u=5 f=85 16{ stonestep }]
+one slap: [foley, f=90 slap]
+a row of slaps: [foley, t=65 u=10 f=65 8{ slap }]
 ```
 
 ## Sounds without notes
@@ -184,7 +186,7 @@ These only have a name, except for `morse`, which is followed by the words to se
 
 At the same volume, all the instruments sound about equally loud, and the drums a little quieter. `wind`, `surf`, `static` and `drone` are quieter already, as they go under words. `ringing` is the loudest by far, so turn it down.
 
-Everything is made as loud as it can be, so for music under a voice, start at `volume=25` to `volume=35` for the sound in the script. High and busy notes get in the way of words more than low and slow ones. The `v=` in the notes only sets how loud some are next to the others.
+Everything is made as loud as it can be, except for sounds with a `slap`, which are as loud as their force says. So for music under a voice, start at `volume=25` to `volume=35` for the sound in the script. High and busy notes get in the way of words more than low and slow ones. The `v=` in the notes only sets how loud some are next to the others.
 
 ## Choosing one
 
@@ -201,6 +203,7 @@ Everything is made as loud as it can be, so for music under a voice, start at `v
 | A neutral mood under words | `pad` |
 | Energy | `drums` |
 | Footsteps on wood or stone | `foley`, with `woodstep` or `stonestep` |
+| A slap, or a row of them | `foley`, with `slap` |
 
 Several cues can play at once, with `under`, so a bass on one instrument and a tune on another can be two sounds. In one sound, all the notes are on the same instrument.
 

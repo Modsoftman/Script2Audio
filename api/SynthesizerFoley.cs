@@ -22,6 +22,11 @@ static partial class Synthesizer {
     // more slowly, or its end would be lost.
     const double FoleyFade = 0.35;
 
+    // How loud the peak of the hardest slap is. With slaps in it, a sound is as loud as their force
+    // says, and not as loud as it can be, so that a soft one by itself is as soft as in a row with
+    // hard ones. The other hits had been in a release before this, so they can't change.
+    const double HardestSlap = 0.56;
+
     // The recordings of each of SynthRecipe.Foley, from the softest hit to the hardest. All are
     // about as loud, as the force decides that.
     static readonly ConcurrentDictionary<string, Lazy<IReadOnlyList<double[]>>> FoleyRecordings =
@@ -68,17 +73,35 @@ static partial class Synthesizer {
     }
 
 
+    // HAS SLAPS
+    // Returns whether the recipe is for foley, and any of its hits is a slap.
+    //
+    static bool HasSlaps(SynthRecipe recipe) {
+        return recipe.Hits == SynthRecipe.Foley &&
+               recipe.Tune.Notes.Any(note => NameOf(note) == "slap");
+    }
+
+    static string NameOf(SynthNote note) {
+        return SynthRecipe.Foley[SynthTuneReader.ToKey(note.Pitches[0].Frequency)];
+    }
+
+
     // MAKE FOLEY
     // Returns the hits that the notes name, each as hard as it says there, and as early or late as
     // "random" has it. Those of a chord land together.
     //
-    static IEnumerable<Strike> MakeFoley(SynthTune tune, SynthRandom random) {
+    static IEnumerable<Strike> MakeFoley(SynthRecipe recipe, SynthRandom random) {
+        SynthTune tune = recipe.Tune;
         double start = double.NaN, late = 0;
+
+        // A slap is loudest at once, while a sound that starts is still fading in. So with slaps,
+        // everything lands just after that.
+        double wait = HasSlaps(recipe) ? SoundQueue.FadeInSeconds : 0;
         var last = new Dictionary<string, double[]>();
         foreach(SynthNote note in tune.Notes) {
             double luck = random.Noise();
             if(note.Start != start) (start, late) = (note.Start, luck * note.Stray);
-            string name = SynthRecipe.Foley[SynthTuneReader.ToKey(note.Pitches[0].Frequency)];
+            string name = NameOf(note);
             double force = LevelAt(tune.Forces[note.Force], note.Start) / 100;
 
             // The same recording twice in a row would be noticed.
@@ -88,8 +111,8 @@ static partial class Synthesizer {
                 (hit, i) => Math.Abs(i - middle) <= FoleyReach &&
                             hit != last.GetValueOrDefault(name)).ToList();
             double[] recording = last[name] = near[(int)(random.Next() * near.Count)];
-            yield return new Strike(Math.Max(0, start + late), VaryHit(recording, force, random),
-                                    Pan: 0.1 * random.Noise());
+            yield return new Strike(Math.Max(0, start + late) + wait,
+                                    VaryHit(recording, force, random), Pan: 0.1 * random.Noise());
         }
     }
 

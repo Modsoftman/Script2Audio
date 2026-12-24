@@ -130,6 +130,7 @@ public class SynthesizerTests {
     [InlineData("drums, d=8 kick hat snare open clap high mid low ride crash", 4.02, -24.1, -28.8)]
     [InlineData("foley, f=0 f~ 7{ woodstep } f=100 woodstep", 4.05, -30.0, -54.8)]
     [InlineData("foley, f=0 f~ 7{ stonestep } f=100 stonestep", 4.06, -30.9, -52.9)]
+    [InlineData("foley, d=8 f=0 f~ 4{ slap } f=70 slap", 1.39, -37.7, -38.6)]
     [InlineData("monitor", 3.62, -16.4, -34.2)]
     [InlineData("ringing", 2.00, -9.2, -33.6)]
     [InlineData("phone", 5.16, -18.9, -28.6)]

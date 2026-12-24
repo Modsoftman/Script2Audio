@@ -188,7 +188,7 @@ theme: [music box, t=90
 | `[strings, notes]` | The strings of an orchestra, held for as long as you say, for drama or suspense |
 | `[timpani, notes]` | Kettledrums, for a big moment or a roll. Best from C2 to C3. |
 | `[drums, notes]` | A drum machine. Its notes are the [names of drums](MUSIC_NOTATION.md#drums), such as `kick` and `snare`. |
-| `[foley, notes]` | Footsteps on wood or stone, as hard, as fast and as uneven as you say, from recordings. It has [`woodstep` and `stonestep`](MUSIC_NOTATION.md#foley) in place of notes. |
+| `[foley, notes]` | Footsteps on wood or stone, or slaps, as hard, as fast and as uneven as you say, from recordings. It has [`woodstep`, `stonestep` and `slap`](MUSIC_NOTATION.md#foley) in place of notes. |
 | `[morse, words]` | The words in Morse code. They can have letters, digits and most punctuation. |
 | `[monitor]` | The beep of a heart monitor |
 | `[heartbeat]` | A heart, heard from inside |
