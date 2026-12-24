@@ -1282,6 +1282,8 @@ public sealed class GuiTests: IDisposable {
         var question = (MessageWindow)Assert.Single(window.OwnedWindows);
         Click(Find<Button>(question, b => b.Content as string == button)[0]);
         Assert.Empty(window.OwnedWindows);
+        // Part of it runs in the background and then needs this thread, which Result would hold up.
+        WaitFor(() => offer.IsCompleted);
         return offer.Result;
     }
 
