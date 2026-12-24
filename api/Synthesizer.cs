@@ -7,6 +7,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 
 
 // SYNTHESIZER
@@ -62,9 +64,11 @@ static partial class Synthesizer {
     // Returns the 16-bit samples of "recipe". If "loop" is false, it is to be played once, and has
     // everything until it has died away. Otherwise it is to be repeated, and is exactly as long as
     // its notes, with the end of the last note going on over the start. It then has "overlap" more
-    // samples of each channel, which are those of its start again, to fade into it.
+    // samples of each channel, which are those of its start again, to fade into it. Throws if
+    // "cancel" is cancelled, which only stops the notes, as nothing else takes long.
     //
-    public static short[] Render(SynthRecipe recipe, bool loop, int overlap = 0) {
+    public static short[] Render(SynthRecipe recipe, bool loop, int overlap = 0,
+                                 CancellationToken cancel = default) {
         return recipe.Name switch {
             "wind"      => FinishNoise(MakeWind(), -23, loop, overlap),
             "surf"      => FinishNoise(MakeSurf(), -23, loop, overlap),
@@ -75,7 +79,7 @@ static partial class Synthesizer {
             "ringing"   => MakeRinging(loop, overlap),
             "phone"     => MakePhone(loop, overlap),
             "morse"     => MakeMorse(recipe, loop, overlap),
-            _           => MakeTune(recipe, loop, overlap),
+            _           => MakeTune(recipe, loop, overlap, cancel),
         };
     }
 
@@ -84,7 +88,7 @@ static partial class Synthesizer {
     // Returns the notes of "recipe", with the other parameters and the samples as for Render. All
     // the sounds below that are made of strikes are like this.
     //
-    static short[] MakeTune(SynthRecipe recipe, bool loop, int overlap) {
+    static short[] MakeTune(SynthRecipe recipe, bool loop, int overlap, CancellationToken cancel) {
         Room room = recipe.Name switch {
             "harp"                 => new(0.5, 0.8, 0.35),
             "music box"            => new(0.35, 0.7, 0.35),
@@ -106,14 +110,19 @@ static partial class Synthesizer {
         var strikes = new List<Strike>();
         bool isPanned = recipe.Tune.Pans.Any(
             pan => pan.Any(span => span is not { From: 0, To: 0 }));
-        if(FindWhole(recipe, random) is IEnumerable<(SynthNote Note, Strike Tone)> whole) {
+        if(FindWhole(recipe, random, cancel) is IEnumerable<(SynthNote Note, Strike Tone)> whole) {
             strikes.AddRange(whole.Select(part => part.Tone with {
                 Volume = part.Note.Volume,
                 Path   = PathOf(part.Note),
             }));
             return Finish();
         }
+        // The random numbers are taken here, always in the same order, and what takes long is left
+        // for later.
+        var makers = new List<Func<Strike[]>>();
         foreach(SynthNote note in recipe.Tune.Notes) {
+            // The notes of a chord share its loudness, and none are quite alike.
+            double FindLevel() => (0.9 + 0.1 * random.Next()) / Math.Sqrt(note.ChordSize);
             double level = 1;
             List<List<SynthPitch>> pieces = FindPieces(note);
             SynthPath path = PathOf(note);
@@ -124,12 +133,16 @@ static partial class Synthesizer {
                 if(k > 0) {
                     from = Math.Max(0, pieces[k][0].Start - note.Start - SlurSeconds / 2);
                 }
-                bool isLast = k == pieces.Count - 1;
+                bool isFirst = k == 0, isLast = k == pieces.Count - 1;
                 if(!isLast) to = pieces[k + 1][0].Start - note.Start + SlurSeconds / 2;
                 double pitch = pieces[k][0].Frequency;
                 SynthGlide glide = pieces[k].Exists(part => part.EndFrequency != part.Frequency)
                     ? new SynthGlide(pieces[k], note.Start) : null;
-                IEnumerable<Strike> tone = recipe.Name switch {
+                // Only the piano has the number for its level before its own ones. Changing that
+                // would change how it sounds.
+                bool isPiano = recipe.Name == "piano";
+                if(isFirst && isPiano) level = FindLevel();
+                Func<Strike[]>[] tones = recipe.Name switch {
                     "harp"      => [PluckHarp(pitch, random, glide)],
                     "music box" => [PluckMusicBox(pitch, random, glide)],
                     "bell"      => [StrikeBell(pitch, glide)],
@@ -139,21 +152,23 @@ static partial class Synthesizer {
                                                 note.ChordSize, random, glide)],
                     "marimba"   => [StrikeMarimba(pitch, random, glide)],
                     "timpani"   => [StrikeTimpani(pitch, random, glide)],
-                    _           => HoldPad(pitch, note.Seconds, from, to, random, glide),
+                    _           => [HoldPad(pitch, note.Seconds, from, to, random, glide)],
                 };
-                // The notes of a chord share its loudness, and none are quite alike.
-                if(k == 0) level = (0.9 + 0.1 * random.Next()) / Math.Sqrt(note.ChordSize);
-                strikes.AddRange(tone.Select(part => part with {
-                    Start   = part.Start + note.Start + from,
-                    Samples = Slur(recipe.Name == "pad" ? part.Samples
-                                                        : Cut(part.Samples, from, to),
-                                   fadesIn: k > 0, fadesOut: !isLast),
-                    Level   = part.Level * level,
-                    Volume  = note.Volume,
-                    Path    = path,
-                }));
+                if(isFirst && !isPiano) level = FindLevel();
+                double loud = level;
+                makers.AddRange(tones.Select<Func<Strike[]>, Func<Strike[]>>(
+                    make => () => Array.ConvertAll(make(), part => part with {
+                        Start   = part.Start + note.Start + from,
+                        Samples = Slur(recipe.Name == "pad" ? part.Samples
+                                                            : Cut(part.Samples, from, to),
+                                       fadesIn: !isFirst, fadesOut: !isLast),
+                        Level   = part.Level * loud,
+                        Volume  = note.Volume,
+                        Path    = path,
+                    })));
             }
         }
+        strikes.AddRange(MakeSeveral(makers, make => make(), cancel).SelectMany(tone => tone));
         return Finish();
 
         SynthPath PathOf(SynthNote note) => isPanned
@@ -185,10 +200,11 @@ static partial class Synthesizer {
     // Returns the tones of "recipe" with the note that each is for, if it is for one of the
     // instruments that make the whole of a note at once, with all its pitches, or for what is hit.
     // Otherwise returns null. They take long to make, so several are made at a time, each with its
-    // own random numbers, which come from "random", so that the order doesn't matter.
+    // own random numbers, which come from "random", so that the order doesn't matter. Throws if
+    // "cancel" is cancelled.
     //
-    static IEnumerable<(SynthNote Note, Strike Tone)> FindWhole(SynthRecipe recipe,
-                                                                SynthRandom random) {
+    static IEnumerable<(SynthNote Note, Strike Tone)> FindWhole(
+            SynthRecipe recipe, SynthRandom random, CancellationToken cancel) {
         IReadOnlyList<SynthNote> notes = recipe.Tune.Notes;
         if(recipe.Hits == SynthRecipe.Drums) return notes.Zip(MakeDrums(notes, random));
         if(recipe.Hits == SynthRecipe.Foley) return notes.Zip(MakeFoley(recipe.Tune, random));
@@ -201,16 +217,30 @@ static partial class Synthesizer {
             _           => null,
         };
         if(play is null) return null;
-        return notes.Select(note => (Note: note, Seed: 1 + (ulong)(random.Next() * 1e9),
-                                     Level: (0.9 + 0.1 * random.Next()) /
-                                            Math.Sqrt(note.ChordSize)))
-            .ToList().AsParallel().AsOrdered()
-            .WithDegreeOfParallelism(Math.Max(1, Environment.ProcessorCount / 2))
-            .SelectMany(part => play(part.Note, new SynthRandom(part.Seed)).Select(
-                tone => (part.Note, tone with {
-                    Start = part.Note.Start + tone.Start,
-                    Level = tone.Level * part.Level,
-                }))).ToList();
+        var parts = notes.Select(note => (Note: note, Seed: 1 + (ulong)(random.Next() * 1e9),
+                                          Level: (0.9 + 0.1 * random.Next()) /
+                                                 Math.Sqrt(note.ChordSize))).ToList();
+        return MakeSeveral(parts, part => play(part.Note, new SynthRandom(part.Seed)).Select(
+            tone => (part.Note, tone with {
+                Start = part.Note.Start + tone.Start,
+                Level = tone.Level * part.Level,
+            })).ToList(), cancel).SelectMany(tones => tones);
+    }
+
+
+    // MAKE SEVERAL
+    // Returns what "make" returns for each of "items", in their order. It works on several of them
+    // at a time, on up to half of the processors. Throws if "cancel" is cancelled.
+    //
+    static TResult[] MakeSeveral<T, TResult>(IReadOnlyList<T> items, Func<T, TResult> make,
+                                             CancellationToken cancel) {
+        var results = new TResult[items.Count];
+        var options = new ParallelOptions {
+            MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 2),
+            CancellationToken      = cancel,
+        };
+        Parallel.For(0, items.Count, options, i => results[i] = make(items[i]));
+        return results;
     }
 
 
@@ -254,11 +284,11 @@ static partial class Synthesizer {
 
 
     // PLUCK HARP
-    // Returns a string of "pitch" Hz. A burst of noise goes round a line that is as long as one
-    // wave, and gets duller each time, as Karplus and Strong found. "random" gives the noise. If
-    // "glide" isn't null, that is how the pitch changes.
+    // Returns what makes a string of "pitch" Hz. A burst of noise goes round a line that is as long
+    // as one wave, and gets duller each time, as Karplus and Strong found. "random" gives the
+    // noise. If "glide" isn't null, that is how the pitch changes.
     //
-    static Strike PluckHarp(double pitch, SynthRandom random, SynthGlide glide) {
+    static Func<Strike[]> PluckHarp(double pitch, SynthRandom random, SynthGlide glide) {
         double soften = pitch < 500 ? 0.4 : 0.25;
         double gain = GainOfHarp(pitch, soften);
 
@@ -269,39 +299,44 @@ static partial class Synthesizer {
 
         var noise = new double[length];
         for(int i = 0; i < length; i++) noise[i] = random.Noise();
-        double dull = 1 - Math.Exp(-2 * Math.PI * Math.Min(9 * pitch + 700, 9000) / Rate), last = 0;
-        // The second time round, the filter follows on from the end.
-        for(int i = 0; i < 2 * length; i++) {
-            last += dull * (noise[i % length] - last);
-            noise[i % length] = last;
-        }
+        return () => {
+            double dull = 1 - Math.Exp(-2 * Math.PI * Math.Min(9 * pitch + 700, 9000) / Rate);
+            double last = 0;
+            // The second time round, the filter follows on from the end.
+            for(int i = 0; i < 2 * length; i++) {
+                last += dull * (noise[i % length] - last);
+                noise[i % length] = last;
+            }
 
-        // It is plucked about a quarter of the way along, which takes out some of the harmonics.
-        int place = Math.Max(1, (int)(length * 0.28));
-        double[] line = noise.Select((n, i) => n - noise[(i + length - place) % length]).ToArray();
-        double middle = line.Average();
-        double level = 4 * Math.Sqrt(line.Average(n => (n - middle) * (n - middle)));
-        for(int i = 0; i < length; i++) line[i] = (line[i] - middle) / level;
+            // It is plucked about a quarter of the way along, which takes out some of the
+            // harmonics.
+            int place = Math.Max(1, (int)(length * 0.28));
+            double[] line = noise.Select((n, i) => n - noise[(i + length - place) % length])
+                                 .ToArray();
+            double middle = line.Average();
+            double level = 4 * Math.Sqrt(line.Average(n => (n - middle) * (n - middle)));
+            for(int i = 0; i < length; i++) line[i] = (line[i] - middle) / level;
 
-        if(glide is not null) {
-            double[] bent = BendHarp(line, soften, glide);
-            Fade(bent, 0.0008, 0.1);
-            return new Strike(0, bent, Pan: PanOf(pitch, 350, 0.25));
-        }
+            if(glide is not null) {
+                double[] bent = BendHarp(line, soften, glide);
+                Fade(bent, 0.0008, 0.1);
+                return [new Strike(0, bent, Pan: PanOf(pitch, 350, 0.25))];
+            }
 
-        var samples = new double[(int)(Math.Min(SecondsOfHarp(pitch), 5) * Rate)];
-        double before = 0, into = 0, outOf = 0;
-        for(int i = 0; i < samples.Length; i++) {
-            double sample = line[i % length];
-            samples[i] = sample;
-            double softened = gain * ((1 - soften) * sample + soften * before);
-            before = sample;
-            outOf = delay * softened + into - delay * outOf;
-            into = softened;
-            line[i % length] = outOf;
-        }
-        Fade(samples, 0.0008, 0.1);
-        return new Strike(0, samples, Pan: PanOf(pitch, 350, 0.25));
+            var samples = new double[(int)(Math.Min(SecondsOfHarp(pitch), 5) * Rate)];
+            double before = 0, into = 0, outOf = 0;
+            for(int i = 0; i < samples.Length; i++) {
+                double sample = line[i % length];
+                samples[i] = sample;
+                double softened = gain * ((1 - soften) * sample + soften * before);
+                before = sample;
+                outOf = delay * softened + into - delay * outOf;
+                into = softened;
+                line[i % length] = outOf;
+            }
+            Fade(samples, 0.0008, 0.1);
+            return [new Strike(0, samples, Pan: PanOf(pitch, 350, 0.25))];
+        };
     }
 
 
@@ -352,109 +387,131 @@ static partial class Synthesizer {
 
 
     // PLUCK MUSIC BOX
-    // Returns a tooth of a music box of "pitch" Hz, with a click from "random" as the pin lets go.
-    // "glide" is as for Ring.
+    // Returns what makes a tooth of a music box of "pitch" Hz, with a click from "random" as the
+    // pin lets go. "glide" is as for Ring.
     //
-    static Strike PluckMusicBox(double pitch, SynthRandom random, SynthGlide glide) {
-        double longer = Math.Pow(800 / pitch, 0.4);
-        double[] samples = Ring(pitch, 2.6 * longer, [
-            new(1, 0.6, 2.6 * longer), new(1.0015, 0.2, 2.2 * longer), new(2, 0.1, 1.2 * longer),
-            new(3.01, 0.05, 0.7 * longer), new(6.27, 0.14, 0.25), new(17.55, 0.05, 0.05),
-        ], glide, 0.4);
-        for(int i = 0; i < 300; i++) samples[i] += random.Noise() * 0.05 * Math.Exp(-i / 50.0);
-        return new Strike(0, samples, Pan: PanOf(pitch, 900, 0.3));
+    static Func<Strike[]> PluckMusicBox(double pitch, SynthRandom random, SynthGlide glide) {
+        const int click = 300;
+        SynthRandom own = random.SplitOff(click);
+        return () => {
+            double longer = Math.Pow(800 / pitch, 0.4);
+            double[] samples = Ring(pitch, 2.6 * longer, [
+                new(1, 0.6, 2.6 * longer), new(1.0015, 0.2, 2.2 * longer),
+                new(2, 0.1, 1.2 * longer),
+                new(3.01, 0.05, 0.7 * longer), new(6.27, 0.14, 0.25), new(17.55, 0.05, 0.05),
+            ], glide, 0.4);
+            for(int i = 0; i < click; i++) samples[i] += own.Noise() * 0.05 * Math.Exp(-i / 50.0);
+            return [new Strike(0, samples, Pan: PanOf(pitch, 900, 0.3))];
+        };
     }
 
 
     // STRIKE BELL
-    // Returns a church bell whose note is "pitch" Hz. The pairs of tones that are almost the same
-    // beat against each other, as those of a real bell do. "glide" is as for Ring.
+    // Returns what makes a church bell whose note is "pitch" Hz. The pairs of tones that are almost
+    // the same beat against each other, as those of a real bell do. "glide" is as for Ring.
     //
-    static Strike StrikeBell(double pitch, SynthGlide glide) {
+    static Func<Strike[]> StrikeBell(double pitch, SynthGlide glide) {
         double longer = Math.Sqrt(330 / pitch);
-        return new Strike(0, Ring(pitch, 7 * longer, [
+        return () => [new Strike(0, Ring(pitch, 7 * longer, [
             new(0.5, 0.22, 9 * longer),  new(0.5015, 0.1, 9 * longer), new(1, 0.3, 6 * longer),
             new(1.003, 0.12, 6 * longer), new(1.19, 0.25, 4.5 * longer), new(1.5, 0.08, 3 * longer),
             new(2, 0.35, 3.2 * longer),  new(2.006, 0.12, 3 * longer),
             new(2.51, 0.12, 1.8 * longer), new(3.01, 0.16, 1.5 * longer), new(4.1, 0.13, longer),
             new(5.4, 0.09, 0.6 * longer), new(6.8, 0.06, 0.35 * longer),
             new(8.2, 0.05, 0.2 * longer),
-        ], glide, 0.5));
+        ], glide, 0.5))];
     }
 
 
     // STRIKE CHIME
-    // Returns a metal bar of "pitch" Hz, like those of a doorbell. "glide" is as for Ring.
+    // Returns what makes a metal bar of "pitch" Hz, like those of a doorbell. "glide" is as for
+    // Ring.
     //
-    static Strike StrikeChime(double pitch, SynthGlide glide) {
-        return new Strike(0, Ring(pitch, 3, [
+    static Func<Strike[]> StrikeChime(double pitch, SynthGlide glide) {
+        return () => [new Strike(0, Ring(pitch, 3, [
             new(1, 0.6, 3), new(1.002, 0.15, 3), new(2.756, 0.2, 1), new(5.404, 0.1, 0.35),
             new(8.93, 0.05, 0.12),
-        ], glide, 0));
+        ], glide, 0))];
     }
 
 
-    // HOLD PAD
-    // Returns a soft tone of "pitch" Hz, which swells, is held until "held" seconds and fades. It
-    // is five that are slightly out of tune with each other, in different places. "random" gives
-    // where in their waves they start. Only what is heard from "from" to "to" seconds is made.
-    // If "glide" isn't null, that is how the pitch changes.
-    //
-    static IEnumerable<Strike> HoldPad(double pitch, double held, double from, double to,
-                                       SynthRandom random, SynthGlide glide) {
-        // A short note swells sooner, or it would end before it is there, and fades sooner, or it
-        // would pile up on the next ones.
-        double swell = Math.Min(0.5, 0.4 * held), release = Math.Min(1.4, 0.4 + held);
-        var level = new double[(int)((Math.Min(held + release, to) - from) * Rate)];
-        for(int i = 0; i < level.Length; i++) {
-            double time = from + (double)i / Rate;
-            level[i] = time < held ? Ease(time / swell)
-                                   : Ease(held / swell) * (1 - Ease((time - held) / release));
-        }
-        double[] pitches = glide?.Follow(from, level.Length);
-        double lowest = glide?.Lowest ?? pitch;
-        var layers = new List<Strike>();
-        foreach((double cents, double pan) in new[] {
-            (-7.0, -0.8), (0.0, 0.0), (6.0, 0.8), (-3.0, 0.4), (3.5, -0.4),
-        }) {
-            double own = pitch * Math.Pow(2, cents / 1200);
-            var samples = new double[level.Length];
-            for(int h = 1; h <= 14 && own * lowest / pitch * h < 6000; h++) {
-                double phase = random.Next() * 2 * Math.PI;
-                double loud = 0.12 / Math.Pow(h, 1.35) * Math.Exp(-own * h / 2200);
-                var tone = new Wave(own * h, phase);
-                var tremble = new Wave(0.1 + 0.07 * h % 0.3, phase);
-                if(pitches is not null) {
-                    // As it glides, it gets as dull or as bright as a note of its own would be.
-                    double detune = own / pitch, turns = phase / (2 * Math.PI);
-                    for(int i = 0; i < samples.Length; i++) {
-                        double now = pitches[i] * detune * h;
-                        samples[i] += 0.12 / Math.Pow(h, 1.35) * Math.Exp(-now / 2200) *
-                                      Math.Clamp((6500 - now) / 1000, 0, 1) *
-                                      (1 + 0.3 * tremble.Next()) * Math.Sin(2 * Math.PI * turns);
-                        turns += now / Rate;
-                    }
-                    continue;
-                }
-                for(int i = 0; i < samples.Length; i++) {
-                    samples[i] += loud * (1 + 0.3 * tremble.Next()) * tone.Next();
-                }
-            }
-            for(int i = 0; i < samples.Length; i++) samples[i] *= level[i];
-            layers.Add(new Strike(0, samples, Pan: pan));
-        }
+    // How many cents each of the tones of a pad is out of tune, and where it is heard.
+    static readonly (double Cents, double Pan)[] PadLayers =
+        [(-7, -0.8), (0, 0), (6, 0.8), (-3, 0.4), (3.5, -0.4)];
 
-        // The layers can start by nearly cancelling each other out, which a short note has no time
-        // to get over. So each note is made as strong as the others while it is held.
-        const double strength = 0.17;
-        var mix = new double[(int)Math.Min(level.Length, Math.Max(1, (held - from) * Rate))];
-        foreach(Strike layer in layers) {
-            for(int i = 0; i < mix.Length; i++) mix[i] += layer.Samples[i];
+
+    // HOLD PAD
+    // Returns what makes a soft tone of "pitch" Hz, which swells, is held until "held" seconds and
+    // fades. It is five that are slightly out of tune with each other, in different places.
+    // "random" gives where in their waves they start. Only what is heard from "from" to "to"
+    // seconds is made. If "glide" isn't null, that is how the pitch changes.
+    //
+    static Func<Strike[]> HoldPad(double pitch, double held, double from, double to,
+                                  SynthRandom random, SynthGlide glide) {
+        double lowest = glide?.Lowest ?? pitch;
+        double OwnPitch(double cents) => pitch * Math.Pow(2, cents / 1200);
+        int CountTones(double own) {
+            int count = 0;
+            while(count < 14 && own * lowest / pitch * (count + 1) < 6000) count++;
+            return count;
         }
-        double average = Math.Sqrt(mix.Sum(sample => sample * sample) /
-                                   Math.Max(1e-9, level.Take(mix.Length).Sum(part => part * part)));
-        double gain = average > 0 ? strength / average : 1;
-        return layers.Select(layer => layer with { Level = gain });
+        SynthRandom phases = random.SplitOff(PadLayers.Sum(
+            layer => CountTones(OwnPitch(layer.Cents))));
+        return () => {
+            // A short note swells sooner, or it would end before it is there, and fades sooner, or
+            // it would pile up on the next ones.
+            double swell = Math.Min(0.5, 0.4 * held), release = Math.Min(1.4, 0.4 + held);
+            var level = new double[(int)((Math.Min(held + release, to) - from) * Rate)];
+            for(int i = 0; i < level.Length; i++) {
+                double time = from + (double)i / Rate;
+                level[i] = time < held ? Ease(time / swell)
+                                       : Ease(held / swell) * (1 - Ease((time - held) / release));
+            }
+            double[] pitches = glide?.Follow(from, level.Length);
+            var layers = new List<Strike>();
+            foreach((double cents, double pan) in PadLayers) {
+                double own = OwnPitch(cents);
+                int tones = CountTones(own);
+                var samples = new double[level.Length];
+                for(int h = 1; h <= tones; h++) {
+                    double phase = phases.Next() * 2 * Math.PI;
+                    double loud = 0.12 / Math.Pow(h, 1.35) * Math.Exp(-own * h / 2200);
+                    var tone = new Wave(own * h, phase);
+                    var tremble = new Wave(0.1 + 0.07 * h % 0.3, phase);
+                    if(pitches is not null) {
+                        // As it glides, it gets as dull or as bright as a note of its own would be.
+                        double detune = own / pitch, turns = phase / (2 * Math.PI);
+                        for(int i = 0; i < samples.Length; i++) {
+                            double now = pitches[i] * detune * h;
+                            samples[i] += 0.12 / Math.Pow(h, 1.35) * Math.Exp(-now / 2200) *
+                                          Math.Clamp((6500 - now) / 1000, 0, 1) *
+                                          (1 + 0.3 * tremble.Next()) *
+                                          Math.Sin(2 * Math.PI * turns);
+                            turns += now / Rate;
+                        }
+                        continue;
+                    }
+                    for(int i = 0; i < samples.Length; i++) {
+                        samples[i] += loud * (1 + 0.3 * tremble.Next()) * tone.Next();
+                    }
+                }
+                for(int i = 0; i < samples.Length; i++) samples[i] *= level[i];
+                layers.Add(new Strike(0, samples, Pan: pan));
+            }
+
+            // The layers can start by nearly cancelling each other out, which a short note has no
+            // time to get over. So each note is made as strong as the others while it is held.
+            const double strength = 0.17;
+            var mix = new double[(int)Math.Min(level.Length, Math.Max(1, (held - from) * Rate))];
+            foreach(Strike layer in layers) {
+                for(int i = 0; i < mix.Length; i++) mix[i] += layer.Samples[i];
+            }
+            double power = level.Take(mix.Length).Sum(part => part * part);
+            double average = Math.Sqrt(mix.Sum(sample => sample * sample) /
+                                       Math.Max(1e-9, power));
+            double gain = average > 0 ? strength / average : 1;
+            return layers.Select(layer => layer with { Level = gain }).ToArray();
+        };
     }
 
 

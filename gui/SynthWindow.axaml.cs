@@ -10,6 +10,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -72,6 +73,14 @@ public class SynthWindow: Window {
     SynthTune playingTune;
     double playingTempo, playingSeconds;
     readonly DispatcherTimer keysTimer = new() { Interval = TimeSpan.FromMilliseconds(30) };
+
+    // The audio of the recipe as it is now, which is made once the user has left it alone for a
+    // moment, so that Play has less to wait for. It is null until then, and "cancelPrepared" stops
+    // it when the recipe changes.
+    (string Recipe, bool IsLooping) toPrepare;
+    Task<(byte[] Audio, string Problem)> prepared;
+    CancellationTokenSource cancelPrepared;
+    readonly DispatcherTimer prepareTimer = new() { Interval = TimeSpan.FromSeconds(0.5) };
 
     // Goes up whenever a sound starts or stops, so that audio that is still being made can tell
     // that it isn't wanted any more.
@@ -171,6 +180,7 @@ public class SynthWindow: Window {
             ShowControls();
         };
         keysTimer.Tick += (_, _) => ShowKeys();
+        prepareTimer.Tick += (_, _) => Prepare();
         wordsBox.PropertyChanged += (_, e) => {
             if(!isShowing && e.Property == TextBox.TextProperty) {
                 Change(() => editor.Words = wordsBox.Text ?? "");
@@ -189,9 +199,11 @@ public class SynthWindow: Window {
         ConnectSetting(SynthEditor.Uneven, "UnevenBox", "UnevenButton");
         playButtons.PropertyChanged += (_, e) => {
             // A sound that repeats is made differently, so that its last notes ring over the start.
-            if(e.Property != PlayButtons.IsLoopingProperty || !isStarted) return;
-            StopSound();
-            OnPlay(this, null);
+            if(e.Property != PlayButtons.IsLoopingProperty) return;
+            bool wasWanted = isStarted || playButtons.IsBusy;
+            if(wasWanted) StopSound();
+            PrepareSoon();
+            if(wasWanted) OnPlay(this, null);
         };
         piano.Pressed += PressKey;
         piano.PropertyChanged += (_, e) => {
@@ -211,6 +223,7 @@ public class SynthWindow: Window {
         Closed += (_, _) => {
             if(player is not null) player.Finished -= StopSound;
             StopSound();
+            DropPrepared();
         };
         Opened += (_, _) => (editor.Kind is null ? (Control)kindBox : recipeBox).Focus();
         ShowControls();
@@ -288,6 +301,7 @@ public class SynthWindow: Window {
         status.Text = editor.Text.Trim() == "" ? "" : mistake ?? playProblem ??
                       DescribeLength(SynthRecipe.Parse(Recipe));
         isShowing = false;
+        PrepareSoon();
 
         // What the user is typing may have a blank at its end that isn't in the recipe, or be empty
         // for a moment.
@@ -501,7 +515,8 @@ public class SynthWindow: Window {
         playButtons.IsBusy = true;
         bool isLooping = playButtons.IsLooping;
         string recipe = Recipe;
-        (byte[] audio, string problem) = await LoadAsync(recipe, isLooping);
+        Prepare();
+        (byte[] audio, string problem) = await prepared;
         if(number != playNumber) return;
         playButtons.IsBusy = false;
         if(problem is not null) {
@@ -518,6 +533,30 @@ public class SynthWindow: Window {
             playingSeconds = isLooping ? FindSeconds(audio) : double.PositiveInfinity;
             if(playingTune is not null) keysTimer.Start();
         });
+    }
+
+    // Has the audio of the recipe made in a moment, unless it changes again before that. What was
+    // made of an older one is dropped. This does nothing if only the cursor has moved.
+    void PrepareSoon() {
+        (string, bool) wanted = (Recipe, playButtons.IsLooping);
+        if(player is null || toPrepare == wanted) return;
+        DropPrepared();
+        toPrepare = wanted;
+        if(playButtons.IsEnabled) prepareTimer.Start();
+    }
+
+    // Starts on it now, if that hasn't been done.
+    void Prepare() {
+        prepareTimer.Stop();
+        if(prepared is not null) return;
+        cancelPrepared = new CancellationTokenSource();
+        prepared = LoadAsync(toPrepare.Recipe, toPrepare.IsLooping, cancelPrepared.Token);
+    }
+
+    void DropPrepared() {
+        prepareTimer.Stop();
+        cancelPrepared?.Cancel();
+        (prepared, cancelPrepared) = (null, null);
     }
 
     // Plays the note that the cursor touches or, if "isBefore" is true, that or the last one before
@@ -577,15 +616,20 @@ public class SynthWindow: Window {
     }
 
     // Returns the audio of "recipe" with the volume and the tempo of the sound, to be repeated if
-    // "isLooping" is true, or what is wrong with it. It is made in the background.
-    async Task<(byte[] Audio, string Problem)> LoadAsync(string recipe, bool isLooping) {
+    // "isLooping" is true, or what is wrong with it. It is made in the background, and both are
+    // null if "cancel" is cancelled.
+    async Task<(byte[] Audio, string Problem)> LoadAsync(string recipe, bool isLooping,
+                                                         CancellationToken cancel = default) {
         SoundSample sample = SoundSampler.TryRead(MakeSound(recipe), null, out string mistake,
                                                   document);
         if(sample is null) return (null, mistake);
         sample = sample with { Loop = isLooping };
         return await Task.Run<(byte[], string)>(() => {
             try {
-                return (SoundSampler.LoadToPlay(sounds.Get(sample.Path, isLooping), sample), null);
+                DecodedSound decoded = sounds.Get(sample.Path, isLooping, cancel);
+                return (SoundSampler.LoadToPlay(decoded, sample), null);
+            } catch(OperationCanceledException) {
+                return (null, null);
             } catch(Exception ex) when(IsSoundError(ex)) {
                 return (null, ex.Message);
             }

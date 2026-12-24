@@ -31,6 +31,17 @@ class SynthRandom(ulong seed) {
     // Returns a number from -1 to 1, which is a sample of white noise.
     //
     public double Noise() => Next() * 2 - 1;
+
+
+    // SPLIT OFF
+    // Returns what gives the next "count" of these numbers, on any thread, and has this one go on
+    // after them.
+    //
+    public SynthRandom SplitOff(int count) {
+        var own = new SynthRandom(0) { state = state };
+        for(int i = 0; i < count; i++) Next();
+        return own;
+    }
 }
 
 

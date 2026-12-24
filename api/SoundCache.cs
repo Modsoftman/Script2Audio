@@ -70,9 +70,9 @@ public class SoundCache {
     // Returns the sound in the file at "path", or what the recipe there makes, to be repeated if
     // "loop" is true. If another thread is already decoding it, this waits for that. Throws if
     // there is no such file, it can't be read, or it isn't one that can be used, or if the recipe
-    // has a mistake.
+    // has a mistake. Also throws if "cancel" is cancelled, which stops what is made from a recipe.
     //
-    public DecodedSound Get(string path, bool loop = false) {
+    public DecodedSound Get(string path, bool loop = false, CancellationToken cancel = default) {
         (DateTime changed, long size) = (default, 0);
         if(SynthRecipe.IsRecipe(path)) {
             _ = SynthRecipe.Parse(path);
@@ -87,12 +87,17 @@ public class SoundCache {
             entry = entries.Find(e => e.Path == path && e.Loop == loop && e.Changed == changed &&
                                       e.Size == size) ??
                     new Entry(path, loop, changed, size,
-                              new Lazy<DecodedSound>(() => SoundSampler.Decode(path, loop)));
+                              new Lazy<DecodedSound>(
+                                  () => SoundSampler.Decode(path, loop, cancel)));
             entries.RemoveAll(e => e.Path == path && e.Loop == loop);
             entries.Add(entry);
         }
         try {
             return entry.Sound.Value;
+        } catch(OperationCanceledException) when(!cancel.IsCancellationRequested) {
+            // Another thread was making it, and only that one doesn't want it any more.
+            lock(locker) entries.Remove(entry);
+            return Get(path, loop, cancel);
         } catch {
             // The file may only be in use by another app for a moment.
             lock(locker) entries.Remove(entry);

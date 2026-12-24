@@ -100,7 +100,7 @@ static partial class Synthesizer {
     static void AddNoise(double[] samples, double seconds, SynthRandom random, double pitch,
                          double q, Func<double, double> level, bool isLow = false) {
         SynthFilter filter = new SynthFilter().Tune(pitch, q);
-        int count = (int)Math.Min(samples.Length, seconds * Rate);
+        int count = CountNoise(samples.Length, seconds);
         for(int i = 0; i < count; i++) {
             filter.Add(random.Noise());
             samples[i] += level((double)i / Rate) * (isLow ? filter.Low : filter.Band);
@@ -108,14 +108,30 @@ static partial class Synthesizer {
     }
 
 
+    // Returns how many random numbers AddNoise takes for "seconds" of noise in "length" samples.
+    static int CountNoise(int length, double seconds) => (int)Math.Min(length, seconds * Rate);
+
+
+    // SPLIT OFF NOISE
+    // Returns the numbers of "random" that AddNoise will take for noises of each of "seconds", one
+    // after another, in "length" samples. So the samples can be made later, on another thread.
+    //
+    static SynthRandom SplitOffNoise(SynthRandom random, int length,
+                                     params ReadOnlySpan<double> seconds) {
+        int count = 0;
+        foreach(double part in seconds) count += CountNoise(length, part);
+        return random.SplitOff(count);
+    }
+
+
     // PLUCK GUITAR
-    // Returns a nylon string of "pitch" Hz. "random" gives where it is plucked. If it is one of a
-    // chord of "size" notes, that is strummed, "order" is which of them it is from the lowest up,
-    // and it is stopped after "held" seconds. By itself, it rings on. "glide" is as for
+    // Returns what makes a nylon string of "pitch" Hz. "random" gives where it is plucked. If it is
+    // one of a chord of "size" notes, that is strummed, "order" is which of them it is from the
+    // lowest up, and it is stopped after "held" seconds. By itself, it rings on. "glide" is as for
     // StrikePartials.
     //
-    static Strike PluckGuitar(double pitch, double held, int order, int size, SynthRandom random,
-                              SynthGlide glide) {
+    static Func<Strike[]> PluckGuitar(double pitch, double held, int order, int size,
+                                      SynthRandom random, SynthGlide glide) {
         double place = 0.16 + 0.05 * random.Next();
         double longest = Math.Clamp(4.5 * Math.Pow(110 / pitch, 0.45), 1.2, 5.5);
         var partials = new List<Partial>();
@@ -130,16 +146,20 @@ static partial class Synthesizer {
         }
         bool isStopped = size > 1;
         double all = Math.Min(isStopped ? held + 0.35 : 5, Math.Min(5, 1.2 * longest));
-        double[] samples = StrikePartials(pitch, all, partials, 0.0012, 0.0025, 0.03, glide);
-        for(int i = (int)(held * Rate); isStopped && i < samples.Length; i++) {
-            samples[i] *= FallAt((double)i / Rate - held, 0.3);
-        }
-        // The nail on the string, and the thump of the wood.
-        AddNoise(samples, 0.05, random, 2600, 0.7, time => 0.22 * FallAt(time, 0.03));
-        AddNoise(samples, 0.2, random, 190, 2, time => 0.35 * FallAt(time, 0.12));
+        const double nail = 0.05, thump = 0.2;
+        SynthRandom noise = SplitOffNoise(random, (int)(all * Rate), nail, thump);
         double start = isStopped ? order * 0.013 + 0.003 * random.Next() : 0;
-        return new Strike(start, samples, 0.55 / Math.Pow(pitch / 220, 0.1),
-                          PanOf(pitch, 220, 0.12));
+        return () => {
+            double[] samples = StrikePartials(pitch, all, partials, 0.0012, 0.0025, 0.03, glide);
+            for(int i = (int)(held * Rate); isStopped && i < samples.Length; i++) {
+                samples[i] *= FallAt((double)i / Rate - held, 0.3);
+            }
+            // The nail on the string, and the thump of the wood.
+            AddNoise(samples, nail, noise, 2600, 0.7, time => 0.22 * FallAt(time, 0.03));
+            AddNoise(samples, thump, noise, 190, 2, time => 0.35 * FallAt(time, 0.12));
+            return [new Strike(start, samples, 0.55 / Math.Pow(pitch / 220, 0.1),
+                               PanOf(pitch, 220, 0.12))];
+        };
     }
 
     // How much of a tone of "pitch" Hz the body of a guitar gives.
@@ -151,31 +171,36 @@ static partial class Synthesizer {
 
 
     // STRIKE MARIMBA
-    // Returns a wooden bar of "pitch" Hz, with a mallet from "random". "glide" is as for
+    // Returns what makes a wooden bar of "pitch" Hz, with a mallet from "random". "glide" is as for
     // StrikePartials.
     //
-    static Strike StrikeMarimba(double pitch, SynthRandom random, SynthGlide glide) {
+    static Func<Strike[]> StrikeMarimba(double pitch, SynthRandom random, SynthGlide glide) {
         double longer = Math.Pow(262 / pitch, 0.75), seconds = 1.9 * longer;
         double hard = 0.8 + 0.4 * random.Next();
-        double[] samples = StrikePartials(pitch, Math.Min(4, 1.1 * seconds), [
-            new(1, 1, seconds), new(1.0008, 0.15, 0.8 * seconds),
-            new(3.98, 0.2 * hard, 0.3 * longer), new(9.6, 0.07 * hard, 0.09 * longer),
-            new(16.5, 0.025 * hard, 0.04),
-        ], 0.0015, 0, 1, glide);
-        AddNoise(samples, 0.06, random, Math.Min(1800, 500 + pitch), 0.8,
-                 time => 0.22 * hard * FallAt(time, 0.035));
-        return new Strike(0, samples, 0.6, PanOf(pitch, 330, 0.25));
+        double all = Math.Min(4, 1.1 * seconds);
+        const double knock = 0.06;
+        SynthRandom noise = SplitOffNoise(random, (int)(all * Rate), knock);
+        return () => {
+            double[] samples = StrikePartials(pitch, all, [
+                new(1, 1, seconds), new(1.0008, 0.15, 0.8 * seconds),
+                new(3.98, 0.2 * hard, 0.3 * longer), new(9.6, 0.07 * hard, 0.09 * longer),
+                new(16.5, 0.025 * hard, 0.04),
+            ], 0.0015, 0, 1, glide);
+            AddNoise(samples, knock, noise, Math.Min(1800, 500 + pitch), 0.8,
+                     time => 0.22 * hard * FallAt(time, 0.035));
+            return [new Strike(0, samples, 0.6, PanOf(pitch, 330, 0.25))];
+        };
     }
 
 
     // STRIKE TIMPANI
-    // Returns a kettledrum of "pitch" Hz, with a felt mallet from "random". "glide" is as for
-    // StrikePartials.
+    // Returns what makes a kettledrum of "pitch" Hz, with a felt mallet from "random". "glide" is
+    // as for StrikePartials.
     //
-    static Strike StrikeTimpani(double pitch, SynthRandom random, SynthGlide glide) {
+    static Func<Strike[]> StrikeTimpani(double pitch, SynthRandom random, SynthGlide glide) {
         double longer = Math.Sqrt(110 / pitch);
         (double some, double others) = (0.85 + 0.3 * random.Next(), 0.85 + 0.3 * random.Next());
-        IEnumerable<Partial> partials = new Partial[] {
+        Partial[] partials = new Partial[] {
             new(0.86, 0.35, 0.35 * longer), new(1, 1, 3.6 * longer), new(1.003, 0.12, 3 * longer),
             new(1.504, 0.85 * some, 2.6 * longer), new(1.99, 0.65 * others, 1.9 * longer),
             new(2.44, 0.42 * some, 1.3 * longer), new(2.89, 0.28 * others, 0.9 * longer),
@@ -184,18 +209,24 @@ static partial class Synthesizer {
         }.Select(partial => partial with {
             // The lowest tones are hard to hear, and would only keep the rest from being loud.
             Level = partial.Level * 1.5 / (1 + Math.Pow(150 / (pitch * partial.Ratio), 2)),
-        });
-        double[] samples = StrikePartials(pitch, 4 * longer, partials, 0.003, 0.012, 0.08, glide,
-                                          random);
-        AddNoise(samples, 0.25, random, 550, 0.6,
-                 time => 1.3 * Ease(time / 0.002) * FallAt(time, 0.11), isLow: true);
-        AddNoise(samples, 0.05, random, 1400, 0.7, time => 0.35 * FallAt(time, 0.035));
-        // The skin gives way to a hard hit, which gives it more overtones.
-        for(int i = 0; i < samples.Length; i++) {
-            samples[i] = Math.Tanh(1.5 * samples[i] + 0.15) - Math.Tanh(0.15);
-        }
-        Fade(samples, 0, 0.03);
-        return new Strike(0, samples, 0.6, PanOf(pitch, 100, 0.3));
+        }).ToArray();
+        const double thump = 0.25, slap = 0.05;
+        double all = 4 * longer;
+        SynthRandom phases = random.SplitOff(partials.Length);
+        SynthRandom noise = SplitOffNoise(random, (int)(all * Rate), thump, slap);
+        return () => {
+            double[] samples = StrikePartials(pitch, all, partials, 0.003, 0.012, 0.08, glide,
+                                              phases);
+            AddNoise(samples, thump, noise, 550, 0.6,
+                     time => 1.3 * Ease(time / 0.002) * FallAt(time, 0.11), isLow: true);
+            AddNoise(samples, slap, noise, 1400, 0.7, time => 0.35 * FallAt(time, 0.035));
+            // The skin gives way to a hard hit, which gives it more overtones.
+            for(int i = 0; i < samples.Length; i++) {
+                samples[i] = Math.Tanh(1.5 * samples[i] + 0.15) - Math.Tanh(0.15);
+            }
+            Fade(samples, 0, 0.03);
+            return [new Strike(0, samples, 0.6, PanOf(pitch, 100, 0.3))];
+        };
     }
 
 

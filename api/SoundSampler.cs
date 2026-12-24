@@ -8,6 +8,7 @@ using System.Buffers.Binary;
 using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Threading;
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
 using NLayer;
@@ -314,11 +315,11 @@ public static class SoundSampler {
 
     // DECODE
     // Returns the whole of the sound file at "path", or of a recipe, for which "loop" is as for
-    // ReadSound. Throws if it can't be read, or isn't one that can be used. SoundCache calls this,
-    // and keeps it.
+    // ReadSound. Throws if it can't be read, or isn't one that can be used, or if "cancel" is
+    // cancelled while it is made from a recipe. SoundCache calls this, and keeps it.
     //
-    internal static DecodedSound Decode(string path, bool loop) {
-        byte[] file = ReadSound(path, loop);
+    internal static DecodedSound Decode(string path, bool loop, CancellationToken cancel) {
+        byte[] file = ReadSound(path, loop, cancel);
         if(IsWav(file)) {
             return UseWav(file, wav => new DecodedSound(ReadSamples(wav), Make16Bit(wav.WaveFormat),
                                                         wav.TotalTime.TotalSeconds, default));
@@ -386,10 +387,10 @@ public static class SoundSampler {
     // only MP3s and WAVs have to be handled from there. If "path" is a recipe, returns what it
     // makes, also as a WAV, and "loop" is whether that is to be repeated, which only matters here.
     // Throws if there is no file, it can't be read, or it is an Ogg file or a FLAC that can't be
-    // used, or if the recipe has a mistake.
+    // used, if the recipe has a mistake, or if "cancel" is cancelled while the recipe is made.
     //
-    static byte[] ReadSound(string path, bool loop = false) {
-        if(SynthRecipe.IsRecipe(path)) return Synthesize(SynthRecipe.Parse(path), loop);
+    static byte[] ReadSound(string path, bool loop = false, CancellationToken cancel = default) {
+        if(SynthRecipe.IsRecipe(path)) return Synthesize(SynthRecipe.Parse(path), loop, cancel);
         if(!File.Exists(path)) throw new InvalidDataException($"There is no file '{path}'.");
         byte[] file = File.ReadAllBytes(path);
         if(file.AsSpan().StartsWith("OggS"u8)) return DecodeOgg(file);
@@ -401,11 +402,11 @@ public static class SoundSampler {
     // SYNTHESIZE
     // Returns the audio of "recipe" as a WAV with 16-bit samples. If "loop" is true, it has as much
     // more at the end as JoinEnds takes off, so that it stays in time and nothing changes where it
-    // repeats.
+    // repeats. Throws if "cancel" is cancelled.
     //
-    static byte[] Synthesize(SynthRecipe recipe, bool loop) {
+    static byte[] Synthesize(SynthRecipe recipe, bool loop, CancellationToken cancel) {
         short[] samples = Synthesizer.Render(recipe, loop,
-                                             (int)(LoopFadeSeconds * Synthesizer.Rate));
+                                             (int)(LoopFadeSeconds * Synthesizer.Rate), cancel);
         using var output = new MemoryStream();
         var format = new WaveFormat(Synthesizer.Rate, 16, Synthesizer.Channels);
         using(var writer = new WaveFileWriter(output, format)) {

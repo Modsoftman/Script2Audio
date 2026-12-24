@@ -5,6 +5,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
 
@@ -59,6 +60,16 @@ public sealed class SoundCacheTests: IDisposable {
         // The last is kept even if there isn't room for it.
         Assert.Same(cache.Get(big), cache.Get(big));
         Assert.NotSame(first, cache.Get(a));
+    }
+
+    // What nobody waits for any more is stopped, which mustn't keep it from being made later.
+    [Fact]
+    public void MakesARecipeThatWasCancelledAgain() {
+        var cache = new SoundCache();
+        const string recipe = "[piano, C4]";
+        Assert.ThrowsAny<OperationCanceledException>(
+            () => cache.Get(recipe, cancel: new CancellationToken(canceled: true)));
+        Assert.True(cache.Get(recipe).Seconds > 0);
     }
 
     // A file can be fixed, or have been in use by another app.

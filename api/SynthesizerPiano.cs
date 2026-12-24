@@ -16,12 +16,13 @@ static partial class Synthesizer {
 
 
     // STRIKE PIANO
-    // Returns the strings of "pitch" Hz, held down for "held" seconds, on two sides that differ a
-    // little. "touch" is how hard the key is pressed, from 0 to 1, which only changes how bright
-    // it is here. "random" makes no two notes alike, and "glide" is as for StrikePartials.
+    // Returns what makes the strings of "pitch" Hz, held down for "held" seconds, on each of two
+    // sides that differ a little. "touch" is how hard the key is pressed, from 0 to 1, which only
+    // changes how bright it is here. "random" makes no two notes alike, and "glide" is as for
+    // StrikePartials.
     //
-    static IEnumerable<Strike> StrikePiano(double pitch, double held, double touch,
-                                           SynthRandom random, SynthGlide glide) {
+    static Func<Strike[]>[] StrikePiano(double pitch, double held, double touch,
+                                        SynthRandom random, SynthGlide glide) {
         // How much too high the harmonics are, as the strings are stiff. Those of the bass are
         // wound with copper, and those of the treble short, so it is the least in between.
         double key = 69 + 12 * Math.Log2(pitch / 440);
@@ -92,26 +93,29 @@ static partial class Synthesizer {
         double loud = Math.Sqrt(power / realPower) * PianoLevel(pitch) * (1 - 0.2 * treble);
         double pan = PanOf(pitch, 330, 0.12);
         double wood = Math.Clamp(0.3 * Math.Pow(pitch / 700, 0.8), 0.15, 1) * (0.4 + 0.6 * touch);
-        double[][] rung = sides.AsParallel().AsOrdered().Select((side, index) => {
-            if(glide is not null) return StrikePartials(pitch, all, side, attack, 0, 1, glide);
-            double[] samples = treble > 0 ? RingBoard(pitch, all, side, treble, wood, index == 1)
-                                          : RingStrings(pitch, all, side);
-            int rise = Math.Min(samples.Length, (int)(attack * Rate));
-            for(int i = 0; i < rise; i++) samples[i] *= Ease((double)i / rise);
-            return samples;
+        const double thump = 0.2, knocking = 0.12, tick = 0.03;
+        return sides.Select<List<Partial>, Func<Strike[]>>((side, index) => {
+            SynthRandom noise = SplitOffNoise(random, (int)(all * Rate), thump, knocking, tick);
+            return () => [MakeSide(side, isRight: index == 1, noise)];
         }).ToArray();
-        for(int k = 0; k < 2; k++) {
-            double[] samples = rung[k];
+
+        Strike MakeSide(List<Partial> side, bool isRight, SynthRandom noise) {
+            double[] samples = glide is not null
+                ? StrikePartials(pitch, all, side, attack, 0, 1, glide)
+                : treble > 0 ? RingBoard(pitch, all, side, treble, wood, isRight)
+                             : RingStrings(pitch, all, side);
+            int rise = glide is not null ? 0 : Math.Min(samples.Length, (int)(attack * Rate));
+            for(int i = 0; i < rise; i++) samples[i] *= Ease((double)i / rise);
             // The key and the hammer knock on the wood, which is heard the most in the treble.
             double knock = 0.1 + 0.25 * touch;
-            AddNoise(samples, 0.2, random, 120, 1.5, time => 0.9 * knock * FallAt(time, 0.13));
-            AddNoise(samples, 0.12, random, 420, 1, time => 0.35 * knock * FallAt(time, 0.07));
-            AddNoise(samples, 0.03, random, 2300, 0.8, time => 0.12 * knock * FallAt(time, 0.02));
+            AddNoise(samples, thump, noise, 120, 1.5, time => 0.9 * knock * FallAt(time, 0.13));
+            AddNoise(samples, knocking, noise, 420, 1, time => 0.35 * knock * FallAt(time, 0.07));
+            AddNoise(samples, tick, noise, 2300, 0.8, time => 0.12 * knock * FallAt(time, 0.02));
             for(int i = (int)(held * Rate); isDamped && i < samples.Length; i++) {
                 samples[i] *= FallAt((double)i / Rate - held, release);
             }
             Fade(samples, 0.0004, Math.Min(0.03, all / 4));
-            yield return new Strike(0, samples, loud, pan + (k == 0 ? -0.5 : 0.5));
+            return new Strike(0, samples, loud, pan + (isRight ? 0.5 : -0.5));
         }
     }
 
