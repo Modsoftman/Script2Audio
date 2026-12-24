@@ -6,6 +6,8 @@
 // that a volume is rounded to the nearest step, which is at most 0.75 decibels away, less than
 // people usually notice.
 //
+// It can also silence a frame without touching the audio data in it, which later frames can need.
+//
 // The places of the values in a frame are from the MP3 standard, ISO/IEC 11172-3, and its
 // extension to lower sample rates, 13818-3.
 
@@ -14,7 +16,7 @@ using NAudio.Wave;
 
 
 // MP3 VOLUME
-// Works on one frame at a time, for Mp3Joiner.
+// Works on one frame at a time, for Mp3Joiner and SpeechDivider.
 //
 public static class Mp3Volume {
     const int HeaderBytes = 4;
@@ -50,6 +52,42 @@ public static class Mp3Volume {
             int sideBytes = (firstBlock + blocks * blockBits) / 8;
             UpdateChecksum(frame.RawData, sideStart, sideBytes);
         }
+    }
+
+
+    // SILENCE
+    // Makes "frame" silent by itself, by clearing its side information. Its audio data stays, as
+    // that of the frames after it can start in there.
+    //
+    public static void Silence(Mp3Frame frame) {
+        (int start, int length) = FindSide(frame);
+        Array.Clear(frame.RawData, start, length);
+        if(frame.CrcPresent) UpdateChecksum(frame.RawData, start, length);
+    }
+
+
+    // MEASURE DATA
+    // Returns how many bytes of audio data there are in "frame", and how many bytes before those
+    // its own audio starts, in the frames that come before it.
+    //
+    public static (int Bytes, int Before) MeasureData(Mp3Frame frame) {
+        (int start, int length) = FindSide(frame);
+        // That is the first value of the side information, with 9 bits in version 1, or else 8.
+        int before = frame.RawData[start];
+        if(frame.MpegVersion == MpegVersion.Version1) {
+            before = before << 1 | frame.RawData[start + 1] >> 7;
+        }
+        return (frame.FrameLength - start - length, before);
+    }
+
+
+    // FIND SIDE
+    // Returns where the side information of "frame" starts, and how many bytes long it is.
+    //
+    static (int Start, int Length) FindSide(Mp3Frame frame) {
+        bool mono = frame.ChannelMode == ChannelMode.Mono;
+        return (HeaderBytes + (frame.CrcPresent ? 2 : 0),
+                frame.MpegVersion == MpegVersion.Version1 ? (mono ? 17 : 32) : (mono ? 9 : 17));
     }
 
 

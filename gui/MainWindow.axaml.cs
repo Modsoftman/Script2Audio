@@ -3122,9 +3122,14 @@ public class MainWindow: Window {
         int caret = beforeCaret.ReplaceLineEndings("\n").Length;
         if(!ScriptDocument.CanSplit(entry)) return;
         IReadOnlyList<(TextEntry Entry, int Start, int Added)> pieces = [];
-        history.Do(() => pieces = Document.Split(entry));
+        string problem = null;
+        history.Do(() => pieces = entry is ScriptEntry script ? sampler.Split(script, out problem)
+                                                              : Document.Split(entry));
         (TextEntry piece, int start, int added) = pieces.Last(p => p.Start <= caret);
         GoToEntry(piece, caret - start + added);
+        if(problem is not null) {
+            status.Text = $"The parts have to be generated again, because {problem}.";
+        }
     }
 
     // Makes the keys that would cross a blank line in a page of text cross from one entry to the
@@ -3338,12 +3343,13 @@ public class MainWindow: Window {
             return;
         }
 
-        string start = first.Text;
         int position = 0;
-        if(first is ScriptEntry && start.Trim() != "" && second.Text.Trim() != "") {
-            start = start.TrimEnd() + "\n";
-        }
         history.Do(() => {
+            ScriptDocument.DropSharedSettings(first, second);
+            string start = first.Text;
+            if(first is ScriptEntry && start.Trim() != "" && second.Text.Trim() != "") {
+                start = start.TrimEnd() + "\n";
+            }
             // A bookmark can only go at the start of what they become.
             bool isMarked = second is ScriptEntry { IsMarked: true };
             string name = (second as ScriptEntry)?.BookmarkName;

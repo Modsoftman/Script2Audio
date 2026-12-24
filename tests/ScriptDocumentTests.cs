@@ -503,6 +503,53 @@ public class ScriptDocumentTests {
         Assert.Equal("{door}", ScriptDocument.TextToJoin(e[3], e[4]));
     }
 
+    // "|" is where it is divided. Joined back, it is as it was.
+    [Theory]
+    [InlineData("[sad; speed=0.9; tempo=1.2; pitch=1; volume=80; language=en] One.|Two.",
+                "[sad; speed=0.9; tempo=1.2; pitch=1; volume=80; language=en] Two.")]
+    [InlineData("[sad] One. [slowly, with menace] Two. [sigh] Three.|Four.",
+                "[slowly, with menace] Four.")]
+    [InlineData("[laugh] One.|Two.", "Two.")]
+    [InlineData("[sad] One.|[angry] Two.", "[angry] Two.")]
+    [InlineData("[sad] One.|[sigh] Two.", "[sad] [sigh] Two.")]
+    [InlineData("One.|[sigh] Two.", "[wry] [sigh] Two.")]
+    public void ASplitDialogKeepsItsSettings(string words, string second) {
+        ScriptDocument document = Read(Header + "Mara: One.");
+        document.Voices[0].Mood = "wry";
+        ScriptEntry entry = document.Entries[0];
+        entry.Text = "Mara: " + words.Replace("|", "\n\n");
+        string whole = entry.Text;
+        var pieces = document.Split(entry);
+        ScriptEntry last = document.Entries[1];
+        Assert.Equal("Mara: " + second, last.Text);
+        // The cursor goes in front of the same letter.
+        string rest = whole[pieces[1].Start..];
+        Assert.Equal(rest, last.Text[pieces[1].Added..]);
+
+        ScriptDocument.DropSharedSettings(entry, last);
+        Assert.Equal("Mara: " + words.Replace('|', '\n'),
+                     entry.Text + "\n" + ScriptDocument.TextToJoin(entry, last));
+    }
+
+    [Fact]
+    public void ThePauseGoesToTheLastPart() {
+        ScriptDocument document = Read(Header + "Mara: One.");
+        ScriptEntry entry = document.Entries[0];
+        entry.Text = "Mara: [sad; delay=1; pause=2; take=3; #mark] One.\n\nTwo.\n\nThree.";
+        document.Split(entry);
+        Assert.Equal(["Mara: [sad; delay=1; take=3; #mark] One.", "Mara: [sad] Two.",
+                      "Mara: [sad; pause=2] Three."], document.Entries.Select(e => e.Text));
+
+        // Only the user can say which speed is right.
+        document.Entries[2].Speed = "0.8";
+        ScriptDocument.DropSharedSettings(document.Entries[1], document.Entries[2]);
+        Assert.Equal("Mara: [sad; speed=0.8; pause=2] Three.", document.Entries[2].Text);
+        document.Entries[2].Speed = "";
+        ScriptDocument.DropSharedSettings(document.Entries[1], document.Entries[2]);
+        Assert.Equal(["Mara: [sad; pause=2] Two.", "Mara: Three."],
+                     document.Entries.Skip(1).Select(e => e.Text));
+    }
+
     // Only one sound can go in an entry, so it doesn't need a blank line to end it.
     [Fact]
     public void SplitsSoundsAtNewLines() {

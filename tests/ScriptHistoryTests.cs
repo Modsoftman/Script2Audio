@@ -225,7 +225,7 @@ public class ScriptHistoryTests {
             document.Entries[1].Text = "Mara: [sad] Who's\n\nthere?";
             document.Split(document.Entries[1]);
         })));
-        Assert.Equal("Mara: there?", document.Entries[2].Text);
+        Assert.Equal("Mara: [sad] there?", document.Entries[2].Text);
         Assert.Equal("Join Mara's dialog “there?” to Mara's dialog “Who's”",
                      Describe(() => history.Do(() => {
                          document.Entries.RemoveAt(2);

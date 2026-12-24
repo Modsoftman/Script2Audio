@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 
 // SCRIPT CHANGE
@@ -230,12 +231,17 @@ public class ScriptChange {
 
 
     // UNNAMED
-    // Returns the text of "state" without its character's name, which a dialog split off another
-    // is given, and loses when it is joined back.
+    // Returns the text of "state" without its character's name and its settings, which a dialog
+    // split off another is given, and loses when it is joined back.
     //
     static string Unnamed(EntryState state) {
         string text = state.Text;
-        return (state.Speaker is null ? text : text[(text.IndexOf(':') + 1)..]).Trim();
+        if(state.Speaker is null) return text.Trim();
+        text = text[(text.IndexOf(':') + 1)..].Trim();
+        Match settings = ScriptParser.Direction.Match(text);
+        string words = settings.Success && settings.Index == 0
+            ? text[settings.Length..].Trim() : "";
+        return words == "" ? text : words;
     }
 
 

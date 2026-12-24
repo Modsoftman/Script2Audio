@@ -237,7 +237,7 @@ An entry can also be **selected** without the cursor in it, to look at its setti
 | Start an entry with a character, a sound, a pause or a heading | In a new entry of the script, a list of them appears, which gets shorter as you type. Press the up and down arrows to choose one and Tab or Enter to use it, or click one. Press Escape to close the list, and Tab to open it again. Tab also opens it in the name at the start of an entry that is already right, to change it for another. |
 | Change who says a dialog | Change the name before the colon. While it isn't the name of a character, a list of the characters appears, as for a new entry, and the rest of the dialog is kept. |
 | Change the sound of a cue | Change its name, inside the braces. While it isn't the name of a sound, a list of the sounds appears, and the cue's options are kept. |
-| Split a dialog in two | Press Enter twice in the middle of it. The second part is given the same name, which goes again if you join them. |
+| Split a dialog in two | Press Enter twice in the middle of it. The second part is given the same name, mood and other settings, which go again if you join them. If there is a pause there, [the speech is divided too](#divide-a-dialog-with-its-speech). |
 | Join an entry to the one before | Press Backspace at its start |
 | Add a sound cue | Type `{` at the start of a line, and then the name of the sound |
 | Add a pause | Type `{pause 2}`, or choose **Append > Pause** |
@@ -553,6 +553,15 @@ You can also type the take in the text, as in `Mara: [sad; take=2] Who's there?`
 - **A take belongs to what is said and how.** If you change the words, the mood, the speed, the voice or the language, there are no takes of that yet, so the dialog goes back to its first take. Change it back, and they are there again, with the one that you had chosen.
 - **There are never gaps.** You can only choose a take that has been generated, or the next one. If you open a script that uses others, as when it comes from another computer, the app changes those dialogs to the last take that there is, and says so.
 - **Dialogs that are exactly the same share their speech.** Give one of them another take to have it performed differently.
+
+#### Divide a dialog with its speech
+
+If you split a dialog that has been generated, by pressing Enter twice in it, its speech is divided at the same place. The script sounds just as it did, and nothing has to be generated again.
+
+- **It needs a pause there,** as there usually is at the end of a sentence, and often at a comma. Without one, both parts have to be generated, and the app says so at the bottom of the window. That is also so if a vocal sound, such as `[sigh]`, is right beside the place, or if one [pronunciation](#pronunciations) is for words on both sides of it.
+- **Listen to both parts.** The app works out which pause is the right one from the words and the lengths of the pauses, and can now and then choose the wrong one. If it did, undo it, or try another take of each part.
+- **Only the take that the dialog uses is divided.** The others stay with the dialog as it was, and are there again if you undo it or join the parts.
+- **A `pause` goes to the second part,** as it is about what comes after. A `delay` and a bookmark stay with the first.
 
 #### Delete a take
 

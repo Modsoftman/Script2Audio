@@ -81,6 +81,48 @@ public class DialogSampler {
     }
 
 
+    // SPLIT
+    // Divides "entry" as ScriptDocument.Split does, and returns the same. If it is a dialog that
+    // has speech, that is divided too, at the pauses there, so that nothing has to be generated again.
+    // Only the take that it uses is, and none is deleted. "problem" is why the speech couldn't be
+    // divided, or null if it was or there was none.
+    //
+    public IReadOnlyList<(TextEntry Entry, int Start, int Added)> Split(ScriptEntry entry,
+                                                                        out string  problem) {
+        problem = null;
+        // The blank line that is being typed makes no difference to what this says.
+        Dialog whole = ReadDialog(entry);
+        Func<byte[]> find = whole is null ? null : speeches.Find(whole);
+        var pieces = entry.Document.Split(entry);
+        if(find is null) return pieces;
+
+        List<ScriptEntry> parts = pieces.Select(piece => (ScriptEntry)piece.Entry)
+            .Where(part => part.IsDialog && part.Content.Trim() != "").ToList();
+        List<Dialog> dialogs = parts.Select(ReadDialog).ToList();
+        if(parts.Count < 2 || dialogs.Contains(null)) return pieces;
+        IReadOnlyList<byte[]> speech;
+        try {
+            speech = SpeechDivider.Divide(find(), whole, dialogs, out problem);
+        } catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException ||
+                                   ex is InvalidDataException) {
+            problem = "the speech can't be read";
+            return pieces;
+        }
+        if(speech is null) return pieces;
+
+        List<int?> takes = dialogs.Zip(speech, speeches.AddTake).ToList();
+        if(takes.Contains(null)) {
+            problem = "there are too many takes of one of them";
+            return pieces;
+        }
+        for(int i = 0; i < parts.Count; i++) {
+            parts[i].Take = takes[i] == 1 ? "" : $"{takes[i]}";
+            parts[i].WasGenerated = true;
+        }
+        return pieces;
+    }
+
+
     // GET REPEATING ASYNC
     // Has the character that FindSpeaker returns say how "entry", a pronunciation in "document",
     // is said, for a player to repeat until it is stopped. Returns a WAV with a silence after it.

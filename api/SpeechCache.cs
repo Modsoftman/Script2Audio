@@ -164,6 +164,35 @@ public class SpeechCache {
     }
 
 
+    // ADD TAKE
+    // Keeps "speech" as a take of "dialog", whichever that uses, without replacing any. Returns its
+    // number, which is that of a take with exactly the same audio if there is one, or else the
+    // first that is free, or null if there are as many as there can be.
+    //
+    public int? AddTake(Dialog dialog, byte[] speech) {
+        int? free = null;
+        for(int take = 1; take <= ScriptParser.MaxTake; take++) {
+            Dialog other = dialog with { Take = take };
+            string name = FileName(other);
+            bool isComing = speeches.TryGetValue(name, out Task<byte[]> task) && !task.IsCompleted;
+            if(!isComing && !Contains(other)) {
+                free ??= take;
+            } else if(!isComing && (task is { IsCompletedSuccessfully: true }
+                                        ? task.Result : Read(Path.Combine(folder, name)))
+                                   is byte[] kept && kept.AsSpan().SequenceEqual(speech)) {
+                return take;
+            }
+        }
+        if(free is null) return null;
+        string added = FileName(dialog with { Take = free.Value });
+        string path = Path.Combine(folder, added);
+        speeches.Remove(added); // it can be a request that failed
+        Write(path, speech);
+        if(!File.Exists(path)) speeches[added] = Task.FromResult(speech);
+        return free;
+    }
+
+
     // CLOSE GAPS
     // Gives "takes", which are all those of "dialog" that are kept, in order, the numbers from 1
     // on. Throws as DeleteTake does.

@@ -393,8 +393,8 @@ public class ScriptDocument: Editable {
     // there. "entry" itself becomes the first piece that isn't blank, so that whatever uses a
     // character or sound still does. A dialog that is split off with words but no character's name
     // is given the name of the dialog before it, in front of its first line that isn't a comment,
-    // unless "addsNames" is false. Returns the entries it became, in order, where each one started
-    // in its text, and how much was added in front of it.
+    // and its settings, unless "addsNames" is false. Returns the entries it became, in order, where
+    // each one started in its text, and how much was added in front of it.
     //
     public IReadOnlyList<(TextEntry Entry, int Start, int Added)> Split(TextEntry entry,
                                                                         bool addsNames = true) {
@@ -405,7 +405,8 @@ public class ScriptDocument: Editable {
         int index = list.IndexOf(entry);
         int kept = Math.Max(0, pieces.FindIndex(piece => piece.Text.Trim() != ""));
         var entries = new List<(TextEntry Entry, int Start, int Added)>();
-        VoiceEntry speaker = null;
+        ScriptEntry before = null;
+        bool isNext = false; // whether there is nothing between that dialog and this piece
         for(int i = 0; i < pieces.Count; i++) {
             TextEntry piece = i == kept ? entry : entry switch {
                 MetadataEntry      => new MetadataEntry(),
@@ -415,20 +416,109 @@ public class ScriptDocument: Editable {
                 _                  => new ScriptEntry(this, ""),
             };
             piece.Text = pieces[i].Text;
-            string name = "";
+            int added = 0;
             if(piece is ScriptEntry { IsDialog: true } dialog && dialog.Content.Trim() != "") {
-                if(dialog.Speaker is null && speaker is not null && addsNames) {
-                    name = speaker.Name + ": ";
+                if(dialog.Speaker is null && before?.Speaker is VoiceEntry speaker && addsNames) {
+                    string name = speaker.Name + ": ";
                     string masked = ScriptComments.Mask(dialog.Text);
                     int at = masked.Length - masked.TrimStart().Length;
                     dialog.Text = dialog.Text.Insert(at, name);
+                    added = name.Length + CopySettings(before, dialog, isNext);
                 }
-                speaker = dialog.Speaker;
+                before = dialog;
+                isNext = true;
+            } else if(piece is ScriptEntry { IsComment: false } && piece.Text.Trim() != "") {
+                isNext = false;
             }
             if(i != kept) list.Insert(index + i, piece);
-            entries.Add((piece, pieces[i].Start, name.Length));
+            entries.Add((piece, pieces[i].Start, added));
         }
         return entries;
+    }
+
+
+    // COPY SETTINGS
+    // Has "second", a dialog that was the end of "first", sound as it did there. It gets the
+    // settings of "first" that it doesn't have, and the mood that its words were in. If "isNext"
+    // is true, it also takes over the pause, which is about what comes after both. The delay, the
+    // take and the bookmark stay where they are. Returns how much longer its text is in front of
+    // its words.
+    //
+    static int CopySettings(ScriptEntry first, ScriptEntry second, bool isNext) {
+        string text = second.Text;
+        string mood = MoodAfter(first);
+        if(second.Mood.Trim() == "") {
+            second.Mood = mood;
+        } else if(IsSoundTag(second.Mood) && second.TakesMoods) {
+            // A vocal sound at the very start would take the mood's place.
+            if(mood == "") mood = second.Speaker.Mood.Trim();
+            if(mood != "") {
+                string words = $"[{second.Mood.Trim()}] {second.Words}";
+                second.Mood = mood;
+                second.Words = words;
+            }
+        }
+        if(second.Speed.Trim() == "") second.Speed = first.Speed;
+        if(second.Tempo.Trim() == "") second.Tempo = first.Tempo;
+        if(second.Pitch.Trim() == "") second.Pitch = first.Pitch;
+        if(second.Volume.Trim() == "") second.Volume = first.Volume;
+        if(second.Language.Trim() == "") second.Language = first.Language;
+        if(isNext && second.Pause.Trim() == "" && first.Pause.Trim() != "") {
+            second.Pause = first.Pause;
+            first.Pause = "";
+        }
+        // Writing the settings also takes away any blanks at the end.
+        return second.Text == text ? 0
+            : Math.Max(0, second.Text.Length - text.TrimEnd().Length);
+    }
+
+
+    // MOOD AFTER
+    // Returns the mood that "entry", a dialog, has got to at its end: the last among its words, or
+    // else the one it starts with. A vocal sound isn't one, as it is over by then. It is empty if
+    // there is none, or only the character's own.
+    //
+    static string MoodAfter(ScriptEntry entry) {
+        return ScriptParser.Direction.Matches(ScriptComments.Mask(entry.Words))
+            .Select(match => match.Groups["text"].Value).Prepend(entry.Mood)
+            .Select(mood => string.Join(' ', mood.Split(
+                (char[])null, StringSplitOptions.RemoveEmptyEntries)))
+            .LastOrDefault(mood => ScriptParser.IsOnlyMood(mood) && !IsSoundTag(mood), "");
+    }
+
+    static bool IsSoundTag(string mood) =>
+        ScriptParser.SoundTags.Contains(mood.Trim(), StringComparer.OrdinalIgnoreCase);
+
+
+    // DROP SHARED SETTINGS
+    // Does the opposite of what Split does with the settings, just before "second" is joined to the
+    // end of "first". If both are the same character's dialogs with the same settings, "second"
+    // loses its own, along with its take, and the mood if "first" has got to that already. Its
+    // pause becomes that of "first". If a setting is different, nothing changes, as only the user
+    // can say which is right.
+    //
+    public static void DropSharedSettings(TextEntry first, TextEntry second) {
+        if(!HaveSameSpeaker(first, second)) return;
+        (ScriptEntry a, ScriptEntry b) = ((ScriptEntry)first, (ScriptEntry)second);
+        static string[] Read(ScriptEntry entry) => new[] {
+            entry.Speed, entry.Tempo, entry.Pitch, entry.Volume, entry.Language,
+        }.Select(setting => setting.Trim()).ToArray();
+        if(!Read(a).SequenceEqual(Read(b), StringComparer.OrdinalIgnoreCase)) return;
+
+        string mood = MoodAfter(a);
+        if(mood == "") mood = a.Speaker.Mood.Trim();
+        if(mood.Equals(b.Mood.Trim(), StringComparison.OrdinalIgnoreCase)) b.Mood = "";
+        b.Speed = b.Tempo = b.Pitch = b.Volume = b.Language = b.Take = "";
+        if(b.Pause.Trim() != "") {
+            a.Pause = b.Pause;
+            b.Pause = "";
+        }
+    }
+
+    static bool HaveSameSpeaker(TextEntry first, TextEntry second) {
+        return first is ScriptEntry { IsDialog: true, Speaker: not null } a &&
+               second is ScriptEntry { IsDialog: true, Speaker: not null } b &&
+               b.Speaker.Name.Equals(a.Speaker.Name, StringComparison.OrdinalIgnoreCase);
     }
 
 
@@ -437,11 +527,8 @@ public class ScriptDocument: Editable {
     // both are the same character's dialogs, as Split gives them. Its comments stay as they are.
     //
     public static string TextToJoin(TextEntry first, TextEntry second) {
-        bool isSame = first is ScriptEntry { IsDialog: true, Speaker: not null } a &&
-                      second is ScriptEntry { IsDialog: true, Speaker: not null } b &&
-                      b.Speaker.Name.Equals(a.Speaker.Name, StringComparison.OrdinalIgnoreCase);
         string text = second.Text;
-        if(!isSame) return text;
+        if(!HaveSameSpeaker(first, second)) return text;
         int colon = ScriptComments.Mask(text).IndexOf(':');
         int line = text.LastIndexOf('\n', colon) + 1;
         return text[..line] + text[(colon + 1)..].TrimStart();

@@ -103,7 +103,7 @@ public class Mp3Joiner {
     // Returns the next frame from "input", or null if there are no more. An incomplete last
     // frame counts as the end, as it does for players.
     //
-    static Mp3Frame ReadFrame(Stream input) {
+    internal static Mp3Frame ReadFrame(Stream input) {
         try {
             return Mp3Frame.LoadFromStream(input);
         } catch(EndOfStreamException) {
