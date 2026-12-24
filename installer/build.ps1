@@ -32,7 +32,9 @@ function Invoke-Checked {
 }
 
 if (-not $SkipTests) {
-    Invoke-Checked dotnet test (Join-Path $root 'Script2Audio.slnx')
+    # If a test never ends, this stops after a while and names it, instead of waiting for hours.
+    Invoke-Checked dotnet test (Join-Path $root 'Script2Audio.slnx') `
+        --blame-hang --blame-hang-timeout 3m --blame-hang-dump-type none
 }
 
 # Both go in one folder, as they share the API and the runtime.
