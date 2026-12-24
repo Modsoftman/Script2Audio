@@ -1,6 +1,6 @@
 # TaskAGI voices
 
-The 373 library voices that a script can use, as TaskAGI listed them on 2026-12-22, in a file for each language. They are for an AI agent that [turns a story into a script](../STORY_TO_SCRIPT.md) and can't run `script2audio --list-voices`, which has the newest list and the user's own clones.
+The 373 library voices that a script can use, as TaskAGI listed them on 2026-12-23, in a file for each language. They are for an AI agent that [turns a story into a script](../STORY_TO_SCRIPT.md) and can't run `script2audio --list-voices`, which has the newest list and the user's own clones.
 
 Read only the languages that the story needs. The code is what a script has as the `language`, but only those in the [script file format](../SCRIPT_FORMAT.md#voices) can be used there.
 

@@ -1,6 +1,6 @@
 # Hindi voices
 
-TaskAGI's 7 library voices for this language, as listed on 2026-12-22. [Other languages](VOICES.md) have files of their own.
+TaskAGI's 7 library voices for this language, as listed on 2026-12-23. [Other languages](VOICES.md) have files of their own.
 
 Use the name in the first column as the voice of a character, exactly as it is written. Any of them can be given moods. The descriptions are TaskAGI's.
 
