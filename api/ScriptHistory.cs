@@ -49,10 +49,11 @@ public record Checkpoint(string Name, int Index);
 
 
 // HISTORY PLACE
-// Where undo or redo changed something: an entry and a position in its text. Entry is null if it
-// was the title.
+// Where undo or redo changed something, or where the user has been, for PlaceTrail: an entry and a
+// position in its text. Entry is null for the title. Top is how far down the window the entry was,
+// or null if that isn't known.
 //
-public record HistoryPlace(TextEntry Entry, int Position);
+public record HistoryPlace(TextEntry Entry, int Position, double? Top = null);
 
 
 // SCRIPT HISTORY

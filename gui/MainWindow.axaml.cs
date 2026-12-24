@@ -138,7 +138,8 @@ public class MainWindow: Window {
     public static readonly StyledProperty<bool> CanLinkToFileProperty =
         AvaloniaProperty.Register<MainWindow, bool>(nameof(CanLinkToFile));
 
-    // How much of the script to show above and below the entry that is playing, if there is room.
+    // An entry that is nearer to the bottom of the window than this is scrolled further up when the
+    // user or the audio gets to it.
     const double ScrollMargin = 80;
 
     // How much of a step or a checkpoint's name fits in the menu. The history shows it all.
@@ -211,6 +212,15 @@ public class MainWindow: Window {
     // What can be undone and redone, and the window that lists it, or null if that isn't open.
     ScriptHistory history;
     HistoryWindow historyWindow;
+
+    // Where the user has been, for Navigate > Back. IsPassing is whether they are being taken
+    // through the script, rather than to somewhere that they chose, and isOnTrail whether they are
+    // going back or forward.
+    PlaceTrail trail;
+    bool isPassing, isOnTrail;
+
+    // The entry that the user last did something in, and how far down the window it was then.
+    (TextEntry Entry, double Top) spot;
 
     // The checkpoints that the menu lists.
     IReadOnlyList<Checkpoint> shownCheckpoints = [];
@@ -427,8 +437,11 @@ public class MainWindow: Window {
         AddHandler(LostFocusEvent, OnAnyLostFocus, RoutingStrategies.Bubble);
         AddHandler(TextBox.TextChangedEvent, OnAnyTextChanged, RoutingStrategies.Bubble);
         // What is typed after going somewhere else is another step to undo.
-        AddHandler(PointerPressedEvent, (_, _) => history.Break(), RoutingStrategies.Tunnel);
+        AddHandler(PointerPressedEvent, OnAnyPointerPressed, RoutingStrategies.Tunnel);
         AddHandler(KeyDownEvent, OnAnyKeyDown, RoutingStrategies.Tunnel);
+        // This is on what is in the window, and not on the window, because the menu has to see the
+        // key first. Letting go of Alt would otherwise open it.
+        ((Control)Content).AddHandler(KeyDownEvent, OnTrailKeyDown, RoutingStrategies.Tunnel);
         AddHandler(TextInputEvent, OnAnyTextInput, RoutingStrategies.Tunnel);
         foreach(ItemsControl list in PageLists) {
             list.AddHandler(KeyDownEvent, OnEntryKeyDown, RoutingStrategies.Tunnel);
@@ -461,9 +474,15 @@ public class MainWindow: Window {
             list.AddHandler(PointerReleasedEvent, (_, _) => ShowCompletions(),
                             handledEventsToo: true);
         }
-        // Moving the cursor scrolls too, so this stops whatever asks for it.
-        ((Control)scroller.Content).AddHandler(
-            RequestBringIntoViewEvent, (_, e) => e.Handled |= IsScrollBarHeld);
+        // Moving the cursor scrolls too, so this stops whatever asks for it. Text without the
+        // cursor also asks, when it is new or what was selected in it is cleared, and would go to
+        // the very edge of the window. Only a match has to be seen while the cursor is elsewhere.
+        ((Control)scroller.Content).AddHandler(RequestBringIntoViewEvent, (_, e) => {
+            bool isUnwanted =
+                e.TargetObject is TextPresenter { DataContext: TextEntry entry } text &&
+                text.FindAncestorOfType<TextBox>()?.IsFocused != true && entry != match?.Entry;
+            e.Handled |= isUnwanted || IsScrollBarHeld;
+        });
         // The list stays where it was opened, so it has to be opened again under its box.
         scroller.ScrollChanged += (_, _) => {
             if(completionPopup.IsOpen) Dispatcher.UIThread.Post(() => ShowCompletions(true));
@@ -992,6 +1011,7 @@ public class MainWindow: Window {
         history = new ScriptHistory(
             document, newPath is null ? "New script" : $"Opened {opened}");
         history.Changed += ShowHistory;
+        trail = new PlaceTrail(document);
         // Nothing can be changed in the tutorial.
         if(!isTutorial) {
             history.Settling = () => KeepCursor(() => takes.Settle(Document));
@@ -1768,6 +1788,8 @@ public class MainWindow: Window {
             (KeyModifiers.None, Key.Escape) when findBar.IsVisible => Run(CloseFind),
             (KeyModifiers.Control | KeyModifiers.Shift, Key.O) =>
                 Run(() => IsNavigationOpen = !IsNavigationOpen),
+            (KeyModifiers.Alt, Key.Left)                       => Run(GoBack),
+            (KeyModifiers.Alt, Key.Right)                      => Run(GoForward),
             (KeyModifiers.None, Key.F1)                        => HelpAsync,
             _ when IsCommentKey(e)                             => Run(ToggleComment),
             _                                                  => null,
@@ -2087,11 +2109,11 @@ public class MainWindow: Window {
         if(match is null) return;
         bool canFocus = !findBar.IsKeyboardFocusWithin;
         if(match.Entry is not null) {
-            GoToEntry(match.Entry, match.End, match.Length, canFocus);
+            Pass(() => GoToEntry(match.Entry, match.End, match.Length, canFocus));
             MarkMatch(match);
             return;
         }
-        SelectHeading(TitleRow);
+        Pass(() => SelectHeading(TitleRow));
         TitleRow.BringIntoView();
         if(canFocus) BoxOf(match).Focus();
         SelectMatch();
@@ -2198,7 +2220,9 @@ public class MainWindow: Window {
 
     // Makes the document what it was after step "index" of the history, and goes to what that
     // changed.
-    void GoToStep(int index) {
+    void GoToStep(int index) => Pass(() => MakeStep(index));
+
+    void MakeStep(int index) {
         // The history's window can still be used while a dialog is open, which may be about the
         // document as it is.
         if(OwnedWindows.Any(window => window != historyWindow)) return;
@@ -2325,11 +2349,186 @@ public class MainWindow: Window {
     }
 
 
+    void OnAnyPointerPressed(object sender, PointerPressedEventArgs e) {
+        history.Break();
+        PointerPointProperties pressed = e.GetCurrentPoint(this).Properties;
+        if(pressed.PointerUpdateKind is PointerUpdateKind.XButton1Pressed
+                                     or PointerUpdateKind.XButton2Pressed) {
+            e.Handled = true;
+            if(pressed.PointerUpdateKind == PointerUpdateKind.XButton1Pressed) {
+                GoBack();
+            } else {
+                GoForward();
+            }
+            return;
+        }
+        // Whoever clicks in an entry, or in its settings, is there to do something.
+        if(e.Source is Visual source && (((Visual)scroller.Content).IsVisualAncestorOf(source) ||
+                                         entryPanel.IsVisualAncestorOf(source))) {
+            trail.Stay();
+            NoteSpotSoon();
+        }
+    }
+
+
     // Keeps what is typed out of the tutorial, before a brace or a space can start another entry.
     void OnAnyTextInput(object sender, TextInputEventArgs e) {
         if(!IsTutorial) return;
         e.Handled = true;
         status.Text = TutorialNote;
+    }
+
+
+    // Back, forward and the recent places
+
+    // Where the user is, or null if that isn't a place to come back to.
+    HistoryPlace Here {
+        get {
+            if(selectedHeading == TitleRow) return new HistoryPlace(null, 0);
+            if(current is null) return null;
+            // If it has been scrolled out of sight, this is where it was before that.
+            NoteSpot();
+            return new HistoryPlace(current, FindCursor(),
+                                    spot.Entry == current ? spot.Top : null);
+        }
+    }
+
+    // Notes how far down the window the current entry is, if it can be seen. Scrolling doesn't do
+    // this by itself, or the last place before it goes out of sight would count.
+    void NoteSpot() {
+        if(!IsAway && current is not null &&
+           RowOf(current).TranslatePoint(default, scroller) is Point top) {
+            spot = (current, top.Y);
+        }
+    }
+
+    // Does that once the script has been scrolled to wherever the user is going.
+    void NoteSpotSoon() => Dispatcher.UIThread.Post(NoteSpot, DispatcherPriority.Background);
+
+    // Whether the user can't see what is selected, as after scrolling, or it isn't a place. Back
+    // then goes to where they last were.
+    bool IsAway {
+        get {
+            Control row = current is not null ? RowOf(current)
+                : selectedHeading == TitleRow ? TitleRow : null;
+            return row?.TranslatePoint(default, scroller) is not Point top ||
+                   top.Y + row.Bounds.Height <= 0 || top.Y >= scroller.Viewport.Height;
+        }
+    }
+
+    // Does "action", which takes the user through the script. Where that goes only becomes a place
+    // to come back to if they stop there.
+    void Pass(Action action) {
+        bool wasPassing = isPassing;
+        isPassing = true;
+        try {
+            action();
+        } finally {
+            isPassing = wasPassing;
+        }
+    }
+
+    // Notes that the user goes from "from" to "to", for the trail.
+    void NoteMove(HistoryPlace from, HistoryPlace to) {
+        if(!isOnTrail) trail.Move(from, to, isPassing || isFollowing);
+    }
+
+    void GoBack() {
+        trail.Note(Here);
+        GoToPlace(trail.GoBack(IsAway), "There is nowhere to go back to.");
+    }
+
+    void GoForward() {
+        trail.Note(Here);
+        GoToPlace(trail.GoForward(), "There is nowhere to go forward to.");
+    }
+
+    // Goes to "place", which the trail is at already, or says "problem" if it is null. The cursor
+    // goes where it was, but if the script is playing, only the audio goes there.
+    void GoToPlace(HistoryPlace place, string problem = null) {
+        if(place is null) {
+            status.Text = problem;
+            return;
+        }
+        status.Text = "";
+        isOnTrail = true;
+        try {
+            if(place.Entry is null) {
+                ChooseItem(navigation[0]);
+            } else {
+                GoToEntry(place.Entry, place.Position, hasCursor: !IsMixPlaying, top: place.Top);
+            }
+        } finally {
+            isOnTrail = false;
+        }
+    }
+
+    // A text box would move the cursor for these, so they are handled before it gets them.
+    // OnKeyDown handles them when nothing in the window has the focus.
+    void OnTrailKeyDown(object sender, KeyEventArgs e) {
+        if(!IsEnabled || e.KeyModifiers != KeyModifiers.Alt) return;
+        if(e.Key is not (Key.Left or Key.Right)) return;
+        e.Handled = true;
+        if(e.Key == Key.Left) {
+            GoBack();
+        } else {
+            GoForward();
+        }
+    }
+
+    void OnGoBack(object sender, RoutedEventArgs e) => AfterMenu(GoBack);
+
+    void OnGoForward(object sender, RoutedEventArgs e) => AfterMenu(GoForward);
+
+    void OnNavigateMenuOpened(object sender, RoutedEventArgs e) {
+        // The submenu's own opening comes here too, and mustn't change what is in it.
+        if(e.Source == sender) ShowPlaces();
+    }
+
+    // Shows in the Navigate menu where Back and Forward go, and the recent places.
+    void ShowPlaces() {
+        trail.Note(Here);
+        Show("BackItem", "_Back", trail.FindBack(IsAway));
+        Show("ForwardItem", "_Forward", trail.FindForward());
+
+        var recentItem = this.FindControl<MenuItem>("RecentPlacesItem");
+        recentItem.Items.Clear();
+        foreach(HistoryPlace place in trail.Recent) {
+            var item = new MenuItem { Header = Describe(place) };
+            item.Click += (_, _) => AfterMenu(() => {
+                trail.Note(Here);
+                trail.Note(place);
+                GoToPlace(place);
+            });
+            recentItem.Items.Add(item);
+        }
+        recentItem.IsEnabled = recentItem.Items.Count > 0;
+
+        void Show(string name, string action, HistoryPlace place) {
+            var item = this.FindControl<MenuItem>(name);
+            item.IsEnabled = place is not null;
+            item.Header = place is null ? action : $"{action}: {Describe(place)}";
+        }
+
+        string Describe(HistoryPlace place) {
+            return $"{MenuText(NameOf(place.Entry))} ({trail.FindPercent(place)}%)";
+        }
+    }
+
+    // Returns what to call "entry" in a menu, on one line. It is null for the title.
+    string NameOf(TextEntry entry) {
+        string name;
+        if(entry is null) {
+            name = navigation[0].Name;
+        } else if(entry is ScriptEntry part) {
+            name = titles.TryGetValue(part, out string title) ? title : part.BookmarkName.Trim();
+            if(name == "") name = part.Summary;
+        } else {
+            string text = entry.IsComment ? entry.Text : entry.Content;
+            name = text.Split('\n').Select(line => line.Trim())
+                       .FirstOrDefault(line => line != "") ?? "";
+        }
+        return name == "" ? "Empty entry" : name;
     }
 
 
@@ -2390,18 +2589,53 @@ public class MainWindow: Window {
     }
 
     // Scrolls until the control that "find" returns is at the top, or as near as the end of the
-    // page allows. This doesn't select anything. The navigation pane shows "item" as where that is,
+    // page allows. A bookmark goes in the middle instead, as what is above it isn't another part of
+    // the script. This doesn't select anything. The navigation pane shows "item" as where that is,
     // if it isn't null.
     void ScrollToTop(Func<Control> find, OutlineItem item = null) {
         // Closing the menu gives the focus back to the box that had it, which scrolls to that.
         Dispatcher.UIThread.Post(() => {
             scroller.UpdateLayout();
-            if(find()?.TranslatePoint(default, (Visual)scroller.Content) is Point place) {
-                scroller.Offset = new Vector(scroller.Offset.X, place.Y);
+            Control found = find();
+            if(found?.TranslatePoint(default, (Visual)scroller.Content) is Point place) {
+                double above = item?.IsBookmark == true ? SpaceInMiddle(found) : 0;
+                scroller.Offset = scroller.Offset.WithY(Math.Max(0, place.Y - above));
                 (chosenItem, chosenOffset) = (item, scroller.Offset);
                 FollowOutline();
+                NoteSpotSoon();
             }
         }, DispatcherPriority.Background);
+    }
+
+    // Returns how much of the window is above "row" when it is in the middle. One that is too high
+    // to fit starts at the top.
+    double SpaceInMiddle(Control row) {
+        return Math.Max(0, (scroller.Viewport.Height - row.Bounds.Height) / 2);
+    }
+
+    // Scrolls to "row" if some of it can't be seen, or it is almost at the bottom, and leaves room
+    // for the entries around it, which show what it is about. It goes in the middle, unless it is
+    // only just out of sight, as when the arrow keys or the audio get to the edge. The script then
+    // moves less, so that it is easier to follow. If "oldTop" isn't null, it goes back to being
+    // that far down the window, wherever it is now, unless the window is too small for that now.
+    void ShowRow(Control row, double? oldTop = null) {
+        if(row is null || IsScrollBarHeld) return;
+        scroller.UpdateLayout();
+        if(row.TranslatePoint(default, (Visual)scroller.Content) is not Point place) return;
+        double height = scroller.Viewport.Height, quarter = height / 4;
+        double top = place.Y - scroller.Offset.Y, bottom = top + row.Bounds.Height;
+        bool isAbove = top < 0, isBelow = bottom > height - Math.Min(ScrollMargin, quarter);
+        bool isBack = oldTop + Math.Min(row.Bounds.Height, height) <= height;
+        // One that fills the window can't be shown any better.
+        if(!isBack && isAbove == isBelow) return;
+        double above = isBack ? oldTop.Value
+            : isAbove && top >= -quarter ? quarter
+            : isBelow && bottom <= height + quarter
+                ? Math.Max(0, height - quarter - row.Bounds.Height)
+            : SpaceInMiddle(row);
+        scroller.Offset = scroller.Offset.WithY(Math.Max(0, place.Y - above));
+        // Whatever gets the focus next asks to be scrolled to, which goes by where it is now.
+        scroller.UpdateLayout();
     }
 
     // Adds or removes the bookmark of the entry whose right margin is pressed. The row would
@@ -2523,7 +2757,11 @@ public class MainWindow: Window {
 
     // Goes to "item", which was chosen in the Navigate menu, as choosing it in the navigation pane
     // does.
-    void ChooseInMenu(OutlineItem item) {
+    void ChooseInMenu(OutlineItem item) => AfterMenu(() => ChooseItem(item));
+
+    // Does "action", which was chosen in the menu and goes somewhere in the script. If the script
+    // was playing, it plays again first, so that the audio goes there too.
+    void AfterMenu(Action action) {
         bool wasPlaying = IsMixPlaying || isPausedByMenu;
         // Closing the menu gives the focus back to the entry that had it, which would take the
         // audio there, so this comes after that.
@@ -2531,7 +2769,7 @@ public class MainWindow: Window {
             if(wasPlaying && !IsMixPlaying) {
                 ControlMix(() => playback.Play(playback.Entry));
             }
-            ChooseItem(item);
+            action();
         }, DispatcherPriority.Background);
     }
 
@@ -2616,16 +2854,9 @@ public class MainWindow: Window {
         return row.GetVisualDescendants().OfType<TextBox>().FirstOrDefault();
     }
 
-    // All the entries, in the order that they are shown.
-    List<TextEntry> Page => [
-        .. Document.OptionsList, .. Document.Metadata, .. Document.VoiceOptionsList,
-        .. Document.Voices, .. Document.SoundOptionsList, .. Document.Sounds,
-        .. Document.Pronunciations,
-        .. Document.Entries,
-    ];
-
     // Shows the settings of "entry" in the panel, or a hint if it is null.
     void ShowInPanel(TextEntry entry) {
+        if(entry != current) NoteMove(Here, entry is null ? null : new HistoryPlace(entry, 0));
         selectedHeading?.Classes.Set("current", false);
         selectedHeading = null;
         if(entry == current) return;
@@ -2656,6 +2887,7 @@ public class MainWindow: Window {
         MarkCurrent();
         MarkAllPlaying();
         if(entry is not null && !isFollowing) MoveMix(entry);
+        NoteSpotSoon();
         // What comes after this is prepared first. The focus is still moving now.
         if(entry is ScriptEntry && live.IsPreparing) UpdateMixSoon();
     }
@@ -2679,6 +2911,7 @@ public class MainWindow: Window {
     // what is appended then goes at the start of the script.
     void SelectHeading(Border heading) {
         ShowInPanel(null);
+        if(heading == TitleRow) NoteMove(null, new HistoryPlace(null, 0));
         selectedHeading = heading;
         heading.Classes.Set("current", true);
     }
@@ -3109,6 +3342,8 @@ public class MainWindow: Window {
         var entry = (TextEntry)box.DataContext;
         if(entry == current) ShowPanelKind();
         if(box.IsFocused) {
+            trail.Stay();
+            NoteSpotSoon();
             Dispatcher.UIThread.Post(() => {
                 SplitEntry(box, entry);
                 ShowCompletions();
@@ -3204,7 +3439,7 @@ public class MainWindow: Window {
         }
         var box = (TextBox)e.Source;
         var entry = (TextEntry)box.DataContext;
-        List<TextEntry> page = Page;
+        List<TextEntry> page = Document.Page;
         int index = page.IndexOf(entry), length = box.Text?.Length ?? 0;
         bool hasSelection = box.SelectionStart != box.SelectionEnd;
         bool atStart = box.CaretIndex == 0 && !hasSelection;
@@ -3216,9 +3451,9 @@ public class MainWindow: Window {
         bool goesOn = e.Key == Key.Right && atEnd || e.Key == Key.Down && IsOnLine(box, ^1);
 
         if(previous is not null && goesBack) {
-            GoToEntry(previous, previous.Text.Length);
+            Pass(() => GoToEntry(previous, previous.Text.Length));
         } else if(next is not null && goesOn) {
-            GoToEntry(next, 0);
+            Pass(() => GoToEntry(next, 0));
         } else if(entry is OptionsEntry && e.Key == Key.Enter) {
             // There is only one line of these, so this goes on to what is under it.
             if(next is not null) GoToEntry(next, 0);
@@ -3256,7 +3491,7 @@ public class MainWindow: Window {
         e.Handled = true;
         // While it plays, the audio would pause at anything that isn't in the script, and go
         // straight on from what takes no time, so that Up would never get past that.
-        List<TextEntry> page = IsMixPlaying ? [.. PartsOfScript] : Page;
+        List<TextEntry> page = IsMixPlaying ? [.. PartsOfScript] : Document.Page;
         int step = e.Key == Key.Up ? -1 : 1;
         int index = page.IndexOf(current ?? playback.Entry) + step;
         if(!IsMixPlaying) {
@@ -3275,7 +3510,7 @@ public class MainWindow: Window {
             }
             if(heading is not null) {
                 heading.BringIntoView();
-                heading.Focus();
+                Pass(() => heading.Focus());
                 return;
             }
         }
@@ -3283,7 +3518,7 @@ public class MainWindow: Window {
               playback.Mix.TakesNoTime((ScriptEntry)page[index])) {
             index += step;
         }
-        if(index >= 0 && index < page.Count) SelectEntry(page[index]);
+        if(index >= 0 && index < page.Count) Pass(() => SelectEntry(page[index]));
     }
 
     // Shows what the block of the script that has the focus can start with, where its cursor is,
@@ -3558,20 +3793,23 @@ public class MainWindow: Window {
     // Shows "entry" in the panel, scrolls to it and puts the cursor at "position" in its text,
     // once its box has been made. The "selected" characters before that are selected. If "canFocus"
     // is false, the focus stays where it is. If "hasCursor" is false, the row gets the focus and
-    // not the box, so the cursor doesn't show and nothing can be typed.
+    // not the box, so the cursor doesn't show and nothing can be typed. "top" is how far down the
+    // window to put it, or null for wherever suits it.
     void GoToEntry(TextEntry entry, int position, int selected = 0, bool canFocus = true,
-                   bool hasCursor = true) {
+                   bool hasCursor = true, double? top = null) {
         ShowInPanel(entry);
         currentPosition = position;
-        // While a long script opens, its row may not be there yet.
-        if(entry is ScriptEntry part) rows?.GrowTo(Document.Entries.IndexOf(part) + 1);
+        // While a long script opens, its row may not be there yet, nor those after it.
+        if(entry is ScriptEntry part) GrowRowsFrom(Document.Entries.IndexOf(part));
         Dispatcher.UIThread.Post(() => {
             // The user, or playback, may have gone somewhere else since.
             if(entry != current) return;
+            // A new row has no box before this, and it can still be to come.
+            UpdateLayout();
             Control container = RowOf(entry);
             TextBox box = container is null ? null : BoxIn(container);
             if(box is null) return;
-            container.BringIntoView();
+            ShowRow(container, top);
             // No text has the cursor in the tutorial.
             if(canFocus) (hasCursor && !IsTutorial ? box : container).Focus();
             box.ClearSelection();
@@ -3591,7 +3829,7 @@ public class MainWindow: Window {
         if(row?.TranslatePoint(default, scroller) is not Point top || top.Y < 0) return;
         double bottom = top.Y + row.Bounds.Height;
         if(bottom <= oldHeight && bottom > scroller.Bounds.Height) {
-            Dispatcher.UIThread.Post(row.BringIntoView, DispatcherPriority.Loaded);
+            Dispatcher.UIThread.Post(() => ShowRow(row), DispatcherPriority.Loaded);
         }
     }
 
@@ -3614,15 +3852,17 @@ public class MainWindow: Window {
     public void SelectForTutorial(TutorialTip tip) {
         StopPlaying();
         PauseMix(goToEntry: false);
-        if(tip.Entry is not null) {
-            GoToEntry(tip.Entry, 0, canFocus: false);
-        } else if(tip.Heading == Tutorial.Title) {
-            SelectHeading(TitleRow);
-        } else if(tip.Heading == "Script") {
-            SelectHeading(ScriptHeading);
-        } else if(tip.Heading is not null) {
-            ShowInPanel(null);
-        }
+        Pass(() => {
+            if(tip.Entry is not null) {
+                GoToEntry(tip.Entry, 0, canFocus: false);
+            } else if(tip.Heading == Tutorial.Title) {
+                SelectHeading(TitleRow);
+            } else if(tip.Heading == "Script") {
+                SelectHeading(ScriptHeading);
+            } else if(tip.Heading is not null) {
+                ShowInPanel(null);
+            }
+        });
     }
 
     // Gives the focus to what is selected, without putting the cursor in its text.
@@ -4542,8 +4782,7 @@ public class MainWindow: Window {
         FollowOutline();
         if(shownEntry is null || !IsMixPlaying) return;
         GoToPlaying();
-        Control shown = entriesList.ContainerFromItem(shownEntry);
-        shown?.BringIntoView(new Rect(shown.Bounds.Size).Inflate(new Thickness(0, ScrollMargin)));
+        ShowRow(entriesList.ContainerFromItem(shownEntry));
     }
 
     // Whether the user is holding the scroll bar of the script with the mouse. Nothing else may

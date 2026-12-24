@@ -252,6 +252,7 @@ An entry can also be **selected** without the cursor in it, to look at its setti
 | Start a chapter or a section | Type `## ` or `### ` and its title at the start of a line, or choose **Append > Chapter** or **Append > Section**. See [Chapters and sections](#chapters-and-sections). |
 | Add or remove a bookmark | Click at the far right of the entry, where the pointer turns into a hand, or use **Bookmark** in the panel. See [Bookmarks](#bookmarks). |
 | Go to a chapter, a section or a bookmark | Use the [navigation pane](#the-navigation-pane) or the **Navigate** menu |
+| Go back to where you were | Press Alt+Left. See [Go back to where you were](#go-back-to-where-you-were). |
 | Move or delete an entry | Use the buttons at the bottom of the panel |
 | Comment out an entry, or uncomment it | Press Ctrl+/, or choose **Edit > Comment Out** or **Edit > Uncomment**. See [Comments](#comments). |
 
@@ -410,7 +411,7 @@ The navigation pane lists the title, the chapters, the sections and the [bookmar
 ![The navigation pane, beside the script](screenshots/navigation.png)
 
 1. **This button** shows or hides the pane.
-2. **The list.** Click anything in it to go there. It is selected and scrolled to the top, but the cursor isn't put in its text until you click there. If the script is playing, the audio goes there too, and the title takes it back to the start of the script. The highlight shows the part of the script that is at the top of the window, or, while the script plays, the part that is playing.
+2. **The list.** Click anything in it to go there. It is selected and scrolled to the top, or to the middle if it is a bookmark, but the cursor isn't put in its text until you click there. If the script is playing, the audio goes there too, and the title takes it back to the start of the script. The highlight shows the part of the script that is at the top of the window, or, while the script plays, the part that is playing.
 3. **This bar** makes the pane wider or narrower when you drag it.
 
 The app remembers whether the pane was open, and how wide it was.
@@ -425,11 +426,25 @@ Give an entry of the script a bookmark to find it again quickly. Any of these do
 
 The entry then has a blue ribbon on its right. Click there again to remove the bookmark.
 
-Bookmarks are in the [navigation pane](#the-navigation-pane). The **Navigate** menu has them too: first the title, **Metadata**, **Voices**, **Sounds**, **Pronunciations** and **Script**, and then the chapters, the sections and the bookmarks in the order of the script. Choosing one does the same as [clicking it in the pane](#the-navigation-pane).
+Bookmarks are in the [navigation pane](#the-navigation-pane). The **Navigate** menu has them too, under [**Back**, **Forward** and **Recent Places**](#go-back-to-where-you-were): first the title, **Metadata**, **Voices**, **Sounds**, **Pronunciations** and **Script**, and then the chapters, the sections and the bookmarks in the order of the script. Choosing one does the same as [clicking it in the pane](#the-navigation-pane).
 
 Both call a bookmark by how its entry starts. To call it something else, type a **custom name** in the box under **Bookmark**, or after `#mark` in the text, as in `Mara: [sad; #mark The storm starts] Who's there?`. The name goes on to the closing bracket, so nothing can come after it. It can have semicolons in it, but no brackets or braces. Removing the bookmark removes its name too.
 
 A bookmark is part of the script, so it is saved with it, and you can undo adding or removing one. It changes nothing that is heard, and uses none of your minutes. An empty entry, or text without a character's name, can't have one. Nor can a heading, which is listed already.
+
+### Go back to where you were
+
+The app remembers where you have been in the script, so you can look at something far away and come back, even without a bookmark:
+
+- **Press Alt+Left, or choose Navigate > Back,** to go back to where you were. The entry goes back to where it was in the window, if it still fits there, and the cursor to its place in the text. Do it again to go further back.
+- **Press Alt+Right, or choose Navigate > Forward,** to return.
+- **Choose from Navigate > Recent Places** to go straight to one of the last ten places, with the newest first.
+
+The back and forward buttons of a mouse do the same as the keys. The menu says where each one goes, and how far along the script that is, as in `Mara: Who's there? (43%)`.
+
+A place is an entry that you clicked or typed in, or that you stopped at. Places less than ten entries apart count as one, and what you only pass on the way isn't remembered, such as while the script plays, or while you go through the matches of a search. If you only scrolled away, **Back** first returns to the entry that you were in.
+
+If the script is playing, the audio goes there too. Going back changes nothing in the script, unlike **Undo**. The places are forgotten when you close the script, or reload it after another app has changed it.
 
 ## Turn a story into a script with AI
 
@@ -986,6 +1001,7 @@ If something doesn't work as this help says, or you have a suggestion, [open an 
 | Ctrl+F | Find |
 | Ctrl+R | Replace |
 | F3 and Shift+F3 | Go to the next match, or the one before |
+| Alt+Left and Alt+Right | Go back to where you were, or forward again |
 | Ctrl+Shift+O | Show or hide the navigation pane |
 | Ctrl+/ | Comment out the entry, or uncomment it. On a keyboard where `/` needs Shift, Ctrl+Shift and that key does it too. |
 | Ctrl+X, Ctrl+C, Ctrl+V | Cut, copy and paste |

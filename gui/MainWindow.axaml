@@ -468,7 +468,13 @@
           </MenuItem>
           <!-- These go to a place and select it. MainWindow.ShowOutline lists the chapters, sections and bookmarks
                after the last separator. -->
-          <MenuItem x:Name="NavigateMenu" Header="_Navigate">
+          <MenuItem x:Name="NavigateMenu" Header="_Navigate" SubmenuOpened="OnNavigateMenuOpened">
+            <!-- MainWindow.ShowPlaces adds where these go, and fills the list. -->
+            <MenuItem x:Name="BackItem" Header="_Back" InputGesture="Alt+Left" Click="OnGoBack" />
+            <MenuItem x:Name="ForwardItem" Header="_Forward" InputGesture="Alt+Right"
+                      Click="OnGoForward" />
+            <MenuItem x:Name="RecentPlacesItem" Header="_Recent Places" IsEnabled="False" />
+            <Separator />
             <MenuItem Header="_Title" Click="OnShowTitle" />
             <MenuItem x:Name="ShowMetadataItem" Header="_Metadata" Click="OnShowMetadata" />
             <MenuItem Header="_Voices" Click="OnShowVoices" />

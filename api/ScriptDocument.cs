@@ -156,6 +156,12 @@ public class ScriptDocument: Editable {
     public EditableList<PronunciationEntry> Pronunciations { get; } = new();
     public EditableList<ScriptEntry> Entries { get; } = new();
 
+    // All the entries, in the order that they are shown.
+    public List<TextEntry> Page => [
+        .. OptionsList, .. Metadata, .. VoiceOptionsList, .. Voices, .. SoundOptionsList, .. Sounds,
+        .. Pronunciations, .. Entries,
+    ];
+
     // What finds the words that Pronunciations has, and replaces them. It is only made again when
     // those change.
     public Pronouncer Pronouncer => pronouncer ??= new Pronouncer(
