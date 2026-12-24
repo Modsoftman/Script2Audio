@@ -35,17 +35,13 @@ public class ExampleScript {
         this.source = source;
     }
 
-
-    // PATH IN
-    // Returns the path of the script in "folder", where it is copied to.
-    //
     public static string PathIn(string folder) => Path.Combine(folder, ScriptName);
 
 
     // FIND CHANGED
-    // Returns the names of the files in "folder" that CopyTo would replace with something else.
-    // Those that are the same already don't count, as nothing in them would be lost. Throws if a
-    // file can't be read.
+    // Returns the names of the files that CopyTo would replace with something else. Those that are
+    // the same already don't count, as nothing in them would be lost. Throws if a file can't be
+    // read.
     //
     public IReadOnlyList<string> FindChanged(string folder) {
         return FindNames().Where(name => File.Exists(Path.Combine(folder, name)) &&
@@ -54,8 +50,8 @@ public class ExampleScript {
 
 
     // COPY TO
-    // Copies the script to "folder", and its sounds and its cover to folders in that, all of which
-    // are made if they aren't there. Files with the same names are replaced. Throws if a file
+    // Copies the script to the folder, and its sounds and its cover to folders in that, all of
+    // which are made if they aren't there. Files with the same names are replaced. Throws if a file
     // can't be read or written.
     //
     public void CopyTo(string folder) {
@@ -85,8 +81,8 @@ public class ExampleScript {
 
 
     // IS SAME
-    // Returns true if the file "name" is in "folder" and is the same as the example's. Throws if
-    // either can't be read.
+    // Returns whether the file is in the folder and is the same as the example's. Throws if either
+    // can't be read.
     //
     bool IsSame(string name, string folder) {
         string copy = Path.Combine(folder, name);

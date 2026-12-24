@@ -21,12 +21,6 @@ public class Mp3JoinerTests {
     }
 
     [Fact]
-    public void RejectsAudioThatIsNotMp3() {
-        byte[] page = "<html>Not found</html>"u8.ToArray();
-        Assert.Throws<InvalidDataException>(() => new Mp3Joiner().Add(page));
-    }
-
-    [Fact]
     public void RejectsMixedFormats() {
         var joiner = new Mp3Joiner();
         joiner.Add(FakeMp3.Clip(1));

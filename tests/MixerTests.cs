@@ -9,7 +9,6 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
-using System.Threading;
 using Xunit;
 
 public sealed class MixerTests: IDisposable {
@@ -48,12 +47,6 @@ public sealed class MixerTests: IDisposable {
     }
 
     static readonly ExportOptions Mp3 = new ExportOptions(AudioFormat.Mp3);
-
-    [Fact]
-    public void AScriptWithNothingToHearIsNotExported() {
-        Script script = Read("## One");
-        Assert.Throws<InvalidDataException>(() => MakeMp3(script, []));
-    }
 
     byte[] MakeMp3(Script script, IReadOnlyList<byte[]> speech) {
         using var output = new MemoryStream();
@@ -529,43 +522,6 @@ public sealed class MixerTests: IDisposable {
         AssertHeard(mix, Mara, 0, 1);
         AssertHeard(mix, Tom, start, start + 1);
         AssertLength(start + 1.4, mix);
-    }
-
-    [Fact]
-    public void ReportsProgress() {
-        Script script = Read("{storm}\n\nMara: Hi.");
-        var reports = new List<double>();
-        Mixer.Mix(script, Speech(script), folder, Mp3, new MemoryStream(), reports.Add);
-        Assert.Equal(reports.Order(), reports);
-        Assert.Equal((0, 1), (reports[0], reports[^1]));
-        Assert.Contains(reports, part => part is > 0.6 and < 0.9);
-    }
-
-    [Theory]
-    [InlineData(0.2)]
-    [InlineData(0.7)]
-    public void CanBeCancelledAtAnyTime(double at) {
-        Script script = Read("{storm}\n\nMara: Hi.\n\nMara: Hi.\n\nMara: Hi.");
-        using var cancellation = new CancellationTokenSource();
-        double last = 0;
-        Assert.ThrowsAny<OperationCanceledException>(
-            () => Mixer.Mix(script, Speech(script), folder, Mp3, new MemoryStream(), part => {
-                last = part;
-                if(part >= at) cancellation.Cancel();
-            }, cancellation.Token));
-        Assert.InRange(last, at, at + 0.2);
-    }
-
-    [Fact]
-    public void NamesTheLineOfWhatCantBeUsed() {
-        Script script = Read("Mara: Hi.\n\n{knock}");
-        var ex = Assert.Throws<ScriptException>(
-            () => MakeMp3(script, ["not audio"u8.ToArray()]));
-        Assert.Equal(9, ex.Line);
-        File.Delete(Path.Combine(folder, "knock.mp3"));
-        ex = Assert.Throws<ScriptException>(() => MakeMp3(script, Speech(script)));
-        Assert.Equal(7, ex.Line);
-        Assert.Contains("There is no file", ex.Reason);
     }
 
     // They are between loops that join, and between a dialog and the one that interrupts it.

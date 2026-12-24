@@ -24,7 +24,7 @@ public sealed unsafe class AudioOutput: IDisposable {
     // they have been taken.
     readonly int taken;
 
-    // Takes samples from -1 to 1, with "channels" channels and "rate" samples a second of each.
+    // Takes samples from -1 to 1. "rate" is in samples of each channel a second.
     public AudioOutput(int channels, int rate) {
         frameSize = channels * sizeof(float);
         var format = new SDL_AudioSpec {

@@ -43,17 +43,13 @@ public class DialogSampler {
                      (string, string, string) Shared, Pronouncer Pronouncer, string Said,
                      Dialog Dialog);
 
-
-    // CONSTRUCTOR
-    // Uses "speeches" to get the speech, and to keep it.
-    //
     public DialogSampler(SpeechCache speeches) {
         this.speeches = speeches;
     }
 
 
     // GET ASYNC
-    // Has "character" say "words" in their default mood, at their speed, tempo, pitch and volume.
+    // Has the character speak in their default mood, at their speed, tempo, pitch and volume.
     // "document" has the options of the script and of all the voices, or is null. Returns an MP3
     // file, or a WAV if the tempo or the pitch changes it. Throws if there is a mistake in the
     // settings or the words, or if the speech can't be generated.
@@ -65,10 +61,10 @@ public class DialogSampler {
 
 
     // GET ASYNC
-    // Returns the audio of "entry", a dialog of the script, as an MP3 file, or a WAV if the tempo
-    // or the pitch changes it. Its delay and pause are left out, because they are about what comes
-    // before and after it. Throws if it isn't a dialog, if there is a mistake in it or its
-    // character, or if the speech can't be generated.
+    // Returns the audio of a dialog as an MP3 file, or a WAV if the tempo or the pitch changes it.
+    // Its delay and pause are left out, because they are about what comes before and after it.
+    // Throws if it isn't a dialog, if there is a mistake in it or its character, or if the speech
+    // can't be generated.
     //
     public async Task<byte[]> GetAsync(ScriptEntry entry) {
         if(entry.Speaker is null) {
@@ -82,10 +78,10 @@ public class DialogSampler {
 
 
     // SPLIT
-    // Divides "entry" as ScriptDocument.Split does, and returns the same. If it is a dialog that
-    // has speech, that is divided too, at the pauses there, so that nothing has to be generated again.
-    // Only the take that it uses is, and none is deleted. "problem" is why the speech couldn't be
-    // divided, or null if it was or there was none.
+    // Divides the entry as ScriptDocument.Split does, and returns the same. If it is a dialog that
+    // has speech, that is divided too, at the pauses there, so that nothing has to be generated
+    // again. Only the take that it uses is, and none is deleted. "problem" is why the speech
+    // couldn't be divided, or null if it was or there was none.
     //
     public IReadOnlyList<(TextEntry Entry, int Start, int Added)> Split(ScriptEntry entry,
                                                                         out string  problem) {
@@ -124,9 +120,8 @@ public class DialogSampler {
 
 
     // GET REPEATING ASYNC
-    // Has the character that FindSpeaker returns say how "entry", a pronunciation in "document",
-    // is said, for a player to repeat until it is stopped. Returns a WAV with a silence after it.
-    // Throws as GetAsync does.
+    // Has the character that FindSpeaker returns say how the pronunciation is said, for a player to
+    // repeat until it is stopped. Returns a WAV with a silence after it. Throws as GetAsync does.
     //
     public async Task<byte[]> GetRepeatingAsync(PronunciationEntry entry,
                                                 ScriptDocument     document) {
@@ -142,8 +137,8 @@ public class DialogSampler {
 
 
     // IS GENERATED
-    // Returns true if the speech for "entry" is kept as the entry is now, so that neither playing
-    // it nor generating the script pays for it. A sound cue never has any.
+    // Returns true if the speech is kept as the entry is now, so that neither playing it nor
+    // generating the script pays for it. A sound cue never has any.
     //
     public bool IsGenerated(ScriptEntry entry) {
         return ReadAgain(entry) is Dialog dialog && speeches.Contains(dialog);
@@ -151,7 +146,7 @@ public class DialogSampler {
 
 
     // READ SAID
-    // Returns what tells what "entry" says, and how, from anything else, whichever take it uses.
+    // Returns what tells what the entry says, and how, from anything else, whichever take it uses.
     // This is null if it isn't a dialog or has a mistake in it.
     //
     public string ReadSaid(ScriptEntry entry) {
@@ -163,7 +158,7 @@ public class DialogSampler {
 
 
     // READ AGAIN
-    // Returns what ReadDialog does for "entry", but only reads it if something has changed.
+    // Returns what ReadDialog does, but only reads the entry if something has changed.
     //
     Dialog ReadAgain(ScriptEntry entry) {
         (string text, VoiceEntry speaker) = (entry.Text, entry.Speaker);
@@ -189,7 +184,7 @@ public class DialogSampler {
 
 
     // FIND TAKES
-    // Returns the numbers of the takes that "entry" has speech for, as it is now, in order. There
+    // Returns the numbers of the takes that have speech for the entry as it is now, in order. There
     // are none if it isn't a dialog or has a mistake in it.
     //
     public IReadOnlyList<int> FindTakes(ScriptEntry entry) {
@@ -198,10 +193,10 @@ public class DialogSampler {
 
 
     // DELETE TAKE
-    // Deletes the speech for the take that "entry" uses, and gives each later one the number
+    // Deletes the speech for the take that the entry uses, and gives each later one the number
     // before. The dialogs of its document that share its takes go on using the same ones, under
     // their new numbers. Those that used the one that is deleted get the next, or the last if there
-    // is none. Returns what undoes that for the speech, but not for the script. Throws if "entry"
+    // is none. Returns what undoes that for the speech, but not for the script. Throws if the entry
     // has a mistake in it or if the speech can't be deleted, and then nothing has changed.
     //
     public HistoryEffect DeleteTake(ScriptEntry entry) {
@@ -223,7 +218,7 @@ public class DialogSampler {
 
 
     // FIND ALL TAKES
-    // Returns the takes that there are for all the dialogs of "document", as they are now.
+    // Finds them for the dialogs as they are now.
     //
     public ScriptTakes FindAllTakes(ScriptDocument document) {
         return new ScriptTakes(document.Entries.Where(entry => entry.IsDialog)
@@ -232,9 +227,9 @@ public class DialogSampler {
 
 
     // CLOSE GAPS
-    // Returns the takes that "entry" has speech for, as FindTakes does, but first gives them the
-    // numbers from 1 on, if any before them have none. The dialogs of its document go on using the
-    // same ones. If the speech can't be moved now, the gaps stay.
+    // Returns what FindTakes does, but first gives the takes the numbers from 1 on, if any before
+    // them have none. The dialogs of the entry's document go on using the same ones. If the speech
+    // can't be moved now, the gaps stay.
     //
     public IReadOnlyList<int> CloseGaps(ScriptEntry entry) {
         IReadOnlyList<int> takes = FindTakes(entry);
@@ -256,7 +251,7 @@ public class DialogSampler {
 
 
     // FIND USERS
-    // Returns the dialogs of "document" that share the takes of "dialog", and which each uses.
+    // Returns the dialogs that share the takes of "dialog", and which each uses.
     //
     static List<(ScriptEntry Entry, int Take)> FindUsers(ScriptDocument document, Dialog dialog) {
         string name = FirstName(dialog);
@@ -268,7 +263,7 @@ public class DialogSampler {
 
 
     // GET STATE
-    // Returns whether "entry" has speech. A sound cue never has any.
+    // A sound cue never has any speech.
     //
     public SpeechState GetState(ScriptEntry entry) {
         if(IsGenerated(entry)) return SpeechState.Generated;
@@ -277,8 +272,8 @@ public class DialogSampler {
 
 
     // KEEP STATES
-    // Remembers which entries of "document" are out of date, for when its file is opened again.
-    // One with a mistake in it can't be remembered, because there is nothing to send for it.
+    // Remembers which entries are out of date, for when the document's file is opened again. One
+    // with a mistake in it can't be remembered, because there is nothing to send for it.
     //
     public void KeepStates(ScriptDocument document) {
         foreach(ScriptEntry entry in document.Entries) {
@@ -290,8 +285,8 @@ public class DialogSampler {
 
 
     // RESTORE STATES
-    // Sets WasGenerated for the entries of "document", which has just been opened, that have
-    // speech or that KeepStates remembered.
+    // Sets WasGenerated for the entries of a document that has just been opened, if they have
+    // speech or KeepStates remembered them.
     //
     public void RestoreStates(ScriptDocument document) {
         foreach(ScriptEntry entry in document.Entries) {
@@ -303,7 +298,7 @@ public class DialogSampler {
 
     // GET ASYNC
     // Returns the audio of the only dialog in "result", at its tempo, pitch and volume. Throws if
-    // "result" has mistakes instead, which would otherwise be paid for, or if the speech can't be
+    // there are mistakes instead, which would otherwise be paid for, or if the speech can't be
     // generated.
     //
     async Task<byte[]> GetAsync(CheckResult result) {
@@ -325,7 +320,7 @@ public class DialogSampler {
 
 
     // FIND DIALOG
-    // Returns the only dialog in "result". Throws if that has mistakes instead.
+    // Throws if there are mistakes instead of a dialog.
     //
     static Dialog FindDialog(CheckResult result) {
         if(result.Script is null) {
@@ -337,7 +332,7 @@ public class DialogSampler {
 
 
     // READ CONTENTS
-    // Returns everything that can be heard in what GetAsync gives for "entry", as something to
+    // Returns everything that can be heard in what GetAsync gives for the entry, as something to
     // compare, or null if that would throw because of a mistake.
     //
     public static object ReadContents(ScriptEntry entry) {
@@ -346,7 +341,7 @@ public class DialogSampler {
 
 
     // READ CONTENTS
-    // Does the same for "character" saying "words", with "document" as for GetAsync.
+    // Does the same for a character saying words, with "document" as for GetAsync.
     //
     public static object ReadContents(VoiceEntry character, string words,
                                       ScriptDocument document = null) {
@@ -356,8 +351,8 @@ public class DialogSampler {
 
 
     // READ CONTENTS
-    // Does the same for what GetRepeatingAsync gives for "entry" and "document". "problem" is what
-    // is wrong if this is null, or else null.
+    // Does the same for what GetRepeatingAsync gives. "problem" is what is wrong if this is null,
+    // or else null.
     //
     public static object ReadContents(PronunciationEntry entry, ScriptDocument document,
                                       out string problem) {
@@ -368,8 +363,8 @@ public class DialogSampler {
 
 
     // READ CONTENTS
-    // Returns everything about "dialog" that can be heard, apart from its delay and pause, as
-    // something to compare.
+    // Returns everything that can be heard, apart from the delay and pause, as something to
+    // compare.
     //
     internal static object ReadContents(Dialog dialog) {
         return (dialog.RequestText, dialog.Character.Voice, dialog.Speed,
@@ -378,8 +373,8 @@ public class DialogSampler {
 
 
     // READ DIALOG
-    // Returns "entry" as it would be generated, without its delay and pause, or null if it isn't a
-    // dialog or there is a mistake in it or its character.
+    // Returns the entry as it would be generated, without its delay and pause, or null if it isn't
+    // a dialog or there is a mistake in it or its character.
     //
     public static Dialog ReadDialog(ScriptEntry entry) {
         if(!entry.IsDialog || entry.Speaker is null) return null;
@@ -388,7 +383,7 @@ public class DialogSampler {
 
 
     // READ
-    // Reads "entry", which has a speaker, as a script of its own. Returns that script, with one
+    // Reads an entry that has a speaker as a script of its own. Returns that script, with one
     // dialog, or the mistakes in it.
     //
     static CheckResult Read(ScriptEntry entry) {
@@ -416,8 +411,8 @@ public class DialogSampler {
 
 
     // PRONOUNCE
-    // Returns "words", which are said in "language", as the pronunciations of "document" have them,
-    // which the script that Read makes doesn't have. The document can be null.
+    // Returns the words, which are said in "language", as the pronunciations of the document have
+    // them, which the script that Read makes doesn't have. The document can be null.
     //
     static string Pronounce(string words, ScriptDocument document, string language) {
         return document is null ? words : document.Pronouncer.Apply(words, language);
@@ -425,7 +420,7 @@ public class DialogSampler {
 
 
     // FIND PRONUNCIATIONS
-    // Returns the pronunciations that change what "entry" says. There are none if it isn't a
+    // Returns the pronunciations that change what the entry says. There are none if it isn't a
     // dialog.
     //
     public static IEnumerable<PronunciationEntry> FindPronunciations(ScriptEntry entry) {
@@ -436,8 +431,8 @@ public class DialogSampler {
 
 
     // EXPAND
-    // Returns the words of "entry" with the numbers and titles of the headings that it refers to,
-    // which the script that Read makes doesn't have, and the first mistake in those, or null.
+    // Returns the words with the numbers and titles of the headings that they refer to, which the
+    // script that Read makes doesn't have, and the first mistake in those, or null.
     //
     static (string Words, string Mistake) Expand(ScriptEntry entry) {
         if(!DivisionCounter.HasReference(entry.Words)) return (entry.Words, null);
@@ -449,10 +444,9 @@ public class DialogSampler {
 
 
     // FIND SPEAKER
-    // Returns who to try "entry", a pronunciation in "document", with: a copy of the character of
-    // the first dialog that uses it, in the language of that dialog. If none does, it is the first
-    // character that it is for, or else the first one, in its language. Returns null if there are
-    // no characters.
+    // Returns who to try a pronunciation with: a copy of the character of the first dialog that
+    // uses it, in the language of that dialog. If none does, it is the first character that it is
+    // for, or else the first one, in its language. Returns null if there are no characters.
     //
     public static VoiceEntry FindSpeaker(PronunciationEntry entry, ScriptDocument document) {
         ScriptEntry user = document.Entries.FirstOrDefault(
@@ -471,8 +465,8 @@ public class DialogSampler {
 
 
     // READ
-    // Reads a script that says "entry", a pronunciation in "document", as GetRepeatingAsync does.
-    // Returns it, or the mistakes in it.
+    // Reads a script that says the pronunciation, as GetRepeatingAsync does. Returns it, or the
+    // mistakes in it.
     //
     static CheckResult Read(PronunciationEntry entry, ScriptDocument document) {
         VoiceEntry speaker = FindSpeaker(entry, document);
@@ -487,8 +481,8 @@ public class DialogSampler {
 
 
     // READ
-    // Reads a script in which "character" says "words". "source" has the options, as for GetAsync.
-    // Returns it, or the mistakes in it.
+    // Reads a script in which the character says the words. "source" has the options, as for
+    // GetAsync. Returns it, or the mistakes in it.
     //
     static CheckResult Read(VoiceEntry character, string words, ScriptDocument source) {
         string line = string.Join(' ', (words ?? "").Split(
@@ -507,7 +501,7 @@ public class DialogSampler {
 
 
     // READ
-    // Reads a script with only "character" in it, and the entry that "createEntry" returns for
+    // Reads a script with only the character in it, and the entry that "createEntry" returns for
     // its document. "source" has the options of the script and of all the voices, or is null. One
     // with a mistake is left out, as that isn't the dialog's. Returns the script, or the mistakes
     // in it.

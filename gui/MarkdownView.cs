@@ -54,10 +54,6 @@ public class MarkdownView: StackPanel {
     }
     string markdown = "";
 
-
-    // ADD BLOCKS
-    // Adds a control for each block in "container" to "children".
-    //
     void AddBlocks(Controls children, ContainerBlock container) {
         foreach(MarkdownBlock block in container) {
             Control control = MakeBlock(block);
@@ -67,7 +63,7 @@ public class MarkdownView: StackPanel {
 
 
     // MAKE BLOCK
-    // Returns the control that shows "block", or null for one that shows nothing, such as HTML.
+    // Returns null for a block that shows nothing, such as HTML.
     //
     Control MakeBlock(MarkdownBlock block) {
         switch(block) {
@@ -123,8 +119,8 @@ public class MarkdownView: StackPanel {
 
 
     // MAKE LIST
-    // Returns the control that shows "list", each item with its bullet or number in a column of
-    // its own, so that the lines of a long item line up after it.
+    // Shows each item with its bullet or number in a column of its own, so that the lines of a long
+    // item line up after it.
     //
     Control MakeList(ListBlock list) {
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
@@ -151,7 +147,7 @@ public class MarkdownView: StackPanel {
 
 
     // MAKE TEXT
-    // Returns a block of text that shows "inlines", which can be selected and copied.
+    // Returns a block of text that can be selected and copied.
     //
     SelectableTextBlock MakeText(ContainerInline inlines) {
         var text = new SelectableTextBlock { TextWrapping = TextWrapping.Wrap };
@@ -159,10 +155,6 @@ public class MarkdownView: StackPanel {
         return text;
     }
 
-
-    // ADD INLINES
-    // Adds what shows each part of "container" to "target".
-    //
     void AddInlines(InlineCollection target, ContainerInline container) {
         foreach(Inline inline in container) {
             ShownInline made = MakeInline(inline);
@@ -172,7 +164,7 @@ public class MarkdownView: StackPanel {
 
 
     // MAKE INLINE
-    // Returns what shows "inline", or null for one that shows nothing, such as HTML.
+    // Returns null for one that shows nothing, such as HTML.
     //
     ShownInline MakeInline(Inline inline) {
         switch(inline) {
@@ -206,7 +198,7 @@ public class MarkdownView: StackPanel {
 
 
     // MAKE SPAN
-    // Returns a span of what is in "container", without anything of its own.
+    // Returns a span of what is in the container, without anything of its own.
     //
     Span MakeSpan(ContainerInline container) {
         var span = new Span();
@@ -216,9 +208,9 @@ public class MarkdownView: StackPanel {
 
 
     // MAKE LINK
-    // Returns a link to "url" that says "text", which opens in the browser. "isBare" is whether
-    // the address was written as it is, which GitHub shows shorter for its own pages. Returns null
-    // for an address that isn't on the web, such as a file, which is never opened.
+    // Returns a link that opens in the browser. "isBare" is whether the address was written as it
+    // is, which GitHub shows shorter for its own pages. Returns null for an address that isn't on
+    // the web, such as a file, which is never opened.
     //
     static ShownInline MakeLink(string url, string text, bool isBare) {
         if(!Uri.TryCreate(url, UriKind.Absolute, out Uri address)) return null;
@@ -235,9 +227,9 @@ public class MarkdownView: StackPanel {
 
 
     // SHORTEN GITHUB
-    // Returns what GitHub shows for a bare address of a comparison, a pull request or an issue at
-    // "address", such as "v1.1.0...v1.2.0" or "#12", or null for any other. A whole address would
-    // often be wider than the window.
+    // Returns what GitHub shows for a bare address of a comparison, a pull request or an issue,
+    // such as "v1.1.0...v1.2.0" or "#12", or null for any other. A whole address would often be
+    // wider than the window.
     //
     static string ShortenGitHub(Uri address) {
         if(address.Host != "github.com") return null;
@@ -252,7 +244,7 @@ public class MarkdownView: StackPanel {
 
 
     // PLAIN TEXT
-    // Returns the words of "container", without any formatting.
+    // Returns the words without any formatting.
     //
     static string PlainText(ContainerInline container) {
         var text = new StringBuilder();

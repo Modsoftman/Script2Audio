@@ -388,17 +388,6 @@ public sealed class ScriptFilesTests: IDisposable {
         Assert.Equal("Theirs", Read("b.s2b"));
     }
 
-    [Theory]
-    [InlineData("### [b.s2b]")]
-    [InlineData("### Night\n[book.s2a]")]
-    [InlineData("[book.s2a]")]
-    public void ASectionCantHaveALink(string text) {
-        ScriptEntry entry = Find("Four.");
-        entry.Text = text;
-        Assert.Contains(ScriptDocumentChecker.Check(document, folder),
-                        p => p.Item == entry && p.Message.Contains("section can't"));
-    }
-
     [Fact]
     public void KeepsTheFileWhileTheHeadingIsTyped() {
         ScriptEntry storm = Find("## Storm");

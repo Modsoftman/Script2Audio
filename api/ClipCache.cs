@@ -55,9 +55,9 @@ public sealed class ClipCache: IDisposable {
 
 
     // CONSTRUCTOR
-    // Decodes "mostWorkers" things at a time, or as many as suits the computer if that is null.
-    // "gap" is the least time between raising Decoded twice while there is more to do, or null for
-    // the usual one.
+    // "mostWorkers" is how many things to decode at a time, or null for as many as suits the
+    // computer. "gap" is the least time between raising Decoded twice while there is more to do, or
+    // null for the usual one.
     //
     public ClipCache(int? mostWorkers = null, TimeSpan? gap = null) {
         this.mostWorkers = mostWorkers ?? DefaultWorkers;
@@ -91,17 +91,12 @@ public sealed class ClipCache: IDisposable {
 
 
     // TRY GET
-    // Returns whether what has "key" has been decoded, and sets "audio" to it, or to null if it
-    // can't be used.
+    // "audio" is null if it has been decoded but can't be used.
     //
     public bool TryGet(object key, out ClipAudio audio) {
         lock(locker) return clips.TryGetValue(key, out audio);
     }
 
-
-    // DISPOSE
-    // Stops decoding, and forgets everything.
-    //
     public void Dispose() {
         lock(locker) {
             isDisposed = true;
@@ -114,7 +109,7 @@ public sealed class ClipCache: IDisposable {
 
 
     // START WORKERS
-    // Starts on what is waiting, as far as there is room. This must be called with the lock held.
+    // This must be called with the lock held.
     //
     void StartWorkers() {
         while(waiting.Count > 0 && working.Count < mostWorkers) {
@@ -127,7 +122,7 @@ public sealed class ClipCache: IDisposable {
 
 
     // DECODE
-    // Decodes "source" and keeps it, unless it isn't wanted any more.
+    // Keeps the audio, unless it isn't wanted any more.
     //
     void Decode(ClipSource source) {
         ClipAudio audio = null;
@@ -154,7 +149,7 @@ public sealed class ClipCache: IDisposable {
 
 
     // RAISE
-    // Raises Decoded. This must be called with the lock held.
+    // This must be called with the lock held.
     //
     void Raise() {
         isRaiseDue = false;

@@ -46,11 +46,11 @@ public class SoundQueue {
 
 
     // CONSTRUCTOR
-    // Lays out "wav", a WAV with 16-bit samples. It plays once, unless "loop" is true: then it
-    // repeats, for "seconds" in total, or until it is stopped if that is null. "start" is how many
-    // samples of each channel into the sound it begins, which lets a loop carry on where another
-    // left off. "fadeIn" and "fadeOut" are whether it fades at its start and its end, which it
-    // doesn't where it joins another loop. Throws if "wav" isn't a WAV.
+    // Lays out a WAV with 16-bit samples. It plays once, unless "loop" is true: then it repeats,
+    // for "seconds" in total, or until it is stopped if that is null. "start" is how many samples
+    // of each channel into the sound it begins, which lets a loop carry on where another left off.
+    // "fadeIn" and "fadeOut" are whether it fades at its start and its end, which it doesn't where
+    // it joins another loop. Throws if it isn't a WAV.
     //
     public SoundQueue(byte[] wav, bool loop, double? seconds, long start = 0, bool fadeIn = true,
                       bool fadeOut = true) {
@@ -105,8 +105,7 @@ public class SoundQueue {
 
     // CUT
     // Returns the first "length" samples of each channel, repeating the sound if it is shorter than
-    // that. "fadeIn" and "fadeOut" are whether to fade the start and the end. The end is where the
-    // sound stops, which can be before some silence.
+    // that. The end that is faded is where the sound stops, which can be before some silence.
     //
     byte[] Cut(long length, bool fadeIn, bool fadeOut) {
         var piece = new byte[length * Format.BlockAlign];

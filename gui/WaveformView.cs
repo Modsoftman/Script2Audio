@@ -101,8 +101,8 @@ public class WaveformView: Control {
         }
     }
 
-    // Returns the shape of the sound in "area", after what "limiting" does to it, if that isn't
-    // null. It has a point above and below the middle for each pixel across.
+    // Returns the shape of the sound, after what "limiting" does to it, if that isn't null. It has
+    // a point above and below the middle for each pixel across.
     StreamGeometry MakeShape(Rect area, LimiterCurve limiting) {
         int first = (int)area.Left, count = (int)Math.Ceiling(area.Right) - first + 1;
         double secondsPerPixel = Waveform.Seconds / Bounds.Width;

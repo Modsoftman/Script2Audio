@@ -29,8 +29,7 @@ static partial class Synthesizer {
 
 
     // FIND FOLEY
-    // Returns the recordings of the one of SynthRecipe.Foley that is called "name", which are only
-    // decoded once.
+    // The name is one of SynthRecipe.Foley. The recordings are only decoded once.
     //
     static IReadOnlyList<double[]> FindFoley(string name) {
         return FoleyRecordings.GetOrAdd(name, _ => new Lazy<IReadOnlyList<double[]>>(
@@ -40,8 +39,8 @@ static partial class Synthesizer {
 
 
     // READ FOLEY
-    // Returns the files of the recordings that are built in for the hit "name". They are in the
-    // order of their names, woodstep-01.flac and so on.
+    // Returns the files of the recordings that are built in for the hit. They are in the order of
+    // their names, woodstep-01.flac and so on.
     //
     static IEnumerable<byte[]> ReadFoley(string name) {
         Assembly assembly = typeof(Synthesizer).Assembly;
@@ -57,7 +56,7 @@ static partial class Synthesizer {
 
 
     // DECODE FOLEY
-    // Returns the samples of the recording in "bytes", a FLAC.
+    // Returns the samples of a recording, which is a FLAC.
     //
     static double[] DecodeFoley(byte[] bytes) {
         using var reader = new WaveFileReader(new MemoryStream(
@@ -70,8 +69,8 @@ static partial class Synthesizer {
 
 
     // MAKE FOLEY
-    // Returns the hits that the notes of "tune" name, each as hard as it says there, and as early
-    // or late as "random" has it. Those of a chord land together.
+    // Returns the hits that the notes name, each as hard as it says there, and as early or late as
+    // "random" has it. Those of a chord land together.
     //
     static IEnumerable<Strike> MakeFoley(SynthTune tune, SynthRandom random) {
         double start = double.NaN, late = 0;
@@ -96,7 +95,7 @@ static partial class Synthesizer {
 
 
     // LEVEL AT
-    // Returns what "spans" say at "time", where one that starts then counts and one that ends then
+    // Returns the level at "time", where a span that starts then counts and one that ends then
     // doesn't.
     //
     static double LevelAt(IReadOnlyList<SynthSpan> spans, double time) {
@@ -107,7 +106,7 @@ static partial class Synthesizer {
 
 
     // VARY HIT
-    // Returns "recording" as if it had been hit with "force", from 0 to 1: a harder one is louder
+    // Returns the recording as if it had been hit with "force", from 0 to 1: a harder one is louder
     // and brighter. "random" also makes it a little higher or lower, brighter or duller, and
     // quicker to die away. The pitch changes so little that a row of them never seems a tune.
     //

@@ -46,8 +46,7 @@ public record LoudnessTarget(string       Name,
 
 
     // FIND
-    // Returns the target that "choice" stands for, or null if it is Off. "customLevel" is the level
-    // of Custom.
+    // Returns null if the choice is Off. "customLevel" is the level of Custom.
     //
     public static LoudnessTarget Find(LoudnessChoice choice, double customLevel) {
         return choice switch {
@@ -62,8 +61,8 @@ public record LoudnessTarget(string       Name,
 
 
     // READ CUSTOM
-    // Returns the level that "text" says, or null if it isn't a number that the user can choose.
-    // The decimals can come after a point or a comma, whatever the system's language is.
+    // Returns null if the text isn't a number that the user can choose. The decimals can come after
+    // a point or a comma, whatever the system's language is.
     //
     public static double? ReadCustom(string text) {
         const NumberStyles style = NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint |
@@ -75,7 +74,7 @@ public record LoudnessTarget(string       Name,
 
 
     // WRITE CUSTOM
-    // Returns "level" as text that ReadCustom gives the same number for.
+    // Returns text that ReadCustom gives the same number for.
     //
     public static string WriteCustom(double level) => level.ToString(CultureInfo.InvariantCulture);
 }

@@ -10,7 +10,7 @@ using System.Collections.Generic;
 
 
 // MIX RENDERER
-// Goes through "layout" once, from some place to the end. Places are counted in samples of each
+// Goes through a mix once, from some place to the end. Places are counted in samples of each
 // channel.
 //
 public class MixRenderer {
@@ -58,8 +58,7 @@ public class MixRenderer {
 
 
     // CONSTRUCTOR
-    // Starts at "position" in "layout", and makes audio with "channels" channels, which must be at
-    // least as many as it has.
+    // There must be at least as many channels as the layout has.
     //
     public MixRenderer(MixLayout layout, long position, int channels) {
         this.layout = layout;
@@ -95,10 +94,6 @@ public class MixRenderer {
         return samples;
     }
 
-
-    // ADVANCE
-    // Goes on by a step.
-    //
     void Advance() {
         (step, following) = (following, step);
         place += MixLayout.Step;
@@ -126,7 +121,7 @@ public class MixRenderer {
 
 
     // RENDER
-    // Adds together what plays during the step at "position", into "speech" and "sounds".
+    // Adds together what plays during the step, into "speech" and "sounds".
     //
     void Render(long position) {
         Array.Clear(speech);

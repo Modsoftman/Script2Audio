@@ -92,7 +92,7 @@ public class GenerateWindow: Window {
         }
     }
 
-    // Shows the errors in "problems", or the warnings if there are none.
+    // Shows the errors, or the warnings if there are none.
     void ShowProblems(IReadOnlyList<Problem> problems) {
         List<string> shown = problems
             .Where(problem => problem.Severity == Severity.Error || script is not null)
@@ -101,8 +101,8 @@ public class GenerateWindow: Window {
         problemsPanel.IsVisible = shown.Count > 0;
     }
 
-    // Returns "message" after the start of line number "line" of the script, because the GUI
-    // doesn't show the numbers.
+    // Returns the message after the start of that line of the script, because the GUI doesn't show
+    // the numbers.
     string Describe(int line, string message) {
         const int longest = 60;
         string text = Encoding.UTF8.GetString(file).Split('\n').ElementAtOrDefault(line - 1) ?? "";

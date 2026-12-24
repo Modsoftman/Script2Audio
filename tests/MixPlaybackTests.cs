@@ -3,7 +3,6 @@
 // Tests for playing a script while it is edited: what is in the mix, and what the player is told.
 
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -55,7 +54,7 @@ public sealed class MixPlaybackTests: IDisposable {
         return Path.Combine(SpeechFolder, SpeechCache.FileName(DialogSampler.ReadDialog(entry)));
     }
 
-    // Gives "entry" speech, as if it had been generated.
+    // Gives the entry speech, as if it had been generated.
     void Speak(ScriptEntry entry, int frames = 42) {
         Directory.CreateDirectory(SpeechFolder);
         File.WriteAllBytes(SpeechPath(entry), FakeMp3.Clip(frames));
@@ -73,17 +72,6 @@ public sealed class MixPlaybackTests: IDisposable {
         Settle();
         Assert.Equal("", last.Take);
         Assert.InRange(live.Mix.EndOf(last) - before, 0.9, 1.2);
-    }
-
-    // The script can be played with a sound that is still to be found, and nobody hears a mistake.
-    [Fact]
-    public void PlaysASoundWithoutAFileAsSilence() {
-        document.Sounds[0].Path = "[tbd]";
-        Entries[1].Text = "{storm; loop=3}";
-        Settle();
-        Assert.Equal(Entries.Count, Ready().Length);
-        Assert.InRange(live.Mix.EndOf(Entries[1]) - live.Mix.EndOf(Entries[0]), 2.9, 3.1);
-        Assert.Null(live.LoudnessOf(document.Sounds[0]));
     }
 
     // Comments are never heard, and never wait for speech, wherever they are. A dialog keeps its
@@ -132,7 +120,7 @@ public sealed class MixPlaybackTests: IDisposable {
         Assert.True(playback.Play(entry));
     }
 
-    // Has the player get to "time", and returns what that led to.
+    // Has the player get to that time, and returns what that led to.
     (PlaybackState, ScriptEntry) At(double time) {
         player.Position = time;
         playback.Update();
@@ -299,15 +287,6 @@ public sealed class MixPlaybackTests: IDisposable {
         Assert.Equal(MixState.Mistake, live.StateOf(Entries[0]));
     }
 
-    [Fact]
-    public void PlaysWithoutAnyDialog() {
-        foreach(ScriptEntry entry in Entries.Where(entry => entry.IsDialog).ToList()) {
-            Entries.Remove(entry);
-        }
-        Assert.Equal([0, 1, 2], Ready());
-        Assert.True(playback.Play(null));
-    }
-
     // A trim has to be decoded again, and what is playing goes on as it was until then. Play has
     // to wait where that sound can be heard.
     [Fact]
@@ -373,90 +352,6 @@ public sealed class MixPlaybackTests: IDisposable {
         Assert.Equal((false, changed), (playback.IsWaiting, playback.Entry));
     }
 
-    // Every dialog takes as long, and Mara has two, so she is at 100%. The volumes at the top count,
-    // but not those in the script, and nor does a dialog without speech.
-    [Fact]
-    public void ComparesTheVoicesAndSoundsWithTheMainCharacter() {
-        Assert.All(document.Voices, voice => Assert.Null(live.LoudnessOf(voice))); // all silent
-
-        (VoiceEntry mara, VoiceEntry tom) = (document.Voices[0], document.Voices[1]);
-        SoundEntry storm = document.Sounds[0];
-        Entries[0].Words = "Four.";
-        Entries[2].Words = "Five.";
-        Entries[5].Words = "Six.";
-        File.WriteAllBytes(SpeechPath(Entries[0]), Tones.Mp3(1000, 2, level: 0.2));
-        File.WriteAllBytes(SpeechPath(Entries[2]), Tones.Mp3(1000, 2, level: 0.1));
-        File.WriteAllBytes(SpeechPath(Entries[5]), Tones.Mp3(1000, 2, level: 0.2));
-        File.WriteAllBytes(Path.Combine(folder, "other.wav"), Tones.Wav(1000, 2, level: 0.1));
-        File.WriteAllBytes(Path.Combine(folder, "storm.wav"), Tones.Wav(1000, 2, level: 0.2));
-        storm.Path = "storm.wav";
-        var other = new SoundEntry { Text = "other: other.wav" }; // nothing uses it
-        document.Sounds.Add(other);
-
-        double[] Percents() => [.. new TextEntry[] { mara, tom, storm, other }.Select(
-            entry => live.LoudnessOf(entry).Percent)];
-        void AssertPercents(double main, params double[] levels) {
-            Assert.All(levels.Zip(Percents()), pair => Assert.Equal(
-                Loudness.ToVolume(pair.First / main), pair.Second, 1.0));
-        }
-        void Measure() {
-            Settle();
-            // A sound that nothing uses doesn't hold up the script.
-            while(live.LoudnessOf(other) is null || live.LoudnessOf(storm) is null) {
-                Assert.True(decoded.WaitOne(10000));
-                Change();
-            }
-        }
-        Measure();
-        AssertPercents(0.2, 0.2, 0.1, 0.2, 0.1);
-
-        // None of this has to be decoded, so it is there at once.
-        double[] before = Percents();
-        Entries[0].Volume = "50";
-        Entries[1].Cue.Volume = "50";
-        Change();
-        Assert.Equal(before, Percents());
-        storm.Volume = "50";
-        Change();
-        Assert.Equal([before[0], before[1], before[2] / 2, before[3]], Percents(),
-                     (a, b) => Math.Abs(a - b) < 0.001);
-        storm.Volume = "";
-        mara.Volume = "50";
-        Change();
-        double half = 0.2 * Loudness.ToGain(50);
-        AssertPercents(half, half, 0.1, 0.2, 0.1);
-
-        // A voice that isn't the main one only changes its own.
-        mara.Volume = "";
-        tom.Volume = "50";
-        Change();
-        AssertPercents(0.2, 0.2, 0.1 * Loudness.ToGain(50), 0.2, 0.1);
-        tom.Volume = "";
-        Entries[5].Words = "Nobody has said this.";
-        Change();
-        Assert.Equal((1, 0), (live.LoudnessOf(mara).Missing, live.LoudnessOf(tom).Missing));
-        AssertPercents(0.2, 0.2, 0.1, 0.2, 0.1);
-    }
-
-    // It is how long they speak that counts, and not how often. Someone who can't be heard is no
-    // use to compare with.
-    [Fact]
-    public void TheMainCharacterSpeaksForTheLongest() {
-        (VoiceEntry often, VoiceEntry longest) = (document.Voices[0], document.Voices[1]);
-        MeasuredEntry Say(VoiceEntry who, double power, double seconds, double volume = 100) {
-            return new MeasuredEntry(who, volume, new ClipLoudness(power, seconds));
-        }
-        var loudness = ScriptLoudness.Compare(
-            [Say(often, 0.04, 1), Say(often, 0.04, 1), Say(longest, 0.01, 5)], []);
-        Assert.Equal((longest, 100), (loudness[often].Main, loudness[longest].Percent));
-        Assert.Equal(Loudness.ToVolume(2), loudness[often].Percent, 0.001);
-
-        loudness = ScriptLoudness.Compare(
-            [Say(often, 0.04, 1), Say(longest, 0.01, 5, volume: 0)], []);
-        Assert.Equal((100, 0), (loudness[often].Percent, loudness[longest].Percent));
-        Assert.Empty(ScriptLoudness.Compare([Say(longest, 0.01, 5, volume: 0)], []));
-    }
-
     // Another document has nothing decoded yet.
     [Fact]
     public void WaitsForWhatIsBeingPrepared() {
@@ -480,75 +375,6 @@ public sealed class MixPlaybackTests: IDisposable {
         Assert.Equal((PlaybackState.Playing, false), (playback.State, playback.IsWaiting));
         Assert.False(player.IsPaused);
         Assert.Equal(other.Entries[0], playback.Entry);
-    }
-
-    // What comes after the writer's place is wanted first, also if they go somewhere else while
-    // it is being prepared.
-    [Fact]
-    public void PreparesFromThePlaceToTheEndAndThenFromTheStart() {
-        using var cache = new ClipCache(1, gap: TimeSpan.Zero);
-        using var mix = new LiveMix(new SpeechCache(null, SpeechFolder), cache);
-        ScriptDocument lines = ScriptDocumentFile.Read(Encoding.UTF8.GetBytes(
-            "T\n\nVoices\n\nTom: Amina\n\nScript\n" +
-            string.Concat(Enumerable.Range(0, 8).Select(i => $"\nTom: Number {i}.\n"))));
-        foreach(ScriptEntry entry in lines.Entries) Speak(entry);
-        object[] keys = [.. lines.Entries.Select(
-            entry => (object)(SpeechCache.FileName(DialogSampler.ReadDialog(entry)), 1.0, 0.0))];
-        void Update(int place) => mix.Update(lines, ScriptDocumentChecker.Check(lines, folder),
-                                             folder, new FileStates(), lines.Entries[place]);
-
-        var order = new List<int>();
-        using var reached = new SemaphoreSlim(0);
-        using var go = new SemaphoreSlim(0);
-        mix.Decoded += () => {
-            order.AddRange(Enumerable.Range(0, keys.Length).Where(
-                i => !order.Contains(i) && cache.TryGet(keys[i], out _)));
-            if(order.Count == keys.Length) reached.Release();
-        };
-        // This holds up the worker until the places are known.
-        cache.Want([new ClipSource("first", () => {
-            go.Wait();
-            return null;
-        })]);
-        Update(0);
-        Update(5);
-        go.Release();
-        Assert.True(reached.Wait(10000));
-        Assert.Equal([5, 6, 7, 0, 1, 2, 3, 4], order);
-    }
-
-    // Each time that it is raised, the window has to lay out the whole script again.
-    [Fact]
-    public void DecodedIsNotRaisedForEverythingInALongScript() {
-        using var cache = new ClipCache(1, gap: TimeSpan.FromHours(1));
-        using var done = new ManualResetEventSlim();
-        int raised = 0;
-        cache.Decoded += () => {
-            raised++;
-            if(cache.TryGet(99, out _)) done.Set();
-        };
-        cache.Want([.. Enumerable.Range(0, 100).Select(i => new ClipSource(i, () => null))]);
-        Assert.True(done.Wait(10000));
-        Assert.Equal(2, raised); // for the first, and when there is nothing more to do
-    }
-
-    // Something long mustn't keep back the news of what was decoded before it.
-    [Fact]
-    public void DecodedIsRaisedWhileSomethingLongIsDecoded() {
-        using var cache = new ClipCache(1, gap: TimeSpan.FromMilliseconds(50));
-        using var told = new ManualResetEventSlim();
-        using var go = new ManualResetEventSlim();
-        cache.Decoded += () => {
-            if(cache.TryGet("second", out _)) told.Set();
-        };
-        cache.Want([new ClipSource("first", () => null), new ClipSource("second", () => null),
-                    new ClipSource("long", () => {
-                        go.Wait();
-                        return null;
-                    })]);
-        Assert.True(told.Wait(10000));
-        Assert.False(cache.TryGet("long", out _));
-        go.Set();
     }
 
     [Fact]

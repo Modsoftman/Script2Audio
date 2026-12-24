@@ -21,8 +21,7 @@ public class CrashHandler {
     readonly Action exit;
     int isHandling, isReporting;
 
-    // Writes about the error in "logFolder", tells the user with "show", and ends the app with
-    // "exit". The tests replace all three.
+    // "show" tells the user about the error, and "exit" ends the app. The tests replace all three.
     public CrashHandler(string logFolder, Action<string> show, Action exit) {
         this.logFolder = logFolder;
         this.show = show;
@@ -53,7 +52,7 @@ public class CrashHandler {
         };
     }
 
-    // Reports "error" and ends the app. Any more errors while it does that are ignored, as the
+    // Reports the error and ends the app. Any more errors while it does that are ignored, as the
     // window is still drawn behind the message, and that may be what fails.
     public void Handle(Exception error) {
         bool isGuiThread = Dispatcher.UIThread.CheckAccess();

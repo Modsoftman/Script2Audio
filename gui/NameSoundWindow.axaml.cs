@@ -14,7 +14,7 @@ public class NameSoundWindow: Window {
     public NameSoundWindow(): this(new ScriptDocument(), new SoundEntry()) {
     }
 
-    // Asks for a name for "sound" that nothing in "document" has yet, and suggests one.
+    // Asks for a name for the sound that nothing in the document has yet, and suggests one.
     public NameSoundWindow(ScriptDocument document, SoundEntry sound) {
         AvaloniaXamlLoader.Load(this);
         nameBox = this.FindControl<TextBox>("NameBox");

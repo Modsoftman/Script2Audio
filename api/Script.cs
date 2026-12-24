@@ -197,7 +197,7 @@ public class ScriptException: Exception {
 
 
     // CONSTRUCTOR
-    // "line" is the line of the script that "reason", the exception that stopped it, is about.
+    // "reason" is the exception that stopped the script.
     //
     public ScriptException(int line, Exception reason): base($"line {line}: {reason.Message}",
                                                              reason) {

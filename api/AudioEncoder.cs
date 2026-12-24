@@ -20,13 +20,11 @@ using Encoding = System.Text.Encoding; // OggVorbisEncoder has one too
 //
 public abstract class AudioEncoder: IDisposable {
     // CREATE
-    // Returns an encoder that writes a file to "output", which stays open, as "options" says. For
-    // an M4B, "output" has to be able to go back.
-    // "channels" is how many channels the samples have, and "length" is how many samples of each
-    // there will be. "cancellation" stops it waiting for another encoder. Unless it is a WAV, the
-    // file gets a mark for each of "chapters" and is tagged with "tags"; either can be null.
-    // Throws if there is no encoder for this system, or if the file would be too long or have too
-    // many marks for its format.
+    // "output" stays open. For an M4B, it has to be able to go back. "length" is how many samples
+    // of each channel there will be. "cancellation" stops it waiting for another encoder. Unless it
+    // is a WAV, the file gets the marks of the chapters and is tagged; either can be null. Throws
+    // if there is no encoder for this system, or if the file would be too long or have too many
+    // marks for its format.
     //
     public static AudioEncoder Create(Stream                    output,
                                       ExportOptions             options,
@@ -50,7 +48,7 @@ public abstract class AudioEncoder: IDisposable {
 
 
     // WRITE
-    // Adds "samples", which are from -1 to 1, with the channels of each moment together.
+    // The samples are from -1 to 1, with the channels of each moment together.
     //
     public abstract void Write(ReadOnlySpan<float> samples);
 
@@ -72,9 +70,8 @@ sealed class Mp3Encoder: AudioEncoder {
 
 
     // CONSTRUCTOR
-    // Writes to "output", with "channels" channels, "kilobits" kilobits a second, marks for
-    // "chapters" and "tags", which may be null. Throws if LAME isn't there for this system, or if
-    // there are too many chapters.
+    // "kilobits" is a second, and "tags" may be null. Throws if LAME isn't there for this system,
+    // or if there are too many chapters.
     //
     public Mp3Encoder(Stream output, int channels, int kilobits,
                       IReadOnlyList<MixChapter> chapters, FileTags tags) {
@@ -137,9 +134,9 @@ sealed class OggEncoder: AudioEncoder {
 
 
     // CONSTRUCTOR
-    // Writes to "output" at "quality". "sourceChannels" is how many channels the samples have, 1
-    // or 2. It has marks for "chapters", and "tags", which may be null. It waits until no other
-    // file is being made, unless "cancellation" stops it. Throws if there are too many chapters.
+    // "sourceChannels" is how many channels the samples have, 1 or 2, and "tags" may be null. It
+    // waits until no other file is being made, unless "cancellation" stops it. Throws if there are
+    // too many chapters.
     //
     public OggEncoder(Stream                    output,
                       int                       sourceChannels,
@@ -204,7 +201,7 @@ sealed class OggEncoder: AudioEncoder {
 
 
     // WRITE PAGES
-    // Writes the pages that are full, and also the last one if "all" is true.
+    // Writes the pages that are full, and if "all" is true, the last one too.
     //
     void WritePages(bool all) {
         while(stream.PageOut(out OggPage page, all)) {
@@ -226,8 +223,7 @@ sealed class WavEncoder: AudioEncoder {
 
 
     // CONSTRUCTOR
-    // Writes to "output", with "channels" channels and "length" samples of each. Throws if that is
-    // more than a WAV can have.
+    // "length" is in samples of each channel. Throws if that is more than a WAV can have.
     //
     public WavEncoder(Stream output, int channels, long length) {
         if(length * channels * sizeof(short) > MostBytes) {

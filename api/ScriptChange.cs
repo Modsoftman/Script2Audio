@@ -56,8 +56,8 @@ public class ScriptChange {
 
 
     // CONSTRUCTOR
-    // Compares "before" with "after", which must be of the same document. "moved" is the entry that
-    // the user moved, or null if that isn't known or none was.
+    // Both must be of the same document. "moved" is the entry that the user moved, or null if that
+    // isn't known or none was.
     //
     public ScriptChange(DocumentState before, DocumentState after, TextEntry moved = null) {
         this.before = before;
@@ -161,7 +161,7 @@ public class ScriptChange {
 
 
     // LIST OF
-    // Returns the section of "document" that "state" is for.
+    // Returns the section of the document that the state is for.
     //
     static IReadOnlyList<EntryState> ListOf(DocumentState document, EntryState state) {
         return state.Entry switch {
@@ -175,8 +175,8 @@ public class ScriptChange {
 
 
     // COMPARE
-    // Returns the one part that differs between the texts "old" and "now": where it starts, what
-    // was there and what is there instead.
+    // Returns the one part that differs between the texts: where it starts, what was there and what
+    // is there instead.
     //
     static (int Start, string Removed, string Added) Compare(string old, string now) {
         int start = old.AsSpan().CommonPrefixLength(now);
@@ -185,10 +185,6 @@ public class ScriptChange {
         return (start, old[start..^end], now[start..^end]);
     }
 
-
-    // DESCRIBE
-    // Returns the description.
-    //
     string Describe() {
         if(added.Count > 0 && removed.Count > 0) return "Change several entries";
         if(added.Count > 0) return DescribeAdded();
@@ -200,10 +196,6 @@ public class ScriptChange {
             : DescribeChanged();
     }
 
-
-    // DESCRIBE ADDED
-    // Returns the description if there are new entries.
-    //
     string DescribeAdded() {
         // A cue or dialog can be added along with a sound or character for it.
         List<EntryState> main = added.Where(state => state.Entry is ScriptEntry).ToList();
@@ -231,8 +223,8 @@ public class ScriptChange {
 
 
     // UNNAMED
-    // Returns the text of "state" without its character's name and its settings, which a dialog
-    // split off another is given, and loses when it is joined back.
+    // Returns the text without its character's name and its settings, which a dialog split off
+    // another is given, and loses when it is joined back.
     //
     static string Unnamed(EntryState state) {
         string text = state.Text;
@@ -244,10 +236,6 @@ public class ScriptChange {
         return words == "" ? text : words;
     }
 
-
-    // DESCRIBE REMOVED
-    // Returns the description if entries have gone.
-    //
     string DescribeRemoved() {
         List<EntryState> written = removed.Where(state => state.Text.Trim() != "").ToList();
         if(written.Count == 0 || changed.Count == 1 && changed[0].Before.Text.Trim() == "") {
@@ -266,10 +254,6 @@ public class ScriptChange {
             : $"Delete {Name(written[0], before)}";
     }
 
-
-    // DESCRIBE MOVE
-    // Returns the description if the entries are the same, but in another order.
-    //
     string DescribeMove() {
         EntryState state = before.All.FirstOrDefault(state => state.Entry == moved);
         if(state is null) return "Change the order";
@@ -278,10 +262,6 @@ public class ScriptChange {
         return $"Move {Name(state, before)} {(to < from ? "up" : "down")}";
     }
 
-
-    // DESCRIBE CHANGED
-    // Returns the description if one entry has changed.
-    //
     string DescribeChanged() {
         (EntryState old, EntryState now) = changed[0];
         if(old.File != now.File) {
@@ -353,7 +333,7 @@ public class ScriptChange {
 
 
     // DESCRIBE SETTING
-    // Returns what happened to a setting that was "old" and is "now", without saying whose it is.
+    // Returns what happened to a setting, without saying whose it is.
     //
     static string DescribeSetting(Setting old, Setting now) {
         if(now.Name == Bookmark) return now.Value == "" ? "Remove the bookmark" : "Add a bookmark";
@@ -365,7 +345,7 @@ public class ScriptChange {
 
 
     // WRITE
-    // Returns the value of "setting", with its unit if it is a number.
+    // Returns the setting's value, with its unit if it is a number.
     //
     static string Write(Setting setting) {
         string value = setting.Value;
@@ -380,8 +360,7 @@ public class ScriptChange {
 
 
     // DESCRIBE WORDS
-    // Returns what happened to the words of a dialog that were "old" and are "now". "name" is what
-    // to call the dialog.
+    // Returns what happened to the words of a dialog. "name" is what to call the dialog.
     //
     static string DescribeWords(string old, string now, string name) {
         (int start, string gone, string come) = Compare(old, now);
@@ -402,8 +381,8 @@ public class ScriptChange {
 
 
     // NAME
-    // Returns what to call the entry of "state", which is in "document", such as
-    // "Mara's dialog “Who's there?”".
+    // Returns what to call the entry, such as "Mara's dialog “Who's there?”". The state is from
+    // "document".
     //
     static string Name(EntryState state, DocumentState document) {
         if(ScriptComments.IsComment(state.Text)) return $"comment {Quote(state.Text)}";
@@ -438,17 +417,13 @@ public class ScriptChange {
         }
     }
 
-
-    // LEVEL NAME
-    // Returns what "division", a heading, starts.
-    //
     static string LevelName(ScriptEntry division) {
         return division.Level == DivisionLevel.Chapter ? "chapter" : "section";
     }
 
 
     // QUOTE
-    // Returns "text" on one line, in quotation marks, and without its end if it is long.
+    // Returns the text on one line, in quotation marks, and without its end if it is long.
     //
     internal static string Quote(string text) {
         text = string.Join(' ', text.Split((char[])null, StringSplitOptions.RemoveEmptyEntries));
@@ -466,7 +441,7 @@ public class ScriptChange {
 
 
     // PARSE
-    // Returns a copy of the entry of "state", as it was in "document", to read the settings from.
+    // Returns a copy of the entry, as it was in "document", to read the settings from.
     //
     static TextEntry Parse(EntryState state, DocumentState document) {
         switch(state.Entry) {
@@ -496,8 +471,8 @@ public class ScriptChange {
 
 
     // COMPARE SETTINGS
-    // Returns the settings that differ between "old", which is in "before", and "now", which is in
-    // "after", and are of the same entry. This is null if they don't have the same ones.
+    // Returns the settings that differ between two states of the same entry, the first from
+    // "before" and the second from "after". This is null if they don't have the same ones.
     //
     List<(Setting Before, Setting After)> CompareSettings(EntryState old, EntryState now) {
         TextEntry first = Parse(old, before), second = Parse(now, after);
@@ -511,7 +486,7 @@ public class ScriptChange {
 
 
     // READ SETTINGS
-    // Returns all the settings of "entry". Entries of the same kind have them in the same order.
+    // Entries of the same kind have their settings in the same order.
     //
     static Setting[] ReadSettings(TextEntry entry) {
         const string Unrecognized = "what isn't recognized";

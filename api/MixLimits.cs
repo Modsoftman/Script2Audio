@@ -94,7 +94,7 @@ class MixLimits {
 
 
     // CONSTRUCTOR
-    // Is for finding what happens to "targets" in "layout", and to "sounds" by themselves.
+    // Is for finding what happens to the targets in the mix, and to the sounds by themselves.
     //
     public MixLimits(MixLayout layout, IReadOnlyList<LimitTarget> targets,
                      IReadOnlyList<SoundAlone> sounds) {
@@ -105,7 +105,7 @@ class MixLimits {
 
 
     // IS SAME AS
-    // Returns whether "other" would find just the same.
+    // Returns whether the other would find just the same.
     //
     public bool IsSameAs(MixLimits other) {
         return targets.Count == other.targets.Count && sounds.Count == other.sounds.Count &&
@@ -123,7 +123,7 @@ class MixLimits {
 
     // FIND
     // Returns what the limiter does to each of the targets and the sounds that it does anything to.
-    // Throws if "cancel" is cancelled.
+    // Throws if cancelled.
     //
     public Dictionary<TextEntry, LimitInfo> Find(CancellationToken cancel) {
         var result = new Dictionary<TextEntry, LimitInfo>();
@@ -163,7 +163,7 @@ class MixLimits {
 
 
     // FIND ALONE
-    // Returns for how many percent of the time the limiter turns down "sound" by itself, and what
+    // Returns for how many percent of the time the limiter turns down the sound by itself, and what
     // it could be multiplied by for that not to happen, or null if it doesn't.
     //
     static (double Percent, double Gain)? FindAlone(SoundAlone sound) {
@@ -185,7 +185,7 @@ class MixLimits {
 
     // SEARCH
     // Goes through the mix, as far as it can be too loud, and returns what it finds about each
-    // target. Throws if "cancel" is cancelled.
+    // target. Throws if cancelled.
     //
     List<Tally> Search(CancellationToken cancel) {
         bool[] isNeeded = FindLoudSteps(cancel);
@@ -218,7 +218,7 @@ class MixLimits {
 
     // SEARCH PART
     // Does that for the steps from "first" to just before "last". "isNeeded" is whether each step
-    // of the mix has to be looked at. Stops early if "cancel" is cancelled.
+    // of the mix has to be looked at. Stops early if cancelled, without throwing.
     //
     List<Tally> SearchPart(int first, int last, bool[] isNeeded, CancellationToken cancel) {
         // Clips that are the same can play at different times, or even at once.
@@ -275,8 +275,7 @@ class MixLimits {
 
     // FIND LOUD STEPS
     // Returns, for each step of the mix, whether the limiter could turn anything down in it. This
-    // is much faster than mixing it, and is usually only so for a small part. Throws if "cancel" is
-    // cancelled.
+    // is much faster than mixing it, and is usually only so for a small part. Throws if cancelled.
     //
     bool[] FindLoudSteps(CancellationToken cancel) {
         // Everything together can't be louder than if all of its peaks came at once.
@@ -301,7 +300,7 @@ class MixLimits {
 
 
     // ADD PEAKS
-    // Adds at least as much to each step of "most" as "clip" goes from silence in it.
+    // Adds at least as much to each step of "most" as the clip goes from silence in it.
     //
     static void AddPeaks(MixClip clip, float[] most) {
         float gain = clip.MostGain;
@@ -334,7 +333,7 @@ class MixLimits {
 
 
     // FIND PEAKS
-    // Returns how far from silence each "size" of the 16-bit samples in "bytes" go.
+    // Returns how far from silence each "size" of the 16-bit samples go.
     //
     static float[] FindPeaks(byte[] bytes, int size) {
         ReadOnlySpan<short> samples = MemoryMarshal.Cast<byte, short>(bytes);

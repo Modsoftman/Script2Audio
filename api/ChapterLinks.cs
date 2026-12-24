@@ -61,7 +61,7 @@ public static class ChapterLinks {
 
 
     // SPLIT
-    // Returns the path in "title", what comes after the ## of a chapter's heading, if that is a
+    // "title" is what comes after the ## of a chapter's heading. Returns the path in it if it is a
     // link to a file, as in [storm.s2b], or null if it is only a title.
     //
     public static string Split(string title) {
@@ -71,7 +71,7 @@ public static class ChapterLinks {
 
 
     // IS MISWRITTEN
-    // Returns whether "title" was meant as a link, but has something after it or isn't closed.
+    // Returns whether the title was meant as a link, but has something after it or isn't closed.
     //
     public static bool IsMiswritten(string title) {
         return Split(title) is null && LinkAndMore.IsMatch(title.Trim());
@@ -84,7 +84,7 @@ public static class ChapterLinks {
 
 
     // HAS LINK
-    // Returns whether there is a link of either kind anywhere in "text".
+    // Returns whether there is a link of either kind.
     //
     internal static bool HasLink(string text) => AnyLink.IsMatch(text);
 
@@ -97,7 +97,8 @@ public static class ChapterLinks {
 
 
     // SPLIT BACK
-    // Returns the path in "line", line 2 of a chapter's file, if it is a link to a script, or null.
+    // "line" is line 2 of a chapter's file. Returns the path in it if it is a link to a script, or
+    // null.
     //
     public static string SplitBack(string line) {
         Match match = BackLink.Match(line.Trim());
@@ -106,8 +107,8 @@ public static class ChapterLinks {
 
 
     // RESOLVE
-    // Returns the full path of "link", which is relative to "folder", or null if it can't be one.
-    // Links can be written with either slash, and mean the same on every system.
+    // Returns the full path, or null if it can't be one. Links can be written with either slash,
+    // and mean the same on every system.
     //
     public static string Resolve(string folder, string link) {
         string path = link.Replace('\\', '/');
@@ -122,7 +123,7 @@ public static class ChapterLinks {
 
 
     // RELATE
-    // Returns the link from a file in "folder" to the one at "path".
+    // Returns the link from a file in the folder to the one at "path".
     //
     public static string Relate(string folder, string path) {
         return Path.GetRelativePath(folder, path).Replace('\\', '/');
@@ -130,7 +131,7 @@ public static class ChapterLinks {
 
 
     // IS SAME FILE
-    // Returns whether "a" and "b", which are full paths, are the same.
+    // Both have to be full paths.
     //
     public static bool IsSameFile(string a, string b) {
         return string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
@@ -138,11 +139,10 @@ public static class ChapterLinks {
 
 
     // SUGGEST NAME
-    // Returns a name, without its extension, for the file of a chapter called "title", which can
-    // have number signs in it. "words" is what is said in it, a dialog at a time. The number is
-    // left out, as it changes when chapters are moved: only what comes after it is used, as in
-    // The_Storm for "Chapter #: The Storm". With nothing but a number, as in "Chapter #", it is the
-    // first words that are said. "isTaken" returns whether a name can't be used.
+    // Returns a name, without its extension. The title can have number signs in it, and "words" is
+    // what is said in the chapter, a dialog at a time. The number is left out, as it changes when
+    // chapters are moved: only what comes after it is used, as in The_Storm for "Chapter #: The
+    // Storm". With nothing but a number, as in "Chapter #", it is the first words that are said.
     //
     public static string SuggestName(string title, IEnumerable<string> words,
                                      Func<string, bool> isTaken) {
@@ -168,19 +168,14 @@ public static class ChapterLinks {
         return string.Join(' ', Word.Matches(text).Take(6).Select(match => match.Value));
     }
 
-
-    // IS CHAPTER FILE
-    // Returns whether "path" has the name of a chapter's file.
-    //
     public static bool IsChapterFile(string path) {
         return Path.GetExtension(path).Equals(FileExtension, StringComparison.OrdinalIgnoreCase);
     }
 
 
     // OPEN
-    // Follows "link", which is in the script at "scriptPath", and returns what it leads to. "read"
-    // returns the bytes of a file, and throws if it can't be read. "used" has the full paths of the
-    // chapters before it, and gets this one. Mistakes don't throw.
+    // "read" returns the bytes of a file, and throws if it can't be read. "used" has the full paths
+    // of the chapters before it, and gets this one. Mistakes don't throw.
     //
     public static ChapterText Open(string scriptPath, string link, Func<string, byte[]> read,
                                    HashSet<string> used) {
@@ -253,8 +248,8 @@ public static class ChapterLinks {
 
 
     // MAKE COPY
-    // Returns "file", what is in a chapter's file, as it should be in one at "path" that belongs to
-    // the script at "scriptPath": the same, apart from the link on line 2.
+    // Returns what is in a chapter's file as it should be in one at "path" that belongs to the
+    // script at "scriptPath": the same, apart from the link on line 2.
     //
     public static byte[] MakeCopy(byte[] file, string path, string scriptPath) {
         // Open says what is wrong with it.
@@ -272,8 +267,8 @@ public static class ChapterLinks {
 
 
     // FIND SCRIPT
-    // Returns the full path of the script that the chapter's file at "path" belongs to. Throws if
-    // it can't be read, doesn't say, or the script isn't there or doesn't link to it.
+    // Returns the full path of the script that the chapter's file belongs to. Throws if the file
+    // can't be read, doesn't say, or the script isn't there or doesn't link to it.
     //
     public static string FindScript(string path) {
         (string script, bool hasLink) = FindOwner(path);
@@ -285,8 +280,8 @@ public static class ChapterLinks {
 
 
     // FIND OWNER
-    // Returns the full path of the script that the chapter's file at "path" belongs to, and whether
-    // that has a link to it. Throws if either can't be read, or line 2 doesn't say.
+    // Returns the full path of the script that the chapter's file belongs to, and whether that has
+    // a link to it. Throws if either can't be read, or line 2 doesn't say.
     //
     public static (string ScriptPath, bool HasLink) FindOwner(string path) {
         path = Path.GetFullPath(path);
@@ -312,8 +307,8 @@ public static class ChapterLinks {
 
 
     // FIND LINKS
-    // Returns the links in "lines", the whole of a script, that aren't in a comment, with the index
-    // of the line of each.
+    // "lines" is the whole of a script. Links in comments are left out. "Index" is that of the
+    // line.
     //
     public static List<(int Index, string Path)> FindLinks(IReadOnlyList<string> lines) {
         bool[] isComment = ScriptComments.Mark(lines, ScriptComments.Find(lines, 1, false));

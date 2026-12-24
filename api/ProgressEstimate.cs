@@ -25,7 +25,7 @@ public class ProgressEstimate {
 
 
     // CONSTRUCTOR
-    // "clock" tells the time, and is the system's if it is null.
+    // "clock" is the system's if it is null.
     //
     public ProgressEstimate(TimeProvider clock = null) {
         this.clock = clock ?? TimeProvider.System;
@@ -33,7 +33,7 @@ public class ProgressEstimate {
 
 
     // REPORT
-    // Takes note that "done" of the work is done, from 0 to 1. The first report starts the clock.
+    // "done" is how much of the work is done, from 0 to 1. The first report starts the clock.
     // Returns whether Text has changed.
     //
     public bool Report(double done) {
@@ -52,8 +52,8 @@ public class ProgressEstimate {
 
 
     // DESCRIBE TIME
-    // Returns "seconds" in words. The longer it is the rounder it is, so that it counts down
-    // without jumping back and forth.
+    // The longer the time is the rounder it is, so that it counts down without jumping back and
+    // forth.
     //
     static string DescribeTime(double seconds) {
         int rounded = (int)Math.Ceiling(seconds);
@@ -67,7 +67,7 @@ public class ProgressEstimate {
 
 
     // COUNT
-    // Returns "number" and what it counts, "unit", as a plural if there isn't just one.
+    // Returns the number and its unit, as a plural if there isn't just one.
     //
     static string Count(double number, string unit) {
         return $"{number:0} {unit}{(number == 1 ? "" : "s")}";

@@ -15,10 +15,6 @@ static partial class Synthesizer {
     static readonly double[] MetalPitches =
         [390.1, 578.4, 702.2, 993.1, 1206.7, 1520, 1951.3, 2603];
 
-
-    // MAKE DRUMS
-    // Returns the hits of the drums that "notes" name.
-    //
     static IEnumerable<Strike> MakeDrums(IEnumerable<SynthNote> notes, SynthRandom random) {
         var takes = new Dictionary<(int Drum, int Take), Strike>();
         var counts = new int[SynthRecipe.Drums.Count];
@@ -34,7 +30,7 @@ static partial class Synthesizer {
 
 
     // HIT DRUM
-    // Returns the one of SynthRecipe.Drums that is called "name", with noise from "random".
+    // The name is one of SynthRecipe.Drums.
     //
     static Strike HitDrum(string name, SynthRandom random) {
         double level = 0.94 + 0.06 * random.Next();

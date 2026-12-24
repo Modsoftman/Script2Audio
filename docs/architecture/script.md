@@ -1,0 +1,44 @@
+# The script format and its two readers
+
+Read this before you change how a script is read, checked, written or edited. [SCRIPT_FORMAT.md](../SCRIPT_FORMAT.md) says what the format is, and this how the code handles it. [overview.md](overview.md) lists everything that a new setting touches.
+
+| File in `api` | What it does |
+|---|---|
+| `Script.cs` | What a good script becomes: records that never change |
+| `ScriptParser.cs` | The strict reader. Its methods are in the order of the file: options, metadata, voices, sounds, pronunciations, then `ParseBlocks` for the script |
+| `ScriptDocument.cs` | The script as it is edited, with every kind of `TextEntry`, and splitting, joining, headings, sounds and lists |
+| `ScriptDocumentFile.cs` | Reads a file into a `ScriptDocument`, and writes it back |
+| `ScriptDocumentChecker.cs` | The mistakes that the GUI shows while the user types |
+| `ScriptComments.cs` | What is a comment |
+| `Pronouncer.cs` | Which words are said differently |
+| `DivisionCounter.cs` | The numbers of the headings |
+| `ScriptCompletion.cs` | What the list offers as a block is typed |
+
+`BookMetadata` is in [export.md](export.md), `InlineSound` and `SynthRecipe` are in [sounds.md](sounds.md), and `ChapterLinks` and `ScriptSource` are in [files.md](files.md).
+
+## The document and its text
+
+- In a `TextEntry` (the options under the title, a character, a sound or a block of the script), the text and the settings always say the same thing, and changing either one changes the other. The main window shows the text on the left and the settings in the panel on the right, so keep that link in `api`, not in the window.
+- An option for the whole script goes in `OptionsEntry`, the line in square brackets under the title, one for all the voices in `VoiceOptionsEntry`, and one for all the sounds in `SoundOptionsEntry`, which are under the headings of their sections. `ScriptDocument` always has exactly one of each, which is never deleted, split or moved. `ScriptDocumentFile.WriteSome` has to leave out an option that has a mistake, or nothing could be played.
+- Only the title of a script is required, so a `Script` may have no voices, dialogs or blocks. `Mixer.CheckLength` refuses to export one with nothing to hear, because some players can't open an empty file.
+- If a part of the script format isn't supported, `ScriptParser` reports it as an error with its line number, and never ignores it.
+
+## Dialogs
+
+- A pronunciation is a `PronunciationEntry`, a line of the optional `Pronunciations` section, and a `Pronunciation` once it is read. `Pronouncer` is the only thing that decides which words it is for and what is wrong with one, so the strict reader, the checker, `DialogSampler`, `LiveMix` and `PronunciationMarks`, which underlines them, all ask it and always agree. `ScriptParser` replaces the words after it has expanded the references to headings and read the directions, so a `Dialog.Text` has only what is sent, and `DialogSampler` does the same for a dialog by itself. A `ScriptDocument` keeps the words as they are written. `ScriptDocument.Pronouncer` is made again only when the section changes, because every dialog is looked through after each letter that is typed.
+- `ScriptParser.LastingTags` are the moods on the buttons, and `SoundTags` the vocal sounds in Insert Vocal Sound, which goes where the cursor is. `ScriptEntry.CanInsertSound` is the only thing that decides where one can go. It must never let one in front of brackets with settings, as only the first in a dialog can have those.
+- `Dialog.Language` is the dialog's own language or else its character's, and is what is sent and in the key of `SpeechCache`. Don't use the character's for a dialog.
+
+## Headings and bookmarks
+
+- A bookmark is the option `#mark` of a block of the script, in `ScriptEntry.IsMarked`, and `BookmarkName` is its own name, if it has one. That runs to the closing bracket, semicolons and all, so `ScriptParser.SplitMark` takes it off before the other options are divided, for both ways of reading a script, and it has to be written last. A bookmark must never change the audio or what TaskAGI is sent, so `ScriptParser` checks it and then leaves it out of the `Script`. The name that the GUI makes up for one without its own is `Summary`, which is never written.
+- The heading of a chapter (`## Title`) or a section (`### Title`) is a `Division`, a block of its own in the `Script` part. It isn't called a heading or a section in the code, because `IsHeading` and "section" already mean `Voices`, `Sounds` and `Script`. Both ways of reading a script use `ScriptParser.SplitDivision`, before they look for a character's name, as a title can have a colon in it. In the GUI it is a `ScriptEntry` whose `Level` isn't `None`, so an entry that isn't a dialog may have no `Cue`. It must never change the audio or what TaskAGI is sent. `ScriptDocument.Outline` is the headings and the bookmarks, for both the Navigate menu and the navigation pane, which `MainWindow.ShowOutline` fills. Both scroll to a place and select it, without putting the cursor in its text. Choosing the title, a heading or a bookmark while the script plays also moves the audio there. Opening a menu pauses the audio, so `ChooseInMenu` starts it again. `FollowOutline` selects where the script is in the pane, so nothing may go anywhere because of what is selected there.
+- `DivisionCounter` numbers the headings, for the `#` in their titles and for `[##]`, `[###]`, `[#title]`, `[##title]` and `[###title]` in dialogs. `[#title]` is the title of the script, on line 1, which can have a `#` of its own in front of it. `ScriptDocument.Title` keeps that as it is written, and `CleanTitle` is without it. `ScriptParser` expands all of them, so a `Script` has only the results, and a dialog's speech depends on the headings before it. `DialogSampler` reads a dialog by itself, so it expands them first, with the same counter. A `ScriptDocument` keeps them as they are written, and only `Outline` has the numbers. `ScriptParser.Direction` doesn't match a reference, so it is never taken for a mood.
+
+## Comments
+
+- A comment is a line that starts with `//`, or lines from one that starts with `/*` to one that ends with `*/`. `ScriptComments` is the only thing that decides what is a comment and what is wrong with one, as `Pronouncer` does for pronunciations, so both readers, the checker, `ScriptSearch`, `ScriptCompletion`, `Pronouncer` and the GUI all ask it. Both readers find the comments first, before the headings of the sections, the options and the blocks, and never make blank lines of them. `ScriptParser` checks them and leaves them out, keeping the numbers of the lines, so a `Script` has none and nothing that is heard or sent changes. In a `ScriptDocument`, a comment that touches an entry is part of its `Text`: `TextEntry` keeps it apart, in `AttachedComments`, and reads the settings from `Content`, which is the rest, so that changing a setting weaves the comments back where they were, and `WriteWithComments` is what is saved. `WordsOnNewLine` keeps the words of a dialog under its name if they were there, so a comment between them stays there too. A comment that stands alone is an entry of its own whose `IsComment` is true, in any list, including `OptionsList`, `VoiceOptionsList` and `SoundOptionsList`, which have the one options entry of each and the comments around it. `ScriptDocumentFile.WriteGroup` puts blank lines around those in the lists, and after an entry that ends with a comment, or it would belong to the next one when it is read again. So writing a file that has been read gives the same bytes. `ScriptDocument.ToggleComment` is Ctrl+/: it adds a `//` to every line, and takes one off, or the `/*` and `*/`, and then `Split` makes entries of what was in a `/* */`. `Split` never divides one, nor separates a comment from what it touches. In the GUI, `CommentShades` dims the comments in the boxes, a row that is only a comment has the class `comment`, and its panel is a `CommentPanel`.
+
+## The documents about the format
+
+- `docs/STORY_TO_SCRIPT.md` relies on `docs/SCRIPT_FORMAT.md` for the syntax, but repeats some of it in its examples, its table of pauses and its limits. After a change to the format, to what a voice or a mood can do, or to how TaskAGI behaves, check that it is still right, and whether an agent should use what is new. It also relies on the command line app's `--check` and `--list-voices`, which must never use the account's minutes. `ExampleScriptTests` checks only its complete example. Don't copy more of the format into it. It, `docs/SCRIPT_FORMAT.md`, `docs/MUSIC_NOTATION.md`, `docs/INSTRUMENTS.md` and the lists of voices each end with a line such as `End of SCRIPT_FORMAT.md`, by which an agent can tell that it got the whole file, so keep that last.

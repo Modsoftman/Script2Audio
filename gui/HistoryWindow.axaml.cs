@@ -34,7 +34,6 @@ public class HistoryWindow: Window {
         Closed += (_, _) => Follow(null);
     }
 
-    // Lists "newHistory" from now on.
     public void Follow(ScriptHistory newHistory) {
         if(history is not null) history.Changed -= ShowSteps;
         history = newHistory;

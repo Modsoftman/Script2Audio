@@ -46,10 +46,6 @@ public record LoudnessPlan(LoudnessTarget               Target,
         chapter => chapter.Levels.In(Target.Unit) < Target.Lowest ||
                    chapter.Levels.In(Target.Unit) > Target.Highest).ToList();
 
-
-    // DESCRIBE
-    // Returns what to tell the user about how loud the audio is.
-    //
     public string Describe() {
         if(Levels.IsSilent) return "The audio is silent, so its loudness wasn't changed.";
         if(Target is null) return $"The loudness is {DescribeLevels(Levels)}.";
@@ -80,7 +76,7 @@ public record LoudnessPlan(LoudnessTarget               Target,
 
 
     // DESCRIBE LEVELS
-    // Returns "levels", which aren't silent, in both units and with the peak.
+    // Describes levels that aren't silent, in both units and with the peak.
     //
     public static string DescribeLevels(MixLevels levels) {
         return $"{DescribeLevel(levels.Lufs, LoudnessUnit.Lufs)} " +
@@ -88,18 +84,10 @@ public record LoudnessPlan(LoudnessTarget               Target,
                string.Create(CultureInfo.InvariantCulture, $"{levels.Peak:0.0} dBFS");
     }
 
-
-    // DESCRIBE TARGET
-    // Returns the name and the level of "target".
-    //
     public static string DescribeTarget(LoudnessTarget target) {
         return $"{target.Name}: {Number(target.Level)} {NameOf(target.Unit)}";
     }
 
-
-    // DESCRIBE LEVEL
-    // Returns "level" with its "unit", such as "-16.0 LUFS".
-    //
     static string DescribeLevel(double level, LoudnessUnit unit) {
         return level.ToString("0.0", CultureInfo.InvariantCulture) + " " + NameOf(unit);
     }
@@ -109,10 +97,6 @@ public record LoudnessPlan(LoudnessTarget               Target,
     static string Number(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
 }
 
-
-// LOUDNESS ANALYSIS
-// Makes the plans.
-//
 public static class LoudnessAnalysis {
     // The most that the limiter may take away from the loudness, in decibels. With more, it would
     // hardly ever let go, which can be heard as pumping.
@@ -133,11 +117,11 @@ public static class LoudnessAnalysis {
 
 
     // FIND PLAN
-    // Returns how to bring the mix in "layout", with "channels" channels, to "target", which can be
-    // null to only measure it. The peaks are kept "margin" decibels further down than the target
-    // says, to allow for what encoding does to them. "progress" follows the work, and is told that
-    // "after" times as much as one pass through the mix still has to be done after this; it may be
-    // null. Throws if "cancellation" is cancelled.
+    // Returns how to bring the mix to the target, which can be null to only measure it. The peaks
+    // are kept "margin" decibels further down than the target says, to allow for what encoding does
+    // to them. "progress" follows the work, and is told that "after" times as much as one pass
+    // through the mix still has to be done after this; it may be null. Throws if "cancellation" is
+    // cancelled.
     //
     public static LoudnessPlan FindPlan(MixLayout         layout,
                                         int               channels,
@@ -192,10 +176,9 @@ public static class LoudnessAnalysis {
 
 
     // MEASURE ALL
-    // Goes through "layout" with "channels" channels, multiplied by "gain" and limited to "ceiling"
-    // as FinishedMix does it, and returns its levels and those of each chapter. "onProgress" is
-    // called often, with how much is done, from 0 to 1; it may be null. Throws if "cancellation" is
-    // cancelled.
+    // Returns the levels of the mix, multiplied by "gain" and limited to "ceiling" as FinishedMix
+    // does it, and those of each chapter. "onProgress" is called often, with how much is done, from
+    // 0 to 1; it may be null. Throws if "cancellation" is cancelled.
     //
     static (MixLevels, List<ChapterLevels>) MeasureAll(MixLayout         layout,
                                                        int               channels,
@@ -253,15 +236,11 @@ public static class LoudnessAnalysis {
             pair => new ChapterLevels(pair.First, pair.Second)).ToList());
     }
 
-
-    // FROM DECIBELS
-    // Returns what to multiply samples by for them to be "decibels" louder.
-    //
     static double FromDecibels(double decibels) => Math.Pow(10, decibels / 20);
 
 
     // LEVEL METER
-    // Measures one piece of audio with "channels" channels, which is given to it in parts.
+    // Measures one piece of audio, which is given to it in parts.
     //
     class LevelMeter(int channels) {
         readonly LoudnessMeter meter = new(channels);
@@ -271,7 +250,7 @@ public static class LoudnessAnalysis {
 
 
         // ADD
-        // Goes on with "samples", which must have as many for each channel.
+        // There must be as many samples for each channel.
         //
         public void Add(ReadOnlySpan<float> samples) {
             meter.Add(samples);

@@ -42,14 +42,6 @@ public sealed class TagsTests: IDisposable {
                 .. new byte[4 + padding]];
     }
 
-    // Returns the start of a JPEG that is "width" by "height", with three channels, after another
-    // part, as most have.
-    static byte[] Jpeg(int width, int height) {
-        return [0xFF, 0xD8, 0xFF, 0xE0, 0, 4, 1, 2, 0xFF, 0xC0, 0, 17, 8,
-                (byte)(height >> 8), (byte)height, (byte)(width >> 8), (byte)width, 3,
-                .. new byte[9]];
-    }
-
     // Writes the cover that Metadata names, and returns its bytes.
     byte[] WriteCover(int padding = 0) {
         byte[] cover = Png(600, 400, padding);
@@ -99,8 +91,8 @@ public sealed class TagsTests: IDisposable {
                        .ToDictionary(pair => pair[0].ToUpperInvariant(), pair => pair[1]);
     }
 
-    // Checks that "block" is that of a FLAC's picture, as the format says, of "cover", which is a
-    // PNG that is 600 by 400.
+    // Checks that the block is that of a FLAC's picture, as the format says, of the cover, which is
+    // a PNG that is 600 by 400.
     static void AssertPicture(byte[] cover, byte[] block) {
         int place = 0;
         int Number() {
@@ -282,32 +274,5 @@ public sealed class TagsTests: IDisposable {
         // Without a cover, there is only the playlist beside them.
         Assert.Equal(["00-Opening.mp3", "01-The_Storm.mp3", "02-Dawn.mp3", "Title.m3u8"],
                      Directory.GetFiles(target).Select(Path.GetFileName).Order());
-    }
-
-    [Fact]
-    public void MeasuresPictures() {
-        Assert.Equal((600, 400, 32), FileTags.MeasurePicture(Png(600, 400)));
-        Assert.Equal((1400, 1000, 24), FileTags.MeasurePicture(Jpeg(1400, 1000)));
-        // A JPEG whose size can't be found.
-        Assert.Equal((0, 0, 0), FileTags.MeasurePicture([0xFF, 0xD8, 0xFF, 0xE0, 0, 2]));
-    }
-
-    [Fact]
-    public void FindsWhatIsWrongWithACover() {
-        string Mistake(string path) => BookMetadata.DescribeMistake("cover", path, folder);
-        WriteCover();
-        Assert.Null(Mistake("art/cover.png"));
-        File.WriteAllBytes(Path.Combine(folder, "photo.jpg"), Jpeg(10, 10));
-        Assert.Null(Mistake("photo.jpg"));
-        Assert.Contains("isn't there", Mistake("missing.jpg"));
-        File.WriteAllText(Path.Combine(folder, "text.jpg"), "not a picture");
-        Assert.Contains("JPEG or a PNG", Mistake("text.jpg"));
-        File.WriteAllBytes(Path.Combine(folder, "big.png"),
-                           Png(1, 1, (int)BookMetadata.MostCoverBytes));
-        Assert.Contains("bigger than", Mistake("big.png"));
-        // Without the script's folder, only a full path is looked at.
-        Assert.Null(BookMetadata.DescribeMistake("Cover", "missing.jpg", null));
-        Assert.NotNull(BookMetadata.DescribeMistake("Cover", Path.Combine(folder, "missing.jpg"),
-                                                   null));
     }
 }

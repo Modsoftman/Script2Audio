@@ -122,7 +122,7 @@ dotnet run site/build.cs http://localhost:8123
 - [Story to script](docs/STORY_TO_SCRIPT.md): instructions to give to an AI agent, along with the script file format, to have it turn a short story into a script. If it can't run the command line app, give it the [list of voices](docs/voices/VOICES.md) for the story's language too.
 - [example_script.s2a](docs/example/example_script.s2a): a longer script to learn from, and [what it sounds like](docs/example/example_script.mp3), also [as an M4B audiobook](docs/example/example_script.m4b). **Help > Open Example Tutorial** in the app explains it, plays it without a key, and can make a copy for you to change.
 - [TaskAGI HyperVoice v5 API](docs/TASKAGI_API.md): how the service behaves, including what each mood does.
-- [AGENTS.md](AGENTS.md) and [conventions](docs/conventions.md): how the code is organized and written.
+- [Architecture](docs/architecture/overview.md), [conventions](docs/conventions.md) and [AGENTS.md](AGENTS.md): how the code is organized and written, and the rules for changing it.
 
 ## Report a problem
 

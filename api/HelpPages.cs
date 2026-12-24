@@ -103,11 +103,11 @@ public static class HelpPages {
 
 
     // WRITE
-    // Makes the pages of the documents in the folder "source", in the folder "target", in place of
-    // any that were made before. Returns the path of the page of "document", which is one of the
-    // names above. "home" is the page that the website starts with, which the table of contents
-    // then links to, or null in the app, which has none. Throws if a document can't be read, or a
-    // page can't be written.
+    // Makes the pages of all the documents in the folder "source", in place of any that were made
+    // in "target" before. Returns the path of the page of "document", which is one of the names
+    // above. "home" is the page that the website starts with, which the table of contents then
+    // links to, or null in the app, which has none. Throws if a document can't be read, or a page
+    // can't be written.
     //
     public static string Write(string source, string target, string document,
                                string home = null) {
@@ -157,9 +157,8 @@ public static class HelpPages {
 
 
     // READ
-    // Returns the document "name" in the folder "source", with its links to others of "names", all
-    // the documents, changed to be to their pages. A script becomes a document that shows its
-    // text. Throws if it can't be read.
+    // Returns the document with its links to others of "names", all the documents, changed to be to
+    // their pages. A script becomes a document that shows its text. Throws if it can't be read.
     //
     static MarkdownDocument Read(string source, string name, List<string> names) {
         string path = Path.Combine(source, name);
@@ -181,18 +180,13 @@ public static class HelpPages {
         return contents;
     }
 
-
-    // PAGE OF
-    // Returns the name of the page for "document".
-    //
     static string PageOf(string document) {
         return Path.GetFileNameWithoutExtension(document) + ".html";
     }
 
 
     // MAKE PAGE
-    // Returns the page of "contents", the document called "name". "all" is the documents that
-    // the table of contents has, and "home" is as for Write.
+    // "all" is the documents that the table of contents has, and "home" is as for Write.
     //
     static string MakePage(string name, MarkdownDocument contents,
                            IEnumerable<(string Name, MarkdownDocument Contents)> all,
@@ -233,17 +227,13 @@ public static class HelpPages {
             """;
     }
 
-
-    // FIND TITLE
-    // Returns the heading at the top of "contents".
-    //
     static HeadingBlock FindTitle(MarkdownDocument contents) {
         return contents.Descendants<HeadingBlock>().First(heading => heading.Level == 1);
     }
 
 
     // ADD HEADINGS
-    // Adds links to the headings of "contents" to "list", as lists inside lists.
+    // Adds links to the headings to "list", as lists inside lists.
     //
     static void AddHeadings(StringBuilder list, MarkdownDocument contents) {
         int level = FirstLevel - 1;
@@ -258,10 +248,6 @@ public static class HelpPages {
         for(; level >= FirstLevel; level--) list.Append("</li></ul>\n");
     }
 
-
-    // TO HTML
-    // Returns "text", the words of a heading, as HTML.
-    //
     static string ToHtml(ContainerInline text) {
         using var writer = new StringWriter();
         var renderer = new HtmlRenderer(writer);

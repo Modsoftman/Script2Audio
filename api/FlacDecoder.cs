@@ -35,7 +35,7 @@ sealed class FlacDecoder {
 
 
     // CONSTRUCTOR
-    // Reads "file", whose FLAC starts at "start".
+    // "start" is where the FLAC starts in the file.
     //
     FlacDecoder(byte[] file, int start) {
         bits = new FlacBitReader(file, start);
@@ -43,8 +43,8 @@ sealed class FlacDecoder {
 
 
     // FIND START
-    // Returns where the FLAC starts in "file", the contents of a file, or -1 if it isn't one. Some
-    // programs put an ID3 tag before it, as in an MP3.
+    // Returns where the FLAC starts in the contents of a file, or -1 if it isn't one. Some programs
+    // put an ID3 tag before it, as in an MP3.
     //
     public static int FindStart(ReadOnlySpan<byte> file) {
         const int tagHeader = 10;
@@ -58,7 +58,7 @@ sealed class FlacDecoder {
 
 
     // DECODE
-    // Returns the audio of "file", whose FLAC starts at "start", as a WAV with 16-bit samples.
+    // Returns the audio as a WAV with 16-bit samples. "start" is where the FLAC starts in the file.
     // Throws if any of it is damaged or missing, or if it has several recordings.
     //
     public static byte[] Decode(byte[] file, int start) {
@@ -112,7 +112,7 @@ sealed class FlacDecoder {
 
 
     // MAKE 16 BIT
-    // Returns "sample", which has as many bits as the file says, as the nearest one with 16.
+    // Returns the nearest 16-bit sample to one that has as many bits as the file says.
     //
     short Make16Bit(long sample) {
         int extra = sampleBits - 16;
@@ -198,7 +198,7 @@ sealed class FlacDecoder {
 
     // CHECK CHECKSUM
     // Reads a checksum with "size" bits, 8 or 16, and throws if it isn't that of what is between
-    // "start", a place in the file, and here.
+    // "start" and here.
     //
     void CheckChecksum(int start, int size) {
         uint expected = FlacEncoder.Checksum(bits.Since(start), size);
@@ -207,7 +207,7 @@ sealed class FlacDecoder {
 
 
     // JOIN CHANNELS
-    // Turns "first" and "second", which are stored as "kind" says, into the left and the right.
+    // Turns two channels, which are stored as "kind" says, into the left and the right.
     //
     static void JoinChannels(int kind, Span<long> first, Span<long> second) {
         for(int i = 0; i < first.Length; i++) {
@@ -305,8 +305,8 @@ sealed class FlacDecoder {
 
 
 // FLAC BIT READER
-// Reads numbers of any number of bits from "file", from the byte at "start", with the highest bit
-// first. Everything that reads throws an EndOfStreamException if there isn't enough left.
+// Reads numbers of any number of bits, with the highest bit first. Everything that reads throws an
+// EndOfStreamException if there isn't enough left.
 //
 sealed class FlacBitReader(byte[] file, int start) {
     // How many bits a look at the next ones always has, wherever in a byte they start.
@@ -350,7 +350,7 @@ sealed class FlacBitReader(byte[] file, int start) {
 
 
     // READ
-    // Returns the number in the next "size" bits, which are at most 57.
+    // Reads at most 57 bits.
     //
     public long Read(int size) {
         if(size == 0) return 0;

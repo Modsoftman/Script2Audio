@@ -32,7 +32,7 @@ public sealed class ScriptSource {
 
 
     // CONSTRUCTOR
-    // Is for the script at "scriptPath", which has "file" in it.
+    // "file" is the bytes of the script's own file.
     //
     ScriptSource(string scriptPath, byte[] file) {
         ScriptPath = Path.GetFullPath(scriptPath);
@@ -41,8 +41,8 @@ public sealed class ScriptSource {
 
 
     // LOAD
-    // Reads the script at "path" and its chapters. Returns them. Throws if the script itself can't
-    // be read. What is wrong with a chapter is for ScriptParser to report.
+    // Reads the script and its chapters. Throws if the script itself can't be read. What is wrong
+    // with a chapter is for ScriptParser to report.
     //
     public static ScriptSource Load(string path) {
         var source = new ScriptSource(path, System.IO.File.ReadAllBytes(path));
@@ -52,8 +52,8 @@ public sealed class ScriptSource {
 
 
     // LOCATE
-    // Returns which file line number "line" of File came from, and its number there. The path is
-    // relative to the script's folder, or null if it is the script's own file.
+    // Returns which file a line of File came from, and its number there. The path is relative to
+    // the script's folder, or null if it is the script's own file.
     //
     public (string Path, int Line) Locate(int line) {
         return line >= 1 && line <= origins.Count ? origins[line - 1] : (null, line);
@@ -61,7 +61,7 @@ public sealed class ScriptSource {
 
 
     // DESCRIBE LINE
-    // Returns what a message calls line number "line" of File, such as "line 12".
+    // Returns what a message calls a line of File, such as "line 12".
     //
     public string DescribeLine(int line) {
         (string path, int number) = Locate(line);

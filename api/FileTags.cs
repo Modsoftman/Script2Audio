@@ -33,8 +33,8 @@ public record FileTags(string Title, string Album, BookMetadata Metadata) {
 
 
     // CREATE
-    // Returns the tags of a whole script called "title", with "metadata". The path of the cover is
-    // relative to "folder". Throws if the cover can't be read or used.
+    // Returns the tags of a whole script. The path of the cover is relative to "folder". Throws if
+    // the cover can't be read or used.
     //
     public static FileTags Create(string title, BookMetadata metadata, string folder) {
         metadata ??= BookMetadata.None;
@@ -47,8 +47,7 @@ public record FileTags(string Title, string Album, BookMetadata Metadata) {
 
 
     // FOR TRACK
-    // Returns these tags for file number "track" of "count", counting from 1, which is called
-    // "title".
+    // Returns these tags for one of several files. "track" counts from 1.
     //
     public FileTags ForTrack(string title, int track, int count) {
         return this with { Title = title, Track = track, TrackCount = count };
@@ -56,8 +55,8 @@ public record FileTags(string Title, string Album, BookMetadata Metadata) {
 
 
     // MAKE ID3 FRAMES
-    // Returns the frames of an ID3 tag, version 2.3, for these tags. ChapterMarks puts them in the
-    // tag, along with those of the chapters.
+    // Returns the frames of an ID3 tag, version 2.3. ChapterMarks puts them in the tag, along with
+    // those of the chapters.
     //
     internal byte[] MakeId3Frames() {
         var frames = new List<byte>();
@@ -101,14 +100,14 @@ public record FileTags(string Title, string Album, BookMetadata Metadata) {
 
 
     // UTF 16
-    // Returns "text" in UTF-16, after the mark that says which way round its bytes are.
+    // The text comes after the mark that says which way round its bytes are.
     //
     internal static byte[] Utf16(string text) => [0xFF, 0xFE, .. Encoding.Unicode.GetBytes(text)];
 
 
     // MAKE COMMENTS
-    // Returns the comments of an Ogg Vorbis file or a FLAC for these tags, each with a name and a
-    // value. The cover is one of them only if "withCover", as a FLAC has a block for it instead.
+    // Returns the comments of an Ogg Vorbis file or a FLAC. The cover is one of them only if
+    // "withCover", as a FLAC has a block for it instead.
     //
     internal IReadOnlyList<(string Name, string Value)> MakeComments(bool withCover) {
         var comments = new List<(string, string)>();
@@ -163,9 +162,8 @@ public record FileTags(string Title, string Album, BookMetadata Metadata) {
 
 
     // MEASURE PICTURE
-    // Returns how wide and high the JPEG or PNG in "bytes" is, in pixels, and how many bits each
-    // pixel has. They are 0 if that can't be found, as some programs write them when it isn't
-    // known.
+    // Returns the size of a JPEG or PNG in pixels, and how many bits each pixel has. They are 0 if
+    // that can't be found, as some programs write them when it isn't known.
     //
     public static (int Width, int Height, int Depth) MeasurePicture(byte[] bytes) {
         ReadOnlySpan<byte> data = bytes;

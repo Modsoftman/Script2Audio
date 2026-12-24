@@ -30,8 +30,8 @@ public class Mp3Joiner {
 
 
     // ADD
-    // Adds "mp3", the contents of an MP3 file, to the end, at "volume", a percentage of how loud
-    // it is. Throws if it isn't an MP3, or if its format differs from the earlier clips'.
+    // Adds the contents of an MP3 file to the end, at "volume", a percentage of how loud it is.
+    // Throws if it isn't an MP3, or if its format differs from the earlier clips'.
     //
     public void Add(byte[] mp3, double volume = 100) {
         using var input = new MemoryStream(mp3);
@@ -64,19 +64,15 @@ public class Mp3Joiner {
         if(frames == 0) throw new InvalidDataException("The audio isn't an MP3.");
     }
 
-
-    // TO ARRAY
-    // Returns the contents of an MP3 file with every clip so far.
-    //
     public byte[] ToArray() {
         return output.ToArray();
     }
 
 
     // READ PADDING
-    // Returns the seconds of silence at each end that "frame", a Xing/Info header, says there are.
-    // That is in a part that LAME added to the header, and that other encoders copied. There is
-    // none if it is missing.
+    // Returns the seconds of silence at each end that a Xing/Info header says there are. That is in
+    // a part that LAME added to the header, and that other encoders copied. There is none if it is
+    // missing.
     //
     static (double Start, double End) ReadPadding(Mp3Frame frame) {
         ReadOnlySpan<byte> data = frame.RawData.AsSpan(0, frame.FrameLength);
@@ -100,8 +96,8 @@ public class Mp3Joiner {
 
 
     // READ FRAME
-    // Returns the next frame from "input", or null if there are no more. An incomplete last
-    // frame counts as the end, as it does for players.
+    // Returns null if there are no more frames. An incomplete last frame counts as the end, as it
+    // does for players.
     //
     internal static Mp3Frame ReadFrame(Stream input) {
         try {
@@ -113,8 +109,7 @@ public class Mp3Joiner {
 
 
     // DESCRIBE
-    // Returns a format as text, such as "48000 Hz mono", from its sample rate "rate" and
-    // whether it "isMono".
+    // Returns a format as text, such as "48000 Hz mono".
     //
     static string Describe(int rate, bool isMono) {
         return $"{rate} Hz {(isMono ? "mono" : "stereo")}";

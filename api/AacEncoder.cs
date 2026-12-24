@@ -23,9 +23,9 @@ sealed class AacEncoder: AudioEncoder {
 
 
     // CONSTRUCTOR
-    // Writes to "output", which has to be one that can go back, with "channels" channels, "length"
-    // samples of each, "kilobits" kilobits a second, marks for "chapters" and "tags", which may be
-    // null. Throws if this system has no encoder, or if the file would be too long.
+    // "output" has to be one that can go back, "length" is in samples of each channel, "kilobits"
+    // is a second, and "tags" may be null. Throws if this system has no encoder, or if the file
+    // would be too long.
     //
     public AacEncoder(Stream output, int channels, long length, int kilobits,
                       IReadOnlyList<MixChapter> chapters, FileTags tags) {

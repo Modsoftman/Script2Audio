@@ -43,8 +43,8 @@ public record VoiceChoice(string                     Voice,
 
 
     // FROM LIST
-    // Returns the voices in "list" that scripts can use, which are the library and the clones,
-    // in order of name.
+    // Returns the voices that scripts can use, which are the library and the clones, in order of
+    // name.
     //
     public static IReadOnlyList<VoiceChoice> FromList(VoiceList list) {
         return list.Voices.Select(FromLibrary)
@@ -67,7 +67,7 @@ public record VoiceChoice(string                     Voice,
 
 
     // MATCHES
-    // Returns true if every word of "search" starts a word of the tags or the description. Only
+    // Returns whether every word of the search starts a word of the tags or the description. Only
     // starts count, so that "male" doesn't find "female".
     //
     public bool Matches(string search) {
@@ -78,7 +78,7 @@ public record VoiceChoice(string                     Voice,
 
 
     // WORDS
-    // Returns the words in "text", without the punctuation between them.
+    // Returns the words without the punctuation between them.
     //
     static string[] Words(string text) {
         return (text ?? "").Split([' ', ',', '.', '-', '&', '(', ')', ';', '/'],
@@ -87,7 +87,7 @@ public record VoiceChoice(string                     Voice,
 
 
     // IS VOICE OF
-    // Returns true if "character" has this voice already.
+    // Returns whether the character has this voice already.
     //
     public bool IsVoiceOf(VoiceEntry character) {
         return Voice.Equals(character.Voice.Trim(), StringComparison.OrdinalIgnoreCase);
@@ -95,19 +95,15 @@ public record VoiceChoice(string                     Voice,
 
 
     // APPLY TO
-    // Gives this voice to "character". If they have it already, it stays as it was typed. A
-    // clone would read a default mood out, so the character loses theirs. The moods of their
-    // dialogs are left for the user to see as mistakes, as they may be worth keeping.
+    // Gives this voice to the character. If they have it already, it stays as it was typed. A clone
+    // would read a default mood out, so the character loses theirs. The moods of their dialogs are
+    // left for the user to see as mistakes, as they may be worth keeping.
     //
     public void ApplyTo(VoiceEntry character) {
         if(!IsVoiceOf(character)) character.Voice = Voice;
         if(!character.TakesMoods) character.Mood = "";
     }
 
-
-    // FROM LIBRARY
-    // Returns the choice of "voice", a library voice.
-    //
     static VoiceChoice FromLibrary(LibraryVoice voice) {
         string language = LanguageName(voice.Language);
         return new VoiceChoice(
@@ -124,8 +120,8 @@ public record VoiceChoice(string                     Voice,
 
 
     // FROM CLONE
-    // Returns the choice of "clone", one of the user's own voices. TaskAGI says little about one.
-    // Whatever it says about directions, a clone reads moods out, so that is what is shown.
+    // TaskAGI says little about a clone. Whatever it says about directions, a clone reads moods
+    // out, so that is what is shown.
     //
     static VoiceChoice FromClone(ClonedVoice clone) {
         string voice = clone.Voice;
@@ -142,13 +138,13 @@ public record VoiceChoice(string                     Voice,
 
 
     // TYPE OF
-    // Returns the word for whether a voice "isDirectable". It isn't if TaskAGI doesn't say.
+    // A voice isn't directable if TaskAGI doesn't say.
     //
     static string TypeOf(bool? isDirectable) => isDirectable == true ? "Directable" : "Standard";
 
 
     // KNOWN
-    // Returns the "details" that have a value.
+    // Returns the details that have a value.
     //
     static IReadOnlyList<VoiceDetail> Known(params (string Label, string Value)[] details) {
         return details.Where(detail => IsKnown(detail.Value))
@@ -159,8 +155,8 @@ public record VoiceChoice(string                     Voice,
 
 
     // LANGUAGE NAME
-    // Returns the English name of the language with "code", such as "fr", or the code itself if
-    // it isn't one that .NET knows.
+    // Returns the English name of the language, or the code itself, such as "fr", if it isn't one
+    // that .NET knows.
     //
     static string LanguageName(string code) {
         if(!IsKnown(code)) return null;
@@ -185,9 +181,9 @@ public record FilterOption(string Value, int Count) {
 
 
     // FROM VALUES
-    // Returns an option for each different one of "values", in alphabetical order. They come
-    // from the voices themselves, so whatever TaskAGI returns can be filtered by. Values that
-    // are missing are left out.
+    // Returns an option for each different value, in alphabetical order. They come from the voices
+    // themselves, so whatever TaskAGI returns can be filtered by. Values that are missing are left
+    // out.
     //
     public static IReadOnlyList<FilterOption> FromValues(IEnumerable<string> values) {
         return FromValues(values, values);
@@ -195,11 +191,11 @@ public record FilterOption(string Value, int Count) {
 
 
     // FROM VALUES
-    // Returns an option for each different one of "values", in alphabetical order, with how many
-    // of "counted" have it, plus "inEvery", the number that any option would list. A front end
-    // counts the voices that pass its other filters, so that each number says how many choosing
-    // that option would list. An option that none of them has is still offered, with 0, so that
-    // one that is chosen doesn't go from its list.
+    // Returns an option for each different value, in alphabetical order, with how many of "counted"
+    // have it, plus "inEvery", the number that any option would list. A front end counts the voices
+    // that pass its other filters, so that each number says how many choosing that option would
+    // list. An option that none of them has is still offered, with 0, so that one that is chosen
+    // doesn't go from its list.
     //
     public static IReadOnlyList<FilterOption> FromValues(IEnumerable<string> values,
                                                          IEnumerable<string> counted,
@@ -219,7 +215,7 @@ public record FilterOption(string Value, int Count) {
 
 
     // ALLOWS
-    // Returns true if a voice passes this filter: if "value", what the voice has, is the one
+    // Returns whether a voice with this value passes the filter, which it does if that is the one
     // wanted, or any voice will do.
     //
     public bool Allows(string value) {

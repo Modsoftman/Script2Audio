@@ -154,7 +154,7 @@ public class SynthTune {
 
 
     // FIND TOKENS
-    // Returns the words and the chords in "text" from the index "start" on, mistakes and all.
+    // Returns the words and the chords from the index "start" on, mistakes and all.
     //
     public static List<SynthToken> FindTokens(string text, int start = 0) {
         return Token.Matches(text, start).Select(match => new SynthToken(
@@ -163,9 +163,9 @@ public class SynthTune {
 
 
     // TRY PARSE
-    // Returns the tune in "text", or null if there is a mistake in it, and sets "mistake" to a
-    // sentence that says what it is, or to null if there is none. If "hits" isn't null, it
-    // has those in place of notes, and is one of the lists of SynthRecipe.
+    // Returns null if there is a mistake in the text, and sets "mistake" to a sentence that says
+    // what it is, or to null if there is none. If "hits" isn't null, the tune has those in place of
+    // notes, and it is one of the lists of SynthRecipe.
     //
     public static SynthTune TryParse(string text, out string mistake,
                                      IReadOnlyList<string> hits = null) {

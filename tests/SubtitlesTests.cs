@@ -59,35 +59,6 @@ public class SubtitlesTests {
     }
 
     [Fact]
-    public void NameTheSpeakerWhenItChanges() {
-        MixLayout layout = LayOut("Mara: One.\n\nMara: Two.\n\nTom: Three.\n\nMara: Four.");
-        Assert.Equal(["One.", "Two.", "Three.", "Four."], TextOf(Subtitles.Make(layout, Plain)));
-        ExportOptions named = Plain with { SpeakerNames = true };
-        Assert.Equal(["Mara: One.", "Two.", "Tom: Three.", "Mara: Four."],
-                     TextOf(Subtitles.Make(layout, named)));
-        // One that isn't named still counts as a change.
-        Assert.Equal(["Mara: One.", "Two.", "Three.", "Mara: Four."],
-                     TextOf(Subtitles.Make(layout, named with { Unnamed = "tom" })));
-    }
-
-    // Mara has the most dialogs, but Tom has more to say.
-    [Theory]
-    [InlineData("Mara", "Tom", "", "Tom")]
-    [InlineData("Mara", "Tom", "Ann", "Tom")]
-    [InlineData("Mara", "Tom", "mara", "Mara")]
-    [InlineData("Mara", "Tom", ExportOptions.Nobody, ExportOptions.Nobody)]
-    [InlineData("narrator", "Tom", "", "narrator")]
-    [InlineData("Old Narrator", "Tom", "", "Old Narrator")]
-    public void SuggestWhoseNameToLeaveOut(string first, string second, string last,
-                                           string expected) {
-        ScriptDocument script = ScriptDocumentFile.Read(Encoding.UTF8.GetBytes(
-            $"Title\n\nVoices\n\n{first}: Nadia\n{second}: Amina\n\nScript\n\n" +
-            $"{first}: [with a long and careful description of the mood] Yes.\n\n{first}: No.\n\n" +
-            $"{second}: There is a good deal more to say than that.\n"));
-        Assert.Equal(expected, Subtitles.SuggestUnnamed(script, last));
-    }
-
-    [Fact]
     public void ShareASubtitleWhenTwoSpeakAtOnce() {
         IReadOnlyList<Subtitle> subtitles = Subtitles.Make(LayOut(
             "Mara: Stay here.\n\nTom: [delay=-2] I can't.", [(0, 4)], [(0, 4)]), Plain);

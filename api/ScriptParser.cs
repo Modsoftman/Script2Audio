@@ -111,9 +111,9 @@ public static class ScriptParser {
 
 
     // PARSE
-    // Reads a script from "file", the bytes of the whole file. "folder" is the one the script is
-    // in, which the paths of its sounds are relative to; if it is null, their files aren't checked.
-    // Returns the script and every problem found, in line order. Mistakes in the file never throw.
+    // The paths of the script's sounds are relative to "folder"; if that is null, their files
+    // aren't checked. Returns the script and every problem found, in line order. Mistakes in the
+    // file never throw.
     //
     public static CheckResult Parse(byte[] file, string folder = null) {
         return Parse(file, folder, line => $"line {line}");
@@ -121,9 +121,9 @@ public static class ScriptParser {
 
 
     // PARSE
-    // Does the same for "source", a script with its chapters. Each problem says which file it is
-    // in, and its line there. The lines in the script are those of the source, whose Locate finds
-    // where they came from.
+    // Does the same for a script with its chapters. Each problem says which file it is in, and its
+    // line there. The lines in the script are those of the source, whose Locate finds where they
+    // came from.
     //
     public static CheckResult Parse(ScriptSource source) {
         CheckResult result = Parse(source.File, source.Folder, source.DescribeLine);
@@ -155,10 +155,9 @@ public static class ScriptParser {
 
 
     // DECODE LINES
-    // Splits "file" into lines, without the spaces at their ends, or only without those after them
-    // if "keepsIndents" is true. Each line is decoded separately, so that invalid UTF-8 can be
-    // reported with its line number. Returns null if there is any, after adding the error to
-    // "problems".
+    // Splits the file into lines, without the spaces at their ends, or only without those after
+    // them if "keepsIndents" is true. Each line is decoded separately, so that invalid UTF-8 can be
+    // reported with its line number. Returns null if there is any.
     //
     internal static List<string> DecodeLines(byte[] file, List<Problem> problems,
                                              bool keepsIndents = false) {
@@ -184,10 +183,8 @@ public static class ScriptParser {
 
 
     // PARSE LINES
-    // Finds the sections in "lines", the whole file, and reads each one, adding any mistakes
-    // to "problems". Returns the script, or null if something is out of place. A script
-    // can be returned even if there are errors, and shouldn't be used then. "folder" and
-    // "describeLine" are as for Parse.
+    // Finds the sections and reads each one. Returns null if something is out of place. A script
+    // can be returned even if there are errors, and shouldn't be used then.
     //
     static Script ParseLines(List<string>      lines,
                              string            folder,
@@ -263,11 +260,10 @@ public static class ScriptParser {
 
 
     // DESCRIBE LAYOUT MISTAKE
-    // Finds the first mistake in where the sections are in "lines", the whole file. "isComment"
-    // says which of those are comments, "first" is the index of the first line after the title and
-    // the options that isn't blank or a comment, and "script" that of the heading of the Script
-    // section. Both are the number of lines if there is none. The headings after that are left to
-    // ParseBlocks. Returns the error, or null if there is none.
+    // Finds the first mistake in where the sections are. "first" is the index of the first line
+    // after the title and the options that isn't blank or a comment, and "script" that of the
+    // heading of the Script section. Both are the number of lines if there is none. The headings
+    // after that are left to ParseBlocks. Returns null if there is no mistake.
     //
     static Problem DescribeLayoutMistake(List<string> lines, bool[] isComment, int first,
                                          int script) {
@@ -293,9 +289,8 @@ public static class ScriptParser {
 
 
     // PARSE OPTIONS
-    // Reads "text", the options of the whole script or of a section in square brackets, which is
-    // line number "line". "whose" says which. Adds any mistakes to "problems". Returns
-    // the options, without any that can't be used.
+    // Reads the options of the whole script or of a section, in square brackets. "whose" says
+    // which. Returns them without any that can't be used.
     //
     static SharedOptions ParseOptions(string text, string whose, int line, List<Problem> problems) {
         var options = new SharedOptions();
@@ -339,10 +334,9 @@ public static class ScriptParser {
 
 
     // PARSE SECTION OPTIONS
-    // Reads "text", line number "line", if it is the options of "whose", which have a section of
-    // their own. Those can only be on its first line, and "isFirst" says whether this is that; it
-    // is false afterwards. Combines "shared" with theirs, and adds any mistakes to "problems".
-    // Returns whether it was options, or meant to be.
+    // Reads the line if it is the options of "whose", which have a section of their own. Those can
+    // only be on its first line, and "isFirst" says whether this is that; it is false afterwards.
+    // Combines "shared" with theirs. Returns whether it was options, or meant to be.
     //
     static bool ParseSectionOptions(string            text,
                                     string            whose,
@@ -363,9 +357,8 @@ public static class ScriptParser {
 
 
     // PARSE METADATA
-    // Reads the Metadata section: the part of "lines" from index "start" up to, but not including,
-    // "end". The path of a cover is relative to "folder", as for Parse. Adds any mistakes to
-    // "problems". Returns the metadata.
+    // Reads the section from index "start" up to, but not including, "end". The path of a cover is
+    // relative to "folder", as for Parse.
     //
     static BookMetadata ParseMetadata(List<string>  lines,
                                       int           start,
@@ -394,9 +387,8 @@ public static class ScriptParser {
 
 
     // PARSE VOICES
-    // Reads the Voices section: the part of "lines" from index "start" up to, but not
-    // including, "end". "shared" is the script's options. Adds any mistakes to "problems". Returns
-    // the characters by name, in upper or lower case.
+    // Reads the section from index "start" up to, but not including, "end". "shared" is the
+    // script's options. Returns the characters by name, in upper or lower case.
     //
     static Dictionary<string, Character> ParseVoices(List<string>  lines,
                                                      int           start,
@@ -435,10 +427,9 @@ public static class ScriptParser {
 
 
     // PARSE CHARACTER
-    // Reads "entry", the part of a line in the Voices section after the colon: a voice, then
-    // options in any order, then a default mood in square brackets. "name" is the character's
-    // name, "line" the line's number, and "shared" the options of all the voices. Adds any mistakes
-    // to "problems". Returns the character, which is only good for its name if there were any.
+    // Reads the part of a line in the Voices section after the colon: a voice, then options in any
+    // order, then a default mood in square brackets. "shared" is the options of all the voices.
+    // Returns the character, which is only good for its name if there were any mistakes.
     //
     static Character ParseCharacter(string        name,
                                     string        entry,
@@ -507,8 +498,8 @@ public static class ScriptParser {
 
 
     // PARSE LANGUAGE
-    // Returns "value", the language given on line number "line", in lower case, after adding an
-    // error to "problems" if it isn't the code of one that TaskAGI has.
+    // Returns the language in lower case, after adding an error if it isn't the code of one that
+    // TaskAGI has.
     //
     static string ParseLanguage(string value, int line, List<Problem> problems) {
         string language = value.ToLowerInvariant();
@@ -521,8 +512,8 @@ public static class ScriptParser {
 
 
     // IS CLONE
-    // Returns whether "voice", as a script gives it, is one of the user's cloned voices, which
-    // TaskAGI names with "clone_" in front. A clone doesn't follow moods, but reads them out.
+    // Returns whether the voice is one of the user's clones, which TaskAGI names with "clone_" in
+    // front. A clone doesn't follow moods, but reads them out.
     //
     public static bool IsClone(string voice) {
         return (voice ?? "").Trim().StartsWith("clone_", StringComparison.OrdinalIgnoreCase);
@@ -530,8 +521,8 @@ public static class ScriptParser {
 
 
     // PARSE NUMBER
-    // Reads "value", the number given for the setting "key" on line number "line". Returns it,
-    // after adding an error to "problems" if it isn't a number from "min" to "max".
+    // Returns the number given for the setting "key", after adding an error if it isn't a number in
+    // the range.
     //
     static double ParseNumber(string        key,
                               string        value,
@@ -551,8 +542,8 @@ public static class ScriptParser {
 
 
     // PARSE TEMPO
-    // Does the same for "value", a tempo, but returns 1 if it isn't a good one, so that nothing
-    // that it is multiplied by is reported as well.
+    // Does the same for a tempo, but returns 1 if it isn't a good one, so that nothing that it is
+    // multiplied by is reported as well.
     //
     static double ParseTempo(string value, int line, List<Problem> problems) {
         ParseNumber("tempo", value, MinTempo, MaxTempo, line, problems);
@@ -561,7 +552,7 @@ public static class ScriptParser {
 
 
     // READ TEMPO
-    // Returns the tempo that "text" gives, or null if it is empty or isn't one that can be used.
+    // Returns null if the text is empty or isn't a tempo that can be used.
     //
     internal static double? ReadTempo(string text) {
         return SoundSampler.ReadNumber(text) is double tempo && IsTempo(tempo) ? tempo : null;
@@ -569,8 +560,7 @@ public static class ScriptParser {
 
 
     // READ VOLUME
-    // Returns the percentage that "text" gives, or null if it is empty or isn't one that can be
-    // used.
+    // Returns a percentage, or null if the text is empty or isn't one that can be used.
     //
     internal static double? ReadVolume(string text) {
         return SoundSampler.ReadNumber(text) is double volume and >= 0 and <= MaxVolume
@@ -579,8 +569,7 @@ public static class ScriptParser {
 
 
     // READ TAKE
-    // Returns the number of the take that "text" gives, or null if it is empty or isn't one that
-    // can be used.
+    // Returns null if the text is empty or isn't the number of a take that can be used.
     //
     public static int? ReadTake(string text) {
         return int.TryParse(text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture,
@@ -589,7 +578,7 @@ public static class ScriptParser {
 
 
     // IS TEMPO
-    // Returns whether "tempo" is in range. Multiplying can leave it a tiny bit outside.
+    // Returns whether the tempo is in range. Multiplying can leave it a tiny bit outside.
     //
     internal static bool IsTempo(double tempo) {
         return tempo >= MinTempo - 1e-9 && tempo <= MaxTempo + 1e-9;
@@ -597,7 +586,7 @@ public static class ScriptParser {
 
 
     // PARSE PITCH
-    // Reads "value", a pitch, as ParseTempo reads a tempo, but returns 0 if it isn't a good one.
+    // Reads a pitch as ParseTempo reads a tempo, but returns 0 if it isn't a good one.
     //
     static double ParsePitch(string value, int line, List<Problem> problems) {
         ParseNumber("pitch", value, MinPitch, MaxPitch, line, problems);
@@ -606,7 +595,7 @@ public static class ScriptParser {
 
 
     // READ PITCH
-    // Returns the semitones that "text" gives, or null if it is empty or isn't a pitch that can be
+    // Returns a number of semitones, or null if the text is empty or isn't a pitch that can be
     // used.
     //
     internal static double? ReadPitch(string text) {
@@ -616,7 +605,7 @@ public static class ScriptParser {
 
 
     // IS PITCH
-    // Returns whether "pitch" is in range. Adding can leave it a tiny bit outside.
+    // Returns whether the pitch is in range. Adding can leave it a tiny bit outside.
     //
     internal static bool IsPitch(double pitch) {
         return pitch >= MinPitch - 1e-9 && pitch <= MaxPitch + 1e-9;
@@ -624,7 +613,7 @@ public static class ScriptParser {
 
 
     // DESCRIBE PITCH
-    // Returns what is wrong with "pitch", which is those that apply to a dialog added together.
+    // Returns what is wrong with a pitch, which is those that apply to a dialog added together.
     //
     internal static string DescribePitch(double pitch) {
         return string.Create(CultureInfo.InvariantCulture,
@@ -634,7 +623,7 @@ public static class ScriptParser {
 
 
     // DESCRIBE TEMPO
-    // Returns what is wrong with "tempo", which is those of "whose" multiplied.
+    // Returns what is wrong with a tempo, which is those of "whose" multiplied.
     //
     internal static string DescribeTempo(string whose, double tempo) {
         return string.Create(CultureInfo.InvariantCulture,
@@ -644,8 +633,7 @@ public static class ScriptParser {
 
 
     // DESCRIBE RANGE
-    // Returns the numbers from "min" to "max" in words, to follow "a number". Only times have no
-    // largest value.
+    // Returns the range in words, to follow "a number". Only times have no largest value.
     //
     internal static string DescribeRange(double min, double max) {
         return max < double.MaxValue
@@ -667,9 +655,8 @@ public static class ScriptParser {
 
 
     // PARSE DEFAULT MOOD
-    // Reads "text", the end of a line in the Voices section from its first square bracket.
-    // "line" is the line's number. Returns the mood without its brackets, or null after adding
-    // an error to "problems".
+    // Reads the end of a line in the Voices section from its first square bracket. Returns the mood
+    // without its brackets, or null after adding an error.
     //
     static string ParseDefaultMood(string text, int line, List<Problem> problems) {
         int close = text.IndexOf(']');
@@ -698,8 +685,7 @@ public static class ScriptParser {
 
 
     // PARSE MOOD
-    // Checks "mood", from line number "line". Returns it, with single blanks and a tag in lower
-    // case, or null after adding an error to "problems".
+    // Returns the mood with single blanks and a tag in lower case, or null after adding an error.
     //
     static string ParseMood(string mood, int line, List<Problem> problems) {
         if(mood.IndexOfAny(['[', '{', '}']) >= 0) {
@@ -713,9 +699,8 @@ public static class ScriptParser {
 
 
     // IS ONLY MOOD
-    // Returns whether "text", which is what is in a pair of square brackets, is a mood and
-    // nothing else. A setting, or anything that looks like one, isn't a mood. Nor is a
-    // bookmark.
+    // Returns whether what is in a pair of square brackets is a mood and nothing else. A setting,
+    // or anything that looks like one, isn't a mood. Nor is a bookmark.
     //
     internal static bool IsOnlyMood(string text) {
         return text.Trim() != "" && text.IndexOfAny([';', '=']) < 0 && !IsMark(text);
@@ -723,8 +708,8 @@ public static class ScriptParser {
 
 
     // IS MARK
-    // Returns whether "text", which is what is in a pair of square brackets, starts with the option
-    // that gives an entry a bookmark.
+    // Returns whether what is in a pair of square brackets starts with the option that gives an
+    // entry a bookmark.
     //
     internal static bool IsMark(string text) {
         Match match = Mark.Match(text);
@@ -733,10 +718,9 @@ public static class ScriptParser {
 
 
     // SPLIT MARK
-    // Divides "text", the options of an entry of the script, into those before its bookmark and the
-    // name of that, which is empty if it has none of its own, or null if there is no bookmark.
-    // IsLast is false if there are other options after the bookmark, which are then with those
-    // before it.
+    // Divides the options of an entry of the script into those before its bookmark and the name of
+    // that, which is empty if it has none of its own, or null if there is no bookmark. IsLast is
+    // false if there are other options after the bookmark, which are then with those before it.
     //
     internal static (string Options, string Name, bool IsLast) SplitMark(string text) {
         Match match = Mark.Match(text);
@@ -749,11 +733,9 @@ public static class ScriptParser {
 
 
     // PARSE SOUNDS
-    // Reads the Sounds section: the part of "lines" from index "start" up to, but not including,
-    // "end", which has nothing in it if the script has no such section. "isComment" says which of
-    // the lines were comments, and "shared" is the script's options, which become those with the
-    // options of all the sounds. Adds any mistakes to "problems". Returns the sounds by name, in
-    // upper or lower case.
+    // Reads the section from index "start" up to, but not including, "end", which has nothing in it
+    // if the script has no such section. "shared" is the script's options, which become those with
+    // the options of all the sounds. Returns the sounds by name, in upper or lower case.
     //
     static Dictionary<string, Sound> ParseSounds(List<string>      lines,
                                                  bool[]            isComment,
@@ -792,8 +774,7 @@ public static class ScriptParser {
 
 
     // CHECK SOUND NAME
-    // Adds an error to "problems" for each thing that is wrong with "name", that of the sound on
-    // line number "line".
+    // Adds an error for each thing that is wrong with the name.
     //
     static void CheckSoundName(string name, int line, List<Problem> problems) {
         if(name.IndexOfAny([';', '[', ']', '{', '}']) >= 0) {
@@ -809,10 +790,9 @@ public static class ScriptParser {
 
 
     // PARSE SOUND
-    // Reads "entry", what comes after the colon of a sound: a path or a recipe, then options in any
-    // order. "name" is the sound's name, "line" the line's number, and "shared" the
-    // options of all the sounds. Adds any mistakes to "problems". Returns the sound, which is only
-    // good for its name if there were any.
+    // Reads what comes after the colon of a sound: a path or a recipe, then options in any order.
+    // "shared" is the options of all the sounds. Returns the sound, which is only good for its name
+    // if there were any mistakes.
     //
     static Sound ParseSound(string        name,
                             string        entry,
@@ -867,9 +847,8 @@ public static class ScriptParser {
 
 
     // PARSE PRONUNCIATIONS
-    // Reads the Pronunciations section: the part of "lines" from index "start" up to, but not
-    // including, "end". That is empty if the script has no such section. Adds any mistakes to
-    // "problems". Returns the pronunciations, in order.
+    // Reads the section from index "start" up to, but not including, "end", which has nothing in it
+    // if the script has no such section. Returns the pronunciations, in order.
     //
     static List<Pronunciation> ParsePronunciations(List<string>  lines,
                                                    int           start,
@@ -921,9 +900,9 @@ public static class ScriptParser {
 
 
     // CHECK FILE
-    // Adds an error to "problems" if the file of "sound" isn't there or can't be used, or if the
-    // trims leave nothing of it. Its path is relative to "folder". One that is still to be found
-    // has no file to check, and the mistakes in a recipe have been reported.
+    // Adds an error if the sound's file isn't there or can't be used, or if the trims leave nothing
+    // of it. Its path is relative to "folder". One that is still to be found has no file to check,
+    // and the mistakes in a recipe have been reported.
     //
     static void CheckFile(Sound sound, string folder, List<Problem> problems) {
         if(sound.Path == "") return; // this has been reported
@@ -945,13 +924,11 @@ public static class ScriptParser {
 
 
     // PARSE BLOCKS
-    // Reads the Script section: "lines" from index "start" to the end of the file. "isComment" says
-    // which lines are comments, and "spans" are those comments. "title" is the script's, and
-    // "characters", "sounds" and "pronunciations" are those the other sections list, "shared" is
-    // the options of all the sounds, for those that are in a cue, and "describeLine" is as for
-    // Parse. Adds any mistakes to "problems", and a warning for each of those that are listed and
-    // never used, and each cue that has nothing to stop or wait for. Returns the dialogs, cues,
-    // pauses and headings, in order, without the comments, which change nothing that is heard.
+    // Reads the Script section, from index "start" to the end of the file. "shared" is the options
+    // of all the sounds, for those that are in a cue, and "describeLine" is as for Parse. Adds a
+    // warning for each character, sound and pronunciation that is listed and never used, and each
+    // cue that has nothing to stop or wait for. Returns the dialogs, cues, pauses and headings, in
+    // order, without the comments, which change nothing that is heard.
     //
     static List<Block> ParseBlocks(List<string>                  lines,
                                    bool[]                        isComment,
@@ -1144,9 +1121,8 @@ public static class ScriptParser {
 
 
     // CHECK LINK
-    // Adds an error to "problems" if "title", that of the chapter on line number "line", is a link
-    // to a file. ScriptSource puts the chapter in place of one that can be followed, so its words
-    // would be missing here.
+    // Adds an error if the title of a chapter is a link to a file. ScriptSource puts the chapter in
+    // place of one that can be followed, so its words would be missing here.
     //
     static void CheckLink(string title, int line, List<Problem> problems) {
         if(ChapterLinks.Split(title) is string link) {
@@ -1158,8 +1134,8 @@ public static class ScriptParser {
 
 
     // CLEAN TITLE
-    // Returns the title of the script without the number sign that "line", the first of the file,
-    // can have in front of it, as in "# The Visitor". A title can start with one that has no space
+    // Returns the title of the script without the number sign that the first line of the file can
+    // have in front of it, as in "# The Visitor". A title can start with one that has no space
     // after it, which is part of it.
     //
     internal static string CleanTitle(string line) {
@@ -1170,8 +1146,8 @@ public static class ScriptParser {
 
 
     // SIGNS OF
-    // Returns the number signs that the heading of a chapter or a section, as "level" says, starts
-    // with. One by itself is for the title of the script.
+    // Returns the number signs that the heading of a chapter or a section starts with. One by
+    // itself is for the title of the script.
     //
     public static string SignsOf(DivisionLevel level) {
         return level == DivisionLevel.Chapter ? "##" : "###";
@@ -1179,17 +1155,16 @@ public static class ScriptParser {
 
 
     // IS SIGNS
-    // Returns whether "text" is the number signs of a chapter or a section, and nothing else.
+    // Returns whether the text is the number signs of a chapter or a section, and nothing else.
     //
     internal static bool IsSigns(string text) => text.Trim() is "##" or "###";
 
 
     // SPLIT DIVISION
-    // Returns the level and the title of "line" if it is the heading of a chapter, as in
-    // "## The Storm", or of a section, which has three of them. The title is empty if it has none.
-    // The level is None if it has another number of them. Returns null if "line" isn't a heading. A
-    // name can start with a number sign too, as in "#1: Hi", so a heading has to have a space after
-    // it.
+    // Returns the level and the title of the heading of a chapter, as in "## The Storm", or of a
+    // section, which has three of them. The title is empty if it has none. The level is None if it
+    // has another number of them. Returns null if the line isn't a heading. A name can start with a
+    // number sign too, as in "#1: Hi", so a heading has to have a space after it.
     //
     internal static (DivisionLevel Level, string Title)? SplitDivision(string line) {
         line = line.Trim();
@@ -1206,8 +1181,8 @@ public static class ScriptParser {
 
 
     // DESCRIBE DIVISION MISTAKE
-    // Returns what is wrong with a heading that SplitDivision found, with its "level" and "title",
-    // as a sentence without a capital letter, or null if nothing is.
+    // Returns what is wrong with a heading that SplitDivision found, as a sentence without a
+    // capital letter, or null if nothing is.
     //
     internal static string DescribeDivisionMistake(DivisionLevel level, string title) {
         if(level == DivisionLevel.None) {
@@ -1224,7 +1199,7 @@ public static class ScriptParser {
 
 
     // IS DIVISION IN DIALOG
-    // Returns whether "line", one of a dialog after its first, was probably meant as a heading.
+    // Returns whether a line of a dialog after its first was probably meant as a heading.
     //
     internal static bool IsDivisionInDialog(string line) {
         return SplitDivision(line) is (not DivisionLevel.None, not "");
@@ -1232,7 +1207,7 @@ public static class ScriptParser {
 
 
     // STARTS LIKE DIVISION
-    // Returns whether the dialogs of a character called "name" would be read as headings.
+    // Returns whether the dialogs of a character with this name would be read as headings.
     //
     internal static bool StartsLikeDivision(string name) {
         return SplitDivision(name.Trim() + ":") is not null;
@@ -1246,8 +1221,8 @@ public static class ScriptParser {
 
 
     // WARN OF LONE MOMENTS
-    // Adds a warning to "problems" for each cue of "blocks" with loop=0 that does nothing, because
-    // its sound has no other loop just before or after it.
+    // Adds a warning for each cue with loop=0 that does nothing, because its sound has no other
+    // loop just before or after it.
     //
     static void WarnOfLoneMoments(List<Block> blocks, List<Problem> problems) {
         foreach(IGrouping<Sound, Cue> group in blocks.OfType<Cue>().GroupBy(cue => cue.Sound)) {
@@ -1268,7 +1243,7 @@ public static class ScriptParser {
 
 
     // IS CUE
-    // Returns whether "line" is a sound cue or a pause, and nothing else.
+    // Returns whether the line is a sound cue or a pause, and nothing else.
     //
     static bool IsCue(string line) {
         return line.StartsWith('{') && line.IndexOf('}') == line.Length - 1;
@@ -1276,7 +1251,7 @@ public static class ScriptParser {
 
 
     // IS PAUSE
-    // Returns whether "name", the first part of the braces of a cue, makes it a pause.
+    // Returns whether the first part of the braces of a cue makes it a pause.
     //
     internal static bool IsPause(string name) {
         return SplitPause(name) is not null;
@@ -1285,8 +1260,7 @@ public static class ScriptParser {
 
     // SPLIT PAUSE
     // Returns the word pause at the start of "name", in upper or lower case as it is written, and
-    // the seconds after it, which are empty if there are none. Returns null if "name" isn't a
-    // pause.
+    // the seconds after it, which are empty if there are none. Returns null if it isn't a pause.
     //
     internal static (string Word, string Seconds)? SplitPause(string name) {
         name = name.Trim();
@@ -1298,9 +1272,8 @@ public static class ScriptParser {
 
 
     // PARSE PAUSE
-    // Reads "text", what is in the braces of the pause on line number "line": the word pause and
-    // how many seconds it lasts. Adds any mistakes to "problems". Returns the pause, which is only
-    // good if there were none.
+    // Reads what is in the braces of a pause: the word pause and how many seconds it lasts. Returns
+    // the pause, which is only good if there were no mistakes.
     //
     static PauseCue ParsePause(string text, int line, List<Problem> problems) {
         string[] parts = TakeMark(text, line, problems).Split(';', StringSplitOptions.TrimEntries);
@@ -1321,8 +1294,8 @@ public static class ScriptParser {
 
 
     // TAKE MARK
-    // Returns "text", what is in the braces on line number "line", without its bookmark. Adds a
-    // mistake to "problems" if that isn't last.
+    // Returns what is in the braces of a cue without its bookmark. Adds a mistake if that isn't
+    // last.
     //
     static string TakeMark(string text, int line, List<Problem> problems) {
         // What comes before the options is a name, whatever it is.
@@ -1334,10 +1307,9 @@ public static class ScriptParser {
 
 
     // PARSE INLINE
-    // Reads "inline", the cue on line number "line", which has a sound of its own. If it has a
-    // name, adds it to "sounds", which has those that are listed and those of the cues before.
-    // "shared" is the options of all the sounds. Adds any mistakes to "problems". Returns the
-    // cue, or null if it has no sound that can be used.
+    // Reads a cue that has a sound of its own. If it has a name, adds it to "sounds", which has
+    // those that are listed and those of the cues before. "shared" is the options of all the
+    // sounds. Returns null if it has no sound that can be used.
     //
     static Cue ParseInline(InlineSound               inline,
                            int                       line,
@@ -1375,10 +1347,9 @@ public static class ScriptParser {
 
 
     // PARSE CUE
-    // Reads "text", what is in the braces of the cue on line number "line": the name of one of
-    // "sounds", then options in any order. "laterNames" has the names that are given in cues,
-    // anywhere in the script. Adds any mistakes to "problems". Returns the cue, or null if there is
-    // no such sound.
+    // Reads what is in the braces of a cue: the name of a sound, then options in any order.
+    // "laterNames" has the names that are given in cues, anywhere in the script. Returns null if
+    // there is no such sound.
     //
     static Cue ParseCue(string                    text,
                         int                       line,
@@ -1405,8 +1376,7 @@ public static class ScriptParser {
 
 
     // PARSE CUE OPTIONS
-    // Reads "text", the options of the cue on line number "line" that is for "sound", each after a
-    // semicolon. Adds any mistakes to "problems". Returns the cue.
+    // Reads the options of a cue, each after a semicolon.
     //
     static Cue ParseCueOptions(string text, int line, Sound sound, List<Problem> problems) {
         var cue = new Cue(sound, line);
@@ -1474,8 +1444,7 @@ public static class ScriptParser {
 
     // DESCRIBE RAMP MISTAKE
     // Returns what is wrong with the ramps of a cue, as a sentence without a capital letter, or
-    // null if nothing is. "stop" and "loop" are whether it has those, "loopSeconds" how long it
-    // loops for, and "rampStart" and "rampEnd" how long the ramps are, each null if it isn't given.
+    // null if nothing is. The times are in seconds, and null if they aren't given.
     //
     internal static string DescribeRampMistake(bool stop, bool loop, double? loopSeconds,
                                                double? rampStart, double? rampEnd) {
@@ -1496,12 +1465,11 @@ public static class ScriptParser {
 
 
     // PARSE WORDS
-    // Reads "text", the lines of a dialog without its character's name, into "dialog", which has
-    // no words yet. "numbers" are the numbers of those lines in the file, which needn't follow on,
-    // as comments can be between them. The first pair of square brackets can have every kind of
-    // direction, and the others only a mood. Adds any mistakes to "problems". Returns the dialog.
-    // Its Mood is how it starts, and the moods that come later stay among the words, for TaskAGI
-    // to find there.
+    // Reads the lines of a dialog without its character's name into "dialog", which has no words
+    // yet. "numbers" are the numbers of those lines in the file, which needn't follow on, as
+    // comments can be between them. The first pair of square brackets can have every kind of
+    // direction, and the others only a mood. The Mood of what is returned is how it starts, and the
+    // moods that come later stay among the words, for TaskAGI to find there.
     //
     static Dialog ParseWords(string             text,
                              Dialog             dialog,
@@ -1556,7 +1524,7 @@ public static class ScriptParser {
 
 
     // JOIN LINES
-    // Returns the lines of "text" with spaces between them instead.
+    // Returns the lines with spaces between them instead.
     //
     static string JoinLines(string text) {
         return string.Join(' ', text.Split('\n', StringSplitOptions.TrimEntries |
@@ -1565,7 +1533,7 @@ public static class ScriptParser {
 
 
     // COLLAPSE BLANKS
-    // Returns "text" with one space in place of each run of spaces and tabs. They make no
+    // Returns the text with one space in place of each run of spaces and tabs. They make no
     // difference to how it is said, but speech is kept under exactly what TaskAGI is sent, so one
     // more would have it generated, and paid for, again. Other kinds of space, such as those that
     // don't break, are left as they are, because they are there on purpose.
@@ -1574,9 +1542,9 @@ public static class ScriptParser {
 
 
     // JOIN AROUND
-    // Returns the words "before" and "after" a pair of square brackets with only "mood" left in
-    // them. If that is null or empty, the brackets go too, and if they were at the end or the start
-    // of a line, the new line stays, so that the words are on the same lines as before.
+    // Returns the words before and after a pair of square brackets with only the mood left in them.
+    // If that is null or empty, the brackets go too, and if they were at the end or the start of a
+    // line, the new line stays, so that the words are on the same lines as before.
     //
     internal static string JoinAround(string before, string mood, string after) {
         if(!string.IsNullOrEmpty(mood)) return $"{before}[{mood}]{after}";
@@ -1587,7 +1555,7 @@ public static class ScriptParser {
 
 
     // HAS WORDS
-    // Returns whether "text", from a dialog, has anything to speak apart from its moods.
+    // Returns whether the text of a dialog has anything to speak apart from its moods.
     //
     internal static bool HasWords(string text) {
         return Direction.Replace(text, " ").EnumerateRunes().Any(Rune.IsLetterOrDigit);
@@ -1595,10 +1563,9 @@ public static class ScriptParser {
 
 
     // PARSE DIRECTIONS
-    // Reads "text", what is in the first square brackets of "dialog", on line number "line": a
-    // mood, then settings in any order. Adds any mistakes to "problems". Returns the dialog with
-    // the settings in place of its character's defaults, and sets "mood" to the mood, or null if
-    // there is none.
+    // Reads what is in the first square brackets of a dialog: a mood, then settings in any order.
+    // Returns the dialog with the settings in place of its character's defaults. The mood is null
+    // if there is none.
     //
     static Dialog ParseDirections(string        text,
                                   int           line,
@@ -1677,11 +1644,9 @@ public static class ScriptParser {
 
 
     // CHECK DIALOG LINE
-    // Checks "line", one line of a block in the Script section, and adds any mistakes to
-    // "problems". "lineNumber" is its place in the file, "isFirst" is whether it starts the
-    // block, "isAlone" is whether it is the whole block, and "characters" are those the Voices
-    // section lists. "isNameCommented" is whether a comment before it in the block names one of
-    // those, which was probably its first line.
+    // Checks one line of a block in the Script section. "isFirst" is whether it starts the block,
+    // and "isAlone" whether it is the whole block. "isNameCommented" is whether a comment before it
+    // in the block names a character, which was probably its first line.
     //
     static void CheckDialogLine(string                        line,
                                 int                           lineNumber,
@@ -1718,7 +1683,7 @@ public static class ScriptParser {
 
 
     // SPLIT AT COLON
-    // Returns the parts of "line" before and after its first colon, without the spaces around
+    // Returns the parts of the line before and after its first colon, without the spaces around
     // them. The second is null if there is no colon.
     //
     internal static (string Before, string After) SplitAtColon(string line) {
@@ -1728,24 +1693,16 @@ public static class ScriptParser {
 
 
     // IS HEADING
-    // Returns true if "line" is the section heading "heading", in upper or lower case.
+    // The heading can be in upper or lower case.
     //
     internal static bool IsHeading(string line, string heading) {
         return line.Equals(heading, StringComparison.OrdinalIgnoreCase);
     }
 
-
-    // IS ANY HEADING
-    // Returns true if "line" is the heading of any section.
-    //
     internal static bool IsAnyHeading(string line) {
         return Headings.Any(heading => IsHeading(line, heading));
     }
 
-
-    // ERROR
-    // Returns an error about line number "line", with "message" to show the user.
-    //
     static Problem Error(int line, string message) {
         return new Problem(Severity.Error, line, message);
     }

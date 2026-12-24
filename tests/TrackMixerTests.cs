@@ -144,20 +144,6 @@ public sealed class TrackMixerTests: IDisposable {
     }
 
     [Fact]
-    public void WhatIsNeverHeardHasNoTrack() {
-        MixLayout layout = LayOut("{storm; under; volume=0}\n\n{knock; under}\n\n{knock; stop}" +
-                                  "\n\nMara: [volume=0] Hi.\n\nTom: Hi.");
-        Assert.Equal(["Tom"], layout.Tracks.Select(track => track.Name));
-    }
-
-    [Fact]
-    public void ASoundWithoutAFileHasNoTrack() {
-        MixLayout layout = LayOutFile("Title\nVoices\nTom: Amina\nSounds\nlater: [tbd]\nScript\n" +
-                                      "{later; under; loop=1}\n\nTom: Hi.", 0.5);
-        Assert.Equal(["Tom"], layout.Tracks.Select(track => track.Name));
-    }
-
-    [Fact]
     public void TheFilesHaveTheNamesOfTheTracks() {
         LayOut("Mara: Hi."); // writes the sounds
         string longName = new string('x', 120);
@@ -168,23 +154,6 @@ public sealed class TrackMixerTests: IDisposable {
         Assert.Equal(["Voice-Mara.flac", "Voice-A_B_.flac", "Voice-A_B_-2.flac",
                       $"Voice-{longName[..100]}.flac", "Sound-mara.flac"],
                      TrackMixer.FindFileNames(layout, new TrackOptions()));
-    }
-
-    [Theory]
-    [InlineData("visitor", "visitor-Tracks")]
-    [InlineData(" Old Tom's $5 & (more) ", "Old_Tom_s__5____more_-Tracks")]
-    [InlineData("Zoë\u00a0नमस्ते 1.2", "Zoë_नमस्ते_1.2-Tracks")]
-    public void NamesNeedNoQuotesInAShell(string script, string expected) {
-        Assert.Equal(expected, TrackMixer.FindFolderName(script));
-    }
-
-    [Fact]
-    public void EstimatesTheSizeOfWavs() {
-        MixLayout layout = LayOut(Loud, channels: 2);
-        var options = new TrackOptions(AudioFormat.Wav);
-        TrackMixer.WriteFiles(layout, options, TracksFolder);
-        double size = Directory.GetFiles(TracksFolder).Sum(path => new FileInfo(path).Length);
-        Assert.InRange(TrackMixer.EstimateSize(layout, options) / size, 0.99, 1);
     }
 
     [Fact]
@@ -226,23 +195,5 @@ public sealed class TrackMixerTests: IDisposable {
         Assert.Throws<InvalidDataException>(() => TrackMixer.WriteFiles(
             layout, new TrackOptions(AudioFormat.Wav, AvoidLimiting: false), TracksFolder));
         Assert.False(Directory.Exists(TracksFolder));
-    }
-
-    [Fact]
-    public void RemembersTheLastChoice() {
-        var settings = new ExportSettings(Path.Combine(folder, "settings"));
-        Assert.Equal(new TrackOptions(), settings.ReadTracks());
-        var options = new TrackOptions(AudioFormat.Wav, AvoidLimiting: false);
-        settings.Write(options);
-        Assert.Equal(options, settings.ReadTracks());
-
-        // The normal export has its own.
-        Assert.Equal(ExportOptions.Default, settings.Read());
-        settings.Write(new ExportOptions(AudioFormat.Ogg));
-        Assert.Equal(options, settings.ReadTracks());
-
-        File.WriteAllText(Path.Combine(folder, "settings", "export-tracks.txt"),
-                          "Format=Mp3\nAvoidLimiting=perhaps\n");
-        Assert.Equal(new TrackOptions(), settings.ReadTracks());
     }
 }

@@ -23,8 +23,7 @@ public static class CrashLog {
 
 
     // WRITE
-    // Writes a file in "folder" about "error", which happened at "now". Returns its path, or null
-    // if it can't be written.
+    // Returns the file's path, or null if it can't be written.
     //
     public static string Write(string folder, Exception error, DateTime now) {
         string stamp = now.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture);
@@ -38,10 +37,6 @@ public static class CrashLog {
         }
     }
 
-
-    // DESCRIBE
-    // Returns what goes in the file about "error", which happened at "now".
-    //
     static string Describe(Exception error, DateTime now) {
         var text = new StringBuilder();
         text.Append($"script2audio {typeof(CrashLog).Assembly.GetName().Version?.ToString(3)}\n");
@@ -54,7 +49,7 @@ public static class CrashLog {
 
 
     // APPEND
-    // Adds "error" to "text", and then those that caused it.
+    // Adds the error, and then those that caused it.
     //
     static void Append(StringBuilder text, Exception error) {
         text.Append($"\n{error.GetType().FullName} (0x{error.HResult:X8})\n{error.StackTrace}\n");

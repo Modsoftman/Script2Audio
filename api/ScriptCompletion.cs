@@ -19,17 +19,16 @@ public record ScriptCompletion(string Name, string Kind, string Text, int Positi
 
 
     // FIND
-    // Returns what the block of the script in "document" whose text is "text" can start with,
-    // when the cursor is at "position" in it, in the order of the file: the characters, the
-    // sounds, a pause, a chapter and a section. Each one's name starts with what comes before the cursor, in upper
-    // or lower case. After an opening brace, that leaves only the sounds and the pause, and the
-    // options of a cue are kept. Only the characters are offered while the name of a dialog is
-    // being changed, which is when the block has a colon or anything else after the name, and
-    // that is kept. Nothing is offered once the cursor is past the name, nor for the name of a
-    // character or sound that is listed, as it is already right, nor when nothing fits. If
-    // "isAsked" is true, the user has asked for the list, so a name that is listed is offered
-    // too, to be changed for another. "entry" is the one that the text is of, or null if it isn't
-    // in the document.
+    // Returns what a block of the script with this text can start with, when the cursor is at
+    // "position" in it, in the order of the file: the characters, the sounds, a pause, a chapter
+    // and a section. Each one's name starts with what comes before the cursor, in upper or lower
+    // case. After an opening brace, that leaves only the sounds and the pause, and the options of a
+    // cue are kept. Only the characters are offered while the name of a dialog is being changed,
+    // which is when the block has a colon or anything else after the name, and that is kept.
+    // Nothing is offered once the cursor is past the name, nor for the name of a character or sound
+    // that is listed, as it is already right, nor when nothing fits. If "isAsked" is true, the user
+    // has asked for the list, so a name that is listed is offered too, to be changed for another.
+    // "entry" is the one that the text is of, or null if it isn't in the document.
     //
     public static IReadOnlyList<ScriptCompletion> Find(ScriptDocument document, string text,
                                                        int position, bool isAsked = false,
@@ -60,11 +59,11 @@ public record ScriptCompletion(string Name, string Kind, string Text, int Positi
     }
 
     // FIND FIELD
-    // Returns the fields that the line of the Metadata section in "document" whose text is "text"
-    // can start with, when the cursor is at "position" in it: those whose names start with what
-    // comes before the cursor, in upper or lower case, apart from those that other lines give
-    // already. The value is kept. Nothing is offered once the cursor is past the colon, nor for a
-    // field that is already right, unless "isAsked" is true, as for Find.
+    // Returns the fields that a line of the Metadata section can start with, when the cursor is at
+    // "position" in it: those whose names start with what comes before the cursor, in upper or
+    // lower case, apart from those that other lines give already. The value is kept. Nothing is
+    // offered once the cursor is past the colon, nor for a field that is already right, unless
+    // "isAsked" is true, as for Find.
     //
     public static IReadOnlyList<ScriptCompletion> FindField(ScriptDocument document,
                                                             MetadataEntry entry, int position,
@@ -87,10 +86,10 @@ public record ScriptCompletion(string Name, string Kind, string Text, int Positi
     }
 
     // FIND SOUNDS
-    // Returns the sounds that a cue can be, from "start", which is what comes between its opening
-    // brace and the cursor, and "after", which is the rest of the block. A pause is only offered
-    // when the cue has nothing else in it, as a pause can't have options. The options are kept.
-    // A sound that is listed is only offered if "isAsked" is true.
+    // Returns the sounds that a cue can be. "start" is what comes between its opening brace and the
+    // cursor, and "after" is the rest of the block. A pause is only offered when the cue has
+    // nothing else in it, as a pause can't have options. The options are kept. A sound that is
+    // listed is only offered if "isAsked" is true.
     //
     static List<ScriptCompletion> FindSounds(ScriptDocument document, string start,
                                              string after, bool isAsked, ScriptEntry entry) {
@@ -121,7 +120,7 @@ public record ScriptCompletion(string Name, string Kind, string Text, int Positi
 
 
     // HEADING
-    // Returns a heading of "level", with its title selected.
+    // Returns a heading with its title selected.
     //
     static ScriptCompletion Heading(DivisionLevel level) {
         string title = ScriptDocument.MakeTitle(level), text = $"{ScriptParser.SignsOf(level)} {title}";
@@ -129,10 +128,6 @@ public record ScriptCompletion(string Name, string Kind, string Text, int Positi
                                     text.Length, title.Length);
     }
 
-
-    // SOUNDS
-    // Returns a cue for each of the sounds of "document".
-    //
     static IEnumerable<ScriptCompletion> Sounds(ScriptDocument document) {
         return document.Sounds.Select(sound => sound.Name.Trim())
             .Where(name => !ScriptParser.IsPause(name))
@@ -142,8 +137,8 @@ public record ScriptCompletion(string Name, string Kind, string Text, int Positi
 
 
     // INLINE
-    // Returns a cue that stops each of the sounds that "document" has in a cue with a name and that
-    // can still be playing at "entry", or none if that is null, as the name is only for that.
+    // Returns a cue that stops each of the sounds that are in a cue with a name and that can still
+    // be playing at "entry", or none if that is null, as the name is only for that.
     //
     static IEnumerable<ScriptCompletion> Inline(ScriptDocument document, ScriptEntry entry) {
         if(entry is null) return [];
@@ -164,8 +159,7 @@ public record ScriptCompletion(string Name, string Kind, string Text, int Positi
 
 
     // MATCHING
-    // Returns those of "completions" whose names start with "start", in upper or lower case, once
-    // each.
+    // Returns the completions whose names start with "start", in upper or lower case, once each.
     //
     static List<ScriptCompletion> Matching(IEnumerable<ScriptCompletion> completions,
                                            string start) {

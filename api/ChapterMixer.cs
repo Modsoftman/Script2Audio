@@ -13,25 +13,16 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 
-
-// CHAPTER MIXER
-// Makes those files.
-//
 public static class ChapterMixer {
-    // FIND FOLDER NAME
-    // Returns the name of the folder for the chapters of a script that is called "scriptName".
-    //
     public static string FindFolderName(string scriptName) {
         return ExportFolder.CleanName(scriptName) + "-Chapters";
     }
 
 
     // FIND FILE NAMES
-    // Returns the name of the file for each chapter of "layout", in order, when they are made as
-    // "options" says. They start with a number, so that they sort in order, and no two are the
-    // same. If "options" ask for subtitles, the names of their files are next, in the same order.
-    // If there are "tags", which may be null, the names of the cover, if there is one, and of the
-    // playlist come last.
+    // The names start with a number, so that they sort in order, and no two are the same. If there
+    // are to be subtitles, the names of their files are next, in the same order. If there are tags,
+    // which may be null, the names of the cover, if there is one, and of the playlist come last.
     //
     public static IReadOnlyList<string> FindFileNames(MixLayout     layout,
                                                       ExportOptions options,
@@ -50,7 +41,7 @@ public static class ChapterMixer {
 
 
     // CHECK FORMAT
-    // Throws if a file for each chapter can't be of "format".
+    // Throws if a file for each chapter can't be of this format.
     //
     public static void CheckFormat(AudioFormat format) {
         if(ExportOptions.ChapterFormats.Contains(format)) return;
@@ -61,8 +52,7 @@ public static class ChapterMixer {
 
 
     // MAKE PLAYLIST
-    // Returns a playlist of the chapters of "layout", whose files are called "names", in UTF-8, as
-    // the extended M3U format has it.
+    // The playlist is in UTF-8, as the extended M3U format has it.
     //
     static byte[] MakePlaylist(MixLayout layout, IReadOnlyList<string> names) {
         var text = new StringBuilder("#EXTM3U\n");
@@ -77,14 +67,14 @@ public static class ChapterMixer {
 
 
     // WRITE FILES
-    // Makes a file in "folder" for each chapter of "layout", as "options" says, with the names that
-    // FindFileNames gives them. They have no chapter marks. If there are subtitles, those of each
-    // chapter are timed from its start. If there are "tags", which may be null, each file is tagged
-    // with them as a track with the chapter's title, and the cover and the playlist are written
-    // too. "onProgress" is called often, with how much is done, from 0 to 1; it may be null. Returns
-    // how loud they are. Throws if CheckFormat does, if no chapter has any audio, if "cancellation"
-    // is cancelled, or if a file would be too long for its format or can't be written. What happens
-    // to the folder is as for ExportFolder.WriteFiles.
+    // Makes a file for each chapter, with the names that FindFileNames gives them. They have no
+    // chapter marks. If there are subtitles, those of each chapter are timed from its start. If
+    // there are tags, which may be null, each file is tagged with them as a track with the
+    // chapter's title, and the cover and the playlist are written too. "onProgress" is called
+    // often, with how much is done, from 0 to 1; it may be null. Returns how loud they are. Throws
+    // if CheckFormat does, if no chapter has any audio, if "cancellation" is cancelled, or if a
+    // file would be too long for its format or can't be written. What happens to the folder is as
+    // for ExportFolder.WriteFiles.
     //
     public static LoudnessPlan WriteFiles(MixLayout         layout,
                                           ExportOptions     options,

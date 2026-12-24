@@ -73,9 +73,8 @@ public static class SpeechTimer {
 
 
     // SPLIT
-    // Returns the words of "text", which has no directions in it. A dash between two words stays
-    // with the first, and punctuation by itself goes with the word before it, or if there is none,
-    // the one after.
+    // The text has no directions in it. A dash between two words stays with the first, and
+    // punctuation by itself goes with the word before it, or if there is none, the one after.
     //
     public static List<TimedWord> Split(string text) {
         var parts = new List<(string Text, bool HasSpace)>();
@@ -132,8 +131,8 @@ public static class SpeechTimer {
 
 
     // IS WIDE
-    // Returns whether "rune" is a Chinese or Japanese letter, or is as wide as one. Korean has
-    // spaces between its words, so its letters aren't words of their own.
+    // Returns whether this is a Chinese or Japanese letter, or is as wide as one. Korean has spaces
+    // between its words, so its letters aren't words of their own.
     //
     public static bool IsWide(Rune rune) {
         return rune.Value is >= 0x3000 and <= 0x30FF or >= 0x3400 and <= 0x4DBF
@@ -148,7 +147,7 @@ public static class SpeechTimer {
 
 
     // FIND ENDING
-    // Returns what the punctuation at the end of "word" says.
+    // Returns what the punctuation at the end of the word says.
     //
     static WordEnd FindEnding(string word) {
         string end = word.TrimEnd('"', '\'', '”', '’', '»', ')', ']', '」', '』', '）', ' ');
@@ -162,8 +161,8 @@ public static class SpeechTimer {
 
 
     // WEIGH
-    // Returns about how long "word" takes to say, where a vowel is 1. This only has to be
-    // right on average, as the pauses put it right every few words.
+    // Returns about how long the word takes to say, where a vowel is 1. This only has to be right
+    // on average, as the pauses put it right every few words.
     //
     static double Weigh(string word) {
         double weight = 0;
@@ -194,8 +193,8 @@ public static class SpeechTimer {
 
 
     // SET TIMES
-    // Finds the times of "words", from Split, in "samples", the 16-bit samples of the speech, which
-    // has "channels" channels and "rate" samples a second of each.
+    // Finds the times of the words, from Split, in the samples of the speech. "rate" is in samples
+    // of each channel a second.
     //
     public static void SetTimes(IReadOnlyList<TimedWord> words, ReadOnlySpan<short> samples,
                                 int channels, int rate) {
@@ -206,8 +205,8 @@ public static class SpeechTimer {
 
 
     // FIND PAUSES
-    // Returns when the speech in "samples" starts and ends, and the pauses in between. The
-    // parameters are as for SetTimes. If all of it is silent, it is as if all of it were speech.
+    // Returns when the speech starts and ends, and the pauses in between. "rate" is as for
+    // SetTimes. If all of it is silent, it is as if all of it were speech.
     //
     static (double Start, double End, List<Pause> Pauses) FindPauses(ReadOnlySpan<short> samples,
                                                                      int channels, int rate) {
@@ -242,7 +241,7 @@ public static class SpeechTimer {
 
 
     // MATCH
-    // Finds which of "pauses" are after which of "words", and sets the times of the words. The
+    // Finds which of the pauses are after which of the words, and sets the times of the words. The
     // speech goes from "start" to "end". Returns false, and changes nothing, if there is no way to
     // match them, which always works without any pauses.
     //
@@ -338,7 +337,7 @@ public static class SpeechTimer {
 
 
     // COST OF
-    // Returns how unlikely a pause of "length" seconds is after a word with "ending".
+    // Returns how unlikely a pause of "length" seconds is after a word that ends like this.
     //
     static double CostOf(double length, WordEnd ending) {
         return ending switch {

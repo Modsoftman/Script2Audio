@@ -1,0 +1,38 @@
+# Speech from TaskAGI
+
+Read this before you change anything about generating, keeping, dividing or deleting speech. Mistakes here use up the user's minutes, or lose what they paid for. [TASKAGI_API.md](../TASKAGI_API.md) says how the service behaves.
+
+| File | What it does |
+|---|---|
+| `api/TaskAgiClient.cs` | The requests, and trying again |
+| `api/SpeechCache.cs` | The speech that is kept. The only way to generate any |
+| `api/ScriptConverter.cs` | Checks a whole script, and gets all of its speech |
+| `api/DialogSampler.cs` | The speech of one dialog, and its takes, from a `ScriptDocument` |
+| `api/TakeKeeper.cs`, `api/ScriptTakes.cs` | Which take a dialog uses, and the totals of all of them |
+| `api/SpeechDivider.cs`, `api/SpeechTimer.cs` | Cutting speech in two, and finding when words are said |
+| `api/Mp3Joiner.cs`, `api/Mp3Volume.cs` | Work on the frames of MP3s without decoding them |
+| `api/VoiceChoice.cs`, `api/VoiceDefaults.cs` | The voices to choose from, and those for characters without one |
+| `api/ApiKey.cs`, `api/UsageMeter.cs` | The key, and the minutes that are used |
+| `api/ProgressEstimate.cs` | How long something still takes, for exports too |
+| `gui/GenerateWindow`, `gui/VoiceWindow`, `gui/SetKeyWindow`, `gui/DeleteTakesWindow`, `gui/DeleteAllTakesWindow`, `gui/TakeChoice.cs` | The dialogs for these, and a row in the list of takes |
+
+What is sent, and so what is in the key of the cache, is the text with its mood (`Dialog.RequestText`), the voice, the speed and the language. The number of the take is in the key too, from the second on. Volume, tempo, pitch, delay and pause aren't: they are applied to the audio afterwards, so changing them costs nothing.
+
+In `MainWindow`, all of this starts from `GenerateAsync`, `PlaySpeechAsync` and `SayChosenTake`.
+
+## The speech that is kept
+
+- All speech is generated through `SpeechCache`, which keeps it in files that the command line app and the GUI share, so that nothing is paid for twice. Its key is everything that TaskAGI is sent, so if a request gains a field, add it to the key.
+- `SpeechCache.PortableFolder`, `genspeech`, is the folder next to a script that can have its speech. Whatever opens a script to use its speech has to call `SpeechCache.Add` with it first, before the takes are looked for, as the GUI and the command line app do. `Add` never replaces what is kept, and only takes files with a name from `FileName`, as the folder can come from someone else.
+
+## Takes
+
+- `Dialog.Take` is which performance of the same words to use. It is never sent, but is in the key of `SpeechCache` from the second take on. The first must stay out of it, so that speech from before there were takes, and that of the example, is still found. `SpeechCache.DeleteTake` moves the files of the later takes, so the same name can become another performance. So whatever remembers audio that was made from speech has to use `SpeechCache.KeyOf`, and not `FileName`. `DialogSampler.DeleteTake` also changes the numbers in the script, for every dialog that shares the takes. What it returns is the `HistoryEffect` of the step, with which `ScriptHistory` undoes and redoes the part that isn't in the document. The deleted speech is only in there, so it is gone when the script is closed. `MainWindow.DiscardEffects` puts the takes back when changes are lost, so that they agree with the numbers in the file. `TakeKeeper` sees to it, when a script is opened and after every change, that no dialog uses a take while an earlier one has no speech, and puts a dialog back to its first take when what it says has changed to something new. `ScriptHistory.Settling` and `Restored` make that part of the same step. `ScriptTakes` has the totals for File > Delete Takes, and deletes many as one effect: all of them or, if one can't be, none. File > Delete ALL Takes is about every script instead: `SpeechCache.DeleteAll` empties the folder for good, apart from `ScriptTakes.FileNames` if the user keeps the open script's. If not, `ScriptHistory.ForgetEffects` keeps undo from bringing single takes back. If there are gaps in the takes that are kept, `DialogSampler.CloseGaps` numbers them again. `MainWindow.SayChosenTake` plays a take that is chosen in the panel, and generates it first if it is new. That uses the user's minutes, so nothing else may get there: undo, typing in the text and going through the open list don't.
+
+## Dividing a dialog
+
+- `DialogSampler.Split` divides a dialog along with its speech, so that neither part has to be generated again. `SpeechDivider` cuts the MP3 between two frames, in the pause that `SpeechTimer` finds there, without encoding it. TaskAGI's frames use data from the ones before them, so the second part starts with a few that `Mp3Volume.Silence` has silenced but that still have their data. The parts played one after another have to be exactly as long as the whole. If it isn't sure of the pause, it says why, and the parts are left without speech. The parts are new takes, from `SpeechCache.AddTake`, which never replaces one. `ScriptDocument.CopySettings` gives the second part the settings, and `DropSharedSettings` takes them away when the two are joined, so if a dialog gains a setting, add it to both.
+
+## The key
+
+- `ApiKey` finds the TaskAGI key: in the `HYPERVOICE_KEY` environment variable, then where Help > Set TaskAGI Key and the command line app's `--set-key` save it, which is `script2audio/env.dev` in the user's local application data folder, and then in `env.dev` in the folder that the app is run from, such as the top folder, where Git ignores it. The rollover day, when the account's minutes reset, is saved with it. Both check a new key with `ApiKey.CheckAsync` first, so that one that doesn't work is never saved. Don't print the key or put it in any other file. Tests must give `ApiKey` temporary folders, so that they never see or change the real one.

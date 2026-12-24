@@ -26,7 +26,7 @@ public static class Loudness {
 
 
     // TO VOLUME
-    // Returns the percentage for which ToGain returns "gain".
+    // Returns the percentage for which ToGain returns the gain.
     //
     public static double ToVolume(double gain) {
         return 100 * Math.Pow(gain, 1 / Power);

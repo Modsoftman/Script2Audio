@@ -46,9 +46,9 @@ public class ScriptDocumentChecker {
 
 
     // CHECK
-    // Returns the mistakes in "document", in order. Paths are relative to "folder", where the
-    // script is; if that is null, because it hasn't been saved yet, relative paths aren't
-    // checked. "files" is what is known about the files of sounds, or null to look at them all.
+    // Returns the mistakes, in order. Paths are relative to "folder", where the script is; if that
+    // is null, because it hasn't been saved yet, relative paths aren't checked. "files" is what is
+    // known about the files of sounds, or null to look at them all.
     //
     public static IReadOnlyList<DocumentProblem> Check(ScriptDocument document, string folder,
                                                        FileStates files = null) {
@@ -82,11 +82,10 @@ public class ScriptDocumentChecker {
 
 
     // GET READINESS
-    // Returns whether "entry", which is in "document", is ready to be turned into audio.
-    // "problems" is what Check returned for the document, and "folder" and "files" are as for
-    // Check. A mistake in a character or sound counts for every entry that uses it. A cue that
-    // stops a sound or waits for it is the same as the one that started it, so that they can be
-    // seen to belong together.
+    // Returns whether the entry is ready to be turned into audio. "problems" is what Check returned
+    // for the document, and "folder" and "files" are as for Check. A mistake in a character or
+    // sound counts for every entry that uses it. A cue that stops a sound or waits for it is the
+    // same as the one that started it, so that they can be seen to belong together.
     //
     public static Readiness GetReadiness(TextEntry                      entry,
                                          ScriptDocument                 document,
@@ -117,18 +116,14 @@ public class ScriptDocumentChecker {
 
 
     // FIND START
-    // Returns the entry of "document" that starts the sound that "entry", a cue, stops or waits
-    // for, or null if there is none.
+    // Returns the entry that starts the sound that a cue stops or waits for, or null if there is
+    // none.
     //
     internal static ScriptEntry FindStart(ScriptEntry entry, ScriptDocument document) {
         return document.Entries.TakeWhile(e => e != entry).LastOrDefault(
             e => e.Cue is { PlaysSound: true } earlier && earlier.Sound == entry.Cue.Sound);
     }
 
-
-    // CHECK TITLE
-    // Checks the title of "document".
-    //
     void CheckTitle(ScriptDocument document) {
         (item, label) = (document, "Title");
         if(ScriptParser.CleanTitle(document.Title) == "") Report("it is missing.");
@@ -152,9 +147,8 @@ public class ScriptDocumentChecker {
 
 
     // CHECK COMMENTS
-    // Checks the comments of "entry", and makes the messages about it start with "name", or with
-    // "Comment" if it is only a comment. Returns whether it is, as it then has nothing else to
-    // check.
+    // Makes the messages about the comments start with "name", or with "Comment" if the entry is
+    // only a comment. Returns whether it is, as it then has nothing else to check.
     //
     bool CheckComments(TextEntry entry, string name) {
         (item, label) = (entry, entry.IsComment ? "Comment" : name);
@@ -180,8 +174,7 @@ public class ScriptDocumentChecker {
 
 
     // CHECK OPTIONS
-    // Checks "options", which are for the whole script or for a section. "name" is what to call
-    // them.
+    // "name" is what to call the options, which are for the whole script or for a section.
     //
     void CheckOptions(OptionsEntry options, string name) {
         if(CheckComments(options, name)) return;
@@ -194,10 +187,6 @@ public class ScriptDocumentChecker {
         CheckUnrecognized(options.Unrecognized);
     }
 
-
-    // CHECK VOICES
-    // Checks the characters in "document".
-    //
     void CheckVoices(ScriptDocument document) {
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach(VoiceEntry voice in document.Voices) {
@@ -232,11 +221,6 @@ public class ScriptDocumentChecker {
         }
     }
 
-
-    // CHECK SOUNDS
-    // Checks the sounds in "document", with paths relative to "folder", and "files" to look them
-    // up in.
-    //
     void CheckSounds(ScriptDocument document, string folder, FileStates files) {
         foreach(SoundEntry sound in document.Sounds) {
             if(sound.Text.Trim() == "" && !document.IsUsed(sound)) continue;
@@ -268,10 +252,6 @@ public class ScriptDocumentChecker {
         }
     }
 
-
-    // CHECK SOUND NAME
-    // Checks the name of "sound", which "document" lists or has in a cue.
-    //
     void CheckSoundName(SoundEntry sound, ScriptDocument document) {
         CheckName(sound.Name, ":;[]{}", soundNames);
         if(ScriptParser.IsPause(sound.Name.Trim())) {
@@ -283,8 +263,7 @@ public class ScriptDocumentChecker {
 
 
     // DESCRIBE NAME MISTAKE
-    // Returns why "name" can't be the name of "sound", which is in a cue of "document", as a
-    // sentence, or null if it can.
+    // Returns why a sound that is in a cue can't have this name, as a sentence, or null if it can.
     //
     public static string DescribeNameMistake(ScriptDocument document, SoundEntry sound,
                                              string name) {
@@ -300,11 +279,6 @@ public class ScriptDocumentChecker {
         return mistake is null ? null : char.ToUpperInvariant(mistake[0]) + mistake[1..];
     }
 
-
-    // CHECK METADATA
-    // Checks the metadata in "document". The path of the cover is relative to "folder", as for
-    // Check.
-    //
     void CheckMetadata(ScriptDocument document, string folder) {
         var given = new HashSet<string>();
         foreach(MetadataEntry entry in document.Metadata) {
@@ -318,10 +292,6 @@ public class ScriptDocumentChecker {
         }
     }
 
-
-    // CHECK PRONUNCIATIONS
-    // Checks the pronunciations in "document".
-    //
     void CheckPronunciations(ScriptDocument document) {
         var keys = new HashSet<object>();
         foreach(PronunciationEntry entry in document.Pronunciations) {
@@ -344,8 +314,8 @@ public class ScriptDocumentChecker {
 
 
     // CHECK PRODUCT
-    // Checks what "tempos" multiply to, leaving out those that are empty or have a mistake of their
-    // own. "whose" says whose they are.
+    // Checks what the tempos multiply to, leaving out those that are empty or have a mistake of
+    // their own. "whose" says whose they are.
     //
     void CheckProduct(string whose, params string[] tempos) {
         double tempo = tempos.Aggregate(
@@ -355,7 +325,7 @@ public class ScriptDocumentChecker {
 
 
     // CHECK SUM
-    // Checks what "pitches" add up to, leaving some out as CheckProduct does.
+    // Checks what the pitches add up to, leaving some out as CheckProduct does.
     //
     void CheckSum(params string[] pitches) {
         double pitch = pitches.Sum(text => ScriptParser.ReadPitch(text) ?? 0);
@@ -364,8 +334,7 @@ public class ScriptDocumentChecker {
 
 
     // CHECK LINK
-    // Checks "entry", the heading of a chapter, if it is a link to a file, or if the chapter is in
-    // one. "folder" and "files" are as for Check.
+    // Checks the heading of a chapter, if it is a link to a file, or if the chapter is in one.
     //
     void CheckLink(ScriptEntry entry, string folder, FileStates files) {
         if(entry.IsLinked) {
@@ -394,8 +363,8 @@ public class ScriptDocumentChecker {
 
 
     // CHECK ENTRY
-    // Checks "entry", which is number "number" in "document", counting from 1. An empty entry
-    // isn't a mistake, as it isn't saved.
+    // "number" is that of the entry in the document, counting from 1. An empty entry isn't a
+    // mistake, as it isn't saved.
     //
     void CheckEntry(ScriptEntry entry, int number, ScriptDocument document, string folder,
                     FileStates files) {
@@ -511,9 +480,8 @@ public class ScriptDocumentChecker {
 
 
     // IS NAME COMMENTED
-    // Returns whether "entry", a dialog without a character, has a comment before its first line
-    // that starts with the name of a character of "document" and a colon, which was probably its
-    // first line.
+    // Returns whether a dialog without a character has a comment before its first line that starts
+    // with the name of a character and a colon, which was probably its first line.
     //
     static bool IsNameCommented(ScriptEntry entry, ScriptDocument document) {
         return entry.AttachedComments.Any(comment => comment.Before == 0 &&
@@ -522,10 +490,6 @@ public class ScriptDocumentChecker {
                 (string name, string _) && document.FindVoice(name) is not null);
     }
 
-
-    // CHECK CUE
-    // Checks the sound cue or pause in "entry", which is in "document".
-    //
     void CheckCue(ScriptEntry entry, ScriptDocument document) {
         SoundCue cue = entry.Cue;
         string name = cue.Sound.Name;
@@ -578,10 +542,6 @@ public class ScriptDocumentChecker {
         CheckUnrecognized(cue.Unrecognized);
     }
 
-
-    // CHECK INLINE
-    // Checks the sound that is in "cue", from "document".
-    //
     void CheckInline(SoundCue cue, ScriptDocument document) {
         SoundEntry sound = cue.Sound;
         if(sound.Name.Trim() != "") CheckSoundName(sound, document);
@@ -605,8 +565,8 @@ public class ScriptDocumentChecker {
 
 
     // CHECK USE
-    // Checks that "cue", which uses the name of a sound that isn't listed in "document", does so
-    // while the cue that has it is playing.
+    // Checks that a cue that uses the name of a sound that isn't listed does so while the cue that
+    // has the sound is playing.
     //
     void CheckUse(SoundCue cue, ScriptDocument document) {
         SoundEntry sound = cue.Sound;
@@ -640,8 +600,8 @@ public class ScriptDocumentChecker {
 
 
     // CHECK NAME
-    // Checks "name", which can't contain any of "forbidden" or be in "names", those already
-    // listed. Adds it to them.
+    // The name can't contain any of "forbidden" or be in "names", those already listed. Adds it to
+    // them.
     //
     void CheckName(string name, string forbidden, HashSet<string> names) {
         CheckCharacters("name", name, forbidden);
@@ -655,7 +615,7 @@ public class ScriptDocumentChecker {
 
 
     // CHECK START
-    // Checks that "name", which starts a line, doesn't start a comment as well.
+    // Checks that a name that starts a line doesn't start a comment as well.
     //
     void CheckStart(string name) {
         string start = name.TrimStart();
@@ -668,8 +628,7 @@ public class ScriptDocumentChecker {
 
 
     // CHECK NUMBER
-    // Checks "value", the number given for "key", which must be from "min" to "max". It can be
-    // left empty.
+    // Checks the number given for "key". It can be left empty.
     //
     void CheckNumber(string key, string value, double min, double max) {
         value = value.Trim();
@@ -683,7 +642,7 @@ public class ScriptDocumentChecker {
 
 
     // CHECK LANGUAGE
-    // Checks "language", the code for one. It can be left empty.
+    // The code for the language can be left empty.
     //
     void CheckLanguage(string language) {
         language = language.Trim().ToLowerInvariant();
@@ -695,8 +654,8 @@ public class ScriptDocumentChecker {
 
 
     // CHECK CHARACTERS
-    // Checks that "value", the text given for "key", has none of the characters in "forbidden",
-    // which would change its meaning when the file is read.
+    // Checks that the text given for "key" has none of the characters in "forbidden", which would
+    // change its meaning when the file is read.
     //
     void CheckCharacters(string key, string value, string forbidden) {
         int index = value.AsSpan().IndexOfAny(forbidden);
@@ -705,7 +664,7 @@ public class ScriptDocumentChecker {
 
 
     // CHECK UNRECOGNIZED
-    // Reports "options", the ones that aren't in the format, if there are any.
+    // Reports the options that aren't in the format, if there are any.
     //
     void CheckUnrecognized(string options) {
         if(options.Trim() != "") Report($"'{options.Trim()}' isn't an option.");
@@ -713,8 +672,7 @@ public class ScriptDocumentChecker {
 
 
     // REPORT
-    // Adds a problem with the current item, with "message" to show the user. "blocksSaving" is
-    // as for DocumentProblem.
+    // Adds a problem with the current item. "blocksSaving" is as for DocumentProblem.
     //
     void Report(string message, bool blocksSaving = false) {
         problems.Add(new DocumentProblem(item, $"{label}: {message}", blocksSaving));

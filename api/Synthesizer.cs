@@ -61,7 +61,7 @@ static partial class Synthesizer {
 
 
     // RENDER
-    // Returns the 16-bit samples of "recipe". If "loop" is false, it is to be played once, and has
+    // Returns 16-bit samples. If "loop" is false, the recipe is to be played once, and has
     // everything until it has died away. Otherwise it is to be repeated, and is exactly as long as
     // its notes, with the end of the last note going on over the start. It then has "overlap" more
     // samples of each channel, which are those of its start again, to fade into it. Throws if
@@ -85,8 +85,8 @@ static partial class Synthesizer {
 
 
     // MAKE TUNE
-    // Returns the notes of "recipe", with the other parameters and the samples as for Render. All
-    // the sounds below that are made of strikes are like this.
+    // Returns the notes, with the parameters and the samples as for Render. All the sounds below
+    // that are made of strikes are like this.
     //
     static short[] MakeTune(SynthRecipe recipe, bool loop, int overlap, CancellationToken cancel) {
         Room room = recipe.Name switch {
@@ -197,11 +197,11 @@ static partial class Synthesizer {
 
 
     // FIND WHOLE
-    // Returns the tones of "recipe" with the note that each is for, if it is for one of the
-    // instruments that make the whole of a note at once, with all its pitches, or for what is hit.
-    // Otherwise returns null. They take long to make, so several are made at a time, each with its
-    // own random numbers, which come from "random", so that the order doesn't matter. Throws if
-    // "cancel" is cancelled.
+    // Returns the tones with the note that each is for, if the recipe is for one of the instruments
+    // that make the whole of a note at once, with all its pitches, or for what is hit. Otherwise
+    // returns null. They take long to make, so several are made at a time, each with its own random
+    // numbers, which come from "random", so that the order doesn't matter. Throws if "cancel" is
+    // cancelled.
     //
     static IEnumerable<(SynthNote Note, Strike Tone)> FindWhole(
             SynthRecipe recipe, SynthRandom random, CancellationToken cancel) {
@@ -229,8 +229,8 @@ static partial class Synthesizer {
 
 
     // MAKE SEVERAL
-    // Returns what "make" returns for each of "items", in their order. It works on several of them
-    // at a time, on up to half of the processors. Throws if "cancel" is cancelled.
+    // Returns what "make" returns for each of the items, in their order. It works on several of
+    // them at a time, on up to half of the processors. Throws if "cancel" is cancelled.
     //
     static TResult[] MakeSeveral<T, TResult>(IReadOnlyList<T> items, Func<T, TResult> make,
                                              CancellationToken cancel) {
@@ -245,8 +245,8 @@ static partial class Synthesizer {
 
 
     // FIND PIECES
-    // Returns the pitches of "note", with those together that glide on from one to the next. Where
-    // one piece ends and another starts, the pitch jumps.
+    // Returns the pitches of the note, with those together that glide on from one to the next.
+    // Where one piece ends and another starts, the pitch jumps.
     //
     static List<List<SynthPitch>> FindPieces(SynthNote note) {
         var pieces = new List<List<SynthPitch>>();
@@ -259,7 +259,7 @@ static partial class Synthesizer {
 
 
     // CUT
-    // Returns the part of "samples" from "from" to "to", in seconds, as far as they go.
+    // Returns the samples between two times, in seconds, as far as they go.
     //
     static double[] Cut(double[] samples, double from, double to) {
         int first = (int)Math.Min(samples.Length, Math.Round(from * Rate));
@@ -269,8 +269,8 @@ static partial class Synthesizer {
 
 
     // SLUR
-    // Fades the start or the end of "samples", or both, so that two different tones that overlap
-    // there stay as loud. Returns them.
+    // Fades the start or the end of the samples, or both, so that two different tones that overlap
+    // there stay as loud. Returns the same samples.
     //
     static double[] Slur(double[] samples, bool fadesIn, bool fadesOut) {
         int count = (int)(SlurSeconds * Rate);
@@ -285,8 +285,8 @@ static partial class Synthesizer {
 
     // PLUCK HARP
     // Returns what makes a string of "pitch" Hz. A burst of noise goes round a line that is as long
-    // as one wave, and gets duller each time, as Karplus and Strong found. "random" gives the
-    // noise. If "glide" isn't null, that is how the pitch changes.
+    // as one wave, and gets duller each time, as Karplus and Strong found. If "glide" isn't null,
+    // that is how the pitch changes.
     //
     static Func<Strike[]> PluckHarp(double pitch, SynthRandom random, SynthGlide glide) {
         double soften = pitch < 500 ? 0.4 : 0.25;
@@ -354,8 +354,8 @@ static partial class Synthesizer {
 
 
     // BEND HARP
-    // Returns a string that starts with "line", one wave of it, and whose pitch changes as "glide"
-    // says, as the line gets shorter or longer. "soften" is how much duller it gets each time.
+    // Returns a string that starts with "line", one wave of it, and whose pitch changes as the line
+    // gets shorter or longer. "soften" is how much duller it gets each time.
     //
     static double[] BendHarp(double[] line, double soften, SynthGlide glide) {
         int start = line.Length;
@@ -387,8 +387,8 @@ static partial class Synthesizer {
 
 
     // PLUCK MUSIC BOX
-    // Returns what makes a tooth of a music box of "pitch" Hz, with a click from "random" as the
-    // pin lets go. "glide" is as for Ring.
+    // Returns what makes a tooth of a music box of "pitch" Hz, with a click as the pin lets go.
+    // "glide" is as for Ring.
     //
     static Func<Strike[]> PluckMusicBox(double pitch, SynthRandom random, SynthGlide glide) {
         const int click = 300;
@@ -442,9 +442,9 @@ static partial class Synthesizer {
 
     // HOLD PAD
     // Returns what makes a soft tone of "pitch" Hz, which swells, is held until "held" seconds and
-    // fades. It is five that are slightly out of tune with each other, in different places.
-    // "random" gives where in their waves they start. Only what is heard from "from" to "to"
-    // seconds is made. If "glide" isn't null, that is how the pitch changes.
+    // fades. It is five that are slightly out of tune with each other, in different places, and
+    // that start anywhere in their waves. Only what is heard from "from" to "to" seconds is made.
+    // If "glide" isn't null, that is how the pitch changes.
     //
     static Func<Strike[]> HoldPad(double pitch, double held, double from, double to,
                                   SynthRandom random, SynthGlide glide) {
@@ -514,10 +514,6 @@ static partial class Synthesizer {
         };
     }
 
-
-    // MAKE MONITOR
-    // Returns the beeps of a heart monitor.
-    //
     static short[] MakeMonitor(bool loop, int overlap) {
         const double beat = 0.9;
         double[] beep = Beep(0.1, 988);
@@ -557,10 +553,6 @@ static partial class Synthesizer {
         return FinishStrikes(strikes, 2 * ring, new(0.3, 0.6, 0.4), null, loop, overlap);
     }
 
-
-    // MAKE MORSE
-    // Returns the Morse code of "recipe".
-    //
     static short[] MakeMorse(SynthRecipe recipe, bool loop, int overlap) {
         const double dot = SynthRecipe.DotSeconds;
         double[] shortBeep = Beep(dot, 650), longBeep = Beep(3 * dot, 650);
@@ -756,15 +748,14 @@ static partial class Synthesizer {
 
 
     // FINISH STRIKES
-    // Returns "strikes" as samples, for Render. "seconds" is how long they take before they repeat,
-    // and "room" is where they are heard. "decibels" is their average
-    // level, or null for as loud as the peaks can be. It is as loud once as when it loops.
-    // "volumes" is for a tune, whose rests at the end count too. They change everything that is
-    // heard at the time, with what still rings. The tune is then as loud as it can be at its
-    // highest volume, so that a part that is turned down doesn't keep the others from that. What is
-    // panned stays as strong as it would be in the middle, so one side of it can be louder. If
-    // "squeeze" isn't 0, the highest peaks are pushed down, the more the higher it is, and
-    // everything else is louder for it.
+    // Returns the strikes as samples, for Render. "seconds" is how long they take before they
+    // repeat. "decibels" is their average level, or null for as loud as the peaks can be. It is as
+    // loud once as when it loops. "volumes" is for a tune, whose rests at the end count too. They
+    // change everything that is heard at the time, with what still rings. The tune is then as loud
+    // as it can be at its highest volume, so that a part that is turned down doesn't keep the
+    // others from that. What is panned stays as strong as it would be in the middle, so one side of
+    // it can be louder. If "squeeze" isn't 0, the highest peaks are pushed down, the more the
+    // higher it is, and everything else is louder for it.
     //
     static short[] FinishStrikes(IEnumerable<Strike> strikes, double seconds, Room room,
                                  double? decibels, bool loop, int overlap,
@@ -813,8 +804,8 @@ static partial class Synthesizer {
 
 
     // MAKE TRACK
-    // Returns "strikes" from the sample "first" on, for at least "shortest" samples and then until
-    // they have died away, with echoes as for FinishStrikes.
+    // Returns the strikes from the sample "first" on, for at least "shortest" samples and then
+    // until they have died away, with the echoes of the room.
     //
     static SynthTrack MakeTrack(IReadOnlyList<Strike> strikes, int first, int shortest,
                                 Room room) {
@@ -833,9 +824,8 @@ static partial class Synthesizer {
 
 
     // SET VOLUMES
-    // Returns "track", which is all of "strikes", with "volumes" applied. If there are several,
-    // each is for its own strikes and their echoes, which then have to be made apart. The other
-    // parameters are as for FinishStrikes.
+    // Returns "track", which is all of the strikes, with the volumes applied. If there are several,
+    // each is for its own strikes and their echoes, which then have to be made apart.
     //
     static SynthTrack SetVolumes(SynthTrack track, IReadOnlyList<Strike> strikes,
                                  IReadOnlyList<IReadOnlyList<SynthSpan>> volumes, Room room) {
@@ -856,7 +846,7 @@ static partial class Synthesizer {
 
 
     // SET VOLUME
-    // Applies "volumes" to "track", which starts at the sample "start", sample by sample.
+    // Applies the volumes to the track, which starts at the sample "start", sample by sample.
     //
     static void SetVolume(SynthTrack track, int start, IReadOnlyList<SynthSpan> volumes) {
         int slide = (int)(VolumeSlideSeconds * Rate);
@@ -887,7 +877,7 @@ static partial class Synthesizer {
 
 
     // FINISH NOISE
-    // Returns "track", a loop, as samples at an average level of "decibels", for Render.
+    // Returns a loop as samples at an average level of "decibels", for Render.
     //
     static short[] FinishNoise(SynthTrack track, double decibels, bool loop, int overlap) {
         double gain = Math.Min(Peak / track.FindPeak(), ToGain(decibels) / track.FindLevel());
@@ -898,7 +888,7 @@ static partial class Synthesizer {
 
 
     // TO SAMPLES
-    // Returns the first "length" samples of each channel of "track", from its start again if it is
+    // Returns the first "length" samples of each channel, from the start again if the track is
     // shorter, multiplied by "gain". The first "fadeIn" and the last "fadeOut" of them fade.
     //
     static short[] ToSamples(SynthTrack track, int length, double gain, int fadeIn = 0,
@@ -921,9 +911,9 @@ static partial class Synthesizer {
 
 
     // RING
-    // Returns "seconds" of something that was struck, whose note is "pitch" Hz, and which rings
-    // with "partials". If "glide" isn't null, that is how the pitch changes. How long it rings then
-    // changes too, by the pitch to the power of -"shorter", as it does from note to note.
+    // Returns "seconds" of something that was struck, whose note is "pitch" Hz. If "glide" isn't
+    // null, that is how the pitch changes. How long it rings then changes too, by the pitch to the
+    // power of -"shorter", as it does from note to note.
     //
     static double[] Ring(double pitch, double seconds, ReadOnlySpan<Partial> partials,
                          SynthGlide glide = null, double shorter = 0) {
@@ -965,7 +955,7 @@ static partial class Synthesizer {
 
 
     // BEEP
-    // Returns "seconds" of steady tones of "pitches", in Hz.
+    // Returns "seconds" of steady tones. The pitches are in Hz.
     //
     static double[] Beep(double seconds, params double[] pitches) {
         var samples = new double[(int)(seconds * Rate)];
@@ -979,7 +969,7 @@ static partial class Synthesizer {
 
 
     // FADE
-    // Fades the first "start" and the last "end" seconds of "samples", so that they don't click.
+    // Fades the first "start" and the last "end" seconds, so that they don't click.
     //
     static void Fade(double[] samples, double start, double end) {
         int first = (int)(start * Rate), last = (int)(end * Rate);

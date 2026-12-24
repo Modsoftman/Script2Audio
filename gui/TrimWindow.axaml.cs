@@ -275,7 +275,7 @@ public class TrimWindow: Window {
         ShowPosition();
     }
 
-    // Returns the audio of "trimmed", or what is wrong with it. This runs in the background.
+    // Returns the audio, or what is wrong with it. This runs in the background.
     (byte[] Audio, string Problem) LoadSound(SoundEntry trimmed) {
         try {
             SoundSample sample = SoundSampler.Read(trimmed, folder);
@@ -286,7 +286,7 @@ public class TrimWindow: Window {
         }
     }
 
-    // Does "action", which uses the player.
+    // Does something that uses the player.
     void ControlSound(Action action) {
         try {
             action();

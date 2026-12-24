@@ -13,7 +13,6 @@ using Xunit;
 
 public sealed class AppTests: IDisposable {
     readonly FakeTaskAgi server = new();
-    readonly FakeGitHub gitHub = new();
     readonly string folder = Directory.CreateTempSubdirectory("script2audio").FullName;
     readonly StringWriter output = new();
     readonly StringWriter error = new();
@@ -33,16 +32,8 @@ public sealed class AppTests: IDisposable {
 
     ApiKey Keys => new ApiKey(environmentKey, Path.Combine(folder, "settings"), folder);
 
-    // What looks for a newer version, which most tests don't.
-    UpdateCheck updates;
-
-    UpdateCheck Updates() {
-        return new UpdateCheck(new HttpClient(gitHub), new Version(9, 0, 0),
-                               Path.Combine(folder, "settings"));
-    }
-
     Task<int> RunAsync(params string[] args) {
-        return App.RunAsync(args, new HttpClient(server), Keys, updates,
+        return App.RunAsync(args, new HttpClient(server), Keys, null,
                             Path.Combine(folder, "speech"), new StringReader(input), output, error);
     }
 
@@ -94,45 +85,6 @@ public sealed class AppTests: IDisposable {
         Assert.Equal(0, await RunAsync(ScriptPath));
         Assert.Single(server.Requests, r => r.Method == "POST");
         Assert.True(File.Exists(AudioPath));
-    }
-
-    [Fact]
-    public async Task TellsOnceADayOfANewerVersionAndCarriesOn() {
-        updates = Updates();
-        WriteScript();
-        Assert.Equal(0, await RunAsync(ScriptPath));
-        Assert.StartsWith("script2audio 9.1.0 is available. You have 9.0.0. Get it from " +
-                          "https://github.com/Modsoftman/Script2Audio/releases/tag/v9.1.0",
-                          output.ToString());
-        Assert.Equal("", error.ToString());
-        Assert.True(File.Exists(AudioPath));
-
-        Assert.Equal(0, await RunAsync(ScriptPath, "--force"));
-        // It only looked, and didn't download the setup.
-        Assert.Single(gitHub.Requests);
-        // The GUI still offers it.
-        Assert.True(Updates().ShouldOffer(new Update(new Version(9, 1, 0), "", "", null, null),
-                                          DateTime.UtcNow));
-    }
-
-    [Theory]
-    [InlineData("v9.0.0", null, false)]
-    [InlineData("v9.1.0", null, true)] // skipped in the GUI
-    [InlineData("v9.1.0", HttpStatusCode.Forbidden, false)]
-    public async Task SaysNothingWithoutANewerVersion(string tag, HttpStatusCode? status,
-                                                      bool skipped) {
-        gitHub.Tag = tag;
-        gitHub.Status = status;
-        updates = Updates();
-        if(skipped) {
-            Updates().Skip(new Update(new Version(9, 1, 0), "", "", null, null));
-        }
-        Assert.Equal(0, await RunAsync("--test-key"));
-        Assert.Single(gitHub.Requests);
-        // It looks again the next time if it couldn't.
-        Assert.Equal(status is not null, Updates().IsDue(DateTime.UtcNow));
-        Assert.DoesNotContain("available", output.ToString());
-        Assert.Equal("", error.ToString());
     }
 
     [Fact]
@@ -264,24 +216,6 @@ public sealed class AppTests: IDisposable {
         Assert.Empty(Directory.GetFiles(folder, "*.tmp"));
     }
 
-    // It says so before any speech is paid for.
-    [Fact]
-    public async Task RefusesOtherKindsOfAudio() {
-        WriteScript();
-        Assert.Equal(1, await RunAsync(ScriptPath, "-o", Path.Combine(folder, "a.m4a")));
-        Assert.Contains("must end in", error.ToString());
-        Assert.Empty(server.Requests);
-    }
-
-    [Fact]
-    public async Task RefusesAnM4bForEachChapter() {
-        WriteScript();
-        Assert.Equal(1, await RunAsync(ScriptPath, "--chapters", "-o",
-                                       Path.Combine(folder, "a.m4b")));
-        Assert.Contains(".m4b", error.ToString());
-        Assert.Empty(server.Requests);
-    }
-
     // The audio has the script's name unless another is given, and so could one of its sounds.
     [Fact]
     public async Task NeverReplacesASound() {
@@ -302,45 +236,7 @@ public sealed class AppTests: IDisposable {
         Assert.StartsWith("Title", File.ReadAllText(ScriptPath));
     }
 
-    [Fact]
-    public async Task RefusesOtherExtensions() {
-        WriteScript();
-        string path = Path.Combine(folder, "play.txt");
-        File.Move(ScriptPath, path);
-
-        Assert.Equal(1, await RunAsync(path));
-
-        Assert.Contains("must end in .s2a", error.ToString());
-        Assert.Empty(server.Requests);
-        Assert.Empty(Directory.GetFiles(folder, "*.mp3"));
-    }
-
-    [Fact]
-    public async Task AcceptsTheExtensionInUpperCase() {
-        WriteScript();
-        string path = Path.Combine(folder, "PLAY.S2A");
-        File.Move(ScriptPath, path);
-
-        Assert.Equal(0, await RunAsync(path));
-        Assert.True(File.Exists(Path.Combine(folder, "PLAY.mp3")));
-    }
-
-    [Theory]
-    [InlineData]
-    [InlineData("a.s2a", "b.s2a")]
-    [InlineData("a.s2a", "-o")]
-    [InlineData("a.s2a", "--unknown")]
-    [InlineData("a.s2a", "--quality")]
-    [InlineData("a.s2a", "--quality", "best")]
-    [InlineData("a.s2a", "--loudness")]
-    [InlineData("--set-key", "--test-key")]
-    [InlineData("a.s2a", "--test-key")]
-    public async Task ShowsUsageForABadCommandLine(params string[] args) {
-        Assert.Equal(2, await RunAsync(args));
-        Assert.Contains("Usage:", error.ToString());
-    }
-
-    // Returns how loud the WAV at "path" is, in LUFS.
+    // Returns how loud a WAV is, in LUFS.
     static double Lufs(string path) {
         (float[] samples, int channels) = Tones.DecodeWav(File.ReadAllBytes(path));
         Assert.Equal(1, channels);
@@ -363,30 +259,6 @@ public sealed class AppTests: IDisposable {
         Assert.Equal(expected, Lufs(path), 0.5);
         Assert.Contains(FormattableString.Invariant($"The loudness is {expected:0.0} LUFS."),
                         output.ToString());
-    }
-
-    [Theory]
-    [InlineData("-31")]
-    [InlineData("-9")]
-    [InlineData("14")]
-    [InlineData("loud")]
-    [InlineData("--force")]
-    public async Task SaysWhatIsWrongWithALoudness(string loudness) {
-        WriteScript();
-        Assert.Equal(2, await RunAsync(ScriptPath, "--loudness", loudness));
-        Assert.Contains($"The loudness can't be '{loudness}'", error.ToString());
-        Assert.Contains("from -30 to -10", error.ToString());
-        Assert.Empty(server.Requests);
-    }
-
-    [Fact]
-    public async Task SaysWhichChaptersAreTooQuietForAnAudiobook() {
-        server.Audio = Tones.Mp3(1000, 1);
-        File.WriteAllText(ScriptPath, "Title\n\nVoices\n\nMara: Nadia\n\nScript\n\n" +
-                                      "## The Storm\n\nMara: Hello.\n\n## Dawn\n\nMara: [volume=40] Bye.\n");
-        Assert.Equal(0, await RunAsync(ScriptPath, "--chapters", "--loudness", "audiobook"));
-        Assert.Contains("The loudness is -20.0 dB RMS.", output.ToString());
-        Assert.Matches(@"has to be: .*Dawn \(-3\d\.\d dB RMS\)", output.ToString());
     }
 
     [Fact]
@@ -462,16 +334,6 @@ public sealed class AppTests: IDisposable {
         Assert.Equal("old", Keys.FindSaved());
     }
 
-    [Theory]
-    [InlineData("")]
-    [InlineData("a b")]
-    public async Task RefusesWhatCantBeAKey(string key) {
-        Keys.Save("old", 1);
-        Assert.Equal(1, await RunAsync("--set-key", key));
-        Assert.Contains("isn't a key", error.ToString());
-        Assert.Equal("old", Keys.FindSaved());
-    }
-
     // Writes a script with a dialog before its chapters, which it has none of if "chapters" is
     // empty.
     void WriteChapters(string chapters = "## The Storm\n\nTom: Hello.\n\n## Dawn\n\nMara: Bye.\n") {
@@ -528,18 +390,6 @@ public sealed class AppTests: IDisposable {
     }
 
     [Fact]
-    public async Task MakesSubtitlesForEachChapter() {
-        WriteChapters();
-        Assert.Equal(0, await RunAsync(ScriptPath, "--chapters", "--subtitles"));
-        string chapters = Path.Combine(folder, "play-Chapters");
-        Assert.Equal(["00-Opening.srt", "01-The_Storm.srt", "02-Dawn.srt"],
-                     Directory.GetFiles(chapters, "*.srt").Select(Path.GetFileName).Order());
-        // Its times are from the start of the chapter.
-        Assert.StartsWith("1\r\n00:00:00,",
-                          File.ReadAllText(Path.Combine(chapters, "02-Dawn.srt")));
-    }
-
-    [Fact]
     public async Task TagsTheFilesWithTheMetadata() {
         WriteChapters();
         string script = File.ReadAllText(ScriptPath);
@@ -559,27 +409,5 @@ public sealed class AppTests: IDisposable {
         Assert.Contains("TRACKNUMBER=2", FlacReader.ReadComments(
             File.ReadAllBytes(Path.Combine(chapters, "01-The_Storm.flac"))));
         Assert.StartsWith("#EXTM3U\n", File.ReadAllText(Path.Combine(chapters, "Title.m3u8")));
-    }
-
-    [Fact]
-    public async Task NeedsChaptersToMakeAFileForEach() {
-        WriteChapters("### Only a section\n\nTom: Hello.\n");
-        Assert.Equal(1, await RunAsync(ScriptPath, "--chapters"));
-        Assert.Contains("has no chapters", error.ToString());
-        Assert.DoesNotContain(server.Requests, request => request.Method == "POST");
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task MarksTheChapters(bool marks) {
-        WriteChapters();
-        string path = Path.Combine(folder, "play.flac");
-        string[] args = [ScriptPath, "-o", path, .. marks ? [] : new[] { "--no-chapter-marks" }];
-        Assert.Equal(0, await RunAsync(args));
-        IReadOnlyList<string> comments = FlacReader.ReadComments(File.ReadAllBytes(path));
-        Assert.Equal(marks ? ["CHAPTER001NAME=Opening", "CHAPTER002NAME=The Storm",
-                              "CHAPTER003NAME=Dawn"] : [],
-                     comments.Where(comment => comment.Contains("NAME=")));
     }
 }

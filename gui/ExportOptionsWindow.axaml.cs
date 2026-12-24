@@ -152,8 +152,7 @@ public class ExportOptionsWindow: Window {
         if(!isClosed) ShowChoice();
     }
 
-    // Finds out how loud the mix in "layout" is with "channels" channels, in the background, unless
-    // that has been done, and shows it.
+    // Finds out how loud the mix is, in the background, unless that has been done, and shows it.
     async void Measure(MixLayout layout, int channels) {
         if(isClosed || !levels.TryAdd(channels, null)) return;
         CancellationToken cancel = closing.Token;
@@ -170,7 +169,7 @@ public class ExportOptionsWindow: Window {
         if(!isClosed) ShowChoice();
     }
 
-    // Shows what "options" do to the loudness, and how loud the script is without that.
+    // Shows what the options do to the loudness, and how loud the script is without that.
     void ShowLoudness(ExportOptions options) {
         bool isCustom = options.Loudness == LoudnessChoice.Custom;
         this.FindControl<Control>("LevelPanel").IsVisible = isCustom;
@@ -255,7 +254,7 @@ public class ExportOptionsWindow: Window {
                DescribeSize(options.EstimateSize(layout));
     }
 
-    // Says what "format", which loses nothing, is good for.
+    // Says what a format that loses nothing is good for.
     public static string DescribeLossless(AudioFormat format) {
         return format == AudioFormat.Flac
             ? "Loses nothing, like a WAV, but is much smaller. Most audio editors can open it."

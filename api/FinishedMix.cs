@@ -32,9 +32,9 @@ public class FinishedMix {
 
 
     // CONSTRUCTOR
-    // Is for "layout" from "start" to "end", with "channels" channels, which can be fewer than it
-    // has. It is multiplied by "gain", and then turned down wherever it would go further than
-    // "ceiling" from silence. If "ceiling" is null, it stays just as it is.
+    // "channels" can be fewer than the layout has. The mix is multiplied by "gain", and then turned
+    // down wherever it would go further than "ceiling" from silence. If "ceiling" is null, it stays
+    // just as it is.
     //
     public FinishedMix(MixLayout layout,
                        int       channels,
@@ -100,8 +100,8 @@ public class FinishedMix {
 
 
     // MAKE CHANNELS
-    // Returns "samples", which are of the mix, with as many channels as are wanted. One channel is
-    // the average of the two, which can't be louder than the louder of them.
+    // Returns samples of the mix with as many channels as are wanted. One channel is the average of
+    // the two, which can't be louder than the louder of them.
     //
     ReadOnlySpan<float> MakeChannels(ReadOnlySpan<float> samples) {
         if(channels >= layout.Channels) return samples;

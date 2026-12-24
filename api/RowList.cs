@@ -23,7 +23,7 @@ public class RowList<T>: ObservableCollection<T> {
 
 
     // CONSTRUCTOR
-    // Makes an empty list, to be filled from "source".
+    // Starts empty.
     //
     public RowList(ObservableCollection<T> source) {
         this.source = source;
@@ -49,8 +49,7 @@ public class RowList<T>: ObservableCollection<T> {
 
 
     // ON SOURCE CHANGED
-    // Makes the change that "e" describes here too. What is after the things that have been added
-    // is left for Grow.
+    // Makes the same change here. What is after the things that have been added is left for Grow.
     //
     void OnSourceChanged(object sender, NotifyCollectionChangedEventArgs e) {
         if(e.Action == NotifyCollectionChangedAction.Reset) {

@@ -55,7 +55,7 @@ static partial class Synthesizer {
     // What is struck
 
     // STRIKE PARTIALS
-    // Returns "seconds" of something whose note is "pitch" Hz, and which rings with "partials",
+    // Returns "seconds" of something whose note is "pitch" Hz, and which rings with the partials,
     // whose waves start anywhere if "random" isn't null. It takes "attack" seconds to get loud, and
     // starts out of tune by the part "bend", which goes away in about "bendSeconds". If "glide"
     // isn't null, that is how the pitch changes.
@@ -93,9 +93,9 @@ static partial class Synthesizer {
 
 
     // ADD NOISE
-    // Adds noise from "random" to the start of "samples", for "seconds" or as long as they are. It
-    // is what a filter at "pitch" Hz with "q" lets through, below that if "isLow" is true and
-    // otherwise around it, and "level" is how loud it is at each time.
+    // Adds noise to the start of the samples, for "seconds" or as long as they are. It is what a
+    // filter at "pitch" Hz with "q" lets through, below that if "isLow" is true and otherwise
+    // around it, and "level" is how loud it is at each time.
     //
     static void AddNoise(double[] samples, double seconds, SynthRandom random, double pitch,
                          double q, Func<double, double> level, bool isLow = false) {
@@ -125,9 +125,9 @@ static partial class Synthesizer {
 
 
     // PLUCK GUITAR
-    // Returns what makes a nylon string of "pitch" Hz. "random" gives where it is plucked. If it is
-    // one of a chord of "size" notes, that is strummed, "order" is which of them it is from the
-    // lowest up, and it is stopped after "held" seconds. By itself, it rings on. "glide" is as for
+    // Returns what makes a nylon string of "pitch" Hz, which is plucked anywhere. If it is one of a
+    // chord of "size" notes, that is strummed, "order" is which of them it is from the lowest up,
+    // and it is stopped after "held" seconds. By itself, it rings on. "glide" is as for
     // StrikePartials.
     //
     static Func<Strike[]> PluckGuitar(double pitch, double held, int order, int size,
@@ -171,7 +171,7 @@ static partial class Synthesizer {
 
 
     // STRIKE MARIMBA
-    // Returns what makes a wooden bar of "pitch" Hz, with a mallet from "random". "glide" is as for
+    // Returns what makes a wooden bar of "pitch" Hz, hit with a mallet. "glide" is as for
     // StrikePartials.
     //
     static Func<Strike[]> StrikeMarimba(double pitch, SynthRandom random, SynthGlide glide) {
@@ -194,8 +194,8 @@ static partial class Synthesizer {
 
 
     // STRIKE TIMPANI
-    // Returns what makes a kettledrum of "pitch" Hz, with a felt mallet from "random". "glide" is
-    // as for StrikePartials.
+    // Returns what makes a kettledrum of "pitch" Hz, hit with a felt mallet. "glide" is as for
+    // StrikePartials.
     //
     static Func<Strike[]> StrikeTimpani(double pitch, SynthRandom random, SynthGlide glide) {
         double longer = Math.Sqrt(110 / pitch);
@@ -264,7 +264,7 @@ static partial class Synthesizer {
     // HOLD
     // Returns "seconds" of a tone that has the harmonics up to "highest" Hz that "harmonic" says.
     // They change with the pitch, as those of real instruments do, which vibrato is heard by.
-    // "pitch" and "level" give those at each time. "random" gives where the waves start.
+    // "pitch" and "level" give those at each time.
     //
     static double[] Hold(double seconds, Func<double, double> pitch, Func<double, double> level,
                          Harmonic harmonic, double highest, SynthRandom random) {
@@ -312,8 +312,7 @@ static partial class Synthesizer {
 
 
     // DRIFT
-    // Returns something that wanders between about -1 and 1, "speed" times a second, as "random"
-    // says.
+    // Returns something that wanders between about -1 and 1, "speed" times a second.
     //
     static Func<double, double> Drift(double speed, SynthRandom random) {
         (double first, double second, double third) =
@@ -332,10 +331,6 @@ static partial class Synthesizer {
 
     static double ToRatio(double cents) => Math.Pow(2, cents / 1200);
 
-
-    // BLOW FLUTE
-    // Returns "note" on a flute, with breath from "random".
-    //
     static IEnumerable<Strike> BlowFlute(SynthNote note, SynthRandom random) {
         const double release = 0.09;
         double held = note.Seconds, attack = Math.Min(0.07, held * 0.35);
@@ -384,8 +379,8 @@ static partial class Synthesizer {
 
 
     // BLOW ORGAN
-    // Returns "note" on a church organ, with wind from "random". Each key opens several pipes, some
-    // of which are an octave or more away.
+    // Returns a note on a church organ. Each key opens several pipes, some of which are an octave
+    // or more away.
     //
     static IEnumerable<Strike> BlowOrgan(SynthNote note, SynthRandom random) {
         const double release = 0.12;
@@ -430,9 +425,9 @@ static partial class Synthesizer {
 
     // PLAY GROUP
     // Returns what a group plays or sings, in several places. "play" returns the samples of one of
-    // them, for random numbers of their own, which come from "random", and for how far out of tune
-    // they are, from -0.5 to 0.5. Each is made as loud as the
-    // others while the note is held, for "held" seconds, and starts up to "latest" seconds late.
+    // them, for random numbers of their own and for how far out of tune they are, from -0.5 to 0.5.
+    // Each is made as loud as the others while the note is held, for "held" seconds, and starts up
+    // to "latest" seconds late.
     //
     static IEnumerable<Strike> PlayGroup(double held, double latest, SynthRandom random,
                                          Func<SynthRandom, double, double[]> play) {
@@ -452,8 +447,7 @@ static partial class Synthesizer {
 
 
     // SING CHOIR
-    // Returns "note" as sung by a choir, as "ooh" if "isOoh" is true and otherwise as "aah".
-    // "random" makes the singers differ.
+    // Returns a note sung by a choir, as "ooh" or as "aah". "random" makes the singers differ.
     //
     static IEnumerable<Strike> SingChoir(SynthNote note, bool isOoh, SynthRandom random) {
         double held = note.Seconds;
@@ -491,8 +485,7 @@ static partial class Synthesizer {
 
     // VOWEL AT
     // Returns how much of a tone of "pitch" Hz a mouth lets through that sings the note "sung", in
-    // Hz: "ooh" if "isOoh" is true, and otherwise "aah". High notes are sung by women, whose mouths
-    // are smaller.
+    // Hz, as "ooh" or as "aah". High notes are sung by women, whose mouths are smaller.
     //
     static double VowelAt(double pitch, double sung, bool isOoh) {
         double high = Math.Clamp(Math.Log2(sung / 200), 0, 1);
@@ -514,7 +507,7 @@ static partial class Synthesizer {
 
 
     // BOW STRINGS
-    // Returns "note" on the strings of an orchestra. "random" makes the players differ.
+    // Returns a note on the strings of an orchestra. "random" makes the players differ.
     //
     static IEnumerable<Strike> BowStrings(SynthNote note, SynthRandom random) {
         double held = note.Seconds;

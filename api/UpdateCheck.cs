@@ -70,8 +70,8 @@ public class UpdateCheck {
 
 
     // CONSTRUCTOR
-    // Asks GitHub through "http" whether there is a version newer than "current", and keeps what
-    // it remembers in "settingsFolder".
+    // Asks whether there is a version newer than "current", and keeps what it remembers in the
+    // settings folder.
     //
     public UpdateCheck(HttpClient http, Version current, string settingsFolder) {
         this.http = http;
@@ -92,7 +92,7 @@ public class UpdateCheck {
 
 
     // IS INSTALLED
-    // Returns whether the program in "folder" was put there by the setup, so that running a newer
+    // Returns whether the program in the folder was put there by the setup, so that running a newer
     // setup would replace it. A copy that was built from the source wouldn't be.
     //
     public static bool IsInstalled(string folder) {
@@ -101,7 +101,7 @@ public class UpdateCheck {
 
 
     // IS FAILURE
-    // Returns whether "ex" is one of the ways that checking or downloading can fail, which are
+    // Returns whether this is one of the ways that checking or downloading can fail, which are
     // worth telling the user about but not stopping for.
     //
     public static bool IsFailure(Exception ex) {
@@ -112,32 +112,28 @@ public class UpdateCheck {
 
     // IS DUE
     // Returns whether the command line app should look again, because a day has passed since it
-    // last did, as of "now", or it never did.
+    // last did, or it never did.
     //
     public bool IsDue(DateTime now) => HasDayPassed(CliCheckedVariable, now);
 
 
     // MARK CHECKED
-    // Remembers that the command line app looked at "now". This is apart from what the GUI
-    // remembers, or using that app every day would keep the GUI from offering an update.
+    // Remembers that the command line app has looked. This is apart from what the GUI remembers, or
+    // using that app every day would keep the GUI from offering an update.
     //
     public void MarkChecked(DateTime now) => WriteTime(CliCheckedVariable, now);
 
 
     // SHOULD OFFER
-    // Returns whether the GUI should offer "update" by itself, as of "now". It does so at once for
-    // a version that it didn't offer last, and otherwise once a day, but never for a version that
-    // the user chose to skip.
+    // Returns whether the GUI should offer the update by itself. It does so at once for a version
+    // that it didn't offer last, and otherwise once a day, but never for a version that the user
+    // chose to skip.
     //
     public bool ShouldOffer(Update update, DateTime now) {
         if(IsSkipped(update)) return false;
         return !IsVersion(OfferedVariable, update) || HasDayPassed(OfferedAtVariable, now);
     }
 
-
-    // MARK OFFERED
-    // Remembers that the GUI offered "update" at "now".
-    //
     public void MarkOffered(Update update, DateTime now) {
         Write(OfferedVariable, update.Version.ToString(3));
         WriteTime(OfferedAtVariable, now);
@@ -145,8 +141,8 @@ public class UpdateCheck {
 
 
     // HAS DAY PASSED
-    // Returns whether a day has passed, as of "now", since the time in "variable", or it has none.
-    // A time in the future means the clock has been changed, so it counts as passed then too.
+    // Returns whether a day has passed since the time in the variable, or it has none. A time in
+    // the future means the clock has been changed, so it counts as passed then too.
     //
     bool HasDayPassed(string variable, DateTime now) {
         string text = Read(variable);
@@ -160,15 +156,11 @@ public class UpdateCheck {
 
 
     // IS SKIPPED
-    // Returns whether the user chose to skip "update", so that it isn't offered by itself again.
+    // Returns whether the user chose to skip the update, so that it isn't offered by itself again.
     // A later version still is.
     //
     public bool IsSkipped(Update update) => IsVersion(SkippedVariable, update);
 
-
-    // IS VERSION
-    // Returns whether the version in "variable" is that of "update".
-    //
     bool IsVersion(string variable, Update update) {
         return Version.TryParse(Read(variable), out Version version) &&
                Normalize(version) == update.Version;
@@ -176,7 +168,7 @@ public class UpdateCheck {
 
 
     // SKIP
-    // Remembers that the user doesn't want "update", so that it is offered again only when asked
+    // Remembers that the user doesn't want the update, so that it is offered again only when asked
     // for.
     //
     public void Skip(Update update) => Write(SkippedVariable, update.Version.ToString(3));
@@ -234,8 +226,8 @@ public class UpdateCheck {
 
 
     // GET ASYNC
-    // Returns what GitHub's API answers at "url", or null if it has nothing there. Throws if it
-    // can't be reached or gives any other error, or "cancel" is cancelled.
+    // Returns what GitHub's API answers, or null if it has nothing there. Throws if it can't be
+    // reached or gives any other error, or "cancel" is cancelled.
     //
     async Task<string> GetAsync(string url, CancellationToken cancel) {
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
@@ -253,8 +245,7 @@ public class UpdateCheck {
 
 
     // PARSE
-    // Returns the release that GitHub describes in "json". Throws if it isn't a release, or its
-    // tag isn't a version number.
+    // Throws if the JSON isn't that of a release, or its tag isn't a version number.
     //
     static Update Parse(string json) {
         using JsonDocument document = JsonDocument.Parse(json);
@@ -290,9 +281,9 @@ public class UpdateCheck {
 
 
     // DOWNLOAD ASYNC
-    // Downloads the setup of "update" into "folder", telling "progress", if it isn't null, how
-    // much of it has come, from 0 to 1, when that is known. Returns the path of the setup. Throws
-    // if the update has no setup, it can't be downloaded or saved, or "cancel" is cancelled.
+    // Downloads the update's setup into the folder, telling "progress", if it isn't null, how much
+    // of it has come, from 0 to 1, when that is known. Returns the path of the setup. Throws if the
+    // update has no setup, it can't be downloaded or saved, or "cancel" is cancelled.
     //
     public async Task<string> DownloadAsync(Update            update,
                                             string            folder,
@@ -336,7 +327,7 @@ public class UpdateCheck {
 
 
     // NORMALIZE
-    // Returns "version" as major.minor.patch, so that 1.2 and 1.2.0.0 are both 1.2.0.
+    // Returns the version as major.minor.patch, so that 1.2 and 1.2.0.0 are both 1.2.0.
     //
     static Version Normalize(Version version) {
         return new Version(version.Major, version.Minor, Math.Max(version.Build, 0));
@@ -344,7 +335,7 @@ public class UpdateCheck {
 
 
     // READ
-    // Returns the value of "variable" in the file, or null if it has none or can't be read.
+    // Returns null if the file has no such variable or can't be read.
     //
     string Read(string variable) {
         try {
@@ -363,8 +354,7 @@ public class UpdateCheck {
 
 
     // WRITE
-    // Sets "variable" to "value" in the file, keeping the other values. Does nothing if the file
-    // can't be written, as it is only a reminder.
+    // Keeps the other values. Does nothing if the file can't be written, as it is only a reminder.
     //
     void Write(string variable, string value) {
         try {

@@ -44,10 +44,6 @@ public class ScriptSearch {
 
     readonly ScriptDocument document;
 
-
-    // CONSTRUCTOR
-    // Searches "document", as it is each time.
-    //
     public ScriptSearch(ScriptDocument document) {
         this.document = document;
     }
@@ -62,7 +58,7 @@ public class ScriptSearch {
 
 
     // FIND ALL
-    // Returns every match for "options", in order. They don't overlap.
+    // Returns every match, in order. They don't overlap.
     //
     public List<SearchMatch> FindAll(SearchOptions options) {
         return ListEntries().SelectMany(entry => FindIn(entry, options)).ToList();
@@ -70,8 +66,8 @@ public class ScriptSearch {
 
 
     // FIND IN
-    // Returns the matches for "options" in "entry", or in the title if that is null. In a dialog,
-    // a blank also matches a new line, so a match can be longer than the text to find.
+    // Returns the matches in the entry, or in the title if that is null. In a dialog, a blank also
+    // matches a new line, so a match can be longer than the text to find.
     //
     List<SearchMatch> FindIn(TextEntry entry, SearchOptions options) {
         var matches = new List<SearchMatch>();
@@ -100,8 +96,8 @@ public class ScriptSearch {
 
 
     // LIST PARTS
-    // Returns where each part of "text" that "scope" includes starts and ends. "text" is that of
-    // "entry", or the title if that is null. A match can't go from one part into another.
+    // Returns where each part of the text that the scope includes starts and ends. The text is that
+    // of the entry, or the title if that is null. A match can't go from one part into another.
     //
     static List<(int Start, int End)> ListParts(TextEntry entry, string text, SearchScope scope) {
         if(scope == SearchScope.Everywhere) return [(0, text.Length)];
@@ -132,8 +128,7 @@ public class ScriptSearch {
 
 
     // IS WHOLE
-    // Returns whether the "length" characters at "start" in "text" don't begin or end inside a
-    // word.
+    // Returns whether the characters don't begin or end inside a word.
     //
     static bool IsWhole(string text, int start, int length) {
         int end = start + length;
@@ -145,15 +140,14 @@ public class ScriptSearch {
 
 
     // JOIN LINES
-    // Returns "text", which is from a dialog, on one line, as it has to be to find it.
+    // Returns the text of a dialog on one line, as it has to be to find it.
     //
     public static string JoinLines(string text) => Regex.Replace(text, LineBreak, " ");
 
 
     // FIND NEXT
-    // Returns the first match for "options" that starts at "position" in "entry", which is null for
-    // the title, or after it. After the last, it goes on from the top. Returns null if there are
-    // none.
+    // Returns the first match that starts at "position" in the entry, which is null for the title,
+    // or after it. After the last, it goes on from the top. Returns null if there are none.
     //
     public SearchMatch FindNext(SearchOptions options, TextEntry entry, int position) {
         List<SearchMatch> matches = FindAll(options);
@@ -163,8 +157,8 @@ public class ScriptSearch {
 
 
     // FIND PREVIOUS
-    // Returns the last match for "options" that starts before "position" in "entry", which is null
-    // for the title. Before the first, it goes on from the end. Returns null if there are none.
+    // Returns the last match that starts before "position" in the entry, which is null for the
+    // title. Before the first, it goes on from the end. Returns null if there are none.
     //
     public SearchMatch FindPrevious(SearchOptions options, TextEntry entry, int position) {
         List<SearchMatch> matches = FindAll(options);
@@ -174,7 +168,7 @@ public class ScriptSearch {
 
 
     // IS BEFORE
-    // Returns what tells whether a match starts before "position" in "entry".
+    // Returns what tells whether a match starts before the position in the entry.
     //
     Func<SearchMatch, bool> IsBefore(TextEntry entry, int position) {
         // The title is null, which a set can hold too.
@@ -185,10 +179,10 @@ public class ScriptSearch {
 
 
     // REPLACE
-    // Puts "replacement", which is one line, in place of "match", which has to be as it was found.
-    // Any new line in the match goes with it.
-    // A new name for a character or a sound changes the entries that use it too. A name that this
-    // gives to an entry of the script isn't listed until ScriptDocument.AddMissing is called.
+    // "replacement" is one line, and "match" has to be as it was found. Any new line in the match
+    // goes with it. A new name for a character or a sound changes the entries that use it too. A
+    // name that this gives to an entry of the script isn't listed until ScriptDocument.AddMissing
+    // is called.
     //
     public void Replace(SearchMatch match, string replacement) {
         SetText(match.Entry, ReplaceIn(match.Entry, [match], replacement));
@@ -196,7 +190,7 @@ public class ScriptSearch {
 
 
     // REPLACE ALL
-    // Does the same with "replacement" for every match for "options". Returns how many there were.
+    // Does the same for every match. Returns how many there were.
     //
     public int ReplaceAll(SearchOptions options, string replacement) {
         // The new texts are all worked out first, as changing one can change others. The script
@@ -214,8 +208,8 @@ public class ScriptSearch {
 
 
     // REPLACE IN
-    // Returns the text of "entry", or the title if that is null, with "replacement" in place of
-    // "matches", which are all in it and in order.
+    // Returns the text of the entry, or the title if that is null, with "replacement" in place of
+    // the matches, which are all in it and in order.
     //
     string ReplaceIn(TextEntry entry, IEnumerable<SearchMatch> matches, string replacement) {
         string text = TextOf(entry);
@@ -241,7 +235,7 @@ public class ScriptSearch {
 
 
     // DESCRIBE
-    // Returns what to call replacing every "text" with "replacement" in the history.
+    // Returns what to call the replacing in the history.
     //
     public static string Describe(string text, string replacement) {
         string with = replacement == "" ? "nothing" : ScriptChange.Quote(replacement);

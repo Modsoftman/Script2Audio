@@ -8,10 +8,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
-
-// SETTINGS FILE
-// Reads and writes such files.
-//
 static class SettingsFile {
     // The real folder for them, which is the one that ApiKey.Default saves the key in.
     public static string DefaultFolder => Path.Combine(
@@ -20,7 +16,7 @@ static class SettingsFile {
 
 
     // READ
-    // Returns the names and values in the file at "path", which are none if it can't be read.
+    // Returns no settings if the file can't be read.
     //
     public static List<(string Name, string Value)> Read(string path) {
         var settings = new List<(string, string)>();
@@ -37,7 +33,7 @@ static class SettingsFile {
 
 
     // WRITE
-    // Writes "settings" to the file at "path", or does nothing if that can't be done.
+    // Does nothing if the file can't be written.
     //
     public static void Write(string path, params (string Name, object Value)[] settings) {
         try {

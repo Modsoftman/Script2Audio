@@ -415,8 +415,7 @@ public class Tutorial {
 
 
     // CONSTRUCTOR
-    // Finds the tips in "document", which is the example script. Any that it doesn't have are left
-    // out.
+    // The document is the example script. Any tips that it doesn't have are left out.
     //
     public Tutorial(ScriptDocument document) {
         // Everything on the page, in order.
@@ -479,7 +478,8 @@ public class Tutorial {
 
 
     // FIND PHRASE
-    // Returns where "phrase" is in "text", from "from" on, but not in a comment, or -1 if it isn't.
+    // Returns where the phrase is in the text, from "from" on, but not in a comment, or -1 if it
+    // isn't.
     //
     static int FindPhrase(string text, string phrase, int from) {
         int at = text.IndexOf(phrase, from, StringComparison.Ordinal);
@@ -491,13 +491,13 @@ public class Tutorial {
 
 
     // NUMBER OF
-    // Returns which stop of the tour "tip" is, from 1, or 0 if the tour doesn't stop there.
+    // Returns which stop of the tour the tip is, from 1, or 0 if the tour doesn't stop there.
     //
     public int NumberOf(TutorialTip tip) => Stops.ToList().IndexOf(tip) + 1;
 
 
     // STOP AFTER
-    // Returns the first stop of the tour that is after "tip", or null if there is none.
+    // Returns null if there is none.
     //
     public TutorialTip StopAfter(TutorialTip tip) {
         return Tips.SkipWhile(other => other != tip).Skip(1).FirstOrDefault(other => other.IsStop);
@@ -505,7 +505,7 @@ public class Tutorial {
 
 
     // STOP BEFORE
-    // Returns the last stop of the tour that is before "tip", or null if there is none.
+    // Returns null if there is none.
     //
     public TutorialTip StopBefore(TutorialTip tip) {
         return Tips.TakeWhile(other => other != tip).LastOrDefault(other => other.IsStop);

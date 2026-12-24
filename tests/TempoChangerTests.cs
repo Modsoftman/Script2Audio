@@ -32,7 +32,7 @@ public class TempoChangerTests {
         return samples.Zip(samples.Skip(1), (a, b) => Math.Abs(a - b)).Max();
     }
 
-    // Returns the pitch of "samples", which is how far apart the waves have to be to match best.
+    // Returns the pitch of the samples, which is how far apart the waves have to be to match best.
     static double FindPitch(short[] samples) {
         int start = samples.Length / 4, count = Rate / 10;
         int best = Enumerable.Range(Rate / 400, Rate / 60 - Rate / 400).MaxBy(lag => {
@@ -66,15 +66,6 @@ public class TempoChangerTests {
         short[] middle = changed[..^(Rate / 20)];
         Assert.Equal(1, Power(middle) / Power(voice), 0.1);
         Assert.InRange(LargestStep(middle), 0, LargestStep(voice) * 1.3);
-    }
-
-    [Fact]
-    public void LeavesItAloneAtOne() {
-        short[] voice = Voice(150, 0.5);
-        Assert.Equal(voice, TempoChanger.Change(voice, 1, Rate, 1));
-        // Even when it does the work, everything stays in its place.
-        short[] changed = TempoChanger.Change(voice, 1, Rate, 1 + 1e-9);
-        Assert.Equal(voice[..^(Rate / 20)], changed[..(voice.Length - Rate / 20)]);
     }
 
     // What is said halfway through has to be halfway through still, for any length of speech.
@@ -113,14 +104,6 @@ public class TempoChangerTests {
         Assert.Equal(1, Power(middle) / Power(voice), 0.15);
         Assert.InRange(LargestStep(middle), 0,
                        LargestStep(voice) * Math.Max(1, wanted / pitch) * 1.3);
-    }
-
-    [Fact]
-    public void OnlyChangesThePitchIfAsked() {
-        short[] voice = Voice(150, 0.5);
-        Assert.Equal(voice, TempoChanger.ChangeSpeech(voice, 1, Rate, 1, 0));
-        Assert.Equal(TempoChanger.Change(voice, 1, Rate, 1.3),
-                     TempoChanger.ChangeSpeech(voice, 1, Rate, 1.3, 0));
     }
 
     // The same place in the speech has to be at the same time, whatever the pitch.

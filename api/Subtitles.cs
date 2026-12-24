@@ -59,10 +59,10 @@ public static class Subtitles {
 
 
     // MAKE
-    // Returns the subtitles for the mix in "layout", in order, with the names of the speakers if
-    // "options" say so. If "chapter" isn't null, they are only for that, and their times are from
-    // its start. No two are there at once: people who speak at the same time share one, with a
-    // dash in front of each. Throws if "cancellation" is cancelled.
+    // Returns the subtitles, in order, with the names of the speakers if the options say so. If
+    // "chapter" isn't null, they are only for that, and their times are from its start. No two are
+    // there at once: people who speak at the same time share one, with a dash in front of each.
+    // Throws if "cancellation" is cancelled.
     //
     public static IReadOnlyList<Subtitle> Make(MixLayout         layout,
                                                ExportOptions     options,
@@ -90,7 +90,7 @@ public static class Subtitles {
 
 
     // SUGGEST UNNAMED
-    // Returns the ExportOptions.Unnamed to suggest for "script", when "last" was chosen before. A
+    // Returns the ExportOptions.Unnamed to suggest for the script, when "last" was chosen before. A
     // choice stays if it was nobody or if the character is in this script too. If not, it is the
     // narrator or, without one, whoever has the most to say.
     //
@@ -109,7 +109,7 @@ public static class Subtitles {
 
 
     // WRITE
-    // Writes "subtitles" to "output" as an SRT file.
+    // Writes an SRT file.
     //
     public static void Write(IReadOnlyList<Subtitle> subtitles, Stream output) {
         var text = new StringBuilder();
@@ -125,9 +125,9 @@ public static class Subtitles {
 
 
     // WRITE FILE
-    // Writes the file of subtitles for the audio of "layout" at "audioPath", if "options" ask for
-    // one. A file that is there already stays as it was if this throws, which it does if
-    // "cancellation" is cancelled or the file can't be written.
+    // Writes the file of subtitles for the audio at "audioPath", if the options ask for one. A file
+    // that is there already stays as it was if this throws, which it does if "cancellation" is
+    // cancelled or the file can't be written.
     //
     public static void WriteFile(MixLayout         layout,
                                  ExportOptions     options,
@@ -140,7 +140,7 @@ public static class Subtitles {
 
 
     // PATH FOR
-    // Returns where the subtitles of the audio at "audioPath" go. Players look for them there.
+    // Returns where the subtitles of the audio go. Players look for them there.
     //
     public static string PathFor(string audioPath) => Path.ChangeExtension(audioPath, Extension);
 
@@ -154,9 +154,9 @@ public static class Subtitles {
 
 
     // DIVIDE
-    // Returns the subtitles for one dialog, whose words are "words", and which starts at "offset",
-    // in seconds. "name" goes in front of the first word, and is empty if there is none. Each way
-    // to divide them has a cost, and this finds the one that costs the least altogether.
+    // Returns the subtitles for the words of one dialog, which starts at "offset", in seconds.
+    // "name" goes in front of the first word, and is empty if there is none. Each way to divide
+    // them has a cost, and this finds the one that costs the least altogether.
     //
     static List<Cue> Divide(List<TimedWord> words, string name, double offset) {
         int count = words.Count;
@@ -195,9 +195,9 @@ public static class Subtitles {
 
 
     // COST OF
-    // Returns how bad a subtitle of "words" from "start" to before "end" would be, which is "width"
-    // wide. It is best if it ends with a sentence or a clause, where there is a pause, and is there
-    // for long enough to read, but not for too long.
+    // Returns how bad a subtitle of the words from "start" to before "end" would be. It is best if
+    // it ends with a sentence or a clause, where there is a pause, and is there for long enough to
+    // read, but not for too long.
     //
     static double CostOf(List<TimedWord> words, int start, int end, double width) {
         bool isLast = end == words.Count;
@@ -253,8 +253,8 @@ public static class Subtitles {
 
 
     // WIDTH
-    // Returns how wide "words" are from "start" to before "end", on one line, with "name" in front
-    // of the first word of the dialog.
+    // Returns how wide the words are from "start" to before "end", on one line, with "name" in
+    // front of the first word of the dialog.
     //
     static double Width(List<TimedWord> words, int start, int end, string name) {
         double width = 0;
@@ -264,10 +264,6 @@ public static class Subtitles {
         return width;
     }
 
-
-    // JOIN
-    // Returns those words as text.
-    //
     static string Join(List<TimedWord> words, int start, int end, string name) {
         var text = new StringBuilder(start == 0 ? name : "");
         for(int i = start; i < end; i++) {
@@ -281,7 +277,7 @@ public static class Subtitles {
 
 
     // COMBINE
-    // Returns "cues", which can overlap, as subtitles that don't, for audio that lasts "length"
+    // Returns cues that can overlap as subtitles that don't, for audio that lasts "length"
     // milliseconds. Each stays a little longer than its words, if nothing comes next.
     //
     static List<Subtitle> Combine(List<Cue> cues, long length) {
@@ -321,7 +317,7 @@ public static class Subtitles {
 
 
     // SETTLE
-    // Changes "earlier" and "later", which overlap, so that nothing is only there for a moment.
+    // Changes two cues that overlap, so that nothing is only there for a moment.
     //
     static void Settle(Cue earlier, Cue later) {
         if(earlier.End - later.Start < Flicker && later.Start - earlier.Start >= Flicker) {

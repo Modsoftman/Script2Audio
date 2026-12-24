@@ -32,9 +32,9 @@ public static class TempoChanger {
 
 
     // CHANGE
-    // Returns "samples", which have "channels" channels and "rate" samples a second of each, at
-    // "tempo" times the speed. That must be above 0, and 1 leaves them as they are. "isSpeech" is
-    // false for a sound, which can be anything. There is always something left.
+    // Returns the samples at "tempo" times the speed. That must be above 0, and 1 leaves them as
+    // they are. "rate" is in samples of each channel a second. "isSpeech" is false for a sound,
+    // which can be anything. There is always something left.
     //
     public static short[] Change(ReadOnlySpan<short> samples, int channels, int rate,
                                  double tempo, bool isSpeech = true) {
@@ -70,8 +70,8 @@ public static class TempoChanger {
 
     // CHANGE SPEECH
     // Does the same for speech, and makes its pitch "pitch" semitones higher, or lower if that is
-    // negative. The other parameters are as for Change. The whole voice goes up or down, as if the
-    // speaker were smaller or larger. 0 leaves the pitch as it is.
+    // negative. The whole voice goes up or down, as if the speaker were smaller or larger. 0 leaves
+    // the pitch as it is.
     //
     public static short[] ChangeSpeech(ReadOnlySpan<short> samples, int channels, int rate,
                                        double tempo, double pitch) {
@@ -104,7 +104,7 @@ public static class TempoChanger {
 
 
     // SAMPLE
-    // Returns the one at "index" in "samples", or silence after the end of them.
+    // Returns the sample at the index, or silence after the end of them.
     //
     static short Sample(ReadOnlySpan<short> samples, int index) {
         return index < samples.Length ? samples[index] : (short)0;
@@ -112,9 +112,9 @@ public static class TempoChanger {
 
 
     // MAKE MONO
-    // Returns "samples", which have "channels" channels, with those added together, and enough
-    // silence after them for a piece that starts at the end to be compared. "extra" is how many
-    // samples that takes after the place where it starts, and as many again can follow a piece.
+    // Returns the samples with their channels added together, and enough silence after them for a
+    // piece that starts at the end to be compared. "extra" is how many samples that takes after the
+    // place where it starts, and as many again can follow a piece.
     //
     static float[] MakeMono(ReadOnlySpan<short> samples, int channels, int extra) {
         int count = samples.Length / channels;
@@ -125,8 +125,8 @@ public static class TempoChanger {
 
 
     // FIND NEXT
-    // Returns where in "samples" to take the next piece from: the place within "search" of "place"
-    // whose next "fade" samples are most like those at "last", where the piece before goes on.
+    // Returns where to take the next piece from: the place within "search" of "place" whose next
+    // "fade" samples are most like those at "last", where the piece before goes on.
     //
     static int FindNext(float[] samples, int last, int place, int fade, int search) {
         ReadOnlySpan<float> wanted = samples.AsSpan(last, fade);
@@ -151,8 +151,8 @@ public static class TempoChanger {
 
 
     // COMPARE
-    // Returns how alike the shapes of "a" and "b" are, however loud they are, going by every
-    // "step"th sample. It is higher the more alike they are, and 0 if "b" is silent.
+    // Returns how alike the shapes of the two are, however loud they are, going by every "step"th
+    // sample. It is higher the more alike they are, and 0 if "b" is silent.
     //
     static double Compare(ReadOnlySpan<float> a, ReadOnlySpan<float> b, int step) {
         float product = 0, power = 0;

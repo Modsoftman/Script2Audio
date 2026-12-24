@@ -103,8 +103,7 @@ public sealed unsafe class MediaTransform: IDisposable {
 
 
     // CONSTRUCTOR
-    // Starts "codec", which turns "input" into "output". Throws if this system doesn't have it, or
-    // if it can't do that.
+    // Throws if this system doesn't have the codec, or if it can't turn "input" into "output".
     //
     public MediaTransform(Guid codec, MediaFormat input, MediaFormat output) {
         try {
@@ -136,8 +135,8 @@ public sealed unsafe class MediaTransform: IDisposable {
 
 
     // ADD
-    // Converts "data", which has "samples" samples of each channel, and returns whatever is ready.
-    // Throws if the codec fails.
+    // "samples" is how many samples of each channel the data has. Returns whatever is ready. Throws
+    // if the codec fails.
     //
     public IReadOnlyList<byte[]> Add(ReadOnlySpan<byte> data, int samples) {
         void* sample = MakeSample(data.Length, data);
@@ -197,7 +196,7 @@ public sealed unsafe class MediaTransform: IDisposable {
 
 
     // READ
-    // Returns the bytes in "sample", which has one buffer. Throws if they can't be read.
+    // The sample has to have one buffer. Throws if its bytes can't be read.
     //
     static byte[] Read(void* sample) {
         const int GetBuffer = 40;
@@ -249,7 +248,7 @@ public sealed unsafe class MediaTransform: IDisposable {
 
 
     // SET FORMAT
-    // Tells the codec about "format", with "method", which is for what goes in or what comes out.
+    // Tells the codec about a format, with "method", which is for what goes in or what comes out.
     // Throws if the codec can't use it.
     //
     void SetFormat(int method, MediaFormat format) {
@@ -294,7 +293,7 @@ public sealed unsafe class MediaTransform: IDisposable {
 
 
     // TELL
-    // Sends "message" to the codec. Throws if it fails.
+    // Throws if the codec fails.
     //
     void Tell(uint message) {
         Check(((delegate* unmanaged<void*, uint, nuint, int>)
@@ -310,7 +309,7 @@ public sealed unsafe class MediaTransform: IDisposable {
 
 
     // CHECK
-    // Throws if "result", which Windows returned, says that something failed.
+    // Throws if a result that Windows returned says that something failed.
     //
     static void Check(int result) {
         if(result < 0) {

@@ -9,8 +9,8 @@ using System.Linq;
 
 
 // SYNTH RANDOM
-// Random numbers that are the same every time, for the same "seed". .NET doesn't promise that for
-// its own in every version.
+// Random numbers that are the same every time, for the same seed. .NET doesn't promise that for its
+// own in every version.
 //
 class SynthRandom(ulong seed) {
     ulong state = seed * 0x9E3779B97F4A7C15UL;
@@ -66,8 +66,8 @@ class SynthCurve {
 
 
     // DRIFT
-    // Returns a curve that wanders between 0 and 1 in a loop of "seconds", as "random" says. It is
-    // made of waves that go through from "fewest" to "most" cycles in that time.
+    // Returns a curve that wanders between 0 and 1 in a loop of "seconds". It is made of waves that
+    // go through from "fewest" to "most" cycles in that time.
     //
     public static SynthCurve Drift(double seconds, int fewest, int most, SynthRandom random) {
         var waves = Enumerable.Range(fewest, most - fewest + 1)
@@ -80,7 +80,7 @@ class SynthCurve {
 
 
     // AT
-    // Returns the value at sample "i", which can be past the end of the loop.
+    // Returns the value at a sample that can be past the end of the loop.
     //
     public double At(int i) {
         int point = i / Step % points.Length;
@@ -117,8 +117,8 @@ class SynthFilter {
 
 
     // TUNE
-    // Sets the filter to "frequency", in Hz. The higher "q" is, the more it rings there. Returns
-    // the filter.
+    // The frequency is in Hz. The higher "q" is, the more the filter rings there. Returns the same
+    // filter.
     //
     public SynthFilter Tune(double frequency, double q) {
         g = Math.Tan(Math.PI * frequency / Synthesizer.Rate);
@@ -127,10 +127,6 @@ class SynthFilter {
         return this;
     }
 
-
-    // ADD
-    // Puts "sample" through the filter.
-    //
     public void Add(double sample) {
         double rest = sample - second;
         double band = a * first + g * a * rest;
@@ -162,8 +158,8 @@ class SynthReverb {
 
 
     // CONSTRUCTOR
-    // Makes the right side if "isRight" is true. "room" is how big the room is, and "damping" how
-    // much it dulls the sound, both from 0 to 1.
+    // Makes one side. "room" is how big the room is, and "damping" how much it dulls the sound,
+    // both from 0 to 1.
     //
     public SynthReverb(bool isRight, double room, double damping) {
         double[] MakeLine(int length) {
@@ -177,7 +173,7 @@ class SynthReverb {
 
 
     // ADD
-    // Returns the next sample of the echoes, once "sample" has been added to the room.
+    // Returns the next sample of the echoes, once this one has been added to the room.
     //
     public double Add(double sample) {
         double sum = 0;
@@ -240,9 +236,9 @@ class SynthPath {
 
 
     // CONSTRUCTOR
-    // Is for a note from "start" to "end", with the pans in "spans". While it is held, it follows
-    // all of them. After that, what still rings goes on moving with a ramp, but stays where it is
-    // when the pan jumps, or each note would drag the ones before it along.
+    // Is for a note from "start" to "end". While it is held, it follows all of the pans. After
+    // that, what still rings goes on moving with a ramp, but stays where it is when the pan jumps,
+    // or each note would drag the ones before it along.
     //
     public SynthPath(IReadOnlyList<SynthSpan> spans, double start, double end) {
         int k = 0;
@@ -273,7 +269,7 @@ class SynthPath {
 
 
     // AT
-    // Returns where it is at "time". "from" is the index of a time before that, and is moved up.
+    // "from" is the index of a time before this one, and is moved up.
     //
     public double At(double time, ref int from) {
         while(from + 1 < times.Count && time >= times[from + 1]) from++;
@@ -297,7 +293,7 @@ class SynthTrack(int length) {
 
 
     // ADD
-    // Adds "samples", multiplied by "level", from the sample "start". "pan" is where they are
+    // Adds the samples, multiplied by "level", from the sample "start". "pan" is where they are
     // heard, from -1, the left, to 1, the right. What doesn't fit is left out. If "path" isn't
     // null, it moves them on from there, and they start at "time" on it. Then it has to be given
     // each time, as it also says where the echoes are.
@@ -353,7 +349,7 @@ class SynthTrack(int length) {
 
 
     // ADD
-    // Adds "other" from the sample "start". What doesn't fit is left out.
+    // Adds the other from the sample "start". What doesn't fit is left out.
     //
     public void Add(SynthTrack other, int start) {
         int count = Math.Min(other.Length, Length - start);

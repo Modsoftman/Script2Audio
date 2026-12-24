@@ -11,10 +11,6 @@ using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 
-
-// SCRIPT DOCUMENT FILE
-// Reads and writes the bytes of script files.
-//
 public static class ScriptDocumentFile {
     // A whole entry that is a sound cue, even if it has no name or closing brace yet.
     static readonly Regex Cue = new Regex(@"^\s*\{([^{}:;\[\]\n]*)(;[^{}\n]*)?\}?\s*$");
@@ -30,19 +26,18 @@ public static class ScriptDocumentFile {
 
 
     // READ
-    // Returns the document in "file", the bytes of a script file. Characters who speak and
-    // sounds that are cued, but aren't listed, are added to the lists, without a voice or a
-    // path. Throws if the file isn't valid UTF-8.
+    // Characters who speak and sounds that are cued, but aren't listed, are added to the lists,
+    // without a voice or a path. Throws if the file isn't valid UTF-8.
     //
     public static ScriptDocument Read(byte[] file) => Read(file, null);
 
 
     // READ FILES
-    // Does the same for the script at "scriptPath" and the files that its chapters are in. "read"
-    // returns the bytes of a file, and throws if it can't be read. A link that can't be followed
-    // stays as it is. Returns the document, and the files that something has to be moved to or from
-    // or put right in, which have to be saved even if nothing else changes: null is the script's
-    // own. Throws if that can't be read.
+    // Does the same for a script and the files that its chapters are in. "read" returns the bytes
+    // of a file, and throws if it can't be read. A link that can't be followed stays as it is.
+    // Returns the document, and the files that something has to be moved to or from or put right
+    // in, which have to be saved even if nothing else changes: null is the script's own. Throws if
+    // that can't be read.
     //
     public static (ScriptDocument Document, IReadOnlySet<ChapterFile> Unsettled) ReadFiles(
         string scriptPath, Func<string, byte[]> read) {
@@ -87,8 +82,8 @@ public static class ScriptDocumentFile {
 
 
     // ADD LINKED
-    // Adds "blocks", those of the script's own file, to "document", with each chapter in place of
-    // the link to it, which "open" follows. Adds the files that have to be saved to "unsettled".
+    // Adds the blocks of the script's own file, with each chapter in place of the link to it, which
+    // "open" follows. Adds the files that have to be saved to "unsettled".
     //
     static void AddLinked(ScriptDocument document, List<string> blocks,
                           HashSet<ChapterFile> unsettled, Func<string, ChapterText> open) {
@@ -118,8 +113,8 @@ public static class ScriptDocumentFile {
 
 
     // ADD CHAPTER
-    // Adds "chapter" to "document" at "index" in its entries. "link" is the entry that links to it,
-    // which isn't added. Adds its file to "unsettled" if it has to be saved. Returns that file.
+    // Adds the chapter at "index" in the document's entries. "link" is the entry that links to it,
+    // which isn't added. Adds its file to "unsettled" if it has to be saved.
     //
     static ChapterFile AddChapter(ScriptDocument document, int index, ScriptEntry link,
                                   ChapterText chapter, HashSet<ChapterFile> unsettled) {
@@ -159,8 +154,8 @@ public static class ScriptDocumentFile {
 
 
     // LOAD CHAPTER
-    // Puts "chapter", which has no mistakes, in place of "entry", which links to it, in "document".
-    // Returns its heading.
+    // Puts the chapter, which has no mistakes, in place of the entry that links to it. Returns its
+    // heading.
     //
     public static ScriptEntry LoadChapter(ScriptDocument document, ScriptEntry entry,
                                           ChapterText chapter) {
@@ -249,7 +244,7 @@ public static class ScriptDocumentFile {
 
 
         // READ PARAGRAPH
-        // Reads "paragraph", the indexes of its lines.
+        // "paragraph" is the indexes of its lines.
         //
         void ReadParagraph(List<int> paragraph) {
             last = null;
@@ -293,7 +288,7 @@ public static class ScriptDocumentFile {
 
 
         // READ LIST LINE
-        // Reads "line", or all of the lines of a sound, which is in one of the lists, with the
+        // Reads a line that is in one of the lists, or all of the lines of a sound, with the
         // comments before it.
         //
         void ReadListLine(string line) {
@@ -317,7 +312,8 @@ public static class ScriptDocumentFile {
 
 
         // ADD
-        // Gives "entry" the text of "line", with the comments before it. Returns the entry.
+        // Gives the entry the text of the line, with the comments before it. Returns the same
+        // entry.
         //
         T Add<T>(T entry, string line) where T: TextEntry {
             AddTo(entry, line);
@@ -381,8 +377,8 @@ public static class ScriptDocumentFile {
 
 
         // READ BLOCKS
-        // Reads "paragraph", the indexes of lines of the script, with the comments before the
-        // first. Nothing else can be in a block with a heading, so what is under it is another,
+        // Reads lines of the script, which "paragraph" has the indexes of, with the comments before
+        // the first. Nothing else can be in a block with a heading, so what is under it is another,
         // apart from the comments straight under it.
         //
         void ReadBlocks(List<int> paragraph) {
@@ -409,8 +405,8 @@ public static class ScriptDocumentFile {
 
 
     // IS OPTIONS LINE
-    // Returns whether "line" is the options of the script or of a section, if it is where those go:
-    // something in square brackets, even if they aren't closed.
+    // Returns whether the line is the options of the script or of a section, if it is where those
+    // go: something in square brackets, even if they aren't closed.
     //
     static bool IsOptionsLine(string line) {
         int close = line.IndexOf(']');
@@ -419,8 +415,8 @@ public static class ScriptDocumentFile {
 
 
     // READ OPTIONS
-    // Sets everything in "entry" from "line", the one under the title or the heading of a
-    // section. The brackets can be missing while it is typed.
+    // Sets everything in the entry from the line under the title or the heading of a section. The
+    // brackets can be missing while it is typed.
     //
     internal static void ReadOptions(string line, OptionsEntry entry) {
         line = line.Replace('\n', ' ').Trim();
@@ -437,8 +433,7 @@ public static class ScriptDocumentFile {
 
 
     // READ METADATA
-    // Sets everything in "entry" from "line", a line of the Metadata section. The value is all that
-    // comes after the colon, semicolons and all.
+    // The value is all that comes after the colon, semicolons and all.
     //
     internal static void ReadMetadata(string line, MetadataEntry entry) {
         (string field, string value) = ScriptParser.SplitAtColon(OneLine(line));
@@ -446,10 +441,6 @@ public static class ScriptDocumentFile {
         entry.Value = value ?? "";
     }
 
-
-    // READ VOICE
-    // Sets everything in "voice" from "line", a line of the Voices section.
-    //
     internal static void ReadVoice(string line, VoiceEntry voice) {
         (string name, string entry) = ScriptParser.SplitAtColon(line.Trim());
         entry ??= "";
@@ -472,7 +463,7 @@ public static class ScriptDocumentFile {
 
 
     // READ SOUND
-    // Sets everything in "sound" from "text", its line of the Sounds section, or all of its lines.
+    // "text" is the sound's line of the Sounds section, or all of its lines.
     //
     internal static void ReadSound(string text, SoundEntry sound) {
         (string name, string entry) = ScriptParser.SplitAtColon(text.Trim());
@@ -490,10 +481,6 @@ public static class ScriptDocumentFile {
         sound.Unrecognized = options.Rest;
     }
 
-
-    // READ PRONUNCIATION
-    // Sets everything in "entry" from "line", a line of the Pronunciations section.
-    //
     internal static void ReadPronunciation(string line, PronunciationEntry entry) {
         (string word, string rest) = ScriptParser.SplitAtColon(line.Trim());
         Options options = Options.Read(rest ?? "", "language");
@@ -506,8 +493,8 @@ public static class ScriptDocumentFile {
 
 
     // READ ENTRY
-    // Sets everything in "entry" from "text", one block of the Script section. A speaker or sound
-    // that isn't listed in "document" is made, but not added to it.
+    // "text" is one block of the Script section. A speaker or sound that isn't listed in the
+    // document is made, but not added to it.
     //
     internal static void ReadEntry(string text, ScriptEntry entry, ScriptDocument document) {
         // This comes first, because a title can have a colon in it. Text with too many number signs
@@ -559,10 +546,10 @@ public static class ScriptDocumentFile {
 
 
     // SPLIT DIRECTIONS
-    // Divides "text", a dialog without its character's name, into the directions for the whole of
-    // it, without their brackets, and the words, with any other moods still among them. Settings
-    // mean the same wherever the first brackets are, so they are taken out from among the words.
-    // What isn't recognized there stays where it is, and so do brackets that aren't closed.
+    // Divides a dialog without its character's name into the directions for the whole of it,
+    // without their brackets, and the words, with any other moods still among them. Settings mean
+    // the same wherever the first brackets are, so they are taken out from among the words. What
+    // isn't recognized there stays where it is, and so do brackets that aren't closed.
     //
     static (string Directions, string Words) SplitDirections(string text) {
         Match first = ScriptParser.Direction.Match(text);
@@ -592,8 +579,8 @@ public static class ScriptDocumentFile {
 
 
     // READ DIRECTIONS
-    // Sets the directions of "entry" from "text", as SplitDirections returns them, apart from its
-    // bookmark. Returns the name of that, which can be empty, or null if it has none.
+    // Sets the directions of the entry, as SplitDirections returns them, apart from its bookmark.
+    // Returns the name of that, which can be empty, or null if it has none.
     //
     static string ReadDirections(string text, ScriptEntry entry) {
         (text, string bookmark, _) = ScriptParser.SplitMark(text.Replace('\n', ' '));
@@ -617,11 +604,11 @@ public static class ScriptDocumentFile {
 
 
     // READ CUE
-    // Sets everything in "cue" from "match", which is what Cue found. Its sound is a new one if
-    // "document" doesn't list it, or if it is a pause. A pause has only its seconds, which come
-    // straight after the word pause, so none of its options are recognized, and nor are seconds
-    // in anything else. Returns the name of its bookmark, as ReadDirections does, because that is
-    // the entry's and not the cue's.
+    // Sets everything in the cue from "match", which is what Cue found. Its sound is a new one if
+    // the document doesn't list it, or if it is a pause. A pause has only its seconds, which come
+    // straight after the word pause, so none of its options are recognized, and nor are seconds in
+    // anything else. Returns the name of its bookmark, as ReadDirections does, because that is the
+    // entry's and not the cue's.
     //
     static string ReadCue(Match match, SoundCue cue, ScriptDocument document) {
         // If it had a sound of its own, that isn't in it any more, so it can't be found there.
@@ -642,9 +629,9 @@ public static class ScriptDocumentFile {
 
 
     // READ INLINE
-    // Sets everything in "cue" from "inline", which has a sound of its own. That stays the same one
-    // while it is typed, so that the cues that use its name follow it. Returns the name of the
-    // bookmark, as ReadCue does.
+    // Sets everything in a cue that has a sound of its own. That stays the same one while it is
+    // typed, so that the cues that use its name follow it. Returns the name of the bookmark, as
+    // ReadCue does.
     //
     static string ReadInline(InlineSound inline, SoundCue cue) {
         if(!cue.IsInline) cue.Sound = new SoundEntry();
@@ -657,8 +644,8 @@ public static class ScriptDocumentFile {
 
 
     // READ CUE OPTIONS
-    // Sets the options of "cue" from "text", in which each comes after a semicolon. "isPause" is
-    // whether it is a pause, which has none. Returns the name of the bookmark, as ReadCue does.
+    // Each of the options comes after a semicolon. A pause has none. Returns the name of the
+    // bookmark, as ReadCue does.
     //
     static string ReadCueOptions(string text, SoundCue cue, bool isPause) {
         (text, string bookmark, _) = ScriptParser.SplitMark(text);
@@ -678,8 +665,8 @@ public static class ScriptDocumentFile {
 
 
     // WRITE
-    // Returns "document" as the bytes of one script file, which has the chapters that are in files
-    // of their own too, without the links to them. Entries with nothing in them are left out.
+    // Returns the bytes of one script file, which has the chapters that are in files of their own
+    // too, without the links to them. Entries with nothing in them are left out.
     // ScriptDocumentChecker finds the values that can't be written without being read back as
     // something else.
     //
@@ -690,8 +677,8 @@ public static class ScriptDocumentFile {
 
 
     // WRITE FILES
-    // Returns "document" as the bytes of the script at "scriptPath", which is null in what is
-    // returned for it, and of each file that a chapter is in. The script's comes last.
+    // Returns the bytes of the script, whose file is null in what is returned, and of each file
+    // that a chapter is in. The script's comes last.
     //
     public static IReadOnlyList<(ChapterFile File, byte[] Contents)> WriteFiles(
         ScriptDocument document, string scriptPath) {
@@ -734,8 +721,8 @@ public static class ScriptDocumentFile {
 
 
     // WRITE SCRIPT
-    // Returns the text of a script file with everything in "document" but its entries, for which it
-    // has "entries". A section with nothing in it is left out.
+    // Returns the text of a script file with everything in the document but its entries, for which
+    // it has "entries". A section with nothing in it is left out.
     //
     static string WriteScript(ScriptDocument document, IEnumerable<string> entries) {
         var blocks = new List<string>();
@@ -784,11 +771,10 @@ public static class ScriptDocumentFile {
 
 
     // WRITE SOME
-    // Returns a script file with only the entries of "document" that "include" returns true for,
-    // from any section, and the numbers of the lines that those start on. If there is no title that
-    // can be used, the file has another. An option of the script, or of a whole section, is left
-    // out if it has a mistake or isn't recognized. The metadata is always left out, as it can't
-    // be heard.
+    // Returns a script file with only the entries that "include" returns true for, from any
+    // section, and the numbers of the lines that those start on. If there is no title that can be
+    // used, the file has another. An option of the script, or of a whole section, is left out if it
+    // has a mistake or isn't recognized. The metadata is always left out, as it can't be heard.
     //
     internal static (byte[] File, SortedList<int, TextEntry> Lines) WriteSome(
         ScriptDocument document, Func<TextEntry, bool> include) {
@@ -824,8 +810,7 @@ public static class ScriptDocumentFile {
 
 
     // COPY GOOD
-    // Sets the options of "to" to those of "from", which is the same kind, that can be used, and
-    // leaves the others empty.
+    // Copies the options that can be used, and leaves the others empty. Both must be the same kind.
     //
     internal static void CopyGood(OptionsEntry from, OptionsEntry to) {
         to.Tempo = ScriptParser.ReadTempo(from.Tempo) is null ? "" : from.Tempo;
@@ -837,7 +822,7 @@ public static class ScriptDocumentFile {
 
 
     // WRITE LINES
-    // Returns "lines" joined together, without any that are empty.
+    // Leaves out any that are empty.
     //
     static string WriteLines(IEnumerable<string> lines) {
         return string.Join('\n', lines.Where(line => line != ""));
@@ -845,7 +830,7 @@ public static class ScriptDocumentFile {
 
 
     // WRITE OPTIONS LINE
-    // Returns the line for "entry", or an empty string if it has nothing in it.
+    // Returns an empty string if the entry has nothing in it.
     //
     internal static string WriteOptionsLine(OptionsEntry entry) {
         string text = string.Join("; ", new[] {
@@ -858,8 +843,7 @@ public static class ScriptDocumentFile {
 
 
     // WRITE METADATA
-    // Returns the line of the Metadata section for "entry", or an empty string if it has nothing in
-    // it.
+    // Returns an empty string if the entry has nothing in it.
     //
     internal static string WriteMetadata(MetadataEntry entry) {
         string field = OneLine(entry.Field).Trim(), value = OneLine(entry.Value).Trim();
@@ -868,8 +852,7 @@ public static class ScriptDocumentFile {
 
 
     // WRITE VOICE
-    // Returns the line of the Voices section for "voice", or an empty string if it has nothing
-    // in it.
+    // Returns an empty string if the character has nothing in it.
     //
     internal static string WriteVoice(VoiceEntry voice) {
         string options = WriteOptions(voice.Voice, Setting("speed", voice.Speed),
@@ -884,8 +867,7 @@ public static class ScriptDocumentFile {
 
 
     // WRITE SOUND
-    // Returns the line of the Sounds section for "sound", or an empty string if it has nothing in
-    // it.
+    // Returns an empty string if the sound has nothing in it.
     //
     internal static string WriteSound(SoundEntry sound) {
         string path = SynthRecipe.IsRecipe(sound.Path) ? SynthRecipe.Tidy(sound.Path)
@@ -900,8 +882,7 @@ public static class ScriptDocumentFile {
 
 
     // WRITE PRONUNCIATION
-    // Returns the line of the Pronunciations section for "entry", or an empty string if it has
-    // nothing in it.
+    // Returns an empty string if the entry has nothing in it.
     //
     internal static string WritePronunciation(PronunciationEntry entry) {
         string options = WriteOptions(entry.Replacement,
@@ -912,7 +893,7 @@ public static class ScriptDocumentFile {
 
 
     // WRITE NAMED
-    // Returns "name", a colon and "options", or an empty string if both are empty.
+    // Returns the name, a colon and the options, or an empty string if both are empty.
     //
     static string WriteNamed(string name, string options) {
         name = OneLine(name);
@@ -921,8 +902,7 @@ public static class ScriptDocumentFile {
 
 
     // WRITE ENTRY
-    // Returns the block of the Script section for "entry", or an empty string if it has nothing
-    // in it.
+    // Returns the block of the Script section, or an empty string if the entry has nothing in it.
     //
     internal static string WriteEntry(ScriptEntry entry) {
         string mark = !entry.IsMarked ? ""
@@ -951,8 +931,8 @@ public static class ScriptDocumentFile {
 
 
     // WRITE CUE
-    // Returns "cue" as it is written in a script, in braces. "mark" is the option for its bookmark,
-    // or an empty string if it has none.
+    // Returns the cue as it is written in a script, in braces. "mark" is the option for its
+    // bookmark, or an empty string if it has none.
     //
     static string WriteCue(SoundCue cue, string mark) {
         if(cue.IsPause) {
@@ -972,7 +952,7 @@ public static class ScriptDocumentFile {
 
 
     // WRITE INLINE
-    // Returns "sound", which is in a cue, as it is written there: its name, if it has one, and its
+    // Returns a sound that is in a cue as it is written there: its name, if it has one, and its
     // recipe. That always has its brackets, or it would be read back as the name of a sound.
     //
     static string WriteInline(SoundEntry sound) {
@@ -985,8 +965,8 @@ public static class ScriptDocumentFile {
 
 
     // WRITE WORDS
-    // Returns "words" without blank lines, which would end the dialog. Line breaks make no
-    // difference to the speech, so that doesn't change it.
+    // Takes out any blank lines, which would end the dialog. Line breaks make no difference to the
+    // speech, so that doesn't change it.
     //
     static string WriteWords(string words) {
         return string.Join('\n', words.ReplaceLineEndings("\n")
@@ -995,7 +975,7 @@ public static class ScriptDocumentFile {
 
 
     // WRITE OPTIONS
-    // Returns "first", which is written even if it is empty, and then each of "options" that
+    // Returns "first", which is written even if it is empty, and then each of the options that
     // isn't empty, with semicolons between them.
     //
     static string WriteOptions(string first, params string[] options) {
@@ -1005,7 +985,7 @@ public static class ScriptDocumentFile {
 
 
     // SETTING
-    // Returns the option that gives "key" the value "value", or an empty string if it has none.
+    // Returns the option that gives the key this value, or an empty string if it has none.
     //
     static string Setting(string key, string value) {
         value = OneLine(value);
@@ -1014,7 +994,7 @@ public static class ScriptDocumentFile {
 
 
     // ONE LINE
-    // Returns "text" without the spaces around it, and with any line breaks made into spaces.
+    // Returns the text without the spaces around it, and with any line breaks made into spaces.
     //
     static string OneLine(string text) {
         return text.ReplaceLineEndings(" ").Trim();
@@ -1022,7 +1002,7 @@ public static class ScriptDocumentFile {
 
 
     // SAME NAME
-    // Returns true if "a" and "b" are the same but for upper and lower case.
+    // Returns whether the names are the same but for upper and lower case.
     //
     static bool SameName(string a, string b) {
         return a.Equals(b, StringComparison.OrdinalIgnoreCase);
@@ -1042,19 +1022,14 @@ public static class ScriptDocumentFile {
         // What hasn't been taken, as it was written.
         public string Rest => string.Join("; ", parts);
 
-
-        // CONSTRUCTOR
-        // Holds "parts", the text of each option.
-        //
         Options(IEnumerable<string> parts) {
             this.parts = parts.ToList();
         }
 
 
         // READ
-        // Returns the options in "text". "names" are the options it can have: if the first thing
-        // in it is one of those, then what should come before them has been left out, and First
-        // is empty.
+        // "names" are the options that the text can have: if the first thing in it is one of those,
+        // then what should come before them has been left out, and First is empty.
         //
         public static Options Read(string text, params string[] names) {
             string[] parts = text.Split(';', StringSplitOptions.TrimEntries);
@@ -1071,7 +1046,7 @@ public static class ScriptDocumentFile {
 
 
         // TAKE
-        // Removes the first setting called "key" and returns its value, or an empty string if
+        // Removes the first setting that has the key and returns its value, or an empty string if
         // there isn't one. A setting without a value stays, to be reported.
         //
         public string Take(string key) {
@@ -1086,7 +1061,7 @@ public static class ScriptDocumentFile {
 
 
         // TAKE FLAG
-        // Removes the option "flag", which has no value. Returns whether it was there.
+        // Removes an option that has no value. Returns whether it was there.
         //
         public bool TakeFlag(string flag) {
             return parts.RemoveAll(part => SameName(part, flag)) > 0;

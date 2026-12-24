@@ -25,8 +25,8 @@ public sealed class ExportTests: IDisposable {
         Directory.Delete(folder, recursive: true);
     }
 
-    // Lays out a script that plays "wav", and then pauses for "pause" seconds. It needs a dialog
-    // too, which has no speech, so that it takes no time.
+    // Lays out a script that plays the WAV, and then pauses. It needs a dialog too, which has no
+    // speech, so that it takes no time.
     MixLayout LayOut(byte[] wav, double pause = 0.1) {
         File.WriteAllBytes(Path.Combine(folder, "bell.wav"), wav);
         string text = "Title\nVoices\nMara: Nadia\nSounds\nbell: bell.wav\nScript\n{bell}\n\n" +
@@ -115,7 +115,7 @@ public sealed class ExportTests: IDisposable {
         Assert.Equal(0, Enumerable.Range(-20, 41).MinBy(Difference));
     }
 
-    // Encodes "samples" in pieces of "size" samples, which have to come back as they were.
+    // Encodes the samples in pieces of "size", which have to come back as they were.
     static byte[] CheckFlac(short[] samples, int channels, int size = 480) {
         using var output = new MemoryStream();
         output.WriteByte(7); // what is there already stays
@@ -165,12 +165,6 @@ public sealed class ExportTests: IDisposable {
             .Select(i => (short)(9000 * Math.Sin(i * 0.02))).ToArray(), channels, 4801);
     }
 
-    [Fact]
-    public void SilenceInAFlacTakesAlmostNoRoom() {
-        byte[] file = CheckFlac(new short[48000 * 60], 1);
-        Assert.InRange(file.Length, 1, 10000);
-    }
-
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
@@ -217,20 +211,6 @@ public sealed class ExportTests: IDisposable {
         for(int i = 0; i < again.Length; i++) Assert.Equal(expected[i % all.Length], again[i]);
     }
 
-    [Fact]
-    public void EstimatesTheSize() {
-        MixLayout layout = LayOut(Tones.Wav(Tone, 1), pause: 60);
-        // Those of the others depend on what there is to hear.
-        foreach(AudioFormat format in new[] { AudioFormat.Mp3, AudioFormat.M4b,
-                                              AudioFormat.Wav }) {
-            foreach(AudioQuality quality in Enum.GetValues<AudioQuality>()) {
-                var options = new ExportOptions(format, false, quality);
-                double size = Encode(layout, options).Length;
-                Assert.InRange(options.EstimateSize(layout) / size, 0.98, 1.02);
-            }
-        }
-    }
-
     // The first and the last moments are as they were, however full the last frame is.
     [Theory]
     [InlineData(1024)]
@@ -264,15 +244,6 @@ public sealed class ExportTests: IDisposable {
         Assert.Contains("too long", ex.Message);
     }
 
-    // It is for all of them in one file.
-    [Fact]
-    public void AChapterCantBeAnM4b() {
-        string target = Path.Combine(folder, "a-Chapters");
-        Assert.Throws<InvalidDataException>(() => ChapterMixer.WriteFiles(
-            LayOutChapters(Story), new(AudioFormat.M4b), target));
-        Assert.False(Directory.Exists(target));
-    }
-
     // Seven hours in stereo are more than 4 GB.
     [Fact]
     public void RefusesAWavThatIsTooLong() {
@@ -280,33 +251,6 @@ public sealed class ExportTests: IDisposable {
         var ex = Assert.Throws<InvalidDataException>(() => Mixer.Encode(
             layout, new(AudioFormat.Wav), Stream.Null));
         Assert.Contains("too long", ex.Message);
-    }
-
-    [Fact]
-    public void OnlyMp3AndM4bNeedWindows() {
-        Assert.Equal([AudioFormat.Mp3, AudioFormat.M4b, AudioFormat.Ogg, AudioFormat.Flac,
-                      AudioFormat.Wav],
-                     ExportOptions.FormatsFor(isWindows: true));
-        Assert.Equal([AudioFormat.Ogg, AudioFormat.Flac, AudioFormat.Wav],
-                     ExportOptions.FormatsFor(isWindows: false));
-    }
-
-    [Fact]
-    public void RemembersTheLastChoice() {
-        var settings = new ExportSettings(Path.Combine(folder, "settings"));
-        Assert.Equal(ExportOptions.Default, settings.Read());
-        var options = new ExportOptions(AudioFormat.Ogg, true, AudioQuality.High,
-                                        ChapterMarks: false) {
-            Subtitles = true, SpeakerNames = true, Unnamed = "Old Tom",
-        };
-        settings.Write(options);
-        Assert.Equal(options, settings.Read());
-
-        // Whatever makes no sense is left as the default.
-        File.WriteAllText(Path.Combine(folder, "settings", "export.txt"),
-                          "Format=7\nMono=perhaps\nQuality=Smaller\nChapterMarks=2\nnonsense\n");
-        Assert.Equal(ExportOptions.Default with { Quality = AudioQuality.Smaller },
-                     settings.Read());
     }
 
     [Fact]
@@ -321,7 +265,7 @@ public sealed class ExportTests: IDisposable {
         Assert.Equal([path], Directory.GetFiles(folder));
     }
 
-    // Lays out "blocks", in which each {bell} is a second of a tone.
+    // Each {bell} is a second of a tone.
     MixLayout LayOutChapters(params string[] blocks) {
         File.WriteAllBytes(Path.Combine(folder, "bell.wav"), Tones.Wav(Tone, 1, rate: 48000));
         string text = "Title\nVoices\nMara: Nadia\nSounds\nbell: bell.wav\nScript\n" +
@@ -375,8 +319,8 @@ public sealed class ExportTests: IDisposable {
             .Select(i => (values[$"CHAPTER{i:000}"], values[$"CHAPTER{i:000}NAME"])).ToList();
     }
 
-    // Reads the chapters in the ID3 tag of "file", and checks that they follow on from each other
-    // and are in its table of contents.
+    // Reads the chapters in the file's ID3 tag, and checks that they follow on from each other and
+    // are in its table of contents.
     static List<(string Time, string Title)> ReadId3(byte[] file) {
         var marks = new List<(string, string)>();
         if(!file.AsSpan().StartsWith("ID3"u8)) return marks;

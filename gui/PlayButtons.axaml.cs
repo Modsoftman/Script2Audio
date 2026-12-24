@@ -27,7 +27,6 @@ public class PlayButtons: UserControl {
     public static readonly StyledProperty<bool> CanPlayProperty =
         AvaloniaProperty.Register<PlayButtons, bool>(nameof(CanPlay), true);
 
-    // Whether the Loop button is down.
     public static readonly StyledProperty<bool> IsLoopingProperty =
         AvaloniaProperty.Register<PlayButtons, bool>(
             nameof(IsLooping), defaultBindingMode: BindingMode.TwoWay);
@@ -36,7 +35,6 @@ public class PlayButtons: UserControl {
     public static readonly StyledProperty<bool> IsOnlyPlayProperty =
         AvaloniaProperty.Register<PlayButtons, bool>(nameof(IsOnlyPlay));
 
-    // The tooltip of Play.
     public static readonly StyledProperty<string> PlayTipProperty =
         AvaloniaProperty.Register<PlayButtons, string>(nameof(PlayTip), "Play this, or pause it");
 

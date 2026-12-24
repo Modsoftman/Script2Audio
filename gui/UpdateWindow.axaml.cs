@@ -11,7 +11,6 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 
-// What the user chose to do about an update.
 public enum UpdateAction { Later, Skip, Install, OpenPage }
 
 public class UpdateWindow: Window {

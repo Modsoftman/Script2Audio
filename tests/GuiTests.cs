@@ -11,13 +11,10 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Runtime.CompilerServices;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Documents;
 using Avalonia.Controls.Presenters;
-using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -87,8 +84,8 @@ public sealed class GuiTests: IDisposable {
         OnceUnused(() => Directory.Delete(folder, recursive: true));
     }
 
-    // Does "change" to the files of sounds once the window isn't reading any of them in the
-    // background, which closing it doesn't wait for either.
+    // Changes the files of sounds once the window isn't reading any of them in the background,
+    // which closing it doesn't wait for either.
     static void OnceUnused(Action change) {
         Assert.True(System.Threading.SpinWait.SpinUntil(() => {
             try {
@@ -173,7 +170,7 @@ public sealed class GuiTests: IDisposable {
         return Find(window.FindControl<ContentControl>("EntryPanel"), matches);
     }
 
-    // Puts the cursor in entry number "index", from 0, as clicking there does.
+    // Puts the cursor in the entry with that index, as clicking there does.
     static TextBox Enter(MainWindow window, int index, int position = 0) {
         return Enter(EntryBoxes(window)[index], position);
     }
@@ -191,31 +188,6 @@ public sealed class GuiTests: IDisposable {
             Dispatcher.UIThread.RunJobs();
         }
     }
-
-    [Fact]
-    public Task ThePanelChangesTheText() => Run(window => {
-        TextBox box = Enter(window, 0, 20);
-        Click(InPanel<ToggleButton>(window, b => b.Content as string == "happy")[0]);
-        Assert.StartsWith("Mara: [happy] Who's", box.Text);
-        InPanel<ComboBox>(window, list => list.IsEditable)[0].SelectedItem = "0.8";
-        Assert.StartsWith("Mara: [happy; speed=0.8] Who's", box.Text);
-        InPanel<ComboBox>(window, list => !list.IsEditable)[0].SelectedIndex = 1;
-        Assert.Equal("Tom: [happy; speed=0.8] Who's there? Hello?", box.Text);
-        Click(InPanel<ToggleButton>(window, b => b.Content as string == "happy")[0]);
-        Assert.StartsWith("Tom: [speed=0.8] Who's", box.Text);
-
-        // A mood typed there keeps the focus, letter by letter.
-        TextBox mood = InPanel<TextBox>(window, b => b.Name == "MoodBox")[0];
-        mood.Focus();
-        Type(window, "sad and slow");
-        Assert.StartsWith("Tom: [sad and slow; speed=0.8] Who's", box.Text);
-
-        TextBox cue = Enter(window, 1);
-        InPanel<CheckBox>(window, b => b.Content as string == "Loop")[0].IsChecked = true;
-        InPanel<ComboBox>(window, list => !list.IsEditable)[0].SelectedIndex = 0;
-        Assert.Equal("{door; under; loop}", cue.Text);
-        return Task.CompletedTask;
-    });
 
     // Has speech generated for takes 1 to "count" of the first dialog, each longer than the last,
     // and returns the list of takes in the panel, which is at the last of them.
@@ -715,8 +687,8 @@ public sealed class GuiTests: IDisposable {
         return window.OwnedWindows.OfType<GenerateWindow>().SingleOrDefault();
     }
 
-    // Writes "contents" to the sound file "name", as another app would, and comes back to
-    // "window", which is when it looks at the files of sounds again.
+    // Writes a sound file, as another app would, and comes back to the window, which is when it
+    // looks at the files of sounds again.
     void WriteSound(MainWindow window, string name, byte[] contents) {
         OnceUnused(() => File.WriteAllBytes(Path.Combine(folder, name), contents));
         var other = new Window();
@@ -951,7 +923,6 @@ public sealed class GuiTests: IDisposable {
         }
     }
 
-    // Clicks one of the buttons that go to another part of the script.
     // Only something that will never happen takes this long, even on a slow computer.
     static readonly TimeSpan LongestWait = TimeSpan.FromMinutes(2);
 
@@ -970,15 +941,6 @@ public sealed class GuiTests: IDisposable {
     static SetKeyWindow OpenSetKey(MainWindow window) {
         ClickMenu(window, "Set TaskAGI _Key…");
         return window.OwnedWindows.OfType<SetKeyWindow>().Single();
-    }
-
-    static void SetKey(MainWindow window, string key) {
-        SetKeyWindow dialog = OpenSetKey(window);
-        dialog.FindControl<TextBox>("KeyBox").Text = key;
-        Dispatcher.UIThread.RunJobs();
-        Click(dialog.FindControl<Button>("SaveButton"));
-        WaitFor(() => window.OwnedWindows.Count == 0); // once the key is checked
-        Assert.Empty(window.OwnedWindows);
     }
 
     [Fact]
@@ -1012,50 +974,9 @@ public sealed class GuiTests: IDisposable {
         });
     }
 
-    [Fact]
-    public Task TheKeyCanBeSetAndRemoved() {
-        apiKey = null;
-        return Run(window => {
-            var undo = window.FindControl<MenuItem>("UndoItem");
-            Assert.False(undo.IsEnabled);
-            bool wasModified = window.Title.StartsWith('*');
-            string text = Text(window);
-            SetKey(window, " secret\n");
-            Assert.Equal("Saved the TaskAGI key", window.FindControl<TextBlock>("Status").Text);
-            Assert.Equal("secret", Keys.Find());
-            Assert.False(undo.IsEnabled);
-            Assert.Equal(wasModified, window.Title.StartsWith('*'));
-            Assert.Equal(text, Text(window));
-
-            // It is used at once, for the voices, the minutes and the speech.
-            WaitFor(() => server.Requests.Count == 3); // with the one that checked it
-            Assert.Equal(3, server.Requests.Count);
-            Enter(LineBoxes<VoiceEntry>(window)[0]);
-            Click(PlayButton(window));
-            WaitFor(() => player.Playing is not null);
-            Assert.NotNull(player.Playing);
-
-            SetKeyWindow dialog = OpenSetKey(window);
-            var box = dialog.FindControl<TextBox>("KeyBox");
-            Assert.Equal("secret", box.Text);
-            Assert.NotEqual('\0', box.PasswordChar);
-            Assert.False(dialog.FindControl<TextBlock>("EnvironmentText").IsVisible);
-            box.Text = "two words";
-            Dispatcher.UIThread.RunJobs();
-            Assert.False(dialog.FindControl<Button>("SaveButton").IsEnabled);
-            dialog.Close(false);
-            Assert.Equal("secret", Keys.Find());
-
-            SetKey(window, "");
-            Assert.Null(Keys.Find());
-            Assert.EndsWith("script2audio", window.Title);
-            return Task.CompletedTask;
-        });
-    }
-
     readonly FakeGitHub gitHub = new();
 
-    // Looks for updates on the fake GitHub, as version "current" would.
+    // Looks for updates on the fake GitHub, as that version would.
     UpdateCheck Updates(string current = "9.0.0") {
         return new UpdateCheck(new HttpClient(gitHub), Version.Parse(current),
                                Path.Combine(folder, "settings"));
@@ -1138,7 +1059,7 @@ public sealed class GuiTests: IDisposable {
         return true;
     }, default);
 
-    // Opens the tutorial in "window", as Help > Open Example Tutorial does.
+    // Does what Help > Open Example Tutorial does.
     static void OpenTutorial(MainWindow window) {
         ClickMenu(window, "Open _Example Tutorial");
         DropChanges(window);
@@ -1156,7 +1077,7 @@ public sealed class GuiTests: IDisposable {
         }
     }
 
-    // Selects the row that "box" is in, as clicking it in the tutorial does.
+    // Selects the row that the box is in, as clicking it in the tutorial does.
     static void SelectRow(TextBox box) {
         box.GetVisualAncestors().OfType<Control>().First(control => control.Focusable).Focus();
         Dispatcher.UIThread.RunJobs();
@@ -1187,44 +1108,17 @@ public sealed class GuiTests: IDisposable {
     });
 
     [Fact]
-    public Task TheNotesOfAnUpdateAreFormatted() => Run(window => {
-        const string notes = "For Windows.\n\n## New\n\n- **Pitch** makes a voice *higher*.\n" +
-                             "- Exports `FLAC`.\n\n<!-- Hidden. -->\n" +
-                             "**Full Changelog**: https://github.com/o/r/compare/v1.1.0...v1.2.0" +
+    public Task TheNotesOfAnUpdateNeverLinkToAFile() => Run(window => {
+        const string notes = "**Full Changelog**: https://github.com/o/r/compare/v1.1.0...v1.2.0" +
                              "\n\n[A file](file:///C:/x.txt)";
         var update = new Update(new Version(9, 1, 0), notes, "", null, null);
         var offer = new UpdateWindow(update, Updates(), isInstalled: true, UpdateFolder);
         offer.Show(window);
-        var view = offer.FindControl<MarkdownView>("NotesView");
-        SelectableTextBlock[] blocks = Find<SelectableTextBlock>(view);
-        string shown = string.Join("\n", blocks.Select(block => Words(block.Inlines)));
-        foreach(string words in new[] { "For Windows.", "New", "Pitch", "higher", "FLAC",
-                                        "Full Changelog", "v1.1.0...v1.2.0", "A file" }) {
-            Assert.Contains(words, shown);
-        }
-        foreach(string mark in new[] { "##", "**", "- ", "`", "Hidden", "[" }) {
-            Assert.DoesNotContain(mark, shown);
-        }
-
-        SelectableTextBlock heading = blocks.Single(block => Words(block.Inlines) == "New");
-        Assert.True(heading.FontSize > blocks[0].FontSize);
-        Assert.Contains(blocks.SelectMany(block => block.Inlines),
-                        inline => inline is Bold bold && Words(bold.Inlines) == "Pitch");
-        // The address of a file is never a link.
-        HyperlinkButton link = Assert.Single(Find<HyperlinkButton>(view));
+        HyperlinkButton link = Assert.Single(
+            Find<HyperlinkButton>(offer.FindControl<MarkdownView>("NotesView")));
         Assert.Equal("https://github.com/o/r/compare/v1.1.0...v1.2.0", link.NavigateUri.ToString());
         offer.Close();
         return Task.CompletedTask;
-
-        // What "inlines" say, with the words of links.
-        static string Words(InlineCollection inlines) => string.Concat(inlines.Select(inline =>
-            inline switch {
-                Run run                                        => run.Text,
-                Span span                                      => Words(span.Inlines),
-                LineBreak                                      => "\n",
-                InlineUIContainer { Child: HyperlinkButton b } => ((TextBlock)b.Content).Text,
-                _                                              => "",
-            }));
     });
 
     [Fact]

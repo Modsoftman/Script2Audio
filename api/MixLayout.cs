@@ -69,8 +69,7 @@ public class ClipAudio {
 
 
     // CONSTRUCTOR
-    // Is for speech if "samples", its 16-bit samples of "channels" channels, isn't null, and
-    // otherwise for "wav", a sound.
+    // Is for speech if "samples", which are 16-bit, isn't null, and otherwise for "wav", a sound.
     //
     ClipAudio(byte[] wav, byte[] samples, int channels) {
         this.wav = wav;
@@ -84,8 +83,8 @@ public class ClipAudio {
 
 
     // LOAD SPEECH
-    // Decodes "speech", an MP3, and makes it "tempo" times faster and "pitch" semitones higher.
-    // Throws if it can't be used.
+    // Decodes an MP3, and makes it "tempo" times faster and "pitch" semitones higher. Throws if it
+    // can't be used.
     //
     public static ClipAudio LoadSpeech(byte[] speech, double tempo = 1, double pitch = 0) {
         byte[] wav = SoundSampler.LoadMp3(
@@ -104,8 +103,8 @@ public class ClipAudio {
 
 
     // LOAD SOUND
-    // Decodes the file of "sample", trimmed, at its tempo, and ready to repeat if it loops. Its
-    // volume and its seconds don't matter here. Throws if the file can't be used.
+    // Decodes the sound's file, trimmed, at its tempo, and ready to repeat if it loops. Its volume
+    // and its seconds don't matter here. Throws if the file can't be used.
     //
     public static ClipAudio LoadSound(SoundSample sample) {
         return new ClipAudio(SoundSampler.Load(sample, MixLayout.Rate), null, 0) {
@@ -115,8 +114,7 @@ public class ClipAudio {
 
 
     // GET QUEUE
-    // Returns the sound laid out to play. The parameters are those of SoundQueue, which says what
-    // "loop", "seconds", "start", "fadeIn" and "fadeOut" are.
+    // Returns the sound laid out to play. The parameters are as for SoundQueue.
     //
     internal SoundQueue GetQueue(bool loop, double? seconds, long start, bool fadeIn,
                                  bool fadeOut) {
@@ -157,8 +155,7 @@ public class ClipAudio {
 
 
     // FIND END
-    // Returns how long the speech in "bytes", which are 16-bit samples of "channels" channels, is
-    // without the silence after it.
+    // Returns how long some speech is without the silence after it. The bytes are 16-bit samples.
     //
     static long FindEnd(byte[] bytes, int channels) {
         ReadOnlySpan<short> samples = MemoryMarshal.Cast<byte, short>(bytes);
@@ -206,8 +203,8 @@ record MixClip {
 
 
     // ADD TO
-    // Adds the part of the clip that is heard from "position" to "mix", which has "channels"
-    // channels. One channel is heard on both sides.
+    // Adds the part of the clip that is heard from "position" on. One channel is heard on both
+    // sides.
     //
     public void AddTo(Span<float> mix, int channels, long position) {
         long first = Math.Max(position, Start);
@@ -242,8 +239,8 @@ record MixClip {
 
 
     // ADD SAMPLES
-    // Adds all of "samples", multiplied by "gain", to "mix", which is as long, and has "channels"
-    // channels. Every moment of every mix goes through this, so the usual cases are kept simple.
+    // Adds all of the samples to "mix", which is as long. Every moment of every mix goes through
+    // this, so the usual cases are kept simple.
     //
     void AddSamples(Span<float> mix, int channels, ReadOnlySpan<short> samples, float gain) {
         if(Channels == channels) {
@@ -343,10 +340,10 @@ public class MixLayout {
 
 
     // CONSTRUCTOR
-    // Lays out "script". "findAudio" returns the audio of a dialog, or of a cue that plays its
-    // sound. It is called for each of them in order, and can return null for one to be left out: it
-    // then takes no time. "beforeBlock" is called with the index of each block before it is laid
-    // out; it may be null. Throws only what those throw.
+    // "findAudio" returns the audio of a dialog, or of a cue that plays its sound. It is called for
+    // each of them in order, and can return null for one to be left out: it then takes no time.
+    // "beforeBlock" is called with the index of each block before it is laid out; it may be null.
+    // Throws only what those throw.
     //
     public MixLayout(Script script, Func<Block, ClipAudio> findAudio,
                      Action<int> beforeBlock = null) {
@@ -396,7 +393,7 @@ public class MixLayout {
 
 
     // FIND CHAPTERS
-    // Returns what Chapters is, for "script", whose blocks start at "places".
+    // "places" is where each block of the script starts.
     //
     List<MixChapter> FindChapters(Script script, List<long> places) {
         const string opening = "Opening";
@@ -417,10 +414,6 @@ public class MixLayout {
         return chapters.Exists(chapter => chapter.Number > 0) ? chapters : [];
     }
 
-
-    // FIND TRACKS
-    // Returns what Tracks is, for "script".
-    //
     List<MixTrack> FindTracks(Script script) {
         // Sounds in cues that have no name share a track with those of the same instrument, but not
         // with one that has that as its name.
@@ -443,7 +436,7 @@ public class MixLayout {
 
 
     // SOUNDS LIKE
-    // Returns whether the mix is exactly the same as that of "other".
+    // Returns whether the two mixes are exactly the same.
     //
     public bool SoundsLike(MixLayout other) {
         return Length == other.Length && Clips.SequenceEqual(other.Clips);
@@ -451,8 +444,7 @@ public class MixLayout {
 
 
     // ADD
-    // Puts "dialog" where the script has got to, which then continues after it. "speech" is its
-    // audio.
+    // Puts the dialog where the script has got to, which then continues after it.
     //
     void Add(Dialog dialog, ClipAudio speech) {
         long length = speech.Length;
@@ -476,8 +468,8 @@ public class MixLayout {
 
 
     // ADD
-    // Does what "cue" says where the script has got to. "sound" is the audio that it plays, or null
-    // if it doesn't play any.
+    // Does what the cue says where the script has got to. "sound" is the audio that it plays, or
+    // null if it doesn't play any.
     //
     void Add(Cue cue, ClipAudio sound) {
         playing.TryGetValue(cue.Sound, out SoundPlay last);
@@ -543,9 +535,9 @@ public class MixLayout {
 
 
     // STOP
-    // Stops "last", what its sound last played, where the script has got to, as "cue" says. With a
-    // ramp, it plays on until that ends, if it is as long as that, and the script waits for it
-    // unless it is under the script.
+    // Stops "last", what the cue's sound last played, where the script has got to. With a ramp, it
+    // plays on until that ends, if it is as long as that, and the script waits for it unless it is
+    // under the script.
     //
     void Stop(Cue cue, SoundPlay last) {
         MixClip clip = last.Clip;
@@ -564,7 +556,7 @@ public class MixLayout {
 
 
     // FIT RAMPS
-    // Works out how long the ramps of "play" are, now that it is known when it ends.
+    // Works out how long the ramps are, now that it is known when what they are on ends.
     //
     void FitRamps(SoundPlay play) {
         MixClip clip = play.Clip;
@@ -592,8 +584,8 @@ public class MixLayout {
 
 
     // ADD RAMPS
-    // Gives the clip of "play" its ramps, and the one after it the ramp that it starts with. What
-    // came before it must have been done.
+    // Gives the clip its ramps, and the one after it the ramp that it starts with. What came before
+    // it must have been done.
     //
     void AddRamps(SoundPlay play) {
         MixClip clip = play.Clip;
@@ -632,7 +624,7 @@ public class MixLayout {
 
 
     // STOP AT
-    // Stops "clip" at "position", if it is still playing then.
+    // Does nothing if the clip isn't still playing then.
     //
     static void StopAt(long position, MixClip clip) {
         if(clip.End <= position) return;
@@ -642,8 +634,7 @@ public class MixLayout {
 
 
     // CHANGE SECONDS
-    // Returns how long a change of volume from "from" to "to" takes, which is none if they are the
-    // same.
+    // Returns how long a change of volume takes, which is no time if there is none.
     //
     static double ChangeSeconds(float from, float to) {
         if(from == to) return 0;
@@ -654,16 +645,12 @@ public class MixLayout {
 
 
     // SAMPLES
-    // Returns how many samples of each channel there are in "seconds".
+    // Returns how many samples of each channel there are in that time.
     //
     internal static long Samples(double seconds) {
         return (long)Math.Round(seconds * Rate);
     }
 
-
-    // TO SECONDS
-    // Returns how many seconds "samples" of each channel last for.
-    //
     internal static double ToSeconds(long samples) {
         return (double)samples / Rate;
     }

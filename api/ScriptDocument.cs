@@ -25,8 +25,8 @@ public abstract class Editable: INotifyPropertyChanged {
 
 
     // SET
-    // Gives "field" the new "value", and tells any listeners if that changed it. "name" is the
-    // property's name, which the compiler fills in.
+    // Sets the field, and tells any listeners if that changed it. The compiler fills in the
+    // property's name.
     //
     protected void Set<T>(ref T field, T value, [CallerMemberName] string name = null) {
         if(EqualityComparer<T>.Default.Equals(field, value)) return;
@@ -36,8 +36,8 @@ public abstract class Editable: INotifyPropertyChanged {
 
 
     // SET TEXT
-    // Does the same as Set for text, where a null "value", which an empty text box can give,
-    // counts as empty. "field" and "name" are as for Set.
+    // Does the same as Set for text, where a null value, which an empty text box can give, counts
+    // as empty.
     //
     protected void SetText(ref string field, string value, [CallerMemberName] string name = null) {
         Set(ref field, value ?? "", name);
@@ -45,7 +45,7 @@ public abstract class Editable: INotifyPropertyChanged {
 
 
     // RAISE
-    // Tells any listeners that the property called "name" has changed.
+    // Tells any listeners that the property has changed.
     //
     protected void Raise(string name) {
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
@@ -71,7 +71,7 @@ public class EditableList<T>: ObservableCollection<T> where T: Editable {
 
 
     // ON COLLECTION CHANGED
-    // Starts or stops listening to the items that "e" says were added or removed.
+    // Starts or stops listening to the items that were added or removed.
     //
     protected override void OnCollectionChanged(NotifyCollectionChangedEventArgs e) {
         foreach(T item in e.OldItems ?? Array.Empty<T>()) item.PropertyChanged -= OnItemChanged;
@@ -204,10 +204,6 @@ public class ScriptDocument: Editable {
     public string NewLine { get; init; } = "\n";
     public bool HasByteOrderMark { get; init; }
 
-
-    // CONSTRUCTOR
-    // Makes an empty document.
-    //
     public ScriptDocument() {
         PropertyChanged += (_, _) => Changed?.Invoke();
         OptionsList.Add(Options);
@@ -260,7 +256,7 @@ public class ScriptDocument: Editable {
 
 
     // FIND VOICE
-    // Returns the first character called "name", in upper or lower case, or null.
+    // The name can be in upper or lower case. Returns the first character that has it, or null.
     //
     public VoiceEntry FindVoice(string name) {
         return Voices.FirstOrDefault(
@@ -269,8 +265,8 @@ public class ScriptDocument: Editable {
 
 
     // FIND SOUND
-    // Returns the first sound called "name", in upper or lower case, or null. It can be in a cue
-    // instead of the list.
+    // The name can be in upper or lower case. Returns the first sound that has it, or null. It can
+    // be in a cue instead of the list.
     //
     public SoundEntry FindSound(string name) {
         return Sounds.Concat(InlineSounds.Where(sound => sound.Name != "")).FirstOrDefault(
@@ -283,7 +279,7 @@ public class ScriptDocument: Editable {
 
 
     // FIND INLINE
-    // Returns the entry whose cue has "sound" in it, or null if none has.
+    // Returns the entry whose cue has the sound in it, or null if none has.
     //
     public ScriptEntry FindInline(SoundEntry sound) {
         return Entries.FirstOrDefault(
@@ -292,8 +288,8 @@ public class ScriptDocument: Editable {
 
 
     // ON INLINE CHANGED
-    // Puts any new name of "sound", which is in the cue of an entry, into the text of the others
-    // that use it.
+    // Puts any new name of a sound that is in the cue of an entry into the text of the others that
+    // use it.
     //
     internal void OnInlineChanged(SoundEntry sound) {
         foreach(ScriptEntry entry in Entries) {
@@ -303,7 +299,7 @@ public class ScriptDocument: Editable {
 
 
     // SUGGEST SOUND NAME
-    // Returns a name for "sound", which has none, that isn't taken: what it synthesizes, such as
+    // Returns a name for a sound that has none, that isn't taken: what it synthesizes, such as
     // harp, with a number after it if that is needed.
     //
     public string SuggestSoundName(SoundEntry sound) {
@@ -317,9 +313,9 @@ public class ScriptDocument: Editable {
 
 
     // NAME SOUND
-    // Moves the sound that is in the cue of "entry" to the end of the list, as "name", so that it
+    // Moves the sound that is in the entry's cue to the end of the list, with this name, so that it
     // can be used anywhere. The cue keeps its options, and refers to it by name, so nothing that is
-    // heard changes. The comments among the lines of its recipe go with it. Returns the sound.
+    // heard changes. The comments among the lines of its recipe go with it.
     //
     public SoundEntry NameSound(ScriptEntry entry, string name) {
         SoundCue cue = entry.Cue;
@@ -338,7 +334,7 @@ public class ScriptDocument: Editable {
 
 
     // LIST OF
-    // Returns the list that "entry" belongs in, whether or not it is there.
+    // Returns the list that the entry belongs in, whether or not it is there.
     //
     public IList ListOf(TextEntry entry) {
         return entry switch {
@@ -355,7 +351,7 @@ public class ScriptDocument: Editable {
 
 
     // ENDS OF
-    // Returns what finds the places in the text of "entry" where the file format would end it. A
+    // Returns what finds the places in the entry's text where the file format would end it. A
     // comment in the script can have several lines, as a dialog can.
     //
     static Regex EndsOf(TextEntry entry) {
@@ -365,7 +361,7 @@ public class ScriptDocument: Editable {
 
 
     // CAN SPLIT
-    // Returns whether Split would divide "entry". A line of options is only ever one.
+    // Returns whether Split would divide the entry. A line of options is only ever one.
     //
     public static bool CanSplit(TextEntry entry) {
         return entry is not OptionsEntry && EndsOf(entry).IsMatch(entry.Text) &&
@@ -374,10 +370,10 @@ public class ScriptDocument: Editable {
 
 
     // FIND PIECES
-    // Returns the pieces that Split divides "entry" into, with where each starts in its text. A /*
-    // */ is never divided, nor is a sound that is synthesized, before its ]. Where every new line
-    // ends an entry, comments that touch one are kept with it: with the one below, if there is one,
-    // or else with the one above.
+    // Returns the pieces that Split divides the entry into, with where each starts in its text. A
+    // /* */ is never divided, nor is a sound that is synthesized, before its ]. Where every new
+    // line ends an entry, comments that touch one are kept with it: with the one below, if there is
+    // one, or else with the one above.
     //
     static List<(string Text, int Start)> FindPieces(TextEntry entry) {
         string text = entry.Text;
@@ -509,10 +505,10 @@ public class ScriptDocument: Editable {
 
     // COPY SETTINGS
     // Has "second", a dialog that was the end of "first", sound as it did there. It gets the
-    // settings of "first" that it doesn't have, and the mood that its words were in. If "isNext"
-    // is true, it also takes over the pause, which is about what comes after both. The delay, the
-    // take and the bookmark stay where they are. Returns how much longer its text is in front of
-    // its words.
+    // settings of "first" that it doesn't have, and the mood that its words were in. If "isNext" is
+    // true, it also takes over the pause, which is about what comes after both. The delay, the take
+    // and the bookmark stay where they are. Returns how much longer its text is in front of its
+    // words.
     //
     static int CopySettings(ScriptEntry first, ScriptEntry second, bool isNext) {
         string text = second.Text;
@@ -544,9 +540,9 @@ public class ScriptDocument: Editable {
 
 
     // MOOD AFTER
-    // Returns the mood that "entry", a dialog, has got to at its end: the last among its words, or
-    // else the one it starts with. A vocal sound isn't one, as it is over by then. It is empty if
-    // there is none, or only the character's own.
+    // Returns the mood that a dialog has got to at its end: the last among its words, or else the
+    // one it starts with. A vocal sound isn't one, as it is over by then. It is empty if there is
+    // none, or only the character's own.
     //
     static string MoodAfter(ScriptEntry entry) {
         return ScriptParser.Direction.Matches(ScriptComments.Mask(entry.Words))
@@ -606,10 +602,10 @@ public class ScriptDocument: Editable {
 
 
     // TOGGLE COMMENT
-    // Makes "entry" a comment, with // in front of each of its lines, or, if it is only a comment
+    // Makes the entry a comment, with // in front of each of its lines, or, if it is only a comment
     // already, takes one level of comments off it. A /* */ that had blank lines in it becomes
-    // entries of its own, as the format divides it, without names that it didn't have. Returns
-    // the entries that it became, in order, which start with "entry".
+    // entries of its own, as the format divides it, without names that it didn't have. Returns the
+    // entries that it became, in order, which start with the same one.
     //
     public IReadOnlyList<TextEntry> ToggleComment(TextEntry entry) {
         if(!entry.IsComment) {
@@ -623,9 +619,9 @@ public class ScriptDocument: Editable {
 
 
     // START CUE
-    // Adds a sound cue, with only an opening brace in it, before or after "entry", depending on
-    // whether "position" is at the start or the end of its text. Returns the cue, or null if
-    // there are words on both sides, because a cue can't go inside a dialog. It is also null for a
+    // Adds a sound cue, with only an opening brace in it, before or after the entry, depending on
+    // whether "position" is at the start or the end of its text. Returns the cue, or null if there
+    // are words on both sides, because a cue can't go inside a dialog. It is also null for a
     // heading, as a title can have braces in it, and inside a recipe, which can have them too.
     //
     public ScriptEntry StartCue(ScriptEntry entry, int position) {
@@ -643,7 +639,7 @@ public class ScriptDocument: Editable {
 
 
     // STARTS DIVISION
-    // Returns whether a space that is typed at "position" in the text of "entry" makes a heading of
+    // Returns whether a space that is typed at "position" in the entry's text makes a heading of
     // the signs in front of it, for StartDivision to do. They have to be all that is on the line so
     // far, or all that a character says. An entry that is already a heading needs nothing done.
     //
@@ -696,14 +692,14 @@ public class ScriptDocument: Editable {
 
 
     // MAKE TITLE
-    // Returns a title for a new heading of "level", with a sign for its number, to be typed over.
+    // Returns a title for a new heading, with a sign for its number, to be typed over.
     //
     public static string MakeTitle(DivisionLevel level) => $"{level} #";
 
 
     // CHAPTER OF
-    // Returns the heading of the chapter that "entry" is in, which can be itself, or null if it is
-    // before the first.
+    // Returns the heading of the chapter that the entry is in, which can be itself, or null if it
+    // is before the first.
     //
     public ScriptEntry ChapterOf(ScriptEntry entry) {
         int index = Entries.IndexOf(entry);
@@ -713,8 +709,8 @@ public class ScriptDocument: Editable {
 
 
     // FIND CHAPTER
-    // Returns the entries of the chapter that is in a file of its own, and whose heading is number
-    // "index", from that on. The comments after it that are in the script's own file aren't in it.
+    // Returns the entries of the chapter that is in a file of its own, from its heading on, which
+    // has this index. The comments after it that are in the script's own file aren't in it.
     //
     public IReadOnlyList<ScriptEntry> FindChapter(int index) {
         int end = index + 1;
@@ -747,8 +743,8 @@ public class ScriptDocument: Editable {
 
 
     // CAN LINK TO FILE
-    // Returns whether the chapter that "heading" starts can be replaced by one in a file, because
-    // there is nothing in it yet. Blank entries don't count, but comments do.
+    // Returns whether the chapter can be replaced by one in a file, because there is nothing in it
+    // yet. Blank entries don't count, but comments do.
     //
     public bool CanLinkToFile(ScriptEntry heading) {
         int index = Entries.IndexOf(heading);
@@ -786,7 +782,7 @@ public class ScriptDocument: Editable {
 
 
     // COUNT DIVISIONS
-    // Returns a counter that has got to "entry", for what that refers to.
+    // Returns a counter that has got to the entry, for what that refers to.
     //
     public DivisionCounter CountDivisions(ScriptEntry entry) {
         var divisions = new DivisionCounter(Title);
@@ -799,7 +795,7 @@ public class ScriptDocument: Editable {
 
 
     // IS USED
-    // Returns true if "entry" is a character who speaks in the script, or a sound that it cues.
+    // Returns whether the entry is a character who speaks in the script, or a sound that it cues.
     //
     public bool IsUsed(TextEntry entry) {
         return Entries.Any(e => e.Speaker == entry || e.Cue?.Sound == entry);
@@ -807,8 +803,7 @@ public class ScriptDocument: Editable {
 
 
     // FIND CUES
-    // Returns the entries of the script that are cues of "sound", those that stop it or wait for it
-    // too.
+    // Returns the cues of the sound, those that stop it or wait for it too.
     //
     public IReadOnlyList<ScriptEntry> FindCues(SoundEntry sound) {
         return Entries.Where(entry => entry.Cue?.Sound == sound).ToList();
@@ -816,9 +811,9 @@ public class ScriptDocument: Editable {
 
 
     // DELETE SOUND
-    // Deletes "sound" and all of its cues, wherever they are. The dialogs stay exactly as they are,
-    // even two that a cue was between, because joining them would need new speech. Returns what
-    // RestoreSound needs.
+    // Deletes the sound and all of its cues, wherever they are. The dialogs stay exactly as they
+    // are, even two that a cue was between, because joining them would need new speech. Returns
+    // what RestoreSound needs.
     //
     public DeletedSound DeleteSound(SoundEntry sound) {
         var deleted = new DeletedSound(sound, Sounds.IndexOf(sound), FindCues(sound),
@@ -830,8 +825,8 @@ public class ScriptDocument: Editable {
 
 
     // RESTORE SOUND
-    // Brings back "deleted", whatever has changed since. Each cue goes after the entry that it was
-    // after, or the nearest one before that which is still there, or else to the start.
+    // Brings back the sound and its cues, whatever has changed since. Each cue goes after the entry
+    // that it was after, or the nearest one before that which is still there, or else to the start.
     //
     public void RestoreSound(DeletedSound deleted) {
         if(!Sounds.Contains(deleted.Sound)) {
@@ -848,7 +843,7 @@ public class ScriptDocument: Editable {
 
 
     // ADD VOICE
-    // Adds a character with a name that isn't taken and a default voice. Returns it.
+    // Adds a character with a name that isn't taken and a default voice.
     //
     public VoiceEntry AddVoice() {
         var voice = new VoiceEntry {
@@ -863,7 +858,7 @@ public class ScriptDocument: Editable {
 
 
     // ADD SOUND
-    // Adds a sound with a name that isn't taken, and no file yet. Returns it.
+    // Adds a sound with a name that isn't taken, and no file yet.
     //
     public SoundEntry AddSound() {
         var sound = new SoundEntry { Name = UnusedName("sound", Sounds.Select(s => s.Name)) };
@@ -873,8 +868,7 @@ public class ScriptDocument: Editable {
 
 
     // ADD METADATA
-    // Adds an empty line of metadata, for the field to be chosen from the list of them, and
-    // returns it.
+    // Adds an empty line of metadata, for the field to be chosen from the list of them.
     //
     public MetadataEntry AddMetadata() {
         var entry = new MetadataEntry();
@@ -884,8 +878,8 @@ public class ScriptDocument: Editable {
 
 
     // FIND BOOK METADATA
-    // Returns the metadata, leaving out the fields that have a mistake. The path of the cover is
-    // relative to "folder", as for BookMetadata.DescribeMistake.
+    // Leaves out the fields that have a mistake. The path of the cover is relative to "folder", as
+    // for BookMetadata.DescribeMistake.
     //
     public BookMetadata FindBookMetadata(string folder) {
         return BookMetadata.From(Metadata.Select(entry => (entry.Field, entry.Value)), folder);
@@ -893,8 +887,8 @@ public class ScriptDocument: Editable {
 
 
     // ADD PRONUNCIATION
-    // Adds a pronunciation of "word", or if that is null, of a word that is only there to be typed
-    // over. It doesn't say how it is pronounced yet. Returns it.
+    // Adds a pronunciation of the word, or if that is null, of a word that is only there to be
+    // typed over. It doesn't say how it is pronounced yet.
     //
     public PronunciationEntry AddPronunciation(string word = null) {
         var entry = new PronunciationEntry {
@@ -906,7 +900,7 @@ public class ScriptDocument: Editable {
 
 
     // UNUSED NAME
-    // Returns "start" followed by the lowest number that makes a name not in "taken".
+    // Returns "start" followed by the lowest number that makes a name that isn't taken.
     //
     static string UnusedName(string start, IEnumerable<string> taken) {
         var names = new HashSet<string>(taken, StringComparer.OrdinalIgnoreCase);
@@ -936,10 +930,6 @@ public abstract class TextEntry: Editable {
     string content = "";
     bool isComment;
 
-
-    // CONSTRUCTOR
-    // Makes an empty entry.
-    //
     protected TextEntry() {
         PropertyChanged += (_, e) => {
             if(e.PropertyName != nameof(Text)) UpdateText();
@@ -983,23 +973,14 @@ public abstract class TextEntry: Editable {
 
 
     // SET CONTENT
-    // Replaces the part of Text that isn't comments with "value", and leaves the comments where
-    // they are.
+    // Replaces the part of Text that isn't comments, and leaves the comments where they are.
     //
     protected void SetContent(string value) => Text = ScriptComments.Weave(value, comments);
 
     public string Unrecognized { get => unrecognized; set => SetText(ref unrecognized, value); }
 
-
-    // READ SETTINGS
-    // Sets all the settings from "text".
-    //
     protected abstract void ReadSettings(string text);
 
-
-    // WRITE SETTINGS
-    // Returns the entry as it is written in a file.
-    //
     protected abstract string WriteSettings();
 
     // Whether the settings say something else once they are written, and have to be read again.
@@ -1210,7 +1191,7 @@ public class ScriptEntry: SpeechEntry {
 
 
     // CONSTRUCTOR
-    // Makes an entry with "text" as it would be in a file. The names in it are looked up in
+    // Makes an entry with the text that it would have in a file. The names in it are looked up in
     // "document", but the entry isn't added to that.
     //
     public ScriptEntry(ScriptDocument document, string text) {
@@ -1422,7 +1403,7 @@ public class ScriptEntry: SpeechEntry {
 
 
     // SET SPEAKER
-    // Sets Speaker to "value", which can be null, as the text is read.
+    // Sets Speaker, which can be null, as the text is read.
     //
     internal void SetSpeaker(VoiceEntry value) {
         Set(ref speaker, value, nameof(Speaker));

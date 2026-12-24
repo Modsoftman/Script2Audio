@@ -235,8 +235,8 @@ public class SynthWindow: Window {
 
     // Changing the recipe
 
-    // Does "change" to the recipe, and shows what comes of it. If "returnsToText" is true, the text
-    // gets the focus back.
+    // Changes the recipe, and shows what comes of it. If "returnsToText" is true, the text gets the
+    // focus back.
     void Change(Action change, bool returnsToText = false) {
         string before = editor.Text;
         change();
@@ -393,8 +393,8 @@ public class SynthWindow: Window {
         Change(editor.DeleteNote, returnsToText: true);
     }
 
-    // Has the button called "buttonName" put "setting" in the recipe, with what is in the box
-    // called "boxName", which does nothing until then. Enter in the box does the same.
+    // Has the button put the setting in the recipe, with what is in the box, which does nothing
+    // until then. Enter in the box does the same.
     void ConnectSetting(string setting, string boxName, string buttonName) {
         var box = this.FindControl<ComboBox>(boxName);
         var button = this.FindControl<Button>(buttonName);
@@ -480,7 +480,8 @@ public class SynthWindow: Window {
         piano.GoUp();
     }
 
-    // Changes the recipe as "key" does, and plays what its note is now, with the rest of its chord.
+    // Changes the recipe as the key does, and plays what its note is now, with the rest of its
+    // chord.
     void PressKey(int key, bool isShiftDown) {
         bool isChord = isShiftDown || chordButton.IsChecked == true, isHeard = false;
         Change(() => isHeard = editor.Press(key, isChord), returnsToText: true);
@@ -596,7 +597,7 @@ public class SynthWindow: Window {
         if(isStarted) ControlSound(player.Rewind);
     }
 
-    // Returns a sound like the one in the script, but with "recipe" and no trims.
+    // Returns a sound like the one in the script, but with this recipe and no trims.
     SoundEntry MakeSound(string recipe) => new() {
         Name   = sound.Name,
         Path   = recipe,
@@ -604,12 +605,12 @@ public class SynthWindow: Window {
         Tempo  = sound.Tempo,
     };
 
-    // Returns how many times faster "recipe" is played, because of the sound and the script.
+    // Returns how many times faster the recipe is played, because of the sound and the script.
     double FindTempo(string recipe) {
         return SoundSampler.TryRead(MakeSound(recipe), null, out _, document)?.Tempo ?? 1;
     }
 
-    // Returns how long "audio" is, the contents of a WAV.
+    // Returns how long the contents of a WAV are.
     static double FindSeconds(byte[] audio) {
         using var wav = new WaveFileReader(new MemoryStream(audio));
         return wav.TotalTime.TotalSeconds;
@@ -640,7 +641,7 @@ public class SynthWindow: Window {
         return ex is IOException or InvalidDataException or UnauthorizedAccessException;
     }
 
-    // Does "action", which uses the player.
+    // Does something that uses the player.
     void ControlSound(Action action) {
         try {
             action();

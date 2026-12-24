@@ -59,13 +59,13 @@ public static class ScriptComments {
 
 
     // IS LINE COMMENT
-    // Returns whether "line" is a comment of one line, which starts with // after any blanks.
+    // Such a comment starts with // after any blanks.
     //
     public static bool IsLineComment(string line) => line.TrimStart().StartsWith(LineStart);
 
 
     // STARTS BLOCK
-    // Returns whether "line" starts a comment of many lines, which it does with /* after any
+    // Returns whether the line starts a comment of many lines, which it does with /* after any
     // blanks, unless it is a comment of one line already.
     //
     static bool StartsBlock(string line) {
@@ -74,8 +74,8 @@ public static class ScriptComments {
 
 
     // ENDS BLOCK
-    // Returns whether "line" ends a comment of many lines. "isFirst" is whether it is the line that
-    // starts it too, whose /* can't be the start of its */ as well, as in "/*/".
+    // Returns whether the line ends a comment of many lines. "isFirst" is whether it is the line
+    // that starts it too, whose /* can't be the start of its */ as well, as in "/*/".
     //
     static bool EndsBlock(string line, bool isFirst) {
         string text = line.Trim();
@@ -84,10 +84,10 @@ public static class ScriptComments {
 
 
     // FIND
-    // Returns the comments in "lines", from index "start" on, in order. A /* that is never closed
-    // goes on to the end of "lines" if "isEntry" is true, as it does in an entry that is being
-    // typed, so that it changes no other. Otherwise, as in a file, it only goes on to the next
-    // blank line, so that everything after it is still read.
+    // Returns the comments from index "start" on, in order. A /* that is never closed goes on to
+    // the end of the lines if "isEntry" is true, as it does in an entry that is being typed, so
+    // that it changes no other. Otherwise, as in a file, it only goes on to the next blank line, so
+    // that everything after it is still read.
     //
     public static List<CommentSpan> Find(IReadOnlyList<string> lines, int start, bool isEntry) {
         var spans = new List<CommentSpan>();
@@ -115,7 +115,7 @@ public static class ScriptComments {
 
 
     // MARK
-    // Returns whether each of "lines" is part of one of "spans", which are comments in them.
+    // Returns whether each line is part of one of the comments.
     //
     public static bool[] Mark(IReadOnlyList<string> lines, IEnumerable<CommentSpan> spans) {
         var marks = new bool[lines.Count];
@@ -127,9 +127,9 @@ public static class ScriptComments {
 
 
     // FIND PROBLEMS
-    // Returns what is wrong with "spans", which Find found in "lines": a /* that isn't closed, or
-    // one that doesn't stand alone, as a blank line or the start or end of "lines" on each side of
-    // it. Index 0 isn't blank, as the title is always there.
+    // Returns what is wrong with the comments that Find found: a /* that isn't closed, or one that
+    // doesn't stand alone, as a blank line or the start or end of "lines" on each side of it. Index
+    // 0 isn't blank, as the title is always there.
     //
     public static List<CommentProblem> FindProblems(IReadOnlyList<string> lines,
                                                     IEnumerable<CommentSpan> spans) {
@@ -147,8 +147,8 @@ public static class ScriptComments {
 
 
     // IS IN DIALOG
-    // Returns whether "line", one that isn't a comment, of a dialog, has /* or */ in it, which
-    // would be read out loud.
+    // Returns whether a line of a dialog that isn't a comment has /* or */ in it, which would be
+    // read out loud.
     //
     public static bool IsInDialog(string line) {
         return line.Contains(BlockStart) || line.Contains(BlockEnd);
@@ -156,7 +156,7 @@ public static class ScriptComments {
 
 
     // SEPARATE
-    // Divides "text", the whole of an entry, into the lines that aren't comments, joined, and the
+    // Divides the whole text of an entry into the lines that aren't comments, joined, and the
     // comments, each with where it goes among the others. Weave puts them back together.
     //
     public static (string Content, List<CommentLine> Comments) Separate(string text) {
@@ -179,9 +179,9 @@ public static class ScriptComments {
 
 
     // WEAVE
-    // Returns "content", the lines of an entry that aren't comments, with "comments" among them,
-    // as Separate found them. If the content has fewer lines than it did, those that came after
-    // its last line still do. Empty content gives only the comments.
+    // Returns the lines of an entry that aren't comments, with the comments among them, as Separate
+    // found them. If the content has fewer lines than it did, those that came after its last line
+    // still do. Empty content gives only the comments.
     //
     public static string Weave(string content, IReadOnlyList<CommentLine> comments) {
         if(comments.Count == 0) return content;
@@ -199,7 +199,7 @@ public static class ScriptComments {
 
 
     // ENDS WITH COMMENT
-    // Returns whether the last line of "text", the whole of an entry, is part of a comment.
+    // Returns whether the last line of an entry's text is part of a comment.
     //
     public static bool EndsWithComment(string text) {
         if(!HasAny(text)) return false;
@@ -207,10 +207,6 @@ public static class ScriptComments {
         return Mark(lines, Find(lines, 0, isEntry: true))[^1];
     }
 
-
-    // HAS ANY
-    // Returns whether "text", the whole of an entry, has a comment in it.
-    //
     public static bool HasAny(string text) {
         return text.Contains(LineStart) || text.Contains(BlockStart)
             ? Find(text.Split('\n'), 0, isEntry: true).Count > 0 : false;
@@ -218,7 +214,7 @@ public static class ScriptComments {
 
 
     // MASK
-    // Returns "text", the whole of an entry, with blanks in place of its comments, but the same new
+    // Returns the whole text of an entry with blanks in place of its comments, but the same new
     // lines, so that everything else is where it was. Something that looks for places in the text
     // of an entry looks in this, so that it never finds anything in a comment.
     //
@@ -234,8 +230,8 @@ public static class ScriptComments {
 
 
     // FIND RANGES
-    // Returns where each line of a comment in "text", the whole of an entry, starts, and how long
-    // it is, in order.
+    // Returns where each line of a comment in the whole text of an entry starts, and how long it
+    // is, in order.
     //
     public static List<(int Start, int Length)> FindRanges(string text) {
         var ranges = new List<(int, int)>();
@@ -252,8 +248,8 @@ public static class ScriptComments {
 
 
     // IS IN COMMENT
-    // Returns whether "position" in "text", the whole of an entry, is in a comment, after the
-    // blanks that its line starts with, so that what is typed there is part of it.
+    // Returns whether the position in the whole text of an entry is in a comment, after the blanks
+    // that its line starts with, so that what is typed there is part of it.
     //
     public static bool IsInComment(string text, int position) {
         foreach((int start, int length) in FindRanges(text)) {
@@ -265,8 +261,8 @@ public static class ScriptComments {
 
 
     // IS COMMENT
-    // Returns whether "text", the whole of an entry, is only a comment: it has one, and nothing
-    // else but blank lines.
+    // Returns whether the whole text of an entry is only a comment: it has one, and nothing else
+    // but blank lines.
     //
     public static bool IsComment(string text) {
         if(!HasAny(text)) return false;
@@ -276,8 +272,8 @@ public static class ScriptComments {
 
 
     // COMMENT OUT
-    // Returns "text", the whole of an entry, with // in front of every line that isn't blank,
-    // including those that are comments already, so that UncommentText gives it back as it was.
+    // Returns the whole text of an entry with // in front of every line that isn't blank, including
+    // those that are comments already, so that UncommentText gives it back as it was.
     //
     public static string CommentOut(string text) {
         return string.Join('\n', text.Split('\n').Select(
@@ -286,10 +282,9 @@ public static class ScriptComments {
 
 
     // UNCOMMENT
-    // Returns "text", the whole of an entry, with one level of comments taken off: the // in front
-    // of each line that has one, with the blank after it that CommentOut adds, and the marks of a
-    // /* */, with what was inside left as it was. Lines that aren't comments stay as they are.
-    // Returns the text unchanged if it has no comments.
+    // Returns the whole text of an entry with one level of comments taken off: the // in front of
+    // each line that has one, with the blank after it that CommentOut adds, and the marks of a /*
+    // */, with what was inside left as it was. Lines that aren't comments stay as they are.
     //
     public static string Uncomment(string text) {
         string[] lines = text.Split('\n');

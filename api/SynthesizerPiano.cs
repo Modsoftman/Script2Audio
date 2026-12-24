@@ -122,8 +122,8 @@ static partial class Synthesizer {
 
 
     // RING STRINGS
-    // Does what StrikePartials does for a steady "pitch", in a fraction of the time, as a piano has
-    // so many tones: "seconds" of "partials", which start at once.
+    // Does what StrikePartials does for a steady pitch, in a fraction of the time, as a piano has
+    // so many tones: "seconds" of the partials, which start at once.
     //
     static double[] RingStrings(double pitch, double seconds, List<Partial> partials) {
         var samples = new double[(int)(seconds * Rate)];
@@ -171,10 +171,10 @@ static partial class Synthesizer {
 
 
     // RING BOARD
-    // Does what RingStrings does, but as the strings are heard through the soundboard, on the right
-    // if "isRight" is true. The board gives each tone its place in its wave, and swings in its own
-    // ways until it has settled, which is what makes a hit sound like wood. "treble" is how much
-    // of the sound goes through it, from 0 to 1, and "wood" how hard the hammer hits it directly.
+    // Does what RingStrings does, but as the strings are heard through the soundboard, on either
+    // side. The board gives each tone its place in its wave, and swings in its own ways until it
+    // has settled, which is what makes a hit sound like wood. "treble" is how much of the sound
+    // goes through it, from 0 to 1, and "wood" how hard the hammer hits it directly.
     //
     static double[] RingBoard(double pitch, double seconds, List<Partial> partials, double treble,
                               double wood, bool isRight) {

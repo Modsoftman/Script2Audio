@@ -24,7 +24,7 @@ public class ReleaseNotesWindow: Window {
     public ReleaseNotesWindow(): this(null) {
     }
 
-    // Shows the releases that "check" finds, and marks the one that is running.
+    // Shows the releases, and marks the one that is running.
     public ReleaseNotesWindow(UpdateCheck check) {
         this.check = check;
         AvaloniaXamlLoader.Load(this);
@@ -62,10 +62,6 @@ public class ReleaseNotesWindow: Window {
         foreach(Release release in releases) AddRelease(release);
     }
 
-
-    // ADD RELEASE
-    // Adds a heading for "release", with its date, and its notes.
-    //
     void AddRelease(Release release) {
         if(releaseList.Children.Count > 0) {
             releaseList.Children.Add(new Border {

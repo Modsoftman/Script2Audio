@@ -24,8 +24,7 @@ public class DecodedSound {
 
 
     // CONSTRUCTOR
-    // The parameters are the properties with the same names. "samples" must have the same number of
-    // samples for each channel.
+    // There must be the same number of samples for each channel.
     //
     internal DecodedSound(byte[] samples, WaveFormat format, double seconds,
                           (double Start, double End) padding) {

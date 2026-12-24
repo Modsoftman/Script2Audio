@@ -15,7 +15,7 @@ public class DeleteCheckpointWindow: Window {
     public DeleteCheckpointWindow(): this(new ScriptHistory(new ScriptDocument(), "")) {
     }
 
-    // Lists the checkpoints of "history", in their order there.
+    // Lists the checkpoints in their order in the history.
     public DeleteCheckpointWindow(ScriptHistory history) {
         AvaloniaXamlLoader.Load(this);
         list = this.FindControl<ListBox>("CheckpointList");

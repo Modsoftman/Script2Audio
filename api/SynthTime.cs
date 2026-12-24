@@ -18,7 +18,7 @@ public readonly record struct Fraction {
 
 
     // CONSTRUCTOR
-    // Is for "top" divided by "bottom", which has to be above 0.
+    // "bottom" has to be above 0.
     //
     public Fraction(BigInteger top, BigInteger bottom) {
         BigInteger common = BigInteger.GreatestCommonDivisor(top, bottom);
@@ -59,8 +59,8 @@ public record SynthClock(Fraction Start, double Seconds, double Tempo, double En
                          double RampBeats = 0) {
 
     // SECONDS AT
-    // Returns when "place" is heard, in seconds. It is worked out from the start of the clock each
-    // time, so that nothing adds up to an error.
+    // Returns when the place is heard, in seconds. It is worked out from the start of the clock
+    // each time, so that nothing adds up to an error.
     //
     public double SecondsAt(Fraction place) {
         double beats = (place - Start).ToDouble();

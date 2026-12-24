@@ -745,9 +745,9 @@ public class MainWindow: Window {
         ShowDocument(document, new ScriptFiles(document), "New script");
     }
 
-    // Opens the script at "newPath" in place of the current one. Returns false, after telling the
-    // user why, if it can't be opened. If "isTutorial" is true, it is the example script, to look
-    // at and not to change.
+    // Opens a script in place of the current one. Returns false, after telling the user why, if it
+    // can't be opened. If "isTutorial" is true, it is the example script, to look at and not to
+    // change.
     public async Task<bool> OpenFileAsync(string newPath, bool isTutorial = false) {
         string lastStatus = status.Text;
         string chapter = null;
@@ -804,7 +804,7 @@ public class MainWindow: Window {
         }
     }
 
-    // Selects the chapter that is in the file at "chapter", a full path. Returns false if the
+    // Selects the chapter that is in the file, whose path is a full one. Returns false if the
     // script that is open has none.
     bool GoToChapterIn(string chapter) {
         OutlineItem item = Document.Outline.FirstOrDefault(
@@ -816,7 +816,7 @@ public class MainWindow: Window {
         return true;
     }
 
-    // Asks whether to add the chapter in the file at "chapter", a full path, to the end of the
+    // Asks whether to add the chapter in the file, whose path is a full one, to the end of the
     // script, which it says it belongs to, but which has no link to it.
     async Task OfferToAddAsync(string chapter) {
         string link = ChapterLinks.Relate(Folder, chapter);
@@ -850,7 +850,7 @@ public class MainWindow: Window {
         return null;
     }
 
-    // Puts "chapter", which is in the file that "link" leads to, in place of the empty one that
+    // Puts the chapter, which is in the file that "link" leads to, in place of the empty one that
     // "heading" starts, or at the end of the script if that is null.
     void LinkToFile(ScriptEntry heading, string link, ChapterText chapter) {
         scriptFiles.Accept(chapter.FullPath);
@@ -867,9 +867,8 @@ public class MainWindow: Window {
         GoToEntry(added, 0, hasCursor: false);
     }
 
-    // Saves the script as "newPath", with the files of its chapters. Returns false, after telling
-    // the user why, if it can't be saved, or if they don't want to write over what another app has
-    // changed.
+    // Saves the script with the files of its chapters. Returns false, after telling the user why,
+    // if it can't be saved, or if they don't want to write over what another app has changed.
     public async Task<bool> SaveFileAsync(string newPath) {
         if(!await CheckCanSaveAsync()) return false;
 
@@ -916,7 +915,7 @@ public class MainWindow: Window {
         return false;
     }
 
-    // Remembers that the document has just been saved as it is, and shows "message".
+    // Remembers that the document has just been saved as it is.
     void FinishSaving(string message) {
         history.Break();
         savedStep = history.Steps[history.Index];
@@ -927,10 +926,10 @@ public class MainWindow: Window {
         KeepChanges();
     }
 
-    // Saves the script in "newFolder", which isn't the one that it is in, under the name that it
-    // has, with the files of its chapters, its sounds, its cover and maybe its speech, where
-    // "folders" says. The script has to have been saved before. Returns false, after telling the
-    // user why, if it can't be done, or if they don't want to replace a script there.
+    // Saves the script in a folder that isn't the one that it is in, under the name that it has,
+    // with the files of its chapters, its sounds, its cover and maybe its speech, where "folders"
+    // says. The script has to have been saved before. Returns false, after telling the user why, if
+    // it can't be done, or if they don't want to replace a script there.
     async Task<bool> SaveInFolderAsync(string newFolder, AssetFolders folders) {
         string newPath = Path.Combine(newFolder, Path.GetFileName(path));
         if(!await CheckCanSaveAsync()) return false;
@@ -1050,7 +1049,7 @@ public class MainWindow: Window {
         if(IsModified) history.DiscardEffects(savedStep);
     }
 
-    // Does "change", which can change the text that the user is typing in, and keeps the cursor
+    // Makes a change that can change the text that the user is typing in, and keeps the cursor
     // where it is in that.
     void KeepCursor(Action change) {
         var box = FocusManager?.GetFocusedElement() as TextBox;
@@ -1068,7 +1067,7 @@ public class MainWindow: Window {
     }
 
     // Shows the entries of a document that has just been opened: enough to fill the window now, and
-    // the rest bit by bit. Once they are all there, the status is "message".
+    // the rest bit by bit. The message becomes the status once they are all there.
     void ShowRows(string message) {
         rows = new RowList<ScriptEntry>(Document.Entries);
         entriesList.ItemsSource = rows;
@@ -1090,8 +1089,8 @@ public class MainWindow: Window {
         ShowMoreRowsSoon(rows, message);
     }
 
-    // Goes on adding to "added", unless another script has been opened by then. What the user does
-    // goes first.
+    // Goes on adding rows, unless another script has been opened by then. What the user does goes
+    // first.
     void ShowMoreRowsSoon(RowList<ScriptEntry> added, string message) {
         Dispatcher.UIThread.Post(() => {
             if(added != rows) return;
@@ -1148,8 +1147,8 @@ public class MainWindow: Window {
         }
     }
 
-    // Opens "copy" as changes to its script that haven't been saved, so that the script's own file
-    // stays as it is until the user saves it. Returns false, after telling the user why, if it
+    // Opens the copy as changes to its script that haven't been saved, so that the script's own
+    // file stays as it is until the user saves it. Returns false, after telling the user why, if it
     // can't be opened.
     async Task<bool> RecoverAsync(RecoveryCopy copy) {
         try {
@@ -1204,8 +1203,8 @@ public class MainWindow: Window {
         }
     }
 
-    // Reads "changed" again, and keeps what isn't saved in the other files. Returns false if that
-    // can't be done, or the user would rather keep what would be lost.
+    // Reads the changed files again, and keeps what isn't saved in the others. Returns false if
+    // that can't be done, or the user would rather keep what would be lost.
     async Task<bool> ReloadAsync(IReadOnlyList<ChangedFile> changed) {
         try {
             (ScriptDocument document, ScriptFiles next) = scriptFiles.Reload(Document, changed);
@@ -1252,7 +1251,7 @@ public class MainWindow: Window {
         }
     }
 
-    // Has "files" watch the folders of the script and its chapters.
+    // Has the folders of the script and its chapters watched.
     void WatchFiles() {
         if(path is null) return;
         files.Exists(path);
@@ -1365,8 +1364,8 @@ public class MainWindow: Window {
     }
 
     // Does what comes first when the app starts, one thing at a time: offers changes to recover,
-    // opens the script at "scriptPath", which is null if none was named, or else shows the splash
-    // screen, and looks for a newer version. Without the splash screen, that is in the background.
+    // opens the script, whose path is null if none was named, or else shows the splash screen, and
+    // looks for a newer version. Without the splash screen, that is in the background.
     // "showsWelcome" shows the splash screen even if the user asked not to see it, to try it out.
     public async Task StartAsync(string scriptPath, bool showsWelcome = false) {
         bool isRecovered = await OfferRecoveryAsync();
@@ -1509,8 +1508,8 @@ public class MainWindow: Window {
         return !live.NeedsSpeech;
     }
 
-    // Asks what kind of file to make, of the whole script or, if "isByChapter", of each chapter.
-    // Returns null if the user cancels that, or generating the speech that it needs.
+    // Asks what kind of file to make, of the whole script or of each chapter. Returns null if the
+    // user cancels that, or generating the speech that it needs.
     async Task<ExportOptions> AskHowToExportAsync(bool isByChapter) {
         if(!await PrepareExportAsync()) return null;
         ExportOptions suggested = exportOptions ?? ExportSettings?.Read() ?? ExportOptions.Default;
@@ -1545,8 +1544,8 @@ public class MainWindow: Window {
         if(audioPath is not null) await ExportFileAsync(audioPath, options);
     }
 
-    // Makes a file of the whole script at "audioPath", as "options" says. Returns false if the user
-    // cancels it, or, after telling them why, if it can't be made.
+    // Makes a file of the whole script. Returns false if the user cancels it, or, after telling
+    // them why, if it can't be made.
     public async Task<bool> ExportFileAsync(string audioPath, ExportOptions options) {
         string problem;
         LoudnessPlan plan = null;
@@ -1671,8 +1670,8 @@ public class MainWindow: Window {
         await ExportTracksToAsync(target, options);
     }
 
-    // Makes a file in "tracksFolder" for each character and sound, as "options" says. Returns false
-    // if the user cancels it, or, after telling them why, if they can't be made.
+    // Makes a file for each character and sound. Returns false if the user cancels it, or, after
+    // telling them why, if they can't be made.
     public Task<bool> ExportTracksToAsync(string tracksFolder, TrackOptions options) {
         return ExportFilesToAsync(
             tracksFolder, "Multi-Track Export", "tracks",
@@ -1746,7 +1745,7 @@ public class MainWindow: Window {
         Close();
     }
 
-    // Whether "e" is one of the shortcuts that would change the script or save it, or that need
+    // Whether this is one of the shortcuts that would change the script or save it, or that need
     // something to be typed.
     static bool IsChange(KeyEventArgs e) {
         return e.Key == Key.F3 || IsCommentKey(e) ||
@@ -1754,7 +1753,7 @@ public class MainWindow: Window {
                e.Key is Key.S or Key.G or Key.Z or Key.Y or Key.H or Key.F or Key.R;
     }
 
-    // Whether "e" is Ctrl+/, which comments out the current entry, or uncomments it. On many
+    // Whether this is Ctrl+/, which comments out the current entry, or uncomments it. On many
     // keyboards / needs Shift, and on some the key that has it on others has something else.
     static bool IsCommentKey(KeyEventArgs e) {
         if((e.KeyModifiers & ~KeyModifiers.Shift) != KeyModifiers.Control) return false;
@@ -1846,7 +1845,8 @@ public class MainWindow: Window {
         openRecentItem.IsEnabled = openRecentItem.Items.Count > 0;
     }
 
-    // Returns as much of the end of "folder" as fits in a menu, as that says more than its start.
+    // Returns as much of the end of the folder's path as fits in a menu, as that says more than its
+    // start.
     static string ShortenFolder(string folder) {
         if(folder.Length <= LongestMenuText) return folder;
         string end = folder[^(LongestMenuText - 1)..];
@@ -2072,7 +2072,6 @@ public class MainWindow: Window {
         GoToMatch(search.FindNext(findBar.Options, entry, position));
     }
 
-    // Goes to the next match, or the one before if "isForward" is false.
     void FindAnother(bool isForward) {
         if(findBar.Options.Text == "") {
             OpenFind(false);
@@ -2104,14 +2103,13 @@ public class MainWindow: Window {
          Math.Min(box.SelectionStart, box.SelectionEnd) == match.Start &&
          Math.Max(box.SelectionStart, box.SelectionEnd) == match.End);
 
-    // Returns the box that "found" is in, or null if it hasn't been made yet.
+    // Returns the box that the match is in, or null if it hasn't been made yet.
     TextBox BoxOf(SearchMatch found) {
         if(found.Entry is null) return this.FindControl<TextBox>("TitleBox");
         return RowOf(found.Entry) is Control row ? BoxIn(row) : null;
     }
 
-    // Shows "found", which is null if there is no match. The cursor stays in the bar if it is
-    // there.
+    // Shows the match, which is null if there is none. The cursor stays in the bar if it is there.
     void GoToMatch(SearchMatch found) {
         ForgetMatch();
         match = found;
@@ -2151,7 +2149,7 @@ public class MainWindow: Window {
         ShowMatchCount();
     }
 
-    // Shows or hides the number over the heading that "changed" is in, if it is in one.
+    // Shows or hides the number over the heading that the match is in, if it is in one.
     void MarkMatch(SearchMatch changed) {
         if(changed.Entry is ScriptEntry entry && RowOf(entry) is Control row) MarkOutline(row);
     }
@@ -2228,8 +2226,7 @@ public class MainWindow: Window {
         }
     }
 
-    // Makes the document what it was after step "index" of the history, and goes to what that
-    // changed.
+    // Makes the document what it was after that step of the history, and goes to what that changed.
     void GoToStep(int index) => Pass(() => MakeStep(index));
 
     void MakeStep(int index) {
@@ -2320,7 +2317,7 @@ public class MainWindow: Window {
         }
     }
 
-    // Returns as much of "text" as fits in a menu.
+    // Returns as much of the text as fits in a menu.
     static string MenuText(string text) {
         if(text.Length > LongestMenuText) {
             // This doesn't leave half of a character that takes two chars, such as an emoji.
@@ -2426,7 +2423,7 @@ public class MainWindow: Window {
         }
     }
 
-    // Does "action", which takes the user through the script. Where that goes only becomes a place
+    // Does something that takes the user through the script. Where that goes only becomes a place
     // to come back to if they stop there.
     void Pass(Action action) {
         bool wasPassing = isPassing;
@@ -2438,7 +2435,7 @@ public class MainWindow: Window {
         }
     }
 
-    // Notes that the user goes from "from" to "to", for the trail.
+    // Notes where the user goes, for the trail.
     void NoteMove(HistoryPlace from, HistoryPlace to) {
         if(!isOnTrail) trail.Move(from, to, isPassing || isFollowing);
     }
@@ -2453,7 +2450,7 @@ public class MainWindow: Window {
         GoToPlace(trail.GoForward(), "There is nowhere to go forward to.");
     }
 
-    // Goes to "place", which the trail is at already, or says "problem" if it is null. The cursor
+    // Goes to a place that the trail is at already, or says "problem" if it is null. The cursor
     // goes where it was, but if the script is playing, only the audio goes there.
     void GoToPlace(HistoryPlace place, string problem = null) {
         if(place is null) {
@@ -2525,7 +2522,7 @@ public class MainWindow: Window {
         }
     }
 
-    // Returns what to call "entry" in a menu, on one line. It is null for the title.
+    // Returns what to call the entry in a menu, on one line. It is null for the title.
     string NameOf(TextEntry entry) {
         string name;
         if(entry is null) {
@@ -2572,8 +2569,8 @@ public class MainWindow: Window {
 
     Border TitleRow => (Border)this.FindControl<TextBox>("TitleBox").Parent;
 
-    // Scrolls to the section called "name", and calls "select" to select something in it. That is
-    // once closing the menu has given the focus back.
+    // Scrolls to the section, and calls "select" to select something in it. That is once closing
+    // the menu has given the focus back.
     void ShowSection(string name, Action select) {
         Dispatcher.UIThread.Post(select, DispatcherPriority.Background);
         ScrollToTop(() => this.FindControl<Border>(name));
@@ -2590,8 +2587,8 @@ public class MainWindow: Window {
         ScrollToTop(() => entriesList.ContainerFromItem(item.Entry), item);
     }
 
-    // Makes the rows up to entry number "index" of the script, from 0, and enough after it to fill
-    // the window, as they may not all be there while a long script opens.
+    // Makes the rows up to that entry of the script, from 0, and enough after it to fill the
+    // window, as they may not all be there while a long script opens.
     void GrowRowsFrom(int index) {
         const double lowestRow = 30;
         int more = (int)Math.Ceiling(scroller.Viewport.Height / lowestRow);
@@ -2617,17 +2614,18 @@ public class MainWindow: Window {
         }, DispatcherPriority.Background);
     }
 
-    // Returns how much of the window is above "row" when it is in the middle. One that is too high
-    // to fit starts at the top.
+    // Returns how much of the window is above the row when it is in the middle. One that is too
+    // high to fit starts at the top.
     double SpaceInMiddle(Control row) {
         return Math.Max(0, (scroller.Viewport.Height - row.Bounds.Height) / 2);
     }
 
-    // Scrolls to "row" if some of it can't be seen, or it is almost at the bottom, and leaves room
-    // for the entries around it, which show what it is about. It goes in the middle, unless it is
-    // only just out of sight, as when the arrow keys or the audio get to the edge. The script then
-    // moves less, so that it is easier to follow. If "oldTop" isn't null, it goes back to being
-    // that far down the window, wherever it is now, unless the window is too small for that now.
+    // Scrolls to the row if some of it can't be seen, or it is almost at the bottom, and leaves
+    // room for the entries around it, which show what it is about. It goes in the middle, unless it
+    // is only just out of sight, as when the arrow keys or the audio get to the edge. The script
+    // then moves less, so that it is easier to follow. If "oldTop" isn't null, it goes back to
+    // being that far down the window, wherever it is now, unless the window is too small for that
+    // now.
     void ShowRow(Control row, double? oldTop = null) {
         if(row is null || IsScrollBarHeld) return;
         scroller.UpdateLayout();
@@ -2765,11 +2763,10 @@ public class MainWindow: Window {
         ChooseItem(item);
     }
 
-    // Goes to "item", which was chosen in the Navigate menu, as choosing it in the navigation pane
-    // does.
+    // Goes to what was chosen in the Navigate menu, as choosing it in the navigation pane does.
     void ChooseInMenu(OutlineItem item) => AfterMenu(() => ChooseItem(item));
 
-    // Does "action", which was chosen in the menu and goes somewhere in the script. If the script
+    // Does something that was chosen in the menu and goes somewhere in the script. If the script
     // was playing, it plays again first, so that the audio goes there too.
     void AfterMenu(Action action) {
         bool wasPlaying = IsMixPlaying || isPausedByMenu;
@@ -2783,9 +2780,9 @@ public class MainWindow: Window {
         }, DispatcherPriority.Background);
     }
 
-    // Goes to "item", which was chosen in the navigation pane, and selects it without putting the
-    // cursor in its text. If the script is playing, the audio goes there too. The
-    // title is then the first entry of the script, as selecting the title itself would pause it.
+    // Goes to what was chosen in the navigation pane, and selects it without putting the cursor in
+    // its text. If the script is playing, the audio goes there too. The title is then the first
+    // entry of the script, as selecting the title itself would pause it.
     void ChooseItem(OutlineItem item) {
         if(IsMixPlaying && item.IsTitle) {
             ScriptEntry first = PartsOfScript[0];
@@ -2836,8 +2833,8 @@ public class MainWindow: Window {
         outlineList.ScrollIntoView(index);
     }
 
-    // Returns whether "entry" is at the top of what is on the screen, or above it. One that has no
-    // row yet is further down.
+    // Returns whether the entry is at the top of what is on the screen, or above it. One that has
+    // no row yet is further down.
     bool IsAtTop(ScriptEntry entry) {
         const double slack = 2;
         Point? place = entriesList.ContainerFromItem(entry)
@@ -2853,18 +2850,18 @@ public class MainWindow: Window {
                box.DataContext is TextEntry;
     }
 
-    // Whether "control" is the row of an entry, which is what has the focus when the entry is
-    // selected without the cursor in its text.
+    // Whether this is the row of an entry, which is what has the focus when the entry is selected
+    // without the cursor in its text.
     static bool IsRow(object control) {
         return control is ContentPresenter { Focusable: true, DataContext: TextEntry };
     }
 
-    // Returns the box with the text of the entry in "row", or null if it hasn't been made.
+    // Returns the box with the text of the row's entry, or null if it hasn't been made.
     static TextBox BoxIn(Control row) {
         return row.GetVisualDescendants().OfType<TextBox>().FirstOrDefault();
     }
 
-    // Shows the settings of "entry" in the panel, or a hint if it is null.
+    // Shows the settings of the entry in the panel, or a hint if it is null.
     void ShowInPanel(TextEntry entry) {
         if(entry != current) NoteMove(Here, entry is null ? null : new HistoryPlace(entry, 0));
         selectedHeading?.Classes.Set("current", false);
@@ -2903,7 +2900,7 @@ public class MainWindow: Window {
         if(entry is ScriptEntry && live.IsPreparing) UpdateMixSoon();
     }
 
-    // Returns what the panel shows for "entry": its settings, or what a comment has instead.
+    // Returns what the panel shows for the entry: its settings, or what a comment has instead.
     static object PanelContentOf(TextEntry entry) {
         return entry is { IsComment: true } ? new CommentPanel(entry) : entry;
     }
@@ -2918,8 +2915,8 @@ public class MainWindow: Window {
 
     Border ScriptHeading => this.FindControl<Border>("ScriptSection");
 
-    // Selects "heading", which is TitleRow or ScriptHeading and has no settings. For the second,
-    // what is appended then goes at the start of the script.
+    // The heading is TitleRow or ScriptHeading, which have no settings. For the second, what is
+    // appended then goes at the start of the script.
     void SelectHeading(Border heading) {
         ShowInPanel(null);
         if(heading == TitleRow) NoteMove(null, new HistoryPlace(null, 0));
@@ -3078,7 +3075,7 @@ public class MainWindow: Window {
         }
     }
 
-    // Deletes the unused takes of "found", or all of them if "isAll" is true.
+    // Deletes the unused takes, or all of them if "isAll" is true.
     void DeleteTakes(ScriptTakes found, bool isAll) {
         int count = found.Unused.Count + (isAll ? found.Used.Count : 0);
         string what = (isAll && count > 1 ? "all " : "") + DeleteTakesWindow.Count(count, isAll);
@@ -3195,7 +3192,7 @@ public class MainWindow: Window {
         SetLimitTip(container, limit is null ? null : DescribeLimit(entry, limit));
     }
 
-    // Returns what "limit" says about "entry", and how to avoid it.
+    // Returns what the limiter does to the entry, and how to avoid it.
     static string DescribeLimit(TextEntry entry, LimitInfo limit) {
         string percent = limit.Percent < 1 ? "less than 1" : Whole(limit.Percent);
         (string what, string when) = entry switch {
@@ -3229,8 +3226,7 @@ public class MainWindow: Window {
         }
     }
 
-    // Shows how loud "entry", a voice or a sound, is, next to the character who speaks
-    // the most.
+    // Shows how loud a voice or a sound is, next to the character who speaks the most.
     void MarkLoudness(Control container, TextEntry entry) {
         EntryLoudness loudness = live.LoudnessOf(entry);
         container.Classes.Set("partial", loudness?.Missing > 0);
@@ -3267,7 +3263,7 @@ public class MainWindow: Window {
 
     bool HasSpeech(object item) => item is ScriptEntry entry && sampler.IsGenerated(entry);
 
-    // Tidies up "entry" after another is clicked. A line of the lists that has been emptied is
+    // Tidies up the entry after another is clicked. A line of the lists that has been emptied is
     // taken away, unless the script needs it: then it gets back "text", what it was before.
     void FinishLine(TextEntry entry, string text) {
         // Undo can have taken it away.
@@ -3366,7 +3362,7 @@ public class MainWindow: Window {
         }
     }
 
-    // Returns where "position" in the text "before" is in "after", which differs from it in one
+    // Returns where a position in the text "before" is in "after", which differs from it in one
     // place.
     static int MovePosition(string before, string after, int position) {
         int same = before.AsSpan().CommonPrefixLength(after);
@@ -3407,9 +3403,9 @@ public class MainWindow: Window {
         GoToEntry(cue, cue.Text.Length);
     }
 
-    // A blank line ends an entry of the script, and a new line ends one of the lists or a sound.
-    // So typing or pasting one in "box" makes a new entry of what comes after it, with the
-    // character's name if it is a dialog, and moves the cursor there.
+    // A blank line ends an entry of the script, and a new line ends one of the lists or a sound. So
+    // typing or pasting one makes a new entry of what comes after it, with the character's name if
+    // it is a dialog, and moves the cursor there.
     void SplitEntry(TextBox box, TextEntry entry) {
         if(!Document.ListOf(entry).Contains(entry)) return;
         // Pasted text can have Windows line endings, which the entry's text doesn't.
@@ -3565,8 +3561,8 @@ public class MainWindow: Window {
         completionPopup.IsOpen = true;
     }
 
-    // Moves through the list of what a block can start with, and chooses from it, when "key" is
-    // one that does that. Returns whether it was.
+    // Moves through the list of what a block can start with, and chooses from it, if the key is one
+    // that does that. Returns whether it was.
     bool UseCompletionKey(Key key) {
         int count = completionList.ItemCount;
         switch(key) {
@@ -3598,8 +3594,8 @@ public class MainWindow: Window {
         Complete(chosen);
     }
 
-    // Makes the block that the list is for into "chosen", and puts the cursor where the rest of it
-    // is typed.
+    // Makes the block that the list is for into what was chosen, and puts the cursor where the rest
+    // of it is typed.
     void Complete(ScriptCompletion chosen) {
         completionPopup.IsOpen = false;
         var entry = (TextEntry)completionBox.DataContext;
@@ -3607,7 +3603,7 @@ public class MainWindow: Window {
         GoToEntry(entry, chosen.Position, chosen.Selected);
     }
 
-    // Returns whether the cursor is on line "line" of "box", as they are wrapped on screen.
+    // Returns whether the cursor is on that line of the box, as they are wrapped on screen.
     static bool IsOnLine(TextBox box, Index line) {
         TextPresenter presenter = box.GetVisualDescendants().OfType<TextPresenter>().First();
         int count = presenter.TextLayout.TextLines.Count;
@@ -3615,7 +3611,7 @@ public class MainWindow: Window {
                line.GetOffset(count);
     }
 
-    // Adds "second" to the end of "first", the entry before it, if they are in the same section.
+    // Adds an entry to the end of the one before it, if they are in the same section.
     void JoinEntries(TextEntry first, TextEntry second) {
         if(first.GetType() != second.GetType()) return;
         if(first.Text.Trim() == "" && first is not ScriptEntry && !Document.IsUsed(first)) {
@@ -3732,7 +3728,7 @@ public class MainWindow: Window {
         InsertEntry(index, new ScriptEntry(Document, "{pause 1}"));
     });
 
-    // Adds a heading at "index", with a title that is selected to be typed over.
+    // Adds a heading with a title that is selected to be typed over.
     void InsertDivision(DivisionLevel level, int index) {
         string title = ScriptDocument.MakeTitle(level);
         var division = new ScriptEntry(Document, "") { Level = level, Title = title };
@@ -3789,7 +3785,7 @@ public class MainWindow: Window {
         }
     }
 
-    // Adds a pronunciation of "word", with the cursor where to type how it is said. If that is
+    // Adds a pronunciation of the word, with the cursor where to type how it is said. If that is
     // null, the word is one to be typed over.
     void AddPronunciation(string word) {
         PronunciationEntry entry = null;
@@ -3844,22 +3840,22 @@ public class MainWindow: Window {
         }
     }
 
-    // Returns the row of "entry", or null if it has none yet.
+    // Returns null if the entry has no row yet.
     public Control RowOf(TextEntry entry) {
         return PageLists.Select(list => list.ContainerFromItem(entry))
                         .FirstOrDefault(found => found is not null);
     }
 
-    // Returns the box of the title, or the heading of the section called "name", which is as
-    // Tutorial has it.
+    // Returns the box of the title, or the heading of the section, whose name is as Tutorial has
+    // it.
     public Control HeadingOf(string name) {
         if(name == Tutorial.Title) return this.FindControl<TextBox>("TitleBox");
         return this.FindControl<Border>($"{name}Section").GetVisualDescendants()
                    .OfType<TextBlock>().First(text => text.Classes.Contains("section"));
     }
 
-    // Selects what "tip" is about, so that the panel shows its settings, and leaves the focus where
-    // it is. The audio pauses, or it would go on somewhere else.
+    // Selects what the tip is about, so that the panel shows its settings, and leaves the focus
+    // where it is. The audio pauses, or it would go on somewhere else.
     public void SelectForTutorial(TutorialTip tip) {
         StopPlaying();
         PauseMix(goToEntry: false);
@@ -3885,7 +3881,7 @@ public class MainWindow: Window {
         }
     }
 
-    // Goes to "entry" without putting the cursor in its text. This is for whatever goes there to
+    // Goes to the entry without putting the cursor in its text. This is for whatever goes there to
     // look or listen, and not to type.
     void SelectEntry(TextEntry entry) {
         GoToEntry(entry, entry == current ? currentPosition : 0, hasCursor: false);
@@ -3896,7 +3892,7 @@ public class MainWindow: Window {
         return Document.Sounds.FirstOrDefault(sound => sound.Name != "") ?? Document.AddSound();
     }
 
-    // Deletes "sound", which the script uses, along with all of its cues, if the user agrees.
+    // Deletes a sound that the script uses, along with all of its cues, if the user agrees.
     async Task DeleteSoundAsync(SoundEntry sound) {
         int count = Document.FindCues(sound).Count, index = Document.Sounds.IndexOf(sound);
         string cues = count == 1 ? "its cue" : $"its {count} cues";
@@ -4083,7 +4079,7 @@ public class MainWindow: Window {
         if(isSampleStarted) ControlSample(player.Rewind);
     }
 
-    // Does "action", which is one of those of the player, to what is playing.
+    // Does something of the player's to what is playing.
     void ControlSample(Action action) {
         try {
             action();
@@ -4152,8 +4148,8 @@ public class MainWindow: Window {
         }
     }
 
-    // Returns the audio of "sample", or what is wrong with its file. This runs in the background,
-    // as a big file can take a while. An exception that left it would stop the debugger, even though
+    // Returns the sound's audio, or what is wrong with its file. This runs in the background, as a
+    // big file can take a while. An exception that left it would stop the debugger, even though
     // PlaySoundAsync would catch it.
     (byte[] Audio, string Problem) LoadSound(SoundSample sample) {
         try {
@@ -4262,7 +4258,7 @@ public class MainWindow: Window {
         Document.Entries.LastOrDefault(entry => entry.IsLinked)?.File.Path is string last
             ? Path.GetDirectoryName(ChapterLinks.Resolve(Folder, last)) : Folder;
 
-    // Returns the heading of the chapter that is in the file at "full", a full path, or null.
+    // Returns the heading of the chapter that is in the file, whose path is a full one, or null.
     ScriptEntry FindChapterIn(string full) {
         return Document.Entries.FirstOrDefault(entry => entry.IsLinked && ChapterLinks.IsSameFile(
             ChapterLinks.Resolve(Folder, entry.File.Path), full));
@@ -4295,8 +4291,8 @@ public class MainWindow: Window {
         if(file is not null) await LinkToFileAsync(heading, Path.GetFullPath(file));
     }
 
-    // Links the empty chapter that "heading" starts to the file at "chosen", a full path, or to a
-    // copy of that if it can't be used where it is.
+    // Links the empty chapter that "heading" starts to the file that was chosen, whose path is a
+    // full one, or to a copy of that if it can't be used where it is.
     async Task LinkToFileAsync(ScriptEntry heading, string chosen) {
         if(!Document.CanLinkToFile(heading)) return;
         if(FindChapterIn(chosen) is ScriptEntry other) {
@@ -4370,7 +4366,7 @@ public class MainWindow: Window {
         await MoveToFileAsync(heading, chosen);
     }
 
-    // Puts the chapter that "heading" starts in the file at "chosen", in place of any that is
+    // Puts the chapter that "heading" starts in the file that was chosen, in place of any that is
     // there, and writes that at once. Nothing else is saved, so the script on disk has the chapter
     // itself until the user saves it.
     async Task MoveToFileAsync(ScriptEntry heading, string chosen) {
@@ -4481,9 +4477,8 @@ public class MainWindow: Window {
         if(file is not null) await ImportScriptAsync(heading, file);
     }
 
-    // Imports the script at "file" into the empty chapter that "heading" starts, once the user has
-    // said what to do about each thing that both scripts have, but not the same. Nothing changes
-    // before that.
+    // Imports a script into the empty chapter that "heading" starts, once the user has said what to
+    // do about each thing that both scripts have, but not the same. Nothing changes before that.
     async Task ImportScriptAsync(ScriptEntry heading, string file) {
         string name = Path.GetFileName(file);
         ScriptImporter importer;
@@ -4721,7 +4716,7 @@ public class MainWindow: Window {
         if(goToEntry) GoToPlaying();
     }
 
-    // Moves the audio to "entry", which the user has gone to, if it is playing. It pauses if it
+    // Moves the audio to the entry, which the user has gone to, if it is playing. It pauses if it
     // can't play that: a part without speech, or a character or sound, which the user wants to look
     // at.
     void MoveMix(TextEntry entry) {
@@ -4771,7 +4766,7 @@ public class MainWindow: Window {
         isFollowing = false;
     }
 
-    // Does "action", which is one of those of playback, and shows what came of it.
+    // Does something of the playback's, and shows what came of it.
     void ControlMix(Action action) {
         try {
             action();
@@ -4854,7 +4849,7 @@ public class MainWindow: Window {
         await ShowHelpAsync(HelpPages.ScriptFormat);
     }
 
-    // Shows the page of "document", one of those in HelpPages, in the browser, at "heading" if
+    // Shows the page of a document, one of those in HelpPages, in the browser, at the heading if
     // there is one. The pages are made each time, because the temporary folder can be emptied, and
     // the app updated.
     async Task ShowHelpAsync(string document, string heading = null) {
@@ -5000,7 +4995,7 @@ public class MainWindow: Window {
         if(isOffered) await OfferUpdateAsync(update, splash is { IsVisible: true } ? splash : this);
     }
 
-    // Offers "update" over "owner", which is this window or the splash screen, and does what the
+    // Offers the update over "owner", which is this window or the splash screen, and does what the
     // user chooses.
     async Task OfferUpdateAsync(Update update, Window owner) {
         Updates.MarkOffered(update, DateTime.UtcNow);
@@ -5022,9 +5017,9 @@ public class MainWindow: Window {
         }
     }
 
-    // Closes the app, letting the user save their changes first, and runs the setup at "setup",
-    // which installs the new version and opens it again. Nothing happens if the user cancels.
-    // "owner" is the window to say so over if it can't be run.
+    // Closes the app, letting the user save their changes first, and runs the setup, which installs
+    // the new version and opens it again. Nothing happens if the user cancels. "owner" is the
+    // window to say so over if it can't be run.
     async Task InstallAsync(string setup, Window owner) {
         if(!await ConfirmLosingChangesAsync()) return;
         if(!StartSetup(setup)) {

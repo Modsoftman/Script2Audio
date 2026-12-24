@@ -14,7 +14,7 @@ public class AddCheckpointWindow: Window {
     public AddCheckpointWindow(): this(new ScriptHistory(new ScriptDocument(), "")) {
     }
 
-    // Asks for a name that isn't in "history" yet, and suggests one.
+    // Asks for a name that isn't in the history yet, and suggests one.
     public AddCheckpointWindow(ScriptHistory history) {
         AvaloniaXamlLoader.Load(this);
         nameBox = this.FindControl<TextBox>("NameBox");

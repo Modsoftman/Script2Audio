@@ -44,9 +44,9 @@ public class ScriptMix {
 
 
     // CONSTRUCTOR
-    // Is for "entries", those of the script that aren't blank. "parts" is where each of them is in
-    // "layout", which for one that isn't in it is no time at all, and "states" is what is known
-    // about each.
+    // "entries" are those of the script that aren't blank. "parts" is where each of them is in the
+    // layout, which for one that isn't in it is no time at all, and "states" is what is known about
+    // each.
     //
     public ScriptMix(MixLayout                                  layout,
                      IReadOnlyList<ScriptEntry>                 entries,
@@ -61,7 +61,7 @@ public class ScriptMix {
 
 
     // STATE OF
-    // Returns whether "entry" is in the mix, or null if it is blank or not in the script.
+    // Returns null if the entry is blank or not in the script.
     //
     public MixState? StateOf(ScriptEntry entry) {
         return entry is not null && states.TryGetValue(entry, out MixState state) ? state : null;
@@ -83,7 +83,7 @@ public class ScriptMix {
 
 
     // FIND GAP
-    // Returns the first entry from "entry" on, which must be in the script, that isn't in the mix,
+    // Returns the first entry from this one on, which must be in the script, that isn't in the mix,
     // or null if all of them are.
     //
     public ScriptEntry FindGap(ScriptEntry entry) {
@@ -92,7 +92,7 @@ public class ScriptMix {
 
 
     // START OF
-    // Returns where "entry", which must be in the script, starts in the mix, in seconds.
+    // Returns where the entry, which must be in the script, starts in the mix, in seconds.
     //
     public double StartOf(ScriptEntry entry) {
         return parts[places[entry]].Start;
@@ -100,8 +100,9 @@ public class ScriptMix {
 
 
     // END OF
-    // Returns where the script goes on after "entry", which must be in the script, in seconds. This
-    // is where it starts too if it takes no time, such as a cue for a sound under what follows.
+    // Returns where the script goes on after the entry, which must be in the script, in seconds.
+    // This is where it starts too if it takes no time, such as a cue for a sound under what
+    // follows.
     //
     public double EndOf(ScriptEntry entry) {
         return parts[places[entry]].Next;
@@ -109,7 +110,7 @@ public class ScriptMix {
 
 
     // TAKES NO TIME
-    // Returns whether "entry" is in the mix but the script goes on from it at once, so that it
+    // Returns whether the entry is in the mix but the script goes on from it at once, so that it
     // can't be stayed at while the mix plays.
     //
     public bool TakesNoTime(ScriptEntry entry) {
@@ -129,7 +130,7 @@ public class ScriptMix {
 
     // FOLLOW
     // Works out where the script has got to now that the mix has been played to "time", in seconds,
-    // when "entry" was the last that it was known to have got to. Returns that, and what to do.
+    // when "entry" was the last that it was known to have got to.
     //
     public MixStep Follow(ScriptEntry entry, double time) {
         if(!IsReady(entry)) return new MixStep(entry, ActionFor(entry));
@@ -157,9 +158,9 @@ public class ScriptMix {
 
 
     // FIND TIME
-    // Returns where "time" in this mix is in "other", one of the same script after a change, both
-    // in seconds. It is as far into the same entry, as long as that is still there, and otherwise
-    // at the end of the last one before it that is.
+    // Returns where a time in this mix is in another of the same script after a change, both in
+    // seconds. It is as far into the same entry, as long as that is still there, and otherwise at
+    // the end of the last one before it that is.
     //
     public double FindTime(double time, ScriptMix other) {
         for(int i = entries.Count - 1; i >= 0; i--) {

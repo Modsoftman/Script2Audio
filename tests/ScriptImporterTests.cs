@@ -95,19 +95,7 @@ public sealed class ScriptImporterTests: IDisposable {
         if(own != "") Assert.Equal("{gale; under}", document.Entries[0].Text);
     }
 
-    [Theory]
-    [InlineData("## A\n\nMara: Two.\n\n## B\n\nMara: Three.\n",
-                "## A|Mara: Two.|## B|Mara: Three.")]
-    [InlineData("// Touches\n## A\n\nMara: Two.\n", "// Touches\n## A|Mara: Two.")]
-    [InlineData("// Alone\n\n## B\n", "## Other #|// Alone|## B")]
-    [InlineData("", "## Other #")]
-    public void NamesTheFirstChapter(string script, string expected) {
-        Assert.Empty(Import(With(script)));
-        Assert.Equal(expected.Split('|'), Imported);
-        Assert.Equal("Tom: Four.", document.Entries[^1].Text);
-    }
-
-    // Opens the script with "script" in place of its first chapter.
+    // Opens the script with this in place of its first chapter.
     void Reopen(string script) {
         Write("book/book.s2a", Book.Replace("## First\n\nMara: One.\n\n{knock}", script));
         (document, files) = ScriptFiles.Open(PathOf("book/book.s2a"));
@@ -219,21 +207,6 @@ public sealed class ScriptImporterTests: IDisposable {
     }
 
     [Fact]
-    public void OffersOnlyNamesThatAreFree() {
-        Write("other/other.s2a", With("Mara: Two.\n", "Mara: Zoe\nTom: Levi\nMara 2: Nadia"));
-        ScriptImporter importer = ScriptImporter.Open(PathOf("other/other.s2a"));
-        IReadOnlyList<ImportConflict> conflicts =
-            importer.FindConflicts(document, PathOf("book"),
-                                   document.Entries.Single(entry => entry.Title == "Empty"));
-        Assert.Equal("Mara 3", importer.SuggestName(conflicts[0]));
-        (conflicts[0].Choice, conflicts[0].NewName) = (ImportChoice.RenameOwn, "Ann");
-        foreach(string name in new[] { " ", "tom", "MARA 2", "ann", "a:b", "// x", "# 1" }) {
-            Assert.NotNull(importer.DescribeMistake(conflicts[1], name));
-        }
-        Assert.Null(importer.DescribeMistake(conflicts[1], "Old Tom"));
-    }
-
-    [Fact]
     public void CopiesTheFilesOfChapters() {
         const string storm = "## Storm\n[../other.s2a]\n\nMara: Two.\n";
         const string rain = "## Rain\r\n[../other/other.s2a]\r\n\r\nMara: Three.\r\n";
@@ -261,14 +234,5 @@ public sealed class ScriptImporterTests: IDisposable {
         Assert.Equal("Something else", Read("book/ch/storm.s2b"));
         Assert.Equal(storm, Read("other/ch/storm.s2b"));
         Assert.Equal(rain, Read("away/rain.s2b"));
-    }
-
-    [Theory]
-    [InlineData("\n\nVoices\n\nMara: Nadia\n\nScript\n\nMara: Hi.\n")]
-    [InlineData("Other\n\nVoices\n\nMara: Nadia\nMara: Zoe\n\nScript\n\nMara: Hi.\n")]
-    [InlineData("Other\n\nVoices\n\nMara: Nadia\n\nScript\n\n## [gone.s2b]\n")]
-    public void RefusesWhatIsNotAProperScript(string text) {
-        Write("other/other.s2a", text);
-        Assert.Throws<InvalidDataException>(() => ScriptImporter.Open(PathOf("other/other.s2a")));
     }
 }

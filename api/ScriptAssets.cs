@@ -17,7 +17,7 @@ using System.Linq;
 public sealed record AssetFolders(string Sounds = "sounds", string Cover = "",
                                   string Chapters = "chapters", bool Speech = false) {
     // DESCRIBE MISTAKE
-    // Returns what is wrong with "name", as the user has typed it, or null if a folder can have it.
+    // Returns what is wrong with a name that the user has typed, or null if a folder can have it.
     // Some characters that Windows allows would end a path in a script, or a link to a chapter.
     //
     public static string DescribeMistake(string name) {
@@ -63,9 +63,9 @@ public sealed class ScriptAssets {
 
 
     // CONSTRUCTOR
-    // Finds the assets of "document", whose paths are relative to the folder "from", to copy to the
-    // folder "to", which may not be there yet. "folders" is where to put them there. "speech" is
-    // the full paths of the files of its speech, which are only used if "folders" says so.
+    // Finds the assets of the document, whose paths are relative to the folder "from", to copy to
+    // the folder "to", which may not be there yet. "speech" is the full paths of the files of its
+    // speech, which are only used if "folders" says so.
     //
     public ScriptAssets(ScriptDocument document, string from, string to, AssetFolders folders,
                         IReadOnlyList<string> speech) {
@@ -121,7 +121,7 @@ public sealed class ScriptAssets {
 
 
     // COPY FILE
-    // Copies the file of "asset", unless it is there already. Returns the full path of the copy.
+    // Copies the asset's file, unless it is there already. Returns the full path of the copy.
     // Throws if it can't be made.
     //
     string CopyFile(Asset asset) {
@@ -141,9 +141,9 @@ public sealed class ScriptAssets {
 
 
     // COPY SPEECH
-    // Copies "source", the speech of one take. Its name says what it is of, so it can't get a
-    // number. If another performance has the name, it is replaced, as the user has since chosen
-    // this one. Throws if it can't be copied.
+    // Copies the speech of one take. Its name says what it is of, so it can't get a number. If
+    // another performance has the name, it is replaced, as the user has since chosen this one.
+    // Throws if it can't be copied.
     //
     void CopySpeech(string source) {
         if(!File.Exists(source)) return;
@@ -153,8 +153,8 @@ public sealed class ScriptAssets {
 
 
     // WRITE
-    // Copies "source" to "target", which are full paths, and makes the folder for it. Throws if it
-    // can't be copied, and then there is never half a file.
+    // Copies a file, and makes the folder for it. Both paths are full ones. Throws if it can't be
+    // copied, and then there is never half a file.
     //
     void Write(string source, string target) {
         MakeFolder(Path.GetDirectoryName(target));
@@ -182,8 +182,8 @@ public sealed class ScriptAssets {
 
 
     // ARE SAME
-    // Returns whether the files "a" and "b" have the same in them. Sounds can be long, so neither
-    // is ever in memory as a whole. Throws if one can't be read.
+    // Sounds can be long, so neither file is ever in memory as a whole. Throws if one can't be
+    // read.
     //
     static bool AreSame(string a, string b) {
         using FileStream first = File.OpenRead(a), second = File.OpenRead(b);

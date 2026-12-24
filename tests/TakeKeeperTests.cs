@@ -26,7 +26,7 @@ public sealed class TakeKeeperTests: IDisposable {
 
     ScriptEntry Hi => document.Entries[0];
 
-    // Makes "change", and returns the take of Hi after it.
+    // Makes a change, and returns the take of Hi after it.
     string TakeAfter(Action change) {
         change();
         keeper.Settle(document);

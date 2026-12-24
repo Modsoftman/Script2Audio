@@ -12,10 +12,6 @@ using System.IO;
 using System.Linq;
 using System.Text;
 
-
-// CHAPTER MARKS
-// Makes them for a list of chapters.
-//
 static class ChapterMarks {
     // An ID3 tag counts them with one byte, and the names of comments have three digits.
     const int MostInId3 = 255, MostInComments = 999;
@@ -25,8 +21,8 @@ static class ChapterMarks {
 
 
     // MAKE ID3
-    // Returns an ID3 tag with "chapters" and the frames of "tags", which may be null, to go before
-    // the audio of an MP3. Throws if there are too many chapters for one.
+    // Returns an ID3 tag, to go before the audio of an MP3. "tags" may be null. Throws if there are
+    // too many chapters for one.
     //
     public static byte[] MakeId3(IReadOnlyList<MixChapter> chapters, FileTags tags = null) {
         Check(chapters, MostInId3, "an MP3", "a FLAC or an Ogg Vorbis file");
@@ -55,17 +51,12 @@ static class ChapterMarks {
 
 
     // TEXT FRAME
-    // Returns the part of an ID3 tag that is called "name" and has "text", in UTF-16, which the 1
-    // at its start says.
+    // The text is in UTF-16, which the 1 at its start says.
     //
     internal static byte[] TextFrame(string name, string text) {
         return Frame(name, [1, .. FileTags.Utf16(text)]);
     }
 
-
-    // FRAME
-    // Returns the part of an ID3 tag that is called "name" and has "content".
-    //
     internal static byte[] Frame(string name, byte[] content) {
         return [.. Encoding.ASCII.GetBytes(name), .. Number((uint)content.Length), 0, 0,
                 .. content];
@@ -79,8 +70,7 @@ static class ChapterMarks {
 
 
     // MAKE COMMENTS
-    // Returns the comments for "chapters", each with a name and a value. Throws if there are too
-    // many.
+    // Throws if there are too many chapters.
     //
     public static IReadOnlyList<(string Name, string Value)> MakeComments(
         IReadOnlyList<MixChapter> chapters) {
@@ -98,7 +88,7 @@ static class ChapterMarks {
 
 
     // CHECK
-    // Throws if there are more than "most" "chapters", which is as many as "kind" can have. The
+    // Throws if there are more than "most" chapters, which is as many as "kind" can have. The
     // message says to choose "instead".
     //
     static void Check(IReadOnlyList<MixChapter> chapters, int most, string kind, string instead) {

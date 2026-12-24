@@ -69,7 +69,7 @@ public class FindBar: UserControl {
         findBox.SelectAll();
     }
 
-    // Shows that the window is at match number "index" of "count", or at none if that is 0.
+    // The index is 0 if the window isn't at any match.
     public void ShowCount(int index, int count) {
         countText.Text = Options.Text == "" ? ""
             : count == 0 ? "No matches"

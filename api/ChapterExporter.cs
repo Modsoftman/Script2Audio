@@ -14,13 +14,12 @@ using System.Linq;
 //
 public static class ChapterExporter {
     // EXPORT
-    // Returns a script file, to go at "newPath", with the chapter of "document" that "heading"
-    // starts. It has the title, the options and the metadata of the script, and only the
-    // characters, sounds and pronunciations that the chapter uses. If the chapter is in a file of
-    // its own, it is in this one instead. "folder" is where the script is, or null if it has never
-    // been saved. The loops that are already playing where the chapter starts are cued in front of
-    // its heading, which shows where they come from. Throws if the result couldn't be read back as
-    // the same script.
+    // Returns a script file, to go at "newPath", with the chapter that "heading" starts. It has the
+    // title, the options and the metadata of the script, and only the characters, sounds and
+    // pronunciations that the chapter uses. If the chapter is in a file of its own, it is in this
+    // one instead. "folder" is where the script is, or null if it has never been saved. The loops
+    // that are already playing where the chapter starts are cued in front of its heading, which
+    // shows where they come from. Throws if the result couldn't be read back as the same script.
     //
     public static byte[] Export(ScriptDocument document, ScriptEntry heading, string folder,
                                 string newPath) {
@@ -88,10 +87,9 @@ public static class ChapterExporter {
 
 
     // FIND LEFT OUT
-    // Returns what to call the sounds that may still be playing where the chapter of "document"
-    // that "heading" starts begins, but that Export leaves out, because they end by themselves.
-    // "mix" is the mix of the document, or null. If it has everything up to there, these are only
-    // the sounds that can really be heard then.
+    // Returns what to call the sounds that may still be playing where the chapter that "heading"
+    // starts begins, but that Export leaves out, because they end by themselves. "mix" may be null.
+    // If it has everything up to there, these are only the sounds that can really be heard then.
     //
     public static IReadOnlyList<string> FindLeftOut(ScriptDocument document, ScriptEntry heading,
                                                     ScriptMix mix) {
@@ -106,9 +104,8 @@ public static class ChapterExporter {
 
 
     // MOVE PATHS
-    // Changes the paths of the sounds and the cover in "document", which are relative to "from", to
-    // lead to the same files from "to". Either folder is null for a script that has never been
-    // saved.
+    // Changes the paths of the sounds and the cover to lead to the same files from another folder.
+    // Either folder is null for a script that has never been saved.
     //
     internal static void MovePaths(ScriptDocument document, string from, string to) {
         foreach(SoundEntry sound in document.Sounds) {
@@ -125,9 +122,8 @@ public static class ChapterExporter {
 
 
     // REBASE
-    // Returns "path", which is relative to the folder "from", as it is from the folder "to": the
-    // full path if there is no other, as on another drive. Either folder can be null, as for
-    // MovePaths.
+    // Gives the full path if there is no other, as on another drive. Either folder can be null, as
+    // for MovePaths.
     //
     static string Rebase(string path, string from, string to) {
         if(path.Trim() == "" || from is null || Path.IsPathRooted(path.Trim()) ||

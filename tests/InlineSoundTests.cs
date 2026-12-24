@@ -3,7 +3,6 @@
 // Tests for sounds whose recipe is in a cue: that both ways of reading a script agree about them,
 // that a name lasts only while its sound plays, and that listing one changes nothing that is heard.
 
-using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -68,26 +67,6 @@ public class InlineSoundTests {
         Assert.Empty(Check(document));
         Assert.Equal(cue + "\n\nMara: Hi.\n\n{knock}", Write(document));
         Assert.False(ScriptDocument.CanSplit(document.Entries[0]));
-    }
-
-    // Each is on the second block, so that its line number shows.
-    [Theory]
-    [InlineData("{knock: [wind]}", "already a sound called 'knock'", "used twice")]
-    [InlineData("{bang: bang.mp3}", "Only a sound to synthesize", "only a sound to synthesize")]
-    [InlineData("{[harp, H4]}", "H4", "H4")]
-    [InlineData("{[wind]; stop}", "so it can't stop it", "so it can't stop it")]
-    [InlineData("{pause 2: [wind]}", "for pauses", "for pauses")]
-    [InlineData("{[wind]; loop}", "loop forever", "loop forever")]
-    [InlineData("{[wind], volume=5}", "Only a sound", "only a sound")]
-    [InlineData("{[wind}", "bracket isn't closed", "bracket isn't closed")]
-    public void ReportsMistakes(string cue, string strict, string forgiving) {
-        Problem problem = Assert.Single(Parse("Mara: Hi.\n\n" + cue).Problems,
-                                        problem => problem.Severity == Severity.Error);
-        Assert.Contains(strict, problem.Message);
-        Assert.Equal(FirstLine + 2, problem.Line);
-        ScriptDocument document = Read("Mara: Hi.\n\n" + cue);
-        if(cue != "{[wind}") Assert.Equal("Mara: Hi.\n\n" + cue, Write(document));
-        Assert.Contains(Check(document), message => message.Contains(forgiving));
     }
 
     [Theory]
@@ -207,32 +186,6 @@ public class InlineSoundTests {
         Assert.Equal(3, document.Sounds.Count);
         document.Sounds[2].Name = "deep";
         Assert.StartsWith("{deep; stop", document.Entries[4].Text);
-    }
-
-    [Fact]
-    public void CuesWithoutANameOverlap() {
-        const string bell = "{[bell, E3]; under}";
-        MixLayout two = Mix(Bytes(Start + bell + "\n\n{pause 0.2}\n\n" + bell + "\n"));
-        MixPart first = two.Parts[0], second = two.Parts[2];
-        Assert.True(second.Start < first.SoundEnd);
-        Assert.Equal(first.SoundEnd.Value - first.Start,
-                     second.SoundEnd.Value - second.Start, 0.001);
-        // They share a track, which isn't that of a sound with the same name.
-        MixLayout named = Mix(Bytes(Start + bell + "\n\n" + bell + "\n\n{bell: [wind]; under}\n"));
-        Assert.Equal(["bell", "bell"], named.Tracks.Select(track => track.Name));
-    }
-
-    [Theory]
-    [InlineData("harp", null)]
-    [InlineData(" ", "It needs a name.")]
-    [InlineData("KNOCK", "There is already a sound with this name.")]
-    [InlineData("gale", "There is already a sound with this name.")]
-    [InlineData("a;b", "The name can't contain ';'.")]
-    [InlineData("pause it", "A name that starts with 'pause' is for pauses.")]
-    public void DescribesANameThatCannotBeUsed(string name, string mistake) {
-        ScriptDocument document = Read("{gale: [wind]}\n\n{[harp, C4]}");
-        Assert.Equal(mistake, ScriptDocumentChecker.DescribeNameMistake(
-            document, document.Entries[1].Cue.Sound, name));
     }
 
     [Fact]

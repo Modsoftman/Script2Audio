@@ -22,7 +22,7 @@ using System.Threading.Tasks;
 //
 public class TaskAgiException: Exception {
     // CONSTRUCTOR
-    // "message" says what went wrong, and "inner" is the exception behind it, if there is one.
+    // "inner" is the exception behind it, if there is one.
     //
     public TaskAgiException(string message, Exception inner = null): base(message, inner) {
     }
@@ -85,8 +85,8 @@ public record ClonedVoice(JsonElement           Id,
 
 
     // IS CALLED
-    // Returns true if "voice", from a script, names this clone: as its Voice, or as "clone_" and
-    // its name or either of its numbers.
+    // Returns whether a voice in a script names this clone: as its Voice, or as "clone_" and its
+    // name or either of its numbers.
     //
     public bool IsCalled(string voice) {
         return new[] { Voice, $"clone_{Name}", $"clone_{CloneId}" }.Contains(voice);
@@ -113,8 +113,7 @@ public class TaskAgiClient {
 
 
     // CONSTRUCTOR
-    // Sends requests with "http", using the TaskAGI key "apiKey". "delay" waits before a
-    // retry; the tests pass their own, so that they don't really wait.
+    // "delay" waits before a retry; the tests pass their own, so that they don't really wait.
     //
     public TaskAgiClient(HttpClient                              http,
                          string                                  apiKey,
@@ -126,8 +125,8 @@ public class TaskAgiClient {
 
 
     // GET VOICES ASYNC
-    // Returns the voices this key can use. "cancellation" stops the request. Throws if the
-    // request fails or the reply has no voices in it.
+    // Returns the voices this key can use. Throws if the request fails or the reply has no voices
+    // in it.
     //
     public async Task<VoiceList> GetVoicesAsync(CancellationToken cancellation = default) {
         byte[] body = await SendAsync(() => ApiRequest(HttpMethod.Get, "/voices"), cancellation);
@@ -140,8 +139,8 @@ public class TaskAgiClient {
 
 
     // GET USAGE ASYNC
-    // Returns how much of the account's plan is used. Asking uses none of it. "cancellation"
-    // stops the request. Throws if the request fails or the reply doesn't have the minutes.
+    // Returns how much of the account's plan is used. Asking uses none of it. Throws if the request
+    // fails or the reply doesn't have the minutes.
     //
     public async Task<AccountUsage> GetUsageAsync(CancellationToken cancellation = default) {
         byte[] body = await SendAsync(() => ApiRequest(HttpMethod.Get, "/account"), cancellation);
@@ -155,9 +154,9 @@ public class TaskAgiClient {
 
 
     // GENERATE SPEECH ASYNC
-    // Has "voice" speak "text", and downloads the result. "speed" and "language" are left out of
-    // the request if they are null. "cancellation" stops the requests. Returns the MP3 file.
-    // Throws if either request fails or the reply has no audio.
+    // Generates speech, and downloads the result. The speed and the language are left out of the
+    // request if they are null. Returns the MP3 file. Throws if either request fails or the reply
+    // has no audio.
     //
     public async Task<byte[]> GenerateSpeechAsync(string            text,
                                                   string            voice,
@@ -181,9 +180,9 @@ public class TaskAgiClient {
 
 
     // DOWNLOAD SAMPLE ASYNC
-    // Returns the recording of a voice at "address", the Sample in the list of voices, as an
-    // MP3 file. Nothing is generated for this. "cancellation" stops the request. Throws if the
-    // address isn't a web address or the request fails.
+    // Returns the recording of a voice at "address", the Sample in the list of voices, as an MP3
+    // file. Nothing is generated for this. Throws if the address isn't a web address or the request
+    // fails.
     //
     public async Task<byte[]> DownloadSampleAsync(string            address,
                                                   CancellationToken cancellation = default) {
@@ -196,8 +195,7 @@ public class TaskAgiClient {
 
 
     // DOWNLOAD ASYNC
-    // Returns the audio file at "url". It needs no key, so the request doesn't include it.
-    // "cancellation" stops the request. Throws if the request fails.
+    // Downloading needs no key, so the request doesn't include it. Throws if the request fails.
     //
     Task<byte[]> DownloadAsync(Uri url, CancellationToken cancellation) {
         return SendAsync(() => new HttpRequestMessage(HttpMethod.Get, url), cancellation);
@@ -205,8 +203,7 @@ public class TaskAgiClient {
 
 
     // API REQUEST
-    // Returns a new request to the API, with the key: "method" is its HTTP method, and "path"
-    // is the endpoint, such as "/voices".
+    // Returns a new request to the API, with the key. "path" is the endpoint, such as "/voices".
     //
     HttpRequestMessage ApiRequest(HttpMethod method, string path) {
         var request = new HttpRequestMessage(method, BaseUrl + path);
@@ -219,8 +216,8 @@ public class TaskAgiClient {
     // SEND ASYNC
     // Sends a request, and sends it again after a wait if it fails in a way that may pass. A
     // request can't be sent twice, so "createRequest" makes a new one for each attempt.
-    // "cancellation" stops the request and the waits. Returns the body of the reply. Throws if
-    // TaskAGI can't be reached, or still reports an error after the last attempt.
+    // "cancellation" stops the waits too. Returns the body of the reply. Throws if TaskAGI can't be
+    // reached, or still reports an error after the last attempt.
     //
     async Task<byte[]> SendAsync(Func<HttpRequestMessage> createRequest,
                                  CancellationToken        cancellation) {
@@ -246,10 +243,6 @@ public class TaskAgiClient {
         }
     }
 
-
-    // CAN RETRY
-    // Returns true if a request that failed with "status" may work if it is sent again.
-    //
     static bool CanRetry(HttpStatusCode status) {
         return status is HttpStatusCode.TooManyRequests or HttpStatusCode.InternalServerError
                       or HttpStatusCode.BadGateway;
@@ -257,8 +250,8 @@ public class TaskAgiClient {
 
 
     // RETRY DELAY
-    // Returns how long to wait after "response", the failure of attempt number "attempt": as
-    // long as it asks for, if it says.
+    // Returns how long to wait after attempt number "attempt" has failed: as long as the response
+    // asks for, if it says.
     //
     static TimeSpan RetryDelay(HttpResponseMessage response, int attempt) {
         if(response.Headers.RetryAfter?.Delta is TimeSpan requested) return requested;
@@ -270,8 +263,8 @@ public class TaskAgiClient {
 
 
     // DESCRIBE FAILURE
-    // Returns a message for the user about a reply with the error "status", including
-    // TaskAGI's own explanation if there is one in "body". Does not throw.
+    // Returns a message for the user about a reply with an error, including TaskAGI's own
+    // explanation if there is one in the body. Does not throw.
     //
     static string DescribeFailure(HttpStatusCode status, byte[] body) {
         string summary = status switch {
@@ -293,7 +286,7 @@ public class TaskAgiClient {
 
 
     // DESERIALIZE
-    // Returns "body", the JSON of a reply, as a T. Throws if it isn't one.
+    // Throws if the body isn't the JSON of a T.
     //
     static T Deserialize<T>(byte[] body) {
         try {

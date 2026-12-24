@@ -23,8 +23,8 @@ public static class Mp3Volume {
 
 
     // CHANGE
-    // Changes the audio in "frame" to "volume", a percentage of how loud it is now. At 0 it is
-    // silent, and 100 leaves it exactly as it was.
+    // "volume" is a percentage of how loud the frame is now. At 0 it is silent, and 100 leaves it
+    // exactly as it was.
     //
     public static void Change(Mp3Frame frame, double volume) {
         // At 0 this is minus infinity, which the clamp below turns into the lowest gain.
@@ -56,7 +56,7 @@ public static class Mp3Volume {
 
 
     // SILENCE
-    // Makes "frame" silent by itself, by clearing its side information. Its audio data stays, as
+    // Makes the frame silent by itself, by clearing its side information. Its audio data stays, as
     // that of the frames after it can start in there.
     //
     public static void Silence(Mp3Frame frame) {
@@ -67,7 +67,7 @@ public static class Mp3Volume {
 
 
     // MEASURE DATA
-    // Returns how many bytes of audio data there are in "frame", and how many bytes before those
+    // Returns how many bytes of audio data there are in the frame, and how many bytes before those
     // its own audio starts, in the frames that come before it.
     //
     public static (int Bytes, int Before) MeasureData(Mp3Frame frame) {
@@ -82,7 +82,7 @@ public static class Mp3Volume {
 
 
     // FIND SIDE
-    // Returns where the side information of "frame" starts, and how many bytes long it is.
+    // Returns where the side information of the frame starts, and how many bytes long it is.
     //
     static (int Start, int Length) FindSide(Mp3Frame frame) {
         bool mono = frame.ChannelMode == ChannelMode.Mono;
@@ -92,8 +92,7 @@ public static class Mp3Volume {
 
 
     // READ BYTE
-    // Returns the 8 bits of "data" that start at bit number "position", which can be partway
-    // through a byte.
+    // "position" is in bits, and can be partway through a byte.
     //
     static int ReadByte(byte[] data, int position) {
         int shift = 8 - position % 8;
@@ -103,7 +102,7 @@ public static class Mp3Volume {
 
 
     // WRITE BYTE
-    // Replaces the 8 bits of "data" that start at bit number "position" with "value".
+    // "position" is in bits, and can be partway through a byte.
     //
     static void WriteByte(byte[] data, int position, byte value) {
         int shift = 8 - position % 8;
@@ -115,9 +114,9 @@ public static class Mp3Volume {
 
 
     // UPDATE CHECKSUM
-    // Makes the checksum of the frame in "data" right again, since some players skip a frame
-    // whose checksum is wrong. It is a CRC-16 of the last two bytes of the header and the side
-    // information, which is "sideBytes" long from "sideStart", just after the checksum.
+    // Makes the checksum of a frame right again, since some players skip a frame whose checksum is
+    // wrong. It is a CRC-16 of the last two bytes of the header and the side information, just
+    // after the checksum.
     //
     static void UpdateChecksum(byte[] data, int sideStart, int sideBytes) {
         int crc = 0xFFFF;

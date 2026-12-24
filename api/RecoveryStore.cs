@@ -51,7 +51,7 @@ public sealed class RecoveryStore: IDisposable {
 
 
     // CONSTRUCTOR
-    // Keeps the copy in "folder", which is made when there is something to put in it.
+    // The folder is made when there is something to put in it.
     //
     public RecoveryStore(string folder) {
         this.folder = folder;
@@ -60,9 +60,9 @@ public sealed class RecoveryStore: IDisposable {
 
 
     // KEEP
-    // Makes "contents" the copy of the script at "scriptPath", which is null if it was never
-    // saved, in place of any before it. Returns false if it can't, and then a copy of the same
-    // script that was made before is still there.
+    // Makes "contents" the copy of the script, in place of any before it. The path is null if the
+    // script was never saved. Returns false if it can't, and then a copy of the same script that
+    // was made before is still there.
     //
     public bool Keep(string scriptPath, byte[] contents) {
         if(kept is not null) {
@@ -124,7 +124,7 @@ public sealed class RecoveryStore: IDisposable {
 
 
     // DISCARD
-    // Deletes "copy", which was left behind, and disposes of it.
+    // Deletes a copy that was left behind, and disposes of it.
     //
     public static void Discard(RecoveryCopy copy) {
         Delete(copy.File);
@@ -143,8 +143,8 @@ public sealed class RecoveryStore: IDisposable {
 
 
     // CLAIM
-    // Returns the copy in the file at "found", or null if its app is still running, another app has
-    // claimed it, it can't be read, or it has nothing to recover.
+    // Returns the copy in the file, or null if its app is still running, another app has claimed
+    // it, it can't be read, or it has nothing to recover.
     //
     static RecoveryCopy Claim(string found) {
         FileStream claim = null;
@@ -169,8 +169,8 @@ public sealed class RecoveryStore: IDisposable {
 
 
     // IS SAVED
-    // Returns whether the script that "copy" is of has the same in it, as when the app stopped just
-    // after saving it. Throws if the copy can't be read.
+    // Returns whether the script has the same in it as the copy, as when the app stopped just after
+    // saving it. Throws if the copy can't be read.
     //
     static bool IsSaved(RecoveryCopy copy) {
         byte[] contents = File.ReadAllBytes(copy.File);
@@ -185,7 +185,7 @@ public sealed class RecoveryStore: IDisposable {
 
 
     // OPEN LOCK
-    // Returns the open lock file of the copy at "copy". Closing it deletes it. Throws if another
+    // Returns the open lock file of the copy at that path. Closing it deletes it. Throws if another
     // app has it open.
     //
     static FileStream OpenLock(string copy) {
@@ -197,7 +197,7 @@ public sealed class RecoveryStore: IDisposable {
 
 
     // DELETE
-    // Deletes the copy at "copy", and the path that goes with it. Failing to isn't an error,
+    // Deletes the copy at that path, and the path that goes with it. Failing to isn't an error,
     // because the worst that it does is to offer the copy again.
     //
     static void Delete(string copy) {
@@ -212,7 +212,7 @@ public sealed class RecoveryStore: IDisposable {
 
 
     // IS FILE ERROR
-    // Returns whether "ex" is one of the ways that using a file can fail. A path that was read from
+    // Returns whether this is one of the ways that using a file can fail. A path that was read from
     // a damaged file may not even be one.
     //
     static bool IsFileError(Exception ex) {

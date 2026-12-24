@@ -65,12 +65,12 @@ static class Tones {
         return samples;
     }
 
-    // Decodes "mp3", and returns its first channel and how many it has.
+    // Returns the first channel of the MP3 and how many it has.
     public static (float[] Samples, int Channels) Decode(byte[] mp3) {
         return DecodeWav(SoundSampler.LoadMp3(mp3, new SoundSample(null, 100, false, null)));
     }
 
-    // Does the same for "file", a WAV with 16-bit samples.
+    // Does the same for a WAV with 16-bit samples.
     public static (float[] Samples, int Channels) DecodeWav(byte[] file) {
         using var reader = new WaveFileReader(new MemoryStream(file));
         var bytes = new byte[reader.Length];
@@ -82,7 +82,6 @@ static class Tones {
         return (samples, channels);
     }
 
-    // Does the same for "file", an Ogg Vorbis file.
     public static (float[] Samples, int Channels) DecodeOgg(byte[] file) {
         using var reader = new VorbisReader(new MemoryStream(file));
         var samples = new List<float>();
@@ -94,7 +93,6 @@ static class Tones {
         return (samples.ToArray(), reader.Channels);
     }
 
-    // Does the same for "file", a FLAC.
     public static (float[] Samples, int Channels) DecodeFlac(byte[] file) {
         (short[] all, int channels) = FlacReader.Read(file);
         var samples = new float[all.Length / channels];
@@ -102,7 +100,6 @@ static class Tones {
         return (samples, channels);
     }
 
-    // Does the same for "file", an M4B.
     public static (float[] Samples, int Channels) DecodeM4b(byte[] file) {
         (float[] all, int channels) = Mp4Reader.Read(file);
         var samples = new float[all.Length / channels];
@@ -112,7 +109,7 @@ static class Tones {
 
     public static double Length(float[] samples) => (double)samples.Length / Rate;
 
-    // Returns how loud the tone of "pitch" Hz is in the 50 ms of "samples" around "time" seconds.
+    // Returns how loud the tone of "pitch" Hz is in the 50 ms of the samples around "time" seconds.
     public static double Level(float[] samples, int pitch, double time) {
         int count = Rate / 20, start = (int)(time * Rate) - count / 2;
         double x = 0, y = 0;

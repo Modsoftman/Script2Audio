@@ -31,7 +31,7 @@ public class UsageMeter {
 
 
     // ESTIMATE MINUTES
-    // Returns about how many minutes of the plan it takes to generate speech from "characters"
+    // Returns about how many minutes of the plan it takes to generate speech from that many
     // characters of text.
     //
     public static double EstimateMinutes(int characters) {
@@ -40,8 +40,8 @@ public class UsageMeter {
 
 
     // ESTIMATE MINUTES OF
-    // Returns roughly how many minutes it took to generate MP3s with a size of "bytes" in total,
-    // when nobody knows what is said in them. How fast people speak makes a big difference.
+    // Returns roughly how many minutes it took to generate MP3s of that size in total, when nobody
+    // knows what is said in them. How fast people speak makes a big difference.
     //
     public static double EstimateMinutesOf(long bytes) {
         return bytes / BytesPerSecond * CharactersPerSecond / CharactersPerMinute;
@@ -49,8 +49,8 @@ public class UsageMeter {
 
 
     // ADD
-    // Takes in "usage", the newest report. The session starts at the first one. They must be
-    // added in the order they were asked for.
+    // Takes in the newest report. The session starts at the first one. They must be added in the
+    // order they were asked for.
     //
     public void Add(AccountUsage usage) {
         if(latest is not null) {
@@ -63,9 +63,8 @@ public class UsageMeter {
 
 
     // DESCRIBE
-    // Returns the minutes used and left, and when they reset, as text. "today" is the day to
-    // count from, and "rolloverDay" is the day of the month that they reset. Returns null if
-    // there has been no report yet.
+    // Returns the minutes used and left, and when they reset, as text. "rolloverDay" is the day of
+    // the month that they do. Returns null if there has been no report yet.
     //
     public string Describe(DateTime today, int rolloverDay) {
         if(latest is null) return null;
@@ -97,7 +96,7 @@ public class UsageMeter {
 
 
     // MINUTES
-    // Returns "minutes" as text, with the two decimals that TaskAGI rounds to.
+    // Returns the minutes with the two decimals that TaskAGI rounds to.
     //
     static string Minutes(double minutes) {
         return minutes.ToString("0.00", CultureInfo.InvariantCulture);

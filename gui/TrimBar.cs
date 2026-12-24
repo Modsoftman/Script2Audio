@@ -113,7 +113,7 @@ public class TrimBar: Panel {
     // How wide the waveform is. There is room for half a handle on each side of it.
     double TrackWidth => Math.Max(1, Bounds.Width - GripWidth);
 
-    // Returns how far across the bar the place "seconds" into the file is.
+    // Returns how far across the bar a place in the file is.
     public double FindX(double seconds) {
         double part = Length is double length and > 0 ? seconds / length : 0;
         return GripWidth / 2 + part * TrackWidth;
@@ -178,13 +178,14 @@ public class TrimBar: Panel {
         return size;
     }
 
-    // Returns the seconds in "text", as far as they can be shown on a bar of "length" seconds.
+    // Returns the seconds in the text, as far as they can be shown on a bar of "length" seconds.
     static double Read(string text, double length) {
         double seconds = SoundSampler.ReadNumber(text ?? "") ?? 0;
         return double.IsNaN(seconds) ? 0 : Math.Clamp(seconds, 0, length);
     }
 
-    // Trims "seconds" at the end that "grip" is for, or as near to it as the other trim allows.
+    // Trims that many seconds at the end that the grip is for, or as near to it as the other trim
+    // allows.
     void Trim(Border grip, double seconds) {
         if(Length is not double length) return;
         string other = grip == startGrip ? TrimEnd : TrimStart;

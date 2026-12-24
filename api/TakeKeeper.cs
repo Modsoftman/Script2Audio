@@ -28,19 +28,15 @@ public class TakeKeeper {
         public readonly Dictionary<string, int> Used = new();
     }
 
-
-    // CONSTRUCTOR
-    // Uses "sampler" to read the dialogs and to look for their speech.
-    //
     public TakeKeeper(DialogSampler sampler) {
         this.sampler = sampler;
     }
 
 
     // SETTLE
-    // Changes the takes of the dialogs in "document" that need it. This only looks for the speech
-    // of those that have changed since the last time, as it is called after each letter that is
-    // typed. Returns how many it changed.
+    // Changes the takes of the dialogs that need it. This only looks for the speech of those that
+    // have changed since the last time, as it is called after each letter that is typed. Returns
+    // how many it changed.
     //
     public int Settle(ScriptDocument document) => document.Entries.Count(Settle);
 
@@ -58,7 +54,7 @@ public class TakeKeeper {
 
 
     // SETTLE
-    // Changes the take of "entry" if it needs it, and returns whether it did. Nothing is done while
+    // Changes the entry's take if it needs it, and returns whether it did. Nothing is done while
     // there is a mistake in it, which can be because the user is still typing.
     //
     bool Settle(ScriptEntry entry) {
@@ -90,7 +86,7 @@ public class TakeKeeper {
 
 
     // READ TAKE
-    // Returns the number of the take that "entry" uses, or null if it isn't one.
+    // Returns the number of the take that the entry uses, or null if it isn't one.
     //
     static int? ReadTake(ScriptEntry entry) {
         return entry.Take.Trim() == "" ? 1 : ScriptParser.ReadTake(entry.Take);

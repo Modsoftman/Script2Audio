@@ -85,18 +85,13 @@ public sealed class LiveMix: IDisposable {
 
 
     // CONSTRUCTOR
-    // Gets the speech that has been generated from "speeches", and decodes with "clips", which this
-    // disposes of, or one of its own if that is null.
+    // "clips" does the decoding, and is disposed of by this. If it is null, it has one of its own.
     //
     public LiveMix(SpeechCache speeches, ClipCache clips = null) {
         this.speeches = speeches;
         this.clips = clips ?? new ClipCache();
     }
 
-
-    // DISPOSE
-    // Stops preparing anything.
-    //
     public void Dispose() {
         StopSearch();
         clips.Dispose();
@@ -104,7 +99,7 @@ public sealed class LiveMix: IDisposable {
 
 
     // STATE OF
-    // Returns whether "entry", from the script, can be played as it is now, or null if it is blank.
+    // Returns whether the entry can be played as it is now, or null if it is blank.
     //
     public MixState? StateOf(ScriptEntry entry) {
         return states.TryGetValue(entry, out MixState state) ? state : null;
@@ -112,10 +107,10 @@ public sealed class LiveMix: IDisposable {
 
 
     // MUST WAIT
-    // Returns whether it is too early to play from "entry", because that, or something that is heard
-    // there or almost at once, is still being prepared. "entry" can be null,
-    // as for ScriptMix.FindNext. "time" is where in Mix it would go on from, in seconds, or null for
-    // the start of the entry.
+    // Returns whether it is too early to play from the entry, because that, or something that is
+    // heard there or almost at once, is still being prepared. "entry" can be null, as for
+    // ScriptMix.FindNext. "time" is where in Mix it would go on from, in seconds, or null for the
+    // start of the entry.
     //
     public bool MustWait(ScriptEntry entry, double? time = null) {
         if(Mix is null || !IsPreparing) return false;
@@ -151,7 +146,7 @@ public sealed class LiveMix: IDisposable {
 
 
     // IS READY
-    // Returns whether "entry", from any section, will be heard as it is now. A character, a sound
+    // Returns whether an entry, from any section, will be heard as it is now. A character, a sound
     // or a pronunciation is if everything that uses it is, and something does.
     //
     public bool IsReady(TextEntry entry) {
@@ -186,14 +181,14 @@ public sealed class LiveMix: IDisposable {
 
 
     // LOUDNESS OF
-    // Returns how loud "entry", a character or a sound, is, or null if that isn't known. While
-    // any speech is being decoded, this is what it was before.
+    // Returns how loud a character or a sound is, or null if that isn't known. While any speech is
+    // being decoded, this is what it was before.
     //
     public EntryLoudness LoudnessOf(TextEntry entry) => loudness.GetValueOrDefault(entry);
 
 
     // LIMIT OF
-    // Returns what the limiter does to "entry", from any section, or null if it does nothing or
+    // Returns what the limiter does to an entry, from any section, or null if it does nothing or
     // that isn't known yet. For a moment after a change, this is what it was before.
     //
     public LimitInfo LimitOf(TextEntry entry) {
@@ -202,10 +197,9 @@ public sealed class LiveMix: IDisposable {
 
 
     // UPDATE
-    // Brings the mix up to date with "document". "problems" are the mistakes that are in it, and
-    // "folder" is where its script is, or null. "files" is what is known about the files of sounds.
-    // What has to be decoded is done from "place" to the end of the script, and then from its
-    // start; "place" can be null. Returns Mix.
+    // Brings the mix up to date with the document. "problems" are the mistakes that are in it, and
+    // "folder" is where its script is, or null. What has to be decoded is done from "place" to the
+    // end of the script, and then from its start; "place" can be null. Returns Mix.
     //
     public ScriptMix Update(ScriptDocument document, IReadOnlyList<DocumentProblem> problems,
                             string folder, FileStates files, ScriptEntry place = null) {
@@ -275,8 +269,7 @@ public sealed class LiveMix: IDisposable {
 
     // READ
     // Returns what of "entries" can be read, as a script, and the entries that its blocks are, in
-    // the same order, or null for both if there is no telling. The other parameters are as for
-    // Update.
+    // the same order, or null for both if there is no telling.
     //
     (Script, List<ScriptEntry>) Read(List<ScriptEntry>              entries,
                                      IReadOnlyList<DocumentProblem> problems,
@@ -312,8 +305,8 @@ public sealed class LiveMix: IDisposable {
 
 
     // FIND
-    // Returns whether "block" can be played yet, and what to decode for it, or null if that is
-    // nothing. "folder" and "files" are as for Update.
+    // Returns whether the block can be played yet, and what to decode for it, or null if that is
+    // nothing.
     //
     (MixState, ClipSource) Find(Block block, string folder, FileStates files) {
         ClipSource source;
@@ -334,7 +327,7 @@ public sealed class LiveMix: IDisposable {
 
 
     // FIND SPEECH
-    // Returns how to get the audio of "dialog", or null if it has no speech.
+    // Returns null if the dialog has no speech.
     //
     ClipSource FindSpeech(Dialog dialog) {
         // The same speech at another tempo or pitch is other audio.
@@ -350,8 +343,8 @@ public sealed class LiveMix: IDisposable {
 
 
     // FIND CHANGED
-    // Returns when the file of "sample" was last written, from "files", or null if there is none.
-    // One that is still to be found or is synthesized has no file to look at, and never changes.
+    // Returns when the sound's file was last written, or null if there is none. One that is still
+    // to be found or is synthesized has no file to look at, and never changes.
     //
     static DateTime? FindChanged(SoundSample sample, FileStates files) {
         return SoundSampler.IsFile(sample.Path) ? files.GetChanged(sample.Path) : default(DateTime);
@@ -359,7 +352,7 @@ public sealed class LiveMix: IDisposable {
 
 
     // SOUND SOURCE
-    // Returns how to get the audio of "sample", whose file was last written at "changed".
+    // "changed" is when the sound's file was last written.
     //
     static ClipSource SoundSource(SoundSample sample, DateTime changed) {
         return new ClipSource((sample, changed), () => Measure(ClipAudio.LoadSound(sample)));
@@ -367,7 +360,7 @@ public sealed class LiveMix: IDisposable {
 
 
     // MEASURE
-    // Returns "audio" once it has been measured, so that nothing has to wait for that later.
+    // Returns the same audio once it has been measured, so that nothing has to wait for that later.
     //
     static ClipAudio Measure(ClipAudio audio) {
         _ = audio.Measured;
@@ -378,8 +371,7 @@ public sealed class LiveMix: IDisposable {
     // FIND SOUNDS
     // Returns the sounds in the document that can be measured, with their volumes and how to get
     // their audio. That is what a cue plays, if it is among "sources", so that nothing is decoded
-    // twice, but a sound can be measured before anything uses it. "folder" and "files" are as for
-    // Update.
+    // twice, but a sound can be measured before anything uses it.
     //
     List<(SoundEntry, double, ClipSource)> FindSounds(IReadOnlyList<ClipSource> sources,
                                                       string folder, FileStates files) {
@@ -397,9 +389,9 @@ public sealed class LiveMix: IDisposable {
 
 
     // COMPARE LOUDNESS
-    // Works out how loud the characters and "sounds" are, once all the speech there is has been
-    // decoded. "read" are those of "entries" that are the blocks of "script", and "sources" is how
-    // to get the audio of each of them.
+    // Works out how loud the characters and the sounds are, once all the speech there is has been
+    // decoded. "read" are those of "entries" that are the blocks of the script, and "sources" is
+    // how to get the audio of each of them.
     //
     void CompareLoudness(
             List<ScriptEntry> entries, List<ScriptEntry> read, Script script, ClipSource[] sources,
@@ -427,9 +419,8 @@ public sealed class LiveMix: IDisposable {
 
 
     // FIND LIMITS
-    // Starts to look for what the limiter turns down in "layout", unless that has been done
-    // already. "read" are the entries that are the blocks of it, and "sounds" are those of the
-    // document.
+    // Starts to look for what the limiter turns down, unless that has been done already. "read" are
+    // the entries that are the blocks of the layout, and "sounds" are those of the document.
     //
     void FindLimits(MixLayout layout, List<ScriptEntry> read,
                     List<(SoundEntry Sound, double Volume, ClipSource Source)> sounds) {
@@ -471,7 +462,7 @@ public sealed class LiveMix: IDisposable {
 
 
     // OWN VOLUME
-    // Returns the volume that "entry" itself has, as a percentage, without any that multiply it.
+    // Returns the volume that the entry itself has, as a percentage, without any that multiply it.
     // One with a mistake isn't used, so it counts as 100.
     //
     static double OwnVolume(TextEntry entry) {
@@ -487,7 +478,7 @@ public sealed class LiveMix: IDisposable {
 
 
     // SEARCH ASYNC
-    // Keeps what "wanted" finds, after a moment, unless "cancel" is cancelled before then.
+    // Keeps what "wanted" finds, after a moment, unless it is cancelled before then.
     //
     async Task SearchAsync(MixLimits wanted, CancellationToken cancel) {
         try {

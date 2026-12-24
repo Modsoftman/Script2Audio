@@ -46,8 +46,8 @@ public class ScriptTakes {
 
 
     // CONSTRUCTOR
-    // Finds the takes in "speeches" for "entries", each with what it is read as, which is null if
-    // there is a mistake in it. Throws if the folder of the speech can't be read.
+    // Finds the takes for the entries, each with what it is read as, which is null if there is a
+    // mistake in it. Throws if the folder of the speech can't be read.
     //
     internal ScriptTakes(IEnumerable<(ScriptEntry Entry, Dialog Dialog)> entries,
                          SpeechCache                                     speeches) {
@@ -68,7 +68,7 @@ public class ScriptTakes {
 
 
     // MEASURE
-    // Returns the totals of the takes that are used, or of the others, as "isUsed" says.
+    // Returns the totals of the takes that are used, or of the others.
     //
     TakeTotals Measure(bool isUsed) {
         var totals = new TakeTotals(0, 0, 0);

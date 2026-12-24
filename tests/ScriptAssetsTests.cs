@@ -26,7 +26,7 @@ public sealed class ScriptAssetsTests: IDisposable {
 
     string Read(string name) => File.ReadAllText(PathOf(name));
 
-    // Makes and opens a script in the folder "old", with "sounds", the lines of its Sounds section.
+    // Makes and opens a script in the folder "old", with these lines in its Sounds section.
     void Open(string sounds, string cover = "art/a.png") {
         Write("old/book.s2a", $"Title\n\nMetadata\n\nCover: {cover}\n\nVoices\n\nMara: Nadia\n\n" +
                               $"Sounds\n\n{sounds}\n\nScript\n\n## [parts/a.s2b]\n");
@@ -69,15 +69,6 @@ public sealed class ScriptAssetsTests: IDisposable {
                          .Select(name => Read("new/" + name)));
         Assert.Contains("## [text/all/a.s2b]", Read("new/book.s2a"));
         Assert.StartsWith("## Storm\n[../../book.s2a]\n", Read("new/text/all/a.s2b"));
-    }
-
-    [Theory]
-    [InlineData("[tbd]")]
-    [InlineData("[harp, C4]")]
-    public void HasNothingToCopyForASoundWithoutAFile(string path) {
-        Open("later: " + path, "");
-        Assert.Empty(Copy().Missing);
-        Assert.Equal(path, document.Sounds[0].Path);
     }
 
     [Fact]

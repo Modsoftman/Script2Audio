@@ -28,7 +28,7 @@ public class TrackOptionsWindow: Window {
     public TrackOptionsWindow(): this(null, new TrackOptions()) {
     }
 
-    // Asks how to export the tracks of "live", which can be null, and suggests "options".
+    // Asks how to export the tracks of "live", which can be null, and suggests the options.
     public TrackOptionsWindow(LiveMix live, TrackOptions options) {
         this.live = live;
         AvaloniaXamlLoader.Load(this);

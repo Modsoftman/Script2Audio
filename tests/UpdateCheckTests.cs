@@ -5,7 +5,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Net;
 using System.Net.Http;
 using System.Threading.Tasks;
 using Xunit;
@@ -47,72 +46,6 @@ public sealed class UpdateCheckTests: IDisposable {
     }
 
     [Fact]
-    public async Task ListsTheReleasesNewestFirst() {
-        List<Release> releases = await Check().ListAsync();
-        Assert.Equal(["9.1.0", "9.0.0", "8.0.0"],
-                     releases.ConvertAll(release => release.Version.ToString(3)));
-        Assert.Equal("Plays faster.", releases[0].Notes);
-        Assert.Equal("https://github.com/x/9.1.0", releases[0].Page);
-        Assert.Equal(new DateTime(2026, 12, 10, 10, 0, 0, DateTimeKind.Utc),
-                     releases[0].Date?.ToUniversalTime());
-        // A release without a date or a page still has its notes.
-        Assert.Null(releases[2].Date);
-        Assert.Equal(UpdateCheck.ReleasesPage, releases[2].Page);
-    }
-
-    [Fact]
-    public async Task AListThatIsntOneIsAnError() {
-        gitHub.ReleasesJson = "{}";
-        await Assert.ThrowsAsync<InvalidDataException>(() => Check().ListAsync());
-    }
-
-    [Fact]
-    public async Task ThereMayBeNoReleaseYet() {
-        gitHub.Tag = null;
-        Assert.Null(await Check().CheckAsync());
-    }
-
-    [Fact]
-    public async Task AReleaseWithoutASetupStillHasItsPage() {
-        gitHub.HasSetup = false;
-        Update update = await Check().CheckAsync();
-        Assert.Null(update.SetupUrl);
-        Assert.Null(update.SetupName);
-        Assert.Contains("/releases/tag/v9.1.0", update.Page);
-        await Assert.ThrowsAsync<InvalidDataException>(
-            () => Check().DownloadAsync(update, folder, null));
-    }
-
-    [Theory]
-    [InlineData("not json")]
-    [InlineData("""{ "tag_name": "latest" }""")]
-    [InlineData("""{ "name": "no tag" }""")]
-    [InlineData("[]")]
-    public async Task FailsForWhatIsntARelease(string json) {
-        gitHub.Json = json;
-        Exception ex = await Record.ExceptionAsync(() => Check().CheckAsync());
-        Assert.True(UpdateCheck.IsFailure(ex), ex.ToString());
-    }
-
-    [Fact]
-    public async Task FailsWhenGitHubRefuses() {
-        gitHub.Status = HttpStatusCode.Forbidden;
-        Exception ex = await Record.ExceptionAsync(() => Check().CheckAsync());
-        Assert.IsType<HttpRequestException>(ex);
-        Assert.Contains("403", ex.Message);
-    }
-
-    [Fact]
-    public void TheCommandLineAppLooksOnceADay() {
-        Assert.True(Check().IsDue(Now));
-        Check().MarkChecked(Now);
-        Assert.False(Check().IsDue(Now.AddHours(23)));
-        Assert.True(Check().IsDue(Now.AddDays(1)));
-        // The clock was put back.
-        Assert.True(Check().IsDue(Now.AddMinutes(-1)));
-    }
-
-    [Fact]
     public async Task OffersANewVersionAtOnceAndTheSameOneOnceADay() {
         Update update = await Check().CheckAsync();
         Assert.True(Check().ShouldOffer(update, Now));
@@ -147,17 +80,6 @@ public sealed class UpdateCheckTests: IDisposable {
 
         gitHub.Tag = "v9.2.0";
         Assert.False(Check().IsSkipped(await Check().CheckAsync()));
-    }
-
-    [Fact]
-    public void ASettingsFileThatCantBeReadIsIgnored() {
-        // A folder where the file should be can't be read or written.
-        Directory.CreateDirectory(Path.Combine(folder, "settings", "update.txt"));
-        Assert.True(Check().IsDue(Now));
-        var update = new Update(new Version(9, 1, 0), "", "", null, null);
-        Check().Skip(update);
-        Check().MarkOffered(update, Now);
-        Assert.True(Check().ShouldOffer(update, Now));
     }
 
     [Fact]

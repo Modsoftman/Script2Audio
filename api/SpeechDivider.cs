@@ -24,9 +24,9 @@ public static class SpeechDivider {
 
 
     // DIVIDE
-    // Returns the speech for each of "parts", which together say what "whole" does, from "mp3", the
-    // speech of that. Returns null if it can't be divided there, and sets "problem" to why, to go
-    // after "because". Throws if "mp3" can't be used.
+    // Returns the speech for each of "parts", which together say what "whole" does, from an MP3 of
+    // that. Returns null if it can't be divided there, and sets "problem" to why, to go after
+    // "because". Throws if the MP3 can't be used.
     //
     public static IReadOnlyList<byte[]> Divide(byte[]                mp3,
                                                Dialog                whole,
@@ -72,14 +72,14 @@ public static class SpeechDivider {
 
 
     // SPLIT WORDS
-    // Returns the words of "text", the words of a dialog, without the directions among them.
+    // Returns the words of a dialog's text, without the directions among them.
     //
     static List<TimedWord> SplitWords(string text) =>
         SpeechTimer.Split(ScriptParser.Direction.Replace(text, " "));
 
 
     // HAS SOUND AT EDGE
-    // Returns whether "part" starts with a vocal sound, or ends with one if "atStart" is false.
+    // Returns whether the part starts with a vocal sound, or ends with one if "atStart" is false.
     // There can be a pause on both sides of that, and nothing says which is which. TaskAGI also
     // takes other forms of their names, such as "laughs".
     //
@@ -94,7 +94,7 @@ public static class SpeechDivider {
 
 
     // READ FRAMES
-    // Returns the frames of "mp3", which has nothing else in it.
+    // The MP3 has to have nothing else in it.
     //
     static List<Mp3Frame> ReadFrames(byte[] mp3) {
         var frames = new List<Mp3Frame>();
@@ -105,10 +105,10 @@ public static class SpeechDivider {
 
 
     // CUT
-    // Finds where to cut "frames" in the pause from "start" to "end", in seconds. The audio of a
-    // frame can start in the ones before it, which the second part then has to have. So those are
-    // silenced, but kept. Returns the frame that the second part starts with, or null if the pause
-    // is too short for that.
+    // Finds where to cut in the pause from "start" to "end", in seconds. The audio of a frame can
+    // start in the ones before it, which the second part then has to have. So those are silenced,
+    // but kept. Returns the frame that the second part starts with, or null if the pause is too
+    // short for that.
     //
     static int? Cut(List<Mp3Frame> frames, double start, double end) {
         double seconds = (double)frames[0].SampleCount / frames[0].SampleRate;
@@ -127,10 +127,6 @@ public static class SpeechDivider {
         return null;
     }
 
-
-    // WRITE
-    // Returns an MP3 of "frames".
-    //
     static byte[] Write(List<Mp3Frame> frames) {
         using var output = new MemoryStream();
         foreach(Mp3Frame frame in frames) output.Write(frame.RawData, 0, frame.FrameLength);

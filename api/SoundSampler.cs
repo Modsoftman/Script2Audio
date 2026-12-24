@@ -47,7 +47,7 @@ public static class SoundSampler {
 
 
     // IS TBD
-    // Returns whether "path", that of a sound, says that it is still to be found, in upper or lower
+    // Returns whether the path of a sound says that it is still to be found, in upper or lower
     // case. It is then a sound of 0 seconds, but a loop of it still takes its time, in silence.
     //
     public static bool IsTbd(string path) {
@@ -57,15 +57,15 @@ public static class SoundSampler {
 
 
     // IS FILE
-    // Returns whether "path", that of a sound, is that of a file, even if it is empty. Otherwise it
-    // is a recipe to synthesize, which can also say that the sound is still to be found.
+    // Returns whether the path of a sound is that of a file, even if it is empty. Otherwise it is a
+    // recipe to synthesize, which can also say that the sound is still to be found.
     //
     public static bool IsFile(string path) => !SynthRecipe.IsRecipe(path);
 
 
     // RESOLVE
-    // Returns the full path of "path", which is relative to "folder" or to the current one if that
-    // is null, or what it is if it isn't a file, whatever the folder.
+    // Returns the full path of one that is relative to "folder", or to the current one if that is
+    // null. Returns what isn't a file as it is, whatever the folder.
     //
     public static string Resolve(string folder, string path) {
         return IsTbd(path) ? Tbd : IsFile(path) ? Path.Combine(folder ?? "", path.Trim())
@@ -74,7 +74,7 @@ public static class SoundSampler {
 
 
     // READ
-    // Returns what "sound" plays, at its default volume. Its path is relative to "folder", the
+    // Returns what the sound plays, at its default volume. Its path is relative to "folder", the
     // script's, which is null if the script has never been saved. Throws if no file is chosen, or
     // if the volume or a trim isn't valid.
     //
@@ -85,10 +85,10 @@ public static class SoundSampler {
 
 
     // READ
-    // Returns what "cue" plays, with "folder" as for a sound. Its volume multiplies the sound's. A
-    // loop without a length is allowed even if the script would wait for it forever, because here
-    // it can be stopped by hand. Throws if the cue doesn't play its sound, or has a mistake in
-    // what it would play.
+    // Returns what the cue plays, with "folder" as for a sound. Its volume multiplies the sound's.
+    // A loop without a length is allowed even if the script would wait for it forever, because here
+    // it can be stopped by hand. Throws if the cue doesn't play its sound, or has a mistake in what
+    // it would play.
     //
     public static SoundSample Read(SoundCue cue, string folder) {
         return TryRead(cue, folder, out string problem) ??
@@ -97,12 +97,12 @@ public static class SoundSampler {
 
 
     // TRY READ
-    // Does the same as Read for "sound" and "folder", but returns null instead of throwing, and
-    // sets "problem" to what Read would have said, or to null if there is nothing wrong. The GUI
-    // asks this after every letter that is typed, when a mistake is only to be expected, and an
-    // exception each time would be slow and would get in the way of debugging. "document" has the
-    // tempos and volumes of the script and of all the sounds. Each is left out if it has a
-    // mistake, and all are if that is null.
+    // Does the same as Read, but returns null instead of throwing, and sets "problem" to what Read
+    // would have said, or to null if there is nothing wrong. The GUI asks this after every letter
+    // that is typed, when a mistake is only to be expected, and an exception each time would be
+    // slow and would get in the way of debugging. "document" has the tempos and volumes of the
+    // script and of all the sounds. Each is left out if it has a mistake, and all are if that is
+    // null.
     //
     public static SoundSample TryRead(SoundEntry sound, string folder, out string problem,
                                       ScriptDocument document = null) {
@@ -132,9 +132,9 @@ public static class SoundSampler {
 
 
     // SHARED VOLUME
-    // Returns the percentage that the volume of every sound in "document" is multiplied by, which
-    // is those of the script and of all the sounds together. Each is left out if it has a mistake,
-    // and both are if "document" is null.
+    // Returns the percentage that the volume of every sound is multiplied by, which is those of the
+    // script and of all the sounds together. Each is left out if it has a mistake, and both are if
+    // "document" is null.
     //
     public static double SharedVolume(ScriptDocument document) {
         return (ScriptParser.ReadVolume(document?.Options.Volume ?? "") ?? 100) *
@@ -143,8 +143,8 @@ public static class SoundSampler {
 
 
     // TRY READ
-    // Does the same for "cue", with the other parameters as for a sound. The tempo of the script
-    // makes a loop with a length, and the ramps, shorter or longer too.
+    // Does the same for a cue. The tempo of the script makes a loop with a length, and the ramps,
+    // shorter or longer too.
     //
     public static SoundSample TryRead(SoundCue cue, string folder, out string problem,
                                       ScriptDocument document = null) {
@@ -183,14 +183,12 @@ public static class SoundSampler {
 
 
     // LOAD
-    // Returns the audio of "sample", trimmed and at its tempo but as loud as it is in its file, as a
-    // WAV with 16-bit samples, for a SoundQueue to play once or repeat. If it repeats, its end leads
-    // into its start. "rate" is how many samples a second to have, or null for as many as the file
-    // has.
-    // One that is still to be found has no samples, or some silence to repeat if it loops, and its
-    // trims don't matter.
-    // Throws if its file can't be read, or isn't an MP3, Ogg Vorbis file, FLAC or WAV that can be
-    // used, or if the trims leave nothing of it.
+    // Returns the audio of the sound, trimmed and at its tempo but as loud as it is in its file, as
+    // a WAV with 16-bit samples, for a SoundQueue to play once or repeat. If it repeats, its end
+    // leads into its start. "rate" is how many samples a second to have, or null for as many as the
+    // file has. One that is still to be found has no samples, or some silence to repeat if it
+    // loops, and its trims don't matter. Throws if its file can't be read, or isn't an MP3, Ogg
+    // Vorbis file, FLAC or WAV that can be used, or if the trims leave nothing of it.
     //
     public static byte[] Load(SoundSample sample, int? rate = null) {
         if(IsTbd(sample.Path)) return MakeTbd(sample, rate ?? MixLayout.Rate);
@@ -202,7 +200,7 @@ public static class SoundSampler {
 
 
     // MAKE TBD
-    // Returns what Load does for "sample" if it is still to be found, with "rate" samples a second.
+    // Returns what Load does for a sound that is still to be found.
     //
     static byte[] MakeTbd(SoundSample sample, int rate) {
         using var output = new MemoryStream();
@@ -214,9 +212,9 @@ public static class SoundSampler {
 
 
     // LOAD TO PLAY
-    // Returns the part of "sound" that "sample" plays, at its tempo and volume, as a WAV with 16-bit
-    // samples, to play by itself. If it repeats, its end leads into its start. Like Mixer, this
-    // turns down what would be too loud. Throws if the trims leave nothing of it.
+    // Returns the part of the sound that the sample plays, at its tempo and volume, as a WAV with
+    // 16-bit samples, to play by itself. If it repeats, its end leads into its start. Like Mixer,
+    // this turns down what would be too loud. Throws if the trims leave nothing of it.
     //
     public static byte[] LoadToPlay(DecodedSound sound, SoundSample sample) {
         (int channels, int rate) = (sound.Format.Channels, sound.Format.SampleRate);
@@ -253,9 +251,8 @@ public static class SoundSampler {
 
 
     // LOAD TO PLAY
-    // Returns "speech", an MP3, at "tempo" times its speed, "pitch" semitones higher and at
-    // "volume", a percentage, as a WAV to play by itself, as for a sound. Throws if it can't be
-    // used.
+    // Returns an MP3 at "tempo" times its speed, "pitch" semitones higher and at "volume", a
+    // percentage, as a WAV to play by itself, as for a sound. Throws if it can't be used.
     //
     public static byte[] LoadToPlay(byte[] speech, double tempo, double pitch, double volume) {
         ClipAudio clip = ClipAudio.LoadSpeech(speech, tempo, pitch);
@@ -267,7 +264,7 @@ public static class SoundSampler {
 
 
     // ADD SILENCE
-    // Returns "wav", a WAV with 16-bit samples, with "seconds" of silence after it.
+    // The WAV has to have 16-bit samples.
     //
     internal static byte[] AddSilence(byte[] wav, double seconds) {
         using var reader = new WaveFileReader(new MemoryStream(wav));
@@ -282,8 +279,8 @@ public static class SoundSampler {
 
 
     // LOAD MP3
-    // Returns the audio of "file", the contents of an MP3, with the rest of "sample" and "rate" as
-    // for Load. Throws if it isn't an MP3, or if the trims leave nothing of it.
+    // Returns the audio of the contents of an MP3, with the rest as for Load. Throws if it isn't an
+    // MP3, or if the trims leave nothing of it.
     //
     public static byte[] LoadMp3(byte[] file, SoundSample sample, int? rate = null) {
         var audio = new Mp3Joiner();
@@ -301,8 +298,8 @@ public static class SoundSampler {
 
 
     // MEASURE
-    // Returns how many seconds long the sound file at "path" is, before any trimming, or a recipe
-    // that is played once. Throws if it can't be read, or isn't one that can be used.
+    // Returns how many seconds long a sound file is, before any trimming, or a recipe that is
+    // played once. Throws if it can't be read, or isn't one that can be used.
     //
     public static double Measure(string path) {
         byte[] file = ReadSound(path);
@@ -314,9 +311,9 @@ public static class SoundSampler {
 
 
     // DECODE
-    // Returns the whole of the sound file at "path", or of a recipe, for which "loop" is as for
-    // ReadSound. Throws if it can't be read, or isn't one that can be used, or if "cancel" is
-    // cancelled while it is made from a recipe. SoundCache calls this, and keeps it.
+    // Returns the whole of a sound file, or of a recipe, for which "loop" is as for ReadSound.
+    // Throws if it can't be read, or isn't one that can be used, or if "cancel" is cancelled while
+    // it is made from a recipe. SoundCache calls this, and keeps it.
     //
     internal static DecodedSound Decode(string path, bool loop, CancellationToken cancel) {
         byte[] file = ReadSound(path, loop, cancel);
@@ -334,7 +331,7 @@ public static class SoundSampler {
 
 
     // MAKE 16 BIT
-    // Returns the format of 16-bit samples with the channels and rate of "format".
+    // Returns the format of 16-bit samples with the same channels and rate.
     //
     static WaveFormat Make16Bit(WaveFormat format) {
         return new WaveFormat(format.SampleRate, 16, format.Channels);
@@ -342,7 +339,7 @@ public static class SoundSampler {
 
 
     // MAKE 16 BIT
-    // Puts "samples" into "room" as 16-bit ones, and returns the bytes of those.
+    // Puts the samples into "room" as 16-bit ones, and returns the bytes of those.
     //
     static ReadOnlySpan<byte> Make16Bit(ReadOnlySpan<float> samples, short[] room) {
         for(int i = 0; i < samples.Length; i++) {
@@ -354,7 +351,7 @@ public static class SoundSampler {
 
 
     // READ SAMPLES
-    // Returns all the samples of "wav", as 16-bit ones.
+    // Returns all the samples as 16-bit ones.
     //
     static byte[] ReadSamples(WaveFileReader wav) {
         WaveFormat format = wav.WaveFormat;
@@ -369,7 +366,7 @@ public static class SoundSampler {
 
 
     // READ SAMPLES
-    // Returns all the samples of "audio", as 16-bit ones.
+    // Returns all the samples as 16-bit ones.
     //
     static byte[] ReadSamples(ISampleProvider audio) {
         using var output = new MemoryStream();
@@ -383,11 +380,11 @@ public static class SoundSampler {
 
 
     // READ SOUND
-    // Returns the contents of the file at "path", as a WAV if it is an Ogg file or a FLAC, so that
-    // only MP3s and WAVs have to be handled from there. If "path" is a recipe, returns what it
-    // makes, also as a WAV, and "loop" is whether that is to be repeated, which only matters here.
-    // Throws if there is no file, it can't be read, or it is an Ogg file or a FLAC that can't be
-    // used, if the recipe has a mistake, or if "cancel" is cancelled while the recipe is made.
+    // Returns the contents of a file, as a WAV if it is an Ogg file or a FLAC, so that only MP3s
+    // and WAVs have to be handled from there. If "path" is a recipe, returns what it makes, also as
+    // a WAV, and "loop" is whether that is to be repeated, which only matters here. Throws if there
+    // is no file, it can't be read, or it is an Ogg file or a FLAC that can't be used, if the
+    // recipe has a mistake, or if "cancel" is cancelled while the recipe is made.
     //
     static byte[] ReadSound(string path, bool loop = false, CancellationToken cancel = default) {
         if(SynthRecipe.IsRecipe(path)) return Synthesize(SynthRecipe.Parse(path), loop, cancel);
@@ -400,9 +397,9 @@ public static class SoundSampler {
 
 
     // SYNTHESIZE
-    // Returns the audio of "recipe" as a WAV with 16-bit samples. If "loop" is true, it has as much
-    // more at the end as JoinEnds takes off, so that it stays in time and nothing changes where it
-    // repeats. Throws if "cancel" is cancelled.
+    // Returns a WAV with 16-bit samples. If "loop" is true, it has as much more at the end as
+    // JoinEnds takes off, so that it stays in time and nothing changes where it repeats. Throws if
+    // "cancel" is cancelled.
     //
     static byte[] Synthesize(SynthRecipe recipe, bool loop, CancellationToken cancel) {
         short[] samples = Synthesizer.Render(recipe, loop,
@@ -417,8 +414,8 @@ public static class SoundSampler {
 
 
     // DECODE OGG
-    // Returns the audio of "file", the contents of an Ogg file, as a WAV with 16-bit samples.
-    // Throws if it isn't Ogg Vorbis, or if only some of it could be decoded.
+    // Returns the audio of the contents of an Ogg file as a WAV with 16-bit samples. Throws if it
+    // isn't Ogg Vorbis, or if only some of it could be decoded.
     //
     static byte[] DecodeOgg(byte[] file) {
         using var output = new MemoryStream();
@@ -455,8 +452,8 @@ public static class SoundSampler {
 
 
     // FIND OGG END
-    // Returns how many samples of each channel "file", the contents of an Ogg Vorbis file, should
-    // have, as its last page says, or 0 if that page is cut off before it says so.
+    // Returns how many samples of each channel an Ogg Vorbis file should have, as its last page
+    // says, or 0 if that page is cut off before it says so.
     //
     static long FindOggEnd(byte[] file) {
         // A page starts with its name, a version and some flags, and then says this.
@@ -468,7 +465,7 @@ public static class SoundSampler {
 
 
     // IS WAV
-    // Returns whether "file", the contents of a file, is a WAV. What a file is called can be wrong.
+    // Goes by the contents of the file. What a file is called can be wrong.
     //
     public static bool IsWav(byte[] file) {
         return file.AsSpan().StartsWith("RIFF"u8);
@@ -476,8 +473,7 @@ public static class SoundSampler {
 
 
     // USE WAV
-    // Returns what "use" makes of "file", a WAV, which it is given opened. Throws if it can't be
-    // read.
+    // Returns what "use" makes of a WAV, which it is given opened. Throws if it can't be read.
     //
     static T UseWav<T>(byte[] file, Func<WaveFileReader, T> use) {
         try {
@@ -492,9 +488,9 @@ public static class SoundSampler {
 
 
     // WRITE WAV
-    // Returns "audio", which is "length" seconds long, as a WAV with 16-bit samples. It is trimmed
-    // as "sample" says, and then made faster. "rate" is as for Load. If "sample" loops, its ends are
-    // joined. Throws if the trims leave nothing.
+    // Returns audio that is "length" seconds long as a WAV with 16-bit samples. It is trimmed, and
+    // then made faster. "rate" is as for Load. If the sample loops, its ends are joined. Throws if
+    // the trims leave nothing.
     //
     static byte[] WriteWav(ISampleProvider audio, double length, SoundSample sample,
                            int? rate) {
@@ -529,8 +525,8 @@ public static class SoundSampler {
 
 
     // FINISH
-    // Returns "wav", which has 16-bit samples, at the tempo of "sample", and ready to repeat without
-    // a click if that loops.
+    // Returns a WAV with 16-bit samples at the tempo of the sample, and ready to repeat without a
+    // click if that loops.
     //
     static byte[] Finish(byte[] wav, SoundSample sample) {
         using var reader = new WaveFileReader(new MemoryStream(wav));
@@ -551,9 +547,9 @@ public static class SoundSampler {
 
 
     // JOIN ENDS
-    // Makes "samples", which have "channels" channels and "rate" samples a second of each, ready to
-    // repeat without a click: the end is mixed into the start, fading out as the start fades in.
-    // Returns how many samples are left without that end.
+    // Makes the samples ready to repeat without a click: the end is mixed into the start, fading
+    // out as the start fades in. "rate" is in samples of each channel a second. Returns how many
+    // samples are left without that end.
     //
     static int JoinEnds(Span<short> samples, int channels, int rate) {
         int count = samples.Length / channels;
@@ -570,7 +566,7 @@ public static class SoundSampler {
 
 
     // FIND FILE
-    // Returns the full path of the file of "sound", which is relative to "folder", or its recipe.
+    // Returns the full path of the sound's file, which is relative to "folder", or its recipe.
     // Throws if there is no telling what it is, or if the recipe has a mistake.
     //
     public static string FindFile(SoundEntry sound, string folder) {
@@ -608,7 +604,7 @@ public static class SoundSampler {
 
 
     // READ VOLUME
-    // Returns the percentage in "text", or null if it is empty or isn't valid. If it isn't, and
+    // Returns the percentage, or null if the text is empty or isn't valid. If it isn't, and
     // "problem" is null, sets that to what is wrong, so that it keeps the first mistake found.
     //
     static double? ReadVolume(string text, ref string problem) {
@@ -620,7 +616,7 @@ public static class SoundSampler {
 
 
     // READ TRIM
-    // Returns the seconds in "text", the value of "key", or 0 if it is empty or isn't valid. Sets
+    // Returns the seconds that "key" is given, or 0 if the text is empty or isn't valid. Sets
     // "problem" as ReadVolume does.
     //
     static double ReadTrim(string key, string text, ref string problem) {
@@ -632,8 +628,8 @@ public static class SoundSampler {
 
 
     // READ NUMBER
-    // Returns the number in "text", or null if it is empty. Anything else gives NaN, which is
-    // outside every range.
+    // Returns null if the text is empty. Anything but a number gives NaN, which is outside every
+    // range.
     //
     public static double? ReadNumber(string text) {
         text = text.Trim();
@@ -654,7 +650,7 @@ public static class SoundSampler {
 
 
         // CONSTRUCTOR
-        // Reads from "mp3", which the caller disposes of.
+        // The caller disposes of the file.
         //
         public Mp3Samples(MpegFile mp3) {
             this.mp3 = mp3;
@@ -663,7 +659,7 @@ public static class SoundSampler {
 
 
         // READ
-        // Puts the next samples into "buffer". Returns how many there were, which is 0 at the end.
+        // Returns how many samples there were, which is 0 at the end.
         //
         public int Read(Span<float> buffer) {
             var samples = new float[buffer.Length];

@@ -43,7 +43,7 @@ public class WelcomeWindow: Window {
     // Whether ShowResult has been called.
     public bool HasResult { get; private set; }
 
-    // Says what the check found, "result", instead of that it checks.
+    // Says what the check found instead of that it checks.
     public void ShowResult(string result) {
         HasResult = true;
         dotTimer.Stop();

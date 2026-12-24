@@ -56,8 +56,8 @@ public class SpeechCache {
 
 
     // CONSTRUCTOR
-    // Uses "client" to reach TaskAGI, which is null if there is no key. "folder" is where the
-    // speech is kept. It is made when there is something to put in it.
+    // "client" is null if there is no key. "folder", where the speech is kept, is made when there
+    // is something to put in it.
     //
     public SpeechCache(TaskAgiClient client, string folder) {
         Client = client;
@@ -66,7 +66,7 @@ public class SpeechCache {
 
 
     // CONTAINS
-    // Returns true if the speech for "dialog" is kept, so that getting it costs nothing.
+    // Returns whether the speech for the dialog is kept, so that getting it costs nothing.
     //
     public bool Contains(Dialog dialog) {
         string name = FileName(dialog);
@@ -82,8 +82,7 @@ public class SpeechCache {
 
     // LOOK ONCE
     // Does "work", which looks for many takes, with one look at what is in the folder instead of
-    // one for each take that there could be. Returns what "work" does. Throws if the folder can't
-    // be read.
+    // one for each take that there could be. Throws if the folder can't be read.
     //
     public T LookOnce<T>(Func<T> work) {
         listing = !Directory.Exists(folder) ? new HashSet<string>()
@@ -97,7 +96,7 @@ public class SpeechCache {
 
 
     // FIND TAKES
-    // Returns the numbers of the takes of "dialog" that are kept, in order, whichever it uses. This
+    // Returns the numbers of the dialog's takes that are kept, in order, whichever it uses. This
     // looks for every one that there could be, so it is too slow to do for a whole script without
     // LookOnce.
     //
@@ -108,7 +107,7 @@ public class SpeechCache {
 
 
     // DELETE TAKE
-    // Deletes the speech for "dialog", and gives each later take of it the number before, so that
+    // Deletes the speech for the dialog, and gives each later take of it the number before, so that
     // nothing has to be generated again. Returns what was deleted, for RestoreTake. Throws if one
     // of those is still being generated or if a file can't be moved, and then everything stays as
     // it was.
@@ -141,9 +140,9 @@ public class SpeechCache {
 
 
     // RESTORE TAKE
-    // Does the opposite: gives the take of "dialog" that has its number, and each later one, the
-    // number after, and has "speech", from DeleteTake, for "dialog" again. Throws if that can't be
-    // done, as DeleteTake does, or if there are as many takes as there can be.
+    // Does the opposite: gives the dialog's take that has its number, and each later one, the
+    // number after, and has the speech from DeleteTake for the dialog again. Throws if that can't
+    // be done, as DeleteTake does, or if there are as many takes as there can be.
     //
     public void RestoreTake(Dialog dialog, byte[] speech) {
         List<string> names = ListTakes(dialog);
@@ -165,8 +164,8 @@ public class SpeechCache {
 
 
     // ADD TAKE
-    // Keeps "speech" as a take of "dialog", whichever that uses, without replacing any. Returns its
-    // number, which is that of a take with exactly the same audio if there is one, or else the
+    // Keeps the speech as a take of the dialog, whichever that uses, without replacing any. Returns
+    // its number, which is that of a take with exactly the same audio if there is one, or else the
     // first that is free, or null if there are as many as there can be.
     //
     public int? AddTake(Dialog dialog, byte[] speech) {
@@ -194,8 +193,8 @@ public class SpeechCache {
 
 
     // CLOSE GAPS
-    // Gives "takes", which are all those of "dialog" that are kept, in order, the numbers from 1
-    // on. Throws as DeleteTake does.
+    // Gives the dialog's takes the numbers from 1 on. "takes" are all of those that are kept, in
+    // order. Throws as DeleteTake does.
     //
     public void CloseGaps(Dialog dialog, IReadOnlyList<int> takes) {
         List<string> names = ListTakes(dialog with { Take = 1 });
@@ -212,7 +211,7 @@ public class SpeechCache {
 
 
     // SIZE OF
-    // Returns the size of the speech for "dialog" in bytes, or 0 if there is none.
+    // Returns the size of the speech in bytes, or 0 if there is none.
     //
     public long SizeOf(Dialog dialog) {
         var file = new FileInfo(Path.Combine(folder, FileName(dialog)));
@@ -260,7 +259,7 @@ public class SpeechCache {
 
 
     // FIND FILES
-    // Returns the files in the folder that match "pattern" and have a name from FileName, apart
+    // Returns the files in the folder that match the pattern and have a name from FileName, apart
     // from the extension, that isn't in "except". Anything else there isn't ours to delete.
     //
     List<FileInfo> FindFiles(string pattern, IReadOnlySet<string> except) {
@@ -282,8 +281,8 @@ public class SpeechCache {
 
 
     // LIST TAKES
-    // Returns the names of the files for the take of "dialog" and those after it, up to one that
-    // comes after all that are kept, if there can be another. Throws if one of them is still being
+    // Returns the names of the files for the dialog's take and those after it, up to one that comes
+    // after all that are kept, if there can be another. Throws if one of them is still being
     // generated, because it would arrive under the number that it has now.
     //
     List<string> ListTakes(Dialog dialog) {
@@ -301,8 +300,8 @@ public class SpeechCache {
 
 
     // MOVE FILES
-    // Moves the first of each of "moves" to the second, in order, if it is there. Throws if one
-    // can't be moved, after putting back those that were.
+    // Makes the moves in order, leaving out any file that isn't there. Throws if one can't be
+    // moved, after putting back those that were.
     //
     void MoveFiles(IEnumerable<(string From, string To)> moves) {
         var moved = new Stack<(string From, string To)>();
@@ -326,8 +325,8 @@ public class SpeechCache {
 
 
     // NOTE CHANGED
-    // Has KeyOf return something new for the takes in the files "names", and forgets what
-    // MarkOutOfDate said about them, as they were others then.
+    // Has KeyOf return something new for the takes in these files, and forgets what MarkOutOfDate
+    // said about them, as they were others then.
     //
     void NoteChanged(List<string> names) {
         foreach(string name in names) changes[name] = changes.GetValueOrDefault(name) + 1;
@@ -340,8 +339,8 @@ public class SpeechCache {
 
 
     // KEY OF
-    // Returns what the speech for "dialog" is known by. It is the name of its file, until
-    // another take is put there, so that neither is used as the other.
+    // Returns what the dialog's speech is known by. It is the name of its file, until another take
+    // is put there, so that neither is used as the other.
     //
     public string KeyOf(Dialog dialog) {
         string name = FileName(dialog);
@@ -350,8 +349,8 @@ public class SpeechCache {
 
 
     // FIND MISSING
-    // Returns those of "dialogs" that have to be generated, in order. Dialogs that send the same
-    // request, for the same take, share their speech, so only the first of them is included.
+    // Returns the dialogs that have to be generated, in order. Dialogs that send the same request,
+    // for the same take, share their speech, so only the first of them is included.
     //
     public IReadOnlyList<Dialog> FindMissing(IEnumerable<Dialog> dialogs) {
         return dialogs.Where(dialog => !Contains(dialog)).DistinctBy(FileName).ToList();
@@ -359,7 +358,7 @@ public class SpeechCache {
 
 
     // IS OUT OF DATE
-    // Returns true if MarkOutOfDate was called for "dialog" and it still has no speech.
+    // Returns whether MarkOutOfDate was called for the dialog and it still has no speech.
     //
     public bool IsOutOfDate(Dialog dialog) {
         return !Contains(dialog) && File.Exists(MarkerPath(FileName(dialog)));
@@ -367,7 +366,7 @@ public class SpeechCache {
 
 
     // MARK OUT OF DATE
-    // Remembers, in an empty file, that "dialog" had speech before it was changed to what it is
+    // Remembers, in an empty file, that the dialog had speech before it was changed to what it is
     // now. Failing to isn't an error, because it only affects what the GUI shows.
     //
     public void MarkOutOfDate(Dialog dialog) {
@@ -383,9 +382,9 @@ public class SpeechCache {
 
 
     // GET ASYNC
-    // Returns the speech for "dialog" as an MP3 file, at the volume it was generated with.
-    // Throws if it isn't kept and can't be generated. This can't be cancelled, because a request
-    // may already have been paid for, but the caller can stop waiting.
+    // Returns the speech as an MP3 file, at the volume it was generated with. Throws if it isn't
+    // kept and can't be generated. This can't be cancelled, because a request may already have been
+    // paid for, but the caller can stop waiting.
     //
     public Task<byte[]> GetAsync(Dialog dialog) {
         string name = FileName(dialog);
@@ -399,9 +398,9 @@ public class SpeechCache {
 
 
     // FIND
-    // Returns what gets the speech for "dialog" if it is kept, or null if it isn't. Unlike
-    // GetAsync, this never generates any. What it returns can be called on any thread, and throws
-    // if the speech has gone or can't be used.
+    // Returns what gets the dialog's speech if it is kept, or null if it isn't. Unlike GetAsync,
+    // this never generates any. What it returns can be called on any thread, and throws if the
+    // speech has gone or can't be used.
     //
     public Func<byte[]> Find(Dialog dialog) {
         string name = FileName(dialog);
@@ -415,10 +414,11 @@ public class SpeechCache {
 
 
     // ADD
-    // Keeps the speech in the files of "source" too, which has their names from FileName, such as
-    // what comes with the example script. Speech that is kept already stays, because it may be a
-    // performance that the user has paid for. What can't be read or kept is left out, and has to be
-    // generated like any other. Unlike the rest, this can run in the background.
+    // Keeps the speech in the files of the folder "source" too, which has their names from
+    // FileName, such as what comes with the example script. Speech that is kept already stays,
+    // because it may be a performance that the user has paid for. What can't be read or kept is
+    // left out, and has to be generated like any other. Unlike the rest, this can run in the
+    // background.
     //
     public void Add(string source) {
         try {
@@ -440,7 +440,7 @@ public class SpeechCache {
 
 
     // FIND PATHS
-    // Returns the full paths of those of "names", from FileName, that there are files for.
+    // Returns the full paths of the names from FileName that there are files for.
     //
     public IReadOnlyList<string> FindPaths(IEnumerable<string> names) {
         return names.Where(HasFile).Select(name => Path.GetFullPath(Path.Combine(folder, name)))
@@ -449,8 +449,8 @@ public class SpeechCache {
 
 
     // LOAD ASYNC
-    // Returns the speech for "dialog" from the file at "path", or generates it and puts it there.
-    // Throws if it can't be generated.
+    // Returns the speech from the file at "path", or generates it and puts it there. Throws if it
+    // can't be generated.
     //
     async Task<byte[]> LoadAsync(Dialog dialog, string path) {
         if(Read(path) is byte[] kept) return kept;
@@ -472,7 +472,7 @@ public class SpeechCache {
 
 
     // READ
-    // Returns the speech in the file at "path", or null if it isn't there or can't be used.
+    // Returns null if the file isn't there or can't be used.
     //
     static byte[] Read(string path) {
         try {
@@ -486,8 +486,8 @@ public class SpeechCache {
 
 
     // WRITE
-    // Keeps "speech" in the file at "path". Failing to isn't an error, because the speech has
-    // been paid for and can still be used; it is then only remembered until the program ends.
+    // Failing to isn't an error, because the speech has been paid for and can still be used; it is
+    // then only remembered until the program ends.
     //
     void Write(string path, byte[] speech) {
         if(TryWrite(path, speech)) listing?.Add(Path.GetFileName(path));
@@ -510,7 +510,7 @@ public class SpeechCache {
 
 
     // IS MP3
-    // Returns true if "audio" is something that can be joined into the audio of a script.
+    // Returns whether this is something that can be joined into the audio of a script.
     //
     static bool IsMp3(byte[] audio) {
         try {
@@ -523,10 +523,10 @@ public class SpeechCache {
 
 
     // FILE NAME
-    // Returns the name of the file for the speech of "dialog". It is a hash of what TaskAGI is
-    // sent, which can be too long for a name, and have characters that names can't. The number of
-    // the take is in it too, but only from the second on, so that the first has the name that
-    // speech had before there were takes, and what was paid for then is still found.
+    // The name is a hash of what TaskAGI is sent, which can be too long for a name, and have
+    // characters that names can't. The number of the take is in it too, but only from the second
+    // on, so that the first has the name that speech had before there were takes, and what was paid
+    // for then is still found.
     //
     public static string FileName(Dialog dialog) {
         var key = new List<object> {

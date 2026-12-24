@@ -60,7 +60,7 @@ public class Pronouncer {
 
 
     // CONSTRUCTOR
-    // Uses "pronunciations", without any that have a mistake, or are listed already.
+    // Leaves out any that have a mistake, or are listed already.
     //
     public Pronouncer(IEnumerable<Pronunciation> pronunciations) {
         var keys = new HashSet<object>();
@@ -73,8 +73,8 @@ public class Pronouncer {
 
 
     // DESCRIBE MISTAKE
-    // Returns what is wrong with "line", as a sentence without a capital letter, or null if nothing
-    // is. This doesn't look for others like it.
+    // Returns what is wrong with the line, as a sentence without a capital letter, or null if
+    // nothing is. This doesn't look for others like it.
     //
     internal static string DescribeMistake(Pronunciation line) {
         const string forbidden = ";[]{}";
@@ -94,7 +94,7 @@ public class Pronouncer {
 
 
     // READ WORD
-    // Returns the part of the text of "entry" from "start" to "end", if that is something that a
+    // Returns the part of the entry's text from "start" to "end", if that is something that a
     // pronunciation can be for, or else null. It has to be in what a dialog says.
     //
     public static string ReadWord(ScriptEntry entry, int start, int end) {
@@ -123,9 +123,9 @@ public class Pronouncer {
 
 
     // APPLY
-    // Returns "text", the words of a dialog in "language", as TaskAGI should be sent them. The
-    // language is null or empty if it isn't given. Moods stay as they are. "used" is called with
-    // each pronunciation that is found, if it isn't null.
+    // Returns the words of a dialog as TaskAGI should be sent them. The language is null or empty
+    // if it isn't given. Moods stay as they are. "used" is called with each pronunciation that is
+    // found, if it isn't null.
     //
     public string Apply(string text, string language, Action<Pronunciation> used = null) {
         List<PronouncedWord> words = Find(text, language);
@@ -143,9 +143,9 @@ public class Pronouncer {
 
 
     // FIND
-    // Returns the places in "text" from "start" on where a pronunciation is used, in order. They
-    // don't overlap. "language" is as for Apply. What is in square brackets isn't said, so nothing
-    // is found there.
+    // Returns the places from "start" on where a pronunciation is used, in order. They don't
+    // overlap. The language is as for Apply. What is in square brackets isn't said, so nothing is
+    // found there.
     //
     public List<PronouncedWord> Find(string text, string language, int start = 0) {
         var words = new List<PronouncedWord>();
@@ -171,7 +171,7 @@ public class Pronouncer {
 
 
     // FINDER FOR
-    // Returns what finds the words for a dialog in "language", which is empty if it isn't known.
+    // The language is empty if it isn't known.
     //
     Finder FinderFor(string language) {
         if(finders.TryGetValue(language, out Finder finder)) return finder;
@@ -192,7 +192,7 @@ public class Pronouncer {
 
 
     // PATTERN FOR
-    // Returns what matches the word of "line", as a whole word, in a group of its own. A blank in
+    // Returns what matches the word of the line, as a whole word, in a group of its own. A blank in
     // it can be a new line in the text, and either kind of apostrophe is the same.
     //
     static string PatternFor(Pronunciation line) {
@@ -204,17 +204,13 @@ public class Pronouncer {
                (EndsInWord.IsMatch(word) ? $"(?!{InWord})" : "");
     }
 
-
-    // SPLIT WORDS
-    // Returns the parts of "text" between its blanks.
-    //
     static string[] SplitWords(string text) {
         return text.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
     }
 
 
     // CLEAN
-    // Returns "language", which can be null, as it is in ScriptParser.Languages.
+    // Returns a language, which can be null, as it is in ScriptParser.Languages.
     //
     static string Clean(string language) => (language ?? "").Trim().ToLowerInvariant();
 }

@@ -79,12 +79,10 @@ public static class App {
 
 
     // RUN ASYNC
-    // Runs the app with the command line "args". Requests go through "http" with the TaskAGI
-    // key that "apiKey" finds. "updates" looks for a newer version, or is null not to look.
-    // Speech is kept in "speechFolder". Answers to questions are read from "input". Progress,
-    // questions and news of an update are written to "output", and mistakes and failures to
-    // "error". Returns the exit code: 0 if it worked, 1 if it failed or the user said no, or 2 if
-    // the command line was wrong.
+    // "updates" looks for a newer version, or is null not to look. Answers to questions are read
+    // from "input". Progress, questions and news of an update are written to "output", and mistakes
+    // and failures to "error". Returns the exit code: 0 if it worked, 1 if it failed or the user
+    // said no, or 2 if the command line was wrong.
     //
     public static async Task<int> RunAsync(string[]    args,
                                            HttpClient  http,
@@ -191,7 +189,7 @@ public static class App {
 
 
     // FIND QUALITY
-    // Returns the quality that "name" is the name of, or null if it isn't one.
+    // Returns null if there is no such quality.
     //
     static AudioQuality? FindQuality(string name) {
         return name.ToLowerInvariant() switch {
@@ -204,8 +202,8 @@ public static class App {
 
 
     // FIND LOUDNESS
-    // Returns the choice that "text" is the name of, or Custom and the level if it is a number, or
-    // null if it is neither.
+    // Returns the choice that has this name, or Custom and the level if it is a number, or null if
+    // it is neither.
     //
     static (LoudnessChoice Choice, double Level)? FindLoudness(string text) {
         double level = LoudnessTarget.FirstCustom;
@@ -224,9 +222,9 @@ public static class App {
 
 
     // REPORT UPDATE ASYNC
-    // Writes to "output" where to get a newer version, if "updates" isn't null, hasn't looked
-    // today and finds one that the user didn't skip in the GUI. Not being able to look is no
-    // reason to bother the user, so it says nothing then.
+    // Writes where to get a newer version, if "updates" isn't null, hasn't looked today and finds
+    // one that the user didn't skip in the GUI. Not being able to look is no reason to bother the
+    // user, so it says nothing then.
     //
     static async Task ReportUpdateAsync(UpdateCheck updates, TextWriter output) {
         if(updates is null || !updates.IsDue(DateTime.UtcNow)) return;
@@ -244,7 +242,7 @@ public static class App {
 
 
     // IS EXPECTED
-    // Returns true if "ex" is a failure whose message is for the user, and not a bug.
+    // Returns whether this is a failure whose message is for the user, and not a bug.
     //
     static bool IsExpected(Exception ex) {
         return ex is TaskAgiException or IOException or InvalidDataException or ScriptException
@@ -253,9 +251,8 @@ public static class App {
 
 
     // TEST KEY ASYNC
-    // Asks TaskAGI about the account, with "http" and the key that "apiKey" finds, and writes to
-    // "output" that it worked. Returns the exit code. Throws if there is no key, TaskAGI can't be
-    // reached or it refuses the key.
+    // Asks TaskAGI about the account, and writes that it worked. Returns the exit code. Throws if
+    // there is no key, TaskAGI can't be reached or it refuses the key.
     //
     static async Task<int> TestKeyAsync(HttpClient http, ApiKey apiKey, TextWriter output) {
         string key = apiKey.Find() ?? throw new TaskAgiException(ApiKey.Missing);
@@ -266,10 +263,9 @@ public static class App {
 
 
     // LIST VOICES ASYNC
-    // Writes to "output" every voice that a script can use, which it asks for through "http" with
-    // the key that "apiKey" finds. Each is on a line of its own, with its name first, as a script
-    // has it, and tabs between the columns, so that a program can read it. Returns the exit code.
-    // Throws if there is no key, or TaskAGI can't list its voices.
+    // Writes every voice that a script can use. Each is on a line of its own, with its name first,
+    // as a script has it, and tabs between the columns, so that a program can read it. Returns the
+    // exit code. Throws if there is no key, or TaskAGI can't list its voices.
     //
     static async Task<int> ListVoicesAsync(HttpClient http, ApiKey apiKey, TextWriter output) {
         string key = apiKey.Find() ?? throw new TaskAgiException(ApiKey.Missing);
@@ -294,12 +290,10 @@ public static class App {
 
 
     // CHECK ASYNC
-    // Checks the script at "scriptPath", or the one that it is a chapter of, without generating
-    // anything, and writes how much speech it still needs to "output". "apiKey" is the TaskAGI
-    // key, or null if there isn't one, and then the voices aren't looked up. The other parameters
-    // are as for RunAsync. Returns the exit code,
-    // which is 1 if the script has errors. Throws if the script can't be read or has the wrong
-    // extension, or TaskAGI can't list its voices.
+    // Checks the script, or the one that it is a chapter of, without generating anything, and
+    // writes how much speech it still needs. The key is null if there isn't one, and then the
+    // voices aren't looked up. Returns the exit code, which is 1 if the script has errors. Throws
+    // if the script can't be read or has the wrong extension, or TaskAGI can't list its voices.
     //
     static async Task<int> CheckAsync(string     scriptPath,
                                       HttpClient http,
@@ -343,11 +337,10 @@ public static class App {
 
 
     // SET KEY ASYNC
-    // Saves "key" with "apiKey", where the GUI finds it too, if TaskAGI, asked through "http",
-    // accepts it. If another one is saved, and TaskAGI doesn't say that it is wrong, the user has
-    // to agree first. The other parameters are as for RunAsync. Returns the exit code. Throws if
-    // the key doesn't work or can't be checked, or the file of the saved key can't be read or
-    // changed.
+    // Saves the key, where the GUI finds it too, if TaskAGI accepts it. If another one is saved,
+    // and TaskAGI doesn't say that it is wrong, the user has to agree first. Returns the exit code.
+    // Throws if the key doesn't work or can't be checked, or the file of the saved key can't be
+    // read or changed.
     //
     static async Task<int> SetKeyAsync(string     key,
                                        HttpClient http,
@@ -387,7 +380,7 @@ public static class App {
 
 
     // DESCRIBE SAVED KEY ASYNC
-    // Returns what to tell the user about the saved key, which "client" uses, before it is
+    // Returns what to tell the user about the saved key, which the client uses, before it is
     // replaced, or null if TaskAGI says that it is wrong, so that nothing would be lost. If that
     // can't be found out, such as without a connection, the key may still be a good one.
     //
@@ -404,12 +397,11 @@ public static class App {
 
 
     // CONVERT ASYNC
-    // Turns the script at "scriptPath" into a file at "audioPath", made as "options" says, or, if
-    // "byChapter" is true, into a file for each chapter, in a folder beside that. It replaces what
-    // is already there only if "force" is true. "apiKey" is the TaskAGI key, or null if there isn't
-    // one. The other parameters are as for RunAsync. Returns the exit code. Throws if the script's
-    // name has the wrong extension, a file can't be used, there is no key, TaskAGI fails, the
-    // script has no chapters to make files for, or the audio can't be mixed.
+    // Turns the script into a file at "audioPath", or, if "byChapter" is true, into a file for each
+    // chapter, in a folder beside that. It replaces what is already there only if "force" is true.
+    // The key is null if there isn't one. Returns the exit code. Throws if the script's name has
+    // the wrong extension, a file can't be used, there is no key, TaskAGI fails, the script has no
+    // chapters to make files for, or the audio can't be mixed.
     //
     static async Task<int> ConvertAsync(string        scriptPath,
                                         string        audioPath,
@@ -510,7 +502,7 @@ public static class App {
 
 
     // CHECK EXTENSION
-    // Throws if the name of the file at "scriptPath" doesn't end as a script's does.
+    // Throws if the file's name doesn't end as a script's does.
     //
     static void CheckExtension(string scriptPath) {
         if(Path.GetExtension(scriptPath).Equals(ScriptParser.FileExtension,
@@ -523,10 +515,9 @@ public static class App {
 
 
     // CHECK AUDIO PATH
-    // Finds problems with the output file before any speech is paid for, or with "chaptersFolder",
-    // the folder of chapters, if it isn't null. Throws if "audioPath" is the script itself, at
-    // "scriptPath", if its folder doesn't exist, or if what would be made does and "force" is
-    // false. "options" say if there will be subtitles.
+    // Finds problems with the output file, or with the folder of chapters, if it isn't null, before
+    // any speech is paid for. Throws if "audioPath" is the script itself, if its folder doesn't
+    // exist, or if what would be made does and "force" is false.
     //
     static void CheckAudioPath(string scriptPath, string audioPath, ExportOptions options,
                                string chaptersFolder, bool force) {
@@ -552,8 +543,7 @@ public static class App {
 
 
     // WRITE PROBLEMS
-    // Writes each problem in "check" to "error", after the file it is in, which is the script at
-    // "scriptPath" or one of its chapters.
+    // Writes each problem after the file it is in, which is the script or one of its chapters.
     //
     static void WriteProblems(CheckResult check, string scriptPath, TextWriter error) {
         string folder = Path.GetDirectoryName(scriptPath) ?? "";

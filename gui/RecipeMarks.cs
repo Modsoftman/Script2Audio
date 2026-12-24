@@ -48,7 +48,7 @@ public class RecipeMarks: Control {
         }
     }
 
-    // Marks the text of "box", which has to be in the same place as this.
+    // Marks the text of the box, which has to be in the same place as this.
     public void Attach(TextBox box) {
         this.box = box;
         box.AddHandler(ScrollViewer.ScrollChangedEvent, (_, _) => InvalidateVisual(),
@@ -58,8 +58,8 @@ public class RecipeMarks: Control {
         };
     }
 
-    // Lights up "words", and scrolls to the first of them if it can't be seen. It only does so when
-    // they change, so that the user can look around while the sound is paused.
+    // Lights up the words, and scrolls to the first of them if it can't be seen. It only does so
+    // when they change, so that the user can look around while the sound is paused.
     public void Light(IReadOnlyList<SynthToken> words) {
         if(words.SequenceEqual(lit)) return;
         lit = words;

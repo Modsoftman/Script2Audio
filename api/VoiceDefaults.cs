@@ -51,8 +51,8 @@ public static class VoiceDefaults {
 
 
     // APPLY
-    // Gives a voice to every character in "document" who has a name but no voice, different from
-    // the others' for as long as there are enough. Returns the characters that were given one.
+    // Gives a voice to every character who has a name but no voice, different from the others' for
+    // as long as there are enough. Returns the characters that were given one.
     //
     public static IReadOnlyList<VoiceEntry> Apply(ScriptDocument document) {
         List<VoiceEntry> missing = document.Voices
@@ -65,9 +65,9 @@ public static class VoiceDefaults {
 
 
     // CHOOSE
-    // Returns the name of the voice that best suits "character": in their language, or English
-    // if it has no voices; then of the sex their name suggests; then least used in "used", the
-    // voices the script already has.
+    // Returns the name of the voice that best suits the character: in their language, or English if
+    // it has no voices; then of the sex their name suggests; then least used in "used", the voices
+    // the script already has.
     //
     static string Choose(VoiceEntry character, IEnumerable<string> used) {
         string language = character.Language.Trim().ToLowerInvariant();
@@ -87,8 +87,8 @@ public static class VoiceDefaults {
 
 
     // GUESS IS FEMALE
-    // Returns whether "name", a character's, is usually a woman's or a man's, or null if it
-    // doesn't say.
+    // Returns whether a character's name is usually a woman's or a man's, or null if it doesn't
+    // say.
     //
     static bool? GuessIsFemale(string name) {
         foreach(string word in name.Split([' ', '.', '-'])) {
@@ -103,8 +103,7 @@ public static class VoiceDefaults {
 
 
     // MAKE
-    // Returns a voice for each of "names", which have spaces between them. "language" and
-    // "isFemale" are the same for them all.
+    // Returns a voice for each of "names", which have spaces between them.
     //
     static IEnumerable<KnownVoice> Make(string language, bool isFemale, string names) {
         return names.Split(' ').Select(name => new KnownVoice(name, language, isFemale));
@@ -112,7 +111,7 @@ public static class VoiceDefaults {
 
 
     // WORDS
-    // Returns the words in "text", to be matched in upper or lower case.
+    // Returns the words, to be matched in upper or lower case.
     //
     static HashSet<string> Words(string text) {
         return new HashSet<string>(text.Split(' '), StringComparer.OrdinalIgnoreCase);

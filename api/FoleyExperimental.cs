@@ -55,7 +55,7 @@ public static class FoleyExperimental {
 
 
     // READ KEY
-    // Returns the key in the file in "folder", or null if there is none that can be read.
+    // Returns null if there is no key that can be read.
     //
     public static string ReadKey(string folder) {
         try {
@@ -68,15 +68,15 @@ public static class FoleyExperimental {
 
 
     // FIND
-    // Returns the recordings of the hit "name", from the softest to the hardest, or null if it
-    // isn't one of these.
+    // Returns the recordings of a hit, from the softest to the hardest, or null if it isn't one of
+    // these.
     //
     internal static IEnumerable<byte[]> Find(string name) => recordings.GetValueOrDefault(name);
 
 
     // ENCRYPT
-    // Returns the pack that has "bytes" in it, which only "key" opens. What it needs to be opened
-    // comes first: the salt, the nonce and the tag.
+    // Returns a pack that only the key opens. What it needs to be opened comes first: the salt, the
+    // nonce and the tag.
     //
     public static byte[] Encrypt(byte[] bytes, string key) {
         byte[] salt = RandomNumberGenerator.GetBytes(SaltSize);
@@ -90,7 +90,7 @@ public static class FoleyExperimental {
 
 
     // DECRYPT
-    // Returns what is in "pack", or null if "key" isn't its key or it is damaged.
+    // Returns what is in the pack, or null if the key isn't its key or it is damaged.
     //
     public static byte[] Decrypt(byte[] pack, string key) {
         const int start = SaltSize + NonceSize + TagSize;

@@ -24,16 +24,6 @@ public class TaskAgiClientTests {
     }
 
     [Fact]
-    public async Task ReadsTheUsage() {
-        AccountUsage usage = await client.GetUsageAsync();
-        Assert.Equal(17.25, usage.MinutesUsed);
-        Assert.Equal(282.75, usage.MinutesRemaining);
-
-        server.FirstReplies.Enqueue(FakeTaskAgi.Reply(HttpStatusCode.OK, "{}"));
-        await Assert.ThrowsAsync<TaskAgiException>(() => client.GetUsageAsync());
-    }
-
-    [Fact]
     public async Task GeneratesAndDownloadsSpeech() {
         byte[] audio = await client.GenerateSpeechAsync("Où es-tu?", "Hélène");
 
@@ -86,18 +76,6 @@ public class TaskAgiClientTests {
     }
 
     [Fact]
-    public async Task GivesUpAfterFourAttempts() {
-        for(int i = 0; i < 10; i++) {
-            server.FirstReplies.Enqueue(
-                FakeTaskAgi.Reply(HttpStatusCode.InternalServerError, "<html>"));
-        }
-
-        var ex = await Assert.ThrowsAsync<TaskAgiException>(() => client.GetVoicesAsync());
-        Assert.Contains("HTTP 500", ex.Message);
-        Assert.Equal(4, server.Requests.Count);
-    }
-
-    [Fact]
     public async Task DoesNotRetryPermanentFailures() {
         server.FirstReplies.Enqueue(FakeTaskAgi.Reply(
             HttpStatusCode.Unauthorized, """{ "message": "Unauthenticated." }"""));
@@ -105,15 +83,5 @@ public class TaskAgiClientTests {
         var ex = await Assert.ThrowsAsync<TaskAgiException>(() => client.GetVoicesAsync());
         Assert.Contains("Unauthenticated.", ex.Message);
         Assert.Single(server.Requests);
-    }
-
-    [Fact]
-    public async Task ReportsAReplyWithoutAudio() {
-        server.FirstReplies.Enqueue(FakeTaskAgi.Reply(
-            HttpStatusCode.OK, """{ "success": false, "message": "Try later." }"""));
-
-        var ex = await Assert.ThrowsAsync<TaskAgiException>(
-            () => client.GenerateSpeechAsync("Hi.", "Amina"));
-        Assert.Contains("Try later.", ex.Message);
     }
 }

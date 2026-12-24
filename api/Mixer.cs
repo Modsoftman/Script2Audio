@@ -8,10 +8,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 
-
-// MIXER
-// Makes audio files of scripts.
-//
 public static class Mixer {
     // Decoding the clips takes about this much of the time, going by a script of ten minutes, and
     // encoding the mix the rest.
@@ -21,12 +17,11 @@ public static class Mixer {
 
 
     // MIX
-    // Writes "script" to "output" as a file that is made as "options" says, and returns the
-    // mix and how loud the file is. "speech" is the MP3 for each of its dialogs, in order, and
-    // "folder" is what the paths of its sounds are relative to. "onProgress" is called often, with
-    // how much is done, from 0 to 1; it may be null. "cancellation" stops the work. Throws if the
-    // speech or a sound can't be used, and the message starts with its line number, or if Encode
-    // does. The file is tagged with the script's title and metadata.
+    // Writes the script to "output" as an audio file, and returns the mix and how loud the file is.
+    // "speech" is the MP3 for each of its dialogs, in order, and "folder" is what the paths of its
+    // sounds are relative to. "onProgress" is called often, with how much is done, from 0 to 1; it
+    // may be null. The file is tagged with the script's title and metadata. Throws if the speech or
+    // a sound can't be used, and the message starts with its line number, or if Encode does.
     //
     public static (MixLayout Layout, LoudnessPlan Loudness) Mix(
         Script                script,
@@ -49,9 +44,8 @@ public static class Mixer {
 
 
     // LAY OUT
-    // Decodes everything in "script" and returns its mix. "beforeBlock" is called with the index of
-    // each block before that is decoded; it may be null. The other parameters, and when it throws,
-    // are as for Mix.
+    // Decodes everything in the script. "beforeBlock" is called with the index of each block before
+    // that is decoded; it may be null. The other parameters, and when it throws, are as for Mix.
     //
     public static MixLayout LayOut(Script                script,
                                    IReadOnlyList<byte[]> speech,
@@ -83,7 +77,7 @@ public static class Mixer {
 
 
     // READ SAMPLE
-    // Returns what has to be decoded for "cue", which plays its sound. The path of that is relative
+    // Returns what has to be decoded for a cue that plays its sound. The path of that is relative
     // to "folder". The volume and how long a loop lasts are left to MixLayout.
     //
     public static SoundSample ReadSample(Cue cue, string folder) {
@@ -97,7 +91,7 @@ public static class Mixer {
 
 
     // CHECK LENGTH
-    // Throws if "layout" has nothing in it, as that of a script with only a title does. Some
+    // Throws if there is nothing in the layout, as in that of a script with only a title. Some
     // players can't open a file without any audio.
     //
     public static void CheckLength(MixLayout layout) {
@@ -106,10 +100,9 @@ public static class Mixer {
 
 
     // EXPORT
-    // Writes the mix in "layout" to "output" as a file that is made as "options" says, at the
-    // loudness that they ask for, and tagged with "tags", which may be null. "onProgress" and
-    // "cancellation" are as for Mix. Returns how loud the file is. Throws if there is nothing to
-    // hear, or if Encode does.
+    // Writes the mix to "output" as an audio file, at the loudness that the options ask for.
+    // "onProgress" is as for Mix, and "tags" may be null. Returns how loud the file is. Throws if
+    // there is nothing to hear, or if Encode does.
     //
     public static LoudnessPlan Export(MixLayout         layout,
                                       ExportOptions     options,
@@ -129,12 +122,11 @@ public static class Mixer {
 
 
     // ENCODE
-    // Writes the mix in "layout" to "output" as a file that is made as "options" says. "onProgress"
-    // and "cancellation" are as for Mix. If "chapter" isn't null, only that chapter is written,
-    // without any chapter marks. "plan" is how to reach the loudness that "options" ask for, and
-    // may only be null if they don't. The file is tagged with "tags", which may be null. Throws if
-    // there is no encoder for this system, the file would be too long or have too many marks for
-    // its format, it can't be written, or "plan" is for another loudness.
+    // Writes the mix to "output" as an audio file. "onProgress" is as for Mix, and "tags" may be
+    // null. If "chapter" isn't null, only that chapter is written, without any chapter marks.
+    // "plan" is how to reach the loudness that the options ask for, and may only be null if they
+    // don't. Throws if there is no encoder for this system, the file would be too long or have too
+    // many marks for its format, it can't be written, or "plan" is for another loudness.
     //
     public static void Encode(MixLayout         layout,
                               ExportOptions     options,
@@ -165,9 +157,9 @@ public static class Mixer {
 
 
     // WRITE FILE
-    // Makes the file at "path" with "write", which is given the stream to write it to. A file that
-    // is there already stays as it was until the new one is finished, and if "write" throws.
-    // Throws if "write" does, or the file can't be written.
+    // Makes the file with "write", which is given the stream to write it to. A file that is there
+    // already stays as it was until the new one is finished, and if "write" throws. Throws if
+    // "write" does, or the file can't be written.
     //
     public static void WriteFile(string path, Action<Stream> write) {
         string temporary = $"{path}.{Guid.NewGuid():N}.tmp";

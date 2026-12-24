@@ -26,17 +26,12 @@ public record MeasuredEntry(TextEntry Entry, double Volume, ClipLoudness Clip) {
     public double Power => Math.Pow(Loudness.ToGain(Volume), 2) * Clip.Power;
 }
 
-
-// SCRIPT LOUDNESS
-// Works out the percentages.
-//
 public static class ScriptLoudness {
 
     // COMPARE
-    // Returns how loud each character in "dialogs" and each sound in "sounds" is. It leaves out
-    // those that have nothing to measure, and everything if no voice can be heard, as there is
-    // nothing to compare with then. Longer speech counts for more in the average of a character.
-    // If two speak for as long, the first is the main one.
+    // Leaves out those that have nothing to measure, and everything if no voice can be heard, as
+    // there is nothing to compare with then. Longer speech counts for more in the average of a
+    // character. If two speak for as long, the first is the main one.
     //
     public static Dictionary<TextEntry, EntryLoudness> Compare(
             IReadOnlyList<MeasuredEntry> dialogs, IEnumerable<MeasuredEntry> sounds) {
@@ -69,13 +64,13 @@ public static class ScriptLoudness {
 
 
     // IS HEARD
-    // Returns whether "entry" has audio that isn't only silence.
+    // Returns whether the entry has audio that isn't only silence.
     //
     static bool IsHeard(MeasuredEntry entry) => entry.Clip is { Seconds: > 0 };
 
 
     // AVERAGE
-    // Returns the average power of those of "entries" that can be heard, or 0 if none can.
+    // Returns the average power of the entries that can be heard, or 0 if none can.
     //
     static double Average(IEnumerable<MeasuredEntry> entries) {
         double energy = 0, seconds = 0;

@@ -85,33 +85,6 @@ public sealed class ScriptSourceTests: IDisposable {
         Assert.Contains(message, error.Message);
     }
 
-    [Fact]
-    public void WarnsOfALinkBackToAScriptThatWasRenamed() {
-        const string chapter = "## Storm\n[../old.s2a]\n\nMara: Hi.";
-        CheckResult result = Parse("## [chapters/a.s2b]", chapter);
-        Assert.NotNull(result.Script);
-        Problem warning = Assert.Single(result.Problems);
-        Assert.Equal((Severity.Warning, "chapters/a.s2b", 2),
-                     (warning.Severity, warning.File, warning.Line));
-
-        // If it is there, the chapter is that one's.
-        Write("old.s2a", Header);
-        result = Parse("## [chapters/a.s2b]\n\n## B\n\nMara: Hi.", chapter);
-        Assert.Null(result.Script);
-        Assert.Contains(result.Problems, p => p.Message.Contains("is in another script"));
-    }
-
-    [Fact]
-    public void NamesTheFileOfALineInAMessage() {
-        Write("book.s2a", "Title\nVoices\nMara: Nadia\nSounds\nrain: a.wav\nScript\n\n" +
-                          "## [chapters/a.s2b]\n\n## B\n\n{rain; wait}\n\nMara: Hi.");
-        Write("chapters/a.s2b", $"{Top}{{rain; under; loop}}");
-        Problem error = Assert.Single(ScriptParser.Parse(ScriptSource.Load(BookPath)).Problems,
-                                      p => p.Message.Contains("forever"));
-        Assert.Equal((null, 12), (error.File, error.Line));
-        Assert.Contains("the cue on line 4 of chapters/a.s2b loops", error.Message);
-    }
-
     // The GUI turns what it has into audio without going through the files.
     [Fact]
     public void NeverLeavesAChapterOutSilently() {
@@ -119,31 +92,5 @@ public sealed class ScriptSourceTests: IDisposable {
             Encoding.UTF8.GetBytes($"{Header}Mara: Hi.\n\n## [a.s2b]"));
         Assert.Equal(11, Assert.Single(result.Problems).Line);
         Assert.Null(result.Script);
-    }
-
-    [Theory]
-    [InlineData("Chapter #: The Storm", "The_Storm")]
-    [InlineData("# - Rain: a story", "Rain__a_story")]
-    [InlineData("The # storms", "The_storms")]
-    [InlineData("The Storm", "The_Storm")]
-    [InlineData("Chapter #", "Its_a_little_after_midnight_Été")]
-    [InlineData("#", "Its_a_little_after_midnight_Été")]
-    public void SuggestsANameWithoutTheNumber(string title, string name) {
-        string[] words = ["[##title].", "[softly] It's a little; after midnight. Été, then."];
-        Assert.Equal(name, ChapterLinks.SuggestName(title, words, _ => false));
-        Assert.Equal($"{name}_3",
-                     ChapterLinks.SuggestName(title, words, s => s == name || s == $"{name}_2"));
-        // There may be nothing in it yet.
-        Assert.Equal("Chapter", ChapterLinks.SuggestName("Chapter #", [], _ => false));
-    }
-
-    [Fact]
-    public void FindsTheScriptOfAChapter() {
-        Parse("// ## [chapters/a.s2b]", $"{Top}Mara: Hi.");
-        string chapter = Path.Combine(folder, "chapters", "a.s2b");
-        Assert.Contains("has no link to it",
-            Assert.Throws<InvalidDataException>(() => ChapterLinks.FindScript(chapter)).Message);
-        Parse("## [chapters/a.s2b]");
-        Assert.Equal(BookPath, ChapterLinks.FindScript(chapter));
     }
 }

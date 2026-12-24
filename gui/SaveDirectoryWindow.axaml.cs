@@ -23,7 +23,7 @@ public class SaveDirectoryWindow: Window {
     public SaveDirectoryWindow(): this("Untitled.s2a") {
     }
 
-    // Asks where to save the script that is at "scriptPath" now.
+    // "scriptPath" is where the script is now.
     public SaveDirectoryWindow(string scriptPath) {
         this.scriptPath = Path.GetFullPath(scriptPath);
         AvaloniaXamlLoader.Load(this);
@@ -59,7 +59,7 @@ public class SaveDirectoryWindow: Window {
 
     static string NameIn(ComboBox box) => (box.Text ?? "").Trim();
 
-    // Uses "directory", a full path, as what the user has chosen.
+    // Uses a directory, whose path is a full one, as what the user has chosen.
     public void Choose(string directory) {
         Directory = Path.GetFullPath(directory);
         ShowChoice();

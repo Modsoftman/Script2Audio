@@ -18,16 +18,11 @@ public class Waveform {
     // The lowest and highest sample in each part, of any channel.
     readonly List<(float Low, float High)> parts = new();
 
-    // How long the sound is.
     public double Seconds { get; }
 
     // How many seconds at the start are only silence that an encoder added, which is never played.
     public double Padding { get; }
 
-
-    // CONSTRUCTOR
-    // Finds the shape of "sound".
-    //
     internal Waveform(DecodedSound sound) {
         Seconds = sound.Seconds;
         Padding = sound.Padding.Start;
@@ -52,8 +47,8 @@ public class Waveform {
 
 
     // FIND RANGE
-    // Returns the lowest and highest that the sound goes from "start" to "end", in seconds. They
-    // are from -1 to 1, which is as loud as a file can be. Where there is no sound, both are 0.
+    // Returns the lowest and highest that the sound goes between two times, in seconds. They are
+    // from -1 to 1, which is as loud as a file can be. Where there is no sound, both are 0.
     // "limiting" is what a limiter does to the sound, or null for the sound without one.
     //
     public (double Low, double High) FindRange(double start, double end,
@@ -72,8 +67,8 @@ public class Waveform {
 
 
     // FIND LIMITING
-    // Returns what a limiter does to the sound when it is played from "start" to "end", in seconds,
-    // and "level" is what its volume multiplies it by.
+    // Returns what a limiter does to the sound when it is played between two times, in seconds, and
+    // "level" is what its volume multiplies it by.
     //
     public LimiterCurve FindLimiting(double start, double end, double level) {
         const double step = 1.0 / Limiter.StepsPerSecond;

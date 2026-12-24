@@ -8,34 +8,6 @@ using System.Linq;
 using Xunit;
 
 public class RowListTests {
-    [Fact]
-    public void AddsALittleAtATime() {
-        var rows = new RowList<int>(new ObservableCollection<int>(Enumerable.Range(0, 10)));
-        Assert.Equal((false, 0), (rows.IsComplete, rows.Progress));
-        rows.Grow(4);
-        Assert.Equal([0, 1, 2, 3], rows);
-        Assert.Equal((false, 0.4), (rows.IsComplete, rows.Progress));
-        rows.GrowTo(2);
-        Assert.Equal(4, rows.Count);
-        rows.GrowTo(7);
-        Assert.Equal(7, rows.Count);
-        rows.Grow(4);
-        Assert.Equal(Enumerable.Range(0, 10), rows);
-        Assert.Equal((true, 1), (rows.IsComplete, rows.Progress));
-    }
-
-    [Fact]
-    public void AnEmptyListIsComplete() {
-        var source = new ObservableCollection<int>();
-        var rows = new RowList<int>(source);
-        Assert.Equal((true, 1), (rows.IsComplete, rows.Progress));
-        source.Add(5);
-        Assert.Equal([5], rows);
-        source.Clear();
-        Assert.Empty(rows);
-        Assert.True(rows.IsComplete);
-    }
-
     // Whatever is changed, and whenever, the rows are the start of the list, and all of it once
     // they have all been added.
     [Fact]

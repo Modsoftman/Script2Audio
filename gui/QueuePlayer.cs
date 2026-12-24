@@ -25,8 +25,8 @@ public sealed class QueuePlayer: IDisposable {
     // What went wrong in the other thread, to throw in the GUI's.
     Exception problem;
 
-    // Starts playing "queue", on a device with "channels" channels and "rate" samples a second of
-    // each. That has to be its own rate, and at least as many channels as it has. Throws an
+    // Starts playing on a device with this many channels and "rate" samples a second of each. That
+    // has to be the sound's own rate, and at least as many channels as it has. Throws an
     // IOException if there is no device to play it.
     public QueuePlayer(Lazy<SoundQueue> queue, int channels, int rate) {
         this.queue = queue;
@@ -105,8 +105,8 @@ public sealed class QueuePlayer: IDisposable {
         }
     }
 
-    // Gives the output all the samples of "piece", which is the next of "sound", as it needs them.
-    // This must be called with the lock held, and lets others use it while it waits.
+    // Gives the output all the samples of the piece, which is the next of "sound", as it needs
+    // them. This must be called with the lock held, and lets others use it while it waits.
     void Add(SoundPiece piece, SoundQueue sound) {
         int count = sound.Format.Channels;
         // A fifth of a second, in pieces of a twentieth.

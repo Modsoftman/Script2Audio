@@ -41,18 +41,14 @@ public record BookMetadata {
 
 
     // FIND FIELD
-    // Returns the field called "name", in upper or lower case, as Fields has it, or null if there
-    // is none.
+    // The name can be in upper or lower case. Returns it as Fields has it, or null if there is
+    // none.
     //
     public static string FindField(string name) {
         return Fields.FirstOrDefault(
             field => field.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase));
     }
 
-
-    // GET
-    // Returns the value of "field", which is one of Fields, or null if it isn't given.
-    //
     public string Get(string field) {
         return field switch {
             "Author"      => Author,
@@ -66,10 +62,6 @@ public record BookMetadata {
         };
     }
 
-
-    // WITH
-    // Returns this metadata with "value" for "field", which is one of Fields.
-    //
     public BookMetadata With(string field, string value) {
         return field switch {
             "Author"      => this with { Author = value },
@@ -85,10 +77,10 @@ public record BookMetadata {
 
 
     // DESCRIBE MISTAKE
-    // Returns what is wrong with "value" for the field called "name", as a sentence that starts in
-    // lower case, or null if nothing is. A cover's path is relative to "folder"; if that is null,
-    // because the script hasn't been saved, only a full path is checked. Both ScriptParser and
-    // ScriptDocumentChecker ask this, so that they agree.
+    // Returns what is wrong with the value, as a sentence that starts in lower case, or null if
+    // nothing is. A cover's path is relative to "folder"; if that is null, because the script
+    // hasn't been saved, only a full path is checked. Both ScriptParser and ScriptDocumentChecker
+    // ask this, so that they agree.
     //
     public static string DescribeMistake(string name, string value, string folder) {
         string field = FindField(name);
@@ -116,7 +108,7 @@ public record BookMetadata {
 
 
     // IS YEAR
-    // Returns whether "value" is a year of four digits or a date as year-month-day.
+    // A year has four digits, or is a date as year-month-day.
     //
     static bool IsYear(string value) {
         return value.Length == 4 && value.All(char.IsAsciiDigit) ||
@@ -126,8 +118,7 @@ public record BookMetadata {
 
 
     // READ COVER
-    // Returns the bytes of the picture at "path" and its MIME type. Throws if it can't be read, is
-    // too big, or isn't a JPEG or a PNG.
+    // Throws if the picture can't be read, is too big, or isn't a JPEG or a PNG.
     //
     public static (byte[] Bytes, string MimeType) ReadCover(string path) {
         var info = new FileInfo(path);
@@ -143,8 +134,7 @@ public record BookMetadata {
 
 
     // MIME TYPE OF
-    // Returns the MIME type of the picture in "bytes", going by how it starts, or null if it isn't
-    // a JPEG or a PNG.
+    // Goes by how the picture starts. Returns null if it isn't a JPEG or a PNG.
     //
     internal static string MimeTypeOf(byte[] bytes) {
         ReadOnlySpan<byte> start = bytes;
@@ -155,8 +145,7 @@ public record BookMetadata {
 
 
     // FROM
-    // Returns the metadata of "lines", the fields and values of a script's Metadata section,
-    // leaving out any that has a mistake, as DescribeMistake finds it with "folder".
+    // Leaves out any line that has a mistake, as DescribeMistake finds it.
     //
     public static BookMetadata From(IEnumerable<(string Field, string Value)> lines,
                                     string folder) {

@@ -69,7 +69,7 @@ public class TutorialGuide {
     // Whether there is a balloon, which may be scrolled out of sight.
     public bool IsOpen => isOpen && !isPlaying;
 
-    // Starts the tour of "document", which is the example script, or ends it if that is null.
+    // Starts the tour of the document, which is the example script, or ends it if that is null.
     public void Start(ScriptDocument document) {
         Close();
         tutorial = document is null ? null : new Tutorial(document);
@@ -80,8 +80,8 @@ public class TutorialGuide {
         if(tutorial is not null) GoTo(tutorial.Stops[0]);
     }
 
-    // Goes to what "tip" is about, and shows its balloon there. That gets the focus, so that Enter
-    // goes on.
+    // Goes to what the tip is about, and shows its balloon there. That gets the focus, so that
+    // Enter goes on.
     void GoTo(TutorialTip tip) {
         window.SelectForTutorial(tip);
         Show(tip);
@@ -193,7 +193,7 @@ public class TutorialGuide {
         (outline.Width, outline.Height) = (around.Width, around.Height);
     }
 
-    // Returns where on "on" the words or the part of the window that "tip" is about are, with a
+    // Returns where on "on" the words or the part of the window that the tip is about are, with a
     // rectangle for each line of text. There are none if it isn't on screen yet.
     IReadOnlyList<Rect> FindPlaces(TutorialTip tip, Visual on) {
         Control row = tip.Entry is null ? null : window.RowOf(tip.Entry);
@@ -223,7 +223,7 @@ public class TutorialGuide {
             : TipMarks.FindLines(words, words.TextLayout, tip.Start, tip.Length, on);
     }
 
-    // Returns the setting for the take of "entry", or null if the panel has something else.
+    // Returns the setting for the entry's take, or null if the panel has something else.
     Control FindTakes(TextEntry entry) {
         return window.FindControl<ContentControl>("EntryPanel").GetVisualDescendants()
                      .OfType<StackPanel>().FirstOrDefault(

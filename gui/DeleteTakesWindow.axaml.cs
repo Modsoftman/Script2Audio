@@ -17,7 +17,7 @@ public class DeleteTakesWindow: Window {
                                          .FindAllTakes(new ScriptDocument())) {
     }
 
-    // Shows how many of "takes" there are of each kind.
+    // Shows how many takes there are of each kind.
     public DeleteTakesWindow(ScriptTakes takes) {
         AvaloniaXamlLoader.Load(this);
         this.takes = takes;
@@ -42,7 +42,7 @@ public class DeleteTakesWindow: Window {
         this.FindControl<TextBlock>($"{name}Minutes").Text = DescribeMinutes(totals);
     }
 
-    // Says in "text" how many dialogs were left out of "takes", if any were.
+    // Says how many dialogs were left out of the takes, if any were.
     public static void ShowMistakes(TextBlock text, ScriptTakes takes) {
         text.IsVisible = takes.MistakenCount > 0;
         text.Text = takes.MistakenCount == 1
@@ -51,7 +51,7 @@ public class DeleteTakesWindow: Window {
               "counted and won't be deleted.";
     }
 
-    // Returns "count" takes in words. Those that aren't "isAll" are the unused ones.
+    // Returns the number of takes in words. Those that aren't "isAll" are the unused ones.
     public static string Count(int count, bool isAll) {
         return $"{count} {(isAll ? "" : "unused ")}take{(count == 1 ? "" : "s")}";
     }

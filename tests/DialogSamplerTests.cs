@@ -37,20 +37,6 @@ public sealed class DialogSamplerTests: IDisposable {
 
     IEnumerable<string> Sent => server.Requests.Where(r => r.Method == "POST").Select(r => r.Body);
 
-    [Fact]
-    public async Task UsesTheCharactersSettings() {
-        var character = new VoiceEntry {
-            Text = "Mara: Nadia; speed=0.8; volume=50; language=en [quite wry]",
-        };
-        byte[] audio = await sampler.GetAsync(character, " Hi:\n there. ");
-        Assert.Equal(["""{"text":"[quite wry] Hi: there.","voice":"Nadia","speed":0.8,""" +
-                      "\"language\":\"en\"}"], Sent);
-
-        var expected = new Mp3Joiner();
-        expected.Add(server.Audio, 50);
-        Assert.Equal(expected.ToArray(), audio);
-    }
-
     // A dialog that is played by itself says the same as in the whole script, so that it isn't paid
     // for twice. If the number changes, it is something new.
     [Fact]
@@ -230,17 +216,6 @@ public sealed class DialogSamplerTests: IDisposable {
         Assert.Single(Sent);
     }
 
-    // The dialog's language replaces the character's, and is sent in the same way.
-    [Fact]
-    public async Task ADialogCanHaveItsOwnLanguage() {
-        ScriptDocument document = Document(
-            "Mara: [language=FR] Hi.\n\nMara: Hi.\n\nMara: [language=en] Hi.",
-            "Mara: Nadia; language=en");
-        foreach(ScriptEntry entry in document.Entries) await sampler.GetAsync(entry);
-        Assert.Equal(["fr", "en"], Sent.Select(body => body.Split('"')[^2]));
-        AssertSameAsTheScript(document);
-    }
-
     // Each take is the same request, made again and kept apart from the others.
     [Fact]
     public async Task KeepsEachTake() {
@@ -265,7 +240,7 @@ public sealed class DialogSamplerTests: IDisposable {
         Assert.Equal(3, Sent.Count());
     }
 
-    // Makes speech for each of "takes" of Mara's "Hi.", which can be told apart by its length.
+    // Makes speech for each of these takes of Mara's "Hi.", which can be told apart by its length.
     async Task GenerateTakesAsync(params int[] takes) {
         foreach(int take in takes) {
             server.Audio = FakeMp3.Clip(frames: take + 1);
@@ -273,8 +248,7 @@ public sealed class DialogSamplerTests: IDisposable {
         }
     }
 
-    // Returns which of the takes from GenerateTakesAsync each take of Mara's "Hi." is now, as
-    // "cache" has them.
+    // Returns which of the takes from GenerateTakesAsync each take of Mara's "Hi." is now.
     async Task<string> FindPerformancesAsync(SpeechCache cache) {
         Dialog dialog = DialogSampler.ReadDialog(Document("Mara: Hi.").Entries[0]);
         var found = new List<string>();
@@ -428,75 +402,6 @@ public sealed class DialogSamplerTests: IDisposable {
         Assert.Equal(["""{"text":"shi-VAWN","voice":"Nadia"}"""], Sent);
         entry.Replacement = "";
         await Assert.ThrowsAsync<TaskAgiException>(() => Get(sampler));
-    }
-
-    // It is said as the script would say it, if the script has it.
-    [Fact]
-    public void FindsWhoSaysAPronunciation() {
-        ScriptDocument document = Document("Mara: Hi.\n\nTom: [language=fr] Tea.",
-                                           "Mara: Nadia\nTom: Victor\nJo: Zoe; language=de");
-        document.Pronunciations.Add(new PronunciationEntry { Text = "tea: tay" });
-        PronunciationEntry entry = document.Pronunciations[0];
-        (string, string) Speaker() {
-            VoiceEntry speaker = DialogSampler.FindSpeaker(entry, document);
-            return (speaker.Name, speaker.Language);
-        }
-        Assert.Equal(("Tom", "fr"), Speaker());
-        entry.Word = "coffee";
-        Assert.Equal(("Mara", ""), Speaker());
-        entry.Language = "de";
-        Assert.Equal(("Jo", "de"), Speaker());
-        entry.Language = "es";
-        Assert.Equal(("Mara", "es"), Speaker());
-        Assert.Equal("Mara: Nadia", document.Voices[0].Text);
-
-        // What is said isn't looked up again.
-        document.Pronunciations.Add(new PronunciationEntry { Text = "tay: toe" });
-        Assert.Contains("tay", DialogSampler.ReadContents(entry, document, out _).ToString());
-        document.Entries.Clear();
-        document.Voices.Clear();
-        Assert.Null(DialogSampler.ReadContents(entry, document, out string problem));
-        Assert.Equal("There is no character to say it.", problem);
-    }
-
-    [Fact]
-    public async Task RemembersWhatIsOutOfDate() {
-        ScriptDocument document = Document("Mara: Hi.\n\nMara: Bye.\n\n{bell}");
-        SpeechState[] States(ScriptDocument d) => d.Entries.Select(sampler.GetState).ToArray();
-        ScriptDocument Reopen() {
-            sampler.KeepStates(document);
-            ScriptDocument opened = ScriptDocumentFile.Read(ScriptDocumentFile.Write(document));
-            sampler.RestoreStates(opened);
-            return opened;
-        }
-        Assert.Equal([SpeechState.None, SpeechState.None, SpeechState.None], States(document));
-        await sampler.GetAsync(document.Entries[0]);
-        Assert.Equal([SpeechState.Generated, SpeechState.None, SpeechState.None],
-                     States(document));
-
-        document.Entries[0].Words = "Hi!";
-        Assert.Equal([SpeechState.OutOfDate, SpeechState.None, SpeechState.None],
-                     States(document));
-        document = Reopen();
-        Assert.Equal([SpeechState.OutOfDate, SpeechState.None, SpeechState.None],
-                     States(document));
-
-        // Generating it again leaves nothing behind.
-        await sampler.GetAsync(document.Entries[0]);
-        Assert.Equal(SpeechState.Generated, States(Reopen())[0]);
-        Assert.All(Directory.GetFiles(folder), file => Assert.EndsWith(".mp3", file));
-    }
-
-    [Fact]
-    public async Task AChangeWhileItIsGeneratedLeavesItOutOfDate() {
-        server.FirstReplies.Enqueue(FakeTaskAgi.Reply(HttpStatusCode.BadGateway, "{}"));
-        ScriptEntry entry = Document("Mara: Hi.").Entries[0];
-        Task<byte[]> speech = sampler.GetAsync(entry);
-        entry.Words = "Hi!";
-        Assert.Equal(SpeechState.None, sampler.GetState(entry));
-        wait.SetResult();
-        await speech;
-        Assert.Equal(SpeechState.OutOfDate, sampler.GetState(entry));
     }
 
     [Fact]

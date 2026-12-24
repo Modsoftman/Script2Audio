@@ -19,14 +19,14 @@ public interface IMixPlayer {
 
 
     // PLAY
-    // Plays "mix" from "position", in seconds, in place of anything that is playing. Throws if it
-    // can't be played.
+    // Plays from "position", in seconds, in place of anything that is playing. Throws if it can't
+    // be played.
     //
     void Play(MixLayout mix, double position);
 
 
     // REPLACE
-    // Goes on with "mix" instead of the one that is playing, without a gap. "findTime" returns
+    // Goes on with this mix instead of the one that is playing, without a gap. "findTime" returns
     // where a time in the last mix is in the new one, both in seconds. It can be called on any
     // thread. Throws if it can't be played.
     //
@@ -79,19 +79,15 @@ public class MixPlayback {
     // The cues whose sounds can be heard.
     public IReadOnlyList<ScriptEntry> Sounds { get; private set; } = [];
 
-
-    // CONSTRUCTOR
-    // Plays with "player".
-    //
     public MixPlayback(IMixPlayer player) {
         this.player = player;
     }
 
 
     // LOAD
-    // Uses "mix" from now on, which is of the same script after a change, or after more of it has
-    // been prepared. If it is playing, it goes on from the same place in the entry that it had got
-    // to, or pauses if that can't be played any more. If "mix" is null, there is nothing to play.
+    // Uses a mix of the same script from now on, after a change, or after more of it has been
+    // prepared. If it is playing, it goes on from the same place in the entry that it had got to,
+    // or pauses if that can't be played any more. If "mix" is null, there is nothing to play.
     // Throws if it can't be played.
     //
     public void Load(ScriptMix mix) {
@@ -151,8 +147,8 @@ public class MixPlayback {
 
 
     // FIND PAUSE
-    // Returns where in Mix, in seconds, Play would go on from if it were given "chosen", or null if
-    // that would be the start of an entry.
+    // Returns where in Mix, in seconds, Play would go on from, or null if that would be the start
+    // of an entry.
     //
     public double? FindPause(ScriptEntry chosen) {
         return Mix?.FindNext(chosen ?? Entry) == Entry ? pausedAt : null;
@@ -160,7 +156,8 @@ public class MixPlayback {
 
 
     // PLAY FROM
-    // Plays from "position", in seconds, which is in "entry". Throws if the player can't.
+    // "position" is a place in the mix, in seconds, which is in the entry. Throws if the player
+    // can't play.
     //
     void PlayFrom(ScriptEntry entry, double position) {
         player.Play(Mix.Layout, position);
@@ -171,8 +168,8 @@ public class MixPlayback {
 
 
     // REACH
-    // Plays "entry" from its start, or waits for it if it is being prepared, or pauses there if it
-    // can't be played. Throws if the player can't.
+    // Plays the entry from its start, or waits for it if it is being prepared, or pauses there if
+    // it can't be played. Throws if the player can't.
     //
     void Reach(ScriptEntry entry) {
         MixState? state = Mix.StateOf(entry);
@@ -189,9 +186,9 @@ public class MixPlayback {
 
 
     // GO TO
-    // If it is playing, goes to the start of "entry" and plays from there, or pauses where it is if
-    // "entry" can't be played. If it is paused in "entry", it will go on from the
-    // start of that. Throws if it can't.
+    // If it is playing, goes to the start of the entry and plays from there, or pauses where it is
+    // if the entry can't be played. If it is paused in the entry, it will go on from the start of
+    // that. Throws if it can't.
     //
     public void GoTo(ScriptEntry entry) {
         if(State != PlaybackState.Playing) {
@@ -207,7 +204,7 @@ public class MixPlayback {
 
 
     // SET LOOPING
-    // Sets IsLooping, which can be at any time. Throws if it is playing and can't go on.
+    // This can be set at any time. Throws if it is playing and can't go on.
     //
     public void SetLooping(bool isLooping) {
         // It can have gone into another entry since the last time, and that is the one to repeat.

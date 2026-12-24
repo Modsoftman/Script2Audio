@@ -43,8 +43,8 @@ public class Balloon: UserControl {
     public Button Previous => this.FindControl<Button>("PreviousButton");
     public Button Next => this.FindControl<Button>("NextButton");
 
-    // Shows "text", and "count", which says where in the tour it is, or is empty. "hasPrevious" is
-    // whether there is anything before it, and "isLast" whether there is nothing after it.
+    // "count" says where in the tour it is, or is empty. "hasPrevious" is whether there is anything
+    // before it, and "isLast" whether there is nothing after it.
     public void Show(string text, string count, bool hasPrevious, bool isLast) {
         this.FindControl<TextBlock>("TipText").Text = text;
         this.FindControl<TextBlock>("CountText").Text = count;
@@ -52,8 +52,8 @@ public class Balloon: UserControl {
         Next.Content = isLast ? "Finish" : "Next ▶";
     }
 
-    // Moves it next to "target", a part of a canvas of size "area", where all of it can be seen:
-    // below that if there is room, or else above or beside it.
+    // Moves it next to a part of a canvas of size "area", where all of it can be seen: below that
+    // if there is room, or else above or beside it.
     public void PointAt(Rect target, Size area) {
         Measure(Size.Infinity);
         Size size = DesiredSize;
@@ -94,8 +94,8 @@ public class Balloon: UserControl {
         }
     }
 
-    // Draws the outline, of size "size", with a tail to "tail" from the side that faces that.
-    // "side" is where the balloon is.
+    // Draws the outline, with a tail to "tail" from the side that faces that. "side" is where the
+    // balloon is.
     void Draw(Side side, Point tail, Size size) {
         if(drawn == (side, tail, size)) return;
         drawn = (side, tail, size);

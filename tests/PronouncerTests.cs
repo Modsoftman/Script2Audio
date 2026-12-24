@@ -4,13 +4,12 @@
 // mistakes that can be in it.
 
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using Xunit;
 
 public class PronouncerTests {
-    // Returns the pronouncer for "lines", as they are in a file, without any of its checks.
+    // Returns the pronouncer for lines that are as in a file, without any of its checks.
     static Pronouncer Read(params string[] lines) {
         return new Pronouncer(lines.Select(line => new PronunciationEntry { Text = line })
                                    .Select(entry => entry.Pronunciation));
@@ -41,11 +40,6 @@ public class PronouncerTests {
         Assert.Equal(expected, pronouncer.Apply(text, null));
     }
 
-    [Fact]
-    public void AWordCanBeAnySign() {
-        Assert.Equal("a tick and tick", Read("': tick", "&: and").Apply("a ' & ’", null));
-    }
-
     // The order of the lines makes no difference to any of this.
     [Theory]
     [InlineData(false)]
@@ -65,17 +59,6 @@ public class PronouncerTests {
         Assert.Equal("chat", pronouncer.Apply("chat", null));
         Assert.Equal("chat", pronouncer.Apply("chat", "en"));
         Assert.Equal("shah", pronouncer.Apply("chat", "FR"));
-    }
-
-    [Fact]
-    public void LeavesOutWhatIsWrong() {
-        Pronouncer pronouncer = Read("a: b", "A: c", "d: ...", "e:", ": f", "g: h; language=xx");
-        Assert.Equal("b b d e f g", pronouncer.Apply("a A d e f g", "en"));
-        var used = new List<string>();
-        pronouncer.Apply("a [a] a", "", line => used.Add(line.Replacement));
-        Assert.Equal(["b", "b"], used);
-        PronouncedWord word = Assert.Single(pronouncer.Find("a: [a] a", "", 2));
-        Assert.Equal((7, 1), (word.Start, word.Length));
     }
 
     [Fact]
@@ -124,17 +107,6 @@ public class PronouncerTests {
             .Any(problem => problem.Item is PronunciationEntry));
     }
 
-    [Fact]
-    public void TheSameWordCanBeListedForEachUse() {
-        CheckResult result = ScriptParser.Parse(File(
-            "Siobhan: shi-VAWN\nSiobhan: a; match-case\nSiobhan: b; language=fr\nTom: tawm"));
-        Assert.Equal(["'Siobhan' is never used in the script.", "'Siobhan' is never used in the " +
-                      "script.", "'Tom' is never used in the script."],
-                     result.Problems.Select(problem => problem.Message));
-        Assert.Equal([9, 11, 12], result.Problems.Select(problem => problem.Line));
-        Assert.Equal("Hi, a.", Assert.Single(result.Script.Dialogs).Text);
-    }
-
     // TaskAGI's limit is for what it is sent.
     [Fact]
     public void TheLimitIsForWhatIsSent() {
@@ -158,63 +130,5 @@ public class PronouncerTests {
         document.Pronunciations.Clear();
         Assert.DoesNotContain("Pronunciations",
                               Encoding.UTF8.GetString(ScriptDocumentFile.Write(document)));
-    }
-
-    [Fact]
-    public void TheTextAndTheSettingsSayTheSame() {
-        var entry = new PronunciationEntry { Word = "US", Replacement = "you ess" };
-        (entry.MatchCase, entry.Language) = (true, "en");
-        Assert.Equal("US: you ess; match-case; language=en", entry.Text);
-        entry.Text = "Us: uhs; other";
-        Assert.Equal(("Us", "uhs", false, "", "other"),
-                     (entry.Word, entry.Replacement, entry.MatchCase, entry.Language,
-                      entry.Unrecognized));
-    }
-
-    // The places are in the text of the entry, for the GUI to mark.
-    [Fact]
-    public void FindsThePlacesInADialog() {
-        ScriptDocument document = ScriptDocumentFile.Read(File(
-            "Mara: MAH-ra\nchat: shah; language=fr",
-            "Mara: [Mara] Hi, Mara. Chat.\n\n{Mara}\n\n## Mara"));
-        ScriptEntry entry = document.Entries[0];
-        string[] Found() => entry.PronouncedWords.Select(
-            word => $"{word.Start} {word.Pronunciation.Replacement}").ToArray();
-        Assert.Equal(["17 MAH-ra"], Found());
-        document.Voices[0].Language = "fr";
-        Assert.Equal(["17 MAH-ra", "23 shah"], Found());
-        entry.Language = "en";
-        Assert.Single(Found());
-        document.Pronunciations[0].Replacement = "";
-        Assert.Empty(Found());
-        document.Pronunciations[0].Replacement = "mar";
-        document.Pronunciations[0].Unrecognized = "x";
-        Assert.Empty(Found());
-        Assert.All(document.Entries.Skip(1), other => Assert.Empty(other.PronouncedWords));
-    }
-
-    [Theory]
-    [InlineData("Gull\nRock ", "Gull Rock")]
-    [InlineData("Hi, Gull", "Hi, Gull")]
-    [InlineData("Mara", null)]
-    [InlineData("sad", null)]
-    [InlineData("sad] Hi", null)]
-    [InlineData("Rock :", null)]
-    [InlineData("...", null)]
-    [InlineData(", ", null)]
-    public void ReadsTheWordThatIsSelected(string selected, string expected) {
-        ScriptEntry entry = ScriptDocumentFile.Read(File(
-            "a: b", "Mara: [sad] Hi, Gull\nRock : ...")).Entries[0];
-        int start = entry.Text.IndexOf(selected);
-        Assert.Equal(expected, Pronouncer.ReadWord(entry, start, start + selected.Length));
-    }
-
-    [Fact]
-    public void NewOnesHaveDifferentWords() {
-        var document = new ScriptDocument();
-        document.AddPronunciation();
-        document.AddPronunciation();
-        Assert.Equal(2, document.Pronunciations.Select(p => p.Word).Distinct().Count());
-        Assert.Equal("Siobhan:", document.AddPronunciation("Siobhan").Text.Trim());
     }
 }

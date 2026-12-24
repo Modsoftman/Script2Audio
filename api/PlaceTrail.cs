@@ -34,20 +34,16 @@ public class PlaceTrail {
     // Whether the user has only passed through where they are now.
     bool isPassedThrough;
 
-
-    // CONSTRUCTOR
-    // Starts an empty trail through "document".
-    //
     public PlaceTrail(ScriptDocument document) {
         this.document = document;
     }
 
 
     // MOVE
-    // Notes that the user has gone from "from" to "to". Either can be null, for somewhere that
-    // isn't a place. "isPassing" is whether they are only on the way to somewhere else, as when the
-    // script plays. Of all the places on the way, only the first and the last are kept, and the
-    // last only once the user leaves it for good.
+    // Notes that the user has gone somewhere. Either place can be null, for somewhere that isn't
+    // one. "isPassing" is whether they are only on the way to somewhere else, as when the script
+    // plays. Of all the places on the way, only the first and the last are kept, and the last only
+    // once the user leaves it for good.
     //
     public void Move(HistoryPlace from, HistoryPlace to, bool isPassing) {
         if(!isPassing || !isPassedThrough) Visit(from);
@@ -65,8 +61,8 @@ public class PlaceTrail {
 
 
     // NOTE
-    // Notes that the user is at "here", which is null if that isn't a place. This has to be called
-    // before finding where they can go.
+    // Notes where the user is, which is null if that isn't a place. This has to be called before
+    // finding where they can go.
     //
     public void Note(HistoryPlace here) {
         Visit(here);
@@ -88,8 +84,8 @@ public class PlaceTrail {
 
 
     // GO BACK
-    // Makes the place that FindBack finds for "isAway" the one that the user is at, and returns it.
-    // Does nothing and returns null if there is none.
+    // Makes the place that FindBack finds the one that the user is at, and returns it. Does nothing
+    // and returns null if there is none.
     //
     public HistoryPlace GoBack(bool isAway) => GoToIndex(FindIndex(-1, isAway));
 
@@ -114,8 +110,8 @@ public class PlaceTrail {
 
 
     // FIND PERCENT
-    // Returns how far along the document "place" is, from 0 to 100. This goes by the text, so that
-    // a long dialog counts for more than a short cue.
+    // Returns how far along the document the place is, from 0 to 100. This goes by the text, so
+    // that a long dialog counts for more than a short cue.
     //
     public int FindPercent(HistoryPlace place) {
         if(place.Entry is null) return 0;
@@ -133,7 +129,7 @@ public class PlaceTrail {
 
 
     // VISIT
-    // Makes "place" the one that the user is at. If they were near it, that place becomes this one.
+    // Makes this the place that the user is at. If they were near it, that place becomes this one.
     // If not, it is added, and those after are dropped. Does nothing if it is null or its entry
     // isn't in the document.
     //
@@ -153,7 +149,7 @@ public class PlaceTrail {
 
 
     // ADD RECENT
-    // Puts "place" first in the recent ones, instead of any near it. "page" is all the entries.
+    // Puts the place first in the recent ones, instead of any near it. "page" is all the entries.
     //
     void AddRecent(List<TextEntry> page, HistoryPlace place) {
         recent.RemoveAll(old => IsNear(page, old, place));
@@ -179,8 +175,8 @@ public class PlaceTrail {
 
 
     // GO TO INDEX
-    // Makes place number "found" of the trail the one that the user is at, and returns it. Does
-    // nothing and returns null if that is -1.
+    // Makes the place with that index in the trail the one that the user is at, and returns it.
+    // Does nothing and returns null if it is -1.
     //
     HistoryPlace GoToIndex(int found) {
         if(found < 0) return null;
@@ -197,8 +193,8 @@ public class PlaceTrail {
 
 
     // IS NEAR
-    // Returns whether "a" and "b" are near enough to count as one place. "page" is all the entries.
-    // Two in the same entry always are. Nothing else is near one that is null or has been deleted.
+    // Returns whether the two are near enough to count as one place. "page" is all the entries. Two
+    // in the same entry always are. Nothing else is near one that is null or has been deleted.
     //
     static bool IsNear(List<TextEntry> page, HistoryPlace a, HistoryPlace b) {
         if(a is null || b is null) return false;
@@ -211,7 +207,7 @@ public class PlaceTrail {
 
 
     // FIT
-    // Returns "place" with its position inside the text, which may be shorter than it was.
+    // Returns the place with its position inside the text, which may be shorter than it was.
     //
     static HistoryPlace Fit(HistoryPlace place) {
         int length = place.Entry?.Text.Length ?? 0;

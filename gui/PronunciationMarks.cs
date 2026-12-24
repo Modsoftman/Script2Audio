@@ -88,7 +88,7 @@ public class PronunciationMarks {
         return first;
     }
 
-    // Returns how far the top of "row" is below the top of what can be seen of the page.
+    // Returns how far the top of the row is below the top of what can be seen of the page.
     double TopOf(Control row) => row.TranslatePoint(default, scroller)?.Y ?? 0;
 
     void OnMoved(object sender, PointerEventArgs e) {
@@ -105,7 +105,7 @@ public class PronunciationMarks {
         ShowTip(found.Box, found.Word);
     }
 
-    // Has "box" say how "word" is said, or nothing if they are null.
+    // Has the box say how the word is said, or nothing if that is null.
     void ShowTip(TextBox box, PronouncedWord word) {
         if(box == tipBox && word == tipWord) return;
         // Without this, the tooltip would stay where it was for the last word.

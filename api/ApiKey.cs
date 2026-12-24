@@ -35,8 +35,8 @@ public class ApiKey {
 
 
     // CONSTRUCTOR
-    // Looks in "fromEnvironment", which is the environment variable's value or null, and in the
-    // env.dev files in "savedFolder", where Save puts the key, and "localFolder".
+    // "fromEnvironment" is the environment variable's value, or null. The two folders have the
+    // env.dev files; Save puts the key in the one in "savedFolder".
     //
     public ApiKey(string fromEnvironment, string savedFolder, string localFolder) {
         this.fromEnvironment = fromEnvironment;
@@ -57,8 +57,8 @@ public class ApiKey {
 
 
     // FIND
-    // Returns the key to use, or null if there isn't one. Throws if a file that it has to look
-    // in is there but can't be read.
+    // Returns null if there isn't one. Throws if a file that it has to look in is there but can't
+    // be read.
     //
     public string Find() {
         if(IsFromEnvironment) return fromEnvironment.Trim();
@@ -67,8 +67,8 @@ public class ApiKey {
 
 
     // FIND SAVED
-    // Returns the key that was last saved, whether or not it is the one to use, or null if there
-    // isn't one. Throws if its file is there but can't be read.
+    // Returns the key that was last saved, whether or not it is the one to use, or null. Throws if
+    // its file is there but can't be read.
     //
     public string FindSaved() => Read(savedPath, Variable);
 
@@ -85,8 +85,8 @@ public class ApiKey {
 
 
     // IS VALID
-    // Returns true if "key" could be a key: it has to go in a header of each request, which can't
-    // have spaces or special characters in it.
+    // A key has to go in a header of each request, which can't have spaces or special characters in
+    // it.
     //
     public static bool IsValid(string key) {
         return key != "" && key.All(c => c > ' ' && c <= '~' && c != '"' && c != '\'');
@@ -94,10 +94,9 @@ public class ApiKey {
 
 
     // CHECK ASYNC
-    // Makes sure that "key" works, by asking TaskAGI about its account through "http", which uses
-    // none of its minutes. Front ends do this before they save a key that the user gives them, so
-    // that one that doesn't work is never saved. "cancellation" stops the request. Throws if
-    // TaskAGI doesn't accept the key, or can't be asked.
+    // Makes sure that the key works, by asking TaskAGI about its account, which uses none of its
+    // minutes. Front ends do this before they save a key that the user gives them, so that one that
+    // doesn't work is never saved. Throws if TaskAGI doesn't accept the key, or can't be asked.
     //
     public static async Task CheckAsync(HttpClient        http,
                                         string            key,
@@ -115,10 +114,9 @@ public class ApiKey {
 
 
     // SAVE
-    // Keeps "key" and "rolloverDay", the day of the month that the account's minutes start again,
-    // for this and later runs. If "key" is empty, the saved one is forgotten. It doesn't find
-    // out whether the key works: CheckAsync does. Throws if either isn't valid, or the file can't
-    // be changed.
+    // Keeps the key and "rolloverDay", the day of the month that the account's minutes start again,
+    // for this and later runs. An empty key forgets the saved one. It doesn't find out whether the
+    // key works: CheckAsync does. Throws if either isn't valid, or the file can't be changed.
     //
     public void Save(string key, int rolloverDay) {
         if(key != "" && !IsValid(key)) {
@@ -138,8 +136,8 @@ public class ApiKey {
 
 
     // READ
-    // Returns the value of "variable" in the file at "path", or null if the file isn't there or
-    // doesn't have one. Throws if it is there but can't be read.
+    // Returns null if the file isn't there or doesn't have the variable. Throws if it is there but
+    // can't be read.
     //
     static string Read(string path, string variable) {
         if(!File.Exists(path)) return null;

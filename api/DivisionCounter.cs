@@ -38,7 +38,7 @@ public class DivisionCounter {
 
 
     // CONSTRUCTOR
-    // Starts before any headings. "title" is the script's, as its first line has it.
+    // Starts before any headings.
     //
     public DivisionCounter(string title) {
         this.title = ScriptParser.CleanTitle(title);
@@ -46,8 +46,8 @@ public class DivisionCounter {
 
 
     // ADD
-    // Goes on to the next heading, with its "level" and its title, "heading". Returns that with
-    // its number in place of each number sign, or of several together.
+    // Goes on to the next heading. Returns it with its number in place of each number sign, or of
+    // several together.
     //
     public string Add(DivisionLevel level, string heading) {
         heading = heading.Trim();
@@ -64,14 +64,14 @@ public class DivisionCounter {
 
 
     // HAS REFERENCE
-    // Returns whether "text", the words of a dialog, has anything for Expand to do.
+    // Returns whether the words of a dialog have anything for Expand to do.
     //
     public static bool HasReference(string text) => text.Contains('#') && Bracketed.IsMatch(text);
 
 
     // EXPAND
-    // Returns "text", from a dialog that comes after the headings added so far, with the numbers
-    // and titles that it refers to. Calls "report" with the place in "text" and what is wrong, as a
+    // Returns the text of a dialog that comes after the headings added so far, with the numbers and
+    // titles that it refers to. Calls "report" with the place in "text" and what is wrong, as a
     // sentence without a capital letter, for each one that there is no heading for, or that is
     // misspelled. Those are left out. A title can have brackets and braces, which would mean
     // something else in a dialog, so they become round ones.

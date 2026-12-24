@@ -29,8 +29,8 @@ public class ScriptConverter {
 
 
     // CONSTRUCTOR
-    // Uses "client" to look up the voices, and "speeches" to get the speech. "client" is null if
-    // there is no key, and then every dialog must have speech already.
+    // "client", which looks up the voices, is null if there is no key, and then every dialog must
+    // have speech already.
     //
     public ScriptConverter(TaskAgiClient client, SpeechCache speeches) {
         this.client = client;
@@ -39,10 +39,9 @@ public class ScriptConverter {
 
 
     // CHECK ASYNC
-    // Checks "file", the bytes of a script file, without generating any speech. The paths of its
-    // sounds are relative to "folder". The voices are looked up only if there are no other errors,
-    // and there is something to generate. "cancellation" stops the request. Returns the script and
-    // its problems. Throws if TaskAGI can't list its voices.
+    // Checks the bytes of a script file, without generating any speech. The paths of its sounds are
+    // relative to "folder". The voices are looked up only if there are no other errors, and there
+    // is something to generate. Throws if TaskAGI can't list its voices.
     //
     public Task<CheckResult> CheckAsync(byte[]            file,
                                         string            folder,
@@ -52,7 +51,7 @@ public class ScriptConverter {
 
 
     // CHECK ASYNC
-    // Does the same for "source", a script with its chapters.
+    // Does the same for a script with its chapters.
     //
     public Task<CheckResult> CheckAsync(ScriptSource      source,
                                         CancellationToken cancellation = default) {
@@ -83,12 +82,12 @@ public class ScriptConverter {
 
 
     // GENERATE ASYNC
-    // Gets the speech for every dialog in "script", which must have passed CheckAsync. Only speech
-    // that hasn't been generated before, here or in the GUI, is paid for. "onProgress" is called
-    // before each dialog that is, and at the end; it may be null. "cancellation" stops this at
-    // once, but not a request that has been sent: that is already paid for, so its speech is still
-    // kept when it arrives. Returns an MP3 for each dialog, in order, as Mixer needs. Throws if any
-    // can't be generated, and the message starts with the dialog's line number.
+    // Gets the speech for every dialog in the script, which must have passed CheckAsync. Only
+    // speech that hasn't been generated before, here or in the GUI, is paid for. "onProgress" is
+    // called before each dialog that is, and at the end; it may be null. "cancellation" stops this
+    // at once, but not a request that has been sent: that is already paid for, so its speech is
+    // still kept when it arrives. Returns an MP3 for each dialog, in order, as Mixer needs. Throws
+    // if any can't be generated, and the message starts with the dialog's line number.
     //
     public async Task<IReadOnlyList<byte[]>> GenerateAsync(
         Script                 script,
@@ -112,8 +111,7 @@ public class ScriptConverter {
 
 
     // GET SPEECH ASYNC
-    // Returns the speech for "dialog". "cancellation" is as for GenerateAsync, and so is what it
-    // throws.
+    // Is cancelled, and throws, as GenerateAsync does.
     //
     async Task<byte[]> GetSpeechAsync(Dialog dialog, CancellationToken cancellation) {
         cancellation.ThrowIfCancellationRequested();
@@ -126,9 +124,9 @@ public class ScriptConverter {
 
 
     // CHECK AUDIO PATH
-    // Throws if "audioPath", where the audio is to go, is the file of one of "sounds", those of the
-    // script, which would be lost. Their paths are relative to "folder", which can be null, and one
-    // without a path is ignored.
+    // Throws if "audioPath", where the audio is to go, is the file of one of the script's sounds,
+    // which would be lost. Their paths are relative to "folder", which can be null, and one without
+    // a path is ignored.
     //
     public static void CheckAudioPath(IEnumerable<(string Name, string Path)> sounds,
                                       string folder, string audioPath) {
@@ -145,8 +143,8 @@ public class ScriptConverter {
 
 
     // CHECK VOICE
-    // Returns an error if the voice of "character" isn't a library voice or a clone in
-    // "available", or null if it is. TaskAGI takes library names in upper or lower case.
+    // Returns an error if the character's voice isn't a library voice or a clone in "available", or
+    // null if it is. TaskAGI takes library names in upper or lower case.
     //
     static Problem CheckVoice(Character character, VoiceList available) {
         string voice = character.Voice;
@@ -165,7 +163,7 @@ public class ScriptConverter {
 
 
     // SAME NAME
-    // Returns true if "a" and "b" are the same but for upper and lower case.
+    // Returns whether the names are the same but for upper and lower case.
     //
     static bool SameName(string a, string b) {
         return string.Equals(a, b, StringComparison.OrdinalIgnoreCase);

@@ -1,0 +1,52 @@
+# The mix, and playing it
+
+Read this before you change when or how loud anything is heard, or how the script plays while it is edited. [overview.md](overview.md) shows how the parts fit together.
+
+| File | What it does |
+|---|---|
+| `api/MixLayout.cs` | When everything starts and ends. `ClipAudio` and `MixClip` are here too |
+| `api/MixRenderer.cs`, `api/Limiter.cs`, `api/Ramp.cs` | Add it together, a step at a time, with ramps and limiting |
+| `api/LiveMix.cs` | Keeps the mix up to date with the document |
+| `api/ScriptMix.cs` | One state of it: where each entry is, and what to do at a gap |
+| `api/ClipCache.cs` | Decodes in the background |
+| `api/MixPlayback.cs` | Plays a `ScriptMix`, and follows where it is |
+| `api/MixLimits.cs`, `api/ScriptLoudness.cs`, `api/LoudnessMeter.cs` | The marks and the figures for volumes in the main window |
+| `api/Loudness.cs`, `api/TempoChanger.cs` | Volume, tempo and pitch |
+| `api/SoundQueue.cs`, `gui/QueuePlayer.cs` | One sound by itself, repeated or not, without clicks |
+| `gui/MixPlayer.cs`, `gui/SamplePlayer.cs`, `gui/AudioOutput.cs` | The speakers |
+
+How the settings of a script, a section, an entry and a block are combined, all in `ScriptParser`:
+
+| Setting | Combined by | Applied to | Sent to TaskAGI |
+|---|---|---|---|
+| Speed | the nearest one counts | speech | yes |
+| Tempo | multiplying | speech, sounds and, for the script's own, the timing | no |
+| Pitch | adding | speech | no |
+| Volume | multiplying percentages | everything | no |
+
+In `MainWindow`, look at `UpdateMix`, `OnPlayMix`, `FollowMix`, `MoveMix`, `ShowMixBusy` and `MarkLimits`.
+
+## Laying it out
+
+- `MixLayout` works out when each clip of speech or sound starts and how loud it is, and never changes once it is made, so other threads can read it. `MixRenderer` adds the clips together from any position, a few milliseconds at a time, and gives the same samples as from the start. Both the player and `Mixer`, which makes the file, use them, so what is heard is what is exported, except that the player is always in stereo, and that an export can have a loudness to reach, on purpose, as that is about the file and not about the script.
+- `MixLayout` turns the ramps of cues into a `Ramp` for each `MixClip`, only after it has placed everything, as a `ramp-end` depends on what comes after it. Loops that join share one ramp, so a change to how they join has to keep both sides of it the same. The change at 15 decibels a second is only for loops that join without a ramp. A cue that is played by itself gets its ramps from `SoundQueue.AddRamps`, and `QueuePlayer` applies them.
+
+## Playing it while it is edited
+
+- `LiveMix` is the mix of the script that is being edited. `MainWindow.Refresh` updates it, and it leaves out what has no speech or has a mistake. `ClipCache` decodes speech and sounds in the background, once each, from the entry that the user is in to the end and then from the start. Until something that changed has been decoded, the mix from before goes on. While there is more to decode, it only raises `Decoded` a few times a second, because each time lays out the whole script again in the window's thread. `ScriptMix` is one state of it, with which entries can be heard and when, and `MixPlayback` follows it, pauses at what is missing, and keeps its place when the mix is replaced. `LiveMix.MustWait` says whether it is too early to play from a place, because something there or just after it is still being decoded, and `MainWindow.ShowMixBusy` then dims the button, with a spinner. Anywhere else can be played: `CatchUp` first replaces the mix from before the change with one that has gaps, where `MixPlayback` waits. None of them may ever ask TaskAGI for anything: they find speech with `SpeechCache.Find`, which only looks at what is kept.
+- `MixPlayer` plays a mix and `SamplePlayer` a sample, both through `AudioOutput`, which is the only thing that uses SDL. They work on other threads, so a problem there is kept and thrown from the next call on the GUI's. Their tests use SDL's dummy device, which makes no sound.
+- `AudioOutput.PrepareAsync` opens a device when the app starts, without a sound, because the first time takes more than a second, and the first piano key would be that late.
+
+## Volume and limiting
+
+- A volume is a percentage of how loud something sounds, not of its samples. Only `Loudness` turns one into what to multiply the audio by, so everything that applies or draws a volume has to use it.
+- The volume of a character or a sound in a `Script` is multiplied by those of its section and of the script, in `ScriptParser`, and `SoundSampler.TryRead` does the same for a sound from a `ScriptDocument`. So use `LiveMix.OwnVolume` for what is on a line itself. `TrimWindow` does count the shared volumes, so that what it says about the limiter agrees with the marks. Anything new in `OptionsEntry` also has to go in `ScriptDocumentFile.CopyGood`, or the GUI would play without it.
+- `LoudnessMeter` measures how loud audio is to listen to. `ClipAudio` keeps what it finds, and `LiveMix` has `ScriptLoudness` compare the characters and the sounds with the character who speaks for the longest, who is at 100%, for the figures beside them in the main window. Those only use speech that is kept, and only the volumes in `Voices` and `Sounds`.
+- `Limiter` turns down what would be too loud. `MixRenderer` uses two for the mix, one that turns down only the sounds, to make room for the speech, and then one for everything, `SoundSampler.LoadToPlay` for a sound that is played by itself, and `Waveform` to draw what it does, so that all three agree about a sound that plays alone. `MixRenderer.StepsBefore` has to be long enough for both to settle, or playing from the middle would sound different.
+- `MixLimits` finds which entries the limiter turns down and what volume would avoid it, for the marks in the main window. It asks `MixRenderer` what its limiters did, so it has to change with them. It goes through the whole mix, so `LiveMix` runs it in the background, a moment after a change that can be heard, and raises `LimitsFound`, which is apart from `Decoded` because it needs no new layout. An hour-long script that is limited throughout takes it about two seconds in a Release build.
+
+## Tempo and pitch
+
+- The tempo makes speech faster after it is generated, unlike the speed, which TaskAGI is sent, so it must never be part of the key in `SpeechCache`. `ScriptParser` multiplies those of the script, all the voices, the character and the dialog into `Dialog.Tempo`. `ClipAudio.LoadSpeech` applies it, with `TempoChanger`, to everything that is heard or exported, and `LiveMix` has it in the key of each clip. `TempoChanger` works best with one voice, and uses longer pieces for a sound. Only the script's tempo is also for its timing: `MixLayout` divides every number of seconds in the Script section by it, and so does `SoundSampler.TryRead` for a cue that is played by itself. So if the format gains another length of time there, divide that too. The trims of a sound are places in its file, so they stay as they are.
+- The pitch is like the tempo, but only for speech, so it is in `VoiceOptionsEntry` and not in `OptionsEntry`. It is in semitones, and those of all the voices, the character and the dialog are added in `Dialog.Pitch`. It must never be part of the key in `SpeechCache` either. `TempoChanger.ChangeSpeech` applies it along with the tempo, so that the speech is only cut into pieces once, and it never changes how long the speech is.
+- The tempo of a sound is those of the script, all the sounds and itself multiplied, in `Sound.Tempo` and `SoundSample.Tempo`. `SoundSampler` applies it after the trims, which are always in seconds of the file, and before a loop's ends are joined. `TrimWindow` leaves it out, because it is about the file as it is.

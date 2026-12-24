@@ -23,10 +23,6 @@ public class WindowSettings {
 
     readonly string path, welcomePath;
 
-
-    // CONSTRUCTOR
-    // Keeps the files in "settingsFolder".
-    //
     public WindowSettings(string settingsFolder) {
         path = Path.Combine(settingsFolder, "window.txt");
         welcomePath = Path.Combine(settingsFolder, "welcome.txt");
@@ -54,7 +50,7 @@ public class WindowSettings {
 
 
     // WRITE
-    // Remembers "pane", or does nothing if the file can't be written.
+    // Does nothing if the file can't be written.
     //
     public void Write(NavigationPane pane) {
         SettingsFile.Write(path, (nameof(pane.IsOpen), pane.IsOpen),

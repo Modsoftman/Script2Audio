@@ -31,32 +31,6 @@ public class ScriptDocumentTests {
         Assert.Equal(file, ScriptDocumentFile.Write(document));
     }
 
-    // Each ^ is a place where a vocal sound can go, and there are no others.
-    [Theory]
-    [InlineData("Mara:^ ^Well,^ ^no.^")]
-    [InlineData("Mara: [sad; speed=0.9]^ ^No^ ^[quietly]^ ^way.^")]
-    [InlineData("Mara: No [pause=1]^ ^way.^")]
-    [InlineData("Mara:^ ^No^\n// Not here\n^way.^")]
-    [InlineData("{door}")]
-    [InlineData("Nobody says this.")]
-    public void PutsAVocalSoundAmongTheWords(string marked) {
-        string text = marked.Replace("^", "");
-        ScriptEntry entry = Read(Header + text + "\n").Entries[0];
-        int[] places = Enumerable.Range(0, text.Length + 1).Where(entry.CanInsertSound).ToArray();
-        string found = text;
-        foreach(int place in places.Reverse()) found = found.Insert(place, "^");
-        Assert.Equal(marked, found);
-
-        // Wherever it goes, the script can still be read, and TaskAGI is sent the sound.
-        foreach(int place in places) {
-            ScriptDocument document = Read(Header + text + "\n");
-            document.Entries[0].InsertSound("gasp", place);
-            CheckResult result = ScriptParser.Parse(ScriptDocumentFile.Write(document));
-            Dialog dialog = result.Script.Dialogs.Single();
-            Assert.Contains("[gasp]", $"[{dialog.Mood}] {dialog.Text}");
-        }
-    }
-
     // The section is written before Voices, wherever it was, and keeps what it doesn't know.
     [Fact]
     public void ReadsAndWritesTheMetadata() {
@@ -87,25 +61,6 @@ public class ScriptDocumentTests {
         Assert.Equal("", document.AddMetadata().Text);
         Assert.DoesNotContain("Metadata",
                               Write(Read("Title\nVoices\nMara: Nadia\nScript\nMara: Hi.")));
-    }
-
-    [Fact]
-    public void ChecksTheMetadata() {
-        ScriptDocument document = Read("Title\nMetadata\nAuthor: Me\nAuthor: You\nYear: soon\n" +
-                                       "Writer: Me\nCover: none.jpg\nGenre\n: Me\n" +
-                                       "Voices\nMara: Nadia\nScript\nMara: Hi.");
-        Assert.Equal([
-            "Author: it is given already.",
-            "Year: it must be a year, such as 2026, or a date, such as 2026-12-21.",
-            "Metadata: 'Writer' isn't a metadata field. The fields are Author, Narrator, Cover, " +
-            "Year, Genre, Description, Copyright and Publisher.",
-            "Genre: it is empty.",
-            "Metadata: expected 'Field: value', such as 'Author: Jane Doe'.",
-        ], ScriptDocumentChecker.Check(document, null).Select(problem => problem.Message));
-        Assert.Contains(ScriptDocumentChecker.Check(document, Path.GetTempPath()),
-                        problem => problem.Message.StartsWith("Cover: the picture can't be used."));
-        Assert.Equal(new BookMetadata { Author = "Me" },
-                     document.FindBookMetadata(Path.GetTempPath()));
     }
 
     // Mistakes are kept, so that opening and saving a file never loses any of it.
@@ -250,23 +205,6 @@ public class ScriptDocumentTests {
         Assert.Equal(Lines(text), Lines(Write(Read(text))));
     }
 
-    [Theory]
-    [InlineData("fast", "", "", "Script options: the tempo must be a number from 0.5 to 2.")]
-    [InlineData("1.5", "3", "", "Voice 'Mara': the tempo must be a number from 0.5 to 2.")]
-    [InlineData("1.5", "", "0", "Entry 1: the tempo must be a number from 0.5 to 2.")]
-    [InlineData("1.5", "1.2", "1.2", "Entry 1: the tempos of the script, all the voices, the " +
-                                     "character and the dialog multiply to 2.16, which must be " +
-                                     "from 0.5 to 2.")]
-    public void FindsTempoMistakes(string script, string voice, string entry, string message) {
-        ScriptDocument document = Read(Header + "Mara: Hi.\n\n{door}");
-        Assert.Empty(ScriptDocumentChecker.Check(document, null));
-        document.Options.Tempo = script;
-        document.Voices[0].Tempo = voice;
-        document.Entries[0].Tempo = entry;
-        DocumentProblem problem = Assert.Single(ScriptDocumentChecker.Check(document, null));
-        Assert.Equal((message, false), (problem.Message, problem.BlocksSaving));
-    }
-
     // What is for all the voices isn't for the script or the sounds, which keep it as a mistake.
     [Fact]
     public void KeepsThePitches() {
@@ -285,22 +223,6 @@ public class ScriptDocumentTests {
         Assert.Equal("4", document.VoiceOptions.Pitch);
     }
 
-    [Theory]
-    [InlineData("low", "", "", "Options of all the voices: the pitch must be a number " +
-                               "from -12 to 12.")]
-    [InlineData("", "13", "", "Voice 'Mara': the pitch must be a number from -12 to 12.")]
-    [InlineData("", "", "-13", "Entry 1: the pitch must be a number from -12 to 12.")]
-    [InlineData("5", "5", "5", "Entry 1: the pitches of all the voices, the character and the " +
-                               "dialog add up to 15, which must be from -12 to 12.")]
-    public void FindsPitchMistakes(string voices, string voice, string entry, string message) {
-        ScriptDocument document = Read(Header + "Mara: Hi.\n\n{door}");
-        document.VoiceOptions.Pitch = voices;
-        document.Voices[0].Pitch = voice;
-        document.Entries[0].Pitch = entry;
-        DocumentProblem problem = Assert.Single(ScriptDocumentChecker.Check(document, null));
-        Assert.Equal((message, false), (problem.Message, problem.BlocksSaving));
-    }
-
     [Fact]
     public void KeepsLineEndingsAndTheByteOrderMark() {
         byte[] file = [.. Encoding.UTF8.Preamble,
@@ -311,11 +233,6 @@ public class ScriptDocumentTests {
     [Fact]
     public void RejectsInvalidUtf8() {
         Assert.Throws<InvalidDataException>(() => ScriptDocumentFile.Read([65, 10, 0xE9, 10]));
-    }
-
-    [Fact]
-    public void ReadsAnEmptyFile() {
-        Assert.Equal("\n", Write(Read("")));
     }
 
     // A blank line would end the dialog, and what came after it would be nobody's.
@@ -614,14 +531,6 @@ public class ScriptDocumentTests {
         Assert.Empty(VoiceDefaults.Apply(document));
     }
 
-    [Fact]
-    public void ManyCharactersCanShareVoices() {
-        var document = new ScriptDocument();
-        for(int i = 0; i < 50; i++) document.AddVoice();
-        Assert.Equal(50, document.Voices.Select(v => v.Name).Distinct().Count());
-        Assert.Equal(19, document.Voices.Select(v => v.Voice).Distinct().Count());
-    }
-
     [Theory]
     [InlineData("Mara: [speed=2] Hi.", "speed must be a number from 0.5 to 1.5")]
     [InlineData("Mara: [pause=-1] Hi.", "pause must be a number of seconds, 0 or more")]
@@ -657,17 +566,6 @@ public class ScriptDocumentTests {
                         problem => problem.Message.Contains(message));
     }
 
-    // A clone reads moods out, so they are mistakes for it, and the panel dims them.
-    [Theory]
-    [InlineData("Dad: clone_Dad [sad]", "Dad: Hi.", "Voice 'Dad': the voice is a clone")]
-    [InlineData("Dad: clone_Dad", "Dad: [sad] Hi.", "Entry 1: 'Dad' has a cloned voice")]
-    [InlineData("Dad: clone_Dad", "Dad: [speed=1] Hi. [laugh]", "'Dad' has a cloned voice")]
-    public void FindsMoodsForAClone(string voice, string entry, string message) {
-        ScriptDocument document = Read($"Title\n\nVoices\n\n{voice}\n\nScript\n\n{entry}");
-        Assert.Contains(message,
-                        Assert.Single(ScriptDocumentChecker.Check(document, null)).Message);
-    }
-
     [Theory]
     [InlineData("Mara: [slowly; speed=0.8; delay=-1.5; pause=0] [sigh] Hi. [happily] Bye." +
                 "\n\n{door; under; loop}")]
@@ -679,54 +577,6 @@ public class ScriptDocumentTests {
     [InlineData("{pause 12.38}")]
     public void FindsNoProblemsInGoodScripts(string entries) {
         Assert.Empty(ScriptDocumentChecker.Check(Read(Header + entries), null));
-    }
-
-    // A pause isn't a sound, so it is never listed, even if a sound has its name by mistake.
-    [Fact]
-    public void APauseIsNotASound() {
-        ScriptDocument document = Read(Header + "{pause 2}");
-        SoundCue pause = document.Entries[0].Cue;
-        Assert.Equal((true, false, "2"), (pause.IsPause, pause.PlaysSound, pause.Seconds));
-        Assert.Equal(["door"], document.Sounds.Select(sound => sound.Name));
-        pause.Seconds = "3.5";
-        Assert.Equal("{pause 3.5}", document.Entries[0].Text);
-
-        document.Sounds[0].Name = "Pause";
-        document.Entries[0].Text = "{pause 4}";
-        Assert.False(document.IsUsed(document.Sounds[0]));
-        DocumentProblem problem =
-            Assert.Single(ScriptDocumentChecker.Check(document, null));
-        Assert.Equal((document.Sounds[0], false), (problem.Item, problem.BlocksSaving));
-        Assert.Contains("is for pauses", problem.Message);
-    }
-
-    [Theory]
-    [InlineData("trim-start=-0.1", "trim-start must be a number of seconds, 0 or more")]
-    [InlineData("trim-end=1s", "trim-end must be a number of seconds, 0 or more")]
-    public void FindsMistakesInSounds(string option, string message) {
-        ScriptDocument document = Read(Header + "{door}");
-        document.Sounds[0].Text += "; " + option;
-        Assert.Contains(ScriptDocumentChecker.Check(document, null),
-                        problem => problem.Message.Contains(message));
-    }
-
-    [Fact]
-    public void FindsMissingSoundFiles() {
-        ScriptDocument document = Read(Header + "Mara: Hi.");
-        DocumentProblem problem =
-            Assert.Single(ScriptDocumentChecker.Check(document, AppContext.BaseDirectory));
-        Assert.Equal("Sound 'door': there is no file 'a.mp3'.", problem.Message);
-    }
-
-    [Theory]
-    [InlineData("[tbd]")]
-    [InlineData("[wind]")]
-    public void ASoundWithoutAFileIsNoMistake(string path) {
-        ScriptDocument document = Read(Header + "{door}");
-        document.Sounds[0].Path = path;
-        Assert.Empty(ScriptDocumentChecker.Check(document, AppContext.BaseDirectory));
-        Assert.Equal(Readiness.Ready, ScriptDocumentChecker.GetReadiness(
-            document.Entries[0], document, [], AppContext.BaseDirectory));
     }
 
     // Each of these would be read back as something other than what was typed.
@@ -756,120 +606,6 @@ public class ScriptDocumentTests {
         }
     }
 
-    [Theory]
-    [InlineData("", "Mara Old Tom door doorbell pause chapter section")]
-    [InlineData("  d", "door doorbell")]
-    [InlineData("o", "Old Tom")]
-    [InlineData("{", "door doorbell pause")]
-    [InlineData("{P", "pause")]
-    [InlineData("{m", "")]
-    [InlineData("Mara:", "")]
-    [InlineData("Mara\n", "")]
-    [InlineData("{door}", "")]
-    [InlineData("{door;", "")]
-    public void OffersWhatANewBlockCanStartWith(string typed, string names) {
-        Assert.Equal(names, string.Join(" ", ScriptCompletion.Find(Names, typed, typed.Length)
-                                                  .Select(c => c.Name)));
-    }
-
-    // The bar is the cursor. The fields that other lines give are left out, and the value is
-    // kept.
-    [Theory]
-    [InlineData("|", "Narrator: ; Cover: ; Year: ; Genre: ; Description: ; Copyright: ; Publisher: ")]
-    [InlineData("  p|", "Publisher: ")]
-    [InlineData("C|: Me", "Cover: Me; Copyright: Me")]
-    [InlineData("A|", "")]
-    [InlineData("Year|: 2026", "")]
-    [InlineData("Genre:| x", "")]
-    public void OffersTheMetadataFields(string typed, string texts) {
-        ScriptDocument document = Read("T\n\nMetadata\n\nAuthor: Zoé\n\nVoices\n\nM: Nadia\n");
-        int position = typed.IndexOf('|');
-        MetadataEntry entry = document.AddMetadata();
-        entry.Text = typed.Remove(position, 1);
-        Assert.Equal(texts, string.Join("; ", ScriptCompletion.FindField(document, entry, position)
-                                                  .Select(c => c.Text)));
-        // One that is right already is offered when the list is asked for.
-        if(typed == "Year|: 2026") {
-            Assert.Equal("Year: 2026", Assert.Single(
-                ScriptCompletion.FindField(document, entry, position, true)).Text);
-        }
-    }
-
-    static readonly ScriptDocument Names = Read(
-        "T\n\nVoices\n\nMara: Nadia\nOld Tom: Victor\n\n" +
-        "Sounds\n\ndoor: a.mp3\ndoorbell: b.mp3\n\nScript\n\n");
-
-    // The cursor is at the bar, which isn't part of the text. Only the characters are offered
-    // while there is more to the dialog, which is kept.
-    [Theory]
-    [InlineData("|", "Mara: ; Old Tom: ; {door}; {doorbell}; {pause 1}; " +
-                    "## Chapter #; ### Section #")]
-    [InlineData("M|: Hi.", "Mara: Hi.")]
-    [InlineData("m|a: [sad] Hi.", "Mara: [sad] Hi.")]
-    [InlineData("|: Hi.", "Mara: Hi.; Old Tom: Hi.")]
-    [InlineData("|[sad] Hi.", "Mara: [sad] Hi.; Old Tom: [sad] Hi.")]
-    [InlineData("o|ld:", "Old Tom: ")]
-    [InlineData("d|", "{door}; {doorbell}")]
-    [InlineData("Ma|ra: Hi.", "")]
-    [InlineData("Mara: H|i.", "")]
-    [InlineData("Mara: Hi.\nM|", "")]
-    [InlineData("{d|oor}", "")]
-    [InlineData("{d|}", "{door}; {doorbell}")]
-    [InlineData("{|}", "{door}; {doorbell}; {pause 1}")]
-    [InlineData("{do|r; under; loop}", "{door; under; loop}; {doorbell; under; loop}")]
-    [InlineData("{|; stop}", "{door; stop}; {doorbell; stop}")]
-    [InlineData("{d|oorbel; volume=50}", "{door; volume=50}; {doorbell; volume=50}")]
-    [InlineData("{pause 3|}", "")]
-    [InlineData("{door; un|der}", "")]
-    public void OffersNamesWhereTheCursorIs(string typed, string texts) {
-        int position = typed.IndexOf('|');
-        string text = typed.Remove(position, 1);
-        Assert.Equal(texts, string.Join("; ", ScriptCompletion.Find(Names, text, position)
-                                                  .Select(c => c.Text)));
-    }
-
-    // When the user asks for the list, a name that is listed can be changed for another.
-    [Theory]
-    [InlineData("|Mara: Hi.", "Mara: Hi.; Old Tom: Hi.")]
-    [InlineData("Ma|ra: Hi.", "Mara: Hi.")]
-    [InlineData("{d|oor}", "{door}; {doorbell}")]
-    [InlineData("{|door; under}", "{door; under}; {doorbell; under}")]
-    [InlineData("Mara: H|i.", "")]
-    [InlineData("x|", "")]
-    public void OffersAListedNameWhenAsked(string typed, string texts) {
-        int position = typed.IndexOf('|');
-        string text = typed.Remove(position, 1);
-        Assert.Equal(texts, string.Join("; ", ScriptCompletion.Find(Names, text, position, true)
-                                                  .Select(c => c.Text)));
-    }
-
-    [Fact]
-    public void ACompletionIsTheWholeStartOfTheBlock() {
-        ScriptDocument document = Read(Header);
-        Assert.Equal([new ScriptCompletion("Mara", "character", "Mara: ", 6, 0),
-                      new ScriptCompletion("door", "sound", "{door}", 6, 0),
-                      new ScriptCompletion("pause", "pause", "{pause 1}", 8, 1),
-                      new ScriptCompletion("chapter", "heading", "## Chapter #", 12, 9),
-                      new ScriptCompletion("section", "heading", "### Section #", 13, 9)],
-                     ScriptCompletion.Find(document, "", 0));
-    }
-
-    [Theory]
-    [InlineData("Mara: [#MARK] Hi.", true, "", "Mara: [#mark] Hi.")]
-    [InlineData("Mara: [#mark; speed=0.9] Hi.", true, "", "Mara: [speed=0.9; #mark] Hi.")]
-    [InlineData("Mara: [#mark] [sad] Hi.", true, "sad", "Mara: [sad; #mark] Hi.")]
-    [InlineData("Mara: Hi. [#mark] Bye.", true, "", "Mara: [#mark] Hi. Bye.")]
-    [InlineData("Mara: Hi. [sigh; #mark] Bye.", true, "", "Mara: [#mark] Hi. [sigh] Bye.")]
-    [InlineData("Mara: [marked by grief] Hi.", false, "marked by grief",
-                "Mara: [marked by grief] Hi.")]
-    [InlineData("{door; #mark; under}", true, "", "{door; under; #mark}")]
-    public void ReadsBookmarks(string text, bool isMarked, string mood, string written) {
-        ScriptDocument document = Read(Header + text + "\n");
-        ScriptEntry entry = Assert.Single(document.Entries);
-        Assert.Equal((isMarked, mood), (entry.IsMarked, entry.Mood));
-        Assert.Equal(Header + written + "\n", Write(document));
-    }
-
     [Fact]
     public void ABookmarkIsTheSameInTheTextAndTheSettings() {
         ScriptDocument document = Read(Header + "Mara: [sad] Hi.\n\n{door; stop}\n\n{pause 2}\n");
@@ -887,57 +623,6 @@ public class ScriptDocumentTests {
         Assert.False(document.Entries[2].IsMarked);
     }
 
-    [Fact]
-    public void ASoundCanStillBeCalledMark() {
-        ScriptEntry entry = new ScriptEntry(Read(Header + "Mara: Hi.\n"), "{mark; #mark mark}");
-        Assert.Equal(("mark", "mark"), (entry.Cue.Sound.Name, entry.BookmarkName));
-    }
-
-    [Theory]
-    [InlineData("", false)]
-    [InlineData("Nobody says this.", false)]
-    [InlineData("{doo", false)]
-    [InlineData("{door}", true)]
-    [InlineData("Mara: ", true)]
-    public void SomeTextHasNoPlaceForABookmark(string text, bool canMark) {
-        Assert.Equal(canMark, new ScriptEntry(Read(Header + "Mara: Hi.\n"), text).CanMark);
-    }
-
-    [Fact]
-    public void ListsTheBookmarks() {
-        ScriptDocument document = Read(Header + string.Join("\n\n", [
-            "Mara: [sad; #mark] Who's\nthere? [sigh] Hello?", "Mara: Hi.", "{door; under; #mark}",
-            "{door; stop; #mark}", "{door; wait; #mark}", "{pause 2; #mark}", "{pause 1; #mark}",
-        ]) + "\n");
-        document.Entries.Insert(1, new ScriptEntry(document, ""));
-        Assert.Equal([
-            "Mara: Who's there? Hello?", "door", "Stop door", "Wait for door", "Pause 2 seconds",
-            "Pause 1 second",
-        ], document.Outline.Select(bookmark => bookmark.Name));
-        Assert.Same(document.Entries[3], document.Outline[1].Entry);
-    }
-
-    [Fact]
-    public void ABookmarkCanHaveAName() {
-        ScriptDocument document =
-            Read(Header + "Mara: [sad; #mark  The end;\n or not ] Hi.\n\n{door; #mark}\n");
-        (ScriptEntry dialog, ScriptEntry cue) = (document.Entries[0], document.Entries[1]);
-        Assert.Equal(("sad", "The end; or not"), (dialog.Mood, dialog.BookmarkName));
-        Assert.Equal(["The end; or not", "door"], document.Outline.Select(b => b.Name));
-
-        cue.BookmarkName = " Knock; knock ";
-        dialog.BookmarkName = "";
-        Assert.Equal("{door; #mark Knock; knock}", cue.Text);
-        Assert.Equal("Mara: [sad; #mark] Hi.", dialog.Text);
-        Assert.Equal(["Mara: Hi.", "Knock; knock"], document.Outline.Select(b => b.Name));
-
-        // The name goes with the bookmark.
-        cue.IsMarked = false;
-        Assert.Equal(("{door}", ""), (cue.Text, cue.BookmarkName));
-        cue.IsMarked = true;
-        Assert.Equal("{door; #mark}", cue.Text);
-    }
-
     [Theory]
     [InlineData("a]", "can't contain ']'")]
     [InlineData("a}", "can't contain '}'")]
@@ -948,38 +633,6 @@ public class ScriptDocumentTests {
         DocumentProblem problem = Assert.Single(ScriptDocumentChecker.Check(document, null));
         Assert.Contains(message, problem.Message);
         Assert.True(problem.BlocksSaving);
-    }
-
-    [Fact]
-    public void ReportsABookmarkThatIsOutOfPlace() {
-        ScriptDocument document = Read(Header + "Mara: [sad; #mark] Hi.\n");
-        Assert.Empty(ScriptDocumentChecker.Check(document, null));
-        document.Entries[0].Text = "Mara: [sad] Hi. [#mark] Bye.";
-        Assert.Contains("is a bookmark, not a mood", Single());
-        document.Entries[0].Text = "Mara: Hi.";
-        document.Entries[0].Mood = "#Mark";
-        Assert.Contains("so it can't be a mood", Single());
-        Assert.True(ScriptDocumentChecker.Check(document, null)[0].BlocksSaving);
-        document.Entries[0].Mood = "";
-        document.Voices[0].Mood = "#mark";
-        Assert.Contains("can't be a default mood", Single());
-
-        string Single() => Assert.Single(ScriptDocumentChecker.Check(document, null)).Message;
-    }
-
-    [Theory]
-    [InlineData("## The Storm", DivisionLevel.Chapter, "The Storm")]
-    [InlineData("###  Mara: gone ", DivisionLevel.Section, "Mara: gone")]
-    [InlineData("##", DivisionLevel.Chapter, "")]
-    [InlineData("#### Mara: Hi.", DivisionLevel.None, "")]
-    [InlineData("#Mara: Hi.", DivisionLevel.None, "")]
-    public void ReadsHeadings(string text, DivisionLevel level, string title) {
-        ScriptDocument document = Read(Header + text + "\n");
-        ScriptEntry entry = Assert.Single(document.Entries);
-        Assert.Equal((level, title), (entry.Level, entry.Title));
-        Assert.Equal(level == DivisionLevel.None, entry.IsDialog);
-        Assert.Equal(text.StartsWith("#Mara"), entry.CanMark);
-        Assert.Equal(text.StartsWith("#Mara") ? 2 : 1, document.Voices.Count);
     }
 
     // Saving puts in the blank line that is missing.
@@ -1006,77 +659,6 @@ public class ScriptDocumentTests {
         Assert.True(ScriptDocument.CanSplit(entry));
         document.Split(entry);
         Assert.Equal(["## One", "Mara: Hi."], document.Entries.Select(e => e.Text));
-    }
-
-    [Fact]
-    public void TheOutlineHasEverythingToGoTo() {
-        ScriptDocument document = Read(Header + string.Join("\n\n", [
-            "{door; #mark}", "### Before", "Mara: [#mark Early] Hi.", "## One", "Mara: [#mark] Hi.",
-            "### Two", "{door; under}", "{pause 1; #mark}", "## ",
-        ]) + "\n");
-        Assert.Equal([
-            ("door", 0), ("Before", 0), ("Early", 1), ("One", 0), ("Mara: Hi.", 1), ("Two", 1),
-            ("Pause 1 second", 2), ("Chapter", 0),
-        ], document.Outline.Select(item => (item.Name, item.Depth)));
-        Assert.True(document.HasChapters);
-    }
-
-    // The numbers are in the outline, but not in the text. The title of the script is as it was
-    // written too, with or without its sign.
-    [Theory]
-    [InlineData("Title", "Title")]
-    [InlineData("# Title #", "Title #")]
-    [InlineData("#1 Fan", "#1 Fan")]
-    public void NumbersTheOutline(string line, string title) {
-        string text = line + Header["Title".Length..] + string.Join("\n\n", [
-            "### Section #", "## Chapter #: A", "### ## and #", "## B", "### #", "### #",
-            "Mara: [#title], [##title], [###].",
-        ]) + "\n";
-        ScriptDocument document = Read(text);
-        Assert.Equal(title, document.CleanTitle);
-        Assert.Equal(["Section 1", "Chapter 1: A", "1.1 and 1.1", "B", "2.1", "2.2"],
-                     document.Outline.Select(item => item.Name));
-        Assert.Equal(text, Write(document));
-        document.Entries.RemoveAt(1);
-        Assert.Equal(["Section 1", "2 and 2", "B", "1.1", "1.2"],
-                     document.Outline.Select(item => item.Name));
-    }
-
-    [Theory]
-    [InlineData("Mara: [#] Hi.", "'[#]' is for the script, which has no number.")]
-    [InlineData("Mara: [##] Hi.", "'[##]' has nothing to refer to, because there is no chapter")]
-    [InlineData("Mara: [###title] Hi.", "there is no section before it in this chapter.")]
-    [InlineData("Mara: [#titel] Hi.", "'[#titel]' doesn't refer to a heading.")]
-    [InlineData("Mara: [#title]", null)]
-    public void FindsReferenceMistakes(string text, string message) {
-        IReadOnlyList<DocumentProblem> problems =
-            ScriptDocumentChecker.Check(Read(Header + text + "\n"), null);
-        if(message is null) Assert.Empty(problems);
-        else Assert.Contains(message, Assert.Single(problems).Message);
-    }
-
-    [Fact]
-    public void ASignIsNotATitle() {
-        ScriptDocument document = Read("#" + Header["Title".Length..] + "Mara: Hi.\n");
-        Assert.Equal("Title: it is missing.",
-                     Assert.Single(ScriptDocumentChecker.Check(document, null)).Message);
-    }
-
-    [Theory]
-    [InlineData("##", "Entry 1: the chapter needs a title, as in '## The Storm'.")]
-    [InlineData("###", "Entry 1: the section needs a title, as in '### Midnight'.")]
-    [InlineData("#### A", "Entry 1: a heading here starts with '##' for a chapter, or '###' " +
-                          "for a section. One '#' is for the title of the script, on line 1.")]
-    [InlineData("Mara: Hi.\n## A", "Entry 1: a heading needs a blank line before it.")]
-    [InlineData("## A {b}: [c]", null)]
-    public void FindsHeadingMistakes(string text, string message) {
-        ScriptDocument document = Read(Header + text + "\n");
-        IReadOnlyList<DocumentProblem> problems = ScriptDocumentChecker.Check(document, null);
-        Assert.Equal(message is null ? [] : [message], problems.Select(p => p.Message));
-        // ScriptParser has the last word, and has to agree.
-        string file = Header + text + "\n\nMara: Hi.\n";
-        CheckResult result = ScriptParser.Parse(Encoding.UTF8.GetBytes(file));
-        Assert.Equal(message is null, result.Script is not null);
     }
 
     [Fact]

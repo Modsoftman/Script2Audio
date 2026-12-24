@@ -741,7 +741,7 @@ public sealed class Screenshots: IDisposable {
         Assert.False(window.IsPreparing);
     }
 
-    // The part of the page that shows "entry".
+    // The part of the page that shows the entry.
     static Control Container(MainWindow window, TextEntry entry) {
         return Find<Border>(window, border => border.Classes.Contains("entry") &&
                                               border.DataContext == entry).Single();
@@ -783,18 +783,17 @@ public sealed class Screenshots: IDisposable {
         });
     }
 
-    // Puts a number on the first control in "root" that "part" is about.
+    // Puts a number on the first control in "root" that the part is about.
     static Callout Place(Window window, Visual root, Part part) {
         return Place(window, Find(root, part.Matches).First(), part.Side);
     }
 
-    // Puts a number in the margin, next to "control".
+    // Puts a number in the margin, next to the control.
     static Callout AtLeft(Window window, Control control) {
         return new Callout(new Point(-Margin / 2, AreaOf(window, control).Center.Y));
     }
 
-    // Puts a line around the part of the control called "name" that can be seen, and a number on
-    // it.
+    // Puts a line around the part of the control that can be seen, and a number on it.
     static Callout Outline(Window window, string name) {
         Control control = Named(window, name);
         Rect area = AreaOf(window, control).Inflate(6);

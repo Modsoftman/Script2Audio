@@ -218,8 +218,8 @@ public class VoiceWindow: Window {
         }
     }
 
-    // Returns true if "choice" matches the search and passes every filter but "except", which
-    // is null to apply them all.
+    // Returns whether the choice matches the search and passes every filter but "except", which is
+    // null to apply them all.
     bool Passes(VoiceChoice choice, ComboBox except) {
         return choice.Matches(searchBox.Text)
             && filters.All(filter => filter.List == except
@@ -294,7 +294,7 @@ public class VoiceWindow: Window {
         if(isSampleStarted) ControlSample(player.Rewind);
     }
 
-    // Does "action", which is one of those of the player, to the sample.
+    // Does something of the player's to the sample.
     void ControlSample(Action action) {
         try {
             action();

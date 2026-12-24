@@ -55,8 +55,8 @@ public class DocumentState {
 
 
     // READ
-    // Returns what "document" is now. "last" is an earlier state or null. What is still the same as
-    // it was there is shared with it, so that a long history doesn't take much memory.
+    // "last" is an earlier state or null. What is still the same as it was there is shared with it,
+    // so that a long history doesn't take much memory.
     //
     public static DocumentState Read(ScriptDocument document, DocumentState last) {
         var known = new Dictionary<TextEntry, EntryState>();
@@ -96,7 +96,7 @@ public class DocumentState {
 
 
     // RESTORE
-    // Makes "document", which this was read from, what it was then.
+    // Makes the document, which has to be the one that this was read from, what it was then.
     //
     public void Restore(ScriptDocument document) {
         document.Title = Title;
@@ -125,7 +125,7 @@ public class DocumentState {
 
 
     // RESTORE USES
-    // Gives the entry of "state", which is one of the script's, its character, sound and file.
+    // Gives the entry its character, sound and file.
     //
     static void RestoreUses(EntryState state) {
         var entry = (ScriptEntry)state.Entry;
@@ -136,8 +136,8 @@ public class DocumentState {
 
 
     // RESTORE LIST
-    // Puts the entries of "states" in "list", in their order, and takes the others out. Those that
-    // are in their places already aren't touched, as the GUI would make their controls again.
+    // Puts the entries in the list, in the order of the states, and takes the others out. Those
+    // that are in their places already aren't touched, as the GUI would make their controls again.
     //
     static void RestoreList<T>(EditableList<T>           list,
                                IReadOnlyList<EntryState> states) where T: TextEntry {
@@ -155,7 +155,7 @@ public class DocumentState {
 
 
     // IS SAME
-    // Returns whether the user would see the same document in "other" as in this.
+    // Returns whether the user would see the same document in both.
     //
     public bool IsSame(DocumentState other) {
         return Title == other.Title && AreSame(Options, other.Options) &&

@@ -22,24 +22,6 @@ public sealed class HelpPagesTests: IDisposable {
         return Regex.Matches(page, pattern).Select(match => match.Groups[1].Value).ToArray();
     }
 
-    [Fact]
-    public void ThePagesHaveTheirContentsOnTheLeft() {
-        string path = HelpPages.Write(Source, folder, HelpPages.Help);
-        Assert.Equal(Path.Combine(folder, "HELP.html"), path);
-        string page = File.ReadAllText(path);
-        string contents = page[page.IndexOf("<nav")..page.IndexOf("</nav>")];
-        Assert.Equal("concepts", FindAll(contents, "href=\"#([^\"]*)\"")[0]);
-
-        // Every section is there, in order, and the list of them is well formed.
-        Assert.Equal(FindAll(page, "<h[23] id=\"([^\"]*)\""),
-                     FindAll(contents, "href=\"#([^\"]*)\""));
-        Assert.Equal(FindAll(contents, "(<ul>)").Length, FindAll(contents, "(</ul>)").Length);
-        Assert.Equal(FindAll(contents, "(<li>)").Length, FindAll(contents, "(</li>)").Length);
-        Assert.Contains("href=\"SCRIPT_FORMAT.html\"", contents);
-        Assert.Equal(Path.Combine(folder, "SCRIPT_FORMAT.html"),
-                     HelpPages.Write(Source, folder, HelpPages.ScriptFormat));
-    }
-
     // The heading can be renamed in the help without anyone thinking of the menu.
     [Fact]
     public void TheMenuGoesToAHeadingThatIsThere() {

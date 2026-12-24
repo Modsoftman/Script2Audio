@@ -138,7 +138,7 @@ public sealed class MixPlayer: IMixPlayer {
         isFinished = false;
     }
 
-    // Returns the time in the latest mix of what is at "place" in the output.
+    // Returns the time in the latest mix of what is at a place in the output.
     double FindTime(long place) {
         Stretch stretch = stretches.FindLast(s => s.Start <= place) ?? stretches[0];
         double time = stretch.Time + (double)(place - stretch.Start) / MixLayout.Rate;
@@ -191,7 +191,7 @@ public sealed class MixPlayer: IMixPlayer {
         }
     }
 
-    // Returns "samples" mixed with the last of what they replace.
+    // Returns the samples mixed with the last of what they replace.
     ReadOnlySpan<float> FadeIn(ReadOnlySpan<float> samples) {
         var mixed = samples.ToArray();
         int done = 0;

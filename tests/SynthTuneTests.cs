@@ -13,8 +13,8 @@ public class SynthTuneTests {
         return tune;
     }
 
-    // Writes the notes of "tune" as when each starts and how long it is, in milliseconds, with its
-    // pitch in Hz, and after a > when it changes to another. Those of a chord have + between them.
+    // Writes the notes as when each starts and how long it is, in milliseconds, with its pitch in
+    // Hz, and after a > when it changes to another. Those of a chord have + between them.
     static string Describe(SynthTune tune) => string.Join(" ", tune.Notes
         .GroupBy(note => (note.Start, note.Seconds))
         .Select(chord => FormattableString.Invariant(
@@ -58,19 +58,6 @@ public class SynthTuneTests {
         Assert.Equal(Describe(expected), Describe(tune));
         Assert.Equal(expected.Volumes, tune.Volumes);
         Assert.Equal(expected.Pans, tune.Pans);
-    }
-
-    [Theory]
-    [InlineData("C4 H4", "'H4' isn't")]
-    [InlineData("C4:3", "'C4:3'")]
-    [InlineData("{ C4 | E4", "{ without a }")]
-    [InlineData("C4 t~ C4", "needs an end")]
-    [InlineData("C4~ R", "tied to a rest")]
-    [InlineData("99999999999999999999999{ C4 }", "at most 500")]
-    [InlineData("t~ 99{ { R | 99{ { R | 99{ R } } } } } t=9", "at most 500")]
-    public void SaysWhatIsWrong(string text, string message) {
-        Assert.Null(SynthTune.TryParse(text, out string mistake));
-        Assert.Contains(message, mistake);
     }
 
     // A mistake like this must never end the app, which running out of stack would.

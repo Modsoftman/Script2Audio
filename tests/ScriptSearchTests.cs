@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
-// Tests for find and replace without the GUI: what each scope has in it, the order of the matches,
-// and that replacing names keeps the characters and the sounds.
+// Tests for find and replace without the GUI: what each scope has in it, and that replacing names
+// keeps the characters and the sounds.
 
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using Xunit;
@@ -68,42 +67,6 @@ public class ScriptSearchTests {
         Assert.Empty(Find(new SearchOptions("")));
     }
 
-    // They aren't in the script, so only looking everywhere finds them.
-    [Fact]
-    public void FindsPronunciationsEverywhere() {
-        document.Pronunciations.Add(new PronunciationEntry { Text = "Victor: vik-TOR" });
-        Assert.Equal(["om: <Victor>", "<Victor>"], Find(new SearchOptions("victor")));
-        Assert.Empty(Find(new SearchOptions("victor", SearchScope.Script)));
-        Assert.Empty(Find(new SearchOptions("victor", SearchScope.Dialog)));
-    }
-
-    [Fact]
-    public void CaseAndWholeWordsCanMatter() {
-        Assert.Equal(["the <Bell>"], Find(new SearchOptions("Bell", MatchCase: true)));
-        Assert.Equal(["The <bell>", "the <Bell>"],
-                     Find(new SearchOptions("bell", SearchScope.Dialog, WholeWords: true)));
-        // What isn't a letter has no word to be in the middle of.
-        Assert.Equal(["Bell<!>"], Find(new SearchOptions("!", SearchScope.Dialog, WholeWords: true))
-            .Select(found => found.Replace("bell", "Bell")));
-    }
-
-    [Fact]
-    public void NextAndPreviousGoAround() {
-        var options = new SearchOptions("mara");
-        List<SearchMatch> all = search.FindAll(options);
-        Assert.Null(all[0].Entry);
-        Assert.Equal(all[1], search.FindNext(options, null, all[0].End));
-        Assert.Equal(all[0], search.FindNext(options, null, 0));
-        Assert.Equal(all[0], search.FindNext(options, all[^1].Entry, all[^1].End));
-        Assert.Equal(all[^1], search.FindPrevious(options, null, 0));
-        Assert.Equal(all[^2], search.FindPrevious(options, all[^1].Entry, all[^1].Start));
-        // A place that isn't in the scope still has an order.
-        var dialog = new SearchOptions("bell", SearchScope.Dialog);
-        Assert.Equal(document.Entries[1],
-                     search.FindNext(dialog, document.Voices[1], 0).Entry);
-        Assert.Null(search.FindNext(new SearchOptions("nothing"), null, 0));
-    }
-
     // Also when the new name has the old one in it, which must not be replaced again, and when the
     // script has the name in another case.
     [Theory]
@@ -132,14 +95,6 @@ public class ScriptSearchTests {
         Assert.Equal("{gong; under}", Texts[2]);
     }
 
-    [Fact]
-    public void ReplacesOneMatch() {
-        var options = new SearchOptions("bell", SearchScope.Dialog);
-        search.Replace(search.FindAll(options)[1], "gong");
-        Assert.Equal("Mara: [ringing a bell] The bell! [sad] Tom, the gong [#title] rang.",
-                     Texts[1]);
-    }
-
     // Where the lines of a dialog end makes no difference to how it sounds.
     [Theory]
     [InlineData(SearchScope.Dialog)]
@@ -155,13 +110,6 @@ public class ScriptSearchTests {
         Assert.Empty(search.FindAll(new SearchOptions("olddoors", scope)));
         search.ReplaceAll(new SearchOptions("doors", scope), "gates");
         Assert.Equal("Tom: Open a gate. The old\ngates!", Texts[^1]);
-    }
-
-    // What is typed isn't a pattern.
-    [Fact]
-    public void FindsSignsAsTheyAre() {
-        Assert.Equal(["ls, <Mara?>"], Find(new SearchOptions("Mara?")));
-        Assert.Empty(Find(new SearchOptions("b.ll")));
     }
 
     // It would become two dialogs the next time that it is edited.

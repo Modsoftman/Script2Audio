@@ -32,8 +32,8 @@ public sealed class FileStates: IDisposable {
 
 
     // CONSTRUCTOR
-    // Is for files that are remembered until Forget is called, and also, if "watch" is true, until
-    // a change is seen. One that watches must be disposed of.
+    // Files are remembered until Forget is called, and also, if "watch" is true, until a change is
+    // seen. One that watches must be disposed of.
     //
     public FileStates(bool watch = false) {
         isWatching = watch;
@@ -41,7 +41,7 @@ public sealed class FileStates: IDisposable {
 
 
     // GET CHANGED
-    // Returns when the file at "path" was last written, or null if there is no file there.
+    // Returns null if there is no file there.
     //
     public DateTime? GetChanged(string path) {
         int seen;
@@ -57,10 +57,6 @@ public sealed class FileStates: IDisposable {
         return changed;
     }
 
-
-    // EXISTS
-    // Returns whether there is a file at "path".
-    //
     public bool Exists(string path) {
         return GetChanged(path) is not null;
     }
@@ -76,10 +72,6 @@ public sealed class FileStates: IDisposable {
         }
     }
 
-
-    // DISPOSE
-    // Stops looking for changes.
-    //
     public void Dispose() {
         lock(locker) {
             isDisposed = true;
@@ -90,8 +82,8 @@ public sealed class FileStates: IDisposable {
 
 
     // LOOK
-    // Returns when the file at "path" was last written, or null if there is no file there, or if
-    // the path can't be one.
+    // Returns when the file was last written, or null if there is no file there, or if the path
+    // can't be one.
     //
     static DateTime? Look(string path) {
         try {
@@ -105,10 +97,10 @@ public sealed class FileStates: IDisposable {
 
 
     // WATCH
-    // Starts looking for changes to the files in "folder", unless that has been done already. Only
-    // the folders of files that are there are watched, so that typing a path doesn't watch every
-    // folder on the way to it. A file that appears in another folder is noticed by Forget. This
-    // must be called with the lock held.
+    // Starts looking for changes to the files in the folder, unless that has been done already.
+    // Only the folders of files that are there are watched, so that typing a path doesn't watch
+    // every folder on the way to it. A file that appears in another folder is noticed by Forget.
+    // This must be called with the lock held.
     //
     void Watch(string folder) {
         if(!isWatching || isDisposed || string.IsNullOrEmpty(folder)) return;

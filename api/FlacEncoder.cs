@@ -47,8 +47,8 @@ sealed class FlacEncoder: AudioEncoder {
 
 
     // CONSTRUCTOR
-    // Writes to "output", with "channels" channels, 1 or 2, "length" samples of each, marks for
-    // "chapters" and "tags", which may be null. Throws if there are too many chapters.
+    // "channels" is 1 or 2, "length" is in samples of each channel, and "tags" may be null. Throws
+    // if there are too many chapters.
     //
     public FlacEncoder(Stream output, int channels, long length,
                        IReadOnlyList<MixChapter> chapters, FileTags tags) {
@@ -85,10 +85,6 @@ sealed class FlacEncoder: AudioEncoder {
         if(picture is not null) WriteHeader(6, picture, isLast: true);
     }
 
-
-    // WRITE COMMENTS
-    // Writes the header with "comments", which is the last one if "isLast".
-    //
     void WriteComments(IReadOnlyList<(string Name, string Value)> comments, bool isLast) {
         using var block = new MemoryStream();
         // Unlike the rest of the file, its numbers start with the lowest byte, as this does.
@@ -105,11 +101,6 @@ sealed class FlacEncoder: AudioEncoder {
         WriteHeader(4, block.ToArray(), isLast);
     }
 
-
-    // WRITE HEADER
-    // Writes a header of the kind numbered "type", with "content", which is the last one if
-    // "isLast".
-    //
     void WriteHeader(uint type, byte[] content, bool isLast) {
         bits.Clear();
         bits.Write(isLast ? 0x80 | type : type, 8);
@@ -185,7 +176,7 @@ sealed class FlacEncoder: AudioEncoder {
 
 
     // WRITE NUMBER
-    // Writes "number" in as few bytes as it needs, as UTF-8 does with a character.
+    // Writes the number in as few bytes as it needs, as UTF-8 does with a character.
     //
     void WriteNumber(uint number) {
         if(number < 0x80) {
@@ -201,7 +192,7 @@ sealed class FlacEncoder: AudioEncoder {
 
 
     // CHECKSUM
-    // Returns the checksum of "bytes" that has "size" bits, 8 or 16. FlacDecoder uses it too.
+    // "size" is in bits, 8 or 16. FlacDecoder uses it too.
     //
     internal static uint Checksum(ReadOnlySpan<byte> bytes, int size) {
         uint[] table = size == 8 ? Table8 : Table16;
@@ -217,7 +208,7 @@ sealed class FlacEncoder: AudioEncoder {
 
 
     // MAKE TABLE
-    // Returns what each byte does to a checksum with "size" bits that "polynomial" makes.
+    // Returns what each byte does to a checksum with "size" bits.
     //
     static uint[] MakeTable(uint polynomial, int size) {
         var table = new uint[256];
@@ -265,7 +256,7 @@ sealed class FlacChannel {
 
 
     // CONSTRUCTOR
-    // Is for up to "length" samples, which have "bits" bits.
+    // "length" is the most samples that there can be, and "bits" how many bits they have.
     //
     public FlacChannel(int length, int bits) {
         this.bits = bits;
@@ -401,7 +392,7 @@ sealed class FlacBits {
 
 
     // WRITE
-    // Adds the lowest "size" bits of "value", which are at most 32.
+    // Adds the lowest "size" bits of the value, which are at most 32.
     //
     public void Write(uint value, int size) {
         pending = pending << size | value & (uint)((1ul << size) - 1);
@@ -413,10 +404,6 @@ sealed class FlacBits {
         }
     }
 
-
-    // WRITE ZEROS
-    // Adds "size" bits that are 0.
-    //
     public void WriteZeros(int size) {
         for(; size > 32; size -= 32) Write(0, 32);
         Write(0, size);

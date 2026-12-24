@@ -17,8 +17,7 @@ public readonly record struct GainChange(float From, float To) {
 
 
     // APPLY
-    // Does that to "step", which has "channels" channels. The last step of some audio can be
-    // shorter than the others.
+    // Does that to a step. The last step of some audio can be shorter than the others.
     //
     public void Apply(Span<float> step, int channels) {
         if(this == None) return;
@@ -83,9 +82,9 @@ public class Limiter {
 
 
     // LIMIT
-    // Turns down "step", which has "channels" channels, as far as it needs. "following" is the
-    // step after it, which is empty after the last. The first call should be for an empty step, so
-    // that the audio can start quieter. Returns what it did to "step".
+    // Turns down the step as far as it needs. "following" is the step after it, which is empty
+    // after the last. The first call should be for an empty step, so that the audio can start
+    // quieter. Returns what it did to the step.
     //
     public GainChange Limit(Span<float> step, ReadOnlySpan<float> following, int channels) {
         float loudest = 0;
@@ -98,9 +97,9 @@ public class Limiter {
 
 
     // FIND SOUND GAIN
-    // Returns the most, up to 1, that "sounds" can be multiplied by so that it isn't too loud when
-    // it is added to "speech", which is as long. It is never less than the sounds keep, even if
-    // that is still too loud, so the two together have to be limited as well.
+    // Returns the most, up to 1, that the sounds can be multiplied by so that they aren't too loud
+    // when they are added to the speech, which is as long. It is never less than the sounds keep,
+    // even if that is still too loud, so the two together have to be limited as well.
     //
     public static float FindSoundGain(ReadOnlySpan<float> speech, ReadOnlySpan<float> sounds) {
         float most = 1, loudest = 0;
@@ -126,8 +125,8 @@ public class Limiter {
 
 
     // LIMIT ALL
-    // Multiplies "samples", the whole of some audio with "channels" channels and "rate" samples a
-    // second of each, by "level", and turns them down wherever that is too loud.
+    // Multiplies the whole of some audio by "level", and turns it down wherever that is too loud.
+    // "rate" is in samples of each channel a second.
     //
     public static void LimitAll(Span<short> samples, double level, int channels, int rate) {
         var limiter = new Limiter();
@@ -152,8 +151,8 @@ public class Limiter {
 
 
     // FIND LOUDEST
-    // Returns how far from silence the first "size" of "samples" go, or all of them if there are
-    // fewer, when they are multiplied by "level".
+    // Returns how far from silence the first "size" samples go, or all of them if there are fewer,
+    // when they are multiplied by "level".
     //
     static float FindLoudest(ReadOnlySpan<short> samples, int size, double level) {
         int loudest = 0;
@@ -181,7 +180,7 @@ public class LimiterCurve {
 
 
     // CONSTRUCTOR
-    // Is for a sound that plays from "start" seconds into its file. "gains" is what it is
+    // "start" is how many seconds into its file the sound plays from. "gains" is what it is
     // multiplied by at the start of each step of the limiter, and at the end of the last.
     //
     public LimiterCurve(double start, float[] gains) {
@@ -192,8 +191,7 @@ public class LimiterCurve {
 
 
     // FIND GAIN
-    // Returns what the sound is multiplied by at "seconds" into its file, which is 1 in the parts
-    // that aren't played.
+    // "seconds" is a place in the sound's file. Returns 1 for the parts that aren't played.
     //
     public float FindGain(double seconds) {
         double place = (seconds - start) * Limiter.StepsPerSecond;

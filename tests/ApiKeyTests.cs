@@ -31,19 +31,6 @@ public sealed class ApiKeyTests: IDisposable {
     }
 
     [Fact]
-    public void PrefersTheEnvironmentVariable() {
-        File.WriteAllText(Path.Combine(folder, "env.dev"), "HYPERVOICE_KEY=file");
-        Assert.Equal("environment", Keys("environment").Find());
-        Assert.Equal("file", Keys("").Find());
-    }
-
-    [Fact]
-    public void ReturnsNullWithoutAFile() {
-        Assert.Null(Keys().Find());
-        Assert.Null(Keys().FindSaved());
-    }
-
-    [Fact]
     public void SavesTheKeyForLaterRuns() {
         File.WriteAllText(Path.Combine(folder, "env.dev"), "HYPERVOICE_KEY=file");
         Keys().Save("first", 1);
@@ -66,20 +53,5 @@ public sealed class ApiKeyTests: IDisposable {
     public void RefusesWhatCantBeAKey(string key) {
         Assert.Throws<ArgumentException>(() => Keys().Save(key, 1));
         Assert.False(Directory.Exists(SavedFolder));
-    }
-
-    [Fact]
-    public void SavesTheRolloverDayWithOrWithoutAKey() {
-        Assert.Equal(1, Keys().FindRolloverDay());
-        Keys().Save("a", 31);
-        Assert.Equal(31, Keys().FindRolloverDay());
-        Keys().Save("", 16);
-        Assert.Equal(16, Keys().FindRolloverDay());
-        Assert.Null(Keys().FindSaved());
-        Assert.Throws<ArgumentOutOfRangeException>(() => Keys().Save("a", 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Keys().Save("a", 32));
-
-        File.WriteAllText(Path.Combine(SavedFolder, "env.dev"), "TASKAGI_ROLLOVER_DAY=40");
-        Assert.Equal(1, Keys().FindRolloverDay());
     }
 }

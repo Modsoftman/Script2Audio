@@ -13,7 +13,7 @@ using Xunit;
 public class SynthesizerTests {
     const int Rate = 48000;
 
-    // Returns the samples of the left side of "recipe", as the mix gets them.
+    // Returns the samples of the left side of the recipe, as the mix gets them.
     static float[] Load(string recipe, bool loop = false) {
         byte[] wav = SoundSampler.Load(new SoundSample(recipe, 100, loop, null));
         using var reader = new WaveFileReader(new MemoryStream(wav));

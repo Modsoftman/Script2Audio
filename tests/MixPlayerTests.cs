@@ -18,7 +18,7 @@ public sealed class MixPlayerTests: IDisposable {
 
     public void Dispose() => player.Close();
 
-    // A dialog of "seconds", and then a second of silence.
+    // A dialog of that many seconds, and then a second of silence.
     static MixLayout Lay(double seconds, int volume = 100) {
         Script script = ScriptParser.Parse(Encoding.UTF8.GetBytes(
             $"T\nVoices\nA: Amina; volume={volume}\nScript\nA: Hi.\n\n{{pause 1}}")).Script;

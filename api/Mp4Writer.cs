@@ -48,9 +48,9 @@ sealed class Mp4Writer {
 
 
     // CONSTRUCTOR
-    // Is for a file in "output" from where that is now, with "channels" channels, "length" samples
-    // of each, about "kilobits" kilobits a second, "chapters" and "tags", which may be null. Throws
-    // if it would be too long.
+    // Is for a file in "output" from where that is now. "length" is in samples of each channel,
+    // "kilobits" is about how many there are a second, and "tags" may be null. Throws if the file
+    // would be too long.
     //
     public Mp4Writer(Stream output, int channels, long length, int kilobits,
                      IReadOnlyList<MixChapter> chapters, FileTags tags) {
@@ -82,7 +82,7 @@ sealed class Mp4Writer {
 
 
     // WRITE FRAME
-    // Adds the next frame, which is "bytes". Throws if there are more than there should be.
+    // Throws if there are more frames than there should be.
     //
     public void WriteFrame(ReadOnlySpan<byte> bytes) {
         if(written == sizes.Length) throw new InvalidDataException("The audio is too long.");
@@ -140,7 +140,7 @@ sealed class Mp4Writer {
 
 
     // MAKE AUDIO TRACK
-    // Returns the track of the audio, whose first frame is at "first".
+    // "first" is where its first frame is.
     //
     byte[] MakeAudioTrack(uint first) {
         // The kind of AAC, "low complexity", then the number for 48 kHz, and the channels.
@@ -198,7 +198,7 @@ sealed class Mp4Writer {
 
 
     // MAKE TRACK HEADER
-    // Returns the header of track "number", which is heard or seen if "isShown".
+    // A track that "isShown" is heard or seen.
     //
     byte[] MakeTrackHeader(uint number, bool isShown) {
         return FullBox("tkhd", isShown ? 7u : 2u, U32(0), U32(0), U32(number), U32(0), U32(length),
@@ -208,10 +208,10 @@ sealed class Mp4Writer {
 
 
     // MAKE MEDIA
-    // Returns what is in a track of the kind "handler", which lasts "duration" samples. "header" is
-    // the one for its kind, and "entry" says how it is encoded. "times" has how many pieces in a
-    // row last for how long, "runs" from which chunk on there are how many pieces in each, "sizes"
-    // the bytes of each piece, and "places" where each chunk is in the file.
+    // Returns what is in a track of the kind "handler". The duration is in samples. "header" is the
+    // one for its kind, and "entry" says how it is encoded. "times" has how many pieces in a row
+    // last for how long, "runs" from which chunk on there are how many pieces in each, "sizes" the
+    // bytes of each piece, and "places" where each chunk is in the file.
     //
     static byte[] MakeMedia(string                      handler,
                             uint                        duration,
@@ -241,7 +241,7 @@ sealed class Mp4Writer {
 
 
     // MAKE TITLE
-    // Returns "title" as it is in the track of the chapters: its length, its text, and a box that
+    // Returns a title as it is in the track of the chapters: its length, its text, and a box that
     // says that it is in UTF-8.
     //
     static byte[] MakeTitle(string title) {
@@ -267,7 +267,8 @@ sealed class Mp4Writer {
 
 
     // SHORTEN
-    // Returns as much of "text" in UTF-8 as fits in "most" bytes, without cutting a letter in two.
+    // Returns as much of the text in UTF-8 as fits in "most" bytes, without cutting a letter in
+    // two.
     //
     static byte[] Shorten(string text, int most) {
         byte[] bytes = Encoding.UTF8.GetBytes(text);
@@ -316,7 +317,7 @@ sealed class Mp4Writer {
 
 
     // BOX
-    // Returns a box called "name" with "parts" in it, one after another.
+    // Returns a box with the parts in it, one after another.
     //
     static byte[] Box(string name, params byte[][] parts) {
         int size = 8 + parts.Sum(part => part.Length);
@@ -333,7 +334,7 @@ sealed class Mp4Writer {
 
 
     // FULL BOX
-    // Returns a box that starts with a version, which is 0, and "flags", as many do.
+    // Returns a box that starts with a version, which is 0, and flags, as many do.
     //
     static byte[] FullBox(string name, uint flags, params byte[][] parts) {
         return Box(name, [U32(flags), .. parts]);
@@ -341,8 +342,8 @@ sealed class Mp4Writer {
 
 
     // DESCRIPTOR
-    // Returns a part of the description of a stream, of the kind numbered "type". All of them are
-    // short, so their length fits in one byte.
+    // Returns a part of the description of a stream. All of them are short, so their length fits in
+    // one byte.
     //
     static byte[] Descriptor(byte type, params byte[][] parts) {
         byte[] content = parts.SelectMany(part => part).ToArray();

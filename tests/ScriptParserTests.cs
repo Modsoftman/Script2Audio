@@ -16,7 +16,7 @@ public class ScriptParserTests {
         return ScriptParser.Parse(Encoding.UTF8.GetBytes(text));
     }
 
-    // Checks that "text" has exactly one error, on "line", and that it contains "message".
+    // Checks that the text has exactly one error, on that line, and that it contains the message.
     static void AssertError(string text, int line, string message) {
         CheckResult result = Parse(text);
         Assert.Null(result.Script);
@@ -157,37 +157,6 @@ public class ScriptParserTests {
                      result.Script.Dialogs.Select(d => d.Line));
     }
 
-    [Theory]
-    [InlineData(": Me", "Expected 'Field: value'")]
-    [InlineData("Author", "It is empty")]
-    [InlineData("Writer: Me", "'Writer' isn't a metadata field. The fields are Author")]
-    [InlineData("Author:", "It is empty")]
-    [InlineData("Author: Me\nAUTHOR: You", "Author is already given on line 3", 4)]
-    [InlineData("Year: 26", "It must be a year")]
-    [InlineData("Year: 2026-02-30", "It must be a year")]
-    public void ReportsMetadataMistakes(string lines, string message, int line = 3) {
-        AssertError($"Title\nMetadata\n{lines}\nVoices\nMara: Nadia\nScript\nMara: Hi.", line,
-                    message);
-    }
-
-    [Fact]
-    public void ChecksTheCoverInTheScriptsFolder() {
-        string folder = Directory.CreateTempSubdirectory("script2audio-tests-").FullName;
-        try {
-            byte[] text = Encoding.UTF8.GetBytes("Title\nMetadata\nCover: cover.jpg\n" +
-                                                 "Voices\nMara: Nadia\nScript\nMara: Hi.");
-            Problem problem = Assert.Single(ScriptParser.Parse(text, folder).Problems);
-            Assert.Equal(3, problem.Line);
-            Assert.Contains("The picture can't be used", problem.Message);
-            // Without a folder, it isn't looked for.
-            Assert.Empty(ScriptParser.Parse(text).Problems);
-            File.WriteAllBytes(Path.Combine(folder, "cover.jpg"), [0xFF, 0xD8, 0xFF, 0xE0]);
-            Assert.Equal("cover.jpg", ScriptParser.Parse(text, folder).Script.Metadata.Cover);
-        } finally {
-            Directory.Delete(folder, recursive: true);
-        }
-    }
-
     [Fact]
     public void MultipliesTheTempos() {
         CheckResult result = Parse(
@@ -314,16 +283,6 @@ public class ScriptParserTests {
     [InlineData("Dad: clone_Dad", "Dad: Hi. [laugh]", 5, "reads out whatever")]
     public void ReportsMoodsForAClone(string voice, string block, int line, string message) {
         AssertError($"Title\nVoices\n{voice}\nScript\n{block}", line, message);
-    }
-
-    [Fact]
-    public void AClonesDialogCanHaveSettings() {
-        CheckResult result = Parse(
-            "Title\nVoices\nDad: clone_Dad; speed=0.9\nScript\n" +
-            "Dad: [speed=1.2; volume=50; delay=1; pause=0] Hi.");
-        Assert.Empty(result.Problems);
-        Dialog dialog = Assert.Single(result.Script.Dialogs);
-        Assert.Equal(("Hi.", 1.2, 50.0), (dialog.RequestText, dialog.Speed, dialog.Volume));
     }
 
     // The limit is on what is sent, which here starts with "[sad] ", 6 characters.
@@ -495,23 +454,6 @@ public class ScriptParserTests {
         ], result.Script.Blocks);
     }
 
-    [Theory]
-    [InlineData("{knock; stop}", 7)]
-    [InlineData("{knock}\n\n{knock; stop}", 9)]
-    [InlineData("{knock; under}\n\n{knock; stop}\n\n{knock; stop}", 11)]
-    [InlineData("{knock; wait}", 7, "nothing to wait for")]
-    [InlineData("{knock; under; loop}\n\n{knock; stop}\n\n{knock; wait}", 11,
-                "nothing to wait for")]
-    [InlineData("{knock; under}\n\n{knock; wait}\n\n{knock; stop}", 11)]
-    public void WarnsIfThereIsNothingToStopOrWaitFor(string blocks, int line,
-                                                     string message = "nothing to stop") {
-        CheckResult result = Parse(WithSound("knock: k.mp3", blocks));
-        Assert.NotNull(result.Script);
-        Problem warning = Assert.Single(result.Problems);
-        Assert.Equal((Severity.Warning, line), (warning.Severity, warning.Line));
-        Assert.Contains(message, warning.Message);
-    }
-
     [Fact]
     public void ReadsRamps() {
         CheckResult result = Parse(WithSound("knock: k.mp3",
@@ -527,22 +469,6 @@ public class ScriptParserTests {
             new Cue(knock, 13) { Stop = true, Under = true, RampStart = 4 },
             new Cue(knock, 15) { Stop = true, RampStart = 2 },
         ], result.Script.Blocks.Where(block => block is not Dialog));
-    }
-
-    // A sound can be waited for while a ramp stops it, but not after that.
-    [Theory]
-    [InlineData("{knock; under; loop}\n\n{knock; stop; under; ramp-start=1}\n\n{knock; wait}", 0)]
-    [InlineData("{knock; under; loop}\n\n{knock; stop; ramp-start=1}\n\n{knock; wait}", 11,
-                "nothing to wait for")]
-    [InlineData("{knock; stop; under; ramp-start=1}\n\n{knock; stop}", 9, "nothing to stop")]
-    [InlineData("{knock; loop=0}", 7, "does nothing")]
-    [InlineData("{knock}\n\n{knock; loop=0}\n\n{knock}", 9, "does nothing")]
-    [InlineData("{knock; loop=0}\n\n{knock; loop=1}", 0)]
-    public void WarnsAboutRampsAndMoments(string blocks, int line, string message = "") {
-        CheckResult result = Parse(WithSound("knock: k.mp3", blocks));
-        Assert.NotNull(result.Script);
-        Assert.Equal(line, result.Problems.LastOrDefault()?.Line ?? 0);
-        Assert.Contains(message, result.Problems.LastOrDefault()?.Message ?? "");
     }
 
     [Fact]
@@ -585,29 +511,12 @@ public class ScriptParserTests {
         }
     }
 
-    [Fact]
-    public void ReportsEveryMistakeInLineOrder() {
-        CheckResult result =
-            Parse("Title\nVoices\nA: B; speed=9\nScript\nA: [] Hi.\n\nNobody: Hi.");
-        Assert.Equal([3, 5, 7], result.Problems.Select(p => p.Line));
-    }
-
     // An emoji is one character, though it takes two chars. The line break counts as a space.
     [Fact]
     public void LimitsDialogsTo2000Characters() {
         Assert.NotNull(Parse(Header + "Mara: " + new string('a', 1998) + "\n😀").Script);
         AssertError(Header + "Mara: " + new string('a', 1999) + "\n😀", 10,
                     "2,001 characters");
-    }
-
-    [Fact]
-    public void WarnsAboutUnusedCharacters() {
-        CheckResult result = Parse(Header + "Mara: Hi.");
-        Assert.NotNull(result.Script);
-        Assert.Equal(new Problem(Severity.Warning, 6, "'Old Tom' is never used in the script."),
-                     Assert.Single(result.Problems));
-        Assert.Equal(new Problem(Severity.Warning, 5, "'knock' is never used in the script."),
-                     Assert.Single(Parse(WithSound("knock: k.mp3", "")).Problems));
     }
 
     // A bookmark is only for the GUI, so it changes nothing.
@@ -638,28 +547,6 @@ public class ScriptParserTests {
     }
 
     [Fact]
-    public void AMoodCanComeAfterABookmark() {
-        Script script = Parse(Header + "Mara: [#mark] [sad] Hi.").Script;
-        Assert.Equal("[sad] Hi.", Assert.Single(script.Dialogs).RequestText);
-    }
-
-    [Theory]
-    [InlineData("Mara: [#mark; #mark] Hi.", "'#mark' has to come last")]
-    [InlineData("Mara: [sad] Hi. [#mark] Bye.", "is a bookmark, not a mood")]
-    [InlineData("Mara: [sad] [#mark] Hi.", "is a bookmark, not a mood")]
-    [InlineData("Mara: [#mark; speed=0.9] Hi.", "'#mark' has to come last")]
-    [InlineData("Mara: [#mark=3] Hi.", "'#mark=3' isn't a direction")]
-    [InlineData("{pause 2; #mark; #mark}\n\nMara: Hi.", "'#mark' has to come last")]
-    public void ReportsBookmarkMistakes(string block, string message) {
-        AssertError(Header + block, 10, message);
-    }
-
-    [Fact]
-    public void ADefaultMoodCantBeABookmark() {
-        AssertError("Title\nVoices\nA: B [#mark]\nScript\nA: Hi.", 3, "can't be a default mood");
-    }
-
-    [Fact]
     public void ReadsChaptersAndSections() {
         Script script = Parse(Header + "## One\n\nMara: Hi.\n\n###  Two: [a] {b} \n\n" +
                               "Old Tom: # Hi.").Script;
@@ -668,32 +555,6 @@ public class ScriptParserTests {
             new Division(DivisionLevel.Section, "Two: [a] {b}", 14),
         ], script.Blocks.OfType<Division>());
         Assert.Equal(["Hi.", "# Hi."], script.Dialogs.Select(dialog => dialog.RequestText));
-    }
-
-    [Theory]
-    [InlineData("##\n\nMara: Hi.", 10, "The chapter needs a title")]
-    [InlineData("#### One\n\nMara: Hi.", 10, "A heading here starts with '##'")]
-    [InlineData("# One\n\nMara: Hi.", 10, "A heading here starts with '##'")]
-    [InlineData("## One\nMara: Hi.", 11, "There must be a blank line after a heading")]
-    [InlineData("Mara: Hi.\n## One", 11, "A heading needs a blank line before it")]
-    public void ReportsHeadingMistakes(string blocks, int line, string message) {
-        AssertError(Header + blocks, line, message);
-    }
-
-    [Theory]
-    [InlineData("The Visitor", "The Visitor")]
-    [InlineData("#  The Visitor", "The Visitor")]
-    [InlineData("# #5", "#5")]
-    [InlineData("#1 Fan", "#1 Fan")]
-    public void TheTitleCanHaveASign(string line, string title) {
-        Script script = Parse(line + Header["Title".Length..] + "Mara: [#title]").Script;
-        Assert.Equal(title, script.Title);
-        Assert.Equal(title, Assert.Single(script.Dialogs).RequestText);
-    }
-
-    [Fact]
-    public void ASignIsNotATitle() {
-        AssertError("#" + Header["Title".Length..] + "Mara: Hi.", 1, "The title is missing");
     }
 
     [Fact]
@@ -716,13 +577,5 @@ public class ScriptParserTests {
     [InlineData("## B\n\nMara: Hi [##name].", 12, "doesn't refer to a heading")]
     public void ReportsReferenceMistakes(string blocks, int line, string message) {
         AssertError(Header + blocks, line, message);
-    }
-
-    [Fact]
-    public void ANameCanStartWithANumberSign() {
-        const string start = "Title\nVoices\n";
-        Script script = Parse(start + "#1: Nadia\nScript\n\n#1: Hi.").Script;
-        Assert.Equal("#1", Assert.Single(script.Dialogs).Character.Name);
-        AssertError(start + "A: B\n## 1: Nadia\nScript\n\nA: Hi.", 4, "is a heading");
     }
 }

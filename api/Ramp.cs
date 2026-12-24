@@ -22,7 +22,7 @@ public record Ramp(Ramp Before, long Start, long Length, float From, float To,
 
 
     // AT
-    // Returns the gain at "place", or null if nothing has started to change by then.
+    // Returns null if nothing has started to change by then.
     //
     public float? At(long place) {
         if(place < Start) return Before?.At(place);
@@ -47,8 +47,8 @@ public record Ramp(Ramp Before, long Start, long Length, float From, float To,
 
 
     // SHORTEN
-    // Returns the lengths "start" and "end" of the ramps at each end of a sound, in samples, both
-    // made shorter by as much if they don't fit in "room".
+    // Returns the lengths of the ramps at each end of a sound, both made shorter by as much if they
+    // don't fit in "room". All of them are in samples.
     //
     public static (long Start, long End) Shorten(double start, double end, long room) {
         double total = start + end;

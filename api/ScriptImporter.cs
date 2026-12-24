@@ -10,10 +10,6 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 
-
-// IMPORT KIND
-// What a conflict is about.
-//
 public enum ImportKind { Option, Metadata, Voice, Sound, Pronunciation }
 
 
@@ -77,10 +73,6 @@ public sealed class ScriptImporter {
     // folder for its copies of them.
     public bool HasLinks => source.Entries.Any(entry => entry.IsLinked);
 
-
-    // CONSTRUCTOR
-    // Is for "source", which was read from "sourceFolder".
-    //
     ScriptImporter(ScriptDocument source, string sourceFolder) {
         this.source = source;
         this.sourceFolder = sourceFolder;
@@ -88,8 +80,8 @@ public sealed class ScriptImporter {
 
 
     // OPEN
-    // Reads the script at "path", and the files of its chapters. Throws if one of them can't be
-    // read, or if the script has no title or a mistake that would make it unclear what is what.
+    // Reads the script and the files of its chapters. Throws if one of them can't be read, or if
+    // the script has no title or a mistake that would make it unclear what is what.
     //
     public static ScriptImporter Open(string path) {
         path = Path.GetFullPath(path);
@@ -114,7 +106,7 @@ public sealed class ScriptImporter {
 
 
     // FIND CONFLICTS
-    // Compares it with "document", which it is to go in, in place of the chapter that "heading"
+    // Compares it with the document that it is to go in, in place of the chapter that "heading"
     // starts, and returns what the user has to decide. "folder" is where that script is, or null if
     // it has never been saved. This can only be called once.
     //
@@ -179,8 +171,9 @@ public sealed class ScriptImporter {
 
 
     // FIND LEADING
-    // Returns what "leading" is. With a comment or a bookmark, they are something of the user's
-    // own, which would be lost with a cue that isn't needed.
+    // Returns the loops that come before the first chapter, or nothing if there is anything else
+    // there. With a comment or a bookmark, they are something of the user's own, which would be
+    // lost with a cue that isn't needed.
     //
     List<ScriptEntry> FindLeading() {
         List<ScriptEntry> entries = source.Entries.Where(entry => entry.Text.Trim() != "").ToList();
@@ -201,8 +194,8 @@ public sealed class ScriptImporter {
 
 
     // COMPARE OPTION
-    // Adds a conflict if the option that "get" returns isn't the same in "own" and "imported".
-    // "name" is what to call it, "set" changes it, and "usual" is what it is if it isn't given.
+    // Adds a conflict if the option that "get" returns isn't the same in both. "name" is what to
+    // call it, "set" changes it, and "usual" is what it is if it isn't given.
     //
     void CompareOption<T>(string name, T own, T imported, Func<T, string> get,
                           Action<T, string> set, double usual) where T: OptionsEntry {
@@ -216,9 +209,9 @@ public sealed class ScriptImporter {
 
 
     // COMPARE
-    // Finds which of "own", a list of the script that this goes in, are for the same thing as those
-    // of "imported", which is when "keyOf" returns the same for both. Adds a conflict for each two
-    // that "isSame" returns false for. "nameOf" returns what to call one.
+    // Finds which entries of the two lists are for the same thing, which is when "keyOf" returns
+    // the same for both. Adds a conflict for each two that "isSame" returns false for. "nameOf"
+    // returns what to call one.
     //
     void Compare<T>(ImportKind kind, IEnumerable<T> own, IEnumerable<T> imported,
                     Func<T, string> nameOf, Func<T, object> keyOf,
@@ -249,8 +242,8 @@ public sealed class ScriptImporter {
 
 
     // IS SAME
-    // Returns whether "a" and "b", which are for the same thing, have the same settings, however
-    // those are written.
+    // Returns whether two that are for the same thing have the same settings, however those are
+    // written.
     //
     bool IsSame(MetadataEntry a, MetadataEntry b) {
         return ChapterExporter.IsCover(a) ? IsSamePath(a.Value, b.Value)
@@ -299,7 +292,7 @@ public sealed class ScriptImporter {
 
 
     // SUGGEST NAME
-    // Returns a name that either of the two in "conflict" could have, which nothing else has.
+    // Returns a name that either of the two could have, which nothing else has.
     //
     public string SuggestName(ImportConflict conflict) {
         string start = conflict.Name.Trim();
@@ -312,8 +305,8 @@ public sealed class ScriptImporter {
 
 
     // DESCRIBE MISTAKE
-    // Returns why "name" can't be the new name of either of the two in "conflict", or null if it
-    // can. It can't be one that is chosen for another conflict.
+    // Returns why this can't be the new name of either of the two, or null if it can. It can't be
+    // one that is chosen for another conflict.
     //
     public string DescribeMistake(ImportConflict conflict, string name) {
         if(name.Trim() == "") return "It needs a name.";
@@ -372,8 +365,8 @@ public sealed class ScriptImporter {
 
 
     // MERGE
-    // Adds what is in "imported" to "own", the same list of the script that it goes in, or changes
-    // what is there, as the user has chosen. "make" returns an empty entry.
+    // Adds what is imported to the same list of the script that it goes in, or changes what is
+    // there, as the user has chosen. "make" returns an empty entry.
     //
     void Merge<T>(EditableList<T> own, EditableList<T> imported, Func<T> make) where T: TextEntry {
         void Add(T entry) {
@@ -419,9 +412,9 @@ public sealed class ScriptImporter {
 
 
     // ADD COMMENTS
-    // Adds the comments of "options", the line of options of a section and the comments around it,
-    // to "own", the entries of the same section of the script that it goes in. "make" returns an
-    // empty entry.
+    // Adds the comments of an imported section's line of options, and the comments around it, to
+    // "own", the entries of the same section of the script that it goes in. "make" returns an empty
+    // entry.
     //
     static void AddComments<T>(EditableList<T> own, IEnumerable<OptionsEntry> options,
                                Func<T> make) where T: TextEntry {
@@ -490,8 +483,8 @@ public sealed class ScriptImporter {
 
 
     // COPY FILE
-    // Returns another file for the chapter that is in "file", at a path that is still free. It has
-    // the same place next to this script, unless that would be outside its folder.
+    // Returns another file for the chapter, at a path that is still free. It has the same place
+    // next to this script, unless that would be outside its folder.
     //
     ChapterFile CopyFile(ChapterFile file) {
         string link = file.Path.Split('/').Contains("..") ? Path.GetFileName(file.Path) : file.Path;

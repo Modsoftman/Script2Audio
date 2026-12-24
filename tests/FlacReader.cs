@@ -5,7 +5,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -22,21 +21,20 @@ sealed class FlacReader {
         this.file = file;
     }
 
-    // Returns all of the samples in "file", with those of each moment together, and how many
-    // channels it has.
+    // Returns all of the samples, with those of each moment together, and how many channels there
+    // are.
     public static (short[] Samples, int Channels) Read(byte[] file) {
         return new FlacReader(file).Read();
     }
 
-    // Returns the comments in "file", such as "NAME=value".
+    // Returns the file's comments, such as "NAME=value".
     public static IReadOnlyList<string> ReadComments(byte[] file) {
         var reader = new FlacReader(file);
         reader.Read();
         return reader.comments;
     }
 
-    // Returns what the block of the picture in "file" has in it, after its header, or null if
-    // there is none.
+    // Returns what the block of the picture has in it, after its header, or null if there is none.
     public static byte[] ReadPicture(byte[] file) {
         var reader = new FlacReader(file);
         reader.Read();

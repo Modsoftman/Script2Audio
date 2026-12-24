@@ -103,8 +103,8 @@ public class ScriptHistory {
 
 
     // CONSTRUCTOR
-    // Starts with "document" as it is now, which "description" describes. "clock" is what tells
-    // the time, or null for the real time.
+    // Starts with the document as it is now, which "description" describes. "clock" is null for the
+    // real time.
     //
     public ScriptHistory(ScriptDocument document, string description, TimeProvider clock = null) {
         this.document = document;
@@ -199,9 +199,9 @@ public class ScriptHistory {
 
 
     // DO
-    // Calls "change", which can change several things in the document, and makes it all one step.
-    // "moved" is the entry that it moves, so that the step can say so, or null. "description" is
-    // what to call the step, or null to describe what is different.
+    // Makes everything that "change" does one step. "moved" is the entry that it moves, so that the
+    // step can say so, or null. "description" is what to call the step, or null to describe what is
+    // different.
     //
     public void Do(Action change, TextEntry moved = null, string description = null) {
         Break();
@@ -212,8 +212,8 @@ public class ScriptHistory {
 
 
     // DO WITH EFFECT
-    // Does the same for "change", which also does something else, and returns that. It can't be
-    // part of another change. "description" is what to call the step.
+    // Does the same for a change that also does something else, and returns that. It can't be part
+    // of another change.
     //
     public void DoWithEffect(Func<HistoryEffect> change, string description) {
         Break();
@@ -225,9 +225,9 @@ public class ScriptHistory {
 
 
     // AMEND
-    // Calls "change", which tidies up after the user, and makes that part of the step that the
-    // document is at, rather than something to undo. The steps that are undone are kept, as the
-    // user hasn't done anything instead of them.
+    // Makes a change that tidies up after the user part of the step that the document is at, rather
+    // than something to undo. The steps that are undone are kept, as the user hasn't done anything
+    // instead of them.
     //
     public void Amend(Action change) {
         Break();
@@ -240,7 +240,7 @@ public class ScriptHistory {
 
 
     // FIND CHECKPOINT
-    // Returns the checkpoint called "name", in upper or lower case, or null.
+    // The name can be in upper or lower case. Returns null if there is none.
     //
     public Checkpoint FindCheckpoint(string name) {
         return Checkpoints.FirstOrDefault(
@@ -249,8 +249,8 @@ public class ScriptHistory {
 
 
     // ADD CHECKPOINT
-    // Gives the document as it is now the name "name". This isn't a change to it, so what is undone
-    // can still be redone. Throws if the name is blank or taken.
+    // Names the document as it is now. This isn't a change to it, so what is undone can still be
+    // redone. Throws if the name is blank or taken.
     //
     public void AddCheckpoint(string name) {
         // What is typed next can't become part of the step, or the checkpoint would move on.
@@ -264,7 +264,7 @@ public class ScriptHistory {
 
 
     // DELETE CHECKPOINTS
-    // Takes away the checkpoints called "names". The steps that they were on stay.
+    // Leaves the steps that the checkpoints were on.
     //
     public void DeleteCheckpoints(IReadOnlyCollection<string> names) {
         foreach(HistoryStep step in steps.Where(step => step.Checkpoints.Any(names.Contains))) {
@@ -275,7 +275,7 @@ public class ScriptHistory {
 
 
     // RUN BUSY
-    // Calls "change" without recording what happens meanwhile. It can be part of another change.
+    // Makes a change without recording what happens meanwhile. It can be part of another change.
     //
     void RunBusy(Action change) {
         bool wasBusy = isBusy;
@@ -289,10 +289,10 @@ public class ScriptHistory {
 
 
     // GO TO
-    // Undoes or redoes as many steps as it takes to make the document what it was after step
-    // "index". Returns where that changed it, or null if there is nothing to do. Throws if one of
-    // the steps did something else that can't be undone or redone now. The document is then at that
-    // step, with the others done.
+    // Undoes or redoes as many steps as it takes to make the document what it was after the step
+    // with this index. Returns where that changed it, or null if there is nothing to do. Throws if
+    // one of the steps did something else that can't be undone or redone now. The document is then
+    // at that step, with the others done.
     //
     public HistoryPlace GoTo(int index) {
         Break();
@@ -316,9 +316,9 @@ public class ScriptHistory {
 
 
     // RUN EFFECTS
-    // Undoes or redoes what the steps from here to step "index" did besides changing the document.
-    // Sets "reached" to the step that this got to, and "entry" to what the last effect was about,
-    // or null. Returns what kept it from going further, or null.
+    // Undoes or redoes what the steps from here to the one with this index did besides changing the
+    // document. "reached" is the step that this got to, and "entry" is what the last effect was
+    // about, or null. Returns what kept it from going further, or null.
     //
     Exception RunEffects(int index, out int reached, out TextEntry entry) {
         reached = Index;

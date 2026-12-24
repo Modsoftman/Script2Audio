@@ -21,10 +21,6 @@ public class RecentFiles {
 
     readonly string path;
 
-
-    // CONSTRUCTOR
-    // Keeps the file in "settingsFolder".
-    //
     public RecentFiles(string settingsFolder) {
         path = Path.Combine(settingsFolder, "recent.txt");
     }
@@ -43,8 +39,7 @@ public class RecentFiles {
 
 
     // ADD
-    // Puts the script at "scriptPath", a full path, first, or does nothing if the file can't be
-    // written.
+    // The path has to be a full one. Does nothing if the file can't be written.
     //
     public void Add(string scriptPath) {
         IEnumerable<string> others =
@@ -55,7 +50,7 @@ public class RecentFiles {
 
 
     // FIND
-    // Returns the paths of the scripts that are there now. One that takes longer than "limit" to
+    // Returns the paths of the scripts that are there now. One that takes longer than the limit to
     // look for is left out, as a network drive that is gone can take many seconds.
     //
     public async Task<IReadOnlyList<string>> FindAsync(TimeSpan limit) {

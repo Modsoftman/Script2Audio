@@ -109,7 +109,7 @@ public class PianoKeys: Control {
         return new Size((7 * octaves + 1) * keyWidth, Height);
     }
 
-    // How many white keys there are from the lowest one up to "key", a C.
+    // How many white keys there are from the lowest one up to this one, a C.
     static int CountWhite(int key) => (key - SynthRecipe.LowestKey) / Octave * 7;
 
     // Whether there are more keys below and above those that show.

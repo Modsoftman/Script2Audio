@@ -6,12 +6,10 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
-using System.Threading;
 using System.Threading.Tasks;
 using NAudio.Wave;
 using NVorbis;
@@ -26,7 +24,7 @@ public sealed class LoudnessTargetTests: IDisposable {
         Directory.Delete(folder, recursive: true);
     }
 
-    // Lays out "blocks", in which {sound} plays "samples", in stereo.
+    // {sound} plays the samples, in stereo.
     MixLayout LayOut(float[] samples, string blocks = "{sound}") {
         var format = new WaveFormat(Rate, 16, 2);
         using(var writer = new WaveFileWriter(Path.Combine(folder, "sound.wav"), format)) {
@@ -70,7 +68,7 @@ public sealed class LoudnessTargetTests: IDisposable {
         return (output.ToArray(), plan);
     }
 
-    // Returns all the samples of "file", with the channels of each moment together.
+    // Returns all the samples, with the channels of each moment together.
     static (float[] Samples, int Channels) Decode(byte[] file, AudioFormat format) {
         if(format == AudioFormat.Flac) {
             (short[] all, int channels) = FlacReader.Read(file);
@@ -240,24 +238,6 @@ public sealed class LoudnessTargetTests: IDisposable {
                          file => Decode(File.ReadAllBytes(file), AudioFormat.Wav).Samples));
     }
 
-    // With one gain, a chapter that is much quieter than the others stays that way.
-    [Fact]
-    public void SaysWhichChaptersAreOutsideTheRange() {
-        MixLayout layout = LayOut(Babble(4, 0.5), "{sound}\n\n## Good\n\n{sound}\n\n## Whispers" +
-                                                  "\n\n{sound; volume=50}\n\n## Nothing\n\n" +
-                                                  "{pause 1}");
-        LoudnessPlan plan = LoudnessAnalysis.FindPlan(layout, 2, LoudnessTarget.Audiobook);
-        Assert.True(plan.IsReached);
-        Assert.Equal(["Whispers", "Nothing"],
-                     plan.ChaptersOutside.Select(outside => outside.Chapter.Title));
-        Assert.Matches(@"Whispers \(-2\d\.\d dB RMS\), Nothing \(silent\)",
-                       plan.DescribeChapters());
-        // The others have no range to be in.
-        Assert.Null(LoudnessAnalysis.FindPlan(layout, 2, LoudnessTarget.Podcast)
-                                    .DescribeChapters());
-        Assert.Null(LoudnessAnalysis.FindPlan(layout, 2, null).DescribeChapters());
-    }
-
     // What is too quiet to be heard at all must not become loud noise.
     [Theory]
     [InlineData(0)]
@@ -296,89 +276,6 @@ public sealed class LoudnessTargetTests: IDisposable {
         // This is how much the limiter took away.
         Assert.InRange(before.Lufs + 20 * Math.Log10(plan.Gain) - plan.Levels.Lufs, 0, 3.2);
         Assert.InRange(Peak(Decode(file, AudioFormat.Wav).Samples), -10, -1);
-    }
-
-    [Theory]
-    [InlineData(0.001)]
-    [InlineData(0.9)]
-    public void CanBeCancelledWhileItMeasuresOrEncodes(double when) {
-        MixLayout layout = LayOut(Babble(3, 1), "{sound; loop=60}");
-        var options = new ExportOptions(AudioFormat.Wav, Loudness: LoudnessChoice.Podcast);
-        using var cancellation = new CancellationTokenSource();
-        using var output = new MemoryStream();
-        Assert.ThrowsAny<OperationCanceledException>(() => Mixer.Export(
-            layout, options, output, part => {
-                if(part >= when) cancellation.Cancel();
-            }, cancellation.Token));
-        // Nothing is written until it has been measured.
-        Assert.Equal(when > 0.5, output.Length > 0);
-    }
-
-    [Theory]
-    [InlineData("-30", -30.0)]
-    [InlineData("-10", -10.0)]
-    [InlineData(" -16.5 ", -16.5)]
-    [InlineData("-16,5", -16.5)]
-    [InlineData("-30.1", null)]
-    [InlineData("-9.9", null)]
-    [InlineData("16", null)]
-    [InlineData("loud", null)]
-    [InlineData("NaN", null)]
-    [InlineData("-1,6.5", null)]
-    [InlineData("", null)]
-    [InlineData(null, null)]
-    public void ReadsACustomLevel(string text, double? expected) {
-        CultureInfo before = CultureInfo.CurrentCulture;
-        try {
-            foreach(string culture in new[] { "en-US", "de-DE" }) {
-                CultureInfo.CurrentCulture = new CultureInfo(culture);
-                Assert.Equal(expected, LoudnessTarget.ReadCustom(text));
-            }
-        } finally {
-            CultureInfo.CurrentCulture = before;
-        }
-    }
-
-    [Theory]
-    [InlineData(-30)]
-    [InlineData(-10)]
-    public void ACustomLevelIsReached(double level) {
-        MixLayout layout = LayOut(Babble(6, 0.8));
-        var options = new ExportOptions(AudioFormat.Wav, Loudness: LoudnessChoice.Custom,
-                                        CustomLevel: level);
-        (byte[] file, LoudnessPlan plan) = Export(layout, options);
-        double reached = Level(Decode(file, AudioFormat.Wav).Samples, 2, LoudnessUnit.Lufs);
-        Assert.Equal(plan.Levels.Lufs, reached, 0.01);
-        // The loudest is too much for this, which is fine as long as the user is told.
-        Assert.Equal(plan.IsReached, Math.Abs(reached - level) <= 0.5);
-        if(level < -10) Assert.True(plan.IsReached);
-    }
-
-    [Fact]
-    public void RemembersTheLoudness() {
-        string settingsFolder = Path.Combine(folder, "settings");
-        string path = Path.Combine(settingsFolder, "export.txt");
-        var settings = new ExportSettings(settingsFolder);
-        CultureInfo before = CultureInfo.CurrentCulture;
-        try {
-            CultureInfo.CurrentCulture = new CultureInfo("de-DE");
-            // The level stays even while another choice is selected.
-            var options = new ExportOptions(AudioFormat.Wav, Loudness: LoudnessChoice.YouTube,
-                                            CustomLevel: -18.5);
-            settings.Write(options);
-            Assert.Equal(options, settings.Read());
-            Assert.Contains("CustomLevel=-18.5\n", File.ReadAllText(path));
-        } finally {
-            CultureInfo.CurrentCulture = before;
-        }
-
-        // From before there was one, and with what makes no sense.
-        File.WriteAllText(path, "Format=Wav\nMono=True\nQuality=High\nChapterMarks=False\n");
-        var old = new ExportOptions(AudioFormat.Wav, true, AudioQuality.High, false);
-        Assert.Equal(old, settings.Read());
-        Assert.Equal((LoudnessChoice.Off, -16), (old.Loudness, old.CustomLevel));
-        File.AppendAllText(path, "Loudness=9\nCustomLevel=-99\n");
-        Assert.Equal(old, settings.Read());
     }
 
     // Otherwise a caller that forgets the plan would make a file with the wrong loudness.

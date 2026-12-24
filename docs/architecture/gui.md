@@ -1,0 +1,75 @@
+# The GUI
+
+Read this before you change anything in `gui`. The dialogs that belong to one area are in the page about it, but what is here is for them too.
+
+| File | What it does |
+|---|---|
+| `gui/MainWindow.axaml` | The window: the script as text on the left, and a `DataTemplate` for the settings of each kind of entry on the right |
+| `gui/MainWindow.axaml.cs` | Everything that it does, in about 5,000 lines. Its parts are listed below |
+| `gui/GuiApp.axaml`, `gui/Program.cs` | The start of the app, and its styles |
+| `api/ScriptHistory.cs`, `api/ScriptChange.cs`, `api/DocumentState.cs` | Undo, what each change is called, and what the document was |
+| `api/ScriptSearch.cs`, `gui/FindBar` | Find and replace |
+| `api/PlaceTrail.cs` | Back and Forward |
+| `api/RowList.cs` | Fills the window a little at a time |
+| `api/WindowSettings.cs` | What the window remembers. See [files.md](files.md) |
+| `gui/CommentShades.cs`, `gui/PronunciationMarks.cs`, `gui/TipMarks.cs` | What is drawn over the text |
+| `api/Tutorial.cs`, `gui/TutorialGuide.cs`, `gui/Balloon` | The tutorial |
+| `gui/HistoryWindow`, `gui/AddCheckpointWindow`, `gui/DeleteCheckpointWindow` | The history |
+| `gui/PlayButtons`, `gui/Choices.cs`, `gui/MessageWindow.cs` | Parts that are shared: the buttons to play something, the suggested values, and a message box |
+| `gui/WelcomeWindow`, `gui/AboutWindow` | The splash screen and About |
+
+## Finding your way in MainWindow.axaml.cs
+
+It is too long to read whole, so search for one of these methods and read around it. They are in the order of the file:
+
+| Part | Methods to look for |
+|---|---|
+| Properties that the XAML binds to, and the constructor, which connects everything | `MainWindow(HttpClient` |
+| Opening, saving, recovery and changes on disk | `OpenFileAsync`, `SaveFileAsync`, `ShowRows`, `KeepChanges`, `CheckDiskAsync` |
+| After every change | `Refresh` |
+| Starting, the example and the tutorial | `StartAsync`, `OpenTutorialAsync` |
+| Generating and exporting | `GenerateAsync`, `ExportFileAsync`, `ExportChaptersToAsync`, `ExportTracksToAsync` |
+| Keys and menus | `OnKeyDown`, `OnFileMenuOpened`, `OnEditMenuOpened` |
+| Find and replace | `OpenFind`, `GoToMatch`, `ReplaceAll` |
+| Undo, history and checkpoints | `MakeStep`, `GoToCheckpoint`, `ShowHistory` |
+| Back, forward and navigation | `NoteSpot`, `Pass`, `GoToPlace`, `ShowOutline`, `ChooseItem`, `FollowOutline` |
+| The selection and the panel | `ShowInPanel`, `PanelContentOf` |
+| Takes and the marks beside the entries | `SayChosenTake`, `MarkReadiness`, `MarkLimit`, `MarkLoudness` |
+| Typing: splitting, joining and the list that completes a name | `OnEntryKeyDown`, `SplitEntry`, `JoinEntries`, `ShowCompletions` |
+| Adding, deleting and moving entries | `InsertEntry`, `OnDeleteEntry`, `MoveCurrent` |
+| Voices, and playing samples | `OnChangeVoice`, `PlaySpeechAsync`, `PlaySoundAsync` |
+| Chapters in files, importing and exporting | `LinkToFileAsync`, `MoveToFileAsync`, `ImportScriptAsync` |
+| Playing the script | `UpdateMix`, `OnPlayMix`, `SkipTo`, `FollowMix`, `ShowMixBusy` |
+| Help, the key and updates | `ShowHelpAsync`, `UseKey`, `CheckForUpdatesQuietlyAsync` |
+
+A change goes like this: a control or a method changes the `ScriptDocument`, its `Changed` event has `RefreshSoon` call `Refresh`, once for however many things changed together. `Refresh` has `history` record the change, `ScriptDocumentChecker` look for mistakes and `LiveMix` bring the mix up to date, and shows it all. So a new feature mostly changes the document, and leaves the rest to `Refresh`.
+
+## After every letter
+
+- `MainWindow.Refresh` runs after every letter that is typed, so what it calls neither throws for a mistake that the user is still typing, which is why `SoundSampler` has `TryRead`, nor looks at the disk each time. It asks `FileStates` about the files of sounds, which remembers them until the window is activated again or a change is seen in the folder of one that is there. A GUI test that writes a sound file after the window has opened does it with `WriteSound`, which comes back to the window as the user would.
+
+## Rows and scrolling
+
+- Only the window's thread can make rows, and each takes some milliseconds, so `MainWindow.ShowRows` fills the window when a script opens and adds the rest in short slices. `RowList` is the entries that have a row so far, and follows every change to `ScriptDocument.Entries`. So an entry may not have a row yet, and whatever needs one has to call `RowList.GrowTo` first, as `GoToEntry` does.
+- Whatever scrolls the script to an entry does it with `MainWindow.ShowRow`, which leaves room for the entries around it, and not with `BringIntoView`, which would put it at the very edge. Only headings go to the top, with `ScrollToTop`.
+
+## Undo and redo
+
+- `ScriptHistory` is undo and redo, for the whole document. It compares the document with how it last was, so a change doesn't have to say what it is, and `ScriptChange` describes the difference for the menu and the History window. A checkpoint is a name on one of its steps, so it goes when the step does. If an entry gains a setting, add it to `ScriptChange.ReadSettings`. In `MainWindow`, wrap a change of several things in `history.Do`, to be undone in one step, and anything that only tidies up after the user in `history.Amend`, or it would wipe out what can be redone.
+
+## Find and replace
+
+- `ScriptSearch` is find and replace. It searches `TextEntry.Text`, so that a `SearchMatch` is in the same place in the entry's text box. `SearchScope.Dialog` leaves out names and everything in square brackets. In a dialog, a blank also matches a new line, so a match can be longer than the text to find. `ReplaceAll` works out every new text first, and changes the script before the lists, because a character's new name goes into the script by itself, and could otherwise be replaced twice. `FindBar` only says what the user wants, and `MainWindow` shows the match, selected in its box while the focus stays in the bar.
+
+## Back, forward and recent places
+
+- `PlaceTrail` is where the user has been, for Back, Forward and Recent Places in the Navigate menu. It never changes the script. `MainWindow.ShowInPanel` tells it of every move, and what only takes the user through the script, such as playback, the arrow keys, find, and undo and redo, isn't a place to come back to. So anything new that moves the selection by itself has to do it in `Pass`. `OnTrailKeyDown` is on the window's content and not on the window, or letting go of Alt would open the menu. A `HistoryPlace` also has how far down the window its entry was, which `MainWindow.NoteSpot` notes, so that going back puts it exactly there.
+
+## Starting
+
+- `MainWindow.StartAsync` is what happens first when the app opens, in an order that keeps the dialogs out of each other's way: changes to recover, then the script that was named, or else the splash screen. The splash screen can't be used until GitHub has answered, or `WelcomeCheckLimit` has passed, and any update has been dealt with, because installing one closes the app. It says that it checks for at least `WelcomeCheckTime`, unless there is an update to offer, so that this doesn't flash by, which tests make shorter. Without the splash screen, the check is in the background. `WindowSettings` remembers if the splash screen isn't wanted, which the GUI's argument `--welcome` overrides, to try it out. An update isn't offered over any other dialog, and is then left for the next start.
+
+## The tutorial
+
+- The tutorial is the example, opened where it is installed by `MainWindow.OpenTutorialAsync`, with `IsTutorial` set. Its folder is never shown. `Tutorial` has the explanations, each under the exact text of its line, so a change to the example needs them changed too, here and on the script2audio page on modsoftman.com. `TutorialTests` names the ones that aren't found. `TutorialGuide` shows them, in `Balloon` and `TipMarks`, and hides the balloon while anything plays.
+- Nothing in the tutorial can change the script or ask TaskAGI for speech, and no text gets the cursor. So a new button or menu item that changes something needs the class `changes`, a new key or shortcut has to check `IsTutorial`, and a control whose `IsEnabled` is bound has to include it, because a style can't. No test checks this, so try it in the tutorial after adding one.

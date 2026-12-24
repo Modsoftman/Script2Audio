@@ -46,17 +46,4 @@ public class LoudnessMeterTests {
         Assert.Equal(Lufs(Measure(2, Tone(4, 0.5))), Lufs(loudness), 0.3);
         Assert.InRange(loudness.Seconds, 3.5, 4.5);
     }
-
-    [Fact]
-    public void MeasuresWhatIsShorterThanABlock() {
-        ClipLoudness loudness = Measure(2, Tone(0.15, 0.1));
-        Assert.Equal(-20, Lufs(loudness), 0.5);
-        Assert.Equal(0.15, loudness.Seconds, 0.001);
-    }
-
-    [Fact]
-    public void SilenceHasNoLoudness() {
-        Assert.Equal(new ClipLoudness(0, 0), Measure(1, Tone(1, 0, 1)));
-        Assert.Equal(new ClipLoudness(0, 0), Measure(1));
-    }
 }

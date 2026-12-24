@@ -2,7 +2,6 @@
 //
 // Stands in for GitHub's releases, so that the tests of update checks need no network.
 
-using System;
 using System.Collections.Generic;
 using System.Net;
 using System.Net.Http;
@@ -15,15 +14,7 @@ sealed class FakeGitHub: HttpMessageHandler {
         "https://github.com/Modsoftman/Script2Audio/releases/download/v9.1.0/" +
         "Script2Audio-Setup-9.1.0-win-x64.exe";
 
-    // What the latest release's tag is, or null if there is no release.
     public string Tag { get; set; } = "v9.1.0";
-
-    // Whether the release has a setup attached.
-    public bool HasSetup { get; set; } = true;
-
-    // What answers the request for the latest release instead, if it isn't null.
-    public HttpStatusCode? Status { get; set; }
-    public string Json { get; set; }
 
     // What the answer waits for, such as to be slow.
     public Task Delay { get; set; } = Task.CompletedTask;
@@ -42,7 +33,6 @@ sealed class FakeGitHub: HttpMessageHandler {
         ]
         """;
 
-    // What the setup is.
     public byte[] Setup { get; set; } = Encoding.ASCII.GetBytes("MZ setup");
 
     public List<string> Requests { get; } = new();
@@ -56,7 +46,6 @@ sealed class FakeGitHub: HttpMessageHandler {
             return new HttpResponseMessage(HttpStatusCode.Forbidden);
         }
         if(url.EndsWith("/repos/Modsoftman/Script2Audio/releases?per_page=100")) {
-            if(Status is HttpStatusCode failure) return new HttpResponseMessage(failure);
             return new HttpResponseMessage(HttpStatusCode.OK) {
                 Content = new StringContent(ReleasesJson, Encoding.UTF8, "application/json"),
             };
@@ -69,24 +58,15 @@ sealed class FakeGitHub: HttpMessageHandler {
         if(!url.EndsWith("/repos/Modsoftman/Script2Audio/releases/latest")) {
             throw new HttpRequestException($"Nothing fake is at {url}.");
         }
-        if(Status is HttpStatusCode status) {
-            return new HttpResponseMessage(status);
-        }
-        if(Tag is null && Json is null) {
-            return new HttpResponseMessage(HttpStatusCode.NotFound);
-        }
-        string asset = HasSetup ? $$"""
-            {
-              "name": "Script2Audio-Setup-9.1.0-win-x64.exe",
-              "browser_download_url": "{{SetupUrl}}"
-            }
-            """ : """{ "name": "notes.txt", "browser_download_url": "https://x/notes.txt" }""";
-        string json = Json ?? $$"""
+        string json = $$"""
             {
               "tag_name": "{{Tag}}",
               "html_url": "https://github.com/Modsoftman/Script2Audio/releases/tag/{{Tag}}",
               "body": "Plays faster.",
-              "assets": [{{asset}}]
+              "assets": [{
+                "name": "Script2Audio-Setup-9.1.0-win-x64.exe",
+                "browser_download_url": "{{SetupUrl}}"
+              }]
             }
             """;
         return new HttpResponseMessage(HttpStatusCode.OK) {

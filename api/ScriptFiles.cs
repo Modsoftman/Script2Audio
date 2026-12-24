@@ -40,7 +40,7 @@ public sealed class ScriptFiles {
 
 
     // CONSTRUCTOR
-    // Is for a new script, "document", which counts as saved as it is now.
+    // Is for a new script, which counts as saved as it is now.
     //
     public ScriptFiles(ScriptDocument document) {
         states[""] = new State(ScriptDocumentFile.Write(document), null);
@@ -52,8 +52,7 @@ public sealed class ScriptFiles {
 
 
     // OPEN
-    // Reads the script at "path" and the files of its chapters. Returns the document, and its
-    // files. Throws if the script itself can't be read.
+    // Reads a script and the files of its chapters. Throws if the script itself can't be read.
     //
     public static (ScriptDocument Document, ScriptFiles Files) Open(string path) {
         return new ScriptFiles(Path.GetFullPath(path)).Read(File.ReadAllBytes);
@@ -61,8 +60,8 @@ public sealed class ScriptFiles {
 
 
     // READ
-    // Reads the document, with "read", which returns the bytes of a file, and remembers what was in
-    // each file. Returns the document and this. Throws if the script itself can't be read.
+    // "read" returns the bytes of a file. This remembers what was in each file. Throws if the
+    // script itself can't be read.
     //
     (ScriptDocument, ScriptFiles) Read(Func<string, byte[]> read) {
         var disk = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
@@ -90,10 +89,6 @@ public sealed class ScriptFiles {
         return a is null || b is null ? a == b : a.AsSpan().SequenceEqual(b);
     }
 
-
-    // IS MODIFIED
-    // Returns whether "document" has anything that isn't saved.
-    //
     public bool IsModified(ScriptDocument document) {
         return Write(document).Any(file => IsModified(PathOf(file.File), file.Contents));
     }
@@ -104,8 +99,8 @@ public sealed class ScriptFiles {
 
 
     // FIND CONFLICTS
-    // Returns the names of the files that saving "document" would write over, although another app
-    // has changed or made them since they were last read or saved.
+    // Returns the names of the files that saving would write over, although another app has changed
+    // or made them since they were last read or saved.
     //
     public IReadOnlyList<string> FindConflicts(ScriptDocument document) {
         return Write(document).Select(file => (Path: PathOf(file.File), file.Contents))
@@ -120,7 +115,7 @@ public sealed class ScriptFiles {
 
 
     // SET UNWANTED
-    // Sets whether the next save deletes "file", if its chapter still isn't in the script then.
+    // Sets whether the next save deletes the file, if its chapter still isn't in the script then.
     //
     public void SetUnwanted(ChapterFile file, bool isUnwanted) {
         if(isUnwanted) {
@@ -132,10 +127,10 @@ public sealed class ScriptFiles {
 
 
     // SAVE
-    // Writes the files that "document" has changes for, or that have gone, and then deletes those
-    // that aren't wanted. If this throws, because one can't be written, no file is damaged or
-    // deleted, and what couldn't be saved still counts as modified. Returns the names of the files
-    // that should have been deleted, but couldn't be, or that another app has changed.
+    // Writes the files that have changes, or that have gone, and then deletes those that aren't
+    // wanted. If this throws, because one can't be written, no file is damaged or deleted, and what
+    // couldn't be saved still counts as modified. Returns the names of the files that should have
+    // been deleted, but couldn't be, or that another app has changed.
     //
     public IReadOnlyList<string> Save(ScriptDocument document) {
         var all = Write(document).Select(file => (Path: PathOf(file.File), file.Contents)).ToList();
@@ -160,8 +155,8 @@ public sealed class ScriptFiles {
 
 
     // SAVE CHAPTER
-    // Writes only "file", which a chapter of "document" is in. The script isn't saved, so it may
-    // have no link to that yet. Throws if it can't be written, which damages nothing.
+    // Writes only the file that one chapter is in. The script isn't saved, so it may have no link
+    // to that yet. Throws if it can't be written, which damages nothing.
     //
     public void SaveChapter(ScriptDocument document, ChapterFile file) {
         Replace(Write(document).Where(other => other.File == file)
@@ -170,8 +165,8 @@ public sealed class ScriptFiles {
 
 
     // REPLACE
-    // Writes "contents", the full paths of files and what goes in them, in that order, and
-    // remembers what is in them. If this throws, no file is damaged.
+    // Writes the files, whose paths are full ones, in that order, and remembers what is in them. If
+    // this throws, no file is damaged.
     //
     void Replace(IEnumerable<(string Path, byte[] Contents)> contents) {
         WriteSafely(contents, (path, bytes) => states[path] = new State(bytes, bytes));
@@ -179,8 +174,8 @@ public sealed class ScriptFiles {
 
 
     // WRITE SAFELY
-    // Writes "contents", as for Replace. "written" is called for each file once it is there, if it
-    // isn't null. If this throws, no file is damaged.
+    // "written" is called for each file once it is there, if it isn't null. If this throws, no file
+    // is damaged.
     //
     public static void WriteSafely(IEnumerable<(string Path, byte[] Contents)> contents,
                                    Action<string, byte[]> written = null) {
@@ -215,11 +210,11 @@ public sealed class ScriptFiles {
 
 
     // SAVE AS
-    // Saves "document" as the script at "path", in place of any that is there, with chapters' files
-    // of its own, so that those of the script that it was stay as they are. They keep their places
-    // next to the script, unless that is taken or outside its folder, or go in "chapters", a folder
-    // relative to the script's, if that isn't null. If this throws, the document is still the
-    // script that it was.
+    // Saves the document as the script at "path", in place of any that is there, with chapters'
+    // files of its own, so that those of the script that it was stay as they are. They keep their
+    // places next to the script, unless that is taken or outside its folder, or go in "chapters", a
+    // folder relative to the script's, if that isn't null. If this throws, the document is still
+    // the script that it was.
     //
     public void SaveAs(ScriptDocument document, string path, string chapters = null) {
         path = Path.GetFullPath(path);
@@ -261,8 +256,8 @@ public sealed class ScriptFiles {
 
 
     // ACCEPT
-    // Has saving write over what is in the file at "path" now, if there is one, because the user
-    // has agreed to that.
+    // Has saving write over what is in the file now, if there is one, because the user has agreed
+    // to that.
     //
     public void Accept(string path) {
         path = Path.GetFullPath(path);
@@ -271,8 +266,8 @@ public sealed class ScriptFiles {
 
 
     // FIND CHANGED
-    // Returns the files of "document" that another app has changed since they were last read or
-    // saved. One that has gone isn't changed, but has to be saved again.
+    // Returns the document's files that another app has changed since they were last read or saved.
+    // One that has gone isn't changed, but has to be saved again.
     //
     public IReadOnlyList<ChangedFile> FindChanged(ScriptDocument document) {
         var changed = new List<ChangedFile>();
@@ -294,8 +289,7 @@ public sealed class ScriptFiles {
 
     // RELOAD
     // Reads "changed", which FindChanged returned, again, and keeps whatever isn't saved in the
-    // other files of "document". Returns the new document, and its files. Throws if the script
-    // itself can't be read.
+    // other files of the document. Throws if the script itself can't be read.
     //
     public (ScriptDocument Document, ScriptFiles Files) Reload(ScriptDocument document,
                                                               IReadOnlyList<ChangedFile> changed) {
@@ -321,8 +315,8 @@ public sealed class ScriptFiles {
 
 
     // FIND DROPPED
-    // Returns the names of the chapters' files that have changes in "document" that aren't saved,
-    // but aren't in "next", which Reload returned, because the script has no link to them now.
+    // Returns the names of the chapters' files that have changes that aren't saved, but aren't in
+    // "next", which Reload returned, because the script has no link to them now.
     //
     public IReadOnlyList<string> FindDropped(ScriptDocument document, ScriptFiles next) {
         return Write(document).Select(file => (Path: PathOf(file.File), file.Contents))
@@ -333,8 +327,8 @@ public sealed class ScriptFiles {
 
 
     // PACK
-    // Returns everything in "document" as one file, to recover it from. It is the script itself if
-    // no chapter has a file of its own, or else a zip file with all of them.
+    // Returns the document as one file, to recover it from. It is the script itself if no chapter
+    // has a file of its own, or else a zip file with all of them.
     //
     public byte[] Pack(ScriptDocument document) {
         IReadOnlyList<(ChapterFile File, byte[] Contents)> files = Write(document);
@@ -354,8 +348,8 @@ public sealed class ScriptFiles {
 
 
     // UNPACK
-    // Returns the files in "packed", which Pack made for the script at "scriptPath", or null for
-    // one that was never saved, by their full paths. Throws if it is damaged.
+    // Returns the files that Pack put together, by their full paths. "scriptPath" is null for a
+    // script that was never saved. Throws if it is damaged.
     //
     internal static Dictionary<string, byte[]> Unpack(string scriptPath, byte[] packed) {
         var files = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
@@ -377,9 +371,9 @@ public sealed class ScriptFiles {
 
 
     // RECOVER
-    // Returns the document in "packed", which Pack made for the script at "scriptPath", or null for
-    // one that was never saved, and its files. What differs from the files as they are now counts
-    // as modified. Throws if it is damaged.
+    // Returns the document that Pack made this from, and its files. "scriptPath" is null for a
+    // script that was never saved. What differs from the files as they are now counts as modified.
+    // Throws if it is damaged.
     //
     public static (ScriptDocument Document, ScriptFiles Files) Recover(string scriptPath,
                                                                        byte[] packed) {
@@ -411,8 +405,8 @@ public sealed class ScriptFiles {
 
 
     // TRY READ
-    // Sets "contents" to what is in the file at "path", or null if there is none. Returns false if
-    // that can't be found out now, as while another app writes it.
+    // The contents are null if there is no file. Returns false if they can't be found out now, as
+    // while another app writes it.
     //
     static bool TryRead(string path, out byte[] contents) {
         contents = null;

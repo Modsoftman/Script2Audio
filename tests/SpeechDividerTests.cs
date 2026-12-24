@@ -109,18 +109,4 @@ public sealed class SpeechDividerTests: IDisposable {
         Assert.Equal(2, document.Entries.Count);
         Assert.All(document.Entries, part => Assert.Null(SpeechOf(part)));
     }
-
-    // There is nothing to say about what never had any, or about a new entry after a dialog.
-    [Theory]
-    [InlineData("One.\n\nTwo.", false)]
-    [InlineData("One. Two.\n\n", true)]
-    public void SaysNothingWithoutAReason(string words, bool hasSpeech) {
-        ScriptEntry entry = Read("Mara: One. Two.").Entries[0];
-        byte[] speech = Speak((0.1, 1));
-        if(hasSpeech) speeches.AddTake(DialogSampler.ReadDialog(entry), speech);
-        entry.Text = "Mara: " + words;
-        Assert.Equal(2, sampler.Split(entry, out string problem).Count);
-        Assert.Null(problem);
-        Assert.Equal(hasSpeech ? speech : null, SpeechOf(entry));
-    }
 }

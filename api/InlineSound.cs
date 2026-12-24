@@ -29,10 +29,10 @@ public record InlineSound(string Name, string Path, string Settings, bool IsClos
 
 
     // FIND
-    // Returns what is in "text", a whole block of the script without its comments, or null if it
-    // isn't such a cue. It can be on several lines, but only as far as the end of its recipe. The
-    // recipe can have braces in it, so the one that closes the cue is the first after its bracket.
-    // If the bracket is never closed, it is the last, unless that belongs to one in the recipe.
+    // "text" is a whole block of the script without its comments. Returns null if it isn't such a
+    // cue. It can be on several lines, but only as far as the end of its recipe. The recipe can
+    // have braces in it, so the one that closes the cue is the first after its bracket. If the
+    // bracket is never closed, it is the last, unless that belongs to one in the recipe.
     //
     public static InlineSound Find(string text) {
         text = text.Trim();
@@ -55,8 +55,8 @@ public record InlineSound(string Name, string Path, string Settings, bool IsClos
 
 
     // FIND START
-    // Returns the index in "line", which starts a block, of the bracket or the colon that makes it
-    // such a cue, or -1 if it isn't one. What is before a colon is the name.
+    // "line" is the one that starts a block. Returns the index in it of the bracket or the colon
+    // that makes it such a cue, or -1 if it isn't one. What is before a colon is the name.
     //
     static int FindStart(string line) {
         if(!line.StartsWith(Open)) return -1;
@@ -67,7 +67,7 @@ public record InlineSound(string Name, string Path, string Settings, bool IsClos
 
 
     // NAME IN
-    // Returns the name that the cue that starts with "line" gives its sound, or null if it isn't
+    // Returns the name that the cue that starts with the line gives its sound, or null if it isn't
     // such a cue or has no name.
     //
     internal static string NameIn(string line) {
@@ -79,8 +79,8 @@ public record InlineSound(string Name, string Path, string Settings, bool IsClos
 
 
     // FIND LAST
-    // Returns the index of the last line of the recipe in the cue that starts at the index "first"
-    // of "lines", those of an entry that is being typed. "isComment" is as for SynthRecipe.
+    // Returns the index of the last line of the recipe in the cue that starts at the index "first".
+    // "lines" are those of an entry that is being typed, and "isComment" is as for SynthRecipe.
     //
     internal static int FindLast(IReadOnlyList<string> lines, bool[] isComment, int first) {
         string line = lines[first].Trim();

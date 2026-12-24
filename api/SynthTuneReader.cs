@@ -123,8 +123,8 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
 
 
     // READ
-    // Returns the tune in "text" from the index "from" on, and sets "mistake" and "mistaken", as
-    // SynthTune.TryParse does.
+    // Reads the text from the index "from" on, as SynthTune.TryParse does. "mistaken" is where the
+    // mistake is.
     //
     public SynthTune Read(string text, int from, out string mistake, out SynthToken mistaken) {
         var state = new State();
@@ -153,8 +153,8 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
 
 
     // READ ITEMS
-    // Sets "items" to "tokens", with the parts between brackets put together, and what repeats
-    // written out. So everything after this reads a repeat as if the user had copied it.
+    // Puts the parts between brackets together, and writes out what repeats. So everything after
+    // this reads a repeat as if the user had copied it.
     //
     string ReadItems(List<SynthToken> tokens, out List<Item> items) {
         items = [];
@@ -235,7 +235,7 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
 
 
     // READ PART
-    // Reads "items", the whole tune or a part of it, with "state" as what is in effect.
+    // Reads the whole tune or a part of it, with "state" as what is in effect.
     //
     string ReadPart(List<Item> items, State state, bool isInside = false) {
         if(!RuntimeHelpers.TryEnsureSufficientExecutionStack()) {
@@ -277,7 +277,7 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
 
 
     // READ PARTS
-    // Reads the parts of "group", which all start at once. What comes after them starts when the
+    // Reads the parts of the group, which all start at once. What comes after them starts when the
     // longest ends.
     //
     string ReadParts(Item group, State state) {
@@ -343,7 +343,7 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
     // The tempo, the length, the volume, the pan, the force and how uneven it is
 
     // READ CONTROL
-    // Reads "token", which sets something from here on.
+    // Reads a token that sets something from here on.
     //
     string ReadControl(SynthToken token, State state) {
         string text = token.Text;
@@ -383,7 +383,7 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
 
 
     // START TEMPO RAMP
-    // Starts the ramp whose t~ is the item "index" of "items". How fast it goes depends on where it
+    // Starts the ramp whose t~ is the item with this index. How fast it goes depends on where it
     // ends, so this has to look ahead.
     //
     string StartTempoRamp(List<Item> items, int index, State state) {
@@ -413,8 +413,8 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
 
 
     // MEASURE
-    // Sets "beats" to how many quarter notes "items" take, if notes have "length" where they start.
-    // Returns false if that can't be told.
+    // Finds how many quarter notes the items take, if notes have "length" where they start. Returns
+    // false if that can't be told.
     //
     bool Measure(List<Item> items, Fraction length, out Fraction beats) {
         beats = Fraction.Zero;
@@ -446,7 +446,7 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
 
 
     // READ LEVEL
-    // Reads "token", which sets the volume, the pan or the force, as "scale" says, or starts a ramp
+    // Reads a token that sets the volume, the pan or the force, as "scale" says, or starts a ramp
     // of it, at "now". "level" is what it is until then.
     //
     static string ReadLevel(SynthToken token, Scale scale, Level level, double now) {
@@ -499,7 +499,7 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
 
 
     // READ LENGTH
-    // Sets "beats" to how many quarter notes "length" is, which is in "text".
+    // Finds how many quarter notes "length" is, which is in "text".
     //
     static string ReadLength(string length, string text, out Fraction beats) {
         beats = Fraction.Zero;
@@ -536,7 +536,7 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
     // The notes
 
     // READ EVENT
-    // Reads "token", which is a note, a chord or a rest.
+    // Reads a note, a chord or a rest.
     //
     string ReadEvent(SynthToken token, State state) {
         string text = token.Text;
@@ -589,10 +589,10 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
 
 
     // HOLD
-    // Adds notes for "keys", from "start" until now. If the last ones are tied to them, those that
-    // are in both go on, and the others change to the new ones, the highest to the highest and so
-    // on down. If there are more new ones, the rest are struck, and if there are fewer, the rest
-    // of the old ones end.
+    // Adds notes from "start" until now. If the last ones are tied to them, those that are in both
+    // go on, and the others change to the new ones, the highest to the highest and so on down. If
+    // there are more new ones, the rest are struck, and if there are fewer, the rest of the old
+    // ones end.
     //
     void Hold(List<int> keys, double start, State state) {
         List<(int Key, int Note)> held = state.Tied is null ? [] : state.Held;
@@ -622,7 +622,7 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
 
 
     // BEND
-    // Has the only note that is held now glide from the key "from" to "to", from "start" until now.
+    // Has the only note that is held now glide between two keys, from "start" until now.
     //
     void Bend(State state, int from, int to, double start) {
         int note = state.Held[0].Note;
@@ -657,8 +657,8 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
 
 
     // READ KEYS
-    // Adds the keys of "name", a note or a chord, to "keys", as SynthRecipe.ReadKey numbers them.
-    // Those that sound the same are only added once. "text" is the name with what comes after it.
+    // Adds the keys of a note or a chord, as SynthRecipe.ReadKey numbers them. Those that sound the
+    // same are only added once. "text" is the name with what comes after it.
     //
     string ReadKeys(string name, string text, List<int> keys) {
         bool isChord = name[0] == '(';

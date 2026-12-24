@@ -68,7 +68,6 @@ public record ExportOptions(AudioFormat    Format,
 
     public static ExportOptions Default { get; } = new ExportOptions(Formats[0]);
 
-    // What the name of the file ends in.
     public string Extension => ExtensionOf(Format);
 
     // Whether a file of this format can have chapter marks.
@@ -100,9 +99,8 @@ public record ExportOptions(AudioFormat    Format,
 
 
     // FORMATS FOR
-    // Returns the formats that can be made on Windows, if "isWindows" is true, or on any other
-    // system. The MP3 encoder only comes for Windows, and the one for an M4B is part of it. The
-    // others run wherever .NET does.
+    // Returns the formats that can be made on Windows, or on any other system. The MP3 encoder only
+    // comes for Windows, and the one for an M4B is part of it. The others run wherever .NET does.
     //
     public static IReadOnlyList<AudioFormat> FormatsFor(bool isWindows) {
         return isWindows ? [AudioFormat.Mp3, AudioFormat.M4b, AudioFormat.Ogg, AudioFormat.Flac,
@@ -110,10 +108,6 @@ public record ExportOptions(AudioFormat    Format,
                          : [AudioFormat.Ogg, AudioFormat.Flac, AudioFormat.Wav];
     }
 
-
-    // EXTENSION OF
-    // Returns what the name of a file of "format" ends in.
-    //
     public static string ExtensionOf(AudioFormat format) {
         return format switch {
             AudioFormat.Mp3  => ".mp3",
@@ -126,8 +120,8 @@ public record ExportOptions(AudioFormat    Format,
 
 
     // FIND FORMAT
-    // Returns the format that the name of the file at "path" says it has. Throws if that isn't one
-    // that can be made on this system.
+    // Goes by the file's extension. Throws if that isn't of a format that can be made on this
+    // system.
     //
     public static AudioFormat FindFormat(string path) {
         string extension = Path.GetExtension(path);
@@ -141,33 +135,21 @@ public record ExportOptions(AudioFormat    Format,
                               $" or {all[^1]}.");
     }
 
-
-    // CHANNELS FOR
-    // Returns how many channels the mix in "layout" is exported with.
-    //
     public int ChannelsFor(MixLayout layout) {
         return Mono ? 1 : layout.Channels;
     }
 
-
-    // MP3 KILOBITS
-    // Returns how many kilobits a second an MP3 with "channels" channels has.
-    //
     public int Mp3Kilobits(int channels) {
         return (channels == 1 ? Mp3Mono : Mp3Stereo)[(int)Quality];
     }
 
-
-    // AAC KILOBITS
-    // Returns the same for the audio of an M4B.
-    //
     public int AacKilobits(int channels) {
         return (channels == 1 ? AacMono : AacStereo)[(int)Quality];
     }
 
 
     // ESTIMATE SIZE
-    // Returns about how many bytes a file of the mix in "layout" has.
+    // Returns about how many bytes the file has.
     //
     public long EstimateSize(MixLayout layout) {
         int channels = ChannelsFor(layout);
@@ -193,10 +175,6 @@ public class ExportSettings {
 
     readonly string path, tracksPath;
 
-
-    // CONSTRUCTOR
-    // Keeps the files in "settingsFolder".
-    //
     public ExportSettings(string settingsFolder) {
         path = Path.Combine(settingsFolder, FileName);
         tracksPath = Path.Combine(settingsFolder, TracksFileName);
@@ -241,10 +219,6 @@ public class ExportSettings {
         return options;
     }
 
-
-    // READ TRACKS
-    // Does the same for what was last chosen for the tracks.
-    //
     public TrackOptions ReadTracks() {
         var options = new TrackOptions();
         foreach((string name, string value) in SettingsFile.Read(tracksPath)) {
@@ -261,7 +235,7 @@ public class ExportSettings {
 
 
     // WRITE
-    // Remembers "options", or does nothing if the file can't be written.
+    // Does nothing if the file can't be written.
     //
     public void Write(ExportOptions options) {
         SettingsFile.Write(path, (nameof(options.Format), options.Format),
@@ -276,19 +250,11 @@ public class ExportSettings {
                            (nameof(options.Unnamed), options.Unnamed));
     }
 
-
-    // WRITE
-    // Does the same for those of the tracks.
-    //
     public void Write(TrackOptions options) {
         SettingsFile.Write(tracksPath, (nameof(options.Format), options.Format),
                            (nameof(options.AvoidLimiting), options.AvoidLimiting));
     }
 
-
-    // PARSE
-    // Returns whether "text" is the name of one of T's values, and sets "value" to that.
-    //
     static bool Parse<T>(string text, out T value) where T: struct, Enum {
         return Enum.TryParse(text, out value) && Enum.IsDefined(value);
     }

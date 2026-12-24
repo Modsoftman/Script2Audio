@@ -9,18 +9,14 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 
-
-// EXPORT FOLDER
-// Does that for TrackMixer and ChapterMixer.
-//
 static class ExportFolder {
     // The longest name of a character, a sound or a chapter to have in the name of a file.
     const int LongestName = 100;
 
 
     // CLEAN NAME
-    // Returns "name" with an underscore for each blank and each character that can't be in the name
-    // of a file on Windows, or that has to be quoted in a Unix shell. It is the same on every
+    // Returns the name with an underscore for each blank and each character that can't be in the
+    // name of a file on Windows, or that has to be quoted in a Unix shell. It is the same on every
     // system, as the files may be taken to another one. Letters of any language stay.
     //
     public static string CleanName(string name) {
@@ -33,7 +29,7 @@ static class ExportFolder {
 
 
     // SHORTEN
-    // Returns "name", or its start if it is too long for the name of a file.
+    // Returns only the start of a name that is too long for a file.
     //
     public static string Shorten(string name) {
         if(name.Length <= LongestName) return name;
@@ -44,10 +40,10 @@ static class ExportFolder {
 
 
     // WRITE FILES
-    // Makes files called "names" in "folder" with "write", which is given the path to write each of
-    // them to for now, in the same order. The folder is made if it isn't there. Files that are
-    // there already stay as they were until all of the new ones are finished, and if this throws,
-    // which it does if "write" does, "cancellation" is cancelled or a file can't be written.
+    // Makes the files with "write", which is given the path to write each of them to for now, in
+    // the same order. The folder is made if it isn't there. Files that are there already stay as
+    // they were until all of the new ones are finished, and if this throws, which it does if
+    // "write" does, "cancellation" is cancelled or a file can't be written.
     //
     public static void WriteFiles(string                        folder,
                                   IReadOnlyList<string>         names,

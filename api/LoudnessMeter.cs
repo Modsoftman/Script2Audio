@@ -51,7 +51,7 @@ public class LoudnessMeter {
 
 
     // CONSTRUCTOR
-    // Is for audio with "channels" channels, at the rate of the mix.
+    // The audio has to be at the rate of the mix.
     //
     public LoudnessMeter(int channels) {
         this.channels = channels;
@@ -60,19 +60,19 @@ public class LoudnessMeter {
 
 
     // ADD
-    // Goes on with "samples", which must have as many for each channel.
+    // There must be as many samples for each channel.
     //
     public void Add(ReadOnlySpan<short> samples) => Add(samples, 1 / 32768.0);
 
 
     // ADD
-    // Does the same for "samples" that are from -1 to 1, or that go further than that.
+    // Does the same for samples that are from -1 to 1, or that go further than that.
     //
     public void Add(ReadOnlySpan<float> samples) => Add(samples, 1);
 
 
     // ADD
-    // Does that for either kind of "samples", which "scale" is what to multiply by.
+    // Does that for either kind of samples, which "scale" is what to multiply by.
     //
     void Add<T>(ReadOnlySpan<T> samples, double scale) where T: struct, INumberBase<T> {
         while(samples.Length > 0) {
@@ -89,9 +89,8 @@ public class LoudnessMeter {
 
 
     // ADD CHANNEL
-    // Adds the power of channel number "channel" of "samples", multiplied by "scale", to the sum. A
-    // long sound has hundreds of millions of them, so this keeps everything that it needs in local
-    // variables.
+    // Adds the power of one channel, multiplied by "scale", to the sum. A long sound has hundreds
+    // of millions of samples, so this keeps everything that it needs in local variables.
     //
     void AddChannel<T>(ReadOnlySpan<T> samples, int channel, double scale)
         where T: struct, INumberBase<T> {
@@ -131,10 +130,6 @@ public class LoudnessMeter {
         (sum, count) = (next.sum, next.count);
     }
 
-
-    // MEASURE
-    // Returns how loud everything that was added is.
-    //
     public ClipLoudness Measure() {
         // One channel is heard on both sides, so it counts twice.
         double scale = Offset * (channels == 1 ? 2 : 1);

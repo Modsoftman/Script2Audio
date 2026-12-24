@@ -98,7 +98,7 @@ public class SynthRecipe {
 
 
     // CONSTRUCTOR
-    // Is for the sound called "name", without any notes.
+    // Starts without any notes.
     //
     SynthRecipe(string name) {
         Name = name;
@@ -106,7 +106,7 @@ public class SynthRecipe {
 
 
     // FIND HITS
-    // Returns the names of what the instrument called "name" can hit, or null if it plays notes.
+    // Returns the names of what the instrument can hit, or null if it plays notes.
     //
     public static IReadOnlyList<string> FindHits(string name) => name switch {
         DrumsName => Drums,
@@ -116,7 +116,7 @@ public class SynthRecipe {
 
 
     // ADD FOLEY
-    // Adds the hit "name" to Foley. Its recordings have to be there already.
+    // The recordings of the hit have to be there already.
     //
     internal static void AddFoley(string name) {
         if(!foley.Contains(name)) foley.Add(name);
@@ -124,7 +124,7 @@ public class SynthRecipe {
 
 
     // IS RECIPE
-    // Returns whether "path", that of a sound, is a recipe and not a file, even if the recipe has a
+    // Returns whether the path of a sound is a recipe and not a file, even if the recipe has a
     // mistake. All of it is in square brackets, or would be if they were closed.
     //
     public static bool IsRecipe(string path) {
@@ -136,8 +136,8 @@ public class SynthRecipe {
 
 
     // SPLIT
-    // Divides "entry", what comes after a sound's name, into the path or the recipe, and what comes
-    // after the semicolon behind that, or null if there is none.
+    // Divides what comes after a sound's name into the path or the recipe, and what comes after the
+    // semicolon behind that, or null if there is none.
     //
     internal static (string Path, string Settings) Split(string entry) {
         entry = entry.Trim();
@@ -148,11 +148,11 @@ public class SynthRecipe {
 
 
     // FIND LAST
-    // Returns the index of the last line of the sound that starts at the index "first" of "lines",
-    // as a recipe goes on until its bracket is closed. "isComment" says which of the lines are
-    // comments. If the bracket is never closed, it goes on to the next blank line, heading or
-    // sound, so that everything after it is still read. If "isEntry" is true, the lines are only
-    // those of one entry, which is being typed, and the last of them can be blank so far.
+    // Returns the index of the last line of the sound that starts at the index "first", as a recipe
+    // goes on until its bracket is closed. If the bracket is never closed, it goes on to the next
+    // blank line, heading or sound, so that everything after it is still read. If "isEntry" is
+    // true, the lines are only those of one entry, which is being typed, and the last of them can
+    // be blank so far.
     //
     internal static int FindLast(IReadOnlyList<string> lines, bool[] isComment, int first,
                                  bool isEntry) {
@@ -181,7 +181,7 @@ public class SynthRecipe {
 
 
     // WRAP
-    // Returns the recipe that has "text" in its brackets, as it goes in a script.
+    // Returns the text in brackets, as a recipe goes in a script.
     //
     public static string Wrap(string text) {
         return Tidy(Open + text.Trim(' ', '\t') + Close);
@@ -189,14 +189,14 @@ public class SynthRecipe {
 
 
     // UNWRAP
-    // Returns what is in the brackets of "path", for which IsRecipe has to be true.
+    // Returns what is in the brackets of a path for which IsRecipe is true.
     //
     public static string Unwrap(string path) => path.Trim().TrimStart(Open).TrimEnd(Close);
 
 
     // TIDY
-    // Returns the recipe "path" without blank lines, which would end it, or blanks at the ends of
-    // its lines. The others stay, so that it can be laid out.
+    // Returns the recipe without blank lines, which would end it, or blanks at the ends of its
+    // lines. The others stay, so that it can be laid out.
     //
     internal static string Tidy(string path) {
         return string.Join('\n', path.Trim().ReplaceLineEndings("\n").Split('\n')
@@ -205,7 +205,7 @@ public class SynthRecipe {
 
 
     // PARSE
-    // Returns the recipe in "path", for which IsRecipe has to be true. Throws if it has a mistake.
+    // Reads a path for which IsRecipe is true. Throws if it has a mistake.
     //
     public static SynthRecipe Parse(string path) {
         return TryParse(path, out string mistake) ?? throw new InvalidDataException(mistake);
@@ -258,9 +258,9 @@ public class SynthRecipe {
 
 
     // READ KEY
-    // Returns how many half steps the note called "name" is above C0, or null if there
-    // is none, or it is outside the range that the instruments sound good in. If "hits" isn't null,
-    // it is one of those, and this returns its index.
+    // Returns how many half steps the note is above C0, or null if there is none, or it is outside
+    // the range that the instruments sound good in. If "hits" isn't null, the name is one of those,
+    // and this returns its index.
     //
     public static int? ReadKey(string name, IReadOnlyList<string> hits) {
         if(hits is not null) return hits.Contains(name) ? hits.ToList().IndexOf(name) : null;
@@ -288,8 +288,8 @@ public class SynthRecipe {
 
 
     // WRITE MORSE
-    // Returns the dots and dashes for "words", to show to the user, with spaces between the
-    // letters. What has no code is left out.
+    // Returns the dots and dashes, to show to the user, with spaces between the letters. What has
+    // no code is left out.
     //
     public static string WriteMorse(string words) {
         IEnumerable<string> written = words
@@ -308,7 +308,7 @@ public class SynthRecipe {
 
 
     // READ MORSE
-    // Reads "text", the words to send. Returns what is wrong with it, or null if nothing is.
+    // Reads the words to send. Returns what is wrong with them, or null if nothing is.
     //
     string ReadMorse(string text) {
         var signals = new List<(int, int)>();

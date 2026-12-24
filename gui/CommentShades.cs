@@ -33,8 +33,8 @@ public class CommentShades: Control {
         set => SetValue(BrushProperty, value);
     }
 
-    // Shades the comments in the rows of "lists", which "scroller" shows, of which the last is the
-    // long one of the script.
+    // Shades the comments in the rows of the lists, of which the last is the long one of the
+    // script.
     public void Attach(ScrollViewer scroller, IReadOnlyList<ItemsControl> lists) {
         this.scroller = scroller;
         this.lists = lists;
@@ -79,8 +79,8 @@ public class CommentShades: Control {
         }
     }
 
-    // Returns the index of the first of the "count" rows of "list" that can be seen, or "count" if
-    // there is none. They are in order from the top of the page down.
+    // Returns the index of the first of the "count" rows that can be seen, or "count" if there is
+    // none. They are in order from the top of the page down.
     int FindFirstRow(ItemsControl list, int count) {
         int first = 0, end = count;
         while(first < end) {
@@ -95,7 +95,7 @@ public class CommentShades: Control {
         return first;
     }
 
-    // Returns how far the top of "row" is below the top of what can be seen of the page.
+    // Returns how far the top of the row is below the top of what can be seen of the page.
     double TopOf(Control row) => row.TranslatePoint(default, scroller)?.Y ?? 0;
 }
 

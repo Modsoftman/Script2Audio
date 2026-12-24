@@ -1,12 +1,12 @@
 # Conventions
 
-How code is written in script2audio. They are adapted from minihax's. The project's own rules, such as which code goes in which project, are in [AGENTS.md](../AGENTS.md). Follow both for every change.
+How code is written in script2audio. They are adapted from minihax's. The project's own rules, such as which code goes in which project, are in [AGENTS.md](../AGENTS.md), and those for each area in [architecture](architecture/overview.md). Follow all of them for every change.
 
 ## Principles
 
 - Keep it small and readable. Clarity matters more than features. Don't add abstractions or extra files unless the change needs them.
-- Comments explain why, in plain sentences.
-- When behavior changes, add or update a test, and update the documents that describe it.
+- Comments explain why, in plain sentences. Never write one that only repeats what the code or its names already say.
+- When behavior changes, update the tests and the documents that describe it. Add a permanent test only if it meets the bar in [AGENTS.md](../AGENTS.md).
 - A test should fail for a mistake that someone could make. Don't repeat a constant or a message from the code, or add a row that takes the same branch as another.
 - A test must pass however slow or busy the computer is. Wait for what should happen, with `WaitFor` or `WaitForTimer` in the GUI's tests, which fail if it never does, and not for a length of time. Never check that something in the background hasn't finished yet, unless the test itself holds it up, nor how fast something is.
 
@@ -26,28 +26,27 @@ How code is written in script2audio. They are adapted from minihax's. The projec
 
 ## Class and method comments
 
-Every class and every non-trivial method in `api` has a comment of this shape above it. Elsewhere it is welcome but not required.
+In `api`, a class or a method has a comment of this shape above it, unless its name, its parameters and what it returns already say everything that the comment would. Then it has none. Elsewhere such a comment is welcome but not required.
 
 ```csharp
     (two blank lines)
     // LOAD SETTINGS
-    // Reads the settings from "path", and sets "found" to whether the file was there. A missing
-    // file is not an error: it gives the defaults, so a first run needs no setup. Returns the
-    // settings. Throws if the file is there but cannot be read or parsed.
+    // A missing file is not an error: it gives the defaults, so a first run needs no setup. Throws
+    // if the file is there but cannot be read or parsed.
     //
     Settings LoadSettings(string path, out bool found) {
 ```
 
-- Two blank lines go before the comment, except when it comes right after a class's opening brace.
+- Two blank lines go before the comment, except when it comes right after a class's opening brace. A method without one has a single blank line before it.
 - The comment starts with the class's or method's name in capitals, its words separated by spaces, on a line of its own, as in `// LOAD SETTINGS`.
 - It ends with an empty `//` line of its own, which leads into the definition.
-- It says what the class or method does and, where it is not obvious, why.
+- It says what the class or method does and, where it is not obvious, why. It leaves out whatever is obvious from the names.
 
 For a method, also:
 
-- It names every parameter, `out` ones too, in double quotes, as in "path", and says what it is for.
-- If the method returns a value, it says what it returns.
-- If the method can throw, it says so, and in what general conditions: not which exception, nor its message.
+- It mentions a parameter only if its name and type leave something out that a caller has to know, such as its unit, whether it can be null, or what it is relative to. It then has its name in double quotes, as in "path".
+- It says what the method returns, unless that is obvious.
+- If the method can throw, it says so, and in what general conditions: not which exception, nor its message. That is never obvious from the names, so a method that throws on purpose keeps its comment.
 
 ## Files
 

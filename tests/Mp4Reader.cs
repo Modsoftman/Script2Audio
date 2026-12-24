@@ -20,7 +20,7 @@ sealed class Mp4Reader {
 
     uint Number(int place) => BinaryPrimitives.ReadUInt32BigEndian(file.AsSpan(place));
 
-    // Returns the boxes from "start" to "end", which they have to fill exactly.
+    // Returns the boxes between two places, which they have to fill exactly.
     List<(string Name, int Start, int End)> Boxes(int start, int end) {
         var boxes = new List<(string, int, int)>();
         while(start < end) {
@@ -33,7 +33,7 @@ sealed class Mp4Reader {
         return boxes;
     }
 
-    // Returns where the box is that "path" leads to from "from", or null if it isn't there.
+    // Returns where the box is that the path leads to from "from", or null if it isn't there.
     (int Start, int End)? Find((int Start, int End) from, string path) {
         foreach(string name in path.Split('/')) {
             var found = Boxes(from.Start, from.End).Where(box => box.Name == name).ToList();
@@ -53,7 +53,7 @@ sealed class Mp4Reader {
             .ToDictionary(track => Number(Find(track, "tkhd").Value.Start + 12));
     }
 
-    // Returns the numbers in the table called "name" of "track", from "skip" bytes into it.
+    // Returns the numbers in the track's table with that name, from "skip" bytes into it.
     uint[] Table((int Start, int End) track, string name, int skip = 4) {
         (int start, int end) = Find(track, "mdia/minf/stbl/" + name).Value;
         start += skip;
@@ -63,7 +63,7 @@ sealed class Mp4Reader {
         return Enumerable.Range(0, count * each).Select(i => Number(start + 4 + i * 4)).ToArray();
     }
 
-    // Returns the pieces of "track": the frames of the audio, or the texts of the chapters.
+    // Returns the pieces of the track: the frames of the audio, or the texts of the chapters.
     List<byte[]> Pieces((int Start, int End) track) {
         uint[] sizes = Table(track, "stsz", 8), places = Table(track, "stco"),
                runs = Table(track, "stsc");
@@ -85,8 +85,8 @@ sealed class Mp4Reader {
         return pieces;
     }
 
-    // Returns all of the samples in "file" that a player plays, from -1 to 1 or further, with those
-    // of each moment together, and how many channels it has.
+    // Returns all of the samples that a player plays, from -1 to 1 or further, with those of each
+    // moment together, and how many channels there are.
     public static (float[] Samples, int Channels) Read(byte[] file) {
         var reader = new Mp4Reader(file);
         // The index comes first, so that it can be played while it is downloaded.

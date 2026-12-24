@@ -161,8 +161,8 @@ public class SynthEditor {
 
 
     // SET
-    // Takes over "text", which the user has changed, or "start" and "end", the ends of what they
-    // have selected in it, in either order.
+    // Takes over the text, which the user has changed, or the ends of what they have selected in
+    // it, in either order.
     //
     public void Set(string text, int start, int end) {
         bool isChanged = text != Text;
@@ -198,8 +198,8 @@ public class SynthEditor {
 
 
     // FIND MISTAKE
-    // Returns where in the text what Mistake is about is, from "Start" up to "End", or null if
-    // there is none, or it isn't about any part of the text.
+    // Returns where in the text what Mistake is about is, or null if there is none, or it isn't
+    // about any part of the text.
     //
     public (int Start, int End)? FindMistake() {
         if(Mistake is null) return null;
@@ -242,8 +242,8 @@ public class SynthEditor {
 
 
     // CHOOSE
-    // Makes the text one for "kind". If that sound was chosen before, it gets back what it had. An
-    // instrument without any notes takes over those of the instrument before it, if their notes
+    // Makes the text one for this kind. If that sound was chosen before, it gets back what it had.
+    // An instrument without any notes takes over those of the instrument before it, if their notes
     // have the same names, which those of the drums and of foley don't.
     //
     public void Choose(SynthKind kind) {
@@ -269,7 +269,7 @@ public class SynthEditor {
 
 
     // REPLACE
-    // Puts "text" in place of what is from the index "start" up to "end". What is selected stays
+    // Puts the text in place of what is from the index "start" up to "end". What is selected stays
     // so, wherever that moves it.
     //
     void Replace(int start, int end, string text) {
@@ -332,9 +332,9 @@ public class SynthEditor {
     }
 
     // FIND SETTING
-    // Returns the last word before "place" that says what "what" is there, which can be the
-    // start of a ramp, or null if there is none. What is set in a part between { and } is only for
-    // that part, unless it is one that repeats.
+    // Returns the last word before "place" that says what "what" is there, which can be the start
+    // of a ramp, or null if there is none. What is set in a part between { and } is only for that
+    // part, unless it is one that repeats.
     //
     string FindSetting(int place, string what) {
         string current = null;
@@ -367,7 +367,7 @@ public class SynthEditor {
 
 
     // CAN INSERT
-    // Returns whether "value" is a good one for "setting", one of those above.
+    // Returns whether the value is a good one for the setting, one of those above.
     //
     public static bool CanInsert(string setting, string value) {
         // Foley can have all of them.
@@ -378,8 +378,8 @@ public class SynthEditor {
 
 
     // INSERT SETTING
-    // Adds "setting" with "value" at the cursor, for everything after it, or changes the one that
-    // is there already. Those that have ramps can be the end of one.
+    // Adds the setting at the cursor, for everything after it, or changes the one that is there
+    // already. Those that have ramps can be the end of one.
     //
     public void InsertSetting(string setting, string value) {
         FinishName();

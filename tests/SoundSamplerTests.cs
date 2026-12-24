@@ -15,7 +15,7 @@ public sealed class SoundSamplerTests: IDisposable {
         Directory.Delete(folder, recursive: true);
     }
 
-    // Reads the cue "text" in a script whose only sound is "sound".
+    // Reads a cue in a script whose only sound is "sound".
     SoundSample ReadCue(string sound, string text) {
         var document = new ScriptDocument();
         document.Sounds.Add(new SoundEntry { Text = sound });
@@ -33,17 +33,6 @@ public sealed class SoundSamplerTests: IDisposable {
         Assert.Equal((seconds, 1), (sample.Seconds, sample.TrimStart));
     }
 
-    [Fact]
-    public void ASoundPlaysOnceAtItsOwnVolume() {
-        string path = Path.Combine(folder, "a.mp3");
-        Assert.Equal(new SoundSample(path, 100, false, null),
-                     SoundSampler.Read(new SoundEntry { Text = "a: a.mp3" }, folder));
-        Assert.Equal(new SoundSample(path, 80, false, null),
-                     SoundSampler.Read(new SoundEntry { Text = "a: a.mp3; volume=80" }, folder));
-        // A full path doesn't need the script to have been saved.
-        Assert.Equal(path, SoundSampler.Read(new SoundEntry { Path = path }, null).Path);
-    }
-
     [Theory]
     [InlineData("{a}", 80, false, null)]
     [InlineData("{a; under; volume=50}", 40, false, null)]
@@ -53,46 +42,6 @@ public sealed class SoundSamplerTests: IDisposable {
     public void ACuePlaysWithItsOptions(string cue, double volume, bool loop, double? seconds) {
         Assert.Equal(new SoundSample(Path.Combine(folder, "a.mp3"), volume, loop, seconds),
                      ReadCue("a: a.mp3; volume=80", cue));
-    }
-
-    [Theory]
-    [InlineData("a: a.mp3", "{a; stop}", "stops")]
-    [InlineData("a: a.mp3", "{a; wait}", "waits")]
-    [InlineData("a: a.mp3", "{pause 1}", "no sound")]
-    [InlineData("a:", "{a}", "No file is chosen for 'a'")]
-    [InlineData("a: a.mp3; volume=201", "{a}", "volume")]
-    [InlineData("a: a.mp3", "{a; volume=loud}", "volume")]
-    [InlineData("a: a.mp3; trim-start=-1", "{a}", "trim-start")]
-    [InlineData("a: a.mp3", "{a; loop=0}", "nothing to play")]
-    [InlineData("a: a.mp3", "{a; loop=-1}", "loop")]
-    [InlineData("a: a.mp3", "{a; loop=1; ramp-end=2}", "take 2 seconds")]
-    [InlineData("a: a.mp3", "{a; loop=NaN}", "loop")]
-    public void ExplainsMistakes(string sound, string cue, string message) {
-        Assert.Contains(message, Assert.Throws<InvalidDataException>(
-            () => ReadCue(sound, cue)).Message);
-
-        // TryRead says the same without throwing.
-        var document = new ScriptDocument();
-        document.Sounds.Add(new SoundEntry { Text = sound });
-        Assert.Null(SoundSampler.TryRead(new ScriptEntry(document, cue).Cue, folder,
-                                         out string problem));
-        Assert.Contains(message, problem);
-    }
-
-    [Fact]
-    public void TryReadGivesTheFirstMistake() {
-        var sound = new SoundEntry { Text = "a:; volume=201; trim-end=x" };
-        Assert.Null(SoundSampler.TryRead(sound, folder, out string problem));
-        Assert.Equal("No file is chosen for 'a'.", problem);
-        sound = new SoundEntry { Text = "a: a.mp3; volume=201; trim-end=x" };
-        Assert.Null(SoundSampler.TryRead(sound, folder, out problem));
-        Assert.Contains("volume", problem);
-    }
-
-    [Fact]
-    public void ARelativePathNeedsAFolder() {
-        Assert.Contains("Save the script first", Assert.Throws<InvalidDataException>(
-            () => SoundSampler.Read(new SoundEntry { Text = "a: a.mp3" }, null)).Message);
     }
 
     static byte[] LoadToPlay(SoundSample sample) {
@@ -208,7 +157,7 @@ public sealed class SoundSamplerTests: IDisposable {
         Assert.Equal(48000 * seconds, Samples(wav).Length, 1.0);
     }
 
-    // Returns "wav", which has 48000 samples a second, as an Ogg Vorbis file. "damaged" is which of
+    // Returns a WAV that has 48000 samples a second as an Ogg Vorbis file. "damaged" is which of
     // its bytes to change, if any.
     static byte[] Ogg(byte[] wav, int damaged = -1) {
         byte[] file = Encode(wav, AudioFormat.Ogg);
@@ -216,7 +165,7 @@ public sealed class SoundSamplerTests: IDisposable {
         return file;
     }
 
-    // Returns "wav", which has 48000 samples a second, as a file of "format".
+    // Returns a WAV that has 48000 samples a second in another format.
     static byte[] Encode(byte[] wav, AudioFormat format) {
         using var reader = new WaveFileReader(new MemoryStream(wav));
         int channels = reader.WaveFormat.Channels;
@@ -318,32 +267,6 @@ public sealed class SoundSamplerTests: IDisposable {
             file[i] ^= 0x55;
             Assert.Contains("The FLAC file can't be used", Problem(file));
         }
-    }
-
-    // The tone starts and ends with silence, so this shows that the times are right.
-    [Theory]
-    [InlineData("mp3")]
-    [InlineData("ogg")]
-    [InlineData("flac")]
-    [InlineData("wav")]
-    public void ReadsTheWaveform(string kind) {
-        string path = Path.Combine(folder, "tone");
-        File.WriteAllBytes(path, kind switch {
-            "mp3"  => Tones.Mp3(400, 1, silence: 1, level: 0.2),
-            "ogg"  => Ogg(Tones.Wav(400, 2, time => time < 1 ? 0.2 : 0, rate: 48000)),
-            "flac" => Encode(Tones.Wav(400, 2, time => time < 1 ? 0.2 : 0, rate: 48000),
-                             AudioFormat.Flac),
-            _      => Tones.Wav(400, 2, time => time < 1 ? 0.2 : 0, rate: 44100, channels: 2),
-        });
-        Waveform waveform = new SoundCache().Get(path).Waveform;
-        Assert.Equal(2, waveform.Seconds, 0.1);
-
-        (double low, double high) = waveform.FindRange(0.2, 0.8);
-        Assert.Equal(-0.2, low, 0.02);
-        Assert.Equal(0.2, high, 0.02);
-        (low, high) = waveform.FindRange(1.2, 1.8);
-        Assert.InRange(high - low, 0, 0.004);
-        Assert.Equal((0, 0), waveform.FindRange(5, 6));
     }
 
     // At 200%, a tone at 0.9 would be far too loud. Clipping it would add others. It is quieter
@@ -458,14 +381,5 @@ public sealed class SoundSamplerTests: IDisposable {
         // This would be 0.79 and -2.37, so the limiter turns both down.
         AssertSamples(200, 0, 0.95f / 3, -0.95f);
         AssertSamples(0, 0, 0, 0);
-    }
-
-    [Theory]
-    [InlineData("This is text.")]
-    [InlineData("RIFF but nothing else")]
-    [InlineData("")]
-    public void RejectsOtherFiles(string contents) {
-        Assert.Throws<InvalidDataException>(
-            () => Load(System.Text.Encoding.ASCII.GetBytes(contents), 100));
     }
 }

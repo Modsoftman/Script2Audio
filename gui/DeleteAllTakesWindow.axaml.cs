@@ -18,7 +18,7 @@ public class DeleteAllTakesWindow: Window {
     public DeleteAllTakesWindow(): this(new TakeTotals(0, 0, 0), new TakeTotals(0, 0, 0), 0) {
     }
 
-    // Says what deleting all of "takes", those of one script, would cost.
+    // Says what deleting all the takes of one script would cost.
     public DeleteAllTakesWindow(ScriptTakes takes) {
         AvaloniaXamlLoader.Load(this);
         keepBox = this.FindControl<CheckBox>("KeepScriptBox");
@@ -63,8 +63,8 @@ public class DeleteAllTakesWindow: Window {
         }
     }
 
-    // Shows the totals of "all", and "which" takes those are. "precision" is how good the estimate
-    // of the minutes is.
+    // "which" says which takes the totals are of. "precision" is how good the estimate of the
+    // minutes is.
     void Show(TakeTotals all, string which, string precision) {
         this.FindControl<TextBlock>("TotalsText").Text =
             $"You are about to delete {DeleteTakesWindow.Count(all.Count, true)}, " +

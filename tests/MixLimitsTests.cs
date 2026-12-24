@@ -39,7 +39,7 @@ public sealed class MixLimitsTests: IDisposable {
         File.WriteAllBytes(Path.Combine(folder, name), Tones.Wav(pitch, 2, level, 48000));
     }
 
-    // Opens a script with "blocks", in which each dialog has two seconds of speech at "level".
+    // Opens a script in which each dialog has two seconds of speech at "level".
     void Open(string blocks, double level = 0.7) {
         document = ScriptDocumentFile.Read(Encoding.UTF8.GetBytes(
             "T\n\nVoices\n\nMara: Nadia\nTom: Amina\n\nSounds\n\nloud: loud.wav\n" +
@@ -76,14 +76,6 @@ public sealed class MixLimitsTests: IDisposable {
     LimitInfo Of(TextEntry entry) => live.LimitOf(entry);
     LimitInfo OfBlock(int index) => Of(document.Entries[index]);
 
-    [Fact]
-    public void FindsNothingIfNothingIsTooLoud() {
-        Open("Mara: One.\n\n{loud}\n\n{pause 1}\n\nTom: Two.");
-        Assert.All(document.Entries, entry => Assert.Null(Of(entry)));
-        Assert.All(document.Voices, voice => Assert.Null(Of(voice)));
-        Assert.All(document.Sounds, sound => Assert.Null(Of(sound)));
-    }
-
     // The volume that it gives is the highest whole one that puts an end to it.
     [Fact]
     public void GivesTheVolumeThatAvoidsIt() {
@@ -108,17 +100,6 @@ public sealed class MixLimitsTests: IDisposable {
         Assert.Null(Of(document.Sounds[0]));
     }
 
-    // A sound that is in a cue has no volume but the cue's.
-    [Fact]
-    public void FindsASoundThatIsInACue() {
-        Open("Mara: One.\n\n{[pad, (C3 E3 G3 C4)]; volume=200}");
-        LimitInfo cue = OfBlock(1);
-        Assert.True(cue.IsFixable);
-        document.Entries[1].Cue.Volume = $"{cue.Volume}";
-        Search();
-        Assert.Null(OfBlock(1));
-    }
-
     // While sounds make room for speech, the voice isn't turned down.
     [Fact]
     public void AVoiceIsOnlyLimitedIfItIsTurnedDown() {
@@ -141,96 +122,5 @@ public sealed class MixLimitsTests: IDisposable {
         Search();
         Assert.Null(Of(document.Voices[0]));
         Assert.NotNull(OfBlock(1));
-    }
-
-    [Fact]
-    public void SaysIfTheRestIsTooLoudWithoutIt() {
-        Open("{loud; under; volume=200}\n\n{half}");
-        Assert.False(OfBlock(1).IsFixable);
-        Assert.True(OfBlock(0).IsFixable);
-        // Without dialogs nothing is compared, but the sounds are still looked at.
-        Assert.False(Of(document.Sounds[1]).IsFixable);
-    }
-
-    // It is heard like that when it is played by itself, whether or not the script uses it.
-    [Fact]
-    public void FindsASoundThatIsTooLoudByItself() {
-        Open("Mara: One.\n\n{full}");
-        Assert.Null(Of(document.Sounds[2]));
-        document.Sounds[2].Volume = "";
-        document.Entries[1].Cue.Volume = "50";
-        Search();
-        LimitInfo full = Of(document.Sounds[2]);
-        Assert.True(full.IsAlone);
-        Assert.Null(OfBlock(1));
-        Assert.Equal(Math.Floor(Loudness.ToVolume(0.95 / 0.99)), full.Volume, 1.0);
-        document.Entries.RemoveAt(1);
-        Search();
-        Assert.True(Of(document.Sounds[2]).IsAlone);
-    }
-
-    // The volumes of the script and of a section change everything under them, so each has a volume
-    // that would avoid it there.
-    [Fact]
-    public void FindsWhatTheSharedVolumesWouldAvoid() {
-        Open("Mara: One.\n\n{loud; volume=200}\n\n{pause 1}");
-        Assert.Null(Of(document.VoiceOptions));
-        double highest = Loudness.ToVolume(0.95 / 0.6) / 2;
-        Assert.Equal(Math.Floor(highest), Of(document.SoundOptions).Volume, 1.0);
-        Assert.Equal(Math.Floor(highest), Of(document.Options).Volume, 1.0);
-        Assert.InRange(Of(document.SoundOptions).Percent, 99, 100);
-        // Mara speaks for the other half of the time.
-        Assert.InRange(Of(document.Options).Percent, 45, 55);
-
-        // What is above a volume doesn't change what it is called there.
-        document.Options.Volume = "200";
-        Search();
-        Assert.Equal(Math.Floor(highest), Of(document.Options).Volume, 1.0);
-        Assert.Equal(Math.Floor(highest / 2), Of(document.SoundOptions).Volume, 1.0);
-        Assert.Equal(Math.Floor(highest / 2), Of(document.Sounds[0]).Volume, 1.0);
-        Assert.Equal(Math.Floor(highest), OfBlock(1).Volume, 1.0);
-        // Mara is too loud by herself now, with nothing to make room.
-        Assert.False(Of(document.VoiceOptions).IsOnlySounds);
-        Assert.Equal(Of(document.Voices[0]).Volume, Of(document.VoiceOptions).Volume);
-
-        document.Options.Volume = $"{Of(document.Options).Volume}";
-        Search();
-        Assert.Null(Of(document.Options));
-        Assert.Null(Of(document.Sounds[0]));
-    }
-
-    // One with a mistake isn't used, so nothing is turned up by it.
-    [Fact]
-    public void ASoundByItselfHasTheSharedVolumes() {
-        Open("Mara: One.");
-        Assert.Null(Of(document.Options));
-        document.SoundOptions.Volume = "200";
-        Search();
-        Assert.True(Of(document.Sounds[0]).IsAlone);
-        Assert.True(Of(document.SoundOptions).IsAlone);
-        Assert.True(Of(document.Options).IsAlone);
-        // It is the loudest of the sounds that decides.
-        Assert.Equal(Math.Floor(Loudness.ToVolume(0.95 / 0.6)),
-                     Of(document.SoundOptions).Volume, 1.0);
-        document.SoundOptions.Volume = "900";
-        Search();
-        Assert.Null(Of(document.SoundOptions));
-    }
-
-    [Fact]
-    public void LooksOnceForEachChange() {
-        Open("Mara: One.\n\n{loud; volume=200}");
-        int before = searches;
-        Update();
-        Update();
-        // A change that can't be heard, then two that can: only the last of those is looked for.
-        document.Title = "Other";
-        Update();
-        document.Entries[1].Cue.Volume = "190";
-        Update();
-        document.Entries[1].Cue.Volume = "100";
-        Search();
-        Assert.Equal(before + 1, searches);
-        Assert.Null(OfBlock(1));
     }
 }

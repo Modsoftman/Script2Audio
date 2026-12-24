@@ -35,7 +35,7 @@ public class MixTrack {
 
 
     // CONSTRUCTOR
-    // Is for "clips", those of the character or sound called "name", as "isVoice" says.
+    // The clips are those of one character or one sound.
     //
     internal MixTrack(string name, bool isVoice, IEnumerable<MixClip> clips) {
         Name = name;
@@ -70,7 +70,7 @@ public class TrackMixer {
 
 
     // CONSTRUCTOR
-    // Is for going through "layout" once, from its start.
+    // Is for going through the mix once, from its start.
     //
     TrackMixer(MixLayout layout) {
         this.layout = layout;
@@ -110,7 +110,7 @@ public class TrackMixer {
 
 
     // RENDER TRACK
-    // Puts what is heard of the track with the index "track" in this part into "samples".
+    // Puts what is heard of the track in this part into the samples.
     //
     void RenderTrack(int track, Span<float> samples) {
         samples.Clear();
@@ -125,9 +125,9 @@ public class TrackMixer {
 
 
     // FIND VOLUME
-    // Returns the highest volume for the whole script of "layout", in whole percent, at which the
-    // limiter would have nothing to do, and no track would be too loud by itself. If that is so
-    // already, it is the one that the script has. Throws if "cancellation" is cancelled.
+    // Returns the highest volume for the whole script, in whole percent, at which the limiter would
+    // have nothing to do, and no track would be too loud by itself. If that is so already, it is
+    // the one that the script has. Throws if "cancellation" is cancelled.
     //
     public static double FindVolume(MixLayout layout, CancellationToken cancellation = default) {
         var mixer = new TrackMixer(layout);
@@ -159,9 +159,9 @@ public class TrackMixer {
 
 
     // ENCODE
-    // Writes each track of "layout" to the one of "outputs" with the same index, as "options" says.
-    // "onProgress" is called often, with how much is done, from 0 to 1; it may be null. Throws if
-    // "cancellation" is cancelled, a file would be too long for its format, or it can't be written.
+    // Writes each track to the one of "outputs" with the same index. "onProgress" is called often,
+    // with how much is done, from 0 to 1; it may be null. Throws if "cancellation" is cancelled, a
+    // file would be too long for its format, or it can't be written.
     //
     public static void Encode(MixLayout             layout,
                               TrackOptions          options,
@@ -211,8 +211,8 @@ public class TrackMixer {
 
 
     // LIMIT
-    // Does to "samples", a part of a character if "isVoice" and otherwise of a sound, what the
-    // limiters did to it in the mix. "limits" has that for each step.
+    // Does to the samples, a part of a character or of a sound, what the limiters did to it in the
+    // mix. "limits" has that for each step.
     //
     void Limit(Span<float> samples, bool isVoice, (GainChange Sounds, GainChange All)[] limits) {
         int size = MixLayout.Step * channels;
@@ -225,18 +225,14 @@ public class TrackMixer {
         }
     }
 
-
-    // FIND FOLDER NAME
-    // Returns the name of the folder for the tracks of a script that is called "scriptName".
-    //
     public static string FindFolderName(string scriptName) {
         return ExportFolder.CleanName(scriptName) + "-Tracks";
     }
 
 
     // FIND FILE NAMES
-    // Returns the name of the file for each track of "layout", in order, when they are made as
-    // "options" says. No two are the same, in upper or lower case.
+    // Returns the name of the file for each track, in order. No two are the same, in upper or lower
+    // case.
     //
     public static IReadOnlyList<string> FindFileNames(MixLayout layout, TrackOptions options) {
         var names = new List<string>();
@@ -254,8 +250,7 @@ public class TrackMixer {
 
 
     // ESTIMATE SIZE
-    // Returns about how many bytes the files of all the tracks of "layout" have together, when they
-    // are made as "options" says.
+    // Returns about how many bytes the files of all the tracks have together.
     //
     public static long EstimateSize(MixLayout layout, TrackOptions options) {
         if(options.Format == AudioFormat.Wav) {
@@ -269,9 +264,9 @@ public class TrackMixer {
 
 
     // WRITE FILES
-    // Makes a file in "folder" for each track of "layout", with the names that FindFileNames gives
-    // them. What happens to the folder is as for ExportFolder.WriteFiles. The other parameters, and
-    // when it throws, are as for Encode.
+    // Makes a file for each track, with the names that FindFileNames gives them. What happens to
+    // the folder is as for ExportFolder.WriteFiles. "onProgress", and when it throws, are as for
+    // Encode.
     //
     public static void WriteFiles(MixLayout         layout,
                                   TrackOptions      options,
