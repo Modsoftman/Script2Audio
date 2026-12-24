@@ -77,6 +77,11 @@ public class MainWindow: Window {
     public static readonly StyledProperty<bool> IsMixPlayingProperty =
         AvaloniaProperty.Register<MainWindow, bool>(nameof(IsMixPlaying));
 
+    // Whether what would be heard first is still being prepared, which turns the Play button of the
+    // whole script into a spinner. While it plays, pressing that still pauses it.
+    public static readonly StyledProperty<bool> IsMixBusyProperty =
+        AvaloniaProperty.Register<MainWindow, bool>(nameof(IsMixBusy));
+
     // The heading in a row of the script as it is shown while the cursor isn't in it, with its
     // number in place of the signs, or null if it has none.
     public static readonly AttachedProperty<string> NumberedTextProperty =
@@ -719,6 +724,11 @@ public class MainWindow: Window {
     public bool IsMixPlaying {
         get => GetValue(IsMixPlayingProperty);
         private set => SetValue(IsMixPlayingProperty, value);
+    }
+
+    public bool IsMixBusy {
+        get => GetValue(IsMixBusyProperty);
+        private set => SetValue(IsMixBusyProperty, value);
     }
 
     public bool IsModified => scriptFiles.IsModified(Document);
@@ -2887,6 +2897,7 @@ public class MainWindow: Window {
         MarkCurrent();
         MarkAllPlaying();
         if(entry is not null && !isFollowing) MoveMix(entry);
+        ShowMixBusy(); // Play starts from here now
         NoteSpotSoon();
         // What comes after this is prepared first. The focus is still moving now.
         if(entry is ScriptEntry && live.IsPreparing) UpdateMixSoon();
@@ -4649,9 +4660,13 @@ public class MainWindow: Window {
             PauseMix(goToEntry: true);
             return;
         }
+        // The mouse can't press it then, but the keyboard can.
+        if(IsMixBusy) return;
         StopPlaying();
         shownEntry = null; // so that this goes there, even if it is where it was paused
         ControlMix(() => {
+            // It would otherwise play what is still being prepared as it was before.
+            playback.Load(live.CatchUp());
             bool isPlaying = playback.Play(current as ScriptEntry);
             status.Text = isPlaying ? "" : "Nothing from here on can be played yet. Generate its " +
                                            "speech to hear it.";
@@ -4772,6 +4787,7 @@ public class MainWindow: Window {
     void ShowPlayback() {
         HasMix = live.HasAudio || live.IsPreparing;
         IsMixPlaying = playback.State == PlaybackState.Playing;
+        ShowMixBusy();
         playbackTimer.IsEnabled = IsMixPlaying;
         MarkAllPlaying();
 
@@ -4783,6 +4799,13 @@ public class MainWindow: Window {
         if(shownEntry is null || !IsMixPlaying) return;
         GoToPlaying();
         ShowRow(entriesList.ContainerFromItem(shownEntry));
+    }
+
+    // Shows whether Play has to wait for what it would play, or is waiting for it already.
+    void ShowMixBusy() {
+        ScriptEntry place = PlaceInScript;
+        IsMixBusy = IsMixPlaying ? playback.IsWaiting
+                                 : live.MustWait(place, playback.FindPause(place));
     }
 
     // Whether the user is holding the scroll bar of the script with the mouse. Nothing else may

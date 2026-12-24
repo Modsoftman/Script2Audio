@@ -150,6 +150,15 @@ public class MixPlayback {
     }
 
 
+    // FIND PAUSE
+    // Returns where in Mix, in seconds, Play would go on from if it were given "chosen", or null if
+    // that would be the start of an entry.
+    //
+    public double? FindPause(ScriptEntry chosen) {
+        return Mix?.FindNext(chosen ?? Entry) == Entry ? pausedAt : null;
+    }
+
+
     // PLAY FROM
     // Plays from "position", in seconds, which is in "entry". Throws if the player can't.
     //

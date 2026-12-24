@@ -82,6 +82,15 @@ public class ScriptMix {
     }
 
 
+    // FIND GAP
+    // Returns the first entry from "entry" on, which must be in the script, that isn't in the mix,
+    // or null if all of them are.
+    //
+    public ScriptEntry FindGap(ScriptEntry entry) {
+        return entries.Skip(places[entry]).FirstOrDefault(next => !IsReady(next));
+    }
+
+
     // START OF
     // Returns where "entry", which must be in the script, starts in the mix, in seconds.
     //
@@ -109,10 +118,11 @@ public class ScriptMix {
 
 
     // SOUNDS AT
-    // Returns the cues whose sounds can be heard at "time", in seconds from the start of the mix.
+    // Returns the cues whose sounds can be heard at "time", in seconds from the start of the mix,
+    // or up to "length" seconds after it.
     //
-    public IReadOnlyList<ScriptEntry> SoundsAt(double time) {
-        return entries.Where((_, i) => parts[i].Start <= time && time < parts[i].SoundEnd)
+    public IReadOnlyList<ScriptEntry> SoundsAt(double time, double length = 0) {
+        return entries.Where((_, i) => parts[i].Start <= time + length && time < parts[i].SoundEnd)
                       .ToList();
     }
 

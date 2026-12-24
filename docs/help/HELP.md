@@ -824,6 +824,8 @@ Click another entry to go on from there, or press the up or down arrow to go to 
 
 The audio pauses when it gets to an entry that needs new speech, or that has a mistake. Press **Play** to go on after it, or generate its speech or put it right first. If an entry is still being prepared, the audio waits for it, and then goes on by itself.
 
+After a change to a tempo, a pitch or a sound, the app has to make that audio again, which can take a few seconds if it is long. Until then, **Play** is dimmed and shows a spinner if you are in that entry, less than five seconds before it, or where that sound can be heard. You can play from anywhere else in the meantime. If the audio then gets to the entry before it is ready, it waits, and you can press the spinner to pause.
+
 ### Export the audio
 
 Choose **File > Export Audio** to save the whole script as one file, as it is now. If any speech is missing, the app first says what generating it will cost. Then it asks what kind of file to make:

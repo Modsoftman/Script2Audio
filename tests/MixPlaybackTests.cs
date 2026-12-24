@@ -308,7 +308,8 @@ public sealed class MixPlaybackTests: IDisposable {
         Assert.True(playback.Play(null));
     }
 
-    // A trim has to be decoded again, and what is playing goes on as it was until then.
+    // A trim has to be decoded again, and what is playing goes on as it was until then. Play has
+    // to wait where that sound can be heard.
     [Fact]
     public void GoesOnWhileAChangeIsPrepared() {
         PlayFrom(Entries[2]);
@@ -318,11 +319,58 @@ public sealed class MixPlaybackTests: IDisposable {
         Change();
         Assert.Equal(MixState.Preparing, live.StateOf(Entries[1]));
         Assert.Same(before, playback.Mix);
+        Assert.True(live.MustWait(Entries[2]));
         Assert.Equal((PlaybackState.Playing, false), (playback.State, player.IsPaused));
         Settle();
+        Assert.False(live.MustWait(Entries[2]));
         Assert.NotSame(before, playback.Mix);
         Assert.Equal((PlaybackState.Playing, Entries[2]), (playback.State, playback.Entry));
         Assert.Equal(1, player.Replacements);
+    }
+
+    // Only what is close to a dialog that is being decoded again has to wait for it. The rest can be
+    // played at once, but never with that dialog as it was before.
+    [Fact]
+    public void PlaysAwayFromWhatIsBeingPrepared() {
+        ScriptDocument other = ScriptDocumentFile.Read(Encoding.UTF8.GetBytes(
+            "T\n\nVoices\n\nA: Amina\n\nScript\n\nA: Long.\n\nA: Short.\n\n{pause 0}\n\n" +
+            "A: Changed.\n\nA: After.\n"));
+        (ScriptEntry far, ScriptEntry near, ScriptEntry pause, ScriptEntry changed,
+         ScriptEntry after) = (other.Entries[0], other.Entries[1], other.Entries[2],
+                               other.Entries[3], other.Entries[4]);
+        Speak(far, frames: 300);
+        foreach(ScriptEntry entry in new[] { near, changed, after }) Speak(entry);
+        void Change() => playback.Load(live.Update(
+            other, ScriptDocumentChecker.Check(other, folder), folder, new FileStates()));
+        void Settle() {
+            Change();
+            while(live.IsPreparing) {
+                Assert.True(decoded.WaitOne(10000));
+                Change();
+            }
+        }
+        playback.Load(null);
+        Settle();
+        Assert.True(playback.Play(far));
+        player.Position = live.Mix.EndOf(far) - 0.5;
+        playback.Pause();
+        ScriptMix before = live.Mix;
+
+        changed.Pitch = "-3";
+        Change();
+        Assert.Equal([false, true, true, true, false],
+                     other.Entries.Select(entry => live.MustWait(entry)));
+        // Where it was paused is nearer than the start of that entry.
+        Assert.True(live.MustWait(far, playback.FindPause(far)));
+
+        playback.Load(live.CatchUp());
+        Assert.NotSame(before, playback.Mix);
+        Assert.True(playback.Play(far));
+        Assert.Equal((PlaybackState.Playing, far), At(live.Mix.StartOf(far)));
+        Assert.Equal((PlaybackState.Playing, changed), At(live.Mix.EndOf(near)));
+        Assert.True(playback.IsWaiting);
+        Settle();
+        Assert.Equal((false, changed), (playback.IsWaiting, playback.Entry));
     }
 
     // Every dialog takes as long, and Mara has two, so she is at 100%. The volumes at the top count,
@@ -420,6 +468,7 @@ public sealed class MixPlaybackTests: IDisposable {
         playback.Load(null);
         Change();
         Assert.True(live.IsPreparing);
+        Assert.True(live.MustWait(null));
         Assert.True(playback.Play(null));
         Assert.Equal((PlaybackState.Playing, true), (playback.State, playback.IsWaiting));
         playback.Update();

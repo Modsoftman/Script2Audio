@@ -1371,6 +1371,8 @@
               <Path Data="{StaticResource RewindIcon}" />
             </Button>
             <Button x:Name="PlayMixButton" Click="OnPlayMix" ToolTip.ShowOnDisabled="True"
+                    Classes.busy="{Binding $parent[m:MainWindow].IsMixBusy}"
+                    Classes.cancels="{Binding $parent[m:MainWindow].IsMixPlaying}"
                     IsEnabled="{Binding $parent[m:MainWindow].HasMix}"
                     AutomationProperties.Name="Play or pause the whole script"
                     ToolTip.Tip="Play the script from the entry that you are in, or pause it">
@@ -1379,6 +1381,7 @@
                            Classes.hidden="{Binding $parent[m:MainWindow].IsMixPlaying}" />
                 <TextBlock Text="❚❚ Pause" HorizontalAlignment="Center"
                            Classes.hidden="{Binding !$parent[m:MainWindow].IsMixPlaying}" />
+                <Arc Classes="spinner" />
               </Panel>
             </Button>
             <ToggleButton x:Name="LoopButton" Classes="skip" Click="OnLoop"

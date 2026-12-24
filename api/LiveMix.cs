@@ -19,6 +19,11 @@ public sealed class LiveMix: IDisposable {
     // another, but hardly ever more than that.
     const int MostTries = 20;
 
+    // How soon after the start of playing, in seconds, something that is still being prepared is too
+    // close to start at all. Further on, it has some time to get ready, and the player waits for it
+    // if that isn't enough.
+    const double TooClose = 5;
+
     // How long to wait before looking for what is limited, as the user may still be typing.
     static readonly TimeSpan LimitDelay = TimeSpan.FromMilliseconds(250);
 
@@ -41,6 +46,14 @@ public sealed class LiveMix: IDisposable {
     Dictionary<TextEntry, LimitInfo> limits = new();
     CancellationTokenSource search;
     MixLimits searched;
+
+    // The script as it is now, as far as it has been decoded, while Mix is of how it was before the
+    // last change, or null.
+    ScriptMix latest;
+
+    // The mix from before anything that is being decoded again was changed, or null. It shows where
+    // the sounds among that can be heard.
+    ScriptMix before;
 
     // The document that all of this is about.
     ScriptDocument document;
@@ -95,6 +108,45 @@ public sealed class LiveMix: IDisposable {
     //
     public MixState? StateOf(ScriptEntry entry) {
         return states.TryGetValue(entry, out MixState state) ? state : null;
+    }
+
+
+    // MUST WAIT
+    // Returns whether it is too early to play from "entry", because that, or something that is heard
+    // there or almost at once, is still being prepared. "entry" can be null,
+    // as for ScriptMix.FindNext. "time" is where in Mix it would go on from, in seconds, or null for
+    // the start of the entry.
+    //
+    public bool MustWait(ScriptEntry entry, double? time = null) {
+        if(Mix is null || !IsPreparing) return false;
+        ScriptMix now = latest ?? Mix;
+        ScriptEntry next = now.FindNext(entry);
+        if(next is null) return false;
+        if(!now.IsReady(next)) return true;
+        double FindStart(ScriptMix mix) {
+            if(time is not double at) return mix.StartOf(next);
+            return mix == Mix ? at : Mix.FindTime(at, mix);
+        }
+        if(now.FindGap(next) is ScriptEntry gap && now.StateOf(gap) == MixState.Preparing &&
+           now.StartOf(gap) - FindStart(now) < TooClose) {
+            return true;
+        }
+        // A dialog that interrupts can start before a sound that comes before it in the script.
+        return before is not null && before.IsReady(next) &&
+               before.SoundsAt(FindStart(before), TooClose)
+                     .Any(cue => StateOf(cue) == MixState.Preparing);
+    }
+
+
+    // CATCH UP
+    // Has Mix be of the script as it is now, without what is still being decoded, instead of as it
+    // was before the last change. This is for when playing starts, as nothing that is heard then
+    // has to go on. Returns Mix.
+    //
+    public ScriptMix CatchUp() {
+        Mix = latest ?? Mix;
+        latest = null;
+        return Mix;
     }
 
 
@@ -158,11 +210,12 @@ public sealed class LiveMix: IDisposable {
     public ScriptMix Update(ScriptDocument document, IReadOnlyList<DocumentProblem> problems,
                             string folder, FileStates files, ScriptEntry place = null) {
         if(document != this.document) {
-            Mix = null;
+            Mix = before = null;
             loudness = new();
             ForgetLimits();
         }
         this.document = document;
+        latest = null;
         pronunciations = null;
         List<ScriptEntry> entries = document.Entries
             .Where(entry => ScriptDocumentFile.WriteEntry(entry) != "").ToList();
@@ -189,12 +242,6 @@ public sealed class LiveMix: IDisposable {
                           .Where(source => source is not null).ToList());
         CompareLoudness(entries, read, script, sources, sounds);
 
-        // What was playing goes on as it was while something in it is decoded again.
-        if(Mix is not null && read.Exists(entry => StateOf(entry) == MixState.Preparing &&
-                                                   Mix.IsReady(entry))) {
-            return Mix;
-        }
-
         var audio = new Dictionary<Block, ClipAudio>(ReferenceEqualityComparer.Instance);
         for(int i = 0; i < read.Count; i++) {
             if(sources[i] is not null && clips.TryGet(sources[i].Key, out ClipAudio clip)) {
@@ -212,7 +259,17 @@ public sealed class LiveMix: IDisposable {
             bool isRead = next < read.Count && read[next] == entry;
             parts.Add(isRead ? layout.Parts[next++] : new MixPart(now, now, null));
         }
-        return Mix = new ScriptMix(layout, entries, parts, states);
+        var mix = new ScriptMix(layout, entries, parts, states);
+
+        // What was playing goes on as it was while something in it is decoded again.
+        if(Mix is not null && read.Exists(entry => StateOf(entry) == MixState.Preparing &&
+                                                   Mix.IsReady(entry))) {
+            latest = mix;
+            before ??= Mix;
+            return Mix;
+        }
+        if(!IsPreparing) before = null;
+        return Mix = mix;
     }
 
 
