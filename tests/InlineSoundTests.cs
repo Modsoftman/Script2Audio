@@ -242,9 +242,16 @@ public class InlineSoundTests {
         ScriptDocument Export(int heading) => ScriptDocumentFile.Read(ChapterExporter.Export(
             document, document.Entries[heading], null, Path.GetFullPath("b.s2a")));
         ScriptDocument second = Export(2);
-        Assert.Equal("gale: [wind]", Assert.Single(second.Sounds).Text);
-        Assert.Equal("## B\n\n{sea: [surf]; under}\n\n{gale; stop}", Write(second));
+        Assert.Empty(second.Sounds);
+        Assert.Equal("{gale: [wind]; under; loop}\n\n## B\n\n{sea: [surf]; under}\n\n" +
+                     "{gale; stop}", Write(second));
         Assert.Empty(Export(0).Sounds);
+
+        // Once another cue has taken it over, the one with its recipe is too early to copy.
+        document.Entries.Insert(2, new ScriptEntry(document, "{gale; under; loop; volume=20}"));
+        second = Export(3);
+        Assert.Equal("gale: [wind]", Assert.Single(second.Sounds).Text);
+        Assert.StartsWith("{gale; under; loop; volume=20}\n\n## B", Write(second));
     }
 
     [Fact]

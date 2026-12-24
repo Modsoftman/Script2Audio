@@ -360,10 +360,15 @@ You can make a script of its own from a chapter, or put a whole script in a chap
 - the title, the options and the metadata of this script
 - the chapter, with its heading, even if it is in a file of its own here
 - only the characters, the sounds and the pronunciations that the chapter uses
+- a cue for each sound that an earlier chapter started with a plain `loop` and that is still playing where the chapter starts, at the volume that it had last. These are above the chapter's heading, to show that they come from before it.
+
+Any other sound that is still playing there, such as one that plays once under the script, isn't in the new script. The status line names those that may have been cut off.
 
 **To import a script,** add a chapter where you want it, such as with **Append > Chapter**, press **Import from Script File…** in the panel, and choose the script. The button is dimmed unless the chapter is empty, without comments or sections either. The script's chapters take the place of the empty one:
 
 - **If it starts with a chapter,** that and the others keep their titles. If there is anything before its first chapter, even a comment, that becomes a chapter with the title of the script.
+- **If there is nothing but loops before its first chapter,** as in a chapter that you exported, they don't get a chapter. One whose sound is already looping in your script at that place is left out, so the sound carries on at the volume that it has. The others go under the heading of the first chapter.
+- **A loop that the imported chapters start and don't stop goes on into your next chapter.** The status line names those, so that you can stop them where you like.
 - **Its characters, sounds, pronunciations and metadata are added to yours.** What is the same in both is only there once.
 - **If something differs, the app asks you,** one thing at a time. You can keep yours or use the imported one, for the whole script. With a character or a sound, you can also keep both, and give either one another name, which its dialogs and cues then use. The app also asks about the [options](../SCRIPT_FORMAT.md#options-for-the-whole-script) for the whole script, all the voices and all the sounds. **Cancel** imports nothing.
 - **Chapters in files of their own stay in files,** but this script gets copies of them, next to it, which are made when you save it. If there is already a file with the same name, the copy gets a number.

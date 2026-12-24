@@ -4160,6 +4160,11 @@ public class MainWindow: Window {
             return;
         }
         status.Text = $"Exported a copy of the chapter to {chosen}";
+        IReadOnlyList<string> left = ChapterExporter.FindLeftOut(Document, heading, live.Mix);
+        if(left.Count > 0) {
+            status.Text += ". These sounds from before it may still have been playing, and " +
+                           $"aren't in it: {string.Join(", ", left)}";
+        }
     }
 
     // Puts a copy of a script that the user chooses in place of the current chapter, which is
@@ -4194,7 +4199,8 @@ public class MainWindow: Window {
         }
         if(importer.HasLinks && !await SaveForLinksAsync()) return;
         FinishEntries();
-        IReadOnlyList<ImportConflict> conflicts = importer.FindConflicts(Document, Folder);
+        IReadOnlyList<ImportConflict> conflicts = importer.FindConflicts(Document, Folder,
+                                                                         heading);
         for(int i = 0; i < conflicts.Count; i++) {
             var window = new ImportConflictWindow(importer, conflicts[i], name, i + 1,
                                                   conflicts.Count);
@@ -4212,7 +4218,11 @@ public class MainWindow: Window {
         GoToEntry(heading, 0, hasCursor: false);
         status.Text = $"Imported {count} chapter{(count == 1 ? "" : "s")} from {name}";
         if(importer.HasLinks) {
-            status.Text += ". The copies of its chapters' files are made when you save the script.";
+            status.Text += ". The copies of its chapters' files are made when you save the script";
+        }
+        if(importer.StillPlaying.Count > 0) {
+            status.Text += ". Still playing after it, until you stop them: " +
+                           string.Join(", ", importer.StillPlaying);
         }
     }
 

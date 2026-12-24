@@ -718,6 +718,28 @@ public class ScriptDocument: Editable {
     }
 
 
+    // FIND PLAYING
+    // Returns the last cue of each sound that can still be playing under the script where it gets
+    // to "place", in the order of the script. Those that are endless certainly are. Whether any
+    // others are depends on how long everything takes. A sound that a ramp is stopping doesn't
+    // count.
+    //
+    public IReadOnlyList<ScriptEntry> FindPlaying(ScriptEntry place) {
+        var playing = new List<ScriptEntry>();
+        foreach(ScriptEntry entry in Entries.TakeWhile(entry => entry != place)) {
+            if(entry.Cue is not { IsPause: false } cue) continue;
+            int last = playing.FindIndex(other => other.Cue.Sound == cue.Sound);
+            // To wait for an endless one is a mistake, and doesn't stop it.
+            if(cue.Wait && last >= 0 && playing[last].Cue.IsEndless) continue;
+            if(last >= 0) playing.RemoveAt(last);
+            // A loop of no length only sets the volume, and ends there if nothing carries it on.
+            bool isMoment = cue.Loop && SoundSampler.ReadNumber(cue.LoopSeconds) == 0;
+            if(cue.PlaysSound && cue.Under && !isMoment) playing.Add(entry);
+        }
+        return playing;
+    }
+
+
     // CAN LINK TO FILE
     // Returns whether the chapter that "heading" starts can be replaced by one in a file, because
     // there is nothing in it yet. Blank entries don't count, but comments do.
@@ -1480,6 +1502,9 @@ public class SoundCue: Editable {
 
     // Whether it starts its sound, rather than stopping it, waiting for it, or being a pause.
     public bool PlaysSound => !Stop && !Wait && !IsPause;
+
+    // Whether it plays its sound under the script until something stops it.
+    public bool IsEndless => PlaysSound && Under && Loop && LoopSeconds.Trim() == "";
 
     public bool Stop {
         get => stop;

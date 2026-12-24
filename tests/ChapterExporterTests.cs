@@ -59,6 +59,48 @@ public sealed class ChapterExporterTests: IDisposable {
         Assert.Contains($"\nknock: {path}; volume=80\n", Export("Siobhan", "out/new.s2a"));
     }
 
+    const string Sounds =
+        "Title\n\nSounds\n\nstorm: storm.wav\nfire: fire.wav\nsea: sea.wav\nhum: [drone]\n\n" +
+        "Script\n\n## One\n\n";
+
+    [Fact]
+    public void CuesTheLoopsThatAreAlreadyPlaying() {
+        Write("book.s2a", Sounds +
+            "{storm; under; loop}\n\n{fire; under; loop}\n\n{sea; under; loop}\n\n" +
+            "{hum; under; loop}\n\n{fire; stop; under; ramp-start=2}\n\n{sea; loop=2}\n\n" +
+            "{hum; under; loop=0; volume=0}\n\n// Softer\n" +
+            "{storm; under; loop; volume=40; ramp-start=3; ramp-end=1; #mark Act 2}\n\n" +
+            "## Two\n\n{storm; stop}\n");
+        string exported = Export("Two", "out/new.s2a");
+        Assert.Equal(
+            "Title\n\nSounds\n\nstorm: ../storm.wav\n\nScript\n\n" +
+            "{storm; under; loop; volume=40; ramp-end=1}\n\n## Two\n\n{storm; stop}\n",
+            exported);
+        Assert.Empty(ScriptParser.Parse(Encoding.UTF8.GetBytes(exported)).Problems);
+    }
+
+    [Fact]
+    public void NamesTheOtherSoundsThatMayBeCutOff() {
+        ScriptDocument document = ScriptDocumentFile.Read(Encoding.UTF8.GetBytes(
+            "T\n\nSounds\n\nbell: [harp, t=60 C4]\nhum: [drone]\nsea: [surf]\nwind: [wind]\n\n" +
+            "Script\n\n{bell; under}\n\n{sea; under; loop=1}\n\n{sea; wait}\n\n" +
+            "{wind; under; loop}\n\n{pause 60}\n\n{hum; under; loop=5}\n\n## Two\n"));
+        ScriptEntry heading = document.Entries[^1];
+        Assert.Equal(["bell", "hum"], ChapterExporter.FindLeftOut(document, heading, null));
+
+        // The bell is over by then, which only the mix can tell.
+        Script script = ScriptParser.Parse(ScriptDocumentFile.Write(document)).Script;
+        var layout = new MixLayout(script, block => block is Cue { Stop: false, Wait: false } cue
+            ? ClipAudio.LoadSound(Mixer.ReadSample(cue, null)) : null);
+        ScriptMix Mix(MixState first) => new(layout, document.Entries, layout.Parts,
+            document.Entries.ToDictionary(entry => entry, entry =>
+                entry == document.Entries[0] ? first : MixState.Ready));
+        Assert.Equal(["hum"],
+                     ChapterExporter.FindLeftOut(document, heading, Mix(MixState.Ready)));
+        Assert.Equal(["bell", "hum"],
+                     ChapterExporter.FindLeftOut(document, heading, Mix(MixState.Preparing)));
+    }
+
     [Fact]
     public void PutsALinkedChapterInTheFile() {
         Write("book.s2a", "Title\n\nVoices\n\nMara: Nadia\n\nScript\n\n## [a.s2b]\n\n// After\n");

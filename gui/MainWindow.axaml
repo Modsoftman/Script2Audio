@@ -1198,7 +1198,7 @@
                             Content="Export to Script File…" Margin="0,4,0,0"
                             Click="OnExportToScript"
                             IsVisible="{Binding IsWholeChapter}"
-                            ToolTip.Tip="Make a script of its own from a copy of this chapter, with the characters, sounds and pronunciations that it uses. This script stays as it is." />
+                            ToolTip.Tip="Make a script of its own from a copy of this chapter, with the characters, sounds and pronunciations that it uses. Loops that are already playing where it starts are cued above its heading. This script stays as it is." />
                     <Button x:Name="LoadChapterButton" Classes="changes" Content="Load Chapter"
                             Margin="0,12,0,0" Click="OnLoadChapter"
                             IsVisible="{Binding UnfollowedLink, Converter={x:Static ObjectConverters.IsNotNull}}"

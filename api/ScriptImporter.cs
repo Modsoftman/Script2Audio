@@ -65,6 +65,14 @@ public sealed class ScriptImporter {
     // The entries of the script that it goes in that are for the same thing as one of these.
     readonly Dictionary<TextEntry, TextEntry> matches = new();
 
+    // The loops that the script has in front of its first chapter, if there is nothing else there,
+    // as ChapterExporter writes those that were already playing.
+    List<ScriptEntry> leading = new();
+
+    // What to call the loops that it has started, and that go on into the chapter after it. This is
+    // known once Apply has been called.
+    public IReadOnlyList<string> StillPlaying { get; private set; } = [];
+
     // Whether it has chapters in files of their own. The script that it goes in then needs a
     // folder for its copies of them.
     public bool HasLinks => source.Entries.Any(entry => entry.IsLinked);
@@ -106,14 +114,28 @@ public sealed class ScriptImporter {
 
 
     // FIND CONFLICTS
-    // Compares it with "document", which it is to go in, and returns what the user has to decide.
-    // "folder" is where that script is, or null if it has never been saved. This can only be called
-    // once.
+    // Compares it with "document", which it is to go in, in place of the chapter that "heading"
+    // starts, and returns what the user has to decide. "folder" is where that script is, or null if
+    // it has never been saved. This can only be called once.
     //
-    public IReadOnlyList<ImportConflict> FindConflicts(ScriptDocument document, string folder) {
+    public IReadOnlyList<ImportConflict> FindConflicts(ScriptDocument document, string folder,
+                                                       ScriptEntry heading) {
         this.document = document;
         this.folder = folder;
         ChapterExporter.MovePaths(source, sourceFolder, folder);
+        leading = FindLeading();
+
+        // One in a cue that is playing here already isn't needed, so its name can't clash either.
+        List<SoundEntry> playing = FindEndless(heading);
+        foreach(ScriptEntry entry in leading.Where(entry => entry.Cue.IsInline).ToList()) {
+            SoundEntry sound = entry.Cue.Sound;
+            if(!playing.Exists(own => IsSame(own, sound) && own.Name.Trim().Equals(
+                                   sound.Name.Trim(), StringComparison.OrdinalIgnoreCase))) {
+                continue;
+            }
+            leading.Remove(entry);
+            source.Entries.Remove(entry);
+        }
 
         // A name that both have is settled as for any others, once the one here is listed.
         foreach(ScriptEntry entry in source.Entries.ToList()) {
@@ -153,6 +175,28 @@ public sealed class ScriptImporter {
         Compare(ImportKind.Pronunciation, document.Pronunciations, source.Pronunciations,
                 entry => entry.Word, entry => Pronouncer.KeyOf(entry.Pronunciation), IsSame);
         return conflicts;
+    }
+
+
+    // FIND LEADING
+    // Returns what "leading" is. With a comment or a bookmark, they are something of the user's
+    // own, which would be lost with a cue that isn't needed.
+    //
+    List<ScriptEntry> FindLeading() {
+        List<ScriptEntry> entries = source.Entries.Where(entry => entry.Text.Trim() != "").ToList();
+        int first = entries.FindIndex(entry => entry.StartsChapter);
+        List<ScriptEntry> before = entries.Take(Math.Max(first, 0)).ToList();
+        return before.All(entry => entry.Cue is { IsEndless: true } && !entry.IsMarked &&
+                                   entry.AttachedComments.Count == 0) ? before : [];
+    }
+
+
+    // FIND ENDLESS
+    // Returns the sounds that are looping under the script that it goes in at "heading".
+    //
+    List<SoundEntry> FindEndless(ScriptEntry heading) {
+        return document.FindPlaying(heading).Where(entry => entry.Cue.IsEndless)
+                       .Select(entry => entry.Cue.Sound).ToList();
     }
 
 
@@ -400,18 +444,24 @@ public sealed class ScriptImporter {
 
     // ADD ENTRIES
     // Puts the chapters in place of the one that "heading" starts, as Apply does. What comes before
-    // the first one gets a chapter too, with the title of the script.
+    // the first one gets a chapter too, with the title of the script, unless it is only "leading".
+    // Those go in the first chapter, without the ones that are playing here already.
     //
     int AddEntries(ScriptEntry heading) {
-        List<ScriptEntry> entries = source.Entries.Where(entry => entry.Text.Trim() != "").ToList();
+        List<ScriptEntry> entries = source.Entries.Where(entry => entry.Text.Trim() != "")
+                                          .Except(leading).ToList();
         if(entries.FirstOrDefault()?.StartsChapter != true) {
             entries.Insert(0, new ScriptEntry(source, $"## {source.CleanTitle}"));
         }
+        // Only now are the names those of the lists that have been merged.
+        List<SoundEntry> playing = FindEndless(heading);
+        entries.InsertRange(1, leading.Where(
+            entry => !playing.Contains(new ScriptEntry(document, entry.Text).Cue.Sound)));
         // These are under the title of the script, so they are about all of it.
         entries.InsertRange(1, CommentsOf(source.OptionsList)
                                    .Select(comment => new ScriptEntry(source, comment)));
 
-        int index = document.Entries.IndexOf(heading);
+        int index = document.Entries.IndexOf(heading), start = index;
         while(index + 1 < document.Entries.Count && !document.Entries[index + 1].StartsChapter) {
             document.Entries.RemoveAt(index + 1);
         }
@@ -427,6 +477,13 @@ public sealed class ScriptImporter {
             if(entry.IsLinked) added.File = CopyFile(entry.File);
             if(added != heading) document.Entries.Insert(index, added);
             index++;
+        }
+        if(index < document.Entries.Count) {
+            HashSet<ScriptEntry> imported =
+                document.Entries.Skip(start).Take(index - start).ToHashSet();
+            StillPlaying = document.FindPlaying(document.Entries[index])
+                .Where(entry => entry.Cue.IsEndless && imported.Contains(entry))
+                .Select(entry => entry.Cue.Label).Distinct().ToList();
         }
         return entries.Count(entry => entry.StartsChapter);
     }

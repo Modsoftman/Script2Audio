@@ -22,6 +22,9 @@ public sealed class ScriptImporterTests: IDisposable {
     ScriptDocument document;
     ScriptFiles files;
 
+    // What goes on after the last import.
+    IReadOnlyList<string> stillPlaying;
+
     public ScriptImporterTests() {
         Write("book/book.s2a", Book);
         (document, files) = ScriptFiles.Open(PathOf("book/book.s2a"));
@@ -44,8 +47,9 @@ public sealed class ScriptImporterTests: IDisposable {
                                          ImportChoice choice = ImportChoice.KeepOwn) {
         Write("other/other.s2a", text);
         ScriptImporter importer = ScriptImporter.Open(PathOf("other/other.s2a"));
+        ScriptEntry heading = document.Entries.Single(entry => entry.Title == "Empty");
         IReadOnlyList<ImportConflict> conflicts =
-            importer.FindConflicts(document, PathOf("book"));
+            importer.FindConflicts(document, PathOf("book"), heading);
         foreach(ImportConflict conflict in conflicts) {
             conflict.Choice = choice;
             if(conflict.CanRename) {
@@ -53,7 +57,8 @@ public sealed class ScriptImporterTests: IDisposable {
                 Assert.Null(importer.DescribeMistake(conflict, conflict.NewName));
             }
         }
-        importer.Apply(document.Entries.Single(entry => entry.Title == "Empty"));
+        importer.Apply(heading);
+        stillPlaying = importer.StillPlaying;
         Assert.Equal(text, Read("other/other.s2a"));
         return conflicts;
     }
@@ -100,6 +105,60 @@ public sealed class ScriptImporterTests: IDisposable {
         Assert.Empty(Import(With(script)));
         Assert.Equal(expected.Split('|'), Imported);
         Assert.Equal("Tom: Four.", document.Entries[^1].Text);
+    }
+
+    // Opens the script with "script" in place of its first chapter.
+    void Reopen(string script) {
+        Write("book/book.s2a", Book.Replace("## First\n\nMara: One.\n\n{knock}", script));
+        (document, files) = ScriptFiles.Open(PathOf("book/book.s2a"));
+    }
+
+    [Theory]
+    [InlineData("{knock; under; loop; volume=40}", "{knock; stop}")]
+    [InlineData("{gale: [wind]; under; loop}", "{gale; stop}")]
+    [InlineData("{[wind]; under; loop}", "Mara: Hi.")]
+    public void AnExportedChapterComesBackTheSame(string cue, string chapter) {
+        Reopen($"## First\n\n{cue}\n\n## Empty\n\n{chapter}\n\n{{knock}}");
+        // The one that is there already is the chapter to export.
+        document.Entries.Remove(document.Entries.Last(entry => entry.Title == "Empty"));
+        string before = Written;
+        ScriptEntry heading = document.Entries.Single(entry => entry.Title == "Empty");
+        string exported = Encoding.UTF8.GetString(ChapterExporter.Export(
+            document, heading, PathOf("book"), PathOf("other/other.s2a")));
+        Assert.Contains($"{cue}\n\n## Empty", exported);
+        int next = document.Entries.IndexOf(heading) + 1;
+        while(!document.Entries[next].StartsChapter) document.Entries.RemoveAt(next);
+        Assert.Empty(Import(exported));
+        Assert.Equal(before, Written);
+        Assert.Empty(stillPlaying);
+    }
+
+    [Theory]
+    [InlineData("{storm; under; loop}\n\n## A\n\nMara: Two.\n",
+                "## A|{storm; under; loop}|Mara: Two.", "storm")]
+    [InlineData("{storm; under; loop}\n\n## A\n\n{storm; stop}\n",
+                "## A|{storm; under; loop}|{storm; stop}", "")]
+    [InlineData("// Mine\n{storm; under; loop}\n\n## A\n",
+                "## Other|// Mine\n{storm; under; loop}|## A", "storm")]
+    [InlineData("{storm; under; loop}\n\nMara: Hi.\n\n## A\n",
+                "## Other|{storm; under; loop}|Mara: Hi.|## A", "storm")]
+    public void LoopsBeforeTheFirstChapterGoInIt(string script, string expected, string playing) {
+        Assert.Empty(Import("Other\n\nVoices\n\nMara: Nadia; volume=80\n\nSounds\n\n" +
+                            "storm: [wind]\n\nScript\n\n" + script));
+        Assert.Equal(expected.Split('|'), Imported);
+        Assert.Equal(playing, string.Join(", ", stillPlaying));
+    }
+
+    // Another sound with the same name isn't the one that is playing.
+    [Theory]
+    [InlineData(ImportChoice.KeepOwn, "## A")]
+    [InlineData(ImportChoice.RenameImported, "## A|{knock 2; under; loop}")]
+    public void ALoopFollowsWhatIsChosenForItsSound(ImportChoice choice, string expected) {
+        Reopen("## First\n\n{knock; under; loop}\n\nMara: One.");
+        Assert.Single(Import("Other\n\nSounds\n\nknock: [wind]\n\nScript\n\n" +
+                             "{knock; under; loop}\n\n## A\n", choice));
+        Assert.Equal(expected.Split('|'), document.Entries.Select(entry => entry.Text)
+            .SkipWhile(text => text != "## A").TakeWhile(text => text != "## Last"));
     }
 
     [Fact]
@@ -164,7 +223,8 @@ public sealed class ScriptImporterTests: IDisposable {
         Write("other/other.s2a", With("Mara: Two.\n", "Mara: Zoe\nTom: Levi\nMara 2: Nadia"));
         ScriptImporter importer = ScriptImporter.Open(PathOf("other/other.s2a"));
         IReadOnlyList<ImportConflict> conflicts =
-            importer.FindConflicts(document, PathOf("book"));
+            importer.FindConflicts(document, PathOf("book"),
+                                   document.Entries.Single(entry => entry.Title == "Empty"));
         Assert.Equal("Mara 3", importer.SuggestName(conflicts[0]));
         (conflicts[0].Choice, conflicts[0].NewName) = (ImportChoice.RenameOwn, "Ann");
         foreach(string name in new[] { " ", "tom", "MARA 2", "ann", "a:b", "// x", "# 1" }) {

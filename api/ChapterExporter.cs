@@ -18,15 +18,20 @@ public static class ChapterExporter {
     // starts. It has the title, the options and the metadata of the script, and only the
     // characters, sounds and pronunciations that the chapter uses. If the chapter is in a file of
     // its own, it is in this one instead. "folder" is where the script is, or null if it has never
-    // been saved. Throws if the result couldn't be read back as the same script.
+    // been saved. The loops that are already playing where the chapter starts are cued in front of
+    // its heading, which shows where they come from. Throws if the result couldn't be read back as
+    // the same script.
     //
     public static byte[] Export(ScriptDocument document, ScriptEntry heading, string folder,
                                 string newPath) {
         string newFolder = Path.GetDirectoryName(Path.GetFullPath(newPath));
         IReadOnlyList<ScriptEntry> chapter =
             document.FindChapter(document.Entries.IndexOf(heading));
+        List<ScriptEntry> playing =
+            document.FindPlaying(heading).Where(entry => entry.Cue.IsEndless).ToList();
+        List<ScriptEntry> blocks = [.. playing, .. chapter];
         var used = new HashSet<TextEntry>();
-        foreach(ScriptEntry entry in chapter) {
+        foreach(ScriptEntry entry in blocks) {
             if(entry.Speaker is not null) used.Add(entry.Speaker);
             if(entry.Cue is { IsPause: false } cue) used.Add(cue.Sound);
             used.UnionWith(DialogSampler.FindPronunciations(entry));
@@ -52,12 +57,20 @@ public static class ChapterExporter {
         }
         // Those that another chapter has in a cue.
         IEnumerable<SoundEntry> left = document.InlineSounds.Where(used.Contains).Except(
-            chapter.Where(entry => entry.Cue is { IsInline: true }).Select(e => e.Cue.Sound));
+            blocks.Where(entry => entry.Cue is { IsInline: true }).Select(e => e.Cue.Sound));
         foreach(SoundEntry sound in left) copy.Sounds.Add(new SoundEntry { Text = sound.Text });
         foreach(PronunciationEntry entry in document.Pronunciations.Where(used.Contains)) {
             copy.Pronunciations.Add(new PronunciationEntry { Text = entry.Text });
         }
         MovePaths(copy, folder, newFolder);
+        foreach(ScriptEntry entry in playing) {
+            // Its comments and its bookmark are about where it is in the whole script, and it has
+            // got to its volume by now.
+            var cue = new ScriptEntry(copy, entry.Content);
+            copy.Entries.Add(cue);
+            cue.IsMarked = false;
+            cue.Cue.RampStart = "";
+        }
         foreach(ScriptEntry entry in chapter) {
             copy.Entries.Add(new ScriptEntry(copy, entry.Text));
         }
@@ -71,6 +84,24 @@ public static class ChapterExporter {
                 "else:\n\n" + string.Join('\n', mistakes));
         }
         return ScriptDocumentFile.Write(copy);
+    }
+
+
+    // FIND LEFT OUT
+    // Returns what to call the sounds that may still be playing where the chapter of "document"
+    // that "heading" starts begins, but that Export leaves out, because they end by themselves.
+    // "mix" is the mix of the document, or null. If it has everything up to there, these are only
+    // the sounds that can really be heard then.
+    //
+    public static IReadOnlyList<string> FindLeftOut(ScriptDocument document, ScriptEntry heading,
+                                                    ScriptMix mix) {
+        IEnumerable<ScriptEntry> left =
+            document.FindPlaying(heading).Where(entry => !entry.Cue.IsEndless);
+        bool isKnown = mix is not null && mix.IsReady(heading) &&
+            document.Entries.TakeWhile(entry => entry != heading)
+                    .All(entry => entry.Text.Trim() == "" || mix.IsReady(entry));
+        if(isKnown) left = left.Intersect(mix.SoundsAt(mix.StartOf(heading)));
+        return left.Select(entry => entry.Cue.Label).Distinct().ToList();
     }
 
 
