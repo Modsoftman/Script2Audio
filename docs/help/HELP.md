@@ -665,7 +665,7 @@ Press **Add sound**, and then **Browse…** in the panel to find an MP3, Ogg Vor
 
 ### Synthesize a sound
 
-The app can make some sounds itself: a harp, a piano, a music box, a church bell, a doorbell chime, soft chords, a guitar, a marimba, a flute, a church organ, a choir, strings and timpani, which play any notes that you like, a drum machine, footsteps, slaps, and Morse code, a heartbeat, a heart monitor, telephones, wind, surf, radio static and a drone. They need no file, are free, and use none of your minutes.
+The app can make some sounds itself: a harp, a piano, a music box, a church bell, a doorbell chime, soft chords, a guitar, a marimba, a flute, a clarinet, an oboe, a bassoon, a trumpet, a French horn, a trombone, a tuba, a church organ, a choir, strings and timpani, which play any notes that you like, a drum machine, footsteps, slaps, and Morse code, a heartbeat, a heart monitor, telephones, wind, surf, radio static and a drone. They need no file, are free, and use none of your minutes.
 
 Press **Synthesize…** in the panel of a sound, and choose one from the list. Under **Plucked and struck** are the instruments whose notes die away by themselves, and under **Held** those whose notes last as long as you say. Wind and the like need nothing else. For Morse code, type the words. An instrument needs notes, which you can click on the piano, type, or both:
 

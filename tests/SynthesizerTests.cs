@@ -31,7 +31,7 @@ public class SynthesizerTests {
     }
 
     [Theory]
-    [InlineData("[trumpet, C4]", "'trumpet' can't")]
+    [InlineData("[kazoo, C4]", "'kazoo' can't")]
     [InlineData("[harp, C4 H4]", "'H4' isn't")]
     [InlineData("[wind", "isn't closed")]
     [InlineData("[harp, C4; volume=50]", "go after the ]")]
@@ -128,6 +128,13 @@ public class SynthesizerTests {
     [InlineData("choir ooh, C4 (E4 G4)", 4.89, -20.5, -47.8)]
     [InlineData("strings, C4 (E4 G4)", 3.60, -19.5, -39.5)]
     [InlineData("timpani, C3 G2", 3.98, -15.3, -47.4)]
+    [InlineData("trumpet, C4 (E4 G4)", 1.98, -17.8, -32.9)]
+    [InlineData("horn, C4 (E4 G4)", 2.03, -15.0, -37.6)]
+    [InlineData("trombone, C4 (E4 G4)", 2.03, -15.9, -33.8)]
+    [InlineData("tuba, C4 (E4 G4)", 2.03, -14.8, -38.2)]
+    [InlineData("clarinet, C4 (E4 G4)", 2.03, -15.8, -34.0)]
+    [InlineData("oboe, C4 (E4 G4)", 1.98, -18.3, -31.6)]
+    [InlineData("bassoon, C4 (E4 G4)", 2.03, -15.6, -33.9)]
     [InlineData("drums, d=8 kick hat snare open clap high mid low ride crash", 4.23, -19.0, -23.1)]
     [InlineData("guitar, d=8 { (C3 G3 E4):2 | i=drums v=60 kick hat snare hat }",
                 1.92, -20.9, -38.2)]

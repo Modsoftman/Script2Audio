@@ -26,7 +26,8 @@ public class SynthRecipe {
 
     public static IReadOnlyList<string> Instruments { get; } =
         ["harp", "piano", "music box", "bell", "chime", "pad", "guitar", "marimba", "flute",
-         "organ", "choir", "choir ooh", "strings", "timpani", DrumsName, FoleyName];
+         "organ", "choir", "choir ooh", "strings", "timpani", "trumpet", "horn", "trombone",
+         "tuba", "clarinet", "oboe", "bassoon", DrumsName, FoleyName];
 
     // The instrument that has drums to hit in place of notes.
     public const string DrumsName = "drums";

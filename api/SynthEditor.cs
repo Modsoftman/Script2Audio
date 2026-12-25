@@ -58,6 +58,32 @@ public record SynthKind(string Name, string Title, string About, string Example 
                 "Soft and breathy, for a lonely tune. It sounds best from C4 up. Tie the notes " +
                 "to play them in one breath.",
                 "t=76 E5:4. D5:8 E5:8 G5:8 A5:2 G5:8 E5:8 D5:2"),
+            new("clarinet", "Clarinet",
+                "Hollow and smooth, dark on low notes and clear on high ones. It can be wistful " +
+                "or sly.",
+                "t=92 d=8 D4 F4 A4 D5 C5:4 A4:4 G4 A4 G4 F4 D4:2"),
+            new("oboe", "Oboe",
+                "Thin, nasal and plaintive, for a tune that has to be heard over everything " +
+                "else. It sounds best from C4 to C6.",
+                "t=66 A4:4. B4:8 C5:4 E5:4 D5:2 B4:2 A4:1"),
+            new("bassoon", "Bassoon",
+                "Low, dry and a little comical. Short notes are a clumsy walk, and long ones " +
+                "are grave. It sounds best from C2 to C4.",
+                "t=108 d=8 C3 R E3 R G3 E3 C3 R G2:4 C3:4"),
+            new("trumpet", "Trumpet",
+                "Bright and bold, for a fanfare or a signal. A chord is several trumpets.",
+                "t=120 d=8 G4 G4 G4 C5:4. G4 C5 E5 G5:2"),
+            new("horn", "French horn",
+                "Round, dark and far away, for something noble, or a call across a valley. " +
+                "Chords of them are warm.",
+                "t=72 F3:4 C4:2. A3:4 C4:4 F4:1"),
+            new("trombone", "Trombone",
+                "Broad and heavy, below the trumpet. Tie two notes to slide from one to the " +
+                "other.",
+                "t=80 A2:2 F3:2 D3:4 E3:4 F3:1"),
+            new("tuba", "Tuba",
+                "The lowest of the brass, round and weighty. It sounds best from C2 to C4.",
+                "t=100 C2 G2 C2 G2 F2 C3 G2:2"),
             new("strings", "Strings",
                 "The violins, cellos and basses of an orchestra, held for as long as you say. " +
                 "Let them swell for drama, or repeat short notes for suspense.",

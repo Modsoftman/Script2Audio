@@ -14,12 +14,12 @@ What each sound that script2audio can make by itself sounds like, how it behaves
 - To keep a sound going, repeat short notes: `t=100 16{ D2:32 }` is a roll on the timpani.
 - A volume that rises over a single long note does little, as the note is dying away. Let it rise over many short ones.
 
-**Held:** pad, flute, organ, choir, choir ooh and strings.
+**Held:** pad, flute, clarinet, oboe, bassoon, trumpet, horn, trombone, tuba, organ, choir, choir ooh and strings.
 
 - A note goes on for exactly as long as its duration, and then fades. So these can fill any length of time, and swell: `v=0 v~ C4:1 v=100`.
 - They start more slowly, so fast notes run together, most of all on the choir. For a clear rhythm, use something struck.
 - Tie notes for a smooth line that isn't started again at each note: `C5~ D5~ E5:2`.
-- Notes that aren't tied each start again, even if they are the same.
+- Notes that aren't tied each start again, even if they are the same. The brass and the woodwinds with a reed also stop a moment before the next note, as a player's tongue does, so notes that repeat are clear. For short, light notes, put a little rest after each: `6{ Eb4:16. R:32 }`.
 
 ## The instruments at a glance
 
@@ -37,6 +37,13 @@ The best range is where each sounds the most like itself. All of them can play f
 | `timpani` | Struck | C2 to C3 | At once | 2.5, 2.3, 2.2 |
 | `pad` | Held | C3 to C5 | Slow, about half a second | 2 |
 | `flute` | Held | C4 to C6 | Quick | 1.5 |
+| `clarinet` | Held | D3 to C6 | Quick | 0.6 |
+| `oboe` | Held | C4 to C6 | Quick | 0.6 |
+| `bassoon` | Held | C2 to C4 | Quick | 0.6 |
+| `trumpet` | Held | G3 to C6 | Quick | 0.6 |
+| `horn` | Held | C3 to F5 | Quick | 0.6 |
+| `trombone` | Held | E2 to C5 | Quick | 0.6 |
+| `tuba` | Held | C2 to C4 | Quick | 0.6 |
 | `organ` | Held | C2 to C6 | Quick | 4.5 |
 | `choir` | Held | C3 to G5 | Soft, about a quarter of a second | 3 |
 | `choir ooh` | Held | C3 to G5 | Soft, about a quarter of a second | 3 |
@@ -103,6 +110,37 @@ Smooth, wide and electronic, with no beat of its own. It is the most neutral one
 One flute, with breath and a vibrato that comes in on longer notes. It is lonely, pastoral or gentle. Write a single tune for it, as chords are several flutes. The higher the note, the purer it sounds.
 
 `[flute, t=76 E5:4. D5:8 E5:8 G5:8 A5:2]`
+
+### clarinet, oboe and bassoon
+
+One player each, close by and with little echo. A note that lasts about a second or more swells gently, with a vibrato that grows as it does, and recedes, as a breath does. At the end of a phrase it fades away, so put a rest there, and make the last note long enough to hear that. As on the flute, write a single tune, as a chord is several players, and tie notes to play them in one breath.
+
+- `clarinet` is hollow and smooth, with a light vibrato on sustained notes. Below about C4 it is dark and woody, and above C5 clear and bright. It is wistful when slow, and sly or playful when quick.
+- `oboe` is thin, nasal and plaintive, with a vibrato on longer notes. It is heard over anything else, so it suits a tune over chords, a shepherd, or the East. Below C4 it gets harsh.
+- `bassoon` is low and dry. Short notes with rests between them are a clumsy walk or a grumpy old man, and long ones are grave. Its low notes buzz, as a real one's do.
+
+`[clarinet, t=92 d=8 D4 F4 A4 D5 C5:4 A4:4 G4 A4 G4 F4 D4:2]`
+
+`[oboe, t=66 A4:4. B4:8 C5:4 E5:4 D5:2 B4:2 A4:1]`
+
+`[bassoon, t=108 d=8 C3 R E3 R G3 E3 C3 R G2:4 C3:4]`
+
+### trumpet, horn, trombone and tuba
+
+One player for each note, so a chord is a brass section. Each short note starts with a little push that is brighter than the rest of it, and so do repeated notes, which makes rhythms clear. One that lasts about a second or more swells instead, with a little vibrato, and recedes, or fades away if a rest comes after it. They are blown moderately hard and not blared, so a `v=` makes them quieter but not mellower.
+
+- `trumpet` is bright and bold: a fanfare, a signal, a king who arrives, or one lonely tune at night. Chords of three notes in the octave above C4 are the most like a fanfare.
+- `horn` is a French horn, round and dark, as if from far away. It is noble, and suits a hunt, a wide landscape or a farewell. Chords of three or four between C3 and C5 are warm, and go under words better than the other brass.
+- `trombone` is broad and heavy. A tie between two different notes slides from one to the other, more slowly than on the others. Low chords are solemn or threatening.
+- `tuba` is the lowest, round and weighty. Use it for the bass under the others, or alone for something big and slow, or comical. Small speakers play its lowest notes weakly.
+
+`[trumpet, t=120 d=8 G4 G4 G4 C5:4. G4 C5 E5 (C5 E5 G5):2]`
+
+`[horn, t=72 F3:4 C4:2. A3:4 C4:4 (F3 A3 C4 F4):1]`
+
+`[trombone, t=80 A2:2 F3:2 D3:4~ E3:4~ F3:1]`
+
+`[tuba, t=100 C2 G2 C2 G2 F2 C3 G2:2]`
 
 ### organ
 
@@ -193,13 +231,16 @@ Everything is made as loud as it can be at `v=100`, except for sounds with a `sl
 | For | Try |
 |---|---|
 | A change of scene | `harp`, a few rising notes |
-| Tenderness or sadness | `piano`, `guitar`, `flute`, or slow `strings` |
+| Tenderness or sadness | `piano`, `guitar`, `flute`, `oboe`, or slow `strings` |
+| A fanfare, a king or an army | `trumpet`, with `timpani` |
+| Something noble, or a wide landscape | `horn` |
+| A threat | low `trombone` chords, or `tuba` |
 | Memory or childhood | `music box` |
 | Suspense | `strings`, short low notes that repeat, or `drone` |
 | A shock | `timpani`, one hit, or `(kick crash)` on `drums` |
 | Awe or something holy | `choir` or `organ` |
 | Mystery or a ghost | `choir ooh`, or slow notes on `music box` |
-| Comedy or sneaking about | `marimba` |
+| Comedy or sneaking about | `marimba`, `bassoon` or `clarinet` |
 | A neutral mood under words | `pad` |
 | Energy | `drums` |
 | Footsteps on wood or stone | `foley`, with `woodstep` or `stonestep` |

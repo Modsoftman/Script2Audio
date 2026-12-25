@@ -182,6 +182,13 @@ theme: [music box, t=90
 | `[guitar, notes]` | Nylon strings. A chord is strummed and stops at its end, and single notes ring on. |
 | `[marimba, notes]` | Wooden bars, warm and light |
 | `[flute, notes]` | Soft and breathy, for a lonely tune. Best from C4 up. |
+| `[clarinet, notes]` | Hollow and smooth, wistful or sly |
+| `[oboe, notes]` | Thin, nasal and plaintive. Best from C4 to C6. |
+| `[bassoon, notes]` | Low and dry, comical when short and grave when long. Best from C2 to C4. |
+| `[trumpet, notes]` | Bright and bold, for a fanfare or a signal |
+| `[horn, notes]` | A French horn, round and far away, for something noble |
+| `[trombone, notes]` | Broad and heavy, below the trumpet. Tied notes slide. |
+| `[tuba, notes]` | The lowest of the brass. Best from C2 to C4. |
 | `[organ, notes]` | A church organ, held for as long as you say |
 | `[choir, notes]` | Voices that sing "aah", held for as long as you say |
 | `[choir ooh, notes]` | The same voices, softer, on "ooh" |

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // The instruments of Synthesizer that imitate real ones: a guitar, a marimba and timpani, which
-// are struck, and a flute, an organ, a choir and strings, which are held.
+// are struck, and a flute, an organ, a choir and strings, which are held. The brass and the other
+// woodwinds are in SynthesizerWinds.cs.
 
 using System;
 using System.Collections.Generic;
@@ -261,6 +262,10 @@ static partial class Synthesizer {
     delegate double Harmonic(double pitch, int harmonic);
 
 
+    // The same, for one that also changes with the time since the note started, in seconds.
+    delegate double TimedHarmonic(double pitch, int harmonic, double time);
+
+
     // HOLD
     // Returns "seconds" of a tone that has the harmonics up to "highest" Hz that "harmonic" says.
     // They change with the pitch, as those of real instruments do, which vibrato is heard by.
@@ -268,6 +273,11 @@ static partial class Synthesizer {
     //
     static double[] Hold(double seconds, Func<double, double> pitch, Func<double, double> level,
                          Harmonic harmonic, double highest, SynthRandom random) {
+        return Hold(seconds, pitch, level, (tone, h, _) => harmonic(tone, h), highest, random);
+    }
+
+    static double[] Hold(double seconds, Func<double, double> pitch, Func<double, double> level,
+                         TimedHarmonic harmonic, double highest, SynthRandom random) {
         var samples = new double[(int)(seconds * Rate)];
         int steps = samples.Length / HeldStep + 2;
         var pitches = new double[steps];
@@ -305,8 +315,9 @@ static partial class Synthesizer {
 
         double LoudnessAt(int k, int h) {
             double tone = pitches[k] * h;
-            return tone >= highest ? 0
-                                   : harmonic(tone, h) * Math.Min(1, (highest - tone) / 800);
+            if(tone >= highest) return 0;
+            return harmonic(tone, h, (double)k * HeldStep / Rate) *
+                   Math.Min(1, (highest - tone) / 800);
         }
     }
 

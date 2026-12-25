@@ -152,6 +152,8 @@ static partial class Synthesizer {
             "organ"                => new(1, 0.95, 0.2, 7),
             "choir" or "choir ooh" => new(0.7, 0.88, 0.35, 5),
             "strings"              => new(0.55, 0.8, 0.4, 4),
+            _ when Winds.ContainsKey(recipe.Name)
+                                   => new(0.08, 0.6, 0.4, 4),
             SynthRecipe.FoleyName  => new(0.05, 0.3, 0.7), // the recordings have a little too
             _                      => new(0.12, 0.35, 0.6), // the drums
         };
@@ -271,9 +273,17 @@ static partial class Synthesizer {
             "choir"     => (note, own) => SingChoir(note, isOoh: false, own),
             "choir ooh" => (note, own) => SingChoir(note, isOoh: true, own),
             "strings"   => BowStrings,
+            _ when Winds.TryGetValue(recipe.Name, out Wind wind)
+                        => (note, own) => BlowWind(note, wind, IsEnd(note), own),
             _           => null,
         };
         if(play is null) return null;
+
+        // Returns whether no other note starts as this one ends, so that the player can let it go.
+        bool IsEnd(SynthNote note) => !notes.Any(
+            other => other.Start > note.Start + 0.01 &&
+                     Math.Abs(other.Start - note.Start - note.Seconds) < 0.1);
+
         var parts = notes.Select(note => (Note: note, Seed: 1 + (ulong)(random.Next() * 1e9),
                                           Level: (0.9 + 0.1 * random.Next()) /
                                                  Math.Sqrt(note.ChordSize))).ToList();

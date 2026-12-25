@@ -92,7 +92,7 @@ siren: [pad, t=120 4{ A4/A5:2~ A5/A4:2~ } A4:4]
 
 - **Ties make longer shapes:** `C4:4~ C4/G4:2~ G4:4` holds, glides and holds. The glide has to start at the pitch where the last note ends, and what comes after it has to start where it ended.
 - **A glide can't be in a chord.** Write a part for each note: `{ C4/D4:2 | E4/F#4:2 | G4/A4:2 }`.
-- **The instruments that are held are best for long glides:** the pad, flute, organ, choir and strings. The others fade, so a long glide on them may be too quiet to hear by the end.
+- **The instruments that are held are best for long glides:** the pad, organ, choir and strings, and the woodwinds and brass. The others fade, so a long glide on them may be too quiet to hear by the end.
 
 ## Drums
 

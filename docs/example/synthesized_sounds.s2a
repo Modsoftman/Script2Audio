@@ -115,6 +115,41 @@ Script
 
 {pause 1}
 
+// Hollow on its low notes, and clear on its high ones.
+{[clarinet, t=92 d=8 D4 F4 A4 D5 C5:4 A4:4 G4 A4 G4 F4 D4:2]; #mark Clarinet}
+
+{pause 1}
+
+// Thin and nasal, so it is heard over anything.
+{[oboe, t=66 A4:4. B4:8 C5:4 E5:4 D5:2 B4:2 A4:1]; #mark Oboe}
+
+{pause 1}
+
+// Short low notes with rests between them, for a clumsy walk.
+{[bassoon, t=108 d=8 C3 R E3 R G3 E3 C3 R G2:4 C3:4]; #mark Bassoon}
+
+{pause 1}
+
+// A fanfare. The last chord is three trumpets.
+{[trumpet, t=120 d=8 G4 G4 G4 C5:4. G4 C5 E5 (C5 E5 G5):2]; #mark Trumpet}
+
+{pause 1}
+
+// A call from far away, and then four horns together.
+{[horn, t=72 F3:4 C4:2. A3:4 C4:4 (F3 A3 C4 F4):1]; #mark French horn}
+
+{pause 1}
+
+// A tie between two different notes is a slide.
+{[trombone, t=80 A2:2 F3:2 D3:4~ E3:4~ F3:1]; #mark Trombone}
+
+{pause 1}
+
+// The lowest of the brass.
+{[tuba, t=100 C2 G2 C2 G2 F2 C3 G2:2]; #mark Tuba}
+
+{pause 1}
+
 // The notes are held for as long as they say, and then the church echoes.
 {[organ, t=72 d=2 (C3 E4 G4 C5) (F2 F4 A4 C5) (G2 D4 G4 B4) (C3 E4 G4 C5)]; #mark Church organ}
 
@@ -546,6 +581,348 @@ Script
     7{ (kick hat) hat (snare hat) kick (kick hat) hat (snare hat) hat }
     (kick hat) hat (snare hat) hat snare:16 snare:16 snare high low (kick crash):1 }
 ]; #mark A beat group of the 1960s}
+
+{pause 1}
+
+// A blues of 12 bars for a big band, twice, and then a last chord. First the trumpet has a riff
+// that the trombones answer. Then all the brass shouts, and the clarinet fills the gaps. As in the
+// swing above, 4t and 8t in turn are a long note and a short one.
+{[trumpet, t=168 m=4/4
+  { v=80 a=60/1,3 R C5:4t D5:8t F5 D5:4t F5:8t~ F5 Ab5:4t F5:8t D5 R R:1 R:1 R C5:4t D5:8t F5
+    D5:4t F5:8t~ F5 Ab5:4t F5:8t D5 R R:1 R:1 R D5:4t F5:8t A5 F5:4t D5:8t~ D5 E5:4t G5:8t Bb5
+    G5:4t E5:8t F5:2 R:2 R:1 v=100 (A4 C5 F5) R:4t (A4 C5 F5):8t R (C5 Eb5 A5) R:4t
+    (C5 Eb5 A5):8t~ (C5 Eb5 A5) (A4 C5 F5) R R:1 R:1 (Bb4 D5 F5) R:4t (Bb4 D5 F5):8t R
+    (D5 F5 Ab5) R:4t (D5 F5 Ab5):8t~ (D5 F5 Ab5) (Bb4 D5 F5) R R:1 R:1 (D5 F5 Bb5) R:4t
+    (D5 F5 Bb5):8t~ (D5 F5 Bb5):2 (C5 E5 Bb5) R:4t (Bb4 E5 G5):8t~ (Bb4 E5 G5):2 (A4 C5 F5) R:4t
+    (A4 D5 F5):8t R:2 R:2 (Bb4 E5 G5) R (C5 F5 A5):1
+  | i=trombone v=65 a=60/2,4 R:1 R:1 R:4t (Eb3 A3 D4):8t R (Eb3 A3 D4) R R:4t (Eb3 A3 D4):8t
+    R:2. R:1 R:1 R:4t (Eb3 A3 D4):8t R (Eb3 A3 D4) R R:4t (Eb3 A3 D4):8t R:2. (F3 Bb3 D4):1
+    (E3 Bb3 D4):1 (Eb3 A3 D4) R (F#3 C4 Eb4):2 (F3 Bb3 D4):2 (E3 Bb3 D4) R v=75 (Eb3 A3 D4) R:4t
+    (Eb3 A3 D4):8t R:2 R:1 v=50 (Eb3 A3 D4):1~ (Eb3 A3 D4):1 v=75 (D3 Ab3 C4) R:4t
+    (D3 Ab3 C4):8t R:2 R:1 v=50 (Eb3 A3 D4):1 (F#3 C4 Eb4):1 v=75 (F3 Bb3 D4) R:4t
+    (F3 Bb3 D4):8t~ (F3 Bb3 D4):2 (E3 Bb3 D4) R:4t (E3 Bb3 D4):8t~ (E3 Bb3 D4):2 (Eb3 A3 D4)
+    R:4t (Eb3 A3 D4):8t R:2 R:2 (E3 Bb3 D4) R (F3 A3 D4):1
+  | i=clarinet v=85 a=60/1,3 12{ R:1 } R:1 R:1 R F5:8t A5:8t C6:8t Eb6:4t D6:8t C6:4t A5:8t
+    Ab5:4t F5:8t D5:4t F5:8t C5 R R:1 R:1 R C6:8t A5:8t F5:8t D5:4t F5:8t G#5:4t A5:8t C6:4t
+    A5:8t F5:4t D5:8t C5 R 4{ R:1 } F5/C6:2~ C6:2
+  | i=guitar v=65 a=60/2,4 2{ F2 A2 C3 D3 Eb3 D3 C3 A2 F2 G2 A2 C3 F3 Eb3 D3 C3 Bb2 D3 F3 G3 Ab3
+    F3 D3 B2 C3 A2 F2 A2 D3 C3 A2 F#2 G2 Bb2 D3 F3 C3 Bb2 G2 E2 F2 A2 D3 F#2 G2 Bb2 C3 E2 } F2:1
+  | i=drums v=45 a=60/2,4 24{ ride (ride hat) ride:4t ride:8t (snare hat) } (kick crash):1 }
+]; #mark A big band blues}
+
+{pause 1}
+
+// A slow dance. The clarinets play the tune in close chords, with a horn an octave below, which was
+// the sound of many a dance band around 1940. The trumpet has the middle part.
+{[clarinet, t=80 d=8 m=4/4 r=30/4
+  { v=80 a=30 (Bb4 Eb5 G5):2~ (Bb4 Eb5 G5) (Ab4 D5 F5) (G4 C5 Eb5) (Eb4 G4 C5) (G4 Bb4 E5):2.
+    (E4 G4 Bb4):4 (C5 Eb5 Ab5):2~ (C5 Eb5 Ab5) (Bb4 E5 G5) (Ab4 C5 F5) (Eb4 Ab4 C5)
+    (F4 Ab4 D5):2. R:4 (D5 F5 Bb5):4. (Bb4 D5 G5) (E5 G5 Bb5):4. (Bb4 E5 A5) (C5 Eb5 Ab5):4.
+    (Ab4 C5 F5) (Ab4 D5 G5):4. (Ab4 D5 F5) (G4 C5 Eb5):2. (Eb4 G4 C5):4 (G4 C5 Eb5):2 R:2 4{ R:1
+    } (D5 F5 Bb5):4. (Bb4 D5 G5) (E5 G5 Bb5):4. (Bb4 E5 A5) (C5 Eb5 Ab5):4. (Ab4 C5 F5)
+    (Ab4 D5 G5):4. (Ab4 D5 F5) (G4 C5 Eb5):2 (Ab4 B4 F5):2 (Bb4 C5 G5):1
+  | i=horn v=60 a=30 G4:2~ G4 F4 Eb4 C4 E4:2. Bb3:4 Ab4:2~ Ab4 G4 F4 C4 D4:2. R:4 Bb4:4. G4
+    Bb4:4. A4 Ab4:4. F4 G4:4. F4 Eb4:2. C4:4 Eb4:2 R:2 4{ R:1 } Bb4:4. G4 Bb4:4. A4 Ab4:4. F4
+    G4:4. F4 Eb4:2 F4:2 G4:1
+  | i=trumpet v=70 a=30 8{ R:1 } C5:4. Eb5 G5:2 F5:4. Eb5 B4:2 Bb4:4. D5 C5:4. E5 G5:2 F5:2 4{
+    R:1 }
+  | i=trombone v=38 a=30 d=1 (G3 Bb3 C4) (E3 Bb3 D4) (Eb3 Ab3 C4) (D3 Ab3 C4) (F3 Bb3 D4):2
+    (E3 Bb3 D4):2 (Eb3 Ab3 C4):2 (D3 Ab3 C4):2 (G3 Bb3 C4) (G3 Bb3 C4):2 (G3 Bb3 Db4):2
+    (G3 C4 Eb4) (F3 B3 Eb4) (F3 Bb3 D4):2 (E3 Bb3 D4):2 (Eb3 A3 C4):2 (D3 Ab3 C4):2
+    (F3 Bb3 D4):2 (E3 Bb3 D4):2 (Eb3 Ab3 C4):2 (D3 Ab3 C4):2 (G3 Bb3 C4):2 (F3 B3 Eb4):2
+    (G3 C4 Eb4)
+  | i=guitar v=60 a=30 d=2 Eb3 Bb2 C3 G2 F2 C3 Bb2 F2 G2 C3 F2 Bb2 Eb3 C3 Eb3 G2 Ab2 Eb3 Ab2 Eb3
+    G2 C3 F2 Bb2 G2 C3 F2 Bb2 Eb3 Ab2 Eb3:1
+  | i=drums v=28 a=30 d=4 15{ ride hat ride:4t ride:8t hat } crash:1 }
+]; #mark A slow dance for a big band}
+
+{pause 1}
+
+// A fast number, driven by the toms. The trombone and the tuba have a riff that goes on under it
+// all, first for the clarinet and then for three trumpets. The toms have a bar to themselves before
+// the last chord.
+{[trombone, t=208 d=8 m=4/4
+  { v=75 v=55 a=60 D3:4 R D3 F3:4 D3:4 G3 F3 R D3~ D3:4 R:4 D3:4 R D3 F3:4 D3:4 G3 F3 R D3~ D3:4
+    R:4 v=75 D3:4 R D3 F3:4 D3:4 G3 F3 R D3~ D3:4 R:4 G3:4 R G3 Bb3:4 G3:4 A3 G3 R D3~ D3:4 R:4
+    D3:4 R D3 F3:4 D3:4 G3 F3 R D3~ D3:4 R:4 A2:4 R A2 C#3:4 E3:4 D3 F3 R D3~ D3:4 R:4 D3:4 R D3
+    F3:4 D3:4 G3 F3 R D3~ D3:4 R:4 G3:4 R G3 Bb3:4 G3:4 A3 G3 R D3~ D3:4 R:4 D3:4 R D3 F3:4 D3:4
+    G3 F3 R D3~ D3:4 R:4 A2:4 R A2 C#3:4 E3:4 D3 F3 R D3~ D3:4 R:4 R:1 (F3 A3 D4):4
+  | i=tuba v=60 a=60 R:1 R:1 D2:4 R D2 F2:4 D2:4 G2 F2 R D2~ D2:4 R:4 D2:4 R D2 F2:4 D2:4 G2 F2
+    R D2~ D2:4 R:4 G2:4 R G2 Bb2:4 G2:4 A2 G2 R D2~ D2:4 R:4 D2:4 R D2 F2:4 D2:4 G2 F2 R D2~
+    D2:4 R:4 A2:4 R A2 C#2:4 E2:4 D2 F2 R D2~ D2:4 R:4 D2:4 R D2 F2:4 D2:4 G2 F2 R D2~ D2:4 R:4
+    G2:4 R G2 Bb2:4 G2:4 A2 G2 R D2~ D2:4 R:4 D2:4 R D2 F2:4 D2:4 G2 F2 R D2~ D2:4 R:4 A2:4 R A2
+    C#2:4 E2:4 D2 F2 R D2~ D2:4 R:4 R:1 D2:4
+  | i=clarinet v=90 a=60 4{ R:1 } A5:4. G#5 A5:4 F5:4 D5 E5 F5 G5 A5:2 Bb5:4. A5 Bb5:4 G5:4
+    A5:2. R:4 D6:4. C#6 D6:4 A5:4 F5 G5 A5 F5 D5:2 C#5 E5 G5 Bb5 A5 G5 F5 E5 D5:2. R:4 A5/D6:4~
+    D6:2.~ D6:2 R:2 G5/D6:4~ D6:2.~ D6:2 R:2 A5/D6:4~ D6:2.~ D6:2 R:2 C#6:4 Bb5:4 G5:4 E5:4 D5:4
+    R:2. R:1 D6:4
+  | i=trumpet v=80 a=60 12{ R:1 } (D5 F5 A5):4 R:4 R (D5 F5 A5) (D5 F5 A5):4 R (C#5 G5 Bb5):4.
+    (D5 F5 A5):2 (D5 G5 Bb5):4 R:4 R (D5 G5 Bb5) (D5 G5 Bb5):4 R (C#5 E5 A5):4. (D5 F5 A5):2
+    (D5 F5 A5):4 R:4 R (D5 F5 A5) (D5 F5 A5):4 R (C#5 G5 Bb5):4. (D5 F5 A5):2 (C#5 G5 Bb5):4 R
+    (C#5 G5 Bb5) R (C#5 G5 Bb5) (C#5 E5 A5):4 (D5 F5 A5):4 R:2. R:1 (D5 F5 A5):4
+  | i=drums v=50 a=60 12{ (kick low) low mid low low mid low mid } 8{ (kick low) low (snare mid)
+    low low mid snare mid } v=65 high high mid mid high:16 high:16 mid low low (kick crash):4 }
+]; #mark A fast number with tom-toms}
+
+{pause 1}
+
+// The start of The Stars and Stripes Forever, by John Philip Sousa: four bars that call everybody
+// to attention, and the first two tunes, for the clarinet and the trumpet. The tuba and the horns
+// take turns, which is what makes a march go.
+{[trumpet, t=232 m=2/2
+  { v=90 a=60/1,2 Eb4:2 D4:4. Eb4:8 C4 Eb4:2 F4 Gb4 G4 Ab4 A4 Bb4 R Bb4:2 i=clarinet G5 R:8 G5:8
+    G5 G5 G5 R:8 G5:8 Ab5 Ab5 F5:8 E5:8 F5:8 G5:8 F5 Eb5 D5 C5 D5 Bb4 Bb5 R:8 Bb5:8 Bb5 Bb5 Bb5
+    R:8 Bb5:8 B5 B5 C6:8 B5:8 C6:8 Eb6:8 D6 C6 B5:2. B5 Bb5 R:8 Bb5:8 Eb6 R:8 C6:8 Bb5 A5 Bb5 G5
+    F5 Bb4:8 A4:8 Bb4:8 A4:8 Bb4 F5 Bb4:8 A4:8 Bb4:8 A4:8 Bb4 Bb5 R:8 Bb5:8 Eb6 R:8 C6:8 Bb5 A5
+    Bb5 Gb5 F5 A4:8 G4:8 A4:8 G4:8 A4 Bb4 R i=trumpet Bb4:4. Ab4:8 G4:2 C5:4. Bb4:8 D4:2 C4:2
+    Bb3:2 Ab4:2 G4:2 F4:4. G4:8 Ab4 C5:2 Eb5 F5:2 Eb5:2 G4:1 F4:2 Bb4:4. Ab4:8 G4:2 C5:4. Bb4:8
+    D4:2 C4:2 Bb3:2 Ab4:2 G4:2 F4:4. G4:8 Ab4 C5 F5:4. Eb5:8 G4 Bb4 Eb4:4. G4:8 F4:1 Eb5 R Eb5 R
+  | i=horn v=45 (Eb4 Eb3):2 (D4 D3):4. (Eb4 Eb3):8 (C4 C3) R (Eb4 C5):2 (Eb4 B4):2 (Eb4 B4):2
+    (F4 Bb4) R:2. R (G3 Bb3) R (F3 G3) R (G3 C4) R (Ab3 C4) R (F3 Bb3) R (F3 A3) R (F3 Bb3) R
+    (Bb3 D4) R (Bb3 Eb4) R (Ab3 Bb3) R (G3 Bb3) R (G3 B3) R (G3 C4) R (G3 C4) R 3{ (B3 D4) } R
+    (G3 Bb3) R (G3 Bb3) R (G3 Bb3) R (G3 Bb3) R (Ab3 Bb3) R (Ab3 Bb3) R (Ab3 Bb3) R (Ab3 Bb3) R
+    (G3 Bb3) R (G3 Bb3) R (G3 Bb3) R (Bb3 Eb4) R (C4 Eb4) R (C4 Eb4) (Bb3 D4) R (Bb3 D4):2 R
+    (G3 Bb3) R (G3 Bb3) R (Ab3 Bb3) R (Ab3 Bb3) R (Ab3 Bb3) R (Ab3 Bb3) R 3{ (Bb3 Eb4) } R 3{
+    (C4 Eb4) } R 3{ (C4 Eb4) } R (Bb3 Eb4) R (Bb3 Eb4) R (Bb3 D4) (Bb3 D4):2 R (G3 Bb3) R
+    (G3 Bb3) R (Ab3 Bb3) R (Ab3 Bb3) R (Ab3 Bb3) R (Ab3 Bb3) R (G3 Bb3) R (G3 Bb3) R (Eb3 Ab3) R
+    (Eb3 Ab3) R 3{ (Bb3 Eb4) } R 3{ (Ab3 D4) } (G3 Bb3) R (G3 Bb3 Eb4) R
+  | i=tuba v=60 a=60/1,2 Eb3:2 D3:4. Eb3:8 C3 R C3:2 2{ B2:2 } Bb2 R:2. Eb3:2 D3:2 C3:2 F3:2
+    D3:2 C3:2 Bb2:2 Ab3:2 G3:2 F3:2 Eb3:2 D3:2 C3:2 Eb3:2 G2 R:2. 2{ Eb3 R Bb2 R } 2{ D3 R Bb2 R
+    } 2{ Eb3 R Bb2 R } F3 R F2 R Bb2 R Bb2:2 Eb3 R Bb2 R F3 R Bb2 R D3 R Bb2 R Eb3 R:2. Ab2 R:2.
+    A2 R:2. Bb2 R Eb3 R D3 R Bb2:2 Eb3 R Bb2 R F3 R Bb2 R D3 R Bb2 R Eb3:2 Db3:2 C3:2 B2:2 Bb2
+    R:2. Bb2 R:2. Eb3 R Eb3 R
+  | i=drums v=40 a=60/1,2 4{ R:1 } 31{ kick snare } 31{ kick snare } (kick crash) R (kick crash)
+    R }
+]; #mark The Stars and Stripes Forever, the start}
+
+{pause 1}
+
+// The famous tune from the same march, as it is at the end. The second half is louder, with a flute
+// an octave above the trumpet.
+{[trumpet, t=232 m=2/2
+  { v=85 a=60/1,2 Eb5:2 Db5 C5 C5:2 B4 C5 C5:1~ C5:2 B4 C5 C5:2 B4 C5 Eb5:2 C5:4. Eb5:8 Db5:1
+    Bb4:2 Bb4:2 Bb4:2 A4 Bb4 Bb4:2 A4 Bb4 Db5:1~ Db5:2 C5 Bb4 C5 Eb5:2. (F5 Db5 Ab4):2. F5
+    Bb4:1~ Bb4:2 Eb5:2 v=95 Eb5:2 Db5 C5 C5:2 B4 C5 C5:1~ C5:2 B4 C5 C5:2 B4 C5 Db5 C5 Bb4:4.
+    G5:8 Bb4:1 Ab4:2 Ab4:2 Ab4:2 G4 Ab4 B4:2 Bb4 Ab4 (Ab4 Ab5):1~ (Ab4 Ab5) Ab4 Bb4 C5 Eb5:8 R:8
+    Ab4 Bb4 C5 Eb5:8 R:8 Eb4 F4 C5 Bb4:1 Ab4 R (C5 Eb5 Ab5) R
+  | i=flute v=60 a=60/1,2 16{ R:1 } Eb6:2 Db6 C6 C6:2 B5 C6 C6:1~ C6:2 B5 C6 C6:2 B5 C6 Db6 C6
+    Bb5:4. G6:8 Bb5:1 Ab5:2 Ab5:2 Ab5:2 G5 Ab5 B5:2 Bb5 Ab5 (Ab5 Ab6):1~ (Ab5 Ab6) Ab5 Bb5 C6
+    Eb6:8 R:8 Ab5 Bb5 C6 Eb6:8 R:8 Eb5 F5 C6 Bb5:1 Ab5 R Ab6 R
+  | i=horn v=42 R (C4 Eb4) (C4 Eb4) R R (C4 Eb4) (C4 Eb4) R R (C4 Eb4) (C4 Eb4) R R (C4 Eb4)
+    (C4 Eb4) R R (C4 Eb4) (C4 Eb4) R R (C4 Eb4) (C4 Eb4) R R (Db4 Eb4) (Db4 Eb4) R R (Db4 Eb4)
+    (Db4 Eb4) R R (Db4 Eb4) (Db4 Eb4) R R (Db4 Eb4) (Db4 Eb4) R R (Db4 Eb4) (Db4 Eb4) R R
+    (Db4 Eb4) (Db4 Eb4) R R 3{ (C4 Eb4) } R 3{ (Db4 F4) } R (Bb3 Eb4) R (Bb3 Eb4) R (Bb3 Eb4) R
+    (Bb3 Eb4) R (C4 Eb4) (C4 Eb4) R R (C4 Eb4) (C4 Eb4) R R (C4 Eb4) (C4 Eb4) R R (C4 Eb4)
+    (C4 Eb4) R R (C4 E4) (C4 E4) R R (C4 E4) (C4 E4) R R (C4 F4) (C4 F4) R R (C4 F4) (C4 F4) R R
+    3{ (Ab3 Db4) } R 3{ (Ab3 B3) } R (C4 Eb4) R (C4 Eb4) R (C4 Eb4) R (C4 Eb4) R (C4 Eb4) R
+    (C4 Eb4) R (C4 Eb4) R (Eb4 Ab4) R (Db4 Eb4) R (Db4 Eb4) (C4 Eb4) R (Ab3 C4 Eb4) R
+  | i=tuba v=60 a=60/1,2 Ab2 R R Eb3 Ab2 R R Eb3 Ab2 R R Eb3 Ab2 R R Eb3 Ab2 R R Eb3 Ab2 R R Eb3
+    Bb2 R R Eb3 Bb2 R R Eb3 Bb2 R R Eb3 Bb2 R R Eb3 Bb2 R R Eb3 Bb2 R R Eb3 Ab2 R R R Db3 R R R
+    Eb3 R Bb2 R G2 R Eb3 R Ab2 R R Eb3 Ab2 R R Eb3 Ab2 R R Eb3 Ab2 R R Eb3 G2 R R C3 G2 R R C3
+    F3 R R C3 F3 R R C3 E3 R R R E3 R R R Eb3 R Ab2 R C3 R Eb3 R C3 R Eb3 R Ab3 R C4 R G3 R Eb3
+    R Ab2 R Ab2 R
+  | i=drums v=38 a=60/1,2 31{ kick snare kick snare } (kick crash) R (kick crash) R }
+]; #mark The Stars and Stripes Forever, the famous tune}
+
+{pause 1}
+
+// The finale of the trumpet concerto by Joseph Haydn: its tune, and then its last bars. The strings
+// here are simpler than his.
+{[trumpet, t=132 d=8 m=2/4
+  { v=100 a=60 Bb4:4. Eb5 C5:4. Eb5 D5 F5 Bb4 D5 Eb5:4 R Eb5 D5 F5 Bb4 D5 Eb5:4 R Eb5 D5:16
+    Eb5:16 F5:16 D5:16 Bb4:16 C5:16 D5:16 Bb4:16 Eb5:4. F5:16 G5:16 Ab5 Ab5 G5 G5 F5 F5 Eb5 Eb5
+    D5:16 Eb5:16 F5:16 G5:16 F5:16 Eb5:16 D5:16 C5:16 Bb4:4 R:4 Bb4:4. Eb5 C5:4. Eb5 D5 F5 Bb4
+    D5 Eb5:4 R Eb5 D5 F5 Bb4 D5 Eb5:4 R Eb5 D5:16 Eb5:16 F5:16 D5:16 Bb4:16 C5:16 D5:16 Bb4:16
+    Eb5:4. F5:16 G5:16 Ab5 Ab5 G5 G5 F5 F5 Eb5 Eb5 F5:16 G5:16 Ab5:16 F5:16 D5:16 Eb5:16 F5:16
+    D5:16 Eb5:4 R:4 Bb4:4. Eb5 C5:4. Eb5 D5 F5 Bb4 D5 Eb5:4 R Eb5 D5 F5 Bb4 D5 Eb5:4 R Eb5 D5 F5
+    Bb4 D5 Eb5:4 R Bb4 Eb5:4 R Bb4 Eb5 Eb5 Bb4 Bb4 Eb5 Eb5 Bb4 Bb4 Eb5 Eb5 Bb4 Bb4 Eb5 Eb5 Bb4
+    Bb4 Eb5 Eb5:16 Eb5:16 Eb5 Eb5 Eb5 Eb5:16 Eb5:16 Eb5 Eb5 Eb5:4 R:4
+  | i=strings v=45 a=60 R (G3 Eb4) R (G3 Eb4) R (C4 Eb4) R (C4 Eb4) R (Ab3 D4) R (Ab3 D4) R
+    (G3 Eb4) R (G3 Eb4) R (Ab3 D4) R (Ab3 D4) R (G3 Eb4) R (G3 Eb4) R (Ab3 D4) R (Ab3 D4) R
+    (G3 Eb4) R (G3 Eb4) R (Bb3 F4) R (Bb3 Eb4) R (Ab3 D4) R (G3 C4) R (Bb3 D4) R (A3 Eb4)
+    (Bb3 D4):4 R:4 R (G3 Eb4) R (G3 Eb4) R (C4 Eb4) R (C4 Eb4) R (Ab3 D4) R (Ab3 D4) R (G3 Eb4)
+    R (G3 Eb4) R (Ab3 D4) R (Ab3 D4) R (G3 Eb4) R (G3 Eb4) R (Ab3 D4) R (Ab3 D4) R (G3 Eb4) R
+    (G3 Eb4) R (Bb3 F4) R (Bb3 Eb4) R (Ab3 D4) R (G3 C4) R (Ab3 D4) R (Ab3 D4) (G3 Eb4):4 R:4 R
+    (G3 Eb4) R (G3 Eb4) R (C4 Eb4) R (C4 Eb4) R (Ab3 D4) R (Ab3 D4) R (G3 Eb4) R (G3 Eb4) R
+    (Ab3 D4) R (Ab3 D4) R (G3 Eb4) R (G3 Eb4) R (Ab3 D4) R (Ab3 D4) R (G3 Eb4) R (G3 Eb4) R
+    (G3 Eb4) R (G3 Eb4) R (G3 Eb4) R (Ab3 D4) R (G3 Eb4) R (Ab3 D4) R (G3 Eb4) R (Ab3 D4) R
+    (G3 Eb4) R (Ab3 D4) v=80 2{ 4{ (G3 Bb3 Eb4) } } (G3 Bb3 Eb4):4 R:4
+  | i=strings v=50 a=60 d=4 Eb3 R:4 Ab2 R:4 Bb2 R:4 Eb3 R:4 Bb2 R:4 Eb3 R:4 Bb2 R:4 Eb3 R:4 D3
+    Eb3 Bb2 C3 F2 F2 Bb2 R Eb3 R:4 Ab2 R:4 Bb2 R:4 Eb3 R:4 Bb2 R:4 Eb3 R:4 Bb2 R:4 Eb3 R:4 D3
+    Eb3 Bb2 C3 Bb2 R Eb3 R Eb3 R:4 Ab2 R:4 Bb2 R:4 Eb3 R:4 Bb2 R:4 Eb3 R:4 Bb2 R:4 Eb3 R:4 Eb3
+    R:4 4{ Eb3 Bb2 } v=80 4{ Eb3 } Eb3 R
+  | i=timpani v=70 a=60 37{ R:2 } 2{ Eb2 Eb2:16 Eb2:16 Eb2 Eb2 } Eb2:4 R:4 }
+]; #mark Haydn's trumpet concerto, the finale}
+
+{pause 1}
+
+// The rondo from the horn concerto in E flat, K. 495, by Mozart, for a hunt on horseback. The horn
+// has the tune, the strings join in, and then come the last bars, with the calls of the hunt.
+{[horn, t=176 d=8 v=95 Bb3 m=6/8
+  { v=95 a=60 6{ Eb4:16. R:32 } D4~ F4~ Bb4 Bb4~ Ab4~ F4 3{ Eb4:16. R:32 } Eb4~ D4~ Eb4 F4~ Bb3
+    Bb3:16. R:32 Bb3:4 Bb3 6{ Eb4:16. R:32 } D4~ F4~ Bb4 Bb4~ Ab4~ F4 G4~ Bb4 Eb4:16. R:32 F4~
+    Eb4 F4 Eb4:16. R:32 Eb3:16. R:32 Eb3:16. R:32 Eb3:4 R v=60 Eb4:2. 6{ F4 } Eb4:4. Eb4:4. 4{
+    F4 } R R Eb4:2. 6{ F4 } G4:4 G4 F4 Eb4 F4 v=95 4{ Eb4 } R Eb4 6{ Eb4:16. R:32 } D4~ F4~ Bb4
+    Bb4~ Ab4~ F4 G4~ Bb4 Eb4:16. R:32 F4~ Eb4 F4:16. R:32 Eb4:4.~ Eb4:4 Eb3 6{ Eb4:16. R:32 }
+    D4~ F4~ Bb4 Bb4~ Ab4~ F4 G4~ Bb4 Eb4:16. R:32 F4~ Eb4 F4:16. R:32 Eb4:4 R R:4. R:4. R:4
+    Bb3:16. R:32 Bb4:16. R:32 G4:16. R:32 Eb4:16. R:32 Bb3:16. R:32 G3:16. R:32 Eb3:16. R:32
+    Bb2:4 R R:4 Bb3:16. R:32 Bb4:16. R:32 G4:16. R:32 Eb4:16. R:32 Bb3:16. R:32 G3:16. R:32
+    Eb3:16. R:32 Bb2:4 R R:4 Bb3:16. R:32 Eb4:16. R:32 Bb4:16. R:32 G4:16. R:32 Eb4:16. R:32
+    Bb3:16. R:32 G3:16. R:32 Eb3:4 R Eb3:4 R Eb3:4 R R:4.
+  | i=strings v=45 a=60 Eb4:4 R Eb4:4 R D4:4 R F4:4 R Eb4:4 R Eb4:4 R D4:4 R R:4. Eb4:4 R Eb4:4
+    R D4:4 R F4:4 R Eb4:4 R D4 C4 D4 4{ Eb4 } R Bb4 v=80 6{ Eb5 } D5 F5 Bb5 Bb5 Ab5 F5 4{ Eb5 }
+    D5 Eb5 F5 Bb4 Bb4 Bb4:4 Bb4 6{ Eb5 } D5 F5 Bb5 Bb5 Ab5 F5 G5 Bb5 Eb5 F5 Eb5 F5 Eb5 Eb4 Eb4
+    Eb4 R R v=45 F4:2. Ab4:2. G4:4. Bb4:4.~ Bb4:4. Ab4:4. G4:4. Gb4:4. F4 R R Ab4 R R G4 R R F4
+    R R Eb4:4 R R:4 Eb5 D5 F5 Bb5 Bb5 Ab5 F5 Eb5:4 R R:4 Eb5 D5 F5 Bb5 Bb5 Ab5 F5 Eb5:4 R R:4
+    Eb5 D5 F5 Bb5 Bb5 Ab5 F5 v=80 Eb5 5{ Eb4 } Eb4:4 R G5:4 R Eb4:4 R R:4.
+  | i=oboe v=45 a=60 8{ R:2. } 6{ Eb5 } D5~ F5~ Bb5 Bb5~ Ab5~ F5 4{ Eb5 } D5 Eb5 F5~ Bb4 Bb4
+    Bb4:4 Bb4 6{ Eb5 } D5~ F5~ Bb5 Bb5~ Ab5~ F5 G5~ Bb5 Eb5 F5 Eb5 F5 Eb5 Eb4 Eb4 Eb4 R R 16{
+    R:2. }
+  | i=strings v=42 a=60 G3:4 R Bb3:4 R Ab3:4 R Ab3:4 R G3:4 R A3:4 R Bb3:4 R R:4. G3:4 R Bb3:4 R
+    Ab3:4 R Ab3:4 R G3:4 R Ab3:4 R 4{ G3 } R Bb3 8{ R:2. } Eb4:2. D4:2. Eb4:4. D4:4. Eb4:2.~
+    Eb4:2. D4 R R F4 R R Eb4 R R D4 R R Eb4 G4 Bb4 Eb4 G4 Bb4 F4 Ab4 Bb4 F4 Ab4 Bb4 Eb4 G4 Bb4
+    Eb4 G4 Bb4 F4 Ab4 Bb4 F4 Ab4 Bb4 Eb4 G4 Bb4 Eb4 G4 Bb4 F4 Ab4 Bb4 F4 Ab4 Bb4 v=70 G4 5{ Eb4
+    } Eb4:4 R G5:4 R Eb4:4 R R:4.
+  | i=strings v=48 a=60 Eb3:4 R G3:4 R F3:4 R D3:4 R Eb3:4 R C3:4 R Bb2:4 R Bb3:16 C4:16 Bb3:16
+    Ab3:16 G3:16 F3:16 Eb3:4 R G3:4 R F3:4 R D3:4 R Eb3:4 R Bb2 Bb2 Bb2 4{ Eb3 } R R v=70 Eb3:4
+    R G3:4 R F3:4 R D3:4 R Eb3:4 R C3:4 R Bb2:4 R Bb3:16 C4:16 Bb3:16 Ab3:16 G3:16 F3:16 Eb3:4 R
+    G3:4 R F3:4 R D3:4 R Eb3:4 R Bb2:4 R 4{ Eb3 } R R v=48 C4:2. Bb3:2. Bb2:2. B2:2. Bb2:4.
+    A2:4. Ab2 R R D3 R R Eb3 R R Bb2 R R Eb3:2.~ Eb3:2.~ Eb3:2.~ Eb3:2.~ Eb3:2.~ Eb3:2.~ v=75 6{
+    Eb3 } Eb3:4 R Eb3:4 R Eb3:4 R R:4. }
+]; #mark Mozart's horn concerto no. 4, the rondo}
+
+{pause 1}
+
+// The clarinet concerto in A, K. 622, by Mozart, in three parts. This is the tune that opens the
+// first movement, for the clarinet, and then the strings carry it on, with a flute.
+{[clarinet, t=116 d=8 m=4/4 r=20/4
+  { v=95 a=60 E5:2 C#5:4.~ D5 F#5~ E5 D5:16. R:32 C#5:16. R:32 C#5:4 R:4 D5:4~ B4 R D5:4~ B4 R
+    A4:2~ G#4 R R:4 A4:2~ A4~ G#4~ A4~ F#4 E4~ D5 D5:4. C#5~ D5~ B4 E5~ A5~ G#5~ D5 C#5~ E5~ B4~
+    F#5 A4:4.~ B4:16~ A4:16~ G#4 B4~ C#5~ D5 7{ R:1 } A4:4 R:2.
+  | i=strings v=40 a=60 8{ R:1 } v=75 E5:2 C#5:4. D5 F#5 E5 D5 C#5 C#5:4 R:4 D5:4 B4 R D5:4 B4 R
+    A4:2 G#4 R R:4 A5:4~ A5:16 C#6:16 B5:16 A5:16 G#5:16 B5:16 A5:16 G#5:16 F#5:16 A5:16 G#5:16
+    F#5:16 E5:4 D5:16 F#5:16 E5:16 D5:16 C#5:16 E5:16 D5:16 C#5:16 B4:16 D5:16 C#5:16 B4:16 A4:4
+    A5:8. B5:16 B5:4. A5:16 B5:16 A4:4 R:2.
+  | i=flute v=60 a=60 8{ R:1 } E5:2 C#5:4.~ D5 F#5~ E5 D5:16. R:32 C#5:16. R:32 C#5:4 R:4 D5:4~
+    B4 R D5:4~ B4 R A4:2~ G#4 R R:4 A5:4~ A5:16~ C#6:16~ B5:16~ A5:16 G#5:16~ B5:16~ A5:16~
+    G#5:16 F#5:16~ A5:16~ G#5:16~ F#5:16 E5:4 D5:16~ F#5:16~ E5:16~ D5:16 C#5:16~ E5:16~ D5:16~
+    C#5:16 B4:16~ D5:16~ C#5:16~ B4:16 A4:4 A5:8.~ B5:16 B5:4.~ A5:16~ B5:16 A4:4 R:2.
+  | i=strings v=38 a=60 C#5:2 A4:4. B4 D5 C#5 B4 A4 A4:4 R:4 F#4:4 D4 R F#4:4 D4 R C#4:2 B3 R
+    R:4 R E4 E4 E4 D4 D4 C#4 C#4 B3 B3 A3 A3 G#3 G#3 G#4 G#4 A4 E4 D4 G#4 A4 C#4 F#4 D4 C#4:4.
+    D4:16 C#4:16 B3 G#4 A4 B4 v=62 C#5:2 A4:4. B4 D5 C#5 B4 A4 A4:4 R:4 F#4:4 D4 R F#4:4 D4 R
+    C#4:2 B3 R R:4 A4:4~ A4:16 C#5:16 B4:16 A4:16 G#4:16 B4:16 A4:16 G#4:16 F#4:16 A4:16 G#4:16
+    F#4:16 E4:4 D4:16 F#4:16 E4:16 D4:16 C#4:16 E4:16 D4:16 C#4:16 B3:16 D4:16 C#4:16 B3:16 A4:4
+    A5:4 A5:4 G#5:4 (C#5 A5):4 R:2.
+  | i=strings v=38 a=60 d=4 8{ A3:8 } 8{ A3:8 } D3 R D3 R R:8 4{ E3:8 } E4:8 D#4:8 D4:8 4{ C#4:8
+    } B3:8 B3:8 A3:8 A3:8 G#3:8 G#3:8 F#3:8 F#3:8 E3:8 E3:8 D3:8 D3:8 C#3 B2 A2 D3 E3:8 D#3:8
+    E3:8 D#3:8 E3 R v=60 8{ A3:8 } 8{ A3:8 } D3 R D3 R R:8 4{ E3:8 } E4:8 D#4:8 D4:8 4{ C#4:8 }
+    B3:8 B3:8 A3:8 A3:8 G#3:8 G#3:8 F#3:8 F#3:8 E3:8 E3:8 D3:8 D3:8 C#3:8 C#3:8 F#3:8 F#3:8 D3:8
+    D3:8 E3:8 E3:8 A2 R:2. }
+]; #mark Mozart's clarinet concerto, the first movement}
+
+{pause 1}
+
+// The slow movement, which is the best known. The clarinet sings over quiet strings, and then they
+// repeat the second half of its tune.
+{[clarinet, t=56 d=8 m=3/4 r=40/4
+  { v=95 a=30 A4:4~ D5:4.~ F#5 F#5~ E5 D5:4 R:4 A4:4.~ D5~ F#5~ A5 A5~ G5 F#5:4 R:4 E5:4. A5~
+    F#5~ A5 E5:4. A5~ B4~ F#5 A4:2 B4:8.~ A4:16 A4:4 R:2 F#5:4.~ E5~ D5~ C#5 B4:4 R:4 R:4 G5:4.~
+    F#5~ E5~ D5 C#5:4 R:4 R:4 A5:4.~ G5~ F#5~ E5 D5:8.~ G5:16 G5:4.~ F#5 E5:16~ B5:16~ G5:16~
+    E5:16 D5:4 E5:8.~ D5:16 D5:4 R:2 8{ R:2. }
+  | i=strings v=30 a=30 F#4 A4 F#4 A4 F#4 A4 G4 A4 F#4 A4 F#4 A4 F#4 A4 F#4 A4 F#4 A4 E4 A4 F#4
+    A4 F#4 A4 E4 A4 E4 A4 F#4 A4 E4 A4 E4 A4 D4 F#4 C#4 E4 C#4 E4 D4 E4 C#4:4 R:4 R:4 F#4 D4 F#4
+    D4 F#4 D4 D4 B4:4 A4 G4 F#4 G4 E4 G4 E4 G4 E4 E4 C#5:4 B4 A4 G#4 A4 C#4 B3 E4 C#4 G4 F#4 D4
+    E4 A4 D4 A4 E4 G4 F#4 A4 C#4 E4 D4:4 R:2 v=80 F#5:4. E5 D5 C#5 B4:4 R:4 R:4 G5:4. F#5 E5 D5
+    C#5:4 R:4 R:4 A5:4. G5 F#5 E5 D5:8. G5:16 G5:4. F#5 E5:16 B5:16 G5:16 E5:16 D5:4 E5:8. D5:16
+    D5:4 R:2
+  | i=strings v=30 a=30 D4 A3 D4 A3 D4 A3 C#4 A3 D4 A3 D4 A3 D4 A3 D4 A3 D4 A3 C#4 A3 D4 A3 D4
+    A3 C#4 A3 C#4 A3 D4 A3 C#4 A3 C#4 A3 B3 D4 A3 C#4 A3 C#4 G#3 B3 A3:4 R:2 D4 A3 D4 A3 D4 A3
+    B3 G4:4 F#4 E4 D#4 E4 B3 E4 B3 E4 B3 C#4 A4:4 G#4 F#4 F4 F#4 A3 B3:4 A3 C#4 D4 B3 A3 E4 A3
+    D4 B3 E4 D4 F#4 A3 C#4 D4:4 R:2 v=55 F#4 D4 F#4 E4 D4 C#4 B3 B4:4 A4 G4 F#4 G4 E4 G4 F#4 E4
+    D4 C#4 C#5:4 B4 A4 G#4 A4 C#4 A4 G4 F#4 E4 D4 B3 E4 A4 D4 A4 B4 G4 F#4 A4 G4 A4 F#4:4 R:2
+  | i=strings v=30 a=30 A3:2.~ A3:2.~ A3:2.~ A3:2.~ A3:2.~ A3:2 F#3:4 E3:2.~ E3:4 R:2 F#3:2.
+    G3:4 C4:4 B3 A3 G3:2. A3:4 D4:4 C#4 B3 A3:4 G3:4 A3:4 B3:4 C#4:4 D4:4 G3 B3 A3:4. G3 F#3:4
+    R:2 v=45 D4 F#3 D4 C#4 B3 A3 G3 G4:4 F#4 E4 D#4 E4 G3 B3 A3 G3 F#3 E3 A4:4 G#4 F#4 F4 F#4 A3
+    C#4 B3 A3 G3 F#3 D4 A3 E4 A3 D4 B3 E4 A3 F#4 C#4 E4 D4:4 R:2
+  | i=strings v=36 a=30 D3:2. A2:4 D3:4 R:4 D3:2. A2:4 D3:4 R:4 A2:2.~ A2:2 D3:4 E3:4 E3:4 E3:4
+    A2:4 R:4 R:4 D3:2. G3:4 A3:4 B3:4 E3:2. A3:4 B3:4 C#4:4 F#3:4 G3:4 A3:4 B3:4 C#4:4 D4:4 G3:4
+    A3:4 A2:4 D3:4 R:4 R:4 v=60 D3:4. E3 F#3:4 G3:4 A3:4 B3:4 E3:4 E2 F#2 G2 G#2 A2:4 B2:4 C#3:4
+    F#2:4. G2 A2 A#2 B2:4 C#3:4 D3:4 G2:4 A2:4 A2:4 D3:4 R:4 R:4 }
+]; #mark Mozart's clarinet concerto, the slow movement}
+
+{pause 1}
+
+// The start of the last movement. The clarinet has the tune by itself, and the flute and all the
+// strings answer.
+{[clarinet, t=132 d=8 v=95 C#5:16~ D5:16 m=6/8
+  { v=95 a=60 3{ E5:16. R:32 } F#5:16~ E5:16~ D#5:16~ E5:16~ F#5:16~ E5:16 D5:4.~ C#5 R A5:16~
+    G#5:16 F#5:16. R:32 F#5:16. R:32 F#5:16~ E5:16 D5:16. R:32 D5:16~ C#5:16~ B4:16~ A4:16 G#4~
+    A4~ A#4:16. R:32 B4 R C#5:16~ D5:16 3{ E5:16. R:32 } F#5:16~ E5:16~ D#5:16~ E5:16~ F#5:16~
+    E5:16 G#5:4.~ A5 R A5:16~ G#5:16 F#5:16 E5:16 D5:16 C#5:16 B4:16 A4:16 G#4:16 A4:16 B4:16
+    C#5:16 D5:16 G#4:16 A4:4~ C#5 A4:4 R 8{ R:2. }
+  | i=strings v=40 a=60 C#5 R 4{ C#5 } B4:4. C#5 R R A4 A4 R A4 A4 R E4 F#4 G4 G#4 R A4:16 B4:16
+    C#5 R 4{ C#5 } D5:4. C#5 R R A4 R R D4 R R C#4:4 E4 C#4:4 C#5:16 D5:16 v=85 6{ E5 } G#5:4.
+    A5 R A5:16 G#5:16 F#5 R F#5:16 E5:16 D5 R D5:16 C#5:16 B4 B4:16 C#5:16 A4:16 C#5:16 B4 R
+    C#5:16 D5:16 6{ E5 } D6:4. C#6 R A5:16 G#5:16 F#5 R D5:16 C#5:16 B4 R E5:16 G#4:16 A4:4 C#5
+    A4:4 R
+  | i=strings v=36 a=60 A4 R 4{ A4 } G#4:4. A4 R R D4 D4 R F#4 F#4 R 4{ E4 } R R A4 R 4{ A4 }
+    B4:4. A4 R R F#4 R R B3 R R 4{ A3 } R A4:16 B4:16 v=60 6{ C#5 } D5:4. C#5 R F#5:16 E5:16 D5
+    R D5:16 C#5:16 B4 R B4:16 A4:16 G#4 G#4:16 A4:16 F#4:16 A4:16 G#4 R A4:16 B4:16 6{ C#5 }
+    G#5:4. A5 R C#5:16 E5:16 D5 R F#4:16 A4:16 G#4 R B3:16 D4:16 C#4:4 E4 C#4:4 R
+  | i=strings v=36 a=60 A4 R 4{ A4 } E4:4. A4 R R D4 D4 R F#4 F#4 R 4{ E4 } R R A4 R 4{ A4 }
+    E4:4 F4 F#4 R R D4 R R E3 R R 4{ A3 } R R v=50 6{ A4 } B4:4. A4 R R R D4 R R D4 R 4{ E4 } R
+    R R 5{ A4 } E4:4 F4 F#4 R R R D4 R R E4 R 4{ A3 } R R
+  | i=strings v=50 a=60 8{ R:2. } R 5{ A3 } E3:4. F#3 R R R D3 R R D3 R 4{ E3 } R R R 5{ A3 }
+    E3:4 F3 F#3 R R R D3 R R E3 R 4{ A2 } R R
+  | i=flute v=60 a=60 8{ R:2. } 6{ E5:16. R:32 } G#5:4.~ A5 R A5:16~ G#5:16 F#5:16. R:32 R
+    F#5:16~ E5:16 D5:16. R:32 R D5:16~ C#5:16 B4:16. R:32 B4:16~ C#5:16~ A4:16~ C#5:16 B4 R
+    C#5:16~ D5:16 6{ E5:16. R:32 } D6:4.~ C#6 R A5:16~ G#5:16 F#5:16. R:32 R D5:16~ C#5:16
+    B4:16. R:32 R E5:16~ G#4:16 A4:4~ C#5 A4:4 R }
+]; #mark Mozart's clarinet concerto, the last movement}
+
+{pause 1}
+
+// A slow fanfare for a wide, open landscape. What makes it sound open is that most of the chords
+// are only fourths and fifths, up to the full chords at the end. The kick is hit along with the
+// timpani.
+{[trumpet, t=72 m=4/4
+  { v=80 a=60 R:1 R:1 A4:2 B4:8 D5:8 E5 F#5:2. E5 D5:4. A4:8 E5:2 B4:1 R:1 v=90 (E4 A4):2
+    (F#4 B4):8 (A4 D5):8 (B4 E5) (C#5 F#5):2. (B4 E5) (A4 D5):4. (E4 A4):8 (B4 E5):2 (F#4 B4):1
+    R:1 v=100 (D4 F#4 A4):4. (E4 G4 B4):8 (F#4 A4 D5):2 (G4 B4 E5):2 (A4 D5 F#5):2 (B4 D5 G5):2.
+    (A4 C#5 E5) (A4 D5 F#5):1~ (A4 D5 F#5):2 R:2
+  | i=horn v=60 a=60 7{ R:1 } (D3 A3):1 (E3 B3):1 (G3 D4):2 (A3 E4):2 (E3 B3):1 R:1 5{ R:1 }
+  | i=trombone v=75 a=60 12{ R:1 } (D3 A3 D4):2 (B2 F#3 D4):2 (E3 G3 B3):2 (D3 F#3 A3):2
+    (G2 D3 B3):2. (A2 E3 A3) (D3 A3 D4):1~ (D3 A3 D4):2 R:2
+  | i=tuba v=70 a=60 12{ R:1 } D3:2 B2:2 E2:2 D2:2 G2:2. A2 D2:1~ D2:2 R:2
+  | i=timpani v=85 D2 R:4. D2:8 A2 D2 R:2. 4{ R:1 } D2 R:4. D2:8 A2 4{ R:1 } D2 R:4. D2:8 A2 3{
+    R:1 } v=30 v~ 32{ D2:32 } v=95 D2 R:2.
+  | i=drums v=70 kick R:4. kick:8 kick kick R:2. 4{ R:1 } kick R:4. kick:8 kick 4{ R:1 } kick
+    R:4. kick:8 kick 3{ R:1 } crash:1 kick R:2. }
+]; #mark A fanfare in fourths and fifths}
+
+{pause 1}
+
+// Bonaparte's Retreat, an old tune of American fiddlers. Aaron Copland used another version of it
+// for his Hoe-Down. The clarinet has the first part, the trumpet the second and the marimba and the
+// oboe the last.
+{[clarinet, t=216 v=85 D4:8 E4:8 m=4/4
+  { a=60/1,3 F#4 F#4 F#4 F#4 A4 F#4 F#4 F#4 E4 D4 E4:8 D4:8 E4:8 F#4:8 G4 F#4 E4 D4:8 E4:8
+    F#4 F#4 F#4 F#4 A4 F#4 F#4 F#4 E4 D4 E4 F#4:8 E4:8 D4:2. R 7{ R:1 } R:2. R 8{ R:1 } (D4 A4) R
+    (D4 A4) R
+  | i=trumpet v=80 a=60/1,3 7{ R:1 } R:2. A4:8 B4:8 D5:2 D5:2 D5:4. B4:8 A4 B4:8 C#5:8 D5 B4 A4
+    F#4 E4:8 F#4:8 D4 D4:4. B4:8 D5:2 F#5:4. E5:8 D5:8 E5:8 D5:8 B4:8 A4 B4:8 C#5:8 D5 B4 A4 F#4
+    E4 D4 D4:2 8{ R:1 } (D5 F#5) R (A4 D5) R
+  | i=marimba v=85 a=60/1,3 16{ R:1 } 2{ F#4:8 D4:8 F#4:8 D4:8 A4:8 D4:8 F#4:8 D4:8 E4:8 D4:8
+    E4:8 F#4:8 G4:8 F#4:8 E4:8 D4:8 F#4:8 D4:8 F#4:8 D4:8 A4:8 D4:8 F#4:8 D4:8 G4:8 F#4:8 E4:8
+    G4:8 F#4:8 E4:8 D4 } (D4 D5) R (D4 D5) R
+  | i=oboe v=50 a=60/1,3 16{ R:1 } 2{ F#4:8 D4:8 F#4:8 D4:8 A4:8 D4:8 F#4:8 D4:8 E4:8 D4:8 E4:8
+    F#4:8 G4:8 F#4:8 E4:8 D4:8 F#4:8 D4:8 F#4:8 D4:8 A4:8 D4:8 F#4:8 D4:8 G4:8 F#4:8 E4:8 G4:8
+    F#4:8 E4:8 D4 } D5 R D5 R
+  | i=guitar v=60 a=60/2,4 8{ D3 (A3 D4) A2 (A3 D4) } 2{ D3 (A3 D4) A2 (A3 D4) } G2 (B3 D4) A2
+    (A3 C#4) D3 (A3 D4) A2 (A3 D4) 2{ D3 (A3 D4) A2 (A3 D4) } G2 (B3 D4) A2 (A3 C#4) D3 (A3 D4)
+    D3 (A3 D4) 8{ D3 (A3 D4) A2 (A3 D4) } (D3 A3 D4) R (D3 A3 D4) R
+  | i=drums v=45 a=60/2,4 24{ kick snare kick snare } (kick crash) R (kick snare) R }
+]; #mark Bonaparte's Retreat, a hoedown}
 
 {pause 1}
 
