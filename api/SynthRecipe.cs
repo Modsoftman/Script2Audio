@@ -35,6 +35,11 @@ public class SynthRecipe {
     public static IReadOnlyList<string> Drums { get; } =
         ["kick", "snare", "hat", "open", "clap", "high", "mid", "low", "ride", "crash"];
 
+    // What can come after i=, to go on with another instrument. A name with a blank has a hyphen
+    // there. Foley isn't one, as how loud it is has rules of its own.
+    public static IReadOnlyList<string> Mixable { get; } =
+        [..Instruments.Where(name => name != FoleyName).Select(name => name.Replace(' ', '-'))];
+
     // The one that has footsteps, slaps and the like, in the same way. Each needs its recordings.
     // FoleyExperimental can add more, but only as the app starts, before anything reads them.
     public const string FoleyName = "foley";
@@ -113,6 +118,24 @@ public class SynthRecipe {
         FoleyName => Foley,
         _         => null,
     };
+
+
+    // FIND INSTRUMENT
+    // Returns the name of the instrument that "value", one of Mixable, is for, or null if it isn't
+    // one.
+    //
+    internal static string FindInstrument(string value) {
+        return Mixable.Contains(value) ? value.Replace('-', ' ') : null;
+    }
+
+
+    // TAKE PART
+    // Returns the recipe for only the notes of this that "instrument" plays. It takes as long as all
+    // of them.
+    //
+    internal SynthRecipe TakePart(string instrument) {
+        return new SynthRecipe(instrument) { Tune = Tune.TakePart(instrument) };
+    }
 
 
     // ADD FOLEY
@@ -246,7 +269,7 @@ public class SynthRecipe {
         }
         var recipe = new SynthRecipe(name);
         if(recipe.IsInstrument) {
-            recipe.Tune = SynthTune.TryParse(rest ?? "", out mistake, recipe.Hits);
+            recipe.Tune = SynthTune.TryParse(rest ?? "", out mistake, name);
             mistake ??= DescribeLength(recipe.Seconds);
             return mistake is null ? recipe : null;
         }

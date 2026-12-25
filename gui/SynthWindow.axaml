@@ -71,6 +71,17 @@
 
         <StackPanel x:Name="NotesPanel">
           <WrapPanel>
+            <StackPanel x:Name="InstrumentPanel" Classes="field" Margin="0,0,16,6">
+              <TextBlock Text="Instrument" />
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <ComboBox x:Name="InstrumentBox" Width="120" VerticalAlignment="Center" IsEditable="True" Text="drums"
+                          ItemsSource="{x:Static m:Choices.NoteInstruments}"
+                          ToolTip.Tip="Another instrument to go on with. To have both at once, press Parallel, and put this at the start of a part." />
+                <Button x:Name="InstrumentButton" Content="Insert"
+                        AutomationProperties.Name="Insert Instrument"
+                        ToolTip.Tip="Puts this where the cursor is, for everything after it. In a part between { and }, it is only for that part." />
+              </StackPanel>
+            </StackPanel>
             <StackPanel Classes="field" Margin="0,0,16,6">
               <TextBlock Text="Tempo" />
               <StackPanel Orientation="Horizontal" Spacing="4">

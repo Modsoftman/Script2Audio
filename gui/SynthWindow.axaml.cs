@@ -27,9 +27,10 @@ public class SynthWindow: Window {
     const double ShortestPress = 0.25, NoteFade = 0.08;
 
     // The least heights of the piano and of the recipe, how high that is for a sound without notes,
-    // and the room that is left under everything, for a mistake that takes another line.
+    // how high the drums are when there is no piano to take turns with, and the room that is left
+    // under everything, for a mistake that takes another line.
     const double LeastPianoHeight = 150, LeastRecipeHeight = 128, PlainRecipeHeight = 186,
-                 SpareHeight = 20;
+                 PadsHeight = 116, SpareHeight = 20;
 
     readonly SynthEditor editor = new();
     readonly SoundEntry sound;
@@ -41,7 +42,7 @@ public class SynthWindow: Window {
     readonly TextBox recipeBox, wordsBox;
     readonly TextBlock aboutText, status, morseText;
     readonly Control wordsPanel, notesPanel, pianoPanel, keysHelp, padsHelp, foleyPanel,
-                     meterPanel, rubatoPanel, accentPanel;
+                     instrumentPanel, meterPanel, rubatoPanel, accentPanel;
     readonly Button useButton, exampleButton, deleteButton, tieButton, tempoRampButton,
                     volumeRampButton, panRampButton, forceRampButton, glideButton,
                     downButton, upButton;
@@ -129,6 +130,7 @@ public class SynthWindow: Window {
         pads = this.FindControl<DrumPads>("Pads");
         padsHelp = this.FindControl<Control>("PadsHelp");
         foleyPanel = this.FindControl<Control>("FoleyPanel");
+        instrumentPanel = this.FindControl<Control>("InstrumentPanel");
         meterPanel = this.FindControl<Control>("MeterPanel");
         rubatoPanel = this.FindControl<Control>("RubatoPanel");
         accentPanel = this.FindControl<Control>("AccentPanel");
@@ -195,6 +197,7 @@ public class SynthWindow: Window {
                 Change(() => editor.Length = lengthBox.Text ?? "");
             }
         };
+        ConnectSetting(SynthEditor.Instrument, "InstrumentBox", "InstrumentButton");
         ConnectSetting(SynthEditor.Tempo, "TempoBox", "TempoButton");
         ConnectSetting(SynthEditor.Meter, "MeterBox", "MeterButton");
         ConnectSetting(SynthEditor.Rubato, "RubatoBox", "RubatoButton");
@@ -220,11 +223,11 @@ public class SynthWindow: Window {
         scroller.SizeChanged += (_, _) => ShareHeight();
         aboutText.PropertyChanged += (_, e) => {
             // Another sound has other things around the recipe, which have to be laid out first.
-            if(e.Property != TextBlock.TextProperty) return;
-            Dispatcher.UIThread.Post(() => {
-                UpdateLayout();
-                ShareHeight();
-            }, DispatcherPriority.Loaded);
+            if(e.Property == TextBlock.TextProperty) ShareHeightSoon();
+        };
+        // So does another instrument in the same recipe.
+        pads.PropertyChanged += (_, e) => {
+            if(e.Property == IsVisibleProperty) ShareHeightSoon();
         };
         if(player is not null) player.Finished += StopSound;
         Closed += (_, _) => {
@@ -283,12 +286,13 @@ public class SynthWindow: Window {
         notesPanel.IsVisible = kind is { IsInstrument: true };
         wordsPanel.IsVisible = kind is { IsInstrument: false, Example: not null };
         exampleButton.IsVisible = kind is { Example: not null };
-        pads.IsVisible = padsHelp.IsVisible = kind?.Hits is not null;
-        if(pads.IsVisible) pads.Names = kind.Hits;
+        // They are for the instrument where the cursor is, which can be another one.
+        pads.IsVisible = padsHelp.IsVisible = editor.Hits is not null;
+        if(pads.IsVisible) pads.Names = editor.Hits;
         foleyPanel.IsVisible = kind?.Hits == SynthRecipe.Foley;
-        // Foley has its own ways not to sound like a machine.
-        meterPanel.IsVisible = rubatoPanel.IsVisible = accentPanel.IsVisible =
-            !foleyPanel.IsVisible;
+        // Foley can't be mixed with instruments, and has its own ways not to sound like a machine.
+        instrumentPanel.IsVisible = meterPanel.IsVisible = rubatoPanel.IsVisible =
+            accentPanel.IsVisible = !foleyPanel.IsVisible;
         pianoPanel.IsVisible = keysHelp.IsVisible = tieButton.IsVisible = glideButton.IsVisible =
             !pads.IsVisible;
 
@@ -325,7 +329,9 @@ public class SynthWindow: Window {
     // Returns the keys that are down where the sound has got to or, if it isn't started, those of
     // the note at the cursor.
     IReadOnlyList<int> FindLitKeys() {
-        if(isStarted && playingTune is not null) return playingTune.FindKeys(PlayingTime);
+        if(isStarted && playingTune is not null) {
+            return playingTune.FindKeys(PlayingTime, editor.Hits);
+        }
         return editor.FindKeys(chordButton.IsChecked == true).Union(pressedKeys).ToList();
     }
 
@@ -371,19 +377,30 @@ public class SynthWindow: Window {
         upButton.IsEnabled = piano.CanGoUp;
     }
 
+    void ShareHeightSoon() {
+        Dispatcher.UIThread.Post(() => {
+            UpdateLayout();
+            ShareHeight();
+        }, DispatcherPriority.Loaded);
+    }
+
     // Makes the piano as wide as the window, if there is room for how high that is, and has the
     // recipe take the height that is left. The arrows are only there if the window is too narrow
-    // for all of the keys at their smallest.
+    // for all of the keys at their smallest. Drums that take turns with a piano, as the cursor goes
+    // from one part to another, are as high as that, so that nothing else moves.
     void ShareHeight() {
         bool hasPiano = notesPanel.IsVisible && pianoPanel.IsVisible;
+        bool hasPads = notesPanel.IsVisible && pads.IsVisible;
+        Control keys = hasPads ? pads : piano;
         double others = ((Control)scroller.Content).DesiredSize.Height - recipeBox.Height -
-                        (hasPiano ? piano.Height : 0);
+                        (hasPiano || hasPads ? keys.Height : 0);
         double room = scroller.Bounds.Height - others - SpareHeight, width = scroller.Bounds.Width;
-        if(hasPiano) {
-            piano.Height = Math.Max(LeastPianoHeight, Math.Min(width / PianoKeys.Shape,
-                                                               room - LeastRecipeHeight));
+        if(hasPiano || hasPads) {
+            keys.Height = hasPads && !editor.IsMixed
+                ? PadsHeight : Math.Max(LeastPianoHeight, Math.Min(width / PianoKeys.Shape,
+                                                                   room - LeastRecipeHeight));
             downButton.IsVisible = upButton.IsVisible = width < LeastPianoHeight * PianoKeys.Shape;
-            room -= piano.Height;
+            room -= keys.Height;
         }
         recipeBox.Height = notesPanel.IsVisible ? Math.Max(LeastRecipeHeight, room)
                                                 : PlainRecipeHeight;

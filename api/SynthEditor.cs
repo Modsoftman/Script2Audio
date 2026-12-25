@@ -132,7 +132,7 @@ public class SynthEditor {
     // What starts each setting that holds from where it is on.
     public const string Tempo = "t=", Duration = "d=", Volume = "v=", Pan = "p=",
                         Force = "f=", Uneven = "u=", Meter = "m=", Rubato = "r=",
-                        Accent = "a=";
+                        Accent = "a=", Instrument = "i=";
 
     // A note, a chord or a rest in the text, from the index "Start" up to "End". "Tones" are the
     // names in it, and "Length" is its own, which is empty if it isn't given. A glide has only one
@@ -208,7 +208,7 @@ public class SynthEditor {
         if(semicolon >= 0) return (semicolon, semicolon + 1);
         if(Kind is not SynthKind kind) return FindText(0, Text.Split(',')[0].Length);
         if(kind.IsInstrument) {
-            SynthTune.TryParse(Text, NotesStart, Hits, out _, out SynthToken token);
+            SynthTune.TryParse(Text, NotesStart, kind.Name, out _, out SynthToken token);
             return token is null ? null : (token.Start, token.End);
         }
         // Nothing can come after the name of the others.
@@ -233,8 +233,8 @@ public class SynthEditor {
     // isn't for an instrument.
     //
     public SynthTune ReadTune() {
-        return Kind is { IsInstrument: true }
-            ? SynthTune.TryParse(Text, NotesStart, Hits, out _, out _) : null;
+        return Kind is { IsInstrument: true } kind
+            ? SynthTune.TryParse(Text, NotesStart, kind.Name, out _, out _) : null;
     }
 
 
@@ -372,11 +372,15 @@ public class SynthEditor {
     //
     public static bool CanInsert(string setting, string value) {
         // Some are only for foley. Which beats there are depends on where this goes.
-        IReadOnlyList<string> hits = setting is Force or Uneven ? SynthRecipe.Foley : null;
+        // Every instrument can rest.
+        (string name, string note) = setting switch {
+            Force or Uneven => (SynthRecipe.FoleyName, SynthRecipe.Foley[0]),
+            Instrument      => ("harp", SynthTune.Rest),
+            _               => ("harp", "C4"),
+        };
         string before = setting == Accent ? "m=32/4 " : "";
         return !value.Any(char.IsWhiteSpace) &&
-               SynthTune.TryParse($"{before}{setting}{value} {hits?[0] ?? "C4"}", out _,
-                                  hits) is not null;
+               SynthTune.TryParse($"{before}{setting}{value} {note}", out _, name) is not null;
     }
 
 
@@ -517,11 +521,27 @@ public class SynthEditor {
 
     // Whether there is anything to delete, and to tie to what comes after it.
     public bool HasTarget => Target is not null;
-    public bool CanTie => Hits is null && Target is { IsRest: false };
-    public bool CanGlide => Hits is null && Target is { IsRest: false, Tones.Count: 1 };
+    public bool CanTie => Target is { IsRest: false } note && HitsOf(note) is null;
+    public bool CanGlide => CanTie && Target.Tones.Count == 1;
 
-    // The names that there are in place of notes, or null if there are notes.
-    IReadOnlyList<string> Hits => Kind?.Hits;
+    // The names that there are in place of notes where the cursor is, or null if there are notes.
+    public IReadOnlyList<string> Hits => FindHits(Selected is [Note first, ..] ? first.Start
+                                                                               : FindEnd());
+
+    // Whether another instrument is set anywhere.
+    public bool IsMixed => Tokens.Exists(token => Sets(token, Instrument));
+
+    IReadOnlyList<string> HitsOf(Note note) => FindHits(note.Start);
+
+    IReadOnlyList<string> FindHits(int place) => SynthRecipe.FindHits(InstrumentAt(place));
+
+    // Returns the name of the instrument that plays a note at "place", or null if the text isn't for
+    // one. Foley can't change to another.
+    string InstrumentAt(int place) {
+        if(Kind is not { IsInstrument: true } kind) return null;
+        string setting = kind.Name == SynthRecipe.FoleyName ? null : FindSetting(place, Instrument);
+        return SynthRecipe.FindInstrument(setting?[Instrument.Length..] ?? "") ?? kind.Name;
+    }
 
     // Which note the cursor touches, counting from 0, or null if it is in none, to tell whether it
     // has moved to another.
@@ -539,7 +559,7 @@ public class SynthEditor {
         text = null;
         Note note = isBefore ? Target : Selected.FirstOrDefault();
         if(note is null or { IsRest: true } || Kind is not { IsInstrument: true } kind) return null;
-        string tempo = FindSetting(note.Start, Tempo), start = $"{kind.Name}, ";
+        string tempo = FindSetting(note.Start, Tempo), start = $"{InstrumentAt(note.Start)}, ";
         // Where it is heard, unless it is moving.
         if(FindSetting(note.Start, Pan) is string pan && pan != SynthTune.PanRamp) {
             start += pan + " ";
@@ -553,7 +573,7 @@ public class SynthEditor {
             tempo = null;
             SynthRecipe atMinute =
                 SynthRecipe.TryParse(SynthRecipe.Wrap($"{start}{Tempo}60 {name}"), out _);
-            SynthTune tune = SynthTune.TryParse(Text[NotesStart..], out _, Hits);
+            SynthTune tune = SynthTune.TryParse(Text[NotesStart..], out _, kind.Name);
             if(atMinute is not null && tune is not null) {
                 double ratio = atMinute.Seconds / tune.Lengths[note.Start - NotesStart];
                 tempo = Tempo + Math.Max(1, (long)Math.Round(60 * ratio));
@@ -567,13 +587,16 @@ public class SynthEditor {
     // FIND KEYS
     // Returns the keys to light up, as SynthRecipe.ReadKey numbers them: those of the note that the
     // cursor touches or, if "isChord" is true, of the one that another tone would be added to.
+    // There are none if that is a drum and there are notes where the cursor is, or the other way
+    // round.
     //
     public IReadOnlyList<int> FindKeys(bool isChord) {
         Note note = isChord ? Target : Selected.FirstOrDefault();
-        return note is null ? [] : note.Tones.SelectMany(tone => tone.Split(SynthTune.Glide))
-                                             .Select(tone => SynthRecipe.ReadKey(tone, Hits))
-                                             .Where(key => key is not null)
-                                             .Select(key => key.Value).ToList();
+        IReadOnlyList<string> hits = Hits;
+        if(note is null || HitsOf(note) != hits) return [];
+        return note.Tones.SelectMany(tone => tone.Split(SynthTune.Glide))
+                         .Select(tone => SynthRecipe.ReadKey(tone, hits))
+                         .Where(key => key is not null).Select(key => key.Value).ToList();
     }
 
 
@@ -618,7 +641,10 @@ public class SynthEditor {
     // only tone was taken out, or it is a glide, which can't be in a chord.
     //
     public bool Press(int key, bool isChord) {
-        string name = SynthRecipe.NameKey(key, Hits);
+        IReadOnlyList<string> hits = Hits;
+        string name = SynthRecipe.NameKey(key, hits);
+        // After an i=, the last note can be for something else.
+        if(isChord && Target is Note last && HitsOf(last) != hits) isChord = false;
         if(SelectionStart == SelectionEnd && Selected is [{ IsOpenGlide: true } open]) {
             string glide = WriteNote([open.Tones[0] + name], open.Length, open.IsTied);
             Replace(open.Start, open.End, glide);
@@ -627,7 +653,7 @@ public class SynthEditor {
             return false;
         } else if(isChord && Target is { IsRest: false } target) {
             List<string> tones = target.Tones.Where(
-                tone => SynthRecipe.ReadKey(tone, Hits) != key).ToList();
+                tone => SynthRecipe.ReadKey(tone, hits) != key).ToList();
             if(tones.Count == target.Tones.Count) tones.Add(name);
             if(tones.Count == 0) {
                 DeleteWord(target.Start, target.End);

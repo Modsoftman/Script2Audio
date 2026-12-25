@@ -96,6 +96,7 @@ public class SynthesizerTests {
     [Theory]
     [InlineData("[harp, t=100 C3:2 (E3 G3) R:8]", 2.1)]
     [InlineData("[morse, E T]", 1.44)]
+    [InlineData("[drums, t=100 { kick:2 R | i=strings (E3 G3):8 R:2 }]", 1.8)]
     public void ALoopIsAsLongAsItsNotesAndHasTheEndOverItsStart(string recipe, double seconds) {
         float[] once = Load(recipe), loop = Load(recipe, loop: true);
         Assert.Equal(seconds, (double)loop.Length / Rate, 4);
@@ -128,6 +129,8 @@ public class SynthesizerTests {
     [InlineData("strings, C4 (E4 G4)", 3.60, -19.5, -39.5)]
     [InlineData("timpani, C3 G2", 3.98, -15.3, -47.4)]
     [InlineData("drums, d=8 kick hat snare open clap high mid low ride crash", 4.23, -19.0, -23.1)]
+    [InlineData("guitar, d=8 { (C3 G3 E4):2 | i=drums v=60 kick hat snare hat }",
+                1.92, -20.9, -38.2)]
     [InlineData("foley, f=0 f~ 7{ woodstep } f=100 woodstep", 4.14, -25.0, -50.0)]
     [InlineData("foley, f=0 f~ 7{ stonestep } f=100 stonestep", 4.16, -26.4, -48.7)]
     [InlineData("foley, d=8 f=0 f~ 4{ slap } f=70 slap", 1.48, -20.8, -22.0)]

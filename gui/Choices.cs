@@ -42,6 +42,8 @@ public static class Choices {
     public static readonly string[] NoteTempos =
         ["60", "80", "90", "100", "120", "140", "160", "200"];
 
+    public static readonly string[] NoteInstruments = [..SynthRecipe.Mixable];
+
     public static readonly string[] Meters =
         ["4/4", "3/4", "2/4", "2/2", "6/8", "9/8", "12/8", "5/4", "7/8"];
 

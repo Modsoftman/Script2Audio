@@ -28,6 +28,10 @@ static partial class Synthesizer {
     // Anything this much quieter than the loudest sample is the end of a sound that dies away.
     const double Quiet = 0.002;
 
+    // The most that a tune is turned up because its volume isn't at its highest when it is loudest.
+    // Only an echo may be left when the volume gets that high.
+    const double MostBoost = 2;
+
     // How long before a note the volume starts to go to a new one, so that what still rings doesn't
     // click. The note itself has all of the new volume.
     const double VolumeSlideSeconds = 0.005;
@@ -60,6 +64,15 @@ static partial class Synthesizer {
     readonly record struct Room(double Echo, double Size, double Damping, double Seconds = 1.5);
 
 
+    // TAKE
+    // A sound that only has to be turned into samples: from its start until it has died away, and
+    // as it is when it repeats. "Gain" is what to multiply it by, "Peak" its highest sample before
+    // that, and "Highest" the highest volume that is set in it.
+    //
+    readonly record struct Take(SynthTrack Once, SynthTrack Repeated, double Gain, double Peak,
+                                double Highest);
+
+
     // RENDER
     // Returns 16-bit samples. If "loop" is false, the recipe is to be played once, and has
     // everything until it has died away. Otherwise it is to be repeated, and is exactly as long as
@@ -86,9 +99,45 @@ static partial class Synthesizer {
 
     // MAKE TUNE
     // Returns the notes, with the parameters and the samples as for Render. All the sounds below
-    // that are made of strikes are like this.
+    // that are made of strikes are like this. Each instrument is made just as it would be by itself,
+    // in its own room, and as loud, so that a volume means the same for all of them. Only then are
+    // they added together, and made as loud as can be.
     //
     static short[] MakeTune(SynthRecipe recipe, bool loop, int overlap, CancellationToken cancel) {
+        List<string> instruments =
+            recipe.Tune.Notes.Select(note => note.Instrument).Distinct().ToList();
+        if(instruments.Count == 0) instruments.Add(recipe.Name); // there are only rests
+        List<Take> takes = instruments.Select(
+            instrument => PlayInstrument(recipe.TakePart(instrument), cancel)).ToList();
+        if(takes.Count == 1) return ToSamples(takes[0], loop, overlap, isTune: true);
+
+        var once = new SynthTrack(takes.Max(take => take.Once.Length));
+        var repeated = new SynthTrack(takes[0].Repeated.Length);
+        foreach(Take take in takes) {
+            once.Add(take.Once, 0, take.Gain);
+            repeated.Add(take.Repeated, 0, take.Gain);
+        }
+        double peak = Math.Max(once.FindPeak(), repeated.FindPeak()), gain = 1;
+        if(peak > 0) {
+            // As for a single instrument, panning mustn't make it quieter.
+            double centered = IsPanned(recipe.Tune)
+                ? Math.Max(once.FindCenteredPeak(), repeated.FindCenteredPeak()) : peak;
+            double highest = takes.Max(take => take.Highest);
+            gain = Math.Min(MostBoost, Peak * Loudness.ToGain(highest) / centered);
+            gain = Math.Min(gain, PannedPeak / peak);
+        }
+        return ToSamples(new Take(once, repeated, gain, peak, 0), loop, overlap, isTune: true);
+    }
+
+    static bool IsPanned(SynthTune tune) {
+        return tune.Pans.Any(pan => pan.Any(span => span is not { From: 0, To: 0 }));
+    }
+
+
+    // PLAY INSTRUMENT
+    // Returns the notes of a recipe that has only one instrument, the one that it is named for.
+    //
+    static Take PlayInstrument(SynthRecipe recipe, CancellationToken cancel) {
         Room room = recipe.Name switch {
             "harp"                 => new(0.5, 0.8, 0.35),
             "music box"            => new(0.35, 0.7, 0.35),
@@ -108,8 +157,7 @@ static partial class Synthesizer {
         };
         var random = new SynthRandom(7);
         var strikes = new List<Strike>();
-        bool isPanned = recipe.Tune.Pans.Any(
-            pan => pan.Any(span => span is not { From: 0, To: 0 }));
+        bool isPanned = IsPanned(recipe.Tune);
         if(FindWhole(recipe, random, cancel) is IEnumerable<(SynthNote Note, Strike Tone)> whole) {
             strikes.AddRange(whole.Select(part => part.Tone with {
                 Level  = part.Tone.Level * GainOf(part.Note),
@@ -199,10 +247,9 @@ static partial class Synthesizer {
                               : recipe.Hits == SynthRecipe.Drums || HasOnlySteps(recipe) ? 2
                               : 0;
 
-        short[] Finish() => FinishStrikes(strikes, recipe.Seconds, room, null, loop, overlap,
-                                          recipe.Tune.Volumes,
-                                          squeeze: FindSqueeze(),
-                                          hardest: HasSlaps(recipe) ? HardestSlap : 0);
+        Take Finish() => MakeTake(strikes, recipe.Seconds, room, null, recipe.Tune.Volumes,
+                                  squeeze: FindSqueeze(),
+                                  hardest: HasSlaps(recipe) ? HardestSlap : 0);
     }
 
 
@@ -758,7 +805,17 @@ static partial class Synthesizer {
 
 
     // FINISH STRIKES
-    // Returns the strikes as samples, for Render. "seconds" is how long they take before they
+    // Returns the strikes of a sound that isn't a tune as samples, for Render. The parameters are as
+    // for MakeTake.
+    //
+    static short[] FinishStrikes(IEnumerable<Strike> strikes, double seconds, Room room,
+                                 double? decibels, bool loop, int overlap) {
+        return ToSamples(MakeTake(strikes, seconds, room, decibels), loop, overlap, isTune: false);
+    }
+
+
+    // MAKE TAKE
+    // Returns the strikes as they are heard together. "seconds" is how long they take before they
     // repeat. "decibels" is their average level, or null for as loud as the peaks can be. It is as
     // loud once as when it loops. "volumes" is for a tune, whose rests at the end count too. They
     // change everything that is heard at the time, with what still rings. The tune is then as loud
@@ -769,10 +826,9 @@ static partial class Synthesizer {
     // that is made as loud as can be without the limiter, instead of the highest one here, so that
     // what is softer stays as much quieter. Only a higher peak still turns everything down.
     //
-    static short[] FinishStrikes(IEnumerable<Strike> strikes, double seconds, Room room,
-                                 double? decibels, bool loop, int overlap,
-                                 IReadOnlyList<IReadOnlyList<SynthSpan>> volumes = null,
-                                 double squeeze = 0, double hardest = 0) {
+    static Take MakeTake(IEnumerable<Strike> strikes, double seconds, Room room, double? decibels,
+                         IReadOnlyList<IReadOnlyList<SynthSpan>> volumes = null,
+                         double squeeze = 0, double hardest = 0) {
         List<Strike> all = strikes.ToList();
         int period = (int)Math.Round(seconds * Rate);
         SynthTrack track = MakeTrack(all, 0, period, room);
@@ -785,6 +841,7 @@ static partial class Synthesizer {
         }
         SynthTrack repeated = middle.Fold(period);
         double peak = Math.Max(middle.FindPeak(), repeated.FindPeak()), gain = 1;
+        double highest = 100;
         if(peak > 0) gain = Peak / peak; // not if there are only rests
         if(hardest > 0) gain = Limiter.Ceiling / Math.Max(peak, hardest);
         if(decibels is double level) gain = Math.Min(gain, ToGain(level) / repeated.FindLevel());
@@ -792,22 +849,33 @@ static partial class Synthesizer {
             track = SetVolumes(track, all, volumes, room);
             repeated = track.Fold(period);
             peak = Math.Max(track.FindPeak(), repeated.FindPeak());
-            double highest = all.Select(strike => strike.Volume).Distinct()
-                                .SelectMany(index => volumes[index])
-                                .Where(part => part.Start < seconds)
-                                .Select(part => Math.Max(part.From, part.To))
-                                .DefaultIfEmpty().Max();
-            // There is a limit, as only an echo may be left when the volume gets that high.
-            const double most = 2;
+            highest = all.Select(strike => strike.Volume).Distinct()
+                         .SelectMany(index => volumes[index])
+                         .Where(part => part.Start < seconds)
+                         .Select(part => Math.Max(part.From, part.To))
+                         .DefaultIfEmpty().Max();
             if(peak > 0 && hardest == 0) {
-                gain *= Math.Clamp(Peak * Loudness.ToGain(highest) / (peak * gain), 1, most);
+                gain *= Math.Clamp(Peak * Loudness.ToGain(highest) / (peak * gain), 1,
+                                   MostBoost);
             }
         }
         if(isPanned && peak * gain > PannedPeak) gain = PannedPeak / peak;
-        if(squeeze > 0 && peak > 0) (loop ? repeated : track).Squeeze(squeeze, peak);
-        if(loop) return ToSamples(repeated, period + overlap, gain);
+        if(squeeze > 0 && peak > 0) {
+            track.Squeeze(squeeze, peak);
+            repeated.Squeeze(squeeze, peak);
+        }
+        return new Take(track, repeated, gain, peak, highest);
+    }
 
-        int length = track.Length, shortest = volumes is null ? 1 : period;
+
+    // TO SAMPLES
+    // Returns the samples of "take", for Render. If "isTune" is true, silence at its end counts too,
+    // as those are rests.
+    //
+    static short[] ToSamples(Take take, bool loop, int overlap, bool isTune) {
+        (SynthTrack track, SynthTrack repeated, double gain, double peak, _) = take;
+        if(loop) return ToSamples(repeated, repeated.Length + overlap, gain);
+        int length = track.Length, shortest = isTune ? repeated.Length : 1;
         while(length > shortest && Math.Abs(track.Left[length - 1]) <= peak * Quiet &&
               Math.Abs(track.Right[length - 1]) <= peak * Quiet) {
             length--;

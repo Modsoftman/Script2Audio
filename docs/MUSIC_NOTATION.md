@@ -29,6 +29,7 @@ This page describes the notes. The instruments, and the other sounds that can be
 | `kick` `(snare hat):8` | For `drums` only: [a drum](#drums) in place of a note |
 | `woodstep` `slap` | For `foley` only: [what is heard](#foley) in place of a note |
 | `f=80` `u=10` | For `foley` only: how hard the steps or slaps are, and how uneven |
+| `i=drums` `i=music-box` | [Another instrument](#several-instruments) from here on |
 | `t=90` | The tempo, in quarter notes a minute. It starts at 120. |
 | `m=3/4` | The [time signature](#time-signatures). It starts at 4/4, and only matters for rubato and accents. |
 | `r=60/4` | [Rubato](#rubato), here of 60 in phrases of 4 bars. It starts at 0, which is none. |
@@ -113,6 +114,7 @@ beat: [drums, t=112 d=8 4{ (kick hat) hat (snare hat) hat (kick hat) kick (snare
 - **A chord is drums that are hit together,** and `R` is a rest.
 - **A duration only says when the next one comes,** as a drum rings for as long as it does.
 - **Repeats, parts and settings work as they do for notes,** but a drum can't be tied or glide.
+- **Drums can be in the same sound as other instruments,** with [`i=drums`](#several-instruments).
 
 ## Foley
 
@@ -142,14 +144,14 @@ breaking into a run: [foley, u=6 t=90 f=30 t~ f~ 14{ woodstep } t=170 f=90 woods
 in bursts: [foley, t=170 u=6 f=75 3{ 5{ stonestep } R:1 }]
 ```
 
-As with the volume, only the differences in loudness count: the whole sound is made as loud as it can be, so a sound with nothing but gentle steps needs a lower `volume` in the script. Slaps are different: a sound with any in it is as loud as their force says, so a gentle one by itself is as quiet as it is next to a hard one.
+Unlike with the volume, only the differences in force count: the whole sound is made as loud as it can be, so a sound with nothing but gentle steps needs a lower `volume` in the script. Slaps are different: a sound with any in it is as loud as their force says, so a gentle one by itself is as quiet as it is next to a hard one.
 
 ## Settings
 
-`t=`, `m=`, `r=`, `a=`, `d=`, `v=` and `p=`, and `f=` and `u=` for [foley](#foley), hold from where they are until they change. They take no time themselves.
+`i=`, `t=`, `m=`, `r=`, `a=`, `d=`, `v=` and `p=`, and `f=` and `u=` for [foley](#foley), hold from where they are until they change. They take no time themselves.
 
 - **The tempo** is any whole number above 0. The [tempo of the sound](SCRIPT_FORMAT.md#tempo) in the script multiplies it.
-- **The volume** says how loud it sounds, so 50 is about half as loud. It changes everything that is heard at the time, along with the notes that still ring. A tune is made as loud as it can be at its highest volume, so only the differences count. On the piano, notes at a lower volume are also mellower, as with a softer touch. For how loud the whole sound is, use its `volume` in the script, after the `]`.
+- **The volume** says how loud it sounds, so 50 is about half as loud. It changes everything that is heard at the time, along with the notes that still ring. The highest one in a sound sets how loud all of it is: at 100, that is as loud as it can be, and a sound that never goes above 50 is about half as loud. So leave the loudest part at 100, and turn the others down. On the piano, notes at a lower volume are also mellower, as with a softer touch. To make the whole sound louder or quieter, use its `volume` in the script, after the `]`, which can go above 100.
 - **The pan** is where the notes are heard. The strength stays the same, wherever that is. A note follows the pan for as long as it is held. After that, what still rings stays where it is if the pan jumps, but goes on moving with a ramp. A mono export has both sides in one, so nothing is lost there, but notes far to one side are a little quieter.
 
 ### Time signatures
@@ -244,6 +246,26 @@ bass and tune: [pad, t=100
 - **Each part starts with the settings around it,** and what it sets is only for itself.
 - **A ramp around the parts is for all of them,** and none can then set that itself: `v~ { C3:1 | E4 G4 } v=100`.
 - **A ramp or a tie that starts in a part has to end in it.**
+
+## Several instruments
+
+The name in front of the comma is the instrument that the notes start with. `i=` goes on with another one, so a whole band can be in one sound:
+
+```text
+band: [piano, t=112 d=8 m=4/4 r=30/4
+  { v=80 C3:1 G2:1
+  | C5 E5 G5 E5 D5:2 R:2
+  | i=drums v=60 2{ kick hat snare hat kick hat snare open } }
+]
+```
+
+- **It works like the other settings:** it holds until it changes, and in one of the [parts that are played together](#parts-that-are-played-together), it is only for that part. So put it at the start of a part to hear both at once.
+- **All the instruments can be mixed,** and so can `drums`. A name with a blank has a hyphen in its place: `i=music-box` and `i=choir-ooh`. Capitals matter here.
+- **After `i=drums`,** the notes are the [names of drums](#drums), up to the next `i=` or the end of the part.
+- **Balance them with the volume.** At the same `v=`, each is about as loud as the others, just as if they were separate sounds. Leave the loudest at 100, and turn down the rest.
+- **The tempo, the time signature and the rubato** go in front of the `{`, once for all of them.
+- **A note can't be tied to one of another instrument.**
+- **Foley can't be mixed in.** Play it and the music as two sounds, the first of them [`under`](SCRIPT_FORMAT.md#several-sounds-at-once) the script.
 
 ## Limits
 

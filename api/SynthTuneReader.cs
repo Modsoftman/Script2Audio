@@ -14,10 +14,11 @@ using System.Text.RegularExpressions;
 
 // SYNTH TUNE READER
 // Reads one tune. This is the only thing that decides what is wrong with the notes of a recipe. Its
-// methods return a sentence that says what that is, or null if nothing is. If "hits" isn't null,
-// the notes are those names, of drums or of foley, which can't be tied or glide.
+// methods return a sentence that says what that is, or null if nothing is. "instrument" is the name
+// of the one that plays, up to the first i=. In them, "hits" are the names that the instrument has
+// in place of notes, of drums or of foley, which can't be tied or glide, or null if it has notes.
 //
-class SynthTuneReader(IReadOnlyList<string> hits = null) {
+class SynthTuneReader(string instrument) {
     const int DefaultTempo = 120, MostLevel = 100;
 
     // Not the most, so that one can be harder than the others.
@@ -95,6 +96,10 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
     // in effect around it, and whatever it changes is only for itself.
     //
     class State {
+        // The name of the one that plays.
+        public string Instrument;
+        public IReadOnlyList<string> Hits => SynthRecipe.FindHits(Instrument);
+
         public SynthClock Clock = new(Fraction.Zero, 0, DefaultTempo);
         public Fraction Place = Fraction.Zero;
         public Fraction Length = new(1, 1);
@@ -154,7 +159,7 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
     // mistake is.
     //
     public SynthTune Read(string text, int from, out string mistake, out SynthToken mistaken) {
-        var state = new State();
+        var state = new State { Instrument = instrument };
         volume.Spans.Add([]);
         pan.Spans.Add([]);
         force.Spans.Add([]);
@@ -273,8 +278,8 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
         if(!HasNotes(items)) {
             return isInside ? "There are no notes in one of the parts between { and }."
                  : IsFoley ? "There is nothing to hit, such as woodstep R woodstep."
-                 : hits is not null ? "There are no drums, such as kick hat snare hat."
-                                    : "There are no notes, such as C4 E4 G4.";
+                 : state.Hits is not null ? "There are no drums, such as kick hat snare hat."
+                                          : "There are no notes, such as C4 E4 G4.";
         }
         for(int i = 0; i < items.Count; i++) {
             Item item = items[i];
@@ -295,7 +300,8 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
                DescribeOpenRamp(force, state.Force);
     }
 
-    bool IsFoley => hits == SynthRecipe.Foley;
+    // It can't be mixed with anything else, so this is for all of the tune.
+    bool IsFoley => instrument == SynthRecipe.FoleyName;
 
     string DescribeOpenRamp(Scale scale, Level level) {
         if(!level.IsRamping) return null;
@@ -318,6 +324,7 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
         foreach(List<Item> part in group.Parts) {
             blamed = group.Token;
             var own = new State {
+                Instrument   = state.Instrument,
                 Clock        = state.Clock,
                 Place        = state.Place,
                 Length       = state.Length,
@@ -377,8 +384,8 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
     }
 
 
-    // The tempo, the bars, the rubato, the accents, the length, the volume, the pan, the force and
-    // how uneven it is
+    // The instrument, the tempo, the bars, the rubato, the accents, the length, the volume, the pan,
+    // the force and how uneven it is
 
     // READ CONTROL
     // Reads a token that sets something from here on.
@@ -394,6 +401,7 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
                    "hit is set with f=, as in f=50.";
         }
         return text[0] switch {
+            'i' => SetInstrument(text, state),
             't' => SetTempo(text, state),
             'm' => SetMeter(text, state),
             'r' => SetRubato(text, state),
@@ -405,6 +413,31 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
             _   => ReadLevel(token, pan, state.Pan, state.Seconds),
         };
     }
+
+
+    // SET INSTRUMENT
+    // Reads something such as i=music-box, and has that play from here on.
+    //
+    string SetInstrument(string text, State state) {
+        const string foley = SynthRecipe.FoleyName;
+        if(IsFoley || text[2..] == foley) {
+            return $"'{text}' can't be used {(IsFoley ? $"for {foley}" : "here")}, as {foley} " +
+                   "can't be mixed with instruments in one sound. Use two sounds, and play the " +
+                   "first with under.";
+        }
+        if(SynthRecipe.FindInstrument(text[2..]) is not string next) {
+            return $"There is no instrument for '{text}'. The choices are " +
+                   $"{string.Join(", ", SynthRecipe.Mixable)}.";
+        }
+        if(state.Tied is not null && next != state.Instrument) {
+            blamed = state.Tied;
+            return $"'{state.Tied.Text}' can't be tied to a note of another instrument, which " +
+                   $"'{text}' starts.";
+        }
+        state.Instrument = next;
+        return null;
+    }
+
 
     static string ReadUneven(string text, State state) {
         if(TryReadNumber(text[2..], out state.Uneven) && state.Uneven <= MostUneven) return null;
@@ -694,7 +727,8 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
         string text = token.Text;
         if(text[0] == '(' && !text.Contains(')')) return $"The chord '{text}' has no ) at its end.";
         Match match = Event.Match(text);
-        if(!match.Success) return DescribeUnknown(text);
+        IReadOnlyList<string> hits = state.Hits;
+        if(!match.Success) return DescribeUnknown(text, hits);
         string name = match.Groups[1].Value;
         bool isTied = match.Groups[3].Length > 0;
 
@@ -709,7 +743,7 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
             return $"'{text}' can't be tied or glide, as {(IsFoley ? "it" : "a drum")} is only " +
                    "hit.";
         } else if((IsGlide(name) ? ReadGlide(name, text, keys)
-                                 : ReadKeys(name, text, keys)) is string mistake) {
+                                 : ReadKeys(name, text, keys, hits)) is string mistake) {
             return mistake;
         }
         // The two pitches of a glide, which are the same if it isn't one.
@@ -765,6 +799,7 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
             notes.Add(new SynthNote(start, 0, keys.Count, state.Volume.Index,
                                     state.Pan.Index, state.Force.Index,
                                     (state.Seconds - start) * state.Uneven / 100, strength,
+                                    state.Instrument,
                                     [new SynthPitch(start, ToPitch(key))]));
         }
         foreach((_, int note) in next) {
@@ -802,7 +837,7 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
             if(end is "" or SynthTune.Rest) {
                 return $"The glide '{text}' needs a note on each side of the /, as in C4/G4:2.";
             }
-            if(SynthRecipe.ReadKey(end, hits) is not int key) return DescribeUnknown(end);
+            if(SynthRecipe.ReadKey(end) is not int key) return DescribeUnknown(end, null);
             keys.Add(key);
         }
         return null;
@@ -813,7 +848,7 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
     // Adds the keys of a note or a chord, as SynthRecipe.ReadKey numbers them. Those that sound the
     // same are only added once. "text" is the name with what comes after it.
     //
-    string ReadKeys(string name, string text, List<int> keys) {
+    string ReadKeys(string name, string text, List<int> keys, IReadOnlyList<string> hits) {
         bool isChord = name[0] == '(';
         string[] tones = isChord
             ? name[1..^1].Split((char[])null, StringSplitOptions.RemoveEmptyEntries) : [name];
@@ -826,7 +861,7 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
                 return $"'{tone}' can't glide in a chord. Write parts that glide together, as in " +
                        "{ C4/D4 | E4/F#4 }.";
             }
-            if(SynthRecipe.ReadKey(tone, hits) is not int key) return DescribeUnknown(tone);
+            if(SynthRecipe.ReadKey(tone, hits) is not int key) return DescribeUnknown(tone, hits);
             if(!keys.Contains(key)) keys.Add(key);
         }
         return isChord && tones.Length < 2
@@ -836,13 +871,17 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
             : null;
     }
 
-    string DescribeUnknown(string text) {
+    string DescribeUnknown(string text, IReadOnlyList<string> hits) {
         if(hits is not null) {
             (string what, string both) = IsFoley ? ("something to hit", "(woodstep stonestep)")
                                                  : ("a drum", "(kick hat)");
             return $"'{text}' isn't {what}. The choices are {string.Join(", ", hits)}, with R " +
                    "for a rest, and parentheses around those that are hit together, as in " +
                    $"{both}. A length goes after a colon, as in {hits[0]}:8.";
+        }
+        if(SynthRecipe.Drums.Contains(text)) {
+            return $"'{text}' is a drum, and not a note. Put i={SynthRecipe.DrumsName} in front " +
+                   "of it, for drums from there on.";
         }
         return $"'{text}' isn't a note. They are written like C4, F#4 or Bb3, from C2 to C7, " +
                "with chords like (C4 E4 G4), and R for a rest. A length goes after a colon, " +

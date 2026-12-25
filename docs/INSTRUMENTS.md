@@ -186,7 +186,7 @@ These only have a name, except for `morse`, which is followed by the words to se
 
 At the same volume, all the instruments and the drums sound about equally loud. A drum part that has one hit much louder than the rest, such as a last `(kick crash)` after a ride, is quieter. `wind`, `surf`, `static` and `drone` are quieter already, as they go under words. `ringing` is the loudest by far, so turn it down.
 
-Everything is made as loud as it can be, except for sounds with a `slap`, which are as loud as their force says. So for music under a voice, start at `volume=25` to `volume=35` for the sound in the script. High and busy notes get in the way of words more than low and slow ones. The `v=` in the notes only sets how loud some are next to the others.
+Everything is made as loud as it can be at `v=100`, except for sounds with a `slap`, which are as loud as their force says. So for music under a voice, start at `volume=25` to `volume=35` for the sound in the script. High and busy notes get in the way of words more than low and slow ones. The `v=` in the notes is for how loud some are next to the others, so leave the loudest at 100. If all of them are lower, the whole sound is quieter.
 
 ## Choosing one
 
@@ -205,7 +205,7 @@ Everything is made as loud as it can be, except for sounds with a `slap`, which 
 | Footsteps on wood or stone | `foley`, with `woodstep` or `stonestep` |
 | A slap, or a row of them | `foley`, with `slap` |
 
-Several cues can play at once, with `under`, so a bass on one instrument and a tune on another can be two sounds. In one sound, all the notes are on the same instrument.
+One sound can have [several instruments](MUSIC_NOTATION.md#several-instruments), such as a tune on the `flute` over chords on the `guitar`, with `drums`. Only `foley` has to be a sound of its own. Several cues can also play at once, with `under`.
 
 ---
 

@@ -349,13 +349,13 @@ class SynthTrack(int length) {
 
 
     // ADD
-    // Adds the other from the sample "start". What doesn't fit is left out.
+    // Adds the other from the sample "start", multiplied by "gain". What doesn't fit is left out.
     //
-    public void Add(SynthTrack other, int start) {
+    public void Add(SynthTrack other, int start, double gain = 1) {
         int count = Math.Min(other.Length, Length - start);
         for(int i = 0; i < count; i++) {
-            Left[start + i] += other.Left[i];
-            Right[start + i] += other.Right[i];
+            Left[start + i] += (float)(other.Left[i] * gain);
+            Right[start + i] += (float)(other.Right[i] * gain);
         }
     }
 
@@ -419,6 +419,19 @@ class SynthTrack(int length) {
             peak = Math.Max(peak, Math.Max(Math.Abs(Left[i]), Math.Abs(Right[i])));
         }
         return peak;
+    }
+
+
+    // FIND CENTERED PEAK
+    // Returns what the peak would be if what is there were in the middle. Panning keeps the strength
+    // of both sides together, so that doesn't change this.
+    //
+    public double FindCenteredPeak() {
+        double peak = 0;
+        for(int i = 0; i < Length; i++) {
+            peak = Math.Max(peak, (double)Left[i] * Left[i] + (double)Right[i] * Right[i]);
+        }
+        return Math.Sqrt(peak / 2);
     }
 
 

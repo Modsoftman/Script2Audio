@@ -34,10 +34,11 @@ public readonly record struct SynthPitch(double Start, double Frequency, double 
 // "Volume", "Pan" and "Force" are which of the volumes, the pans and the forces of the tune it has.
 // "Stray" is how many seconds too early or too late it can land, which "Start" leaves out.
 // "Strength" is how loud it sounds for where it is in its bar, up to 1, apart from its volume.
+// "Instrument" is the name of the one that plays it, as in SynthRecipe.Instruments.
 //
 public record SynthNote(double Start, double Seconds, int ChordSize, int Volume, int Pan,
                         int Force, double Stray, double Strength,
-                        IReadOnlyList<SynthPitch> Pitches);
+                        string Instrument, IReadOnlyList<SynthPitch> Pitches);
 
 
 // SYNTH SPAN
@@ -58,7 +59,7 @@ public record SynthToken(int Start, int End, string Text) {
     public bool IsControl => Text is SynthTune.TempoRamp or SynthTune.VolumeRamp or
                                      SynthTune.PanRamp or SynthTune.ForceRamp or
                                      ['t' or 'm' or 'r' or 'a' or 'd' or 'v' or 'p' or 'f' or
-                                      'u', '=', ..];
+                                      'u' or 'i', '=', ..];
 
     // Whether it is a {, with or without the count of a repeat in front of it.
     public bool IsOpen => Text.EndsWith(SynthTune.Open);
@@ -133,12 +134,23 @@ public class SynthTune {
     }
 
 
+    // TAKE PART
+    // Returns only the notes that "instrument" plays, when they are played in the whole.
+    //
+    internal SynthTune TakePart(string instrument) {
+        return new SynthTune(Notes.Where(note => note.Instrument == instrument).ToList(), Volumes,
+                             Pans, Forces, Seconds, Lengths, words) { Bars = Bars };
+    }
+
+
     // FIND KEYS
     // Returns the keys that are down on a piano that plays this, "time" seconds into it. A note
-    // that glides goes from key to key.
+    // that glides goes from key to key. If "hits" isn't null, it is one of the lists of SynthRecipe,
+    // and these are the ones of it that are hit then.
     //
-    public IReadOnlyList<int> FindKeys(double time) {
+    public IReadOnlyList<int> FindKeys(double time, IReadOnlyList<string> hits) {
         return Notes.Where(note => {
+            if(SynthRecipe.FindHits(note.Instrument) != hits) return false;
             double end = note.Start + note.Seconds - Math.Min(KeyUp, note.Seconds * MostKeyUp);
             return time >= note.Start && time < end;
         }).Select(note => {
@@ -171,19 +183,18 @@ public class SynthTune {
 
     // TRY PARSE
     // Returns null if there is a mistake in the text, and sets "mistake" to a sentence that says
-    // what it is, or to null if there is none. If "hits" isn't null, the tune has those in place of
-    // notes, and it is one of the lists of SynthRecipe.
+    // what it is, or to null if there is none. "instrument" is the name of the one that plays it, up
+    // to any i= in it.
     //
-    public static SynthTune TryParse(string text, out string mistake,
-                                     IReadOnlyList<string> hits = null) {
-        return TryParse(text, 0, hits, out mistake, out _);
+    public static SynthTune TryParse(string text, out string mistake, string instrument = "harp") {
+        return TryParse(text, 0, instrument, out mistake, out _);
     }
 
     // Does the same for the notes in "text" from the index "start" on. Also sets "mistaken" to the
     // word to blame for the mistake, or to null if there is none, or it isn't about a single word,
     // such as one about how long it all is.
-    public static SynthTune TryParse(string text, int start, IReadOnlyList<string> hits,
+    public static SynthTune TryParse(string text, int start, string instrument,
                                      out string mistake, out SynthToken mistaken) {
-        return new SynthTuneReader(hits).Read(text, start, out mistake, out mistaken);
+        return new SynthTuneReader(instrument).Read(text, start, out mistake, out mistaken);
     }
 }

@@ -389,7 +389,7 @@ public sealed class Screenshots: IDisposable {
         Take(dialog, "synthesize", Place(dialog, Named(dialog, "KindBox"), Side.Right),
              Place(dialog, recipe, Side.Corner),
              Place(dialog, Named(dialog, "ExampleButton"), Side.Above),
-             Place(dialog, Named(dialog, "TempoButton"), Side.Above),
+             Place(dialog, Named(dialog, "InstrumentButton"), Side.Above),
              Place(dialog, Named(dialog, "Piano"), Side.Above),
              Place(dialog, Named(dialog, "LengthBox"), Side.Corner),
              Place(dialog, Named(dialog, "ChordButton"), Side.Above),
