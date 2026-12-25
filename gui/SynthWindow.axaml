@@ -175,7 +175,7 @@
               <StackPanel Orientation="Horizontal" Spacing="4">
                 <ComboBox x:Name="ForceBox" Width="84" VerticalAlignment="Center" IsEditable="True" Text="70"
                           ItemsSource="{x:Static m:Choices.Forces}"
-                          ToolTip.Tip="How hard they are hit, or how strong the weather is, from 0 to 100. More force is louder, and also sounds different. With 20..90, each one gets a force of its own, from 20 to 90. A repeat has the same ones each time, unless it has a ?, as in 4?{ }." />
+                          ToolTip.Tip="How hard they are hit, or how strong the weather is, from 0 to 100. More force is louder, and also sounds different. With 20..90, each one gets a force of its own, from 20 to 90, and with 50?, one that is mostly near 50. A repeat has the same ones each time, unless it has a ?, as in 4?{ }." />
                 <Button x:Name="ForceButton" Content="Insert"
                         AutomationProperties.Name="Insert Force"
                         ToolTip.Tip="Puts this where the cursor is, for everything after it" />
@@ -228,13 +228,13 @@
                     Margin="0,0,8,6" Click="OnGlide"
                     ToolTip.Tip="Has the note at the cursor glide to the next key that you click, through every pitch in between, or undoes that" />
             <Button Content="Rest" VerticalAlignment="Bottom" Margin="0,0,8,6"
-                    Click="OnInsertRest" ToolTip.Tip="Adds a silence of that length" />
+                    Click="OnInsertRest" ToolTip.Tip="Adds a silence of that length. For one in ticks, which are beats of the tempo, type T:4, or T:1..4 for one that varies." />
             <Button Content="Parallel" VerticalAlignment="Bottom" Margin="0,0,8,6"
                     Click="OnInsertParallel"
                     ToolTip.Tip="Adds { | }, for parts that are played together, such as a tune and its bass. If notes are selected, they become the first part." />
             <Button Content="Repeat" VerticalAlignment="Bottom" Margin="0,0,8,6"
                     Click="OnInsertRepeat"
-                    ToolTip.Tip="Adds 2{ }, for notes that are played twice. Change the 2 to play them more often. With 2?{ }, a force or rest with .. in it is picked anew each time. If notes are selected, they go in it." />
+                    ToolTip.Tip="Adds 2{ }, for notes that are played twice. Change the 2 to play them more often. With 2?{ }, a force or a rest with .. in it is picked anew each time. If notes are selected, they go in it." />
             <Button x:Name="DeleteButton" Content="Delete Note" VerticalAlignment="Bottom"
                     Margin="0,0,0,6" Click="OnDeleteNote"
                     ToolTip.Tip="Takes out the note that the cursor is in, or the last one before it" />

@@ -83,10 +83,12 @@ public record SynthWord(SynthToken Token, double Start, double End);
 // The notes of a recipe, in any order.
 //
 public class SynthTune {
-    public const string Rest = "R", Tie = "~", Glide = "/";
+    // A rest is as long as a note or, if it is a Wait, a number of ticks.
+    public const string Rest = "R", Wait = "T", Tie = "~", Glide = "/";
     public const string TempoRamp = "t~", VolumeRamp = "v~", PanRamp = "p~", ForceRamp = "f~";
     public const string Open = "{", Next = "|", Close = "}";
-    public const string DefaultLength = "4";
+    // The second one is in ticks.
+    public const string DefaultLength = "4", DefaultTicks = "1";
 
     // How many seconds before the end of a note its key comes up, and the most of the note that
     // this can be. Without it, a key that is struck again would just seem to be held.

@@ -138,13 +138,15 @@ public class SynthesizerTests {
     [InlineData("drums, d=8 kick hat snare open clap high mid low ride crash", 4.23, -19.0, -23.1)]
     [InlineData("guitar, d=8 { (C3 G3 E4):2 | i=drums v=60 kick hat snare hat }",
                 1.92, -20.9, -38.2)]
-    [InlineData("foley, f=0 f~ 7{ woodstep } f=100 woodstep", 4.14, -25.0, -50.0)]
-    [InlineData("foley, f=0 f~ 7{ stonestep } f=100 stonestep", 4.16, -26.4, -48.7)]
-    [InlineData("foley, d=8 f=0 f~ 4{ slap } f=70 slap", 1.48, -20.8, -22.0)]
-    [InlineData("foley, f=30..90 4?{ stonestep R:16..4 }", 3.54, -27.3, -47.1)]
-    [InlineData("weather, t=60 f=5 f~ rain:1 f=95", 4.40, -30.8, -43.4)]
-    [InlineData("weather, t=60 f=5 f~ wind:1 f=95", 4.40, -30.2, -35.0)]
-    [InlineData("weather, t=60 f=0..100 6?{ thunder R:4..2 }", 23.56, -25.7, -45.9)]
+    [InlineData("foley, t=120 f=0 f~ 7{ woodstep } f=100 woodstep", 4.14, -25.0, -50.0)]
+    [InlineData("foley, t=120 f=0 f~ 7{ stonestep } f=100 stonestep", 4.16, -26.4, -48.7)]
+    [InlineData("foley, t=120 d=0.5 f=0 f~ 4{ slap } f=70 slap", 1.48, -20.8, -22.0)]
+    [InlineData("foley, f=30..90 4?{ stonestep:0.5 T:0.125..0.5 }", 3.54, -27.3, -47.1)]
+    [InlineData("foley, f=30?10?50 4?{ stonestep:0.5 T:0.125..0.25..1?0.125?-50 }",
+                2.79, -24.1, -47.8)]
+    [InlineData("weather, t=60 f=5 f~ rain:4 f=95", 4.40, -30.8, -43.4)]
+    [InlineData("weather, t=60 f=5 f~ wind:4 f=95", 4.40, -30.2, -35.0)]
+    [InlineData("weather, t=60 f=0..100 6?{ thunder T:1..2 }", 23.56, -25.7, -45.9)]
     [InlineData("monitor", 3.62, -16.4, -34.2)]
     [InlineData("ringing", 2.00, -9.2, -33.6)]
     [InlineData("phone", 5.16, -18.9, -28.6)]
@@ -178,10 +180,10 @@ public class SynthesizerTests {
                     slaps.Skip(1).Zip(slaps, (next, last) => Math.Round(next - last, 6))
                          .Distinct().Count());
         }
-        Assert.Equal((2, 1), Count("4{ slap woodstep R:4..1 }"));
-        Assert.Equal((8, 3), Count("4?{ slap woodstep R:4..1 }"));
-        Assert.Equal((4, 2), Count("2?{ 2{ slap woodstep R:4..1 } }"));
-        Assert.Equal((4, 2), Count("2{ 2?{ slap woodstep R:4..1 } }"));
+        Assert.Equal((2, 1), Count("4{ slap woodstep T:1..4 }"));
+        Assert.Equal((8, 3), Count("4?{ slap woodstep T:1..4 }"));
+        Assert.Equal((4, 2), Count("2?{ 2{ slap woodstep T:1..4 } }"));
+        Assert.Equal((4, 2), Count("2{ 2?{ slap woodstep T:1..4 } }"));
     }
 
     // They are made several at a time, which mustn't change what comes of it.

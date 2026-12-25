@@ -37,7 +37,7 @@ public class SynthWindow: Window {
     readonly SoundCache sounds;
     readonly SamplePlayer player;
 
-    readonly ComboBox kindBox, lengthBox;
+    readonly ComboBox kindBox, lengthBox, tempoBox, durationBox;
     readonly TextBox recipeBox, wordsBox;
     readonly TextBlock aboutText, status, morseText;
     readonly Control wordsPanel, notesPanel, pianoPanel, keysHelp, padsHelp, forcePanel,
@@ -54,6 +54,10 @@ public class SynthWindow: Window {
 
     // Whether this is changing the controls, and not the user.
     bool isShowing;
+
+    // Whether the tempo and the durations are shown in ticks, and their tips if they aren't.
+    bool hasTicks;
+    readonly (object Tempo, object Duration) noteTips;
 
     // What is wrong with playing it, until something changes.
     string playProblem;
@@ -102,6 +106,9 @@ public class SynthWindow: Window {
         AvaloniaXamlLoader.Load(this);
         kindBox = this.FindControl<ComboBox>("KindBox");
         lengthBox = this.FindControl<ComboBox>("LengthBox");
+        tempoBox = this.FindControl<ComboBox>("TempoBox");
+        durationBox = this.FindControl<ComboBox>("DurationBox");
+        noteTips = (ToolTip.GetTip(tempoBox), ToolTip.GetTip(durationBox));
         recipeBox = this.FindControl<TextBox>("RecipeBox");
         wordsBox = this.FindControl<TextBox>("WordsBox");
         aboutText = this.FindControl<TextBlock>("AboutText");
@@ -296,6 +303,7 @@ public class SynthWindow: Window {
         pianoPanel.IsVisible = keysHelp.IsVisible = tieButton.IsVisible = glideButton.IsVisible =
             !pads.IsVisible;
 
+        ShowTicks();
         ShowIn(lengthBox, ComboBox.TextProperty, editor.Length);
         ShowIn(wordsBox, TextBox.TextProperty, wordsPanel.IsVisible ? editor.Words : "");
         morseText.Text = SynthRecipe.WriteMorse(wordsPanel.IsVisible ? editor.Words : "");
@@ -324,6 +332,22 @@ public class SynthWindow: Window {
             if(shown == "" && box.IsKeyboardFocusWithin) return;
             if(shown != text) box.SetCurrentValue(property, text);
         }
+    }
+
+    // Has the boxes for the tempo and the durations offer ticks or note lengths. What is in them is
+    // only replaced when that changes, as it would mean something else.
+    void ShowTicks() {
+        if(hasTicks == editor.HasTicks) return;
+        hasTicks = editor.HasTicks;
+        lengthBox.ItemsSource = durationBox.ItemsSource =
+            hasTicks ? Choices.Ticks : Choices.NoteLengths;
+        tempoBox.Text = hasTicks ? "60" : "120";
+        durationBox.Text = hasTicks ? SynthTune.DefaultTicks : SynthTune.DefaultLength;
+        ToolTip.SetTip(tempoBox, hasTicks
+            ? "How many ticks there are in a minute. At 60, a tick is a second." : noteTips.Tempo);
+        ToolTip.SetTip(durationBox, hasTicks
+            ? "How many ticks each one takes that doesn't have a duration of its own, such as 4 or " +
+              "0.5" : noteTips.Duration);
     }
 
     // Returns the keys that are down where the sound has got to or, if it isn't started, those of
@@ -442,7 +466,7 @@ public class SynthWindow: Window {
         button.Click += (_, _) => Insert();
         box.PropertyChanged += (_, e) => {
             if(e.Property == ComboBox.TextProperty) {
-                button.IsEnabled = SynthEditor.CanInsert(setting, Value());
+                button.IsEnabled = editor.CanInsert(setting, Value());
             }
         };
         box.AddHandler(KeyDownEvent, (_, e) => {

@@ -129,6 +129,10 @@ public class SynthRecipe {
     // Returns whether the instrument has f=, which then decides how loud it is.
     public static bool HasForce(string name) => name is FoleyName or WeatherName;
 
+    // Returns whether the lengths are in ticks, which are beats of the tempo, and not note lengths,
+    // as these aren't music.
+    public static bool HasTicks(string name) => HasForce(name);
+
 
     // FIND INSTRUMENT
     // Returns the name of the instrument that "value", one of Mixable, is for, or null if it isn't

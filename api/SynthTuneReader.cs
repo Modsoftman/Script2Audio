@@ -22,8 +22,14 @@ using System.Text.RegularExpressions;
 class SynthTuneReader(string instrument) {
     const int DefaultTempo = 120, MostLevel = 100;
 
+    // For foley and weather, so that a tick is a second.
+    const int DefaultTicks = 60;
+
     // Not the most, so that one can be harder than the others.
     const int DefaultForce = 70;
+
+    // The spread of a force that is left to chance without a range, such as f=50?.
+    const int DefaultForceSpread = 10;
 
     // The most that a hit can be early or late, as a percentage of its length. With more, one could
     // land after the next.
@@ -52,21 +58,75 @@ class SynthTuneReader(string instrument) {
 
     static readonly Regex Event = new(@"^(\([^()]*\)|[^:~()]+)(?::([^~]*))?(~?)$");
     static readonly Regex Length =
-        new(@"^([1-9][0-9]*)(?:(\.+)|(t)|\*([1-9][0-9]*)/([1-9][0-9]*))?$");
+        new(@"^([1-9][0-9]*)(?:(\.+)|(t)|\*([1-9][0-9]*)(?:/([1-9][0-9]*))?)?$");
+    static readonly Regex Ticks = new(@"^([0-9]+)(?:\.([0-9]+))?$");
+    static readonly Fraction Tick = new(1, 1);
     static readonly Regex MixedLength =
-        new(@"^[1-9][0-9]*(\.+[t*]|t[.t*]|\*[0-9]+/[0-9]+[.t*])");
+        new(@"^[1-9][0-9]*(\.+[t*]|t[.t*]|\*[0-9]+(?:/[0-9]+)?[.t*])");
     static readonly Regex RubatoValue = new("^(?:0|([0-9]+)/([1-9][0-9]*))$");
     static readonly Regex MeterValue = new("^([1-9][0-9]*)/(2|4|8|16)$");
     static readonly Regex AccentValue =
         new("^([0-9]+)(?:/((?:[1-9][0-9]*&?|&)(?:,(?:[1-9][0-9]*&?|&))*))?$");
     static readonly Regex Positive = new("^[1-9][0-9]*$");
 
-    // What is left to chance: a length between two, such as 2..1, and a force, such as f=20..90.
-    static readonly Regex LengthRange = new(@"^(.+?)\.\.([1-9].*)$");
-    static readonly Regex ForceRange = new(@"^f=([0-9]+)\.\.([0-9]+)$");
+    // What tells that a length or a force is left to chance, as in 1..4 and 20..40..90?10?50, and
+    // what is between the numbers of its range. The first of three dots belongs to a dotted length.
+    static readonly Regex Chance = new(@"\?|\.\.[0-9]");
+    static readonly Regex Between = new(@"\.\.(?=[0-9])");
+    static readonly Regex Skewness = new("^[-+]?[0-9]+$");
+    const int MostSkew = 100;
 
     // How many steps there are from one end of a range to the other, for one that is exact.
     const int RangeSteps = 1000;
+
+    // ODDS
+    // How likely each place in a range is, where 0 is its start and 1 its end: a bell with its peak
+    // at "Middle", which is cut off at both ends. "Spread" is its standard deviation if "Skew" is
+    // 0. If that is above 0, up to 1, the bell is a lognormal one, with its longer tail towards the
+    // end, and if it is below, towards the start.
+    //
+    record Odds(double Middle, double Spread, double Skew) {
+        // The spread if none is given, which leaves 2.5 of them on each side of the middle.
+        public const double DefaultSpread = 0.2;
+
+        // How far out the bell is followed, in standard deviations, and in how many steps.
+        const double Farthest = 5;
+        const int Steps = 1000;
+
+
+        // PICK
+        // Returns the place for "chance", which is from 0 to 1. All of them are as likely as the
+        // bell says if every chance is.
+        //
+        public double Pick(double chance) {
+            // The places are those of a normal distribution, z, once it is stretched.
+            double from = Math.Clamp(Unstretch(Skew < 0 ? 1 : 0), -Farthest, Farthest);
+            double to = Math.Clamp(Unstretch(Skew < 0 ? 0 : 1), -Farthest, Farthest);
+            double step = (to - from) / Steps;
+            double[] weights = Enumerable.Range(0, Steps).Select(i => {
+                double z = from + (i + 0.5) * step;
+                return Math.Exp(-z * z / 2);
+            }).ToArray();
+            double left = chance * weights.Sum();
+            int at = 0;
+            while(at < Steps - 1 && left >= weights[at]) left -= weights[at++];
+            return Math.Clamp(Stretch(from + (at + left / weights[at]) * step), 0, 1);
+        }
+
+        double Stretch(double z) {
+            double s = Math.Abs(Skew);
+            return s == 0 ? Middle + Spread * z
+                : Middle + Math.Sign(Skew) * Spread * (Math.Exp(s * z) - Math.Exp(-s * s)) / s;
+        }
+
+        // Does the opposite. Nothing is before the start of a lognormal bell.
+        double Unstretch(double place) {
+            double s = Math.Abs(Skew), away = (place - Middle) / Spread;
+            if(s == 0) return away;
+            double power = Math.Sign(Skew) * away * s + Math.Exp(-s * s);
+            return power > 0 ? Math.Log(power) / s : double.NegativeInfinity;
+        }
+    }
 
     // ITEM
     // A word of the notation or, if "Parts" isn't null, everything from a { to its }. What repeats
@@ -134,7 +194,8 @@ class SynthTuneReader(string instrument) {
                      Force = new() { Value = DefaultForce };
 
         // What the force of each hit is picked from, or null if it isn't left to chance.
-        public (long Least, long Most)? Forces;
+        // Without any Odds, all of them are as likely.
+        public (long Least, long Most, Odds Odds)? Forces;
 
         // The Copy of all that is around this part, or 0 if no repeat with a ? is.
         public ulong Copy;
@@ -181,6 +242,7 @@ class SynthTuneReader(string instrument) {
     //
     public SynthTune Read(string text, int from, out string mistake, out SynthToken mistaken) {
         var state = new State { Instrument = instrument };
+        if(HasTicks) state.Clock = new SynthClock(Fraction.Zero, 0, DefaultTicks);
         volume.Spans.Add([]);
         pan.Spans.Add([]);
         force.Spans.Add([]);
@@ -314,8 +376,8 @@ class SynthTuneReader(string instrument) {
         }
         if(!HasNotes(items)) {
             return isInside ? "There are no notes in one of the parts between { and }."
-                 : IsFoley ? "There is nothing to hit, such as woodstep R woodstep."
-                 : IsWeather ? "There is no weather, such as rain:1 thunder."
+                 : IsFoley ? "There is nothing to hit, such as woodstep T woodstep."
+                 : IsWeather ? "There is no weather, such as rain:4 thunder."
                  : state.Hits is not null ? "There are no drums, such as kick hat snare hat."
                                           : "There are no notes, such as C4 E4 G4.";
         }
@@ -343,6 +405,7 @@ class SynthTuneReader(string instrument) {
     bool IsFoley => instrument == SynthRecipe.FoleyName;
     bool IsWeather => instrument == SynthRecipe.WeatherName;
     bool HasForce => SynthRecipe.HasForce(instrument);
+    bool HasTicks => SynthRecipe.HasTicks(instrument);
 
     string DescribeOpenRamp(Scale scale, Level level) {
         if(!level.IsRamping) return null;
@@ -444,7 +507,7 @@ class SynthTuneReader(string instrument) {
         }
         if(text[0] == 'u' && !IsFoley) {
             return $"'{text}' is only for {SynthRecipe.FoleyName}. When something starts is set " +
-                   "with the rests and the lengths in front of it, as in R:8.";
+                   "with the rests and the lengths in front of it, as in T:0.5.";
         }
         if(text[0] == 'a' && HasForce) {
             string what = IsFoley ? "hard something is hit" : "strong the weather is";
@@ -492,28 +555,96 @@ class SynthTuneReader(string instrument) {
 
     // READ FORCE
     // Reads a token that sets the force, or starts a ramp of it, or has each hit from here on pick
-    // its own, such as f=20..90.
+    // its own, such as f=20..90 or f=50?.
     //
     string ReadForce(SynthToken token, State state) {
-        Match match = ForceRange.Match(token.Text);
-        if(!match.Success) {
+        string text = token.Text;
+        if(!Chance.IsMatch(text)) {
             state.Forces = null;
             return ReadLevel(token, force, state.Force, state.Seconds);
         }
-        if(!TryReadNumber(match.Groups[1].Value, out long least) || least > MostLevel ||
-           !TryReadNumber(match.Groups[2].Value, out long most) || most > MostLevel) {
-            return $"The forces in '{token.Text}' must be whole numbers from 0 to {MostLevel}, " +
-                   "as in f=20..90.";
+        string mistake = ReadRange(text[2..], text, "f=20..90", false, out string[] range,
+                                   out string spread, out double skew);
+        if(mistake is not null) return mistake;
+        var forces = new long[range.Length];
+        for(int i = 0; i < range.Length; i++) {
+            if(!TryReadNumber(range[i], out forces[i]) || forces[i] > MostLevel) {
+                return $"The forces in '{text}' must be whole numbers from 0 to {MostLevel}, " +
+                       "as in f=20..90.";
+            }
         }
-        state.Forces = (Math.Min(least, most), Math.Max(least, most));
+        long width = 0;
+        if(!string.IsNullOrEmpty(spread) &&
+           (!TryReadNumber(spread, out width) || width is < 1 or > MostLevel)) {
+            return $"The spread in '{text}', after its ?, must be a whole number from 1 to " +
+                   $"{MostLevel}, as in f=20..90?10.";
+        }
+        // With only a middle, it can be any force there is.
+        long least = 0, most = MostLevel;
+        bool hasRange = forces.Length > 1;
+        if(hasRange) {
+            (least, most) = (Math.Min(forces[0], forces[^1]), Math.Max(forces[0], forces[^1]));
+        }
+        Odds odds = null;
+        if(spread is not null) {
+            // Each force has the numbers that are rounded to it.
+            double count = most - least + 1, middle = (least + most) / 2.0;
+            if(forces.Length != 2) middle = forces[forces.Length / 2];
+            if(middle < least || middle > most) return DescribeOutside(text);
+            if(width == 0 && !hasRange) width = DefaultForceSpread;
+            odds = new Odds((middle - least + 0.5) / count,
+                            width > 0 ? width / count : Odds.DefaultSpread, skew);
+        }
+        state.Forces = (least, most, odds);
         // A ramp can end here or start next, so this picks one too.
         return ReadLevel(token with { Text = $"f={PickForce(state)}" }, force, state.Force,
                          state.Seconds);
     }
 
     long PickForce(State state) {
-        (long least, long most) = state.Forces.Value;
-        return least + (long)(Pick() * (most - least + 1));
+        (long least, long most, Odds odds) = state.Forces.Value;
+        return Math.Min(most, least + (long)(Pick(odds) * (most - least + 1)));
+    }
+
+
+    // READ RANGE
+    // Divides "value", which is left to chance and is in "text", such as 20..40..90?10?50, into the
+    // two or three numbers of its range, the spread and the skew, which is from -1 to 1. "spread"
+    // is null if there is no ?, so that everything is as likely, and empty if only its number is
+    // left out. "example" is a good range. Unless "needsRange" is true, the range can also be only
+    // its middle, as in 40?10?50.
+    //
+    static string ReadRange(string value, string text, string example, bool needsRange,
+                            out string[] range, out string spread, out double skew) {
+        string[] parts = value.Split('?');
+        range = Between.Split(parts[0]);
+        spread = parts.Length > 1 ? parts[1] : null;
+        skew = 0;
+        if(range.Length < 2 && (needsRange || spread is null)) {
+            return $"'{text}' is left to chance, so it needs the two ends of a range, as in " +
+                   $"{example} or {example}?.";
+        }
+        if(range.Length > 3 || parts.Length > 3) {
+            return $"'{text}' has too much in it. There can be two ends, with a middle between " +
+                   "them, and then a ? with the spread and another with the skew, as in " +
+                   $"{example}?.";
+        }
+        if(range.Length == 3 && spread is null) {
+            return $"'{text}' has a middle, so it needs a ? at its end, which makes what is near " +
+                   "the middle more likely.";
+        }
+        if(parts.Length < 3 || parts[2].Length == 0) return null;
+        if(!Skewness.IsMatch(parts[2]) ||
+           !TryReadNumber(parts[2].TrimStart('-', '+'), out long size) || size > MostSkew) {
+            return $"The skew in '{text}', after its second ?, must be a whole number from " +
+                   $"-{MostSkew} to {MostSkew}, such as 50.";
+        }
+        skew = (parts[2][0] == '-' ? -size : size) / (double)MostSkew;
+        return null;
+    }
+
+    static string DescribeOutside(string text) {
+        return $"The middle in '{text}' must be between the two ends.";
     }
 
     // Returns a number from 0 to 1, but never 1. An item always gets the same one, or a script
@@ -521,6 +652,10 @@ class SynthTuneReader(string instrument) {
     double Pick() {
         return (chance >> 11) / 9007199254740992.0;
     }
+
+    // Returns the place in a range that an item gets, from 0 to 1. Without "odds", all of them are
+    // as likely.
+    double Pick(Odds odds) => odds?.Pick(Pick()) ?? Pick();
 
 
     // MIX
@@ -682,7 +817,7 @@ class SynthTuneReader(string instrument) {
         if(FindChanceRest(items[(index + 1)..end]) is SynthToken rest) {
             blamed = rest;
             return $"'{rest.Text}' can't be in a tempo ramp, which needs to know how long it is. " +
-                   "Give the rest one length, as in R:2.";
+                   "Give the rest one length, as in T:2.";
         }
         // If something in it can't be read, that is reported when it is its turn.
         if(!Measure(items[(index + 1)..end], state.Length, out Fraction beats)) return null;
@@ -704,7 +839,7 @@ class SynthTuneReader(string instrument) {
         if(!RuntimeHelpers.TryEnsureSufficientExecutionStack()) return null;
         return items.Select(item => item.Parts is null
             ? item.Token.IsEvent && Event.Match(item.Text) is { Success: true } match &&
-              LengthRange.IsMatch(match.Groups[2].Value) ? item.Token : null
+              Chance.IsMatch(match.Groups[2].Value) ? item.Token : null
             : item.Parts.Select(FindChanceRest).FirstOrDefault(token => token is not null))
             .FirstOrDefault(token => token is not null);
     }
@@ -728,9 +863,11 @@ class SynthTuneReader(string instrument) {
                 beats += longest;
             } else if(item.Token.IsEvent) {
                 Match match = Event.Match(item.Text);
-                Fraction own = length;
+                bool isWait = match.Groups[1].Value == SynthTune.Wait;
+                Fraction own = isWait ? Tick : length;
                 if(!match.Success || match.Groups[2].Success &&
-                   ReadLength(match.Groups[2].Value, item.Text, out own) is not null) {
+                   (isWait ? ReadTicks(match.Groups[2].Value, item.Text, true, out own)
+                           : ReadLength(match.Groups[2].Value, item.Text, out own)) is not null) {
                     return false;
                 }
                 beats += own;
@@ -797,18 +934,20 @@ class SynthTuneReader(string instrument) {
 
 
     // READ LENGTH
-    // Finds how many quarter notes "length" is, which is in "text".
+    // Finds how many quarter notes "length" is, which is in "text". For foley and weather, it is in
+    // ticks, which are as long as those.
     //
-    static string ReadLength(string length, string text, out Fraction beats) {
+    string ReadLength(string length, string text, out Fraction beats) {
         beats = Fraction.Zero;
+        if(HasTicks) return ReadTicks(length, text, false, out beats);
         if(MixedLength.IsMatch(length)) {
             return $"The length in '{text}' can have dots, a t or a fraction, but only one of " +
                    "them.";
         }
         Match match = Length.Match(length);
         if(!match.Success && length.Contains('*')) {
-            return $"The length in '{text}' must have a fraction of two whole numbers above 0 " +
-                   "after the *, as in 8*4/5.";
+            return $"The length in '{text}' must have a whole number above 0 after the *, as in " +
+                   "1*2, or a fraction of two of them, as in 8*4/5.";
         }
         if(!match.Success || !TryReadNumber(match.Groups[1].Value, out long part) ||
            !BitOperations.IsPow2(part)) {
@@ -824,29 +963,68 @@ class SynthTuneReader(string instrument) {
             (top, bottom) = (2, 3);
         } else if(match.Groups[4].Success) {
             top = BigInteger.Parse(match.Groups[4].Value, CultureInfo.InvariantCulture);
-            bottom = BigInteger.Parse(match.Groups[5].Value, CultureInfo.InvariantCulture);
+            if(match.Groups[5].Success) {
+                bottom = BigInteger.Parse(match.Groups[5].Value, CultureInfo.InvariantCulture);
+            }
         }
         beats = new Fraction(4 * top, part * bottom);
         return null;
     }
 
 
-    // PICK LENGTH
-    // Does the same for a length between two others, such as 2..1, of the event "name".
-    //
-    string PickLength(string name, Match range, string text, out Fraction beats) {
-        beats = Fraction.Zero;
-        if(!HasForce || name != SynthTune.Rest) {
-            return $"The length in '{text}' can't be left to chance. Only that of a rest in " +
-                   $"{SynthRecipe.FoleyName} or {SynthRecipe.WeatherName} can, as in R:2..1.";
+    static string ReadTicks(string length, string text, bool canBeZero, out Fraction ticks) {
+        ticks = Fraction.Zero;
+        Match match = Ticks.Match(length);
+        if(!match.Success) {
+            return $"The length in '{text}' must be a number of ticks, such as 4 or 0.5. A tick " +
+                   "is a beat of the tempo, which is a second at t=60.";
         }
-        string mistake = ReadLength(range.Groups[1].Value, text, out Fraction least);
-        mistake ??= ReadLength(range.Groups[2].Value, text, out beats);
+        string decimals = match.Groups[2].Value;
+        BigInteger top = BigInteger.Parse(match.Groups[1].Value + decimals,
+                                          CultureInfo.InvariantCulture);
+        if(top.IsZero && !canBeZero) {
+            return $"The length in '{text}' must be more than 0 ticks, such as 1 or 0.5.";
+        }
+        ticks = new Fraction(top, BigInteger.Pow(10, decimals.Length));
+        return null;
+    }
+
+
+    // PICK LENGTH
+    // Finds how many ticks a rest takes whose length is left to chance, such as T:1..4.
+    //
+    string PickLength(string length, string text, out Fraction beats) {
+        beats = Fraction.Zero;
+        string mistake = ReadRange(length, text, "T:1..4", true, out string[] range,
+                                   out string spread, out double skew);
         if(mistake is not null) return mistake;
-        Fraction most = beats;
+        var lengths = new Fraction[range.Length];
+        for(int i = 0; i < range.Length; i++) {
+            mistake = ReadTicks(range[i], text, true, out lengths[i]);
+            if(mistake is not null) return mistake;
+        }
+        Fraction width = Fraction.Zero;
+        if(!string.IsNullOrEmpty(spread)) {
+            mistake = ReadTicks(spread, text, false, out width);
+            if(mistake is not null) return mistake;
+        }
+        (Fraction least, Fraction most) = (lengths[0], lengths[^1]);
         if(least > most) (least, most) = (most, least);
-        var part = new Fraction((int)(Pick() * (RangeSteps + 1)), RangeSteps);
+        if(lengths.Length == 3 && (lengths[1] < least || lengths[1] > most)) {
+            return DescribeOutside(text);
+        }
+        beats = least;
+        if(least == most) return null;
         Fraction more = most - least;
+        Odds odds = null;
+        if(spread is not null) {
+            double all = more.ToDouble();
+            odds = new Odds(lengths.Length == 3 ? (lengths[1] - least).ToDouble() / all : 0.5,
+                            width > Fraction.Zero ? width.ToDouble() / all : Odds.DefaultSpread,
+                            skew);
+        }
+        int step = Math.Min(RangeSteps, (int)(Pick(odds) * (RangeSteps + 1)));
+        var part = new Fraction(step, RangeSteps);
         beats = least + new Fraction(more.Top * part.Top, more.Bottom * part.Bottom);
         return null;
     }
@@ -866,8 +1044,14 @@ class SynthTuneReader(string instrument) {
         string name = match.Groups[1].Value;
         bool isTied = match.Groups[3].Length > 0;
 
+        bool isWait = name == SynthTune.Wait, isRest = isWait || name == SynthTune.Rest;
+        if(isRest && !isWait && HasTicks) {
+            return $"'{text}' is a rest for music, as long as a note. In {instrument}, write T " +
+                   "and how many ticks it takes, as in T:2.";
+        }
+
         var keys = new List<int>();
-        if(name == SynthTune.Rest) {
+        if(isRest) {
             if(isTied) return $"'{text}' is a rest, which can't be tied.";
             if(state.Tied is not null) {
                 blamed = state.Tied;
@@ -876,7 +1060,7 @@ class SynthTuneReader(string instrument) {
         } else if(hits is not null && (isTied || IsGlide(name))) {
             return IsWeather
                 ? $"'{text}' can't be tied or glide. Rain and wind go on without a gap by " +
-                  "themselves if they are repeated, as in 4{ rain:1 }."
+                  "themselves if they are repeated, as in 4{ rain:2 }."
                 : $"'{text}' can't be tied or glide, as {(IsFoley ? "it" : "a drum")} is only hit.";
         } else if((IsGlide(name) ? ReadGlide(name, text, keys)
                                  : ReadKeys(name, text, keys, hits)) is string mistake) {
@@ -893,15 +1077,23 @@ class SynthTuneReader(string instrument) {
                    "the pitch where the last note ends.";
         }
 
-        Fraction beats = state.Length;
+        Fraction beats = isWait ? Tick : state.Length;
         if(match.Groups[2].Success) {
             string length = match.Groups[2].Value;
-            string problem = LengthRange.Match(length) is { Success: true } range
-                ? PickLength(name, range, text, out beats) : ReadLength(length, text, out beats);
+            bool isPicked = Chance.IsMatch(length);
+            if(isPicked && !isWait) {
+                return $"The length in '{text}' can't be left to chance. Only that of a rest in " +
+                       "ticks can, as in T:1..4.";
+            }
+            // What follows it can be anywhere in a bar.
+            if(isPicked) areBarsKnown = false;
+            string problem = isPicked ? PickLength(length, text, out beats)
+                           : isWait   ? ReadTicks(length, text, true, out beats)
+                                      : ReadLength(length, text, out beats);
             if(problem is not null) return problem;
         }
         double start = state.Seconds;
-        if(name != SynthTune.Rest && state.Forces is not null) {
+        if(!isRest && state.Forces is not null) {
             AddSpan(force, state.Force, start, state.Force.Value);
             state.Force.Value = PickForce(state);
         }
@@ -909,7 +1101,7 @@ class SynthTuneReader(string instrument) {
         state.Place += beats;
         lengths.TryAdd(token.Start, state.Seconds - start);
         words.Add(new SynthWord(token, start, state.Seconds));
-        if(name == SynthTune.Rest) return null;
+        if(isRest) return null;
         Hold(keys, start, strength, state);
         if(isGlide) Bend(state, from, to, start);
         (state.Tied, state.IsTiedGlide) = (isTied ? token : null, isGlide);
@@ -976,7 +1168,7 @@ class SynthTuneReader(string instrument) {
                    "C4/E4~ E4/G4.";
         }
         foreach(string end in ends) {
-            if(end is "" or SynthTune.Rest) {
+            if(end is "" or SynthTune.Rest or SynthTune.Wait) {
                 return $"The glide '{text}' needs a note on each side of the /, as in C4/G4:2.";
             }
             if(SynthRecipe.ReadKey(end) is not int key) return DescribeUnknown(end, null);
@@ -1009,7 +1201,7 @@ class SynthTuneReader(string instrument) {
         return isChord && tones.Length < 2
             ? $"The chord '{text}' needs at least two notes, as in " +
               (IsFoley          ? "(woodstep stonestep)." :
-               IsWeather        ? "(rain wind):1." :
+               IsWeather        ? "(rain wind):4." :
                hits is not null ? "(kick hat)." : "(C4 E4).")
             : null;
     }
@@ -1019,17 +1211,19 @@ class SynthTuneReader(string instrument) {
             (string what, string both) = IsFoley   ? ("something to hit", "(woodstep stonestep)")
                                        : IsWeather ? ("weather", "(rain wind)")
                                                    : ("a drum", "(kick hat)");
-            return $"'{text}' isn't {what}. The choices are {string.Join(", ", hits)}, with R " +
-                   "for a rest, and parentheses around those that start together, as in " +
-                   $"{both}. A length goes after a colon, as in {hits[0]}:8.";
+            string rest = HasTicks ? SynthTune.Wait : SynthTune.Rest;
+            return $"'{text}' isn't {what}. The choices are {string.Join(", ", hits)}, with " +
+                   $"{rest} for a rest, and parentheses around those that start together, as in " +
+                   $"{both}. A length goes after a colon, as in {hits[0]}:" +
+                   (HasTicks ? "2." : "8.");
         }
         if(SynthRecipe.Drums.Contains(text)) {
             return $"'{text}' is a drum, and not a note. Put i={SynthRecipe.DrumsName} in front " +
                    "of it, for drums from there on.";
         }
         return $"'{text}' isn't a note. They are written like C4, F#4 or Bb3, from C2 to C7, " +
-               "with chords like (C4 E4 G4), and R for a rest. A length goes after a colon, " +
-               "as in C4:2.";
+               "with chords like (C4 E4 G4), and R for a rest, or T for one in ticks. A length " +
+               "goes after a colon, as in C4:2.";
     }
 
     // A4 is 440 Hz, and 9 half steps above C4.

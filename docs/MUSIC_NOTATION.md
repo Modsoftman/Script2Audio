@@ -20,30 +20,34 @@ This page describes the notes. The instruments, and the other sounds that can be
 | `C4` `F#4` `Bb3` | A note, from `C2` to `C7`. `C4` is middle C. |
 | `C4:2` | Its duration: `1` is a whole note, `2` a half, `4` a quarter, `8` an eighth and so on |
 | `C4:4.` `C4:8t` `C4:8*4/5` | A dotted note, one of a triplet, and any other fraction |
-| `R` `R:2` | A rest |
+| `R` `R:2` | A rest, as long as a note |
+| `T` `T:4` | A rest in [ticks](#ticks), which are beats of the tempo. It is for every instrument, and the only rest for `foley` and `weather`. |
 | `(C4 E4 G4):2` | A chord |
 | `C4~ C4` | A tie: the next note goes on from this one, and isn't struck again |
 | `C4/G4:2` | A glide from one note to another, through every pitch in between |
 | `4{ C4 E4 }` | Notes that repeat, here four times |
-| `4?{ slap R:8..2 }` | The same, but what is [left to chance](#left-to-chance) is picked anew each time |
+| `4?{ slap T:0.5..2 }` | The same, but what is [left to chance](#left-to-chance) is picked anew each time |
 | `{ C3:1 \| E4 G4 }` | Parts that are played together |
 | `kick` `(snare hat):8` | For `drums` only: [a drum](#drums) in place of a note |
 | `woodstep` `slap` | For `foley` only: [what is heard](#foley) in place of a note |
-| `rain:1` `thunder` | For `weather` only: [rain, wind or thunder](#weather) in place of a note |
+| `rain:10` `thunder` | For `weather` only: [rain, wind or thunder](#weather) in place of a note |
+| `slap:0.5` `rain:10` | For `foley` and `weather`, every duration is in [ticks](#ticks) |
 | `f=80` | For `foley` and `weather` only: how hard the steps or slaps are, or how strong the weather is |
 | `u=10` | For `foley` only: how uneven the steps or slaps are |
-| `R:2..1` `f=20..90` | For `foley` and `weather` only: a rest and a force that are [left to chance](#left-to-chance) |
+| `T:1..4` | A rest that is [left to chance](#left-to-chance) |
+| `f=20..90` | For `foley` and `weather` only: a force that is left to chance |
+| `f=50?` `T:1..2..6?` | The same, but [mostly near a middle](#mostly-near-a-middle) |
 | `i=drums` `i=music-box` | [Another instrument](#several-instruments) from here on |
-| `t=90` | The tempo, in quarter notes a minute. It starts at 120. |
+| `t=90` | The tempo, in quarter notes a minute. It starts at 120, or for `foley` and `weather` at 60. |
 | `m=3/4` | The [time signature](#time-signatures). It starts at 4/4, and only matters for rubato and accents. |
 | `r=60/4` | [Rubato](#rubato), here of 60 in phrases of 4 bars. It starts at 0, which is none. |
 | `a=50` `a=50/2,4` | [Accents](#accents), on the usual beats of a bar or on the ones that you say. They start at 0, which is none. |
-| `d=8` | The duration of the notes that don't have their own. It starts at 4. |
+| `d=8` | The duration of the notes that don't have their own. It starts at 4, or for `foley` and `weather` at 1. |
 | `v=50` | The volume, from 0 to 100, where it starts |
 | `p=-50` | The pan, from -100, the left, to 100, the right. It starts at 0, the middle. |
 | `t~` `v~` `p~` `f~` | The start of a ramp, which ends at the next `t=`, `v=`, `p=` or `f=` |
 
-Everything has a blank or a new line on each side, and nothing has a blank inside it, except for chords and what is in braces. Capitals matter: notes and `R` are capitals, and everything else is small.
+Everything has a blank or a new line on each side, and nothing has a blank inside it, except for chords and what is in braces. Capitals matter: notes, `R` and `T` are capitals, and everything else is small.
 
 A sound can go over several lines, up to its `]`, but can't have a blank line in it:
 
@@ -60,7 +64,7 @@ A note is a letter from `A` to `G`, then `#` for a sharp or `b` for a flat if it
 
 A chord is two or more notes in parentheses, with blanks between them. Its duration and its tie go after the parenthesis: `(C4 E4 G4):2~`.
 
-`R` is a rest. It has a duration like a note.
+`R` is a rest. It has a duration like a note. `T` is a rest in [ticks](#ticks).
 
 ### Durations
 
@@ -72,10 +76,26 @@ A duration comes after a colon, and is only for that note, chord or rest. Withou
 | `4.` `4..` | 1½ and 1¾: each dot adds half of what the last one did |
 | `4t` | ⅔, so that three take as long as two without the `t` |
 | `8*4/5` | Four fifths of an eighth note, so that five take as long as four |
+| `1*3` | 12, for three whole notes. Any duration can be multiplied by a whole number like this |
 
-Dots, a `t` and a fraction can't be combined. `d=` can have any of them: `d=8t C4 E4 G4`.
+Dots, a `t` and a `*` can't be combined. `d=` can have any of them: `d=8t C4 E4 G4`.
 
 Durations are exact, so parts with different fractions meet again however long they go on.
+
+### Ticks
+
+For sound effects, note lengths get in the way: a bigger number is shorter, and seconds have to be worked out. A tick is one beat of the tempo, as long as a quarter note, and a bigger number of them always lasts longer. `T` is a rest in ticks, for every instrument:
+
+```text
+distant bell: [bell, t=60 E3 T:3 E3 T:5 E3]
+wind chimes: [chime, t=60 6?{ E6 T:0..2 G6 T:0..2 D6 T:0.5..4?1?50 }]
+```
+
+- **`t=` is how many ticks there are in a minute.** At `t=60`, a tick is a second, and at `t=120` half of one.
+- **`T:4` is four ticks,** and `T:0.5` half of one. It can be 0. `T` alone is one tick, whatever `d=` says.
+- **It comes after the note's own duration.** `E3 T:3` is four ticks in all, as `E3` is a quarter note.
+- **`T` can be [left to chance](#left-to-chance),** as in `T:1..4`, but `R` can't. How many bars there are can't be told then.
+- **[Foley](#foley) and [weather](#weather) have ticks for everything,** as in `slap:0.5`, `rain:10` and `d=2`, because they aren't music. So they have no dots, `t`, `*` or `R`. Without a duration, each takes one tick.
 
 ### Ties
 
@@ -115,7 +135,7 @@ siren: [pad, t=120 4{ A4/A5:2~ A5/A4:2~ } A4:4]
 beat: [drums, t=112 d=8 4{ (kick hat) hat (snare hat) hat (kick hat) kick (snare hat) open }]
 ```
 
-- **A chord is drums that are hit together,** and `R` is a rest.
+- **A chord is drums that are hit together,** and `R` and `T` are rests.
 - **A duration only says when the next one comes,** as a drum rings for as long as it does.
 - **Repeats, parts and settings work as they do for notes,** but a drum can't be tied or glide.
 - **Drums can be in the same sound as other instruments,** with [`i=drums`](#several-instruments).
@@ -136,7 +156,9 @@ walking past: [foley, t=105 u=6 f=50 p=-80 p~ 11{ stonestep } p=80 stonestep]
 slaps: [foley, t=65 u=12 f=50 8{ slap } f=90 slap]
 ```
 
-At `d=4`, the tempo is how many steps or slaps there are in a minute. There are several recordings of each, and every hit is one of them, changed a little, so that no two are the same. Two settings are only for foley:
+Durations are in [ticks](#ticks), and the tempo starts at 60, so a tick is a second. Each step or slap takes one unless you say otherwise, so the tempo is how many there are in a minute.
+
+There are several recordings of each, and every hit is one of them, changed a little, so that no two are the same. Two settings are only for foley:
 
 - **The force,** `f=`, is how hard the hits are, from 0 to 100. It starts at 70. A harder one is louder, and also brighter, which a volume can't do. 0 is the gentlest, and not silent.
 - **How uneven they are,** `u=`, is how early or late each can be, as a percentage of its duration, from 0 to 50. It starts at 0, which is as exact as a machine. 5 to 15 sounds like a person. The sound as a whole stays as long as it was.
@@ -145,7 +167,7 @@ At `d=4`, the tempo is how many steps or slaps there are in a minute. There are 
 
 ```text
 breaking into a run: [foley, u=6 t=90 f=30 t~ f~ 14{ woodstep } t=170 f=90 woodstep]
-in bursts: [foley, t=170 u=6 f=75 3{ 5{ stonestep } R:1 }]
+in bursts: [foley, t=170 u=6 f=75 3{ 5{ stonestep } T:4 }]
 ```
 
 Unlike with the volume, only the differences in force count: the whole sound is made as loud as it can be, so a sound with nothing but gentle steps needs a lower `volume` in the script. Slaps are different: a sound with any in it is as loud as their force says, so a gentle one by itself is as quiet as it is next to a hard one.
@@ -169,19 +191,19 @@ The force, `f=`, is how strong each is, from 0 to 100. It starts at 70.
 | `thunder` | A rumble far away | A clap some way off | Lightning that strikes close by, with a crack |
 
 ```text
-drizzle: [weather, t=60 f=15 5{ rain:1 }]
+drizzle: [weather, t=60 f=15 rain:20]
 storm: [weather, t=60
-  { f=65 6{ rain:1 }
-  | f=50 6{ wind:1 }
-  | R:1 f=40 p=-60 thunder R:2. R:1 f=95 p=20 thunder }
+  { f=65 rain:24
+  | f=50 wind:24
+  | T:4 f=40 p=-60 thunder T:7 f=95 p=20 thunder }
 ]
 storm coming: [weather, t=60
-  { f=10 f~ 10{ rain:1 } f=90
-  | 5{ R:1 } f=30 thunder R:2. 2{ R:1 } f=90 thunder }
+  { f=10 f~ rain:40 f=90
+  | T:20 f=30 thunder T:11 f=90 thunder }
 ]
 ```
 
-- **At `t=60`,** a quarter note is a second, so `rain:1` is 4 seconds of rain and `6{ rain:1 }` is 24.
+- **Durations are in [ticks](#ticks),** as for foley. A tick is a second unless you set the tempo, so `rain:20` is 20 seconds of rain.
 - **Rain and wind that repeat have no gap in between,** nor where a loop starts again.
 - **`f~` starts a [ramp](#ramps) of the force,** which also works within one long `rain` or `wind`.
 - **For thunder at uneven times,** put rests between them that are [left to chance](#left-to-chance), in a part of its own. The app chooses among several recordings, never the same one twice in a row, so no two are the same.
@@ -189,28 +211,55 @@ storm coming: [weather, t=60
 
 ## Left to chance
 
-Steps, slaps and thunder that come too regularly sound like a machine. In `foley` and `weather`, two things can be a range, with `..` between its ends, and the app picks a value in it:
+Steps, slaps, chimes and thunder that come too regularly sound like a machine. Two things can be a range, with `..` between its ends, and the app picks a value in it, each as likely as any other:
 
-- **A rest,** as in `R:2..1`, which is as long as a half note, a whole note or anything in between. Both ends are written like any other [duration](#durations), so `R:4..1*3/1` is from a quarter note to three whole notes.
-- **The force,** as in `f=20..90`. Everything after it gets a force of its own, up to the next `f=`.
+- **A rest in ticks,** for every instrument, as in `T:1..4`, which is from 1 to 4 [ticks](#ticks) long. It can start at 0, so with `T:0..3` there is sometimes hardly any.
+- **The force,** for `foley` and `weather`, as in `f=20..90`. Everything after it gets a force of its own, up to the next `f=`.
 
 ```text
-irregular thunder: [weather, t=60 f=20..90 5?{ thunder R:2..1*3/1 }]
+irregular thunder: [weather, t=60 f=20..90 5?{ thunder T:2..12 }]
 restless storm: [weather, t=60
-  { f=65 9{ rain:1 }
-  | f=30..70 9?{ wind:1 }
-  | f=15..95 4?{ R:4..1*2/1 thunder } }
+  { f=65 9{ rain:4 }
+  | f=30..70 9?{ wind:4 }
+  | f=15..95 4?{ T:1..8 thunder } }
 ]
-someone pacing: [foley, t=95 u=8 f=35..60 4?{ 5?{ woodstep } R:4..1 }]
-slaps now and then: [foley, t=80 f=40..90 6?{ slap R:8..2 }]
+someone pacing: [foley, t=95 u=8 f=35..60 4?{ 5?{ woodstep } T:1..4 }]
+slaps now and then: [foley, t=80 f=40..90 6?{ slap T:0.5..2 }]
 ```
 
-- **`4{ }` repeats what was picked,** exactly. `6{ slap R:8..2 }` is six slaps of the same force, with the same rest after each.
-- **`4?{ }`, with a `?` after the count, picks anew each time.** `6?{ slap R:8..2 }` is six slaps that differ, at uneven times. That is all that it does: the rest is repeated exactly, so without a `..` in it, it is the same as `4{ }`. A repeat inside it needs a `?` of its own, as in `4?{ 5?{ woodstep } R:4..1 }`.
+- **`4{ }` repeats what was picked,** exactly. `6{ slap T:0.5..2 }` is six slaps of the same force, with the same rest after each.
+- **`4?{ }`, with a `?` after the count, picks anew each time.** `6?{ slap T:0.5..2 }` is six slaps that differ, at uneven times. That is all that it does, so without a `..` or a `?` in what it repeats, it is the same as `4{ }`. A repeat inside it needs a `?` of its own, as in `4?{ 5?{ woodstep } T:1..4 }`.
+- **What makes each hit a little different is always new,** with or without a `?`: how early or late `u=` has it, and which recording is played. So the steps in `6{ woodstep }` aren't all alike.
 - **The `loop` of a cue always repeats the whole sound exactly,** even with a `?` in it. If that is noticed, make the sound longer, with a higher count.
 - **What is picked is always the same** each time you play or export the script, so what you hear is what you get. To get other choices, change the range a little.
 - **How long it all takes is left to chance too.** Where rain has to last until the last thunder, give it some time to spare.
 - **A rest like this can't be in a tempo ramp.**
+
+### Mostly near a middle
+
+With a `?` at its end, what is near the middle of a range is picked more often than what is near its ends. Two numbers can come after it, each with a `?` in front: the **spread** and the **skew**.
+
+| Notation | What is picked |
+|---|---|
+| `f=20..90` | Anything from 20 to 90, each as likely |
+| `f=20..90?` | Mostly near 55, which is halfway |
+| `f=20..90?10` | The same, with a spread of 10 |
+| `f=20..30..90?10` | Mostly near 30, which is the middle here |
+| `f=20..30..90?10?50` | The same, but above 30 it goes further, so there is a much harder one now and then |
+| `f=50?` `f=50?20` `f=30?10?50` | A force needs no range, and then can be anything from 0 to 100 |
+| `T:1..5?` | A rest of mostly about 3 ticks |
+| `T:1..2..8?1?50` | Mostly about 2 ticks, with a spread of 1, and sometimes much longer |
+
+- **The middle is what is picked most often.** Without one, it is halfway between the ends.
+- **The spread is how far from the middle most of them are.** About two thirds are within one spread of it, and nearly all within two. (It is the standard deviation of a normal distribution.) That of a force is a whole number from 1 to 100, and that of a rest is in ticks. Without one, it is a fifth of the range, or 10 for a force without a range. If it is large for its range, everything in it is almost as likely.
+- **The skew makes one side longer,** and the other shorter. It is from `-100` to `100`: above 0, more are higher or longer than the middle, and some of them by far, and below 0, more are lower or shorter. 50 is a good one to start with. At 100, there is hardly anything on the short side. Without one, both sides are the same. For a skew with the default spread, leave the spread out, as in `f=30??50`.
+- **Nothing is ever outside the range.** Give a long side enough room, or most of it is cut off.
+- **A rest always needs a range,** so that none is far too long.
+
+```text
+slaps, now and then a hard one: [foley, t=90 f=35?8?70 12?{ slap T:0.5..1..4?0.5?50 }]
+mostly far thunder: [weather, t=60 f=25?10?60 5?{ thunder T:2..4..12?2?50 }]
+```
 
 ## Settings
 

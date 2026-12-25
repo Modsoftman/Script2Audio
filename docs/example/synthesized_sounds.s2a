@@ -77,6 +77,12 @@ Script
 
 {pause 1}
 
+// T is a rest in ticks, which are beats of the tempo, so they are seconds at t=60. T:0..2 is
+// anything from 0 to 2 of them, and 6?{ } picks anew each time.
+{[chime, t=60 6?{ E6 T:0..2 G6 T:0..2 D6 T:0.5..4?1?50 }]; #mark Wind chimes}
+
+{pause 1}
+
 // Soft chords, which are held for as long as they say.
 {[pad, t=90 d=1 (A3 C4 E4) (F3 A3 C4) (C3 G3 E4) (G3 B3 D4)]; #mark Pad}
 
@@ -190,8 +196,9 @@ Script
 
 {pause 1}
 
-// Foley is real recordings. f= is how hard the steps are, from 0 to 100, and u= how early or late
-// each can be, as a percentage of its length.
+// Foley is real recordings. Its lengths are in ticks, as for T, and t= is how many of those there
+// are in a minute. Each step takes one. f= is how hard the steps are, from 0 to 100, and u= how
+// early or late each can be, as a percentage of its length.
 {[foley, t=110 u=6 f=50 8{ woodstep }]; #mark Steps on a wooden floor}
 
 {pause 1}
@@ -211,31 +218,37 @@ Script
 
 {pause 1}
 
-// What has .. in it is left to chance. Each step has a force from 35 to 60, and each rest is from a
-// quarter note to a whole one. The ? makes a repeat pick them anew each time, and not play the same
-// ones again.
-{[foley, t=95 u=8 f=35..60 3?{ 5?{ woodstep } R:4..1 }]; #mark Someone who paces, and stops now and then}
+// What has .. in it is left to chance. Each step has a force from 35 to 60, and each rest is from 1
+// to 4 ticks. The ? makes a repeat pick them anew each time, and not play the same ones again.
+{[foley, t=95 u=8 f=35..60 3?{ 5?{ woodstep } T:1..4 }]; #mark Someone who paces, and stops now and then}
 
 {pause 1}
 
 // Two people, each in a part, who are never in step.
 {[foley, t=105 u=8
   { p=-50 f=30..55 12?{ stonestep }
-  | p=50 t=92 f=45..70 R:8..2 10?{ stonestep } }
+  | p=50 t=92 f=45..70 T:0.5..2 10?{ stonestep } }
 ]; #mark Two people on stone}
 
 {pause 1}
 
-{[foley, t=90 f=40..90 6?{ slap R:16..2 }]; #mark Slaps at random}
+{[foley, t=90 f=40..90 6?{ slap T:0.25..2 }]; #mark Slaps at random}
 
 {pause 1}
 
-// Weather has rain, wind and thunder in place of notes, and f= is how strong each is.
-{[weather, t=60 f=15 2{ rain:1 }]; #mark A drizzle}
+// A ? after a force or a range has most of them near its middle. These are mostly near 35, with a
+// spread of 8, and the 70 has some of them be much harder. The rests are mostly near 1 tick.
+{[foley, t=90 f=35?8?70 12?{ slap T:0.5..1..4?0.5?50 }]; #mark Slaps, and now and then a hard one}
 
 {pause 1}
 
-{[weather, t=60 f=95 2{ rain:1 }]; #mark A downpour}
+// Weather has rain, wind and thunder in place of notes, and f= is how strong each is. rain:8 lasts 8
+// ticks, which are seconds at t=60.
+{[weather, t=60 f=15 rain:8]; #mark A drizzle}
+
+{pause 1}
+
+{[weather, t=60 f=95 rain:8]; #mark A downpour}
 
 {pause 1}
 
@@ -249,37 +262,62 @@ Script
 
 // The rain, the wind and the thunder each have a part. The rests say when it thunders.
 {[weather, t=60
-  { f=65 6{ rain:1 }
-  | f=50 6{ wind:1 }
-  | R:1 f=40 p=-60 thunder R:2. R:1 f=95 p=20 thunder }
+  { f=65 rain:24
+  | f=50 wind:24
+  | T:4 f=40 p=-60 thunder T:7 f=95 p=20 thunder }
 ]; #mark A storm}
 
 {pause 1}
 
 // f~ makes the rain heavier little by little, up to the next f=.
 {[weather, t=60
-  { f=10 f~ 7{ rain:1 } f=90
-  | 2{ R:1 } f=30 thunder R:2. 2{ R:1 } f=90 thunder }
+  { f=10 f~ rain:28 f=90
+  | T:8 f=30 thunder T:11 f=90 thunder }
 ]; #mark A storm that is coming}
 
 {pause 1}
 
 // The gusts have forces of their own.
-{[weather, t=60 f=25..90 4?{ wind:2. }]; #mark Wind in gusts}
+{[weather, t=60 f=25..90 4?{ wind:3 }]; #mark Wind in gusts}
 
 {pause 1}
 
 // The thunder comes after rests of 2 to 6 seconds, near or far.
-{[weather, t=60 f=20..90 3?{ thunder R:2..1. }]; #mark Thunder at random}
+{[weather, t=60 f=20..90 3?{ thunder T:2..6 }]; #mark Thunder at random}
+
+{pause 1}
+
+// Most of it is far away, near 25, but the 60 at the end has some of it be much closer. The rests
+// are mostly near 4 seconds, and now and then much longer.
+{[weather, t=60 f=25?12?60 5?{ T:2..4..14?2?60 thunder }]; #mark Far thunder, and now and then a close one}
+
+{pause 1}
+
+// The other way round, with -60: right overhead, and now and then one that is further off.
+{[weather, t=60 f=85?8?-60 6?{ T:0..1..6?1?50 thunder }]; #mark A storm overhead}
+
+{pause 1}
+
+// A light wind, with a strong gust now and then.
+{[weather, t=60 f=25?12?60 10?{ wind:3 }]; #mark A breeze with gusts}
+
+{pause 1}
+
+// All of it together, under steady rain.
+{[weather, t=60
+  { f=45 rain:45
+  | f=25?10?50 15?{ wind:3 }
+  | f=30?12?70 7?{ T:2..4..12?2?60 thunder } }
+]; #mark A restless night}
 
 {pause 1}
 
 // A loop always repeats the whole sound exactly, so a longer one, of about 40 seconds here, is better
 // for the background of a scene.
 {[weather, t=60
-  { f=60 10{ rain:1 }
-  | f=30..60 10?{ wind:1 }
-  | f=15..95 4?{ R:4..1 p=-50 thunder R:4..1 p=50 thunder } }
+  { f=60 10{ rain:4 }
+  | f=30..60 10?{ wind:4 }
+  | f=15..95 4?{ T:1..4 p=-50 thunder T:1..4 p=50 thunder } }
 ]; loop=60; #mark A long storm that loops}
 
 {pause 1}

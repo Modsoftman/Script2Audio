@@ -38,8 +38,9 @@ public class SynthTuneTests {
                 "2000-500:440 2500-500:523")]
     [InlineData("t=60 t~ { A3:1 | A4:2 R d=8 A4 A4 } t=120", 2.772589,
                 "0-2773:220 0-1622:440 2238-276:440 2514-258:440")]
-    [InlineData("d=8*4/5 A4 R (A4 C5) A4 A4:8*8/10~ A4:4", 1.5,
+    [InlineData("d=8*4/5 A4 R (A4 C5) A4 A4:8*8/10~ A4:8*2", 1.5,
                 "0-200:440 400-200:440+523 600-200:440 800-700:440")]
+    [InlineData("t=60 d=8 A4 T A4 T:2.5 A4", 5, "0-500:440 1500-500:440 4500-500:440")]
     [InlineData("(C4 E4)~ C4/G4~ (E4 G4)", 1.5,
                 "0-1500:262>500:262/392@1000 0-500:330 1000-500:330")]
     public void ReadsNotes(string text, double seconds, string notes) {

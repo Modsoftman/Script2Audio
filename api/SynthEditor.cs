@@ -119,7 +119,7 @@ public record SynthKind(string Name, string Title, string About, string Example 
             new(SynthRecipe.WeatherName, "Weather (rain, storms)",
                 "Rain, wind and thunder, together or alone. Set the force for how strong each " +
                 "is: from a drizzle to a downpour, and from a far rumble to a crack of lightning.",
-                "t=60 { f=65 6{ rain:1 } | f=50 6{ wind:1 } | R:1 f=40 p=-60 thunder R:2. R:1 " +
+                "t=60 { f=65 rain:24 | f=50 wind:24 | T:4 f=40 p=-60 thunder T:7 " +
                 "f=95 p=20 thunder }"),
             new("wind", "Wind",
                 "Wind that rises and falls. Loop it under a scene."),
@@ -169,7 +169,8 @@ public class SynthEditor {
     // names in it, and "Length" is its own, which is empty if it isn't given. A glide has only one
     // tone, which is both of its notes with a / between them.
     record Note(int Start, int End, IReadOnlyList<string> Tones, string Length, bool IsTied) {
-        public bool IsRest => Tones is [SynthTune.Rest];
+        public bool IsRest => Tones is [SynthTune.Rest] || IsWait;
+        public bool IsWait => Tones is [SynthTune.Wait];
         public bool IsGlide => Tones is [string tone] && tone.Contains(SynthTune.Glide);
 
         // Whether it still needs the note that it glides to.
@@ -281,6 +282,8 @@ public class SynthEditor {
     public void Choose(SynthKind kind) {
         if(Kind == kind) return;
         string settings = remembered.GetValueOrDefault(kind, "");
+        // The same number would be another length.
+        if(SynthRecipe.HasTicks(kind.Name) != HasTicks) nextLength = null;
         bool takesOver = settings == "" && kind.IsInstrument && Kind is { IsInstrument: true } &&
                          kind.Hits == Kind.Hits;
         if(takesOver) settings = Settings;
@@ -401,14 +404,15 @@ public class SynthEditor {
     // CAN INSERT
     // Returns whether the value is a good one for the setting, one of those above.
     //
-    public static bool CanInsert(string setting, string value) {
+    public bool CanInsert(string setting, string value) {
         // The force is only for foley and weather, and the unevenness for foley. Which beats there
         // are depends on where this goes.
         // Every instrument can rest.
         (string name, string note) = setting switch {
-            Force or Uneven => (SynthRecipe.FoleyName, SynthRecipe.Foley[0]),
-            Instrument      => ("harp", SynthTune.Rest),
-            _               => ("harp", "C4"),
+            Force or Uneven        => (SynthRecipe.FoleyName, SynthRecipe.Foley[0]),
+            Duration when HasTicks => (SynthRecipe.FoleyName, SynthRecipe.Foley[0]),
+            Instrument             => ("harp", SynthTune.Rest),
+            _                      => ("harp", "C4"),
         };
         string before = setting == Accent ? "m=32/4 " : "";
         return !value.Any(char.IsWhiteSpace) &&
@@ -634,7 +638,8 @@ public class SynthEditor {
 
     // LENGTH
     // How long the notes that are selected are, or else the ones that are still to be added, such
-    // as 4 for a quarter note. Those are always added with the length that this has at the time.
+    // as 4 for a quarter note or, if HasTicks is true, for 4 ticks. Those are always added with the
+    // length that this has at the time.
     //
     public string Length {
         get => Selected is [Note note, ..] ? LengthOf(note)
@@ -643,25 +648,41 @@ public class SynthEditor {
             value = Regex.Replace(value, @"[\s:~(){|}]", "");
             if(value == "" || value == Length) return;
             List<Note> notes = Selected;
-            nextLength = value;
+            // In music, that of a rest in ticks would be wrong for a note.
+            if(!IsAtOtherLength) nextLength = value;
             // The last comes first, as the places of those after a change move.
             foreach(Note note in Enumerable.Reverse(notes)) {
                 Replace(note.Start, note.End,
-                        WriteNote(note.Tones, ShortenLength(value, note.Start), note.IsTied));
+                        WriteNote(note.Tones, ShortenLength(value, note.Tones, note.Start),
+                                  note.IsTied));
             }
         }
     }
 
-    string LengthOf(Note note) => note.Length == "" ? DefaultLengthAt(note.Start) : note.Length;
+    // Whether the lengths are in ticks.
+    public bool HasTicks => Kind is SynthKind kind && SynthRecipe.HasTicks(kind.Name);
+
+    // Whether the length of what is selected is in ticks, and those of notes aren't.
+    bool IsAtOtherLength => !HasTicks && Selected is [{ IsWait: true }, ..];
+
+    string LengthOf(Note note) {
+        return note.Length == "" ? DefaultLengthOf(note.Tones, note.Start) : note.Length;
+    }
+
+    string DefaultLengthOf(IReadOnlyList<string> tones, int place) {
+        return tones is [SynthTune.Wait] ? SynthTune.DefaultTicks : DefaultLengthAt(place);
+    }
 
     // The length of a note at "place" that doesn't have its own.
     string DefaultLengthAt(int place) {
-        return FindSetting(place, Duration)?[Duration.Length..] ?? SynthTune.DefaultLength;
+        return FindSetting(place, Duration)?[Duration.Length..] ??
+               (HasTicks ? SynthTune.DefaultTicks : SynthTune.DefaultLength);
     }
 
-    // Returns what to write for "length" in a note at "place", which is nothing if it is the same.
-    string ShortenLength(string length, int place) {
-        return length == DefaultLengthAt(place) ? "" : length;
+    // Returns what to write for "length" of "tones" at "place", which is nothing if they have it
+    // anyway.
+    string ShortenLength(string length, IReadOnlyList<string> tones, int place) {
+        return length == DefaultLengthOf(tones, place) ? "" : length;
     }
 
 
@@ -698,7 +719,10 @@ public class SynthEditor {
             int end = target.Start + chord.Length;
             if(isDone) Set(Text, end, end);
         } else if(SelectionStart < SelectionEnd && Selected is [Note first, ..] selected) {
-            string note = WriteNote([name], first.Length, isTied: false);
+            // A rest in ticks has a length of its own, which only means the same without notes.
+            string length = !first.IsWait ? first.Length
+                          : HasTicks ? ShortenLength(LengthOf(first), [name], first.Start) : "";
+            string note = WriteNote([name], length, isTied: false);
             Replace(first.Start, selected[^1].End, note);
             // It stays selected, to try another key.
             Set(Text, first.Start, first.Start + note.Length);
@@ -771,7 +795,7 @@ public class SynthEditor {
         Set(Text, note.Start + tone.Length, note.Start + tone.Length);
     }
 
-    public void InsertRest() => Insert(SynthTune.Rest);
+    public void InsertRest() => Insert(HasTicks ? SynthTune.Wait : SynthTune.Rest);
 
 
     // INSERT
@@ -780,12 +804,13 @@ public class SynthEditor {
     // the length can be changed for the next one.
     //
     void Insert(string tone) {
-        string length = Length;
+        string length = IsAtOtherLength ? nextLength : Length;
         FinishName();
         int place = FindEnd();
+        length ??= DefaultLengthAt(place);
         string blank = char.IsWhiteSpace(Text[place - 1]) ? "" : " ";
-        string shortest = ShortenLength(length, place);
-        nextLength = shortest == "" ? null : length;
+        string shortest = ShortenLength(length, [tone], place);
+        nextLength = length == DefaultLengthAt(place) ? null : length;
         string note = blank + WriteNote([tone], shortest, isTied: false);
         bool isLast = Text[place..].Trim() == "";
         bool hasBlank = place < Text.Length && char.IsWhiteSpace(Text[place]);
