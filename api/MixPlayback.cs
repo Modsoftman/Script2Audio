@@ -79,6 +79,9 @@ public class MixPlayback {
     // The cues whose sounds can be heard.
     public IReadOnlyList<ScriptEntry> Sounds { get; private set; } = [];
 
+    // Where in Mix, in seconds, Sounds was last found, whether it is playing or paused.
+    public double Time { get; private set; }
+
     public MixPlayback(IMixPlayer player) {
         this.player = player;
     }
@@ -103,7 +106,7 @@ public class MixPlayback {
             if(pausedAt is double paused) {
                 pausedAt = mix.IsReady(Entry) ? last.FindTime(paused, mix) : null;
             }
-            Sounds = pausedAt is double at ? mix.SoundsAt(at) : [];
+            FindSounds(pausedAt);
             return;
         }
         if(IsWaiting) {
@@ -123,7 +126,7 @@ public class MixPlayback {
         if(!mix.Layout.SoundsLike(last.Layout)) {
             player.Replace(mix.Layout, t => last.FindTime(t, mix));
         }
-        Sounds = mix.SoundsAt(last.FindTime(time, mix));
+        FindSounds(last.FindTime(time, mix));
     }
 
 
@@ -163,7 +166,8 @@ public class MixPlayback {
         player.Play(Mix.Layout, position);
         pausedAt = null;
         IsWaiting = false;
-        (State, Entry, Sounds) = (PlaybackState.Playing, entry, Mix.SoundsAt(position));
+        (State, Entry) = (PlaybackState.Playing, entry);
+        FindSounds(position);
     }
 
 
@@ -255,7 +259,7 @@ public class MixPlayback {
             if(time >= Mix.EndOf(Entry)) {
                 PlayFrom(Entry, Mix.StartOf(Entry));
             } else {
-                Sounds = Mix.SoundsAt(time);
+                FindSounds(time);
             }
             return;
         }
@@ -266,7 +270,17 @@ public class MixPlayback {
         } else if(hasEnded) {
             Stop();
         } else {
-            (Entry, Sounds) = (step.Entry, Mix.SoundsAt(time));
+            Entry = step.Entry;
+            FindSounds(time);
         }
+    }
+
+
+    // FIND SOUNDS
+    // Sets Sounds, and Time with it. There are none if "time" is null.
+    //
+    void FindSounds(double? time) {
+        Time = time ?? 0;
+        Sounds = time is double at ? Mix.SoundsAt(at) : [];
     }
 }

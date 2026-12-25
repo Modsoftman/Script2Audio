@@ -50,7 +50,7 @@
             <TextBox x:Name="RecipeBox" TextWrapping="Wrap" Height="186" AcceptsReturn="True"
                      NewLine="&#10;" ScrollViewer.VerticalScrollBarVisibility="Auto"
                      ToolTip.Tip="What goes in the script, in square brackets. It can have several lines. Change it here or with the controls below, which always agree with it." />
-            <m:RecipeMarks x:Name="Marks" IsHitTestVisible="False"
+            <m:RecipeMarks x:Name="Marks" Box="{Binding #RecipeBox}" IsHitTestVisible="False"
                            LitBrush="{DynamicResource AmberBrush}"
                            MistakeBrush="{DynamicResource DangerBrush}" />
           </Panel>

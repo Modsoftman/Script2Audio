@@ -19,7 +19,6 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
-using NAudio.Wave;
 
 public class SynthWindow: Window {
     // How many seconds a key that is clicked stays lit at least, and how long a note that is played
@@ -136,7 +135,6 @@ public class SynthWindow: Window {
         accentPanel = this.FindControl<Control>("AccentPanel");
         playButtons = this.FindControl<PlayButtons>("PlayButtons");
         marks = this.FindControl<RecipeMarks>("Marks");
-        marks.Attach(recipeBox);
 
         Title = sound.Name.Trim() == "" ? "Synthesize" : $"Synthesize: {sound.Name.Trim()}";
         foreach((string heading, IReadOnlyList<SynthKind> kinds) in SynthKind.Groups) {
@@ -568,7 +566,8 @@ public class SynthWindow: Window {
             playingTempo = FindTempo(recipe);
             // Without a repeat, the player goes on for a moment after the end, with silence, which
             // mustn't light up the first notes again.
-            playingSeconds = isLooping ? FindSeconds(audio) : double.PositiveInfinity;
+            playingSeconds = isLooping ? SoundSampler.FindSeconds(audio)
+                                       : double.PositiveInfinity;
             if(playingTune is not null) keysTimer.Start();
         });
     }
@@ -618,7 +617,7 @@ public class SynthWindow: Window {
             return;
         }
         // A long note can fade away before its time is up, and mustn't start again then.
-        seconds = Math.Min(seconds, FindSeconds(audio));
+        seconds = Math.Min(seconds, SoundSampler.FindSeconds(audio));
         ControlSound(() => {
             player.IsLooping = false;
             player.Play(audio, loop: true, seconds, rampEnd: Math.Min(NoteFade, seconds / 2));
@@ -645,12 +644,6 @@ public class SynthWindow: Window {
     // Returns how many times faster the recipe is played, because of the sound and the script.
     double FindTempo(string recipe) {
         return SoundSampler.TryRead(MakeSound(recipe), null, out _, document)?.Tempo ?? 1;
-    }
-
-    // Returns how long the contents of a WAV are.
-    static double FindSeconds(byte[] audio) {
-        using var wav = new WaveFileReader(new MemoryStream(audio));
-        return wav.TotalTime.TotalSeconds;
     }
 
     // Returns the audio of "recipe" with the volume and the tempo of the sound, to be repeated if

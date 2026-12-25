@@ -75,6 +75,11 @@ public static class Choices {
     public static readonly IValueConverter IsCover = new FuncValueConverter<string, bool>(
         field => BookMetadata.FindField(field ?? "") == "Cover");
 
+    // How high the box for the path of a sound is. A recipe can be long, and its notes light up in
+    // it as they are played, but one that is still to be found has none.
+    public static readonly IValueConverter SourceHeight = new FuncValueConverter<string, double>(
+        path => SoundSampler.IsFile(path ?? "") || SoundSampler.IsTbd(path) ? 96 : 220);
+
     // The margin of something in the navigation pane that is this deep.
     public static readonly IValueConverter Indent = new FuncValueConverter<int, Thickness>(
         depth => new Thickness(14 * depth, 0, 0, 0));

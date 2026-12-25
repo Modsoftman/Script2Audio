@@ -672,6 +672,9 @@
         <!-- The comments that are part of an entry. -->
         <m:CommentShades x:Name="CommentShades" Brush="{DynamicResource PaperBrush}"
                          IsHitTestVisible="False" />
+        <!-- The notes that are being played. -->
+        <m:NoteLights x:Name="NoteLights" Brush="{DynamicResource AmberBrush}"
+                      IsHitTestVisible="False" />
         <!-- The words that have a pronunciation. -->
         <m:TipMarks x:Name="PronunciationMarks" Brush="{DynamicResource BrownBrush}"
                     IsHitTestVisible="False" />
@@ -910,9 +913,14 @@
                   </StackPanel>
                   <StackPanel Classes="field">
                     <TextBlock Text="Source" />
-                    <TextBox x:Name="SourceBox" Text="{Binding Path}" TextWrapping="Wrap" Height="96"
-                             ScrollViewer.VerticalScrollBarVisibility="Auto"
-                             ToolTip.Tip="Where the sound comes from: an MP3, Ogg Vorbis, FLAC or WAV file, relative to the script's folder, one that the app makes itself, such as [bell, C4 E4], or [tbd], which is silent until you find a sound" />
+                    <Panel>
+                      <TextBox x:Name="SourceBox" Text="{Binding Path}" TextWrapping="Wrap"
+                               Height="{Binding Path, Converter={x:Static m:Choices.SourceHeight}}"
+                               ScrollViewer.VerticalScrollBarVisibility="Auto"
+                               ToolTip.Tip="Where the sound comes from: an MP3, Ogg Vorbis, FLAC or WAV file, relative to the script's folder, one that the app makes itself, such as [bell, C4 E4], or [tbd], which is silent until you find a sound" />
+                      <m:RecipeMarks Box="{Binding #SourceBox}" IsHitTestVisible="False"
+                                     LitBrush="{DynamicResource AmberBrush}" />
+                    </Panel>
                   </StackPanel>
                   <WrapPanel Margin="0,0,0,8">
                     <Button Classes="changes" Content="Browse…" Margin="0,4,4,0" Click="OnBrowse"
@@ -1239,10 +1247,15 @@
                                   </StackPanel>
                                   <StackPanel Classes="field">
                                     <TextBlock Text="Sound" />
-                                    <TextBox x:Name="InlineSourceBox" Text="{Binding Sound.Path}"
-                                             TextWrapping="Wrap" Height="72"
-                                             ScrollViewer.VerticalScrollBarVisibility="Auto"
-                                             ToolTip.Tip="What to synthesize, such as [bell, C4 E4]. A file has to be listed in Sounds." />
+                                    <Panel>
+                                      <TextBox x:Name="InlineSourceBox" Text="{Binding Sound.Path}"
+                                               TextWrapping="Wrap"
+                                               Height="{Binding Sound.Path, Converter={x:Static m:Choices.SourceHeight}}"
+                                               ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                               ToolTip.Tip="What to synthesize, such as [bell, C4 E4]. A file has to be listed in Sounds." />
+                                      <m:RecipeMarks Box="{Binding #InlineSourceBox}" IsHitTestVisible="False"
+                                                     LitBrush="{DynamicResource AmberBrush}" />
+                                    </Panel>
                                   </StackPanel>
                                   <WrapPanel Margin="0,0,0,8">
                                     <Button Classes="changes" Content="Synthesize…" Margin="0,4,4,0"

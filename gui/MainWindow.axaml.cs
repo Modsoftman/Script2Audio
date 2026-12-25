@@ -333,6 +333,17 @@ public class MainWindow: Window {
     object playingSample;
     bool isSampleStarted;
 
+    // While that is a sound with a recipe, the entry that has the recipe, and how it goes through
+    // it. Otherwise both are null. The timer has the notes light up.
+    (TextEntry Entry, SoundRun Run) playingRecipe;
+    readonly DispatcherTimer notesTimer = new() { Interval = TimeSpan.FromMilliseconds(30) };
+
+    // What lights up the notes in the script, whether some are lit in the panel, and the tunes that
+    // are playing, by the text that each was read from, and from where in it.
+    readonly NoteLights noteLights;
+    bool isPanelLit;
+    Dictionary<(string Text, int Start), SynthTune> tunes = new();
+
     // The audio of the whole script, which follows every change to it, what plays it, and what
     // looks at how far that has got.
     readonly LiveMix live;
@@ -388,6 +399,7 @@ public class MainWindow: Window {
         playback = new MixPlayback(mixPlayer);
         playbackTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(30) };
         playbackTimer.Tick += (_, _) => FollowMix();
+        notesTimer.Tick += (_, _) => ShowNotes();
         recoveryTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
         recoveryTimer.Tick += (_, _) => KeepChanges();
         AvaloniaXamlLoader.Load(this);
@@ -431,6 +443,7 @@ public class MainWindow: Window {
         findBar.ReplaceRequested += ReplaceMatch;
         findBar.ReplaceAllRequested += ReplaceAll;
         findBar.CloseRequested += CloseFind;
+        noteLights = this.FindControl<NoteLights>("NoteLights");
         entryPanel = this.FindControl<ContentControl>("EntryPanel");
         panelHint = this.FindControl<TextBlock>("PanelHint");
         completionPopup = this.FindControl<Popup>("CompletionPopup");
@@ -2893,6 +2906,7 @@ public class MainWindow: Window {
         IsGenerated = HasSpeech(current);
         MarkCurrent();
         MarkAllPlaying();
+        ShowNotes();
         if(entry is not null && !isFollowing) MoveMix(entry);
         ShowMixBusy(); // Play starts from here now
         NoteSpotSoon();
@@ -4141,6 +4155,11 @@ public class MainWindow: Window {
             if(problem is not null) throw new InvalidDataException(problem);
             StartSample(audio, sample.Loop, sample.Seconds, sample.RampStart,
                         sample.RampEnd);
+            playingRecipe = (current is ScriptEntry cue ? FindRecipe(cue) : current,
+                             new SoundRun(sample.Path, sample.TrimStart, sample.Tempo,
+                                          sample.Loop ? SoundSampler.FindSeconds(audio) : null));
+            notesTimer.Start();
+            ShowNotes();
         } catch(Exception ex) when(IsFileError(ex)) {
             if(number != playNumber) return;
             StopPlaying();
@@ -4194,6 +4213,9 @@ public class MainWindow: Window {
         playingSample = null;
         isSampleStarted = IsSamplePlaying = false;
         IsGenerating = IsReadingSound = false;
+        playingRecipe = default;
+        notesTimer.Stop();
+        ShowNotes();
         if(status.Text == GeneratingSpeech) status.Text = "";
     }
 
@@ -4785,6 +4807,7 @@ public class MainWindow: Window {
         ShowMixBusy();
         playbackTimer.IsEnabled = IsMixPlaying;
         MarkAllPlaying();
+        ShowNotes();
 
         if(playback.Entry == shownEntry) return;
         shownEntry = playback.Entry;
@@ -4815,15 +4838,80 @@ public class MainWindow: Window {
         foreach(Control container in entriesList.GetRealizedContainers()) MarkPlaying(container);
     }
 
-    // Marks the entry that the audio has got to, and the sounds there. During a pause that is only
-    // while Play would go on from there, and not once the user has gone to another entry.
+    // Whether to show where the audio has got to. During a pause that is only while Play would go
+    // on from there, and not once the user has gone to another entry.
+    bool IsPlaybackShown =>
+        IsMixPlaying || current is not ScriptEntry || current == playback.Entry;
+
+    // Marks the entry that the audio has got to, and the sounds there.
     void MarkPlaying(Control container) {
         object entry = entriesList.ItemFromContainer(container);
-        bool isShown = IsMixPlaying || current is not ScriptEntry || current == playback.Entry;
+        bool isShown = IsPlaybackShown;
         bool isPlaying = isShown && entry is not null && entry == playback.Entry;
         container.Classes.Set("playing", isPlaying);
         container.Classes.Set("sounding",
                               isShown && !isPlaying && playback.Sounds.Contains(entry));
+    }
+
+    // Lights up the notes that can be heard, in the recipes in the script and in the panel. What
+    // the panel plays comes first, as the script is paused then. A recipe in Sounds only lights up
+    // when it is played there, and not for a cue.
+    void ShowNotes() {
+        var words = new List<(TextBox, SynthToken)>();
+        var used = new Dictionary<(string, int), SynthTune>();
+        IReadOnlyList<SynthToken> inPanel = [];
+        if(isSampleStarted) {
+            if(playingRecipe.Run is SoundRun run) {
+                Add(playingRecipe.Entry, run, run.PlaceAt(player.Position ?? 0));
+            }
+        } else if(IsPlaybackShown) {
+            foreach(ScriptEntry cue in playback.Sounds) {
+                SoundRun run = playback.Mix.RunOf(cue);
+                Add(FindRecipe(cue), run,
+                    run.PlaceAt(playback.Time - playback.Mix.StartOf(cue)));
+            }
+        }
+        tunes = used;
+        noteLights.Light(words);
+        if(inPanel.Count == 0 && !isPanelLit) return;
+        isPanelLit = inPanel.Count > 0;
+        RecipeMarks marks =
+            entryPanel.GetVisualDescendants().OfType<RecipeMarks>().FirstOrDefault();
+        // Someone who is typing in the box needs it to stay where it is.
+        marks?.Light(inPanel, scrolls: !marks.Box.IsFocused);
+
+        void Add(TextEntry entry, SoundRun run, double place) {
+            SoundEntry sound = entry as SoundEntry ?? (entry as ScriptEntry)?.Cue?.Sound;
+            // While a change to the recipe is prepared, the one from before is still heard.
+            if(sound is null || !sound.IsRecipe || !SynthRecipe.AreSame(sound.Path, run.Path)) {
+                return;
+            }
+            ItemsControl list = entry is SoundEntry ? soundsList : entriesList;
+            TextBox box = list.ContainerFromItem(entry)?.GetVisualDescendants().OfType<TextBox>()
+                              .FirstOrDefault();
+            if(box is not null) {
+                // The name of a sound can have a bracket in it.
+                int start = entry is SoundEntry
+                    ? ScriptComments.Mask(entry.Text).IndexOf(':') + 1 : 0;
+                words.AddRange(FindWords(entry.Text, start, place).Select(word => (box, word)));
+            }
+            if(entry == current) inPanel = FindWords(sound.Path, 0, place);
+        }
+
+        IReadOnlyList<SynthToken> FindWords(string text, int start, double place) {
+            if(!tunes.TryGetValue((text, start), out SynthTune tune)) {
+                tune = SynthRecipe.ReadTune(text, start);
+            }
+            used[(text, start)] = tune;
+            return tune?.FindWords(place) ?? [];
+        }
+    }
+
+    // Returns the cue that has the recipe of the sound that this one plays, which is another if it
+    // carries on a loop, or null if the sound is in Sounds.
+    ScriptEntry FindRecipe(ScriptEntry cue) {
+        return cue.Cue is { IsInline: true } ? cue : Document.Entries.FirstOrDefault(
+            other => other.Cue is { IsInline: true } own && own.Sound == cue.Cue?.Sound);
     }
 
 

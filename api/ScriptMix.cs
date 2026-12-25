@@ -128,6 +128,13 @@ public class ScriptMix {
     }
 
 
+    // RUN OF
+    // Returns how the sound that the cue, which must be in the script, starts goes on, or null if
+    // it doesn't start one. It starts at StartOf the cue.
+    //
+    public SoundRun RunOf(ScriptEntry cue) => parts[places[cue]].Run;
+
+
     // FOLLOW
     // Works out where the script has got to now that the mix has been played to "time", in seconds,
     // when "entry" was the last that it was known to have got to.

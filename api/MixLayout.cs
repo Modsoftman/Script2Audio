@@ -17,7 +17,30 @@ using NAudio.Wave;
 // delay that it has, and the script goes on at Next. SoundEnd is when the sound that it starts
 // ends or is stopped, which can be long after Next, or null if it doesn't start one.
 //
-public record MixPart(double Start, double Next, double? SoundEnd);
+public record MixPart(double Start, double Next, double? SoundEnd) {
+    // How the sound that it starts goes on, or null if it doesn't start one.
+    public SoundRun Run { get; init; }
+}
+
+
+// SOUND RUN
+// How a sound that has been started goes through what it plays, the file or the recipe at "Path",
+// from "TrimStart" seconds into that on, "Tempo" times faster. "Repeat" is how many seconds of
+// audio it takes to start again, or null if it doesn't loop, and "Offset" how many had already gone
+// by when it started, which is for a loop that carries on another.
+//
+public record SoundRun(string Path, double TrimStart, double Tempo, double? Repeat,
+                       double Offset = 0) {
+    // PLACE AT
+    // Returns how many seconds into the file or the recipe it is, "played" seconds after it was
+    // started.
+    //
+    public double PlaceAt(double played) {
+        double heard = Offset + played;
+        if(Repeat > 0) heard %= Repeat.Value;
+        return TrimStart + heard * Tempo;
+    }
+}
 
 
 // MIX CHAPTER
@@ -67,6 +90,9 @@ public class ClipAudio {
     // Whether it is a sound that is still to be found, which is silent.
     internal bool IsTbd { get; private init; }
 
+    // For a sound, how many seconds it takes, once.
+    internal double SoundSeconds { get; private init; }
+
 
     // CONSTRUCTOR
     // Is for speech if "samples", which are 16-bit, isn't null, and otherwise for "wav", a sound.
@@ -107,8 +133,10 @@ public class ClipAudio {
     // and its seconds don't matter here. Throws if the file can't be used.
     //
     public static ClipAudio LoadSound(SoundSample sample) {
-        return new ClipAudio(SoundSampler.Load(sample, MixLayout.Rate), null, 0) {
-            IsTbd = SoundSampler.IsTbd(sample.Path),
+        byte[] wav = SoundSampler.Load(sample, MixLayout.Rate);
+        return new ClipAudio(wav, null, 0) {
+            IsTbd        = SoundSampler.IsTbd(sample.Path),
+            SoundSeconds = SoundSampler.FindSeconds(wav),
         };
     }
 
@@ -379,9 +407,11 @@ public class MixLayout {
         Clips = clips.OrderBy(clip => clip.Start).ToList();
 
         // Only now is it known when every sound is stopped.
-        Parts = places.Select(place => new MixPart(
+        Parts = places.Zip(script.Blocks, (place, block) => new MixPart(
             ToSeconds(place.Start), ToSeconds(place.Next),
-            place.IsSound && place.Clip is not null ? ToSeconds(place.Clip.End) : null)).ToList();
+            place.IsSound && place.Clip is not null ? ToSeconds(place.Clip.End) : null) {
+            Run = FindRun(block as Cue, place.Clip),
+        }).ToList();
         BlockClips = places.Select(place => place.Clip).ToList();
         Speech = script.Blocks.Zip(BlockClips)
             .Where(pair => pair.First is Dialog && pair.Second is { MostGain: > 0 })
@@ -389,6 +419,16 @@ public class MixLayout {
             .OrderBy(pair => pair.Second.Start).ToList();
         Tracks = FindTracks(script);
         Chapters = FindChapters(script, places.Select(place => place.Start).ToList());
+    }
+
+
+    // FIND RUN
+    // Returns null if the cue is null or didn't start anything, and "clip" is then null too.
+    //
+    static SoundRun FindRun(Cue cue, MixClip clip) {
+        if(cue is null || clip is null) return null;
+        return new SoundRun(cue.Sound.Path, cue.Sound.TrimStart, cue.Sound.Tempo,
+                            clip.Loop ? clip.Audio.SoundSeconds : null, ToSeconds(clip.Offset));
     }
 
 

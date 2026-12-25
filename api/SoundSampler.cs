@@ -278,6 +278,15 @@ public static class SoundSampler {
     }
 
 
+    // FIND SECONDS
+    // Returns how long the contents of a WAV are.
+    //
+    public static double FindSeconds(byte[] wav) {
+        using var reader = new WaveFileReader(new MemoryStream(wav));
+        return reader.TotalTime.TotalSeconds;
+    }
+
+
     // LOAD MP3
     // Returns the audio of the contents of an MP3, with the rest as for Load. Throws if it isn't an
     // MP3, or if the trims leave nothing of it.

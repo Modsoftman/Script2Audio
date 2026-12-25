@@ -227,6 +227,17 @@ public class SynthRecipe {
     }
 
 
+    // ARE SAME
+    // Returns whether two recipes are the same, however they are laid out over lines.
+    //
+    public static bool AreSame(string first, string second) {
+        static string[] Words(string recipe) {
+            return recipe.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+        }
+        return first == second || Words(first).SequenceEqual(Words(second));
+    }
+
+
     // PARSE
     // Reads a path for which IsRecipe is true. Throws if it has a mistake.
     //
@@ -258,7 +269,7 @@ public class SynthRecipe {
             return null;
         }
         string[] parts = Unwrap(path).Split(',', 2, StringSplitOptions.TrimEntries);
-        string name = Regex.Replace(parts[0], @"\s+", " ").ToLowerInvariant();
+        string name = TidyName(parts[0]);
         string rest = parts.Length > 1 ? parts[1] : null;
         if(!Names.Contains(name)) {
             string problem = name == "" ? "Say what to synthesize."
@@ -277,6 +288,30 @@ public class SynthRecipe {
                   rest is null      ? null
                                     : $"Nothing can come after '{name}' in [{name}].";
         return mistake is null ? recipe : null;
+    }
+
+
+    static string TidyName(string name) {
+        return Regex.Replace(name.Trim(), @"\s+", " ").ToLowerInvariant();
+    }
+
+
+    // READ TUNE
+    // Returns the notes of the recipe in the text of an entry, which can have comments in it. Their
+    // words are where they are in that text. "start" is where to look for the recipe from, such as
+    // after the name of a sound. Returns null if there is none, it isn't for an instrument, or it
+    // has a mistake.
+    //
+    public static SynthTune ReadTune(string text, int start = 0) {
+        text = ScriptComments.Mask(text);
+        int open = text.IndexOf(Open, start);
+        int close = open < 0 ? -1 : text.IndexOf(Close, open);
+        if(close < 0) return null;
+        int comma = text.IndexOf(',', open, close - open);
+        if(comma < 0) return null;
+        string name = TidyName(text[(open + 1)..comma]);
+        return Instruments.Contains(name)
+            ? SynthTune.TryParse(text[..close], comma + 1, name, out _, out _) : null;
     }
 
 

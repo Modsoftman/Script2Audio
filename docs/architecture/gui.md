@@ -12,7 +12,7 @@ Read this before you change anything in `gui`. The dialogs that belong to one ar
 | `api/PlaceTrail.cs` | Back and Forward |
 | `api/RowList.cs` | Fills the window a little at a time |
 | `api/WindowSettings.cs` | What the window remembers. See [files.md](files.md) |
-| `gui/CommentShades.cs`, `gui/PronunciationMarks.cs`, `gui/TipMarks.cs` | What is drawn over the text |
+| `gui/CommentShades.cs`, `gui/NoteLights.cs`, `gui/PronunciationMarks.cs`, `gui/TipMarks.cs` | What is drawn over the text |
 | `api/Tutorial.cs`, `gui/TutorialGuide.cs`, `gui/Balloon` | The tutorial |
 | `gui/HistoryWindow`, `gui/AddCheckpointWindow`, `gui/DeleteCheckpointWindow` | The history |
 | `gui/PlayButtons`, `gui/Choices.cs`, `gui/MessageWindow.cs` | Parts that are shared: the buttons to play something, the suggested values, and a message box |
@@ -39,7 +39,7 @@ It is too long to read whole, so search for one of these methods and read around
 | Adding, deleting and moving entries | `InsertEntry`, `OnDeleteEntry`, `MoveCurrent` |
 | Voices, and playing samples | `OnChangeVoice`, `PlaySpeechAsync`, `PlaySoundAsync` |
 | Chapters in files, importing and exporting | `LinkToFileAsync`, `MoveToFileAsync`, `ImportScriptAsync` |
-| Playing the script | `UpdateMix`, `OnPlayMix`, `SkipTo`, `FollowMix`, `ShowMixBusy` |
+| Playing the script | `UpdateMix`, `OnPlayMix`, `SkipTo`, `FollowMix`, `ShowMixBusy`, `ShowNotes` |
 | Help, the key and updates | `ShowHelpAsync`, `UseKey`, `CheckForUpdatesQuietlyAsync` |
 
 A change goes like this: a control or a method changes the `ScriptDocument`, its `Changed` event has `RefreshSoon` call `Refresh`, once for however many things changed together. `Refresh` has `history` record the change, `ScriptDocumentChecker` look for mistakes and `LiveMix` bring the mix up to date, and shows it all. So a new feature mostly changes the document, and leaves the rest to `Refresh`.
@@ -52,6 +52,10 @@ A change goes like this: a control or a method changes the `ScriptDocument`, its
 
 - Only the window's thread can make rows, and each takes some milliseconds, so `MainWindow.ShowRows` fills the window when a script opens and adds the rest in short slices. `RowList` is the entries that have a row so far, and follows every change to `ScriptDocument.Entries`. So an entry may not have a row yet, and whatever needs one has to call `RowList.GrowTo` first, as `GoToEntry` does.
 - Whatever scrolls the script to an entry does it with `MainWindow.ShowRow`, which leaves room for the entries around it, and not with `BringIntoView`, which would put it at the very edge. Only headings go to the top, with `ScrollToTop`.
+
+## Notes that light up
+
+- `MainWindow.ShowNotes` lights up the notes that can be heard, with `NoteLights` for the whole page and a `RecipeMarks` over the box in the panel. A recipe in a cue lights up whatever plays it, even a later cue that carries on its loop. One in Sounds only lights up when it is played there, and never for a cue. While an edited recipe is prepared, the old one is still heard, so nothing lights up unless `SynthRecipe.AreSame` says that the recipe on the page is the one that is playing.
 
 ## Undo and redo
 

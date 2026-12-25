@@ -704,6 +704,8 @@ A synthesized sound that you need in only one place doesn't have to be listed in
 {[harp, t=160 C4 E4 G4 C5:2.]; volume=60}
 ```
 
+Its notes light up as they are played, in the script and in the panel.
+
 You can type it as well. In the panel, **Synthesize…** changes the sound, and the rest is as for [any other cue](#cue-a-sound).
 
 To stop the sound later on, or wait for it to end, give it a **Name** in the panel, which goes in front in the text. That is only for while the sound plays:
@@ -822,6 +824,8 @@ While it plays, the script shows where it has got to:
 
 1. A **sound** (♫) that can be heard under the script.
 2. The **entry** (▶) that is playing.
+
+In a cue with [its own synthesized sound](#use-a-synthesized-sound-only-once), the notes light up as they are played, also in the panel if you are in that cue. If several of them play at once, they all do. A recipe in **Sounds** stays as it is while cues play it, and lights up when you play the sound there.
 
 Click another entry to go on from there, or press the up or down arrow to go to the one before or after. The arrows pass over anything that takes no time, such as a sound that starts under the next dialog. You can also edit the script while it plays, and hear the change almost at once.
 
