@@ -42,6 +42,17 @@ public static class Choices {
     public static readonly string[] NoteTempos =
         ["60", "80", "90", "100", "120", "140", "160", "200"];
 
+    public static readonly string[] Meters =
+        ["4/4", "3/4", "2/4", "2/2", "6/8", "9/8", "12/8", "5/4", "7/8"];
+
+    // How much, and which beats, if they aren't the usual ones.
+    public static readonly string[] Accents =
+        ["0", "25", "50", "75", "100", "50/1", "50/2,4", "50/&"];
+
+    // How much, and how many bars there are in a phrase.
+    public static readonly string[] Rubatos =
+        ["0", "30/4", "60/4", "100/4", "60/2", "60/3", "60/8"];
+
     public static readonly string[] NoteVolumes =
         ["0", "10", "20", "30", "40", "50", "60", "70", "80", "90", "100"];
 

@@ -24,8 +24,17 @@ static partial class Synthesizer {
 
     // How loud the peak of the hardest slap is. With slaps in it, a sound is as loud as their force
     // says, and not as loud as it can be, so that a soft one by itself is as soft as in a row with
-    // hard ones. The other hits had been in a release before this, so they can't change.
+    // hard ones.
     const double HardestSlap = 0.56;
+
+    // How many decibels softer the softest hit is than the hardest, before the peaks are pushed
+    // down. Soft slaps would be lost behind anything else with as much as the others.
+    const double FoleyRange = 16, SlapRange = 10;
+
+    // How much the peak of a slap is pushed down, as for SynthTrack.Squeeze, as it is hardly more
+    // than that. Each is done by itself, because it would spoil anything longer that is heard with
+    // them.
+    const double SlapSqueeze = 6;
 
     // The recordings of each of SynthRecipe.Foley, from the softest hit to the hardest. All are
     // about as loud, as the force decides that.
@@ -81,6 +90,14 @@ static partial class Synthesizer {
                recipe.Tune.Notes.Any(note => NameOf(note) == "slap");
     }
 
+    // HAS ONLY STEPS
+    // Returns whether the recipe is for foley, and all of its hits are footsteps.
+    //
+    static bool HasOnlySteps(SynthRecipe recipe) {
+        return recipe.Hits == SynthRecipe.Foley &&
+               recipe.Tune.Notes.All(note => NameOf(note) is "woodstep" or "stonestep");
+    }
+
     static string NameOf(SynthNote note) {
         return SynthRecipe.Foley[SynthTuneReader.ToKey(note.Pitches[0].Frequency)];
     }
@@ -111,8 +128,16 @@ static partial class Synthesizer {
                 (hit, i) => Math.Abs(i - middle) <= FoleyReach &&
                             hit != last.GetValueOrDefault(name)).ToList();
             double[] recording = last[name] = near[(int)(random.Next() * near.Count)];
-            yield return new Strike(Math.Max(0, start + late) + wait,
-                                    VaryHit(recording, force, random), Pan: 0.1 * random.Noise());
+            bool isSlap = name == "slap";
+            double[] hit = VaryHit(recording, force, random, isSlap ? SlapRange : FoleyRange);
+            if(isSlap) {
+                double most = HardestSlap / Math.Tanh(SlapSqueeze);
+                for(int i = 0; i < hit.Length; i++) {
+                    hit[i] = most * Math.Tanh(SlapSqueeze * hit[i] / HardestSlap);
+                }
+            }
+            yield return new Strike(Math.Max(0, start + late) + wait, hit,
+                                    Pan: 0.1 * random.Noise());
         }
     }
 
@@ -130,12 +155,13 @@ static partial class Synthesizer {
 
     // VARY HIT
     // Returns the recording as if it had been hit with "force", from 0 to 1: a harder one is louder
-    // and brighter. "random" also makes it a little higher or lower, brighter or duller, and
-    // quicker to die away. The pitch changes so little that a row of them never seems a tune.
+    // and brighter. The softest is "range" decibels softer than the hardest. "random" also makes it
+    // a little higher or lower, brighter or duller, and quicker to die away. The pitch changes so
+    // little that a row of them never seems a tune.
     //
-    static double[] VaryHit(double[] recording, double force, SynthRandom random) {
+    static double[] VaryHit(double[] recording, double force, SynthRandom random, double range) {
         double speed = Math.Pow(2, random.Noise() / 24);
-        double level = ToGain(-16 * (1 - force) + random.Noise());
+        double level = ToGain(-range * (1 - force) + random.Noise());
         double bright = ToGain(-9 * (1 - force) + 1.5 * random.Noise());
         double slower = Math.Min(1, FoleyFade * Rate / recording.Length);
         double less = Math.Exp(-6 * random.Next() / Rate * slower);

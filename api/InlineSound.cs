@@ -100,7 +100,7 @@ public record InlineSound(string Name, string Path, string Settings, bool IsClos
     //
     internal static string DescribeUse(string name, bool isPlaying, bool hasEnded,
                                        bool isStopOrWait, bool isLoop, bool canCarryOn) {
-        const string listIt = "To use it anywhere, list it in Sounds, as Name Sound does.";
+        const string listIt = "To use it anywhere, list it in Sounds, as Move to Sounds does.";
         if(!isPlaying) {
             return hasEnded
                 ? $"'{name}' has been stopped or waited for, so its name can't be used any more. " +

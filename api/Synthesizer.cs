@@ -112,6 +112,7 @@ static partial class Synthesizer {
             pan => pan.Any(span => span is not { From: 0, To: 0 }));
         if(FindWhole(recipe, random, cancel) is IEnumerable<(SynthNote Note, Strike Tone)> whole) {
             strikes.AddRange(whole.Select(part => part.Tone with {
+                Level  = part.Tone.Level * GainOf(part.Note),
                 Volume = part.Note.Volume,
                 Path   = PathOf(part.Note),
             }));
@@ -155,7 +156,7 @@ static partial class Synthesizer {
                     _           => [HoldPad(pitch, note.Seconds, from, to, random, glide)],
                 };
                 if(isFirst && !isPiano) level = FindLevel();
-                double loud = level;
+                double loud = level * GainOf(note);
                 makers.AddRange(tones.Select<Func<Strike[]>, Func<Strike[]>>(
                     make => () => Array.ConvertAll(make(), part => part with {
                         Start   = part.Start + note.Start + from,
@@ -175,24 +176,32 @@ static partial class Synthesizer {
             ? new SynthPath(recipe.Tune.Pans[note.Pan], note.Start, note.Start + note.Seconds)
             : null;
 
-        // Returns how hard "note" is played, from 0 to 1, which is what its volume is as it starts.
+        // Returns how hard "note" is played, from 0 to 1, which is what its volume is as it starts,
+        // or less if others are stressed.
         double TouchOf(SynthNote note) {
             SynthSpan span = recipe.Tune.Volumes[note.Volume].LastOrDefault(
                 part => part.Start <= note.Start + 1e-9, recipe.Tune.Volumes[note.Volume][0]);
             double done = span.From == span.To
                 ? 0 : Math.Clamp((note.Start - span.Start) / (span.End - span.Start), 0, 1);
-            return (span.From + done * (span.To - span.From)) / 100;
+            return (span.From + done * (span.To - span.From)) / 100 * note.Strength;
         }
+
+        double GainOf(SynthNote note) => Loudness.ToGain(100 * note.Strength);
 
         // Returns which note of its chord "note" is, from the lowest up.
         int FindOrder(SynthNote note) => note.ChordSize == 1 ? 0 : recipe.Tune.Notes.Count(
             other => other.Start == note.Start && other.ChordSize == note.ChordSize &&
                      other.Pitches[0].Frequency < note.Pitches[0].Frequency);
 
-        // The strength of the timpani is in tones so low that it seems quiet for its peaks.
+        // The strength of the timpani is in tones so low that it seems quiet for its peaks. Drums
+        // and steps are hardly more than peaks, and what is hit together has the highest.
+        double FindSqueeze() => recipe.Name == "timpani" ? 1.4
+                              : recipe.Hits == SynthRecipe.Drums || HasOnlySteps(recipe) ? 2
+                              : 0;
+
         short[] Finish() => FinishStrikes(strikes, recipe.Seconds, room, null, loop, overlap,
                                           recipe.Tune.Volumes,
-                                          squeeze: recipe.Name == "timpani" ? 1.4 : 0,
+                                          squeeze: FindSqueeze(),
                                           hardest: HasSlaps(recipe) ? HardestSlap : 0);
     }
 

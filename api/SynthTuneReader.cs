@@ -27,6 +27,14 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
     // land after the next.
     const int MostUneven = 50;
 
+    // How much longer the beat is at the end of a phrase with a rubato of 100, which is about as
+    // far as a player would go, and the most that the rubato can be.
+    const double FullRubato = 0.35;
+    const int MostRubato = 200;
+
+    // The most beats that a bar can have, and the most that the accents can be.
+    const int MostBeats = 32, MostAccent = 100;
+
     // Each tone takes some milliseconds to make.
     const int MostTones = 500;
 
@@ -45,6 +53,10 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
         new(@"^([1-9][0-9]*)(?:(\.+)|(t)|\*([1-9][0-9]*)/([1-9][0-9]*))?$");
     static readonly Regex MixedLength =
         new(@"^[1-9][0-9]*(\.+[t*]|t[.t*]|\*[0-9]+/[0-9]+[.t*])");
+    static readonly Regex RubatoValue = new("^(?:0|([0-9]+)/([1-9][0-9]*))$");
+    static readonly Regex MeterValue = new("^([1-9][0-9]*)/(2|4|8|16)$");
+    static readonly Regex AccentValue =
+        new("^([0-9]+)(?:/((?:[1-9][0-9]*&?|&)(?:,(?:[1-9][0-9]*&?|&))*))?$");
     static readonly Regex Positive = new("^[1-9][0-9]*$");
 
     // ITEM
@@ -91,6 +103,16 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
         // can't set its own.
         public bool IsTempoRamping, IsTempoFixed;
 
+        public Meter Meter = Meter.Common;
+
+        // How many bars there are in a phrase, if there is any rubato.
+        public long PhraseBars = 1;
+
+        public SynthAccent Accent = new(0, null);
+
+        // Whether this is one of several parts that are played together.
+        public bool IsInside;
+
         public Level Volume = new() { Value = MostLevel }, Pan = new(),
                      Force = new() { Value = DefaultForce };
 
@@ -117,6 +139,11 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
     // The word that is being read or, once there is a mistake, the one to blame for it. It is null
     // if no word is.
     SynthToken blamed;
+
+    // How many bars there are up to the last time signature, if there has been any, and whether
+    // that can be told.
+    double? bars;
+    bool areBarsKnown = true;
 
     // How many items have been gone through.
     int itemCount;
@@ -148,7 +175,9 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
         AddSpan(pan, state.Pan, double.PositiveInfinity, state.Pan.Value);
         AddSpan(force, state.Force, double.PositiveInfinity, state.Force.Value);
         return new SynthTune(notes, volume.Spans, pan.Spans, force.Spans, state.Seconds, lengths,
-                             words);
+                             words) {
+            Bars = areBarsKnown ? bars + state.Meter.BarsTo(state.Place).ToDouble() : null,
+        };
     }
 
 
@@ -292,11 +321,15 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
                 Clock        = state.Clock,
                 Place        = state.Place,
                 Length       = state.Length,
+                Meter        = state.Meter,
+                PhraseBars   = state.PhraseBars,
+                Accent       = state.Accent,
                 Volume       = EnterPart(volume, state.Volume, part, state.Seconds),
                 Pan          = EnterPart(pan, state.Pan, part, state.Seconds),
                 Force        = EnterPart(force, state.Force, part, state.Seconds),
                 Uneven       = state.Uneven,
                 IsTempoFixed = state.IsTempoFixed || state.IsTempoRamping,
+                IsInside     = true,
             };
             if(ReadPart(part, own, isInside: true) is string mistake) return mistake;
             LeavePart(volume, state.Volume, own.Volume);
@@ -312,7 +345,11 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
         if(longest is not null && longest.Seconds > end - SameTime) {
             state.Place = longest.Place;
         } else {
-            state.Clock = new SynthClock(state.Place, end, state.Clock.Tempo);
+            // How far into its bar and its phrase this is can't be told, so others start here.
+            state.Meter = state.Meter with { Start = state.Place };
+            if(!state.IsInside) areBarsKnown = false;
+            state.Clock = new SynthClock(state.Place, end, state.Clock.Tempo,
+                                         Rubato: state.Clock.Rubato with { Start = state.Place });
         }
         return null;
     }
@@ -340,7 +377,8 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
     }
 
 
-    // The tempo, the length, the volume, the pan, the force and how uneven it is
+    // The tempo, the bars, the rubato, the accents, the length, the volume, the pan, the force and
+    // how uneven it is
 
     // READ CONTROL
     // Reads a token that sets something from here on.
@@ -351,8 +389,15 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
             return $"'{text}' is only for {SynthRecipe.FoleyName}. How loud something is is set " +
                    "with v=, as in v=50.";
         }
+        if(text[0] == 'a' && IsFoley) {
+            return $"'{text}' can't be used for {SynthRecipe.FoleyName}. How hard something is " +
+                   "hit is set with f=, as in f=50.";
+        }
         return text[0] switch {
             't' => SetTempo(text, state),
+            'm' => SetMeter(text, state),
+            'r' => SetRubato(text, state),
+            'a' => SetAccent(text, state),
             'd' => ReadLength(text[2..], text, out state.Length),
             'v' => ReadLevel(token, volume, state.Volume, state.Seconds),
             'f' => ReadLevel(token, force, state.Force, state.Seconds),
@@ -369,7 +414,8 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
     string SetTempo(string text, State state) {
         if(state.IsTempoFixed) return DescribeFixed(text, "tempo");
         if(ReadTempo(text, out long tempo) is string mistake) return mistake;
-        state.Clock = new SynthClock(state.Place, state.Seconds, tempo);
+        state.Clock = new SynthClock(state.Place, state.Seconds, tempo,
+                                     Rubato: state.Clock.Rubato);
         state.IsTempoRamping = false;
         return null;
     }
@@ -379,6 +425,108 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
         return Positive.IsMatch(text[2..]) && TryReadNumber(text[2..], out tempo) ? null
             : $"The tempo in '{text}' must be a whole number of quarter notes a minute, such as " +
               "t=120.";
+    }
+
+
+    // DESCRIBE SHARED
+    // Returns what is wrong with setting the bars or the rubato here, or null if nothing is. Parts
+    // that are played together can't have their own, or they would drift apart.
+    //
+    static string DescribeShared(string text, State state) {
+        if(state.IsInside) {
+            return $"'{text}' can't be between {{ and }}, as the parts would drift apart. Put it " +
+                   "in front of the {.";
+        }
+        return state.IsTempoRamping
+            ? $"'{text}' can't be in a tempo ramp. Put it in front of the {SynthTune.TempoRamp}."
+            : null;
+    }
+
+
+    // SET METER
+    // Reads a time signature, such as m=3/4, and starts a bar here, and a phrase if there is
+    // rubato.
+    //
+    string SetMeter(string text, State state) {
+        if(DescribeShared(text, state) is string mistake) return mistake;
+        Match match = MeterValue.Match(text[2..]);
+        if(!match.Success || !TryReadNumber(match.Groups[1].Value, out long beats) ||
+           beats > MostBeats) {
+            return $"The time signature in '{text}' must be how many beats there are in a bar, " +
+                   $"up to {MostBeats}, a / and 2, 4, 8 or 16 for how long each is, as in m=3/4.";
+        }
+        if(state.Accent.LastBeat > beats) {
+            return $"With '{text}', there is no beat {state.Accent.LastBeat} for the accents to " +
+                   "be on. Put another a= in front of it.";
+        }
+        bars = bars is null ? 0
+                            : bars + Math.Ceiling(state.Meter.BarsTo(state.Place).ToDouble());
+        int unit = int.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture);
+        state.Meter = new Meter(state.Place, (int)beats, unit);
+        // By itself, a time signature mustn't change anything, however little.
+        if(state.Clock.Rubato.Amount > 0) StartPhrase(state, state.Clock.Rubato.Amount);
+        return null;
+    }
+
+
+    // SET RUBATO
+    // Reads something such as r=60/4, and starts the first of its phrases here.
+    //
+    static string SetRubato(string text, State state) {
+        if(DescribeShared(text, state) is string mistake) return mistake;
+        if(Regex.IsMatch(text[2..], "^0*[1-9][0-9]*$")) {
+            return $"The rubato in '{text}' needs the number of bars in a phrase, as in {text}/4.";
+        }
+        Match match = RubatoValue.Match(text[2..]);
+        (long amount, long phrase) = (0, 1);
+        if(!match.Success || match.Groups[1].Success &&
+           (!TryReadNumber(match.Groups[1].Value, out amount) || amount > MostRubato ||
+            !TryReadNumber(match.Groups[2].Value, out phrase))) {
+            return $"The rubato in '{text}' must be a whole number from 0 to {MostRubato}, a / " +
+                   "and how many bars there are in a phrase, as in r=60/4, or r=0 for none.";
+        }
+        state.PhraseBars = phrase;
+        StartPhrase(state, amount / 100.0 * FullRubato);
+        return null;
+    }
+
+    // Starts a phrase here, with "amount" as for Rubato.
+    static void StartPhrase(State state, double amount) {
+        state.Clock = new SynthClock(
+            state.Place, state.Seconds, state.Clock.Tempo,
+            Rubato: new Rubato(state.Place, amount,
+                               state.PhraseBars * state.Meter.QuartersPerBar));
+    }
+
+
+    // SET ACCENT
+    // Reads something such as a=50 or a=50/2,4&.
+    //
+    static string SetAccent(string text, State state) {
+        Match match = AccentValue.Match(text[2..]);
+        if(!match.Success || !TryReadNumber(match.Groups[1].Value, out long amount) ||
+           amount > MostAccent) {
+            return $"The accents in '{text}' must be a whole number from 0 to {MostAccent}. " +
+                   "After a /, it can have the beats to stress, as in a=50/2,4, where & is " +
+                   "halfway to the next one, as in a=50/& or a=50/1,2&.";
+        }
+        List<(int Beat, bool IsOff)> beats = null;
+        if(match.Groups[2].Success) {
+            beats = [];
+            foreach(string part in match.Groups[2].Value.Split(',')) {
+                string digits = part.TrimEnd('&');
+                long beat = 0;
+                if(digits != "" && (!TryReadNumber(digits, out beat) ||
+                                    beat > state.Meter.Beats)) {
+                    return $"There is no beat {digits} for '{text}', as a bar has " +
+                           $"{state.Meter.Beats} here. The time signature is set in front of it, " +
+                           "as in m=6/8.";
+                }
+                beats.Add(((int)beat, part.EndsWith('&')));
+            }
+        }
+        state.Accent = new SynthAccent(amount / 100.0, beats);
+        return null;
     }
 
 
@@ -405,8 +553,12 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
         // If something in it can't be read, that is reported when it is its turn.
         if(!Measure(items[(index + 1)..end], state.Length, out Fraction beats)) return null;
         if(beats == Fraction.Zero) return DescribeEmptyRamp(ramp, items[end].Text);
-        state.Clock = new SynthClock(state.Place, state.Seconds, state.Clock.Tempo, tempo,
-                                     beats.ToDouble());
+        var steady = new SynthClock(state.Place, state.Seconds, state.Clock.Tempo,
+                                    Rubato: state.Clock.Rubato);
+        state.Clock = steady with {
+            EndTempo  = tempo,
+            RampBeats = steady.BeatsTo(state.Place + beats),
+        };
         state.IsTempoRamping = true;
         return null;
     }
@@ -577,11 +729,12 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
             return problem;
         }
         double start = state.Seconds;
+        double strength = state.Accent.StrengthAt(state.Place, state.Meter);
         state.Place += beats;
         lengths.TryAdd(token.Start, state.Seconds - start);
         words.Add(new SynthWord(token, start, state.Seconds));
         if(name == SynthTune.Rest) return null;
-        Hold(keys, start, state);
+        Hold(keys, start, strength, state);
         if(isGlide) Bend(state, from, to, start);
         (state.Tied, state.IsTiedGlide) = (isTied ? token : null, isGlide);
         return null;
@@ -589,12 +742,12 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
 
 
     // HOLD
-    // Adds notes from "start" until now. If the last ones are tied to them, those that are in both
-    // go on, and the others change to the new ones, the highest to the highest and so on down. If
-    // there are more new ones, the rest are struck, and if there are fewer, the rest of the old
-    // ones end.
+    // Adds notes from "start" until now, and strikes them with "strength". If the last ones are
+    // tied to them, those that are in both go on, and the others change to the new ones, the
+    // highest to the highest and so on down. If there are more new ones, the rest are struck, and
+    // if there are fewer, the rest of the old ones end.
     //
-    void Hold(List<int> keys, double start, State state) {
+    void Hold(List<int> keys, double start, double strength, State state) {
         List<(int Key, int Note)> held = state.Tied is null ? [] : state.Held;
         List<(int Key, int Note)> next = held.Where(tone => keys.Contains(tone.Key)).ToList();
         List<int> added = keys.Where(key => !held.Exists(tone => tone.Key == key)).ToList();
@@ -611,7 +764,7 @@ class SynthTuneReader(IReadOnlyList<string> hits = null) {
             next.Add((key, notes.Count));
             notes.Add(new SynthNote(start, 0, keys.Count, state.Volume.Index,
                                     state.Pan.Index, state.Force.Index,
-                                    (state.Seconds - start) * state.Uneven / 100,
+                                    (state.Seconds - start) * state.Uneven / 100, strength,
                                     [new SynthPitch(start, ToPitch(key))]));
         }
         foreach((_, int note) in next) {

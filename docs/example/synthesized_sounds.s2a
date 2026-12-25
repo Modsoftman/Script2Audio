@@ -1,28 +1,59 @@
 Synthesized Sounds
 
 // Every sound that script2audio can make by itself, without a file. Nobody speaks in this script,
-// so playing it uses none of your minutes. The headings only say what comes next.
+// so playing it uses none of your minutes. Each sound is in its cue, in square brackets. A sound
+// that is used more than once would be in a Sounds section instead, with a name. Every example has
+// a bookmark, so you can go to it from the Navigate menu or the navigation pane.
 
 Sounds
+// All the sounds are turned down a little, to avoid clipping where several play at once.
+[volume=85]
 
-// Instruments play notes. C4:2 is a half note, C4:8. a dotted eighth, C4:8t one of a triplet,
-// (A3 C5) a chord, and R a rest. A ~ ties a note to the next one, which isn't struck again, even if
-// it is another note. t= is the tempo, in quarter notes a minute, d= the length of the notes that
-// don't say, and v= the volume. After v~, the volume goes little by little to the next v=.
-harp: [harp, t=160 C4 E4 G4 C5:2.]
-harp tune: [harp, t=130 A4 (A3 C5):2 D5 (A3 E5):4. F5:8 E5 (G3 D5):2 B4 (G3 G4):4. A4:8 B4 (A3 C5):2.]
-harp loop: [harp, t=100 (A3 C4) E4 A4 E4]
-harp ramp: [harp, t=110 d=8t v=15 v~ C4 E4 G4 D4 F4 A4 E4 G4 B4 v=100 C5:2]
+Script
+
+## Instruments
+
+// C4 is a quarter note, and C5:2. a dotted half. t= is the tempo, in quarter notes a minute.
+{[harp, t=160 C4 E4 G4 C5:2.]; #mark Harp, a sting}
+
+{pause 1}
+
+// (A3 C5) is a chord. Its length goes after the parenthesis.
+{[harp, t=130 A4 (A3 C5):2 D5 (A3 E5):4. F5:8 E5 (G3 D5):2 B4 (G3 G4):4. A4:8 B4 (A3 C5):2.]; #mark Harp, a tune}
+
+{pause 1}
+
+// When a sound loops, its last notes ring on over the start.
+{[harp, t=100 (A3 C4) E4 A4 E4]; loop=9.6; #mark Harp, four notes that repeat}
+
+{pause 1}
+
+// d= is the length of the notes that don't say, here one of a triplet. After v~, the volume goes
+// little by little to the next v=.
+{[harp, t=110 d=8t v=15 v~ C4 E4 G4 D4 F4 A4 E4 G4 B4 v=100 C5:2]; #mark Harp, triplets that get louder}
+
+{pause 1}
+
 // A note on the piano stops when its time is up, so the tune is in parts that overlap, which sounds
-// like the pedal. A lower volume is also a softer touch.
-piano: [piano, t=76
+// like the pedal. A lower volume is also a softer touch. m=3/4 is the time signature, and r=40/4 a
+// little rubato: in each phrase of 4 bars, the beat moves on in the middle and slows down at the
+// end.
+{[piano, t=76 m=3/4 r=40/4
   { v=45 5{ G2:2. D2:2. } (D2 D3):2.
   | v=38 5{ R (B3 D4 F#4):2 R (A3 C#4 F#4):2 } R (A3 D4 F#4):2
   | v=80 4{ R:2. } { R F#5:2 | R:2 A5 } { G5:2. | R F#5:2 | R:2 C#5 } { B4:2. | R C#5:2 | R:2 D5 }
     A4:2. F#4:2.~ F#4:2.~ F#4:2. }
-]
-music box: [music box, A5 (A4 C6):2 D6 (A4 E6):4. F6:8 E6 (G4 D6):2 B5 (G4 G5):4. A5:8 B5 (A4 C6):2.]
-silent night: [music box, t=84
+]; #mark Piano: Gymnopédie No. 1, by Erik Satie}
+
+{pause 1}
+
+// It sounds best from C5 up.
+{[music box, A5 (A4 C6):2 D6 (A4 E6):4. F6:8 E6 (G4 D6):2 B5 (G4 G5):4. A5:8 B5 (A4 C6):2.]; #mark Music box}
+
+{pause 1}
+
+// The tune and what goes with it are parts, a little to the right and to the left.
+{[music box, t=84
   { v=90 d=4 p=15 2{ G4:4. A4:8 G4 E4:2. } D5:2 D5 B4:2. C5:2 C5 G4:2. 2{ A4:2 A4 C5:4. B4:8 A4
     G4:4. A4:8 G4 E4:2. } D5:2 D5 F5:4. D5:8 B4 C5:2. E5:2. C5:4. G4:8 E4 G4:4. F4:8 D4 C4:2.~
     C4:2.
@@ -32,634 +63,523 @@ silent night: [music box, t=84
     E3 G3 C4 G3 E3 G3 C3 E3 G3 C4 B3 A3 v~ G2 D3 G3 B3 G3 D3 G2 F3 B3 D4 B3 F3 v=65 A2 E3 A3 C4 E4
     C4 G2 E3 G3 C4 G3 E3 v~ G2 G3 E3 G3 C4 G3 G2 F3 B2 D3 F3 B3 C3 E3 G3 C4 G3 E3 v=35 v~ (C2 G2
     E3 G3 C4):2. v=0 }
-]
-bell: [bell, t=80 d=1 E3 E3 E3]
-chime: [chime, t=90 E5 C5:2]
-pad: [pad, t=90 d=1 (A3 C4 E4) (F3 A3 C4) (C3 G3 E4) (G3 B3 D4)]
-pad swell: [pad, t=60 v=0 v~ (C4 E4 G4):1~ v=100 v~ (C4 E4 G4):1 v=0]
+]; #mark Music box, Silent Night}
 
-// These sound like real instruments. The flute, organ, choir and strings are held for as long as
-// the notes say, and a chord on the guitar is strummed.
-guitar: [guitar, t=92
+{pause 1}
+
+// d=1 makes every note a whole note, so the bell has time to ring.
+{[bell, t=80 d=1 E3 E3 E3]; #mark Church bell}
+
+{pause 1}
+
+// Two notes make a doorbell.
+{[chime, t=90 E5 C5:2]; #mark Doorbell chime}
+
+{pause 1}
+
+// Soft chords, which are held for as long as they say.
+{[pad, t=90 d=1 (A3 C4 E4) (F3 A3 C4) (C3 G3 E4) (G3 B3 D4)]; #mark Pad}
+
+{pause 1}
+
+// The ~ at the end of the first chord ties it to the second, so it goes on without being struck
+// again.
+{[pad, t=60 v=0 v~ (C4 E4 G4):1~ v=100 v~ (C4 E4 G4):1 v=0]; #mark Pad, one chord that swells and fades}
+
+{pause 1}
+
+// Single notes ring on, over the bass of each bar.
+{[guitar, t=92
   { d=1 A2 F2 C3 G2
   | d=8 R E3 A3 C4 E4 C4 A3 E3 R C3 F3 A3 C4 A3 F3 C3 R G3 C4 E4 G4 E4 C4 G3 R D3 G3 B3 D4 B3 G3 D3 }
   (A2 E3 A3 C4 E4):1
-]
-strummed: [guitar, t=104 2{
+]; #mark Guitar, plucked}
+
+{pause 1}
+
+// A chord on the guitar is strummed. v= is set in front of each, as some strums are softer.
+{[guitar, t=104 2{
   v=100 (G2 B2 D3 G3 B3 G4) v=75 d=8 2{ (D3 G3 B3 G4) }
   v=100 (C3 E3 G3 C4 E4):4 v=75 2{ (G3 C4 E4) } v=100 d=4
-} (G2 B2 D3 G3 B3 G4):2]
-marimba: [marimba, t=132 d=8 C5 E5 G5 E5 A5 G5 E5 C5 D5 F5 A5 F5 G5 E5 D5 B4 (C4 C5):2]
-flute: [flute, t=76 E5:4. D5:8 E5:8 G5:8 A5:2 G5:8 E5:8 D5:4. C5:8 D5:2]
-organ: [organ, t=72 d=2 (C3 E4 G4 C5) (F2 F4 A4 C5) (G2 D4 G4 B4) (C3 E4 G4 C5)]
-choir: [choir, t=66 d=2 (C3 G3 E4) (F3 A3 F4) (G3 B3 D4) (C3 G3 E4)]
-choir ooh: [choir ooh, t=66 d=2 (C3 G3 E4) (F3 A3 F4) (G3 B3 D4) (C3 G3 E4)]
-strings: [strings, t=60 v=10 v~ (D3 A3 D4 F4):1 v=100 (C#3 A3 E4 G4):2 (D3 A3 D4 F4):2]
-suspense: [strings, t=126 d=8 2{ A3 A3 C4 A3 D4 A3 E4 D4 } A3:2]
-timpani: [timpani, t=100 v=15 v~ 32{ D2:32 } v=100 D2:1]
-// Drums have names in place of notes. In parentheses, they are hit together.
-every drum: [drums, t=100 kick snare hat open clap high mid low ride crash:1]
-beat: [drums, t=112 d=8 4{ (kick hat) hat (snare hat) hat (kick hat) kick (snare hat) open }]
-// Foley has footsteps and slaps, from recordings. f= is how hard, from 0 to 100, and f~ starts a
-// ramp of it. u= is how early or late each can be, as a percentage of its length.
-steps on wood: [foley, t=110 u=6 f=50 8{ woodstep }]
-steps going past: [foley, t=105 u=6 f=50 p=-80 p~ 9{ stonestep } p=80 stonestep]
-breaking into a run: [foley, u=6 t=90 f=30 t~ f~ 12{ woodstep } t=170 f=90 woodstep]
-slaps: [foley, t=65 u=12 f=50 5{ slap } f=90 slap]
-
-// More of what the notation can do
-ascending: [harp, C4 D4 E4 F4 G4 A4 B4 C5:2]
-descending: [harp, t=90 d=8 C5 B4 A4 G4 R F4 E4 D4 C4:2]
-progression: [pad, t=80 d=2 (C4 E4 G4) (F4 A4 C5) (G4 B4 D5) (C4 E4 G4):1]
-triplets: [music box, t=120 d=8t C4 E4 G4 D4 F4 A4 E4 G4 B4 C5:2]
-crescendo: [harp, t=100 d=8 v=20 v~ C4 D4 E4 F4 G4 A4 B4 v=100 C5:2]
-held: [pad, t=120 C4:2~ t=60 C4:2]
-shaped: [pad, t=90 v=0 v~ C4:8~ v=100 v~ C4:4~ v=60 C4:2~ v~ C4:4 v=0]
-plucked: [harp, t=100 C4 E4 G4 E4 C4:2]
-slurred: [harp, t=100 C4~ E4~ G4~ E4~ C4:2]
-slurred chords: [pad, t=80 d=2 (C4 E4 G4)~ (C4 F4 A4)~ (B3 D4 G4)~ (C4 E4 G4):1]
-
-// Parts between { and }, with a | between them, are played together. What each one sets is only for
-// itself. After t~, the tempo goes little by little to the next t=. C4:8*4/5 is four fifths of an
-// eighth note, so that five of them take as long as four. What is in the square brackets can have as
-// many lines as you like, but no blank ones.
-bass: [pad, t=100
-  { v=50 C3:1
-  | v=90 C4 D4 E4 F4 }
-]
-accompanied: [music box, t=90
-  { d=2 (C3 E3 G3) (G3 B3 D4)
-  | d=8 C5 B4 A4 G4 A4 B4 D5 G4 }
-]
-crossing: [pad, t=80
-  { v=0 v~ C3:1 v=100
-  | v=100 v~ G4:1 v=0 }
-]
-faster: [harp, t=60 t~
-  { C3:1
-  | d=8 C4 D4 E4 F4 G4 A4 B4 C5 } t=180
-]
-faster louder: [harp, t=60 v=10 t~ v~
-  { C3:1
-  | d=8 C4 D4 E4 F4 G4 A4 B4 C5 } t=180 v=100
-]
-five on three: [music box, t=100
-  { v=60 d=4t C3 E3 G3
-  | v=90 d=8*4/5 C4 D4 E4 F4 G4 }
-]
-fading under: [pad,
-  { v=80 v~ (C3 E3 G3):1 v=0
-  | t=60 t~ d=8 C4 D4 E4 F4 G4 A4 B4 C5 t=180 }
-]
-
-// A number right in front of a { repeats what is in it, as if it were written that often.
-arpeggio: [harp, t=140 d=8 4{ C4 E4 G4 C5 }]
-repeated chords: [pad, d=2 3{ (C4 E4 G4) (F4 A4 C5) (G4 B4 D5) (C4 E4 G4) }]
-repeat then end: [harp, d=8 3{ C4 E4 G4 E4 } C5:1]
-nested: [music box, d=8 2{ C5 3{ E5 G5 } C6 }]
-four crescendos: [pad, 4{ v=0 v~ C4:2 v=100 }]
-accompaniment: [pad,
-  { d=8 4{ C3 E3 G3 E3 }
-  | C4:1~ C4/G4:1 }
-]
-
-// p= is where the notes are heard: -100 is the left, 0 the middle and 100 the right. After p~, that
-// moves little by little to the next p=.
-left and right: [harp, p=-100 C4 p=100 E4 p=-100 G4 p=100 C5]
-across: [harp, p=-100 C4 p=-50 D4 p=0 E4 p=50 F4 p=100 G4]
-echoes: [music box, d=8 4{ p=-80 C5 R p=80 E5 R }]
-three places: [harp,
-  { p=0 C3:1
-  | p=-60 E4 F4 G4 A4
-  | p=60 G4 A4 B4 C5 }
-]
-moving chord: [pad, t=60 p=-100 p~ (C4 E4 G4):1 p=100]
-back and forth: [pad, p=-100 p~ C4:1~ p=100 p~ C4:1 p=-100]
-passing: [pad, t=60
-  { p=-100 p~ C4:1 p=100
-  | p=100 p~ G4:1 p=-100 }
-]
-
-// C4/G4 glides from the one note to the other, through every pitch in between.
-glide up: [pad, C4/C5:1]
-falling: [pad, t=60 C6/C2:1]
-hold and glide: [harp, C4:4~ C4/G4:2~ G4:4]
-siren: [pad, t=120 4{ A4/A5:2~ A5/A4:2~ } A4:4]
-rising: [music box, t=120 4{ C5/C6:2 }]
-gliding chord: [pad,
-  { C4/D4:2~ D4:2
-  | E4/F#4:2~ F#4:2
-  | G4/A4:2~ A4:2 }
-]
-crossing glides: [pad, t=60
-  { p=-100 p~ C3/C5:1 p=100
-  | p=100 p~ C5/C3:1 p=-100 }
-]
-everything: [pad, t=60 v=0 p=-100 t~ v~ p~ C2/C6:1 t=180 v=100 p=100]
-passing by: [pad, p=-100 v=0
-  p~ v~ A4/A5:1~ p=0 v=100
-  p~ v~ A5/A4:1 p=100 v=0
-]
-
-// The words to send
-morse: [morse, SOS]
-
-// These only have a name.
-monitor: [monitor]
-heartbeat: [heartbeat]
-phone: [phone]
-ringing: [ringing]
-wind: [wind]
-surf: [surf]
-static: [static]
-drone: [drone]
-
-Script
-
-## Instruments
-
-### Harp, a sting
-
-{harp}
+} (G2 B2 D3 G3 B3 G4):2]; #mark Guitar, strummed}
 
 {pause 1}
 
-### Harp, a tune
-
-{harp tune}
-
-{pause 1}
-
-### Harp, four notes that repeat
-
-{harp loop; loop=9.6}
+// Wooden bars, which are best for quick notes.
+{[marimba, t=132 d=8 C5 E5 G5 E5 A5 G5 E5 C5 D5 F5 A5 F5 G5 E5 D5 B4 (C4 C5):2]; #mark Marimba}
 
 {pause 1}
 
-### Harp, triplets that get louder
-
-{harp ramp}
-
-{pause 1}
-
-### Piano: Gymnopédie No. 1, by Erik Satie
-
-{piano}
+// E5:4. is a dotted quarter note, and D5:8 an eighth.
+{[flute, t=76 E5:4. D5:8 E5:8 G5:8 A5:2 G5:8 E5:8 D5:4. C5:8 D5:2]; #mark Flute}
 
 {pause 1}
 
-### Music box
-
-{music box}
-
-{pause 1}
-
-### Music box, Silent Night
-
-{silent night}
+// The notes are held for as long as they say, and then the church echoes.
+{[organ, t=72 d=2 (C3 E4 G4 C5) (F2 F4 A4 C5) (G2 D4 G4 B4) (C3 E4 G4 C5)]; #mark Church organ}
 
 {pause 1}
 
-### Church bell
-
-{bell}
-
-{pause 1}
-
-### Doorbell chime
-
-{chime}
+// The low notes are men, and the high ones women.
+{[choir, t=66 d=2 (C3 G3 E4) (F3 A3 F4) (G3 B3 D4) (C3 G3 E4)]; #mark Choir, aah}
 
 {pause 1}
 
-### Pad
-
-{pad}
-
-{pause 1}
-
-### Pad, one chord that swells and fades
-
-{pad swell}
+// The same voices with their mouths nearly closed.
+{[choir ooh, t=66 d=2 (C3 G3 E4) (F3 A3 F4) (G3 B3 D4) (C3 G3 E4)]; #mark Choir, ooh}
 
 {pause 1}
 
-### Guitar, plucked
-
-{guitar}
-
-{pause 1}
-
-### Guitar, strummed
-
-{strummed}
+// They start softly, and swell up to the second chord.
+{[strings, t=60 v=10 v~ (D3 A3 D4 F4):1 v=100 (C#3 A3 E4 G4):2 (D3 A3 D4 F4):2]; #mark Strings that swell}
 
 {pause 1}
 
-### Marimba
-
-{marimba}
-
-{pause 1}
-
-### Flute
-
-{flute}
+// Short notes that repeat.
+{[strings, t=126 d=8 2{ A3 A3 C4 A3 D4 A3 E4 D4 } A3:2]; #mark Strings, for suspense}
 
 {pause 1}
 
-### Church organ
-
-{organ}
-
-{pause 1}
-
-### Choir, aah
-
-{choir}
+// 32 short notes make a roll, which gets louder up to the hit.
+{[timpani, t=100 v=15 v~ 32{ D2:32 } v=100 D2:1]; #mark Timpani, a roll and a hit}
 
 {pause 1}
 
-### Choir, ooh
-
-{choir ooh}
-
-{pause 1}
-
-### Strings that swell
-
-{strings}
+// Drums have names in place of notes.
+{[drums, t=100 kick snare hat open clap high mid low ride crash:1]; #mark Each drum}
 
 {pause 1}
 
-### Strings, for suspense
-
-{suspense}
-
-{pause 1}
-
-### Timpani, a roll and a hit
-
-{timpani}
+// In parentheses, they are hit together. 4{ } plays the bar four times.
+{[drums, t=112 d=8 4{ (kick hat) hat (snare hat) hat (kick hat) kick (snare hat) open }]; #mark A beat}
 
 {pause 1}
 
-### Each drum
-
-{every drum}
-
-{pause 1}
-
-### A beat
-
-{beat}
+// Foley is real recordings. f= is how hard the steps are, from 0 to 100, and u= how early or late
+// each can be, as a percentage of its length.
+{[foley, t=110 u=6 f=50 8{ woodstep }]; #mark Steps on a wooden floor}
 
 {pause 1}
 
-### Steps on a wooden floor
-
-{steps on wood}
-
-{pause 1}
-
-### Steps on stone that go past
-
-{steps going past}
+// p~ moves them little by little from the left to the right.
+{[foley, t=105 u=6 f=50 p=-80 p~ 9{ stonestep } p=80 stonestep]; #mark Steps on stone that go past}
 
 {pause 1}
 
-### Steps that get faster and harder
-
-{breaking into a run}
+// t~ and f~ make them faster and harder, up to the next t= and f=.
+{[foley, u=6 t=90 f=30 t~ f~ 12{ woodstep } t=170 f=90 woodstep]; #mark Steps that get faster and harder}
 
 {pause 1}
 
-### Slaps
-
-{slaps}
+// The last one is the hardest.
+{[foley, t=65 u=12 f=50 5{ slap } f=90 slap]; #mark Slaps}
 
 {pause 1}
 
 ## Notation
 
-### A melody that goes up
-
-{ascending}
-
-{pause 1}
-
-### A melody that goes down, with a rest
-
-{descending}
+// Without a length, each is a quarter note.
+{[harp, C4 D4 E4 F4 G4 A4 B4 C5:2]; #mark A melody that goes up}
 
 {pause 1}
 
-### Chords
-
-{progression}
-
-{pause 1}
-
-### Triplets
-
-{triplets}
+// R is a rest.
+{[harp, t=90 d=8 C5 B4 A4 G4 R F4 E4 D4 C4:2]; #mark A melody that goes down, with a rest}
 
 {pause 1}
 
-### Notes that get louder
-
-{crescendo}
-
-{pause 1}
-
-### A tempo that changes while a note is held
-
-{held}
+// Three notes in each chord, and a half note for each chord.
+{[pad, t=80 d=2 (C4 E4 G4) (F4 A4 C5) (G4 B4 D5) (C4 E4 G4):1]; #mark Chords}
 
 {pause 1}
 
-### A held note whose volume rises, falls, stays and fades
-
-{shaped}
-
-{pause 1}
-
-### Notes that are each plucked, and then the same notes tied
-
-{plucked}
+// With d=8t, three notes take as long as two eighths.
+{[music box, t=120 d=8t C4 E4 G4 D4 F4 A4 E4 G4 B4 C5:2]; #mark Triplets}
 
 {pause 1}
 
-{slurred}
+// It starts at a volume of 20, and v~ takes it to 100.
+{[harp, t=100 d=8 v=20 v~ C4 D4 E4 F4 G4 A4 B4 v=100 C5:2]; #mark Notes that get louder}
 
 {pause 1}
 
-### Chords that are tied
+// The second half of the note is at half the tempo, so it lasts twice as long.
+{[pad, t=120 C4:2~ t=60 C4:2]; #mark A tempo that changes while a note is held}
 
-{slurred chords}
+{pause 1}
+
+// Each tie goes on with the same note, while the volume changes.
+{[pad, t=90 v=0 v~ C4:8~ v=100 v~ C4:4~ v=60 C4:2~ v~ C4:4 v=0]; #mark A held note whose volume rises, falls, stays and fades}
+
+{pause 1}
+
+// Without ties, each note is plucked.
+{[harp, t=100 C4 E4 G4 E4 C4:2]; #mark Notes that are each plucked, and then the same notes tied}
+
+{pause 1}
+
+// With ties, only the pitch changes.
+{[harp, t=100 C4~ E4~ G4~ E4~ C4:2]}
+
+{pause 1}
+
+// The notes that are in both chords are held, and the others change.
+{[pad, t=80 d=2 (C4 E4 G4)~ (C4 F4 A4)~ (B3 D4 G4)~ (C4 E4 G4):1]; #mark Chords that are tied}
 
 {pause 1}
 
 ## Parts, tempo ramps and fractions
 
-### A tune over a bass note
-
-{bass}
-
-{pause 1}
-
-### A tune over chords
-
-{accompanied}
+// Parts between { and }, with a | between them, are played together. What each one sets is only for
+// itself.
+{[pad, t=100
+  { v=50 C3:1
+  | v=90 C4 D4 E4 F4 }
+]; #mark A tune over a bass note}
 
 {pause 1}
 
-### One note that gets louder and one that gets quieter
-
-{crossing}
-
-{pause 1}
-
-### Two parts that get faster together
-
-{faster}
+// Each part has its own d=.
+{[music box, t=90
+  { d=2 (C3 E3 G3) (G3 B3 D4)
+  | d=8 C5 B4 A4 G4 A4 B4 D5 G4 }
+]; #mark A tune over chords}
 
 {pause 1}
 
-### The same, getting louder too
-
-{faster louder}
-
-{pause 1}
-
-### Five notes against three
-
-{five on three}
+// Each part has its own ramp of the volume.
+{[pad, t=80
+  { v=0 v~ C3:1 v=100
+  | v=100 v~ G4:1 v=0 }
+]; #mark One note that gets louder and one that gets quieter}
 
 {pause 1}
 
-### A chord that fades under a tune that gets faster
+// After t~, the tempo goes little by little to the next t=. Around the parts, it is for both of
+// them.
+{[harp, t=60 t~
+  { C3:1
+  | d=8 C4 D4 E4 F4 G4 A4 B4 C5 } t=180
+]; #mark Two parts that get faster together}
 
-{fading under}
+{pause 1}
+
+// Ramps of different things can go on at once.
+{[harp, t=60 v=10 t~ v~
+  { C3:1
+  | d=8 C4 D4 E4 F4 G4 A4 B4 C5 } t=180 v=100
+]; #mark The same, getting louder too}
+
+{pause 1}
+
+// d=8*4/5 is four fifths of an eighth note, so five of them take as long as four.
+{[music box, t=100
+  { v=60 d=4t C3 E3 G3
+  | v=90 d=8*4/5 C4 D4 E4 F4 G4 }
+]; #mark Five notes against three}
+
+{pause 1}
+
+// The chord has its own tempo, so only the tune gets faster.
+{[pad,
+  { v=80 v~ (C3 E3 G3):1 v=0
+  | t=60 t~ d=8 C4 D4 E4 F4 G4 A4 B4 C5 t=180 }
+]; #mark A chord that fades under a tune that gets faster}
 
 {pause 1}
 
 ## Repeats
 
-### Four notes, four times
-
-{arpeggio}
-
-{pause 1}
-
-### Chords, three times
-
-{repeated chords}
+// A number right in front of a { repeats what is in it, as if it were written that often.
+{[harp, t=140 d=8 4{ C4 E4 G4 C5 }]; #mark Four notes, four times}
 
 {pause 1}
 
-### A phrase that repeats, and then ends
-
-{repeat then end}
-
-{pause 1}
-
-### A repeat in a repeat
-
-{nested}
+// A bar of chords can repeat just as well.
+{[pad, d=2 3{ (C4 E4 G4) (F4 A4 C5) (G4 B4 D5) (C4 E4 G4) }]; #mark Chords, three times}
 
 {pause 1}
 
-### Four crescendos
-
-{four crescendos}
+// What comes after the } is played once.
+{[harp, d=8 3{ C4 E4 G4 E4 } C5:1]; #mark A phrase that repeats, and then ends}
 
 {pause 1}
 
-### A repeated accompaniment under a melody
+// The inner notes are played three times, each of the two times.
+{[music box, d=8 2{ C5 3{ E5 G5 } C6 }]; #mark A repeat in a repeat}
 
-{accompaniment}
+{pause 1}
+
+// The ramp is in the repeat, so it starts again each time.
+{[pad, 4{ v=0 v~ C4:2 v=100 }]; #mark Four crescendos}
+
+{pause 1}
+
+// Only one of the parts repeats. The other is a note that glides.
+{[pad,
+  { d=8 4{ C3 E3 G3 E3 }
+  | C4:1~ C4/G4:1 }
+]; #mark A repeated accompaniment under a melody}
 
 {pause 1}
 
 ## Left and right
 
-### One side and then the other
-
-{left and right}
-
-{pause 1}
-
-### Step by step from left to right
-
-{across}
+// p= is where the notes are heard: -100 is the left, 0 the middle and 100 the right.
+{[harp, p=-100 C4 p=100 E4 p=-100 G4 p=100 C5]; #mark One side and then the other}
 
 {pause 1}
 
-### Echoes on both sides
-
-{echoes}
-
-{pause 1}
-
-### Three parts in three places
-
-{three places}
+// Each note has a place of its own.
+{[harp, p=-100 C4 p=-50 D4 p=0 E4 p=50 F4 p=100 G4]; #mark Step by step from left to right}
 
 {pause 1}
 
-### A chord that moves from left to right
-
-{moving chord}
-
-{pause 1}
-
-### A note that moves there and back
-
-{back and forth}
+// With a rest after each note, the sides take turns.
+{[music box, d=8 4{ p=-80 C5 R p=80 E5 R }]; #mark Echoes on both sides}
 
 {pause 1}
 
-### Two notes that pass each other
+// Each part stays where it is.
+{[harp,
+  { p=0 C3:1
+  | p=-60 E4 F4 G4 A4
+  | p=60 G4 A4 B4 C5 }
+]; #mark Three parts in three places}
 
-{passing}
+{pause 1}
+
+// After p~, it moves little by little to the next p=.
+{[pad, t=60 p=-100 p~ (C4 E4 G4):1 p=100]; #mark A chord that moves from left to right}
+
+{pause 1}
+
+// The tie holds the note while it turns round.
+{[pad, p=-100 p~ C4:1~ p=100 p~ C4:1 p=-100]; #mark A note that moves there and back}
+
+{pause 1}
+
+// Each part moves the other way.
+{[pad, t=60
+  { p=-100 p~ C4:1 p=100
+  | p=100 p~ G4:1 p=-100 }
+]; #mark Two notes that pass each other}
 
 {pause 1}
 
 ## Glides
 
-### Up an octave
-
-{glide up}
-
-{pause 1}
-
-### A long fall
-
-{falling}
+// C4/C5 glides from the one note to the other, through every pitch in between.
+{[pad, C4/C5:1]; #mark Up an octave}
 
 {pause 1}
 
-### Hold, glide and hold
-
-{hold and glide}
-
-{pause 1}
-
-### A siren
-
-{siren}
+// A glide can go as far as you like, here four octaves.
+{[pad, t=60 C6/C2:1]; #mark A long fall}
 
 {pause 1}
 
-### A rise that is struck each time
-
-{rising}
-
-{pause 1}
-
-### A chord that glides
-
-{gliding chord}
+// Ties join the glide to the notes before and after it.
+{[harp, C4:4~ C4/G4:2~ G4:4]; #mark Hold, glide and hold}
 
 {pause 1}
 
-### Two glides that cross, from side to side
-
-{crossing glides}
-
-{pause 1}
-
-### Faster, higher, louder and to the right
-
-{everything}
+// The two glides are tied, so nothing is struck again.
+{[pad, t=120 4{ A4/A5:2~ A5/A4:2~ } A4:4]; #mark A siren}
 
 {pause 1}
 
-### Something that passes by
+// Without a tie, each glide is struck.
+{[music box, t=120 4{ C5/C6:2 }]; #mark A rise that is struck each time}
 
-{passing by}
+{pause 1}
+
+// A glide can't be in a chord, so each note is a part.
+{[pad,
+  { C4/D4:2~ D4:2
+  | E4/F#4:2~ F#4:2
+  | G4/A4:2~ A4:2 }
+]; #mark A chord that glides}
+
+{pause 1}
+
+// One goes up and to the right, the other down and to the left.
+{[pad, t=60
+  { p=-100 p~ C3/C5:1 p=100
+  | p=100 p~ C5/C3:1 p=-100 }
+]; #mark Two glides that cross, from side to side}
+
+{pause 1}
+
+// The tempo, the volume and the pan each have a ramp, and the note glides.
+{[pad, t=60 v=0 p=-100 t~ v~ p~ C2/C6:1 t=180 v=100 p=100]; #mark Faster, higher, louder and to the right}
+
+{pause 1}
+
+// It gets louder and higher until it is in front of you, and then falls away.
+{[pad, p=-100 v=0
+  p~ v~ A4/A5:1~ p=0 v=100
+  p~ v~ A5/A4:1 p=100 v=0
+]; #mark Something that passes by}
+
+{pause 1}
+
+## Pieces
+
+// The first G4 leads into the first bar, so it goes in front of the m=. a=60 stresses the first
+// beat of each bar, by making the other notes softer.
+{[piano, t=150 v=85 G4 m=3/4 r=40/4 a=60
+  { v=55 2{ C3 2{ (E3 G3) } C3 2{ (E3 G3) } G2 2{ (D3 F3) } C3 2{ (E3 G3) }
+    F2 2{ (A3 C4) } C3 2{ (E3 G3) } G2 2{ (D3 F3) } C3 2{ (E3 G3) } }
+  | v=90 E4:2 G4 C5:2. B4:2 A4 G4:2. F4:2 A4 G4:2 E4 D4:2 B3 C4:2 G4
+    E5:2 G5 C6:2. B5:2 A5 G5:2. F5:2 A5 G5:2 E5 D5:2 B4 C5:2. }
+]; #mark A waltz on the piano, with rubato}
+
+{pause 1}
+
+// The slower the music, the more rubato it can take. a=40 is only a light accent.
+{[choir, t=76 d=2 m=4/4 r=100/4 a=40
+  (C3 G3 E4 C5) (F3 A3 F4 C5) (G3 B3 D4 B4) (C3 G3 E4 C5)
+  (A2 C4 E4 A4) (D3 A3 F4 A4) (G2 B3 D4 G4):1
+  (C3 G3 E4 G4) (A2 A3 E4 C5) (F2 A3 F4 C5) (D3 A3 F4 D5)
+  (G2 C4 E4 C5) (G2 B3 F4 B4) (C3 G3 E4 C5):1
+]; #mark A hymn}
+
+{pause 1}
+
+// In 6/8, a=50 stresses the first beat, and the fourth half as much.
+{[harp, t=66 d=8 G4 m=6/8 r=40/4 a=50
+  { v=60 C3 G3 C4 E4 C4 G3 F2 C3 F3 A3 F3 C3 G2 D3 G3 B3 G3 D3 C3 G3 C4 E4 C4 G3
+    A2 E3 A3 C4 A3 E3 F2 C3 F3 A3 F3 C3 G2 D3 G3 B3 G3 D3 (C3 G3 C4):2.
+  | v=100 E5:4. C5:4 D5 C5:4. A4:4. B4:4 C5 D5:4. E5:2.
+    C5:4 E5 A5:4. F5:4. A5:4 G5 F5:4 E5 D5:4. C5:2. }
+]; #mark A lullaby in 6/8}
+
+{pause 1}
+
+// a=50/2,4 stresses only those two beats. The drums and the piano are two sounds. The drums are
+// under the script, which goes on to the piano at once, so both start together. They stay together,
+// as they have the same tempo, time signature and rubato.
+{[drums, t=132 m=4/4 r=30/4 a=50/2,4
+  16{ ride (ride hat):4t ride:8t } (kick crash):1]; under; volume=120; #mark Swing, with accents on 2 and 4}
+
+// Notes of 4t and 8t in turn, a long one and a short one, make it swing.
+{[piano, t=132 m=4/4 r=30/4 a=50/2,4
+  { v=60 2{ C3 E3 G3 A3 A2 C3 E3 G3 D3 F3 A3 C4 G2 B2 D3 F3 } C3:1
+  | v=90 R E5:4t G5:8t A5:4t G5:8t E5 C5:4t D5:8t E5 C5:2
+    R D5:4t F5:8t A5:4t F5:8t D5 B4:4t D5:8t F5 D5:2
+    R E5:4t G5:8t A5:4t G5:8t E5 C5:4t D5:8t E5 C5:2
+    R D5:4t F5:8t A5:4t F5:8t D5 B4:4t A4:8t G4 B4:2 (E4 B4 D5):1 }
+]; volume=70}
+
+{pause 1}
+
+// The snare is on 2 and 4 as well, and the last bar has a fill.
+{[drums, t=126 d=8 m=4/4 a=50/2,4
+  7{ (kick hat) hat (snare hat) hat (kick hat) (kick hat) (snare hat) hat }
+  (kick hat) hat (snare hat) hat high:16 high:16 mid:16 mid:16 low snare (kick crash):1
+]; under; volume=100; #mark Rock, with a backbeat}
+
+// Chords and a tune, both with the accents on 2 and 4.
+{[guitar, t=126 d=8 m=4/4 a=40/2,4
+  { v=60 8{ (E3 B3 E4) } 8{ (G3 D4 G4) } 8{ (A3 E4 A4) } 8{ (E3 B3 E4) }
+    8{ (E3 B3 E4) } 8{ (G3 D4 G4) } 8{ (A3 E4 A4) } 8{ (E3 B3 E4) } (E3 B3 E4):1
+  | v=100 B4:4. G4 A4:4 B4:4 D5:4. B4 A4:4 G4:4 A4:4. G4 E4:4 G4:4 E4:2. R:4
+    B4:4. G4 A4:4 B4:4 D5:4. E5 D5:4 B4:4 A4:4 C5:4 B4:4 A4:4 G4:4 A4:4 E4:2 E5:1 }
+]; volume=75}
+
+{pause 1}
+
+// a=60/& stresses what is halfway between the beats.
+{[drums, t=150 d=8 m=4/4 a=60/& 16{ kick hat snare hat } (kick crash):1]; under; volume=100; #mark Ska, with accents on the offbeats}
+
+// With a=50/1,2&,4, the accents are on 1, halfway from 2 to 3, and on 4.
+{[organ, t=150 m=4/4 a=50/1,2&,4
+  G5:4. E5:8 G5 E5 A5:4. G5:8 E5 C5 F5 A5 G5 F5 D5:4. E5:8 D5:2
+  G5:4. E5:8 G5 E5 A5:4. G5:8 E5 C5 F5:4. A5:8 G5 F5 D5 B4 D5 B4 C5:1
+]; under; volume=45}
+
+// Each part has its own accents: the bass is on 1 and 3, and the chords are between the beats.
+{[guitar, t=150 m=4/4
+  { v=80 a=50/1,3
+    2{ C3 E3 G3 E3 A2 C3 E3 C3 F2 A2 C3 A2 G2 B2 D3 B2 } C3:1
+  | d=8 a=70/&
+    2{ 4{ R (E4 G4 C5) } 4{ R (E4 A4 C5) } 4{ R (F4 A4 C5) } 4{ R (D4 G4 B4) } } (E4 G4 C5):1 }
+]}
+
+{pause 1}
+
+// Seven eighth notes to a bar, in groups of two, two and three. Each group starts with an accent.
+{[drums, t=190 d=8 m=7/8 r=40/4 a=70/1,3,5
+  8{ kick hat kick hat snare hat hat } (kick crash):2..]; under; volume=90; #mark A Balkan dance in 7/8}
+
+// Seven beats of an eighth are three and a half quarter notes, or 2.. as a length.
+{[marimba, t=190 d=8 m=7/8 r=40/4 a=70/1,3,5
+  { v=70 2{ D3:4 D3:4 A2:4. G2:4 G2:4 D3:4. A2:4 A2:4 E3:4. D3:4 A2:4 D3:4. } D3:2..
+  | 2{ D4 F4 A4 F4 D5 C5 A4 Bb4 A4 G4 A4 F4 E4 D4 E4 G4 Bb4 G4 A4 G4 E4 F4 E4 D4 C#4 D4:4. }
+    (D4 A4 D5):2.. }
+]; volume=70}
 
 {pause 1}
 
 ## Signals
 
-### Morse code
-
-{morse}
-
-{pause 1}
-
-### Heart monitor
-
-{monitor; loop=6}
+// The words to send.
+{[morse, SOS]; volume=80; #mark Morse code}
 
 {pause 1}
 
-### Heartbeat
-
-{heartbeat; loop=6}
-
-{pause 1}
-
-### Old telephone
-
-{phone}
+// This one and all those after it only have a name. A loop keeps the patient alive.
+{[monitor]; loop=6; #mark Heart monitor}
 
 {pause 1}
 
-### Ringing, heard in the phone
+// It goes on for as long as the loop says.
+{[heartbeat]; loop=6; #mark Heartbeat}
 
-{ringing}
+{pause 1}
+
+// The bell of an old telephone, in the room.
+{[phone]; #mark Old telephone}
+
+{pause 1}
+
+// What a caller hears until somebody answers.
+{[ringing]; #mark Ringing, heard in the phone}
 
 {pause 1}
 
 ## Backgrounds
 
-### Wind
-
-{wind; loop=8; ramp-start=1; ramp-end=2}
-
-{pause 1}
-
-### Surf
-
-{surf; loop=12; ramp-start=1; ramp-end=2}
+// A background can come and go with ramps.
+{[wind]; loop=8; ramp-start=1; ramp-end=2; #mark Wind}
 
 {pause 1}
 
-### Radio static
-
-{static; loop=5; ramp-end=1}
-
-{pause 1}
-
-### Drone
-
-{drone; loop=8; ramp-start=1; ramp-end=2}
+// Waves that break on a beach.
+{[surf]; loop=12; ramp-start=1; ramp-end=2; #mark Surf}
 
 {pause 1}
 
-## Sounds in a cue
-
-// A sound that is used only once can be in its cue, and doesn't have to be in the list.
-{[harp, t=160 C4 E4 G4 C5:2.]; volume=80}
+// The noise of a radio between stations.
+{[static]; loop=5; ramp-end=1; #mark Radio static}
 
 {pause 1}
 
-// It can go over several lines.
-{[music box, t=90
-  { d=2 (C3 E3 G3) (G3 B3 D4)
-  | d=8 C5 B4 A4 G4 A4 B4 D5 G4 }
-]; volume=60}
+// For a scene where something is wrong.
+{[drone]; loop=8; ramp-start=1; ramp-end=2; #mark Drone}
 
 {pause 1}
 
-// With a name, later cues can stop it, wait for it or carry on its loop, for as long as it plays.
-{gale: [wind]; under; loop; volume=40; ramp-start=2}
+## Backgrounds that change
+
+// With a name, later cues can stop a sound, wait for it or carry on its loop, for as long as it
+// plays.
+{gale: [wind]; under; loop; volume=40; ramp-start=2; #mark Wind that gets stronger, and stops}
 
 {pause 4}
 
+// It gets louder, without starting again.
 {gale; under; loop; ramp-start=2}
 
 {pause 4}

@@ -33,9 +33,11 @@ public readonly record struct SynthPitch(double Start, double Frequency, double 
 // different notes that it is tied to. "ChordSize" is how many notes start with it, and itself.
 // "Volume", "Pan" and "Force" are which of the volumes, the pans and the forces of the tune it has.
 // "Stray" is how many seconds too early or too late it can land, which "Start" leaves out.
+// "Strength" is how loud it sounds for where it is in its bar, up to 1, apart from its volume.
 //
 public record SynthNote(double Start, double Seconds, int ChordSize, int Volume, int Pan,
-                        int Force, double Stray, IReadOnlyList<SynthPitch> Pitches);
+                        int Force, double Stray, double Strength,
+                        IReadOnlyList<SynthPitch> Pitches);
 
 
 // SYNTH SPAN
@@ -55,7 +57,8 @@ public record SynthToken(int Start, int End, string Text) {
     // Whether it sets something, and takes no time.
     public bool IsControl => Text is SynthTune.TempoRamp or SynthTune.VolumeRamp or
                                      SynthTune.PanRamp or SynthTune.ForceRamp or
-                                     ['t' or 'd' or 'v' or 'p' or 'f' or 'u', '=', ..];
+                                     ['t' or 'm' or 'r' or 'a' or 'd' or 'v' or 'p' or 'f' or
+                                      'u', '=', ..];
 
     // Whether it is a {, with or without the count of a repeat in front of it.
     public bool IsOpen => Text.EndsWith(SynthTune.Open);
@@ -109,6 +112,10 @@ public class SynthTune {
     // How long each note, chord or rest takes, by where it is in the text. If it repeats, this is
     // for the first time.
     public IReadOnlyDictionary<int, double> Lengths { get; }
+
+    // How many bars there are from the first time signature on, where those that are cut short by
+    // another one count as whole. It is null if there is none, or it can't be told.
+    public double? Bars { get; internal init; }
 
     readonly IReadOnlyList<SynthWord> words;
 

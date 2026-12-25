@@ -60,6 +60,41 @@ public class SynthTuneTests {
         Assert.Equal(expected.Pans, tune.Pans);
     }
 
+    // Rubato moves the notes off the beat, but whole phrases have to take as long as without it,
+    // and parts have to stay together, or loops and music with several parts would fall apart.
+    [Fact]
+    public void RubatoKeepsPhrasesAndPartsTogether() {
+        const string notes = "t=90 m=2/4 {0} 2{{ {{ 24{{ A3:4t }} | d=8 32{{ C4 }} }} }} A4";
+        SynthTune even = Read(string.Format(notes, "r=0"));
+        SynthTune tune = Read(string.Format(notes, "r=200/8"));
+        Assert.Equal(even.Notes[^1].Start, tune.Notes[^1].Start, 9);
+        double[] StartsOf(double pitch) => tune.Notes
+            .Where(note => Math.Abs(note.Pitches[0].Frequency - pitch) < 1)
+            .Select(note => note.Start).ToArray();
+        (double[] thirds, double[] eighths) = (StartsOf(220), StartsOf(261.6));
+        for(int beat = 0; beat < 16; beat++) {
+            // Every two quarter notes, the parts meet.
+            if(beat % 2 == 0) Assert.Equal(eighths[2 * beat], thirds[beat * 3 / 2], 9);
+        }
+        double LengthOf(int i) => eighths[i + 1] - eighths[i];
+        Assert.True(LengthOf(31) > 1.2 * LengthOf(12));
+        Assert.True(LengthOf(0) > LengthOf(12));
+    }
+
+    // A stress that is a beat off spoils the music, and a pickup, a repeat or an odd time signature
+    // could each cause it. Each part has its own, and a triplet has none between the beats.
+    [Fact]
+    public void AccentsAreOnTheirBeats() {
+        SynthTune tune = Read("G4 m=7/8 2{ { d=8 a=100/3,5& A3 A3 A3 A3 A3:16 A3:16 A3 A3 " +
+                              "| a=50 C4 C4:4t C4:4t C4:4t C4:8 } } m=4/4 a=80 A4 A4 A4 A4");
+        string StrengthsOf(double pitch) => string.Join(" ", tune.Notes
+            .Where(note => Math.Abs(note.Pitches[0].Frequency - pitch) < 1)
+            .Select(note => FormattableString.Invariant($"{note.Strength * 100:0}")));
+        Assert.Equal("50 50 100 50 50 100 50 50 50 50 100 50 50 100 50 50", StrengthsOf(220));
+        Assert.Equal("100 75 75 75 75 100 75 75 75 75", StrengthsOf(261.6));
+        Assert.Equal("100 60 80 60", StrengthsOf(440));
+    }
+
     // A mistake like this must never end the app, which running out of stack would.
     [Fact]
     public void SaysSoIfPartsAreTooDeep() {

@@ -128,14 +128,14 @@ A string section, with about nine players for each note: basses and cellos below
 
 | Drum | Sounds like | Dies away in about |
 |---|---|---|
-| `kick` | A deep thump with a click | 0.6 seconds |
-| `snare` | A crack with a rattle | 0.4 seconds |
-| `hat` | A short tick | 0.2 seconds |
+| `kick` | A deep thump with a click | 0.7 seconds |
+| `snare` | A crack with a rattle | 0.5 seconds |
+| `hat` | A short tick | 0.3 seconds |
 | `open` | The same cymbals, hissing on | 0.5 seconds |
-| `clap` | A few hands at once | 0.5 seconds |
-| `high` `mid` `low` | Toms that drop in pitch, for fills | 0.5 to 0.6 seconds |
-| `ride` | A clear ping, to keep time on | 1 second |
-| `crash` | A big splash, for the first beat after a fill | 1.5 seconds |
+| `clap` | A few hands at once | 0.6 seconds |
+| `high` `mid` `low` | Toms that drop in pitch, for fills | 0.7 to 0.8 seconds |
+| `ride` | A clear ping, to keep time on | 1.2 seconds |
+| `crash` | A big splash, for the first beat after a fill | 1.7 seconds |
 
 In most beats, the kick is on the first and third quarter notes, the snare on the second and fourth, and the hat on every eighth. These are all one bar:
 
@@ -184,7 +184,7 @@ These only have a name, except for `morse`, which is followed by the words to se
 
 ## How loud they are
 
-At the same volume, all the instruments sound about equally loud, and the drums a little quieter. `wind`, `surf`, `static` and `drone` are quieter already, as they go under words. `ringing` is the loudest by far, so turn it down.
+At the same volume, all the instruments and the drums sound about equally loud. A drum part that has one hit much louder than the rest, such as a last `(kick crash)` after a ride, is quieter. `wind`, `surf`, `static` and `drone` are quieter already, as they go under words. `ringing` is the loudest by far, so turn it down.
 
 Everything is made as loud as it can be, except for sounds with a `slap`, which are as loud as their force says. So for music under a voice, start at `volume=25` to `volume=35` for the sound in the script. High and busy notes get in the way of words more than low and slow ones. The `v=` in the notes only sets how loud some are next to the others.
 

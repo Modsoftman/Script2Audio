@@ -1248,9 +1248,9 @@
                                     <Button Classes="changes" Content="Synthesize…" Margin="0,4,4,0"
                                             Click="OnSynthesize"
                                             ToolTip.Tip="Change the sound, with a piano or drums for the notes" />
-                                    <Button Classes="changes" Content="Name Sound" Margin="0,4,0,0"
+                                    <Button Classes="changes" Content="Move to Sounds" Margin="0,4,0,0"
                                             Click="OnNameSound"
-                                            ToolTip.Tip="Move the sound to Sounds, with a name, to use it as often as you like" />
+                                            ToolTip.Tip="List this sound in Sounds, so that any cue can play it" />
                                   </WrapPanel>
                                 </StackPanel>
                                 <DockPanel Margin="0,0,0,6" IsVisible="{Binding !IsInline}">

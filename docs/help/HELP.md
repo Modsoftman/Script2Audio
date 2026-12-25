@@ -674,7 +674,9 @@ Press **Synthesize…** in the panel of a sound, and choose one from the list. U
 1. **Sound.** If you change from one instrument to another, the new one gets the same notes, unless it has its own from before. Each sound keeps what you gave it until you close the dialog, so you can go back to it.
 2. **Recipe.** What goes in the script. The controls below only change this text, and always agree with it, and **Ctrl+Z** undoes what they did too. Click a note to hear it, or go from one to the next with the arrow keys. Under it is how long the sound takes, or what is wrong with it, and the part to blame is marked in red.
 3. **Insert Example** shows what the notes look like. It asks before it replaces yours.
-4. **Tempo, Duration, Volume** and **Pan** do nothing until you press **Insert**, which puts them where the cursor is, for all the notes after it. Pan is where the notes are heard, from -100, the left, to 100, the right. For a change that comes little by little, press **Start … Ramp**, add some notes, and then insert the tempo, volume or pan to end at.
+4. **Tempo, Time signature, Rubato, Accents, Duration, Volume** and **Pan** do nothing until you press **Insert**, which puts them where the cursor is, for all the notes after it. Pan is where the notes are heard, from -100, the left, to 100, the right. For a change that comes little by little, press **Start … Ramp**, add some notes, and then insert the tempo, volume or pan to end at.
+   - **Rubato** and **Accents** keep music from sounding like a machine. With rubato, the beat moves on in the middle of each phrase and slows down at its end. In 60/4, 60 is how much, up to 200, where 100 is already a lot, and 4 how many bars there are in a phrase. With accents, some beats are stronger than the others. In 50, or 50/2,4, the number is how much, up to 100, and after the / you can say which beats. Without that, they are the usual ones, such as the first of each bar. & is halfway to the next beat, so 50/& stresses the offbeats.
+   - **Time signature** says where the bars are for both of those, and changes nothing by itself. The first bar starts where you insert it. Once there is one, the line under the recipe also says how many bars there are, which shows whether a duration is wrong. The time signature and the rubato can't go in one of several parallel parts, but go in front of them.
 5. **The piano.** A key adds a note at the cursor. If a note is selected, the key changes it. It grows with the window. If that is too narrow for all of the keys, arrows beside them go to lower and higher notes.
 6. **Note duration,** for the next note, or for the one that the cursor is in.
 7. **Chord** has each key add to the note at the cursor, or take it out. Holding **Shift** does the same, and so does typing a `+` after a note.
@@ -713,7 +715,7 @@ Mara: Listen to that.
 {gale; stop; ramp-start=3}
 ```
 
-If you want to use the sound again, press **Name Sound**. It moves the sound to **Sounds**, and asks for a name if it doesn't have one yet. The script sounds the same as before, and any cue can now play the sound.
+If you want to use the sound again, press **Move to Sounds**. It moves the sound to **Sounds**, and asks for a name if it doesn't have one yet. The script sounds the same as before, and any cue can now play the sound.
 
 ### Add a sound before you have its file
 

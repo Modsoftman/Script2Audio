@@ -40,7 +40,8 @@ public class SynthWindow: Window {
     readonly ComboBox kindBox, lengthBox;
     readonly TextBox recipeBox, wordsBox;
     readonly TextBlock aboutText, status, morseText;
-    readonly Control wordsPanel, notesPanel, pianoPanel, keysHelp, padsHelp, foleyPanel;
+    readonly Control wordsPanel, notesPanel, pianoPanel, keysHelp, padsHelp, foleyPanel,
+                     meterPanel, rubatoPanel, accentPanel;
     readonly Button useButton, exampleButton, deleteButton, tieButton, tempoRampButton,
                     volumeRampButton, panRampButton, forceRampButton, glideButton,
                     downButton, upButton;
@@ -128,6 +129,9 @@ public class SynthWindow: Window {
         pads = this.FindControl<DrumPads>("Pads");
         padsHelp = this.FindControl<Control>("PadsHelp");
         foleyPanel = this.FindControl<Control>("FoleyPanel");
+        meterPanel = this.FindControl<Control>("MeterPanel");
+        rubatoPanel = this.FindControl<Control>("RubatoPanel");
+        accentPanel = this.FindControl<Control>("AccentPanel");
         playButtons = this.FindControl<PlayButtons>("PlayButtons");
         marks = this.FindControl<RecipeMarks>("Marks");
         marks.Attach(recipeBox);
@@ -192,6 +196,9 @@ public class SynthWindow: Window {
             }
         };
         ConnectSetting(SynthEditor.Tempo, "TempoBox", "TempoButton");
+        ConnectSetting(SynthEditor.Meter, "MeterBox", "MeterButton");
+        ConnectSetting(SynthEditor.Rubato, "RubatoBox", "RubatoButton");
+        ConnectSetting(SynthEditor.Accent, "AccentBox", "AccentButton");
         ConnectSetting(SynthEditor.Duration, "DurationBox", "DurationButton");
         ConnectSetting(SynthEditor.Volume, "VolumeBox", "VolumeButton");
         ConnectSetting(SynthEditor.Pan, "PanBox", "PanButton");
@@ -279,6 +286,9 @@ public class SynthWindow: Window {
         pads.IsVisible = padsHelp.IsVisible = kind?.Hits is not null;
         if(pads.IsVisible) pads.Names = kind.Hits;
         foleyPanel.IsVisible = kind?.Hits == SynthRecipe.Foley;
+        // Foley has its own ways not to sound like a machine.
+        meterPanel.IsVisible = rubatoPanel.IsVisible = accentPanel.IsVisible =
+            !foleyPanel.IsVisible;
         pianoPanel.IsVisible = keysHelp.IsVisible = tieButton.IsVisible = glideButton.IsVisible =
             !pads.IsVisible;
 
@@ -343,7 +353,17 @@ public class SynthWindow: Window {
         bool isRinging = recipe.Tune is { Notes.Count: > 0 } tune &&
                          tune.Volumes.Any(part => part[^1].To > 0);
         return recipe.Seconds == 0 ? "" : string.Create(CultureInfo.InvariantCulture,
-            $"{recipe.Seconds:0.0#} seconds{(isRinging ? ", and then it fades" : "")}");
+            $"{recipe.Seconds:0.0#} seconds{(isRinging ? ", and then it fades" : "")}") +
+            DescribeBars(recipe.Tune?.Bars);
+    }
+
+    // A bar that isn't full is often one with a wrong duration in it.
+    static string DescribeBars(double? bars) {
+        if(bars is not double count) return "";
+        double whole = Math.Floor(count);
+        string text = whole == 1 ? "1 bar" : $"{whole} bars";
+        return ". " + (whole == count ? text : whole == 0 ? "Part of a bar"
+                                                          : $"{text} and part of another") + ".";
     }
 
     void ShowOctaves() {

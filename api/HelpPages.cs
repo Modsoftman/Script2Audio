@@ -12,6 +12,7 @@ using System.Net;
 using System.Text;
 using Markdig;
 using Markdig.Extensions.AutoIdentifiers;
+using Markdig.Extensions.Tables;
 using Markdig.Renderers;
 using Markdig.Renderers.Html;
 using Markdig.Syntax;
@@ -167,6 +168,13 @@ public static class HelpPages {
             text = $"# Example: {Path.GetFileName(path)}\n\n```text\n{text}\n```\n";
         }
         MarkdownDocument contents = Markdown.Parse(text, Pipeline);
+
+        // A | in a table has to be written as \|, which GitHub shows without the backslash, but
+        // Markdig doesn't if it is in code.
+        foreach(CodeInline code in contents.Descendants<TableCell>()
+                                           .SelectMany(cell => cell.Descendants<CodeInline>())) {
+            code.Content = code.Content.Replace("\\|", "|");
+        }
         foreach(LinkInline link in contents.Descendants<LinkInline>()) {
             string[] parts = link.Url.Split('#', 2);
             if(parts[0] == "" || Uri.IsWellFormedUriString(parts[0], UriKind.Absolute)) continue;

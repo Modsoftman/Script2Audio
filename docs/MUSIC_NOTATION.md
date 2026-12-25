@@ -30,6 +30,9 @@ This page describes the notes. The instruments, and the other sounds that can be
 | `woodstep` `slap` | For `foley` only: [what is heard](#foley) in place of a note |
 | `f=80` `u=10` | For `foley` only: how hard the steps or slaps are, and how uneven |
 | `t=90` | The tempo, in quarter notes a minute. It starts at 120. |
+| `m=3/4` | The [time signature](#time-signatures). It starts at 4/4, and only matters for rubato and accents. |
+| `r=60/4` | [Rubato](#rubato), here of 60 in phrases of 4 bars. It starts at 0, which is none. |
+| `a=50` `a=50/2,4` | [Accents](#accents), on the usual beats of a bar or on the ones that you say. They start at 0, which is none. |
 | `d=8` | The duration of the notes that don't have their own. It starts at 4. |
 | `v=50` | The volume, from 0 to 100, where it starts |
 | `p=-50` | The pan, from -100, the left, to 100, the right. It starts at 0, the middle. |
@@ -143,11 +146,58 @@ As with the volume, only the differences in loudness count: the whole sound is m
 
 ## Settings
 
-`t=`, `d=`, `v=` and `p=`, and `f=` and `u=` for [foley](#foley), hold from where they are until they change. They take no time themselves.
+`t=`, `m=`, `r=`, `a=`, `d=`, `v=` and `p=`, and `f=` and `u=` for [foley](#foley), hold from where they are until they change. They take no time themselves.
 
 - **The tempo** is any whole number above 0. The [tempo of the sound](SCRIPT_FORMAT.md#tempo) in the script multiplies it.
 - **The volume** says how loud it sounds, so 50 is about half as loud. It changes everything that is heard at the time, along with the notes that still ring. A tune is made as loud as it can be at its highest volume, so only the differences count. On the piano, notes at a lower volume are also mellower, as with a softer touch. For how loud the whole sound is, use its `volume` in the script, after the `]`.
 - **The pan** is where the notes are heard. The strength stays the same, wherever that is. A note follows the pan for as long as it is held. After that, what still rings stays where it is if the pan jumps, but goes on moving with a ramp. A mono export has both sides in one, so nothing is lost there, but notes far to one side are a little quieter.
+
+### Time signatures
+
+`m=3/4` says that a bar has three quarter notes. It changes nothing by itself, but tells the [rubato](#rubato) and the [accents](#accents) where the bars are.
+
+- **The first number is how many beats there are in a bar,** up to 32, and the second how long each is: 2, 4, 8 or 16, as for [durations](#durations).
+- **The first bar starts at the `m=`,** so notes that lead into it go in front: `G4 m=3/4 C5 E5 G5`. Without any `m=`, the bars are of 4/4, from the start.
+- **It is for all the parts,** so it can't be in one of those that are played together, but goes in front of the `{`. It also can't be between a `t~` and its `t=`.
+- **Bars don't have to be full,** and there is nothing to write between them. In the app, **Synthesize…** says how many there are, so if some notes are too long or too short, you can tell.
+
+### Rubato
+
+Without it, every note is exactly on the beat, which can sound like a machine. With rubato, the beat gives way as a player's does: each phrase starts a little slowly, moves on in its middle and slows down at its end.
+
+```text
+waltz: [piano, t=100 m=3/4 r=70/4 a=50
+  { v=50 8{ C3 (E3 G3) (E3 G3) }
+  | v=90 E4:2 G4 C5:2. B4:2 A4 G4:2. F4:2 A4 G4:2 E4 D4:2 G3 C4:2. }
+]
+```
+
+- **The first number is how much,** from 0 to 200. 30 to 70 sounds natural, and 100 is about as far as a player would go: the beat is then 35% longer at the very end of a phrase. 200 is twice that. `r=0` ends it.
+- **The second is how many bars a phrase has,** and is always needed. Most music has phrases of 4 or 8. Choose what fits it, or it slows down in the wrong places.
+- **The first phrase starts at the `r=`,** and the others follow on from it. Put any notes that lead into the first phrase in front of the `r=`.
+- **A whole phrase takes as long as it would without rubato.** If the notes end in the middle of one, they don't slow down.
+- **Parts that are played together stay together,** so `r=` can't be in one of them, but goes in front of the `{`. If the longest part sets its own tempo, a new bar and a new phrase start after the `}`.
+- **Sounds that are played together stay together too,** if they have the same tempo, time signature and rubato. So a drum machine can follow a piano.
+- **It works with any tempo, and with tempo ramps,** but `r=` can't be between a `t~` and its `t=`.
+
+### Accents
+
+Without them, every note is about as strong as the others. `a=50` stresses the beats that matter, by making the other notes softer:
+
+```text
+oompah: [guitar, t=120
+  { a=40/1,3 C3 G2 C3 G2 C3:1
+  | a=70/2,4 R (E3 G3 C4) R (E3 G3 C4) R:1 }
+]
+```
+
+- **The number is how much softer the others are,** from 0 to 100, where they sound half as loud. On the piano, they are also mellower. `a=0` ends it.
+- **By itself, it follows the [time signature](#time-signatures).** The first beat of each bar is stressed. So is the third in 4/4, but half as much, and the fourth in 6/8, as well as the seventh in 9/8, and the seventh and the tenth in 12/8.
+- **After a `/`, you can say which beats instead,** with commas and no blanks: `a=50/2,4` is the backbeat of rock and jazz. Beats are counted as the time signature does, so there are six in 6/8.
+- **`&` is halfway to the next beat,** so `a=50/&` stresses every offbeat, as in ska, and `a=50/1,2&,4` a rhythm of its own.
+- **Only notes that start right there are stressed.** One that is tied to a note before it isn't struck, so it can't be.
+- **Each part can have its own,** unlike the time signature and the rubato.
+- **Drums can have accents too.** Foley has its [force](#foley) instead.
 
 ### Ramps
 

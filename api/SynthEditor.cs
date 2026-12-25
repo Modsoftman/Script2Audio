@@ -131,7 +131,8 @@ public record SynthKind(string Name, string Title, string About, string Example 
 public class SynthEditor {
     // What starts each setting that holds from where it is on.
     public const string Tempo = "t=", Duration = "d=", Volume = "v=", Pan = "p=",
-                        Force = "f=", Uneven = "u=";
+                        Force = "f=", Uneven = "u=", Meter = "m=", Rubato = "r=",
+                        Accent = "a=";
 
     // A note, a chord or a rest in the text, from the index "Start" up to "End". "Tones" are the
     // names in it, and "Length" is its own, which is empty if it isn't given. A glide has only one
@@ -355,7 +356,7 @@ public class SynthEditor {
     }
 
     // Whether "setting" can change little by little.
-    static bool HasRamp(string setting) => setting is not (Duration or Uneven);
+    static bool HasRamp(string setting) => setting is Tempo or Volume or Pan or Force;
 
     // Returns what starts a ramp of "setting", for which HasRamp has to be true.
     static string RampOf(string setting) => setting switch {
@@ -370,10 +371,12 @@ public class SynthEditor {
     // Returns whether the value is a good one for the setting, one of those above.
     //
     public static bool CanInsert(string setting, string value) {
-        // Foley can have all of them.
+        // Some are only for foley. Which beats there are depends on where this goes.
+        IReadOnlyList<string> hits = setting is Force or Uneven ? SynthRecipe.Foley : null;
+        string before = setting == Accent ? "m=32/4 " : "";
         return !value.Any(char.IsWhiteSpace) &&
-               SynthTune.TryParse($"{setting}{value} {SynthRecipe.Foley[0]}", out _,
-                                  SynthRecipe.Foley) is not null;
+               SynthTune.TryParse($"{before}{setting}{value} {hits?[0] ?? "C4"}", out _,
+                                  hits) is not null;
     }
 
 

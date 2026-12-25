@@ -85,6 +85,39 @@
                         ToolTip.Tip="Has the tempo change little by little from the cursor on. Add some notes, and then insert the tempo to end at." />
               </StackPanel>
             </StackPanel>
+            <StackPanel x:Name="MeterPanel" Classes="field" Margin="0,0,16,6">
+              <TextBlock Text="Time signature" />
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <ComboBox x:Name="MeterBox" Width="100" VerticalAlignment="Center" IsEditable="True" Text="4/4"
+                          ItemsSource="{x:Static m:Choices.Meters}"
+                          ToolTip.Tip="How many beats there are in a bar, and which note each is: 3/4 is three quarter notes. It changes nothing by itself, but says where the bars are, for the rubato and the accents." />
+                <Button x:Name="MeterButton" Content="Insert"
+                        AutomationProperties.Name="Insert Time signature"
+                        ToolTip.Tip="Puts this where the cursor is. The first bar starts there, so notes that lead into it go in front." />
+              </StackPanel>
+            </StackPanel>
+            <StackPanel x:Name="RubatoPanel" Classes="field" Margin="0,0,16,6">
+              <TextBlock Text="Rubato" />
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <ComboBox x:Name="RubatoBox" Width="100" VerticalAlignment="Center" IsEditable="True" Text="60/4"
+                          ItemsSource="{x:Static m:Choices.Rubatos}"
+                          ToolTip.Tip="Has the beat give way in phrases, as a player's does: each moves on in its middle and slows down at its end. The first number is how much, from 0 to 200, where 100 is already a lot, and the second how many bars there are in a phrase. 0 is as steady as a machine." />
+                <Button x:Name="RubatoButton" Content="Insert"
+                        AutomationProperties.Name="Insert Rubato"
+                        ToolTip.Tip="Puts this where the cursor is. The first phrase starts there." />
+              </StackPanel>
+            </StackPanel>
+            <StackPanel x:Name="AccentPanel" Classes="field" Margin="0,0,16,6">
+              <TextBlock Text="Accents" />
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <ComboBox x:Name="AccentBox" Width="100" VerticalAlignment="Center" IsEditable="True" Text="50"
+                          ItemsSource="{x:Static m:Choices.Accents}"
+                          ToolTip.Tip="How much softer the notes are that aren't stressed, from 0 to 100. The first beat of each bar is stressed, or the beats that you say: 50/2,4 is for the second and the fourth, and 50/&amp; for halfway between the beats." />
+                <Button x:Name="AccentButton" Content="Insert"
+                        AutomationProperties.Name="Insert Accents"
+                        ToolTip.Tip="Puts this where the cursor is, for everything after it" />
+              </StackPanel>
+            </StackPanel>
             <StackPanel Classes="field" Margin="0,0,16,6">
               <TextBlock Text="Duration" />
               <StackPanel Orientation="Horizontal" Spacing="4">

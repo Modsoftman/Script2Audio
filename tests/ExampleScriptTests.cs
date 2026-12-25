@@ -90,6 +90,7 @@ public sealed class ExampleScriptTests: IDisposable {
             Path.Combine(AppContext.BaseDirectory, "synthesized_sounds.s2a")), folder);
         Assert.Empty(result.Problems);
         Assert.Empty(SynthRecipe.Names.Except([SynthRecipe.TbdName]).Except(
-            result.Script.Sounds.Select(sound => SynthRecipe.Parse(sound.Path).Name)));
+            result.Script.Blocks.OfType<Cue>().Select(
+                cue => SynthRecipe.Parse(cue.Sound.Path).Name)));
     }
 }

@@ -4573,7 +4573,7 @@ public class MainWindow: Window {
         history.Do(() => {
             entry.Finish();
             Document.NameSound(entry, name);
-        }, description: $"Name the sound '{name}'");
+        }, description: $"Move '{name}' to Sounds");
         SelectInPanel();
         status.Text = $"'{name}' is in Sounds now, so any cue can play it.";
     }
