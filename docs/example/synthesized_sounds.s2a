@@ -213,11 +213,6 @@ Script
 
 {pause 1}
 
-// The last one is the hardest.
-{[foley, t=65 u=12 f=50 5{ slap } f=90 slap]; #mark Slaps}
-
-{pause 1}
-
 // What has .. in it is left to chance. Each step has a force from 35 to 60, and each rest is from 1
 // to 4 ticks. The ? makes a repeat pick them anew each time, and not play the same ones again.
 {[foley, t=95 u=8 f=35..60 3?{ 5?{ woodstep } T:1..4 }]; #mark Someone who paces, and stops now and then}
@@ -229,16 +224,6 @@ Script
   { p=-50 f=30..55 12?{ stonestep }
   | p=50 t=92 f=45..70 T:0.5..2 10?{ stonestep } }
 ]; #mark Two people on stone}
-
-{pause 1}
-
-{[foley, t=90 f=40..90 6?{ slap T:0.25..2 }]; #mark Slaps at random}
-
-{pause 1}
-
-// A ? after a force or a range has most of them near its middle. These are mostly near 35, with a
-// spread of 8, and the 70 has some of them be much harder. The rests are mostly near 1 tick.
-{[foley, t=90 f=35?8?70 12?{ slap T:0.5..1..4?0.5?50 }]; #mark Slaps, and now and then a hard one}
 
 {pause 1}
 
@@ -287,8 +272,9 @@ Script
 
 {pause 1}
 
-// Most of it is far away, near 25, but the 60 at the end has some of it be much closer. The rests
-// are mostly near 4 seconds, and now and then much longer.
+// A ? after a force or a range has most of them near its middle. Most of this is far away, near 25
+// with a spread of 12, but the 60 at the end has some of it be much closer. The rests are mostly near
+// 4 seconds, and now and then much longer.
 {[weather, t=60 f=25?12?60 5?{ T:2..4..14?2?60 thunder }]; #mark Far thunder, and now and then a close one}
 
 {pause 1}
