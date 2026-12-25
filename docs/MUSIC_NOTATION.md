@@ -25,10 +25,14 @@ This page describes the notes. The instruments, and the other sounds that can be
 | `C4~ C4` | A tie: the next note goes on from this one, and isn't struck again |
 | `C4/G4:2` | A glide from one note to another, through every pitch in between |
 | `4{ C4 E4 }` | Notes that repeat, here four times |
+| `4?{ slap R:8..2 }` | The same, but what is [left to chance](#left-to-chance) is picked anew each time |
 | `{ C3:1 \| E4 G4 }` | Parts that are played together |
 | `kick` `(snare hat):8` | For `drums` only: [a drum](#drums) in place of a note |
 | `woodstep` `slap` | For `foley` only: [what is heard](#foley) in place of a note |
-| `f=80` `u=10` | For `foley` only: how hard the steps or slaps are, and how uneven |
+| `rain:1` `thunder` | For `weather` only: [rain, wind or thunder](#weather) in place of a note |
+| `f=80` | For `foley` and `weather` only: how hard the steps or slaps are, or how strong the weather is |
+| `u=10` | For `foley` only: how uneven the steps or slaps are |
+| `R:2..1` `f=20..90` | For `foley` and `weather` only: a rest and a force that are [left to chance](#left-to-chance) |
 | `i=drums` `i=music-box` | [Another instrument](#several-instruments) from here on |
 | `t=90` | The tempo, in quarter notes a minute. It starts at 120. |
 | `m=3/4` | The [time signature](#time-signatures). It starts at 4/4, and only matters for rubato and accents. |
@@ -146,9 +150,71 @@ in bursts: [foley, t=170 u=6 f=75 3{ 5{ stonestep } R:1 }]
 
 Unlike with the volume, only the differences in force count: the whole sound is made as loud as it can be, so a sound with nothing but gentle steps needs a lower `volume` in the script. Slaps are different: a sound with any in it is as loud as their force says, so a gentle one by itself is as quiet as it is next to a hard one.
 
+## Weather
+
+`weather` makes anything from a drizzle to a storm. It has three names in place of notes:
+
+| Write | For |
+|---|---|
+| `rain` | Rain, for as long as its duration |
+| `wind` | Wind, for as long as its duration |
+| `thunder` | One thunder, which rolls on for as long as it does, whatever its duration |
+
+The force, `f=`, is how strong each is, from 0 to 100. It starts at 70.
+
+| | Around 10 | Around 50 | Around 95 |
+|---|---|---|---|
+| `rain` | A drizzle | Steady rain | A downpour |
+| `wind` | A breeze | Strong wind | A gale that howls |
+| `thunder` | A rumble far away | A clap some way off | Lightning that strikes close by, with a crack |
+
+```text
+drizzle: [weather, t=60 f=15 5{ rain:1 }]
+storm: [weather, t=60
+  { f=65 6{ rain:1 }
+  | f=50 6{ wind:1 }
+  | R:1 f=40 p=-60 thunder R:2. R:1 f=95 p=20 thunder }
+]
+storm coming: [weather, t=60
+  { f=10 f~ 10{ rain:1 } f=90
+  | 5{ R:1 } f=30 thunder R:2. 2{ R:1 } f=90 thunder }
+]
+```
+
+- **At `t=60`,** a quarter note is a second, so `rain:1` is 4 seconds of rain and `6{ rain:1 }` is 24.
+- **Rain and wind that repeat have no gap in between,** nor where a loop starts again.
+- **`f~` starts a [ramp](#ramps) of the force,** which also works within one long `rain` or `wind`.
+- **For thunder at uneven times,** put rests between them that are [left to chance](#left-to-chance), in a part of its own. The app chooses among several recordings, never the same one twice in a row, so no two are the same.
+- **A sound is as loud as its force says.** A drizzle by itself is as quiet as it is before a storm. To hear it better, use a higher `volume` in the script.
+
+## Left to chance
+
+Steps, slaps and thunder that come too regularly sound like a machine. In `foley` and `weather`, two things can be a range, with `..` between its ends, and the app picks a value in it:
+
+- **A rest,** as in `R:2..1`, which is as long as a half note, a whole note or anything in between. Both ends are written like any other [duration](#durations), so `R:4..1*3/1` is from a quarter note to three whole notes.
+- **The force,** as in `f=20..90`. Everything after it gets a force of its own, up to the next `f=`.
+
+```text
+irregular thunder: [weather, t=60 f=20..90 5?{ thunder R:2..1*3/1 }]
+restless storm: [weather, t=60
+  { f=65 9{ rain:1 }
+  | f=30..70 9?{ wind:1 }
+  | f=15..95 4?{ R:4..1*2/1 thunder } }
+]
+someone pacing: [foley, t=95 u=8 f=35..60 4?{ 5?{ woodstep } R:4..1 }]
+slaps now and then: [foley, t=80 f=40..90 6?{ slap R:8..2 }]
+```
+
+- **`4{ }` repeats what was picked,** exactly. `6{ slap R:8..2 }` is six slaps of the same force, with the same rest after each.
+- **`4?{ }`, with a `?` after the count, picks anew each time.** `6?{ slap R:8..2 }` is six slaps that differ, at uneven times. That is all that it does: the rest is repeated exactly, so without a `..` in it, it is the same as `4{ }`. A repeat inside it needs a `?` of its own, as in `4?{ 5?{ woodstep } R:4..1 }`.
+- **The `loop` of a cue always repeats the whole sound exactly,** even with a `?` in it. If that is noticed, make the sound longer, with a higher count.
+- **What is picked is always the same** each time you play or export the script, so what you hear is what you get. To get other choices, change the range a little.
+- **How long it all takes is left to chance too.** Where rain has to last until the last thunder, give it some time to spare.
+- **A rest like this can't be in a tempo ramp.**
+
 ## Settings
 
-`i=`, `t=`, `m=`, `r=`, `a=`, `d=`, `v=` and `p=`, and `f=` and `u=` for [foley](#foley), hold from where they are until they change. They take no time themselves.
+`i=`, `t=`, `m=`, `r=`, `a=`, `d=`, `v=` and `p=`, `f=` for [foley](#foley) and [weather](#weather), and `u=` for foley, hold from where they are until they change. They take no time themselves.
 
 - **The tempo** is any whole number above 0. The [tempo of the sound](SCRIPT_FORMAT.md#tempo) in the script multiplies it.
 - **The volume** says how loud it sounds, so 50 is about half as loud. It changes everything that is heard at the time, along with the notes that still ring. The highest one in a sound sets how loud all of it is: at 100, that is as loud as it can be, and a sound that never goes above 50 is about half as loud. So leave the loudest part at 100, and turn the others down. On the piano, notes at a lower volume are also mellower, as with a softer touch. To make the whole sound louder or quieter, use its `volume` in the script, after the `]`, which can go above 100.
@@ -199,7 +265,7 @@ oompah: [guitar, t=120
 - **`&` is halfway to the next beat,** so `a=50/&` stresses every offbeat, as in ska, and `a=50/1,2&,4` a rhythm of its own.
 - **Only notes that start right there are stressed.** One that is tied to a note before it isn't struck, so it can't be.
 - **Each part can have its own,** unlike the time signature and the rubato.
-- **Drums can have accents too.** Foley has its [force](#foley) instead.
+- **Drums can have accents too.** Foley and weather have their [force](#foley) instead.
 
 ### Ramps
 
@@ -265,7 +331,7 @@ band: [piano, t=112 d=8 m=4/4 r=30/4
 - **Balance them with the volume.** At the same `v=`, each is about as loud as the others, just as if they were separate sounds. Leave the loudest at 100, and turn down the rest.
 - **The tempo, the time signature and the rubato** go in front of the `{`, once for all of them.
 - **A note can't be tied to one of another instrument.**
-- **Foley can't be mixed in.** Play it and the music as two sounds, the first of them [`under`](SCRIPT_FORMAT.md#several-sounds-at-once) the script.
+- **Foley and weather can't be mixed in.** Play either and the music as two sounds, the first of them [`under`](SCRIPT_FORMAT.md#several-sounds-at-once) the script.
 
 ## Limits
 

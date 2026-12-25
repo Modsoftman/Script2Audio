@@ -141,6 +141,10 @@ public class SynthesizerTests {
     [InlineData("foley, f=0 f~ 7{ woodstep } f=100 woodstep", 4.14, -25.0, -50.0)]
     [InlineData("foley, f=0 f~ 7{ stonestep } f=100 stonestep", 4.16, -26.4, -48.7)]
     [InlineData("foley, d=8 f=0 f~ 4{ slap } f=70 slap", 1.48, -20.8, -22.0)]
+    [InlineData("foley, f=30..90 4?{ stonestep R:16..4 }", 3.54, -27.3, -47.1)]
+    [InlineData("weather, t=60 f=5 f~ rain:1 f=95", 4.40, -30.8, -43.4)]
+    [InlineData("weather, t=60 f=5 f~ wind:1 f=95", 4.40, -30.2, -35.0)]
+    [InlineData("weather, t=60 f=0..100 6?{ thunder R:4..2 }", 23.56, -25.7, -45.9)]
     [InlineData("monitor", 3.62, -16.4, -34.2)]
     [InlineData("ringing", 2.00, -9.2, -33.6)]
     [InlineData("phone", 5.16, -18.9, -28.6)]
@@ -158,6 +162,26 @@ public class SynthesizerTests {
         Assert.Equal(level, ToDecibels(samples.Average(s => (double)s * s)), 0.15);
         double changes = samples.Skip(1).Zip(samples, (b, a) => Math.Pow(b - a, 2)).Average();
         Assert.Equal(high, ToDecibels(changes), 0.15);
+    }
+
+    // Without a ?, what was picked is repeated exactly, and scripts rely on both.
+    [Fact]
+    public void OnlyARepeatWithAQuestionMarkPicksAnewEachTime() {
+        // How many forces there are, and how many lengths of time from one slap to the next.
+        (int, int) Count(string text) {
+            SynthTune tune = SynthRecipe.Parse($"[foley, f=0..100 {text}]").Tune;
+            double slap = tune.Notes[0].Pitches[0].Frequency;
+            double[] slaps = tune.Notes.Where(note => note.Pitches[0].Frequency == slap)
+                                       .Select(note => note.Start).ToArray();
+            return (tune.Notes.Select(note => tune.Forces[note.Force].Last(
+                        span => span.Start <= note.Start + 1e-9).To).Distinct().Count(),
+                    slaps.Skip(1).Zip(slaps, (next, last) => Math.Round(next - last, 6))
+                         .Distinct().Count());
+        }
+        Assert.Equal((2, 1), Count("4{ slap woodstep R:4..1 }"));
+        Assert.Equal((8, 3), Count("4?{ slap woodstep R:4..1 }"));
+        Assert.Equal((4, 2), Count("2?{ 2{ slap woodstep R:4..1 } }"));
+        Assert.Equal((4, 2), Count("2{ 2?{ slap woodstep R:4..1 } }"));
     }
 
     // They are made several at a time, which mustn't change what comes of it.

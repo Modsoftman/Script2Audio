@@ -155,6 +155,7 @@ static partial class Synthesizer {
             _ when Winds.ContainsKey(recipe.Name)
                                    => new(0.08, 0.6, 0.4, 4),
             SynthRecipe.FoleyName  => new(0.05, 0.3, 0.7), // the recordings have a little too
+            SynthRecipe.WeatherName => new(0, 0, 0, 0), // outdoors
             _                      => new(0.12, 0.35, 0.6), // the drums
         };
         var random = new SynthRandom(7);
@@ -251,7 +252,9 @@ static partial class Synthesizer {
 
         Take Finish() => MakeTake(strikes, recipe.Seconds, room, null, recipe.Tune.Volumes,
                                   squeeze: FindSqueeze(),
-                                  hardest: HasSlaps(recipe) ? HardestSlap : 0);
+                                  hardest: HasSlaps(recipe) ? HardestSlap :
+                                           recipe.Hits == SynthRecipe.Weather ? StrongestWeather
+                                                                              : 0);
     }
 
 
@@ -267,6 +270,7 @@ static partial class Synthesizer {
         IReadOnlyList<SynthNote> notes = recipe.Tune.Notes;
         if(recipe.Hits == SynthRecipe.Drums) return notes.Zip(MakeDrums(notes, random));
         if(recipe.Hits == SynthRecipe.Foley) return notes.Zip(MakeFoley(recipe, random));
+        if(recipe.Hits == SynthRecipe.Weather) return MakeWeather(recipe, random, cancel);
         Func<SynthNote, SynthRandom, IEnumerable<Strike>> play = recipe.Name switch {
             "flute"     => BlowFlute,
             "organ"     => BlowOrgan,

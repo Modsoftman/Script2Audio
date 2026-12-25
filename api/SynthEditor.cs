@@ -116,6 +116,11 @@ public record SynthKind(string Name, string Title, string About, string Example 
                 "t=110 u=6 f=30 f~ 8{ woodstep } f=80 woodstep"),
         ]),
         ("Places and moods", [
+            new(SynthRecipe.WeatherName, "Weather (rain, storms)",
+                "Rain, wind and thunder, together or alone. Set the force for how strong each " +
+                "is: from a drizzle to a downpour, and from a far rumble to a crack of lightning.",
+                "t=60 { f=65 6{ rain:1 } | f=50 6{ wind:1 } | R:1 f=40 p=-60 thunder R:2. R:1 " +
+                "f=95 p=20 thunder }"),
             new("wind", "Wind",
                 "Wind that rises and falls. Loop it under a scene."),
             new("surf", "Surf",
@@ -271,7 +276,7 @@ public class SynthEditor {
     // CHOOSE
     // Makes the text one for this kind. If that sound was chosen before, it gets back what it had.
     // An instrument without any notes takes over those of the instrument before it, if their notes
-    // have the same names, which those of the drums and of foley don't.
+    // have the same names, which those of the drums, foley and weather don't.
     //
     public void Choose(SynthKind kind) {
         if(Kind == kind) return;
@@ -397,7 +402,8 @@ public class SynthEditor {
     // Returns whether the value is a good one for the setting, one of those above.
     //
     public static bool CanInsert(string setting, string value) {
-        // Some are only for foley. Which beats there are depends on where this goes.
+        // The force is only for foley and weather, and the unevenness for foley. Which beats there
+        // are depends on where this goes.
         // Every instrument can rest.
         (string name, string note) = setting switch {
             Force or Uneven => (SynthRecipe.FoleyName, SynthRecipe.Foley[0]),
@@ -562,10 +568,10 @@ public class SynthEditor {
     IReadOnlyList<string> FindHits(int place) => SynthRecipe.FindHits(InstrumentAt(place));
 
     // Returns the name of the instrument that plays a note at "place", or null if the text isn't for
-    // one. Foley can't change to another.
+    // one. Foley and weather can't change to another.
     string InstrumentAt(int place) {
         if(Kind is not { IsInstrument: true } kind) return null;
-        string setting = kind.Name == SynthRecipe.FoleyName ? null : FindSetting(place, Instrument);
+        string setting = SynthRecipe.HasForce(kind.Name) ? null : FindSetting(place, Instrument);
         return SynthRecipe.FindInstrument(setting?[Instrument.Length..] ?? "") ?? kind.Name;
     }
 

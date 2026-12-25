@@ -406,6 +406,11 @@ public sealed class Screenshots: IDisposable {
         recipe.CaretIndex = recipe.Text.IndexOf(" }");
         Settle();
         Take(dialog, "synthesize-foley");
+        recipe.Text = "weather, t=60\n  { f=65 6{ rain:1 }\n  | f=30..60 6?{ wind:1 }\n" +
+                      "  | f=15..95 3?{ R:2..1 thunder } }";
+        recipe.CaretIndex = recipe.Text.IndexOf(" } }");
+        Settle();
+        Take(dialog, "synthesize-weather");
         dialog.Close();
         Settle();
     }

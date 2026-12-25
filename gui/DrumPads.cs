@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
-// The drums of the drum machine, or the hits of foley, to click on. Like PianoKeys, it only draws
-// them and says which is pressed. They are numbered as in the list that it is given.
+// The drums of the drum machine, the hits of foley or the kinds of weather, to click on. Like
+// PianoKeys, it only draws them and says which is pressed. They are numbered as in the list that it
+// is given.
 
 using System;
 using System.Collections.Generic;

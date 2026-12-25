@@ -40,8 +40,8 @@ public class SynthWindow: Window {
     readonly ComboBox kindBox, lengthBox;
     readonly TextBox recipeBox, wordsBox;
     readonly TextBlock aboutText, status, morseText;
-    readonly Control wordsPanel, notesPanel, pianoPanel, keysHelp, padsHelp, foleyPanel,
-                     instrumentPanel, meterPanel, rubatoPanel, accentPanel;
+    readonly Control wordsPanel, notesPanel, pianoPanel, keysHelp, padsHelp, forcePanel,
+                     unevenPanel, instrumentPanel, meterPanel, rubatoPanel, accentPanel;
     readonly Button useButton, exampleButton, deleteButton, tieButton, tempoRampButton,
                     volumeRampButton, panRampButton, forceRampButton, glideButton,
                     downButton, upButton;
@@ -128,7 +128,8 @@ public class SynthWindow: Window {
         keysHelp = this.FindControl<Control>("KeysHelp");
         pads = this.FindControl<DrumPads>("Pads");
         padsHelp = this.FindControl<Control>("PadsHelp");
-        foleyPanel = this.FindControl<Control>("FoleyPanel");
+        forcePanel = this.FindControl<Control>("ForcePanel");
+        unevenPanel = this.FindControl<Control>("UnevenPanel");
         instrumentPanel = this.FindControl<Control>("InstrumentPanel");
         meterPanel = this.FindControl<Control>("MeterPanel");
         rubatoPanel = this.FindControl<Control>("RubatoPanel");
@@ -287,10 +288,11 @@ public class SynthWindow: Window {
         // They are for the instrument where the cursor is, which can be another one.
         pads.IsVisible = padsHelp.IsVisible = editor.Hits is not null;
         if(pads.IsVisible) pads.Names = editor.Hits;
-        foleyPanel.IsVisible = kind?.Hits == SynthRecipe.Foley;
-        // Foley can't be mixed with instruments, and has its own ways not to sound like a machine.
+        forcePanel.IsVisible = kind is not null && SynthRecipe.HasForce(kind.Name);
+        unevenPanel.IsVisible = kind?.Name == SynthRecipe.FoleyName;
+        // Foley and weather can't be mixed with instruments, and don't sound like a machine anyway.
         instrumentPanel.IsVisible = meterPanel.IsVisible = rubatoPanel.IsVisible =
-            accentPanel.IsVisible = !foleyPanel.IsVisible;
+            accentPanel.IsVisible = !forcePanel.IsVisible;
         pianoPanel.IsVisible = keysHelp.IsVisible = tieButton.IsVisible = glideButton.IsVisible =
             !pads.IsVisible;
 

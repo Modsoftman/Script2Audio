@@ -25,6 +25,8 @@ The setup installs the full text of each license that isn't below in the `licens
 | [.NET](https://github.com/dotnet/runtime) | Runs the app | © .NET Foundation and Contributors | MIT and others, in `licenses` |
 | [Footsteps - Wood](https://freesound.org/people/Fewes/sounds/234263/) on Freesound | The `woodstep` of foley | © 2014 Fewes, © 2012 DWOBoyle | [CC BY 3.0 and 4.0](#recordings) |
 | [Footsteps - Stone, Rock, Concrete, Cement](https://freesound.org/people/SecureSubset/sounds/813622/) on Freesound | The `stonestep` of foley | SecureSubset | [CC0](#recordings) |
+| [Seven recordings of thunder](https://bigsoundbank.com/) on BigSoundBank | The `thunder` of weather | Joseph Sardin, and Axeline T. | [CC0](#recordings) |
+| [Eight recordings of thunder](#recordings) on Freesound | The `thunder` of weather | Fission9, cognito perceptu, Infinita08, fattirewhitey, foad | [CC0](#recordings) |
 
 ## LAME
 
@@ -39,6 +41,15 @@ Its source code is [lame-3.100.tar.gz](https://sourceforge.net/projects/lame/fil
 The `woodstep` of foley is made from [Footsteps - Wood](https://freesound.org/people/Fewes/sounds/234263/) by Fewes on Freesound, under the [Creative Commons Attribution 3.0 license](https://creativecommons.org/licenses/by/3.0/). Fewes mixed that from [Footsteps-Stairs-Wooden-Hollow-05.wav](https://freesound.org/people/DWOBoyle/sounds/152788/) by DWOBoyle, under the [Creative Commons Attribution 4.0 International license](https://creativecommons.org/licenses/by/4.0/), and [Footsteps](https://freesound.org/people/jmdh/sounds/178990/) by jmdh, which is in the public domain ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)). It was changed: cut into steps, which were brought to the same level.
 
 Its `stonestep` is made from [Footsteps - Stone, Rock, Concrete, Cement](https://freesound.org/people/SecureSubset/sounds/813622/) by SecureSubset on Freesound, which is in the public domain (CC0), in the same way.
+
+The `thunder` of weather is made from these, which are all in the public domain (CC0). They were changed: trimmed, faded out, made mono, and brought to the same level.
+
+- Thunder 1, 2, 4, 6, 7, 9 and 11 (IDs 2718, 3113, 3115, 3179, 3180, 3182 and 3184) from [BigSoundBank](https://bigsoundbank.com/), by Joseph Sardin, and all but the first also by Axeline T.
+- [Thunderclap](https://freesound.org/people/Fission9/sounds/534023/) and [Thunder, Close](https://freesound.org/people/Fission9/sounds/505113/) by Fission9 on Freesound
+- [thunder crack.wav](https://freesound.org/people/cognito%20perceptu/sounds/347853/), [thunder sharp dry crack.wav](https://freesound.org/people/cognito%20perceptu/sounds/536900/) and [thunder dry crack rumble.wav](https://freesound.org/people/cognito%20perceptu/sounds/536903/) by cognito perceptu on Freesound
+- [Lightning Thunder Crack](https://freesound.org/people/Infinita08/sounds/729539/) by Infinita08 on Freesound
+- [Lightning Strike.mp3](https://freesound.org/people/fattirewhitey/sounds/523905/) by fattirewhitey on Freesound
+- [Thunderstorm lightning strike](https://freesound.org/people/foad/sounds/243614/) by foad on Freesound
 
 The app also varies the pitch, the brightness and the loudness of each recording as it plays.
 

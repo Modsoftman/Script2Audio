@@ -196,18 +196,19 @@ theme: [music box, t=90
 | `[timpani, notes]` | Kettledrums, for a big moment or a roll. Best from C2 to C3. |
 | `[drums, notes]` | A drum machine. Its notes are the [names of drums](MUSIC_NOTATION.md#drums), such as `kick` and `snare`. |
 | `[foley, notes]` | Footsteps on wood or stone, or slaps, as hard, as fast and as uneven as you say, from recordings. It has [`woodstep`, `stonestep` and `slap`](MUSIC_NOTATION.md#foley) in place of notes. |
+| `[weather, notes]` | Rain, wind and thunder, alone or together, from a drizzle to a storm. It has [`rain`, `wind` and `thunder`](MUSIC_NOTATION.md#weather) in place of notes. |
 | `[morse, words]` | The words in Morse code. They can have letters, digits and most punctuation. |
 | `[monitor]` | The beep of a heart monitor |
 | `[heartbeat]` | A heart, heard from inside |
 | `[phone]` | The bell of an old telephone, in the room |
 | `[ringing]` | What a caller hears until somebody answers |
-| `[wind]` | Wind that rises and falls |
+| `[wind]` | Wind that rises and falls. For another strength, or with rain, use `weather`. |
 | `[surf]` | Waves that break on a beach |
 | `[static]` | The hiss and crackle of a radio between stations |
 | `[drone]` | A low, uneasy hum |
 
-- **The notes of the instruments,** the first sixteen, are written like `t=90 C4 (E4 G4):2 R C5`. [Musical notation](MUSIC_NOTATION.md) describes everything that they can have. [Instruments and synthesized sounds](INSTRUMENTS.md) says more about what each sounds like, its best range and how long it rings.
-- **Instruments can be mixed** in one sound, with `i=`, as in `[piano, { C4 E4 G4 C5 | i=drums kick hat snare hat }]`. [Several instruments](MUSIC_NOTATION.md#several-instruments) says how. Foley can't be.
+- **The notes of the instruments,** from `harp` to `timpani`, are written like `t=90 C4 (E4 G4):2 R C5`. [Musical notation](MUSIC_NOTATION.md) describes everything that they can have. [Instruments and synthesized sounds](INSTRUMENTS.md) says more about what each sounds like, its best range and how long it rings.
+- **Instruments can be mixed** in one sound, with `i=`, as in `[piano, { C4 E4 G4 C5 | i=drums kick hat snare hat }]`. [Several instruments](MUSIC_NOTATION.md#several-instruments) says how. Foley and weather can't be.
 - **One that is used only once** can be [in its cue](#sounds-in-a-cue) instead, as in `{[harp, C4 E4 G4]}`.
 - **All of them can be looped,** without a gap or a click. Wind, surf, static and the drone last 12 to 27 seconds each time.
 - **All of it goes in the brackets,** up to the `]`, which is the last thing before the options or the end of the line. It can go over several lines, but without a blank line. [Comments](#comments) can be on lines of their own in between.

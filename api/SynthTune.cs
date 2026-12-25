@@ -104,7 +104,7 @@ public class SynthTune {
     // The pans, in the same way.
     public IReadOnlyList<IReadOnlyList<SynthSpan>> Pans { get; }
 
-    // How hard things are hit, in the same way. Only foley can set it.
+    // How hard things are hit or how strong the weather is, in the same way. Only those can set it.
     public IReadOnlyList<IReadOnlyList<SynthSpan>> Forces { get; }
 
     // How long the notes and the rests take.

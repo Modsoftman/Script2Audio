@@ -43,7 +43,7 @@ static partial class Synthesizer {
 
 
     // FIND FOLEY
-    // The name is one of SynthRecipe.Foley. The recordings are only decoded once.
+    // The name is one of SynthRecipe.Foley, or thunder. The recordings are only decoded once.
     //
     static IReadOnlyList<double[]> FindFoley(string name) {
         return FoleyRecordings.GetOrAdd(name, _ => new Lazy<IReadOnlyList<double[]>>(
@@ -121,13 +121,8 @@ static partial class Synthesizer {
             string name = NameOf(note);
             double force = LevelAt(tune.Forces[note.Force], note.Start) / 100;
 
-            // The same recording twice in a row would be noticed.
-            IReadOnlyList<double[]> all = FindFoley(name);
-            int middle = (int)Math.Round(force * (all.Count - 1));
-            List<double[]> near = all.Where(
-                (hit, i) => Math.Abs(i - middle) <= FoleyReach &&
-                            hit != last.GetValueOrDefault(name)).ToList();
-            double[] recording = last[name] = near[(int)(random.Next() * near.Count)];
+            double[] recording = last[name] =
+                PickRecording(name, force, last.GetValueOrDefault(name), random);
             bool isSlap = name == "slap";
             double[] hit = VaryHit(recording, force, random, isSlap ? SlapRange : FoleyRange);
             if(isSlap) {
@@ -139,6 +134,19 @@ static partial class Synthesizer {
             yield return new Strike(Math.Max(0, start + late) + wait, hit,
                                     Pan: 0.1 * random.Noise());
         }
+    }
+
+
+    // PICK RECORDING
+    // Returns one of the recordings of "name" that are about right for "force", from 0 to 1. It is
+    // never "last", if that isn't null, as the same one twice in a row would be noticed.
+    //
+    static double[] PickRecording(string name, double force, double[] last, SynthRandom random) {
+        IReadOnlyList<double[]> all = FindFoley(name);
+        int middle = (int)Math.Round(force * (all.Count - 1));
+        List<double[]> near = all.Where(
+            (hit, i) => Math.Abs(i - middle) <= FoleyReach && hit != last).ToList();
+        return near[(int)(random.Next() * near.Count)];
     }
 
 

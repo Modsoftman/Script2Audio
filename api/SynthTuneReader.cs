@@ -16,7 +16,8 @@ using System.Text.RegularExpressions;
 // Reads one tune. This is the only thing that decides what is wrong with the notes of a recipe. Its
 // methods return a sentence that says what that is, or null if nothing is. "instrument" is the name
 // of the one that plays, up to the first i=. In them, "hits" are the names that the instrument has
-// in place of notes, of drums or of foley, which can't be tied or glide, or null if it has notes.
+// in place of notes, of drums, foley or the weather, which can't be tied or glide, or null if it
+// has notes.
 //
 class SynthTuneReader(string instrument) {
     const int DefaultTempo = 120, MostLevel = 100;
@@ -60,12 +61,23 @@ class SynthTuneReader(string instrument) {
         new("^([0-9]+)(?:/((?:[1-9][0-9]*&?|&)(?:,(?:[1-9][0-9]*&?|&))*))?$");
     static readonly Regex Positive = new("^[1-9][0-9]*$");
 
+    // What is left to chance: a length between two, such as 2..1, and a force, such as f=20..90.
+    static readonly Regex LengthRange = new(@"^(.+?)\.\.([1-9].*)$");
+    static readonly Regex ForceRange = new(@"^f=([0-9]+)\.\.([0-9]+)$");
+
+    // How many steps there are from one end of a range to the other, for one that is exact.
+    const int RangeSteps = 1000;
+
     // ITEM
     // A word of the notation or, if "Parts" isn't null, everything from a { to its }. What repeats
-    // isn't one of these, but is written out.
+    // isn't one of these, but is written out. "Number" is the place of its word in the text, and
+    // "Copy" tells the copies apart that repeats with a ? make, or is 0. What is left to chance
+    // comes only from those, so the copies of any other repeat are all the same.
     //
     record Item(SynthToken Token, List<List<Item>> Parts = null) {
         public string Text => Token.Text;
+        public int Number { get; init; }
+        public ulong Copy { get; init; }
     }
 
     // SCALE
@@ -121,6 +133,12 @@ class SynthTuneReader(string instrument) {
         public Level Volume = new() { Value = MostLevel }, Pan = new(),
                      Force = new() { Value = DefaultForce };
 
+        // What the force of each hit is picked from, or null if it isn't left to chance.
+        public (long Least, long Most)? Forces;
+
+        // The Copy of all that is around this part, or 0 if no repeat with a ? is.
+        public ulong Copy;
+
         // How early or late a hit can be, as a percentage of its length.
         public long Uneven;
 
@@ -152,6 +170,9 @@ class SynthTuneReader(string instrument) {
 
     // How many items have been gone through.
     int itemCount;
+
+    // What the item that is being read picks by, if it leaves something to chance.
+    ulong chance;
 
 
     // READ
@@ -195,16 +216,18 @@ class SynthTuneReader(string instrument) {
         // What is around the part that is being read: the items, and those of the { it is in.
         var outer = new Stack<(List<Item> Items, Item Group)>();
         SynthToken last = null;
+        int number = 0;
         foreach(SynthToken token in tokens) {
             blamed = token;
+            number++;
             switch(token.Text) {
-                case SynthTune.Open when last is not null && last.Text.All(char.IsAsciiDigit):
+                case SynthTune.Open when last is not null && IsCount(last.Text):
                     return $"There can't be a blank between '{last.Text}' and the {{, as in " +
                            "4{ C4 E4 }.";
                 case [.., '{']:
-                    if(token.IsRepeat && !Positive.IsMatch(token.Text[..^1])) {
+                    if(token.IsRepeat && !Positive.IsMatch(CountOf(token.Text))) {
                         return $"The count in '{token.Text}' must be a whole number above 0, as " +
-                               "in 4{ C4 E4 }.";
+                               "in 4{ C4 E4 }, or 4?{ C4 E4 }.";
                     }
                     var group = new Item(token, [[]]);
                     if(!token.IsRepeat) items.Add(group);
@@ -236,7 +259,7 @@ class SynthTuneReader(string instrument) {
                 case [':' or '~', ..] when last?.Text == SynthTune.Close:
                     return "A length or a tie can't come after a }. Put it after the notes inside.";
                 default:
-                    items.Add(new Item(token));
+                    items.Add(new Item(token) { Number = number });
                     break;
             }
             last = token;
@@ -250,15 +273,29 @@ class SynthTuneReader(string instrument) {
         return items.Exists(item => item.Parts is not null || item.Token.IsEvent);
     }
 
+    // Returns the count of a repeat such as 4{ or 4?{.
+    static string CountOf(string text) => text[..^(IsVaried(text) ? 2 : 1)];
+    static bool IsVaried(string text) => text.EndsWith("?{");
+
+    // Whether it would be a count if a { came right after it.
+    static bool IsCount(string text) {
+        return text[^1] == '?' ? text.Length > 1 && text[..^1].All(char.IsAsciiDigit)
+                               : text.All(char.IsAsciiDigit);
+    }
+
     // Adds what is in "group" to "items", as many times as the count in front of its { says.
     static string Repeat(Item group, List<Item> items) {
         List<Item> part = group.Parts[0];
         if(!HasNotes(part)) return $"There are no notes between '{group.Text}' and its }}.";
-        if(!TryReadNumber(group.Text[..^1], out long count) ||
+        if(!TryReadNumber(CountOf(group.Text), out long count) ||
            count > (MostItems - items.Count) / part.Count) {
             return DescribeTooLong();
         }
-        for(int i = 0; i < count; i++) items.AddRange(part);
+        for(int i = 0; i < count; i++) {
+            ulong copy = (ulong)i + 1;
+            items.AddRange(IsVaried(group.Text)
+                ? part.Select(item => item with { Copy = Mix(item.Copy, copy) }) : part);
+        }
         return null;
     }
 
@@ -278,6 +315,7 @@ class SynthTuneReader(string instrument) {
         if(!HasNotes(items)) {
             return isInside ? "There are no notes in one of the parts between { and }."
                  : IsFoley ? "There is nothing to hit, such as woodstep R woodstep."
+                 : IsWeather ? "There is no weather, such as rain:1 thunder."
                  : state.Hits is not null ? "There are no drums, such as kick hat snare hat."
                                           : "There are no notes, such as C4 E4 G4.";
         }
@@ -285,6 +323,7 @@ class SynthTuneReader(string instrument) {
             Item item = items[i];
             blamed = item.Token;
             if(++itemCount > MostItems) return DescribeTooLong();
+            chance = Mix(Mix(state.Copy, item.Copy), (ulong)item.Number);
             string mistake =
                 item.Parts is not null           ? ReadParts(item, state) :
                 item.Text == SynthTune.TempoRamp ? StartTempoRamp(items, i, state) :
@@ -300,8 +339,10 @@ class SynthTuneReader(string instrument) {
                DescribeOpenRamp(force, state.Force);
     }
 
-    // It can't be mixed with anything else, so this is for all of the tune.
+    // These can't be mixed with anything else, so this is for all of the tune.
     bool IsFoley => instrument == SynthRecipe.FoleyName;
+    bool IsWeather => instrument == SynthRecipe.WeatherName;
+    bool HasForce => SynthRecipe.HasForce(instrument);
 
     string DescribeOpenRamp(Scale scale, Level level) {
         if(!level.IsRamping) return null;
@@ -333,8 +374,11 @@ class SynthTuneReader(string instrument) {
                 Accent       = state.Accent,
                 Volume       = EnterPart(volume, state.Volume, part, state.Seconds),
                 Pan          = EnterPart(pan, state.Pan, part, state.Seconds),
-                Force        = EnterPart(force, state.Force, part, state.Seconds),
+                Force        = EnterPart(force, state.Force, part, state.Seconds,
+                                         changes: state.Forces is not null),
+                Forces       = state.Forces,
                 Uneven       = state.Uneven,
+                Copy         = group.Copy == 0 ? state.Copy : Mix(state.Copy, group.Copy),
                 IsTempoFixed = state.IsTempoFixed || state.IsTempoRamping,
                 IsInside     = true,
             };
@@ -362,16 +406,18 @@ class SynthTuneReader(string instrument) {
     }
 
 
-    // Returns what "level" is in "part", which starts at "now". If that sets its own, it gets a
-    // list of spans for it.
-    static Level EnterPart(Scale scale, Level level, List<Item> part, double now) {
+    // Returns what "level" is in "part", which starts at "now". If that sets its own, or "changes"
+    // is true, it gets a list of spans for it.
+    static Level EnterPart(Scale scale, Level level, List<Item> part, double now,
+                           bool changes = false) {
         var own = new Level {
             Value   = level.Value,
             Start   = now,
             IsFixed = level.IsFixed || level.IsRamping,
             Index   = level.Index,
         };
-        if(part.Exists(item => item.Token.IsControl && item.Text[0] == scale.Ramp[0])) {
+        if(changes ||
+           part.Exists(item => item.Token.IsControl && item.Text[0] == scale.Ramp[0])) {
             own.Index = scale.Spans.Count;
             scale.Spans.Add([]);
         }
@@ -392,13 +438,18 @@ class SynthTuneReader(string instrument) {
     //
     string ReadControl(SynthToken token, State state) {
         string text = token.Text;
-        if(text[0] is 'f' or 'u' && !IsFoley) {
-            return $"'{text}' is only for {SynthRecipe.FoleyName}. How loud something is is set " +
-                   "with v=, as in v=50.";
+        if(text[0] == 'f' && !HasForce) {
+            return $"'{text}' is only for {SynthRecipe.FoleyName} and {SynthRecipe.WeatherName}. " +
+                   "How loud something is is set with v=, as in v=50.";
         }
-        if(text[0] == 'a' && IsFoley) {
-            return $"'{text}' can't be used for {SynthRecipe.FoleyName}. How hard something is " +
-                   "hit is set with f=, as in f=50.";
+        if(text[0] == 'u' && !IsFoley) {
+            return $"'{text}' is only for {SynthRecipe.FoleyName}. When something starts is set " +
+                   "with the rests and the lengths in front of it, as in R:8.";
+        }
+        if(text[0] == 'a' && HasForce) {
+            string what = IsFoley ? "hard something is hit" : "strong the weather is";
+            return $"'{text}' can't be used for {instrument}. How {what} is set with f=, as in " +
+                   "f=50.";
         }
         return text[0] switch {
             'i' => SetInstrument(text, state),
@@ -408,7 +459,7 @@ class SynthTuneReader(string instrument) {
             'a' => SetAccent(text, state),
             'd' => ReadLength(text[2..], text, out state.Length),
             'v' => ReadLevel(token, volume, state.Volume, state.Seconds),
-            'f' => ReadLevel(token, force, state.Force, state.Seconds),
+            'f' => ReadForce(token, state),
             'u' => ReadUneven(text, state),
             _   => ReadLevel(token, pan, state.Pan, state.Seconds),
         };
@@ -419,9 +470,9 @@ class SynthTuneReader(string instrument) {
     // Reads something such as i=music-box, and has that play from here on.
     //
     string SetInstrument(string text, State state) {
-        const string foley = SynthRecipe.FoleyName;
-        if(IsFoley || text[2..] == foley) {
-            return $"'{text}' can't be used {(IsFoley ? $"for {foley}" : "here")}, as {foley} " +
+        if(HasForce || SynthRecipe.HasForce(text[2..])) {
+            string alone = HasForce ? instrument : text[2..];
+            return $"'{text}' can't be used {(HasForce ? $"for {alone}" : "here")}, as {alone} " +
                    "can't be mixed with instruments in one sound. Use two sounds, and play the " +
                    "first with under.";
         }
@@ -436,6 +487,51 @@ class SynthTuneReader(string instrument) {
         }
         state.Instrument = next;
         return null;
+    }
+
+
+    // READ FORCE
+    // Reads a token that sets the force, or starts a ramp of it, or has each hit from here on pick
+    // its own, such as f=20..90.
+    //
+    string ReadForce(SynthToken token, State state) {
+        Match match = ForceRange.Match(token.Text);
+        if(!match.Success) {
+            state.Forces = null;
+            return ReadLevel(token, force, state.Force, state.Seconds);
+        }
+        if(!TryReadNumber(match.Groups[1].Value, out long least) || least > MostLevel ||
+           !TryReadNumber(match.Groups[2].Value, out long most) || most > MostLevel) {
+            return $"The forces in '{token.Text}' must be whole numbers from 0 to {MostLevel}, " +
+                   "as in f=20..90.";
+        }
+        state.Forces = (Math.Min(least, most), Math.Max(least, most));
+        // A ramp can end here or start next, so this picks one too.
+        return ReadLevel(token with { Text = $"f={PickForce(state)}" }, force, state.Force,
+                         state.Seconds);
+    }
+
+    long PickForce(State state) {
+        (long least, long most) = state.Forces.Value;
+        return least + (long)(Pick() * (most - least + 1));
+    }
+
+    // Returns a number from 0 to 1, but never 1. An item always gets the same one, or a script
+    // would sound different each time.
+    double Pick() {
+        return (chance >> 11) / 9007199254740992.0;
+    }
+
+
+    // MIX
+    // Returns a number that is different for every two numbers, and looks random. This is the end
+    // of SplitMix64, by Sebastiano Vigna, which is in the public domain.
+    //
+    static ulong Mix(ulong a, ulong b) {
+        ulong mixed = (a ^ b) * 0x9E3779B97F4A7C15UL + (a >> 31) + 0x632BE59BD9B4E019UL;
+        mixed = (mixed ^ (mixed >> 30)) * 0xBF58476D1CE4E5B9UL;
+        mixed = (mixed ^ (mixed >> 27)) * 0x94D049BB133111EBUL;
+        return mixed ^ (mixed >> 31);
     }
 
 
@@ -583,6 +679,11 @@ class SynthTuneReader(string instrument) {
             blamed = items[end].Token;
             return mistake;
         }
+        if(FindChanceRest(items[(index + 1)..end]) is SynthToken rest) {
+            blamed = rest;
+            return $"'{rest.Text}' can't be in a tempo ramp, which needs to know how long it is. " +
+                   "Give the rest one length, as in R:2.";
+        }
         // If something in it can't be read, that is reported when it is its turn.
         if(!Measure(items[(index + 1)..end], state.Length, out Fraction beats)) return null;
         if(beats == Fraction.Zero) return DescribeEmptyRamp(ramp, items[end].Text);
@@ -594,6 +695,18 @@ class SynthTuneReader(string instrument) {
         };
         state.IsTempoRamping = true;
         return null;
+    }
+
+
+    // Returns the first rest whose length is left to chance, or null if there is none. ReadPart
+    // reports it if there are too many { to look in.
+    static SynthToken FindChanceRest(List<Item> items) {
+        if(!RuntimeHelpers.TryEnsureSufficientExecutionStack()) return null;
+        return items.Select(item => item.Parts is null
+            ? item.Token.IsEvent && Event.Match(item.Text) is { Success: true } match &&
+              LengthRange.IsMatch(match.Groups[2].Value) ? item.Token : null
+            : item.Parts.Select(FindChanceRest).FirstOrDefault(token => token is not null))
+            .FirstOrDefault(token => token is not null);
     }
 
 
@@ -718,6 +831,27 @@ class SynthTuneReader(string instrument) {
     }
 
 
+    // PICK LENGTH
+    // Does the same for a length between two others, such as 2..1, of the event "name".
+    //
+    string PickLength(string name, Match range, string text, out Fraction beats) {
+        beats = Fraction.Zero;
+        if(!HasForce || name != SynthTune.Rest) {
+            return $"The length in '{text}' can't be left to chance. Only that of a rest in " +
+                   $"{SynthRecipe.FoleyName} or {SynthRecipe.WeatherName} can, as in R:2..1.";
+        }
+        string mistake = ReadLength(range.Groups[1].Value, text, out Fraction least);
+        mistake ??= ReadLength(range.Groups[2].Value, text, out beats);
+        if(mistake is not null) return mistake;
+        Fraction most = beats;
+        if(least > most) (least, most) = (most, least);
+        var part = new Fraction((int)(Pick() * (RangeSteps + 1)), RangeSteps);
+        Fraction more = most - least;
+        beats = least + new Fraction(more.Top * part.Top, more.Bottom * part.Bottom);
+        return null;
+    }
+
+
     // The notes
 
     // READ EVENT
@@ -740,8 +874,10 @@ class SynthTuneReader(string instrument) {
                 return $"'{state.Tied.Text}' is tied to a rest, and not to another note.";
             }
         } else if(hits is not null && (isTied || IsGlide(name))) {
-            return $"'{text}' can't be tied or glide, as {(IsFoley ? "it" : "a drum")} is only " +
-                   "hit.";
+            return IsWeather
+                ? $"'{text}' can't be tied or glide. Rain and wind go on without a gap by " +
+                  "themselves if they are repeated, as in 4{ rain:1 }."
+                : $"'{text}' can't be tied or glide, as {(IsFoley ? "it" : "a drum")} is only hit.";
         } else if((IsGlide(name) ? ReadGlide(name, text, keys)
                                  : ReadKeys(name, text, keys, hits)) is string mistake) {
             return mistake;
@@ -758,11 +894,17 @@ class SynthTuneReader(string instrument) {
         }
 
         Fraction beats = state.Length;
-        if(match.Groups[2].Success &&
-           ReadLength(match.Groups[2].Value, text, out beats) is string problem) {
-            return problem;
+        if(match.Groups[2].Success) {
+            string length = match.Groups[2].Value;
+            string problem = LengthRange.Match(length) is { Success: true } range
+                ? PickLength(name, range, text, out beats) : ReadLength(length, text, out beats);
+            if(problem is not null) return problem;
         }
         double start = state.Seconds;
+        if(name != SynthTune.Rest && state.Forces is not null) {
+            AddSpan(force, state.Force, start, state.Force.Value);
+            state.Force.Value = PickForce(state);
+        }
         double strength = state.Accent.StrengthAt(state.Place, state.Meter);
         state.Place += beats;
         lengths.TryAdd(token.Start, state.Seconds - start);
@@ -867,16 +1009,18 @@ class SynthTuneReader(string instrument) {
         return isChord && tones.Length < 2
             ? $"The chord '{text}' needs at least two notes, as in " +
               (IsFoley          ? "(woodstep stonestep)." :
+               IsWeather        ? "(rain wind):1." :
                hits is not null ? "(kick hat)." : "(C4 E4).")
             : null;
     }
 
     string DescribeUnknown(string text, IReadOnlyList<string> hits) {
         if(hits is not null) {
-            (string what, string both) = IsFoley ? ("something to hit", "(woodstep stonestep)")
-                                                 : ("a drum", "(kick hat)");
+            (string what, string both) = IsFoley   ? ("something to hit", "(woodstep stonestep)")
+                                       : IsWeather ? ("weather", "(rain wind)")
+                                                   : ("a drum", "(kick hat)");
             return $"'{text}' isn't {what}. The choices are {string.Join(", ", hits)}, with R " +
-                   "for a rest, and parentheses around those that are hit together, as in " +
+                   "for a rest, and parentheses around those that start together, as in " +
                    $"{both}. A length goes after a colon, as in {hits[0]}:8.";
         }
         if(SynthRecipe.Drums.Contains(text)) {

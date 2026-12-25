@@ -27,7 +27,7 @@ public class SynthRecipe {
     public static IReadOnlyList<string> Instruments { get; } =
         ["harp", "piano", "music box", "bell", "chime", "pad", "guitar", "marimba", "flute",
          "organ", "choir", "choir ooh", "strings", "timpani", "trumpet", "horn", "trombone",
-         "tuba", "clarinet", "oboe", "bassoon", DrumsName, FoleyName];
+         "tuba", "clarinet", "oboe", "bassoon", DrumsName, FoleyName, WeatherName];
 
     // The instrument that has drums to hit in place of notes.
     public const string DrumsName = "drums";
@@ -37,15 +37,20 @@ public class SynthRecipe {
         ["kick", "snare", "hat", "open", "clap", "high", "mid", "low", "ride", "crash"];
 
     // What can come after i=, to go on with another instrument. A name with a blank has a hyphen
-    // there. Foley isn't one, as how loud it is has rules of its own.
+    // there. Those with a force aren't, as how loud they are has rules of its own.
     public static IReadOnlyList<string> Mixable { get; } =
-        [..Instruments.Where(name => name != FoleyName).Select(name => name.Replace(' ', '-'))];
+        [..Instruments.Where(name => !HasForce(name)).Select(name => name.Replace(' ', '-'))];
 
     // The one that has footsteps, slaps and the like, in the same way. Each needs its recordings.
     // FoleyExperimental can add more, but only as the app starts, before anything reads them.
     public const string FoleyName = "foley";
     public static IReadOnlyList<string> Foley => foley;
     static readonly List<string> foley = ["woodstep", "stonestep", "slap"];
+
+    // The one that has the weather, in the same way. Rain and wind go on for as long as they are
+    // held, and thunder is only struck.
+    public const string WeatherName = "weather";
+    public static IReadOnlyList<string> Weather { get; } = ["rain", "wind", "thunder"];
 
     // The one that is still to be found. It is silent, and SoundSampler sees to that.
     public const string TbdName = "tbd";
@@ -115,10 +120,14 @@ public class SynthRecipe {
     // Returns the names of what the instrument can hit, or null if it plays notes.
     //
     public static IReadOnlyList<string> FindHits(string name) => name switch {
-        DrumsName => Drums,
-        FoleyName => Foley,
-        _         => null,
+        DrumsName   => Drums,
+        FoleyName   => Foley,
+        WeatherName => Weather,
+        _           => null,
     };
+
+    // Returns whether the instrument has f=, which then decides how loud it is.
+    public static bool HasForce(string name) => name is FoleyName or WeatherName;
 
 
     // FIND INSTRUMENT

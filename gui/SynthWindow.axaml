@@ -169,22 +169,22 @@
               </StackPanel>
             </StackPanel>
           </WrapPanel>
-          <WrapPanel x:Name="FoleyPanel">
-            <StackPanel Classes="field" Margin="0,0,16,6">
+          <WrapPanel>
+            <StackPanel x:Name="ForcePanel" Classes="field" Margin="0,0,16,6">
               <TextBlock Text="Force" />
               <StackPanel Orientation="Horizontal" Spacing="4">
                 <ComboBox x:Name="ForceBox" Width="84" VerticalAlignment="Center" IsEditable="True" Text="70"
-                          ItemsSource="{x:Static m:Choices.NoteVolumes}"
-                          ToolTip.Tip="How hard they are hit, from 0 to 100. A harder hit is louder and brighter." />
+                          ItemsSource="{x:Static m:Choices.Forces}"
+                          ToolTip.Tip="How hard they are hit, or how strong the weather is, from 0 to 100. More force is louder, and also sounds different. With 20..90, each one gets a force of its own, from 20 to 90. A repeat has the same ones each time, unless it has a ?, as in 4?{ }." />
                 <Button x:Name="ForceButton" Content="Insert"
                         AutomationProperties.Name="Insert Force"
                         ToolTip.Tip="Puts this where the cursor is, for everything after it" />
                 <Button x:Name="ForceRampButton" Content="Start Force Ramp"
                         Click="OnStartForceRamp"
-                        ToolTip.Tip="Has the hits get harder or softer little by little from the cursor on. Add some, and then insert the force to end at." />
+                        ToolTip.Tip="Has the force change little by little from the cursor on. Add some, and then insert the force to end at." />
               </StackPanel>
             </StackPanel>
-            <StackPanel Classes="field" Margin="0,0,16,6">
+            <StackPanel x:Name="UnevenPanel" Classes="field" Margin="0,0,16,6">
               <TextBlock Text="Uneven %" />
               <StackPanel Orientation="Horizontal" Spacing="4">
                 <ComboBox x:Name="UnevenBox" Width="84" VerticalAlignment="Center" IsEditable="True" Text="10"
@@ -234,7 +234,7 @@
                     ToolTip.Tip="Adds { | }, for parts that are played together, such as a tune and its bass. If notes are selected, they become the first part." />
             <Button Content="Repeat" VerticalAlignment="Bottom" Margin="0,0,8,6"
                     Click="OnInsertRepeat"
-                    ToolTip.Tip="Adds 2{ }, for notes that are played twice. Change the 2 to play them more often. If notes are selected, they go in it." />
+                    ToolTip.Tip="Adds 2{ }, for notes that are played twice. Change the 2 to play them more often. With 2?{ }, a force or rest with .. in it is picked anew each time. If notes are selected, they go in it." />
             <Button x:Name="DeleteButton" Content="Delete Note" VerticalAlignment="Bottom"
                     Margin="0,0,0,6" Click="OnDeleteNote"
                     ToolTip.Tip="Takes out the note that the cursor is in, or the last one before it" />

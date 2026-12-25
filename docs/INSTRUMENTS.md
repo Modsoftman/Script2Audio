@@ -186,13 +186,13 @@ fill: [drums, t=120 d=16 high high high high mid mid mid mid low low low low (ki
 
 ## Foley
 
-`foley` has [footsteps and slaps](MUSIC_NOTATION.md#foley) in place of notes, and is the only sound here that is made from recordings. There are several of each, from soft to hard, and every hit is one of them, a little higher or lower, brighter or duller. So a long row of them doesn't sound like one recording that repeats. It has `woodstep`, a boot on a wooden floor, with a hollow knock, and `stonestep`, a shoe on stone or concrete, hard and dry. Its `slap` is an open hand on bare skin, a bright, sharp crack that starts at once and is gone in about a third of a second, with no voice in it.
+`foley` has [footsteps and slaps](MUSIC_NOTATION.md#foley) in place of notes, and is made from recordings. There are several of each, from soft to hard, and every hit is one of them, a little higher or lower, brighter or duller. So a long row of them doesn't sound like one recording that repeats. It has `woodstep`, a boot on a wooden floor, with a hollow knock, and `stonestep`, a shoe on stone or concrete, hard and dry. Its `slap` is an open hand on bare skin, a bright, sharp crack that starts at once and is gone in about a third of a second, with no voice in it.
 
 - **The force,** `f=`, makes the most difference. About 30 is somebody creeping, 50 is walking, and 90 is stamping. A slap is a light tap below 30, firm from about 60, and a loud crack from 80.
 - **Set `u=` from 4 to 8,** or 8 to 15 for slaps, or it sounds like a machine.
 - **The tempo is the number of steps or slaps in a minute.** About 80 is a stroll, 110 is an ordinary walk, 130 is a hurry, and 170 or more is a run. Slaps are slow at 45, steady at 65 and quick from 150.
 - **A ramp of the pan** has them cross the room, and one of the volume has them come or go.
-- **For a long walk, write more steps** rather than looping a few, as a loop repeats them exactly.
+- **For a long walk, write more steps** rather than looping a few, as a loop repeats them exactly. With `f=40..60 30?{ woodstep }`, each step has a force of its own, [left to chance](MUSIC_NOTATION.md#left-to-chance).
 
 ```text
 walking: [foley, t=110 u=6 f=50 10{ woodstep }]
@@ -200,8 +200,44 @@ pacing, then a stop: [foley, t=85 u=8 f=45 6{ woodstep } R f=60 woodstep]
 walking past: [foley, t=105 u=6 f=50 p=-80 p~ 11{ stonestep } p=80 stonestep]
 going away: [foley, t=110 u=6 f=50 v~ 14{ stonestep } v=5 stonestep]
 running: [foley, t=175 u=5 f=85 16{ stonestep }]
+someone pacing: [foley, t=95 u=8 f=35..60 4?{ 5?{ woodstep } R:4..1 }]
 one slap: [foley, f=90 slap]
 a row of slaps: [foley, t=65 u=10 f=65 8{ slap }]
+```
+
+## Weather
+
+`weather` has [rain, wind and thunder](MUSIC_NOTATION.md#weather) in place of notes. Rain and wind are held for their durations, and go on without a gap when they repeat. Each `thunder` is a real recording, which lasts 4 to 14 seconds, whatever its duration.
+
+| Force | `rain` | `wind` | `thunder` |
+|---|---|---|---|
+| 0 to 20 | A drizzle, with drops that are heard one by one | A breeze | A low, long rumble, miles away |
+| 30 to 60 | Steady rain | Wind that rises and falls in gusts | A clap with a roll, some way off |
+| 70 to 100 | A downpour, with a low wash under it | A gale that howls | A strike close by: a sharp crack, and then a roll |
+
+- **The force decides how loud it is too.** From the weakest to the strongest, rain rises by about 22 decibels. A drizzle is quiet even at full volume, so it may need a higher `volume` in the script.
+- **Rain and wind vary by themselves,** so a steady force is enough for a scene. A ramp is for weather that changes.
+- **Rain sounds fullest with a little wind,** at a lower force than the rain.
+- **Give thunder a part of its own,** with rests and forces that are [left to chance](MUSIC_NOTATION.md#left-to-chance), as in `f=15..90 4?{ thunder R:2..1*3/1 }`, so that it isn't regular.
+- **Under a scene, use 40 seconds or more with a `loop`.** The loop repeats exactly, so the thunder comes back at the same moments, and the longer the sound is, the less that is noticed. Rests and forces in a `?{ }` make a long one easy to write. Where the story needs a thunder at one moment, play it in a cue of its own.
+
+```text
+drizzle: [weather, t=60 f=15 6{ rain:1 }]
+steady rain: [weather, t=60 { f=45 8{ rain:1 } | f=20 8{ wind:1 } }]
+downpour: [weather, t=60 f=95 6{ rain:1 }]
+gale: [weather, t=60 f=90 6{ wind:1 }]
+far thunder: [weather, f=10 thunder]
+lightning: [weather, f=95 thunder]
+storm to loop: [weather, t=60
+  { f=65 9{ rain:1 }
+  | f=30..70 9?{ wind:1 }
+  | f=15..95 4?{ R:4..1*2/1 thunder } }
+]
+storm: [weather, t=60
+  { f=65 6{ rain:1 }
+  | f=50 6{ wind:1 }
+  | R:1 f=40 p=-60 thunder R:2. R:1 f=95 p=20 thunder }
+]
 ```
 
 ## Sounds without notes
@@ -224,7 +260,7 @@ These only have a name, except for `morse`, which is followed by the words to se
 
 At the same volume, all the instruments and the drums sound about equally loud. A drum part that has one hit much louder than the rest, such as a last `(kick crash)` after a ride, is quieter. `wind`, `surf`, `static` and `drone` are quieter already, as they go under words. `ringing` is the loudest by far, so turn it down.
 
-Everything is made as loud as it can be at `v=100`, except for sounds with a `slap`, which are as loud as their force says. So for music under a voice, start at `volume=25` to `volume=35` for the sound in the script. High and busy notes get in the way of words more than low and slow ones. The `v=` in the notes is for how loud some are next to the others, so leave the loudest at 100. If all of them are lower, the whole sound is quieter.
+Everything is made as loud as it can be at `v=100`, except for `weather` and sounds with a `slap`, which are as loud as their force says. So for music under a voice, start at `volume=25` to `volume=35` for the sound in the script. High and busy notes get in the way of words more than low and slow ones. The `v=` in the notes is for how loud some are next to the others, so leave the loudest at 100. If all of them are lower, the whole sound is quieter.
 
 ## Choosing one
 
@@ -245,8 +281,9 @@ Everything is made as loud as it can be at `v=100`, except for sounds with a `sl
 | Energy | `drums` |
 | Footsteps on wood or stone | `foley`, with `woodstep` or `stonestep` |
 | A slap, or a row of them | `foley`, with `slap` |
+| Rain, thunder or a storm | `weather` |
 
-One sound can have [several instruments](MUSIC_NOTATION.md#several-instruments), such as a tune on the `flute` over chords on the `guitar`, with `drums`. Only `foley` has to be a sound of its own. Several cues can also play at once, with `under`.
+One sound can have [several instruments](MUSIC_NOTATION.md#several-instruments), such as a tune on the `flute` over chords on the `guitar`, with `drums`. Only `foley` and `weather` have to be sounds of their own. Several cues can also play at once, with `under`.
 
 ---
 
