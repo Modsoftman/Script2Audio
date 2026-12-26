@@ -93,7 +93,7 @@ public class TempoChangerTests {
     [InlineData(240, -12, 2)]
     public void ChangesThePitchOfSpeech(double pitch, double semitones, double tempo) {
         short[] voice = Voice(pitch, 2);
-        short[] changed = TempoChanger.ChangeSpeech(voice, 1, Rate, tempo, semitones);
+        short[] changed = TempoChanger.Change(voice, 1, Rate, tempo, semitones);
         Assert.Equal(voice.Length / tempo, changed.Length, 1.0);
         double wanted = pitch * Math.Pow(2, semitones / 12);
         Assert.Equal(wanted, FindPitch(changed), wanted * 0.015);
@@ -113,7 +113,7 @@ public class TempoChangerTests {
     [InlineData(12)]
     public void ThePitchMovesNothing(double semitones) {
         short[] voice = [.. new short[4 * Rate], .. Voice(150, 1), .. new short[4 * Rate]];
-        short[] changed = TempoChanger.ChangeSpeech(voice, 1, Rate, 1, semitones);
+        short[] changed = TempoChanger.Change(voice, 1, Rate, 1, semitones);
         int first = Array.FindIndex(changed, sample => Math.Abs((int)sample) > 1000);
         int last = Array.FindLastIndex(changed, sample => Math.Abs((int)sample) > 1000);
         Assert.Equal(4, (double)first / Rate, 0.03);
@@ -127,13 +127,13 @@ public class TempoChangerTests {
     public void LoudSpeechStaysWhole(double semitones) {
         short[] voice = Enumerable.Range(0, Rate).Select(
             i => (short)(32767 * Math.Sin(2 * Math.PI * 200 * i / Rate))).ToArray();
-        short[] changed = TempoChanger.ChangeSpeech(voice, 1, Rate, 1, semitones);
+        short[] changed = TempoChanger.Change(voice, 1, Rate, 1, semitones);
         Assert.InRange(LargestStep(changed[..^(Rate / 10)]), 0, LargestStep(voice) * 1.6);
     }
 
     [Fact]
     public void ThePitchKeepsTheChannelsTogether() {
-        short[] changed = TempoChanger.ChangeSpeech(Voice(150, 1, channels: 2), 2, Rate, 1, -4);
+        short[] changed = TempoChanger.Change(Voice(150, 1, channels: 2), 2, Rate, 1, -4);
         Assert.Equal(Rate, changed.Length / 2);
         for(int i = 0; i < changed.Length; i += 2) {
             Assert.InRange(changed[i + 1] - changed[i] / 2, -2, 2);
@@ -162,7 +162,7 @@ public class TempoChangerTests {
             foreach(double pitch in new[] { -12, 0.5, 12 }) {
                 Assert.Equal(
                     Math.Max(Math.Min(count, 1), (int)Math.Round(count / tempo)),
-                    TempoChanger.ChangeSpeech(samples, 1, Rate, tempo, pitch).Length);
+                    TempoChanger.Change(samples, 1, Rate, tempo, pitch).Length);
             }
         }
     }

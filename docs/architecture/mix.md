@@ -21,7 +21,7 @@ How the settings of a script, a section, an entry and a block are combined, all 
 |---|---|---|---|
 | Speed | the nearest one counts | speech | yes |
 | Tempo | multiplying | speech, sounds and, for the script's own, the timing | no |
-| Pitch | adding | speech | no |
+| Pitch | adding | speech and sounds | no |
 | Volume | multiplying percentages | everything | no |
 
 In `MainWindow`, look at `UpdateMix`, `OnPlayMix`, `FollowMix`, `MoveMix`, `ShowMixBusy` and `MarkLimits`.
@@ -50,5 +50,5 @@ In `MainWindow`, look at `UpdateMix`, `OnPlayMix`, `FollowMix`, `MoveMix`, `Show
 ## Tempo and pitch
 
 - The tempo makes speech faster after it is generated, unlike the speed, which TaskAGI is sent, so it must never be part of the key in `SpeechCache`. `ScriptParser` multiplies those of the script, all the voices, the character and the dialog into `Dialog.Tempo`. `ClipAudio.LoadSpeech` applies it, with `TempoChanger`, to everything that is heard or exported, and `LiveMix` has it in the key of each clip. `TempoChanger` works best with one voice, and uses longer pieces for a sound. Only the script's tempo is also for its timing: `MixLayout` divides every number of seconds in the Script section by it, and so does `SoundSampler.TryRead` for a cue that is played by itself. So if the format gains another length of time there, divide that too. The trims of a sound are places in its file, so they stay as they are.
-- The pitch is like the tempo, but only for speech, so it is in `VoiceOptionsEntry` and not in `OptionsEntry`. It is in semitones, and those of all the voices, the character and the dialog are added in `Dialog.Pitch`. It must never be part of the key in `SpeechCache` either. `TempoChanger.ChangeSpeech` applies it along with the tempo, so that the speech is only cut into pieces once, and it never changes how long the speech is.
-- The tempo of a sound is those of the script, all the sounds and itself multiplied, in `Sound.Tempo` and `SoundSample.Tempo`. `SoundSampler` applies it after the trims, which are always in seconds of the file, and before a loop's ends are joined. `TrimWindow` leaves it out, because it is about the file as it is.
+- The pitch is like the tempo, but the script itself has none, so it is in `SectionOptionsEntry` and not in `OptionsEntry`. It is in semitones, and those of all the voices, the character and the dialog are added in `Dialog.Pitch`. It must never be part of the key in `SpeechCache` either. `TempoChanger.Change` applies it along with the tempo, so that the audio is only cut into pieces once, and it never changes how long that is.
+- The tempo of a sound is those of the script, all the sounds and itself multiplied, in `Sound.Tempo`. A cue multiplies that by its own in `Cue.Tempo`, which is what `SoundSample.Tempo` has. The pitch goes the same way, but is added. `SoundSampler` applies it after the trims, which are always in seconds of the file, and before a loop's ends are joined. `TrimWindow` leaves it out, because it is about the file as it is. A cue only carries on a loop with the same tempo and pitch, as anything else is other audio. A `loop=0` can't have either, and `MixLayout` gives it those of the loop beside it, or it would break that off.

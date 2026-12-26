@@ -278,7 +278,8 @@ public sealed class Screenshots: IDisposable {
         Enter(window, window.Document.Sounds[1]);
         TakePanel(window, "sound", Field("Name"), Field("Source"),
                   Labeled("Synthesize…", Side.Above),
-                  Labeled("Trim & Level"), Field("Tempo"), Field("Volume %"), LoopButton);
+                  Labeled("Trim & Level"), Field("Tempo"), Field("Pitch (semitones)"),
+                  Field("Volume %"), LoopButton);
         Enter(window, window.Document.Entries[4]);
         TakePanel(window, "dialog", Field("Character"), Field("Mood"),
                   Labeled("Insert Vocal Sound"), Field("Speed"),
@@ -292,6 +293,7 @@ public sealed class Screenshots: IDisposable {
                   Labeled("Wait for it to end, instead of playing it"),
                   Labeled("Play it under the script"), Labeled("Loop"),
                   Field("Loop for, in seconds"), Field("Volume %"),
+                  Field("Tempo"), Field("Pitch, semitones"),
                   Field("Start ramp, seconds"), Field("End ramp, seconds"));
     }
 

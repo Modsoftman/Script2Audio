@@ -109,6 +109,24 @@ public sealed class MixerTests: IDisposable {
         AssertLength(3.3, mix);
     }
 
+    // The pitch leaves the length as it is, and the tempo the pitch.
+    [Fact]
+    public void ACuesTempoAndPitchAreOnlyForThatCue() {
+        float[] mix = Mix("{knock; pitch=-12}\n\n{knock; tempo=0.5}\n\n{pause 0.4}\n\n{knock}");
+        AssertHeard(mix, Knock / 2, 0, 0.5, Half);
+        AssertHeard(mix, Knock, 0.5, 1.5, Half, until: 1.7);
+        AssertHeard(mix, Knock, 1.9, 2.4, Half, from: 1.7);
+        AssertLength(2.4, mix);
+    }
+
+    // A loop that only sets the volume has no pitch of its own, and mustn't break this off.
+    [Theory]
+    [InlineData("{storm; loop=0.7; pitch=1}\n\n{storm; loop=0}\n\n{storm; loop=1.4; pitch=1}")]
+    [InlineData("{storm; loop=0}\n\n{storm; loop=0.7; pitch=1}\n\n{storm; loop=1.4; pitch=1}")]
+    public void ALoopWithAPitchCarriesOn(string blocks) {
+        Assert.Equal(Mix("{storm; loop=2.1; pitch=1}"), Mix(blocks));
+    }
+
     // All the seconds in the script get shorter with it. The sounds here are as they were without
     // it, to show that only the seconds are divided.
     [Fact]

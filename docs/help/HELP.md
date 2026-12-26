@@ -76,9 +76,9 @@ There are two ways to make speech faster or slower:
 
 For the tempo of the whole script, click the line under its title. Type it there, as in `[tempo=1.1]`, or set it in the panel. It is for everything: the speech, the sounds and the timing. At 2, a delay, a pause, a ramp or a timed loop lasts half as many seconds as it says, so everything keeps its place.
 
-The line under the **Voices** heading is only for the speech, and the one under **Sounds** only for the sounds. Each character, dialog and sound can have a tempo too.
+The line under the **Voices** heading is only for the speech, and the one under **Sounds** only for the sounds. Each character, dialog, sound and cue can have a tempo too.
 
-Tempos multiply, so if the script is at 1.1 and a character at 1.2, the character is at 1.32. For any dialog or sound, they can't go below 0.5 or above 2 together. Speech usually sounds fine up to about 1.5.
+Tempos multiply, so if the script is at 1.1 and a character at 1.2, the character is at 1.32. For any dialog, sound or cue, they can't go below 0.5 or above 2 together. Speech usually sounds fine up to about 1.5.
 
 To change only the timing, set the tempo of the script to 2, say, and those of the voices and the sounds to 0.5. Speech and sounds are then as they were, and only the delays, pauses, ramps and timed loops are shorter.
 
@@ -92,9 +92,11 @@ You can make a voice higher or lower, which is a quick way to make a giant or a 
 
 It is in semitones, the steps between neighboring keys of a piano, from -12 to 12. A negative number is lower, and 0 leaves the voice as it is. The whole voice moves, so the speaker seems larger or smaller. Up to about 3 either way can pass for another person, and further sounds like a cartoon or a monster.
 
+Sounds can have a pitch in the same way: set it for a sound or a cue, or for all the sounds in the line under the **Sounds** heading.
+
 Pitches add up, so if a character is at -3 and one of their dialogs at 1, that dialog is at -2. Together they can't go below -12 or above 12.
 
-Changing the pitch is free, like the tempo, and the speech takes as long as before. Sounds can't have one.
+Changing the pitch is free, like the tempo, and the speech or the sound takes as long as before. Music can sound rough far from its own pitch or tempo. If the app [synthesized it](#synthesize-a-sound), changing its notes is cleaner.
 
 ### Time runs down the page
 
@@ -666,8 +668,9 @@ Press **Add sound**, and then **Browse…** in the panel to find an MP3, Ogg Vor
 3. **Synthesize…** makes [a sound without a file](#synthesize-a-sound).
 4. **Trim & Level** shows the waveform, to [trim the sound and set its volume](#trim-and-level-a-sound). You can also type how many seconds to leave out at the start and the end. These are seconds of the file itself, whatever the tempo. The file isn't changed.
 5. **Tempo,** from 0.5 to 2, for every cue that plays this sound. The [tempos of the script and of all the sounds](#speed-and-tempo) multiply it.
-6. **Volume,** for every cue that plays this sound.
-7. **Play** the sound as it is now, at its tempo, or repeat it. Changing a setting stops it, so press **Play** again to hear the change. If the button is dimmed, hold the pointer over it to see why. A long sound can take a few seconds to read or to make, which the button shows, and pressing it again stops that.
+6. **Pitch,** from -12 to 12 semitones. A negative number makes the sound [lower](#pitch).
+7. **Volume,** for every cue that plays this sound.
+8. **Play** the sound as it is now, at its tempo, or repeat it. Changing a setting stops it, so press **Play** again to hear the change. If the button is dimmed, hold the pointer over it to see why. A long sound can take a few seconds to read or to make, which the button shows, and pressing it again stops that.
 
 ### Synthesize a sound
 
@@ -767,11 +770,13 @@ A cue is the name of a sound in braces, such as `{knock}`. Normally the script w
 2. **Stop it:** end a sound that was started earlier. To fade it out, give it a start ramp too.
 3. **Wait for it to end:** hold the script until a sound that was started earlier has finished.
 4. **Play it under the script:** go on with the script while it plays, or while it fades out.
-5. **Loop:** repeat it. If the same sound's loop is playing or has just ended, it carries on from where that got to, and changes gradually to its new volume. A cue that doesn't loop always starts the sound from the beginning, at its new volume straight away.
+5. **Loop:** repeat it. If the same sound's loop is playing or has just ended, it carries on from where that got to, and changes gradually to its new volume, unless this cue has another tempo or pitch. Then it starts from the beginning. A cue that doesn't loop always starts the sound from the beginning, at its new volume straight away.
 6. **Loop for** this many seconds. If this is empty, it repeats until another cue stops it, or the script ends.
 7. **Volume,** as a percentage of the sound's own.
-8. **Start ramp:** how many seconds the sound takes to get to this volume, up from silence. If its loop is already playing, it goes there from the volume that it has. If the cue stops the sound, this is how long it takes to fade out.
-9. **End ramp:** how many seconds before its end the sound starts to fall to silence. If the same loop is cued again, it goes to the volume of that cue instead.
+8. **Tempo,** which multiplies [the sound's own](#speed-and-tempo), for this cue only.
+9. **Pitch,** which is [added to the sound's own](#pitch), for this cue only.
+10. **Start ramp:** how many seconds the sound takes to get to this volume, up from silence. If its loop is already playing, it goes there from the volume that it has. If the cue stops the sound, this is how long it takes to fade out.
+11. **End ramp:** how many seconds before its end the sound starts to fall to silence. If the same loop is cued again, it goes to the volume of that cue instead.
 
 **Play** plays the cue by itself, with its ramps. How two loops run into each other can only be heard by playing the script.
 

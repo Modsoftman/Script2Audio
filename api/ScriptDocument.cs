@@ -1039,22 +1039,27 @@ public class OptionsEntry: TextEntry {
 }
 
 
-// VOICE OPTIONS ENTRY
-// The same for all the characters. It is the line under the heading of the Voices section.
+// SECTION OPTIONS ENTRY
+// The same for a section. Unlike the options of the whole script, they can have a pitch.
 //
-public class VoiceOptionsEntry: OptionsEntry {
+public abstract class SectionOptionsEntry: OptionsEntry {
     string pitch = "";
 
-    // How many semitones are added to every pitch under this. Sounds have none, so neither does
-    // the script.
+    // How many semitones are added to every pitch under this.
     public string Pitch { get => pitch; set => SetText(ref pitch, value); }
 }
+
+
+// VOICE OPTIONS ENTRY
+// The options of all the characters. It is the line under the heading of the Voices section.
+//
+public class VoiceOptionsEntry: SectionOptionsEntry;
 
 
 // SOUND OPTIONS ENTRY
 // The same for all the sounds. It is the line under the heading of the Sounds section.
 //
-public class SoundOptionsEntry: OptionsEntry;
+public class SoundOptionsEntry: SectionOptionsEntry;
 
 
 // SPEECH ENTRY
@@ -1112,11 +1117,13 @@ public record DeletedSound(SoundEntry Sound, int Index, IReadOnlyList<ScriptEntr
 // lines.
 //
 public class SoundEntry: TextEntry {
-    string name = "", path = "", tempo = "", volume = "", trimStart = "", trimEnd = "";
+    string name = "", path = "", tempo = "", pitch = "", volume = "";
+    string trimStart = "", trimEnd = "";
 
     public string Name { get => name; set => SetText(ref name, value); }
     public string Path { get => path; set => SetText(ref path, value); }
     public string Tempo { get => tempo; set => SetText(ref tempo, value); }
+    public string Pitch { get => pitch; set => SetText(ref pitch, value); }
     public string Volume { get => volume; set => SetText(ref volume, value); }
 
     // How many seconds of the file to leave out at each end, whatever the tempo.
@@ -1448,7 +1455,7 @@ public class SoundCue: Editable {
     SoundEntry sound;
     bool stop, wait, under, loop, isInline;
     string loopSeconds = "", seconds = "", volume = "", unrecognized = "";
-    string rampStart = "", rampEnd = "";
+    string tempo = "", pitch = "", rampStart = "", rampEnd = "";
 
     // Setting this to null does nothing, for the same reason as ScriptEntry.Speaker.
     public SoundEntry Sound {
@@ -1514,6 +1521,8 @@ public class SoundCue: Editable {
     public string Seconds { get => seconds; set => SetText(ref seconds, value); }
     public string LoopSeconds { get => loopSeconds; set => SetText(ref loopSeconds, value); }
     public string Volume { get => volume; set => SetText(ref volume, value); }
+    public string Tempo { get => tempo; set => SetText(ref tempo, value); }
+    public string Pitch { get => pitch; set => SetText(ref pitch, value); }
     public string RampStart { get => rampStart; set => SetText(ref rampStart, value); }
     public string RampEnd { get => rampEnd; set => SetText(ref rampEnd, value); }
     public string Unrecognized { get => unrecognized; set => SetText(ref unrecognized, value); }

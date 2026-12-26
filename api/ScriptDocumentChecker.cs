@@ -180,8 +180,8 @@ public class ScriptDocumentChecker {
         if(CheckComments(options, name)) return;
         (item, label) = (options, name);
         CheckNumber("tempo", options.Tempo, ScriptParser.MinTempo, ScriptParser.MaxTempo);
-        if(options is VoiceOptionsEntry voices) {
-            CheckNumber("pitch", voices.Pitch, ScriptParser.MinPitch, ScriptParser.MaxPitch);
+        if(options is SectionOptionsEntry section) {
+            CheckNumber("pitch", section.Pitch, ScriptParser.MinPitch, ScriptParser.MaxPitch);
         }
         CheckNumber("volume", options.Volume, 0, ScriptParser.MaxVolume);
         CheckUnrecognized(options.Unrecognized);
@@ -232,6 +232,8 @@ public class ScriptDocumentChecker {
             CheckNumber("tempo", sound.Tempo, ScriptParser.MinTempo, ScriptParser.MaxTempo);
             CheckProduct(ScriptParser.SoundTempos,
                          document.Options.Tempo, document.SoundOptions.Tempo, sound.Tempo);
+            CheckNumber("pitch", sound.Pitch, ScriptParser.MinPitch, ScriptParser.MaxPitch);
+            CheckSum(ScriptParser.SoundPitches, document.SoundOptions.Pitch, sound.Pitch);
             CheckNumber("volume", sound.Volume, 0, ScriptParser.MaxVolume);
             CheckNumber("trim-start", sound.TrimStart, 0, double.MaxValue);
             CheckNumber("trim-end", sound.TrimEnd, 0, double.MaxValue);
@@ -325,11 +327,11 @@ public class ScriptDocumentChecker {
 
 
     // CHECK SUM
-    // Checks what the pitches add up to, leaving some out as CheckProduct does.
+    // Checks what the pitches add up to, as CheckProduct does for tempos.
     //
-    void CheckSum(params string[] pitches) {
+    void CheckSum(string whose, params string[] pitches) {
         double pitch = pitches.Sum(text => ScriptParser.ReadPitch(text) ?? 0);
-        if(!ScriptParser.IsPitch(pitch)) Report(ScriptParser.DescribePitch(pitch));
+        if(!ScriptParser.IsPitch(pitch)) Report(ScriptParser.DescribePitch(whose, pitch));
     }
 
 
@@ -440,7 +442,8 @@ public class ScriptDocumentChecker {
         CheckProduct(ScriptParser.DialogTempos, document.Options.Tempo,
                      document.VoiceOptions.Tempo, entry.Speaker?.Tempo ?? "", entry.Tempo);
         CheckNumber("pitch", entry.Pitch, ScriptParser.MinPitch, ScriptParser.MaxPitch);
-        CheckSum(document.VoiceOptions.Pitch, entry.Speaker?.Pitch ?? "", entry.Pitch);
+        CheckSum(ScriptParser.DialogPitches, document.VoiceOptions.Pitch,
+                 entry.Speaker?.Pitch ?? "", entry.Pitch);
         CheckNumber("volume", entry.Volume, 0, ScriptParser.MaxVolume);
         CheckLanguage(entry.Language);
         CheckNumber("delay", entry.Delay, double.MinValue, double.MaxValue);
@@ -509,13 +512,16 @@ public class ScriptDocumentChecker {
         }
         double? rampStart = SoundSampler.ReadNumber(cue.RampStart);
         double? rampEnd = SoundSampler.ReadNumber(cue.RampEnd);
-        bool hasPlayOptions = cue.Loop || cue.Volume.Trim() != "";
+        bool hasTempo = cue.Tempo.Trim() != "" || cue.Pitch.Trim() != "";
+        bool hasPlayOptions = cue.Loop || cue.Volume.Trim() != "" || hasTempo;
         bool hasRamps = rampStart is not null || rampEnd is not null;
         if(cue.Stop && (hasPlayOptions || cue.Wait)) {
             Report($"the cue that stops '{name}' can't have other options, except ramp-start " +
                    "and under.");
         } else if(cue.Wait && (hasPlayOptions || cue.Under || hasRamps)) {
             Report($"the cue that waits for '{name}' can't have other options.");
+        } else if(cue.Loop && hasTempo && SoundSampler.ReadNumber(cue.LoopSeconds) == 0) {
+            Report(ScriptParser.MomentHasNeither);
         } else if(ScriptParser.DescribeRampMistake(
                       cue.Stop, cue.Loop, SoundSampler.ReadNumber(cue.LoopSeconds), rampStart,
                       rampEnd) is string mistake) {
@@ -537,6 +543,17 @@ public class ScriptDocumentChecker {
         }
         if(cue.Loop) CheckNumber("loop", cue.LoopSeconds, 0, double.MaxValue);
         CheckNumber("volume", cue.Volume, 0, ScriptParser.MaxVolume);
+        CheckNumber("tempo", cue.Tempo, ScriptParser.MinTempo, ScriptParser.MaxTempo);
+        CheckNumber("pitch", cue.Pitch, ScriptParser.MinPitch, ScriptParser.MaxPitch);
+        // Without its own, any mistake is the sound's.
+        if(cue.Tempo.Trim() != "") {
+            CheckProduct(ScriptParser.CueTempos, document.Options.Tempo,
+                         document.SoundOptions.Tempo, cue.Sound.Tempo, cue.Tempo);
+        }
+        if(cue.Pitch.Trim() != "") {
+            CheckSum(ScriptParser.CuePitches, document.SoundOptions.Pitch, cue.Sound.Pitch,
+                     cue.Pitch);
+        }
         CheckNumber("ramp-start", cue.RampStart, 0, double.MaxValue);
         CheckNumber("ramp-end", cue.RampEnd, 0, double.MaxValue);
         CheckUnrecognized(cue.Unrecognized);

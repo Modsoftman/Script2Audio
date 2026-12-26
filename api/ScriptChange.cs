@@ -491,11 +491,11 @@ public class ScriptChange {
     static Setting[] ReadSettings(TextEntry entry) {
         const string Unrecognized = "what isn't recognized";
         return entry switch {
-            VoiceOptionsEntry voices => [
-                new("tempo", voices.Tempo, Unit.Number),
-                new("pitch", voices.Pitch, Unit.Number),
-                new("volume", voices.Volume, Unit.Percent),
-                new(Unrecognized, voices.Unrecognized),
+            SectionOptionsEntry section => [
+                new("tempo", section.Tempo, Unit.Number),
+                new("pitch", section.Pitch, Unit.Number),
+                new("volume", section.Volume, Unit.Percent),
+                new(Unrecognized, section.Unrecognized),
             ],
             OptionsEntry options => [
                 new("tempo", options.Tempo, Unit.Number),
@@ -521,6 +521,7 @@ public class ScriptChange {
                 new("name", sound.Name),
                 new("file", sound.Path),
                 new("tempo", sound.Tempo, Unit.Number),
+                new("pitch", sound.Pitch, Unit.Number),
                 new("volume", sound.Volume, Unit.Percent),
                 new(TrimStart, sound.TrimStart, Unit.Seconds),
                 new(TrimEnd, sound.TrimEnd, Unit.Seconds),
@@ -542,6 +543,8 @@ public class ScriptChange {
                 Flag("“loop”", cue.Loop),
                 new("loop length", cue.LoopSeconds, Unit.Seconds),
                 new("volume", cue.Volume, Unit.Percent),
+                new("tempo", cue.Tempo, Unit.Number),
+                new("pitch", cue.Pitch, Unit.Number),
                 new("start ramp", cue.RampStart, Unit.Seconds),
                 new("end ramp", cue.RampEnd, Unit.Seconds),
                 new("length", cue.Seconds, Unit.Seconds),

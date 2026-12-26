@@ -201,7 +201,8 @@ public class ScriptParserTests {
     [InlineData("A: B\nSounds\n[tempo=1.5]\ne: e.mp3", 7, "multiply to 3,")]
     [InlineData("[tempo=0.2]\nA: B\nSounds\ne: e.mp3", 4, "not '0.2'")]
     [InlineData("[volume=201]\nA: B\nSounds\ne: e.mp3", 4, "from 0 to 200, not '201'")]
-    [InlineData("A: B\nSounds\n[tone=2]\ne: e.mp3", 6, "tempo=number and volume=number")]
+    [InlineData("A: B\nSounds\n[tone=2]\ne: e.mp3", 6,
+                "tempo=number, pitch=number and volume=number")]
     public void ReportsMistakesInASectionsOptions(string sections, int line, string message) {
         AssertError($"Title\n[tempo=2]\nVoices\n{sections}\nScript\nA: Hi.\n\n{{e}}", line,
                     message);
@@ -216,16 +217,28 @@ public class ScriptParserTests {
         Assert.Equal(0, Parse(Header + "Mara: Hi.\n\nOld Tom: Hi.").Script.Dialogs[0].Pitch);
     }
 
-    // Each can be in range when their sum isn't. Only speech can have one.
+    // A cue's go with those of its sound, whether that is listed or in the cue.
+    [Fact]
+    public void ACueChangesTheTempoAndThePitchOfItsSound() {
+        Script script = Parse("Title\n[tempo=0.8]\nVoices\nA: B\nSounds\n[tempo=1.25; pitch=1]\n" +
+                              "e: [bell, C4]; tempo=1.5; pitch=-3\nScript\nA: Hi.\n\n{e}\n\n" +
+                              "{e; tempo=0.5; pitch=4.5}\n\n{[bell, C4]; tempo=2; pitch=-2}")
+                             .Script;
+        Assert.Equal([(1.5, -2), (0.75, 2.5), (2, -1)],
+                     script.Blocks.OfType<Cue>().Select(cue => (cue.Tempo, cue.Pitch)));
+    }
+
+    // Each can be in range when their sum isn't. The script itself can't have one.
     [Theory]
     [InlineData("[pitch=13]\nA: B", "A: Hi.", 3, "pitch must be a number from -12 to 12, not '13'")]
     [InlineData("[pitch=-4]\nA: B; pitch=-5", "A: [pitch=-4] Hi.", 6,
                 "The pitches of all the voices, the character and the dialog add up to -13, " +
                 "which must be from -12 to 12.")]
     [InlineData("[tone=1]\nA: B", "A: Hi.", 3, "tempo=number, pitch=number and volume=number")]
-    [InlineData("A: B\nSounds\n[pitch=1]\ne: e.mp3", "A: Hi.\n\n{e}", 5,
-                "isn't an option of all the sounds")]
-    [InlineData("A: B\nSounds\ne: e.mp3; pitch=1", "A: Hi.\n\n{e}", 5, "isn't a sound option")]
+    [InlineData("A: B\nSounds\n[pitch=7]\ne: [bell, C4]; pitch=7", "A: Hi.\n\n{e}", 6,
+                "The pitches of all the sounds and this one add up to 14,")]
+    [InlineData("A: B\nSounds\ne: [bell, C4]; pitch=7", "A: Hi.\n\n{e; pitch=7}", 9,
+                "The pitches of all the sounds, the sound and the cue add up to 14,")]
     public void ReportsPitchMistakes(string voices, string script, int line, string message) {
         AssertError($"Title\nVoices\n{voices}\nScript\n{script}", line, message);
     }
@@ -403,6 +416,9 @@ public class ScriptParserTests {
     [Theory]
     [InlineData("{knock; loud}", "'loud' isn't a cue option")]
     [InlineData("{knock; under=1}", "isn't a cue option")]
+    [InlineData("{knock; tempo=3}", "tempo must be a number from 0.5 to 2, not '3'")]
+    [InlineData("{knock; stop; pitch=1}", "can't have other options")]
+    [InlineData("{knock; loop=0; tempo=1.5}", "A loop of 0 seconds can't have a tempo")]
     [InlineData("{knock;}", "no option after it")]
     [InlineData("{knock; under; under}", "more than once")]
     [InlineData("{knock, volume=50}", "Use a semicolon")]

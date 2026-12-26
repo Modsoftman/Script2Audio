@@ -205,17 +205,22 @@ public class ScriptDocumentTests {
         Assert.Equal(Lines(text), Lines(Write(Read(text))));
     }
 
-    // What is for all the voices isn't for the script or the sounds, which keep it as a mistake.
+    // The script itself can't have one, and keeps it as a mistake.
     [Fact]
     public void KeepsThePitches() {
         string text = "Title\n[pitch=1]\n\nVoices\n[tempo=1.1; pitch=-1; volume=80]\n\n" +
                       "Mara: Nadia; tempo=1.2; pitch=-5; volume=90 [sad]\n\nSounds\n[pitch=2]\n\n" +
-                      "door: door.mp3\n\nScript\n\nMara: [pitch=2] Hi.\n\n{door}\n";
+                      "door: door.mp3; tempo=1.5; pitch=3; volume=50\n\nScript\n\n" +
+                      "Mara: [pitch=2] Hi.\n\n{door; volume=80; tempo=0.8; pitch=-4}\n\n" +
+                      "{[bell, C4]; pitch=1.5}\n";
         ScriptDocument document = Read(text);
         Assert.Equal(("-1", "-5", "2"), (document.VoiceOptions.Pitch, document.Voices[0].Pitch,
                                          document.Entries[0].Pitch));
-        Assert.Equal(("pitch=1", "pitch=2"), (document.Options.Unrecognized,
-                                              document.SoundOptions.Unrecognized));
+        Assert.Equal("pitch=1", document.Options.Unrecognized);
+        Assert.Equal(("2", "3", "0.8", "-4", "1.5"),
+                     (document.SoundOptions.Pitch, document.Sounds[0].Pitch,
+                      document.Entries[1].Cue.Tempo, document.Entries[1].Cue.Pitch,
+                      document.Entries[2].Cue.Pitch));
         Assert.Equal(text, Write(document));
         document.Voices[0].Pitch = "3";
         Assert.Equal("Mara: Nadia; tempo=1.2; pitch=3; volume=90 [sad]", document.Voices[0].Text);

@@ -120,8 +120,8 @@ public class ClipAudio {
         reader.ReadExactly(samples);
         int channels = reader.WaveFormat.Channels;
         if(tempo != 1 || pitch != 0) {
-            short[] changed = TempoChanger.ChangeSpeech(MemoryMarshal.Cast<byte, short>(samples),
-                                                        channels, MixLayout.Rate, tempo, pitch);
+            short[] changed = TempoChanger.Change(MemoryMarshal.Cast<byte, short>(samples),
+                                                  channels, MixLayout.Rate, tempo, pitch);
             samples = MemoryMarshal.AsBytes(changed.AsSpan()).ToArray();
         }
         return new ClipAudio(null, samples, channels);
@@ -129,9 +129,9 @@ public class ClipAudio {
 
 
     // LOAD SOUND
-    // Decodes the sound's file, trimmed, at its tempo, and ready to repeat if it loops. Its volume
-    // and its seconds don't matter here. "sounds" is as for SoundSampler.Load. Throws if the file
-    // can't be used.
+    // Decodes the sound's file, trimmed, at its tempo and pitch, and ready to repeat if it loops.
+    // Its volume and its seconds don't matter here. "sounds" is as for SoundSampler.Load. Throws if
+    // the file can't be used.
     //
     public static ClipAudio LoadSound(SoundSample sample, SoundCache sounds = null) {
         byte[] wav = SoundSampler.Load(sample, MixLayout.Rate, sounds);
@@ -428,7 +428,7 @@ public class MixLayout {
     //
     static SoundRun FindRun(Cue cue, MixClip clip) {
         if(cue is null || clip is null) return null;
-        return new SoundRun(cue.Sound.Path, cue.Sound.TrimStart, cue.Sound.Tempo,
+        return new SoundRun(cue.Sound.Path, cue.Sound.TrimStart, cue.Tempo,
                             clip.Loop ? clip.Audio.SoundSeconds : null, ToSeconds(clip.Offset));
     }
 
@@ -528,10 +528,15 @@ public class MixLayout {
 
         // A loop that is cued while the same loop plays, or just as it ends, carries on from where
         // that got to, with no fade between them, so that it doesn't break off and start again.
-        // Once a ramp has stopped it, it is over, though. Anything else starts from the beginning.
+        // Once a ramp has stopped it, it is over, though. Anything else starts from the beginning,
+        // and so does a loop with another tempo or pitch, as that is other audio. One that only
+        // sets the volume has neither, so it takes those of the loop beside it.
         bool isOver = last is null || last.Clip.End < now ||
                       last.Clip.End == now && last.Stops.Count > 0;
-        bool joins = !isOver && cue.Loop && last.Clip.Loop && last.Clip.Audio == sound;
+        bool joins = !isOver && cue.Loop && last.Clip.Loop &&
+                     (last.Clip.Audio == sound || cue.LoopSeconds == 0 ||
+                      last is { IsMoment: true, Before: null });
+        if(joins && cue.LoopSeconds == 0) sound = last.Clip.Audio;
 
         // A sound only plays one copy at a time, so starting it again while it plays stops it too.
         if(last is not null) StopAt(now, last.Clip);

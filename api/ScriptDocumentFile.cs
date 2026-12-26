@@ -426,7 +426,7 @@ public static class ScriptDocumentFile {
         // Nothing comes before the options here, as a voice does in its section.
         Options options = Options.Read(";" + line);
         entry.Tempo = options.Take("tempo");
-        if(entry is VoiceOptionsEntry voices) voices.Pitch = options.Take("pitch");
+        if(entry is SectionOptionsEntry section) section.Pitch = options.Take("pitch");
         entry.Volume = options.Take("volume");
         entry.Unrecognized = options.Rest;
     }
@@ -471,10 +471,11 @@ public static class ScriptDocumentFile {
         bool isRecipe = SynthRecipe.IsRecipe(path);
         Options options = isRecipe
             ? Options.Read(";" + settings)
-            : Options.Read(entry ?? "", "tempo", "volume", "trim-start", "trim-end");
+            : Options.Read(entry ?? "", "tempo", "pitch", "volume", "trim-start", "trim-end");
         sound.Name = name;
         sound.Path = isRecipe ? path : options.First;
         sound.Tempo = options.Take("tempo");
+        sound.Pitch = options.Take("pitch");
         sound.Volume = options.Take("volume");
         sound.TrimStart = options.Take("trim-start");
         sound.TrimEnd = options.Take("trim-end");
@@ -657,6 +658,8 @@ public static class ScriptDocumentFile {
         cue.Loop = !isPause && (loopSeconds != "" || options.TakeFlag("loop"));
         cue.LoopSeconds = loopSeconds;
         cue.Volume = isPause ? "" : options.Take("volume");
+        cue.Tempo = isPause ? "" : options.Take("tempo");
+        cue.Pitch = isPause ? "" : options.Take("pitch");
         cue.RampStart = isPause ? "" : options.Take("ramp-start");
         cue.RampEnd = isPause ? "" : options.Take("ramp-end");
         cue.Unrecognized = options.Rest;
@@ -815,8 +818,8 @@ public static class ScriptDocumentFile {
     internal static void CopyGood(OptionsEntry from, OptionsEntry to) {
         to.Tempo = ScriptParser.ReadTempo(from.Tempo) is null ? "" : from.Tempo;
         to.Volume = ScriptParser.ReadVolume(from.Volume) is null ? "" : from.Volume;
-        if(from is VoiceOptionsEntry voices && to is VoiceOptionsEntry toVoices) {
-            toVoices.Pitch = ScriptParser.ReadPitch(voices.Pitch) is null ? "" : voices.Pitch;
+        if(from is SectionOptionsEntry section && to is SectionOptionsEntry toSection) {
+            toSection.Pitch = ScriptParser.ReadPitch(section.Pitch) is null ? "" : section.Pitch;
         }
     }
 
@@ -835,7 +838,7 @@ public static class ScriptDocumentFile {
     internal static string WriteOptionsLine(OptionsEntry entry) {
         string text = string.Join("; ", new[] {
             Setting("tempo", entry.Tempo),
-            Setting("pitch", entry is VoiceOptionsEntry voices ? voices.Pitch : ""),
+            Setting("pitch", entry is SectionOptionsEntry section ? section.Pitch : ""),
             Setting("volume", entry.Volume), OneLine(entry.Unrecognized),
         }.Where(option => option != ""));
         return text == "" ? "" : $"[{text}]";
@@ -874,6 +877,7 @@ public static class ScriptDocumentFile {
                                                        : OneLine(sound.Path);
         // With nothing first, it starts with the semicolon.
         string options = WriteOptions("", Setting("tempo", sound.Tempo),
+                                      Setting("pitch", sound.Pitch),
                                       Setting("volume", sound.Volume),
                                       Setting("trim-start", sound.TrimStart),
                                       Setting("trim-end", sound.TrimEnd), sound.Unrecognized);
@@ -946,6 +950,7 @@ public static class ScriptDocumentFile {
                WriteOptions("", cue.Stop ? "stop" : "", cue.Wait ? "wait" : "",
                                   cue.Under ? "under" : "", loop,
                                   Setting("volume", cue.Volume),
+                                  Setting("tempo", cue.Tempo), Setting("pitch", cue.Pitch),
                                   Setting("ramp-start", cue.RampStart),
                                   Setting("ramp-end", cue.RampEnd), cue.Unrecognized, mark) + "}";
     }

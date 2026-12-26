@@ -225,20 +225,20 @@
       <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundListLowBrush}" />
     </Style>
 
-    <Style Selector="ItemsControl#OptionsList TextBox.line, ItemsControl#SoundOptionsList TextBox.line">
+    <Style Selector="ItemsControl#OptionsList TextBox.line">
       <Setter Property="PlaceholderText" Value="[tempo=number; volume=number]" />
     </Style>
     <Style Selector="ItemsControl#MetadataList TextBox.line">
       <Setter Property="PlaceholderText" Value="Field: value, such as Author: Jane Doe" />
     </Style>
-    <Style Selector="ItemsControl#VoiceOptionsList TextBox.line">
+    <Style Selector="ItemsControl#VoiceOptionsList TextBox.line, ItemsControl#SoundOptionsList TextBox.line">
       <Setter Property="PlaceholderText" Value="[tempo=number; pitch=number; volume=number]" />
     </Style>
     <Style Selector="ItemsControl#VoicesList TextBox.line">
       <Setter Property="PlaceholderText" Value="Name: voice; speed=number [default mood]" />
     </Style>
     <Style Selector="ItemsControl#SoundsList TextBox.line">
-      <Setter Property="PlaceholderText" Value="name: path to file; tempo=number; volume=number; trim-start=seconds" />
+      <Setter Property="PlaceholderText" Value="name: path to file; tempo=number; pitch=number; volume=number; trim-start=seconds" />
     </Style>
     <Style Selector="ItemsControl#PronunciationsList TextBox.line">
       <Setter Property="PlaceholderText" Value="word or phrase: how to say it; match-case; language=code" />
@@ -774,6 +774,12 @@
                                 ToolTip.Tip="0.5 to 2. Plays every sound this many times faster, at the same pitch, but changes neither the speech nor how long a timed loop lasts. It multiplies the tempos of the script and of each sound." />
                     </StackPanel>
                     <StackPanel Classes="field" Width="136">
+                      <TextBlock Text="Pitch (semitones)" />
+                      <ComboBox IsEditable="True" Text="{Binding Pitch}" PlaceholderText="0"
+                                ItemsSource="{x:Static m:Choices.Pitches}"
+                                ToolTip.Tip="-12 to 12. Plays every sound this many semitones higher, or lower if it is negative. It is added to the pitches of the sounds and the cues." />
+                    </StackPanel>
+                    <StackPanel Classes="field" Width="136">
                       <TextBlock Text="Volume %" />
                       <ComboBox IsEditable="True" Text="{Binding Volume}" PlaceholderText="100"
                                 ItemsSource="{x:Static m:Choices.Volumes}"
@@ -951,6 +957,12 @@
                       <ComboBox IsEditable="True" Text="{Binding Tempo}" PlaceholderText="1"
                                 ItemsSource="{x:Static m:Choices.Tempos}"
                                 ToolTip.Tip="0.5 to 2. Plays the sound this many times faster, at the same pitch. The tempos of the script and of all sounds multiply it." />
+                    </StackPanel>
+                    <StackPanel Classes="field" Width="136">
+                      <TextBlock Text="Pitch (semitones)" />
+                      <ComboBox IsEditable="True" Text="{Binding Pitch}" PlaceholderText="0"
+                                ItemsSource="{x:Static m:Choices.Pitches}"
+                                ToolTip.Tip="-12 to 12. Plays the sound this many semitones higher, or lower if it is negative. It takes as long as before. The pitch of all sounds is added to it." />
                     </StackPanel>
                     <StackPanel Classes="field" Width="136">
                       <TextBlock Text="Volume %" />
@@ -1303,6 +1315,18 @@
                                               ItemsSource="{x:Static m:Choices.Volumes}"
                                               PlaceholderText="100"
                                               ToolTip.Tip="0 to 200. This is a percentage of the sound's own volume, so 50 is half as loud as it usually is." />
+                                  </StackPanel>
+                                  <StackPanel Classes="field" Width="122">
+                                    <TextBlock Text="Tempo" />
+                                    <ComboBox IsEditable="True" Text="{Binding Tempo}" PlaceholderText="1"
+                                              ItemsSource="{x:Static m:Choices.Tempos}"
+                                              ToolTip.Tip="0.5 to 2. Plays the sound this many times faster than it usually is, this time only, at the same pitch. A loop with another tempo doesn't carry on the one before, but starts again." />
+                                  </StackPanel>
+                                  <StackPanel Classes="field" Width="122">
+                                    <TextBlock Text="Pitch, semitones" />
+                                    <ComboBox IsEditable="True" Text="{Binding Pitch}" PlaceholderText="0"
+                                              ItemsSource="{x:Static m:Choices.Pitches}"
+                                              ToolTip.Tip="-12 to 12. Plays the sound this many semitones higher than it usually is, or lower if it is negative, this time only. A loop with another pitch doesn't carry on the one before, but starts again." />
                                   </StackPanel>
                                   <StackPanel Classes="field" Width="122">
                                     <TextBlock Text="Start ramp, seconds" />

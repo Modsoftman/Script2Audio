@@ -24,7 +24,7 @@ Everything that script2audio does, in brief. [Help](help/HELP.md) says how to us
 
 - Filter and search TaskAGI's voices, and hear samples for free
 - Direct a line in your own words, such as `[slowly, with quiet menace]`
-- Make a voice higher or lower, without using minutes
+- Make a voice or a sound higher or lower, without using minutes
 - Change mood partway through a line, and insert a laugh, a sigh, a gasp, or another vocal sound wherever the cursor is
 - Give each character a default mood, speed, volume, and language
 - Say how to pronounce a name or a word, once for the whole script, without changing how it is written

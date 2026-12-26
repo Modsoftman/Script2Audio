@@ -154,6 +154,8 @@ public sealed class ScriptImporter {
                       o => o.Volume, (o, value) => o.Volume = value, 100);
         CompareOption($"Tempo of {sounds}", document.SoundOptions, source.SoundOptions,
                       o => o.Tempo, (o, value) => o.Tempo = value, 1);
+        CompareOption($"Pitch of {sounds}", document.SoundOptions, source.SoundOptions,
+                      o => o.Pitch, (o, value) => o.Pitch = value, 0);
         CompareOption($"Volume of {sounds}", document.SoundOptions, source.SoundOptions,
                       o => o.Volume, (o, value) => o.Volume = value, 100);
 
@@ -260,7 +262,7 @@ public sealed class ScriptImporter {
 
     bool IsSame(SoundEntry a, SoundEntry b) {
         return IsSamePath(a.Path, b.Path) && IsSameNumber(a.Tempo, b.Tempo, 1) &&
-               IsSameNumber(a.Volume, b.Volume, 100) &&
+               IsSameNumber(a.Pitch, b.Pitch, 0) && IsSameNumber(a.Volume, b.Volume, 100) &&
                IsSameNumber(a.TrimStart, b.TrimStart, 0) &&
                IsSameNumber(a.TrimEnd, b.TrimEnd, 0) && AreSame(a.Unrecognized, b.Unrecognized);
     }

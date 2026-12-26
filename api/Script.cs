@@ -61,12 +61,14 @@ public record Character(string Name, string Voice, int Line) {
 // SOUND
 // One line of the Sounds section, or a sound that is in a cue. Path is as in the file, so
 // it can be relative to the script's folder. Volume is a percentage. Tempo is how many times faster
-// to play it, at the same pitch. Both are the one on the line multiplied by those of the script and
-// of all the sounds. The trims are in seconds of the file, whatever the tempo.
+// to play it. Both are the one on the line multiplied by those of the script and of all the sounds.
+// Pitch is how many semitones higher to play it, which is the one on the line and that of all the
+// sounds added together. The trims are in seconds of the file, whatever the tempo.
 //
 public record Sound(string Name, string Path, int Line) {
     public double Volume { get; init; } = 100;
     public double Tempo { get; init; } = 1;
+    public double Pitch { get; init; }
     public double TrimStart { get; init; }
     public double TrimEnd { get; init; }
 
@@ -125,9 +127,10 @@ public record Dialog(Character Character, string Text, int Line): Block(Line) {
 // CUE
 // One sound cue. It either stops its sound, waits for it to end, or plays it with the rest of
 // these. If it loops, that is for LoopSeconds, or until it is stopped if that is null. The volume
-// is the sound's multiplied by the one in the cue, so it can be up to 400. RampStart is how many
-// seconds the sound takes to get to that after the cue, or to silence if the cue stops it, and
-// RampEnd how long before its end its volume starts to change. They are null if they aren't given.
+// is the sound's multiplied by the one in the cue, so it can be up to 400. The tempo is
+// multiplied too, and the pitch is added to the sound's. RampStart is how many seconds the sound
+// takes to get to its volume after the cue, or to silence if the cue stops it, and RampEnd how long
+// before its end its volume starts to change. They are null if they aren't given.
 //
 public record Cue(Sound Sound, int Line): Block(Line) {
     public bool Stop { get; init; }
@@ -136,6 +139,8 @@ public record Cue(Sound Sound, int Line): Block(Line) {
     public bool Loop { get; init; }
     public double? LoopSeconds { get; init; }
     public double Volume { get; init; } = Sound.Volume;
+    public double Tempo { get; init; } = Sound.Tempo;
+    public double Pitch { get; init; } = Sound.Pitch;
     public double? RampStart { get; init; }
     public double? RampEnd { get; init; }
 }

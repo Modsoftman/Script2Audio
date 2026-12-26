@@ -52,10 +52,16 @@ public static class ScriptParser {
 
     // Whose tempos are multiplied, for the message when the result is out of range.
     internal const string DialogTempos = "the script, all the voices, the character and the dialog",
-                          SoundTempos = "the script, all the sounds and this one";
+                          SoundTempos = "the script, all the sounds and this one",
+                          CueTempos = "the script, all the sounds, the sound and the cue";
 
-    // What the options under the heading of Voices are for. Only these can have a pitch.
-    const string AllVoices = "all the voices";
+    // Whose pitches are added, in the same way.
+    internal const string DialogPitches = "all the voices, the character and the dialog",
+                          SoundPitches = "all the sounds and this one",
+                          CuePitches = "all the sounds, the sound and the cue";
+
+    // What the options under the title are for. Only these can't have a pitch.
+    const string WholeScript = "the script";
 
     // The options that everything under them is multiplied by: those of the script, and then also
     // those of a section. Volume is a percentage. Pitch is added instead.
@@ -217,7 +223,7 @@ public static class ScriptParser {
         int first = Find(1, line => line != "");
         var shared = new SharedOptions();
         if(first > 0 && lines[first].StartsWith('[')) {
-            shared = ParseOptions(lines[first], "the script", first + 1, problems);
+            shared = ParseOptions(lines[first], WholeScript, first + 1, problems);
             first = Find(first + 1, line => line != "");
         }
         if(first < 0) first = lines.Count;
@@ -318,7 +324,7 @@ public static class ScriptParser {
                 problems.Add(Error(line, $"'{key}' is given more than once."));
             } else if(key == "tempo" && setting.Length == 2) {
                 options = options with { Tempo = ParseTempo(setting[1], line, problems) };
-            } else if(key == "pitch" && setting.Length == 2 && whose == AllVoices) {
+            } else if(key == "pitch" && setting.Length == 2 && whose != WholeScript) {
                 options = options with { Pitch = ParsePitch(setting[1], line, problems) };
             } else if(key == "volume" && setting.Length == 2) {
                 ParseNumber(key, setting[1], 0, MaxVolume, line, problems);
@@ -326,7 +332,7 @@ public static class ScriptParser {
             } else {
                 problems.Add(Error(line,
                     $"'{part}' isn't an option of {whose}. They are tempo=number" +
-                    (whose == AllVoices ? ", pitch=number" : "") + " and volume=number."));
+                    (whose != WholeScript ? ", pitch=number" : "") + " and volume=number."));
             }
         }
         return options;
@@ -398,7 +404,7 @@ public static class ScriptParser {
         var characters = new Dictionary<string, Character>(StringComparer.OrdinalIgnoreCase);
         bool isFirst = true;
         for(int i = start; i < end; i++) {
-            if(lines[i] == "" || ParseSectionOptions(lines[i], AllVoices, i + 1,
+            if(lines[i] == "" || ParseSectionOptions(lines[i], "all the voices", i + 1,
                                                      ref isFirst, ref shared, problems)) {
                 continue;
             }
@@ -613,12 +619,12 @@ public static class ScriptParser {
 
 
     // DESCRIBE PITCH
-    // Returns what is wrong with a pitch, which is those that apply to a dialog added together.
+    // Returns what is wrong with a pitch, which is those of "whose" added together.
     //
-    internal static string DescribePitch(double pitch) {
+    internal static string DescribePitch(string whose, double pitch) {
         return string.Create(CultureInfo.InvariantCulture,
-            $"the pitches of all the voices, the character and the dialog add up to " +
-            $"{pitch:0.###}, which must be from {MinPitch} to {MaxPitch}.");
+            $"the pitches of {whose} add up to {pitch:0.###}, which must be from {MinPitch} to " +
+            $"{MaxPitch}.");
     }
 
 
@@ -800,7 +806,9 @@ public static class ScriptParser {
                             SharedOptions shared,
                             List<Problem> problems) {
         (string path, string settings) = SynthRecipe.Split(entry);
-        var sound = new Sound(name, path, line) { Tempo = shared.Tempo, Volume = shared.Volume };
+        var sound = new Sound(name, path, line) {
+            Tempo = shared.Tempo, Pitch = shared.Pitch, Volume = shared.Volume,
+        };
         if(path == "") problems.Add(Error(line, $"'{name}' has no file."));
         if(SynthRecipe.IsRecipe(path) && SynthRecipe.TryParse(path, out string mistake) is null) {
             problems.Add(Error(line, mistake));
@@ -817,15 +825,19 @@ public static class ScriptParser {
             if(part == "") {
                 problems.Add(Error(line, "There is a semicolon with no option after it."));
             } else if(setting.Length < 2 ||
-                      key is not ("tempo" or "volume" or "trim-start" or "trim-end")) {
+                      key is not ("tempo" or "pitch" or "volume" or "trim-start" or "trim-end")) {
                 problems.Add(Error(line,
-                    $"'{part}' isn't a sound option. They are tempo=number, volume=number, " +
-                    "trim-start=seconds and trim-end=seconds."));
+                    $"'{part}' isn't a sound option. They are tempo=number, pitch=number, " +
+                    "volume=number, trim-start=seconds and trim-end=seconds."));
             } else if(!seen.Add(key)) {
                 problems.Add(Error(line, $"'{key}' is given more than once."));
             } else if(key == "tempo") {
                 sound = sound with {
                     Tempo = shared.Tempo * ParseTempo(setting[1], line, problems),
+                };
+            } else if(key == "pitch") {
+                sound = sound with {
+                    Pitch = shared.Pitch + ParsePitch(setting[1], line, problems),
                 };
             } else {
                 double max = key == "volume" ? MaxVolume : double.MaxValue;
@@ -840,6 +852,10 @@ public static class ScriptParser {
         // The ones for the script and all the sounds can be too much by themselves.
         if(!IsTempo(sound.Tempo)) {
             string message = DescribeTempo(SoundTempos, sound.Tempo);
+            problems.Add(Error(line, char.ToUpperInvariant(message[0]) + message[1..]));
+        }
+        if(!IsPitch(sound.Pitch)) {
+            string message = DescribePitch(SoundPitches, sound.Pitch);
             problems.Add(Error(line, char.ToUpperInvariant(message[0]) + message[1..]));
         }
         return sound;
@@ -1094,7 +1110,7 @@ public static class ScriptParser {
                 problems.Add(Error(first + 1, char.ToUpperInvariant(message[0]) + message[1..]));
             }
             if(!IsPitch(dialog.Pitch)) {
-                string message = DescribePitch(dialog.Pitch);
+                string message = DescribePitch(DialogPitches, dialog.Pitch);
                 problems.Add(Error(first + 1, char.ToUpperInvariant(message[0]) + message[1..]));
             }
             if(dialog.Delay < 0 && !canOverlap) {
@@ -1406,13 +1422,17 @@ public static class ScriptParser {
             } else if(key == "volume" && value is not null) {
                 double volume = ParseNumber(key, value, 0, 200, line, problems);
                 cue = cue with { Volume = sound.Volume * volume / 100 };
+            } else if(key == "tempo" && value is not null) {
+                cue = cue with { Tempo = sound.Tempo * ParseTempo(value, line, problems) };
+            } else if(key == "pitch" && value is not null) {
+                cue = cue with { Pitch = sound.Pitch + ParsePitch(value, line, problems) };
             } else if(part == "") {
                 problems.Add(Error(line, "There is a semicolon with no option after it."));
             } else {
                 problems.Add(Error(line,
                     $"'{part}' isn't a cue option. They are under, loop, loop=seconds, " +
-                    "volume=number, ramp-start=seconds, ramp-end=seconds, stop, wait " +
-                    "and #mark."));
+                    "volume=number, tempo=number, pitch=number, ramp-start=seconds, " +
+                    "ramp-end=seconds, stop, wait and #mark."));
             }
         }
 
@@ -1423,6 +1443,9 @@ public static class ScriptParser {
         } else if(cue.Stop && seen.Except(["stop", "under", "ramp-start", "ramp-end"]).Any()) {
             problems.Add(Error(line, "A cue that stops a sound can't have other options, except " +
                                      "ramp-start and under."));
+        } else if(cue.LoopSeconds == 0 && (seen.Contains("tempo") || seen.Contains("pitch"))) {
+            problems.Add(Error(line, char.ToUpperInvariant(MomentHasNeither[0]) +
+                                     MomentHasNeither[1..]));
         } else if(mistake is not null) {
             problems.Add(Error(line, char.ToUpperInvariant(mistake[0]) + mistake[1..]));
         } else if(cue.Stop && cue.Under && cue.RampStart is null) {
@@ -1432,9 +1455,22 @@ public static class ScriptParser {
                 "This would loop forever. Give it a number of seconds, as in loop=5, or add " +
                 "'under' to play it under the script."));
         }
+        // If the sound's own are too much already, that has been reported.
+        if(IsTempo(sound.Tempo) && !IsTempo(cue.Tempo)) {
+            string message = DescribeTempo(CueTempos, cue.Tempo);
+            problems.Add(Error(line, char.ToUpperInvariant(message[0]) + message[1..]));
+        }
+        if(IsPitch(sound.Pitch) && !IsPitch(cue.Pitch)) {
+            string message = DescribePitch(CuePitches, cue.Pitch);
+            problems.Add(Error(line, char.ToUpperInvariant(message[0]) + message[1..]));
+        }
         return cue;
     }
 
+
+    // What is wrong with a tempo or a pitch on a loop that only sets the volume.
+    internal const string MomentHasNeither =
+        "a loop of 0 seconds can't have a tempo or a pitch. It has those of the loop beside it.";
 
     // What is missing from a cue that stops its sound under the script.
     internal const string UnderNeedsRamp =

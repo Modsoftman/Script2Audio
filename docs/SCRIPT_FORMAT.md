@@ -134,14 +134,14 @@ Mara: Nadia
 Old Tom: Victor; tempo=0.9
 ```
 
-They are `tempo`, from 0.5 to 2, `pitch`, from -12 to 12, and `volume`, from 0 to 200. All are for the speech: the [tempo](#tempo) doesn't change the sounds or the seconds, the [pitch](#pitch) doesn't change the sounds, and the [volume](#volumes) makes all the voices louder or quieter next to the sounds. Leave the line out if you don't need it.
+They are `tempo`, from 0.5 to 2, `pitch`, from -12 to 12, and `volume`, from 0 to 200. All are for the speech: the [tempo](#tempo) doesn't change the sounds or the seconds, the [pitch](#pitch) doesn't change the sounds either, and the [volume](#volumes) makes all the voices louder or quieter next to the sounds. Leave the line out if you don't need it.
 
 ## Sounds
 
 This section is optional. It has an entry for each sound, which is an audio file or [is synthesized](#synthesized-sounds).
 
 ```text
-name: path to file or [what to synthesize]; tempo=number; volume=number; trim-start=seconds; trim-end=seconds
+name: path to file or [what to synthesize]; tempo=number; pitch=number; volume=number; trim-start=seconds; trim-end=seconds
 ```
 
 | Part | Required | Meaning |
@@ -149,6 +149,7 @@ name: path to file or [what to synthesize]; tempo=number; volume=number; trim-st
 | name | Yes | The name used in the script. It can contain spaces, but not `:` `;` `[` `]` `{` or `}`. It can't be `pause`, or start with the word `pause`, in upper or lower case, because that is for [pauses](#pauses). |
 | path | Yes | An MP3, Ogg Vorbis, FLAC or WAV file, relative to the folder the script is in. It can contain spaces and commas, but not `;`, and doesn't need quotes. Or, in square brackets, [what to synthesize](#synthesized-sounds), or `[tbd]` for a sound that is [still to be found](#sounds-still-to-be-found). |
 | `tempo` | No | 0.5 to 2. [How many times faster](#tempo) to play it, at the same pitch. 1 is the default. The tempos of the script and of all the sounds multiply it. |
+| `pitch` | No | -12 to 12. [How many semitones higher](#pitch) to play it, or lower if it is negative. 0 is the default. The pitch of all the sounds is added to it. |
 | `volume` | No | [How loud it sounds](#volumes), as a percentage from 0 to 200. 100 plays the file as recorded and is the default. The volumes of the script, of all the sounds and of a cue [multiply it](#volumes). |
 | `trim-start` | No | How many seconds to leave out at the start of the file, whatever the tempo. 0 is the default. |
 | `trim-end` | No | How many seconds to leave out at the end of the file, whatever the tempo. 0 is the default. |
@@ -243,7 +244,7 @@ storm: sounds/storm.wav; volume=60
 knock: sounds/knock.wav; tempo=1.5
 ```
 
-They are `tempo`, from 0.5 to 2, and `volume`, from 0 to 200. They multiply those of each sound, so the knock here plays 1.2 × 1.5 = 1.8 times faster, and the storm is at 70% of 60%, which is 42%. Both are only for the sounds: the [tempo](#tempo) doesn't change the speech or the seconds, and the [volume](#volumes) doesn't change the speech. Leave the line out if you don't need it.
+They are `tempo`, from 0.5 to 2, `pitch`, from -12 to 12, and `volume`, from 0 to 200. The [pitch](#pitch) is added to that of each sound. The others multiply theirs, so the knock here plays 1.2 × 1.5 = 1.8 times faster, and the storm is at 70% of 60%, which is 42%. All are only for the sounds: the [tempo](#tempo) doesn't change the speech or the seconds, and the [volume](#volumes) doesn't change the speech. Leave the line out if you don't need it.
 
 ## Pronunciations
 
@@ -434,6 +435,8 @@ The exception is `#mark`, which can go with anything, and comes last:
 | `loop=seconds` | Plays the sound for this long, repeating it as needed, then cuts it off. The number must be 0 or more and can have decimals. The [tempo](#tempo) of the whole script makes it shorter or longer. 0 only [sets the volume](#ramps) between two loops. |
 | `loop` | Repeats the sound until it is stopped. Needs `under`, or the script would wait forever. |
 | `volume=number` | Multiplies the sound's own volume by this percentage, this time only. See [Volumes](#volumes). |
+| `tempo=number` | Multiplies the sound's own tempo by this, this time only. 0.5 to 2. See [Tempo](#tempo). |
+| `pitch=number` | Is added to the sound's own pitch, this time only. -12 to 12. See [Pitch](#pitch). |
 | `ramp-start=seconds` | How long after this cue the sound takes to get to the cue's volume, or to silence with `stop`. It starts from silence, or from the volume that the sound's loop already has if this cue carries it on. See [Ramps](#ramps). |
 | `ramp-end=seconds` | How long before the sound ends, or another cue takes it over, its volume starts to change. It goes to silence, or to the volume of the next cue if that carries on the same loop. Can't be used with `stop`. See [Ramps](#ramps). |
 | `#mark`, `#mark name` | Gives the cue a [bookmark](#bookmarks). |
@@ -460,7 +463,7 @@ Mara: Listen to that.
 {gale; stop; ramp-start=3}
 ```
 
-- **Every option of a cue can be used,** except `stop` and `wait`, as this cue is what starts the sound. `tempo` and the trims aren't options of a cue, so a sound that needs its own has to be in `Sounds`. The tempo and the volume of [all the sounds](#options-for-all-the-sounds) apply as usual.
+- **Every option of a cue can be used,** except `stop` and `wait`, as this cue is what starts the sound. The trims aren't options of a cue, so a sound that needs them has to be in `Sounds`. The tempo, the pitch and the volume of [all the sounds](#options-for-all-the-sounds) apply as usual.
 - **Without a name,** each cue is a sound of its own, so two can overlap, even with the same notes.
 - **A name in front,** with a colon, is for later cues to use the sound while it plays under the script. They can stop it, wait for it or, if it has a plain `loop`, carry that on, as in `{gale; under; loop; volume=20; ramp-start=2}`. The name can't be used before this cue, after the sound has been stopped or waited for, or to play it again. A sound that needs any of that has to be in `Sounds`.
 - **The name has to be different** from that of every other sound, in `Sounds` or in a cue, even once the sound has stopped. The same names are allowed as in `Sounds`.
@@ -740,9 +743,7 @@ A tempo can be given at several levels, and each changes everything under it:
 | [Under `Voices`](#options-for-all-the-voices) | Yes | No | No |
 | A character, or a dialog | Only theirs | No | No |
 | [Under `Sounds`](#options-for-all-the-sounds) | No | Yes | No |
-| A sound | No | Only that one | No |
-
-A cue can't have a tempo.
+| A sound, or a cue | No | Only that one | No |
 
 ```text
 The Visitor
@@ -758,19 +759,20 @@ Mara: [tempo=0.8] Who's there?
 ```
 
 - **They are multiplied,** like [volumes](#volumes). Mara usually has a tempo of 1.1 × 1.25 = 1.375 here, and 1.1 × 1.25 × 0.8 = 1.1 in this dialog. So a change to the tempo of the script keeps the differences between the characters.
-- **Each one can be from 0.5 to 2, and so must the result** for each dialog and each sound. Speech is usually fine up to about 1.5, and starts to break up towards 2. Laughs, sighs and breaths suffer first.
+- **Each one can be from 0.5 to 2, and so must the result** for each dialog, sound and cue. Speech is usually fine up to about 1.5, and starts to break up towards 2. Laughs, sighs and breaths suffer first.
 - **Changing it costs nothing,** because it isn't sent to TaskAGI.
 - **Only the tempo of the whole script changes its timing.** Every number of seconds in the `Script` section is divided by it: a `delay`, a `pause`, a [pause](#pauses) of its own, the length of a `loop` and the [ramps](#ramps) of a cue. So at `[tempo=2]`, `{pause 3}` lasts a second and a half, and an [interruption](#interruptions) still comes in at about the same word. The numbers in the file are what they would be at a tempo of 1.
 - **To change only the timing,** set the tempo of the script, and undo it for the voices and the sounds. With `[tempo=2]` under the title and `[tempo=0.5]` under both `Voices` and `Sounds`, speech and sounds are as they were, and every number of seconds is halved.
 - **The tempo of the voices, a character or a dialog is only for their speech.** The natural pause after a dialog is part of that, but the seconds in its directions aren't changed.
 - **`trim-start` and `trim-end` are seconds of the file as it is,** so no tempo changes them. The number of seconds of a `loop` is how long it is heard for, so only the tempo of the whole script changes that.
-- **Voices and steady sounds take it best.** A sharp sound, such as a knock, can lose its edge, and music can sound rough, the more so the further the tempo is from 1.
+- **Voices and steady sounds take it best.** A sharp sound, such as a knock, can lose its edge, and music can sound rough, the more so the further the tempo is from 1. For a [synthesized sound](#synthesized-sounds), another `t=` in its notes is cleaner.
+- **A loop is only carried on at the same tempo and [pitch](#pitch).** If a cue has another one, its loop starts again from the beginning. A `loop=0` has neither, but takes those of the loop beside it.
 
 ### Pitch
 
-The pitch makes a voice higher or lower after its speech has been generated. It is in semitones, the steps between neighboring keys of a piano: `pitch=3` is three higher, `pitch=-3` three lower, and 12 is an octave. It can have decimals. It is only for speech, so the script's own options, the sounds and the cues can't have one.
+The pitch makes a voice higher or lower after its speech has been generated, and does the same to sounds. It is in semitones, the steps between neighboring keys of a piano: `pitch=3` is three higher, `pitch=-3` three lower, and 12 is an octave. It can have decimals. The script's own options can't have one.
 
-It can be given for [all the voices](#options-for-all-the-voices), a character or a dialog:
+It can be given for [all the voices](#options-for-all-the-voices), a character or a dialog, and for [all the sounds](#options-for-all-the-sounds), a sound or a cue:
 
 ```text
 Voices
@@ -784,10 +786,12 @@ Giant: [pitch=2] Who's there?
 ```
 
 - **They are added together,** unlike tempos and volumes. The giant is usually at -1 - 5 = -6 here, and at -1 - 5 + 2 = -4 in this dialog.
-- **Each one can be from -12 to 12, and so must the result** for each dialog.
+- **Each one can be from -12 to 12, and so must the result** for each dialog, sound and cue.
 - **The whole voice moves, not only its notes,** so a speaker seems smaller or larger. Up to about 3 either way can pass for another person, and further sounds like a cartoon or a monster.
-- **The speech takes as long as it did,** so nothing else in the script moves. The [tempo](#tempo) changes that separately.
+- **The speech or the sound takes as long as it did,** so nothing else in the script moves. The [tempo](#tempo) changes that separately.
 - **Changing it costs nothing,** because it isn't sent to TaskAGI.
+- **Music can sound rough** far from its own pitch. For a [synthesized sound](#synthesized-sounds), other notes are cleaner.
+- **Version 1.5.0 of the app and older ones** report the pitch of a sound, and a tempo or a pitch in a cue, as mistakes.
 
 ## Comments
 
@@ -898,8 +902,8 @@ Errors, which stop the run:
 - A name listed twice in the same section
 - An unknown setting, or a value out of range
 - A take that isn't a whole number from 1 to 99
-- Tempos that multiply to less than 0.5 or more than 2 for a dialog or a sound
-- Pitches that add up to less than -12 or more than 12 for a dialog
+- Tempos that multiply to less than 0.5 or more than 2 for a dialog, a sound or a cue
+- Pitches that add up to less than -12 or more than 12 for a dialog, a sound or a cue
 - Anything but one line of options and the `Metadata` section between the title and `Voices`, or options of a section that aren't on one line straight under its heading
 - A heading without a title, with one `#` or more than three, or that isn't on a line of its own with blank lines around it
 - A character whose name looks like a heading, such as `# 1`
@@ -925,6 +929,7 @@ Errors, which stop the run:
 - A cue that combines `wait` with another option, or `stop` with any but `ramp-start` and `under`, not counting `#mark`
 - A cue with `stop` and `under` but no `ramp-start`
 - Ramps that add up to more than the number of seconds of their `loop`
+- A tempo or a pitch on a `loop=0`
 - A `wait` cue for a sound that is playing under the script with a plain `loop`, which would never end
 - A cue with a plain `loop` but no `under`
 - A bracket or brace that isn't closed
