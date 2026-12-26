@@ -50,6 +50,9 @@ public static class SpeechDivider {
         joiner.Add(mp3);
         byte[] plain = joiner.ToArray();
         ClipAudio audio = ClipAudio.LoadSpeech(plain);
+        foreach(List<TimedWord> part in words.SkipLast(1).Where(part => part.Count > 0)) {
+            part[^1].IsBeforeDivision = true;
+        }
         SpeechTimer.SetTimes(all, MemoryMarshal.Cast<byte, short>(audio.Pieces[0].Samples),
                              audio.Channels, MixLayout.Rate);
         List<Mp3Frame> frames = ReadFrames(plain);

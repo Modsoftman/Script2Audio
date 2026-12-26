@@ -22,12 +22,14 @@ public enum WordEnd { None, Clause, Sentence }
 // A word of a dialog, with the punctuation that touches it. In Chinese and Japanese, which have no
 // spaces, it is one character. HasSpace is whether there is a space in front of it. Start and End
 // are when it is spoken, in seconds from the start of the speech, and IsBeforePause is whether
-// there is a pause after it that can be heard.
+// there is a pause after it that can be heard. IsBeforeDivision is whether the user divided the
+// dialog after it, which they mostly do where they heard a pause.
 //
 public class TimedWord {
     public string Text { get; init; }
     public bool HasSpace { get; init; }
     public WordEnd Ending { get; init; }
+    public bool IsBeforeDivision { get; set; }
 
     // About how long it takes to say, compared with the others.
     public double Weight { get; init; }
@@ -58,6 +60,10 @@ public static class SpeechTimer {
     // things cost, and for how long words are, were tried out on 100 long dialogs, with the times
     // that a speech recognizer found in them. Then 1 in 100 words was more than half a second off.
     const double NoPause = 3;
+
+    // How much less a pause costs where the user divided the dialog. That settles it when the pause
+    // could as well be a word away. Places that are clearly wrong cost at least twice as much more.
+    const double AtDivision = 1.5;
 
     const double Impossible = 1e18;
 
@@ -277,7 +283,7 @@ public static class SpeechTimer {
         }
         for(int i = 1; i <= last; i++) {
             for(int j = i == last ? count : 1; j <= (i == last ? count : count - 1); j++) {
-                double here = i == last ? 0 : CostOf(stops[i].Length, words[j - 1].Ending);
+                double here = i == last ? 0 : CostOf(stops[i].Length, words[j - 1]);
                 for(int h = Math.Max(0, i - 1 - MostSkipped); h < i; h++) {
                     double spoken = SpokenBetween(h, i);
                     double fixedCost = here + skipped[i - 1] - skipped[h] + unpaused[j - 1];
@@ -337,13 +343,14 @@ public static class SpeechTimer {
 
 
     // COST OF
-    // Returns how unlikely a pause of "length" seconds is after a word that ends like this.
+    // Returns how unlikely a pause of "length" seconds is after the word.
     //
-    static double CostOf(double length, WordEnd ending) {
-        return ending switch {
+    static double CostOf(double length, TimedWord word) {
+        double cost = word.Ending switch {
             WordEnd.Sentence => 8 * Math.Max(0, 0.3 - length),
             WordEnd.Clause   => 8 * Math.Max(0, 0.12 - length),
             _                => 1.5 + 6 * Math.Max(0, length - 0.3) + (length < 0.15 ? 1.5 : 0),
         };
+        return word.IsBeforeDivision ? cost - AtDivision : cost;
     }
 }

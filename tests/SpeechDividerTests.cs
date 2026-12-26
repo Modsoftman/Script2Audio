@@ -73,6 +73,21 @@ public sealed class SpeechDividerTests: IDisposable {
         Assert.Equal(whole, SpeechOf(entry));
     }
 
+    // From the times alone, the second pause could as well be after "and". These are those of the
+    // example's own speech.
+    [Fact]
+    public void ADivisionSaysWhereAPauseIs() {
+        ScriptDocument document = Read(
+            "Mara: Keeva turned off the radio and walked towards the door.");
+        ScriptEntry entry = document.Entries[0];
+        speeches.AddTake(DialogSampler.ReadDialog(entry),
+                         Speak((0.06, 0.79), (1.59, 2.97), (3.59, 5.63)));
+        entry.Text = entry.Text.Replace("radio ", "radio\n\n");
+        sampler.Split(entry, out string problem);
+        Assert.Null(problem);
+        Assert.InRange(Tones.Length(Tones.Decode(SpeechOf(document.Entries[0])).Samples), 3, 3.55);
+    }
+
     // Someone may have paid for another performance of one of the parts.
     [Fact]
     public void NoTakeIsReplacedOrAddedTwice() {
