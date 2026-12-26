@@ -324,6 +324,36 @@ Script
 
 {pause 1}
 
+## Slaps
+
+### A slap in the face
+
+// An open hand on a cheek, once each time. f= is how hard it is. This is hardly more than a pat, as
+// for somebody who has fainted.
+{[foley, f=10 slap]; #mark A pat on the cheek}
+
+{pause 1}
+
+// Playful, or a warning.
+{[foley, f=35 slap]; #mark A light slap}
+
+{pause 1}
+
+// It stings.
+{[foley, f=60 slap]; #mark A firm slap}
+
+{pause 1}
+
+// The slap of a quarrel, which stops all the talk in the room.
+{[foley, f=80 slap]; #mark A hard slap}
+
+{pause 1}
+
+// With the whole arm behind it.
+{[foley, f=100 slap]; #mark A slap as hard as it gets}
+
+{pause 1}
+
 ## Weather
 
 ### Rain
