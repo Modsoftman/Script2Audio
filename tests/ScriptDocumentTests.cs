@@ -530,7 +530,7 @@ public class ScriptDocumentTests {
         Assert.Equal(["Narrator", "Mara", "Old Tom", "Zoé", "Mr. Grey"],
                      VoiceDefaults.Apply(document).Select(v => v.Name));
 
-        Assert.Equal(["Rupert", "Sarah", "Victor", "Nadia", "Hélène", "James"],
+        Assert.Equal(["Simon", "Sarah", "Victor", "Nadia", "Hélène", "James"],
                      document.Voices.Select(v => v.Voice));
         Assert.Equal("0.9", document.Voices[1].Speed);
         Assert.Empty(VoiceDefaults.Apply(document));

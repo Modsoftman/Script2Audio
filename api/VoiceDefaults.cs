@@ -28,7 +28,7 @@ public static class VoiceDefaults {
         .. Make("de", true, "Carina"),
     ];
 
-    const string Narrator = "Rupert";
+    const string Narrator = "Simon";
 
     // Titles, relations and common first names. The voices' own names are used too.
     static readonly HashSet<string> FemaleWords = Words(
