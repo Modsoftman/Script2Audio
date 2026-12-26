@@ -92,6 +92,10 @@ public record SynthKind(string Name, string Title, string About, string Example 
                 "A real violin, sweet and bright, held for as long as you say. Tie notes to play " +
                 "them with one stroke of the bow.",
                 "t=66 A4:2 D5:4 F#5 E5:4.~ D5:8 B4:4 A4 D5:1"),
+            new(SynthRecipe.ViolaName, "Viola",
+                "A real viola, darker and warmer than the violin, held for as long as you say. " +
+                "Tie notes to play them with one stroke of the bow.",
+                "t=66 D4:2 G4:4 B4 A4:4.~ G4:8 E4:4 D4 G4:1"),
             new(SynthRecipe.CelloName, "Cello",
                 "A real cello, warm and close to a voice, held for as long as you say. Tie notes to " +
                 "play them with one stroke of the bow.",

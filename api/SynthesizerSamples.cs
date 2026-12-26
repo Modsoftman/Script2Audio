@@ -88,6 +88,8 @@ static partial class Synthesizer {
     static readonly Dictionary<string, BowedString> Bowed = new BowedString[] {
         new(SynthRecipe.ViolinName, Least: 0.4, Speed: 5.6, Width: 0.8, Wait: 0.1, Shot: 0.5,
             Noise: 0, Size: 2, IsEven: true),
+        new(SynthRecipe.ViolaName, Least: 0.3, Speed: 5.4, Width: 0.85, Wait: 0.1, Shot: 0.4,
+            Noise: 0, Size: 1.5, IsEven: true),
         new(SynthRecipe.CelloName, Least: 0, Speed: 5.2, Width: 1, Wait: 1, Shot: 0,
             Noise: 1, Size: 1, IsEven: false),
     }.ToDictionary(bowed => bowed.Name);
@@ -182,7 +184,65 @@ static partial class Synthesizer {
                           (1 - drop * Math.Clamp(time / held, 0, 1));
         }
         Fade(samples, 0, 0.05);
-        return [new Strike(late, samples)];
+        var strikes = new List<Strike> { new(late, samples) };
+        foreach(double landing in landings) {
+            double much = loud * (1 + bite * Math.Exp(-landing / 0.05)) *
+                          (1 - drop * landing / held);
+            double[] rung = RingOn(pitches, aims, (int)(landing * Rate), bowed, layer, isOther);
+            if(rung is null) continue;
+            for(int i = 0; i < rung.Length; i++) rung[i] *= much;
+            strikes.Add(new Strike(late + landing, rung));
+        }
+        return strikes;
+    }
+
+
+    // RING ON
+    // Returns how a string rings on by itself after the bow has left it, or null if it doesn't. In
+    // a slur, that is so for an open string, as no finger stops it, when the next note is more than
+    // a fourth higher, and so on another string. The lower the string, the louder and longer it
+    // rings. "next" is the sample where the next note starts, and the other parameters are as for
+    // ReadAlong. It stops when the bow gets back to the string.
+    //
+    static double[] RingOn(double[] pitches, double[] aims, int next, BowedString bowed, int layer,
+                           bool isOther) {
+        const double leap = 5.5, lasts = 1.8, comes = 0.02, stops = 0.06;
+        int left = Math.Max(0, next - (int)(0.01 * Rate)); // the pitch moves a little before "next"
+        double own = aims[left];
+
+        // The strings are a fifth apart, from the lowest note on.
+        double above = 12 * Math.Log2(own / 440) + 57 - SynthRecipe.FindRange(bowed.Name).Lowest;
+        int which = (int)Math.Round(above / 7);
+        if(which > 3 || Math.Abs(above - 7 * which) > 0.3) return null;
+        double much = 0.45 - 0.1 * which, seconds = 3 - 0.5 * which;
+
+        int settled = Math.Min(next + (int)(0.03 * Rate), aims.Length - 1);
+        if(12 * Math.Log2(aims[settled] / own) < leap) return null;
+
+        int back = settled;
+        while(back < aims.Length && 12 * Math.Log2(aims[back] / own) >= leap) back++;
+        int count = (int)(lasts * Rate);
+        if(back < aims.Length) count = Math.Min(count, back - next + (int)(stops * Rate));
+
+        // It is the same sound as before, so that the one goes on from the other, but it is held.
+        var held = new double[next + count];
+        for(int i = 0; i < held.Length; i++) held[i] = i < left ? pitches[i] : own;
+        var heldAims = new double[held.Length];
+        for(int i = 0; i < held.Length; i++) heldAims[i] = i < left ? aims[i] : own;
+        double[] sound = ReadAlong(held, heldAims, bowed, layer, isOther, new SynthRandom(7));
+        sound = AddWood(sound, held, bowed);
+
+        // The high overtones die away first.
+        var rung = new double[count];
+        double low = 0, lowPart = 1 - Math.Exp(-2 * Math.PI * 1500 / Rate);
+        for(int i = 0; i < count; i++) {
+            double time = (double)i / Rate;
+            low += lowPart * (sound[next + i] - low);
+            rung[i] = (low + Math.Exp(-time / 0.3) * (sound[next + i] - low)) *
+                      much * Ease(time / comes) * FallAt(time, seconds);
+        }
+        Fade(rung, 0, stops);
+        return rung;
     }
 
 
@@ -230,7 +290,6 @@ static partial class Synthesizer {
     //
     static double[] AddWood(double[] samples, double[] pitches, BowedString bowed) {
         var wood = new double[samples.Length];
-        double plain = 0, rung = 0, part = 1 / (0.02 * Rate);
         for(int i = 0; i < samples.Length; i++) {
             double sum = 0;
             foreach((int late, double level) in bowed.Wood) {
@@ -238,14 +297,26 @@ static partial class Synthesizer {
                 sum += level * samples[i - late];
             }
             wood[i] = samples[i] + (1 + 0.9 * HeightOf(pitches[i], bowed)) * sum;
-            if(!bowed.IsEven) continue;
-
-            // Only the tone shimmers with vibrato, and not the loudness, which sounds like a wow.
-            plain += part * (samples[i] * samples[i] - plain);
-            rung += part * (wood[i] * wood[i] - rung);
-            if(rung > 0) wood[i] *= Math.Sqrt(plain / rung);
         }
-        return wood;
+        if(!bowed.IsEven) return wood;
+
+        // Only the tone shimmers with vibrato, and not the loudness, which sounds like a wow. It is
+        // measured as far ahead as back, or it would be put right too late.
+        int reach = (int)(0.012 * Rate);
+        double plain = 0, rung = 0;
+        var even = new double[wood.Length];
+        for(int i = -reach; i < wood.Length; i++) {
+            if(i + reach < wood.Length) {
+                plain += samples[i + reach] * samples[i + reach];
+                rung += wood[i + reach] * wood[i + reach];
+            }
+            if(i > reach) {
+                plain -= samples[i - reach - 1] * samples[i - reach - 1];
+                rung -= wood[i - reach - 1] * wood[i - reach - 1];
+            }
+            if(i >= 0 && rung > 1e-12) even[i] = wood[i] * Math.Sqrt(Math.Max(0, plain) / rung);
+        }
+        return even;
     }
 
 

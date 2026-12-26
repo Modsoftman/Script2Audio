@@ -139,6 +139,15 @@ Script
 
 {pause 1}
 
+### Viola
+
+// The start of Bach's first suite for the cello, as it is played on the viola. The lowest note of
+// each half bar is an open string, which rings on under the others.
+{[viola, t=66 r=35/2 d=16 v=66 2{ G3~ D4~ B4 A4 B4 D4 B4 D4 } 2{ G3~ E4~ C5 B4 C5 E4 C5 E4 }
+  2{ G3~ F#4~ C5 B4 C5 F#4 C5 F#4 } 2{ G3~ G4~ B4 A4 B4 G4 B4 G4 } G3:1]; #mark Viola}
+
+{pause 1}
+
 ### Cello
 
 // Notes that are tied are played with one stroke of the bow. This is The Swan by Saint-Saens.

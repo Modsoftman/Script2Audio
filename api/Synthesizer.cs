@@ -154,7 +154,8 @@ static partial class Synthesizer {
             "strings"              => new(0.55, 0.8, 0.4, 4),
             // More of an echo makes a long, steady note waver, and one with wide vibrato get louder
             // and softer with it.
-            SynthRecipe.ViolinName => new(0.04, 0.8, 0.4, 4),
+            SynthRecipe.ViolinName or SynthRecipe.ViolaName
+                                   => new(0.04, 0.8, 0.4, 4),
             SynthRecipe.CelloName  => new(0.12, 0.8, 0.4, 4),
             _ when Winds.ContainsKey(recipe.Name)
                                    => new(0.08, 0.6, 0.4, 4),

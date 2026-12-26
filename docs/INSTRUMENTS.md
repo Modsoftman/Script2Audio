@@ -14,7 +14,7 @@ What each sound that script2audio can make by itself sounds like, how it behaves
 - To keep a sound going, repeat short notes: `t=100 16{ D2:32 }` is a roll on the timpani.
 - A volume that rises over a single long note does little, as the note is dying away. Let it rise over many short ones.
 
-**Held:** pad, flute, clarinet, oboe, bassoon, trumpet, horn, trombone, tuba, organ, choir, choir ooh, strings, violin and cello.
+**Held:** pad, flute, clarinet, oboe, bassoon, trumpet, horn, trombone, tuba, organ, choir, choir ooh, strings, violin, viola and cello.
 
 - A note goes on for exactly as long as its duration, and then fades. So these can fill any length of time, and swell: `v=0 v~ C4:1 v=100`.
 - They start more slowly, so fast notes run together, most of all on the choir. For a clear rhythm, use something struck.
@@ -23,7 +23,7 @@ What each sound that script2audio can make by itself sounds like, how it behaves
 
 ## The instruments at a glance
 
-The best range is where each sounds the most like itself. All of them can play from `C2` to `C7`, except that the piano goes from `A0` to `C8`, the violin from `G3` to `E7`, and the cello from `C2` to `A5`. The last column is about how long a short note is still heard, at `C3`, `C4` and `C5`, with the echo of the room. For a held instrument and the piano, that is counted from the end of the note.
+The best range is where each sounds the most like itself. All of them can play from `C2` to `C7`, except that the piano goes from `A0` to `C8`, the violin from `G3` to `E7`, the viola from `C3` to `G6`, and the cello from `C2` to `A5`. The last column is about how long a short note is still heard, at `C3`, `C4` and `C5`, with the echo of the room. For a held instrument and the piano, that is counted from the end of the note.
 
 | Instrument | Kind | Best range | Start | Heard for, in seconds |
 |---|---|---|---|---|
@@ -49,6 +49,7 @@ The best range is where each sounds the most like itself. All of them can play f
 | `choir ooh` | Held | C3 to G5 | Soft, about a quarter of a second | 3 |
 | `strings` | Held | C2 to C6 | Soft, about a sixth of a second | 2 |
 | `violin` | Held | G3 to E7 | Quick | 0.8 |
+| `viola` | Held | C3 to C6 | Quick | 0.8 |
 | `cello` | Held | C2 to A4 | Quick | 1.3 |
 
 ## Each instrument
@@ -172,11 +173,21 @@ It is bowed as the `cello` is, below: tied notes are slurred in one stroke of th
 
 `[violin, t=66 v=60 d=8 F#4~ G4~ A4 B4:4.~ A4 B4~ E5~ D5~ B4 A4~ G4 E4:4.]`
 
+### viola
+
+Recordings of a real viola, close by, with one player. It is darker and more inward than the `violin`, which suits a tune that is sad, thoughtful or lonely, or a second voice under a violin. Its lowest notes, up to about `F#3`, are its own: dark and a little rough. It goes from `C3` to `G6`, and is at its best below about `C6`. Notes get vibrato as soon as they start, except for the quickest.
+
+It is bowed as the `cello` is, below.
+
+`[viola, t=66 v=60 d=8 B3~ C4~ D4 E4:4.~ D4 E4~ A4~ G4~ E4 D4~ C4 A3:4.]`
+
 ### cello
 
 Recordings of a real cello, close by, with one player. It is the nearest to a human voice, so it suits a slow tune that is sad, tender or noble, alone or over a `piano`. Its lowest notes are dark and rough, and the ones above about `A4` intense, with a wide vibrato. It goes from `C2` to `A5`. Long notes get vibrato.
 
 How the notes are tied matters more than for any other instrument. Each note that isn't tied to the last one gets a stroke of the bow of its own, with a bite at its start. Tied notes are slurred, in one stroke, as in `C4~ D4~ E4`. Mix both, as cellists do. A glide, such as `D3/A3`, is a finger that slides up the string. A higher `v=` also makes the tone harder and brighter. One note at a time sounds the most natural, as a cellist can't hold down a chord.
+
+As on a real one, an open string rings on when the bow goes on to a higher string in a slur, which holds a broken chord together. The open strings are `C2`, `G2`, `D3` and `A3` on the cello, an octave higher on the viola, and `G3`, `D4`, `A4` and `E5` on the violin. So `G2~ D3~ B3` rings, and `A2~ E3~ C4` doesn't.
 
 `[cello, t=76 v=62 G4:4.~ F#4:4.~ B3:4. E4:4.~ D4:4.~ G3:4. A3:4.~ B3:8~ C4:2.]`
 
@@ -296,7 +307,7 @@ Everything is made as loud as it can be at `v=100`, except for `weather` and sou
 | For | Try |
 |---|---|
 | A change of scene | `harp`, a few rising notes |
-| Tenderness or sadness | `piano`, `guitar`, `flute`, `oboe`, `violin`, `cello`, or slow `strings` |
+| Tenderness or sadness | `piano`, `guitar`, `flute`, `oboe`, `violin`, `viola`, `cello`, or slow `strings` |
 | A fanfare, a king or an army | `trumpet`, with `timpani` |
 | Something noble, or a wide landscape | `horn` |
 | A threat | low `trombone` chords, or `tuba` |

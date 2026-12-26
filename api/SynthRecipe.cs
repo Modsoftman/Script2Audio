@@ -26,10 +26,11 @@ public class SynthRecipe {
 
     public static IReadOnlyList<string> Instruments { get; } =
         ["harp", PianoName, "music box", "bell", "chime", "pad", "guitar", "marimba", "flute",
-         "organ", "choir", "choir ooh", "strings", ViolinName, CelloName, "timpani", "trumpet",
-         "horn", "trombone", "tuba", "clarinet", "oboe", "bassoon", DrumsName, FoleyName, WeatherName];
+         "organ", "choir", "choir ooh", "strings", ViolinName, ViolaName, CelloName, "timpani",
+         "trumpet", "horn", "trombone", "tuba", "clarinet", "oboe", "bassoon", DrumsName, FoleyName, WeatherName];
 
-    public const string PianoName = "piano", ViolinName = "violin", CelloName = "cello";
+    public const string PianoName = "piano", ViolinName = "violin", ViolaName = "viola",
+                        CelloName = "cello";
 
     // The instrument that has drums to hit in place of notes.
     public const string DrumsName = "drums";
@@ -66,10 +67,11 @@ public class SynthRecipe {
     public static IReadOnlyList<string> Names { get; } = [..Instruments, MorseName, ..Plain];
 
     // The range that nearly all of the instruments sound good in, C2 to C7, that of a whole piano,
-    // A0 to C8, which only that has, and those of the recordings of the violin and the cello, G3 to
-    // E7 and C2 to A5.
+    // A0 to C8, which only that has, and those of the recordings of the violin, G3 to E7, the viola,
+    // C3 to G6, and the cello, C2 to A5.
     static readonly SynthRange Usual = new(12 * 2, 12 * 7), Whole = new(9, 12 * 8),
                                Violin = new(12 * 3 + 7, 12 * 7 + 4),
+                               Viola = new(12 * 3, 12 * 6 + 7),
                                Cello = new(12 * 2, 12 * 5 + 9);
 
     static readonly string[] KeyNames =
@@ -369,6 +371,7 @@ public class SynthRecipe {
         return instrument switch {
             PianoName  => Whole,
             ViolinName => Violin,
+            ViolaName  => Viola,
             CelloName  => Cello,
             _          => Usual,
         };
