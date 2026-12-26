@@ -46,6 +46,9 @@ public class Tutorial {
     static Note Stop(string phrase, string text) => new(TutorialPart.Text, phrase, text, true);
     static Note Stop(TutorialPart part, string text) => new(part, null, text, true);
 
+    // Another stop at the same words as the one before it.
+    static Note StopAgain(string text) => new(TutorialPart.Text, null, text, true);
+
     static readonly Line[] Lines = [
         new("# The Keeper of Gull Rock",
             Stop("# The Keeper of Gull Rock",
@@ -146,10 +149,14 @@ public class Tutorial {
             Tip("[volume=112]",
                 "An option for all the sounds. It multiplies the volume of each of them.")),
         new("fanfare: [organ, t=100\n",
-            Stop("[organ, t=100",
+            Stop("fanfare",
                 "The music that opens the play, which the app makes from these notes. It has " +
                 "a full synthesizer, with instruments from a grand piano to a trumpet, and " +
                 "drums."),
+            StopAgain(
+                "You needn't write this yourself. We pointed an AI at the online " +
+                "instructions for AI, and asked it for the complex sounds. Help > Turn a " +
+                "Story into a Script with AI has the link."),
             Stop("3{ (C3 C4 Eb4 G4) } (Ab2 C4 Eb4 Ab4 C5):2.",
                 "\"Da da da DAAA\". Notes in parentheses are a chord, 3{ } plays one three " +
                 "times, and :2. holds the last for a dotted half note."),
@@ -498,9 +505,8 @@ public class Tutorial {
                 (heading, entry, text) = page[index];
                 next = index + 1;
             }
-            int from = 0;
+            int from = 0, start = 0, length = 0;
             foreach(Note note in line.Notes) {
-                int start = 0, length = 0;
                 if(note.Phrase is not null) {
                     start = entry?.IsComment == true
                         ? text.IndexOf(note.Phrase, from, StringComparison.Ordinal)
