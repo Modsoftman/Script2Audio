@@ -1093,7 +1093,7 @@ public sealed class GuiTests: IDisposable {
         SelectRow(EntryBoxes(window).First(box => box.Text.StartsWith("Narrator")));
         Click(Play());
         WaitFor(() => player.Playing is not null);
-        SelectRow(EntryBoxes(window).First(box => box.Text == "{knock}"));
+        SelectRow(EntryBoxes(window).First(box => box.Text == "{knock; volume=150}"));
         Assert.Null(player.Playing);
         Click(Play());
         WaitFor(() => player.Playing is not null);

@@ -653,6 +653,7 @@ public sealed class Screenshots: IDisposable {
         Settle();
         var balloon = window.FindControl<Balloon>("TutorialBalloon");
         for(int i = 1; i < 14; i++) Click(balloon.Next);
+        WaitForMix(window);
         Settle();
         Take(window, "tutorial");
         window.Close();

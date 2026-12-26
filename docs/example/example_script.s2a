@@ -1,5 +1,5 @@
 # The Keeper of Gull Rock
-[tempo=1.2; volume=65]
+[tempo=1.2; volume=50]
 
 Metadata
 
@@ -14,20 +14,102 @@ Publisher: Modsoftman
 Voices
 [volume=150]
 
-Narrator: Rupert; speed=0.95; pitch=-2 [calm and unhurried, like a bedtime story]
+Narrator: Rupert; speed=0.95; pitch=-2; volume=125 [calm and unhurried, like a bedtime story]
 Caoimhe: Nadia [wry and a little tired]
 Old Tom: Victor; speed=0.9; tempo=0.8; pitch=-2; language=en
 French Operator: Hélène; volume=87; language=fr [urgent, through static]
 Radio Operator: Amina; speed=1.1; tempo=1.05; volume=87
 
 Sounds
-[volume=120]
+[volume=112]
 
-storm: sounds/storm.mp3; volume=95; trim-start=0.07; trim-end=2.89
-knock: sounds/knocking.mp3; volume=62; trim-start=0.7; trim-end=0.2
-pounding: sounds/knocking.mp3; tempo=1.15; volume=67.5; trim-end=0.3
-door: sounds/opendoor.mp3; volume=72.5; trim-start=0.03; trim-end=0.29
-static: sounds/static.mp3; volume=107; trim-start=0.18; trim-end=3.67
+// The opening of an old radio play: "da da da DAAA", four times, higher each time.
+// The last chord is held for the title to be spoken over, while a cue fades it out.
+fanfare: [organ, t=100
+  { v=75 d=8t
+    3{ (C3 C4 Eb4 G4) } (Ab2 C4 Eb4 Ab4 C5):2.
+    3{ (F2 C4 F4 Ab4) } (B2 F4 Ab4 B4 D5):2.
+    3{ (G2 D4 G4 B4) } (F#2 F#4 A4 C5 Eb5):2.
+    3{ (G2 G4 B4 D5) } (C2 G3 C4 Eb4 G4 C5):1*4
+  | i=trumpet v=100 d=8t
+    3{ G4 } C5:2. 3{ Ab4 } D5:2. 3{ B4 } Eb5:2. 3{ D5 } G5:1 R:1*3
+  | i=trombone v=80 d=8t
+    3{ C3 } Ab2:2. 3{ F3 } B2:2. 3{ G3 } F#2:2. 3{ G2 } C3:1 R:1*3
+  | i=timpani v=90 d=8t
+    3{ C3 } Ab2:2. 3{ F2 } B2:2. 3{ G2 } F#2:2. 3{ G2 }
+    v=90 v~ 64{ C2:16 } v=30
+  | i=drums v=70 R:4 crash:2. R:4 crash:2. R:4 crash:2. R:4 v=100 (kick crash):2. }
+]; volume=95
+// The same theme to close: a low chord swells under "The End", and then the "da da da DAAA"
+// comes back and ends in a major key, now that it is all over
+closing: [organ, t=100
+  { d=8t v=25 v~ (C2 G2 C3 Eb3 G3):1. v=75
+    3{ (F2 C4 F4 Ab4) } (Ab2 C4 Eb4 Ab4 C5):2.
+    3{ (G2 D4 G4 B4) } (G2 F4 G4 B4 D5):2.
+    3{ (G2 G4 B4 D5) } (C2 G3 C4 E4 G4 C5):1.
+  | i=strings v=20 v~ (C3 G3 C4 Eb4):1. v=70
+    (F3 C4 F4 Ab4):1 (G3 D4 F4 B4):1 (G3 B3 D4 G4):4 (C3 G3 E4 C5):1.
+  | i=trumpet v=100 d=8t R:1.
+    3{ Ab4 } C5:2. 3{ B4 } D5:2. 3{ D5 } E5:1.
+  | i=trombone v=80 d=8t R:1.
+    3{ F3 } Ab2:2. 3{ G3 } G2:2. 3{ G2 } C3:1.
+  | i=timpani d=8t v=10 v~ 24{ C2:16 } v=90
+    3{ F2 } Ab2:2. 3{ G2 } G2:2. 3{ G2 } v=60 v~ 20{ C2:16 } v=100 C2:4
+  | i=drums v=70 R:1. R:4 crash:2. R:4 crash:2. R:4 v=100 (kick crash):1. }
+]; volume=95
+// Rain, wind and far thunder, for as long as the story, so that a repeat isn't noticed.
+// The close thunder has cues of its own, so that it comes when the story needs it.
+storm: [weather, t=60
+  { f=65 28{ rain:4 }
+  | f=35..70 28?{ wind:4 }
+  | f=15..50 9?{ T:5..12 thunder } }
+]; volume=75
+lightning: [weather, f=95 thunder]
+knock: [foley, t=150 u=6 f=60 3{ knock }]
+pounding: [foley, t=230 u=7 f=95 6{ knock }]
+pounding again: sounds/knocking.mp3; volume=110
+door opens: [foley, f=75 dooropen]; volume=170
+door slams: [foley, f=90 doorshut]
+Tom comes in: [foley, t=75 u=10 f=60..75 p=-40 p~ 5?{ woodstep } p=0 woodstep]
+Tom sits down: [foley, t=80 u=10 f=45 3{ woodstep }]
+static: [static]; volume=107
+// A big band on Caoimhe's old radio, in a gentle swing: reeds in front, trombones that answer
+// them, and a bass, a guitar and drums. The tempo undoes that of the script, so that the music
+// isn't stretched. It loops without a gap.
+radio swing: [clarinet, t=112 a=0
+  { v=100 d=4 2{
+      R (C4 F4 A4):4t (F4 A4 C5):8t (F4 A4 D5):4t (F4 A4 C5):8t (C4 F4 A4)
+      (F#4 A4 C5):2. R
+      R (D4 G4 Bb4):4t (F4 Bb4 D5):8t (Bb4 D5 F5):4t (F4 Bb4 D5):8t (D4 G4 Bb4)
+      (E4 Bb4 D5) (E4 G4 C5):2 R }
+    R (C4 F4 A4):4t (F4 A4 C5):8t (F4 A4 D5):4t (A4 D5 F5):8t (F4 A4 D5)
+    (A4 C5 Eb5):2. R
+    (F4 Bb4 D5) (F4 Bb4 D5):4t (Bb4 D5 F5):8t (F4 Bb4 Db5):2
+    (F4 A4 C5):2 R:2
+    (G4 C5 E5):4t (E4 A4 C5):8t (C4 G4 A4) (A3 C4 F#4) (C4 F#4 A4)
+    (D4 G4 Bb4):4t (F4 Bb4 D5):8t (F4 Bb4 D5) (E4 Bb4 C5) (Bb3 E4 G4)
+    (A3 C4 F4):2. R
+    R:1
+  | i=piano v=62 d=4
+    F2 A2 C3 A2 D3 C3 A2 F#2 G2 Bb2 D3 Bb2 C3 Bb2 G2 E2
+    F2 C3 A2 F2 D3 A2 F#2 D2 G2 D3 Bb2 G2 C3 G2 E2 C2
+    F2 A2 C3 D3 Eb3 C3 A2 F2 Bb2 D3 Db3 Bb2 C3 A2 F2 C3
+    A2 C3 D3 F#2 G2 Bb2 C3 E2 F2 A2 D3 F#2 G2 D3 C3 E2
+  | i=guitar v=40 d=8
+    2{ 4{ (A3 D4) R } 4{ (F#3 C4) R } 4{ (F3 Bb3) R } 4{ (E3 Bb3) R } }
+    4{ (A3 D4) R } 4{ (Eb3 A3) R } 2{ (G3 D4) R } 2{ (G3 Db4) R } 4{ (A3 D4) R }
+    2{ (G3 C4) R } 2{ (F#3 C4) R } 2{ (F3 Bb3) R } 2{ (E3 Bb3) R }
+    2{ (A3 D4) R } 2{ (F#3 C4) R } 2{ (F3 Bb3) R } 2{ (E3 Bb3) R }
+  | i=drums v=28 d=4
+    16{ ride (ride hat):4t ride:8t ride (ride hat):4t ride:8t }
+  | i=trombone v=62 d=4
+    R:1*3 R:2. (Bb3 E4):8t R:4t
+    R:1*3 R:2. (Bb3 E4):8t R:4t
+    R:1 R:2. (A3 Eb4):8t R:4t R:1 R:2 (A3 C4):4t (A3 D4):8t (A3 C4)
+    R:1*2 R:4 (A3 C4):2. (Bb3 D4):2 (Bb3 E4):2 }
+]; tempo=0.8333333333333333; volume=60
+// The hiss and crackle behind the music
+radio static: [static]; tempo=0.83; volume=25
 
 Pronunciations
 
@@ -37,57 +119,101 @@ Script
 
 ## Chapter #: An Unexpected Knock
 
+{fanfare; under}
+
+{pause 7.8}
+
+// The lightning strikes on the last chord
+{lightning; under; volume=90}
+
 {storm; under; loop; volume=60; ramp-start=4}
 
-{pause 4}
+{pause 1.7}
 
-Narrator: [volume=150] [#title]
+// The music fades out behind the title
+{fanfare; stop; under; ramp-start=6}
+
+{pause 0.8}
+
+Narrator: [volume=150; pause=2] [#title]
 
 Narrator: [volume=150; pause=3] [##title]
 
+// Caoimhe's radio plays by itself for a moment, and then goes down behind the words
+{radio static; under; loop; ramp-start=2}
+
+{radio swing; under; loop; ramp-start=3}
+
+{pause 6}
+
+{radio static; under; loop; volume=70; ramp-start=1.5}
+
+{radio swing; under; loop; volume=60; ramp-start=1.5}
+
 Narrator: [tempo=1.1] Nobody had visited the lighthouse at Gull Rock since October. So when the knocking came, a little after midnight, Caoimhe took it for the wind.
 
-{knock}
+{knock; volume=150}
 
 Caoimhe: The wind doesn't usually knock three times.
 
-{pounding}
+{pounding; volume=150}
 
 Caoimhe: [calling out, cautious; pause=0] Who's there?
 
 Old Tom: [hoarse, shouting over the wind; speed=1.1; tempo=0.9; volume=115; delay=-0.3] It's Tom! Tom Brennan! Let me in before I drown standing up!
 
+Narrator: Caoimhe turned off the radio and walked towards the door.
+
+// She turns off the radio before she goes to the door
+{radio swing; stop}
+
+{radio static; stop}
+
+{[foley, t=90 v=30 f=10 6{woodstep}]; volume=150}
+
+{pause 0.6}
+
 Narrator: [tempo=1.1] She lifted the bar off the door, opened it, and stepped back.
 
-{door; under}
+{door opens}
 
-{storm; under; loop; volume=150; ramp-start=1.5; ramp-end=2}
+{storm; under; loop; volume=200; ramp-start=1; ramp-end=2}
 
-{pause 5}
+{lightning; under; volume=140}
+
+{pause 2}
+
+{Tom comes in}
 
 // The volume goes up so he can be heard over the storm
 Narrator: [volume=150] The storm came in first, and the old man came in after it. Caoimhe pushed the door shut behind him.
 
 {storm; under; loop; volume=60; ramp-start=1; ramp-end=2}
 
-{door}
+{door slams}
 
 ## Chapter #: Old Tom
 
-Narrator: [volume=150] [##title]
+Narrator: [volume=150; delay=1.5] [##title]
+
+{Tom sits down; under}
 
 Old Tom: [sigh; delay=1.5] That's better. You've let the fire go down, I see.
 
 Caoimhe: [flat disbelief; pause=2; take=2] Tom. They buried you in the spring.
 
+{lightning; under; volume=100}
+
 {storm; loop=0; volume=130}
 
 {storm; under; loop; volume=60; ramp-start=3}
 
-Old Tom: [slowly, with quiet amusement] Did they? Well.
+Old Tom: [slowly, with quiet amusement; volume=150] Did they? Well.
 I'll tell you one thing: it didn't take.
 
 ### Section #: Radio Call
+
+{[morse, Gull Rock]; under; volume=50}
 
 {static; loop=2; ramp-end=1}
 
@@ -110,23 +236,30 @@ Caoimhe: [whispering; speed=0.8] I lit it myself an hour ago.
 
 Old Tom: [laugh; delay=0.5] An hour, was it? [gently, almost kindly] Look again, Caoimhe.
 
-{pause 1.5}
+Narrator: And somebody
 
-{pounding; under; loop=7; volume=150}
+{[weather, v=100 f=100 thunder]; under}
 
-Narrator: And somebody knocked on the door again.
+{pounding again; under; loop; volume=150}
 
-{pounding; wait}
+Narrator: [delay=1] knocked on the door again.
 
-{pounding; under; loop; volume=150}
+{pause 2}
 
-Narrator: [tempo=0.85; volume=150; delay=0; pause=1] The End
+Old Tom: [said in an evil and cruel manner; volume=150] Now, who could that possibly be? [laugh]
 
 /*
 Now fade out the two sounds,
-the pounding quicker, the storm slower
+the pounding quicker, the storm slower,
+while the music comes up behind the last words
 */
 
-{pounding; stop; under; ramp-start=2}
+{pounding again; stop; under; ramp-start=6}
 
-{storm; stop; ramp-start=4}
+{storm; stop; under; ramp-start=6}
+
+{closing; under}
+
+{pause 5}
+
+Narrator: [tempo=0.85; volume=200; delay=2; pause=1] The End

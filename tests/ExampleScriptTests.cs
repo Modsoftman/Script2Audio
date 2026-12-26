@@ -12,7 +12,7 @@ using Xunit;
 public sealed class ExampleScriptTests: IDisposable {
     static readonly string Source = Path.Combine(AppContext.BaseDirectory, "docs",
                                                   "example");
-    static readonly string Storm = Path.Combine("sounds", "storm.mp3");
+    static readonly string Knocking = Path.Combine("sounds", "knocking.mp3");
 
     readonly string folder = Directory.CreateTempSubdirectory("script2audio-tests-").FullName;
     readonly ExampleScript example = new(Source);
@@ -57,8 +57,8 @@ public sealed class ExampleScriptTests: IDisposable {
         Assert.Empty(example.FindChanged(folder));
         Copy();
         Assert.Empty(example.FindChanged(folder));
-        File.WriteAllText(Path.Combine(folder, Storm), "mine");
-        Assert.Equal([Storm], example.FindChanged(folder));
+        File.WriteAllText(Path.Combine(folder, Knocking), "mine");
+        Assert.Equal([Knocking], example.FindChanged(folder));
         Copy();
         Assert.Empty(example.FindChanged(folder));
     }
