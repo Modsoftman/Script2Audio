@@ -175,7 +175,7 @@ theme: [music box, t=90
 | Write | Sound |
 |---|---|
 | `[harp, notes]` | Plucked strings that ring on, for stings, dreams and changes of scene |
-| `[piano, notes]` | A grand piano. A note is held for as long as you say, and a lower `v=` is also a softer touch. |
+| `[piano, notes]` | A real grand piano, with all its notes, from A0 to C8. A note is held for as long as you say, and a lower `v=` is also a softer touch. |
 | `[music box, notes]` | Small, bright and a little eerie. Best from C5 up. |
 | `[bell, notes]` | A church bell. Low notes, such as E3, sound the largest. |
 | `[chime, notes]` | Soft metal bars, for a doorbell or an announcement |
@@ -194,6 +194,10 @@ theme: [music box, t=90
 | `[choir, notes]` | Voices that sing "aah", held for as long as you say |
 | `[choir ooh, notes]` | The same voices, softer, on "ooh" |
 | `[strings, notes]` | The strings of an orchestra, held for as long as you say, for drama or suspense |
+| `[violin, notes]` | A real violin, sweet and bright, from G3 to E7. Notes that are tied are played with one stroke of the bow. |
+| `[viola, notes]` | A real viola, darker and warmer than the violin, from C3 to G6. Notes that are tied are played with one stroke of the bow. |
+| `[cello, notes]` | A real cello, warm and close to a voice, from C2 to A5. Notes that are tied are played with one stroke of the bow. |
+| `[double bass, notes]` | A real double bass, bowed, deep and heavy, from E1 to G4. Notes that are tied are played with one stroke of the bow. |
 | `[timpani, notes]` | Kettledrums, for a big moment or a roll. Best from C2 to C3. |
 | `[drums, notes]` | A drum machine. Its notes are the [names of drums](MUSIC_NOTATION.md#drums), such as `kick` and `snare`. |
 | `[foley, notes]` | Footsteps on wood or stone, slaps, knocks, or a door that opens or shuts, as hard, as fast and as uneven as you say, from recordings. It has [`woodstep`, `stonestep`, `slap`, `dooropen`, `doorshut` and `knock`](MUSIC_NOTATION.md#foley) in place of notes. |

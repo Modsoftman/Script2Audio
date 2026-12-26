@@ -18,9 +18,9 @@
     <TextBlock TextWrapping="Wrap" Margin="0,8,0,0"
                Text="Would you like a tour of an example? It is a short radio play, with balloons that explain what each part of the script does." />
     <TextBlock TextWrapping="Wrap"
-               Text="Its speech is included, so you can play it straight away, without a TaskAGI key. At the end, you can make a copy of it to change, in a folder called script2audio-Example." />
+               Text="Its speech is included, so you can play it straight away, without a TaskAGI key." />
     <TextBlock FontSize="12" TextWrapping="Wrap"
-               Text="You can also do this later, with Help > Open Example Tutorial." />
+               Text="You can also do this later, with Help > Open Example Tutorial. Help > Examples has this script and others to look at, play and copy from." />
     <CheckBox x:Name="HideBox" Content="Don't show me this again" Margin="0,8,0,0" />
     <StackPanel x:Name="Buttons" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8"
                 IsEnabled="False">

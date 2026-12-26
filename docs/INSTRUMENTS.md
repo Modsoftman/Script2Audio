@@ -14,7 +14,7 @@ What each sound that script2audio can make by itself sounds like, how it behaves
 - To keep a sound going, repeat short notes: `t=100 16{ D2:32 }` is a roll on the timpani.
 - A volume that rises over a single long note does little, as the note is dying away. Let it rise over many short ones.
 
-**Held:** pad, flute, clarinet, oboe, bassoon, trumpet, horn, trombone, tuba, organ, choir, choir ooh and strings.
+**Held:** pad, flute, clarinet, oboe, bassoon, trumpet, horn, trombone, tuba, organ, choir, choir ooh, strings, violin, viola, cello and double bass.
 
 - A note goes on for exactly as long as its duration, and then fades. So these can fill any length of time, and swell: `v=0 v~ C4:1 v=100`.
 - They start more slowly, so fast notes run together, most of all on the choir. For a clear rhythm, use something struck.
@@ -23,12 +23,12 @@ What each sound that script2audio can make by itself sounds like, how it behaves
 
 ## The instruments at a glance
 
-The best range is where each sounds the most like itself. All of them can play from `C2` to `C7`. The last column is about how long a short note is still heard, at `C3`, `C4` and `C5`, with the echo of the room. For a held instrument and the piano, that is counted from the end of the note.
+The best range is where each sounds the most like itself. All of them can play from `C2` to `C7`, except that the piano goes from `A0` to `C8`, the violin from `G3` to `E7`, the viola from `C3` to `G6`, the cello from `C2` to `A5`, and the double bass from `E1` to `G4`. The last column is about how long a short note is still heard, at `C3`, `C4` and `C5`, with the echo of the room. For a held instrument and the piano, that is counted from the end of the note.
 
 | Instrument | Kind | Best range | Start | Heard for, in seconds |
 |---|---|---|---|---|
 | `harp` | Plucked | C3 to C6 | At once | 4.4, 3.5, 2.7 |
-| `piano` | Struck | C2 to C7 | At once | 1 |
+| `piano` | Struck | A0 to C8 | At once | 1 |
 | `music box` | Plucked | C5 to C7 | At once | 3.5, 2.9, 2.0 |
 | `bell` | Struck | C3 to C5 | At once | 7.7, 5.4, 4.4 |
 | `chime` | Struck | C4 to C6 | At once | 1.8, 2.1, 2.1 |
@@ -48,6 +48,10 @@ The best range is where each sounds the most like itself. All of them can play f
 | `choir` | Held | C3 to G5 | Soft, about a quarter of a second | 3 |
 | `choir ooh` | Held | C3 to G5 | Soft, about a quarter of a second | 3 |
 | `strings` | Held | C2 to C6 | Soft, about a sixth of a second | 2 |
+| `violin` | Held | G3 to E7 | Quick | 0.8 |
+| `viola` | Held | C3 to C6 | Quick | 0.8 |
+| `cello` | Held | C2 to A4 | Quick | 1.3 |
+| `double bass` | Held | E1 to D3 | Quick | 0.5 |
 
 ## Each instrument
 
@@ -59,7 +63,9 @@ Bright strings that ring into each other in a medium-sized room. Rising notes or
 
 ### piano
 
-A grand piano, close by and with little echo, so that each note is distinct. It suits almost any mood, from a lonely tune to a grand ending, and a scene where somebody plays one. A note stops when its duration ends, so for what a pianist would do with the pedal, give each note a part of its own that lasts until the end of the bar, as in `{ G5:2. | R F#5:2 | R:2 C#5 }`. That suits slow, tender music, and fast music is clearer without it. The highest notes, from F6 up, ring on for two or three seconds in any case, as those of a real piano do. A lower `v=` is a softer touch, and so mellower as well as quieter: play the accompaniment at 40 to 60 and the tune at 80 to 100. Keep chords below about C3 open, such as `(C2 G2 C3)`, or they sound muddy.
+Recordings of a real Yamaha grand piano, close by and with little echo, so that each note is distinct. It has all 88 keys, from `A0` to `C8`, so it goes lower and higher than any other instrument. It suits almost any mood, from a lonely tune to a grand ending, and a scene where somebody plays one. A note stops when its duration ends, so for what a pianist would do with the pedal, give each note a part of its own that lasts until the end of the bar, as in `{ G5:2. | R F#5:2 | R:2 C#5 }`. That suits slow, tender music, and fast music is clearer without it. The highest notes, from F6 up, ring on for two or three seconds in any case, as those of a real piano do. Quick notes are played with a lighter touch and overlap a little, as a pianist would. A lower `v=` is a softer touch, and so mellower as well as quieter: play the accompaniment at 40 to 60 and the tune at 80 to 100. Keep chords below about C3 open, such as `(C2 G2 C3)`, or they sound muddy.
+
+To hear what it can do, open [piano_pieces.s2a](example/piano_pieces.s2a) in the app.
 
 `[piano, t=84 { v=60 C3:1 | v=60 d=8 R G3 C4 E4 | v=90 G4:2. E4:4 } (C3 G3 C4 E4 C5):1]`
 
@@ -159,6 +165,42 @@ About nine singers for each note, on one vowel and without words. Notes below ab
 A string section, with about nine players for each note: basses and cellos below about C3, and violins higher up. It is the most dramatic one. Let slow chords swell for emotion, hold one low note for dread, and repeat short low notes for suspense. It is a section, and doesn't sound like a single violin.
 
 `[strings, t=60 v=10 v~ (D3 A3 D4 F4):1 v=100 (C#3 A3 E4 G4):2]`
+
+### violin
+
+Recordings of a real violin, close by, with one player. It sings, so it suits a tune that is tender, longing or joyful, alone or over a `piano`, and a quick one can be a folk dance. Its lowest notes, up to about `C#4`, are dark and rich, and those above about `C6` thin and brilliant. It goes from `G3` to `E7`. Notes get vibrato as soon as they start, except for the quickest.
+
+It is bowed as the `cello` is, below: tied notes are slurred in one stroke of the bow, and each other note gets a stroke of its own.
+
+`[violin, t=66 v=60 d=8 F#4~ G4~ A4 B4:4.~ A4 B4~ E5~ D5~ B4 A4~ G4 E4:4.]`
+
+### viola
+
+Recordings of a real viola, close by, with one player. It is darker and more inward than the `violin`, which suits a tune that is sad, thoughtful or lonely, or a second voice under a violin. Its lowest notes, up to about `F#3`, are its own: dark and a little rough. It goes from `C3` to `G6`, and is at its best below about `C6`. Notes get vibrato as soon as they start, except for the quickest.
+
+It is bowed as the `cello` is, below.
+
+`[viola, t=66 v=60 d=8 B3~ C4~ D4 E4:4.~ D4 E4~ A4~ G4~ E4 D4~ C4 A3:4.]`
+
+### cello
+
+Recordings of a real cello, close by, with one player. It is the nearest to a human voice, so it suits a slow tune that is sad, tender or noble, alone or over a `piano`. Its lowest notes are dark and rough, and the ones above about `A4` intense, with a wide vibrato. It goes from `C2` to `A5`. Long notes get vibrato.
+
+How the notes are tied matters more than for any other instrument. Each note that isn't tied to the last one gets a stroke of the bow of its own, with a bite at its start. Tied notes are slurred, in one stroke, as in `C4~ D4~ E4`. Mix both, as cellists do. A glide, such as `D3/A3`, is a finger that slides up the string. A higher `v=` also makes the tone harder and brighter. One note at a time sounds the most natural, as a cellist can't hold down a chord.
+
+As on a real one, an open string rings on when the bow goes on to a higher string in a slur, which holds a broken chord together. The open strings are `C2`, `G2`, `D3` and `A3` on the cello, an octave higher on the viola, `G3`, `D4`, `A4` and `E5` on the violin, and `E1`, `A1`, `D2` and `G2` on the double bass. So `G2~ D3~ B3` rings, and `A2~ E3~ C4` doesn't.
+
+`[cello, t=76 v=62 G4:4.~ F#4:4.~ B3:4. E4:4.~ D4:4.~ G3:4. A3:4.~ B3:8~ C4:2.]`
+
+### double bass
+
+Recordings of a real double bass, close by, with one player and a bow. It is deep, dark and heavy. Hold one low note that swells for dread, or let it walk slowly for something sad or solemn. It is also good under a `cello` or a `piano`. Notes are written as they sound, and not an octave higher, as in printed music for the bass. The ones below about `C2` are more felt than heard, and small speakers hardly play them, so don't put anything that matters only there. It goes from `E1` to `G4`.
+
+It is bowed as the `cello` is, above.
+
+To hear what the four of them can do, alone, with a piano and together, open [string_pieces.s2a](example/string_pieces.s2a) in the app.
+
+`[double bass, t=54 v=30 v~ E1:1~ v=95 E1:2 v~ F1:4 E1:4 v=40 E1:1]`
 
 ## Drums
 
@@ -278,7 +320,7 @@ Everything is made as loud as it can be at `v=100`, except for `weather` and sou
 | For | Try |
 |---|---|
 | A change of scene | `harp`, a few rising notes |
-| Tenderness or sadness | `piano`, `guitar`, `flute`, `oboe`, or slow `strings` |
+| Tenderness or sadness | `piano`, `guitar`, `flute`, `oboe`, `violin`, `viola`, `cello`, or slow `strings` |
 | A fanfare, a king or an army | `trumpet`, with `timpani` |
 | Something noble, or a wide landscape | `horn` |
 | A threat | low `trombone` chords, or `tuba` |

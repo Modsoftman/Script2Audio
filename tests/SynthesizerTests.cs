@@ -115,8 +115,8 @@ public class SynthesizerTests {
     [InlineData("harp, C4 (E4 G4)", 4.69, -20.5, -36.9)]
     [InlineData("bell, v=30 v~ p=80 p~ t=90 t~ C5/G5~ G5 E5:2 v=100 p=-80 t=60",
                 6.51, -24.2, -43.7)]
-    [InlineData("piano, C4 (E6 G6)", 4.61, -25.1, -43.3)]
-    [InlineData("piano, v=35 C4 (E4 G4) v=100 R:8", 2.84, -28.5, -51.1)]
+    [InlineData("piano, C4 (E6 G6)", 4.69, -26.2, -43.6)]
+    [InlineData("piano, v=35 C4 (E4 G4) v=100 R:8", 2.77, -32.9, -54.8)]
     [InlineData("music box, C5 (E5 G5)", 2.99, -17.7, -39.3)]
     [InlineData("bell, C4 (E4 G4)", 7.14, -22.6, -47.7)]
     [InlineData("chime, E5 C5", 3.03, -17.7, -39.3)]
@@ -128,6 +128,10 @@ public class SynthesizerTests {
     [InlineData("choir, C4 (E4 G4)", 4.53, -24.2, -42.6)]
     [InlineData("choir ooh, C4 (E4 G4)", 4.89, -20.5, -47.8)]
     [InlineData("strings, C4 (E4 G4)", 3.60, -19.5, -39.5)]
+    [InlineData("violin, G3~ D4 v=90 B4 E5/B5:2 E6", 4.42, -19.4, -31.3)]
+    [InlineData("viola, G3~ D4~ B4 v=90 C4 G4/D5:2 A5", 4.98, -18.3, -33.1)]
+    [InlineData("cello, C3~ D3 v=90 C4 D4/A4:2 C5", 4.99, -18.6, -31.2)]
+    [InlineData("double bass, E1~ B1~ G2 v=90 D2 A2/D3:2 G3", 5.09, -14.0, -41.1)]
     [InlineData("timpani, C3 G2", 3.98, -15.3, -47.4)]
     [InlineData("trumpet, C4 (E4 G4)", 1.98, -17.8, -32.9)]
     [InlineData("horn, C4 (E4 G4)", 2.03, -15.0, -37.6)]
@@ -139,6 +143,8 @@ public class SynthesizerTests {
     [InlineData("drums, d=8 kick hat snare open clap high mid low ride crash", 4.23, -19.0, -23.1)]
     [InlineData("guitar, d=8 { (C3 G3 E4):2 | i=drums v=60 kick hat snare hat }",
                 1.92, -20.9, -38.2)]
+    [InlineData("harp, C3 i=piano v=30 C4 v=60 (E4 G4) v=80 D5 v=100 F6 d=16 A0 C5 E5 C5",
+                7.03, -22.6, -39.6)]
     [InlineData("foley, t=120 f=0 f~ 7{ woodstep } f=100 woodstep", 4.14, -25.0, -50.0)]
     [InlineData("foley, t=120 f=0 f~ 7{ stonestep } f=100 stonestep", 4.16, -26.4, -48.7)]
     [InlineData("foley, t=120 d=0.5 f=0 f~ 4{ slap } f=70 slap", 1.48, -20.8, -22.0)]

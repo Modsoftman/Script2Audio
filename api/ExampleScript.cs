@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
-// The example script that comes with the GUI, with its sounds, its cover and its speech, for
-// users to learn from and change.
+// The example scripts that come with the GUI, with their sounds, their covers and their speech, for
+// users to learn from.
 
 using System;
 using System.Collections.Generic;
@@ -10,83 +10,70 @@ using System.Linq;
 
 
 // EXAMPLE SCRIPT
-// Copies it to a folder of the user's, because the one that it is installed in may be read-only,
-// and is replaced by an update.
+// One of them, where it is installed. "Title" is that of the script. Nothing there is ever changed,
+// as an update replaces it, so the user works on a copy.
 //
-public class ExampleScript {
-    // The name of the new folder that it is copied to, in the one that the user chooses.
-    public const string FolderName = "script2audio-Example";
+public record ExampleScript(string Title, string FilePath) {
+    // The one that the tutorial explains.
+    const string TutorialName = "example_script.s2a";
 
-    const string ScriptName = "example_script.s2a";
+    // Where a copy has its files, as the examples have them.
+    static readonly AssetFolders Folders = new("sounds", "art");
 
-    // The folders of the files that the script names.
-    static readonly string[] FolderNames = ["sounds", "art"];
+    public static string TutorialIn(string folder) => Path.Combine(folder, TutorialName);
 
-    readonly string source;
-
-    // The speech of all its dialogs, under the names that SpeechCache gives them.
-    public string SpeechFolder => Path.Combine(source, "speech");
+    // The speech and the synthesized sounds of all the examples in the folder, under the names that
+    // SpeechCache and SynthStore give them.
+    public static string SpeechIn(string folder) => Path.Combine(folder, "speech");
 
 
-    // CONSTRUCTOR
-    // "source" is the folder that the example is in, which comes with the GUI.
+    // FIND ALL
+    // Returns every example in the folder, by title. One that can't be read is left out, and there
+    // are none if the folder can't be.
     //
-    public ExampleScript(string source) {
-        this.source = source;
-    }
-
-    public static string PathIn(string folder) => Path.Combine(folder, ScriptName);
-
-
-    // FIND CHANGED
-    // Returns the names of the files that CopyTo would replace with something else. Those that are
-    // the same already don't count, as nothing in them would be lost. Throws if a file can't be
-    // read.
-    //
-    public IReadOnlyList<string> FindChanged(string folder) {
-        return FindNames().Where(name => File.Exists(Path.Combine(folder, name)) &&
-                                         !IsSame(name, folder)).ToList();
-    }
-
-
-    // COPY TO
-    // Copies the script to the folder, and its sounds and its cover to folders in that, all of
-    // which are made if they aren't there. Files with the same names are replaced. Throws if a file
-    // can't be read or written.
-    //
-    public void CopyTo(string folder) {
-        foreach(string name in FolderNames) {
-            Directory.CreateDirectory(Path.Combine(folder, name));
+    public static IReadOnlyList<ExampleScript> FindAll(string folder) {
+        var found = new List<ExampleScript>();
+        try {
+            foreach(string path in Directory.GetFiles(folder, "*" + ScriptParser.FileExtension)) {
+                try {
+                    ScriptDocument document = ScriptDocumentFile.Read(File.ReadAllBytes(path));
+                    found.Add(new ExampleScript(document.CleanTitle, path));
+                } catch(Exception ex) when(IsFileError(ex)) {
+                    // The others can still be used.
+                }
+            }
+        } catch(Exception ex) when(IsFileError(ex)) {
+            // It is only that there is nothing to offer.
         }
-        foreach(string name in FindNames()) {
-            // This also makes it safe to choose the folder that the example comes from.
-            if(IsSame(name, folder)) continue;
-            // Unlike File.Copy, this doesn't make the copy read-only if the original is.
-            File.WriteAllBytes(Path.Combine(folder, name),
-                               File.ReadAllBytes(Path.Combine(source, name)));
+        return found.OrderBy(example => example.Title, StringComparer.CurrentCulture).ToList();
+    }
+
+
+    // SAVE COPY
+    // Saves the example at "path" as the script "newPath", with its sounds and its cover beside it,
+    // under other names if there are different files with theirs. Throws if that can't be done, or
+    // if it would be among the examples, and then leaves nothing behind.
+    //
+    public static void SaveCopy(string path, string newPath) {
+        string from = Path.GetDirectoryName(Path.GetFullPath(path));
+        string to = Path.GetDirectoryName(Path.GetFullPath(newPath));
+        if(ChapterLinks.IsSameFile(from, to)) {
+            throw new InvalidDataException(
+                "The examples are kept in this folder, so choose another one for your copy.");
+        }
+        (ScriptDocument document, ScriptFiles files) = ScriptFiles.Open(path);
+        var assets = new ScriptAssets(document, from, to, Folders, []);
+        assets.Copy();
+        try {
+            assets.Apply();
+            files.SaveAs(document, newPath, Folders.Chapters);
+        } catch {
+            assets.Undo();
+            throw;
         }
     }
 
-
-    // FIND NAMES
-    // Returns the names of the files to copy, from the folder of the example. The script is last, so
-    // that it is only there once the files that it names are. Throws if those can't be found.
-    //
-    IEnumerable<string> FindNames() {
-        return FolderNames
-            .SelectMany(name => Directory.GetFiles(Path.Combine(source, name)))
-            .Select(file => Path.GetRelativePath(source, file))
-            .Append(ScriptName);
-    }
-
-
-    // IS SAME
-    // Returns whether the file is in the folder and is the same as the example's. Throws if either
-    // can't be read.
-    //
-    bool IsSame(string name, string folder) {
-        string copy = Path.Combine(folder, name);
-        return File.Exists(copy) && File.ReadAllBytes(copy).AsSpan().SequenceEqual(
-            File.ReadAllBytes(Path.Combine(source, name)));
+    static bool IsFileError(Exception ex) {
+        return ex is IOException or UnauthorizedAccessException or InvalidDataException;
     }
 }

@@ -29,8 +29,8 @@ public record SynthKind(string Name, string Title, string About, string Example 
                 "Plucked strings that ring on. Good for stings, dreams and changes of scene.",
                 "t=160 C4 E4 G4 C5:2."),
             new("piano", "Piano",
-                "A grand piano. A note is held for as long as you say, and then stops. The lower " +
-                "the volume, the softer the touch.",
+                "A real grand piano, with all of its 88 keys. A note is held for as long as you " +
+                "say, and then stops. The lower the volume, the softer the touch.",
                 "t=84 { v=60 C3:1 | v=60 d=8 R G3 C4 E4 | v=90 G4:2. E4:4 } (C3 G3 C4 E4 C5):1"),
             new("guitar", "Guitar",
                 "Nylon strings. A chord is strummed, and stops at its end. Single notes ring on.",
@@ -88,6 +88,22 @@ public record SynthKind(string Name, string Title, string About, string Example 
                 "The violins, cellos and basses of an orchestra, held for as long as you say. " +
                 "Let them swell for drama, or repeat short notes for suspense.",
                 "t=60 v=10 v~ (D3 A3 D4 F4):1 v=100 (C#3 A3 E4 G4):2 (D3 A3 D4 F4):2"),
+            new(SynthRecipe.ViolinName, "Violin",
+                "A real violin, sweet and bright, held for as long as you say. Tie notes to play " +
+                "them with one stroke of the bow.",
+                "t=66 A4:2 D5:4 F#5 E5:4.~ D5:8 B4:4 A4 D5:1"),
+            new(SynthRecipe.ViolaName, "Viola",
+                "A real viola, darker and warmer than the violin, held for as long as you say. " +
+                "Tie notes to play them with one stroke of the bow.",
+                "t=66 D4:2 G4:4 B4 A4:4.~ G4:8 E4:4 D4 G4:1"),
+            new(SynthRecipe.CelloName, "Cello",
+                "A real cello, warm and close to a voice, held for as long as you say. Tie notes to " +
+                "play them with one stroke of the bow.",
+                "t=72 G2:4 D3 B3 A3:8 B3 G3:2 E3:4 C4 B3:8 A3 G3:2"),
+            new(SynthRecipe.BassName, "Double bass",
+                "A real double bass, bowed, deep and heavy, held for as long as you say. Tie notes " +
+                "to play them with one stroke of the bow.",
+                "t=60 E1:2 B1:4 G1 A1:4.~ B1:8 C2:4 B1 E1:1"),
             new("choir", "Choir, aah",
                 "Voices that sing without words, held for as long as you say. The low notes are " +
                 "men and the high ones women.",
@@ -565,8 +581,15 @@ public class SynthEditor {
     public bool CanGlide => CanTie && Target.Tones.Count == 1;
 
     // The names that there are in place of notes where the cursor is, or null if there are notes.
-    public IReadOnlyList<string> Hits => FindHits(Selected is [Note first, ..] ? first.Start
-                                                                               : FindEnd());
+    public IReadOnlyList<string> Hits => FindHits(CursorPlace);
+    int CursorPlace => Selected is [Note first, ..] ? first.Start : FindEnd();
+
+    // What the instrument where the cursor is can play, if it has notes, and what all of those that
+    // have notes can, put together.
+    public SynthRange Range => SynthRecipe.FindRange(InstrumentAt(CursorPlace));
+    public SynthRange WidestRange => Tokens.Where(token => Sets(token, Instrument))
+        .Select(token => SynthRecipe.FindInstrument(token.Text[Instrument.Length..]))
+        .Append(Kind?.Name).Select(SynthRecipe.FindRange).Aggregate((a, b) => a.Join(b));
 
     // Whether another instrument is set anywhere.
     public bool IsMixed => Tokens.Exists(token => Sets(token, Instrument));

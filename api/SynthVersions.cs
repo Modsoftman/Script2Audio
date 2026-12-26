@@ -17,7 +17,7 @@ public static partial class SynthVersions {
         ["shared"]      = Shared,
         ["instruments"] = Instruments,
         ["winds"]       = Winds,
-        ["piano"]       = Piano,
+        ["samples"]     = Samples,
         ["drums"]       = Drums,
         ["foley"]       = Foley,
         ["weather"]     = Weather,
@@ -41,7 +41,7 @@ public static partial class SynthVersions {
     // Some areas also use what is in the files of another.
     //
     static string[] FindAreas(string instrument) => instrument switch {
-        "piano"                                 => ["instruments", "piano"],
+        SynthRecipe.PianoName                   => ["instruments", "samples"],
         SynthRecipe.DrumsName                   => ["instruments", "drums"],
         SynthRecipe.FoleyName                   => ["foley"],
         SynthRecipe.WeatherName                 => ["foley", "weather"],

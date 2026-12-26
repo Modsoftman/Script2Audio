@@ -40,7 +40,8 @@ public static class HelpPages {
     static readonly string[] Documents =
         [Help, ScriptFormat, "MUSIC_NOTATION.md", "INSTRUMENTS.md", "STORY_TO_SCRIPT.md",
          "voices/VOICES.md", "TASKAGI_API.md", "example/example_script.s2a",
-         "example/synthesized_sounds.s2a", Notices];
+         "example/synthesized_sounds.s2a", "example/piano_pieces.s2a",
+         "example/string_pieces.s2a", Notices];
 
     // Where the lists of voices are. Those of the languages have pages too, but only VOICES.md,
     // which links to them, is in the table of contents, as there are so many.

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
-// Makes sounds without any recordings, from the recipes that SynthRecipe reads. A script has only
-// the recipe, so any change here changes how the scripts that people have already made sound. The
-// same recipe always gives the same samples.
+// Makes the sounds of the recipes that SynthRecipe reads, nearly all of them without any
+// recordings. A script has only the recipe, so any change here changes how the scripts that people
+// have already made sound. The same recipe always gives the same samples.
 
 using System;
 using System.Collections.Generic;
@@ -154,7 +154,7 @@ static partial class Synthesizer {
             "bell"                 => new(0.75, 0.87, 0.35),
             "chime"                => new(0.25, 0.5, 0.35),
             "pad"                  => new(0.6, 0.85, 0.35),
-            "piano"                => new(0.08, 0.75, 0.45, 3),
+            SynthRecipe.PianoName  => new(0.08, 0.75, 0.45, 3),
             "guitar"               => new(0.35, 0.6, 0.5, 3),
             "marimba"              => new(0.3, 0.6, 0.5, 3),
             "timpani"              => new(0.5, 0.8, 0.4, 4),
@@ -162,6 +162,12 @@ static partial class Synthesizer {
             "organ"                => new(1, 0.95, 0.2, 7),
             "choir" or "choir ooh" => new(0.7, 0.88, 0.35, 5),
             "strings"              => new(0.55, 0.8, 0.4, 4),
+            // More of an echo makes a long, steady note waver, and one with wide vibrato get louder
+            // and softer with it.
+            SynthRecipe.ViolinName or SynthRecipe.ViolaName
+                                   => new(0.04, 0.8, 0.4, 4),
+            SynthRecipe.CelloName  => new(0.12, 0.8, 0.4, 4),
+            SynthRecipe.BassName   => new(0.03, 0.8, 0.4, 4),
             _ when Winds.ContainsKey(recipe.Name)
                                    => new(0.08, 0.6, 0.4, 4),
             SynthRecipe.FoleyName  => new(0.05, 0.3, 0.7), // the recordings have a little too
@@ -184,8 +190,6 @@ static partial class Synthesizer {
         // for later.
         var makers = new List<Func<Strike[]>>();
         foreach(SynthNote note in recipe.Tune.Notes) {
-            // The notes of a chord share its loudness, and none are quite alike.
-            double FindLevel() => (0.9 + 0.1 * random.Next()) / Math.Sqrt(note.ChordSize);
             double level = 1;
             List<List<SynthPitch>> pieces = FindPieces(note);
             SynthPath path = PathOf(note);
@@ -201,34 +205,31 @@ static partial class Synthesizer {
                 double pitch = pieces[k][0].Frequency;
                 SynthGlide glide = pieces[k].Exists(part => part.EndFrequency != part.Frequency)
                     ? new SynthGlide(pieces[k], note.Start) : null;
-                // Only the piano has the number for its level before its own ones. Changing that
-                // would change how it sounds.
-                bool isPiano = recipe.Name == "piano";
-                if(isFirst && isPiano) level = FindLevel();
-                Func<Strike[]>[] tones = recipe.Name switch {
-                    "harp"      => [PluckHarp(pitch, random, glide)],
-                    "music box" => [PluckMusicBox(pitch, random, glide)],
-                    "bell"      => [StrikeBell(pitch, glide)],
-                    "chime"     => [StrikeChime(pitch, glide)],
-                    "piano"     => StrikePiano(pitch, note.Seconds, TouchOf(note), random, glide),
-                    "guitar"    => [PluckGuitar(pitch, note.Seconds, FindOrder(note),
-                                                note.ChordSize, random, glide)],
-                    "marimba"   => [StrikeMarimba(pitch, random, glide)],
-                    "timpani"   => [StrikeTimpani(pitch, random, glide)],
-                    _           => [HoldPad(pitch, note.Seconds, from, to, random, glide)],
+                Func<Strike[]> make = recipe.Name switch {
+                    "harp"      => PluckHarp(pitch, random, glide),
+                    "music box" => PluckMusicBox(pitch, random, glide),
+                    "bell"      => StrikeBell(pitch, glide),
+                    "chime"     => StrikeChime(pitch, glide),
+                    "piano"     => StrikePiano(pitch, note.Seconds,
+                                               TouchAt(recipe.Tune, note, note.Start), glide),
+                    "guitar"    => PluckGuitar(pitch, note.Seconds, FindOrder(note),
+                                               note.ChordSize, random, glide),
+                    "marimba"   => StrikeMarimba(pitch, random, glide),
+                    "timpani"   => StrikeTimpani(pitch, random, glide),
+                    _           => HoldPad(pitch, note.Seconds, from, to, random, glide),
                 };
-                if(isFirst && !isPiano) level = FindLevel();
+                // The notes of a chord share its loudness, and none are quite alike.
+                if(isFirst) level = (0.9 + 0.1 * random.Next()) / Math.Sqrt(note.ChordSize);
                 double loud = level * GainOf(note);
-                makers.AddRange(tones.Select<Func<Strike[]>, Func<Strike[]>>(
-                    make => () => Array.ConvertAll(make(), part => part with {
-                        Start   = part.Start + note.Start + from,
-                        Samples = Slur(recipe.Name == "pad" ? part.Samples
-                                                            : Cut(part.Samples, from, to),
-                                       fadesIn: !isFirst, fadesOut: !isLast),
-                        Level   = part.Level * loud,
-                        Volume  = note.Volume,
-                        Path    = path,
-                    })));
+                makers.Add(() => Array.ConvertAll(make(), part => part with {
+                    Start   = part.Start + note.Start + from,
+                    Samples = Slur(recipe.Name == "pad" ? part.Samples
+                                                        : Cut(part.Samples, from, to),
+                                   fadesIn: !isFirst, fadesOut: !isLast),
+                    Level   = part.Level * loud,
+                    Volume  = note.Volume,
+                    Path    = path,
+                }));
             }
         }
         strikes.AddRange(MakeSeveral(makers, make => make(), cancel).SelectMany(tone => tone));
@@ -237,16 +238,6 @@ static partial class Synthesizer {
         SynthPath PathOf(SynthNote note) => isPanned
             ? new SynthPath(recipe.Tune.Pans[note.Pan], note.Start, note.Start + note.Seconds)
             : null;
-
-        // Returns how hard "note" is played, from 0 to 1, which is what its volume is as it starts,
-        // or less if others are stressed.
-        double TouchOf(SynthNote note) {
-            SynthSpan span = recipe.Tune.Volumes[note.Volume].LastOrDefault(
-                part => part.Start <= note.Start + 1e-9, recipe.Tune.Volumes[note.Volume][0]);
-            double done = span.From == span.To
-                ? 0 : Math.Clamp((note.Start - span.Start) / (span.End - span.Start), 0, 1);
-            return (span.From + done * (span.To - span.From)) / 100 * note.Strength;
-        }
 
         double GainOf(SynthNote note) => Loudness.ToGain(100 * note.Strength);
 
@@ -289,6 +280,10 @@ static partial class Synthesizer {
             "choir"     => (note, own) => SingChoir(note, isOoh: false, own),
             "choir ooh" => (note, own) => SingChoir(note, isOoh: true, own),
             "strings"   => BowStrings,
+            _ when Bowed.TryGetValue(recipe.Name, out BowedString bowed)
+                        => (note, own) => Bow(
+                note, bowed, TouchAt(recipe.Tune, note, note.Start + note.Seconds / 2), IsOdd(note),
+                IsEnd(note), own),
             _ when Winds.TryGetValue(recipe.Name, out Wind wind)
                         => (note, own) => BlowWind(note, wind, IsEnd(note), own),
             _           => null,
@@ -299,6 +294,11 @@ static partial class Synthesizer {
         bool IsEnd(SynthNote note) => !notes.Any(
             other => other.Start > note.Start + 0.01 &&
                      Math.Abs(other.Start - note.Start - note.Seconds) < 0.1);
+
+        // Returns whether an odd number of notes before this one start with its pitch.
+        bool IsOdd(SynthNote note) =>
+            notes.TakeWhile(other => !ReferenceEquals(other, note)).Count(
+                other => other.Pitches[0].Frequency == note.Pitches[0].Frequency) % 2 == 1;
 
         var parts = notes.Select(note => (Note: note, Seed: 1 + (ulong)(random.Next() * 1e9),
                                           Level: (0.9 + 0.1 * random.Next()) /
@@ -324,6 +324,19 @@ static partial class Synthesizer {
         };
         Parallel.For(0, items.Count, options, i => results[i] = make(items[i]));
         return results;
+    }
+
+
+    // TOUCH AT
+    // Returns how hard "note" is played, from 0 to 1, which is what its volume is at "time", in
+    // seconds from the start of the tune, and its own strength.
+    //
+    static double TouchAt(SynthTune tune, SynthNote note, double time) {
+        IReadOnlyList<SynthSpan> spans = tune.Volumes[note.Volume];
+        SynthSpan span = spans.LastOrDefault(part => part.Start <= time + 1e-9, spans[0]);
+        double done = span.From == span.To
+            ? 0 : Math.Clamp((time - span.Start) / (span.End - span.Start), 0, 1);
+        return (span.From + done * (span.To - span.From)) / 100 * note.Strength;
     }
 
 

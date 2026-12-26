@@ -14,7 +14,7 @@ using System.Linq;
 // the bar and the setting for the take are those of the tip's entry.
 //
 public enum TutorialPart { Text, Loudness, Bar, Panel, Takes, Transport, Navigation,
-                           FileMenu }
+                           FileMenu, HelpMenu }
 
 
 // TUTORIAL TIP
@@ -35,8 +35,9 @@ public class Tutorial {
     public const string Title = "Title";
 
     // Some explanations, and the whole text of the line or block of the script that they are about,
-    // or null if they are only about the window. The same words come up many times in the script,
-    // so the lines are looked for in order.
+    // or null if they are only about the window. One that ends with a new line is only the start of
+    // a block that is too long to repeat here. The same words come up many times in the script, so
+    // the lines are looked for in order.
     record Line(string Text, params Note[] Notes);
 
     record Note(TutorialPart Part, string Phrase, string Text, bool IsStop);
@@ -44,6 +45,9 @@ public class Tutorial {
     static Note Tip(string phrase, string text) => new(TutorialPart.Text, phrase, text, false);
     static Note Stop(string phrase, string text) => new(TutorialPart.Text, phrase, text, true);
     static Note Stop(TutorialPart part, string text) => new(part, null, text, true);
+
+    // Another stop at the same words as the one before it.
+    static Note StopAgain(string text) => new(TutorialPart.Text, null, text, true);
 
     static readonly Line[] Lines = [
         new("# The Keeper of Gull Rock",
@@ -144,16 +148,41 @@ public class Tutorial {
         new("[volume=112]",
             Tip("[volume=112]",
                 "An option for all the sounds. It multiplies the volume of each of them.")),
+        new("fanfare: [organ, t=100\n",
+            Stop("fanfare",
+                "The music that opens the play, which the app makes from these notes. It has " +
+                "a full synthesizer, with instruments from a grand piano to a trumpet, and " +
+                "drums."),
+            StopAgain(
+                "You needn't write this yourself. We pointed an AI at the online " +
+                "instructions for AI, and asked it for the complex sounds. Help > Turn a " +
+                "Story into a Script with AI has the link."),
+            Stop("3{ (C3 C4 Eb4 G4) } (Ab2 C4 Eb4 Ab4 C5):2.",
+                "\"Da da da DAAA\". Notes in parentheses are a chord, 3{ } plays one three " +
+                "times, and :2. holds the last for a dotted half note."),
+            Stop("i=trumpet",
+                "Each | starts another part, which plays at the same time. This one is for a " +
+                "trumpet, and a trombone, timpani and drums follow."),
+            Stop("v=90 v~ 64{ C2:16 } v=30",
+                "A roll on the timpani that dies away. v~ changes the volume little by " +
+                "little, up to the next v=. The tempo can change like that too.")),
         new("storm: [weather, t=60\n  { f=65 28{ rain:4 }\n  | f=35..70 28?{ wind:4 }\n" +
             "  | f=15..50 9?{ T:5..12 thunder } }\n]; volume=75",
             Tip("storm",
                 "The name that the script uses to cue this sound."),
             Stop("[weather, t=60",
-                "A sound that the app makes itself, from a recipe in square brackets: here " +
-                "rain, wind and thunder that play together. The music above is made in the " +
-                "same way, from its notes."),
-            Tip("f=35..70",
-                "How strong the wind is. Each gust is left to chance, from 35 to 70."),
+                "Sound effects have recipes too. Weather is rain, wind and thunder, in parts " +
+                "that play together. Foley, further down, is footsteps, knocks, slaps and " +
+                "doors."),
+            Stop("f=65",
+                "The force, from 0 to 100. For rain, that is from a drizzle to a downpour. " +
+                "Foley has it too: a knock goes from a gentle tap to pounding."),
+            Stop("f=35..70 28?{ wind:4 }",
+                "Two dots leave the force to chance, here from 35 to 70. The ? has it picked " +
+                "again for each of the 28 gusts, so no two need be alike."),
+            Stop("T:5..12",
+                "A rest of 5 to 12 seconds, also left to chance, so that the thunder never " +
+                "comes regularly. What is picked stays the same each time you play it."),
             Tip("volume=75",
                 "How loud this sound is, wherever it is cued. A cue's own volume " +
                 "multiplies this one.")),
@@ -167,6 +196,11 @@ public class Tutorial {
         new("pounding again: sounds/knocking.mp3; volume=110",
             Stop("sounds/knocking.mp3",
                 "An MP3, Ogg Vorbis, FLAC, or WAV file, in a folder next to the script.")),
+        new("radio swing: [clarinet, t=112 a=0\n",
+            Stop("a=0",
+                "Accents, which this tune turns off. a=50/2,4 would stress beats 2 and 4. " +
+                "With m=3/4 for the bars and r= for rubato, where the tempo gives way as a " +
+                "player's does, music sounds less like a machine.")),
         new("Pronunciations",
             Tip("Pronunciations",
                 "This optional section says how to pronounce names and words, for the whole " +
@@ -413,12 +447,17 @@ public class Tutorial {
             Stop(TutorialPart.FileMenu,
                 "In a script of your own, this menu generates the speech, which uses the " +
                 "minutes of your TaskAGI account, and exports the audio as one file, a " +
-                "file for each chapter, or a track for each voice and sound.\n\nThat is " +
-                "the end of the tour. Finish lets you make a copy of the example to change.")),
+                "file for each chapter, or a track for each voice and sound."),
+            Stop(TutorialPart.HelpMenu,
+                "Help > Examples opens the scripts that come with the app, this one " +
+                "included. They are read-only, but you can look at every setting, play them, " +
+                "and copy things from them into your own scripts. To change one, use File > " +
+                "Save As… and work on your copy.\n\nThat is the end of the tour. Help > Open " +
+                "Example Tutorial starts it again.")),
     ];
 
     // All that were found, in the order of the script. Those about playing it come after the title,
-    // and the one about the File menu is last.
+    // and those about the menus are last.
     public IReadOnlyList<TutorialTip> Tips { get; }
 
     // Those that the tour goes to.
@@ -457,8 +496,8 @@ public class Tutorial {
                 // Comments that are part of an entry are left out, so that adding one keeps the
                 // tips, but the places of the phrases are in the whole text, as it is shown.
                 int index = page.FindIndex(
-                    next, place => (place.Entry is { IsComment: false } found
-                                        ? found.Content : place.Text) == line.Text);
+                    next, place => IsLine(place.Entry is { IsComment: false } found
+                                              ? found.Content : place.Text, line.Text));
                 if(index < 0) {
                     missing.Add(line.Text);
                     continue;
@@ -466,9 +505,8 @@ public class Tutorial {
                 (heading, entry, text) = page[index];
                 next = index + 1;
             }
-            int from = 0;
+            int from = 0, start = 0, length = 0;
             foreach(Note note in line.Notes) {
-                int start = 0, length = 0;
                 if(note.Phrase is not null) {
                     start = entry?.IsComment == true
                         ? text.IndexOf(note.Phrase, from, StringComparison.Ordinal)
@@ -489,6 +527,9 @@ public class Tutorial {
         Missing = missing;
 
         static (string, TextEntry, string) Read(TextEntry entry) => (null, entry, entry.Text);
+
+        static bool IsLine(string text, string line) => line.EndsWith('\n')
+            ? text.StartsWith(line, StringComparison.Ordinal) : text == line;
     }
 
 

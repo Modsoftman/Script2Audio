@@ -44,7 +44,7 @@ class SynthTuneReader(string instrument, int? seed) {
     const int MostBeats = 32, MostAccent = 100;
 
     // Each tone takes some milliseconds to make.
-    const int MostTones = 500;
+    const int MostTones = 1000;
 
     // How many words there can be once everything that repeats is written out, as a few letters can
     // stand for more than there is time for.
@@ -1058,7 +1058,7 @@ class SynthTuneReader(string instrument, int? seed) {
         if(text[0] == '(' && !text.Contains(')')) return $"The chord '{text}' has no ) at its end.";
         Match match = Event.Match(text);
         IReadOnlyList<string> hits = state.Hits;
-        if(!match.Success) return DescribeUnknown(text, hits);
+        if(!match.Success) return DescribeUnknown(text, state.Instrument);
         string name = match.Groups[1].Value;
         bool isTied = match.Groups[3].Length > 0;
 
@@ -1080,8 +1080,9 @@ class SynthTuneReader(string instrument, int? seed) {
                 ? $"'{text}' can't be tied or glide. Rain and wind go on without a gap by " +
                   "themselves if they are repeated, as in 4{ rain:2 }."
                 : $"'{text}' can't be tied or glide, as {(IsFoley ? "it" : "a drum")} is only hit.";
-        } else if((IsGlide(name) ? ReadGlide(name, text, keys)
-                                 : ReadKeys(name, text, keys, hits)) is string mistake) {
+        } else if((IsGlide(name)
+                      ? ReadGlide(name, text, keys, state.Instrument)
+                      : ReadKeys(name, text, keys, state.Instrument)) is string mistake) {
             return mistake;
         }
         // The two pitches of a glide, which are the same if it isn't one.
@@ -1178,8 +1179,8 @@ class SynthTuneReader(string instrument, int? seed) {
 
     static bool IsGlide(string name) => name[0] != '(' && name.Contains(SynthTune.Glide);
 
-    // Adds both keys of "name", a glide such as C4/G4, to "keys". "text" is as for ReadKeys.
-    string ReadGlide(string name, string text, List<int> keys) {
+    // Adds both keys of "name", a glide such as C4/G4, to "keys". The others are as for ReadKeys.
+    string ReadGlide(string name, string text, List<int> keys, string player) {
         string[] ends = name.Split(SynthTune.Glide);
         if(ends.Length > 2) {
             return $"'{text}' can only glide once. For more, tie another glide to it, as in " +
@@ -1189,7 +1190,8 @@ class SynthTuneReader(string instrument, int? seed) {
             if(end is "" or SynthTune.Rest or SynthTune.Wait) {
                 return $"The glide '{text}' needs a note on each side of the /, as in C4/G4:2.";
             }
-            if(SynthRecipe.ReadKey(end) is not int key) return DescribeUnknown(end, null);
+            if(SynthRecipe.ReadKey(end) is not int key) return DescribeUnknown(end, player);
+            if(DescribeOutside(end, key, player) is string outside) return outside;
             keys.Add(key);
         }
         return null;
@@ -1198,9 +1200,11 @@ class SynthTuneReader(string instrument, int? seed) {
 
     // READ KEYS
     // Adds the keys of a note or a chord, as SynthRecipe.ReadKey numbers them. Those that sound the
-    // same are only added once. "text" is the name with what comes after it.
+    // same are only added once. "text" is the name with what comes after it, and "player" the
+    // instrument.
     //
-    string ReadKeys(string name, string text, List<int> keys, IReadOnlyList<string> hits) {
+    string ReadKeys(string name, string text, List<int> keys, string player) {
+        IReadOnlyList<string> hits = SynthRecipe.FindHits(player);
         bool isChord = name[0] == '(';
         string[] tones = isChord
             ? name[1..^1].Split((char[])null, StringSplitOptions.RemoveEmptyEntries) : [name];
@@ -1213,7 +1217,8 @@ class SynthTuneReader(string instrument, int? seed) {
                 return $"'{tone}' can't glide in a chord. Write parts that glide together, as in " +
                        "{ C4/D4 | E4/F#4 }.";
             }
-            if(SynthRecipe.ReadKey(tone, hits) is not int key) return DescribeUnknown(tone, hits);
+            if(SynthRecipe.ReadKey(tone, hits) is not int key) return DescribeUnknown(tone, player);
+            if(hits is null && DescribeOutside(tone, key, player) is string outside) return outside;
             if(!keys.Contains(key)) keys.Add(key);
         }
         return isChord && tones.Length < 2
@@ -1224,7 +1229,17 @@ class SynthTuneReader(string instrument, int? seed) {
             : null;
     }
 
-    string DescribeUnknown(string text, IReadOnlyList<string> hits) {
+    // Returns what is wrong if "player" can't play "key", which is written "tone", or else null.
+    static string DescribeOutside(string tone, int key, string player) {
+        SynthRange range = SynthRecipe.FindRange(player);
+        return range.Contains(key) ? null
+            : $"'{tone}' is too {(key < range.Lowest ? "low" : "high")} for {player}, which " +
+              $"plays notes from {range}. The piano has the most notes, from " +
+              $"{SynthRecipe.FindRange(SynthRecipe.PianoName)}.";
+    }
+
+    string DescribeUnknown(string text, string player) {
+        IReadOnlyList<string> hits = SynthRecipe.FindHits(player);
         if(hits is not null) {
             (string what, string both) = IsFoley   ? ("something to hit", "(woodstep stonestep)")
                                        : IsWeather ? ("weather", "(rain wind)")
@@ -1239,9 +1254,9 @@ class SynthTuneReader(string instrument, int? seed) {
             return $"'{text}' is a drum, and not a note. Put i={SynthRecipe.DrumsName} in front " +
                    "of it, for drums from there on.";
         }
-        return $"'{text}' isn't a note. They are written like C4, F#4 or Bb3, from C2 to C7, " +
-               "with chords like (C4 E4 G4), and R for a rest, or T for one in ticks. A length " +
-               "goes after a colon, as in C4:2.";
+        return $"'{text}' isn't a note. They are written like C4, F#4 or Bb3, from " +
+               $"{SynthRecipe.FindRange(player)}, with chords like (C4 E4 G4), and R for a rest, " +
+               "or T for one in ticks. A length goes after a colon, as in C4:2.";
     }
 
     // A4 is 440 Hz, and 9 half steps above C4.

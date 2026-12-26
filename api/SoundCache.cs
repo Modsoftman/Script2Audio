@@ -165,7 +165,7 @@ public class SoundCache {
     //
     public void Forget(string recipe) {
         recipe = SynthRecipe.JoinWords(recipe);
-        store?.Delete([recipe]);
+        store?.Renew(recipe);
         lock(locker) {
             entries.RemoveAll(entry => entry.Path == recipe);
             forgotten[recipe] = DateTime.UtcNow;

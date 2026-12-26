@@ -6,7 +6,7 @@ Read this before you change the help, the website, the example script, the scree
 |---|---|
 | `api/HelpPages.cs` | Makes web pages of the documents, for the Help menu and the website |
 | `site/build.cs` | Makes the website |
-| `api/ExampleScript.cs` | Copies the example script for the user |
+| `api/ExampleScript.cs` | Finds the example scripts, and saves copies of them for the user |
 | `tests/Screenshots.cs` | Takes the screenshots of the help |
 | `installer/build.ps1`, `installer/script2audio.iss` | Make the setup |
 | `installer/update-voices.ps1` | Writes `docs/voices` |
@@ -23,11 +23,13 @@ These documents about the architecture, and `docs/conventions.md`, are only for 
 - `tests/Screenshots.cs` takes the screenshots in `docs/help/screenshots`, without a screen or the real API. After a change to how a window looks, take them again, in PowerShell: `$env:SCREENSHOTS = "$pwd/docs/help/screenshots"; dotnet test --filter Screenshots; $env:SCREENSHOTS = $null`. Look at them, and check that the numbers on them still match the lists in the help.
 - The logo is `gui/logo.svg`, with a simpler `gui/logo-small.svg` for 24 pixels and less. `gui/logo.ico` is made from both, and is in the About window and the icon of both programs and, through a style in `GuiApp.axaml`, of every window. `HelpPages` puts `logo.svg` at the top of every page. The build doesn't make `logo.ico`, so make it again after a change to either.
 
-## The example script
+## The example scripts
 
-- `ExampleScript` copies `docs/example/example_script.s2a`, `docs/example/sounds` and the cover in `docs/example/art` to a new folder, `script2audio-Example`, in one that the user chooses. `MainWindow.OpenExampleInAsync` adds that folder to the path, and asks before it replaces a file there that is different. `docs/example/speech` has the speech of its dialogs, with every take up to the one that each uses, under their names in `SpeechCache`, and `SpeechCache.Add` keeps it with the user's own, so that the example plays without a key. The setup also has its synthesized music there, which `installer/build.ps1` makes. `docs/example/art/cover.svg` is what `cover.jpg` was drawn from, and only the JPEG is installed. So a change to what TaskAGI is sent for the example, or to the key of `SpeechCache`, needs those files changed too. `ExampleScriptTests` names the ones that are wrong. Generate only the missing ones, in the GUI, and copy them from the user's speech folder.
+- Every `.s2a` in `docs/example` is installed, and is in Help > Examples. `ExampleScript` finds them, and saves a copy of one for the user, with its files. Sound files go in `docs/example/sounds` and covers in `docs/example/art`. `docs/example/art/cover.svg` is what `cover.jpg` was drawn from, and only the JPEG is installed.
+- `docs/example/speech` has the speech of all their dialogs, with every take up to the one that each uses, under their names in `SpeechCache`, and `SpeechCache.Add` keeps it with the user's own, so that the examples play without a key. So a change to what TaskAGI is sent for an example, or to the key of `SpeechCache`, needs those files changed too. `ExampleScriptTests` names the ones that are wrong. Generate only the missing ones, in the GUI, and copy them from the user's speech folder.
+- The setup also has their slow synthesized sounds there, which `installer/build.ps1` makes. It leaves out those after the comment "The sounds from here on are long.", which it looks for, in `synthesized_sounds.s2a` and `string_pieces.s2a`. The app makes those in the background, and the rest can be played meanwhile. So a long sound, above all rain or wind, which hardly compress, goes after that comment, at the end.
 
-The tutorial, which is the same script, is in [gui.md](gui.md).
+The tutorial, which explains one of them, is in [gui.md](gui.md).
 
 ## Versions, setup and updates
 

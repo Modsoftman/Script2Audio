@@ -328,7 +328,9 @@ public sealed class Screenshots: IDisposable {
             new ApiKey("key", Path.Combine(folder, "none"), folder), new SilentPlayer(),
             new FakeMixPlayer(), Path.Combine(folder, "example-speech"));
         window.Show();
-        Assert.True(await window.OpenExampleInAsync(folder));
+        Assert.True(await window.OpenExampleAsync(ExampleScript.TutorialIn(
+            Path.Combine(AppContext.BaseDirectory, "docs", "example"))));
+        Assert.True(await window.SaveExampleAsync(Path.Combine(folder, "example_script.s2a")));
         ScriptEntry dialog = window.Document.Entries.First(
             entry => entry.Text.StartsWith("Caoimhe: The wind"));
         dialog.Mood = "sad";
@@ -337,7 +339,7 @@ public sealed class Screenshots: IDisposable {
         WaitForMix(window);
         // The real path would have the name of whoever takes this.
         window.FindControl<TextBlock>("Status").Text =
-            @"Opened C:\Users\Me\Documents\script2audio-Example\example_script.s2a";
+            @"Opened C:\Users\Me\Documents\Lighthouse\example_script.s2a";
         Settle();
 
         Rect text = AreaOf(window, Container(window, dialog)).Deflate(1.5);
@@ -654,7 +656,7 @@ public sealed class Screenshots: IDisposable {
         Assert.True(await window.OpenTutorialAsync());
         Settle();
         var balloon = window.FindControl<Balloon>("TutorialBalloon");
-        for(int i = 1; i < 14; i++) Click(balloon.Next);
+        for(int i = 1; i < 18; i++) Click(balloon.Next);
         WaitForMix(window);
         Settle();
         Take(window, "tutorial");

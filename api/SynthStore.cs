@@ -4,6 +4,7 @@
 // ready as soon as it is opened. Unlike speech, a sound that is lost is only made again.
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -23,6 +24,9 @@ public class SynthStore {
     const int StartLength = 1024;
 
     readonly string[] folders;
+
+    // The names of the files that are only looked for in the first folder, because of Renew.
+    readonly ConcurrentDictionary<string, bool> renewed = new();
 
 
     // CONSTRUCTOR
@@ -60,7 +64,7 @@ public class SynthStore {
     //
     public byte[] TryRead(string recipe, bool loop) {
         string name = FileName(recipe, loop);
-        foreach(string folder in folders) {
+        foreach(string folder in FoldersFor(name)) {
             string path = Path.Combine(folder, name);
             if(!IsCurrent(path)) continue;
             try {
@@ -76,10 +80,11 @@ public class SynthStore {
 
 
     // WRITE
-    // Keeps 16-bit samples in stereo, unless that has been done already.
+    // Keeps 16-bit samples in stereo, unless that has been done already, in any of the folders.
     //
     public void Write(string recipe, bool loop, ReadOnlySpan<short> samples) {
-        if(Contains(recipe, loop)) return;
+        string name = FileName(recipe, loop);
+        if(FoldersFor(name).Any(folder => IsCurrent(Path.Combine(folder, name)))) return;
         const int channels = Synthesizer.Channels;
         using var output = new MemoryStream();
         using(var encoder = new FlacEncoder(
@@ -88,8 +93,7 @@ public class SynthStore {
             encoder.Write(samples);
             encoder.Finish();
         }
-        SpeechCache.TryWrite(Path.Combine(folders[0], FileName(recipe, loop)),
-                             output.ToArray());
+        SpeechCache.TryWrite(Path.Combine(folders[0], name), output.ToArray());
     }
 
 
@@ -99,6 +103,19 @@ public class SynthStore {
     public void Delete(IEnumerable<string> recipes) {
         foreach(string name in FileNames(recipes)) TryDelete(Path.Combine(folders[0], name));
     }
+
+
+    // RENEW
+    // Has the recipe made again, even if one of the other folders has it, which can't be changed.
+    // Once it is kept in the first folder, that is what is found from then on.
+    //
+    public void Renew(string recipe) {
+        foreach(string name in FileNames([recipe])) renewed[name] = true;
+        Delete([recipe]);
+    }
+
+    IEnumerable<string> FoldersFor(string name) =>
+        renewed.ContainsKey(name) ? folders.Take(1) : folders;
 
 
     // DELETE OUT OF DATE

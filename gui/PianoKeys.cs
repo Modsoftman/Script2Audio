@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // A piano to click notes on, with as many octaves as there is room for, from three up to all that
-// the instruments can play. It only draws the keys and says which is pressed.
-// The window that it is in decides which are lit. Keys are numbered as SynthRecipe.ReadKey does.
+// it has. It only draws the keys and says which is pressed. The window that it is in decides which
+// keys it has, which of them can be played, and which are lit. Keys are numbered as
+// SynthRecipe.ReadKey does, and white ones also by themselves, from C0, which is 0.
 
 using System;
 using System.Collections.Generic;
@@ -16,21 +17,22 @@ using Avalonia.Input;
 using Avalonia.Media;
 
 public class PianoKeys: Control {
-    // The first key on the left, which is always a C.
+    // The number of the first white key on the left, which is a C unless it is the lowest one.
     public static readonly StyledProperty<int> FirstProperty =
-        AvaloniaProperty.Register<PianoKeys, int>(nameof(First), 12 * 3);
+        AvaloniaProperty.Register<PianoKeys, int>(nameof(First), Octave * 3);
 
-    // How many white keys there are to the left of what is drawn, from the lowest one on. It slides
-    // to where First is, so that it can be seen which way the keys move.
+    // The number of the white key that is drawn on the left. It slides to where First is, so that
+    // it can be seen which way the keys move.
     static readonly StyledProperty<double> LeftProperty =
-        AvaloniaProperty.Register<PianoKeys, double>("Left", CountWhite(12 * 3));
+        AvaloniaProperty.Register<PianoKeys, double>("Left", Octave * 3);
 
     // What a lit key is filled with.
     public static readonly StyledProperty<IBrush> LitBrushProperty =
         AvaloniaProperty.Register<PianoKeys, IBrush>(nameof(LitBrush), Brushes.Orange);
 
-    const int Octave = 12, FewestOctaves = 3;
-    const int MostOctaves = (SynthRecipe.HighestKey - SynthRecipe.LowestKey) / Octave;
+    // How many white keys an octave has, and how many keys.
+    const int Octave = 7, OctaveKeys = 12;
+    const int FewestShown = 3 * Octave + 1;
 
     static readonly TimeSpan SlideTime = TimeSpan.FromSeconds(0.35);
 
@@ -50,9 +52,15 @@ public class PianoKeys: Control {
 
     static readonly IBrush Ivory = new SolidColorBrush(Color.Parse("#FFFDF8"));
     static readonly IBrush Ebony = new SolidColorBrush(Color.Parse("#3A2F22"));
+    // For those that the instrument can't play.
+    static readonly IBrush DullIvory = new SolidColorBrush(Color.Parse("#D3CEC4"));
+    static readonly IBrush DullEbony = new SolidColorBrush(Color.Parse("#9C9488"));
     static readonly Pen Edge = new(new SolidColorBrush(Color.Parse("#A89878")));
 
     IReadOnlyList<int> lit = [];
+
+    // The keys that it has, which start and end with a white one, and those that can be played.
+    SynthRange range = SynthRecipe.FindRange(null), playable = SynthRecipe.FindRange(null);
 
     static PianoKeys() {
         AffectsRender<PianoKeys>(LeftProperty, LitBrushProperty);
@@ -91,80 +99,107 @@ public class PianoKeys: Control {
         }
     }
 
-    // How many octaves show. After them comes one more C. It is worked out from the exact sizes, as
-    // those that this ends up with are rounded to the pixels of the screen, and could be too small.
-    int octaves = FewestOctaves;
+    // How many white keys show, which is all of them, or some octaves and one more C. It is worked
+    // out from the exact sizes, as those that this ends up with are rounded to the pixels of the
+    // screen, and could be too small.
+    int shown = FewestShown;
+
+    // The numbers of the lowest and the highest white key, and how many there are.
+    int Lowest => CountWhite(range.Lowest);
+    int Highest => CountWhite(range.Highest);
+    int All => Highest - Lowest + 1;
+
+    // The last white key that shows.
+    int Last => First + shown - 1;
 
     // How wide all of the keys are, as a part of how high they are.
-    public const double Shape = (7 * MostOctaves + 1) * WhiteShape;
+    public double Shape => All * WhiteShape;
+
+
+    // SET RANGE
+    // Has it show the keys of "all", and dulls those that aren't in "own", which can't be pressed.
+    //
+    public void SetRange(SynthRange all, SynthRange own) {
+        if(range == all && playable == own) return;
+        (range, playable) = (all, own);
+        First = Math.Clamp(First, Lowest, Math.Max(Lowest, Highest - shown + 1));
+        InvalidateMeasure();
+        InvalidateVisual();
+    }
+
 
     // It is only as wide as the keys that fit. Its height has to be set.
     protected override Size MeasureOverride(Size available) {
         double keyWidth = Height * WhiteShape;
-        octaves = (int)Math.Clamp((available.Width / keyWidth - 1) / 7 + 0.001, FewestOctaves,
-                                  MostOctaves);
-        // With more octaves, it may have to start further down to have keys for all of them.
-        First = Math.Min(First, SynthRecipe.HighestKey - Octave * octaves);
+        double room = available.Width / keyWidth + 0.007;
+        shown = room >= All ? All
+                            : Math.Max(FewestShown, (int)((room - 1) / Octave) * Octave + 1);
+        // With more keys, it may have to start further down to have enough of them.
+        First = Math.Min(First, Highest - shown + 1);
         InvalidateVisual();
-        return new Size((7 * octaves + 1) * keyWidth, Height);
+        return new Size(shown * keyWidth, Height);
     }
 
-    // How many white keys there are from the lowest one up to this one, a C.
-    static int CountWhite(int key) => (key - SynthRecipe.LowestKey) / Octave * 7;
+    // Returns the number of a white key.
+    static int CountWhite(int key) =>
+        key / OctaveKeys * Octave + Array.IndexOf(White, key % OctaveKeys);
+
+    static int KeyOf(int white) => white / Octave * OctaveKeys + White[white % Octave];
 
     // Whether there are more keys below and above those that show.
-    public bool CanGoDown => First > SynthRecipe.LowestKey;
-    public bool CanGoUp => First + Octave * octaves < SynthRecipe.HighestKey;
+    public bool CanGoDown => First > Lowest;
+    public bool CanGoUp => Last < Highest;
 
+    // These go to the next C, as the lowest key can be another one.
     public void GoDown() {
-        if(CanGoDown) First -= Octave;
+        if(CanGoDown) First = Math.Max(Lowest, (First - 1) / Octave * Octave);
     }
 
     public void GoUp() {
-        if(CanGoUp) First += Octave;
+        if(CanGoUp) First = Math.Min(Highest - shown + 1, (First / Octave + 1) * Octave);
     }
 
     // Moves the keys as little as it takes for one that is lit to show, if none does.
     public void RevealLit() {
-        int last = First + Octave * octaves;
-        if(lit.Count == 0 || lit.Any(key => key >= First && key <= last)) return;
-        while(lit[0] < First && CanGoDown) GoDown();
-        while(lit[0] > First + Octave * octaves && CanGoUp) GoUp();
+        if(lit.Count == 0 || lit.Any(key => key >= KeyOf(First) && key <= KeyOf(Last))) return;
+        while(lit[0] < KeyOf(First) && CanGoDown) GoDown();
+        while(lit[0] > KeyOf(Last) && CanGoUp) GoUp();
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs e) {
         base.OnPropertyChanged(e);
-        if(e.Property == FirstProperty) SetValue(LeftProperty, CountWhite(First));
+        if(e.Property == FirstProperty) SetValue(LeftProperty, First);
     }
 
     // Returns the keys that show, with where each is. The black ones come last, as they are on top.
     IEnumerable<(int Key, bool IsWhite, Rect Area)> FindKeys() {
-        const int all = 7 * MostOctaves + 1;
-        int shown = 7 * octaves + 1;
         double width = Bounds.Width / shown;
-        // While it slides after it was made wider, there would be nothing past the last key.
-        double left = Math.Min(GetValue(LeftProperty), all - shown);
-        for(int i = (int)left; i < all && i < left + shown; i++) {
+        // While it slides after it was made wider, or was given other keys, there would be nothing
+        // past the ends.
+        double left = Math.Clamp(GetValue(LeftProperty), Lowest,
+                                 Math.Max(Lowest, Highest - shown + 1));
+        for(int i = (int)left; i <= Highest && i < left + shown; i++) {
             yield return (KeyOf(i), true, new Rect((i - left) * width, 0, width, Bounds.Height));
         }
         // While it slides, one can stick out from between the last white one and one that has gone.
         // Between the last one and the next, it only shows once that does.
-        for(int i = Math.Max(0, (int)left - 1); i < all - 1 && i < left + shown - 1; i++) {
+        for(int i = Math.Max(Lowest, (int)left - 1); i < Highest && i < left + shown - 1; i++) {
             // There is no black key between E and F, or B and C.
-            if(i % 7 is 2 or 6) continue;
+            if(i % Octave is 2 or 6) continue;
             yield return (KeyOf(i) + 1, false,
-                          new Rect((i - left + 1 + BlackShift[i % 7] - BlackWidth / 2) * width, 0,
-                                   BlackWidth * width, Bounds.Height * BlackHeight));
+                          new Rect((i - left + 1 + BlackShift[i % Octave] - BlackWidth / 2) * width,
+                                   0, BlackWidth * width, Bounds.Height * BlackHeight));
         }
-
-        static int KeyOf(int i) => SynthRecipe.LowestKey + i / 7 * Octave + White[i % 7];
     }
 
     public override void Render(DrawingContext context) {
         foreach((int key, bool isWhite, Rect area) in FindKeys()) {
-            IBrush brush = lit.Contains(key) ? LitBrush : isWhite ? Ivory : Ebony;
+            bool isDull = !playable.Contains(key);
+            IBrush brush = lit.Contains(key) ? LitBrush
+                         : isWhite           ? (isDull ? DullIvory : Ivory)
+                                             : (isDull ? DullEbony : Ebony);
             context.DrawRectangle(brush, Edge, area.Deflate(0.5), 2);
-            if(!isWhite || key % Octave != 0) continue;
+            if(!isWhite || key % OctaveKeys != 0) continue;
             var label = new FormattedText(
                 SynthRecipe.NameKey(key), CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
                 Typeface.Default, LabelSize, Ebony);
@@ -181,6 +216,7 @@ public class PianoKeys: Control {
         Point place = e.GetPosition(this);
         foreach((int key, _, Rect area) in FindKeys().Reverse()) {
             if(!area.Contains(place)) continue;
+            if(!playable.Contains(key)) return;
             Pressed?.Invoke(key, e.KeyModifiers.HasFlag(KeyModifiers.Shift));
             return;
         }

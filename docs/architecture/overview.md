@@ -125,7 +125,7 @@ Each of these questions is answered in one place, and everything else asks it. D
 
 ### A button, a menu item or a shortcut
 
-`gui/MainWindow.axaml` and its handler in `MainWindow.axaml.cs`. If it changes something, the class `changes` or a check of `IsTutorial`. `history.Do` if it changes several things. `Pass` if it moves the selection by itself. Then the help and its screenshots. See [gui.md](gui.md).
+`gui/MainWindow.axaml` and its handler in `MainWindow.axaml.cs`. If it changes something, the class `changes` or a check of `IsReadOnly`. `history.Do` if it changes several things. `Pass` if it moves the selection by itself. Then the help and its screenshots. See [gui.md](gui.md).
 
 ### A new sound to synthesize
 

@@ -125,6 +125,55 @@ Script
 
 {pause 1}
 
+### Violin
+
+// Notes that are tied are played with one stroke of the bow. This is the Londonderry Air.
+{[violin, t=66 v=60 d=8 F#4~ G4~ A4 B4:4.~ A4 B4~ E5~ D5~ B4 A4~ G4 E4:4. G4~ B4~ C5 D5:4.~ E5 D5~
+  B4~ G4~ B4 A4:2. v=75 D5~ E5~ F#5 G5:4.~ F#5 F#5~ E5~ D5~ E5 D5~ B4 G4:2]; #mark Violin}
+
+{pause 1}
+
+// Each of these has a stroke of its own.
+{[violin, t=165 d=8 v=78 G4 E4 E4 B4 E4 E4 G4 E4 E4 B4 A4 G4 F#4 D4 D4 A4 D4 D4 D5 C#5 B4 A4 G4
+  F#4 E4:4.]; #mark Violin, a jig}
+
+{pause 1}
+
+### Viola
+
+// The start of Bach's first suite for the cello, as it is played on the viola. The lowest note of
+// each half bar is an open string, which rings on under the others.
+{[viola, t=66 r=35/2 d=16 v=66 2{ G3~ D4~ B4 A4 B4 D4 B4 D4 } 2{ G3~ E4~ C5 B4 C5 E4 C5 E4 }
+  2{ G3~ F#4~ C5 B4 C5 F#4 C5 F#4 } 2{ G3~ G4~ B4 A4 B4 G4 B4 G4 } G3:1]; #mark Viola}
+
+{pause 1}
+
+### Cello
+
+// Notes that are tied are played with one stroke of the bow. This is The Swan by Saint-Saens.
+{[cello, t=76 v=62 G4:4.~ F#4:4.~ B3:4. E4:4.~ D4:4.~ G3:4. A3:4.~ B3:8~ C4:2. v=45 v~ E3:4.~
+  F#3:8~ G3:8~ A3:8 v=78 B3:8~ C4:8~ D4:8~ E4:8 F#4:8~ G4:8 B4:1 v=60 B4:4 R:4]; #mark Cello}
+
+{pause 1}
+
+// A finger that slides up and down the string.
+{[cello, t=60 v=70 D3:4~ D3/A3:4~ A3:2 R:4 D4:4~ D4/A4:4~ A4:4~ A4/D4:4~ D4:2]; #mark Cello that slides}
+
+{pause 1}
+
+### Double bass
+
+// The solo from Mahler's first symphony, which is a children's song in a minor key.
+{[double bass, t=66 v=65 D3:4 E3 F3 D3 D3 E3 F3 D3 F3 G3 A3:2 F3:4 G3 A3:2 A3:8 Bb3 A3 G3 F3:4 D3
+  A3:8 Bb3 A3 G3 F3:4 D3 D3 A2 D3:2 D3:4 A2 D3:2]; #mark Double bass}
+
+{pause 1}
+
+// One low note that swells.
+{[double bass, t=54 v=30 v~ E1:1~ v=95 E1:2 v~ F1:4 E1:4 v=40 E1:1]; #mark Double bass, dread}
+
+{pause 1}
+
 ### Woodwinds
 
 // E5:4. is a dotted quarter note, and D5:8 an eighth.
@@ -404,44 +453,6 @@ Script
 
 // A light wind, with a strong gust now and then.
 {[weather, t=60 f=25?12?60 10?{ wind:3 }]; #mark A breeze with gusts}
-
-{pause 1}
-
-### Storms
-
-// The rain, the wind and the thunder each have a part. The rests say when it thunders.
-{[weather, t=60
-  { f=65 rain:24
-  | f=50 wind:24
-  | T:4 f=40 p=-60 thunder T:7 f=95 p=20 thunder }
-]; #mark A storm}
-
-{pause 1}
-
-// f~ makes the rain heavier little by little, up to the next f=.
-{[weather, t=60
-  { f=10 f~ rain:28 f=90
-  | T:8 f=30 thunder T:11 f=90 thunder }
-]; #mark A storm that is coming}
-
-{pause 1}
-
-// All of it together, under steady rain.
-{[weather, t=60
-  { f=45 rain:45
-  | f=25?10?50 15?{ wind:3 }
-  | f=30?12?70 7?{ T:2..4..12?2?60 thunder } }
-]; #mark A restless night}
-
-{pause 1}
-
-// A loop repeats exactly, so a longer one, of about 40 seconds here, is better for the background of
-// a scene.
-{[weather, t=60
-  { f=60 10{ rain:4 }
-  | f=30..60 10?{ wind:4 }
-  | f=15..95 4?{ T:1..4 p=-50 thunder T:1..4 p=50 thunder } }
-]; loop=60; #mark A long storm that loops}
 
 {pause 1}
 
@@ -872,7 +883,122 @@ Script
 
 {pause 1}
 
-## Bands and orchestras
+## Signals
+
+### Morse code and monitors
+
+// The words to send.
+{[morse, SOS]; volume=80; #mark Morse code}
+
+{pause 1}
+
+// This one and all those after it only have a name. A loop keeps the patient alive.
+{[monitor]; loop=6; #mark Heart monitor}
+
+{pause 1}
+
+// It goes on for as long as the loop says.
+{[heartbeat]; loop=6; #mark Heartbeat}
+
+{pause 1}
+
+### Telephone
+
+// The bell of an old telephone, in the room.
+{[phone]; #mark Old telephone}
+
+{pause 1}
+
+// What a caller hears until somebody answers.
+{[ringing]; #mark Ringing, heard in the phone}
+
+{pause 1}
+
+## Backgrounds
+
+### Wind and sea
+
+// A background can come and go with ramps.
+{[wind]; loop=8; ramp-start=1; ramp-end=2; #mark Wind}
+
+{pause 1}
+
+// Waves that break on a beach.
+{[surf]; loop=12; ramp-start=1; ramp-end=2; #mark Surf}
+
+{pause 1}
+
+### Static and drone
+
+// The noise of a radio between stations.
+{[static]; loop=5; ramp-end=1; #mark Radio static}
+
+{pause 1}
+
+// For a scene where something is wrong.
+{[drone]; loop=8; ramp-start=1; ramp-end=2; #mark Drone}
+
+{pause 1}
+
+### A background that changes
+
+// With a name, later cues can stop a sound, wait for it or carry on its loop, for as long as it
+// plays.
+{gale: [wind]; under; loop; volume=40; ramp-start=2; #mark Wind that gets stronger, and stops}
+
+{pause 4}
+
+// It gets louder, without starting again.
+{gale; under; loop; ramp-start=2}
+
+{pause 4}
+
+{gale; stop; ramp-start=3}
+
+{pause 1}
+
+// The sounds from here on are long. The setup leaves them out to keep it small, so the app makes them
+// the first time that you open this script, and then keeps them.
+
+## Storms, bands and orchestras
+
+### Storms
+
+// The rain, the wind and the thunder each have a part. The rests say when it thunders.
+{[weather, t=60
+  { f=65 rain:24
+  | f=50 wind:24
+  | T:4 f=40 p=-60 thunder T:7 f=95 p=20 thunder }
+]; #mark A storm}
+
+{pause 1}
+
+// f~ makes the rain heavier little by little, up to the next f=.
+{[weather, t=60
+  { f=10 f~ rain:28 f=90
+  | T:8 f=30 thunder T:11 f=90 thunder }
+]; #mark A storm that is coming}
+
+{pause 1}
+
+// All of it together, under steady rain.
+{[weather, t=60
+  { f=45 rain:45
+  | f=25?10?50 15?{ wind:3 }
+  | f=30?12?70 7?{ T:2..4..12?2?60 thunder } }
+]; #mark A restless night}
+
+{pause 1}
+
+// A loop repeats exactly, so a longer one, of about 40 seconds here, is better for the background of
+// a scene.
+{[weather, t=60
+  { f=60 10{ rain:4 }
+  | f=30..60 10?{ wind:4 }
+  | f=15..95 4?{ T:1..4 p=-50 thunder T:1..4 p=50 thunder } }
+]; loop=60; #mark A long storm that loops}
+
+{pause 1}
 
 ### Big band
 
@@ -1175,77 +1301,3 @@ Script
     C#5:16~ D5:16 6{ E5:16. R:32 } D6:4.~ C#6 R A5:16~ G#5:16 F#5:16. R:32 R D5:16~ C#5:16
     B4:16. R:32 R E5:16~ G#4:16 A4:4~ C#5 A4:4 R }
 ]; #mark Mozart's clarinet concerto, the last movement}
-
-{pause 1}
-
-## Signals
-
-### Morse code and monitors
-
-// The words to send.
-{[morse, SOS]; volume=80; #mark Morse code}
-
-{pause 1}
-
-// This one and all those after it only have a name. A loop keeps the patient alive.
-{[monitor]; loop=6; #mark Heart monitor}
-
-{pause 1}
-
-// It goes on for as long as the loop says.
-{[heartbeat]; loop=6; #mark Heartbeat}
-
-{pause 1}
-
-### Telephone
-
-// The bell of an old telephone, in the room.
-{[phone]; #mark Old telephone}
-
-{pause 1}
-
-// What a caller hears until somebody answers.
-{[ringing]; #mark Ringing, heard in the phone}
-
-{pause 1}
-
-## Backgrounds
-
-### Wind and sea
-
-// A background can come and go with ramps.
-{[wind]; loop=8; ramp-start=1; ramp-end=2; #mark Wind}
-
-{pause 1}
-
-// Waves that break on a beach.
-{[surf]; loop=12; ramp-start=1; ramp-end=2; #mark Surf}
-
-{pause 1}
-
-### Static and drone
-
-// The noise of a radio between stations.
-{[static]; loop=5; ramp-end=1; #mark Radio static}
-
-{pause 1}
-
-// For a scene where something is wrong.
-{[drone]; loop=8; ramp-start=1; ramp-end=2; #mark Drone}
-
-{pause 1}
-
-### A background that changes
-
-// With a name, later cues can stop a sound, wait for it or carry on its loop, for as long as it
-// plays.
-{gale: [wind]; under; loop; volume=40; ramp-start=2; #mark Wind that gets stronger, and stops}
-
-{pause 4}
-
-// It gets louder, without starting again.
-{gale; under; loop; ramp-start=2}
-
-{pause 4}
-
-{gale; stop; ramp-start=3}

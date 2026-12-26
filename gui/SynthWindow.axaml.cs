@@ -302,6 +302,11 @@ public class SynthWindow: Window {
             accentPanel.IsVisible = !forcePanel.IsVisible;
         pianoPanel.IsVisible = keysHelp.IsVisible = tieButton.IsVisible = glideButton.IsVisible =
             !pads.IsVisible;
+        // All that any of its instruments can play stay there, so that nothing moves as the cursor
+        // goes from one to another.
+        double shape = piano.Shape;
+        if(pianoPanel.IsVisible) piano.SetRange(editor.WidestRange, editor.Range);
+        if(piano.Shape != shape) ShareHeightSoon();
 
         ShowTicks();
         ShowIn(lengthBox, ComboBox.TextProperty, editor.Length);
@@ -421,9 +426,9 @@ public class SynthWindow: Window {
         double room = scroller.Bounds.Height - others - SpareHeight, width = scroller.Bounds.Width;
         if(hasPiano || hasPads) {
             keys.Height = hasPads && !editor.IsMixed
-                ? PadsHeight : Math.Max(LeastPianoHeight, Math.Min(width / PianoKeys.Shape,
+                ? PadsHeight : Math.Max(LeastPianoHeight, Math.Min(width / piano.Shape,
                                                                    room - LeastRecipeHeight));
-            downButton.IsVisible = upButton.IsVisible = width < LeastPianoHeight * PianoKeys.Shape;
+            downButton.IsVisible = upButton.IsVisible = width < LeastPianoHeight * piano.Shape;
             room -= keys.Height;
         }
         recipeBox.Height = notesPanel.IsVisible ? Math.Max(LeastRecipeHeight, room)
