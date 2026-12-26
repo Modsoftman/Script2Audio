@@ -935,8 +935,12 @@
                             Margin="0,4,4,0" Click="OnSynthesize"
                             ToolTip.Tip="Make a sound that needs no file, such as notes on a harp, a bell or the wind" />
                     <Button x:Name="TrimButton" Classes="changes" Content="Trim &amp; Level"
-                            Margin="0,4,0,0" Click="OnTrim"
+                            Margin="0,4,4,0" Click="OnTrim"
                             ToolTip.Tip="See the waveform of the sound, drag its ends to leave out the start or the end, and set its volume" />
+                    <Button x:Name="RegenerateButton" Classes="changes" Content="Regenerate"
+                            Margin="0,4,0,0" Click="OnRegenerate"
+                            IsVisible="{Binding Path, Converter={x:Static m:Choices.IsRecipe}}"
+                            ToolTip.Tip="Make the sound again from nothing, and play it. Footsteps, weather, wind and what is left to chance, such as T:1..4, are different each time." />
                   </WrapPanel>
                   <WrapPanel>
                     <StackPanel Classes="field" Width="136">
@@ -1273,9 +1277,13 @@
                                     <Button Classes="changes" Content="Synthesize…" Margin="0,4,4,0"
                                             Click="OnSynthesize"
                                             ToolTip.Tip="Change the sound, with a piano or drums for the notes" />
-                                    <Button Classes="changes" Content="Move to Sounds" Margin="0,4,0,0"
+                                    <Button Classes="changes" Content="Move to Sounds" Margin="0,4,4,0"
                                             Click="OnNameSound"
                                             ToolTip.Tip="List this sound in Sounds, so that any cue can play it" />
+                                    <Button Classes="changes" Content="Regenerate" Margin="0,4,0,0"
+                                            Click="OnRegenerate"
+                                            IsVisible="{Binding Sound.Path, Converter={x:Static m:Choices.IsRecipe}}"
+                                            ToolTip.Tip="Make the sound again from nothing, and play it. Footsteps, weather, wind and what is left to chance, such as T:1..4, are different each time." />
                                   </WrapPanel>
                                 </StackPanel>
                                 <DockPanel Margin="0,0,0,6" IsVisible="{Binding !IsInline}">

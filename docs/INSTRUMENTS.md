@@ -265,6 +265,8 @@ These only have a name, except for `morse`, which is followed by the words to se
 | `[ringing]` | One ring, as the caller hears it in North America. A loop adds 4 seconds of silence after each. | 2 |
 | `[morse, SOS]` | Beeps. The words set how long it takes. | 2.9 for SOS |
 
+`wind`, `surf`, `static`, `drone` and `phone` can have a [seed](MUSIC_NOTATION.md#other-choices-with-a-seed), as in `[wind, seed=42]`, for another variation. That of `surf` and `phone` is hardly different.
+
 ## How loud they are
 
 At the same volume, all the instruments and the drums sound about equally loud. A drum part that has one hit much louder than the rest, such as a last `(kick crash)` after a ride, is quieter. `wind`, `surf`, `static` and `drone` are quieter already, as they go under words. `ringing` is the loudest by far, so turn it down.

@@ -70,6 +70,9 @@ public class SoundCache {
     // The one that was used last is at the end.
     readonly List<Entry> entries = new();
 
+    // When Forget was last called for each recipe.
+    readonly Dictionary<string, DateTime> forgotten = new();
+
 
     // CONSTRUCTOR
     // Keeps up to "mostBytes" of samples, and always the sound that was used last, however long it
@@ -153,6 +156,29 @@ public class SoundCache {
         Parallel.ForEach(ready, entry => store.Write(
             entry.Path, entry.Loop,
             MemoryMarshal.Cast<byte, short>(entry.Sound.Value.Samples.AsSpan())));
+    }
+
+
+    // FORGET
+    // Has the recipe made again the next time, from nothing that was kept in memory or in the
+    // store, so that it is right even if that wasn't.
+    //
+    public void Forget(string recipe) {
+        recipe = SynthRecipe.JoinWords(recipe);
+        store?.Delete([recipe]);
+        lock(locker) {
+            entries.RemoveAll(entry => entry.Path == recipe);
+            forgotten[recipe] = DateTime.UtcNow;
+        }
+    }
+
+
+    // FIND FORGOTTEN
+    // Returns when Forget was last called for the recipe, or the default if it never was. Whatever
+    // keeps audio that came from here has to make it again once this is different.
+    //
+    public DateTime FindForgotten(string recipe) {
+        lock(locker) return forgotten.GetValueOrDefault(SynthRecipe.JoinWords(recipe));
     }
 
 

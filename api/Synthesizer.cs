@@ -83,17 +83,27 @@ static partial class Synthesizer {
     public static short[] Render(SynthRecipe recipe, bool loop, int overlap = 0,
                                  CancellationToken cancel = default) {
         return recipe.Name switch {
-            "wind"      => FinishNoise(MakeWind(), -23, loop, overlap),
-            "surf"      => FinishNoise(MakeSurf(), -23, loop, overlap),
-            "static"    => FinishNoise(MakeStatic(), -26, loop, overlap),
-            "drone"     => FinishNoise(MakeDrone(), -23, loop, overlap),
+            "wind"      => FinishNoise(MakeWind(Start(21)), -23, loop, overlap),
+            "surf"      => FinishNoise(MakeSurf(Start(31)), -23, loop, overlap),
+            "static"    => FinishNoise(MakeStatic(Start(41)), -26, loop, overlap),
+            "drone"     => FinishNoise(MakeDrone(Start(51)), -23, loop, overlap),
             "heartbeat" => MakeHeartbeat(loop, overlap),
             "monitor"   => MakeMonitor(loop, overlap),
             "ringing"   => MakeRinging(loop, overlap),
-            "phone"     => MakePhone(loop, overlap),
+            "phone"     => MakePhone(Start(11), loop, overlap),
             "morse"     => MakeMorse(recipe, loop, overlap),
             _           => MakeTune(recipe, loop, overlap, cancel),
         };
+
+        SynthRandom Start(ulong usual) => StartRandom(recipe, usual);
+    }
+
+
+    // START RANDOM
+    // Returns the random numbers for the recipe, which are those of "usual" if it has no seed.
+    //
+    static SynthRandom StartRandom(SynthRecipe recipe, ulong usual) {
+        return new SynthRandom(SynthTuneReader.Reseed(usual, recipe.Seed));
     }
 
 
@@ -158,7 +168,7 @@ static partial class Synthesizer {
             SynthRecipe.WeatherName => new(0, 0, 0, 0), // outdoors
             _                      => new(0.12, 0.35, 0.6), // the drums
         };
-        var random = new SynthRandom(7);
+        SynthRandom random = StartRandom(recipe, 7);
         var strikes = new List<Strike>();
         bool isPanned = IsPanned(recipe.Tune);
         if(FindWhole(recipe, random, cancel) is IEnumerable<(SynthNote Note, Strike Tone)> whole) {
@@ -610,9 +620,8 @@ static partial class Synthesizer {
     // Returns two rings of an old telephone, whose hammer strikes two bells in turn, 20 times a
     // second.
     //
-    static short[] MakePhone(bool loop, int overlap) {
+    static short[] MakePhone(SynthRandom random, bool loop, int overlap) {
         const double ring = 2.35;
-        var random = new SynthRandom(11);
         double[][] bells = new[] { 1180.0, 1490.0 }.Select(pitch => Ring(pitch, 0.9, [
             new(1, 0.4, 0.8), new(1.006, 0.2, 0.7), new(2.32, 0.35, 0.5), new(3.9, 0.25, 0.3),
             new(5.7, 0.12, 0.15),
@@ -668,9 +677,8 @@ static partial class Synthesizer {
     // Returns a loop of wind: noise through filters that rise with its gusts, one of which is
     // narrow enough to whistle.
     //
-    static SynthTrack MakeWind() {
+    static SynthTrack MakeWind(SynthRandom random) {
         const double seconds = 24;
-        var random = new SynthRandom(21);
         SynthCurve gusts = SynthCurve.Drift(seconds, 1, 6, random);
         SynthCurve flutter = SynthCurve.Drift(seconds, 12, 40, random);
         SynthCurve whistle = SynthCurve.Drift(seconds, 2, 9, random);
@@ -699,9 +707,8 @@ static partial class Synthesizer {
     // Returns a loop of three waves that break on a beach: each gets louder and brighter, and
     // leaves some foam that hisses.
     //
-    static SynthTrack MakeSurf() {
+    static SynthTrack MakeSurf(SynthRandom random) {
         const double seconds = 27;
-        var random = new SynthRandom(31);
         var breaking = new SynthCurve(seconds, time => WavesAt(time, 3, 1.4));
         var foam = new SynthCurve(seconds, time => WavesAt(time - 0.3, 3.4, 2.6));
         return MakeNoise(seconds, 1.5, side => {
@@ -736,9 +743,8 @@ static partial class Synthesizer {
     // MAKE STATIC
     // Returns a loop of the noise of a radio that isn't tuned in, with some crackles.
     //
-    static SynthTrack MakeStatic() {
+    static SynthTrack MakeStatic(SynthRandom random) {
         const double seconds = 12, cracklesPerSecond = 14;
-        var random = new SynthRandom(41);
         SynthCurve level = SynthCurve.Drift(seconds, 2, 14, random);
         return MakeNoise(seconds, 1, side => {
             var top = new SynthFilter().Tune(3800, 0.8);
@@ -758,9 +764,8 @@ static partial class Synthesizer {
     // MAKE DRONE
     // Returns a loop of low tones that come and go, two of which don't go together, in a big room.
     //
-    static SynthTrack MakeDrone() {
+    static SynthTrack MakeDrone(SynthRandom random) {
         const double seconds = 20;
-        var random = new SynthRandom(51);
         var track = new SynthTrack((int)(seconds * Rate));
         foreach((double pitch, double level) in new[] {
             (55.0, 1.0), (82.4, 0.6), (110.0, 0.5), (116.5, 0.16),

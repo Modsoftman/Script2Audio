@@ -74,6 +74,20 @@ public class SynthRecipe {
 
     static readonly Regex Tone = new("^([A-G])([#b]?)([0-9])$");
 
+    // What gives a sound other random numbers. It goes right after the comma behind its name.
+    public const string SeedStart = "seed=";
+    static readonly Regex SeedWord = new($@"\G\s*{SeedStart}([0-9]{{1,9}})(?!\S)");
+
+    // The most that Reseed picks, so that recipes stay short. Any that is typed can be longer.
+    const int MostPicked = 9999;
+
+    // Those with nothing random. The words of Morse code can also look like a seed.
+    static readonly string[] Unvaried = ["monitor", "ringing", "heartbeat", MorseName, TbdName];
+
+    // Those that are plainly different with another seed, whatever their recipe says. In the
+    // others, such as the instruments, only what is left to chance is.
+    static readonly string[] Varied = [FoleyName, WeatherName, "wind", "static", "drone"];
+
     static readonly Dictionary<char, string> MorseCode = new() {
         ['A'] = ".-",     ['B'] = "-...",   ['C'] = "-.-.",   ['D'] = "-..",    ['E'] = ".",
         ['F'] = "..-.",   ['G'] = "--.",    ['H'] = "....",   ['I'] = "..",     ['J'] = ".---",
@@ -90,6 +104,9 @@ public class SynthRecipe {
 
     // One of Names.
     public string Name { get; }
+
+    // What its random numbers come from, or null for those that it has without any.
+    public int? Seed { get; private init; }
 
     // What an instrument plays, or null for the other sounds.
     public SynthTune Tune { get; private set; }
@@ -149,7 +166,7 @@ public class SynthRecipe {
     // of them.
     //
     internal SynthRecipe TakePart(string instrument) {
-        return new SynthRecipe(instrument) { Tune = Tune.TakePart(instrument) };
+        return new SynthRecipe(instrument) { Tune = Tune.TakePart(instrument), Seed = Seed };
     }
 
 
@@ -259,6 +276,48 @@ public class SynthRecipe {
     }
 
 
+    // CAN HAVE SEED
+    // Returns whether the sound of that name has anything random in it, however little.
+    //
+    static bool CanHaveSeed(string name) => Names.Contains(name) && !Unvaried.Contains(name);
+
+
+    // FIND SEED
+    // Reads the seed at the index "start" of the text, which is right after the comma behind
+    // "name". Returns it, or null if there is none, and where what comes after it starts.
+    //
+    internal static (int? Seed, int End) FindSeed(string text, int start, string name) {
+        Match match = CanHaveSeed(name) ? SeedWord.Match(text, start) : Match.Empty;
+        return match.Success ? (int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture),
+                                match.Index + match.Length)
+                             : (null, start);
+    }
+
+
+    // RESEED
+    // Returns the recipe with another seed, and the rest as it is written. One without a seed only
+    // gets one if that makes a difference that is easy to hear. Otherwise, or if it has a mistake,
+    // this returns it unchanged.
+    //
+    public static string Reseed(string path) {
+        if(TryParse(path, out _) is not SynthRecipe recipe ||
+           recipe is { Seed: null, Tune: not { HasChance: true } } &&
+           !Varied.Contains(recipe.Name)) {
+            return path;
+        }
+        int seed;
+        do {
+            seed = Random.Shared.Next(1, MostPicked + 1);
+        } while(seed == recipe.Seed);
+        path = path.Trim();
+        int comma = path.IndexOf(',');
+        int end = comma < 0 ? path.Length - 1 : FindSeed(path[..^1], comma + 1, recipe.Name).End;
+        string name = path[..(comma < 0 ? end : comma)].TrimEnd(), rest = path[end..];
+        string blank = rest[0] == Close || char.IsWhiteSpace(rest[0]) ? "" : " ";
+        return $"{name}, {SeedStart}{seed}{blank}{rest}";
+    }
+
+
     // PARSE
     // Reads a path for which IsRecipe is true. Throws if it has a mistake.
     //
@@ -299,14 +358,18 @@ public class SynthRecipe {
                       $"{Names[^1]}, with a comma before anything else.";
             return null;
         }
-        var recipe = new SynthRecipe(name);
+        (int? seed, int end) = FindSeed(rest ?? "", 0, name);
+        var recipe = new SynthRecipe(name) { Seed = seed };
         if(recipe.IsInstrument) {
             recipe.Tune = SynthTune.TryParse(rest ?? "", out mistake, name);
             mistake ??= DescribeLength(recipe.Seconds);
             return mistake is null ? recipe : null;
         }
         mistake = name == MorseName ? recipe.ReadMorse(rest ?? "") :
-                  rest is null      ? null
+                  rest is null || seed is not null && rest[end..] == ""
+                                    ? null :
+                  CanHaveSeed(name) ? $"Only a seed can come after '{name}', a whole number of " +
+                                      $"up to 9 digits, as in [{name}, {SeedStart}42]."
                                     : $"Nothing can come after '{name}' in [{name}].";
         return mistake is null ? recipe : null;
     }

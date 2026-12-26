@@ -241,7 +241,7 @@ public class SynthEditor {
         if(semicolon >= 0) return (semicolon, semicolon + 1);
         if(Kind is not SynthKind kind) return FindText(0, Text.Split(',')[0].Length);
         if(kind.IsInstrument) {
-            SynthTune.TryParse(Text, NotesStart, kind.Name, out _, out SynthToken token);
+            SynthTune.TryParse(Text, SettingsStart, kind.Name, out _, out SynthToken token);
             return token is null ? null : (token.Start, token.End);
         }
         // Nothing can come after the name of the others.
@@ -267,7 +267,7 @@ public class SynthEditor {
     //
     public SynthTune ReadTune() {
         return Kind is { IsInstrument: true } kind
-            ? SynthTune.TryParse(Text, NotesStart, kind.Name, out _, out _) : null;
+            ? SynthTune.TryParse(Text, SettingsStart, kind.Name, out _, out _) : null;
     }
 
 
@@ -338,8 +338,11 @@ public class SynthEditor {
         if(!Text.Contains(',')) Write(Text.TrimEnd() + ", ");
     }
 
-    // Where the notes start, with whatever is set in front of them.
-    int NotesStart => Text.Contains(',') ? Text.IndexOf(',') + 1 : Text.Length;
+    // Where what comes after the name starts, which can be a seed.
+    int SettingsStart => Text.Contains(',') ? Text.IndexOf(',') + 1 : Text.Length;
+
+    // Where the notes start, with whatever is set in front of them. Nothing can go before the seed.
+    int NotesStart => SynthRecipe.FindSeed(Text, SettingsStart, Kind?.Name).End;
 
     // The words after the name, for an instrument.
     List<SynthToken> Tokens => SynthTune.FindTokens(Text, NotesStart);

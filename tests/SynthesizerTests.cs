@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 using NAudio.Wave;
 using Xunit;
 
@@ -167,6 +168,20 @@ public class SynthesizerTests {
         Assert.Equal(level, ToDecibels(samples.Average(s => (double)s * s)), 0.15);
         double changes = samples.Skip(1).Zip(samples, (b, a) => Math.Pow(b - a, 2)).Average();
         Assert.Equal(high, ToDecibels(changes), 0.15);
+    }
+
+    // Scripts rely on a seed giving the same sound each time, and Regenerate on another one giving
+    // another sound, with the rest of the recipe as it was.
+    [Theory]
+    [InlineData("[foley,\n  f=20..90 3?{ slap T:0..2 }]", "")]
+    [InlineData("[wind]", ",")]
+    public void OnlyAnotherSeedMakesAnotherSound(string recipe, string comma) {
+        string first = SynthRecipe.Reseed(recipe), second = SynthRecipe.Reseed(first);
+        Assert.Equal(recipe, Regex.Replace(first, comma + " seed=[0-9]+", ""));
+        float[] samples = Load(first);
+        Assert.Equal(samples, Load(first));
+        Assert.NotEqual(samples, Load(recipe));
+        Assert.NotEqual(samples, Load(second));
     }
 
     // Without a ?, what was picked is repeated exactly, and scripts rely on both.

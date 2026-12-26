@@ -4701,6 +4701,24 @@ public class MainWindow: Window {
         });
     }
 
+    // Makes the synthesized sound in the panel again, whatever was kept of it, and plays it. If
+    // that can make a difference that is easy to hear, it gets another seed.
+    async void OnRegenerate(object sender, RoutedEventArgs e) {
+        SoundEntry sound = current as SoundEntry ?? (current as ScriptEntry)?.Cue?.Sound;
+        if(IsTutorial || sound is not { IsRecipe: true }) return;
+        StopPlaying();
+        PauseMix(goToEntry: false);
+        string recipe = SynthRecipe.Reseed(sound.Path);
+        sounds.Forget(sound.Path);
+        sounds.Forget(recipe);
+        if(recipe != sound.Path) {
+            history.Do(() => sound.Path = recipe, description: "Regenerate a sound");
+        }
+        // The mix has to be made again even if the script is the same.
+        UpdateMixSoon();
+        await PlaySoundAsync();
+    }
+
 
     async void OnBrowseCover(object sender, RoutedEventArgs e) {
         var metadata = (MetadataEntry)current;

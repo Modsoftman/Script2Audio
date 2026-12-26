@@ -17,9 +17,9 @@ using System.Text.RegularExpressions;
 // methods return a sentence that says what that is, or null if nothing is. "instrument" is the name
 // of the one that plays, up to the first i=. In them, "hits" are the names that the instrument has
 // in place of notes, of drums, foley or the weather, which can't be tied or glide, or null if it
-// has notes.
+// has notes. "seed" changes what is left to chance, unless it is null.
 //
-class SynthTuneReader(string instrument) {
+class SynthTuneReader(string instrument, int? seed) {
     const int DefaultTempo = 120, MostLevel = 100;
 
     // For foley and weather, so that a tick is a second.
@@ -235,6 +235,9 @@ class SynthTuneReader(string instrument) {
     // What the item that is being read picks by, if it leaves something to chance.
     ulong chance;
 
+    // Whether anything has been.
+    bool hasChance;
+
 
     // READ
     // Reads the text from the index "from" on, as SynthTune.TryParse does. "mistaken" is where the
@@ -264,7 +267,8 @@ class SynthTuneReader(string instrument) {
         AddSpan(force, state.Force, double.PositiveInfinity, state.Force.Value);
         return new SynthTune(notes, volume.Spans, pan.Spans, force.Spans, state.Seconds, lengths,
                              words) {
-            Bars = areBarsKnown ? bars + state.Meter.BarsTo(state.Place).ToDouble() : null,
+            HasChance = hasChance,
+            Bars      = areBarsKnown ? bars + state.Meter.BarsTo(state.Place).ToDouble() : null,
         };
     }
 
@@ -318,6 +322,10 @@ class SynthTuneReader(string instrument) {
                                "{, as in 4{ C4 E4 }.";
                     }
                     break;
+                case not null when token.Text.StartsWith(SynthRecipe.SeedStart):
+                    return $"The seed in '{token.Text}' must be a whole number of up to 9 " +
+                           $"digits, right after the comma, as in [{instrument}, " +
+                           $"{SynthRecipe.SeedStart}42 …].";
                 case [':' or '~', ..] when last?.Text == SynthTune.Close:
                     return "A length or a tie can't come after a }. Put it after the notes inside.";
                 default:
@@ -385,7 +393,7 @@ class SynthTuneReader(string instrument) {
             Item item = items[i];
             blamed = item.Token;
             if(++itemCount > MostItems) return DescribeTooLong();
-            chance = Mix(Mix(state.Copy, item.Copy), (ulong)item.Number);
+            chance = Reseed(Mix(Mix(state.Copy, item.Copy), (ulong)item.Number), seed);
             string mistake =
                 item.Parts is not null           ? ReadParts(item, state) :
                 item.Text == SynthTune.TempoRamp ? StartTempoRamp(items, i, state) :
@@ -650,6 +658,7 @@ class SynthTuneReader(string instrument) {
     // Returns a number from 0 to 1, but never 1. An item always gets the same one, or a script
     // would sound different each time.
     double Pick() {
+        hasChance = true;
         return (chance >> 11) / 9007199254740992.0;
     }
 
@@ -667,6 +676,15 @@ class SynthTuneReader(string instrument) {
         mixed = (mixed ^ (mixed >> 30)) * 0xBF58476D1CE4E5B9UL;
         mixed = (mixed ^ (mixed >> 27)) * 0x94D049BB133111EBUL;
         return mixed ^ (mixed >> 31);
+    }
+
+
+    // RESEED
+    // Returns what to use in place of "usual", which random numbers come from, if the recipe has
+    // the seed. Without one, that is "usual" itself, so that such a recipe always sounds the same.
+    //
+    internal static ulong Reseed(ulong usual, int? seed) {
+        return seed is int own ? Mix(usual, (ulong)own + 1) : usual;
     }
 
 

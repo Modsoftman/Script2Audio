@@ -120,6 +120,9 @@ public class SynthTune {
     // another one count as whole. It is null if there is none, or it can't be told.
     public double? Bars { get; internal init; }
 
+    // Whether it says that something is to be picked at random, as in T:1..4 or f=50?.
+    public bool HasChance { get; internal init; }
+
     readonly IReadOnlyList<SynthWord> words;
 
 
@@ -192,11 +195,12 @@ public class SynthTune {
         return TryParse(text, 0, instrument, out mistake, out _);
     }
 
-    // Does the same for the notes in "text" from the index "start" on. Also sets "mistaken" to the
-    // word to blame for the mistake, or to null if there is none, or it isn't about a single word,
-    // such as one about how long it all is.
+    // Does the same for the notes in "text" from the index "start" on, which can have a seed in
+    // front of them. Also sets "mistaken" to the word to blame for the mistake, or to null if there
+    // is none, or it isn't about a single word, such as one about how long it all is.
     public static SynthTune TryParse(string text, int start, string instrument,
                                      out string mistake, out SynthToken mistaken) {
-        return new SynthTuneReader(instrument).Read(text, start, out mistake, out mistaken);
+        (int? seed, int end) = SynthRecipe.FindSeed(text, start, instrument);
+        return new SynthTuneReader(instrument, seed).Read(text, end, out mistake, out mistaken);
     }
 }

@@ -81,6 +81,10 @@ public static class Choices {
     public static readonly IValueConverter IsCover = new FuncValueConverter<string, bool>(
         field => BookMetadata.FindField(field ?? "") == "Cover");
 
+    // Whether the path of a sound is something to synthesize.
+    public static readonly IValueConverter IsRecipe = new FuncValueConverter<string, bool>(
+        path => !SoundSampler.IsFile(path ?? "") && !SoundSampler.IsTbd(path));
+
     // How high the box for the path of a sound is. A recipe can be long, and its notes light up in
     // it as they are played, but one that is still to be found has none.
     public static readonly IValueConverter SourceHeight = new FuncValueConverter<string, double>(

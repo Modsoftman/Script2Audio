@@ -37,6 +37,7 @@ This page describes the notes. The instruments, and the other sounds that can be
 | `T:1..4` | A rest that is [left to chance](#left-to-chance) |
 | `f=20..90` | For `foley` and `weather` only: a force that is left to chance |
 | `f=50?` `T:1..2..6?` | The same, but [mostly near a middle](#mostly-near-a-middle) |
+| `seed=42` | [Other choices](#other-choices-with-a-seed) for everything that is random. It can only be the first thing after the comma. |
 | `i=drums` `i=music-box` | [Another instrument](#several-instruments) from here on |
 | `t=90` | The tempo, in quarter notes a minute. It starts at 120, or for `foley` and `weather` at 60. |
 | `m=3/4` | The [time signature](#time-signatures). It starts at 4/4, and only matters for rubato and accents. |
@@ -237,7 +238,7 @@ slaps now and then: [foley, t=80 f=40..90 6?{ slap T:0.5..2 }]
 - **`4?{ }`, with a `?` after the count, picks anew each time.** `6?{ slap T:0.5..2 }` is six slaps that differ, at uneven times. That is all that it does, so without a `..` or a `?` in what it repeats, it is the same as `4{ }`. A repeat inside it needs a `?` of its own, as in `4?{ 5?{ woodstep } T:1..4 }`.
 - **What makes each hit a little different is always new,** with or without a `?`: how early or late `u=` has it, and which recording is played. So the steps in `6{ woodstep }` aren't all alike.
 - **The `loop` of a cue always repeats the whole sound exactly,** even with a `?` in it. If that is noticed, make the sound longer, with a higher count.
-- **What is picked is always the same** each time you play or export the script, so what you hear is what you get. To get other choices, change the range a little.
+- **What is picked is always the same** each time you play or export the script, so what you hear is what you get. For other choices, use [another seed](#other-choices-with-a-seed).
 - **How long it all takes is left to chance too.** Where rain has to last until the last thunder, give it some time to spare.
 - **A rest like this can't be in a tempo ramp.**
 
@@ -367,6 +368,22 @@ bass and tune: [pad, t=100
 - **Each part starts with the settings around it,** and what it sets is only for itself.
 - **A ramp around the parts is for all of them,** and none can then set that itself: `v~ { C3:1 | E4 G4 } v=100`.
 - **A ramp or a tie that starts in a part has to end in it.**
+
+## Other choices with a seed
+
+A lot in a sound is random: everything that is [left to chance](#left-to-chance), which recording of a step is played, how the wind rises and falls, and how hard each string is plucked. It is the same each time that the sound is played. `seed=` and a whole number of up to 9 digits gives other choices, which are also the same each time, on every computer:
+
+```text
+slaps now and then: [foley, seed=42 t=80 f=40..90 6?{ slap T:0.5..2 }]
+gale: [wind, seed=7]
+```
+
+- **It goes right after the comma,** before everything else.
+- **The numbers mean nothing by themselves.** 43 is no closer to 42 than any other.
+- **How much it changes depends on the sound.** What is left to chance changes the most, which can also make the sound longer or shorter. Foley, weather, `wind`, `static` and `drone` are plainly different too. The rest, which are `surf`, `phone` and instruments with nothing left to chance, have only minor randomness, so you may not hear any difference.
+- **In the app, Regenerate picks one for you,** but doesn't add one to a sound with only minor randomness. You can still type one there.
+- **`monitor`, `ringing`, `heartbeat` and `morse`** have nothing random at all, so they can't have a seed.
+- **Version 1.5.0 of the app and older ones** report a seed as a mistake.
 
 ## Several instruments
 

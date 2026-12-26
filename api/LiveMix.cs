@@ -346,11 +346,12 @@ public sealed class LiveMix: IDisposable {
 
 
     // FIND CHANGED
-    // Returns when the sound's file was last written, or null if there is none. One that is still
-    // to be found or is synthesized has no file to look at, and never changes.
+    // Returns when the sound's file was last written, or null if there is none. One that is
+    // synthesized has no file to look at, and only changes when it is to be made again.
     //
-    static DateTime? FindChanged(SoundSample sample, FileStates files) {
-        return SoundSampler.IsFile(sample.Path) ? files.GetChanged(sample.Path) : default(DateTime);
+    DateTime? FindChanged(SoundSample sample, FileStates files) {
+        return SoundSampler.IsFile(sample.Path) ? files.GetChanged(sample.Path)
+                                                : sounds.FindForgotten(sample.Path);
     }
 
 

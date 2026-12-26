@@ -667,10 +667,11 @@ Press **Add sound**, and then **Browse…** in the panel to find an MP3, Ogg Vor
 2. **Source.** Where the sound comes from: the path of a file, or a sound that the app makes, in square brackets. A path is relative to the folder of the script, so you can move the whole folder somewhere else. **Browse…** finds a file.
 3. **Synthesize…** makes [a sound without a file](#synthesize-a-sound).
 4. **Trim & Level** shows the waveform, to [trim the sound and set its volume](#trim-and-level-a-sound). You can also type how many seconds to leave out at the start and the end. These are seconds of the file itself, whatever the tempo. The file isn't changed.
-5. **Tempo,** from 0.5 to 2, for every cue that plays this sound. The [tempos of the script and of all the sounds](#speed-and-tempo) multiply it.
-6. **Pitch,** from -12 to 12 semitones. A negative number makes the sound [lower](#pitch).
-7. **Volume,** for every cue that plays this sound.
-8. **Play** the sound as it is now, at its tempo, or repeat it. Changing a setting stops it, so press **Play** again to hear the change. If the button is dimmed, hold the pointer over it to see why. A long sound can take a few seconds to read or to make, which the button shows, and pressing it again stops that.
+5. **Regenerate** [makes a synthesized sound again](#regenerate-a-synthesized-sound), with other choices for whatever is plainly random in it.
+6. **Tempo,** from 0.5 to 2, for every cue that plays this sound. The [tempos of the script and of all the sounds](#speed-and-tempo) multiply it.
+7. **Pitch,** from -12 to 12 semitones. A negative number makes the sound [lower](#pitch).
+8. **Volume,** for every cue that plays this sound.
+9. **Play** the sound as it is now, at its tempo, or repeat it. Changing a setting stops it, so press **Play** again to hear the change. If the button is dimmed, hold the pointer over it to see why. A long sound can take a few seconds to read or to make, which the button shows, and pressing it again stops that.
 
 ### Synthesize a sound
 
@@ -707,9 +708,18 @@ The **Drum machine** has ten drums and cymbals in place of the piano. They work 
 
 ![Weather, with a storm whose thunder is left to chance](screenshots/synthesize-weather.png)
 
-Some things can be left to chance, so that they don't come like clockwork. For foley and weather, as the **Force**, `20..90` gives each step or thunder after it a force of its own, from 20 to 90, and `50?` gives each one a force that is mostly near 50. For a rest whose length varies, type it in the recipe of any instrument, such as `T:1..5` for 1 to 5 ticks, or `T:1..5?` for one that is mostly near the middle. [Mostly near a middle](../MUSIC_NOTATION.md#mostly-near-a-middle) says how to set how much they vary, and to have a much harder one or a much longer rest now and then. A repeat plays the same choices each time. To have new ones each time, put a `?` after its count, as in `6?{ thunder T:2..4 }`. The **Loop** of a cue always repeats the whole sound exactly, so make the sound longer if that is noticed. What the app picks stays the same whenever you play or export the script.
+Some things can be left to chance, so that they don't come like clockwork. For foley and weather, as the **Force**, `20..90` gives each step or thunder after it a force of its own, from 20 to 90, and `50?` gives each one a force that is mostly near 50. For a rest whose length varies, type it in the recipe of any instrument, such as `T:1..5` for 1 to 5 ticks, or `T:1..5?` for one that is mostly near the middle. [Mostly near a middle](../MUSIC_NOTATION.md#mostly-near-a-middle) says how to set how much they vary, and to have a much harder one or a much longer rest now and then. A repeat plays the same choices each time. To have new ones each time, put a `?` after its count, as in `6?{ thunder T:2..4 }`. The **Loop** of a cue always repeats the whole sound exactly, so make the sound longer if that is noticed. What the app picks stays the same whenever you play or export the script, until you [regenerate](#regenerate-a-synthesized-sound) the sound.
 
 [Musical notation](../MUSIC_NOTATION.md) describes everything that you can type in the recipe. You can write it in the script itself too, after the name of the sound and in square brackets, on as many lines as you like. To hear what is possible, open [synthesized_sounds.s2a](../example/synthesized_sounds.s2a), which has every sound and an example of all of the notation. It is in the `docs\example` folder where the app is installed.
+
+### Regenerate a synthesized sound
+
+**Regenerate**, in the panel of a synthesized sound or of a cue that has one in it, throws away what is kept of the sound, makes it again and plays it. That is free. Use it for two things:
+
+- **To hear another variation.** Footsteps and the rest of foley, weather, wind, static, the drone, and anything that is left to chance, such as the rests in `T:1..5`, come out differently each time.
+- **If a sound isn't what its recipe says,** as when something is wrong with the copy that is kept. Other sounds have only minor randomness, or none, so they stay as they are and are only made again.
+
+The variation is a number in the recipe, such as `seed=4821` in `[wind, seed=4821]`, so the sound stays like that, on any computer. **Edit > Undo** goes back to the one before, and taking the number out goes back to the first. You can also [type one yourself](../MUSIC_NOTATION.md#other-choices-with-a-seed), even for a sound with only minor randomness, and **Regenerate** then changes it.
 
 ### Use a synthesized sound only once
 
@@ -721,7 +731,7 @@ A synthesized sound that you need in only one place doesn't have to be listed in
 
 Its notes light up as they are played, in the script and in the panel.
 
-You can type it as well. In the panel, **Synthesize…** changes the sound, and the rest is as for [any other cue](#cue-a-sound).
+You can type it as well. In the panel, **Synthesize…** changes the sound, **Regenerate** [makes it again](#regenerate-a-synthesized-sound), and the rest is as for [any other cue](#cue-a-sound).
 
 To stop the sound later on, or wait for it to end, give it a **Name** in the panel, which goes in front in the text. That is only for while the sound plays:
 

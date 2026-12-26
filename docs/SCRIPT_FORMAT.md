@@ -210,6 +210,7 @@ theme: [music box, t=90
 
 - **The notes of the instruments,** from `harp` to `timpani`, are written like `t=90 C4 (E4 G4):2 R C5`. [Musical notation](MUSIC_NOTATION.md) describes everything that they can have. [Instruments and synthesized sounds](INSTRUMENTS.md) says more about what each sounds like, its best range and how long it rings.
 - **Instruments can be mixed** in one sound, with `i=`, as in `[piano, { C4 E4 G4 C5 | i=drums kick hat snare hat }]`. [Several instruments](MUSIC_NOTATION.md#several-instruments) says how. Foley and weather can't be.
+- **For another variation of one,** put a [seed](MUSIC_NOTATION.md#other-choices-with-a-seed) right after its name, as in `[wind, seed=42]` or `[foley, seed=42 4{ woodstep }]`. The same seed always gives the same sound. `monitor`, `ringing`, `heartbeat` and `morse` have nothing random, so they can't have one.
 - **One that is used only once** can be [in its cue](#sounds-in-a-cue) instead, as in `{[harp, C4 E4 G4]}`.
 - **All of them can be looped,** without a gap or a click. Wind, surf, static and the drone last 12 to 27 seconds each time.
 - **All of it goes in the brackets,** up to the `]`, which is the last thing before the options or the end of the line. It can go over several lines, but without a blank line. [Comments](#comments) can be on lines of their own in between.
