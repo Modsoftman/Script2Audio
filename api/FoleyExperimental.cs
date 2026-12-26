@@ -6,6 +6,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -16,15 +17,17 @@ using System.Security.Cryptography;
 // FOLEY EXPERIMENTAL
 // Opens the pack and adds what is in it to SynthRecipe.Foley. The names of the hits are only in the
 // pack, as those of its files: the one of "name-01.flac" is "name". "name-room-01.flac" is no hit,
-// but the noise of the room that goes on under it.
+// but the noise of the room that goes on under it. LevelsFile, if it is there, has a line for each
+// hit whose force decides how loud a recipe is, with its name and what FindSqueezed returns for it.
 //
 public static class FoleyExperimental {
-    public const string KeyFile = "foleyx.txt";
+    public const string KeyFile = "foleyx.txt", LevelsFile = "levels.txt";
 
     const string Pack = "foley/experimental.bin";
     const int SaltSize = 16, NonceSize = 12, TagSize = 16, KeySize = 32, Rounds = 100_000;
 
     static readonly Dictionary<string, List<byte[]>> recordings = [];
+    static readonly Dictionary<string, double> squeezed = [];
 
     // Where the key is, along with what else the app keeps for the user.
     public static string DefaultFolder => Path.Combine(
@@ -44,8 +47,12 @@ public static class FoleyExperimental {
 
         using var zip = new ZipArchive(new MemoryStream(bytes));
         foreach(ZipArchiveEntry entry in zip.Entries.OrderBy(e => e.Name, StringComparer.Ordinal)) {
-            string name = entry.Name[..entry.Name.LastIndexOf('-')];
             using Stream file = entry.Open();
+            if(entry.Name == LevelsFile) {
+                ReadLevels(file);
+                continue;
+            }
+            string name = entry.Name[..entry.Name.LastIndexOf('-')];
             var recording = new byte[entry.Length];
             file.ReadExactly(recording);
             if(!recordings.TryGetValue(name, out List<byte[]> own)) recordings[name] = own = [];
@@ -53,6 +60,16 @@ public static class FoleyExperimental {
         }
         foreach(string name in recordings.Keys) {
             if(!name.Contains('-')) SynthRecipe.AddFoley(name);
+        }
+    }
+
+
+    static void ReadLevels(Stream file) {
+        using var reader = new StreamReader(file);
+        while(reader.ReadLine() is string line) {
+            string[] words = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if(words.Length == 0) continue;
+            squeezed[words[0]] = double.Parse(words[1], CultureInfo.InvariantCulture);
         }
     }
 
@@ -75,6 +92,13 @@ public static class FoleyExperimental {
     // these.
     //
     internal static IEnumerable<byte[]> Find(string name) => recordings.GetValueOrDefault(name);
+
+
+    // FIND SQUEEZED
+    // Returns for how many seconds from the start of a hit its peaks are pushed down, or 0 if they
+    // aren't, and its force doesn't decide how loud a recipe is.
+    //
+    internal static double FindSqueezed(string name) => squeezed.GetValueOrDefault(name);
 
 
     // ENCRYPT

@@ -40,6 +40,10 @@ static partial class Synthesizer {
     // them.
     const double SlapSqueeze = 6;
 
+    // How many seconds the level of a hit is measured over, and how many it takes to go from the
+    // part whose peaks are pushed down to the rest.
+    const double SlapStart = 0.1, SqueezeFade = 0.08;
+
     // What is added to the name of a hit for the noise of its room, and how many seconds that takes
     // to fade in and out.
     const string RoomSuffix = "-room";
@@ -93,11 +97,19 @@ static partial class Synthesizer {
 
 
     // HAS SLAPS
-    // Returns whether the recipe is for foley, and any of its hits is a slap.
+    // Returns whether the recipe is for foley, and any of its hits is a slap, or is treated as one.
     //
     static bool HasSlaps(SynthRecipe recipe) {
         return recipe.Hits == SynthRecipe.Foley &&
-               recipe.Tune.Notes.Any(note => NameOf(note) == "slap");
+               recipe.Tune.Notes.Any(note => FindSqueezed(NameOf(note)) > 0);
+    }
+
+    // FIND SQUEEZED
+    // Returns for how many seconds from its start the peaks of a hit are pushed down as those of a
+    // slap are, or 0 if they aren't.
+    //
+    static double FindSqueezed(string name) {
+        return name == "slap" ? double.PositiveInfinity : FoleyExperimental.FindSqueezed(name);
     }
 
     // HAS DOORS
@@ -143,18 +155,36 @@ static partial class Synthesizer {
 
             double[] recording = last[name] =
                 PickRecording(name, force, last.GetValueOrDefault(name), random);
-            bool isSlap = name == "slap";
+            double squeezed = FindSqueezed(name);
             double[] hit = VaryHit(recording, force, random,
-                                   isSlap || IsDoor(name) ? SlapRange : FoleyRange);
-            if(isSlap) {
-                double most = HardestSlap / Math.Tanh(SlapSqueeze);
-                for(int i = 0; i < hit.Length; i++) {
-                    hit[i] = most * Math.Tanh(SlapSqueeze * hit[i] / HardestSlap);
-                }
-            }
+                                   squeezed > 0 || IsDoor(name) ? SlapRange : FoleyRange);
+            if(squeezed > 0) hit = SqueezeHit(hit, squeezed);
             yield return new Strike(Math.Max(0, start + late) + wait, hit,
                                     Pan: 0.1 * random.Noise());
         }
+    }
+
+
+    // SQUEEZE HIT
+    // Returns the hit with its peaks pushed down for "seconds" from its start. What comes after
+    // that would be distorted, so it is only turned up, by as much as the start is louder for it,
+    // or less if its own peaks would then be higher than those of the hardest slap.
+    //
+    static double[] SqueezeHit(double[] hit, double seconds) {
+        double most = HardestSlap / Math.Tanh(SlapSqueeze);
+        double[] pushed =
+            hit.Select(x => most * Math.Tanh(SlapSqueeze * x / HardestSlap)).ToArray();
+        if(seconds * Rate >= hit.Length) return pushed;
+
+        int end = (int)(seconds * Rate), fade = (int)(SqueezeFade * Rate);
+        int start = Math.Min(hit.Length, (int)(SlapStart * Rate));
+        double gain = Math.Min(
+            Math.Sqrt(pushed.Take(start).Sum(x => x * x) / hit.Take(start).Sum(x => x * x)),
+            HardestSlap / hit.Skip(end).Max(Math.Abs));
+        return hit.Select((x, i) => {
+            double part = Math.Clamp((i - end) / (double)fade, 0, 1);
+            return pushed[i] * (1 - part) + gain * x * part;
+        }).ToArray();
     }
 
 
