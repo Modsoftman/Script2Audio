@@ -152,7 +152,7 @@ You can open the tutorial at any time with **Help > Open Example Tutorial**. The
 - **Piano Pieces** shows what the piano can do.
 - **Synthesized Sounds** has every sound that script2audio can [make by itself](#synthesize-a-sound).
 
-They are read-only. You can look at every setting, [find](#find-and-replace) something, and play them straight away, as their speech and most of their music are included. Only the storms and the bands at the end of **Synthesized Sounds** aren't. The app makes those while you listen to the rest, the first time that you open it. Playing an example needs no TaskAGI key and uses none of your minutes. You can also select text and copy it, to paste it into a script of your own.
+They are read-only. You can look at every setting, [find](#find-and-replace) something, and play them straight away, as their speech and most of their music are included. Only the long pieces at the end of **Synthesized Sounds** and **String Pieces** aren't. The app makes those while you listen to the rest, the first time that you open them. Playing an example needs no TaskAGI key and uses none of your minutes. You can also select text and copy it, to paste it into a script of your own.
 
 To change one, press **Save As…** at the top, or choose **File > Save As…**. This saves a copy where you choose, with its sound files in a folder called `sounds` beside it and its cover in one called `art`, and opens the copy. If there is a different file with the same name in one of those folders, yours stays as it is, and the copy's gets a number. Only what you change so that it [has to be generated again](#speech-is-only-paid-for-once) needs a key and minutes.
 

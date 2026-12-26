@@ -52,6 +52,9 @@ Script
 
 {pause 2}
 
+// The sounds from here on are long. The setup leaves them out to keep it small, so the app makes them
+// the first time that you open this script, and then keeps them.
+
 ## With a piano
 
 ### Beethoven, Spring Sonata

@@ -69,7 +69,7 @@ foreach ($script in Get-ChildItem (Join-Path $examples '*.s2a')) {
         Remove-Item $shipped
     }
 }
-if ($cutScripts -ne 1) { throw "Scripts with long sounds to leave out: $cutScripts, and not 1." }
+if ($cutScripts -ne 2) { throw "Scripts with long sounds to leave out: $cutScripts, and not 2." }
 if (-not (Test-Path (Join-Path $examples 'speech/*.flac'))) { throw 'No sounds were kept.' }
 
 # The licenses: ours, the ones kept in the repository because their packages leave them out, and
