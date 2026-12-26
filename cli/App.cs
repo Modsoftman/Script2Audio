@@ -24,6 +24,7 @@ public static class App {
                             [--subtitles] [--speaker-names] [--unnamed <character>]
                             [--force]
                script2audio --check <script.s2a or chapter.s2b>
+               script2audio --keep-sounds <script.s2a> [-o <folder>]
                script2audio --list-voices
                script2audio --set-key [<key>]
                script2audio --test-key
@@ -57,6 +58,10 @@ public static class App {
                          without making any audio. For a chapter's file, this checks the whole
                          script that it is in. This uses none of your quota. Without a
                          key, it can't check that TaskAGI has the voices.
+          --keep-sounds  Synthesize the sounds of the script that take a while, such as music,
+                         and keep them, so that it is ready sooner when the GUI opens it. They
+                         go where speech is kept, or in the folder after -o. This uses none of
+                         your quota, and needs no key.
           --list-voices  List the voices that a script can use, one on each line, with tabs
                          between what is known about each. This uses none of your quota.
           --set-key      Save your TaskAGI key, or ask for it if you leave it out. It is only
@@ -105,6 +110,13 @@ public static class App {
                (args is [string first, "--check"] && !first.StartsWith('-'))) {
                 return await CheckAsync(args.First(arg => arg != "--check"), http, apiKey.Find(),
                                         speechFolder, output, error);
+            }
+            if(args is ["--keep-sounds", string script] && !script.StartsWith('-')) {
+                return KeepSounds(script, speechFolder, output, error);
+            }
+            if(args is ["--keep-sounds", string from, "-o" or "--output", string to] &&
+               !from.StartsWith('-') && to != "") {
+                return KeepSounds(from, to, output, error);
             }
             if(args is ["--set-key"]) {
                 output.Write("TaskAGI key: ");
@@ -336,6 +348,36 @@ public static class App {
     }
 
 
+    // KEEP SOUNDS
+    // Synthesizes what the script plays, and keeps what was slow to make in the folder. Returns the
+    // exit code. Throws if the script can't be read, or a sound can't be kept.
+    //
+    static int KeepSounds(string scriptPath, string folder, TextWriter output, TextWriter error) {
+        CheckExtension(scriptPath);
+        CheckResult check = ScriptParser.Parse(ScriptSource.Load(scriptPath));
+        WriteProblems(check, scriptPath, error);
+        if(check.Script is null) return 1;
+
+        var store = new SynthStore(folder);
+        var sounds = new SoundCache(store: store);
+        int count = 0;
+        foreach(SoundSample sample in check.Script.Blocks.OfType<Cue>()
+                    .Where(cue => !cue.Stop && !cue.Wait).Select(cue => Mixer.ReadSample(cue, null))
+                    .Where(sample => !SoundSampler.IsFile(sample.Path) &&
+                                     !SoundSampler.IsTbd(sample.Path))
+                    .DistinctBy(sample => SynthStore.FileName(sample.Path, sample.Loop))) {
+            if(!sounds.Get(sample.Path, sample.Loop).IsSlow) continue;
+            sounds.Keep([sample.Path]);
+            if(!store.Contains(sample.Path, sample.Loop)) {
+                throw new IOException($"A sound couldn't be saved in {folder}.");
+            }
+            count++;
+        }
+        output.WriteLine($"Synthesized sounds kept in {folder}: {count}");
+        return 0;
+    }
+
+
     // SET KEY ASYNC
     // Saves the key, where the GUI finds it too, if TaskAGI accepts it. If another one is saved,
     // and TaskAGI doesn't say that it is wrong, the user has to agree first. Returns the exit code.
@@ -436,6 +478,9 @@ public static class App {
         TaskAgiClient client = hasKey ? new TaskAgiClient(http, apiKey) : null;
         var speeches = new SpeechCache(client, speechFolder);
         speeches.Add(Path.Combine(folder, SpeechCache.PortableFolder));
+        // What the GUI has kept of the synthesized sounds. This app never keeps any itself.
+        var sounds = new SoundCache(store: new SynthStore(
+            speechFolder, Path.Combine(folder, SpeechCache.PortableFolder)));
         var converter = new ScriptConverter(client, speeches);
         CheckResult check = await converter.CheckAsync(source);
         WriteProblems(check, scriptPath, error);
@@ -472,7 +517,8 @@ public static class App {
             });
             output.WriteLine("Mixing");
             if(byChapter) {
-                MixLayout layout = Mixer.LayOut(check.Script, speech, folder);
+                MixLayout layout = Mixer.LayOut(check.Script, speech, folder,
+                                                sounds: sounds);
                 var tags = FileTags.Create(check.Script.Title, check.Script.Metadata, folder);
                 // How many there are depends on which have any audio.
                 foreach(string name in ChapterMixer.FindFileNames(layout, options, tags)) {
@@ -491,7 +537,7 @@ public static class App {
             LoudnessPlan loudness = null;
             Mixer.WriteFile(audioPath, file => {
                 (MixLayout layout, loudness) =
-                    Mixer.Mix(check.Script, speech, folder, options, file);
+                    Mixer.Mix(check.Script, speech, folder, options, file, sounds: sounds);
                 Subtitles.WriteFile(layout, options, audioPath);
             });
             output.WriteLine($"Saved {audioPath}");

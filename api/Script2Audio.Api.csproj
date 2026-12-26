@@ -18,6 +18,41 @@
     <EmbeddedResource Include="foley/experimental.bin" LogicalName="foley/experimental.bin" />
   </ItemGroup>
 
+  <!-- The files that decide how each area of the synthesizer sounds. SynthVersions has a fingerprint
+       of each area, so that a sound that was kept isn't used after any of them has changed. A new
+       file of the synthesizer has to go in one. -->
+  <ItemGroup>
+    <SynthFile Include="Synthesizer.cs;SynthTools.cs;SynthRecipe.cs;SynthTune.cs;SynthTuneReader.cs;SynthTime.cs"
+               Area="Shared" />
+    <SynthFile Include="SynthesizerInstruments.cs" Area="Instruments" />
+    <SynthFile Include="SynthesizerWinds.cs" Area="Winds" />
+    <SynthFile Include="SynthesizerPiano.cs" Area="Piano" />
+    <SynthFile Include="SynthesizerDrums.cs" Area="Drums" />
+    <SynthFile Include="SynthesizerFoley.cs;FoleyExperimental.cs;foley/experimental.bin" Area="Foley" />
+    <SynthFile Include="foley/*.flac" Exclude="foley/thunder-*.flac" Area="Foley" />
+    <SynthFile Include="SynthesizerWeather.cs;foley/thunder-*.flac" Area="Weather" />
+  </ItemGroup>
+
+  <Target Name="WriteSynthVersions" BeforeTargets="CoreCompile">
+    <GetFileHash Files="@(SynthFile)" Algorithm="SHA256">
+      <Output TaskParameter="Items" ItemName="SynthHash" />
+    </GetFileHash>
+    <PropertyGroup>
+      <SynthVersionsFile>$(IntermediateOutputPath)SynthVersions.g.cs</SynthVersionsFile>
+    </PropertyGroup>
+    <!-- One for each area, with all of its files. -->
+    <ItemGroup>
+      <SynthArea Include="%(SynthHash.Area)" Hashes="@(SynthHash->'%(Filename)%(FileHash)', '-')" />
+      <SynthLine Include="    const string %(SynthArea.Identity) = &quot;$([MSBuild]::StableStringHash('%(SynthArea.Hashes)', 'Sha256').Substring(0, 16))&quot;%3B" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(SynthVersionsFile)" Overwrite="true" WriteOnlyWhenDifferent="true"
+                      Lines="public static partial class SynthVersions {;@(SynthLine);}" />
+    <ItemGroup>
+      <Compile Include="$(SynthVersionsFile)" />
+      <FileWrites Include="$(SynthVersionsFile)" />
+    </ItemGroup>
+  </Target>
+
   <!-- Reads MP3 frames and WAVs, and changes their sample rate. -->
   <ItemGroup>
     <PackageReference Include="NAudio.Core" Version="3.3.0" />

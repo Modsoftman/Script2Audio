@@ -4,9 +4,12 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading;
+using System.Threading.Tasks;
 using NAudio.Wave;
 
 
@@ -20,7 +23,13 @@ public class DecodedSound {
     public WaveFormat Format { get; }
     public double Seconds { get; }
     public (double Start, double End) Padding { get; }
-    public Waveform Waveform { get; }
+    public Waveform Waveform => waveform.Value;
+
+    // Whether it took so long to synthesize that it is worth a file.
+    public bool IsSlow { get; init; }
+
+    // The mix has no use for it.
+    readonly Lazy<Waveform> waveform;
 
 
     // CONSTRUCTOR
@@ -32,18 +41,23 @@ public class DecodedSound {
         Format = format;
         Seconds = seconds;
         Padding = padding;
-        Waveform = new Waveform(this);
+        waveform = new Lazy<Waveform>(() => new Waveform(this));
     }
 }
 
 
 // SOUND CACHE
-// Decodes each sound file once, until the file changes or too many others have been used since. It
-// can be used from any thread.
+// Decodes each sound file once, until the file changes or too many others have been used since, and
+// makes each recipe once, unless there is a file of it in its SynthStore. It can be used from any
+// thread.
 //
 public class SoundCache {
     // The samples of a stereo sound of 20 minutes are about 200 MB.
     const long DefaultBytes = 400_000_000;
+
+    // How long a recipe has to take before it is worth a file. Music takes seconds, and reading it
+    // about a tenth of one. Nearly all of the short sounds take less than this.
+    static readonly TimeSpan Slow = TimeSpan.FromSeconds(0.25);
 
     // A file as it was when it was decoded, and the sound in it, which is decoded when it is first
     // needed. A recipe has no time or size, but is other audio if it loops.
@@ -51,6 +65,7 @@ public class SoundCache {
 
     readonly object locker = new();
     readonly long mostBytes;
+    readonly SynthStore store;
 
     // The one that was used last is at the end.
     readonly List<Entry> entries = new();
@@ -58,10 +73,11 @@ public class SoundCache {
 
     // CONSTRUCTOR
     // Keeps up to "mostBytes" of samples, and always the sound that was used last, however long it
-    // is.
+    // is. "store" has the recipes that were kept before, and can be null.
     //
-    public SoundCache(long mostBytes = DefaultBytes) {
+    public SoundCache(long mostBytes = DefaultBytes, SynthStore store = null) {
         this.mostBytes = mostBytes;
+        this.store = store;
     }
 
 
@@ -75,6 +91,8 @@ public class SoundCache {
         (DateTime changed, long size) = (default, 0);
         if(SynthRecipe.IsRecipe(path)) {
             _ = SynthRecipe.Parse(path);
+            // The two ways of reading a script keep different blanks in it.
+            path = SynthRecipe.JoinWords(path);
         } else {
             var file = new FileInfo(path);
             if(!file.Exists) throw new InvalidDataException($"There is no file '{path}'.");
@@ -86,8 +104,7 @@ public class SoundCache {
             entry = entries.Find(e => e.Path == path && e.Loop == loop && e.Changed == changed &&
                                       e.Size == size) ??
                     new Entry(path, loop, changed, size,
-                              new Lazy<DecodedSound>(
-                                  () => SoundSampler.Decode(path, loop, cancel)));
+                              new Lazy<DecodedSound>(() => Load(path, loop, cancel)));
             entries.RemoveAll(e => e.Path == path && e.Loop == loop);
             entries.Add(entry);
         }
@@ -104,6 +121,38 @@ public class SoundCache {
         } finally {
             RemoveOldest();
         }
+    }
+
+
+    // LOAD
+    // Reads a file, or makes a recipe if the store hasn't got it.
+    //
+    DecodedSound Load(string path, bool loop, CancellationToken cancel) {
+        if(!SynthRecipe.IsRecipe(path)) return SoundSampler.Decode(path, loop, cancel);
+        // Only slow ones are kept, so this one was.
+        if(store?.TryRead(path, loop) is byte[] kept) {
+            return SoundSampler.DecodeWav(kept, isSlow: true);
+        }
+        var watch = Stopwatch.StartNew();
+        byte[] made = SoundSampler.ReadSound(path, loop, cancel);
+        return SoundSampler.DecodeWav(made, isSlow: watch.Elapsed >= Slow);
+    }
+
+
+    // KEEP
+    // Puts the sounds of the recipes in the store, as far as they have been made and were slow.
+    //
+    public void Keep(IEnumerable<string> recipes) {
+        if(store is null) return;
+        HashSet<string> wanted = recipes.Select(SynthRecipe.JoinWords).ToHashSet();
+        List<Entry> ready;
+        lock(locker) {
+            ready = entries.Where(e => wanted.Contains(e.Path) && e.Sound.IsValueCreated &&
+                                       e.Sound.Value.IsSlow).ToList();
+        }
+        Parallel.ForEach(ready, entry => store.Write(
+            entry.Path, entry.Loop,
+            MemoryMarshal.Cast<byte, short>(entry.Sound.Value.Samples.AsSpan())));
     }
 
 

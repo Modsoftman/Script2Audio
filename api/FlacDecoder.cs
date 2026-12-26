@@ -9,6 +9,7 @@ using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Runtime.InteropServices;
+using System.Text;
 using NAudio.Wave;
 
 
@@ -54,6 +55,40 @@ sealed class FlacDecoder {
             start = tagHeader + (file[6] << 21 | file[7] << 14 | file[8] << 7 | file[9]);
         }
         return start >= 0 && start < file.Length && file[start..].StartsWith("fLaC"u8) ? start : -1;
+    }
+
+
+    // FIND COMMENT
+    // Returns the value of a comment that our own encoder wrote, or null if it isn't there. "file"
+    // only has to be the start of the file, as far as the end of its comments.
+    //
+    public static string FindComment(ReadOnlySpan<byte> file, string name) {
+        const int commentsAt = 4 + 4 + 34, commentsKind = 4;
+        if(FindStart(file) != 0 || file.Length < commentsAt + 4 ||
+           (file[commentsAt] & 0x7F) != commentsKind) {
+            return null;
+        }
+        ReadOnlySpan<byte> rest = file[(commentsAt + 4)..];
+        // The first text is the name of the encoder, and then comes how many comments there are.
+        if(!TryReadText(ref rest, out _) || rest.Length < sizeof(int)) return null;
+        rest = rest[sizeof(int)..];
+        while(TryReadText(ref rest, out string comment)) {
+            if(comment.StartsWith(name + "=", StringComparison.Ordinal)) {
+                return comment[(name.Length + 1)..];
+            }
+        }
+        return null;
+
+        static bool TryReadText(ref ReadOnlySpan<byte> rest, out string text) {
+            text = null;
+            if(!BinaryPrimitives.TryReadInt32LittleEndian(rest, out int length) || length < 0 ||
+               length > rest.Length - sizeof(int)) {
+                return false;
+            }
+            text = Encoding.UTF8.GetString(rest.Slice(sizeof(int), length));
+            rest = rest[(sizeof(int) + length)..];
+            return true;
+        }
     }
 
 

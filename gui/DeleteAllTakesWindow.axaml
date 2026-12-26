@@ -13,6 +13,7 @@
                    TextAlignment="Center" TextWrapping="Wrap" />
         <TextBlock x:Name="TotalsText" TextWrapping="Wrap" FontWeight="Bold" />
         <TextBlock x:Name="CostText" TextWrapping="Wrap" />
+        <TextBlock x:Name="SoundsText" TextWrapping="Wrap" IsVisible="False" />
         <TextBlock TextWrapping="Wrap"
                    Text="⚠ You will never get the same performances back. TaskAGI performs the same words differently each time." />
         <TextBlock x:Name="OthersText" TextWrapping="Wrap"

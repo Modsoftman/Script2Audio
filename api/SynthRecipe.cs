@@ -246,10 +246,16 @@ public class SynthRecipe {
     // Returns whether two recipes are the same, however they are laid out over lines.
     //
     public static bool AreSame(string first, string second) {
-        static string[] Words(string recipe) {
-            return recipe.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
-        }
-        return first == second || Words(first).SequenceEqual(Words(second));
+        return first == second || JoinWords(first) == JoinWords(second);
+    }
+
+
+    // JOIN WORDS
+    // Returns the recipe on one line, with one blank between its words. It makes the same sound,
+    // and is equal for two recipes that are the same.
+    //
+    internal static string JoinWords(string recipe) {
+        return string.Join(' ', recipe.Split((char[])null, StringSplitOptions.RemoveEmptyEntries));
     }
 
 

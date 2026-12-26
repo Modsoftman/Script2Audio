@@ -7,6 +7,7 @@ Read this before you change how sounds are read or made. [MUSIC_NOTATION.md](../
 | `api/SoundSampler.cs` | Reads any sound, from a file or a recipe, with its trims and tempo |
 | `api/FlacDecoder.cs` | Reads FLAC files |
 | `api/SoundCache.cs`, `api/Waveform.cs` | Decoded sounds that were played by themselves, and their shapes |
+| `api/SynthStore.cs`, `api/SynthVersions.cs` | Synthesized sounds that are kept in files, and whether they are still right |
 | `api/InlineSound.cs` | Cues that have their recipe in them |
 | `api/SynthRecipe.cs` | Reads a recipe: its name, its options and where it ends |
 | `api/SynthTune.cs`, `api/SynthTuneReader.cs`, `api/SynthTime.cs` | The notes: tokens, what they mean, and exact times |
@@ -22,7 +23,14 @@ A recipe goes from its text to samples like this: `SynthRecipe` reads all of it,
 
 - `SoundSampler` reads the sounds. It turns an Ogg Vorbis file or a FLAC into a WAV with 16-bit samples as it reads it, so everything after that only has to handle MP3s and WAVs. The NVorbis package, which decodes it, leaves out what is damaged or comes after the first recording without any error, so `DecodeOgg` checks for that, and refuses the file. `FlacDecoder`, our own, does the same for a FLAC. It reads every kind that other programs make, and not only what `FlacEncoder` does, so after a change to it, check it with files from `ffmpeg` too, if it is there.
 - A sound that is `[tbd]` is still to be found. It is a good sound of 0 seconds, never a mistake or a warning. `SoundSampler.IsTbd` is the only thing that decides that, and `Resolve` keeps a folder from being put in front of it, so whatever handles the path of a sound has to use them. `SoundSampler.Load` gives it no samples, or some silence if it loops, so that the loop still takes its time, and `MixLayout.Tracks` leaves it out. `TryRead` gives none to play by itself.
-- `SoundCache` keeps the sounds that were played by themselves or trimmed last, decoded, with their waveforms, because decoding a long one takes seconds. `MainWindow` shares its one with `TrimWindow`. The mix decodes its sounds apart from it, with `SoundSampler.Load`, at its own rate.
+- `SoundCache` keeps the sounds that were used last, decoded, with their waveforms, because decoding or synthesizing a long one takes seconds. `MainWindow` shares its one with `TrimWindow`, `SynthWindow` and `LiveMix`. The mix only uses it for recipes, so that another tempo or trim, which `SoundSampler.Load` applies afterwards, never synthesizes one again. It decodes files apart from it.
+
+## Keeping synthesized sounds
+
+- `SynthStore` keeps them as FLACs in the folder of `SpeechCache`, with the same kind of name, because music takes seconds to make and about a tenth of one to read. `SoundCache` looks there before it makes a recipe, and `Keep` puts them there, but only those that took a quarter of a second or more. The name comes from the words of the recipe, as the two readers keep different blanks, and from whether it loops.
+- Each file says which areas of the synthesizer made it, with a fingerprint of each. The build makes those from the files under `SynthFile` in `api/Script2Audio.Api.csproj`, so nobody has to change a number, and what you hear while you develop is never old. **A new file that changes how anything sounds has to go in an area there,** and if one area starts to use the code of another, `SynthVersions.FindAreas` has to say so. Otherwise people hear the old sound. Even a comment counts as a change, which only means that the sounds of the area are made again.
+- Only the recipes of the script as it is on disk are kept, so that trying things out leaves nothing behind. `MainWindow.KeepSounds` does that when a script is saved and when it is closed, as an old script may never be saved. Saving also deletes those that the script had before and doesn't have now. Another script may have the same one, and then makes it again. After an update that changes the synthesizer, the GUI deletes everything that is out of date when it starts.
+- The command line app only reads them, unless it is run with `--keep-sounds`. `installer/build.ps1` uses that for the music of the example, so those files aren't in Git.
 
 ## Recipes
 

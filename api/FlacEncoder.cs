@@ -47,11 +47,12 @@ sealed class FlacEncoder: AudioEncoder {
 
 
     // CONSTRUCTOR
-    // "channels" is 1 or 2, "length" is in samples of each channel, and "tags" may be null. Throws
-    // if there are too many chapters.
+    // "channels" is 1 or 2, "length" is in samples of each channel, and "tags" may be null. "more"
+    // are other comments for the file, or null. Throws if there are too many chapters.
     //
     public FlacEncoder(Stream output, int channels, long length,
-                       IReadOnlyList<MixChapter> chapters, FileTags tags) {
+                       IReadOnlyList<MixChapter> chapters, FileTags tags,
+                       IReadOnlyList<(string Name, string Value)> more = null) {
         this.output = output;
         this.channels = channels;
         start = output.CanSeek ? output.Position : 0;
@@ -64,6 +65,7 @@ sealed class FlacEncoder: AudioEncoder {
 
         List<(string, string)> comments = [
             .. tags?.MakeComments(withCover: false) ?? [], .. ChapterMarks.MakeComments(chapters),
+            .. more ?? [],
         ];
         byte[] picture = tags?.MakeFlacPicture();
         bits.Write(0x664C6143, 32); // "fLaC"
@@ -113,6 +115,14 @@ sealed class FlacEncoder: AudioEncoder {
         foreach(float sample in added) {
             // This is how WaveFileWriter rounds, so that the samples are the same as a WAV's.
             samples[count++] = (short)(sample * short.MaxValue);
+            if(count == samples.Length) WriteFrame();
+        }
+    }
+
+    // Does the same with 16-bit samples, which stay exactly as they are.
+    public void Write(ReadOnlySpan<short> added) {
+        foreach(short sample in added) {
+            samples[count++] = sample;
             if(count == samples.Length) WriteFrame();
         }
     }

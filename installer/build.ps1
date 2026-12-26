@@ -44,6 +44,13 @@ foreach ($project in 'gui', 'cli') {
         --self-contained -p:SatelliteResourceLanguages=en -o $app
 }
 
+# The music of the example takes seconds to synthesize, so it comes ready to play. It is made here
+# and not kept in Git, so that it is always what this version of the synthesizer makes.
+$example = Join-Path $app 'docs/example'
+Invoke-Checked (Join-Path $app 'script2audio.exe') --keep-sounds `
+    (Join-Path $example 'example_script.s2a') -o (Join-Path $example 'speech')
+if (-not (Test-Path (Join-Path $example 'speech/*.flac'))) { throw 'No sounds were kept.' }
+
 # The licenses: ours, the ones kept in the repository because their packages leave them out, and
 # those that come with the packages that were published, including the .NET runtime.
 $licenses = Join-Path $app 'licenses'

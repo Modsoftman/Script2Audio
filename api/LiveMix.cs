@@ -29,6 +29,7 @@ public sealed class LiveMix: IDisposable {
 
     readonly SpeechCache speeches;
     readonly ClipCache clips;
+    readonly SoundCache sounds;
 
     // What is known about each entry of the script that isn't blank, as of the last change.
     Dictionary<ScriptEntry, MixState> states = new();
@@ -85,10 +86,12 @@ public sealed class LiveMix: IDisposable {
 
 
     // CONSTRUCTOR
-    // "clips" does the decoding, and is disposed of by this. If it is null, it has one of its own.
+    // "clips" does the decoding, and is disposed of by this. "sounds" keeps what recipes make, so
+    // that another tempo or trim doesn't make it again. If either is null, it has one of its own.
     //
-    public LiveMix(SpeechCache speeches, ClipCache clips = null) {
+    public LiveMix(SpeechCache speeches, ClipCache clips = null, SoundCache sounds = null) {
         this.speeches = speeches;
+        this.sounds = sounds ?? new SoundCache();
         this.clips = clips ?? new ClipCache();
     }
 
@@ -354,8 +357,9 @@ public sealed class LiveMix: IDisposable {
     // SOUND SOURCE
     // "changed" is when the sound's file was last written.
     //
-    static ClipSource SoundSource(SoundSample sample, DateTime changed) {
-        return new ClipSource((sample, changed), () => Measure(ClipAudio.LoadSound(sample)));
+    ClipSource SoundSource(SoundSample sample, DateTime changed) {
+        return new ClipSource((sample, changed),
+                              () => Measure(ClipAudio.LoadSound(sample, sounds)));
     }
 
 

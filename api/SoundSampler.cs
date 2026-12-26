@@ -188,10 +188,16 @@ public static class SoundSampler {
     // leads into its start. "rate" is how many samples a second to have, or null for as many as the
     // file has. One that is still to be found has no samples, or some silence to repeat if it
     // loops, and its trims don't matter. Throws if its file can't be read, or isn't an MP3, Ogg
-    // Vorbis file, FLAC or WAV that can be used, or if the trims leave nothing of it.
+    // Vorbis file, FLAC or WAV that can be used, or if the trims leave nothing of it. A recipe
+    // is taken from "sounds", unless that is null, so that it is only made once.
     //
-    public static byte[] Load(SoundSample sample, int? rate = null) {
+    public static byte[] Load(SoundSample sample, int? rate = null, SoundCache sounds = null) {
         if(IsTbd(sample.Path)) return MakeTbd(sample, rate ?? MixLayout.Rate);
+        if(sounds is not null && !IsFile(sample.Path)) {
+            DecodedSound made = sounds.Get(sample.Path, sample.Loop);
+            using var stream = new RawSourceWaveStream(new MemoryStream(made.Samples), made.Format);
+            return WriteWav(stream.ToSampleProvider(), made.Seconds, sample, rate);
+        }
         byte[] file = ReadSound(sample.Path, sample.Loop);
         if(!IsWav(file)) return LoadMp3(file, sample, rate);
         return UseWav(file, wav => WriteWav(wav.ToSampleProvider(), wav.TotalTime.TotalSeconds,
@@ -326,16 +332,24 @@ public static class SoundSampler {
     //
     internal static DecodedSound Decode(string path, bool loop, CancellationToken cancel) {
         byte[] file = ReadSound(path, loop, cancel);
-        if(IsWav(file)) {
-            return UseWav(file, wav => new DecodedSound(ReadSamples(wav), Make16Bit(wav.WaveFormat),
-                                                        wav.TotalTime.TotalSeconds, default));
-        }
+        if(IsWav(file)) return DecodeWav(file);
         var audio = new Mp3Joiner();
         audio.Add(file);
         using var mp3 = new MpegFile(new MemoryStream(audio.ToArray()));
         var samples = new Mp3Samples(mp3);
         return new DecodedSound(ReadSamples(samples), Make16Bit(samples.WaveFormat), audio.Seconds,
                                 audio.Padding);
+    }
+
+
+    // DECODE WAV
+    // Does that with the contents of a WAV. "isSlow" is as for DecodedSound.
+    //
+    internal static DecodedSound DecodeWav(byte[] file, bool isSlow = false) {
+        return UseWav(file, wav => new DecodedSound(ReadSamples(wav), Make16Bit(wav.WaveFormat),
+                                                    wav.TotalTime.TotalSeconds, default) {
+            IsSlow = isSlow,
+        });
     }
 
 
@@ -395,7 +409,8 @@ public static class SoundSampler {
     // is no file, it can't be read, or it is an Ogg file or a FLAC that can't be used, if the
     // recipe has a mistake, or if "cancel" is cancelled while the recipe is made.
     //
-    static byte[] ReadSound(string path, bool loop = false, CancellationToken cancel = default) {
+    internal static byte[] ReadSound(string path, bool loop = false,
+                                     CancellationToken cancel = default) {
         if(SynthRecipe.IsRecipe(path)) return Synthesize(SynthRecipe.Parse(path), loop, cancel);
         if(!File.Exists(path)) throw new InvalidDataException($"There is no file '{path}'.");
         byte[] file = File.ReadAllBytes(path);

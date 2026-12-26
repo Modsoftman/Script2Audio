@@ -29,11 +29,13 @@ public class DeleteAllTakesWindow: Window {
     // Says the same for "all", those of every script, which can't be brought back. "others" is
     // without those of the script that is open. The user chooses between them if they differ.
     // "mistakenCount" is how many of its dialogs have mistakes in them, so that their takes can't
-    // be told from the others.
-    public DeleteAllTakesWindow(TakeTotals all, TakeTotals others, int mistakenCount) {
+    // be told from the others. The totals of the synthesized sounds, which are deleted too, can be
+    // null.
+    public DeleteAllTakesWindow(TakeTotals all, TakeTotals others, int mistakenCount,
+                                TakeTotals allSounds = null, TakeTotals otherSounds = null) {
         AvaloniaXamlLoader.Load(this);
         keepBox = this.FindControl<CheckBox>("KeepScriptBox");
-        keepBox.IsVisible = others.Count < all.Count;
+        keepBox.IsVisible = others.Count < all.Count || otherSounds?.Count < allSounds?.Count;
         this.FindControl<TextBlock>("WarningText").Text =
             "⚠ WARNING: SPEECH WILL BE LOST FOREVER ⚠";
         this.FindControl<TextBlock>("UndoText").Text =
@@ -48,6 +50,13 @@ public class DeleteAllTakesWindow: Window {
 
         void ShowChoice() {
             TakeTotals chosen = KeepsScript ? others : all;
+            TakeTotals sounds = KeepsScript ? otherSounds : allSounds;
+            var soundsText = this.FindControl<TextBlock>("SoundsText");
+            soundsText.IsVisible = sounds?.Count > 0;
+            if(sounds is not null) {
+                soundsText.Text = $"This also deletes {DescribeSounds(sounds)}. Making them " +
+                                  "again is free.";
+            }
             Show(chosen, KeepsScript
                 ? "for every OTHER script that you have ever generated speech for on this computer"
                 : "for EVERY script that you have ever generated speech for on this computer",
@@ -59,9 +68,14 @@ public class DeleteAllTakesWindow: Window {
                   "their speech too.";
             this.FindControl<TextBlock>("MistakesText").IsVisible =
                 KeepsScript && mistakenCount > 0;
-            this.FindControl<Button>("DeleteAllButton").IsEnabled = chosen.Count > 0;
+            this.FindControl<Button>("DeleteAllButton").IsEnabled =
+                chosen.Count > 0 || sounds?.Count > 0;
         }
     }
+
+    public static string DescribeSounds(TakeTotals sounds) =>
+        $"{sounds.Count} synthesized sound{(sounds.Count == 1 ? "" : "s")}, " +
+        DeleteTakesWindow.DescribeSize(sounds);
 
     // "which" says which takes the totals are of. "precision" is how good the estimate of the
     // minutes is.

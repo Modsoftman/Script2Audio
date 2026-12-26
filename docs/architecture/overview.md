@@ -94,6 +94,7 @@ Each of these questions is answered in one place, and everything else asks it. D
 | Where can a vocal sound go? | `ScriptEntry.CanInsertSound` |
 | What does a volume multiply the samples by? | `Loudness` |
 | Is this speech kept already? | `SpeechCache` |
+| Is a synthesized sound that is kept still right? | `SynthVersions` |
 
 ## Threads
 
@@ -128,7 +129,7 @@ Each of these questions is answered in one place, and everything else asks it. D
 
 ### A new sound to synthesize
 
-`SynthRecipe` for its name, `Synthesizer` for how it is made, `docs/MUSIC_NOTATION.md`, `docs/INSTRUMENTS.md` and `docs/example/synthesized_sounds.s2a`. The sounds that are there already must stay the same. See [sounds.md](sounds.md).
+`SynthRecipe` for its name, `Synthesizer` for how it is made, a file of its own in the right area of `SynthFile` in `api/Script2Audio.Api.csproj`, `docs/MUSIC_NOTATION.md`, `docs/INSTRUMENTS.md` and `docs/example/synthesized_sounds.s2a`. The sounds that are there already must stay the same. See [sounds.md](sounds.md).
 
 ## Finding things
 
@@ -149,6 +150,7 @@ Many classes in `api` have a file of tests with the same name, such as `tests/Ta
 | `TaskAgiClient`, `SpeechCache` and speech for single dialogs | `TaskAgiClientTests`, `DialogSamplerTests` |
 | `ScriptDocument`, `ScriptDocumentFile`, `ScriptDocumentChecker`, `ScriptCompletion` | `ScriptDocumentTests` |
 | `MixLayout`, `MixRenderer`, `Mixer` | `MixerTests` |
+| `SynthStore`, `SynthVersions` | `SynthStoreTests` |
 | `LiveMix`, `ClipCache`, `ScriptMix`, `ScriptLoudness` | `MixPlaybackTests` |
 | `Limiter` | `MixerTests`, `MixLimitsTests` |
 | `ChapterLinks` | `ScriptSourceTests`, `ScriptFilesTests` |

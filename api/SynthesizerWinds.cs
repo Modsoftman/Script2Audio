@@ -23,6 +23,8 @@ static partial class Synthesizer {
                                 double Attack, double Release, double Blare, double Scoop,
                                 double Vibrato, double Slide, double Breath, double Chiff);
 
+    internal static bool IsWind(string instrument) => Winds.ContainsKey(instrument);
+
     static readonly Dictionary<string, Wind> Winds = new() {
         ["trumpet"]  = new(TrumpetBody, Cutoff: 1900, Middle: 350, Floor: 0.25, Attack: 0.035,
                            Release: 0.07, Blare: 0.3, Scoop: 25, Vibrato: 9, Slide: 0.003,

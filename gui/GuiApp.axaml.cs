@@ -3,13 +3,17 @@
 // Starts the GUI: shows the main window, and tells it which script was named on the command line.
 // "--welcome" shows the splash screen even if the user asked not to see it, to try it out.
 
+using System.IO;
 using System.Linq;
 using System.Net.Http;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 
 public class GuiApp: Application {
+    static string SettingsFolder => Path.GetDirectoryName(SpeechCache.DefaultFolder);
+
     public override void Initialize() {
         AvaloniaXamlLoader.Load(this);
     }
@@ -31,6 +35,8 @@ public class GuiApp: Application {
             string path = desktop.Args?.FirstOrDefault(arg => arg != Welcome);
             bool showsWelcome = desktop.Args?.Contains(Welcome) == true;
             _ = AudioOutput.PrepareAsync();
+            _ = Task.Run(() => new SynthStore(SpeechCache.DefaultFolder)
+                .DeleteOutOfDate(SettingsFolder));
             window.Opened += async (_, _) => await window.StartAsync(path, showsWelcome);
         }
         base.OnFrameworkInitializationCompleted();

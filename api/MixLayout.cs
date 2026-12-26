@@ -130,10 +130,11 @@ public class ClipAudio {
 
     // LOAD SOUND
     // Decodes the sound's file, trimmed, at its tempo, and ready to repeat if it loops. Its volume
-    // and its seconds don't matter here. Throws if the file can't be used.
+    // and its seconds don't matter here. "sounds" is as for SoundSampler.Load. Throws if the file
+    // can't be used.
     //
-    public static ClipAudio LoadSound(SoundSample sample) {
-        byte[] wav = SoundSampler.Load(sample, MixLayout.Rate);
+    public static ClipAudio LoadSound(SoundSample sample, SoundCache sounds = null) {
+        byte[] wav = SoundSampler.Load(sample, MixLayout.Rate, sounds);
         return new ClipAudio(wav, null, 0) {
             IsTbd        = SoundSampler.IsTbd(sample.Path),
             SoundSeconds = SoundSampler.FindSeconds(wav),

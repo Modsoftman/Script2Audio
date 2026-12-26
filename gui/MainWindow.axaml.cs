@@ -267,7 +267,13 @@ public class MainWindow: Window {
     readonly FileStates files = new(watch: true);
 
     // The sounds that were played or trimmed last, which the dialog that trims them shares.
-    readonly SoundCache sounds = new();
+    readonly SoundCache sounds;
+
+    // Where the synthesized sounds are kept, the recipes of the script as it is on disk, and the
+    // work of keeping them, one after another.
+    readonly SynthStore synths;
+    IReadOnlyList<string> savedRecipes = [];
+    Task keeping = Task.CompletedTask;
 
     // The box that the Edit menu works on.
     TextBox lastTextBox;
@@ -384,6 +390,8 @@ public class MainWindow: Window {
         client = CreateClient();
         rolloverDay = FindRolloverDay();
         speeches = new SpeechCache(client, speechFolder);
+        synths = new SynthStore(speechFolder);
+        sounds = new SoundCache(store: synths);
         sampler = new DialogSampler(speeches);
         takes = new TakeKeeper(sampler);
         // This can be while a dialog covers the window, which still shows it.
@@ -391,7 +399,7 @@ public class MainWindow: Window {
         speeches.Requested += () => Dispatcher.UIThread.Post(ReadUsage);
         this.player = player;
         if(player is not null) player.Finished += StopPlaying;
-        live = new LiveMix(speeches);
+        live = new LiveMix(speeches, sounds: sounds);
         live.Decoded += UpdateMixSoon;
         live.LimitsFound += () => {
             Dispatcher.UIThread.Post(MarkLimits, DispatcherPriority.Background);
@@ -545,6 +553,9 @@ public class MainWindow: Window {
             DiscardEffects();
             ControlMix(() => playback.Load(null));
             files.Dispose();
+            KeepSounds();
+            // The app ends after this, and would leave them half done.
+            keeping.Wait();
             // By now the changes have been saved, or the user doesn't want them.
             recoveryTimer.Stop();
             Recovery?.Remove();
@@ -796,6 +807,8 @@ public class MainWindow: Window {
                                          SpeechCache.PortableFolder);
             await Task.Run(() => speeches.Add(speech));
             (ScriptDocument document, ScriptFiles opened) = ScriptFiles.Open(newPath);
+            IReadOnlyList<string> recipes = FindRecipes(document);
+            await Task.Run(() => synths.Add(speech, recipes));
             IReadOnlyList<VoiceEntry> chosen = VoiceDefaults.Apply(document);
             string message = $"Opened {(isTutorial ? "the example tutorial" : newPath)}";
             if(chosen.Count > 0) {
@@ -911,7 +924,7 @@ public class MainWindow: Window {
             message += $". Not deleted, as another app has changed or is using it: " +
                        string.Join(", ", left);
         }
-        FinishSaving(message);
+        FinishSaving(message, isSame);
         return true;
     }
 
@@ -928,8 +941,14 @@ public class MainWindow: Window {
         return false;
     }
 
-    // Remembers that the document has just been saved as it is.
-    void FinishSaving(string message) {
+    // Remembers that the document has just been saved as it is. "isSame" is whether that was over
+    // the script as it was before, and not as another one.
+    void FinishSaving(string message, bool isSame) {
+        IReadOnlyList<string> before = savedRecipes;
+        savedRecipes = FindRecipes(Document);
+        // A script that was saved as another one still uses its sounds.
+        KeepSounds(isSame ? before.Where(old => !savedRecipes.Any(
+                                recipe => SynthRecipe.AreSame(old, recipe))).ToList() : []);
         history.Break();
         savedStep = history.Steps[history.Index];
         sampler.KeepStates(Document);
@@ -937,6 +956,23 @@ public class MainWindow: Window {
         status.Text = message;
         Refresh();
         KeepChanges();
+    }
+
+    // Returns the recipes of all the sounds of the script.
+    static IReadOnlyList<string> FindRecipes(ScriptDocument document) {
+        return document.Sounds.Concat(document.InlineSounds).Select(sound => sound.Path)
+                       .Where(path => !SoundSampler.IsFile(path)).Distinct().ToList();
+    }
+
+    // Has what has been synthesized for the script as it is on disk kept, in the background, so
+    // that it is ready the next time. What was only tried out is never kept. "unused" are the
+    // recipes that the script has no more.
+    void KeepSounds(IReadOnlyList<string> unused = null) {
+        IReadOnlyList<string> recipes = savedRecipes;
+        keeping = keeping.ContinueWith(_ => {
+            synths.Delete(unused ?? []);
+            sounds.Keep(recipes);
+        }, TaskScheduler.Default);
     }
 
     // Saves the script in a folder that isn't the one that it is in, under the name that it has,
@@ -955,7 +991,10 @@ public class MainWindow: Window {
         IReadOnlyList<string> speech = [];
         if(folders.Speech) {
             if(FindAllTakes() is not ScriptTakes takes) return false;
-            speech = speeches.FindPaths(takes.FileNames);
+            // What is in the script now is about to be saved.
+            IReadOnlyList<string> recipes = FindRecipes(Document);
+            await Task.Run(() => sounds.Keep(recipes));
+            speech = speeches.FindPaths(takes.FileNames.Concat(SynthStore.FileNames(recipes)));
         }
         var assets = new ScriptAssets(Document, Folder, newFolder, folders, speech);
         status.Text = "Copying the files…";
@@ -1002,7 +1041,7 @@ public class MainWindow: Window {
         if(assets.Missing.Count > 0) {
             message += $". Not copied, as they weren't found: {string.Join(", ", assets.Missing)}";
         }
-        FinishSaving(message);
+        FinishSaving(message, isSame: false);
         return true;
     }
 
@@ -1015,6 +1054,7 @@ public class MainWindow: Window {
         IsTutorial = isTutorial;
         if(Document is not null) {
             if(!isReload) DiscardEffects();
+            KeepSounds();
             Document.Changed -= RefreshSoon;
             ControlMix(() => playback.Load(null));
         }
@@ -1040,6 +1080,7 @@ public class MainWindow: Window {
             history.Restored = () => KeepCursor(() => takes.SettleRestored(Document));
         }
         savedStep = history.Steps[0];
+        savedRecipes = FindRecipes(document);
         scriptFiles = newFiles;
         declined.Clear();
         lastTextBox = null;
@@ -1173,6 +1214,7 @@ public class MainWindow: Window {
                 await Task.Run(() => speeches.Add(speech));
             }
             ShowDocument(document, recovered, "Recovered your changes, which aren't saved yet");
+            savedRecipes = []; // nobody knows which of them are in the file
         } catch(Exception ex) when(IsFileError(ex)) {
             await MessageWindow.ShowAsync(this,
                 $"The changes couldn't be recovered.\n\n{ex.Message}\n\n" +
@@ -1411,7 +1453,9 @@ public class MainWindow: Window {
     // if the user cancels it, or, after telling them why, if it can't be opened.
     public async Task<bool> OpenTutorialAsync() {
         if(!await ConfirmLosingChangesAsync()) return false;
-        speeches.Add(new ExampleScript(ExampleFolder).SpeechFolder);
+        string speech = new ExampleScript(ExampleFolder).SpeechFolder;
+        speeches.Add(speech);
+        synths.Add(speech);
         return await OpenFileAsync(ExampleScript.PathIn(ExampleFolder), isTutorial: true);
     }
 
@@ -1462,6 +1506,7 @@ public class MainWindow: Window {
             return false;
         }
         speeches.Add(example.SpeechFolder);
+        synths.Add(example.SpeechFolder);
         return await OpenFileAsync(ExampleScript.PathIn(target));
     }
 
@@ -3040,24 +3085,48 @@ public class MainWindow: Window {
         }
     }
 
+    // Does that if there is no speech, but maybe synthesized sounds, which "all" has the totals of.
+    // Nothing is lost with those.
+    async Task DeleteSoundsAsync(TakeTotals all) {
+        if(all.Count == 0) {
+            status.Text = "There are no takes to delete.";
+            return;
+        }
+        string count = DeleteAllTakesWindow.DescribeSounds(all);
+        string answer = await MessageWindow.ShowAsync(this,
+            $"There are no takes, but {count} on this computer. Do you want to delete them? They " +
+            "are made again when a script needs them, which is free.", "Delete", "Cancel");
+        if(answer != "Delete") return;
+        savedRecipes = [];
+        speeches.DeleteAll();
+        status.Text = $"Deleted {count}.";
+    }
+
     // Asks before it deletes the speech of every script there has been, with or without this one's.
     // It can't be undone.
     async void OnDeleteAllTakes(object sender, RoutedEventArgs e) {
         if(FindAllTakes() is not ScriptTakes own) return;
         bool isKept = false;
         try {
-            TakeTotals all = speeches.MeasureAll(), others = speeches.MeasureAll(own.FileNames);
+            IReadOnlySet<string> ownNames = own.FileNames.Concat(
+                SynthStore.FileNames(FindRecipes(Document))).ToHashSet();
+            TakeTotals all = speeches.MeasureAll(), others = speeches.MeasureAll(ownNames);
+            TakeTotals allSounds = speeches.MeasureSounds(),
+                       otherSounds = speeches.MeasureSounds(ownNames);
             if(all.Count == 0) {
-                status.Text = "There are no takes to delete.";
+                await DeleteSoundsAsync(allSounds);
                 return;
             }
-            var warning = new DeleteAllTakesWindow(all, others, own.MistakenCount);
+            var warning = new DeleteAllTakesWindow(all, others, own.MistakenCount, allSounds,
+                                                   otherSounds);
             if(!await warning.ShowDialog<bool>(this)) return;
             isKept = warning.KeepsScript;
+            // Closing the script would keep its sounds again.
+            if(!isKept) savedRecipes = [];
             string count = DeleteTakesWindow.Count((isKept ? others : all).Count, true);
             status.Text = isKept ? $"Deleted {count}. Those of this script are still here."
                                  : $"Deleted {count}, from all scripts.";
-            speeches.DeleteAll(isKept ? own.FileNames : null);
+            speeches.DeleteAll(isKept ? ownNames : null);
         } catch(Exception ex) when(IsFileError(ex)) {
             status.Text = $"Couldn't delete all the takes. {ex.Message}";
         }

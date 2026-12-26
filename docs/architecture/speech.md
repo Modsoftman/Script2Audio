@@ -24,6 +24,7 @@ In `MainWindow`, all of this starts from `GenerateAsync`, `PlaySpeechAsync` and 
 
 - All speech is generated through `SpeechCache`, which keeps it in files that the command line app and the GUI share, so that nothing is paid for twice. Its key is everything that TaskAGI is sent, so if a request gains a field, add it to the key.
 - `SpeechCache.PortableFolder`, `genspeech`, is the folder next to a script that can have its speech. Whatever opens a script to use its speech has to call `SpeechCache.Add` with it first, before the takes are looked for, as the GUI and the command line app do. `Add` never replaces what is kept, and only takes files with a name from `FileName`, as the folder can come from someone else.
+- Synthesized sounds are kept in the same folders, by `SynthStore`, and `MeasureSounds`, `DeleteAll` and `FindPaths` are about those too. Unlike speech, they can always be made again, so they are never counted in minutes. See [sounds.md](sounds.md).
 
 ## Takes
 

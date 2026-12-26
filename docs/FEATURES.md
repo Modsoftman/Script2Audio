@@ -39,6 +39,7 @@ Everything that script2audio does, in brief. [Help](help/HELP.md) says how to us
 ## Sound
 
 - Use MP3, FLAC, WAV, and Ogg Vorbis files
+- Synthesized music is kept with the script's speech, so it is ready as soon as you open the script again
 - Synthesize sounds without a file: twenty-one instruments that play any notes, such as a piano, a harp, a guitar, a flute, a clarinet, a trumpet, a French horn, an organ, a choir, and strings, alone or several together with drums, written on a piano or as text, which light up as they play, in the script too, with time signatures, rubato, accents, glides, and stereo movement; a drum machine; foley, with adjustable strength, speed, and variation; rain, wind, and thunder, from a drizzle to a storm; random gaps between any sounds, and random strength for foley and weather, with control over how they vary; or Morse code, a heartbeat, telephones, wind, surf, and more
 - Write a synthesized sound right in the script where it is heard, and move it to your sounds once you want to use it again
 - Put a sound in the script before you have its file, and delete a sound along with all of its cues
@@ -94,6 +95,6 @@ Everything that script2audio does, in brief. [Help](help/HELP.md) says how to us
 - Instructions for an AI agent, to have it turn a short story into a script
 - Built-in update checks, and the release notes of every version
 - A tutorial that explains an example script, with a tour and a balloon for each part that you click
-- The example comes with its sounds and speech, to play without a key or using minutes, and you can make a copy to change
+- The example comes with its sounds, music, and speech, to play without a key or using minutes, and you can make a copy to change
 - Complete online help, and documentation of the script file format
 - Free, with public source code

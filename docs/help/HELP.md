@@ -51,6 +51,10 @@ script2audio keeps all the speech that it generates. A dialog is only generated 
 - **Going back is free.** If you undo a change, the speech from before it is still there.
 - **What you hear is what you get.** TaskAGI performs the same words differently each time. The performance that you hear when you play a dialog is the one that goes in the whole script. If you don't like it, [try another take](#try-another-take).
 
+### Synthesized sounds are kept too
+
+A long piece of [synthesized](#synthesize-a-sound) music takes a few seconds to make. When you save or close a script, the app keeps the ones that it has made for it, next to the speech, so that they are ready at once when you open the script again. What you only tried out isn't kept, and when you change a sound and save, its old version is deleted. An update that changes how sounds are made deletes the old ones too. They never use any minutes.
+
 ### Defaults and exceptions
 
 A character has a default mood, speed and language, which apply to everything they say. A dialog can have its own, which is used instead.
@@ -392,7 +396,7 @@ Speech that you have already is used again, unless what is said changes. That ca
 - **Sounds** is the subdirectory for the file of every sound in the list, even one that isn't used. It is `sounds` unless you choose otherwise.
 - **Cover** is the one for the cover, which goes next to the script unless you choose otherwise.
 - **Chapters** is the one for the chapters that have [files of their own](#keep-a-chapter-in-its-own-file). It is `chapters` unless you choose otherwise.
-- **Generated speech** is **Don't copy** unless you choose `genspeech`, which is then a subdirectory with all the takes of the script.
+- **Generated speech** is **Don't copy** unless you choose `genspeech`, which is then a subdirectory with all the takes of the script, and the longer sounds that the app has [synthesized](#synthesized-sounds-are-kept-too) for it.
 
 For the first three, you can also type another name. If you leave one empty, its files go next to the script. The paths in the copy are changed to match.
 
@@ -400,7 +404,7 @@ If a different sound, cover or chapter with the same name is there already, it s
 
 You then go on with the copy, as after **Save As**. What you hadn't saved is only in the copy, and the script that it came from stays as it was.
 
-**The speech comes along.** Whenever you open a script that has a subdirectory called `genspeech` next to it, the app adds the speech in that to what is [kept on your computer](#speech-is-only-paid-for-once), so that nobody has to generate it again. What you have already is never replaced. This happens each time, so a take that you delete comes back when you next open the script, unless you delete `genspeech` too. New speech isn't added to it: save the script as a directory again for that.
+**The speech comes along.** Whenever you open a script that has a subdirectory called `genspeech` next to it, the app adds the speech in that to what is [kept on your computer](#speech-is-only-paid-for-once), so that nobody has to generate it again. What you have already is never replaced. This happens each time, so a take that you delete comes back when you next open the script, unless you delete `genspeech` too. New speech isn't added to it: save the script as a directory again for that. Synthesized sounds come along in the same way, but only those that the script still has.
 
 The menu item is dimmed until you have saved the script once, as it has no name before that.
 
@@ -614,6 +618,8 @@ Choose **File > Delete Takes** to see how many takes there are for the dialogs o
 Choose **File > Delete ALL Takes** to delete every take that is kept on this computer, for all the scripts there have ever been, and not only the one that is open. This includes speech from before you changed a dialog. The app first says how many takes there are, how much room they use, and very roughly how many minutes it would take to generate them again, which it can only guess from the length of the audio.
 
 **Keep the takes of the script that is open** is ticked to begin with, so only the other scripts lose their speech. It keeps the unused takes too, but only of what the dialogs say now, and not of any that have a mistake in them. It isn't there if the script has no takes.
+
+The [synthesized sounds](#synthesized-sounds-are-kept-too) that are kept are deleted too, and the app says how much room those use. Nothing is lost with them, as they are made again when a script needs them.
 
 **This can't be undone.** The scripts whose speech is deleted have to be generated again, which uses your minutes and sounds different.
 
@@ -1057,7 +1063,7 @@ Add `--subtitles` to make [subtitles](#subtitles) too, which are in `visitor.srt
 script2audio visitor.s2a -o visitor.mp3 --unnamed Narrator
 ```
 
-It uses the same key and the same speech as this app, so nothing is paid for twice. That includes the speech in a [`genspeech` directory](#save-a-copy-with-all-its-files) next to the script. Unlike this app, it doesn't ask before it uses your minutes. Run `script2audio --help` for its options.
+It uses the same key and the same speech as this app, so nothing is paid for twice. That includes the speech in a [`genspeech` directory](#save-a-copy-with-all-its-files) next to the script. It also uses the synthesized sounds that this app has kept. Unlike this app, it doesn't ask before it uses your minutes. Run `script2audio --help` for its options.
 
 Once a day, it also looks on GitHub for a newer version. If there is one that you haven't skipped in this app, it says where to get it and carries on. It never installs it.
 
@@ -1068,7 +1074,13 @@ script2audio --check visitor.s2a
 script2audio --list-voices
 ```
 
-An AI agent can use both to [turn a story into a script](#turn-a-story-into-a-script-with-ai).
+A script with a lot of synthesized music takes a while to be ready the first time that this app opens it. To have that done already, such as by a program that makes scripts, use `--keep-sounds`. It [keeps](#synthesized-sounds-are-kept-too) the script's longer sounds with your speech, or in the folder that you give it with `-o`. It needs no key, and uses none of your minutes:
+
+```text
+script2audio --keep-sounds visitor.s2a
+```
+
+An AI agent can use `--check` and `--list-voices` to [turn a story into a script](#turn-a-story-into-a-script-with-ai).
 
 You can set the key there too, for both apps. It asks for the key, saves it only if it works, and checks with you before it replaces another one that works:
 

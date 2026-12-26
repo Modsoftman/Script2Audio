@@ -20,8 +20,9 @@ public static class Mixer {
     // Writes the script to "output" as an audio file, and returns the mix and how loud the file is.
     // "speech" is the MP3 for each of its dialogs, in order, and "folder" is what the paths of its
     // sounds are relative to. "onProgress" is called often, with how much is done, from 0 to 1; it
-    // may be null. The file is tagged with the script's title and metadata. Throws if the speech or
-    // a sound can't be used, and the message starts with its line number, or if Encode does.
+    // may be null. "sounds" is as for LayOut. The file is tagged with the script's title and
+    // metadata. Throws if the speech or a sound can't be used, and the message starts with its line
+    // number, or if Encode does.
     //
     public static (MixLayout Layout, LoudnessPlan Loudness) Mix(
         Script                script,
@@ -30,11 +31,12 @@ public static class Mixer {
         ExportOptions         options,
         Stream                output,
         Action<double>        onProgress = null,
-        CancellationToken     cancellation = default) {
+        CancellationToken     cancellation = default,
+        SoundCache            sounds = null) {
         MixLayout layout = LayOut(script, speech, folder, i => {
             cancellation.ThrowIfCancellationRequested();
             onProgress?.Invoke(DecodingPart * i / script.Blocks.Count);
-        });
+        }, sounds);
         LoudnessPlan plan = Export(
             layout, options, output,
             part => onProgress?.Invoke(DecodingPart + (1 - DecodingPart) * part), cancellation,
@@ -45,12 +47,14 @@ public static class Mixer {
 
     // LAY OUT
     // Decodes everything in the script. "beforeBlock" is called with the index of each block before
-    // that is decoded; it may be null. The other parameters, and when it throws, are as for Mix.
+    // that is decoded; it may be null. "sounds" has the recipes that are ready, or is null. The
+    // other parameters, and when it throws, are as for Mix.
     //
     public static MixLayout LayOut(Script                script,
                                    IReadOnlyList<byte[]> speech,
                                    string                folder,
-                                   Action<int>           beforeBlock = null) {
+                                   Action<int>           beforeBlock = null,
+                                   SoundCache            sounds = null) {
         // The sounds that are ready to play, so that a file that is used often is only read once.
         var loaded = new Dictionary<SoundSample, ClipAudio>();
         int dialogs = 0;
@@ -60,7 +64,7 @@ public static class Mixer {
             }
             SoundSample sample = ReadSample((Cue)block, folder);
             if(!loaded.TryGetValue(sample, out ClipAudio sound)) {
-                loaded[sample] = sound = ClipAudio.LoadSound(sample);
+                loaded[sample] = sound = ClipAudio.LoadSound(sample, sounds);
             }
             return sound;
         }

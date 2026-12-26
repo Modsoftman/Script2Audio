@@ -231,8 +231,18 @@ public class SpeechCache {
     }
 
 
+    // MEASURE SOUNDS
+    // Does the same for the sounds that a SynthStore keeps in the folder, which cost no minutes.
+    // "except" can have names from SynthStore.FileNames.
+    //
+    public TakeTotals MeasureSounds(IReadOnlySet<string> except = null) {
+        List<FileInfo> files = FindFiles("*.flac", except);
+        return new TakeTotals(files.Count, files.Sum(file => file.Length), 0);
+    }
+
+
     // DELETE ALL
-    // Deletes all of that for good, apart from "except" as well. Throws if some is still being
+    // Deletes all of both for good, apart from "except" as well. Throws if some is still being
     // generated, and then nothing has changed, or if some files can't be deleted, after deleting
     // the rest.
     //
@@ -244,7 +254,8 @@ public class SpeechCache {
         NoteChanged(names);
         int failed = 0;
         foreach(FileInfo file in FindFiles("*.mp3", except)
-                                      .Concat(FindFiles("*.old", except))) {
+                                      .Concat(FindFiles("*.old", except))
+                                      .Concat(FindFiles("*.flac", except))) {
             try {
                 file.Delete();
             } catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
@@ -260,18 +271,20 @@ public class SpeechCache {
 
     // FIND FILES
     // Returns the files in the folder that match the pattern and have a name from FileName, apart
-    // from the extension, that isn't in "except". Anything else there isn't ours to delete.
+    // from an extension of ".old", that isn't in "except". Anything else there isn't ours to
+    // delete.
     //
     List<FileInfo> FindFiles(string pattern, IReadOnlySet<string> except) {
         var directory = new DirectoryInfo(folder);
         if(!directory.Exists) return [];
         return directory.EnumerateFiles(pattern).Where(
-            file => IsSpeechName(file.Name) &&
-                    except?.Contains(Path.ChangeExtension(file.Name, ".mp3")) != true).ToList();
+            file => IsKeptName(file.Name) &&
+                    except?.Contains(file.Extension == ".old"
+                        ? Path.ChangeExtension(file.Name, ".mp3") : file.Name) != true).ToList();
     }
 
-    // Whether "file" has a name from FileName, apart from the extension.
-    static bool IsSpeechName(string file) {
+    // Whether "file" has a name from FileName, or that of SynthStore, apart from the extension.
+    internal static bool IsKeptName(string file) {
         string name = Path.GetFileNameWithoutExtension(file);
         return name.Length == 2 * SHA256.HashSizeInBytes && name.All(char.IsAsciiHexDigit);
     }
@@ -425,7 +438,7 @@ public class SpeechCache {
             if(!Directory.Exists(source)) return;
             foreach(FileInfo file in new DirectoryInfo(source).EnumerateFiles("*.mp3")) {
                 // Anything else would only take up room, as nothing would ever look for it.
-                if(!IsSpeechName(file.Name)) continue;
+                if(!IsKeptName(file.Name)) continue;
                 var kept = new FileInfo(Path.Combine(folder, file.Name.ToLowerInvariant()));
                 // This is what usually happens, each time that a script is opened, so it is quick.
                 if(kept.Exists && kept.Length == file.Length) continue;
@@ -494,7 +507,7 @@ public class SpeechCache {
     }
 
     // Does that, and returns whether it could.
-    static bool TryWrite(string path, byte[] speech) {
+    internal static bool TryWrite(string path, byte[] speech) {
         // Moving it into place means that nobody ever sees half a file.
         string temporary = $"{path}.{Guid.NewGuid():N}.tmp";
         try {
