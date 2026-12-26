@@ -194,6 +194,7 @@ theme: [music box, t=90
 | `[choir, notes]` | Voices that sing "aah", held for as long as you say |
 | `[choir ooh, notes]` | The same voices, softer, on "ooh" |
 | `[strings, notes]` | The strings of an orchestra, held for as long as you say, for drama or suspense |
+| `[cello, notes]` | A real cello, warm and close to a voice, from C2 to A5. Notes that are tied are played with one stroke of the bow. |
 | `[timpani, notes]` | Kettledrums, for a big moment or a roll. Best from C2 to C3. |
 | `[drums, notes]` | A drum machine. Its notes are the [names of drums](MUSIC_NOTATION.md#drums), such as `kick` and `snare`. |
 | `[foley, notes]` | Footsteps on wood or stone, slaps, knocks, or a door that opens or shuts, as hard, as fast and as uneven as you say, from recordings. It has [`woodstep`, `stonestep`, `slap`, `dooropen`, `doorshut` and `knock`](MUSIC_NOTATION.md#foley) in place of notes. |

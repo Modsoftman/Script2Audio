@@ -5,8 +5,10 @@
 
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
+using System.Linq;
 using NVorbis;
 
 
@@ -20,6 +22,10 @@ static partial class Synthesizer {
     // How many samples on each side of a place count for what is there, and how many places there
     // are between two samples for which that is worked out beforehand.
     const int SincReach = 16, SincPlaces = 512;
+
+    // Where the part of a recording of a held note starts that can go on for longer, as a part of
+    // its length, and how many seconds it takes to get from one place in it to another.
+    const double SteadyPart = 0.45, SpliceSeconds = 0.08;
 
     // They are let go when memory is short, as a whole piano takes hundreds of megabytes.
     static readonly ConcurrentDictionary<string, WeakReference<double[][]>> Samples = new();
@@ -64,6 +70,295 @@ static partial class Synthesizer {
             Fade(samples, 0, Math.Min(0.03, (double)samples.Length / Rate / 4));
             return new Strike(0, samples, Pan: pan);
         }
+    }
+
+
+    // BOW CELLO
+    // Returns a note on a cello. "touch" is how hard it is bowed, from 0 to 1, which only picks
+    // which recording it is. If "isOther" is true, that is the one of the key beside it, so that a
+    // note that is repeated isn't the same each time. If "isEnd" is false, another note follows at
+    // once. "random" makes the notes differ.
+    //
+    static IEnumerable<Strike> BowCello(SynthNote note, double touch, bool isOther, bool isEnd,
+                                        SynthRandom random) {
+        double held = note.Seconds;
+        int layer = touch <= 0.45 ? 1 : touch <= 0.85 ? 2 : 3;
+
+        // The bow bites as it catches the string, and a short stroke is loudest there. The finger
+        // or the bow stops a note as the next one starts, or quick ones would run together like
+        // those of an organ. Only the body and the other strings still ring a little.
+        double attack = Math.Min(0.07 - 0.045 * Math.Clamp(touch, 0, 1), held * 0.3);
+        double shortness = 1 - Math.Clamp((held - 0.15) / 0.5, 0, 1);
+        double bite = 0.15 + 0.35 * shortness, drop = 0.3 * shortness;
+        // In notes that are quicker than four a second, the bow hardly leaves the string, and so
+        // much of that would put gaps between them.
+        double quick = 1 - Math.Clamp((held - 0.125) / 0.125, 0, 1);
+        attack *= 1 - 0.4 * quick;
+        bite *= 1 - 0.85 * quick;
+        drop *= 1 - quick;
+        double release = isEnd ? 0.14 + 0.06 * random.Next() : 0.035 + 0.035 * quick;
+        double loud = 1 - 0.2 * random.Next(), late = 0.008 * random.Next() * shortness;
+        const double ring = 0.07, ringSeconds = 0.9;
+
+        // The cellist who was recorded plays without vibrato. In a long note it comes late and
+        // grows, and in a shorter one it is there almost at once, as a quarter of a second with a
+        // pitch that doesn't move sounds like a synthesizer. The quickest have no time for it. No
+        // two waves of it are the same. It stops while the finger slides. On the high notes it is
+        // wider, and comes sooner.
+        double length = Math.Clamp((held - 0.2) / 0.4, 0, 1);
+        double soon = 1 - 0.5 * HeightOf(note.Pitches[0].Frequency);
+        double vibratoStart = 0.03 + 0.12 * length * soon;
+        double vibratoGrowth = 0.12 + 0.38 * length * soon;
+        double speed = 5.2 + 0.5 * random.Next(), depth = 13 + 5 * random.Next();
+        double turns = random.Next(), still = 1;
+        Func<double, double> bow = Drift(1.3, random), hand = Drift(1.1, random);
+        Func<double, double> width = Drift(0.8, random);
+        double vibrato = Math.Clamp((held - 0.13) / 0.08, 0, 1);
+        var pitch = new HeldPitch(note, 0.006);
+
+        // The finger never lands exactly on the pitch, and settles there.
+        double off = (random.Next() - 0.5) * 16;
+        double[] landings = [..FindPieces(note).Skip(1).Select(
+            piece => piece[0].Start - note.Start)];
+
+        var pitches = new double[(int)((held + 0.5 * ringSeconds) * Rate)];
+        for(int i = 0; i < pitches.Length; i++) {
+            double time = (double)i / Rate;
+            turns += (speed + 0.35 * hand(time)) / Rate;
+            double now = pitch.At(Math.Min(time, held));
+            double earlier = pitch.At(Math.Clamp(time - 0.02, 0, held));
+            double moved = 12 * Math.Abs(Math.Log2(now / earlier));
+            still += ((moved > 0.02 ? 0 : 1) - still) / (0.08 * Rate);
+            double cents = vibrato * still * depth * (1 + 1.5 * HeightOf(now)) *
+                           (1 + 0.25 * width(time)) *
+                           Ease((time - vibratoStart) / vibratoGrowth) * SineOf(turns) +
+                           off * Math.Exp(-time / 0.05);
+            pitches[i] = now * ToRatio(cents);
+        }
+        double[] samples = AddWood(
+            AddBowNoise(ReadAlong(pitches, layer, isOther, random), pitches, random), pitches);
+
+        // The tone of a short stroke is brightest as the bow bites, and gets mellow as it leaves.
+        double low = 0, lowPart = 1 - Math.Exp(-2 * Math.PI * 1500 / Rate);
+        for(int i = 0; i < samples.Length; i++) {
+            double time = (double)i / Rate, after = time - held;
+            low += lowPart * (samples[i] - low);
+            double bright = shortness * (0.5 * Math.Exp(-time / 0.05) -
+                                         0.4 * Math.Clamp(time / held, 0, 1));
+            samples[i] += bright * (samples[i] - low);
+            // In a slur, the string is stopped for a moment as the next finger comes down.
+            foreach(double landing in landings) {
+                double near = (time - landing) / 0.012;
+                if(Math.Abs(near) < 4) samples[i] *= 1 - 0.25 * Math.Exp(-near * near);
+            }
+            double level = Swell(time, held, attack, release);
+            if(after > 0) level = Math.Max(level, ring * FallAt(after, ringSeconds));
+            samples[i] *= level * loud * (1 + 0.08 * bow(time)) *
+                          (1 + bite * Math.Exp(-time / 0.05)) *
+                          (1 - drop * Math.Clamp(time / held, 0, 1));
+        }
+        Fade(samples, 0, 0.05);
+        return [new Strike(late, samples)];
+    }
+
+
+    // HEIGHT OF
+    // Returns how much is done to a note of "pitch" Hz of what only high ones need, from 0 at D4 to
+    // 1 at D5.
+    //
+    static double HeightOf(double pitch) => Math.Clamp(Math.Log2(pitch / 440) + 7 / 12.0, 0, 1);
+
+
+    // ADD BOW NOISE
+    // Adds what is heard of the bow besides the note, mostly on the high ones: its hiss, and the
+    // low noise of the body, which is loudest as the bow starts. The recordings lost that one when
+    // the rumble below the notes was taken away, and sounded like a flute or a clarinet without
+    // it. Returns the same samples.
+    //
+    static double[] AddBowNoise(double[] samples, double[] pitches, SynthRandom random) {
+        const double hiss = 0.035, body = 0.06;
+        double hissHigh = 0, hissLow = 0, bodyHigh = 0, bodySmooth = 0, bodyLow = 0;
+        for(int i = 0; i < samples.Length; i++) {
+            double noise = 2 * random.Next() - 1, height = HeightOf(pitches[i]);
+            // What is left of it is around 3000 Hz, and from 130 to 400 Hz.
+            hissHigh += 0.45 * (noise - hissHigh);
+            hissLow += 0.2 * (hissHigh - hissLow);
+            bodyHigh += 0.051 * (noise - bodyHigh);
+            bodySmooth += 0.051 * (bodyHigh - bodySmooth);
+            bodyLow += 0.017 * (bodySmooth - bodyLow);
+            double start = 1 + 2 * Math.Exp(-i / (0.05 * Rate));
+            samples[i] += height * (hiss * (hissHigh - hissLow) +
+                                    body * start * (bodySmooth - bodyLow));
+        }
+        return samples;
+    }
+
+
+    // ADD WOOD
+    // Returns the samples with the resonances of a wooden body, which stay where they are when the
+    // pitch moves. With them, each harmonic gets louder and softer in its own way as vibrato moves
+    // it, as on a real cello. Without them, vibrato sounds like a tape that runs unevenly, because
+    // the resonances in a recording move along with its pitch. High notes get more of it.
+    //
+    static double[] AddWood(double[] samples, double[] pitches) {
+        var wood = new double[samples.Length];
+        for(int i = 0; i < samples.Length; i++) {
+            double sum = 0;
+            foreach((int late, double level) in Wood) {
+                if(late > i) break;
+                sum += level * samples[i - late];
+            }
+            wood[i] = samples[i] + (1 + 0.9 * HeightOf(pitches[i])) * sum;
+        }
+        return wood;
+    }
+
+    // The echoes in the body, from the earliest on: how many samples late each is, and how loud.
+    // They are always the same ones, as it is always the same cello.
+    static readonly (int Late, double Level)[] Wood = MakeWood();
+
+    static (int, double)[] MakeWood() {
+        const int count = 48;
+        const double first = 0.0015, last = 0.03, loud = 0.45;
+        var random = new Random(7);
+        var echoes = new (int Late, double Level)[count];
+        for(int k = 0; k < count; k++) {
+            double time = first + (last - first) * (k + random.NextDouble()) / count;
+            double level = Math.Exp(-time / 0.013) * (0.5 + random.NextDouble());
+            echoes[k] = ((int)(time * Rate), random.Next(2) == 0 ? level : -level);
+        }
+        double all = Math.Sqrt(echoes.Sum(echo => echo.Level * echo.Level));
+        return [..echoes.Select(echo => (echo.Late, loud * echo.Level / all))];
+    }
+
+
+    // READ ALONG
+    // Returns the sound of a cello with those pitches, in Hz, one for each sample. Between two keys
+    // it is a blend of the recordings of both, which goes from one to the other as the pitch does,
+    // because a recording that is moved further no longer sounds like a cello, and a slide that
+    // went from each to the next at once would sound like steps. "layer" and "isOther" say which
+    // recordings, as for BowCello.
+    //
+    static double[] ReadAlong(double[] pitches, int layer, bool isOther, SynthRandom random) {
+        // How far from a key, in half steps, only its own recording is heard, how long it takes at
+        // least to go to another, and how much is compared to put their waves together.
+        const double alone = 0.25, quickest = 0.02, compared = 0.02;
+        const int block = 32;
+        (int lowest, int highest) = SynthRecipe.FindRange(SynthRecipe.CelloName);
+        int other = !isOther ? 0 : KeyAt(0) > highest - 1 ? -1 : 1;
+
+        // How much of each recording there is at the start of each block.
+        int blocks = pitches.Length / block + 2;
+        var parts = new SortedDictionary<int, double[]>();
+        double step = block / (quickest * Rate);
+        for(int k = 0; k < blocks; k++) {
+            double key = Math.Clamp(KeyAt(k * block) + other, lowest, highest);
+            int low = Math.Min((int)key, highest - 1);
+            double high = Ease((key - low - alone) / (1 - 2 * alone));
+            if(high < 1) FindParts(low);
+            if(high > 0) FindParts(low + 1);
+            foreach((int number, double[] part) in parts) {
+                double goal = number == low ? 1 - high : number == low + 1 ? high : 0;
+                part[k] = k == 0 ? goal : part[k - 1] + Math.Clamp(goal - part[k - 1], -step, step);
+            }
+        }
+
+        // Each time that one of them is heard, from the first on.
+        var spans = new List<(int Start, int End, int Key)>();
+        foreach((int key, double[] part) in parts) {
+            for(int k = 0; k < blocks; k++) {
+                if(part[k] == 0) continue;
+                int start = Math.Max(0, k - 1);
+                while(k < blocks && part[k] > 0) k++;
+                spans.Add((start * block, Math.Min(k * block, pitches.Length), key));
+            }
+        }
+        spans.Sort();
+
+        var samples = new double[pitches.Length];
+        var all = new double[pitches.Length];
+        var before = new List<(int Start, double[] Sound)>();
+        foreach((int start, int end, int key) in spans) {
+            if(end <= start) continue;
+            double recorded = 440 * Math.Pow(2, (key - 57) / 12.0);
+            var places = new double[end - start];
+            for(int i = 1; i < places.Length; i++) {
+                places[i] = places[i - 1] + pitches[start + i] / recorded;
+            }
+            double[] recording = FindSamples($"cello-{key:00}-{layer}")[0];
+            double first = before.Count == 0 ? 0 : FindAlike(recording, places, start, recorded);
+            double[] source = Continue(
+                recording, (int)(first + places[^1]) + SincReach + 1, recorded, random);
+            var sound = new double[places.Length];
+            double[] part = parts[key];
+            for(int i = 0; i < sound.Length; i++) {
+                sound[i] = ReadBetween(source, first + places[i]);
+                int k = (start + i) / block;
+                double much = part[k] + (part[k + 1] - part[k]) * ((start + i) % block) / block;
+                samples[start + i] += much * sound[i];
+                all[start + i] += much;
+            }
+            before.Add((start, sound));
+        }
+        for(int i = 0; i < samples.Length; i++) samples[i] /= Math.Max(all[i], 1e-6);
+        return samples;
+
+        double KeyAt(int i) => 12 * Math.Log2(pitches[Math.Min(i, pitches.Length - 1)] / 440) + 57;
+
+        void FindParts(int key) {
+            if(!parts.ContainsKey(key)) parts[key] = new double[blocks];
+        }
+
+        // Returns where in the steady part of the recording its waves are most like those of the
+        // recording that is heard at "start" already, so that the two don't cancel each other.
+        // They stay together from there on, as both have the same pitch.
+        double FindAlike(double[] recording, double[] places, int start, double recorded) {
+            int from = (int)(SteadyPart * recording.Length), best = from;
+            (int heardFrom, double[] heard) = before.MaxBy(
+                one => Math.Min(one.Start + one.Sound.Length, start + (int)(compared * Rate)));
+            int count = Math.Min(Math.Min((int)(compared * Rate), places.Length),
+                                 heardFrom + heard.Length - start);
+            double most = double.NegativeInfinity;
+            for(int place = from; place < from + Rate / recorded; place++) {
+                double like = 0;
+                for(int i = 0; i < count; i += 2) {
+                    like += heard[start - heardFrom + i] * recording[(int)(place + places[i])];
+                }
+                if(like > most) (best, most) = (place, like);
+            }
+            return best;
+        }
+    }
+
+
+    // CONTINUE
+    // Returns the recording of a held note of "pitch" Hz, going on for at least "count" samples. At
+    // its end, it goes back to anywhere in the steady part, where the waves are most like those
+    // that it leaves, so that neither the splice nor a pattern is heard.
+    //
+    static double[] Continue(double[] recording, int count, double pitch, SynthRandom random) {
+        if(count <= recording.Length) return recording;
+        int splice = (int)(SpliceSeconds * Rate), wave = (int)Math.Ceiling(Rate / pitch);
+        int first = (int)(SteadyPart * recording.Length);
+        // At least half of the steady part is heard before the next splice.
+        int last = Math.Max(first, (first + recording.Length) / 2 - splice - wave);
+        var samples = new List<double>(recording);
+        while(samples.Count < count) {
+            int from = first + (int)(random.Next() * (last - first)), end = samples.Count - splice;
+            int best = from;
+            double most = double.NegativeInfinity;
+            for(int start = from; start < from + wave; start++) {
+                double like = 0;
+                for(int i = 0; i < splice; i++) like += samples[end + i] * recording[start + i];
+                if(like > most) (best, most) = (start, like);
+            }
+            for(int i = 0; i < splice; i++) {
+                double part = Ease((double)i / splice);
+                samples[end + i] += part * (recording[best + i] - samples[end + i]);
+            }
+            samples.AddRange(recording.AsSpan(best + splice));
+        }
+        return [..samples];
     }
 
 
@@ -120,8 +415,8 @@ static partial class Synthesizer {
 
 
     // FIND SAMPLES
-    // Returns the left and the right side of the recording with that name, which is an Ogg Vorbis
-    // file in the library, in stereo and at the rate of the mix.
+    // Returns the left and the right side of the recording with that name, or its only one, which
+    // is an Ogg Vorbis file in the library, at the rate of the mix.
     //
     static double[][] FindSamples(string name) {
         if(Samples.TryGetValue(name, out WeakReference<double[][]> kept) &&
@@ -131,13 +426,15 @@ static partial class Synthesizer {
         Assembly assembly = typeof(Synthesizer).Assembly;
         using Stream stream = assembly.GetManifestResourceStream($"samples/{name}.ogg");
         using var reader = new VorbisReader(stream);
-        var both = new float[2 * reader.TotalSamples];
+        int channels = reader.Channels;
+        var all = new float[channels * reader.TotalSamples];
         int count = 0;
-        while(reader.ReadSamples(both, count, both.Length - count) is int read and > 0) {
+        while(reader.ReadSamples(all, count, all.Length - count) is int read and > 0) {
             count += read;
         }
-        sides = [new double[count / 2], new double[count / 2]];
-        for(int i = 0; i < count; i++) sides[i % 2][i / 2] = both[i];
+        sides = new double[channels][];
+        for(int k = 0; k < channels; k++) sides[k] = new double[count / channels];
+        for(int i = 0; i < count; i++) sides[i % channels][i / channels] = all[i];
         Samples[name] = new WeakReference<double[][]>(sides);
         return sides;
     }

@@ -1216,7 +1216,7 @@ class SynthTuneReader(string instrument) {
         SynthRange range = SynthRecipe.FindRange(player);
         return range.Contains(key) ? null
             : $"'{tone}' is too {(key < range.Lowest ? "low" : "high")} for {player}, which " +
-              $"plays notes from {range}. Only the piano has more, from " +
+              $"plays notes from {range}. The piano has the most notes, from " +
               $"{SynthRecipe.FindRange(SynthRecipe.PianoName)}.";
     }
 

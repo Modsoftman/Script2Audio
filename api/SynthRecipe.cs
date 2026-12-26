@@ -26,10 +26,10 @@ public class SynthRecipe {
 
     public static IReadOnlyList<string> Instruments { get; } =
         ["harp", PianoName, "music box", "bell", "chime", "pad", "guitar", "marimba", "flute",
-         "organ", "choir", "choir ooh", "strings", "timpani", "trumpet", "horn", "trombone",
-         "tuba", "clarinet", "oboe", "bassoon", DrumsName, FoleyName, WeatherName];
+         "organ", "choir", "choir ooh", "strings", CelloName, "timpani", "trumpet", "horn",
+         "trombone", "tuba", "clarinet", "oboe", "bassoon", DrumsName, FoleyName, WeatherName];
 
-    public const string PianoName = "piano";
+    public const string PianoName = "piano", CelloName = "cello";
 
     // The instrument that has drums to hit in place of notes.
     public const string DrumsName = "drums";
@@ -65,9 +65,10 @@ public class SynthRecipe {
 
     public static IReadOnlyList<string> Names { get; } = [..Instruments, MorseName, ..Plain];
 
-    // The range that nearly all of the instruments sound good in, C2 to C7, and that of a whole
-    // piano, A0 to C8, which only that has.
-    static readonly SynthRange Usual = new(12 * 2, 12 * 7), Whole = new(9, 12 * 8);
+    // The range that nearly all of the instruments sound good in, C2 to C7, that of a whole piano,
+    // A0 to C8, which only that has, and that of the recordings of the cello, C2 to A5.
+    static readonly SynthRange Usual = new(12 * 2, 12 * 7), Whole = new(9, 12 * 8),
+                               Cello = new(12 * 2, 12 * 5 + 9);
 
     static readonly string[] KeyNames =
         ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
@@ -363,7 +364,11 @@ public class SynthRecipe {
     // Returns the notes that the instrument with that name can play.
     //
     public static SynthRange FindRange(string instrument) {
-        return instrument == PianoName ? Whole : Usual;
+        return instrument switch {
+            PianoName => Whole,
+            CelloName => Cello,
+            _         => Usual,
+        };
     }
 
 

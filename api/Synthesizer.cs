@@ -152,6 +152,8 @@ static partial class Synthesizer {
             "organ"                => new(1, 0.95, 0.2, 7),
             "choir" or "choir ooh" => new(0.7, 0.88, 0.35, 5),
             "strings"              => new(0.55, 0.8, 0.4, 4),
+            // More of an echo makes a long, steady note waver.
+            SynthRecipe.CelloName  => new(0.12, 0.8, 0.4, 4),
             _ when Winds.ContainsKey(recipe.Name)
                                    => new(0.08, 0.6, 0.4, 4),
             SynthRecipe.FoleyName  => new(0.05, 0.3, 0.7), // the recordings have a little too
@@ -194,7 +196,8 @@ static partial class Synthesizer {
                     "music box" => PluckMusicBox(pitch, random, glide),
                     "bell"      => StrikeBell(pitch, glide),
                     "chime"     => StrikeChime(pitch, glide),
-                    "piano"     => StrikePiano(pitch, note.Seconds, TouchOf(note), glide),
+                    "piano"     => StrikePiano(pitch, note.Seconds,
+                                               TouchAt(recipe.Tune, note, note.Start), glide),
                     "guitar"    => PluckGuitar(pitch, note.Seconds, FindOrder(note),
                                                note.ChordSize, random, glide),
                     "marimba"   => StrikeMarimba(pitch, random, glide),
@@ -221,16 +224,6 @@ static partial class Synthesizer {
         SynthPath PathOf(SynthNote note) => isPanned
             ? new SynthPath(recipe.Tune.Pans[note.Pan], note.Start, note.Start + note.Seconds)
             : null;
-
-        // Returns how hard "note" is played, from 0 to 1, which is what its volume is as it starts,
-        // or less if others are stressed.
-        double TouchOf(SynthNote note) {
-            SynthSpan span = recipe.Tune.Volumes[note.Volume].LastOrDefault(
-                part => part.Start <= note.Start + 1e-9, recipe.Tune.Volumes[note.Volume][0]);
-            double done = span.From == span.To
-                ? 0 : Math.Clamp((note.Start - span.Start) / (span.End - span.Start), 0, 1);
-            return (span.From + done * (span.To - span.From)) / 100 * note.Strength;
-        }
 
         double GainOf(SynthNote note) => Loudness.ToGain(100 * note.Strength);
 
@@ -273,6 +266,9 @@ static partial class Synthesizer {
             "choir"     => (note, own) => SingChoir(note, isOoh: false, own),
             "choir ooh" => (note, own) => SingChoir(note, isOoh: true, own),
             "strings"   => BowStrings,
+            SynthRecipe.CelloName => (note, own) => BowCello(
+                note, TouchAt(recipe.Tune, note, note.Start + note.Seconds / 2), IsOdd(note),
+                IsEnd(note), own),
             _ when Winds.TryGetValue(recipe.Name, out Wind wind)
                         => (note, own) => BlowWind(note, wind, IsEnd(note), own),
             _           => null,
@@ -283,6 +279,11 @@ static partial class Synthesizer {
         bool IsEnd(SynthNote note) => !notes.Any(
             other => other.Start > note.Start + 0.01 &&
                      Math.Abs(other.Start - note.Start - note.Seconds) < 0.1);
+
+        // Returns whether an odd number of notes before this one start with its pitch.
+        bool IsOdd(SynthNote note) =>
+            notes.TakeWhile(other => !ReferenceEquals(other, note)).Count(
+                other => other.Pitches[0].Frequency == note.Pitches[0].Frequency) % 2 == 1;
 
         var parts = notes.Select(note => (Note: note, Seed: 1 + (ulong)(random.Next() * 1e9),
                                           Level: (0.9 + 0.1 * random.Next()) /
@@ -308,6 +309,19 @@ static partial class Synthesizer {
         };
         Parallel.For(0, items.Count, options, i => results[i] = make(items[i]));
         return results;
+    }
+
+
+    // TOUCH AT
+    // Returns how hard "note" is played, from 0 to 1, which is what its volume is at "time", in
+    // seconds from the start of the tune, and its own strength.
+    //
+    static double TouchAt(SynthTune tune, SynthNote note, double time) {
+        IReadOnlyList<SynthSpan> spans = tune.Volumes[note.Volume];
+        SynthSpan span = spans.LastOrDefault(part => part.Start <= time + 1e-9, spans[0]);
+        double done = span.From == span.To
+            ? 0 : Math.Clamp((time - span.Start) / (span.End - span.Start), 0, 1);
+        return (span.From + done * (span.To - span.From)) / 100 * note.Strength;
     }
 
 
