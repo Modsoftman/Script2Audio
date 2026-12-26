@@ -15,7 +15,8 @@ using System.Security.Cryptography;
 
 // FOLEY EXPERIMENTAL
 // Opens the pack and adds what is in it to SynthRecipe.Foley. The names of the hits are only in the
-// pack, as those of its files: the one of "name-01.flac" is "name".
+// pack, as those of its files: the one of "name-01.flac" is "name". "name-room-01.flac" is no hit,
+// but the noise of the room that goes on under it.
 //
 public static class FoleyExperimental {
     public const string KeyFile = "foleyx.txt";
@@ -50,7 +51,9 @@ public static class FoleyExperimental {
             if(!recordings.TryGetValue(name, out List<byte[]> own)) recordings[name] = own = [];
             own.Add(recording);
         }
-        foreach(string name in recordings.Keys) SynthRecipe.AddFoley(name);
+        foreach(string name in recordings.Keys) {
+            if(!name.Contains('-')) SynthRecipe.AddFoley(name);
+        }
     }
 
 

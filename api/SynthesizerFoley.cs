@@ -40,6 +40,11 @@ static partial class Synthesizer {
     // them.
     const double SlapSqueeze = 6;
 
+    // What is added to the name of a hit for the noise of its room, and how many seconds that takes
+    // to fade in and out.
+    const string RoomSuffix = "-room";
+    const double RoomFade = 0.3;
+
     // The recordings of each of SynthRecipe.Foley, from the softest hit to the hardest. All are
     // about as loud, as the force decides that.
     static readonly ConcurrentDictionary<string, Lazy<IReadOnlyList<double[]>>> FoleyRecordings =
@@ -47,7 +52,8 @@ static partial class Synthesizer {
 
 
     // FIND FOLEY
-    // The name is one of SynthRecipe.Foley, or thunder. The recordings are only decoded once.
+    // The name is one of SynthRecipe.Foley, or thunder, or that of a room, which can have none. The
+    // recordings are only decoded once.
     //
     static IReadOnlyList<double[]> FindFoley(string name) {
         return FoleyRecordings.GetOrAdd(name, _ => new Lazy<IReadOnlyList<double[]>>(
@@ -149,6 +155,31 @@ static partial class Synthesizer {
             yield return new Strike(Math.Max(0, start + late) + wait, hit,
                                     Pan: 0.1 * random.Noise());
         }
+    }
+
+
+    // MAKE ROOM NOISE
+    // Returns the noise of the room that the hits were recorded in, for as long as the recipe is,
+    // so that it isn't silent between them. Returns null if none of them has one. It stays as loud
+    // all the time, next to hits of the average force. What fades out after the end is as long as
+    // what fades in at the start, so that a loop has no seam.
+    //
+    static Strike? MakeRoomNoise(SynthRecipe recipe) {
+        if(recipe.Hits != SynthRecipe.Foley) return null;
+        SynthTune tune = recipe.Tune;
+        List<SynthNote> notes = tune.Notes.Where(
+            note => FindFoley(NameOf(note) + RoomSuffix).Count > 0).ToList();
+        if(notes.Count == 0) return null;
+
+        double[] noise = FindFoley(NameOf(notes[0]) + RoomSuffix)[0];
+        double force = notes.Average(note => LevelAt(tune.Forces[note.Force], note.Start)) / 100;
+        int fade = (int)(RoomFade * Rate);
+        var samples = new double[(int)Math.Round(recipe.Seconds * Rate) + fade];
+        for(int i = 0; i < samples.Length; i++) {
+            double edge = Math.Min(1, Math.Min(i, samples.Length - 1 - i) / (double)fade);
+            samples[i] = noise[i % noise.Length] * Math.Sin(edge * Math.PI / 2);
+        }
+        return new Strike(0, samples, ToGain(-FoleyRange * (1 - force)), Volume: notes[0].Volume);
     }
 
 

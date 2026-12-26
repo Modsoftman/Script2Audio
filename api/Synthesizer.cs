@@ -167,6 +167,7 @@ static partial class Synthesizer {
                 Volume = part.Note.Volume,
                 Path   = PathOf(part.Note),
             }));
+            if(MakeRoomNoise(recipe) is Strike noise) strikes.Add(noise);
             return Finish();
         }
         // The random numbers are taken here, always in the same order, and what takes long is left
