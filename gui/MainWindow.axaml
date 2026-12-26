@@ -339,30 +339,36 @@
       <Setter Property="FontSize" Value="13" />
     </Style>
 
-    <!-- Nothing can be changed in the tutorial. The settings are still there to look at. A style
-         can't change what is bound in a control, so BookmarkBox sees to it by itself. No box
-         gets the cursor, so a click selects the whole row, and the arrow keys go from one to the
-         next. MainWindow deals with the other keys. -->
-    <Style Selector=":is(Window).tutorial TextBox">
+    <!-- Nothing can be changed in the tutorial or another example. The settings are still there to
+         look at. A style can't change what is bound in a control, so BookmarkBox sees to it by
+         itself. MainWindow deals with the keys. -->
+    <Style Selector=":is(Window).readonly TextBox">
       <Setter Property="IsReadOnly" Value="True" />
+    </Style>
+    <Style Selector=":is(Window).readonly m|FindBar TextBox">
+      <Setter Property="IsReadOnly" Value="False" />
+    </Style>
+    <!-- No box gets the cursor in the tutorial, so a click selects the whole row, and the arrow keys
+         go from one to the next. In the other examples, text can be selected and copied. -->
+    <Style Selector=":is(Window).tutorial TextBox">
       <Setter Property="Focusable" Value="False" />
       <Setter Property="Cursor" Value="Arrow" />
     </Style>
-    <Style Selector=":is(Window).tutorial Button.changes, :is(Window).tutorial MenuItem.changes, :is(Window).tutorial ContentControl#EntryPanel CheckBox, :is(Window).tutorial ContentControl#EntryPanel RadioButton, :is(Window).tutorial ContentControl#EntryPanel ToggleButton.chip">
+    <Style Selector=":is(Window).readonly Button.changes, :is(Window).readonly MenuItem.changes, :is(Window).readonly ContentControl#EntryPanel CheckBox, :is(Window).readonly ContentControl#EntryPanel RadioButton, :is(Window).readonly ContentControl#EntryPanel ToggleButton.chip">
       <Setter Property="IsEnabled" Value="False" />
     </Style>
     <!-- One that is disabled would be hard to read. -->
-    <Style Selector=":is(Window).tutorial ContentControl#EntryPanel ComboBox">
+    <Style Selector=":is(Window).readonly ContentControl#EntryPanel ComboBox">
       <Setter Property="IsHitTestVisible" Value="False" />
       <Setter Property="Focusable" Value="False" />
       <Setter Property="Opacity" Value="0.75" />
     </Style>
-    <Style Selector=":is(Window).tutorial ContentControl#EntryPanel ComboBox /template/ TextBox">
+    <Style Selector=":is(Window).readonly ContentControl#EntryPanel ComboBox /template/ TextBox">
       <Setter Property="IsReadOnly" Value="True" />
       <Setter Property="Focusable" Value="False" />
     </Style>
     <!-- The sample dialog has no speech yet, so it would use the user's minutes. -->
-    <Style Selector=":is(Window).tutorial ContentControl.sample m|PlayButtons">
+    <Style Selector=":is(Window).readonly ContentControl.sample m|PlayButtons">
       <Setter Property="CanPlay" Value="False" />
     </Style>
 
@@ -402,9 +408,10 @@
             <MenuItem x:Name="OpenRecentItem" Header="Open _Recent" IsEnabled="False" />
             <Separator />
             <MenuItem Classes="changes" Header="_Save" InputGesture="Ctrl+S" Click="OnSave" />
-            <MenuItem Classes="changes" Header="Save _As…" InputGesture="Ctrl+Shift+S"
+            <MenuItem x:Name="SaveAsItem" Header="Save _As…" InputGesture="Ctrl+Shift+S"
                       Click="OnSaveAs" />
-            <!-- MainWindow.Refresh dims this until the script has been saved once. -->
+            <!-- MainWindow.Refresh dims this until the script has been saved once, and the one above
+                 in the tutorial. -->
             <MenuItem x:Name="SaveAsDirectoryItem" Classes="changes"
                       Header="Save As _Directory…" Click="OnSaveAsDirectory" />
             <Separator />
@@ -440,7 +447,7 @@
             <MenuItem Classes="changes" Header="_Paste" InputGesture="Ctrl+V" Click="OnPaste" />
             <MenuItem Header="Select _All" InputGesture="Ctrl+A" Click="OnSelectAll" />
             <Separator />
-            <MenuItem Classes="changes" Header="_Find…" InputGesture="Ctrl+F" Click="OnFind" />
+            <MenuItem x:Name="FindItem" Header="_Find…" InputGesture="Ctrl+F" Click="OnFind" />
             <MenuItem Classes="changes" Header="R_eplace…" InputGesture="Ctrl+R"
                       Click="OnReplace" />
             <Separator />
@@ -487,11 +494,13 @@
                       InputGesture="Ctrl+Shift+O" />
             <Separator x:Name="OutlineSeparator" />
           </MenuItem>
-          <MenuItem Header="_Help">
+          <MenuItem x:Name="HelpMenu" Header="_Help" SubmenuOpened="OnHelpMenuOpened">
             <MenuItem Header="script2audio _Help" InputGesture="F1" Click="OnHelp" />
             <MenuItem Header="_Turn a Story into a Script with AI" Click="OnStoryHelp" />
             <MenuItem Header="Script _File Format" Click="OnScriptFormat" />
             <MenuItem Header="Open _Example Tutorial" Click="OnOpenExample" />
+            <!-- MainWindow.OnHelpMenuOpened lists the examples that are installed. -->
+            <MenuItem x:Name="ExamplesItem" Header="E_xamples" IsEnabled="False" />
             <Separator />
             <MenuItem Header="Set TaskAGI _Key…" Click="OnSetKey" />
             <Separator />
@@ -512,11 +521,29 @@
                     VerticalAlignment="Center">
           <Button x:Name="ContinueTourButton" Content="Continue Tour"
                   ToolTip.Tip="Go back to where the tour was" />
-          <Button x:Name="EndTutorialButton" Content="End Tutorial…" Click="OnEndTutorial"
-                  ToolTip.Tip="Make a copy of the example to change, or close it" />
+          <Button x:Name="EndTutorialButton" Content="End Tutorial" Click="OnEndTutorial"
+                  ToolTip.Tip="Close the example, and start a new script" />
         </StackPanel>
         <TextBlock TextWrapping="Wrap" VerticalAlignment="Center"
                    Text="Example tutorial. Click anything underlined to see what it does." />
+      </DockPanel>
+    </Border>
+
+    <!-- This is only there in the other examples. -->
+    <Border x:Name="ExampleBar" DockPanel.Dock="Top" Padding="12,6" BorderThickness="0,0,0,1"
+            Background="{DynamicResource ChipBrush}" BorderBrush="{DynamicResource RuleBrush}">
+      <Border.IsVisible>
+        <MultiBinding Converter="{x:Static BoolConverters.And}">
+          <Binding Path="$parent[m:MainWindow].IsReadOnly" />
+          <Binding Path="!$parent[m:MainWindow].IsTutorial" />
+        </MultiBinding>
+      </Border.IsVisible>
+      <DockPanel>
+        <Button x:Name="CopyExampleButton" DockPanel.Dock="Right" Content="Save As…"
+                Margin="12,0,0,0" VerticalAlignment="Center" Click="OnSaveAs"
+                ToolTip.Tip="Save a copy that you can change, with its sounds, and open that" />
+        <TextBlock TextWrapping="Wrap" VerticalAlignment="Center"
+                   Text="This example is read-only. Look at it, play it, copy things from it, or save it as a script of your own to change it." />
       </DockPanel>
     </Border>
 
@@ -1192,7 +1219,7 @@
                         <RadioButton.IsEnabled>
                           <MultiBinding Converter="{x:Static BoolConverters.And}">
                             <Binding Path="!HasFile" />
-                            <Binding Path="!$parent[m:MainWindow].IsTutorial" />
+                            <Binding Path="!$parent[m:MainWindow].IsReadOnly" />
                           </MultiBinding>
                         </RadioButton.IsEnabled>
                       </RadioButton>
@@ -1367,7 +1394,7 @@
                     <CheckBox.IsEnabled>
                       <MultiBinding Converter="{x:Static BoolConverters.And}">
                         <Binding Path="CanMark" />
-                        <Binding Path="!$parent[m:MainWindow].IsTutorial" />
+                        <Binding Path="!$parent[m:MainWindow].IsReadOnly" />
                       </MultiBinding>
                     </CheckBox.IsEnabled>
                   </CheckBox>

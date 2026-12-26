@@ -44,12 +44,33 @@ foreach ($project in 'gui', 'cli') {
         --self-contained -p:SatelliteResourceLanguages=en -o $app
 }
 
-# The music of the example takes seconds to synthesize, so it comes ready to play. It is made here
-# and not kept in Git, so that it is always what this version of the synthesizer makes.
-$example = Join-Path $app 'docs/example'
-Invoke-Checked (Join-Path $app 'script2audio.exe') --keep-sounds `
-    (Join-Path $example 'example_script.s2a') -o (Join-Path $example 'speech')
-if (-not (Test-Path (Join-Path $example 'speech/*.flac'))) { throw 'No sounds were kept.' }
+# The music and the other slow sounds of the examples take seconds to synthesize, so they come ready to
+# play. They are made here and not kept in Git, so that they are always what this version of the
+# synthesizer makes. This stops if a script has a mistake or a sound can't be kept. What comes after
+# the comment below in a script is left out, as long sounds would make the setup much bigger. That is
+# at the end, so that the app can make them while the user plays the rest.
+$longSounds = '// The sounds from here on are long.'
+$cutScripts = 0
+$examples = Join-Path $app 'docs/example'
+foreach ($script in Get-ChildItem (Join-Path $examples '*.s2a')) {
+    # It is cut in a copy beside it, where the paths of its files are still right.
+    $text = [IO.File]::ReadAllText($script.FullName)
+    $end = $text.IndexOf($longSounds)
+    if ($end -ge 0) {
+        $text = $text.Substring(0, $end)
+        $cutScripts++
+    }
+    $shipped = Join-Path $examples 'shipped.s2a'
+    [IO.File]::WriteAllText($shipped, $text)
+    try {
+        Invoke-Checked (Join-Path $app 'script2audio.exe') --keep-sounds $shipped `
+            -o (Join-Path $examples 'speech')
+    } finally {
+        Remove-Item $shipped
+    }
+}
+if ($cutScripts -ne 1) { throw "Scripts with long sounds to leave out: $cutScripts, and not 1." }
+if (-not (Test-Path (Join-Path $examples 'speech/*.flac'))) { throw 'No sounds were kept.' }
 
 # The licenses: ours, the ones kept in the repository because their packages leave them out, and
 # those that come with the packages that were published, including the .NET runtime.

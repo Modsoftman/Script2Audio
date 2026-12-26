@@ -95,6 +95,6 @@ Everything that script2audio does, in brief. [Help](help/HELP.md) says how to us
 - Instructions for an AI agent, to have it turn a short story into a script
 - Built-in update checks, and the release notes of every version
 - A tutorial that explains an example script, with a tour and a balloon for each part that you click
-- The example comes with its sounds, music, and speech, to play without a key or using minutes, and you can make a copy to change
+- Several example scripts, with their sounds, music, and speech, to look at, play without a key or using minutes, copy from, and save a copy of to change
 - Complete online help, and documentation of the script file format
 - Free, with public source code

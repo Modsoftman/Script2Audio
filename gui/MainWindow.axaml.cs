@@ -27,6 +27,10 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
+// How MainWindow opens a script: to be edited, or as an example that can only be looked at and
+// played, with the tour if it is the tutorial.
+public enum OpenAs { Script, Example, Tutorial }
+
 public class MainWindow: Window {
     // What is known about the voice of the character in the panel, or of whoever speaks the dialog
     // there, or null.
@@ -131,7 +135,11 @@ public class MainWindow: Window {
     public static readonly StyledProperty<bool> IsNavigationOpenProperty =
         AvaloniaProperty.Register<MainWindow, bool>(nameof(IsNavigationOpen));
 
-    // Whether the example script is open as a tutorial, which can't be changed.
+    // Whether an example is open, which can't be changed.
+    public static readonly StyledProperty<bool> IsReadOnlyProperty =
+        AvaloniaProperty.Register<MainWindow, bool>(nameof(IsReadOnly));
+
+    // Whether that is the one of the tutorial, with its tour.
     public static readonly StyledProperty<bool> IsTutorialProperty =
         AvaloniaProperty.Register<MainWindow, bool>(nameof(IsTutorial));
 
@@ -159,8 +167,10 @@ public class MainWindow: Window {
 
     // What the tutorial is called, as where the example is installed is of no interest to the user.
     const string TutorialName = "Example Tutorial";
-    const string TutorialNote = "The tutorial can't be changed. End Tutorial can make a copy of " +
-                                "the example that can.";
+    const string TutorialNote = "The tutorial can't be changed. Help > Examples opens the same " +
+                                "script, and File > Save As… there makes a copy that can.";
+    const string ExampleNote = "This example can't be changed. File > Save As… makes a copy that " +
+                               "can.";
 
     static readonly FilePickerFileType ScriptTypes = new FilePickerFileType("Scripts") {
         Patterns = ["*" + ScriptParser.FileExtension],
@@ -187,7 +197,8 @@ public class MainWindow: Window {
     readonly ContentControl entryPanel;
     readonly TextBlock panelHint;
     readonly MenuItem undoItem, redoItem, checkpointsItem, deleteCheckpointItem, restoreItem,
-                      saveAsDirectoryItem, openRecentItem;
+                      saveAsDirectoryItem, openRecentItem, saveAsItem, findItem,
+                      examplesItem;
     readonly Separator checkpointsSeparator;
     readonly MenuItem navigateMenu, showMetadataItem, showSoundsItem, showPronunciationsItem;
     readonly Separator outlineSeparator;
@@ -390,7 +401,8 @@ public class MainWindow: Window {
         client = CreateClient();
         rolloverDay = FindRolloverDay();
         speeches = new SpeechCache(client, speechFolder);
-        synths = new SynthStore(speechFolder);
+        // Those of the examples come with the app.
+        synths = new SynthStore(speechFolder, ExampleScript.SpeechIn(ExampleFolder));
         sounds = new SoundCache(store: synths);
         sampler = new DialogSampler(speeches);
         takes = new TakeKeeper(sampler);
@@ -432,6 +444,9 @@ public class MainWindow: Window {
         restoreItem = this.FindControl<MenuItem>("RestoreItem");
         saveAsDirectoryItem = this.FindControl<MenuItem>("SaveAsDirectoryItem");
         openRecentItem = this.FindControl<MenuItem>("OpenRecentItem");
+        saveAsItem = this.FindControl<MenuItem>("SaveAsItem");
+        findItem = this.FindControl<MenuItem>("FindItem");
+        examplesItem = this.FindControl<MenuItem>("ExamplesItem");
         navigateMenu = this.FindControl<MenuItem>("NavigateMenu");
         showMetadataItem = this.FindControl<MenuItem>("ShowMetadataItem");
         showSoundsItem = this.FindControl<MenuItem>("ShowSoundsItem");
@@ -523,7 +538,7 @@ public class MainWindow: Window {
         guide = new TutorialGuide(this);
         pronunciationMarks = new PronunciationMarks(this, () => Document);
         this.FindControl<CommentShades>("CommentShades").Attach(scroller, PageLists);
-        guide.Finished += async () => await EndTutorialAsync();
+        guide.Finished += EndTutorial;
         ShowNewDocument();
         // This gets the voices ready for when they are wanted. If it fails, it is only then that
         // the user needs to know.
@@ -569,10 +584,11 @@ public class MainWindow: Window {
         // The sample dialog isn't part of the document, so Refresh isn't called for it.
         if(change.Property == SampleDialogProperty) StopChangedSample();
         if(change.Property == IsGeneratingProperty || change.Property == IsMixPlayingProperty ||
-           change.Property == IsTutorialProperty) {
+           change.Property == IsReadOnlyProperty) {
             ShowCanDeleteTake();
         }
         if(change.Property == IsNavigationOpenProperty) ShowNavigation();
+        if(change.Property == IsReadOnlyProperty) Classes.Set("readonly", IsReadOnly);
         if(change.Property == IsTutorialProperty) Classes.Set("tutorial", IsTutorial);
         if(change.Property == IsMixPlayingProperty || change.Property == IsSamplePlayingProperty) {
             guide.SetPlaying(IsMixPlaying || IsSamplePlaying,
@@ -732,10 +748,18 @@ public class MainWindow: Window {
         private set => SetValue(CanLinkToFileProperty, value);
     }
 
+    public bool IsReadOnly {
+        get => GetValue(IsReadOnlyProperty);
+        private set => SetValue(IsReadOnlyProperty, value);
+    }
+
     public bool IsTutorial {
         get => GetValue(IsTutorialProperty);
         private set => SetValue(IsTutorialProperty, value);
     }
+
+    // Why nothing happens when the user tries to change an example.
+    string ReadOnlyNote => IsTutorial ? TutorialNote : ExampleNote;
 
     public bool CanGenerate {
         get => GetValue(CanGenerateProperty);
@@ -755,7 +779,7 @@ public class MainWindow: Window {
         private set => SetValue(IsMixBusyProperty, value);
     }
 
-    public bool IsModified => scriptFiles.IsModified(Document);
+    public bool IsModified => !IsReadOnly && scriptFiles.IsModified(Document);
 
     // The folder that the paths of sounds are relative to, or null before the first save.
     public string Folder => path is null ? null : Path.GetDirectoryName(path);
@@ -770,9 +794,9 @@ public class MainWindow: Window {
     }
 
     // Opens a script in place of the current one. Returns false, after telling the user why, if it
-    // can't be opened. If "isTutorial" is true, it is the example script, to look at and not to
-    // change.
-    public async Task<bool> OpenFileAsync(string newPath, bool isTutorial = false) {
+    // can't be opened. "kind" is whether it is an example, to look at and not to change.
+    public async Task<bool> OpenFileAsync(string newPath, OpenAs kind = OpenAs.Script) {
+        bool isTutorial = kind == OpenAs.Tutorial;
         string lastStatus = status.Text;
         string chapter = null;
         try {
@@ -806,17 +830,25 @@ public class MainWindow: Window {
             string speech = Path.Combine(Path.GetDirectoryName(newPath),
                                          SpeechCache.PortableFolder);
             await Task.Run(() => speeches.Add(speech));
+            // An example's speech is kept with the user's own, so that it plays without a key.
+            if(kind != OpenAs.Script) {
+                await Task.Run(() => speeches.Add(ExampleScript.SpeechIn(ExampleFolder)));
+            }
             (ScriptDocument document, ScriptFiles opened) = ScriptFiles.Open(newPath);
             IReadOnlyList<string> recipes = FindRecipes(document);
             await Task.Run(() => synths.Add(speech, recipes));
             IReadOnlyList<VoiceEntry> chosen = VoiceDefaults.Apply(document);
-            string message = $"Opened {(isTutorial ? "the example tutorial" : newPath)}";
+            string message = "Opened " + kind switch {
+                OpenAs.Tutorial => "the example tutorial",
+                OpenAs.Example  => $"the example {document.CleanTitle}",
+                _               => newPath,
+            };
             if(chosen.Count > 0) {
                 message += ". Default voices were chosen for characters without one: " +
                            string.Join(", ", chosen.Select(v => $"{v.Name} ({v.Voice})"));
             }
-            ShowDocument(document, opened, message, isTutorial);
-            if(!isTutorial) RecentFiles?.Add(newPath);
+            ShowDocument(document, opened, message, kind);
+            if(kind == OpenAs.Script) RecentFiles?.Add(newPath);
             scroller.Opacity = 1;
             if(chapter is not null && !GoToChapterIn(chapter)) await OfferToAddAsync(chapter);
             return true;
@@ -1048,10 +1080,11 @@ public class MainWindow: Window {
     // Shows "document", which is in "newFiles", in place of the one before. "isReload" is whether
     // it is the same one, with whatever isn't saved still in it.
     void ShowDocument(ScriptDocument document, ScriptFiles newFiles, string message,
-                      bool isTutorial = false, bool isReload = false) {
+                      OpenAs kind = OpenAs.Script, bool isReload = false) {
         string newPath = newFiles.ScriptPath;
+        bool isReadOnly = kind != OpenAs.Script, isTutorial = kind == OpenAs.Tutorial;
         guide.Start(null);
-        IsTutorial = isTutorial;
+        (IsReadOnly, IsTutorial) = (isReadOnly, isTutorial);
         if(Document is not null) {
             if(!isReload) DiscardEffects();
             KeepSounds();
@@ -1059,7 +1092,7 @@ public class MainWindow: Window {
             ControlMix(() => playback.Load(null));
         }
         // This is before the history starts, so it isn't a step to undo.
-        int moved = isTutorial ? 0 : takes.Settle(document);
+        int moved = isReadOnly ? 0 : takes.Settle(document);
         if(moved > 0) {
             message += $". {moved} dialog{(moved == 1 ? "" : "s")} had a take that isn't on this " +
                        "computer, or has another number now, so the take was changed.";
@@ -1067,15 +1100,15 @@ public class MainWindow: Window {
         Document = document;
         search = new ScriptSearch(document);
         match = null;
-        // Nothing can be typed in it there.
-        if(isTutorial) findBar.IsVisible = false;
+        // Nothing can be typed in it in the tutorial, and nothing replaced in an example.
+        if(isReadOnly) findBar.IsVisible = false;
         string opened = isTutorial ? TutorialName : Path.GetFileName(newPath);
         history = new ScriptHistory(
             document, newPath is null ? "New script" : $"Opened {opened}");
         history.Changed += ShowHistory;
         trail = new PlaceTrail(document);
-        // Nothing can be changed in the tutorial.
-        if(!isTutorial) {
+        // Nothing can be changed in an example.
+        if(!isReadOnly) {
             history.Settling = () => KeepCursor(() => takes.Settle(Document));
             history.Restored = () => KeepCursor(() => takes.SettleRestored(Document));
         }
@@ -1229,7 +1262,7 @@ public class MainWindow: Window {
     // Asks whether to reload the files of the script that another app has changed, if any. That can
     // wait until the user is here and nothing else is open.
     async Task CheckDiskAsync() {
-        if(isCheckingDisk || IsTutorial || !IsActive || !IsEnabled ||
+        if(isCheckingDisk || IsReadOnly || !IsActive || !IsEnabled ||
            OwnedWindows.Any(window => window != historyWindow)) {
             return;
         }
@@ -1328,7 +1361,8 @@ public class MainWindow: Window {
 
     void ShowTitle() {
         string name = IsTutorial ? TutorialName
-            : path is null ? "Untitled" : Path.GetFileName(path);
+            : path is null ? "Untitled"
+            : IsReadOnly ? $"{Path.GetFileName(path)} (read-only)" : Path.GetFileName(path);
         Title = $"{(IsModified ? "*" : "")}{name} - script2audio";
         if(usage.Describe(DateTime.Now, rolloverDay) is string minutes) Title += $" - {minutes}";
     }
@@ -1338,7 +1372,8 @@ public class MainWindow: Window {
         history.Record();
         restoreItem.IsEnabled = FindDeleted() >= 0;
         ShowTitle();
-        saveAsDirectoryItem.IsEnabled = path is not null && !IsTutorial;
+        saveAsDirectoryItem.IsEnabled = path is not null && !IsReadOnly;
+        saveAsItem.IsEnabled = findItem.IsEnabled = !IsTutorial;
         StopChangedSample();
 
         WatchFiles();
@@ -1396,7 +1431,21 @@ public class MainWindow: Window {
                 $"A script file's name must end in {ScriptParser.FileExtension}.", "OK");
             return false;
         }
-        return await SaveFileAsync(newPath);
+        return IsReadOnly ? await SaveExampleAsync(newPath) : await SaveFileAsync(newPath);
+    }
+
+    // Saves the example that is open as a script of the user's own, with its sounds and its cover,
+    // and opens that, which can be changed. Its speech is kept already. Returns false, after
+    // telling the user why, if it can't be done.
+    public async Task<bool> SaveExampleAsync(string newPath) {
+        string example = path;
+        try {
+            await Task.Run(() => ExampleScript.SaveCopy(example, newPath));
+        } catch(Exception ex) when(IsFileError(ex)) {
+            await MessageWindow.ShowAsync(this, $"Couldn't save {newPath}.\n\n{ex.Message}", "OK");
+            return false;
+        }
+        return await OpenFileAsync(newPath);
     }
 
     async void OnSaveAsDirectory(object sender, RoutedEventArgs e) {
@@ -1448,66 +1497,36 @@ public class MainWindow: Window {
         if(await answering) await OpenTutorialAsync();
     }
 
-    // Opens the example script where it is installed, to look at and listen to but not to change.
-    // Its speech is kept with the user's own, so that it can be played without a key. Returns false
-    // if the user cancels it, or, after telling them why, if it can't be opened.
-    public async Task<bool> OpenTutorialAsync() {
-        if(!await ConfirmLosingChangesAsync()) return false;
-        string speech = new ExampleScript(ExampleFolder).SpeechFolder;
-        speeches.Add(speech);
-        synths.Add(speech);
-        return await OpenFileAsync(ExampleScript.PathIn(ExampleFolder), isTutorial: true);
+    // Opens the example of the tutorial where it is installed. Returns false if the user cancels
+    // it, or, after telling them why, if it can't be opened.
+    public Task<bool> OpenTutorialAsync() =>
+        OpenExampleAsync(ExampleScript.TutorialIn(ExampleFolder), OpenAs.Tutorial);
+
+    // Opens an example where it is installed, to look at and listen to but not to change. Returns
+    // the same.
+    public async Task<bool> OpenExampleAsync(string example, OpenAs kind = OpenAs.Example) {
+        return await ConfirmLosingChangesAsync() && await OpenFileAsync(example, kind);
     }
 
-    async void OnEndTutorial(object sender, RoutedEventArgs e) => await EndTutorialAsync();
+    void OnEndTutorial(object sender, RoutedEventArgs e) => EndTutorial();
 
-    // Leaves the tutorial, for a copy of the example or a new script, as the user chooses.
-    async Task EndTutorialAsync() {
+    // Leaves the tutorial for a new script.
+    void EndTutorial() {
         StopPlaying();
-        PauseMix(goToEntry: false);
-        string answer = await MessageWindow.ShowAsync(this,
-            "Do you want a copy of the example that you can change?\n\nYou choose where, and " +
-            $"the script and its sounds are copied to a folder there called " +
-            $"{ExampleScript.FolderName}. You can come back to the tutorial with " +
-            "Help > Open Example Tutorial.", "Make a Copy…", "Close the Example", "Cancel");
-        if(answer == "Make a Copy…") await CopyExampleAsync();
-        if(answer == "Close the Example") ShowNewDocument();
+        ShowNewDocument();
     }
 
-    // Copies the example script to a new folder where the user chooses, and opens it there.
-    async Task CopyExampleAsync() {
-        IReadOnlyList<IStorageFolder> folders = await StorageProvider.OpenFolderPickerAsync(
-            new FolderPickerOpenOptions {
-                Title                  = "Choose Where to Put the Example Script",
-                SuggestedStartLocation = await StartFolderAsync(),
-            });
-        string parent = folders.FirstOrDefault()?.TryGetLocalPath();
-        if(parent is not null) await OpenExampleInAsync(parent);
-    }
-
-    // Copies the example script, its sounds and its cover to a folder of their own in "parent",
-    // keeps its speech, so that playing it costs nothing, and opens it. Returns false if the user cancels it,
-    // or, after telling them why, if it can't be done.
-    public async Task<bool> OpenExampleInAsync(string parent) {
-        string target = Path.Combine(parent, ExampleScript.FolderName);
-        var example = new ExampleScript(ExampleFolder);
-        try {
-            IReadOnlyList<string> changed = example.FindChanged(target);
-            if(changed.Count > 0) {
-                string answer = await MessageWindow.ShowAsync(this,
-                    $"{target} already has different files with these names. Do you want to " +
-                    $"replace them?\n\n{string.Join('\n', changed)}", "Replace", "Cancel");
-                if(answer != "Replace") return false;
-            }
-            example.CopyTo(target);
-        } catch(Exception ex) when(IsFileError(ex)) {
-            await MessageWindow.ShowAsync(
-                this, $"Couldn't copy the example script to {target}.\n\n{ex.Message}", "OK");
-            return false;
+    // Lists the examples that are installed in Help > Examples.
+    void OnHelpMenuOpened(object sender, RoutedEventArgs e) {
+        // The submenu's own opening comes here too, and mustn't change what is in it.
+        if(e.Source != sender) return;
+        examplesItem.Items.Clear();
+        foreach(ExampleScript example in ExampleScript.FindAll(ExampleFolder)) {
+            var item = new MenuItem { Header = MenuText(example.Title) };
+            item.Click += async (_, _) => await OpenExampleAsync(example.FilePath);
+            examplesItem.Items.Add(item);
         }
-        speeches.Add(example.SpeechFolder);
-        synths.Add(example.SpeechFolder);
-        return await OpenFileAsync(ExampleScript.PathIn(target));
+        examplesItem.IsEnabled = examplesItem.Items.Count > 0;
     }
 
     async Task NewAsync() {
@@ -1769,7 +1788,7 @@ public class MainWindow: Window {
     }
 
     async Task<IStorageFolder> StartFolderAsync() {
-        if(IsTutorial) {
+        if(IsReadOnly) {
             return await StorageProvider.TryGetWellKnownFolderAsync(WellKnownFolder.Documents);
         }
         return Folder is null ? null : await StorageProvider.TryGetFolderFromPathAsync(Folder);
@@ -1803,9 +1822,15 @@ public class MainWindow: Window {
         Close();
     }
 
-    // Whether this is one of the shortcuts that would change the script or save it, or that need
-    // something to be typed.
-    static bool IsChange(KeyEventArgs e) {
+    // Whether this is one of the shortcuts that don't work in an example, as they would change it
+    // or save over it. In the tutorial, those for finding something and Save As don't either.
+    bool IsChange(KeyEventArgs e) {
+        if(!IsTutorial && (e.Key == Key.F3 ||
+                           (e.KeyModifiers, e.Key) is
+                               (KeyModifiers.Control, Key.F) or
+                               (KeyModifiers.Control | KeyModifiers.Shift, Key.S))) {
+            return false;
+        }
         return e.Key == Key.F3 || IsCommentKey(e) ||
                (e.KeyModifiers & ~KeyModifiers.Shift) == KeyModifiers.Control &&
                e.Key is Key.S or Key.G or Key.Z or Key.Y or Key.H or Key.F or Key.R;
@@ -1826,9 +1851,9 @@ public class MainWindow: Window {
             e.Handled = true;
             return;
         }
-        if(IsTutorial && IsChange(e)) {
+        if(IsReadOnly && IsChange(e)) {
             e.Handled = true;
-            status.Text = TutorialNote;
+            status.Text = ReadOnlyNote;
             return;
         }
         if(guide.IsOpen && e.Key == Key.Escape) {
@@ -2003,7 +2028,7 @@ public class MainWindow: Window {
     // Makes the current entry a comment, or what it was before if it is one, as one step to undo.
     // A character or a sound that the script uses can't be, as the script would lose its name.
     void ToggleComment() {
-        if(IsTutorial || current is null || !Document.ListOf(current).Contains(current)) return;
+        if(IsReadOnly || current is null || !Document.ListOf(current).Contains(current)) return;
         if(!current.IsComment && Document.IsUsed(current)) {
             string name = current is VoiceEntry voice ? voice.Name : ((SoundEntry)current).Name;
             status.Text = $"'{name}' can't be commented out, because the script uses it.";
@@ -2403,9 +2428,9 @@ public class MainWindow: Window {
 
     void OnAnyKeyDown(object sender, KeyEventArgs e) {
         // These join two entries, even in a box that is only read.
-        if(IsTutorial && e.Key is Key.Back or Key.Delete) {
+        if(IsReadOnly && e.Key is Key.Back or Key.Delete && !IsInFindBar(e)) {
             e.Handled = true;
-            status.Text = TutorialNote;
+            status.Text = ReadOnlyNote;
             return;
         }
         bool isMove = e.Key is Key.Left or Key.Right or Key.Up or Key.Down or Key.Home or Key.End or
@@ -2436,11 +2461,15 @@ public class MainWindow: Window {
     }
 
 
-    // Keeps what is typed out of the tutorial, before a brace or a space can start another entry.
+    // Whether the event is about something in the bar for finding, which works in an example too.
+    bool IsInFindBar(RoutedEventArgs e) =>
+        e.Source is Visual source && findBar.IsVisualAncestorOf(source);
+
+    // Keeps what is typed out of an example, before a brace or a space can start another entry.
     void OnAnyTextInput(object sender, TextInputEventArgs e) {
-        if(!IsTutorial) return;
+        if(!IsReadOnly || IsInFindBar(e)) return;
         e.Handled = true;
-        status.Text = TutorialNote;
+        status.Text = ReadOnlyNote;
     }
 
 
@@ -2709,7 +2738,7 @@ public class MainWindow: Window {
     void OnMarginPressed(object sender, PointerPressedEventArgs e) {
         Control row = (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<Control>()
             .FirstOrDefault(control => entriesList.ItemFromContainer(control) is not null);
-        if(IsTutorial || row?.DataContext is not ScriptEntry entry) return;
+        if(IsReadOnly || row?.DataContext is not ScriptEntry entry) return;
         // The note is over the margin, and may be what was pressed, so this goes by the place.
         Panel margin = row.GetVisualDescendants().OfType<Panel>()
             .First(panel => panel.Classes.Contains("bookmark"));
@@ -3015,7 +3044,7 @@ public class MainWindow: Window {
     void ShowTakes() {
         var dialog = current as ScriptEntry;
         IReadOnlyList<int> kept = dialog is null ? []
-            : IsTutorial ? sampler.FindTakes(dialog) : sampler.CloseGaps(dialog);
+            : IsReadOnly ? sampler.FindTakes(dialog) : sampler.CloseGaps(dialog);
         int count = Math.Min(ScriptParser.MaxTake, Math.Max(
             kept.LastOrDefault() + 1, ScriptParser.ReadTake(dialog?.Take ?? "") ?? 0));
         while(Takes.Count > count) Takes.RemoveAt(Takes.Count - 1);
@@ -3028,7 +3057,7 @@ public class MainWindow: Window {
 
     void ShowCanDeleteTake() {
         int? used = ReadShownTake().Take;
-        CanDeleteTake = !IsTutorial && !IsGenerating && !IsMixPlaying &&
+        CanDeleteTake = !IsReadOnly && !IsGenerating && !IsMixPlaying &&
                         Takes.Any(take => take.Number == used && take.IsGenerated);
     }
 
@@ -3045,7 +3074,7 @@ public class MainWindow: Window {
     void SayChosenTake() {
         (ScriptEntry Entry, int? Take) last = shownTake;
         shownTake = ReadShownTake();
-        if(IsTutorial || shownTake.Entry is null || shownTake.Take is null ||
+        if(IsReadOnly || shownTake.Entry is null || shownTake.Take is null ||
            shownTake.Entry != last.Entry || shownTake.Take == last.Take) {
             return;
         }
@@ -3072,7 +3101,7 @@ public class MainWindow: Window {
     // Plays the dialog in the panel once, even if Repeat is on, unless it would have to be
     // generated.
     async Task SayTakeAsync() {
-        if(IsTutorial || !HasSpeech(current)) return;
+        if(IsReadOnly || !HasSpeech(current)) return;
         StopPlaying();
         await PlaySpeechAsync(isOnce: true);
     }
@@ -3400,6 +3429,7 @@ public class MainWindow: Window {
 
     // Lists any new characters and sounds that the script names, and gives the characters voices.
     void FillIn() {
+        if(IsReadOnly) return;
         int sounds = Document.Sounds.Count;
         List<string> added = [];
         history.Amend(() => {
@@ -3617,7 +3647,7 @@ public class MainWindow: Window {
     void ShowCompletions(bool isMoved = false) {
         IReadOnlyList<ScriptCompletion> found = [];
         var box = FocusManager?.GetFocusedElement() as TextBox;
-        if(!IsTutorial && IsActive && IsEntryBox(box) && box.DataContext is TextEntry entry &&
+        if(!IsReadOnly && IsActive && IsEntryBox(box) && box.DataContext is TextEntry entry &&
            dismissed != (entry, entry.Text)) {
             int position = Math.Min(box.CaretIndex, entry.Text.Length);
             bool isAsked = asked == (entry, entry.Text);
@@ -4141,9 +4171,9 @@ public class MainWindow: Window {
             StopPlaying();
             return;
         }
-        // The tutorial never uses the user's minutes.
-        if(IsTutorial && current is PronunciationEntry) return;
-        if(IsTutorial && current is SpeechEntry && !HasSpeech(current) &&
+        // An example never uses the user's minutes.
+        if(IsReadOnly && current is PronunciationEntry) return;
+        if(IsReadOnly && current is SpeechEntry && !HasSpeech(current) &&
            current is not ScriptEntry { Cue: not null }) {
             return;
         }
@@ -4310,12 +4340,12 @@ public class MainWindow: Window {
     }
 
     void ShowCanInsertSound() {
-        CanInsertSound = !IsTutorial && current is ScriptEntry entry &&
+        CanInsertSound = !IsReadOnly && current is ScriptEntry entry &&
                          entry.CanInsertSound(FindCursor());
     }
 
     void ShowCanLinkToFile() {
-        CanLinkToFile = !IsTutorial && current is ScriptEntry entry &&
+        CanLinkToFile = !IsReadOnly && current is ScriptEntry entry &&
                         Document.CanLinkToFile(entry);
     }
 
@@ -4724,7 +4754,7 @@ public class MainWindow: Window {
         bool wasPlaying = IsMixPlaying;
         ScriptMix mix = live.Update(Document, problems, Folder, files, current as ScriptEntry);
         ControlMix(() => playback.Load(mix));
-        CanGenerate = live.NeedsSpeech && !IsTutorial;
+        CanGenerate = live.NeedsSpeech && !IsReadOnly;
         if(wasPlaying && playback.State == PlaybackState.Paused) ShowGap();
     }
 

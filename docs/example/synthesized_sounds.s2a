@@ -456,44 +456,6 @@ Script
 
 {pause 1}
 
-### Storms
-
-// The rain, the wind and the thunder each have a part. The rests say when it thunders.
-{[weather, t=60
-  { f=65 rain:24
-  | f=50 wind:24
-  | T:4 f=40 p=-60 thunder T:7 f=95 p=20 thunder }
-]; #mark A storm}
-
-{pause 1}
-
-// f~ makes the rain heavier little by little, up to the next f=.
-{[weather, t=60
-  { f=10 f~ rain:28 f=90
-  | T:8 f=30 thunder T:11 f=90 thunder }
-]; #mark A storm that is coming}
-
-{pause 1}
-
-// All of it together, under steady rain.
-{[weather, t=60
-  { f=45 rain:45
-  | f=25?10?50 15?{ wind:3 }
-  | f=30?12?70 7?{ T:2..4..12?2?60 thunder } }
-]; #mark A restless night}
-
-{pause 1}
-
-// A loop repeats exactly, so a longer one, of about 40 seconds here, is better for the background of
-// a scene.
-{[weather, t=60
-  { f=60 10{ rain:4 }
-  | f=30..60 10?{ wind:4 }
-  | f=15..95 4?{ T:1..4 p=-50 thunder T:1..4 p=50 thunder } }
-]; loop=60; #mark A long storm that loops}
-
-{pause 1}
-
 ## Notation
 
 ### Notes and chords
@@ -921,7 +883,122 @@ Script
 
 {pause 1}
 
-## Bands and orchestras
+## Signals
+
+### Morse code and monitors
+
+// The words to send.
+{[morse, SOS]; volume=80; #mark Morse code}
+
+{pause 1}
+
+// This one and all those after it only have a name. A loop keeps the patient alive.
+{[monitor]; loop=6; #mark Heart monitor}
+
+{pause 1}
+
+// It goes on for as long as the loop says.
+{[heartbeat]; loop=6; #mark Heartbeat}
+
+{pause 1}
+
+### Telephone
+
+// The bell of an old telephone, in the room.
+{[phone]; #mark Old telephone}
+
+{pause 1}
+
+// What a caller hears until somebody answers.
+{[ringing]; #mark Ringing, heard in the phone}
+
+{pause 1}
+
+## Backgrounds
+
+### Wind and sea
+
+// A background can come and go with ramps.
+{[wind]; loop=8; ramp-start=1; ramp-end=2; #mark Wind}
+
+{pause 1}
+
+// Waves that break on a beach.
+{[surf]; loop=12; ramp-start=1; ramp-end=2; #mark Surf}
+
+{pause 1}
+
+### Static and drone
+
+// The noise of a radio between stations.
+{[static]; loop=5; ramp-end=1; #mark Radio static}
+
+{pause 1}
+
+// For a scene where something is wrong.
+{[drone]; loop=8; ramp-start=1; ramp-end=2; #mark Drone}
+
+{pause 1}
+
+### A background that changes
+
+// With a name, later cues can stop a sound, wait for it or carry on its loop, for as long as it
+// plays.
+{gale: [wind]; under; loop; volume=40; ramp-start=2; #mark Wind that gets stronger, and stops}
+
+{pause 4}
+
+// It gets louder, without starting again.
+{gale; under; loop; ramp-start=2}
+
+{pause 4}
+
+{gale; stop; ramp-start=3}
+
+{pause 1}
+
+// The sounds from here on are long. The setup leaves them out to keep it small, so the app makes them
+// the first time that you open this script, and then keeps them.
+
+## Storms, bands and orchestras
+
+### Storms
+
+// The rain, the wind and the thunder each have a part. The rests say when it thunders.
+{[weather, t=60
+  { f=65 rain:24
+  | f=50 wind:24
+  | T:4 f=40 p=-60 thunder T:7 f=95 p=20 thunder }
+]; #mark A storm}
+
+{pause 1}
+
+// f~ makes the rain heavier little by little, up to the next f=.
+{[weather, t=60
+  { f=10 f~ rain:28 f=90
+  | T:8 f=30 thunder T:11 f=90 thunder }
+]; #mark A storm that is coming}
+
+{pause 1}
+
+// All of it together, under steady rain.
+{[weather, t=60
+  { f=45 rain:45
+  | f=25?10?50 15?{ wind:3 }
+  | f=30?12?70 7?{ T:2..4..12?2?60 thunder } }
+]; #mark A restless night}
+
+{pause 1}
+
+// A loop repeats exactly, so a longer one, of about 40 seconds here, is better for the background of
+// a scene.
+{[weather, t=60
+  { f=60 10{ rain:4 }
+  | f=30..60 10?{ wind:4 }
+  | f=15..95 4?{ T:1..4 p=-50 thunder T:1..4 p=50 thunder } }
+]; loop=60; #mark A long storm that loops}
+
+{pause 1}
 
 ### Big band
 
@@ -1224,77 +1301,3 @@ Script
     C#5:16~ D5:16 6{ E5:16. R:32 } D6:4.~ C#6 R A5:16~ G#5:16 F#5:16. R:32 R D5:16~ C#5:16
     B4:16. R:32 R E5:16~ G#4:16 A4:4~ C#5 A4:4 R }
 ]; #mark Mozart's clarinet concerto, the last movement}
-
-{pause 1}
-
-## Signals
-
-### Morse code and monitors
-
-// The words to send.
-{[morse, SOS]; volume=80; #mark Morse code}
-
-{pause 1}
-
-// This one and all those after it only have a name. A loop keeps the patient alive.
-{[monitor]; loop=6; #mark Heart monitor}
-
-{pause 1}
-
-// It goes on for as long as the loop says.
-{[heartbeat]; loop=6; #mark Heartbeat}
-
-{pause 1}
-
-### Telephone
-
-// The bell of an old telephone, in the room.
-{[phone]; #mark Old telephone}
-
-{pause 1}
-
-// What a caller hears until somebody answers.
-{[ringing]; #mark Ringing, heard in the phone}
-
-{pause 1}
-
-## Backgrounds
-
-### Wind and sea
-
-// A background can come and go with ramps.
-{[wind]; loop=8; ramp-start=1; ramp-end=2; #mark Wind}
-
-{pause 1}
-
-// Waves that break on a beach.
-{[surf]; loop=12; ramp-start=1; ramp-end=2; #mark Surf}
-
-{pause 1}
-
-### Static and drone
-
-// The noise of a radio between stations.
-{[static]; loop=5; ramp-end=1; #mark Radio static}
-
-{pause 1}
-
-// For a scene where something is wrong.
-{[drone]; loop=8; ramp-start=1; ramp-end=2; #mark Drone}
-
-{pause 1}
-
-### A background that changes
-
-// With a name, later cues can stop a sound, wait for it or carry on its loop, for as long as it
-// plays.
-{gale: [wind]; under; loop; volume=40; ramp-start=2; #mark Wind that gets stronger, and stops}
-
-{pause 4}
-
-// It gets louder, without starting again.
-{gale; under; loop; ramp-start=2}
-
-{pause 4}
-
-{gale; stop; ramp-start=3}

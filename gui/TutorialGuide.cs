@@ -205,6 +205,7 @@ public class TutorialGuide {
             TutorialPart.Panel      => window.FindControl<ScrollViewer>("SettingsScroller"),
             TutorialPart.Transport  => window.FindControl<Border>("Transport"),
             TutorialPart.Navigation => window.FindControl<Control>("NavigationButton"),
+            TutorialPart.HelpMenu   => window.FindControl<MenuItem>("HelpMenu"),
             _                       => window.FindControl<MenuItem>("FileMenu"),
         };
         if(part?.IsEffectivelyVisible != true) return [];

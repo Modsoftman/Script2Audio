@@ -8,7 +8,7 @@ using Xunit;
 
 public sealed class TutorialTests {
     static ScriptDocument ReadExample() => ScriptDocumentFile.Read(File.ReadAllBytes(
-        ExampleScript.PathIn(Path.Combine(AppContext.BaseDirectory, "docs", "example"))));
+        ExampleScript.TutorialIn(Path.Combine(AppContext.BaseDirectory, "docs", "example"))));
 
     // After a change to the example, change what the tutorial says about it, and the page about the
     // app on modsoftman.com.

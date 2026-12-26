@@ -76,10 +76,11 @@ public class SynthStore {
 
 
     // WRITE
-    // Keeps 16-bit samples in stereo, unless that has been done already.
+    // Keeps 16-bit samples in stereo, unless that has been done already, in any of the folders.
     //
     public void Write(string recipe, bool loop, ReadOnlySpan<short> samples) {
-        if(Contains(recipe, loop)) return;
+        string name = FileName(recipe, loop);
+        if(folders.Any(folder => IsCurrent(Path.Combine(folder, name)))) return;
         const int channels = Synthesizer.Channels;
         using var output = new MemoryStream();
         using(var encoder = new FlacEncoder(
@@ -88,8 +89,7 @@ public class SynthStore {
             encoder.Write(samples);
             encoder.Finish();
         }
-        SpeechCache.TryWrite(Path.Combine(folders[0], FileName(recipe, loop)),
-                             output.ToArray());
+        SpeechCache.TryWrite(Path.Combine(folders[0], name), output.ToArray());
     }
 
 
