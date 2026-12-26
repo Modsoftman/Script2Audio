@@ -186,11 +186,12 @@ fill: [drums, t=120 d=16 high high high high mid mid mid mid low low low low (ki
 
 ## Foley
 
-`foley` has [footsteps and slaps](MUSIC_NOTATION.md#foley) in place of notes, and is made from recordings. There are several of each, from soft to hard, and every hit is one of them, a little higher or lower, brighter or duller. So a long row of them doesn't sound like one recording that repeats. It has `woodstep`, a boot on a wooden floor, with a hollow knock, and `stonestep`, a shoe on stone or concrete, hard and dry. Its `slap` is an open hand on bare skin, a bright, sharp crack that starts at once and is gone in about a third of a second, with no voice in it.
+`foley` has [footsteps, slaps and doors](MUSIC_NOTATION.md#foley) in place of notes, and is made from recordings. There are several of each, from soft to hard, and every hit is one of them, a little higher or lower, brighter or duller. So a long row of them doesn't sound like one recording that repeats. It has `woodstep`, a boot on a wooden floor, with a hollow knock, and `stonestep`, a shoe on stone or concrete, hard and dry. Its `slap` is an open hand on bare skin, a bright, sharp crack that starts at once and is gone in about a third of a second, with no voice in it. `dooropen` and `doorshut` are an ordinary wooden door inside a house, without a creak, a key or a knock. Opening it is the click and rattle of the latch as the door comes free. Shutting it is the latch and then a thump. Each lasts about a second.
 
-- **The force,** `f=`, makes the most difference. About 30 is somebody creeping, 50 is walking, and 90 is stamping. A slap is a light tap below 30, firm from about 60, and a loud crack from 80.
+- **The force,** `f=`, makes the most difference. About 30 is somebody creeping, 50 is walking, and 90 is stamping. A slap is a light tap below 30, firm from about 60, and a loud crack from 80. A door is closed with care below 20, as usual at about 40, firmly at 60 to 70, and slammed from 90. However hard it is opened, it is never as loud as when it is slammed.
 - **Set `u=` from 4 to 8,** or 8 to 15 for slaps, or it sounds like a machine.
 - **The tempo is the number of steps or slaps in a minute,** as each takes one [tick](MUSIC_NOTATION.md#ticks). About 80 is a stroll, 110 is an ordinary walk, 130 is a hurry, and 170 or more is a run. Slaps are slow at 45, steady at 65 and quick from 150.
+- **Leave a door time:** write `dooropen:1.5` or more before what comes next, or it is shut while it still opens. To have words in between, use a sound for each.
 - **A ramp of the pan** has them cross the room, and one of the volume has them come or go.
 - **For a long walk, write more steps** rather than looping a few, as a loop repeats them exactly. With `f=40..60 30?{ woodstep }`, each step has a force of its own, [left to chance](MUSIC_NOTATION.md#left-to-chance).
 
@@ -203,6 +204,9 @@ running: [foley, t=175 u=5 f=85 16{ stonestep }]
 someone pacing: [foley, t=95 u=8 f=35..60 4?{ 5?{ woodstep } T:1..4 }]
 one slap: [foley, t=120 f=90 slap]
 a row of slaps: [foley, t=65 u=10 f=65 8{ slap }]
+the door opens: [foley, f=40 dooropen]
+sneaking out: [foley, f=5 dooropen:3 doorshut]
+slammed: [foley, f=100 doorshut]
 ```
 
 ## Weather
@@ -282,6 +286,7 @@ Everything is made as loud as it can be at `v=100`, except for `weather` and sou
 | Energy | `drums` |
 | Footsteps on wood or stone | `foley`, with `woodstep` or `stonestep` |
 | A slap, or a row of them | `foley`, with `slap` |
+| A door that is opened, shut or slammed | `foley`, with `dooropen` or `doorshut` |
 | Rain, thunder or a storm | `weather` |
 
 One sound can have [several instruments](MUSIC_NOTATION.md#several-instruments), such as a tune on the `flute` over chords on the `guitar`, with `drums`. Only `foley` and `weather` have to be sounds of their own. Several cues can also play at once, with `under`.

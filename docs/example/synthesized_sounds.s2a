@@ -259,6 +259,55 @@ Script
 
 {pause 1}
 
+## Doors
+
+### A door that opens and shuts
+
+// Doors are foley too, and f= is how hard they are opened or shut. At 40, it is as usual.
+{[foley, f=40 dooropen]; #mark A door opens}
+
+{pause 1}
+
+{[foley, f=40 doorshut]; #mark A door shuts}
+
+{pause 1}
+
+// A door is as loud as its force says, so one that is shut with care is quiet, even by itself.
+{[foley, f=5 doorshut]; #mark A door shut with care}
+
+{pause 1}
+
+{[foley, f=100 doorshut]; #mark A door slammed}
+
+{pause 1}
+
+// f~ makes them harder little by little, up to the next f=.
+{[foley, f=0 f~ 7{ doorshut:1.5 } f=100 doorshut]; #mark A door shut harder and harder}
+
+{pause 1}
+
+### Coming and going
+
+// dooropen:3 leaves 3 ticks, which are seconds here, before what comes next.
+{[foley, f=5 dooropen:3 doorshut]; #mark Someone sneaks out}
+
+{pause 1}
+
+// The door opens, someone comes in and shuts it, and walks on. Steps can have a force and a tempo of
+// their own.
+{[foley, u=6
+  f=40 dooropen:1.5
+  t=105 f=50 3{ woodstep } T
+  f=40 doorshut:3
+  p~ 7{ woodstep } p=80 woodstep
+]; #mark Someone comes in}
+
+{pause 1}
+
+{[foley, t=130 u=6 f=80 6{ woodstep } dooropen:3 f=100 doorshut]; #mark Someone storms out}
+
+{pause 1}
+
 ## Weather
 
 ### Rain

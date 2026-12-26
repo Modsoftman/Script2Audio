@@ -27,8 +27,12 @@ static partial class Synthesizer {
     // hard ones.
     const double HardestSlap = 0.56;
 
+    // The same for doors, as one is mostly heard by itself. No recording of a door has a peak that is
+    // higher than about this, so that none of them turns the sound down.
+    const double HardestDoor = 0.57;
+
     // How many decibels softer the softest hit is than the hardest, before the peaks are pushed
-    // down. Soft slaps would be lost behind anything else with as much as the others.
+    // down. Soft slaps and doors would be lost behind anything else with as much as the others.
     const double FoleyRange = 16, SlapRange = 10;
 
     // How much the peak of a slap is pushed down, as for SynthTrack.Squeeze, as it is hardly more
@@ -90,6 +94,16 @@ static partial class Synthesizer {
                recipe.Tune.Notes.Any(note => NameOf(note) == "slap");
     }
 
+    // HAS DOORS
+    // Returns whether the recipe is for foley, and has a door that opens or shuts.
+    //
+    static bool HasDoors(SynthRecipe recipe) {
+        return recipe.Hits == SynthRecipe.Foley &&
+               recipe.Tune.Notes.Any(note => IsDoor(NameOf(note)));
+    }
+
+    static bool IsDoor(string name) => name is "dooropen" or "doorshut";
+
     // HAS ONLY STEPS
     // Returns whether the recipe is for foley, and all of its hits are footsteps.
     //
@@ -124,7 +138,8 @@ static partial class Synthesizer {
             double[] recording = last[name] =
                 PickRecording(name, force, last.GetValueOrDefault(name), random);
             bool isSlap = name == "slap";
-            double[] hit = VaryHit(recording, force, random, isSlap ? SlapRange : FoleyRange);
+            double[] hit = VaryHit(recording, force, random,
+                                   isSlap || IsDoor(name) ? SlapRange : FoleyRange);
             if(isSlap) {
                 double most = HardestSlap / Math.Tanh(SlapSqueeze);
                 for(int i = 0; i < hit.Length; i++) {

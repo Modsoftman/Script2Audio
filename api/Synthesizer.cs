@@ -253,6 +253,7 @@ static partial class Synthesizer {
         Take Finish() => MakeTake(strikes, recipe.Seconds, room, null, recipe.Tune.Volumes,
                                   squeeze: FindSqueeze(),
                                   hardest: HasSlaps(recipe) ? HardestSlap :
+                                           HasDoors(recipe) ? HardestDoor :
                                            recipe.Hits == SynthRecipe.Weather ? StrongestWeather
                                                                               : 0);
     }

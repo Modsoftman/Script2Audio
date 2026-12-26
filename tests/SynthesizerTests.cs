@@ -141,6 +141,8 @@ public class SynthesizerTests {
     [InlineData("foley, t=120 f=0 f~ 7{ woodstep } f=100 woodstep", 4.14, -25.0, -50.0)]
     [InlineData("foley, t=120 f=0 f~ 7{ stonestep } f=100 stonestep", 4.16, -26.4, -48.7)]
     [InlineData("foley, t=120 d=0.5 f=0 f~ 4{ slap } f=70 slap", 1.48, -20.8, -22.0)]
+    [InlineData("foley, f=0 f~ 7{ dooropen:1.5 } f=100 dooropen", 11.50, -34.3, -50.3)]
+    [InlineData("foley, f=0 f~ 7{ doorshut:1.5 } f=100 doorshut", 11.60, -30.3, -41.7)]
     [InlineData("foley, f=30..90 4?{ stonestep:0.5 T:0.125..0.5 }", 3.54, -27.3, -47.1)]
     [InlineData("foley, f=30?10?50 4?{ stonestep:0.5 T:0.125..0.25..1?0.125?-50 }",
                 2.79, -24.1, -47.8)]

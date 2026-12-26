@@ -25,6 +25,7 @@ The setup installs the full text of each license that isn't below in the `licens
 | [.NET](https://github.com/dotnet/runtime) | Runs the app | © .NET Foundation and Contributors | MIT and others, in `licenses` |
 | [Footsteps - Wood](https://freesound.org/people/Fewes/sounds/234263/) on Freesound | The `woodstep` of foley | © 2014 Fewes, © 2012 DWOBoyle | [CC BY 3.0 and 4.0](#recordings) |
 | [Footsteps - Stone, Rock, Concrete, Cement](https://freesound.org/people/SecureSubset/sounds/813622/) on Freesound | The `stonestep` of foley | SecureSubset | [CC0](#recordings) |
+| [Three recordings of doors](#recordings) on Freesound | The `dooropen` and `doorshut` of foley | Pfannkuchn, reconsider59, altfuture | [CC0](#recordings) |
 | [Seven recordings of thunder](https://bigsoundbank.com/) on BigSoundBank | The `thunder` of weather | Joseph Sardin, and Axeline T. | [CC0](#recordings) |
 | [Eight recordings of thunder](#recordings) on Freesound | The `thunder` of weather | Fission9, cognito perceptu, Infinita08, fattirewhitey, foad | [CC0](#recordings) |
 
@@ -41,6 +42,12 @@ Its source code is [lame-3.100.tar.gz](https://sourceforge.net/projects/lame/fil
 The `woodstep` of foley is made from [Footsteps - Wood](https://freesound.org/people/Fewes/sounds/234263/) by Fewes on Freesound, under the [Creative Commons Attribution 3.0 license](https://creativecommons.org/licenses/by/3.0/). Fewes mixed that from [Footsteps-Stairs-Wooden-Hollow-05.wav](https://freesound.org/people/DWOBoyle/sounds/152788/) by DWOBoyle, under the [Creative Commons Attribution 4.0 International license](https://creativecommons.org/licenses/by/4.0/), and [Footsteps](https://freesound.org/people/jmdh/sounds/178990/) by jmdh, which is in the public domain ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)). It was changed: cut into steps, which were brought to the same level.
 
 Its `stonestep` is made from [Footsteps - Stone, Rock, Concrete, Cement](https://freesound.org/people/SecureSubset/sounds/813622/) by SecureSubset on Freesound, which is in the public domain (CC0), in the same way.
+
+Its `dooropen` and `doorshut` are made from these, which are all in the public domain (CC0). They were changed: cut into single sounds, faded out, made mono, and brought to the same level, with the highest peaks pushed down.
+
+- [Wooden door 1, opening and closing with different speeds and articulations](https://freesound.org/people/Pfannkuchn/sounds/342873/) by Pfannkuchn on Freesound, which `dooropen` is made from alone
+- [wooden door opening and closing](https://freesound.org/people/reconsider59/sounds/397992/) by reconsider59 on Freesound
+- [Door Slammed](https://freesound.org/people/altfuture/sounds/174643/) by altfuture on Freesound
 
 The `thunder` of weather is made from these, which are all in the public domain (CC0). They were changed: trimmed, faded out, made mono, and brought to the same level.
 

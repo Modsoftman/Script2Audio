@@ -72,6 +72,8 @@ public class DrumPads: Control {
         "crash"  => "Crash cymbal",
         "woodstep"  => "Step on wood",
         "stonestep" => "Step on stone",
+        "dooropen"  => "Door opens",
+        "doorshut"  => "Door shuts",
         _        => char.ToUpperInvariant(name[0]) + name[1..],
     };
 

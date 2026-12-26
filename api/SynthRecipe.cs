@@ -41,11 +41,12 @@ public class SynthRecipe {
     public static IReadOnlyList<string> Mixable { get; } =
         [..Instruments.Where(name => !HasForce(name)).Select(name => name.Replace(' ', '-'))];
 
-    // The one that has footsteps, slaps and the like, in the same way. Each needs its recordings.
+    // The one that has footsteps, doors and the like, in the same way. Each needs its recordings.
     // FoleyExperimental can add more, but only as the app starts, before anything reads them.
     public const string FoleyName = "foley";
     public static IReadOnlyList<string> Foley => foley;
-    static readonly List<string> foley = ["woodstep", "stonestep", "slap"];
+    static readonly List<string> foley =
+        ["woodstep", "stonestep", "slap", "dooropen", "doorshut"];
 
     // The one that has the weather, in the same way. Rain and wind go on for as long as they are
     // held, and thunder is only struck.
