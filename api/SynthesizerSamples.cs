@@ -78,10 +78,12 @@ static partial class Synthesizer {
     // in a second. "Width" is how wide they are, "Wait" how long they take to come in a long note,
     // "Noise" how loud the bow is, and "Size" how high the body rings, all next to the cello's.
     // "Shot" is how much wider the vibrato is as a note starts. If "IsEven" is true, neither
-    // vibrato nor the resonances of the body make the notes much louder or softer. "Wood" is made
-    // for the size.
+    // vibrato nor the resonances of the body make the notes much louder or softer. "Apart" is how
+    // many half steps there are from each string to the next, and "Uneven" how much softer some
+    // notes are than others, by chance. "Wood" is made for the size.
     record BowedString(string Name, double Least, double Speed, double Width, double Wait,
-                       double Shot, double Noise, double Size, bool IsEven) {
+                       double Shot, double Noise, double Size, bool IsEven, int Apart = 7,
+                       double Uneven = 0.2) {
         public (int Late, double Level)[] Wood { get; } = MakeWood(Size);
     }
 
@@ -92,6 +94,8 @@ static partial class Synthesizer {
             Noise: 0, Size: 1.5, IsEven: true),
         new(SynthRecipe.CelloName, Least: 0, Speed: 5.2, Width: 1, Wait: 1, Shot: 0,
             Noise: 1, Size: 1, IsEven: false),
+        new(SynthRecipe.BassName, Least: 0, Speed: 4.6, Width: 0.6, Wait: 0.5, Shot: 0.2,
+            Noise: 0, Size: 0.7, IsEven: true, Apart: 5, Uneven: 0.08),
     }.ToDictionary(bowed => bowed.Name);
 
 
@@ -119,7 +123,7 @@ static partial class Synthesizer {
         bite *= 1 - 0.85 * quick;
         drop *= 1 - quick;
         double release = isEnd ? 0.14 + 0.06 * random.Next() : 0.035 + 0.035 * quick;
-        double loud = 1 - 0.2 * random.Next(), late = 0.008 * random.Next() * shortness;
+        double loud = 1 - bowed.Uneven * random.Next(), late = 0.008 * random.Next() * shortness;
         const double ring = 0.07, ringSeconds = 0.9;
 
         // The players who were recorded play without vibrato. In a long note it comes late and
@@ -199,21 +203,22 @@ static partial class Synthesizer {
 
     // RING ON
     // Returns how a string rings on by itself after the bow has left it, or null if it doesn't. In
-    // a slur, that is so for an open string, as no finger stops it, when the next note is more than
-    // a fourth higher, and so on another string. The lower the string, the louder and longer it
+    // a slur, that is so for an open string, as no finger stops it, when the next note is so much
+    // higher that it is on another string. The lower the string, the louder and longer it
     // rings. "next" is the sample where the next note starts, and the other parameters are as for
     // ReadAlong. It stops when the bow gets back to the string.
     //
     static double[] RingOn(double[] pitches, double[] aims, int next, BowedString bowed, int layer,
                            bool isOther) {
-        const double leap = 5.5, lasts = 1.8, comes = 0.02, stops = 0.06;
+        const double lasts = 1.8, comes = 0.02, stops = 0.06;
+        double leap = bowed.Apart == 5 ? 4.5 : 5.5;
         int left = Math.Max(0, next - (int)(0.01 * Rate)); // the pitch moves a little before "next"
         double own = aims[left];
 
-        // The strings are a fifth apart, from the lowest note on.
+        // The lowest string has the lowest note.
         double above = 12 * Math.Log2(own / 440) + 57 - SynthRecipe.FindRange(bowed.Name).Lowest;
-        int which = (int)Math.Round(above / 7);
-        if(which > 3 || Math.Abs(above - 7 * which) > 0.3) return null;
+        int which = (int)Math.Round(above / bowed.Apart);
+        if(which > 3 || Math.Abs(above - bowed.Apart * which) > 0.3) return null;
         double much = 0.45 - 0.1 * which, seconds = 3 - 0.5 * which;
 
         int settled = Math.Min(next + (int)(0.03 * Rate), aims.Length - 1);
@@ -301,8 +306,10 @@ static partial class Synthesizer {
         if(!bowed.IsEven) return wood;
 
         // Only the tone shimmers with vibrato, and not the loudness, which sounds like a wow. It is
-        // measured as far ahead as back, or it would be put right too late.
-        int reach = (int)(0.012 * Rate);
+        // measured as far ahead as back, or it would be put right too late, and over at least three
+        // waves, or it would follow each of them.
+        double lowest = 440 * Math.Pow(2, (SynthRecipe.FindRange(bowed.Name).Lowest - 57) / 12.0);
+        int reach = (int)(Math.Max(0.012, 1.5 / lowest) * Rate);
         double plain = 0, rung = 0;
         var even = new double[wood.Length];
         for(int i = -reach; i < wood.Length; i++) {
@@ -396,7 +403,7 @@ static partial class Synthesizer {
             for(int i = 1; i < places.Length; i++) {
                 places[i] = places[i - 1] + pitches[start + i] / recorded;
             }
-            double[] recording = FindSamples($"{bowed.Name}-{key:00}-{layer}")[0];
+            double[] recording = FindSamples($"{bowed.Name.Replace(' ', '-')}-{key:00}-{layer}")[0];
             double first = before.Count == 0 ? 0 : FindAlike(recording, places, start, recorded);
             double[] source = Continue(
                 recording, (int)(first + places[^1]) + SincReach + 1, recorded, random);

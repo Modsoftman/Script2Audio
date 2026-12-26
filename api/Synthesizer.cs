@@ -157,6 +157,7 @@ static partial class Synthesizer {
             SynthRecipe.ViolinName or SynthRecipe.ViolaName
                                    => new(0.04, 0.8, 0.4, 4),
             SynthRecipe.CelloName  => new(0.12, 0.8, 0.4, 4),
+            SynthRecipe.BassName   => new(0.03, 0.8, 0.4, 4),
             _ when Winds.ContainsKey(recipe.Name)
                                    => new(0.08, 0.6, 0.4, 4),
             SynthRecipe.FoleyName  => new(0.05, 0.3, 0.7), // the recordings have a little too

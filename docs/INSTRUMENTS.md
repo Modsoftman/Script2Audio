@@ -14,7 +14,7 @@ What each sound that script2audio can make by itself sounds like, how it behaves
 - To keep a sound going, repeat short notes: `t=100 16{ D2:32 }` is a roll on the timpani.
 - A volume that rises over a single long note does little, as the note is dying away. Let it rise over many short ones.
 
-**Held:** pad, flute, clarinet, oboe, bassoon, trumpet, horn, trombone, tuba, organ, choir, choir ooh, strings, violin, viola and cello.
+**Held:** pad, flute, clarinet, oboe, bassoon, trumpet, horn, trombone, tuba, organ, choir, choir ooh, strings, violin, viola, cello and double bass.
 
 - A note goes on for exactly as long as its duration, and then fades. So these can fill any length of time, and swell: `v=0 v~ C4:1 v=100`.
 - They start more slowly, so fast notes run together, most of all on the choir. For a clear rhythm, use something struck.
@@ -23,7 +23,7 @@ What each sound that script2audio can make by itself sounds like, how it behaves
 
 ## The instruments at a glance
 
-The best range is where each sounds the most like itself. All of them can play from `C2` to `C7`, except that the piano goes from `A0` to `C8`, the violin from `G3` to `E7`, the viola from `C3` to `G6`, and the cello from `C2` to `A5`. The last column is about how long a short note is still heard, at `C3`, `C4` and `C5`, with the echo of the room. For a held instrument and the piano, that is counted from the end of the note.
+The best range is where each sounds the most like itself. All of them can play from `C2` to `C7`, except that the piano goes from `A0` to `C8`, the violin from `G3` to `E7`, the viola from `C3` to `G6`, the cello from `C2` to `A5`, and the double bass from `E1` to `G4`. The last column is about how long a short note is still heard, at `C3`, `C4` and `C5`, with the echo of the room. For a held instrument and the piano, that is counted from the end of the note.
 
 | Instrument | Kind | Best range | Start | Heard for, in seconds |
 |---|---|---|---|---|
@@ -51,6 +51,7 @@ The best range is where each sounds the most like itself. All of them can play f
 | `violin` | Held | G3 to E7 | Quick | 0.8 |
 | `viola` | Held | C3 to C6 | Quick | 0.8 |
 | `cello` | Held | C2 to A4 | Quick | 1.3 |
+| `double bass` | Held | E1 to D3 | Quick | 0.5 |
 
 ## Each instrument
 
@@ -187,9 +188,17 @@ Recordings of a real cello, close by, with one player. It is the nearest to a hu
 
 How the notes are tied matters more than for any other instrument. Each note that isn't tied to the last one gets a stroke of the bow of its own, with a bite at its start. Tied notes are slurred, in one stroke, as in `C4~ D4~ E4`. Mix both, as cellists do. A glide, such as `D3/A3`, is a finger that slides up the string. A higher `v=` also makes the tone harder and brighter. One note at a time sounds the most natural, as a cellist can't hold down a chord.
 
-As on a real one, an open string rings on when the bow goes on to a higher string in a slur, which holds a broken chord together. The open strings are `C2`, `G2`, `D3` and `A3` on the cello, an octave higher on the viola, and `G3`, `D4`, `A4` and `E5` on the violin. So `G2~ D3~ B3` rings, and `A2~ E3~ C4` doesn't.
+As on a real one, an open string rings on when the bow goes on to a higher string in a slur, which holds a broken chord together. The open strings are `C2`, `G2`, `D3` and `A3` on the cello, an octave higher on the viola, `G3`, `D4`, `A4` and `E5` on the violin, and `E1`, `A1`, `D2` and `G2` on the double bass. So `G2~ D3~ B3` rings, and `A2~ E3~ C4` doesn't.
 
 `[cello, t=76 v=62 G4:4.~ F#4:4.~ B3:4. E4:4.~ D4:4.~ G3:4. A3:4.~ B3:8~ C4:2.]`
+
+### double bass
+
+Recordings of a real double bass, close by, with one player and a bow. It is deep, dark and heavy. Hold one low note that swells for dread, or let it walk slowly for something sad or solemn. It is also good under a `cello` or a `piano`. Notes are written as they sound, and not an octave higher, as in printed music for the bass. The ones below about `C2` are more felt than heard, and small speakers hardly play them, so don't put anything that matters only there. It goes from `E1` to `G4`.
+
+It is bowed as the `cello` is, above.
+
+`[double bass, t=54 v=30 v~ E1:1~ v=95 E1:2 v~ F1:4 E1:4 v=40 E1:1]`
 
 ## Drums
 

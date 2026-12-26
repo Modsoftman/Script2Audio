@@ -197,6 +197,7 @@ theme: [music box, t=90
 | `[violin, notes]` | A real violin, sweet and bright, from G3 to E7. Notes that are tied are played with one stroke of the bow. |
 | `[viola, notes]` | A real viola, darker and warmer than the violin, from C3 to G6. Notes that are tied are played with one stroke of the bow. |
 | `[cello, notes]` | A real cello, warm and close to a voice, from C2 to A5. Notes that are tied are played with one stroke of the bow. |
+| `[double bass, notes]` | A real double bass, bowed, deep and heavy, from E1 to G4. Notes that are tied are played with one stroke of the bow. |
 | `[timpani, notes]` | Kettledrums, for a big moment or a roll. Best from C2 to C3. |
 | `[drums, notes]` | A drum machine. Its notes are the [names of drums](MUSIC_NOTATION.md#drums), such as `kick` and `snare`. |
 | `[foley, notes]` | Footsteps on wood or stone, slaps, knocks, or a door that opens or shuts, as hard, as fast and as uneven as you say, from recordings. It has [`woodstep`, `stonestep`, `slap`, `dooropen`, `doorshut` and `knock`](MUSIC_NOTATION.md#foley) in place of notes. |

@@ -100,6 +100,10 @@ public record SynthKind(string Name, string Title, string About, string Example 
                 "A real cello, warm and close to a voice, held for as long as you say. Tie notes to " +
                 "play them with one stroke of the bow.",
                 "t=72 G2:4 D3 B3 A3:8 B3 G3:2 E3:4 C4 B3:8 A3 G3:2"),
+            new(SynthRecipe.BassName, "Double bass",
+                "A real double bass, bowed, deep and heavy, held for as long as you say. Tie notes " +
+                "to play them with one stroke of the bow.",
+                "t=60 E1:2 B1:4 G1 A1:4.~ B1:8 C2:4 B1 E1:1"),
             new("choir", "Choir, aah",
                 "Voices that sing without words, held for as long as you say. The low notes are " +
                 "men and the high ones women.",

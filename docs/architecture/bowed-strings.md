@@ -1,6 +1,6 @@
 # Bowed strings from recordings
 
-What was learned from making the `cello`, the `violin` and the `viola`, for the double bass. The rules that the finished ones have to keep are in [sounds.md](sounds.md). This page is about how to get there: what went wrong, how it was heard, what the cause was, and in which order to work.
+What was learned from making the `cello`, the `violin`, the `viola` and the `double bass`, for whoever changes one of them or makes another. The rules that the finished ones have to keep are in [sounds.md](sounds.md). This page is about how to get there: what went wrong, how it was heard, what the cause was, and in which order to work.
 
 The numbers are the cello's. Use them to start from, and expect to change those that depend on the pitch or the size of the instrument.
 
@@ -40,11 +40,11 @@ All of it fades in with the pitch, over an octave, so that no note is where the 
 - **Measure an overtone over a narrow band, and not at one frequency.** A recording that is a cent or two off reads far too low at its high overtones, which were then made up to 13 dB too loud.
 - **Make all the notes equally loud and about as bright as their neighbours.** `v=` decides how loud a note is, and the touch only picks the recording.
 
-## What to expect from each instrument
+## What was expected from each instrument
 
 - **Violin, from G3.** This one is done, and the user liked its first version, because it began with everything above. What it still needed is in the next section. This was expected: most of its range is where the cello was the hardest, so begin with the high notes and not with the low ones. `HeightOf` starts at D4 and is full at D5, which would be nearly the whole violin. It has to depend on the instrument. The open strings are G3, D4, A4 and E5. The body is smaller, so its low noise and its resonances are higher than the cello's, and the echoes in `AddWood` are shorter.
 - **Viola, from C3.** This one is done, with nearly the violin's settings. It is between the two. The open strings are C3, G3, D4 and A4.
-- **Double bass, from E1.** It hasn't been tried yet. The user chose it as it was, only louder, with no change to its tone: about as loud as the cello. The open strings are E1, A1, D2 and G2. Low notes take longer to start, and vibrato is narrow and slow. Small speakers hardly play the lowest notes, so check that their overtones are heard.
+- **Double bass, from E1.** This one is done. The user chose it as it was, only louder, with no change to its tone, so its overtones weren't evened. Its vibrato is narrow and slow.
 
 `Bow` plays all of them, and `BowedString` has what differs. The others have to sound exactly the same after a change to it. Compare the audio of the same pieces, to the byte.
 
@@ -64,7 +64,14 @@ All of it fades in with the pitch, over an octave, so that no note is where the 
 ## What the viola taught
 
 - **Check the loudness within each recording after the overtones are evened, and not only as a whole.** On G4, the lowest overtone was strong as the bow started and then almost gone, so evening the steady part made the start 12 dB too loud. The same note on another string was fine.
-- **An open string rings on when the bow leaves it for a higher one in a slur.** Without that, the low notes of a broken chord are cut off. The double bass is tuned in fourths, from E1, so `RingOn` can't find its open strings as it does for the others, and a leap of a fourth is already another string there.
+- **An open string rings on when the bow leaves it for a higher one in a slur.** Without that, the low notes of a broken chord are cut off. The double bass is tuned in fourths, so a leap of a fourth is already another string there (`Apart`).
+
+## What the double bass taught
+
+- **Check the pitch from the very start of each recording.** The step that makes the pitch exact can lose its way where a note starts, and then spoils a good recording. It made G3 sag by 23 cents, which the user heard at once in a tune, and D#2 nearly a half step flat for a quarter of a second.
+- **Measure that over at least 80 milliseconds, without the high overtones.** Over shorter times, hiss makes a good soft note look as if it wavered. One was nearly replaced by a worse one for that.
+- **Compare the loudness of the notes in a tune, and not only in a scale.** What the room adds to a pitch and what chance adds to a note (`Uneven`) can come together. G3 was 2.5 dB too loud in the tune, and fine in the scale.
+- **Look for wolf notes.** On B2, the body fought the string, and the pitch wobbled by 60 cents at every touch. The same note on another string was fine.
 
 ## In which order to work
 
