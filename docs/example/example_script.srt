@@ -34,104 +34,107 @@ Old Tom: It's Tom! Tom Brennan!
 Let me in before I drown standing up!
 
 9
-00:00:46,919 --> 00:00:51,869
+00:00:46,919 --> 00:00:49,659
 Caoimhe turned off the radio
-and walked towards the door.
 
 10
-00:00:55,792 --> 00:00:57,922
-She lifted the bar off the door,
+00:00:49,849 --> 00:00:51,859
+and walked towards the door.
 
 11
-00:00:58,292 --> 00:01:00,892
-opened it, and stepped back.
+00:00:55,772 --> 00:00:57,902
+She lifted the bar off the door,
 
 12
-00:01:07,410 --> 00:01:11,860
+00:00:58,272 --> 00:01:00,872
+opened it, and stepped back.
+
+13
+00:01:05,390 --> 00:01:09,840
 The storm came in first,
 and the old man came in after it.
 
-13
-00:01:12,530 --> 00:01:15,400
+14
+00:01:10,510 --> 00:01:13,380
 Caoimhe pushed the door shut behind him.
 
-14
-00:01:17,583 --> 00:01:20,693
+15
+00:01:15,563 --> 00:01:18,673
 Chapter 2: Old Tom
 
-15
-00:01:21,763 --> 00:01:23,543
+16
+00:01:19,743 --> 00:01:21,523
 Old Tom: That's better.
 
-16
-00:01:23,653 --> 00:01:25,783
+17
+00:01:21,633 --> 00:01:23,763
 You've let the fire go down, I see.
 
-17
-00:01:25,958 --> 00:01:29,018
+18
+00:01:23,938 --> 00:01:26,998
 Caoimhe: Tom.
 They buried you in the spring.
 
-18
-00:01:30,475 --> 00:01:33,075
+19
+00:01:28,455 --> 00:01:31,055
 Old Tom: Did they? Well.
 
-19
-00:01:33,325 --> 00:01:36,115
+20
+00:01:31,305 --> 00:01:34,095
 I'll tell you one thing:
 
-20
-00:01:36,875 --> 00:01:38,515
+21
+00:01:34,855 --> 00:01:36,495
 it didn't take.
 
-21
-00:01:40,321 --> 00:01:42,825
+22
+00:01:38,301 --> 00:01:40,805
 French Operator: Gull Rock, ici Port
 Élise. Répondez, s'il vous plaît!
 
-22
-00:01:42,825 --> 00:01:46,305
+23
+00:01:40,805 --> 00:01:44,285
 Radio Operator: Gull Rock,
 this is Port Élise. Are you receiving?
 
-23
-00:01:46,545 --> 00:01:47,775
+24
+00:01:44,525 --> 00:01:45,755
 Your light has gone out.
 
-24
-00:01:47,796 --> 00:01:51,136
+25
+00:01:45,776 --> 00:01:49,116
 Caoimhe: Port Élise,
 this is Gull Rock. Say that again?
 
-25
-00:01:51,368 --> 00:01:53,328
+26
+00:01:49,348 --> 00:01:51,308
 Radio Operator: Repeat, your light is out.
 
-26
-00:01:54,212 --> 00:01:57,492
+27
+00:01:52,192 --> 00:01:55,472
 Caoimhe: I lit it myself an hour ago.
 
-27
-00:01:58,039 --> 00:02:00,359
+28
+00:01:56,019 --> 00:01:58,339
 Old Tom: An hour, was it?
 
-28
-00:02:00,519 --> 00:02:02,749
+29
+00:01:58,499 --> 00:02:00,729
 Look again, Caoimhe.
 
-29
-00:02:02,964 --> 00:02:05,394
+30
+00:02:00,944 --> 00:02:03,374
 And somebody
 
-30
-00:02:06,047 --> 00:02:08,617
+31
+00:02:04,027 --> 00:02:06,597
 knocked on the door again.
 
-31
-00:02:10,364 --> 00:02:16,004
+32
+00:02:08,344 --> 00:02:13,984
 Old Tom: Now, who could that possibly be?
 
-32
-00:02:21,682 --> 00:02:22,862
+33
+00:02:19,662 --> 00:02:20,842
 The End
 

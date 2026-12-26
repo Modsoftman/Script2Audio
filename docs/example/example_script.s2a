@@ -70,8 +70,8 @@ pounding: [foley, t=230 u=7 f=95 6{ knock }]
 pounding again: sounds/knocking.mp3; volume=110
 door opens: [foley, f=75 dooropen]; volume=170
 door slams: [foley, f=90 doorshut]
-Tom comes in: [foley, t=75 u=10 f=60..75 p=-40 p~ 5?{ woodstep } p=0 woodstep]
-Tom sits down: [foley, t=80 u=10 f=45 3{ woodstep }]
+Tom comes in: [foley, t=75 u=10 f=75 p=-40 p~ 2?{ stonestep } p=0 stonestep]; volume=200
+Tom sits down: [foley, t=80 u=10 f=45 6{ woodstep }]
 static: [static]; volume=107
 // A big band on Caoimhe's old radio, in a gentle swing: reeds in front, trombones that answer
 // them, and a bass, a guitar and drums. The tempo undoes that of the script, so that the music
@@ -162,12 +162,14 @@ Caoimhe: [calling out, cautious; pause=0] Who's there?
 
 Old Tom: [hoarse, shouting over the wind; speed=1.1; tempo=0.9; volume=115; delay=-0.3] It's Tom! Tom Brennan! Let me in before I drown standing up!
 
-Narrator: Caoimhe turned off the radio and walked towards the door.
+Narrator: Caoimhe turned off the radio
 
 // She turns off the radio before she goes to the door
 {radio swing; stop}
 
 {radio static; stop}
+
+Narrator: and walked towards the door.
 
 {[foley, t=90 v=30 f=10 6{woodstep}]; volume=150}
 
@@ -190,7 +192,7 @@ Narrator: [volume=150] The storm came in first, and the old man came in after it
 
 {storm; under; loop; volume=60; ramp-start=1; ramp-end=2}
 
-{door slams}
+{door slams; volume=200}
 
 ## Chapter #: Old Tom
 
