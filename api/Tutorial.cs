@@ -385,7 +385,7 @@ public class Tutorial {
         new("{pounding again; under; loop; volume=150}",
             Tip("{pounding again; under; loop; volume=150}",
                 "Repeats the pounding under the words, until it is stopped.")),
-        new("/*\nNow fade out the two sounds,\nthe pounding quicker, the storm slower,\nwhile " +
+        new("/*\nNow fade out the two sounds,\nthe pounding and the storm, together,\nwhile " +
             "the music comes up behind the last words\n*/",
             Tip("Now fade out the two sounds,",
                 "A comment, between /* and */: a note that is never spoken and costs " +
