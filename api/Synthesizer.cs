@@ -152,7 +152,9 @@ static partial class Synthesizer {
             "organ"                => new(1, 0.95, 0.2, 7),
             "choir" or "choir ooh" => new(0.7, 0.88, 0.35, 5),
             "strings"              => new(0.55, 0.8, 0.4, 4),
-            // More of an echo makes a long, steady note waver.
+            // More of an echo makes a long, steady note waver, and one with wide vibrato get louder
+            // and softer with it.
+            SynthRecipe.ViolinName => new(0.04, 0.8, 0.4, 4),
             SynthRecipe.CelloName  => new(0.12, 0.8, 0.4, 4),
             _ when Winds.ContainsKey(recipe.Name)
                                    => new(0.08, 0.6, 0.4, 4),
@@ -266,8 +268,9 @@ static partial class Synthesizer {
             "choir"     => (note, own) => SingChoir(note, isOoh: false, own),
             "choir ooh" => (note, own) => SingChoir(note, isOoh: true, own),
             "strings"   => BowStrings,
-            SynthRecipe.CelloName => (note, own) => BowCello(
-                note, TouchAt(recipe.Tune, note, note.Start + note.Seconds / 2), IsOdd(note),
+            _ when Bowed.TryGetValue(recipe.Name, out BowedString bowed)
+                        => (note, own) => Bow(
+                note, bowed, TouchAt(recipe.Tune, note, note.Start + note.Seconds / 2), IsOdd(note),
                 IsEnd(note), own),
             _ when Winds.TryGetValue(recipe.Name, out Wind wind)
                         => (note, own) => BlowWind(note, wind, IsEnd(note), own),

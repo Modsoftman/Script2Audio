@@ -73,14 +73,34 @@ static partial class Synthesizer {
     }
 
 
-    // BOW CELLO
-    // Returns a note on a cello. "touch" is how hard it is bowed, from 0 to 1, which only picks
-    // which recording it is. If "isOther" is true, that is the one of the key beside it, so that a
-    // note that is repeated isn't the same each time. If "isEnd" is false, another note follows at
-    // once. "random" makes the notes differ.
+    // What differs between the bowed strings that have recordings. "Least" is how much the lowest
+    // notes get of what high ones need, from 0 to 1. "Speed" is how many waves of vibrato there are
+    // in a second. "Width" is how wide they are, "Wait" how long they take to come in a long note,
+    // "Noise" how loud the bow is, and "Size" how high the body rings, all next to the cello's.
+    // "Shot" is how much wider the vibrato is as a note starts. If "IsEven" is true, neither
+    // vibrato nor the resonances of the body make the notes much louder or softer. "Wood" is made
+    // for the size.
+    record BowedString(string Name, double Least, double Speed, double Width, double Wait,
+                       double Shot, double Noise, double Size, bool IsEven) {
+        public (int Late, double Level)[] Wood { get; } = MakeWood(Size);
+    }
+
+    static readonly Dictionary<string, BowedString> Bowed = new BowedString[] {
+        new(SynthRecipe.ViolinName, Least: 0.4, Speed: 5.6, Width: 0.8, Wait: 0.1, Shot: 0.5,
+            Noise: 0, Size: 2, IsEven: true),
+        new(SynthRecipe.CelloName, Least: 0, Speed: 5.2, Width: 1, Wait: 1, Shot: 0,
+            Noise: 1, Size: 1, IsEven: false),
+    }.ToDictionary(bowed => bowed.Name);
+
+
+    // BOW
+    // Returns a note on a bowed string. "touch" is how hard it is bowed, from 0 to 1, which only
+    // picks which recording it is. If "isOther" is true, that is the one of the key beside it, so
+    // that a note that is repeated isn't the same each time. If "isEnd" is false, another note
+    // follows at once. "random" makes the notes differ.
     //
-    static IEnumerable<Strike> BowCello(SynthNote note, double touch, bool isOther, bool isEnd,
-                                        SynthRandom random) {
+    static IEnumerable<Strike> Bow(SynthNote note, BowedString bowed, double touch, bool isOther,
+                                   bool isEnd, SynthRandom random) {
         double held = note.Seconds;
         int layer = touch <= 0.45 ? 1 : touch <= 0.85 ? 2 : 3;
 
@@ -100,16 +120,17 @@ static partial class Synthesizer {
         double loud = 1 - 0.2 * random.Next(), late = 0.008 * random.Next() * shortness;
         const double ring = 0.07, ringSeconds = 0.9;
 
-        // The cellist who was recorded plays without vibrato. In a long note it comes late and
+        // The players who were recorded play without vibrato. In a long note it comes late and
         // grows, and in a shorter one it is there almost at once, as a quarter of a second with a
         // pitch that doesn't move sounds like a synthesizer. The quickest have no time for it. No
         // two waves of it are the same. It stops while the finger slides. On the high notes it is
         // wider, and comes sooner.
         double length = Math.Clamp((held - 0.2) / 0.4, 0, 1);
-        double soon = 1 - 0.5 * HeightOf(note.Pitches[0].Frequency);
+        double soon = bowed.Wait * (1 - 0.5 * HeightOf(note.Pitches[0].Frequency, bowed));
         double vibratoStart = 0.03 + 0.12 * length * soon;
         double vibratoGrowth = 0.12 + 0.38 * length * soon;
-        double speed = 5.2 + 0.5 * random.Next(), depth = 13 + 5 * random.Next();
+        double speed = bowed.Speed + 0.5 * random.Next();
+        double depth = bowed.Width * (13 + 5 * random.Next());
         double turns = random.Next(), still = 1;
         Func<double, double> bow = Drift(1.3, random), hand = Drift(1.1, random);
         Func<double, double> width = Drift(0.8, random);
@@ -122,21 +143,24 @@ static partial class Synthesizer {
             piece => piece[0].Start - note.Start)];
 
         var pitches = new double[(int)((held + 0.5 * ringSeconds) * Rate)];
+        var aims = new double[pitches.Length]; // without the vibrato
         for(int i = 0; i < pitches.Length; i++) {
             double time = (double)i / Rate;
             turns += (speed + 0.35 * hand(time)) / Rate;
             double now = pitch.At(Math.Min(time, held));
             double earlier = pitch.At(Math.Clamp(time - 0.02, 0, held));
             double moved = 12 * Math.Abs(Math.Log2(now / earlier));
-            still += ((moved > 0.02 ? 0 : 1) - still) / (0.08 * Rate);
-            double cents = vibrato * still * depth * (1 + 1.5 * HeightOf(now)) *
-                           (1 + 0.25 * width(time)) *
+            still += ((moved > 0.02 ? 0 : 1) - still) / ((0.03 + 0.05 * bowed.Wait) * Rate);
+            double cents = vibrato * still * depth * (1 + 1.5 * HeightOf(now, bowed)) *
+                           (1 + 0.25 * width(time)) * (1 + bowed.Shot * Math.Exp(-time / 0.3)) *
                            Ease((time - vibratoStart) / vibratoGrowth) * SineOf(turns) +
                            off * Math.Exp(-time / 0.05);
             pitches[i] = now * ToRatio(cents);
+            aims[i] = now;
         }
-        double[] samples = AddWood(
-            AddBowNoise(ReadAlong(pitches, layer, isOther, random), pitches, random), pitches);
+        double[] samples = ReadAlong(pitches, bowed.IsEven ? aims : pitches, bowed, layer,
+                                     isOther, random);
+        samples = AddWood(AddBowNoise(samples, pitches, bowed, random), pitches, bowed);
 
         // The tone of a short stroke is brightest as the bow bites, and gets mellow as it leaves.
         double low = 0, lowPart = 1 - Math.Exp(-2 * Math.PI * 1500 / Rate);
@@ -163,10 +187,11 @@ static partial class Synthesizer {
 
 
     // HEIGHT OF
-    // Returns how much is done to a note of "pitch" Hz of what only high ones need, from 0 at D4 to
-    // 1 at D5.
+    // Returns how much is done to a note of "pitch" Hz of what high ones need, which goes up to 1
+    // from D4 to D5.
     //
-    static double HeightOf(double pitch) => Math.Clamp(Math.Log2(pitch / 440) + 7 / 12.0, 0, 1);
+    static double HeightOf(double pitch, BowedString bowed) =>
+        Math.Clamp(Math.Log2(pitch / 440) + 7 / 12.0, bowed.Least, 1);
 
 
     // ADD BOW NOISE
@@ -175,20 +200,23 @@ static partial class Synthesizer {
     // the rumble below the notes was taken away, and sounded like a flute or a clarinet without
     // it. Returns the same samples.
     //
-    static double[] AddBowNoise(double[] samples, double[] pitches, SynthRandom random) {
+    static double[] AddBowNoise(double[] samples, double[] pitches, BowedString bowed,
+                                SynthRandom random) {
         const double hiss = 0.035, body = 0.06;
+        double high = 0.051 * bowed.Size, low = 0.017 * bowed.Size;
         double hissHigh = 0, hissLow = 0, bodyHigh = 0, bodySmooth = 0, bodyLow = 0;
         for(int i = 0; i < samples.Length; i++) {
-            double noise = 2 * random.Next() - 1, height = HeightOf(pitches[i]);
-            // What is left of it is around 3000 Hz, and from 130 to 400 Hz.
+            double noise = 2 * random.Next() - 1, height = HeightOf(pitches[i], bowed);
+            // What is left of it is around 3000 Hz, and from 130 to 400 Hz on a cello.
             hissHigh += 0.45 * (noise - hissHigh);
             hissLow += 0.2 * (hissHigh - hissLow);
-            bodyHigh += 0.051 * (noise - bodyHigh);
-            bodySmooth += 0.051 * (bodyHigh - bodySmooth);
-            bodyLow += 0.017 * (bodySmooth - bodyLow);
+            bodyHigh += high * (noise - bodyHigh);
+            bodySmooth += high * (bodyHigh - bodySmooth);
+            bodyLow += low * (bodySmooth - bodyLow);
             double start = 1 + 2 * Math.Exp(-i / (0.05 * Rate));
-            samples[i] += height * (hiss * (hissHigh - hissLow) +
-                                    body * start * (bodySmooth - bodyLow));
+            samples[i] += bowed.Noise * height *
+                          (hiss * (hissHigh - hissLow) +
+                           body * start * (bodySmooth - bodyLow));
         }
         return samples;
     }
@@ -197,27 +225,36 @@ static partial class Synthesizer {
     // ADD WOOD
     // Returns the samples with the resonances of a wooden body, which stay where they are when the
     // pitch moves. With them, each harmonic gets louder and softer in its own way as vibrato moves
-    // it, as on a real cello. Without them, vibrato sounds like a tape that runs unevenly, because
+    // it, as on a real one. Without them, vibrato sounds like a tape that runs unevenly, because
     // the resonances in a recording move along with its pitch. High notes get more of it.
     //
-    static double[] AddWood(double[] samples, double[] pitches) {
+    static double[] AddWood(double[] samples, double[] pitches, BowedString bowed) {
         var wood = new double[samples.Length];
+        double plain = 0, rung = 0, part = 1 / (0.02 * Rate);
         for(int i = 0; i < samples.Length; i++) {
             double sum = 0;
-            foreach((int late, double level) in Wood) {
+            foreach((int late, double level) in bowed.Wood) {
                 if(late > i) break;
                 sum += level * samples[i - late];
             }
-            wood[i] = samples[i] + (1 + 0.9 * HeightOf(pitches[i])) * sum;
+            wood[i] = samples[i] + (1 + 0.9 * HeightOf(pitches[i], bowed)) * sum;
+            if(!bowed.IsEven) continue;
+
+            // Only the tone shimmers with vibrato, and not the loudness, which sounds like a wow.
+            plain += part * (samples[i] * samples[i] - plain);
+            rung += part * (wood[i] * wood[i] - rung);
+            if(rung > 0) wood[i] *= Math.Sqrt(plain / rung);
         }
         return wood;
     }
 
-    // The echoes in the body, from the earliest on: how many samples late each is, and how loud.
-    // They are always the same ones, as it is always the same cello.
-    static readonly (int Late, double Level)[] Wood = MakeWood();
 
-    static (int, double)[] MakeWood() {
+    // MAKE WOOD
+    // Returns the echoes in the body, from the earliest on: how many samples late each is, and how
+    // loud. They are always the same ones, as it is always the same instrument. "size" is as for
+    // BowedString.
+    //
+    static (int, double)[] MakeWood(double size) {
         const int count = 48;
         const double first = 0.0015, last = 0.03, loud = 0.45;
         var random = new Random(7);
@@ -225,7 +262,7 @@ static partial class Synthesizer {
         for(int k = 0; k < count; k++) {
             double time = first + (last - first) * (k + random.NextDouble()) / count;
             double level = Math.Exp(-time / 0.013) * (0.5 + random.NextDouble());
-            echoes[k] = ((int)(time * Rate), random.Next(2) == 0 ? level : -level);
+            echoes[k] = ((int)(time / size * Rate), random.Next(2) == 0 ? level : -level);
         }
         double all = Math.Sqrt(echoes.Sum(echo => echo.Level * echo.Level));
         return [..echoes.Select(echo => (echo.Late, loud * echo.Level / all))];
@@ -233,18 +270,21 @@ static partial class Synthesizer {
 
 
     // READ ALONG
-    // Returns the sound of a cello with those pitches, in Hz, one for each sample. Between two keys
-    // it is a blend of the recordings of both, which goes from one to the other as the pitch does,
-    // because a recording that is moved further no longer sounds like a cello, and a slide that
-    // went from each to the next at once would sound like steps. "layer" and "isOther" say which
-    // recordings, as for BowCello.
+    // Returns the sound of the instrument with those pitches, in Hz, one for each sample. Between
+    // two keys it is a blend of the recordings of both, which goes from one to the other as the
+    // pitch does, because a recording that is moved further no longer sounds like the instrument,
+    // and a slide that went from each to the next at once would sound like steps. "layer" and
+    // "isOther" say which recordings, as for Bow. "aims" are the pitches that decide which two keys
+    // those are. If they have vibrato in them, a wide one goes back and forth between two
+    // recordings, which partly cancel each other each time.
     //
-    static double[] ReadAlong(double[] pitches, int layer, bool isOther, SynthRandom random) {
+    static double[] ReadAlong(double[] pitches, double[] aims, BowedString bowed, int layer,
+                              bool isOther, SynthRandom random) {
         // How far from a key, in half steps, only its own recording is heard, how long it takes at
         // least to go to another, and how much is compared to put their waves together.
         const double alone = 0.25, quickest = 0.02, compared = 0.02;
         const int block = 32;
-        (int lowest, int highest) = SynthRecipe.FindRange(SynthRecipe.CelloName);
+        (int lowest, int highest) = SynthRecipe.FindRange(bowed.Name);
         int other = !isOther ? 0 : KeyAt(0) > highest - 1 ? -1 : 1;
 
         // How much of each recording there is at the start of each block.
@@ -285,7 +325,7 @@ static partial class Synthesizer {
             for(int i = 1; i < places.Length; i++) {
                 places[i] = places[i - 1] + pitches[start + i] / recorded;
             }
-            double[] recording = FindSamples($"cello-{key:00}-{layer}")[0];
+            double[] recording = FindSamples($"{bowed.Name}-{key:00}-{layer}")[0];
             double first = before.Count == 0 ? 0 : FindAlike(recording, places, start, recorded);
             double[] source = Continue(
                 recording, (int)(first + places[^1]) + SincReach + 1, recorded, random);
@@ -303,7 +343,7 @@ static partial class Synthesizer {
         for(int i = 0; i < samples.Length; i++) samples[i] /= Math.Max(all[i], 1e-6);
         return samples;
 
-        double KeyAt(int i) => 12 * Math.Log2(pitches[Math.Min(i, pitches.Length - 1)] / 440) + 57;
+        double KeyAt(int i) => 12 * Math.Log2(aims[Math.Min(i, aims.Length - 1)] / 440) + 57;
 
         void FindParts(int key) {
             if(!parts.ContainsKey(key)) parts[key] = new double[blocks];

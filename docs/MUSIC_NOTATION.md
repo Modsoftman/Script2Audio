@@ -17,7 +17,7 @@ This page describes the notes. The instruments, and the other sounds that can be
 
 | Write | For |
 |---|---|
-| `C4` `F#4` `Bb3` | A note, from `C2` to `C7`, or from `A0` to `C8` on the piano and `C2` to `A5` on the cello. `C4` is middle C. |
+| `C4` `F#4` `Bb3` | A note, from `C2` to `C7`, or from `A0` to `C8` on the piano, `G3` to `E7` on the violin and `C2` to `A5` on the cello. `C4` is middle C. |
 | `C4:2` | Its duration: `1` is a whole note, `2` a half, `4` a quarter, `8` an eighth and so on |
 | `C4:4.` `C4:8t` `C4:8*4/5` | A dotted note, one of a triplet, and any other fraction |
 | `R` `R:2` | A rest, as long as a note |
@@ -116,7 +116,7 @@ siren: [pad, t=120 4{ A4/A5:2~ A5/A4:2~ } A4:4]
 
 - **Ties make longer shapes:** `C4:4~ C4/G4:2~ G4:4` holds, glides and holds. The glide has to start at the pitch where the last note ends, and what comes after it has to start where it ended.
 - **A glide can't be in a chord.** Write a part for each note: `{ C4/D4:2 | E4/F#4:2 | G4/A4:2 }`.
-- **The instruments that are held are best for long glides:** the pad, organ, choir, strings and cello, and the woodwinds and brass. The others fade, so a long glide on them may be too quiet to hear by the end.
+- **The instruments that are held are best for long glides:** the pad, organ, choir, strings, violin and cello, and the woodwinds and brass. The others fade, so a long glide on them may be too quiet to hear by the end.
 
 ## Drums
 

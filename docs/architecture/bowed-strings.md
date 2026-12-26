@@ -1,6 +1,6 @@
 # Bowed strings from recordings
 
-What was learned from making the `cello`, for the violin, the viola and the double bass. The rules that the finished cello has to keep are in [sounds.md](sounds.md). This page is about how to get there: what went wrong, how it was heard, what the cause was, and in which order to work.
+What was learned from making the `cello` and then the `violin`, for the viola and the double bass. The rules that the finished ones have to keep are in [sounds.md](sounds.md). This page is about how to get there: what went wrong, how it was heard, what the cause was, and in which order to work.
 
 The numbers are the cello's. Use them to start from, and expect to change those that depend on the pitch or the size of the instrument.
 
@@ -42,13 +42,23 @@ All of it fades in with the pitch, over an octave, so that no note is where the 
 
 ## What to expect from each instrument
 
-These haven't been tried yet, so check them.
+- **Violin, from G3.** This one is done, and the user liked its first version, because it began with everything above. What it still needed is in the next section. This was expected: most of its range is where the cello was the hardest, so begin with the high notes and not with the low ones. `HeightOf` starts at D4 and is full at D5, which would be nearly the whole violin. It has to depend on the instrument. The open strings are G3, D4, A4 and E5. The body is smaller, so its low noise and its resonances are higher than the cello's, and the echoes in `AddWood` are shorter.
+- **Viola, from C3.** It hasn't been tried yet. It is between the two. The open strings are C3, G3, D4 and A4.
+- **Double bass, from E1.** It hasn't been tried yet. The user chose it as it was, only louder, with no change to its tone: about as loud as the cello. The open strings are E1, A1, D2 and G2. Low notes take longer to start, and vibrato is narrow and slow. Small speakers hardly play the lowest notes, so check that their overtones are heard.
 
-- **Violin, from G3.** Most of its range is where the cello was the hardest, so begin with the high notes and not with the low ones. `HeightOf` starts at D4 and is full at D5, which would be nearly the whole violin. It has to depend on the instrument. The open strings are G3, D4, A4 and E5. The body is smaller, so its low noise and its resonances are higher than the cello's, and the echoes in `AddWood` are shorter.
-- **Viola, from C3.** It is between the two. The open strings are C3, G3, D4 and A4.
-- **Double bass, from E1.** The user chose it as it was, only louder, with no change to its tone: about as loud as the cello. The open strings are E1, A1, D2 and G2. Low notes take longer to start, and vibrato is narrow and slow. Small speakers hardly play the lowest notes, so check that their overtones are heard.
+`Bow` plays all of them, and `BowedString` has what differs. The others have to sound exactly the same after a change to it. Compare the audio of the same pieces, to the byte.
 
-Most of `BowCello` should become one method for all of them, with what differs in a record for each instrument, as the woodwinds and brass have. The cello has to sound exactly the same afterwards. `SynthesizerTests` shows that.
+## What the violin taught
+
+- **Measure the noise that is added against the noise that is there.** The hiss for the cello came out at -22 dB, and the violin's recordings have about -30, so the user heard background noise. Begin with none, and add some only if the high notes sound like a flute.
+- **Don't let the evening of the overtones raise anything above 9 kHz.** There is little there but hiss, which went up by as much as 14 dB.
+- **Vibrato mustn't change the loudness, or it sounds like a wow.** On D5 it fell by 3 to 4 dB with each wave. The resonances of `AddWood` and the echo of the room both do that, as each has narrow dips that a wide vibrato goes in and out of. So `IsEven` keeps the loudness as it was before `AddWood`, within 0.02 seconds, which leaves only the shimmer of the overtones, and the room has a third of the cello's echo.
+- **Choose the recording by the pitch without the vibrato.** Beyond 25 cents, a wide one goes back and forth between the recordings of two keys.
+- **`AddWood` makes some notes stand out.** Its resonances added 3 dB to E6 and none to D6. `IsEven` takes that away too. Don't do it by making the recordings louder or softer, because a note that is repeated uses the one of the key beside it, and was then 5 dB off.
+- **Trace the pitch and the loudness of a note every 20 milliseconds** when it sounds wrong, and turn off one part of the sound at a time. The first two guesses at the cause of the wow were wrong.
+- **Vibrato differs with the instrument.** On the cello it grows in a long note. On the violin the user wanted it at once, and wider at first.
+- **Find the notes of a recording by their pitch, and not by counting.** The player drifted by a quarter tone within a file, and played fewer notes than its name says. The nearest take for each key can be a half step away, or a little more at the top.
+- **These recordings last about five seconds**, and are steady. Two and a half of them are used, so a long note repeats much less than on the cello.
 
 ## In which order to work
 

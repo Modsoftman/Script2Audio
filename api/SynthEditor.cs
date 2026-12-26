@@ -88,6 +88,10 @@ public record SynthKind(string Name, string Title, string About, string Example 
                 "The violins, cellos and basses of an orchestra, held for as long as you say. " +
                 "Let them swell for drama, or repeat short notes for suspense.",
                 "t=60 v=10 v~ (D3 A3 D4 F4):1 v=100 (C#3 A3 E4 G4):2 (D3 A3 D4 F4):2"),
+            new(SynthRecipe.ViolinName, "Violin",
+                "A real violin, sweet and bright, held for as long as you say. Tie notes to play " +
+                "them with one stroke of the bow.",
+                "t=66 A4:2 D5:4 F#5 E5:4.~ D5:8 B4:4 A4 D5:1"),
             new(SynthRecipe.CelloName, "Cello",
                 "A real cello, warm and close to a voice, held for as long as you say. Tie notes to " +
                 "play them with one stroke of the bow.",

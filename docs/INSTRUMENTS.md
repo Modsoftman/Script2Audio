@@ -14,7 +14,7 @@ What each sound that script2audio can make by itself sounds like, how it behaves
 - To keep a sound going, repeat short notes: `t=100 16{ D2:32 }` is a roll on the timpani.
 - A volume that rises over a single long note does little, as the note is dying away. Let it rise over many short ones.
 
-**Held:** pad, flute, clarinet, oboe, bassoon, trumpet, horn, trombone, tuba, organ, choir, choir ooh, strings and cello.
+**Held:** pad, flute, clarinet, oboe, bassoon, trumpet, horn, trombone, tuba, organ, choir, choir ooh, strings, violin and cello.
 
 - A note goes on for exactly as long as its duration, and then fades. So these can fill any length of time, and swell: `v=0 v~ C4:1 v=100`.
 - They start more slowly, so fast notes run together, most of all on the choir. For a clear rhythm, use something struck.
@@ -23,7 +23,7 @@ What each sound that script2audio can make by itself sounds like, how it behaves
 
 ## The instruments at a glance
 
-The best range is where each sounds the most like itself. All of them can play from `C2` to `C7`, except that the piano goes from `A0` to `C8`, and the cello from `C2` to `A5`. The last column is about how long a short note is still heard, at `C3`, `C4` and `C5`, with the echo of the room. For a held instrument and the piano, that is counted from the end of the note.
+The best range is where each sounds the most like itself. All of them can play from `C2` to `C7`, except that the piano goes from `A0` to `C8`, the violin from `G3` to `E7`, and the cello from `C2` to `A5`. The last column is about how long a short note is still heard, at `C3`, `C4` and `C5`, with the echo of the room. For a held instrument and the piano, that is counted from the end of the note.
 
 | Instrument | Kind | Best range | Start | Heard for, in seconds |
 |---|---|---|---|---|
@@ -48,6 +48,7 @@ The best range is where each sounds the most like itself. All of them can play f
 | `choir` | Held | C3 to G5 | Soft, about a quarter of a second | 3 |
 | `choir ooh` | Held | C3 to G5 | Soft, about a quarter of a second | 3 |
 | `strings` | Held | C2 to C6 | Soft, about a sixth of a second | 2 |
+| `violin` | Held | G3 to E7 | Quick | 0.8 |
 | `cello` | Held | C2 to A4 | Quick | 1.3 |
 
 ## Each instrument
@@ -162,6 +163,14 @@ About nine singers for each note, on one vowel and without words. Notes below ab
 A string section, with about nine players for each note: basses and cellos below about C3, and violins higher up. It is the most dramatic one. Let slow chords swell for emotion, hold one low note for dread, and repeat short low notes for suspense. It is a section, and doesn't sound like a single violin.
 
 `[strings, t=60 v=10 v~ (D3 A3 D4 F4):1 v=100 (C#3 A3 E4 G4):2]`
+
+### violin
+
+Recordings of a real violin, close by, with one player. It sings, so it suits a tune that is tender, longing or joyful, alone or over a `piano`, and a quick one can be a folk dance. Its lowest notes, up to about `C#4`, are dark and rich, and those above about `C6` thin and brilliant. It goes from `G3` to `E7`. Notes get vibrato as soon as they start, except for the quickest.
+
+It is bowed as the `cello` is, below: tied notes are slurred in one stroke of the bow, and each other note gets a stroke of its own.
+
+`[violin, t=66 v=60 d=8 F#4~ G4~ A4 B4:4.~ A4 B4~ E5~ D5~ B4 A4~ G4 E4:4.]`
 
 ### cello
 
@@ -287,7 +296,7 @@ Everything is made as loud as it can be at `v=100`, except for `weather` and sou
 | For | Try |
 |---|---|
 | A change of scene | `harp`, a few rising notes |
-| Tenderness or sadness | `piano`, `guitar`, `flute`, `oboe`, `cello`, or slow `strings` |
+| Tenderness or sadness | `piano`, `guitar`, `flute`, `oboe`, `violin`, `cello`, or slow `strings` |
 | A fanfare, a king or an army | `trumpet`, with `timpani` |
 | Something noble, or a wide landscape | `horn` |
 | A threat | low `trombone` chords, or `tuba` |

@@ -30,7 +30,7 @@ The setup installs the full text of each license that isn't below in the `licens
 | [Seven recordings of thunder](https://bigsoundbank.com/) on BigSoundBank | The `thunder` of weather | Joseph Sardin, and Axeline T. | [CC0](#recordings) |
 | [Eight recordings of thunder](#recordings) on Freesound | The `thunder` of weather | Fission9, cognito perceptu, Infinita08, fattirewhitey, foad | [CC0](#recordings) |
 | [Salamander Grand Piano](#recordings) 3 | The `piano` | Alexander Holm | [Public domain](#recordings) |
-| [University of Iowa Musical Instrument Samples](#recordings) | The `cello` | Lawrence Fritts, University of Iowa Electronic Music Studios | [Free for any use](#recordings) |
+| [University of Iowa Musical Instrument Samples](#recordings) | The `violin` and the `cello` | Lawrence Fritts, University of Iowa Electronic Music Studios | [Free for any use](#recordings) |
 
 ## LAME
 
@@ -70,7 +70,7 @@ The app also varies the pitch, the brightness and the loudness of each of these 
 
 The `piano` is made from the [Salamander Grand Piano](https://archive.org/details/SalamanderGrandPianoV3), version 3, by Alexander Holm, a Yamaha C5. It was published under the [Creative Commons Attribution 3.0 license](https://creativecommons.org/licenses/by/3.0/), and [its author put it in the public domain](https://rytmenpinne.wordpress.com/sounds-and-such/salamander-grandpiano/) on 4 March 2022. The recordings were changed: some were picked, tuned, trimmed, faded out and brought to the same level, and the two sides of each were lined up.
 
-The `cello` is made from the [Musical Instrument Samples](https://theremin.music.uiowa.edu/MIS.html) of the University of Iowa Electronic Music Studios, by Lawrence Fritts, which "may be downloaded and used for any projects, without restrictions". The recordings were changed: some were picked, cut into single notes, cleaned of noise, tuned, trimmed, made steady, and brought to the same level and a similar brightness, and the overtones of the high notes were evened out.
+The `violin` and the `cello` are made from the [Musical Instrument Samples](https://theremin.music.uiowa.edu/MIS.html) of the University of Iowa Electronic Music Studios, by Lawrence Fritts, which "may be downloaded and used for any projects, without restrictions". The recordings were changed: some were picked, cut into single notes, cleaned of noise, tuned, trimmed, made steady, and brought to the same level and a similar brightness, and the overtones of the high notes were evened out.
 
 ## MIT License
 
