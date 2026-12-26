@@ -13,6 +13,8 @@ Script
 
 ## Instruments
 
+### Harp
+
 // C4 is a quarter note, and C5:2. a dotted half. t= is the tempo, in quarter notes a minute.
 {[harp, t=160 C4 E4 G4 C5:2.]; #mark Harp, a sting}
 
@@ -33,6 +35,8 @@ Script
 {[harp, t=110 d=8t v=15 v~ C4 E4 G4 D4 F4 A4 E4 G4 B4 v=100 C5:2]; #mark Harp, triplets that get louder}
 
 {pause 1}
+
+### Piano, music box and marimba
 
 // A note on the piano stops when its time is up, so the tune is in parts that overlap, which sounds
 // like the pedal. A lower volume is also a softer touch. m=3/4 is the time signature, and r=40/4 a
@@ -67,6 +71,13 @@ Script
 
 {pause 1}
 
+// Wooden bars, which are best for quick notes.
+{[marimba, t=132 d=8 C5 E5 G5 E5 A5 G5 E5 C5 D5 F5 A5 F5 G5 E5 D5 B4 (C4 C5):2]; #mark Marimba}
+
+{pause 1}
+
+### Bells and chimes
+
 // d=1 makes every note a whole note, so the bell has time to ring.
 {[bell, t=80 d=1 E3 E3 E3]; #mark Church bell}
 
@@ -83,16 +94,7 @@ Script
 
 {pause 1}
 
-// Soft chords, which are held for as long as they say.
-{[pad, t=90 d=1 (A3 C4 E4) (F3 A3 C4) (C3 G3 E4) (G3 B3 D4)]; #mark Pad}
-
-{pause 1}
-
-// The ~ at the end of the first chord ties it to the second, so it goes on without being struck
-// again.
-{[pad, t=60 v=0 v~ (C4 E4 G4):1~ v=100 v~ (C4 E4 G4):1 v=0]; #mark Pad, one chord that swells and fades}
-
-{pause 1}
+### Guitar
 
 // Single notes ring on, over the bass of each bar.
 {[guitar, t=92
@@ -111,10 +113,19 @@ Script
 
 {pause 1}
 
-// Wooden bars, which are best for quick notes.
-{[marimba, t=132 d=8 C5 E5 G5 E5 A5 G5 E5 C5 D5 F5 A5 F5 G5 E5 D5 B4 (C4 C5):2]; #mark Marimba}
+### Strings
+
+// They start softly, and swell up to the second chord.
+{[strings, t=60 v=10 v~ (D3 A3 D4 F4):1 v=100 (C#3 A3 E4 G4):2 (D3 A3 D4 F4):2]; #mark Strings that swell}
 
 {pause 1}
+
+// Short notes that repeat.
+{[strings, t=126 d=8 2{ A3 A3 C4 A3 D4 A3 E4 D4 } A3:2]; #mark Strings, for suspense}
+
+{pause 1}
+
+### Woodwinds
 
 // E5:4. is a dotted quarter note, and D5:8 an eighth.
 {[flute, t=76 E5:4. D5:8 E5:8 G5:8 A5:2 G5:8 E5:8 D5:4. C5:8 D5:2]; #mark Flute}
@@ -136,6 +147,8 @@ Script
 
 {pause 1}
 
+### Brass
+
 // A fanfare. The last chord is three trumpets.
 {[trumpet, t=120 d=8 G4 G4 G4 C5:4. G4 C5 E5 (C5 E5 G5):2]; #mark Trumpet}
 
@@ -156,6 +169,8 @@ Script
 
 {pause 1}
 
+### Organ and choir
+
 // The notes are held for as long as they say, and then the church echoes.
 {[organ, t=72 d=2 (C3 E4 G4 C5) (F2 F4 A4 C5) (G2 D4 G4 B4) (C3 E4 G4 C5)]; #mark Church organ}
 
@@ -171,15 +186,20 @@ Script
 
 {pause 1}
 
-// They start softly, and swell up to the second chord.
-{[strings, t=60 v=10 v~ (D3 A3 D4 F4):1 v=100 (C#3 A3 E4 G4):2 (D3 A3 D4 F4):2]; #mark Strings that swell}
+### Pad
+
+// Soft chords, which are held for as long as they say.
+{[pad, t=90 d=1 (A3 C4 E4) (F3 A3 C4) (C3 G3 E4) (G3 B3 D4)]; #mark Pad}
 
 {pause 1}
 
-// Short notes that repeat.
-{[strings, t=126 d=8 2{ A3 A3 C4 A3 D4 A3 E4 D4 } A3:2]; #mark Strings, for suspense}
+// The ~ at the end of the first chord ties it to the second, so it goes on without being struck
+// again.
+{[pad, t=60 v=0 v~ (C4 E4 G4):1~ v=100 v~ (C4 E4 G4):1 v=0]; #mark Pad, one chord that swells and fades}
 
 {pause 1}
+
+### Drums
 
 // 32 short notes make a roll, which gets louder up to the hit.
 {[timpani, t=100 v=15 v~ 32{ D2:32 } v=100 D2:1]; #mark Timpani, a roll and a hit}
@@ -195,6 +215,10 @@ Script
 {[drums, t=112 d=8 4{ (kick hat) hat (snare hat) hat (kick hat) kick (snare hat) open }]; #mark A beat}
 
 {pause 1}
+
+## Footsteps
+
+### Steps as they are written
 
 // Foley is real recordings. Its lengths are in ticks, as for T, and t= is how many of those there
 // are in a minute. Each step takes one. f= is how hard the steps are, from 0 to 100, and u= how
@@ -213,6 +237,8 @@ Script
 
 {pause 1}
 
+### Steps left to chance
+
 // What has .. in it is left to chance. Each step has a force from 35 to 60, and each rest is from 1
 // to 4 ticks. The ? makes a repeat pick them anew each time, and not play the same ones again.
 {[foley, t=95 u=8 f=35..60 3?{ 5?{ woodstep } T:1..4 }]; #mark Someone who paces, and stops now and then}
@@ -227,6 +253,16 @@ Script
 
 {pause 1}
 
+// A loop always repeats the whole sound exactly: 24 steps, each with a force of its own, and then the
+// same 24 again.
+{[foley, t=105 u=6 f=35..60 24?{ stonestep }]; loop=20; #mark A walk that loops}
+
+{pause 1}
+
+## Weather
+
+### Rain
+
 // Weather has rain, wind and thunder in place of notes, and f= is how strong each is. rain:8 lasts 8
 // ticks, which are seconds at t=60.
 {[weather, t=60 f=15 rain:8]; #mark A drizzle}
@@ -237,33 +273,13 @@ Script
 
 {pause 1}
 
+### Thunder
+
 {[weather, f=10 thunder]; #mark Thunder far away}
 
 {pause 1}
 
 {[weather, f=95 thunder]; #mark Lightning close by}
-
-{pause 1}
-
-// The rain, the wind and the thunder each have a part. The rests say when it thunders.
-{[weather, t=60
-  { f=65 rain:24
-  | f=50 wind:24
-  | T:4 f=40 p=-60 thunder T:7 f=95 p=20 thunder }
-]; #mark A storm}
-
-{pause 1}
-
-// f~ makes the rain heavier little by little, up to the next f=.
-{[weather, t=60
-  { f=10 f~ rain:28 f=90
-  | T:8 f=30 thunder T:11 f=90 thunder }
-]; #mark A storm that is coming}
-
-{pause 1}
-
-// The gusts have forces of their own.
-{[weather, t=60 f=25..90 4?{ wind:3 }]; #mark Wind in gusts}
 
 {pause 1}
 
@@ -284,8 +300,34 @@ Script
 
 {pause 1}
 
+### Wind
+
+// The gusts have forces of their own.
+{[weather, t=60 f=25..90 4?{ wind:3 }]; #mark Wind in gusts}
+
+{pause 1}
+
 // A light wind, with a strong gust now and then.
 {[weather, t=60 f=25?12?60 10?{ wind:3 }]; #mark A breeze with gusts}
+
+{pause 1}
+
+### Storms
+
+// The rain, the wind and the thunder each have a part. The rests say when it thunders.
+{[weather, t=60
+  { f=65 rain:24
+  | f=50 wind:24
+  | T:4 f=40 p=-60 thunder T:7 f=95 p=20 thunder }
+]; #mark A storm}
+
+{pause 1}
+
+// f~ makes the rain heavier little by little, up to the next f=.
+{[weather, t=60
+  { f=10 f~ rain:28 f=90
+  | T:8 f=30 thunder T:11 f=90 thunder }
+]; #mark A storm that is coming}
 
 {pause 1}
 
@@ -298,8 +340,8 @@ Script
 
 {pause 1}
 
-// A loop always repeats the whole sound exactly, so a longer one, of about 40 seconds here, is better
-// for the background of a scene.
+// A loop repeats exactly, so a longer one, of about 40 seconds here, is better for the background of
+// a scene.
 {[weather, t=60
   { f=60 10{ rain:4 }
   | f=30..60 10?{ wind:4 }
@@ -308,12 +350,9 @@ Script
 
 {pause 1}
 
-// The same for steps: 24 of them, each with a force of its own, and then the same 24 again.
-{[foley, t=105 u=6 f=35..60 24?{ stonestep }]; loop=20; #mark A walk that loops}
-
-{pause 1}
-
 ## Notation
+
+### Notes and chords
 
 // Without a length, each is a quarter note.
 {[harp, C4 D4 E4 F4 G4 A4 B4 C5:2]; #mark A melody that goes up}
@@ -335,6 +374,8 @@ Script
 
 {pause 1}
 
+### Volume and tempo
+
 // It starts at a volume of 20, and v~ takes it to 100.
 {[harp, t=100 d=8 v=20 v~ C4 D4 E4 F4 G4 A4 B4 v=100 C5:2]; #mark Notes that get louder}
 
@@ -349,6 +390,8 @@ Script
 {[pad, t=90 v=0 v~ C4:8~ v=100 v~ C4:4~ v=60 C4:2~ v~ C4:4 v=0]; #mark A held note whose volume rises, falls, stays and fades}
 
 {pause 1}
+
+### Ties
 
 // Without ties, each note is plucked.
 {[harp, t=100 C4 E4 G4 E4 C4:2]; #mark Notes that are each plucked, and then the same notes tied}
@@ -365,7 +408,9 @@ Script
 
 {pause 1}
 
-## Parts, tempo ramps and fractions
+## Parts
+
+### Parts together
 
 // Parts between { and }, with a | between them, are played together. What each one sets is only for
 // itself.
@@ -383,6 +428,16 @@ Script
 ]; #mark A tune over chords}
 
 {pause 1}
+
+// d=8*4/5 is four fifths of an eighth note, so five of them take as long as four.
+{[music box, t=100
+  { v=60 d=4t C3 E3 G3
+  | v=90 d=8*4/5 C4 D4 E4 F4 G4 }
+]; #mark Five notes against three}
+
+{pause 1}
+
+### Parts with ramps
 
 // Each part has its own ramp of the volume.
 {[pad, t=80
@@ -409,14 +464,6 @@ Script
 
 {pause 1}
 
-// d=8*4/5 is four fifths of an eighth note, so five of them take as long as four.
-{[music box, t=100
-  { v=60 d=4t C3 E3 G3
-  | v=90 d=8*4/5 C4 D4 E4 F4 G4 }
-]; #mark Five notes against three}
-
-{pause 1}
-
 // The chord has its own tempo, so only the tune gets faster.
 {[pad,
   { v=80 v~ (C3 E3 G3):1 v=0
@@ -426,6 +473,8 @@ Script
 {pause 1}
 
 ## Repeats
+
+### Notes that repeat
 
 // A number right in front of a { repeats what is in it, as if it were written that often.
 {[harp, t=140 d=8 4{ C4 E4 G4 C5 }]; #mark Four notes, four times}
@@ -447,6 +496,8 @@ Script
 
 {pause 1}
 
+### Repeats with ramps and parts
+
 // The ramp is in the repeat, so it starts again each time.
 {[pad, 4{ v=0 v~ C4:2 v=100 }]; #mark Four crescendos}
 
@@ -461,6 +512,8 @@ Script
 {pause 1}
 
 ## Left and right
+
+### Notes in their places
 
 // p= is where the notes are heard: -100 is the left, 0 the middle and 100 the right.
 {[harp, p=-100 C4 p=100 E4 p=-100 G4 p=100 C5]; #mark One side and then the other}
@@ -486,6 +539,8 @@ Script
 
 {pause 1}
 
+### Notes that move
+
 // After p~, it moves little by little to the next p=.
 {[pad, t=60 p=-100 p~ (C4 E4 G4):1 p=100]; #mark A chord that moves from left to right}
 
@@ -505,6 +560,8 @@ Script
 {pause 1}
 
 ## Glides
+
+### One note that glides
 
 // C4/C5 glides from the one note to the other, through every pitch in between.
 {[pad, C4/C5:1]; #mark Up an octave}
@@ -531,6 +588,8 @@ Script
 
 {pause 1}
 
+### Several notes that glide
+
 // A glide can't be in a chord, so each note is a part.
 {[pad,
   { C4/D4:2~ D4:2
@@ -548,6 +607,8 @@ Script
 
 {pause 1}
 
+### Glides with ramps
+
 // The tempo, the volume and the pan each have a ramp, and the note glides.
 {[pad, t=60 v=0 p=-100 t~ v~ p~ C2/C6:1 t=180 v=100 p=100]; #mark Faster, higher, louder and to the right}
 
@@ -561,7 +622,9 @@ Script
 
 {pause 1}
 
-## Pieces
+## Short pieces
+
+### Quiet pieces
 
 // The first G4 leads into the first bar, so it goes in front of the m=. a=60 stresses the first
 // beat of each bar, by making the other notes softer.
@@ -594,6 +657,8 @@ Script
 
 {pause 1}
 
+### Swing, rock and ska
+
 // i=drums has the drum machine play that part, so the piano and the drums are in one sound. The
 // tempo, the time signature and the rubato are in front of the {, for both. a=50/2,4 stresses only
 // those two beats. Notes of 4t and 8t in turn, a long one and a short one, make it swing.
@@ -622,6 +687,25 @@ Script
 
 {pause 1}
 
+// One chord on two instruments at once, left to ring, and then the band comes in. A guitar plays
+// the bass as well.
+{[guitar, t=138 m=4/4
+  { v=90 (D3 A3 E4 G4 B4):1 | i=piano v=60 (D2 G3 D4 A4):1 | i=drums v=71 crash:1 }
+  { v=70 a=40/2,4 d=8 2{ 8{ (A3 E4 A4) } 8{ (G3 D4 G4) } 8{ (D3 A3 F#4) } 8{ (A3 E4 A4) } }
+    (A3 E4 C#5):1
+  | v=85 d=8 2{ A2 A2 R A2 E2 E2 A2 A2 G2 G2 R G2 D2 D2 G2 G2
+    D2 D2 R D2 A2 A2 D2 D2 A2 A2 R A2 E2 E2 G2 G#2 } A2:1
+  | i=organ v=50 d=4 R:8 C#5:8 E5 E5:8 D5:8 C#5 B4:4. D5:8~ D5:2
+    R:8 A4:8 D5 F#5:8 E5:8 D5 C#5:2. R
+    R:8 C#5:8 E5 A5:8 G5:8 E5 D5:4. B4:8~ B4:2
+    R:8 A4:8 D5 F#5:8 A5:8 F#5 E5:2. R C#5:1
+  | i=drums a=50/2,4 d=8
+    7{ (kick hat) hat (snare hat) kick (kick hat) hat (snare hat) hat }
+    (kick hat) hat (snare hat) hat snare:16 snare:16 snare high low (kick crash):1 }
+]; #mark A beat group of the 1960s}
+
+{pause 1}
+
 // There can be any number of instruments. a=60/& stresses what is halfway between the beats, as the
 // chords do. The bass is on 1 and 3. With a=50/1,2&,4, the accents of the organ are on 1, halfway
 // from 2 to 3, and on 4.
@@ -638,6 +722,8 @@ Script
 
 {pause 1}
 
+### Dances and a carol
+
 // Seven eighth notes to a bar, in groups of two, two and three. Each group starts with an accent.
 // Seven beats of an eighth are three and a half quarter notes, or 2.. as a length.
 {[marimba, t=190 d=8 m=7/8 r=40/4 a=70/1,3,5
@@ -646,6 +732,30 @@ Script
     (D4 A4 D5):2..
   | i=drums 8{ kick hat kick hat snare hat hat } (kick crash):2.. }
 ]; #mark A Balkan dance in 7/8}
+
+{pause 1}
+
+// Bonaparte's Retreat, an old tune of American fiddlers. Aaron Copland used another version of it
+// for his Hoe-Down. The clarinet has the first part, the trumpet the second and the marimba and the
+// oboe the last.
+{[clarinet, t=216 v=85 D4:8 E4:8 m=4/4
+  { a=60/1,3 F#4 F#4 F#4 F#4 A4 F#4 F#4 F#4 E4 D4 E4:8 D4:8 E4:8 F#4:8 G4 F#4 E4 D4:8 E4:8
+    F#4 F#4 F#4 F#4 A4 F#4 F#4 F#4 E4 D4 E4 F#4:8 E4:8 D4:2. R 7{ R:1 } R:2. R 8{ R:1 } (D4 A4) R
+    (D4 A4) R
+  | i=trumpet v=80 a=60/1,3 7{ R:1 } R:2. A4:8 B4:8 D5:2 D5:2 D5:4. B4:8 A4 B4:8 C#5:8 D5 B4 A4
+    F#4 E4:8 F#4:8 D4 D4:4. B4:8 D5:2 F#5:4. E5:8 D5:8 E5:8 D5:8 B4:8 A4 B4:8 C#5:8 D5 B4 A4 F#4
+    E4 D4 D4:2 8{ R:1 } (D5 F#5) R (A4 D5) R
+  | i=marimba v=85 a=60/1,3 16{ R:1 } 2{ F#4:8 D4:8 F#4:8 D4:8 A4:8 D4:8 F#4:8 D4:8 E4:8 D4:8
+    E4:8 F#4:8 G4:8 F#4:8 E4:8 D4:8 F#4:8 D4:8 F#4:8 D4:8 A4:8 D4:8 F#4:8 D4:8 G4:8 F#4:8 E4:8
+    G4:8 F#4:8 E4:8 D4 } (D4 D5) R (D4 D5) R
+  | i=oboe v=50 a=60/1,3 16{ R:1 } 2{ F#4:8 D4:8 F#4:8 D4:8 A4:8 D4:8 F#4:8 D4:8 E4:8 D4:8 E4:8
+    F#4:8 G4:8 F#4:8 E4:8 D4:8 F#4:8 D4:8 F#4:8 D4:8 A4:8 D4:8 F#4:8 D4:8 G4:8 F#4:8 E4:8 G4:8
+    F#4:8 E4:8 D4 } D5 R D5 R
+  | i=guitar v=60 a=60/2,4 8{ D3 (A3 D4) A2 (A3 D4) } 2{ D3 (A3 D4) A2 (A3 D4) } G2 (B3 D4) A2
+    (A3 C#4) D3 (A3 D4) A2 (A3 D4) 2{ D3 (A3 D4) A2 (A3 D4) } G2 (B3 D4) A2 (A3 C#4) D3 (A3 D4)
+    D3 (A3 D4) 8{ D3 (A3 D4) A2 (A3 D4) } (D3 A3 D4) R (D3 A3 D4) R
+  | i=drums v=45 a=60/2,4 24{ kick snare kick snare } (kick crash) R (kick snare) R }
+]; #mark Bonaparte's Retreat, a hoedown}
 
 {pause 1}
 
@@ -667,24 +777,9 @@ Script
 
 {pause 1}
 
-// One chord on two instruments at once, left to ring, and then the band comes in. A guitar plays
-// the bass as well.
-{[guitar, t=138 m=4/4
-  { v=90 (D3 A3 E4 G4 B4):1 | i=piano v=60 (D2 G3 D4 A4):1 | i=drums v=71 crash:1 }
-  { v=70 a=40/2,4 d=8 2{ 8{ (A3 E4 A4) } 8{ (G3 D4 G4) } 8{ (D3 A3 F#4) } 8{ (A3 E4 A4) } }
-    (A3 E4 C#5):1
-  | v=85 d=8 2{ A2 A2 R A2 E2 E2 A2 A2 G2 G2 R G2 D2 D2 G2 G2
-    D2 D2 R D2 A2 A2 D2 D2 A2 A2 R A2 E2 E2 G2 G#2 } A2:1
-  | i=organ v=50 d=4 R:8 C#5:8 E5 E5:8 D5:8 C#5 B4:4. D5:8~ D5:2
-    R:8 A4:8 D5 F#5:8 E5:8 D5 C#5:2. R
-    R:8 C#5:8 E5 A5:8 G5:8 E5 D5:4. B4:8~ B4:2
-    R:8 A4:8 D5 F#5:8 A5:8 F#5 E5:2. R C#5:1
-  | i=drums a=50/2,4 d=8
-    7{ (kick hat) hat (snare hat) kick (kick hat) hat (snare hat) hat }
-    (kick hat) hat (snare hat) hat snare:16 snare:16 snare high low (kick crash):1 }
-]; #mark A beat group of the 1960s}
+## Bands and orchestras
 
-{pause 1}
+### Big band
 
 // A blues of 12 bars for a big band, twice, and then a last chord. First the trumpet has a riff
 // that the trombones answer. Then all the brass shouts, and the clarinet fills the gaps. As in the
@@ -768,6 +863,8 @@ Script
 
 {pause 1}
 
+### Sousa
+
 // The start of The Stars and Stripes Forever, by John Philip Sousa: four bars that call everybody
 // to attention, and the first two tunes, for the clarinet and the trumpet. The tuba and the horns
 // take turns, which is what makes a march go.
@@ -827,6 +924,8 @@ Script
 ]; #mark The Stars and Stripes Forever, the famous tune}
 
 {pause 1}
+
+### Haydn and Mozart
 
 // The finale of the trumpet concerto by Joseph Haydn: its tune, and then its last bars. The strings
 // here are simpler than his.
@@ -984,31 +1083,9 @@ Script
 
 {pause 1}
 
-// Bonaparte's Retreat, an old tune of American fiddlers. Aaron Copland used another version of it
-// for his Hoe-Down. The clarinet has the first part, the trumpet the second and the marimba and the
-// oboe the last.
-{[clarinet, t=216 v=85 D4:8 E4:8 m=4/4
-  { a=60/1,3 F#4 F#4 F#4 F#4 A4 F#4 F#4 F#4 E4 D4 E4:8 D4:8 E4:8 F#4:8 G4 F#4 E4 D4:8 E4:8
-    F#4 F#4 F#4 F#4 A4 F#4 F#4 F#4 E4 D4 E4 F#4:8 E4:8 D4:2. R 7{ R:1 } R:2. R 8{ R:1 } (D4 A4) R
-    (D4 A4) R
-  | i=trumpet v=80 a=60/1,3 7{ R:1 } R:2. A4:8 B4:8 D5:2 D5:2 D5:4. B4:8 A4 B4:8 C#5:8 D5 B4 A4
-    F#4 E4:8 F#4:8 D4 D4:4. B4:8 D5:2 F#5:4. E5:8 D5:8 E5:8 D5:8 B4:8 A4 B4:8 C#5:8 D5 B4 A4 F#4
-    E4 D4 D4:2 8{ R:1 } (D5 F#5) R (A4 D5) R
-  | i=marimba v=85 a=60/1,3 16{ R:1 } 2{ F#4:8 D4:8 F#4:8 D4:8 A4:8 D4:8 F#4:8 D4:8 E4:8 D4:8
-    E4:8 F#4:8 G4:8 F#4:8 E4:8 D4:8 F#4:8 D4:8 F#4:8 D4:8 A4:8 D4:8 F#4:8 D4:8 G4:8 F#4:8 E4:8
-    G4:8 F#4:8 E4:8 D4 } (D4 D5) R (D4 D5) R
-  | i=oboe v=50 a=60/1,3 16{ R:1 } 2{ F#4:8 D4:8 F#4:8 D4:8 A4:8 D4:8 F#4:8 D4:8 E4:8 D4:8 E4:8
-    F#4:8 G4:8 F#4:8 E4:8 D4:8 F#4:8 D4:8 F#4:8 D4:8 A4:8 D4:8 F#4:8 D4:8 G4:8 F#4:8 E4:8 G4:8
-    F#4:8 E4:8 D4 } D5 R D5 R
-  | i=guitar v=60 a=60/2,4 8{ D3 (A3 D4) A2 (A3 D4) } 2{ D3 (A3 D4) A2 (A3 D4) } G2 (B3 D4) A2
-    (A3 C#4) D3 (A3 D4) A2 (A3 D4) 2{ D3 (A3 D4) A2 (A3 D4) } G2 (B3 D4) A2 (A3 C#4) D3 (A3 D4)
-    D3 (A3 D4) 8{ D3 (A3 D4) A2 (A3 D4) } (D3 A3 D4) R (D3 A3 D4) R
-  | i=drums v=45 a=60/2,4 24{ kick snare kick snare } (kick crash) R (kick snare) R }
-]; #mark Bonaparte's Retreat, a hoedown}
-
-{pause 1}
-
 ## Signals
+
+### Morse code and monitors
 
 // The words to send.
 {[morse, SOS]; volume=80; #mark Morse code}
@@ -1025,6 +1102,8 @@ Script
 
 {pause 1}
 
+### Telephone
+
 // The bell of an old telephone, in the room.
 {[phone]; #mark Old telephone}
 
@@ -1037,6 +1116,8 @@ Script
 
 ## Backgrounds
 
+### Wind and sea
+
 // A background can come and go with ramps.
 {[wind]; loop=8; ramp-start=1; ramp-end=2; #mark Wind}
 
@@ -1046,6 +1127,8 @@ Script
 {[surf]; loop=12; ramp-start=1; ramp-end=2; #mark Surf}
 
 {pause 1}
+
+### Static and drone
 
 // The noise of a radio between stations.
 {[static]; loop=5; ramp-end=1; #mark Radio static}
@@ -1057,7 +1140,7 @@ Script
 
 {pause 1}
 
-## Backgrounds that change
+### A background that changes
 
 // With a name, later cues can stop a sound, wait for it or carry on its loop, for as long as it
 // plays.
