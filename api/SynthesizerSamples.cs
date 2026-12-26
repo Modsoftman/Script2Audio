@@ -80,16 +80,17 @@ static partial class Synthesizer {
     // "Shot" is how much wider the vibrato is as a note starts. If "IsEven" is true, neither
     // vibrato nor the resonances of the body make the notes much louder or softer. "Apart" is how
     // many half steps there are from each string to the next, and "Uneven" how much softer some
-    // notes are than others, by chance. "Wood" is made for the size.
+    // notes are than others, by chance. "Harsh" is the key of a note that the body makes too loud
+    // to the ear, if there is one. "Wood" is made for the size.
     record BowedString(string Name, double Least, double Speed, double Width, double Wait,
                        double Shot, double Noise, double Size, bool IsEven, int Apart = 7,
-                       double Uneven = 0.2) {
+                       double Uneven = 0.2, double Harsh = 0) {
         public (int Late, double Level)[] Wood { get; } = MakeWood(Size);
     }
 
     static readonly Dictionary<string, BowedString> Bowed = new BowedString[] {
         new(SynthRecipe.ViolinName, Least: 0.4, Speed: 5.6, Width: 0.8, Wait: 0.1, Shot: 0.5,
-            Noise: 0, Size: 2, IsEven: true),
+            Noise: 0, Size: 2, IsEven: true, Harsh: 5 * 12 + 4),
         new(SynthRecipe.ViolaName, Least: 0.3, Speed: 5.4, Width: 0.85, Wait: 0.1, Shot: 0.4,
             Noise: 0, Size: 1.5, IsEven: true),
         new(SynthRecipe.CelloName, Least: 0, Speed: 5.2, Width: 1, Wait: 1, Shot: 0,
@@ -175,7 +176,13 @@ static partial class Synthesizer {
             low += lowPart * (samples[i] - low);
             double bright = shortness * (0.5 * Math.Exp(-time / 0.05) -
                                          0.4 * Math.Clamp(time / held, 0, 1));
-            samples[i] += bright * (samples[i] - low);
+
+            // The body gives the E5 of the violin a lot around 2600 Hz, where the ear is keenest.
+            double apart = Math.Abs(12 * Math.Log2(aims[i] / 440) + 57 - bowed.Harsh);
+            double harsh = 1 - Math.Clamp(apart / 0.7, 0, 1);
+            samples[i] += (bright - 0.5 * harsh) * (samples[i] - low);
+            samples[i] *= 1 - 0.25 * harsh;
+
             // In a slur, the string is stopped for a moment as the next finger comes down.
             foreach(double landing in landings) {
                 double near = (time - landing) / 0.012;

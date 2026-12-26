@@ -198,6 +198,8 @@ Recordings of a real double bass, close by, with one player and a bow. It is dee
 
 It is bowed as the `cello` is, above.
 
+To hear what the four of them can do, alone, with a piano and together, open [string_pieces.s2a](example/string_pieces.s2a) in the app.
+
 `[double bass, t=54 v=30 v~ E1:1~ v=95 E1:2 v~ F1:4 E1:4 v=40 E1:1]`
 
 ## Drums

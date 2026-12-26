@@ -127,7 +127,7 @@ public class SynthesizerTests {
     [InlineData("choir, C4 (E4 G4)", 4.53, -24.2, -42.6)]
     [InlineData("choir ooh, C4 (E4 G4)", 4.89, -20.5, -47.8)]
     [InlineData("strings, C4 (E4 G4)", 3.60, -19.5, -39.5)]
-    [InlineData("violin, G3~ D4 v=90 B4 E5/B5:2 E6", 4.42, -19.4, -31.1)]
+    [InlineData("violin, G3~ D4 v=90 B4 E5/B5:2 E6", 4.42, -19.4, -31.3)]
     [InlineData("viola, G3~ D4~ B4 v=90 C4 G4/D5:2 A5", 4.98, -18.3, -33.1)]
     [InlineData("cello, C3~ D3 v=90 C4 D4/A4:2 C5", 4.99, -18.6, -31.2)]
     [InlineData("double bass, E1~ B1~ G2 v=90 D2 A2/D3:2 G3", 5.09, -14.0, -41.1)]

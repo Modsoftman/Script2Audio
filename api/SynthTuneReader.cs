@@ -44,7 +44,7 @@ class SynthTuneReader(string instrument) {
     const int MostBeats = 32, MostAccent = 100;
 
     // Each tone takes some milliseconds to make.
-    const int MostTones = 500;
+    const int MostTones = 1000;
 
     // How many words there can be once everything that repeats is written out, as a few letters can
     // stand for more than there is time for.

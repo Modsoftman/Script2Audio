@@ -390,7 +390,7 @@ band: [piano, t=112 d=8 m=4/4 r=30/4
 
 ## Limits
 
-- A sound can have at most 500 notes, counting each note of a chord and everything that repeats. A note that is tied to a different one counts as two.
+- A sound can have at most 1,000 notes, counting each note of a chord and everything that repeats. A note that is tied to a different one counts as two.
 - It can be at most 120 seconds long.
 - When a cue has a `loop`, the notes repeat without a gap, and the last ones ring on over the start. Add a rest at the end if you want some silence there.
 

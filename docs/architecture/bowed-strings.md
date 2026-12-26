@@ -71,6 +71,8 @@ All of it fades in with the pitch, over an octave, so that no note is where the 
 - **Check the pitch from the very start of each recording.** The step that makes the pitch exact can lose its way where a note starts, and then spoils a good recording. It made G3 sag by 23 cents, which the user heard at once in a tune, and D#2 nearly a half step flat for a quarter of a second.
 - **Measure that over at least 80 milliseconds, without the high overtones.** Over shorter times, hiss makes a good soft note look as if it wavered. One was nearly replaced by a worse one for that.
 - **Compare the loudness of the notes in a tune, and not only in a scale.** What the room adds to a pitch and what chance adds to a note (`Uneven`) can come together. G3 was 2.5 dB too loud in the tune, and fine in the scale.
+- **As much energy isn't as loud.** The body gave the violin's E5 5 dB more around 2600 Hz, where the ear is keenest. It stood out in a tune, though the levels said that it was like the others. `Harsh` makes that one softer and duller.
+- **Compare the overtones of each note with those of its neighbours.** The double bass's A3 on the G string was almost a pure tone, with its octave 23 dB down in place of 6 to 16, and sounded hollow. A repeated note uses the recording of the key beside it every other time, so if only every other one stands out, its own recording is the odd one. The same note on the D string was fine.
 - **Look for wolf notes.** On B2, the body fought the string, and the pitch wobbled by 60 cents at every touch. The same note on another string was fine.
 
 ## In which order to work
