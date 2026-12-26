@@ -114,8 +114,8 @@ public class SynthesizerTests {
     [InlineData("harp, C4 (E4 G4)", 4.69, -20.5, -36.9)]
     [InlineData("bell, v=30 v~ p=80 p~ t=90 t~ C5/G5~ G5 E5:2 v=100 p=-80 t=60",
                 6.51, -24.2, -43.7)]
-    [InlineData("piano, C4 (E6 G6)", 4.61, -25.1, -43.3)]
-    [InlineData("piano, v=35 C4 (E4 G4) v=100 R:8", 2.84, -28.5, -51.1)]
+    [InlineData("piano, C4 (E6 G6)", 4.69, -26.2, -43.6)]
+    [InlineData("piano, v=35 C4 (E4 G4) v=100 R:8", 2.77, -32.9, -54.8)]
     [InlineData("music box, C5 (E5 G5)", 2.99, -17.7, -39.3)]
     [InlineData("bell, C4 (E4 G4)", 7.14, -22.6, -47.7)]
     [InlineData("chime, E5 C5", 3.03, -17.7, -39.3)]
@@ -138,6 +138,8 @@ public class SynthesizerTests {
     [InlineData("drums, d=8 kick hat snare open clap high mid low ride crash", 4.23, -19.0, -23.1)]
     [InlineData("guitar, d=8 { (C3 G3 E4):2 | i=drums v=60 kick hat snare hat }",
                 1.92, -20.9, -38.2)]
+    [InlineData("harp, C3 i=piano v=30 C4 v=60 (E4 G4) v=80 D5 v=100 F6 d=16 A0 C5 E5 C5",
+                7.03, -22.6, -39.6)]
     [InlineData("foley, t=120 f=0 f~ 7{ woodstep } f=100 woodstep", 4.14, -25.0, -50.0)]
     [InlineData("foley, t=120 f=0 f~ 7{ stonestep } f=100 stonestep", 4.16, -26.4, -48.7)]
     [InlineData("foley, t=120 d=0.5 f=0 f~ 4{ slap } f=70 slap", 1.48, -20.8, -22.0)]

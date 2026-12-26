@@ -27,6 +27,21 @@ public readonly record struct SynthPitch(double Start, double Frequency, double 
 }
 
 
+// SYNTH RANGE
+// The notes from "Lowest" to "Highest", in half steps above C0, with both of those.
+//
+public readonly record struct SynthRange(int Lowest, int Highest) {
+    public bool Contains(int key) => key >= Lowest && key <= Highest;
+
+    // Returns the smallest range that has all of both.
+    public SynthRange Join(SynthRange other) =>
+        new(Math.Min(Lowest, other.Lowest), Math.Max(Highest, other.Highest));
+
+    public override string ToString() =>
+        $"{SynthRecipe.NameKey(Lowest)} to {SynthRecipe.NameKey(Highest)}";
+}
+
+
 // SYNTH NOTE
 // A note that is struck once, "Start" seconds into the tune, and is held for "Seconds", with all
 // that is tied to it. It has the first of "Pitches" when it starts, and the others are those of the

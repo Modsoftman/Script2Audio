@@ -175,7 +175,7 @@ theme: [music box, t=90
 | Write | Sound |
 |---|---|
 | `[harp, notes]` | Plucked strings that ring on, for stings, dreams and changes of scene |
-| `[piano, notes]` | A grand piano. A note is held for as long as you say, and a lower `v=` is also a softer touch. |
+| `[piano, notes]` | A real grand piano, with all its notes, from A0 to C8. A note is held for as long as you say, and a lower `v=` is also a softer touch. |
 | `[music box, notes]` | Small, bright and a little eerie. Best from C5 up. |
 | `[bell, notes]` | A church bell. Low notes, such as E3, sound the largest. |
 | `[chime, notes]` | Soft metal bars, for a doorbell or an announcement |

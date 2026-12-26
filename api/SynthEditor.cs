@@ -29,8 +29,8 @@ public record SynthKind(string Name, string Title, string About, string Example 
                 "Plucked strings that ring on. Good for stings, dreams and changes of scene.",
                 "t=160 C4 E4 G4 C5:2."),
             new("piano", "Piano",
-                "A grand piano. A note is held for as long as you say, and then stops. The lower " +
-                "the volume, the softer the touch.",
+                "A real grand piano, with all of its 88 keys. A note is held for as long as you " +
+                "say, and then stops. The lower the volume, the softer the touch.",
                 "t=84 { v=60 C3:1 | v=60 d=8 R G3 C4 E4 | v=90 G4:2. E4:4 } (C3 G3 C4 E4 C5):1"),
             new("guitar", "Guitar",
                 "Nylon strings. A chord is strummed, and stops at its end. Single notes ring on.",
@@ -562,8 +562,15 @@ public class SynthEditor {
     public bool CanGlide => CanTie && Target.Tones.Count == 1;
 
     // The names that there are in place of notes where the cursor is, or null if there are notes.
-    public IReadOnlyList<string> Hits => FindHits(Selected is [Note first, ..] ? first.Start
-                                                                               : FindEnd());
+    public IReadOnlyList<string> Hits => FindHits(CursorPlace);
+    int CursorPlace => Selected is [Note first, ..] ? first.Start : FindEnd();
+
+    // What the instrument where the cursor is can play, if it has notes, and what all of those that
+    // have notes can, put together.
+    public SynthRange Range => SynthRecipe.FindRange(InstrumentAt(CursorPlace));
+    public SynthRange WidestRange => Tokens.Where(token => Sets(token, Instrument))
+        .Select(token => SynthRecipe.FindInstrument(token.Text[Instrument.Length..]))
+        .Append(Kind?.Name).Select(SynthRecipe.FindRange).Aggregate((a, b) => a.Join(b));
 
     // Whether another instrument is set anywhere.
     public bool IsMixed => Tokens.Exists(token => Sets(token, Instrument));

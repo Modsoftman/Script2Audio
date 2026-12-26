@@ -17,7 +17,7 @@ This page describes the notes. The instruments, and the other sounds that can be
 
 | Write | For |
 |---|---|
-| `C4` `F#4` `Bb3` | A note, from `C2` to `C7`. `C4` is middle C. |
+| `C4` `F#4` `Bb3` | A note, from `C2` to `C7`, or from `A0` to `C8` on the piano. `C4` is middle C. |
 | `C4:2` | Its duration: `1` is a whole note, `2` a half, `4` a quarter, `8` an eighth and so on |
 | `C4:4.` `C4:8t` `C4:8*4/5` | A dotted note, one of a triplet, and any other fraction |
 | `R` `R:2` | A rest, as long as a note |

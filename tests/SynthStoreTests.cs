@@ -59,7 +59,7 @@ public sealed class SynthStoreTests: IDisposable {
     [Theory]
     [InlineData("shared")]
     [InlineData("instruments")]
-    [InlineData("piano")]
+    [InlineData("samples")]
     [InlineData("winds")]
     public void ReplacesWhatIsOutOfDate(string area) {
         Keep(Recipe);

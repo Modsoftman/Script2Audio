@@ -29,6 +29,7 @@ The setup installs the full text of each license that isn't below in the `licens
 | [Two recordings of knocks](#recordings) on Freesound | The `knock` of foley | khenshom, yitibit | [CC0](#recordings) |
 | [Seven recordings of thunder](https://bigsoundbank.com/) on BigSoundBank | The `thunder` of weather | Joseph Sardin, and Axeline T. | [CC0](#recordings) |
 | [Eight recordings of thunder](#recordings) on Freesound | The `thunder` of weather | Fission9, cognito perceptu, Infinita08, fattirewhitey, foad | [CC0](#recordings) |
+| [Salamander Grand Piano](#recordings) 3 | The `piano` | Alexander Holm | [Public domain](#recordings) |
 
 ## LAME
 
@@ -64,7 +65,9 @@ The `thunder` of weather is made from these, which are all in the public domain 
 - [Lightning Strike.mp3](https://freesound.org/people/fattirewhitey/sounds/523905/) by fattirewhitey on Freesound
 - [Thunderstorm lightning strike](https://freesound.org/people/foad/sounds/243614/) by foad on Freesound
 
-The app also varies the pitch, the brightness and the loudness of each recording as it plays.
+The app also varies the pitch, the brightness and the loudness of each of these as it plays.
+
+The `piano` is made from the [Salamander Grand Piano](https://archive.org/details/SalamanderGrandPianoV3), version 3, by Alexander Holm, a Yamaha C5. It was published under the [Creative Commons Attribution 3.0 license](https://creativecommons.org/licenses/by/3.0/), and [its author put it in the public domain](https://rytmenpinne.wordpress.com/sounds-and-such/salamander-grandpiano/) on 4 March 2022. The recordings were changed: some were picked, tuned, trimmed, faded out and brought to the same level, and the two sides of each were lined up.
 
 ## MIT License
 

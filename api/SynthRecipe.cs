@@ -25,9 +25,11 @@ public class SynthRecipe {
     const int LetterGap = 3, WordGap = 7;
 
     public static IReadOnlyList<string> Instruments { get; } =
-        ["harp", "piano", "music box", "bell", "chime", "pad", "guitar", "marimba", "flute",
+        ["harp", PianoName, "music box", "bell", "chime", "pad", "guitar", "marimba", "flute",
          "organ", "choir", "choir ooh", "strings", "timpani", "trumpet", "horn", "trombone",
          "tuba", "clarinet", "oboe", "bassoon", DrumsName, FoleyName, WeatherName];
+
+    public const string PianoName = "piano";
 
     // The instrument that has drums to hit in place of notes.
     public const string DrumsName = "drums";
@@ -63,8 +65,9 @@ public class SynthRecipe {
 
     public static IReadOnlyList<string> Names { get; } = [..Instruments, MorseName, ..Plain];
 
-    // The range that the instruments sound good in, C2 to C7, in half steps above C0.
-    public const int LowestKey = 12 * 2, HighestKey = 12 * 7;
+    // The range that nearly all of the instruments sound good in, C2 to C7, and that of a whole
+    // piano, A0 to C8, which only that has.
+    static readonly SynthRange Usual = new(12 * 2, 12 * 7), Whole = new(9, 12 * 8);
 
     static readonly string[] KeyNames =
         ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
@@ -337,9 +340,9 @@ public class SynthRecipe {
 
 
     // READ KEY
-    // Returns how many half steps the note is above C0, or null if there is none, or it is outside
-    // the range that the instruments sound good in. If "hits" isn't null, the name is one of those,
-    // and this returns its index.
+    // Returns how many half steps the note is above C0, or null if there is none, or a piano
+    // doesn't have it. FindRange has what an instrument can play of that. If "hits" isn't null, the
+    // name is one of those, and this returns its index.
     //
     public static int? ReadKey(string name, IReadOnlyList<string> hits) {
         if(hits is not null) return hits.Contains(name) ? hits.ToList().IndexOf(name) : null;
@@ -352,7 +355,15 @@ public class SynthRecipe {
         int key = Array.IndexOf(KeyNames, match.Groups[1].Value);
         key += match.Groups[2].Value switch { "" => 0, "#" => 1, _ => -1 };
         key += 12 * (match.Groups[3].Value[0] - '0');
-        return key is >= LowestKey and <= HighestKey ? key : null;
+        return Whole.Contains(key) ? key : null;
+    }
+
+
+    // FIND RANGE
+    // Returns the notes that the instrument with that name can play.
+    //
+    public static SynthRange FindRange(string instrument) {
+        return instrument == PianoName ? Whole : Usual;
     }
 
 

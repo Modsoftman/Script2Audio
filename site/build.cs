@@ -31,7 +31,7 @@ WritePage("index.html", Path.Combine(output, "index.html"));
 // is about the window, so the links to it go to its web page.
 string[] documents = ["STORY_TO_SCRIPT.md", "SCRIPT_FORMAT.md", "MUSIC_NOTATION.md",
                       "INSTRUMENTS.md", "TASKAGI_API.md", "example/example_script.s2a",
-                      "example/synthesized_sounds.s2a"];
+                      "example/synthesized_sounds.s2a", "example/piano_pieces.s2a"];
 foreach(string name in documents.Concat(
             Directory.GetFiles(Path.Combine("docs", "voices"), "*.md")
                      .Select(path => $"voices/{Path.GetFileName(path)}"))) {
