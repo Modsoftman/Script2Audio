@@ -273,7 +273,7 @@ Decide which sounds the story needs, and add them, even if the user hasn't suppl
 - Leave out what is only mentioned in passing, such as footsteps, doors, cups and rustling clothes. If the scene would work as well without a sound, don't add it. Don't add music unless the story has it or the user asks for it.
 - Leave out what the voices do themselves, such as laughs and sighs. Those are tags in the dialog.
 - If the user has supplied files, use those that fit, with the paths that they gave you. Never make up a path.
-- If one of the "Synthesized sounds" in `SCRIPT_FORMAT.md` is what the story describes, use it, as it plays at once and needs no file. That is only for what is on the list, such as a church bell that tolls, a doorbell, a telephone, a heart monitor, wind, surf, a radio between stations, rain, thunder or a whole storm, which `weather` has (for one that loops under a scene, write 40 seconds or more, with rests and forces left to chance, as `MUSIC_NOTATION.md` says), a slap, footsteps on wood or stone, or a wooden door that opens, shuts or slams, which `foley` has. Never use one in place of a different sound, such as surf for a river or a bell for a knock, and don't add one only because it is there.
+- If one of the "Synthesized sounds" in `SCRIPT_FORMAT.md` is what the story describes, use it, as it plays at once and needs no file. That is only for what is on the list, such as a church bell that tolls, a doorbell, a telephone, a heart monitor, wind, surf, a radio between stations, rain, thunder or a whole storm, which `weather` has (for one that loops under a scene, write 40 seconds or more, with rests and forces left to chance, as `MUSIC_NOTATION.md` says), a slap, footsteps on wood or stone, or a wooden door that is knocked on, opens, shuts or slams, which `foley` has. Never use one in place of a different sound, such as surf for a river or a bell for a gong, and don't add one only because it is there.
 - For every other sound, write `[tbd]` in place of the path, as "Sounds still to be found" there describes.
 - Put a `//` comment straight above each `[tbd]` sound, on one line, that says what to look for: what is heard, its character, from where, about how long, and whether it has to loop.
 - If you do write notes, keep them short and simple, and write only what you are sure of, as you can't hear the result. A few notes on `harp`, `chime` or `bell`, or one hit on `timpani`, are enough for a moment, and two or three slow chords on `pad`, `strings` or `choir` for a mood. If a character plays or hums a tune, write the tune only if it is in the public domain and you know its notes, and otherwise use `[tbd]`.
@@ -290,8 +290,7 @@ For example:
 ```text
 Sounds
 
-// Three slow, heavy knocks on a thick wooden door, heard from inside. About 2 seconds.
-knock: [tbd]
+knock: [foley, t=80 u=5 f=95 3{ knock }]
 // Heavy rain and distant thunder, heard from indoors. A minute or more, to loop.
 storm: [tbd]; volume=30
 

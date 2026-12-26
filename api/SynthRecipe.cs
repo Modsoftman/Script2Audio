@@ -46,7 +46,7 @@ public class SynthRecipe {
     public const string FoleyName = "foley";
     public static IReadOnlyList<string> Foley => foley;
     static readonly List<string> foley =
-        ["woodstep", "stonestep", "slap", "dooropen", "doorshut"];
+        ["woodstep", "stonestep", "slap", "dooropen", "doorshut", "knock"];
 
     // The one that has the weather, in the same way. Rain and wind go on for as long as they are
     // held, and thunder is only struck.

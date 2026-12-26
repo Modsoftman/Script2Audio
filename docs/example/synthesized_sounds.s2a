@@ -286,6 +286,22 @@ Script
 
 {pause 1}
 
+### Knocks
+
+// Each knock is a hit of its own, so the tempo is how fast they are.
+{[foley, t=200 u=6 f=35 3{ knock }]; #mark A polite knock}
+
+{pause 1}
+
+{[foley, t=290 u=7 f=100 7{ knock }]; #mark Pounding on the door}
+
+{pause 1}
+
+// f~ makes them harder little by little, up to the next f=.
+{[foley, t=150 u=4 f=0 f~ 19{ knock } f=100 knock]; #mark Knocks that get harder and harder}
+
+{pause 1}
+
 ### Coming and going
 
 // dooropen:3 leaves 3 ticks, which are seconds here, before what comes next.

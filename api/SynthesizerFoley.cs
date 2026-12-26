@@ -27,8 +27,8 @@ static partial class Synthesizer {
     // hard ones.
     const double HardestSlap = 0.56;
 
-    // The same for doors, as one is mostly heard by itself. No recording of a door has a peak that is
-    // higher than about this, so that none of them turns the sound down.
+    // The same for doors and knocks on them, which are mostly heard by themselves. No recording of
+    // one has a peak that is higher than about this, so that none of them turns the sound down.
     const double HardestDoor = 0.57;
 
     // How many decibels softer the softest hit is than the hardest, before the peaks are pushed
@@ -95,14 +95,14 @@ static partial class Synthesizer {
     }
 
     // HAS DOORS
-    // Returns whether the recipe is for foley, and has a door that opens or shuts.
+    // Returns whether the recipe is for foley, and has a door that opens, shuts or is knocked on.
     //
     static bool HasDoors(SynthRecipe recipe) {
         return recipe.Hits == SynthRecipe.Foley &&
                recipe.Tune.Notes.Any(note => IsDoor(NameOf(note)));
     }
 
-    static bool IsDoor(string name) => name is "dooropen" or "doorshut";
+    static bool IsDoor(string name) => name is "dooropen" or "doorshut" or "knock";
 
     // HAS ONLY STEPS
     // Returns whether the recipe is for foley, and all of its hits are footsteps.

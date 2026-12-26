@@ -111,9 +111,9 @@ public record SynthKind(string Name, string Title, string About, string Example 
                 "are hit together. Repeat a bar for a beat.",
                 "t=112 d=8 2{ (kick hat) hat (snare hat) hat (kick hat) kick (snare hat) open }"),
             new(SynthRecipe.FoleyName, "Foley (footsteps, doors)",
-                "Footsteps on wood and stone, a door that opens and shuts, and slaps, from " +
-                "recordings. Set the force for how hard they are, and make them uneven, as a " +
-                "person would be.",
+                "Footsteps on wood and stone, a door that opens and shuts, knocks, and slaps, " +
+                "from recordings. Set the force for how hard they are, and make them uneven, as " +
+                "a person would be.",
                 "t=110 u=6 f=30 f~ 8{ woodstep } f=80 woodstep"),
         ]),
         ("Places and moods", [

@@ -142,7 +142,7 @@ beat: [drums, t=112 d=8 4{ (kick hat) hat (snare hat) hat (kick hat) kick (snare
 
 ## Foley
 
-`foley` is for sound effects rather than music. It works like `drums`, but plays real recordings. It has five:
+`foley` is for sound effects rather than music. It works like `drums`, but plays real recordings. It has six:
 
 | Write | For |
 |---|---|
@@ -151,16 +151,18 @@ beat: [drums, t=112 d=8 4{ (kick hat) hat (snare hat) hat (kick hat) kick (snare
 | `slap` | An open hand on skin |
 | `dooropen` | A wooden door that is opened: the click of the latch, with no creak |
 | `doorshut` | A wooden door that is shut, from gently to a slam |
+| `knock` | One knock on a wooden door, from a gentle tap of the knuckles to pounding |
 
 ```text
 walking: [foley, t=110 u=6 f=50 10{ woodstep }]
 walking past: [foley, t=105 u=6 f=50 p=-80 p~ 11{ stonestep } p=80 stonestep]
 slaps: [foley, t=65 u=12 f=50 8{ slap } f=90 slap]
 someone comes in: [foley, f=40 dooropen:1.5 doorshut]
+someone knocks: [foley, t=200 u=6 f=35 3{ knock }]
 storming out: [foley, t=130 u=6 f=80 5{ woodstep } dooropen:2 f=100 doorshut]
 ```
 
-Durations are in [ticks](#ticks), and the tempo starts at 60, so a tick is a second. Each step, slap or door takes one unless you say otherwise, so the tempo is how many there are in a minute.
+Durations are in [ticks](#ticks), and the tempo starts at 60, so a tick is a second. Each step, slap, knock or door takes one unless you say otherwise, so the tempo is how many there are in a minute.
 
 There are several recordings of each, and every hit is one of them, changed a little, so that no two are the same. Two settings are only for foley:
 
@@ -174,7 +176,7 @@ breaking into a run: [foley, u=6 t=90 f=30 t~ f~ 14{ woodstep } t=170 f=90 woods
 in bursts: [foley, t=170 u=6 f=75 3{ 5{ stonestep } T:4 }]
 ```
 
-Unlike with the volume, only the differences in force count: the whole sound is made as loud as it can be, so a sound with nothing but gentle steps needs a lower `volume` in the script. Slaps and doors are different: a sound with any in it is as loud as their force says, so a gentle one by itself is as quiet as it is next to a hard one.
+Unlike with the volume, only the differences in force count: the whole sound is made as loud as it can be, so a sound with nothing but gentle steps needs a lower `volume` in the script. Slaps, knocks and doors are different: a sound with any in it is as loud as their force says, so a gentle one by itself is as quiet as it is next to a hard one.
 
 ## Weather
 
