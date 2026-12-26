@@ -52,10 +52,10 @@ Its `dooropen` and `doorshut` are made from these, which are all in the public d
 
 Its `knock` is made from these, which are both in the public domain (CC0), and were changed in the same way.
 
-- [Angry door knocks - Wooden door.wav](https://freesound.org/people/khenshom/sounds/479333/) by khenshom on Freesound, for the gentle and firm ones
-- [Loud Knocking-Banging Interior Room Door.wav](https://freesound.org/people/yitibit/sounds/402441/) by yitibit on Freesound, for the hardest
+- [Angry door knocks - Wooden door.wav](https://freesound.org/people/khenshom/sounds/479333/) by khenshom on Freesound, for all but the hardest
+- [Loud Knocking-Banging Interior Room Door.wav](https://freesound.org/people/yitibit/sounds/402441/) by yitibit on Freesound, for the hardest, and mixed with the other for the firm ones
 
-The `thunder` of weather is made from these, which are all in the public domain (CC0). They were changed: trimmed, faded out, made mono, and brought to the same level.
+The `thunder` of weather is made from these, which are all in the public domain (CC0). They were changed: trimmed, faded out, two of them filtered, made mono, and brought to the same level.
 
 - Thunder 1, 2, 4, 6, 7, 9 and 11 (IDs 2718, 3113, 3115, 3179, 3180, 3182 and 3184) from [BigSoundBank](https://bigsoundbank.com/), by Joseph Sardin, and all but the first also by Axeline T.
 - [Thunderclap](https://freesound.org/people/Fission9/sounds/534023/) and [Thunder, Close](https://freesound.org/people/Fission9/sounds/505113/) by Fission9 on Freesound
