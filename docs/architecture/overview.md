@@ -129,7 +129,7 @@ Each of these questions is answered in one place, and everything else asks it. D
 
 ### A new sound to synthesize
 
-`SynthRecipe` for its name, `Synthesizer` for how it is made, a file of its own in the right area of `SynthFile` in `api/Script2Audio.Api.csproj`, `docs/MUSIC_NOTATION.md`, `docs/INSTRUMENTS.md` and `docs/example/synthesized_sounds.s2a`. The sounds that are there already must stay the same. See [sounds.md](sounds.md).
+`SynthRecipe` for its name, `Synthesizer` for how it is made, a file of its own in the right area of `SynthFile` in `api/Script2Audio.Api.csproj`, `docs/MUSIC_NOTATION.md`, `docs/INSTRUMENTS.md`, `docs/SOUND_CHEAT_SHEET.md` and `docs/example/synthesized_sounds.s2a`. The sounds that are there already must stay the same. See [sounds.md](sounds.md).
 
 ## Finding things
 

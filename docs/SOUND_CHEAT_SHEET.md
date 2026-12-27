@@ -1,0 +1,76 @@
+# Sound cheat sheet
+
+This is a short guide to the sounds that script2audio makes itself, for an AI agent that writes scripts. [MUSIC_NOTATION.md](MUSIC_NOTATION.md) describes all of the notation, and [INSTRUMENTS.md](INSTRUMENTS.md) what each sound is like.
+
+Write `name: [instrument, settings notes]; volume=60` under `Sounds`, or `{[instrument, settings notes]}` as a cue. Separate everything with blanks. Capitals matter.
+
+## In brief
+
+| | Music | `foley` and `weather` |
+|---|---|---|
+| **What is played** | `C4` `F#4` `Bb3`, or a chord, `(C4 E4 G4)` | For `foley`, `woodstep` `stonestep` `slap` `dooropen` `doorshut` `knock`. For `weather`, `rain` `wind` `thunder`. |
+| **Length** | A fraction of a whole note: `:1` whole, `:2` half, `:4` quarter, `:8` eighth, `:4.` dotted, `:8t` triplet | Ticks, which are beats of the tempo: `:2` is two, and `:0.5` half of one |
+| **Without a length** | A quarter note, or what `d=8` says | One tick, or what `d=2` says |
+| **Rest** | `R:2`, or `T:3` in ticks | `T:3` only |
+| **Tempo** | Starts at `t=120` | Starts at `t=60`, so a tick is a second |
+| **Strength** | `v=0` to `v=100`, the volume | `f=0` to `f=100`, the force. For `foley`, `u=5` to `u=15` makes the timing human. |
+
+- **Instruments:** `harp`, `piano`, `music box`, `bell`, `chime`, `pad`, `guitar`, `marimba`, `flute`, `clarinet`, `oboe`, `bassoon`, `trumpet`, `horn`, `trombone`, `tuba`, `organ`, `choir`, `choir ooh`, `strings`, `violin`, `viola`, `cello`, `double bass`, `timpani`.
+- **Their notes** go from `C2` to `C7`, except for the piano, `A0` to `C8`, the violin, `G3` to `E7`, the viola, `C3` to `G6`, the cello, `C2` to `A5`, the double bass, `E1` to `G4`, the trumpet, `E3` to `Eb6`, and the timpani, `C2` to `C4`.
+- **`drums`** has names in place of notes: `kick` `snare` `hat` `open` `clap` `high` `mid` `low` `ride` `crash`.
+- **Sounds without notes:** `[heartbeat]` `[monitor]` `[phone]` `[ringing]` `[wind]` `[surf]` `[static]` `[drone]`. Morse code has words: `[morse, SOS]`.
+- **Repeats:** `4{ … }` plays exactly the same four times. `4?{ … }` picks what is left to chance anew each time.
+- **Parts:** `{ … | … }` plays them together. `i=drums` or `i=music-box` goes on with another instrument.
+- **Ties and glides:** `C4~ C4` is one long note, and `C4/G4:2` slides.
+- **Left to chance:** `T:1..4` is a rest of 1 to 4 ticks, and `f=35..60` a force that differs.
+- **Ramps:** `v=20 v~ … v=100` gets louder. `t~` for the tempo, `p~` for the pan, from -100 to 100, and `f~` for the force work in the same way.
+
+## Patterns to copy
+
+```text
+sting: [harp, t=160 C4 E4 G4 C5:2.]
+doorbell: [chime, t=90 E5 C5:2]
+church bell: [bell, t=60 3{ E3 T:3 }]
+dread: [pad, t=60 v=0 v~ (C3 G3 Eb4):1*2 v=100 (C3 G3 Eb4):1]
+drum roll: [timpani, t=120 v=20 v~ 16{ C3:32 } v=100 C3:1]
+tune and bass: [piano, t=90
+  { v=50 2{ C3:2 G2:2 }
+  | v=100 E4 G4 C5 G4 E4:2 D4:2 }
+]
+timid knock: [foley, t=200 u=6 f=30 3{ knock }]
+walking away: [foley, t=110 u=6 f=50 v~ 14{ stonestep } v=5 stonestep]
+storming out: [foley, t=130 u=6 f=80 5{ woodstep } dooropen:2 f=100 doorshut]
+pacing: [foley, t=95 u=8 f=35..60 4?{ 5?{ woodstep } T:1..4 }]
+storm: [weather, t=60
+  { f=65 10{ rain:4 }
+  | f=30..60 10?{ wind:4 }
+  | f=10..40 4?{ T:3..8 thunder } }
+]; volume=30
+```
+
+## Mistakes to avoid
+
+| Wrong | Right |
+|---|---|
+| `C E G` or `c4` | `C4 E4 G4`. A note always has a capital and an octave. |
+| `C4, E4` | `C4 E4`. The only comma is after the instrument. |
+| `4 { C4 }` | `4{ C4 }` |
+| `[harp, C4:0.5]` | `[harp, C4:8]`. Only foley and weather have lengths in ticks. |
+| `[foley, knock R knock]` | `[foley, knock T knock]` |
+| `[harp, f=50 C4]` | `[harp, v=50 C4]`. Force is only for foley and weather. |
+| `v=20 v~ C4` | `v=20 v~ C4 v=100`. A ramp needs an end. |
+| `[foley, t=80 seed=42 knock]` | `[foley, seed=42 t=80 knock]`. A seed goes first. |
+| `[foley, creak]` | Only the names above exist. For anything else, write `[tbd]`, with a `//` comment above it that says what to look for. |
+| Foley or weather in the same sound as music | Two sounds, the first of them played with `under` |
+
+The app reports all of those, but not these:
+
+- **Settings hold until they change,** even after a repeat ends. Those of a part end with it.
+- **Parts can have different lengths,** so add up the beats in each. If one is too short, nothing says so.
+- **What is left to chance can last longer than you expect.** Give the rain under it some time to spare.
+
+A sound can have at most 1,000 notes, counting repeats, and be 120 seconds long.
+
+---
+
+End of SOUND_CHEAT_SHEET.md
