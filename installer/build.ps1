@@ -53,8 +53,14 @@ Remove-Item (Join-Path $app 'lib*.pdb')
 # synthesizer makes. This stops if a script has a mistake or a sound can't be kept. What comes after
 # the comment below in a script is left out, as long sounds would make the setup much bigger. That is
 # at the end, so that the app can make them while the user plays the rest.
+#
+# Even a quick sound is made in several times what it takes to read, which can be heard on a slow
+# computer. So the quick ones come too, but where a script has the heading below, only those before
+# it, which are what the user tries first. All of them would make the setup much bigger.
 $longSounds = '// The sounds from here on are long.'
+$quickEnd = '### Woodwinds'
 $cutScripts = 0
+$quickCutScripts = 0
 $examples = Join-Path $app 'docs/example'
 foreach ($script in Get-ChildItem (Join-Path $examples '*.s2a')) {
     # It is cut in a copy beside it, where the paths of its files are still right.
@@ -64,16 +70,25 @@ foreach ($script in Get-ChildItem (Join-Path $examples '*.s2a')) {
         $text = $text.Substring(0, $end)
         $cutScripts++
     }
+    $start = $text
+    $end = $text.IndexOf($quickEnd)
+    if ($end -ge 0) {
+        $start = $text.Substring(0, $end)
+        $quickCutScripts++
+    }
     $shipped = Join-Path $examples 'shipped.s2a'
-    [IO.File]::WriteAllText($shipped, $text)
+    $speech = Join-Path $examples 'speech'
     try {
-        Invoke-Checked (Join-Path $app 'script2audio.exe') --keep-sounds $shipped `
-            -o (Join-Path $examples 'speech')
+        [IO.File]::WriteAllText($shipped, $start)
+        Invoke-Checked (Join-Path $app 'script2audio.exe') --keep-all-sounds $shipped -o $speech
+        [IO.File]::WriteAllText($shipped, $text)
+        Invoke-Checked (Join-Path $app 'script2audio.exe') --keep-sounds $shipped -o $speech
     } finally {
         Remove-Item $shipped
     }
 }
 if ($cutScripts -ne 1) { throw "Scripts with long sounds to leave out: $cutScripts, and not 1." }
+if ($quickCutScripts -ne 1) { throw "Scripts with '$quickEnd': $quickCutScripts, and not 1." }
 if (-not (Test-Path (Join-Path $examples 'speech/*.flac'))) { throw 'No sounds were kept.' }
 
 # The licenses: ours, the ones kept in the repository because their packages leave them out, and

@@ -283,8 +283,25 @@ There is no phonetic alphabet: the pronunciation is ordinary text, which TaskAGI
 
 ## Script
 
-The script is a series of blocks with a blank line between them. A block is
-a dialog, a sound cue, a [pause](#pauses), or the heading of a [chapter or a section](#chapters-and-sections).
+The script is a series of blocks. A block is a dialog, a sound cue, a [pause](#pauses), or the heading of a [chapter or a section](#chapters-and-sections).
+
+- **Two dialogs need a blank line between them,** as a dialog can go over several lines.
+- **Between any other blocks, blank lines are optional.** A cue, a pause or a heading ends by itself, and also ends the dialog above it. There can be any number of blank lines, and they mean nothing.
+
+```text
+{storm; under; loop}
+{pause 2}
+Mara: The storm came in first,
+and the old man came in after it.
+{door slams}
+{pause 1}
+
+Mara: Tom?
+
+Tom: Who else?
+```
+
+Up to version 1.6.0, every block needed a blank line before and after it, so those versions report a script like this as full of mistakes.
 
 ### Dialog
 
@@ -297,7 +314,7 @@ on as many lines as you like.
 - The directions are optional. [Moods](#moods) can go anywhere in the words too.
 - Line breaks within a dialog have no effect on the speech. The lines are joined with spaces.
 - Several spaces or tabs in a row count as one space, in the words, in moods and in what pronunciations put in their place. So adding one doesn't mean that the speech has to be generated again.
-- A blank line ends the dialog. To continue with the same character, start the next block with their name again.
+- A blank line ends the dialog, and so does a cue, a pause or a heading on the next line. To continue with the same character, start the next dialog with their name again.
 - Only the first colon matters, so the text can contain colons of its own.
 - Square brackets are only for directions, and braces only for sound cues and pauses, so neither can be part of the spoken text.
 
@@ -420,7 +437,7 @@ Mara: I said, who's there?
 ```
 
 - The line starts with `{` and ends with `}`, and has nothing else on it.
-- Each cue needs its own line, so two cues in a row have a blank line between them too.
+- Each cue needs its own line, but no blank line before or after it.
 - A cue can't go inside a dialog. To play a sound partway through a speech, end the dialog, cue the sound, and start another dialog with the same character. Directions only apply to one dialog, so give them again if they should carry on.
 
 | Cue | Effect |
@@ -588,7 +605,7 @@ A pause is written in braces like a sound cue: the word `pause`, a space, and ho
 
 - The number of seconds is required. It must be 0 or more, and can have decimals. The [tempo](#tempo) of the whole script makes the pause shorter or longer.
 - A pause has no other options, except `#mark` for a [bookmark](#bookmarks), as in `{pause 2; #mark}`.
-- Like a cue, it is always on a line of its own, with a blank line before and after it.
+- Like a cue, it is always on a line of its own.
 - Sounds that are already playing under the script continue through it.
 - After a dialog, it is added to the silence that the dialog ends with. To set the whole length of that silence, use the [`pause` direction](#directions) instead.
 - `pause` is reserved, so no sound in `Sounds` can be called `pause`, or have a name that starts with the word `pause`.
@@ -612,7 +629,7 @@ Narrator: It was a little after midnight.
 ```
 
 - After the signs come a space and a title, which is required. The title goes on to the end of the line, and can have anything in it, such as a colon or brackets.
-- Like a cue, a heading is always on a line of its own, with a blank line before and after it.
+- Like a cue, a heading is always on a line of its own.
 - A script can have chapters without sections, or sections without chapters. There are only these two levels, as one `#` is for the [title of the script](#overall-layout).
 - A heading is silent and takes no time. It isn't sent to TaskAGI, and changes nothing that is heard: sounds play on through it, and a dialog after it can still [interrupt](#interruptions) the one before it.
 - A heading can't have a [bookmark](#bookmarks), as the GUI lists it already.
@@ -685,8 +702,8 @@ Narrator: Then somebody knocked.
 
 The result is the same as with the chapter in place of the link, so moving one to a file or back changes nothing that is heard or sent, and costs nothing.
 
-- **In the script, a link is `##`, a space and the path of the chapter's file in square brackets,** with nothing else on the line. Like any heading, it is on a line of its own, with a blank line before and after it. The title is only in the chapter's file.
-- **In the chapter's file, line 1 is the title,** after `##` and a space, and **line 2 is the path of the script** in square brackets. Then come a blank line and the rest of the chapter, written as in the `Script` section, but without that heading.
+- **In the script, a link is `##`, a space and the path of the chapter's file in square brackets,** with nothing else on the line. The title is only in the chapter's file.
+- **In the chapter's file, line 1 is the title,** after `##` and a space, and **line 2 is the path of the script** in square brackets. Then comes the rest of the chapter, written as in the `Script` section, but without that heading.
 - **Each path is relative to the file that it is in,** with `/` or `\` between folders. It can't be a full path, or have square brackets in it.
 - **A chapter's file has one chapter.** It can have sections, but no other `##` and no links, so there is only one level of files. A section can't be in a file of its own.
 - **Everything else is in the script:** `Metadata`, `Voices`, `Sounds`, `Pronunciations` and all the options. The paths of sounds are always relative to the script's folder, wherever the chapter is.
@@ -831,8 +848,8 @@ A line that starts with `//` is a comment, after any spaces. It can be anywhere 
 
 - **Only the start of a line makes a comment.** Elsewhere, `//` is part of the text, so `Mara: // hello` is spoken, and a web address in a dialog is read out.
 - **A comment that touches an entry belongs to it,** above it, below it or between the lines of a dialog. One with a blank line before and after it stands alone.
-- **In `Voices`, `Sounds` and `Pronunciations`,** a comment between two entries belongs to the one below.
-- **A comment isn't a blank line,** so the blank line between two blocks of the script is still needed when there is a comment between them.
+- **Between two entries that it touches,** a comment belongs to the one below, but straight under the heading of a chapter or a section, it belongs to that.
+- **A comment isn't a blank line,** so the blank line between two dialogs is still needed when there is a comment between them.
 
 A comment of many lines starts a line with `/*` and ends one with `*/`, which can be the same line:
 
@@ -911,7 +928,7 @@ Errors, which stop the run:
 - Tempos that multiply to less than 0.5 or more than 2 for a dialog, a sound or a cue
 - Pitches that add up to less than -12 or more than 12 for a dialog, a sound or a cue
 - Anything but one line of options and the `Metadata` section between the title and `Voices`, or options of a section that aren't on one line straight under its heading
-- A heading without a title, with one `#` or more than three, or that isn't on a line of its own with blank lines around it
+- A heading without a title, or with one `#` or more than three
 - A character whose name looks like a heading, such as `# 1`
 - A link to a [chapter's file](#chapters-in-files-of-their-own) that doesn't exist, can't be read, has a full path, or is linked to already, or a link with anything else on its line
 - Anything but a comment or another chapter after a link
@@ -919,9 +936,9 @@ Errors, which stop the run:
 - A chapter's file that doesn't start with `##` and a title, that has another `##` or a link to a chapter in it, or whose line 2 isn't a link to a script, or is one to another script that exists
 - `[#]` in a dialog, or another misspelled reference to a heading, such as `[##name]`
 - A reference to a chapter or a section that isn't there, such as `[###]` in a chapter before its first section
-- A block in the script that starts with neither a listed character, a brace nor a `#`. This is often a stray blank line in the middle of a dialog.
+- A block in the script that starts with neither a listed character, a brace nor a `#`. This is often a stray blank line, or a cue, in the middle of a dialog.
 - A later line of a dialog that starts with a listed character's name and a colon. This usually means the blank line before it is missing.
-- A sound cue or pause that isn't on a line of its own with blank lines around it, including one inside a dialog
+- A sound cue or pause that isn't on a line of its own
 - A negative delay on a dialog with no dialog or sound before it to overlap
 - A cue for a sound that isn't listed, or a sound file that doesn't exist, unless it is `[tbd]`
 - A sound to synthesize that doesn't exist, whose `[` isn't closed, or that has a mistake in its [notes](MUSIC_NOTATION.md)

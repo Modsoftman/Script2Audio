@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
-// What the main window looked like when it was last used, and whether the splash screen comes
-// first.
+// What the main window looked like when it was last used, with whether it showed the blank lines,
+// and whether the splash screen comes first.
 
 using System;
 using System.IO;
@@ -19,12 +19,13 @@ public record NavigationPane(bool IsOpen = false, int Width = 220) {
 // Remembers those, each in a file next to the saved TaskAGI key.
 //
 public class WindowSettings {
-    const string ShowsWelcome = "ShowsWelcome";
+    const string ShowsWelcome = "ShowsWelcome", ShowsBlankLines = "ShowsBlankLines";
 
-    readonly string path, welcomePath;
+    readonly string path, viewPath, welcomePath;
 
     public WindowSettings(string settingsFolder) {
         path = Path.Combine(settingsFolder, "window.txt");
+        viewPath = Path.Combine(settingsFolder, "view.txt");
         welcomePath = Path.Combine(settingsFolder, "welcome.txt");
     }
 
@@ -55,6 +56,22 @@ public class WindowSettings {
     public void Write(NavigationPane pane) {
         SettingsFile.Write(path, (nameof(pane.IsOpen), pane.IsOpen),
                            (nameof(pane.Width), pane.Width));
+    }
+
+
+    // READ SHOWS BLANK LINES
+    // Returns whether the user has asked to see the blank lines.
+    //
+    public bool ReadShowsBlankLines() {
+        return SettingsFile.Read(viewPath).Contains((ShowsBlankLines, bool.TrueString));
+    }
+
+
+    // WRITE SHOWS BLANK LINES
+    // Does nothing if the file can't be written.
+    //
+    public void WriteShowsBlankLines(bool shows) {
+        SettingsFile.Write(viewPath, (ShowsBlankLines, shows));
     }
 
 

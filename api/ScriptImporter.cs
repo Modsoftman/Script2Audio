@@ -460,6 +460,8 @@ public sealed class ScriptImporter {
         while(index + 1 < document.Entries.Count && !document.Entries[index + 1].StartsChapter) {
             document.Entries.RemoveAt(index + 1);
         }
+        int places = document.NextPlace;
+        document.NextPlace += source.NextPlace + 1;
         foreach(ScriptEntry entry in entries) {
             // The names are looked up as the text is read, in the lists that have been merged.
             ScriptEntry added = heading;
@@ -467,6 +469,7 @@ public sealed class ScriptImporter {
                 heading.Text = entry.Text;
             } else {
                 added = new ScriptEntry(document, entry.Text);
+                added.CopySpacing(entry, places);
             }
             added.IsInScript = entry.IsInScript;
             if(entry.IsLinked) added.File = CopyFile(entry.File);

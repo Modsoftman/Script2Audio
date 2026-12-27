@@ -111,10 +111,15 @@ public class ChapterFile: Editable {
 
     // The blank lines around the link in the script and its place, as TextEntry has those of an
     // entry, and how many blank lines there are at the end of the chapter's own file.
-    internal int? BlanksBefore { get; init; }
-    internal int? BlanksAfter { get; init; }
-    internal int? Place { get; init; }
+    internal int? BlanksBefore { get; set; }
+    internal int? BlanksAfter { get; set; }
+    internal int? Place { get; set; }
     internal int BlanksAtEnd { get; init; }
+
+    internal EntryBlanks Blanks {
+        get => new(BlanksBefore, BlanksAfter, Place);
+        set => (BlanksBefore, BlanksAfter, Place) = value;
+    }
 
     // As the link in the script has it, relative to the script's folder.
     public string Path { get => path; internal set => Set(ref path, value); }
@@ -216,6 +221,10 @@ public class ScriptDocument: Editable {
         new(StringComparer.OrdinalIgnoreCase);
     internal int BlanksAtEnd { get; set; }
 
+    // The headings of the sections as the file has them, which can be in any capitals, by name.
+    internal Dictionary<string, string> SectionHeadings { get; } =
+        new(StringComparer.OrdinalIgnoreCase);
+
     // The TextEntry.Place of the next thing to be read.
     internal int NextPlace { get; set; }
 
@@ -244,6 +253,26 @@ public class ScriptDocument: Editable {
     void OnListChanged() {
         foreach(ScriptEntry entry in Entries) entry.UpdateText();
         Changed?.Invoke();
+    }
+
+
+    // HEADING OF
+    // Returns the heading of the section with this name, in the capitals that the file has.
+    //
+    public string HeadingOf(string section) => SectionHeadings.GetValueOrDefault(section, section);
+
+
+    // SET HEADING
+    // Changes the capitals of the heading of a section. Returns false, and changes nothing, if the
+    // text has any other letters, as it wouldn't be the heading any more.
+    //
+    public bool SetHeading(string section, string text) {
+        text = (text ?? "").Trim();
+        if(!text.Equals(section, StringComparison.OrdinalIgnoreCase)) return false;
+        if(text == HeadingOf(section)) return true;
+        SectionHeadings[section] = text;
+        Raise(nameof(SectionHeadings));
+        return true;
     }
 
 
@@ -375,11 +404,29 @@ public class ScriptDocument: Editable {
     }
 
 
+    // FIND BLOCK ENDS
+    // Returns the new lines in the text of a dialog that a cue or a heading comes straight after,
+    // or that come straight after one, as when several blocks are pasted.
+    //
+    static IEnumerable<(int Index, int Length)> FindBlockEnds(string text) {
+        string[] lines = text.Split('\n');
+        bool[] isComment =
+            ScriptComments.Mark(lines, ScriptComments.Find(lines, 0, isEntry: true));
+        HashSet<int> starts = ScriptBlocks.FindStarts(
+            lines.Select(line => line.Trim()).ToList(), isComment).ToHashSet();
+        int end = -1;
+        for(int i = 1; i < lines.Length; i++) {
+            end += lines[i - 1].Length + 1;
+            if(starts.Contains(i) && lines[i - 1].Trim() != "") yield return (end, 1);
+        }
+    }
+
+
     // CAN SPLIT
     // Returns whether Split would divide the entry. A line of options is only ever one.
     //
     public static bool CanSplit(TextEntry entry) {
-        return entry is not OptionsEntry && EndsOf(entry).IsMatch(entry.Text) &&
+        return entry is not OptionsEntry && entry.Text.Contains('\n') &&
                FindPieces(entry).Count > 1;
     }
 
@@ -410,7 +457,7 @@ public class ScriptDocument: Editable {
             bool[] isComment = ScriptComments.Mark(lines, spans);
             for(int i = 0; (entry is SoundEntry || isInline) && i < lines.Length; i++) {
                 if(isComment[i]) continue;
-                int last = isInline ? InlineSound.FindLast(lines, isComment, i)
+                int last = isInline ? InlineSound.FindLast(lines, isComment, i, true)
                                     : SynthRecipe.FindLast(lines, isComment, i, isEntry: true);
                 if(last > i) AddBlock(i, last);
                 i = last;
@@ -418,16 +465,21 @@ public class ScriptDocument: Editable {
         }
         var pieces = new List<(string Text, int Start)>();
         int start = 0;
-        foreach(Match match in EndsOf(entry).Matches(text)) {
-            int newLine = text.IndexOf('\n', match.Index);
+        IEnumerable<(int Index, int Length)> ends =
+            EndsOf(entry).Matches(text).Select(match => (match.Index, match.Length));
+        if(entry is ScriptEntry { IsDialog: true }) {
+            ends = ends.Concat(FindBlockEnds(text)).OrderBy(end => end.Index);
+        }
+        foreach((int index, int length) in ends) {
+            int newLine = text.IndexOf('\n', index);
             if(blocks.Exists(block => newLine >= block.Start && newLine < block.End)) continue;
             // The line under a comment is for what that is about, until another is started.
             if(entry.IsComment && text.LastIndexOf('\n') == newLine &&
                CommentTyping.IsUnderComment(entry, text.Length) && text[newLine..].Trim() == "") {
                 continue;
             }
-            pieces.Add((text[start..match.Index], start));
-            start = match.Index + match.Length;
+            pieces.Add((text[start..index], start));
+            start = index + length;
         }
         pieces.Add((text[start..], start));
         if(pieces.Count == 1 || EndsOf(entry) == BlankLines) return pieces;
@@ -473,14 +525,14 @@ public class ScriptDocument: Editable {
 
 
     // SPLIT
-    // Divides "entry" where the file format would, if its text has got that far: at a blank line
-    // after a dialog or a comment, or at any new line after a sound cue or a heading, or in the
-    // lists, but never in a /* */ or a [ ] with a sound, nor between a comment and what it touches
-    // there. "entry" itself becomes the piece that FindKept returns, so that whatever uses a
-    // character or sound still does. A dialog that is split off with words but no character's name
-    // is given the name of the dialog before it, in front of its first line that isn't a comment,
-    // and its settings, unless "addsNames" is false. Returns the entries it became, in order, where
-    // each one started in its text, and how much was added in front of it.
+    // Divides "entry" where the file format would, if its text has got that far: at a blank line, a
+    // cue or a heading after a dialog, at a blank line after a comment, or at any new line after a
+    // cue or a heading, or in the lists, but never in a /* */ or a [ ] with a sound, nor between a
+    // comment and what it touches there. "entry" itself becomes the piece that FindKept returns, so
+    // that whatever uses a character or sound still does. A dialog that is split off with words but
+    // no character's name is given the name of the dialog before it, in front of its first line
+    // that isn't a comment, and its settings, unless "addsNames" is false. Returns the entries it
+    // became, in order, where each one started in its text, and how much was added in front of it.
     //
     public IReadOnlyList<(TextEntry Entry, int Start, int Added)> Split(TextEntry entry,
                                                                         bool addsNames = true) {
@@ -922,14 +974,19 @@ public class ScriptDocument: Editable {
     // Adds a character with a name that isn't taken and a default voice.
     //
     public VoiceEntry AddVoice() {
-        var voice = new VoiceEntry {
-            Name = Voices.Count == 0
-                ? "Narrator"
-                : UnusedName("Character", Voices.Select(v => v.Name)),
-        };
+        var voice = new VoiceEntry { Name = SuggestVoiceName() };
         Voices.Add(voice);
         VoiceDefaults.Apply(this);
         return voice;
+    }
+
+
+    // SUGGEST VOICE NAME
+    // Returns a name for a new character, that isn't taken.
+    //
+    public string SuggestVoiceName() {
+        return Voices.Count == 0 ? "Narrator"
+                                 : UnusedName("Character", Voices.Select(v => v.Name));
     }
 
 
@@ -978,7 +1035,7 @@ public class ScriptDocument: Editable {
     // UNUSED NAME
     // Returns "start" followed by the lowest number that makes a name that isn't taken.
     //
-    static string UnusedName(string start, IEnumerable<string> taken) {
+    internal static string UnusedName(string start, IEnumerable<string> taken) {
         var names = new HashSet<string>(taken, StringComparer.OrdinalIgnoreCase);
         int number = 1;
         while(names.Contains($"{start} {number}")) number++;
@@ -1039,14 +1096,26 @@ public abstract class TextEntry: Editable {
     public string Content => content;
 
     // How many blank lines were before and after it in the file that it was read from, or null if it
-    // is new, or if that is up to the heading that is there. Spacing says what they are for. They
-    // never change after that, so undo always gives back the same file.
+    // is new, or if that is up to the heading that is there. Spacing says what they are for. Only
+    // BlankLines changes them after that, and DocumentState puts them back for undo.
     internal int? BlanksBefore { get; set; }
     internal int? BlanksAfter { get; set; }
 
     // Where it was among everything that was read, or null if it is new. Two with numbers in a row
-    // were next to each other. It never changes either.
+    // were next to each other.
     internal int? Place { get; set; }
+
+    internal EntryBlanks Blanks {
+        get => new(BlanksBefore, BlanksAfter, Place);
+        set => (BlanksBefore, BlanksAfter, Place) = value;
+    }
+
+    // Has the entry, which was made just now, keep the blank lines of the one in another document
+    // that it is a copy of. "start" is what its place there is counted from here.
+    internal void CopySpacing(TextEntry from, int start = 0) {
+        (BlanksBefore, BlanksAfter, Place) =
+            (from.BlanksBefore, from.BlanksAfter, start + from.Place);
+    }
 
     // Whether the entry is only a comment, which stands alone: it has no settings, and nothing in
     // it is ever heard.

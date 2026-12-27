@@ -8,7 +8,7 @@ It has a window to write scripts in, hear the voices and generate the audio, and
 
 ![The main window of script2audio, with its parts numbered](docs/help/screenshots/main-window.png)
 
-1. **The menus.** File, Edit, Append, Navigate and Help. The button beside them shows the navigation pane.
+1. **The menus.** File, Edit, View, Append, Navigate and Help. The button beside them shows the navigation pane.
 2. **The title** of the script.
 3. **Voices:** a line for each character, with the voice that speaks for them, and their default speed and mood.
 4. **Sounds:** a line for each audio file, such as a storm or a knock, with its volume and how much of it to leave out.

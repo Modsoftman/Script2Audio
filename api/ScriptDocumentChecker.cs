@@ -394,9 +394,6 @@ public class ScriptDocumentChecker {
             return;
         }
         foreach(string line in lines.Skip(1)) {
-            if(ScriptParser.IsDivisionInDialog(line)) {
-                Report("a heading needs a blank line before it.");
-            }
             (string name, string words) = ScriptParser.SplitAtColon(line);
             if(words is not null && document.FindVoice(name) is not null) {
                 Report($"a new dialog for '{name}' needs a blank line before it.");
@@ -412,7 +409,7 @@ public class ScriptDocumentChecker {
         }
 
         if(entry.Words.IndexOfAny(['{', '}']) >= 0) {
-            Report("a sound must be on a line of its own, with a blank line before and after it.");
+            Report("a sound must be on a line of its own.");
             // Without a speaker, this is more likely to be a sound than a dialog.
             if(entry.Speaker is null) return;
         }

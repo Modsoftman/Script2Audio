@@ -13,63 +13,66 @@
     <!-- One entry on the left. NewLine is what Enter types, and has to be what TextEntry.Text
          uses. -->
     <DataTemplate x:Key="EntryText" DataType="m:TextEntry">
-      <Border Classes="entry">
-        <DockPanel>
-          <Border Classes="bar" DockPanel.Dock="Left" />
-          <Panel>
-            <TextBox x:Name="EntryBox" Classes="page line" Text="{Binding Text}" AcceptsReturn="True" NewLine="&#10;"
-                     TextWrapping="Wrap" />
-            <!-- A heading with its number, over the box, which shows the sign for it only while it
-                 has the cursor. Clicks go through to the box. Anything else has no number, and
-                 this would make its row taller. -->
-            <TextBlock Classes="numbered" IsHitTestVisible="False" TextWrapping="Wrap"
-                       Text="{Binding $parent[ContentPresenter].(m:MainWindow.NumberedText)}">
-              <TextBlock.IsVisible>
-                <MultiBinding Converter="{x:Static BoolConverters.And}">
-                  <Binding ElementName="EntryBox" Path="!IsFocused" />
-                  <Binding Path="$parent[ContentPresenter].(m:MainWindow.NumberedText)"
-                           Converter="{x:Static ObjectConverters.IsNotNull}" />
-                </MultiBinding>
-              </TextBlock.IsVisible>
-            </TextBlock>
-            <!-- The file that a chapter is in, under its heading. -->
-            <TextBlock Classes="file" IsHitTestVisible="False" VerticalAlignment="Bottom"
-                       FontSize="12" Margin="14,0,58,6" TextTrimming="CharacterEllipsis"
-                       Foreground="{DynamicResource MutedBrush}"
-                       Text="{Binding $parent[ContentPresenter].(m:MainWindow.FileText)}"
-                       IsVisible="{Binding $parent[ContentPresenter].(m:MainWindow.FileText), Converter={x:Static ObjectConverters.IsNotNull}}" />
-            <!-- The margin of an entry of the script, which adds or removes its bookmark. The
-                 transparent background is for clicks. -->
-            <Panel Classes="bookmark" Width="34" HorizontalAlignment="Right"
-                   Background="Transparent" Cursor="Hand">
-              <Path Data="M0,0 H7 V11 L3.5,8 L0,11 Z" HorizontalAlignment="Left"
-                    VerticalAlignment="Top" Margin="2.5,15,0,0"
-                    Fill="{DynamicResource SystemAccentColor}"
-                    AutomationProperties.Name="Bookmark" />
+      <StackPanel>
+        <m:BlankRows Count="{Binding $parent[ContentPresenter].(m:MainWindow.BlankCount)}" />
+        <Border Classes="entry">
+          <DockPanel>
+            <Border Classes="bar" DockPanel.Dock="Left" />
+            <Panel>
+              <TextBox x:Name="EntryBox" Classes="page line" Text="{Binding Text}" AcceptsReturn="True" NewLine="&#10;"
+                       TextWrapping="Wrap" />
+              <!-- A heading with its number, over the box, which shows the sign for it only while it
+                   has the cursor. Clicks go through to the box. Anything else has no number, and
+                   this would make its row taller. -->
+              <TextBlock Classes="numbered" IsHitTestVisible="False" TextWrapping="Wrap"
+                         Text="{Binding $parent[ContentPresenter].(m:MainWindow.NumberedText)}">
+                <TextBlock.IsVisible>
+                  <MultiBinding Converter="{x:Static BoolConverters.And}">
+                    <Binding ElementName="EntryBox" Path="!IsFocused" />
+                    <Binding Path="$parent[ContentPresenter].(m:MainWindow.NumberedText)"
+                             Converter="{x:Static ObjectConverters.IsNotNull}" />
+                  </MultiBinding>
+                </TextBlock.IsVisible>
+              </TextBlock>
+              <!-- The file that a chapter is in, under its heading. -->
+              <TextBlock Classes="file" IsHitTestVisible="False" VerticalAlignment="Bottom"
+                         FontSize="12" Margin="14,0,58,6" TextTrimming="CharacterEllipsis"
+                         Foreground="{DynamicResource MutedBrush}"
+                         Text="{Binding $parent[ContentPresenter].(m:MainWindow.FileText)}"
+                         IsVisible="{Binding $parent[ContentPresenter].(m:MainWindow.FileText), Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <!-- The margin of an entry of the script, which adds or removes its bookmark. The
+                   transparent background is for clicks. -->
+              <Panel Classes="bookmark" Width="34" HorizontalAlignment="Right"
+                     Background="Transparent" Cursor="Hand">
+                <Path Data="M0,0 H7 V11 L3.5,8 L0,11 Z" HorizontalAlignment="Left"
+                      VerticalAlignment="Top" Margin="2.5,15,0,0"
+                      Fill="{DynamicResource SystemAccentColor}"
+                      AutomationProperties.Name="Bookmark" />
+              </Panel>
+              <TextBlock Classes="mark" Text="♪" HorizontalAlignment="Right" VerticalAlignment="Top"
+                         Margin="0,10,12,0" AutomationProperties.Name="Audio generated"
+                         ToolTip.Tip="The audio of this has been generated. Playing it, or generating the whole script, won't use your TaskAGI quota for it again." />
+              <!-- A wave with its top cut off by the limiter. The transparent background is for the
+                   tooltip, which would otherwise only show over the shapes themselves. -->
+              <Panel Classes="limit" Width="16" Height="14" Background="Transparent"
+                     HorizontalAlignment="Right" VerticalAlignment="Top"
+                     AutomationProperties.Name="The limiter turns this down"
+                     ToolTip.Tip="{Binding $parent[ContentPresenter].(m:MainWindow.LimitTip)}">
+                <Path Data="M1.5,2 H14.5" StrokeThickness="1.6" StrokeLineCap="Round"
+                      Stroke="{DynamicResource LimitBrush}" />
+                <Path Data="M1,13.2 C4,13.2 3.6,4.6 5.4,4.6 H10.6 C12.4,4.6 12,13.2 15,13.2 Z"
+                      Fill="{DynamicResource LimitBrush}" />
+              </Panel>
+              <TextBlock Classes="now" HorizontalAlignment="Right" VerticalAlignment="Top"
+                         Margin="0,10,12,0" />
+              <TextBlock Classes="loudness" HorizontalAlignment="Right" VerticalAlignment="Top"
+                         Margin="0,5,18,0"
+                         Text="{Binding $parent[ContentPresenter].(m:MainWindow.LoudnessText)}"
+                         ToolTip.Tip="{Binding $parent[ContentPresenter].(m:MainWindow.LoudnessTip)}" />
             </Panel>
-            <TextBlock Classes="mark" Text="♪" HorizontalAlignment="Right" VerticalAlignment="Top"
-                       Margin="0,10,12,0" AutomationProperties.Name="Audio generated"
-                       ToolTip.Tip="The audio of this has been generated. Playing it, or generating the whole script, won't use your TaskAGI quota for it again." />
-            <!-- A wave with its top cut off by the limiter. The transparent background is for the
-                 tooltip, which would otherwise only show over the shapes themselves. -->
-            <Panel Classes="limit" Width="16" Height="14" Background="Transparent"
-                   HorizontalAlignment="Right" VerticalAlignment="Top"
-                   AutomationProperties.Name="The limiter turns this down"
-                   ToolTip.Tip="{Binding $parent[ContentPresenter].(m:MainWindow.LimitTip)}">
-              <Path Data="M1.5,2 H14.5" StrokeThickness="1.6" StrokeLineCap="Round"
-                    Stroke="{DynamicResource LimitBrush}" />
-              <Path Data="M1,13.2 C4,13.2 3.6,4.6 5.4,4.6 H10.6 C12.4,4.6 12,13.2 15,13.2 Z"
-                    Fill="{DynamicResource LimitBrush}" />
-            </Panel>
-            <TextBlock Classes="now" HorizontalAlignment="Right" VerticalAlignment="Top"
-                       Margin="0,10,12,0" />
-            <TextBlock Classes="loudness" HorizontalAlignment="Right" VerticalAlignment="Top"
-                       Margin="0,5,18,0"
-                       Text="{Binding $parent[ContentPresenter].(m:MainWindow.LoudnessText)}"
-                       ToolTip.Tip="{Binding $parent[ContentPresenter].(m:MainWindow.LoudnessTip)}" />
-          </Panel>
-        </DockPanel>
-      </Border>
+          </DockPanel>
+        </Border>
+      </StackPanel>
     </DataTemplate>
 
     <!-- A sound in Sounds. A recipe of several lines has a button in the margin that hides them. Then
@@ -78,55 +81,58 @@
          with the cursor there. The buttons don't take the focus, so clicking one selects the row,
          as clicking beside the text does, which shows the whole recipe in the panel. -->
     <DataTemplate x:Key="SoundText" DataType="m:SoundEntry">
-      <Border Classes="entry">
-        <DockPanel>
-          <Border Classes="bar" DockPanel.Dock="Left" />
-          <Panel>
-            <TextBox Classes="page line" Text="{Binding Text}" AcceptsReturn="True" NewLine="&#10;"
-                     TextWrapping="Wrap" />
-            <!-- The transparent background is for clicks. -->
-            <StackPanel Classes="folded" Background="Transparent">
-              <TextBlock Classes="unfolds" FontSize="15" TextWrapping="Wrap" Opacity="0.55"
-                         HorizontalAlignment="Left" Background="Transparent"
-                         PointerPressed="OnFoldedTextPressed"
-                         Text="{Binding $parent[ContentPresenter].(m:MainWindow.Folded).Comment}"
-                         IsVisible="{Binding $parent[ContentPresenter].(m:MainWindow.Folded).Comment, Converter={x:Static ObjectConverters.IsNotNull}}" />
-              <WrapPanel>
-                <TextBlock Classes="unfolds" FontSize="15" TextWrapping="Wrap"
-                           Background="Transparent" PointerPressed="OnFoldedTextPressed"
-                           Text="{Binding $parent[ContentPresenter].(m:MainWindow.Folded).Name}" />
-                <Button Classes="fold" Focusable="False" Click="OnToggleFold"
-                        AutomationProperties.Name="Show the recipe"
-                        ToolTip.Tip="Show the lines of this recipe. Or click the sound to see them in the panel.">
-                  <Path Data="M0.5,0.5 H9.5 V9.5 H0.5 Z M2.5,5 H7.5 M5,2.5 V7.5"
-                        Stroke="{DynamicResource MutedBrush}" StrokeThickness="1" />
-                </Button>
-                <TextBlock FontSize="15" Text="…]" />
-              </WrapPanel>
-            </StackPanel>
-            <Button Classes="fold hide" Focusable="False" Click="OnToggleFold"
-                    HorizontalAlignment="Left" VerticalAlignment="Top"
-                    AutomationProperties.Name="Hide the recipe"
-                    ToolTip.Tip="Hide the lines of this recipe. Click the sound to see them in the panel.">
-              <Path Data="M0.5,0.5 H9.5 V9.5 H0.5 Z M2.5,5 H7.5"
-                    Stroke="{DynamicResource MutedBrush}" StrokeThickness="1" />
-            </Button>
-            <Panel Classes="limit" Width="16" Height="14" Background="Transparent"
-                   HorizontalAlignment="Right" VerticalAlignment="Top"
-                   AutomationProperties.Name="The limiter turns this down"
-                   ToolTip.Tip="{Binding $parent[ContentPresenter].(m:MainWindow.LimitTip)}">
-              <Path Data="M1.5,2 H14.5" StrokeThickness="1.6" StrokeLineCap="Round"
-                    Stroke="{DynamicResource LimitBrush}" />
-              <Path Data="M1,13.2 C4,13.2 3.6,4.6 5.4,4.6 H10.6 C12.4,4.6 12,13.2 15,13.2 Z"
-                    Fill="{DynamicResource LimitBrush}" />
+      <StackPanel>
+        <m:BlankRows Count="{Binding $parent[ContentPresenter].(m:MainWindow.BlankCount)}" />
+        <Border Classes="entry">
+          <DockPanel>
+            <Border Classes="bar" DockPanel.Dock="Left" />
+            <Panel>
+              <TextBox Classes="page line" Text="{Binding Text}" AcceptsReturn="True" NewLine="&#10;"
+                       TextWrapping="Wrap" />
+              <!-- The transparent background is for clicks. -->
+              <StackPanel Classes="folded" Background="Transparent">
+                <TextBlock Classes="unfolds" FontSize="15" TextWrapping="Wrap" Opacity="0.55"
+                           HorizontalAlignment="Left" Background="Transparent"
+                           PointerPressed="OnFoldedTextPressed"
+                           Text="{Binding $parent[ContentPresenter].(m:MainWindow.Folded).Comment}"
+                           IsVisible="{Binding $parent[ContentPresenter].(m:MainWindow.Folded).Comment, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <WrapPanel>
+                  <TextBlock Classes="unfolds" FontSize="15" TextWrapping="Wrap"
+                             Background="Transparent" PointerPressed="OnFoldedTextPressed"
+                             Text="{Binding $parent[ContentPresenter].(m:MainWindow.Folded).Name}" />
+                  <Button Classes="fold" Focusable="False" Click="OnToggleFold"
+                          AutomationProperties.Name="Show the recipe"
+                          ToolTip.Tip="Show the lines of this recipe. Or click the sound to see them in the panel.">
+                    <Path Data="M0.5,0.5 H9.5 V9.5 H0.5 Z M2.5,5 H7.5 M5,2.5 V7.5"
+                          Stroke="{DynamicResource MutedBrush}" StrokeThickness="1" />
+                  </Button>
+                  <TextBlock FontSize="15" Text="…]" />
+                </WrapPanel>
+              </StackPanel>
+              <Button Classes="fold hide" Focusable="False" Click="OnToggleFold"
+                      HorizontalAlignment="Left" VerticalAlignment="Top"
+                      AutomationProperties.Name="Hide the recipe"
+                      ToolTip.Tip="Hide the lines of this recipe. Click the sound to see them in the panel.">
+                <Path Data="M0.5,0.5 H9.5 V9.5 H0.5 Z M2.5,5 H7.5"
+                      Stroke="{DynamicResource MutedBrush}" StrokeThickness="1" />
+              </Button>
+              <Panel Classes="limit" Width="16" Height="14" Background="Transparent"
+                     HorizontalAlignment="Right" VerticalAlignment="Top"
+                     AutomationProperties.Name="The limiter turns this down"
+                     ToolTip.Tip="{Binding $parent[ContentPresenter].(m:MainWindow.LimitTip)}">
+                <Path Data="M1.5,2 H14.5" StrokeThickness="1.6" StrokeLineCap="Round"
+                      Stroke="{DynamicResource LimitBrush}" />
+                <Path Data="M1,13.2 C4,13.2 3.6,4.6 5.4,4.6 H10.6 C12.4,4.6 12,13.2 15,13.2 Z"
+                      Fill="{DynamicResource LimitBrush}" />
+              </Panel>
+              <TextBlock Classes="loudness" HorizontalAlignment="Right" VerticalAlignment="Top"
+                         Margin="0,5,18,0"
+                         Text="{Binding $parent[ContentPresenter].(m:MainWindow.LoudnessText)}"
+                         ToolTip.Tip="{Binding $parent[ContentPresenter].(m:MainWindow.LoudnessTip)}" />
             </Panel>
-            <TextBlock Classes="loudness" HorizontalAlignment="Right" VerticalAlignment="Top"
-                       Margin="0,5,18,0"
-                       Text="{Binding $parent[ContentPresenter].(m:MainWindow.LoudnessText)}"
-                       ToolTip.Tip="{Binding $parent[ContentPresenter].(m:MainWindow.LoudnessTip)}" />
-          </Panel>
-        </DockPanel>
-      </Border>
+          </DockPanel>
+        </Border>
+      </StackPanel>
     </DataTemplate>
 
     <!-- A button for each of the moods that every voice has. -->
@@ -283,6 +289,9 @@
       <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundListLowBrush}" />
     </Style>
 
+    <Style Selector="ItemsControl.options">
+      <Setter Property="Margin" Value="0,0,0,8" />
+    </Style>
     <Style Selector="ItemsControl#OptionsList TextBox.line">
       <Setter Property="PlaceholderText" Value="[tempo=number; volume=number]" />
     </Style>
@@ -296,7 +305,10 @@
       <Setter Property="PlaceholderText" Value="Name: voice; speed=number [default mood]" />
     </Style>
     <Style Selector="ItemsControl#SoundsList TextBox.line">
-      <Setter Property="PlaceholderText" Value="name: path to file; tempo=number; pitch=number; volume=number; trim-start=seconds" />
+      <Setter Property="PlaceholderText" Value="name: path to file, or [ for a synthesized sound" />
+    </Style>
+    <Style Selector="TextBox#TitleBox">
+      <Setter Property="PlaceholderText" Value="Title" />
     </Style>
     <Style Selector="ItemsControl#PronunciationsList TextBox.line">
       <Setter Property="PlaceholderText" Value="word or phrase: how to say it; match-case; language=code" />
@@ -436,6 +448,44 @@
       <Setter Property="FontSize" Value="13" />
     </Style>
 
+    <!-- While the blank lines are shown, every line has a rule under it, and nothing says what an
+         empty one is for, as it is only a blank line. -->
+    <Style Selector="m|BlankRows">
+      <Setter Property="Rule" Value="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+      <Setter Property="Bar" Value="{DynamicResource SystemAccentColor}" />
+      <Setter Property="CursorBrush" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+    </Style>
+    <!-- Then the capitals of the headings can be changed. MainWindow.ShowHeadings shows these in place
+         of the labels, which they look like. -->
+    <Style Selector="TextBox.section">
+      <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}" />
+      <Setter Property="FontSize" Value="18" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Padding" Value="18,12,14,6" />
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="Border.rule">
+      <Setter Property="Height" Value="1" />
+      <Setter Property="Background" Value="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector=":is(Window).blanks Border.rule">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector=":is(Window).blanks ItemsControl.lines Border.entry">
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+    </Style>
+    <Style Selector=":is(Window).blanks ItemsControl.options">
+      <Setter Property="Margin" Value="0" />
+    </Style>
+    <!-- What is in this has the rule already. -->
+    <Style Selector=":is(Window).blanks Border.top">
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector=":is(Window).blanks TextBox.line, :is(Window).blanks TextBox#TitleBox">
+      <Setter Property="PlaceholderText" Value="" />
+    </Style>
+
     <!-- Nothing can be changed in the tutorial or another example. The settings are still there to
          look at. A style can't change what is bound in a control, so BookmarkBox sees to it by
          itself. MainWindow deals with the keys. -->
@@ -447,7 +497,7 @@
     </Style>
     <!-- No box gets the cursor in the tutorial, so a click selects the whole row, and the arrow keys
          go from one to the next. In the other examples, text can be selected and copied. -->
-    <Style Selector=":is(Window).tutorial TextBox">
+    <Style Selector=":is(Window).tutorial TextBox, :is(Window).tutorial m|BlankRows">
       <Setter Property="Focusable" Value="False" />
       <Setter Property="Cursor" Value="Arrow" />
     </Style>
@@ -504,6 +554,8 @@
             <!-- MainWindow.OnFileMenuOpened fills this, and dims it if there is nothing in it. -->
             <MenuItem x:Name="OpenRecentItem" Header="Open _Recent" IsEnabled="False"
                       m:HelpLink.Topic="open-a-recent-script" />
+            <!-- There is always a script open, so this does the same as New. -->
+            <MenuItem Header="_Close" Click="OnNew" m:HelpLink.Topic="close-a-script" />
             <Separator />
             <MenuItem Classes="changes" Header="_Save" InputGesture="Ctrl+S" Click="OnSave" />
             <MenuItem x:Name="SaveAsItem" Header="Save _As…" InputGesture="Ctrl+Shift+S"
@@ -571,6 +623,12 @@
             <MenuItem x:Name="RestoreItem" Header="Restore _Deleted Entry" IsEnabled="False"
                       Click="OnRestoreEntry" />
           </MenuItem>
+          <MenuItem Header="_View">
+            <MenuItem x:Name="NavigationItem" Header="_Navigation Pane" ToggleType="CheckBox"
+                      m:HelpLink.Topic="the-navigation-pane" InputGesture="Ctrl+Shift+O" />
+            <MenuItem x:Name="BlanksItem" Header="_Blank Lines" ToggleType="CheckBox"
+                      m:HelpLink.Topic="blank-lines" />
+          </MenuItem>
           <MenuItem Classes="changes" Header="_Append" m:HelpLink.Topic="write-the-script">
             <MenuItem x:Name="AddMetadataItem" Header="_Metadata" Click="OnAddMetadata"
                       m:HelpLink.Topic="metadata" />
@@ -610,9 +668,6 @@
             <MenuItem x:Name="ShowPronunciationsItem" Header="_Pronunciations"
                       Click="OnShowPronunciations" />
             <MenuItem Header="S_cript" Click="OnShowScript" />
-            <Separator />
-            <MenuItem x:Name="NavigationItem" Header="_Navigation Pane" ToggleType="CheckBox"
-                      InputGesture="Ctrl+Shift+O" />
             <Separator x:Name="OutlineSeparator" />
           </MenuItem>
           <MenuItem x:Name="HelpMenu" Header="_Help" SubmenuOpened="OnHelpMenuOpened">
@@ -746,15 +801,18 @@
           <Border Classes="entry heading" Focusable="True" KeyboardNavigation.IsTabStop="False"
                   AutomationProperties.Name="Title">
             <TextBox x:Name="TitleBox" Classes="page" Text="{Binding Title}" Margin="4,0,0,0"
-                     FontFamily="{DynamicResource HeadingFont}" FontSize="24"
-                     PlaceholderText="Title" />
+                     FontFamily="{DynamicResource HeadingFont}" FontSize="24" />
           </Border>
 
           <!-- This is here even if it is empty, although a file then leaves it out. -->
-          <Border Classes="entry">
-            <ItemsControl x:Name="OptionsList" Classes="lines" Margin="0,0,0,8"
-                          ItemsSource="{Binding OptionsList}"
-                          ItemTemplate="{StaticResource EntryText}" />
+          <Border Classes="entry top">
+            <StackPanel>
+              <ItemsControl x:Name="OptionsList" Classes="lines options"
+                            ItemsSource="{Binding OptionsList}"
+                            ItemTemplate="{StaticResource EntryText}" />
+              <!-- The blank lines at the end of each section. Those above an entry are in its row. -->
+              <m:BlankRows x:Name="TitleBlanks" />
+            </StackPanel>
           </Border>
 
           <!-- This is only here when there is some, as few scripts need it, and it would push
@@ -762,9 +820,14 @@
           <Border x:Name="MetadataSection" Classes="entry" IsVisible="False"
                   m:HelpLink.Topic="metadata">
             <StackPanel>
-              <TextBlock Classes="section" Text="Metadata" />
+              <Panel>
+                <TextBlock x:Name="MetadataLabel" Classes="section" />
+                <TextBox x:Name="MetadataHeading" Classes="page section" AutomationProperties.Name="Metadata heading" />
+              </Panel>
+              <Border Classes="rule" />
               <ItemsControl x:Name="MetadataList" Classes="lines" ItemsSource="{Binding Metadata}"
                             ItemTemplate="{StaticResource EntryText}" />
+              <m:BlankRows x:Name="MetadataBlanks" />
               <Button Classes="changes" Content="Add metadata" FontSize="12" Margin="18,6,0,12"
                       Click="OnAddMetadata" />
             </StackPanel>
@@ -772,13 +835,18 @@
 
           <Border x:Name="VoicesSection" m:HelpLink.Topic="characters-and-voices" Classes="entry">
             <StackPanel>
-              <TextBlock Classes="section" Text="Voices" />
+              <Panel>
+                <TextBlock x:Name="VoicesLabel" Classes="section" />
+                <TextBox x:Name="VoicesHeading" Classes="page section" AutomationProperties.Name="Voices heading" />
+              </Panel>
+              <Border Classes="rule" />
               <!-- This is here even if it is empty, as for the options under the title. -->
-              <ItemsControl x:Name="VoiceOptionsList" Classes="lines" Margin="0,0,0,8"
+              <ItemsControl x:Name="VoiceOptionsList" Classes="lines options"
                             ItemsSource="{Binding VoiceOptionsList}"
                             ItemTemplate="{StaticResource EntryText}" />
               <ItemsControl x:Name="VoicesList" Classes="lines" ItemsSource="{Binding Voices}"
                             ItemTemplate="{StaticResource EntryText}" />
+              <m:BlankRows x:Name="VoicesBlanks" />
               <Button Classes="changes" Content="Add character" FontSize="12" Margin="18,6,0,12"
                       Click="OnAddVoice" />
             </StackPanel>
@@ -787,13 +855,18 @@
           <!-- This is here even if there are no sounds, although a file then leaves it out. -->
           <Border x:Name="SoundsSection" m:HelpLink.Topic="sounds" Classes="entry">
             <StackPanel>
-              <TextBlock Classes="section" Text="Sounds" />
+              <Panel>
+                <TextBlock x:Name="SoundsLabel" Classes="section" />
+                <TextBox x:Name="SoundsHeading" Classes="page section" AutomationProperties.Name="Sounds heading" />
+              </Panel>
+              <Border Classes="rule" />
               <!-- This is here even if it is empty, as for the options under the title. -->
-              <ItemsControl x:Name="SoundOptionsList" Classes="lines" Margin="0,0,0,8"
+              <ItemsControl x:Name="SoundOptionsList" Classes="lines options"
                             ItemsSource="{Binding SoundOptionsList}"
                             ItemTemplate="{StaticResource EntryText}" />
               <ItemsControl x:Name="SoundsList" Classes="lines" ItemsSource="{Binding Sounds}"
                             ItemTemplate="{StaticResource SoundText}" />
+              <m:BlankRows x:Name="SoundsBlanks" />
               <Button Classes="changes" Content="Add sound" FontSize="12" Margin="18,6,0,12"
                       Click="OnAddSound" />
             </StackPanel>
@@ -802,10 +875,15 @@
           <!-- This is here even if there are none, although a file then leaves it out. -->
           <Border x:Name="PronunciationsSection" m:HelpLink.Topic="pronunciations" Classes="entry">
             <StackPanel>
-              <TextBlock Classes="section" Text="Pronunciations" />
+              <Panel>
+                <TextBlock x:Name="PronunciationsLabel" Classes="section" />
+                <TextBox x:Name="PronunciationsHeading" Classes="page section" AutomationProperties.Name="Pronunciations heading" />
+              </Panel>
+              <Border Classes="rule" />
               <ItemsControl x:Name="PronunciationsList" Classes="lines"
                             ItemsSource="{Binding Pronunciations}"
                             ItemTemplate="{StaticResource EntryText}" />
+              <m:BlankRows x:Name="PronunciationsBlanks" />
               <Button Classes="changes" Content="Add pronunciation" FontSize="12"
                       Margin="18,6,0,12" Click="OnAddPronunciation" />
             </StackPanel>
@@ -815,10 +893,14 @@
                script. The transparent background is for clicks. -->
           <Border x:Name="ScriptSection" Classes="entry heading" Focusable="True"
                   KeyboardNavigation.IsTabStop="False" AutomationProperties.Name="Script">
-            <TextBlock Classes="section" Text="Script" />
+            <Panel>
+              <TextBlock x:Name="ScriptLabel" Classes="section" />
+              <TextBox x:Name="ScriptHeading" Classes="page section" AutomationProperties.Name="Script heading" />
+            </Panel>
           </Border>
           <!-- MainWindow.ShowRows gives it the entries, a few at a time. -->
           <ItemsControl x:Name="EntriesList" ItemTemplate="{StaticResource EntryText}" />
+          <m:BlankRows x:Name="ScriptBlanks" />
           <WrapPanel ItemSpacing="8" LineSpacing="8" Margin="18,12">
             <Button Classes="changes" Content="Add dialog" FontSize="12" Click="OnAddDialog" />
             <Button Classes="changes" Content="Add sound cue" FontSize="12" Click="OnAddCue" />

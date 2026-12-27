@@ -36,6 +36,6 @@ The speech in such a folder is in [speech.md](speech.md), and the synthesized so
 
 ## What the app remembers
 
-- `WindowSettings` remembers the navigation pane, in a file next to the saved key. `MainWindow.WindowSettings` is null unless a test sets it, and tests must give it a temporary folder. It, `ExportSettings` and `RecentFiles` use `SettingsFile`.
+- `WindowSettings` remembers the navigation pane, and whether the blank lines are shown, each in a file next to the saved key. `MainWindow.WindowSettings` is null unless a test sets it, and tests must give it a temporary folder. It, `ExportSettings` and `RecentFiles` use `SettingsFile`.
 - `ExportSettings` remembers the last options of the normal and the multi-track export, each in a file next to the saved key. `MainWindow.ExportSettings` is null unless a test sets it, and tests must give it a temporary folder.
 - `RecentFiles` remembers the scripts for File > Open Recent, whether they are opened or saved, but never the examples. `MainWindow.ShowRecentAsync` lists them each time the File menu opens. It looks for the files in the background, with a time limit, because a network drive that is gone can take many seconds. One that isn't found is only left out, not forgotten. `MainWindow.RecentFiles` is null unless a test sets it, and tests must give it a temporary folder.

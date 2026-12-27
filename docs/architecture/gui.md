@@ -12,6 +12,7 @@ Read this before you change anything in `gui`. The dialogs that belong to one ar
 | `api/PlaceTrail.cs` | Back and Forward |
 | `api/RowList.cs` | Fills the window a little at a time |
 | `api/WindowSettings.cs` | What the window remembers. See [files.md](files.md) |
+| `gui/BlankRows.cs` | The blank lines in one place, while they are shown |
 | `gui/CommentShades.cs`, `gui/NoteLights.cs`, `gui/PronunciationMarks.cs`, `gui/TipMarks.cs` | What is drawn over the text |
 | `api/Tutorial.cs`, `gui/TutorialGuide.cs`, `gui/Balloon` | The tutorial |
 | `gui/HistoryWindow`, `gui/AddCheckpointWindow`, `gui/DeleteCheckpointWindow` | The history |
@@ -37,6 +38,7 @@ It is too long to read whole, so search for one of these methods and read around
 | The selection and the panel | `ShowInPanel`, `PanelContentOf` |
 | Takes and the marks beside the entries | `SayChosenTake`, `MarkReadiness`, `MarkLimit`, `MarkLoudness` |
 | Typing: splitting, joining and the list that completes a name | `OnEntryKeyDown`, `SplitEntry`, `JoinEntries`, `ShowCompletions` |
+| The blank lines | `ShowBlanks`, `OnBlankKeyDown`, `GoToBlank`, `StartEntry`, `MakeBlank` |
 | Adding, deleting and moving entries | `InsertEntry`, `OnDeleteEntry`, `MoveCurrent` |
 | Voices, and playing samples | `OnChangeVoice`, `PlaySpeechAsync`, `PlaySoundAsync` |
 | Chapters in files, importing and exporting | `LinkToFileAsync`, `MoveToFileAsync`, `ImportScriptAsync` |
@@ -58,6 +60,12 @@ A change goes like this: a control or a method changes the `ScriptDocument`, its
 
 - `MainWindow.folded` has the sounds whose recipes are hidden, which all those of several lines are when a script opens. It is only about the window, so it isn't in the document, the file or the history. The box of such a sound is still in its row, but hidden, so it can't get the focus. `GoToEntry` calls `Unfold` before it puts the cursor in one, and anything else that needs the text to be seen or typed in has to do the same. Clicking the comment or the name does it in `OnFoldedTextPressed` without `GoToEntry`, which would scroll to make room for the recipe. What only goes past, such as the arrow keys and Back, leaves it hidden. The tutorial opens like any script, and `TutorialGuide.Start` then shows `Tutorial.ShownRecipe`. The others stay hidden, so no tip can be about anything in the other recipes but the name.
 - The rows of Sounds have a template of their own, `SoundText`, so that the thousands of rows that a script can have don't each make a button. A change to `EntryText` can be needed there too.
+
+## Blank lines
+
+- While `MainWindow.IsShowingBlanks` is true, `blanks` has the `BlankLines` of the document, and is null otherwise. The blank lines above an entry are a `BlankRows` in the row of that entry, so that the lists still have one row for each entry, and those at the end of a section are in `sectionBlanks`. A blank line isn't an entry, so nothing is current while the cursor is in one: `lastBlank` says which has it, for **Append** and **Paste**.
+- Going to a blank line, or making an entry of one, has to put the cursor there at once, and not later as `GoToEntry` does, or the next letter that is typed would start another entry.
+- An empty entry would look like a blank line that isn't in the file. So while the blank lines are shown, `SplitEntry` and `MakeBlank` make a real one of it, `FinishLine` takes away any that is left in the script, and the line for options is hidden until it has some.
 
 ## Notes that light up
 

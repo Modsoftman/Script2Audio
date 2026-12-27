@@ -44,6 +44,16 @@ public sealed class ExampleScriptTests: IDisposable {
                      Directory.GetFiles(Speech, "*.mp3").Select(Path.GetFileName).Order());
     }
 
+    // It has cues, dialogs and headings that touch, and sounds and comments of every kind.
+    [Fact]
+    public void OpeningAndSavingTheExampleChangesNothing() {
+        byte[] file = File.ReadAllBytes(Path.Combine(Source, "example_script.s2a"));
+        ScriptDocument document = ScriptDocumentFile.Read(file);
+        Assert.Empty(ScriptDocumentChecker.Check(document, Source));
+        Assert.Equal(Encoding.UTF8.GetString(file),
+                     Encoding.UTF8.GetString(ScriptDocumentFile.Write(document)));
+    }
+
     // An AI agent copies how it is written, so a change to the format mustn't leave it wrong.
     [Fact]
     public void TheScriptInTheInstructionsForAnAgentHasNoMistakes() {

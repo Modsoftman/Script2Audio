@@ -196,8 +196,8 @@ public class Tutorial {
                 "TaskAGI is sent Keeva wherever Caoimhe is spoken about.")),
         new("Script",
             Stop("Script",
-                "The Script section: dialogs, sound cues and pauses, with a blank line " +
-                "between each one.")),
+                "The Script section: dialogs, sound cues and pauses. A blank line ends " +
+                "a dialog, and the others can come straight after one another.")),
         new("## Chapter #: An Unexpected Knock",
             Stop("## Chapter #: An Unexpected Knock",
                 "The heading of a chapter. The ## in front makes it a chapter, and ### would " +
@@ -404,12 +404,10 @@ public class Tutorial {
         new("{pounding again; under; loop; volume=150}",
             Tip("{pounding again; under; loop; volume=150}",
                 "Repeats the pounding under the words, until it is stopped.")),
-        new("/*\nNow fade out the two sounds,\nthe pounding and the storm, together,\nwhile " +
-            "the music comes up behind the last words\n*/",
+        new("{pounding again; stop; under; ramp-start=6}",
             Tip("Now fade out the two sounds,",
                 "A comment, between /* and */: a note that is never spoken and costs " +
-                "nothing. One that is a single line starts with // instead.")),
-        new("{pounding again; stop; under; ramp-start=6}",
+                "nothing. One that is a single line starts with // instead."),
             Tip("under",
                 "The script doesn't wait for the pounding to fade, so the storm starts to " +
                 "fade at the same time."),
@@ -493,9 +491,7 @@ public class Tutorial {
             int from = 0, start = 0, length = 0;
             foreach(Note note in line.Notes) {
                 if(note.Phrase is not null) {
-                    start = entry?.IsComment == true
-                        ? text.IndexOf(note.Phrase, from, StringComparison.Ordinal)
-                        : FindPhrase(text, note.Phrase, from);
+                    start = FindPhrase(text, note.Phrase, from);
                     if(start < 0) {
                         missing.Add(note.Phrase);
                         continue;
@@ -519,15 +515,15 @@ public class Tutorial {
 
 
     // FIND PHRASE
-    // Returns where the phrase is in the text, from "from" on, but not in a comment, or -1 if it
-    // isn't.
+    // Returns where the phrase is in the text, from "from" on, or -1 if it isn't there. It is only
+    // looked for in a comment if it isn't anywhere else.
     //
     static int FindPhrase(string text, string phrase, int from) {
         int at = text.IndexOf(phrase, from, StringComparison.Ordinal);
         while(at >= 0 && ScriptComments.IsInComment(text, at)) {
             at = text.IndexOf(phrase, at + 1, StringComparison.Ordinal);
         }
-        return at;
+        return at >= 0 ? at : text.IndexOf(phrase, from, StringComparison.Ordinal);
     }
 
 

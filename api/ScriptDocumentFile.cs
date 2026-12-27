@@ -358,6 +358,7 @@ public static class ScriptDocumentFile {
                           (!IsScript || pending.Count == k)) {
                     EndComments();
                     section = lines[i];
+                    document.SectionHeadings.TryAdd(section, section);
                     canBeOptions = false;
                     last = null;
                     parts.Add(new Part { First = i, Last = i, Section = SectionName });
@@ -504,29 +505,27 @@ public static class ScriptDocumentFile {
 
         // READ BLOCKS
         // Reads lines of the script, which "paragraph" has the indexes of, with the comments before
-        // the first. Nothing else can be in a block with a heading, so what is under it is another,
-        // apart from the comments straight under it.
+        // the first.
         //
         void ReadBlocks(List<int> paragraph) {
-            var block = new List<string>(pending);
-            int first = pending.Count > 0 ? pendingStart : paragraph[0];
+            int first = pending.Count > 0 ? pendingStart : paragraph[0], end = paragraph[^1];
             pending.Clear();
-            int k = 0;
-            bool isDivision =
-                ScriptParser.SplitDivision(lines[paragraph[0]]) is (not DivisionLevel.None, _);
-            // The lines of a recipe can be laid out, and so can the comments among them. Nothing
-            // else can.
-            List<int> content = paragraph.Where(i => !isComment[i]).ToList();
-            bool isInline =
-                InlineSound.Find(string.Join('\n', content.Select(i => lines[i]))) is not null;
-            for(; k < paragraph.Count; k++) {
-                int i = paragraph[k];
-                if(isDivision && k > 0 && !isComment[i]) break;
-                block.Add(isInline && i > content[0] && i <= content[^1] ? indented[i] : lines[i]);
-            }
-            AddBlock(string.Join('\n', block), first, paragraph[k - 1], isDivision);
             last = null;
-            if(k < paragraph.Count) ReadBlocks(paragraph.GetRange(k, paragraph.Count - k));
+            for(int i = first; i <= end; i++) {
+                int start = i;
+                i = ScriptBlocks.FindLast(lines, isComment, start);
+                List<int> content =
+                    Enumerable.Range(start, i - start + 1).Where(j => !isComment[j]).ToList();
+                // The lines of a recipe can be laid out, and so can the comments among them.
+                // Nothing else can.
+                bool isInline = content.Count > 1 && InlineSound.Find(
+                    string.Join('\n', content.Select(j => lines[j]))) is not null;
+                IEnumerable<string> block = Enumerable.Range(start, i - start + 1).Select(
+                    j => isInline && j > content[0] && j <= content[^1] ? indented[j] : lines[j]);
+                bool isDivision = content.Count > 0 && ScriptParser.SplitDivision(
+                    lines[content[0]]) is (not DivisionLevel.None, _);
+                AddBlock(string.Join('\n', block), start, i, isDivision);
+            }
         }
     }
 
@@ -812,6 +811,16 @@ public static class ScriptDocumentFile {
     //
     public static IReadOnlyList<(ChapterFile File, byte[] Contents)> WriteFiles(
         ScriptDocument document, string scriptPath) {
+        return WriteFiles(document, scriptPath, null);
+    }
+
+
+    // WRITE FILES
+    // Does the same. "note" is given the blank lines of each place in the files, or is null. If
+    // "scriptPath" is null, only those are of any use, as the links back to the script aren't.
+    //
+    internal static IReadOnlyList<(ChapterFile File, byte[] Contents)> WriteFiles(
+        ScriptDocument document, string scriptPath, Action<WrittenGap> note) {
         var files = new List<(ChapterFile, byte[])>();
         var script = new List<Spaced>();
         for(int i = 0; i < document.Entries.Count; i++) {
@@ -826,26 +835,34 @@ public static class ScriptDocumentFile {
             ]);
             script.Add(Space(entry) with {
                 Text   = link,
+                Read   = link,
                 Before = file.BlanksBefore ?? entry.BlanksBefore,
                 After  = file.BlanksAfter,
                 Place  = file.Place ?? entry.Place,
+                File   = file,
             });
             IReadOnlyList<ScriptEntry> chapter = document.FindChapter(i);
 
             // The first line has to be the title, so a comment above it goes below.
-            string folder = Path.GetDirectoryName(
+            string folder = scriptPath is null ? null : Path.GetDirectoryName(
                 ChapterLinks.Resolve(Path.GetDirectoryName(scriptPath), file.Path));
+            string back = scriptPath is null ? "" : ChapterLinks.Relate(folder, scriptPath);
             string heading = string.Join('\n', [
-                WriteEntry(entry), $"[{ChapterLinks.Relate(folder, scriptPath)}]",
+                WriteEntry(entry), $"[{back}]",
                 .. entry.AttachedComments.Select(line => line.Text),
             ]);
-            string text = Spacing.Join(
-                chapter.Skip(1).Select(Space).Prepend(Space(entry) with { Text = heading }));
+            // The link back is taken out before the rest is read, so what comes next can touch
+            // the title.
+            string title = string.Join('\n', [
+                WriteEntry(entry), .. entry.AttachedComments.Select(line => line.Text),
+            ]);
+            string text = Spacing.Join(chapter.Skip(1).Select(Space).Prepend(
+                Space(entry) with { Text = heading, Read = title }), note);
             files.Add((file, Encode(text + Spacing.NewLines(file.BlanksAtEnd), file.NewLine,
                                     file.HasByteOrderMark)));
             i += chapter.Count - 1;
         }
-        files.Add((null, Encode(WriteScript(document, script), document.NewLine,
+        files.Add((null, Encode(WriteScript(document, script, note), document.NewLine,
                                 document.HasByteOrderMark)));
         return files;
     }
@@ -865,9 +882,10 @@ public static class ScriptDocumentFile {
     // lines of their own with nothing between them, unless the file had blank lines there, apart
     // from a comment that stands alone, which has a blank line before and after it, and an entry
     // that ends with a comment, which has one after it, or the comment would touch the next and
-    // belong to that when the file is read again.
+    // belong to that when the file is read again. "note" is as for WriteFiles.
     //
-    static string WriteScript(ScriptDocument document, IEnumerable<Spaced> entries) {
+    static string WriteScript(ScriptDocument document, IEnumerable<Spaced> entries,
+                              Action<WrittenGap> note = null) {
         // Line 1 is the title's, even if it is missing.
         var text = new StringBuilder(OneLine(document.Title));
         AddOptions(document.OptionsList);
@@ -876,6 +894,7 @@ public static class ScriptDocumentFile {
         AddSection("Sounds", document.SoundOptionsList, document.Sounds.Select(Space));
         AddSection("Pronunciations", [], document.Pronunciations.Select(Space));
         AddSection("Script", [], entries);
+        note?.Invoke(new WrittenGap(null, null, null, document.BlanksAtEnd));
         return text + Spacing.NewLines(document.BlanksAtEnd);
 
         // Adds the options and the comments around them, straight under the title or a heading.
@@ -885,6 +904,7 @@ public static class ScriptDocumentFile {
             foreach(Spaced entry in options.Select(Space).Where(entry => entry.Text != "")) {
                 int blanks = above is Spaced other ? Spacing.FindGap([other, entry], 1, [])
                     : entry.Before ?? (entry.NeedsBefore ? 1 : 0);
+                note?.Invoke(new WrittenGap(above, entry, null, blanks));
                 text.Append(Spacing.NewLines(blanks)).Append(entry.Text);
                 above = entry;
             }
@@ -898,15 +918,19 @@ public static class ScriptDocumentFile {
             SectionSpacing known = document.SectionBlanks.GetValueOrDefault(heading);
             int before = known?.Before ??
                          document.SectionBlanks.Values.Min(section => section.Before) ?? 1;
-            text.Append(Spacing.NewLines(before)).Append(heading);
+            note?.Invoke(new WrittenGap(null, null, heading, before));
+            text.Append(Spacing.NewLines(before))
+                .Append(document.HeadingOf(heading));
             Spaced? above = AddOptions(options);
             if(written.Count == 0) return;
             int first = known?.First ??
                         document.SectionBlanks.Values.Min(section => section.First) ?? 1;
             // A comment would otherwise be read as part of the options, or they as part of it.
-            bool needsBlank = above is Spaced last && (last.NeedsAfter || written[0].NeedsBefore);
-            text.Append(Spacing.NewLines(needsBlank ? Math.Max(first, 1) : first))
-                .Append(Spacing.Join(written));
+            bool needsBlank = written[0].IsNew ||
+                              above is Spaced last && (last.NeedsAfter || written[0].NeedsBefore);
+            if(needsBlank) first = Math.Max(first, 1);
+            note?.Invoke(new WrittenGap(above, written[0], heading, first));
+            text.Append(Spacing.NewLines(first)).Append(Spacing.Join(written, note));
         }
     }
 

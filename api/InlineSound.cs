@@ -79,15 +79,31 @@ public record InlineSound(string Name, string Path, string Settings, bool IsClos
 
 
     // FIND LAST
-    // Returns the index of the last line of the recipe in the cue that starts at the index "first".
-    // "lines" are those of an entry that is being typed, and "isComment" is as for SynthRecipe.
+    // Returns the index of the last line of the cue that starts at the index "first", which is that
+    // of its recipe if it has one. The recipe can start on the line under the name, and the closing
+    // brace can be on the line under the recipe. The rest is as for SynthRecipe.FindLast.
     //
-    internal static int FindLast(IReadOnlyList<string> lines, bool[] isComment, int first) {
+    internal static int FindLast(IReadOnlyList<string> lines, bool[] isComment, int first,
+                                 bool isEntry) {
+        // The index of the next line that isn't a comment, if it starts with "sign", or else "i".
+        int GoOn(int i, char sign) {
+            int next = i + 1;
+            while(next < lines.Count && isComment[next]) next++;
+            return next < lines.Count && lines[next].TrimStart().StartsWith(sign) ? next : i;
+        }
         string line = lines[first].Trim();
         int start = FindStart(line);
         if(start < 0) return first;
-        string recipe = line[(line[start] == '[' ? start : start + 1)..];
-        return SynthRecipe.FindLast(lines, isComment, first, recipe, isEntry: true);
+        string recipe = line[(line[start] == '[' ? start : start + 1)..].Trim();
+        int last = first;
+        if(recipe == "") {
+            last = GoOn(first, '[');
+            if(last > first) recipe = lines[last].Trim();
+        }
+        last = SynthRecipe.FindLast(lines, isComment, last, recipe, isEntry);
+        string end = lines[last];
+        int close = end.IndexOf(']');
+        return close >= 0 && !end.AsSpan(close).Contains(Close) ? GoOn(last, Close) : last;
     }
 
 

@@ -211,6 +211,19 @@ public class ScriptHistory {
     }
 
 
+    // DO TYPING
+    // Does the same for a letter that starts a new entry, so that those that are typed in it next
+    // are part of the step.
+    //
+    public void DoTyping(Action change) {
+        Break();
+        RunBusy(change);
+        DocumentState last = steps[Index].State;
+        Record();
+        if(!isBusy) typing = new ScriptChange(last, steps[Index].State);
+    }
+
+
     // DO WITH EFFECT
     // Does the same for a change that also does something else, and returns that. It can't be part
     // of another change.

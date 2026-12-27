@@ -21,6 +21,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform.Storage;
@@ -145,6 +146,10 @@ public class MainWindow: Window {
     public static readonly StyledProperty<bool> IsNavigationOpenProperty =
         AvaloniaProperty.Register<MainWindow, bool>(nameof(IsNavigationOpen));
 
+    // Whether the blank lines of the script are there.
+    public static readonly StyledProperty<bool> IsShowingBlanksProperty =
+        AvaloniaProperty.Register<MainWindow, bool>(nameof(IsShowingBlanks));
+
     // Whether an example is open, which can't be changed.
     public static readonly StyledProperty<bool> IsReadOnlyProperty =
         AvaloniaProperty.Register<MainWindow, bool>(nameof(IsReadOnly));
@@ -264,6 +269,18 @@ public class MainWindow: Window {
     OutlineItem chosenItem;
     Vector chosenOffset;
 
+    // The blank lines, or null while they aren't shown, the controls that have those at the end of
+    // each section, and the one that the cursor was in last, or null if it has gone to an entry or
+    // a heading since.
+    BlankLines blanks;
+    readonly Dictionary<string, BlankRows> sectionBlanks;
+    BlankRows lastBlank;
+
+    // The label and the box of the heading of each section, by its name, and what the document had
+    // when they were last shown.
+    readonly Dictionary<string, (TextBlock Label, TextBox Box)> headings = [];
+    readonly Dictionary<string, string> shownHeadings = [];
+
     WindowSettings windowSettings;
     int navigationWidth = new NavigationPane().Width;
 
@@ -311,8 +328,11 @@ public class MainWindow: Window {
     // asks for it, and then it offers a name that is already right too, until the text changes.
     Popup completionPopup;
     ListBox completionList;
-    TextBox completionBox;
+    Control completionBox;
     (TextEntry Entry, string Text) dismissed, asked;
+
+    // The blank line that Tab asked for the list in.
+    (BlankRows Rows, int Index) askedBlank;
 
     // The entry that the panel shows, and where the cursor was last in its text. The text is kept
     // as well, to work out where that is after the panel changes it. OriginalText is what it was
@@ -471,6 +491,26 @@ public class MainWindow: Window {
         outlineSeparator = this.FindControl<Separator>("OutlineSeparator");
         this.FindControl<MenuItem>("NavigationItem")[!!MenuItem.IsCheckedProperty] =
             this[!!IsNavigationOpenProperty];
+        this.FindControl<MenuItem>("BlanksItem")[!!MenuItem.IsCheckedProperty] =
+            this[!!IsShowingBlanksProperty];
+        sectionBlanks = new() {
+            [""]               = this.FindControl<BlankRows>("TitleBlanks"),
+            ["Metadata"]       = this.FindControl<BlankRows>("MetadataBlanks"),
+            ["Voices"]         = this.FindControl<BlankRows>("VoicesBlanks"),
+            ["Sounds"]         = this.FindControl<BlankRows>("SoundsBlanks"),
+            ["Pronunciations"] = this.FindControl<BlankRows>("PronunciationsBlanks"),
+            ["Script"]         = this.FindControl<BlankRows>("ScriptBlanks"),
+        };
+        foreach(string section in sectionBlanks.Keys.Where(name => name != "")) {
+            var box = this.FindControl<TextBox>($"{section}Heading");
+            headings[section] = (this.FindControl<TextBlock>($"{section}Label"), box);
+            box.PropertyChanged += (_, e) => {
+                if(e.Property == TextBox.TextProperty && box.IsFocused) {
+                    Document.SetHeading(section, box.Text);
+                }
+            };
+            box.LostFocus += (_, _) => FinishHeading(section);
+        }
         columns = this.FindControl<Grid>("Columns");
         navigationHint = this.FindControl<TextBlock>("NavigationHint");
         outlineList = this.FindControl<ListBox>("OutlineList");
@@ -501,6 +541,10 @@ public class MainWindow: Window {
         // key first. Letting go of Alt would otherwise open it.
         ((Control)Content).AddHandler(KeyDownEvent, OnTrailKeyDown, RoutingStrategies.Tunnel);
         AddHandler(TextInputEvent, OnAnyTextInput, RoutingStrategies.Tunnel);
+        ((Control)scroller.Content).AddHandler(KeyDownEvent, OnBlankKeyDown,
+                                               RoutingStrategies.Tunnel);
+        ((Control)scroller.Content).AddHandler(TextInputEvent, OnBlankTextInput,
+                                               RoutingStrategies.Tunnel);
         foreach(ItemsControl list in PageLists) {
             list.AddHandler(KeyDownEvent, OnEntryKeyDown, RoutingStrategies.Tunnel);
             list.AddHandler(KeyDownEvent, OnRowKeyDown, RoutingStrategies.Tunnel);
@@ -511,6 +555,7 @@ public class MainWindow: Window {
                 KeyboardNavigation.SetIsTabStop(e.Container, false);
                 MarkCurrent(list, e.Container);
                 MarkReadiness(list, e.Container);
+                MarkBlanks(list, e.Container);
             };
         }
         TitleRow.AddHandler(KeyDownEvent, OnRowKeyDown, RoutingStrategies.Tunnel);
@@ -609,6 +654,7 @@ public class MainWindow: Window {
             ShowCanDeleteTake();
         }
         if(change.Property == IsNavigationOpenProperty) ShowNavigation();
+        if(change.Property == IsShowingBlanksProperty) ToggleBlanks();
         if(change.Property == IsReadOnlyProperty) Classes.Set("readonly", IsReadOnly);
         if(change.Property == IsTutorialProperty) Classes.Set("tutorial", IsTutorial);
         if(change.Property == IsMixPlayingProperty || change.Property == IsSamplePlayingProperty) {
@@ -642,14 +688,16 @@ public class MainWindow: Window {
     // Remembers the scripts for File > Open Recent, or null to list none.
     public RecentFiles RecentFiles { get; set; }
 
-    // Remembers the navigation pane, and whether to show the splash screen, or null to have the
-    // pane closed and the splash screen shown whenever the window opens.
+    // Remembers the navigation pane, and whether to show the blank lines and the splash screen, or
+    // null to have the pane closed, the blank lines hidden and the splash screen shown whenever the
+    // window opens.
     public WindowSettings WindowSettings {
         get => windowSettings;
         set {
             NavigationPane pane = value?.Read() ?? new NavigationPane();
             navigationWidth = pane.Width;
             IsNavigationOpen = pane.IsOpen;
+            IsShowingBlanks = value?.ReadShowsBlankLines() == true;
             windowSettings = value;
         }
     }
@@ -752,6 +800,11 @@ public class MainWindow: Window {
     public bool HasMix {
         get => GetValue(HasMixProperty);
         private set => SetValue(HasMixProperty, value);
+    }
+
+    public bool IsShowingBlanks {
+        get => GetValue(IsShowingBlanksProperty);
+        set => SetValue(IsShowingBlanksProperty, value);
     }
 
     public bool IsNavigationOpen {
@@ -1147,6 +1200,8 @@ public class MainWindow: Window {
         historyWindow?.Follow(history);
 
         sampler.RestoreStates(document);
+        blanks = null;
+        ShowBlanks();
         DataContext = document;
         document.Changed += RefreshSoon;
         ShowRows(message);
@@ -1394,6 +1449,7 @@ public class MainWindow: Window {
     // Updates everything that depends on the whole document.
     void Refresh() {
         history.Record();
+        if(IsShowingBlanks) ShowBlanks();
         restoreItem.IsEnabled = FindDeleted() >= 0;
         ShowTitle();
         saveAsDirectoryItem.IsEnabled = path is not null && !IsReadOnly;
@@ -1991,6 +2047,7 @@ public class MainWindow: Window {
         if(control.FindAncestorOfType<TextBox>(includeSelf: true) is TextBox box) {
             if(box != lastTextBox) lastTextBox?.ClearSelection();
             lastTextBox = box;
+            lastBlank = null;
             if(IsEntryBox(box)) {
                 ShowInPanel((TextEntry)box.DataContext);
                 box.PropertyChanged -= OnEntryBoxChanged;
@@ -2006,6 +2063,11 @@ public class MainWindow: Window {
             lastTextBox?.ClearSelection();
             lastTextBox = control == TitleRow ? this.FindControl<TextBox>("TitleBox") : null;
             SelectHeading((Border)control);
+        } else if(control is BlankRows line) {
+            lastTextBox?.ClearSelection();
+            lastTextBox = null;
+            ShowInPanel(null);
+            lastBlank = line;
         }
         ShowCanInsertSound();
         ShowCanLinkToFile();
@@ -2021,7 +2083,7 @@ public class MainWindow: Window {
         }
         // Playback would take the focus away from these when it gets to the next entry.
         if(entryPanel.IsVisualAncestorOf(control) || control is MenuItem || isInFindBar ||
-           control == TitleRow || control == ScriptHeading ||
+           control == TitleRow || control == ScriptHeading || control is BlankRows ||
            control == this.FindControl<TextBox>("TitleBox")) {
             PauseMix(goToEntry: false);
         }
@@ -2081,7 +2143,13 @@ public class MainWindow: Window {
 
     void OnCopy(object sender, RoutedEventArgs e) => EditText(box => box.Copy());
 
-    void OnPaste(object sender, RoutedEventArgs e) => EditText(box => box.Paste());
+    void OnPaste(object sender, RoutedEventArgs e) {
+        if(lastBlank is not null) {
+            _ = PasteInBlankAsync(lastBlank);
+        } else {
+            EditText(box => box.Paste());
+        }
+    }
 
     void OnSelectAll(object sender, RoutedEventArgs e) => EditText(box => box.SelectAll());
 
@@ -2983,6 +3051,7 @@ public class MainWindow: Window {
 
     // Shows the settings of the entry in the panel, or a hint if it is null.
     void ShowInPanel(TextEntry entry) {
+        lastBlank = null;
         if(entry != current) NoteMove(Here, entry is null ? null : new HistoryPlace(entry, 0));
         selectedHeading?.Classes.Set("current", false);
         selectedHeading = null;
@@ -3492,7 +3561,9 @@ public class MainWindow: Window {
                 FillIn();
             });
         }
-        if(entry is ScriptEntry || entry.Text.Trim() != "") return;
+        if(entry.Text.Trim() != "") return;
+        // An empty one stays in the script, unless it looks like a blank line, which it isn't.
+        if(entry is ScriptEntry { HasFile: var hasFile } && (hasFile || blanks is null)) return;
         if(Document.IsUsed(entry)) {
             history.Amend(() => entry.Text = text);
             status.Text = $"'{text}' was put back, because the script uses it.";
@@ -3567,6 +3638,7 @@ public class MainWindow: Window {
             trail.Stay();
             NoteSpotSoon();
             Dispatcher.UIThread.Post(() => {
+                if(MakeBlank(entry)) return;
                 SplitEntry(box, entry);
                 ShowCompletions();
             });
@@ -3675,10 +3747,24 @@ public class MainWindow: Window {
         if(!ScriptDocument.CanSplit(entry)) return;
         IReadOnlyList<(TextEntry Entry, int Start, int Added)> pieces = [];
         string problem = null;
-        history.Do(() => pieces = entry is ScriptEntry script ? sampler.Split(script, out problem)
-                                                              : Document.Split(entry));
-        (TextEntry piece, int start, int added) = pieces.Last(p => p.Start <= caret);
-        GoToEntry(piece, caret - start + added);
+        (TextEntry piece, int start, int added) = (null, 0, 0);
+        BlankGap gap = null;
+        // As many new lines as were typed after what is there are as many blank lines.
+        string typed = beforeCaret.ReplaceLineEndings("\n");
+        int lines = typed[typed.TrimEnd().Length..].Count(c => c == '\n');
+        history.Do(() => {
+            pieces = entry is ScriptEntry script ? sampler.Split(script, out problem)
+                                                 : Document.Split(entry);
+            (piece, start, added) = pieces.Last(p => p.Start <= caret);
+            if(blanks is not null && piece != entry && piece.Text.Trim() == "") {
+                gap = blanks.Replace(piece, lines);
+            }
+        });
+        if(gap is not null) {
+            GoToBlank(gap, lines - 1);
+        } else {
+            GoToEntry(piece, caret - start + added);
+        }
         if(problem is not null) {
             status.Text = $"The parts have to be generated again, because {problem}.";
         }
@@ -3721,6 +3807,15 @@ public class MainWindow: Window {
         bool goesBack = e.Key == Key.Left && atStart || e.Key == Key.Up && IsOnLine(box, 0);
         bool goesOn = e.Key == Key.Right && atEnd || e.Key == Key.Down && IsOnLine(box, ^1);
 
+        if(blanks is not null) {
+            bool isDone = goesBack || goesOn
+                ? MoveFrom(stop => stop.Entry == entry, goesBack ? -1 : 1)
+                : ChangeBlanksBeside(e.Key, entry, atStart, atEnd);
+            if(isDone) {
+                e.Handled = true;
+                return;
+            }
+        }
         if(above is not null && goesBack) {
             Pass(() => GoToEntry(above, above.Text.Length));
         } else if(below is not null && goesOn) {
@@ -3764,7 +3859,8 @@ public class MainWindow: Window {
         e.Handled = true;
         // While it plays, the audio would pause at anything that isn't in the script, and go
         // straight on from what takes no time, so that Up would never get past that.
-        List<TextEntry> page = IsMixPlaying ? [.. PartsOfScript] : Document.Page;
+        List<TextEntry> page = IsMixPlaying ? [.. PartsOfScript]
+                                            : Document.Page.Where(IsShown).ToList();
         int step = e.Key == Key.Up ? -1 : 1;
         int index = page.IndexOf(current ?? playback.Entry) + step;
         if(!IsMixPlaying) {
@@ -3799,12 +3895,20 @@ public class MainWindow: Window {
     // where the box is now.
     void ShowCompletions(bool isMoved = false) {
         IReadOnlyList<ScriptCompletion> found = [];
-        var box = FocusManager?.GetFocusedElement() as TextBox;
-        if(!IsReadOnly && IsActive && IsEntryBox(box) && box.DataContext is TextEntry entry &&
-           dismissed != (entry, entry.Text)) {
-            int position = Math.Min(box.CaretIndex, entry.Text.Length);
+        var focused = FocusManager?.GetFocusedElement() as Control;
+        var line = focused as BlankRows;
+        if(line is not null) {
+            // Only Tab opens it in a blank line.
+            if(!IsReadOnly && IsActive && askedBlank == (line, line.Index)) {
+                found = blanks?.FindChoices(GapOf(line)) ?? [];
+            }
+        } else if(!IsReadOnly && IsActive && IsEntryBox(focused) &&
+                  focused.DataContext is TextEntry entry && dismissed != (entry, entry.Text)) {
+            int position = Math.Min(((TextBox)focused).CaretIndex, entry.Text.Length);
             bool isAsked = asked == (entry, entry.Text);
-            if(entry is ScriptEntry && Document.Entries.Contains(entry)) {
+            if(entry.Text == "" && blanks is not null && !isAsked) {
+                // Neither does it open by itself in an entry that looks like one.
+            } else if(entry is ScriptEntry && Document.Entries.Contains(entry)) {
                 found = ScriptCompletion.Find(Document, entry.Text, position, isAsked,
                                               (ScriptEntry)entry);
             } else if(entry is MetadataEntry metadata && Document.Metadata.Contains(metadata)) {
@@ -3820,10 +3924,14 @@ public class MainWindow: Window {
            !shown.SequenceEqual(found)) {
             completionList.ItemsSource = found;
             completionList.SelectedIndex = 0;
+        } else if(!completionPopup.IsOpen && !isMoved) {
+            // It can be the same as the last time that it was open.
+            completionList.SelectedIndex = 0;
         }
-        if(box != completionBox || isMoved) completionPopup.IsOpen = false;
-        completionBox = box;
-        completionPopup.PlacementTarget = box;
+        if(focused != completionBox || isMoved) completionPopup.IsOpen = false;
+        completionBox = focused;
+        completionPopup.PlacementTarget = focused;
+        completionPopup.PlacementRect = line?.Line;
         completionPopup.IsOpen = true;
     }
 
@@ -3844,8 +3952,11 @@ public class MainWindow: Window {
             Complete(chosen);
             return true;
         case Key.Escape:
-            var entry = (TextEntry)completionBox.DataContext;
-            dismissed = (entry, entry.Text);
+            askedBlank = default;
+            if(completionBox is not BlankRows) {
+                var entry = (TextEntry)completionBox.DataContext;
+                dismissed = (entry, entry.Text);
+            }
             completionPopup.IsOpen = false;
             return true;
         default:
@@ -3864,9 +3975,386 @@ public class MainWindow: Window {
     // of it is typed.
     void Complete(ScriptCompletion chosen) {
         completionPopup.IsOpen = false;
+        if(completionBox is BlankRows line) {
+            if(StartEntry(line, chosen.Text) is TextEntry started) {
+                GoToEntry(started, chosen.Position, chosen.Selected);
+            }
+            return;
+        }
         var entry = (TextEntry)completionBox.DataContext;
         history.Do(() => entry.Text = chosen.Text);
         GoToEntry(entry, chosen.Position, chosen.Selected);
+    }
+
+
+    // The blank lines
+
+    // How many blank lines the row of an entry has above the entry.
+    public static readonly AttachedProperty<int> BlankCountProperty =
+        AvaloniaProperty.RegisterAttached<MainWindow, Control, int>("BlankCount");
+
+    public static int GetBlankCount(Control row) => row.GetValue(BlankCountProperty);
+    public static void SetBlankCount(Control row, int count) {
+        row.SetValue(BlankCountProperty, count);
+    }
+
+    // Shows as many blank lines as the file would have, or none if IsShowingBlanks is false.
+    void ShowBlanks() {
+        if(!IsShowingBlanks) {
+            blanks = null;
+        } else if(blanks is null) {
+            blanks = new BlankLines(Document);
+        } else {
+            blanks.Renew();
+        }
+        foreach(ItemsControl list in PageLists) {
+            foreach(Control container in list.GetRealizedContainers()) MarkBlanks(list, container);
+        }
+        foreach((string section, BlankRows rows) in sectionBlanks) {
+            rows.Count = blanks?.CountAt(new BlankGap(null, section)) ?? 0;
+        }
+        ShowHeadings();
+    }
+
+    // Shows the headings of the sections as the file has them while the blank lines are shown, in
+    // boxes if they can be changed, and otherwise always the same.
+    void ShowHeadings() {
+        foreach((string section, (TextBlock label, TextBox box)) in headings) {
+            string heading = Document.HeadingOf(section);
+            label.Text = blanks is null ? section : heading;
+            // One that is being typed isn't right until it is whole.
+            if(!box.IsFocused || shownHeadings.GetValueOrDefault(section) != heading) {
+                if((box.Text ?? "").Trim() != heading) box.Text = heading;
+            }
+            shownHeadings[section] = heading;
+            box.IsVisible = blanks is not null && !IsReadOnly;
+            label.IsVisible = !box.IsVisible;
+        }
+    }
+
+    // Puts back a heading that has been left with anything but its capitals changed.
+    void FinishHeading(string section) {
+        TextBox box = headings[section].Box;
+        string heading = Document.HeadingOf(section);
+        if(box.Text == heading) return;
+        if(!Document.SetHeading(section, box.Text)) {
+            status.Text = $"The heading was put back. Only the capitals of '{section}' can change.";
+        }
+        box.Text = heading;
+    }
+
+    void GoToHeading(string section, bool atEnd) {
+        TextBox box = headings[section].Box;
+        box.Focus();
+        box.CaretIndex = atEnd ? box.Text.Length : 0;
+    }
+
+    // The keys that leave the heading of a section, or change the blank lines beside it. Returns
+    // whether it was one.
+    bool UseHeadingKey(Key key, string section) {
+        TextBox box = headings[section].Box;
+        bool hasSelection = box.SelectionStart != box.SelectionEnd;
+        bool atStart = box.CaretIndex == 0 && !hasSelection;
+        bool atEnd = box.CaretIndex == (box.Text?.Length ?? 0) && !hasSelection;
+        if(key == Key.Up || key == Key.Left && atStart) {
+            if(!MoveFrom(stop => stop.Heading == section, -1)) {
+                this.FindControl<TextBox>("TitleBox").Focus();
+            }
+            return true;
+        }
+        if(key == Key.Down || key == Key.Right && atEnd) {
+            return MoveFrom(stop => stop.Heading == section, 1);
+        }
+        if(IsReadOnly) return false;
+        BlankGap above = blanks.AboveHeading(section), below = blanks.UnderHeading(section);
+        switch(key) {
+        case Key.Enter:
+            if(above is null) return true;
+            if(atStart) {
+                ChangeBlanks(above, 1);
+            } else {
+                ChangeBlanks(below, 1);
+                GoToBlank(below, 0);
+            }
+            return true;
+        case Key.Back when atStart:
+            if(above is not null) ChangeBlanks(above, -1);
+            return true;
+        case Key.Delete when atEnd:
+            if(below is not null) ChangeBlanks(below, -1);
+            return true;
+        default:
+            return false;
+        }
+    }
+
+    void MarkBlanks(ItemsControl list, Control container) {
+        if(list.ItemFromContainer(container) is not TextEntry entry) return;
+        SetBlankCount(container, blanks?.CountAt(new BlankGap(entry)) ?? 0);
+        container.IsVisible = IsShown(entry);
+    }
+
+    // Whether the entry has a row that can be seen. Empty options aren't a line of the file, so
+    // they would look like a blank line that isn't there.
+    bool IsShown(TextEntry entry) {
+        return blanks is null || entry is not OptionsEntry || entry.Text != "";
+    }
+
+    // Shows or hides the blank lines, as IsShowingBlanks says, and keeps what the user is looking
+    // at where it is.
+    void ToggleBlanks() {
+        Classes.Set("blanks", IsShowingBlanks);
+        WindowSettings?.WriteShowsBlankLines(IsShowingBlanks);
+        if(Document is null) return;
+        bool wasInBlank = lastBlank is not null;
+        TextEntry near = !wasInBlank ? null
+            : GapOf(lastBlank).Below ?? blanks?.EntryAbove(GapOf(lastBlank));
+        TextEntry kept = near ?? current ?? Document.Page.FirstOrDefault(entry => TopOf(entry) > 0);
+        double? top = TopOf(kept);
+        if(IsShowingBlanks && !IsReadOnly) {
+            // These aren't in the file either.
+            List<ScriptEntry> empty = Document.Entries.Where(
+                entry => entry.Text.Trim() == "" && !entry.HasFile && entry != current).ToList();
+            if(empty.Count > 0) {
+                history.Amend(() => empty.ForEach(entry => Document.Entries.Remove(entry)));
+            }
+        }
+        ShowBlanks();
+        scroller.UpdateLayout();
+        if(TopOf(kept) is double now && top is double before) {
+            scroller.Offset = scroller.Offset.WithY(Math.Max(0, scroller.Offset.Y + now - before));
+        }
+        if(IsShowingBlanks || !wasInBlank) return;
+        if(near is not null) {
+            GoToEntry(near, 0);
+        } else {
+            this.FindControl<TextBox>("TitleBox").Focus();
+        }
+    }
+
+    // Returns how far down the window the text of the entry is, without its blank lines, or null if
+    // it has no row.
+    double? TopOf(TextEntry entry) {
+        return entry is null ? null
+            : RowOf(entry)?.GetVisualDescendants().OfType<Border>().FirstOrDefault()
+                          ?.TranslatePoint(default, scroller)?.Y;
+    }
+
+    BlankGap GapOf(BlankRows rows) {
+        return rows.DataContext is TextEntry entry ? new BlankGap(entry)
+            : new BlankGap(null, sectionBlanks.First(pair => pair.Value == rows).Key);
+    }
+
+    // Puts the cursor in one of the blank lines of that place. This is at once, and not later as
+    // GoToEntry does it, so that what is typed next gets there.
+    void GoToBlank(BlankGap gap, int index) {
+        ShowBlanks();
+        if(gap.Below is ScriptEntry entry) GrowRowsFrom(Document.Entries.IndexOf(entry));
+        UpdateLayout();
+        BlankRows rows = gap.Below is null ? sectionBlanks[gap.Section]
+            : RowOf(gap.Below)?.GetVisualDescendants().OfType<BlankRows>().FirstOrDefault();
+        if(rows is null || rows.Count == 0) return;
+        rows.Index = index;
+        rows.Focus();
+        if(rows.TranslatePoint(rows.Line.Position, scroller) is not Point place) return;
+        double lowest = scroller.Viewport.Height - BlankRows.RowHeight - ScrollMargin;
+        double hidden = place.Y < 0 ? place.Y : Math.Max(0, place.Y - Math.Max(0, lowest));
+        scroller.Offset = scroller.Offset.WithY(Math.Max(0, scroller.Offset.Y + hidden));
+    }
+
+    // Goes from the entry or the blank lines that "isHere" finds to what is before or after, and
+    // past recipes that are hidden. Returns false if there is nothing.
+    bool MoveFrom(Predicate<(BlankGap Gap, TextEntry Entry, string Heading)> isHere, int step) {
+        List<(BlankGap Gap, TextEntry Entry, string Heading)> stops = blanks.ListStops().FindAll(
+            stop => stop.Heading is not null ? headings[stop.Heading].Box.IsEffectivelyVisible
+                : stop.Entry is null || IsShown(stop.Entry) && !IsFolded(stop.Entry));
+        int index = stops.FindIndex(isHere) + step;
+        if(index < 0 || index >= stops.Count) return false;
+        (BlankGap gap, TextEntry entry, string heading) = stops[index];
+        Pass(() => {
+            if(heading is not null) {
+                GoToHeading(heading, atEnd: step < 0);
+            } else if(entry is null) {
+                GoToBlank(gap, step < 0 ? blanks.CountAt(gap) - 1 : 0);
+            } else {
+                GoToEntry(entry, step < 0 ? entry.Text.Length : 0);
+            }
+        });
+        return true;
+    }
+
+    // Adds or takes away blank lines in one place, as one step to undo. Returns false if they have
+    // to stay.
+    bool ChangeBlanks(BlankGap gap, int change) {
+        history.Amend(blanks.Settle);
+        int count = blanks.CountAt(gap) + change;
+        if(count < blanks.LeastAt(gap)) return false;
+        history.Do(() => blanks.SetCount(gap, count),
+                   description: change > 0 ? "Add a blank line" : "Remove a blank line");
+        ShowBlanks();
+        RefreshSoon();
+        return true;
+    }
+
+    // Does what Enter, Backspace and Delete do at the ends of an entry while the blank lines are
+    // shown. Returns whether that was anything.
+    bool ChangeBlanksBeside(Key key, TextEntry entry, bool atStart, bool atEnd) {
+        if(IsReadOnly || key is not (Key.Enter or Key.Back or Key.Delete) ||
+           entry.Text.Trim() == "") {
+            return false;
+        }
+        blanks.Renew();
+        BlankGap above = new(entry), below = blanks.After(entry);
+        if(key == Key.Enter && atStart) return ChangeBlanks(above, 1);
+        if(key == Key.Enter && entry is OptionsEntry) {
+            ChangeBlanks(below, 1);
+            GoToBlank(below, 0);
+            return true;
+        }
+        if(key == Key.Back && atStart) return blanks.CountAt(above) > 0 && ChangeBlanks(above, -1);
+        return key == Key.Delete && atEnd && blanks.CountAt(below) > 0 && ChangeBlanks(below, -1);
+    }
+
+    // The keys of a blank line, and those that go into the first from the title.
+    void OnBlankKeyDown(object sender, KeyEventArgs e) {
+        if(blanks is null) return;
+        if(e.Source == this.FindControl<TextBox>("TitleBox")) {
+            if(e.KeyModifiers != KeyModifiers.None) return;
+            if(e.Key == Key.Down) {
+                e.Handled = MoveFrom(_ => false, 1);
+            } else if(e.Key == Key.Enter && !IsReadOnly) {
+                e.Handled = true;
+                ChangeBlanks(blanks.UnderHeading(""), 1);
+                GoToBlank(blanks.UnderHeading(""), 0);
+            }
+            return;
+        }
+        if(e.Source is TextBox box && headings.FirstOrDefault(pair => pair.Value.Box == box).Key
+               is string section) {
+            if(e.KeyModifiers == KeyModifiers.None) e.Handled = UseHeadingKey(e.Key, section);
+            return;
+        }
+        if(e.Source is not BlankRows rows) return;
+        if(e.Key == Key.V && e.KeyModifiers == KeyModifiers.Control && !IsReadOnly) {
+            e.Handled = true;
+            _ = PasteInBlankAsync(rows);
+            return;
+        }
+        if(e.KeyModifiers != KeyModifiers.None) return;
+        if(completionPopup.IsOpen && completionBox == rows && UseCompletionKey(e.Key)) {
+            e.Handled = true;
+            return;
+        }
+        BlankGap gap = GapOf(rows);
+        int index = rows.Index;
+        e.Handled = true;
+        switch(e.Key) {
+        case Key.Up or Key.Left:
+        case Key.Down or Key.Right:
+            int step = e.Key is Key.Up or Key.Left ? -1 : 1;
+            if(index + step >= 0 && index + step < rows.Count) {
+                rows.Index = index + step;
+                GoToBlank(gap, rows.Index);
+            } else if(!MoveFrom(stop => stop.Gap == gap, step) && step < 0) {
+                this.FindControl<TextBox>("TitleBox").Focus();
+            }
+            break;
+        case Key.Enter when !IsReadOnly:
+            ChangeBlanks(gap, 1);
+            GoToBlank(gap, index + 1);
+            break;
+        case Key.Back when !IsReadOnly:
+        case Key.Delete when !IsReadOnly:
+            // Backspace goes to the end of the line above, and Delete stays where it is.
+            bool isBack = e.Key == Key.Back;
+            TextEntry above = blanks.EntryAbove(gap);
+            if(!ChangeBlanks(gap, -1)) {
+                status.Text = "This blank line has to stay, or what is above it and what is " +
+                              "below it would be read as one.";
+            } else if(isBack && index == 0 && above is not null) {
+                GoToEntry(above, above.Text.Length);
+            } else if(isBack && index == 0 && BlankLines.SectionOf(gap) != "") {
+                GoToHeading(BlankLines.SectionOf(gap), atEnd: true);
+            } else if(isBack ? rows.Count > 0 : index < rows.Count) {
+                GoToBlank(gap, isBack ? Math.Max(0, index - 1) : index);
+            } else if(gap.Below is not null) {
+                GoToEntry(gap.Below, 0);
+            } else if(!MoveFrom(stop => stop.Entry is not null && stop.Entry == above, 1)) {
+                this.FindControl<TextBox>("TitleBox").Focus();
+            }
+            break;
+        case Key.Enter:
+            status.Text = ReadOnlyNote;
+            break;
+        case Key.Tab when !IsReadOnly:
+            // It never goes anywhere else, even if there is nothing to list.
+            askedBlank = (rows, index);
+            ShowCompletions();
+            if(!completionPopup.IsOpen) status.Text = "There is nothing to choose from here.";
+            break;
+        default:
+            e.Handled = false;
+            break;
+        }
+    }
+
+    // What is typed in a blank line starts an entry there.
+    void OnBlankTextInput(object sender, TextInputEventArgs e) {
+        if(e.Source is not BlankRows rows || string.IsNullOrEmpty(e.Text)) return;
+        e.Handled = true;
+        // A line of spaces is as blank as before.
+        if(e.Text.Trim() != "") StartEntry(rows, e.Text);
+    }
+
+    async Task PasteInBlankAsync(BlankRows rows) {
+        string text = Clipboard is null ? null : await Clipboard.TryGetTextAsync();
+        text = text?.ReplaceLineEndings("\n").Trim('\n');
+        if(string.IsNullOrWhiteSpace(text) || lastBlank != rows || IsReadOnly) return;
+        if(StartEntry(rows, text) is TextEntry entry && lastTextBox?.DataContext == entry) {
+            SplitEntry(lastTextBox, entry);
+        }
+    }
+
+    // Makes an entry with the text of the blank line that the cursor is in, and puts the cursor at
+    // its end. Returns null if it can't be one. As with GoToBlank, this is at once.
+    TextEntry StartEntry(BlankRows rows, string text) {
+        (BlankGap gap, int index) = (GapOf(rows), rows.Index);
+        completionPopup.IsOpen = false;
+        askedBlank = default;
+        history.Amend(blanks.Settle);
+        TextEntry entry = null;
+        history.DoTyping(() => entry = blanks.Start(gap, index, text));
+        if(entry is null) {
+            status.Text = "Only the line of options in square brackets can go here, and there is " +
+                          "one already.";
+            return null;
+        }
+        ShowBlanks();
+        if(entry is ScriptEntry script) GrowRowsFrom(Document.Entries.IndexOf(script));
+        ShowInPanel(entry);
+        UpdateLayout();
+        Control row = RowOf(entry);
+        if(row is null || BoxIn(row) is not TextBox box) {
+            GoToEntry(entry, entry.Text.Length);
+            return entry;
+        }
+        box.Focus();
+        box.CaretIndex = entry.Text.Length;
+        ShowRow(row);
+        return entry;
+    }
+
+    // Makes a blank line of an entry when the last of its text is deleted, if it can be one.
+    bool MakeBlank(TextEntry entry) {
+        if(blanks is null || entry.Text != "" || !Document.ListOf(entry).Contains(entry)) {
+            return false;
+        }
+        (BlankGap Gap, int Index)? made = null;
+        history.Amend(() => made = blanks.Clear(entry));
+        if(made is not (BlankGap gap, int index)) return false;
+        GoToBlank(gap, index);
+        RefreshSoon();
+        return true;
     }
 
     // Returns whether the cursor is on that line of the box, as they are wrapped on screen.
@@ -3978,9 +4466,11 @@ public class MainWindow: Window {
     }
 
     // Returns where the Append menu puts an entry: after the current one, at the start if the
-    // heading of the script is selected, or at the end if the user isn't in the script.
+    // heading of the script is selected, or at the end if the user isn't in the script. If the
+    // cursor is in a blank line, it is where that is.
     int IndexAfterCurrent() {
         if(selectedHeading == ScriptHeading) return 0;
+        if(lastBlank?.DataContext is ScriptEntry below) return Document.Entries.IndexOf(below);
         int index = current is ScriptEntry entry ? Document.Entries.IndexOf(entry) : -1;
         return index < 0 ? Document.Entries.Count : index + 1;
     }

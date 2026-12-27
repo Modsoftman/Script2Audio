@@ -145,6 +145,7 @@ public sealed class Screenshots: IDisposable {
             await TakeExportAsync(window);
             await TakeTracksAsync(window);
             TakeComments(window);
+            TakeBlankLines(window);
             CloseWithoutSaving(window);
             return true;
         }, CancellationToken.None);
@@ -483,6 +484,21 @@ public sealed class Screenshots: IDisposable {
         Settle();
     }
 
+    // The start of the script with its blank lines, and the cursor in one of them.
+    void TakeBlankLines(MainWindow window) {
+        ScriptDocument document = window.Document;
+        window.IsShowingBlanks = true;
+        Settle();
+        window.RowOf(document.Entries[1]).GetVisualDescendants().OfType<BlankRows>().First()
+              .Focus();
+        Settle();
+        Rect area = AreaOf(window, window.RowOf(document.Entries[0]))
+            .Union(AreaOf(window, window.RowOf(document.Entries[3])));
+        Save(window, "blank-lines", area.WithWidth(640), default);
+        window.IsShowingBlanks = false;
+        Settle();
+    }
+
     // What kind of file to export the audio as.
     async Task TakeExportAsync(MainWindow window) {
         WaitForMix(window);
@@ -674,6 +690,10 @@ public sealed class Screenshots: IDisposable {
         // A popup is a window of its own, which isn't drawn with this one unless it is put in it.
         var popup = window.FindControl<Popup>("CompletionPopup");
         popup.ShouldUseOverlayLayer = true;
+        // The list is long, and opens above the entry if there is no room for it below.
+        double height = window.Height;
+        window.Height = 1200;
+        Settle();
         Enter(window, document.Entries[1]);
         Assert.True(popup.IsOpen);
         WaitForMix(window);
@@ -681,6 +701,8 @@ public sealed class Screenshots: IDisposable {
             .Union(AreaOf(window, window.FindControl<ListBox>("CompletionList")).Inflate(12))
             .Intersect(AreaOf(window, Named(window, "ScriptScroller")));
         Save(window, "completions", area, default);
+        window.Height = height;
+        Settle();
     }
 
 

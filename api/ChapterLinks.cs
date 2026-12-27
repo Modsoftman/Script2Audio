@@ -308,25 +308,22 @@ public static class ChapterLinks {
 
     // FIND LINKS
     // "lines" is the whole of a script. Links in comments are left out. "Index" is that of the
-    // line.
+    // line. Any heading starts a block, so a link can come straight after anything.
     //
     public static List<(int Index, string Path)> FindLinks(IReadOnlyList<string> lines) {
         bool[] isComment = ScriptComments.Mark(lines, ScriptComments.Find(lines, 1, false));
         var links = new List<(int, string)>();
-        bool isScript = false, isStart = true;
+        bool isScript = false;
         for(int i = 1; i < lines.Count; i++) {
             if(isComment[i]) continue;
             if(!isScript) {
                 isScript = ScriptParser.IsHeading(lines[i], "Script");
                 continue;
             }
-            // In the middle of a dialog, it is a mistake that the parser reports.
-            if(isStart && ScriptParser.SplitDivision(lines[i]) is
-                              (DivisionLevel.Chapter, string title) &&
-               Split(title) is string path) {
+            if(ScriptParser.SplitDivision(lines[i]) is
+                   (DivisionLevel.Chapter, string title) && Split(title) is string path) {
                 links.Add((i, path));
             }
-            isStart = lines[i] == "";
         }
         return links;
     }

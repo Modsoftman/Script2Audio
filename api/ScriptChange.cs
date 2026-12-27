@@ -40,6 +40,9 @@ public class ScriptChange {
     readonly bool isSingle;
     readonly TextEntry subject;
 
+    // The entry that was added, if that is all that changed, or null.
+    readonly TextEntry started;
+
     // The entry that the user moved, or null if that isn't known. Swapping two entries looks the
     // same whichever of them it was.
     readonly TextEntry moved;
@@ -83,6 +86,9 @@ public class ScriptChange {
             subject = changed[0].After.Entry;
             settings = CompareSettings(changed[0].Before, changed[0].After);
         }
+        if(added.Count == 1 && removed.Count == 0 && changed.Count == 0 && !IsTitleChanged) {
+            started = added[0].Entry;
+        }
         IsTyping = isSingle && !IsFileChanged && ListTexts().Any(texts => {
             (_, _, string come) = Compare(texts.Before, texts.After);
             return come.Length <= 1 && come != "\n";
@@ -94,10 +100,12 @@ public class ScriptChange {
     // CONTINUES
     // Returns whether this is more of the same as "last", the change before it, so that they are
     // one step for the user: the next letter in the same place, if it came soon enough after it,
-    // which "isSoon" says.
+    // which "isSoon" says. The last can also be one that added the entry.
     //
     public bool Continues(ScriptChange last, bool isSoon) {
-        if(!isSoon || !isSingle || !last.isSingle || subject != last.subject) return false;
+        bool isSame = last.started is not null ? subject == last.started
+                                               : last.isSingle && subject == last.subject;
+        if(!isSoon || !isSingle || !isSame) return false;
         return ListTexts().Any(texts => {
             (_, string gone, string come) = Compare(texts.Before, texts.After);
             return gone.Length + come.Length == 1 && come != "\n";
@@ -148,6 +156,22 @@ public class ScriptChange {
             if(IsTitleChanged) {
                 return new HistoryPlace(null, FindEnd(before.Title, after.Title));
             }
+            if(IsOnlyLayout) {
+                // Next to the blank lines that were added or taken away, or under the heading.
+                EntryState near = before.All.Zip(after.All)
+                    .FirstOrDefault(pair => !pair.First.HasBlanksOf(pair.Second)).Second;
+                string section = ChangedHeading.Key ??
+                    after.SectionBlanks.Except(before.SectionBlanks).FirstOrDefault().Key;
+                near ??= section?.ToLowerInvariant() switch {
+                    "metadata"       => after.Metadata.FirstOrDefault(),
+                    "voices"         => after.Voices.FirstOrDefault(),
+                    "sounds"         => after.Sounds.FirstOrDefault(),
+                    "pronunciations" => after.Pronunciations.FirstOrDefault(),
+                    "script"         => after.Entries.FirstOrDefault(),
+                    _                => after.All.LastOrDefault(),
+                };
+                return new HistoryPlace(near?.Entry, 0);
+            }
             EntryState moved = before.All.Zip(after.All)
                 .FirstOrDefault(pair => pair.First.Entry != pair.Second.Entry).Second;
             return new HistoryPlace(moved?.Entry, 0);
@@ -185,10 +209,26 @@ public class ScriptChange {
         return (start, old[start..^end], now[start..^end]);
     }
 
+    // The heading of a section whose capitals changed, by its name, or nulls.
+    KeyValuePair<string, string> ChangedHeading =>
+        after.SectionHeadings.Except(before.SectionHeadings)
+             .Concat(before.SectionHeadings.Except(after.SectionHeadings)).FirstOrDefault();
+
+    // Whether nothing but the blank lines or the headings of the sections changed.
+    bool IsOnlyLayout =>
+        added.Count == 0 && removed.Count == 0 && changed.Count == 0 && !IsTitleChanged &&
+        before.All.Select(state => state.Entry).SequenceEqual(
+            after.All.Select(state => state.Entry));
+
     string Describe() {
         if(added.Count > 0 && removed.Count > 0) return "Change several entries";
         if(added.Count > 0) return DescribeAdded();
         if(removed.Count > 0) return DescribeRemoved();
+        if(IsOnlyLayout) {
+            string heading = ChangedHeading.Key;
+            return heading is null ? "Change the blank lines"
+                                   : $"Change the capitals of {Quote(heading)}";
+        }
         if(changed.Count == 0 && !IsTitleChanged) return DescribeMove();
         if(!isSingle) return "Change several entries";
         return IsTitleChanged

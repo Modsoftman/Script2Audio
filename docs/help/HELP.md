@@ -252,6 +252,10 @@ The marks appear a moment after a change, and only count speech that has been ge
 
 **File > Open Recent** lists up to 10 scripts that you opened or saved last, with the latest first. The one that is open now isn't in the list, and neither is one that has been moved, renamed or deleted. A script on a drive that isn't connected is listed again once the drive is back. The submenu is dimmed if there is nothing to list.
 
+### Close a script
+
+**File > Close** does the same as **File > New**: it asks whether to save any changes, and then starts a new script. To close the app, choose **File > Exit**.
+
 ## Write the script
 
 The script works like one page of text. Click in an entry to put the cursor there and type, and the arrow keys then go from one entry to the next.
@@ -261,7 +265,7 @@ An entry can also be **selected** without the cursor in it, to look at its setti
 | To do this | Do this |
 |---|---|
 | Start a new entry | Press Enter twice. In **Metadata**, **Voices**, **Sounds** and **Pronunciations**, press it once. |
-| Start an entry with a character, a sound, a pause or a heading | In a new entry of the script, a list of them appears, which gets shorter as you type. Press the up and down arrows to choose one and Tab or Enter to use it, or click one. Press Escape to close the list, and Tab to open it again. Tab also opens it in the name at the start of an entry that is already right, to change it for another. |
+| Start an entry with a character, a sound, a pause or a heading | In a new entry of the script, a list of them appears as you would type them: `Mara:`, `{knock}`, `{[` for a [sound that the app makes](#synthesize-a-sound), `{pause`, `##` for a chapter and `###` for a section. It gets shorter as you type, with or without the signs. Press the up and down arrows to choose one and Tab or Enter to use it, or click one. Press Escape to close the list, and Tab to open it again. Tab also opens it in the name at the start of an entry that is already right, to change it for another. |
 | Change who says a dialog | Change the name before the colon. While it isn't the name of a character, a list of the characters appears, as for a new entry, and the rest of the dialog is kept. |
 | Change the sound of a cue | Change its name, inside the braces. While it isn't the name of a sound, a list of the sounds appears, and the cue's options are kept. |
 | Split a dialog in two | Press Enter twice in the middle of it. The second part is given the same name, mood and other settings, which go again if you join them. If there is a pause there, [the speech is divided too](#divide-a-dialog-with-its-speech). |
@@ -282,6 +286,25 @@ An entry can also be **selected** without the cursor in it, to look at its setti
 ![The list of what a new entry can start with](screenshots/completions.png)
 
 A character that the script uses can't be deleted. Delete what uses it first, or change that to use another. A sound that the script uses [can be deleted along with its cues](#delete-a-sound).
+
+### Blank lines
+
+The blank lines of a file mean nothing, apart from the one between two dialogs, and the app keeps them where they are. Usually they aren't shown, and anything new gets them to suit what is around it. To see and change them, choose **View > Blank Lines**. Choose it again to hide them.
+
+![The script with its blank lines, and the cursor in one](screenshots/blank-lines.png)
+
+Each blank line then has a row of its own, and there is a thin rule under everything. Click a blank line, or go to it with the arrow keys. Then:
+
+- **Press Enter** to add another.
+- **Press Backspace or Delete** to take it away. The last one between two dialogs has to stay, or they would be read as one.
+- **Type something** to start a new entry there, of whatever kind the section has. The blank lines above and below it stay. The first line under the title is for the options of the whole script, and under **Voices** or **Sounds** a `[` there starts those of the section.
+- **Press Tab** for the list of what the line can start with, in any section. It doesn't open by itself in a blank line.
+
+At the end of an entry, Enter goes to a new blank line under it. In a dialog, press it twice, as the first only starts another line of the dialog. At the start of an entry, Enter adds a blank line above it, and Backspace takes one away. Deleting all the text of an entry leaves a blank line. **Undo** works for all of this.
+
+The headings of the sections, such as **Voices**, are then shown as the file has them, in capitals or not. Click one to change its capitals, such as to `VOICES`. No other change to it is kept, or it wouldn't be a heading any more. Enter at its end adds a blank line under it.
+
+An empty line for options isn't in the file, so it isn't there while the blank lines are shown. The app remembers whether you were showing them.
 
 ### Comments
 
@@ -434,7 +457,7 @@ The menu item is dimmed until you have saved the script once, as it has no name 
 
 ### The navigation pane
 
-The navigation pane lists the title, the chapters, the sections and the [bookmarks](#bookmarks), in the order of the script. To show or hide it, press the button with three lines to the left of the menus, choose **Navigate > Navigation Pane**, or press Ctrl+Shift+O.
+The navigation pane lists the title, the chapters, the sections and the [bookmarks](#bookmarks), in the order of the script. To show or hide it, press the button with three lines to the left of the menus, choose **View > Navigation Pane**, or press Ctrl+Shift+O.
 
 ![The navigation pane, beside the script](screenshots/navigation.png)
 
@@ -1038,7 +1061,7 @@ The app checks the script as you edit it, and lists what is wrong at the bottom 
 | There may not be enough minutes | Wait until they reset, or generate the script in parts. What you have generated is kept. |
 | `[#mark]` is a bookmark, not a mood | Only the first square brackets of a dialog can have a [bookmark](#bookmarks). Delete it, and tick **Bookmark** in the panel instead. |
 | `[##]` or another reference has nothing to refer to | It is for a [chapter or a section](#refer-to-a-heading-in-a-dialog) that the dialog is in, so there has to be one above it. A new chapter starts without a section. |
-| A heading needs a blank line, or a title | A [chapter or a section](#chapters-and-sections) is an entry of its own. Press Enter twice before and after it, and give it a title. |
+| A heading needs a title | Write one after the signs of the [chapter or the section](#chapters-and-sections) |
 | A chapter's file doesn't exist, or can't be used | Check the path in the link, and that the first two lines of the file are its title and a link to this script. Then press **Load Chapter**. The rest of the script can still be saved, and that never changes the chapter's file. See [Keep a chapter in its own file](#keep-a-chapter-in-its-own-file). |
 | `#mark` has to come last | Move it to the end of the options, as everything after it is the [bookmark's](#bookmarks) name. Only the command line app says this, as the GUI moves it when it saves. |
 | A name or a word is said wrongly | Add a [pronunciation](#pronunciations) for it |
@@ -1125,6 +1148,8 @@ A script with a lot of synthesized music takes a while to be ready the first tim
 ```text
 script2audio --keep-sounds visitor.s2a
 ```
+
+With `--keep-all-sounds` instead, it keeps the short sounds too, which helps a little on a slow computer.
 
 An AI agent can use `--check` and `--list-voices` to [turn a story into a script](#turn-a-story-into-a-script-with-ai).
 

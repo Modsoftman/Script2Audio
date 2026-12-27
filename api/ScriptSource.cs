@@ -156,8 +156,10 @@ public sealed class ScriptSource {
                     return true;
                 }
                 if(isChapterComment) return false;
-                bool isOther = isStart && ScriptParser.SplitDivision(chapter.Lines[j]) is
-                                              (DivisionLevel.Chapter, _);
+                // Without a title, it is only one where nothing is above it.
+                bool isOther = ScriptParser.SplitDivision(chapter.Lines[j]) is
+                                   (DivisionLevel.Chapter, string other) &&
+                               (isStart || other != "");
                 isStart = chapter.Lines[j] == "";
                 if(!isOther) return false;
                 Add(chapter.Lines[j], path, j + 1);

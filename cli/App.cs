@@ -25,6 +25,7 @@ public static class App {
                             [--force]
                script2audio --check <script.s2a or chapter.s2b>
                script2audio --keep-sounds <script.s2a> [-o <folder>]
+               script2audio --keep-all-sounds <script.s2a> [-o <folder>]
                script2audio --list-voices
                script2audio --set-key [<key>]
                script2audio --test-key
@@ -62,6 +63,8 @@ public static class App {
                          and keep them, so that it is ready sooner when the GUI opens it. They
                          go where speech is kept, or in the folder after -o. This uses none of
                          your quota, and needs no key.
+          --keep-all-sounds
+                         The same, but with the quick sounds too.
           --list-voices  List the voices that a script can use, one on each line, with tabs
                          between what is known about each. This uses none of your quota.
           --set-key      Save your TaskAGI key, or ask for it if you leave it out. It is only
@@ -111,12 +114,15 @@ public static class App {
                 return await CheckAsync(args.First(arg => arg != "--check"), http, apiKey.Find(),
                                         speechFolder, output, error);
             }
-            if(args is ["--keep-sounds", string script] && !script.StartsWith('-')) {
-                return KeepSounds(script, speechFolder, output, error);
+            if(args is ["--keep-sounds" or "--keep-all-sounds", string script] &&
+               !script.StartsWith('-')) {
+                return KeepSounds(script, speechFolder, args[0] == "--keep-all-sounds", output,
+                                  error);
             }
-            if(args is ["--keep-sounds", string from, "-o" or "--output", string to] &&
+            if(args is ["--keep-sounds" or "--keep-all-sounds", string from,
+                        "-o" or "--output", string to] &&
                !from.StartsWith('-') && to != "") {
-                return KeepSounds(from, to, output, error);
+                return KeepSounds(from, to, args[0] == "--keep-all-sounds", output, error);
             }
             if(args is ["--set-key"]) {
                 output.Write("TaskAGI key: ");
@@ -349,10 +355,15 @@ public static class App {
 
 
     // KEEP SOUNDS
-    // Synthesizes what the script plays, and keeps what was slow to make in the folder. Returns the
-    // exit code. Throws if the script can't be read, or a sound can't be kept.
+    // Synthesizes what the script plays, and keeps what was slow to make in the folder, or all of
+    // it if "all" is true. Returns the exit code. Throws if the script can't be read, or a sound
+    // can't be kept.
     //
-    static int KeepSounds(string scriptPath, string folder, TextWriter output, TextWriter error) {
+    static int KeepSounds(string     scriptPath,
+                          string     folder,
+                          bool       all,
+                          TextWriter output,
+                          TextWriter error) {
         CheckExtension(scriptPath);
         CheckResult check = ScriptParser.Parse(ScriptSource.Load(scriptPath));
         WriteProblems(check, scriptPath, error);
@@ -366,8 +377,8 @@ public static class App {
                     .Where(sample => !SoundSampler.IsFile(sample.Path) &&
                                      !SoundSampler.IsTbd(sample.Path))
                     .DistinctBy(sample => SynthStore.FileName(sample.Path, sample.Loop))) {
-            if(!sounds.Get(sample.Path, sample.Loop).IsSlow) continue;
-            sounds.Keep([sample.Path]);
+            if(!sounds.Get(sample.Path, sample.Loop).IsSlow && !all) continue;
+            sounds.Keep([sample.Path], all);
             if(!store.Contains(sample.Path, sample.Loop)) {
                 throw new IOException($"A sound couldn't be saved in {folder}.");
             }

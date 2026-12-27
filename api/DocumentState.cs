@@ -12,10 +12,18 @@ using System.Linq;
 // ENTRY STATE
 // What one entry was: its text, which its settings are read from, and the character and sound that
 // it uses, which are null if it has none. The text alone doesn't say which of those it is when two
-// have the same name. File is the one that the chapter it starts is in, or null.
+// have the same name. File is the one that the chapter it starts is in, or null. Blanks are the
+// blank lines around it, and FileBlanks those around the link to that file.
 //
 public record EntryState(TextEntry Entry, string Text, VoiceEntry Speaker, SoundEntry Sound,
-                         ChapterFile File);
+                         ChapterFile File, EntryBlanks Blanks, EntryBlanks FileBlanks) {
+    // Whether the blank lines are the same as in another state of the entry.
+    public bool HasBlanksOf(EntryState other) {
+        return Blanks.Before == other.Blanks.Before && Blanks.After == other.Blanks.After &&
+               FileBlanks.Before == other.FileBlanks.Before &&
+               FileBlanks.After == other.FileBlanks.After;
+    }
+}
 
 
 // DOCUMENT STATE
@@ -40,6 +48,15 @@ public class DocumentState {
     public IReadOnlyList<EntryState> Sounds { get; private init; }
     public IReadOnlyList<EntryState> Pronunciations { get; private init; }
     public IReadOnlyList<EntryState> Entries { get; private init; }
+
+    // The blank lines around the headings of the sections, by name, and at the end.
+    public IReadOnlyList<KeyValuePair<string, SectionSpacing>> SectionBlanks {
+        get; private init;
+    }
+    int BlanksAtEnd { get; init; }
+
+    // Those headings, as they are written, by name.
+    public IReadOnlyList<KeyValuePair<string, string>> SectionHeadings { get; private init; }
 
     // Characters and sounds that the script names, but that aren't listed yet.
     IReadOnlyList<EntryState> Unlisted { get; init; }
@@ -80,6 +97,9 @@ public class DocumentState {
             Pronunciations = document.Pronunciations.Select(ReadEntry).ToList(),
             Unlisted  = used.Where(entry => entry is not null && !listed.Contains(entry))
                             .Distinct().Select(ReadEntry).ToList(),
+            SectionBlanks = document.SectionBlanks.OrderBy(pair => pair.Key).ToList(),
+            BlanksAtEnd   = document.BlanksAtEnd,
+            SectionHeadings = document.SectionHeadings.OrderBy(pair => pair.Key).ToList(),
             IsSettled = !document.Metadata.Concat<TextEntry>(document.Voices)
                                  .Concat(document.Sounds)
                                  .Concat(document.Pronunciations)
@@ -89,7 +109,8 @@ public class DocumentState {
         EntryState ReadEntry(TextEntry entry) {
             var script = entry as ScriptEntry;
             var state = new EntryState(entry, entry.Text, script?.Speaker, script?.Cue?.Sound,
-                                       script?.File);
+                                       script?.File, entry.Blanks,
+                                       script?.File?.Blanks ?? default);
             return known.TryGetValue(entry, out EntryState same) && same == state ? same : state;
         }
     }
@@ -121,6 +142,20 @@ public class DocumentState {
             RestoreUses(state);
         }
         RestoreList(document.Entries, Entries);
+
+        foreach(EntryState state in All) {
+            state.Entry.Blanks = state.Blanks;
+            if(state.File is not null) state.File.Blanks = state.FileBlanks;
+        }
+        document.SectionBlanks.Clear();
+        foreach((string name, SectionSpacing blanks) in SectionBlanks) {
+            document.SectionBlanks[name] = blanks;
+        }
+        document.BlanksAtEnd = BlanksAtEnd;
+        document.SectionHeadings.Clear();
+        foreach((string name, string heading) in SectionHeadings) {
+            document.SectionHeadings[name] = heading;
+        }
     }
 
 
@@ -162,11 +197,15 @@ public class DocumentState {
                AreSame(Metadata, other.Metadata) &&
                AreSame(Voices, other.Voices) && AreSame(Sounds, other.Sounds) &&
                AreSame(Pronunciations, other.Pronunciations) &&
-               AreSame(Entries, other.Entries);
+               AreSame(Entries, other.Entries) && BlanksAtEnd == other.BlanksAtEnd &&
+               SectionBlanks.SequenceEqual(other.SectionBlanks) &&
+               SectionHeadings.SequenceEqual(other.SectionHeadings);
 
         static bool AreSame(IReadOnlyList<EntryState> a, IReadOnlyList<EntryState> b) {
-            return a.Select(state => (state.Entry, state.Text, state.File))
-                    .SequenceEqual(b.Select(state => (state.Entry, state.Text, state.File)));
+            return a.Count == b.Count && a.Zip(b).All(pair =>
+                (pair.First.Entry, pair.First.Text, pair.First.File) ==
+                    (pair.Second.Entry, pair.Second.Text, pair.Second.File) &&
+                pair.First.HasBlanksOf(pair.Second));
         }
     }
 }

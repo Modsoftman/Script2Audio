@@ -548,7 +548,6 @@ public class ScriptDocumentTests {
     [InlineData("Mara: Hi [speed=2] there", "speed must be a number from 0.5 to 1.5")]
     [InlineData("Mara: Hi {there", "on a line of its own")]
     [InlineData("{door} {door}", "on a line of its own")]
-    [InlineData("{door}\nMara: Hi.", "on a line of its own")]
     [InlineData("Mara:", "no words")]
     [InlineData("No, nobody says this.", "doesn't start with a character's name")]
     [InlineData("{door; loop}", "loop forever")]
@@ -640,11 +639,12 @@ public class ScriptDocumentTests {
         Assert.True(problem.BlocksSaving);
     }
 
-    // Saving puts in the blank line that is missing.
     [Fact]
     public void KeepsWhatIsStraightUnderAHeading() {
         ScriptDocument document = Read(Header + "## One\n### Two\nMara: Hi.\nBye.\n");
-        Assert.EndsWith("Script\n\n## One\n\n### Two\n\nMara: Hi.\nBye.\n", Write(document));
+        Assert.Equal(["## One", "### Two", "Mara: Hi.\nBye."],
+                     document.Entries.Select(entry => entry.Text));
+        Assert.EndsWith("## One\n### Two\nMara: Hi.\nBye.\n", Write(document));
     }
 
     [Fact]

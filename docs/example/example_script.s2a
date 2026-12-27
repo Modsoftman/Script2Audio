@@ -1,8 +1,8 @@
 # The Keeper of Gull Rock
 [tempo=1.2; volume=50]
 
-Metadata
 
+METADATA
 Author: Claude Code Opus 5.5
 Narrator: The script2audio cast
 Cover: art/cover.jpg
@@ -11,16 +11,17 @@ Genre: Audiobook
 Description: A tale of mysterious events in a lighthouse
 Publisher: Modsoftman
 
-Voices
-[volume=150]
 
+VOICES
+[volume=150]
 Narrator: Rupert; speed=0.95; pitch=-2; volume=125 [calm and unhurried, like a bedtime story]
 Caoimhe: Nadia [wry and a little tired]
 Old Tom: Victor; speed=0.9; tempo=0.8; pitch=-2; language=en
 French Operator: Hélène; volume=87; language=fr [urgent, through static]
 Radio Operator: Amina; speed=1.1; tempo=1.05; volume=87
 
-Sounds
+
+SOUNDS
 [volume=112]
 
 // The opening of an old radio play.
@@ -41,6 +42,7 @@ fanfare: [organ, t=100
     v=90 v~ 64{ C2:16 } v=30
   | i=drums v=70 R:4 crash:2. R:4 crash:2. R:4 crash:2. R:4 v=100 (kick crash):2. }
 ]; volume=95
+
 // The same theme to close: a low chord swells
 // under "The End", and then the opening motif
 // comes back and ends in a major key.
@@ -59,6 +61,7 @@ closing: [organ, t=100
     3{ F2 } Ab2:2. 3{ G2 } G2:2. 3{ G2 } v=60 v~ 20{ C2:16 } v=100 C2:4
   | i=drums v=70 R:1. R:4 crash:2. R:4 crash:2. R:4 v=100 (kick crash):1. }
 ]; volume=95
+
 // Rain, wind and far thunder, for as long
 // as the story. The close thunder has cues
 // of its own, so that it comes when needed.
@@ -67,16 +70,20 @@ storm: [weather, t=60
   | f=35..70 28?{ wind:4 }
   | f=15..50 9?{ T:5..12 thunder } }
 ]; volume=75
+
 lightning: [weather, f=95 thunder]
 knock: [foley, t=150 u=6 f=60 3{ knock }]
 pounding: [foley, t=230 u=7 f=95 6{ knock }]
 pounding again: sounds/knocking.mp3; volume=110
 door opens: [foley, f=75 dooropen]; volume=170
 door slams: [foley, f=90 doorshut]
+
 Tom comes in: [foley, t=75 u=10 f=75 p=-40
 p~ 2?{ stonestep } p=0 stonestep]; volume=200
+
 Tom sits down: [foley, t=80 u=10 f=45 6{ woodstep }]
 static: [static]; volume=107
+
 // A big band on Caoimhe's old radio, in a
 // gentle swing that loops without a gap.
 radio swing: [clarinet, t=112 a=0
@@ -111,31 +118,27 @@ radio swing: [clarinet, t=112 a=0
     R:1 R:2. (A3 Eb4):8t R:4t R:1 R:2 (A3 C4):4t (A3 D4):8t (A3 C4)
     R:1*2 R:4 (A3 C4):2. (Bb3 D4):2 (Bb3 E4):2 }
 ]; tempo=0.8333333333333333; volume=60
+
 // The hiss and crackle behind the music
 radio static: [static]; tempo=0.83; volume=25
 
-Pronunciations
 
+PRONUNCIATIONS
 Caoimhe: Keeva
 
-Script
 
+SCRIPT
 ## Chapter #: An Unexpected Knock
-
 {fanfare; under}
-
 {pause 7.8}
 
 // The lightning strikes on the last chord
 {lightning; under; volume=90}
-
 {storm; under; loop; volume=60; ramp-start=4}
-
 {pause 1.7}
 
 // The music fades out behind the title
 {fanfare; stop; under; ramp-start=6}
-
 {pause 0.8}
 
 Narrator: [volume=150; pause=2] [#title]
@@ -144,17 +147,12 @@ Narrator: [volume=150; pause=3] [##title]
 
 // Caoimhe's radio plays by itself for a moment, and then goes down behind the words
 {radio static; under; loop; ramp-start=2}
-
 {radio swing; under; loop; ramp-start=3}
-
 {pause 6}
-
 {radio static; under; loop; volume=70; ramp-start=1.5}
-
 {radio swing; under; loop; volume=60; ramp-start=1.5}
 
 Narrator: [tempo=1.1] Nobody had visited the lighthouse at Gull Rock since October. So when the knocking came, a little after midnight, Caoimhe took it for the wind.
-
 {knock; volume=150}
 
 Caoimhe: The wind doesn't usually knock three times.
@@ -166,64 +164,42 @@ Caoimhe: [calling out, cautious; pause=0] Who's there?
 Old Tom: [hoarse, shouting over the wind; speed=1.1; tempo=0.9; volume=115; delay=-0.3] It's Tom! Tom Brennan! Let me in before I drown standing up!
 
 Narrator: Caoimhe turned off the radio
-
-// She turns off the radio before she goes to the door
 {radio swing; stop}
-
 {radio static; stop}
-
 Narrator: and walked towards the door.
-
 {[foley, t=90 v=30 f=10 6{woodstep}]; volume=150}
-
 {pause 0.6}
 
 Narrator: [tempo=1.1] She lifted the bar off the door, opened it, and stepped back.
-
 {door opens}
-
 {storm; under; loop; volume=200; ramp-start=1; ramp-end=2}
-
 {lightning; under; volume=140}
-
 {pause 2}
-
 {Tom comes in}
 
 // The volume goes up so he can be heard over the storm
 Narrator: [volume=150] The storm came in first, and the old man came in after it. Caoimhe pushed the door shut behind him.
-
 {storm; under; loop; volume=60; ramp-start=1; ramp-end=2}
-
 {door slams; volume=200}
 
 ## Chapter #: Old Tom
-
 Narrator: [volume=150; delay=1.5] [##title]
-
 {Tom sits down; under}
-
 Old Tom: [sigh; delay=1.5] That's better. You've let the fire go down, I see.
 
 Caoimhe: [flat disbelief; pause=2; take=2] Tom. They buried you in the spring.
 
 {lightning; under; volume=100}
-
 {storm; loop=0; volume=130}
-
 {storm; under; loop; volume=60; ramp-start=3}
 
 Old Tom: [slowly, with quiet amusement; volume=150] Did they? Well.
 I'll tell you one thing: it didn't take.
 
 ### Section #: Radio Call
-
 {[morse, Gull Rock]; under; volume=50}
-
 {static; loop=2; ramp-end=1}
-
 {static; under; loop; volume=60}
-
 French Operator: [pause=0; #mark French lady] Gull Rock, ici Port Élise. Répondez, s'il vous plaît!
 
 Radio Operator: [fearful; delay=-0.4] Gull Rock, this is Port Élise. Are you receiving?
@@ -232,23 +208,17 @@ Your light has gone out.
 Caoimhe: [brisk and professional; tempo=0.7] Port Élise, this is Gull Rock. [a little worried] Say that again?
 
 Radio Operator: [fearful] Repeat, your light is out.
-
 {static; stop; ramp-start=1}
 
 ### Section #: The Surprise
-
 Caoimhe: [whispering; speed=0.8] I lit it myself an hour ago.
 
 Old Tom: [laugh; delay=0.5] An hour, was it? [gently, almost kindly] Look again, Caoimhe.
 
 Narrator: And somebody
-
 {[weather, v=100 f=100 thunder]; under}
-
 {pounding again; under; loop; volume=150}
-
 Narrator: [delay=1] knocked on the door again.
-
 {pause 2}
 
 Old Tom: [said in an evil and cruel manner; volume=150] Now, who could that possibly be? [laugh]
@@ -258,13 +228,8 @@ Now fade out the two sounds,
 the pounding and the storm, together,
 while the music comes up behind the last words
 */
-
 {pounding again; stop; under; ramp-start=6}
-
 {storm; stop; under; ramp-start=6}
-
 {closing; under}
-
 {pause 5}
-
 Narrator: [tempo=0.85; volume=200; delay=2; pause=1] The End

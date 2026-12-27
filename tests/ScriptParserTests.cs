@@ -338,7 +338,7 @@ public class ScriptParserTests {
     [InlineData("{}", 10, "no sound in them")]
     [InlineData("{knock", 10, "isn't closed")]
     [InlineData("Mara: Hi.\nCome {knock} in.", 11, "on a line of its own")]
-    [InlineData("{knock}\nHi.", 10, "on a line of its own")]
+    [InlineData("{pause 1}\nHi.", 11, "stray blank line")]
     [InlineData("{knock} {knock}", 10, "on a line of its own")]
     public void ReportsDialogMistakes(string block, int line, string message) {
         AssertError(Header + block, line, message);

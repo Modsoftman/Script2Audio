@@ -251,7 +251,7 @@ Each dialog is a separate speech synthesis request.
 - Aim for approximately 200–800 characters for substantial narration blocks.
 - Use shorter blocks where dramatic pacing or changes of delivery justify them.
 - Keep every dialog under about 1,200 characters, or 200 words. The real limit is 2,000 characters per request, including moods and pronunciation substitutions, but it is easy to misjudge a length, so stay well below it. Split a longer paragraph between two sentences.
-- Separate every dialog with a blank line.
+- Separate every two dialogs with a blank line. One is optional around cues, pauses and headings.
 - Write each dialog on a single line, however long it is. A later line could otherwise be taken for a comment or for another character.
 - A blank line ends a dialog. When a speech or a passage of narration has several paragraphs, either join them into one dialog or start each one with the character's name again. Repeat the mood too if it should carry on.
 

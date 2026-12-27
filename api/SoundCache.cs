@@ -132,7 +132,7 @@ public class SoundCache {
     //
     DecodedSound Load(string path, bool loop, CancellationToken cancel) {
         if(!SynthRecipe.IsRecipe(path)) return SoundSampler.Decode(path, loop, cancel);
-        // Only slow ones are kept, so this one was.
+        // It was slow, or somebody wanted it kept anyway.
         if(store?.TryRead(path, loop) is byte[] kept) {
             return SoundSampler.DecodeWav(kept, isSlow: true);
         }
@@ -143,15 +143,16 @@ public class SoundCache {
 
 
     // KEEP
-    // Puts the sounds of the recipes in the store, as far as they have been made and were slow.
+    // Puts the sounds of the recipes in the store, as far as they have been made and were slow, or
+    // the quick ones too if "all" is true.
     //
-    public void Keep(IEnumerable<string> recipes) {
+    public void Keep(IEnumerable<string> recipes, bool all = false) {
         if(store is null) return;
         HashSet<string> wanted = recipes.Select(SynthRecipe.JoinWords).ToHashSet();
         List<Entry> ready;
         lock(locker) {
             ready = entries.Where(e => wanted.Contains(e.Path) && e.Sound.IsValueCreated &&
-                                       e.Sound.Value.IsSlow).ToList();
+                                       (all || e.Sound.Value.IsSlow)).ToList();
         }
         Parallel.ForEach(ready, entry => store.Write(
             entry.Path, entry.Loop,

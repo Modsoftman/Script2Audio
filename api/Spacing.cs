@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // How many blank lines go between the things in a script's file. They mean nothing, but whoever
-// wrote them had a reason, so a file that is read keeps them. The user never sees or sets this, so
-// for whatever is new or has moved, it is only a good guess.
+// wrote them had a reason, so a file that is read keeps them. The user only sees them if they ask
+// to, so for whatever is new or has moved, it is a good guess. BlankLines is for changing them.
 //
 // Each entry has the blank lines that were on each side of it, or null where that isn't known. The
 // larger number wins between two entries, so that what sets two groups apart is still there when
 // the entries beside it are deleted. An entry that has moved forgets the blank lines on each side
 // where it has a new neighbor, or it would take a large gap along. A heading keeps the blank lines
-// around it whatever comes next to it: an entry beside one doesn't know about them.
+// around it whatever comes next to it: an entry beside one doesn't know about them. A dialog that
+// is new or has moved always has a blank line on each side, even among cues that touch. So does a
+// cue, except beside another cue, which a new one is grouped with.
 
 using System;
 using System.Collections.Generic;
@@ -18,11 +20,29 @@ using System.Linq;
 // SPACED
 // Something that is written with blank lines around it. "Level" is what it is the heading of, or
 // None. "NeedsBefore" and "NeedsAfter" are whether there has to be a blank line on that side, or it
-// would be read as part of what is there. "Place" is as TextEntry has it.
+// would be read as part of what is there. Those are only for the lists: a block of the script has
+// the text that it is read back as in "Read", which ScriptBlocks decides about, or else that is
+// null. "Place" is as TextEntry has it. "Entry" is what it is, and "File" is the file of the
+// chapter that it starts if it is the link to that, or null.
 //
 public readonly record struct Spaced(string Text, int? Before, int? After, DivisionLevel Level,
-                                     bool NeedsBefore, bool NeedsAfter, int? Place) {
+                                     bool NeedsBefore, bool NeedsAfter, string Read,
+                                     bool IsDialog, bool IsCue, int? Place,
+                                     TextEntry Entry, ChapterFile File = null) {
     public bool IsHeading => Level != DivisionLevel.None;
+
+    // Whether it is a dialog or a cue that wasn't read from a file.
+    public bool IsNew => (IsDialog || IsCue) && Place is null;
+
+    // What has the blank lines that this was made with, and those.
+    public object Owner => (object)File ?? Entry;
+    public EntryBlanks Blanks {
+        get => File?.Blanks ?? Entry.Blanks;
+        set {
+            if(File is not null) File.Blanks = value;
+            else Entry.Blanks = value;
+        }
+    }
 
 
     // FROM
@@ -32,10 +52,13 @@ public readonly record struct Spaced(string Text, int? Before, int? After, Divis
         var script = entry as ScriptEntry;
         return new Spaced(text, entry.BlanksBefore, entry.BlanksAfter,
                           script is { IsDivision: true } ? script.Level : DivisionLevel.None,
-                          script is not null || entry.IsComment,
-                          script is not null || entry.IsComment ||
-                          ScriptComments.EndsWithComment(text),
-                          entry.Place);
+                          script is null && entry.IsComment,
+                          script is null &&
+                              (entry.IsComment || ScriptComments.EndsWithComment(text)),
+                          script is null ? null : text,
+                          script is { IsDialog: true },
+                          script is { IsDialog: false, IsDivision: false, IsComment: false },
+                          entry.Place, entry);
     }
 }
 
@@ -63,7 +86,6 @@ public static class Spacing {
     public static int FindGap(IReadOnlyList<Spaced> entries, int index,
                               IReadOnlyList<Spaced> headings) {
         (Spaced above, Spaced below) = (entries[index - 1], entries[index]);
-        int least = above.NeedsAfter || below.NeedsBefore ? 1 : 0;
         int? gap = (above.IsHeading, below.IsHeading) switch {
             (false, true) => below.Before ?? GuessForHeading(headings, below, e => e.Before),
             (true, false) => above.After ?? GuessForHeading(headings, above, e => e.After),
@@ -73,7 +95,50 @@ public static class Spacing {
             // was put after that, so it goes with what is there, and not with the gap under it.
             _ => below.Before is null ? Guess(entries, index) : Larger(above.After, below.Before),
         };
-        return Math.Max(gap ?? least, least);
+        if(above.Read is null || below.Read is null) {
+            int least = FindLeast(above, below);
+            return Math.Max(gap ?? least, least);
+        }
+        bool areCues = above.IsCue && below.IsCue;
+        if(areCues && IsGrouped(entries, index)) gap = 0;
+        if(gap > 0) return gap.Value;
+        // The last takes longer to find out, so it is only asked where it matters.
+        return gap is null ||
+               !areCues && (IsLoose(above, above.After, below) ||
+                            IsLoose(below, below.Before, above)) ||
+               FindLeast(above, below) > 0 ? 1 : 0;
+    }
+
+
+    // FIND LEAST
+    // Returns how many blank lines there have to be between the two for them to be read apart.
+    //
+    public static int FindLeast(Spaced above, Spaced below) {
+        return above.NeedsAfter || below.NeedsBefore ||
+               above.Read is not null && below.Read is not null &&
+               !ScriptBlocks.CanTouch(above.Read, below.Read) ? 1 : 0;
+    }
+
+    // Whether the entry is a dialog or a cue that is new here. "side" is its blank lines where
+    // "other" is. A heading has those that were there, so for an entry that was read, not knowing
+    // them means nothing.
+    static bool IsLoose(Spaced entry, int? side, Spaced other) {
+        return entry.IsNew ||
+               (entry.IsDialog || entry.IsCue) && side is null && !other.IsHeading;
+    }
+
+
+    // IS GROUPED
+    // Returns whether the cue at "index" belongs with the one above it because either is new. New
+    // ones go with the cue above them, and only without one with that below, so that they never
+    // join two groups. One that starts with a comment starts a group.
+    //
+    static bool IsGrouped(IReadOnlyList<Spaced> entries, int index) {
+        if(entries[index].IsNew) return !entries[index].Read.StartsWith('/');
+        int i = index - 1;
+        if(!entries[i].IsNew) return false;
+        while(i >= 0 && entries[i].IsCue && entries[i].IsNew) i--;
+        return i < 0 || !entries[i].IsCue;
     }
 
     static int? Larger(int? a, int? b) {
@@ -172,14 +237,18 @@ public static class Spacing {
 
     // JOIN
     // Returns the text of all of the entries, with the blank lines between them. Those without any
-    // text are left out.
+    // text are left out. "note" is given the blank lines of each place, or is null.
     //
-    public static string Join(IEnumerable<Spaced> entries) {
+    internal static string Join(IEnumerable<Spaced> entries, Action<WrittenGap> note = null) {
         List<Spaced> written = entries.Where(entry => entry.Text != "").ToList();
         ForgetMoved(written);
         List<Spaced> headings = written.Where(entry => entry.IsHeading).ToList();
-        return string.Concat(written.Select((entry, i) =>
-            (i == 0 ? "" : NewLines(FindGap(written, i, headings))) + entry.Text));
+        return string.Concat(written.Select((entry, i) => {
+            if(i == 0) return entry.Text;
+            int blanks = FindGap(written, i, headings);
+            note?.Invoke(new WrittenGap(written[i - 1], entry, null, blanks));
+            return NewLines(blanks) + entry.Text;
+        }));
     }
 
 

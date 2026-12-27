@@ -6,7 +6,7 @@ Everything that script2audio does, in brief. [Help](help/HELP.md) says how to us
 
 - Scripts are plain text files that you can edit in the app or any text editor
 - Edit the text or the settings panel, and the other follows
-- The blank lines that you leave in a file to set things apart are kept
+- Leave blank lines where you like in a file, as only two dialogs need one between them, and they are kept; show them to add or remove them, and to change the capitals of the headings
 - Suggestions for characters, sounds, and pauses as you type
 - New characters are added for you, with a voice that suits their name
 - Open a recent script again from the File menu

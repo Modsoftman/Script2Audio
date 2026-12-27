@@ -255,7 +255,7 @@ public static class ScriptParser {
                         problems);
         List<Pronunciation> pronounced =
             ParsePronunciations(listed, pronunciations + 1, script, problems);
-        List<Block> blocks = ParseBlocks(lines, isComment, spans, script + 1, title, characters,
+        List<Block> blocks = ParseBlocks(lines, isComment, script + 1, title, characters,
                                          listedSounds, soundOptions, pronounced, describeLine,
                                          problems);
         return new Script(title, characters.Values.OrderBy(c => c.Line).ToList(),
@@ -948,7 +948,6 @@ public static class ScriptParser {
     //
     static List<Block> ParseBlocks(List<string>                  lines,
                                    bool[]                        isComment,
-                                   List<CommentSpan>             spans,
                                    int                           start,
                                    string                        title,
                                    Dictionary<string, Character> characters,
@@ -973,18 +972,12 @@ public static class ScriptParser {
         // Whether there is something that a dialog can overlap.
         bool canOverlap = false;
         var divisions = new DivisionCounter(title);
-        Dictionary<int, CommentSpan> spanAt = spans.ToDictionary(span => span.First);
         for(int i = start; i < lines.Count; i++) {
             if(lines[i] == "") continue;
 
-            // A block goes on to the next blank line, unless that is in a comment. Afterwards i is
-            // its last line.
+            // Afterwards i is the last line of the block.
             int top = i;
-            while(true) {
-                if(spanAt.TryGetValue(i, out CommentSpan span)) i = span.Last;
-                if(i + 1 >= lines.Count || lines[i + 1] == "") break;
-                i++;
-            }
+            i = ScriptBlocks.FindLast(lines, isComment, top);
             // The numbers of the lines that aren't comments. Without any, it is a comment that
             // stands alone.
             List<int> numbers = Enumerable.Range(top, i - top + 1)
@@ -998,10 +991,6 @@ public static class ScriptParser {
                 if(level == DivisionLevel.None) continue;
                 if(level == DivisionLevel.Chapter) CheckLink(heading, first + 1, problems);
                 blocks.Add(new Division(level, divisions.Add(level, heading), first + 1));
-                if(numbers.Count == 1) continue;
-                problems.Add(Error(numbers[1], "There must be a blank line after a heading."));
-                // What is under it is read as a block of its own, as ScriptDocumentFile does.
-                i = first;
                 continue;
             }
             List<string> block = numbers.Select(number => lines[number - 1]).ToList();
@@ -1694,8 +1683,7 @@ public static class ScriptParser {
         if(line.IndexOfAny(['{', '}']) >= 0 && !(isAlone && IsCue(line))) {
             problems.Add(Error(lineNumber, isAlone && line[0] == '{' && !line.Contains('}')
                 ? "The brace isn't closed."
-                : "A sound cue in braces must be on a line of its own, with a blank line before " +
-                  "and after it."));
+                : "A sound cue in braces must be on a line of its own."));
         }
 
         (string name, string text) = SplitAtColon(line);
@@ -1703,8 +1691,6 @@ public static class ScriptParser {
         if(!isFirst && startsWithCharacter) {
             problems.Add(Error(lineNumber,
                 $"A new dialog for '{name}' needs a blank line before it."));
-        } else if(!isFirst && IsDivisionInDialog(line)) {
-            problems.Add(Error(lineNumber, "A heading needs a blank line before it."));
         } else if(isFirst && !startsWithCharacter && IsAnyHeading(line)) {
             problems.Add(Error(lineNumber,
                 $"The '{line}' section is repeated or out of order."));
@@ -1713,7 +1699,8 @@ public static class ScriptParser {
         } else if(isFirst && !startsWithCharacter && !line.StartsWith('{')) {
             problems.Add(Error(lineNumber, isNameCommented ? ScriptComments.NameCommented
                 : "This doesn't start with the name of a character listed in Voices and a " +
-                  "colon. Is there a stray blank line before it?"));
+                  "colon. Has its dialog been ended by a stray blank line, or by a sound or a " +
+                  "heading?"));
         }
     }
 

@@ -71,7 +71,9 @@ public static class ChapterExporter {
             cue.Cue.RampStart = "";
         }
         foreach(ScriptEntry entry in chapter) {
-            copy.Entries.Add(new ScriptEntry(copy, entry.Text));
+            var added = new ScriptEntry(copy, entry.Text);
+            added.CopySpacing(entry);
+            copy.Entries.Add(added);
         }
 
         List<string> mistakes = ScriptDocumentChecker.Check(copy, newFolder)
