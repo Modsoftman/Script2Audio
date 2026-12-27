@@ -4,6 +4,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:m="using:"
         x:Class="TrimWindow"
+        m:HelpLink.Topic="trim-and-level-a-sound"
         Width="900" Height="400" MinWidth="560" MinHeight="320"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
   <Window.Styles>
@@ -42,6 +43,7 @@
   <DockPanel Margin="16">
     <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto,*" Margin="0,20,0,0">
       <StackPanel Orientation="Horizontal" Spacing="8">
+        <m:HelpButton />
         <Button x:Name="ResetButton" Content="Reset" Click="OnReset"
                 ToolTip.Tip="Go back to the trims and the volume that the sound had when this was opened" />
         <Button x:Name="ZoomOutButton" Content="−" Click="OnZoomOut"

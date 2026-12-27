@@ -2,7 +2,9 @@
      has got. -->
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:m="using:"
         x:Class="GenerateWindow"
+        m:HelpLink.Topic="generate-the-whole-script"
         x:DataType="x:String"
         Title="Generate Speech" Width="560" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
@@ -28,10 +30,13 @@
       <ProgressBar x:Name="Bar" Minimum="0" Maximum="1" />
     </StackPanel>
 
-    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-      <Button x:Name="ProceedButton" Content="Proceed" IsDefault="True" IsEnabled="False"
-              Click="OnProceed" />
-      <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" Click="OnCancel" />
-    </StackPanel>
+    <Panel>
+      <m:HelpButton />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button x:Name="ProceedButton" Content="Proceed" IsDefault="True" IsEnabled="False"
+                Click="OnProceed" />
+        <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" Click="OnCancel" />
+      </StackPanel>
+    </Panel>
   </StackPanel>
 </Window>

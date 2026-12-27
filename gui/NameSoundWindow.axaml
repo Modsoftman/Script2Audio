@@ -1,7 +1,9 @@
 <!-- The dialog that asks for the name of a sound that is in a cue, to list it in Sounds. -->
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:m="using:"
         x:Class="NameSoundWindow"
+        m:HelpLink.Topic="use-a-synthesized-sound-only-once"
         Title="Move to Sounds" Width="380" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
   <StackPanel Margin="20" Spacing="8">
@@ -10,9 +12,12 @@
     <TextBox x:Name="NameBox" MaxLength="80" AutomationProperties.Name="Name" />
     <!-- This keeps its place when there is nothing to say, so that the window stays the same. -->
     <TextBlock x:Name="MistakeText" Text=" " FontSize="12" />
-    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-      <Button x:Name="NameButton" Content="Move to Sounds" IsDefault="True" Click="OnName" />
-      <Button Content="Cancel" IsCancel="True" Click="OnCancel" />
-    </StackPanel>
+    <Panel>
+      <m:HelpButton />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button x:Name="NameButton" Content="Move to Sounds" IsDefault="True" Click="OnName" />
+        <Button Content="Cancel" IsCancel="True" Click="OnCancel" />
+      </StackPanel>
+    </Panel>
   </StackPanel>
 </Window>

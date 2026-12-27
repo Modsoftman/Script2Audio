@@ -1882,7 +1882,6 @@ public class MainWindow: Window {
                 Run(() => IsNavigationOpen = !IsNavigationOpen),
             (KeyModifiers.Alt, Key.Left)                       => Run(GoBack),
             (KeyModifiers.Alt, Key.Right)                      => Run(GoForward),
-            (KeyModifiers.None, Key.F1)                        => HelpAsync,
             _ when IsCommentKey(e)                             => Run(ToggleComment),
             _                                                  => null,
         };
@@ -5063,33 +5062,36 @@ public class MainWindow: Window {
         }
     }
 
-    async void OnHelp(object sender, RoutedEventArgs e) => await HelpAsync();
-
-    Task HelpAsync() => ShowHelpAsync(HelpPages.Help);
+    // F1 is up to HelpLink.
+    async void OnHelp(object sender, RoutedEventArgs e) {
+        await ShowHelpAsync(new HelpTopic(HelpPages.Help, null), this);
+    }
 
     async void OnStoryHelp(object sender, RoutedEventArgs e) {
-        await ShowHelpAsync(HelpPages.Help, HelpPages.StoryHeading);
+        await ShowHelpAsync(HelpTopic.Parse(HelpPages.StoryHeading), this);
     }
 
     async void OnScriptFormat(object sender, RoutedEventArgs e) {
-        await ShowHelpAsync(HelpPages.ScriptFormat);
+        await ShowHelpAsync(new HelpTopic(HelpPages.ScriptFormat, null), this);
     }
 
-    // Shows the page of a document, one of those in HelpPages, in the browser, at the heading if
-    // there is one. The pages are made each time, because the temporary folder can be emptied, and
-    // the app updated.
-    async Task ShowHelpAsync(string document, string heading = null) {
+    // Shows the topic in the browser. "owner" is the window that asked, which says if that fails.
+    // The pages are made each time, because the temporary folder can be emptied, and the app
+    // updated.
+    public async Task ShowHelpAsync(HelpTopic topic, Window owner) {
+        string problem;
         try {
             string page = HelpPages.Write(DocumentsFolder,
                                           Path.Combine(Path.GetTempPath(), "script2audio-help"),
-                                          document);
-            if(heading is not null) page = HelpPages.WriteJump(page, heading);
+                                          topic.Document);
+            if(topic.Heading is not null) page = HelpPages.WriteJump(page, topic.Heading);
             if(await OpenPage(page)) return;
-            await MessageWindow.ShowAsync(this,
-                $"The help couldn't be opened in a browser. It is in this file:\n\n{page}", "OK");
+            problem = $"The help couldn't be opened in a browser. It is in this file:\n\n{page}";
         } catch(Exception ex) when(IsFileError(ex)) {
-            await MessageWindow.ShowAsync(this, $"Couldn't show the help.\n\n{ex.Message}", "OK");
+            problem = $"Couldn't show the help.\n\n{ex.Message}";
         }
+        // It can have been closed in the meantime.
+        if(owner.IsVisible) await MessageWindow.ShowAsync(owner, problem, "OK");
     }
 
     async void OnOpenExample(object sender, RoutedEventArgs e) => await OpenTutorialAsync();
@@ -5158,7 +5160,10 @@ public class MainWindow: Window {
     }
 
     async void OnAbout(object sender, RoutedEventArgs e) {
-        await new AboutWindow(async () => await ShowHelpAsync(HelpPages.Notices)).ShowDialog(this);
+        AboutWindow window = null;
+        window = new AboutWindow(async () => await ShowHelpAsync(
+            new HelpTopic(HelpPages.Notices, null), window));
+        await window.ShowDialog(this);
     }
 
     async void OnCheckForUpdates(object sender, RoutedEventArgs e) {

@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:m="using:"
         x:Class="UpdateWindow"
+        m:HelpLink.Topic="update-script2audio"
         Title="Update script2audio" Width="480" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
   <StackPanel Margin="20" Spacing="8">
@@ -20,11 +21,13 @@
     <TextBlock x:Name="ExplanationText" FontSize="12" TextWrapping="Wrap" />
     <ProgressBar x:Name="DownloadBar" Minimum="0" Maximum="1" IsVisible="False" />
     <TextBlock x:Name="ErrorText" FontSize="12" TextWrapping="Wrap" IsVisible="False" />
-    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8"
-                Margin="0,8,0,0">
-      <Button x:Name="InstallButton" IsDefault="True" Click="OnInstall" />
-      <Button x:Name="SkipButton" Content="Skip This Version" Click="OnSkip" />
-      <Button x:Name="LaterButton" Content="Later" IsCancel="True" Click="OnLater" />
-    </StackPanel>
+    <Panel Margin="0,8,0,0">
+      <m:HelpButton />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button x:Name="InstallButton" IsDefault="True" Click="OnInstall" />
+        <Button x:Name="SkipButton" Content="Skip This Version" Click="OnSkip" />
+        <Button x:Name="LaterButton" Content="Later" IsCancel="True" Click="OnLater" />
+      </StackPanel>
+    </Panel>
   </StackPanel>
 </Window>

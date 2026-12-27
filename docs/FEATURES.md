@@ -97,5 +97,5 @@ Everything that script2audio does, in brief. [Help](help/HELP.md) says how to us
 - Built-in update checks, and the release notes of every version
 - A tutorial that explains an example script, with a tour and a balloon for each part that you click
 - Several example scripts, with their sounds, music, and speech, to look at, play without a key or using minutes, copy from, and save a copy of to change
-- Complete online help, and documentation of the script file format
+- Complete online help, and documentation of the script file format; F1 opens it at the part about whatever the cursor is in, even a single word of a synthesized sound
 - Free, with public source code

@@ -281,6 +281,18 @@ public class SynthWindow: Window {
         isShowing = false;
     }
 
+    // Has F1 be about the sound that is chosen, where that makes a difference.
+    void ShowTopics(SynthKind kind) {
+        HelpTopic about = HelpTopic.ForInstrument(kind?.Name);
+        HelpLink.SetTopic(kindBox, $"{about.Document}#{about.Heading}");
+        HelpLink.SetTopic(forcePanel, "MUSIC_NOTATION.md#" +
+            (kind?.Name == SynthRecipe.WeatherName ? "weather" : "foley"));
+        bool hasTicks = kind is not null && SynthRecipe.HasTicks(kind.Name);
+        foreach(Control box in new[] { durationBox, lengthBox }) {
+            HelpLink.SetTopic(box, "MUSIC_NOTATION.md#" + (hasTicks ? "ticks" : "durations"));
+        }
+    }
+
     // Brings everything but the text up to date with it.
     void ShowControls() {
         isShowing = true;
@@ -297,6 +309,7 @@ public class SynthWindow: Window {
         if(pads.IsVisible) pads.Names = editor.Hits;
         forcePanel.IsVisible = kind is not null && SynthRecipe.HasForce(kind.Name);
         unevenPanel.IsVisible = kind?.Name == SynthRecipe.FoleyName;
+        ShowTopics(kind);
         // Foley and weather can't be mixed with instruments, and don't sound like a machine anyway.
         instrumentPanel.IsVisible = meterPanel.IsVisible = rubatoPanel.IsVisible =
             accentPanel.IsVisible = !forcePanel.IsVisible;

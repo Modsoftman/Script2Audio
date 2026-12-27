@@ -194,6 +194,18 @@
       <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
     </Style>
 
+    <!-- The ? of a dialog, which is round. -->
+    <Style Selector="Button.help">
+      <Setter Property="Width" Value="28" />
+      <Setter Property="Height" Value="28" />
+      <Setter Property="CornerRadius" Value="14" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+
     <!-- A choice among several, such as a mood: a pill, filled in amber when it is chosen. -->
     <Style Selector="ToggleButton.chip">
       <Setter Property="CornerRadius" Value="10" />

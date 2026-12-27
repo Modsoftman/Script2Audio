@@ -1,7 +1,9 @@
 <!-- The dialog that asks what to do about one thing that differs in an imported script. -->
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:m="using:"
         x:Class="ImportConflictWindow"
+        m:HelpLink.Topic="copy-a-chapter-to-or-from-another-script"
         Title="Import from Script File" Width="520" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
   <StackPanel Margin="20" Spacing="14">
@@ -31,6 +33,7 @@
     </StackPanel>
     <TextBlock x:Name="NoteText" FontSize="12" TextWrapping="Wrap" />
     <DockPanel>
+      <m:HelpButton DockPanel.Dock="Left" Margin="0,0,12,0" />
       <TextBlock x:Name="CountText" VerticalAlignment="Center" />
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
         <Button x:Name="NextButton" Content="Next" IsDefault="True" Click="OnNext" />

@@ -28,6 +28,7 @@ public class ExportWindow: Window {
         this.live = live;
         this.write = write;
         Title = title;
+        HelpLink.SetTopic(this, "export-the-audio");
         Width = 420;
         SizeToContent = SizeToContent.Height;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;

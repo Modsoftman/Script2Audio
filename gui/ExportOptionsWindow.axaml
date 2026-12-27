@@ -1,7 +1,9 @@
 <!-- The dialog that asks what kind of file to export the audio as, or a file for each chapter. -->
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:m="using:"
         x:Class="ExportOptionsWindow"
+        m:HelpLink.Topic="export-the-audio"
         Title="Export Audio" Width="420" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
   <StackPanel Margin="20" Spacing="14">
@@ -21,7 +23,7 @@
       <ComboBox x:Name="QualityBox" HorizontalAlignment="Stretch"
                 AutomationProperties.Name="Quality" />
     </StackPanel>
-    <StackPanel Spacing="4">
+    <StackPanel Spacing="4" m:HelpLink.Topic="loudness">
       <TextBlock Text="Loudness" />
       <ComboBox x:Name="LoudnessBox" HorizontalAlignment="Stretch"
                 AutomationProperties.Name="Loudness" />
@@ -32,11 +34,11 @@
       <TextBlock x:Name="LoudnessText" FontSize="12" TextWrapping="Wrap" />
       <TextBlock x:Name="LevelsText" FontSize="12" TextWrapping="Wrap" />
     </StackPanel>
-    <StackPanel x:Name="MarksPanel" Spacing="2">
+    <StackPanel x:Name="MarksPanel" m:HelpLink.Topic="chapter-marks" Spacing="2">
       <CheckBox x:Name="MarksBox" Content="Chapter marks" />
       <TextBlock x:Name="MarksText" FontSize="12" TextWrapping="Wrap" />
     </StackPanel>
-    <StackPanel Spacing="2">
+    <StackPanel Spacing="2" m:HelpLink.Topic="subtitles">
       <CheckBox x:Name="SubtitlesBox" Content="Subtitles" />
       <TextBlock x:Name="SubtitlesText" FontSize="12" TextWrapping="Wrap" />
       <StackPanel x:Name="NamesPanel" Margin="28,0,0,0" Spacing="2">
@@ -53,9 +55,12 @@
       <TextBlock x:Name="TagsText" FontSize="12" TextWrapping="Wrap" />
     </StackPanel>
     <TextBlock x:Name="SizeText" TextWrapping="Wrap" />
-    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-      <Button x:Name="ExportButton" Content="Export…" IsDefault="True" Click="OnExport" />
-      <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" Click="OnCancel" />
-    </StackPanel>
+    <Panel>
+      <m:HelpButton />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button x:Name="ExportButton" Content="Export…" IsDefault="True" Click="OnExport" />
+        <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" Click="OnCancel" />
+      </StackPanel>
+    </Panel>
   </StackPanel>
 </Window>

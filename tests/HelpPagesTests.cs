@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using Xunit;
 
@@ -48,5 +49,99 @@ public sealed class HelpPagesTests: IDisposable {
                 if(parts.Length > 1) Assert.Contains($"id=\"{parts[1]}\"", pages[target]);
             }
         }
+    }
+
+    // F1 goes to the wrong place, and says nothing, if a heading is renamed that a window or the
+    // code goes to.
+    [Fact]
+    public void EveryHelpTopicIsThere() {
+        HelpPages.Write(Source, folder, HelpPages.Help);
+        string gui = Path.Combine(Path.GetDirectoryName(ThisFile()), "../gui");
+        List<HelpTopic> topics = Directory.GetFiles(gui, "*.axaml")
+            .SelectMany(path => FindAll(File.ReadAllText(path), "HelpLink.Topic=\"([^\"]*)\""))
+            .Select(HelpTopic.Parse).ToList();
+        Assert.NotEmpty(topics);
+        topics.AddRange(Directory.GetFiles(gui, "*.cs")
+            .SelectMany(path => FindAll(File.ReadAllText(path), "SetTopic\\(this, \"([^\"]*)\""))
+            .Select(HelpTopic.Parse));
+        topics.AddRange(SynthRecipe.Names.Append("nothing").Select(HelpTopic.ForInstrument));
+        topics.AddRange(Recipes.Select(row => new HelpTopic("MUSIC_NOTATION.md", (string)row[1])));
+        topics.AddRange(Entries.Select(row => HelpTopic.Parse((string)row[1])));
+        foreach(HelpTopic topic in topics.Distinct()) {
+            string page = Path.GetFileNameWithoutExtension(topic.Document) + ".html";
+            Assert.Contains($"id=\"{topic.Heading}\"",
+                            File.ReadAllText(Path.Combine(folder, page)));
+        }
+    }
+
+    static string ThisFile([CallerFilePath] string path = null) => path;
+
+    // The ^ is where the cursor is.
+    public static TheoryData<string, string> Recipes => new() {
+        { "piano, t=58 r=30^/4 C4", "rubato" },
+        { "piano, t=58 ^r=30/4 C4", "rubato" },
+        { "piano, t=58 r=30/4^ C4", "rubato" },
+        { "piano, {r=30/4^}", "rubato" },
+        { "piano, m=3/4^ C4", "time-signatures" },
+        { "piano, a=50/2,4^ C4", "accents" },
+        { "piano, t=5^8 C4", "settings" },
+        { "piano, v~^ C4 v=10", "ramps" },
+        { "piano, C4 i=dr^ums kick", "several-instruments" },
+        { "piano, seed=1^2 C4", "other-choices-with-a-seed" },
+        { "wind, seed=1^2", "other-choices-with-a-seed" },
+        { "piano, C^4:8", "notes-chords-and-rests" },
+        { "piano, C4:8^", "durations" },
+        { "piano, (C4 E^4):2~", "notes-chords-and-rests" },
+        { "piano, (C4 E4):2~^", "ties" },
+        { "piano, C4/E^4:2", "glides" },
+        { "piano, T:4^", "ticks" },
+        { "piano, T:1..^4", "left-to-chance" },
+        { "piano, T:1..4?^", "mostly-near-a-middle" },
+        { "piano, 2^{ C4 }", "repeats" },
+        { "piano, 6?^{ C4 }", "left-to-chance" },
+        { "piano, { C4 |^ E4 }", "parts-that-are-played-together" },
+        { "drums, ki^ck", "drums" },
+        { "foley, u=6^ knock", "foley" },
+        { "weather, f=6^0 rain:4", "weather" },
+        { "weather, f=20..9^0 rain:4", "left-to-chance" },
+        { "piano, C4  ^  E4", "in-brief" },
+    };
+
+    [Theory]
+    [MemberData(nameof(Recipes))]
+    public void TheHelpIsAboutTheWordAtTheCursor(string text, string heading) {
+        int place = text.IndexOf('^');
+        Assert.Equal(new HelpTopic("MUSIC_NOTATION.md", heading),
+                     HelpTopic.ForRecipe(text.Remove(place, 1), place));
+    }
+
+    public static TheoryData<string, string> Entries => new() {
+        { "{[piano, r=30/4^ C4]; under}", "MUSIC_NOTATION.md#rubato" },
+        { "// r=30/4\n{[piano, r=30/4^ C4]; under}", "MUSIC_NOTATION.md#rubato" },
+        { "// no^te\n{[piano, C4]; under}", "comments" },
+        { "{[piano, C4]; un^der}", "cue-a-sound" },
+        { "{[piano, C4]; ramp-start=^2}", "SCRIPT_FORMAT.md#ramps" },
+        { "{[pi^ano, C4]}", "INSTRUMENTS.md#piano" },
+        { "{lo^op; volume=50}", "cue-a-sound" },
+        { "{loop; volume=50^}", "SCRIPT_FORMAT.md#volumes" },
+        { "{pause ^2}", "pauses" },
+        { "Mara: [sad^; pitch=2] Hi.", "SCRIPT_FORMAT.md#moods" },
+        { "Mara: [stop^] Hi.", "SCRIPT_FORMAT.md#moods" },
+        { "Mara: [sad; pitch=2]^ Hi.", "pitch" },
+        { "Mara: [sad; #mark^ The pitch] Hi.", "bookmarks" },
+        { "Mara: Hi [si^gh] there.", "add-a-laugh-or-a-sigh" },
+        { "Mara: This is [##ti^tle].", "refer-to-a-heading-in-a-dialog" },
+        { "Mara: Go; tempo=^2; now.", "dialogs" },
+        { "## The St^orm", "chapters-and-sections" },
+    };
+
+    [Theory]
+    [MemberData(nameof(Entries))]
+    public void TheHelpIsAboutThePartOfTheEntryAtTheCursor(string text, string topic) {
+        var document = new ScriptDocument();
+        document.Voices.Add(new VoiceEntry { Name = "Mara" });
+        int place = text.IndexOf('^');
+        var entry = new ScriptEntry(document, text.Remove(place, 1));
+        Assert.Equal(HelpTopic.Parse(topic), HelpTopic.ForEntry(entry, place));
     }
 }

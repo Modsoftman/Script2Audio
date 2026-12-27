@@ -218,6 +218,16 @@ The title bar then shows how many minutes you have used in this session and this
 
 If there are mistakes in the script, a list of [problems](#fix-problems) appears above the messages. Drag the bar between the script and the panel to resize them.
 
+### Get help where you are
+
+Press **F1** anywhere, and this help opens in your browser at the part about what you are doing:
+
+- **In the script,** it is about what the cursor is in or right beside. In `[sad; pitch=-2]`, that can be moods or the pitch, and in the recipe of a synthesized sound it is that very word: at `r=30/4` it is rubato, and at `T:1..4` what is left to chance.
+- **In the panel or a dialog,** it is about the box or the button that has the focus, such as **Rubato** in **Synthesize**.
+- **In a menu,** it is about the item that is highlighted, or else about that menu, if there is something about it.
+
+If there is nothing in particular, it opens at the start. Dialogs also have a **?** in the bottom left corner, which opens the help about the whole dialog. A short question or message has none, but F1 works there too.
+
 ### Compare how loud things are
 
 The blue figure at the end of each line in **Voices** and **Sounds** is how loud it sounds, compared with the character who speaks the most, who is always at 100%. Anything else at 100% is as loud as they are, and at 50% about half as loud. If one character is hard to hear next to the others, or a sound drowns them, the figures show it, and by how much.
@@ -1035,7 +1045,7 @@ If something doesn't work as this help says, or you have a suggestion, [open an 
 
 | Keys | What they do |
 |---|---|
-| F1 | Open this help |
+| F1 | Open this help, at the part about [where you are](#get-help-where-you-are) |
 | Ctrl+N | New script |
 | Ctrl+O | Open a script |
 | Ctrl+S | Save |

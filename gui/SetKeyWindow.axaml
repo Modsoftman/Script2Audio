@@ -1,7 +1,9 @@
 <!-- The dialog that sets the TaskAGI key, and the day of the month that its minutes reset. -->
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:m="using:"
         x:Class="SetKeyWindow"
+        m:HelpLink.Topic="set-your-taskagi-key"
         Title="Set TaskAGI Key" Width="440" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
   <StackPanel Margin="20" Spacing="8">
@@ -30,9 +32,12 @@
                 AutomationProperties.Name="Rollover day of the month" />
     </StackPanel>
     <TextBlock Text="In a shorter month, it is the last day." FontSize="12" />
-    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-      <Button x:Name="SaveButton" Content="Save" IsDefault="True" Click="OnSave" />
-      <Button Content="Cancel" IsCancel="True" Click="OnCancel" />
-    </StackPanel>
+    <Panel>
+      <m:HelpButton />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button x:Name="SaveButton" Content="Save" IsDefault="True" Click="OnSave" />
+        <Button Content="Cancel" IsCancel="True" Click="OnCancel" />
+      </StackPanel>
+    </Panel>
   </StackPanel>
 </Window>

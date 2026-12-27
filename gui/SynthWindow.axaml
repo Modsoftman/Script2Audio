@@ -4,10 +4,12 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:m="using:"
         x:Class="SynthWindow"
+        m:HelpLink.Topic="synthesize-a-sound"
         Width="1040" Height="702" MinWidth="620" MinHeight="480"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
   <DockPanel Margin="16">
     <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto,*" Margin="0,16,0,0">
+      <m:HelpButton />
       <m:PlayButtons x:Name="PlayButtons" Grid.Column="1" PlayClick="OnPlay" RewindClick="OnRewind"
                      CanCancel="True" PlayTip="Hear the sound, or pause it" />
       <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
@@ -48,6 +50,7 @@
           <TextBlock Text="Recipe" />
           <Panel>
             <TextBox x:Name="RecipeBox" TextWrapping="Wrap" Height="186" AcceptsReturn="True"
+                     m:HelpLink.HasRecipe="True"
                      NewLine="&#10;" ScrollViewer.VerticalScrollBarVisibility="Auto"
                      ToolTip.Tip="What goes in the script, in square brackets. It can have several lines. Change it here or with the controls below, which always agree with it." />
             <m:RecipeMarks x:Name="Marks" Box="{Binding #RecipeBox}" IsHitTestVisible="False"
@@ -63,7 +66,8 @@
                      Foreground="{DynamicResource MutedBrush}" />
         </DockPanel>
 
-        <StackPanel x:Name="WordsPanel" Classes="field">
+        <StackPanel x:Name="WordsPanel" Classes="field"
+                    m:HelpLink.Topic="INSTRUMENTS.md#sounds-without-notes">
           <TextBlock Text="Words" />
           <TextBox x:Name="WordsBox" />
           <TextBlock x:Name="MorseText" FontSize="18" TextWrapping="Wrap" Margin="0,6,0,0" />
@@ -71,7 +75,8 @@
 
         <StackPanel x:Name="NotesPanel">
           <WrapPanel>
-            <StackPanel x:Name="InstrumentPanel" Classes="field" Margin="0,0,16,6">
+            <StackPanel x:Name="InstrumentPanel" Classes="field" Margin="0,0,16,6"
+                        m:HelpLink.Topic="MUSIC_NOTATION.md#several-instruments">
               <TextBlock Text="Instrument" />
               <StackPanel Orientation="Horizontal" Spacing="4">
                 <ComboBox x:Name="InstrumentBox" Width="120" VerticalAlignment="Center" IsEditable="True" Text="drums"
@@ -82,7 +87,8 @@
                         ToolTip.Tip="Puts this where the cursor is, for everything after it. In a part between { and }, it is only for that part." />
               </StackPanel>
             </StackPanel>
-            <StackPanel Classes="field" Margin="0,0,16,6">
+            <StackPanel Classes="field" Margin="0,0,16,6"
+                        m:HelpLink.Topic="MUSIC_NOTATION.md#settings">
               <TextBlock Text="Tempo" />
               <StackPanel Orientation="Horizontal" Spacing="4">
                 <ComboBox x:Name="TempoBox" Width="84" VerticalAlignment="Center" IsEditable="True" Text="120"
@@ -92,11 +98,13 @@
                         AutomationProperties.Name="Insert Tempo"
                         ToolTip.Tip="Puts this where the cursor is, for everything after it" />
                 <Button x:Name="TempoRampButton" Content="Start Tempo Ramp"
+                        m:HelpLink.Topic="MUSIC_NOTATION.md#ramps"
                         Click="OnStartTempoRamp"
                         ToolTip.Tip="Has the tempo change little by little from the cursor on. Add some notes, and then insert the tempo to end at." />
               </StackPanel>
             </StackPanel>
-            <StackPanel x:Name="MeterPanel" Classes="field" Margin="0,0,16,6">
+            <StackPanel x:Name="MeterPanel" Classes="field" Margin="0,0,16,6"
+                        m:HelpLink.Topic="MUSIC_NOTATION.md#time-signatures">
               <TextBlock Text="Time signature" />
               <StackPanel Orientation="Horizontal" Spacing="4">
                 <ComboBox x:Name="MeterBox" Width="100" VerticalAlignment="Center" IsEditable="True" Text="4/4"
@@ -107,7 +115,8 @@
                         ToolTip.Tip="Puts this where the cursor is. The first bar starts there, so notes that lead into it go in front." />
               </StackPanel>
             </StackPanel>
-            <StackPanel x:Name="RubatoPanel" Classes="field" Margin="0,0,16,6">
+            <StackPanel x:Name="RubatoPanel" Classes="field" Margin="0,0,16,6"
+                        m:HelpLink.Topic="MUSIC_NOTATION.md#rubato">
               <TextBlock Text="Rubato" />
               <StackPanel Orientation="Horizontal" Spacing="4">
                 <ComboBox x:Name="RubatoBox" Width="100" VerticalAlignment="Center" IsEditable="True" Text="60/4"
@@ -118,7 +127,8 @@
                         ToolTip.Tip="Puts this where the cursor is. The first phrase starts there." />
               </StackPanel>
             </StackPanel>
-            <StackPanel x:Name="AccentPanel" Classes="field" Margin="0,0,16,6">
+            <StackPanel x:Name="AccentPanel" Classes="field" Margin="0,0,16,6"
+                        m:HelpLink.Topic="MUSIC_NOTATION.md#accents">
               <TextBlock Text="Accents" />
               <StackPanel Orientation="Horizontal" Spacing="4">
                 <ComboBox x:Name="AccentBox" Width="100" VerticalAlignment="Center" IsEditable="True" Text="50"
@@ -129,7 +139,8 @@
                         ToolTip.Tip="Puts this where the cursor is, for everything after it" />
               </StackPanel>
             </StackPanel>
-            <StackPanel Classes="field" Margin="0,0,16,6">
+            <StackPanel Classes="field" Margin="0,0,16,6"
+                        m:HelpLink.Topic="MUSIC_NOTATION.md#durations">
               <TextBlock Text="Duration" />
               <StackPanel Orientation="Horizontal" Spacing="4">
                 <ComboBox x:Name="DurationBox" Width="84" VerticalAlignment="Center" IsEditable="True" Text="4"
@@ -140,7 +151,8 @@
                         ToolTip.Tip="Puts this where the cursor is, for everything after it" />
               </StackPanel>
             </StackPanel>
-            <StackPanel Classes="field" Margin="0,0,16,6">
+            <StackPanel Classes="field" Margin="0,0,16,6"
+                        m:HelpLink.Topic="MUSIC_NOTATION.md#settings">
               <TextBlock Text="Volume %" />
               <StackPanel Orientation="Horizontal" Spacing="4">
                 <ComboBox x:Name="VolumeBox" Width="84" VerticalAlignment="Center" IsEditable="True" Text="100"
@@ -150,11 +162,13 @@
                         AutomationProperties.Name="Insert Volume %"
                         ToolTip.Tip="Puts this where the cursor is, for everything after it" />
                 <Button x:Name="VolumeRampButton" Content="Start Volume Ramp"
+                        m:HelpLink.Topic="MUSIC_NOTATION.md#ramps"
                         Click="OnStartVolumeRamp"
                         ToolTip.Tip="Has the volume change little by little from the cursor on. Add some notes, and then insert the volume to end at." />
               </StackPanel>
             </StackPanel>
-            <StackPanel Classes="field" Margin="0,0,16,6">
+            <StackPanel Classes="field" Margin="0,0,16,6"
+                        m:HelpLink.Topic="MUSIC_NOTATION.md#settings">
               <TextBlock Text="Pan" />
               <StackPanel Orientation="Horizontal" Spacing="4">
                 <ComboBox x:Name="PanBox" Width="84" VerticalAlignment="Center" IsEditable="True" Text="0"
@@ -164,13 +178,15 @@
                         AutomationProperties.Name="Insert Pan"
                         ToolTip.Tip="Puts this where the cursor is, for everything after it" />
                 <Button x:Name="PanRampButton" Content="Start Pan Ramp"
+                        m:HelpLink.Topic="MUSIC_NOTATION.md#ramps"
                         Click="OnStartPanRamp"
                         ToolTip.Tip="Has the sound move little by little from the cursor on. Add some notes, and then insert the pan to end at." />
               </StackPanel>
             </StackPanel>
           </WrapPanel>
           <WrapPanel>
-            <StackPanel x:Name="ForcePanel" Classes="field" Margin="0,0,16,6">
+            <StackPanel x:Name="ForcePanel" Classes="field" Margin="0,0,16,6"
+                        m:HelpLink.Topic="MUSIC_NOTATION.md#foley">
               <TextBlock Text="Force" />
               <StackPanel Orientation="Horizontal" Spacing="4">
                 <ComboBox x:Name="ForceBox" Width="84" VerticalAlignment="Center" IsEditable="True" Text="70"
@@ -180,11 +196,13 @@
                         AutomationProperties.Name="Insert Force"
                         ToolTip.Tip="Puts this where the cursor is, for everything after it" />
                 <Button x:Name="ForceRampButton" Content="Start Force Ramp"
+                        m:HelpLink.Topic="MUSIC_NOTATION.md#ramps"
                         Click="OnStartForceRamp"
                         ToolTip.Tip="Has the force change little by little from the cursor on. Add some, and then insert the force to end at." />
               </StackPanel>
             </StackPanel>
-            <StackPanel x:Name="UnevenPanel" Classes="field" Margin="0,0,16,6">
+            <StackPanel x:Name="UnevenPanel" Classes="field" Margin="0,0,16,6"
+                        m:HelpLink.Topic="MUSIC_NOTATION.md#foley">
               <TextBlock Text="Uneven %" />
               <StackPanel Orientation="Horizontal" Spacing="4">
                 <ComboBox x:Name="UnevenBox" Width="84" VerticalAlignment="Center" IsEditable="True" Text="10"
@@ -213,26 +231,32 @@
             <m:PianoKeys x:Name="Piano" LitBrush="{DynamicResource AmberBrush}" />
           </DockPanel>
           <WrapPanel Margin="0,8,0,0">
-            <StackPanel Classes="field" Width="110">
+            <StackPanel Classes="field" Width="110" m:HelpLink.Topic="MUSIC_NOTATION.md#durations">
               <TextBlock Text="Note duration" />
               <ComboBox x:Name="LengthBox" IsEditable="True" ItemsSource="{x:Static m:Choices.NoteLengths}"
                         ToolTip.Tip="How long the next note that you add is. If the cursor is in a note, this changes that one, and no others." />
             </StackPanel>
             <ToggleButton x:Name="ChordButton" Content="Chord" VerticalAlignment="Bottom"
+                          m:HelpLink.Topic="MUSIC_NOTATION.md#notes-chords-and-rests"
                           Margin="0,0,8,6" IsCheckedChanged="OnChord"
                           ToolTip.Tip="Have each key or drum add to the note before the cursor, or take it out. Holding Shift does this too, and so does typing a + after a note." />
             <Button x:Name="TieButton" Content="Tie" VerticalAlignment="Bottom" Margin="0,0,8,6"
+                    m:HelpLink.Topic="MUSIC_NOTATION.md#ties"
                     Click="OnTie"
                     ToolTip.Tip="Holds the note at the cursor on into the next one, which isn't struck again, or undoes that. If the next one is different, only the pitch changes." />
             <Button x:Name="GlideButton" Content="Glide" VerticalAlignment="Bottom"
+                    m:HelpLink.Topic="MUSIC_NOTATION.md#glides"
                     Margin="0,0,8,6" Click="OnGlide"
                     ToolTip.Tip="Has the note at the cursor glide to the next key that you click, through every pitch in between, or undoes that" />
             <Button Content="Rest" VerticalAlignment="Bottom" Margin="0,0,8,6"
+                    m:HelpLink.Topic="MUSIC_NOTATION.md#notes-chords-and-rests"
                     Click="OnInsertRest" ToolTip.Tip="Adds a silence of that length. For one in ticks, which are beats of the tempo, type T:4, or T:1..4 for one that varies." />
             <Button Content="Parallel" VerticalAlignment="Bottom" Margin="0,0,8,6"
+                    m:HelpLink.Topic="MUSIC_NOTATION.md#parts-that-are-played-together"
                     Click="OnInsertParallel"
                     ToolTip.Tip="Adds { | }, for parts that are played together, such as a tune and its bass. If notes are selected, they become the first part." />
             <Button Content="Repeat" VerticalAlignment="Bottom" Margin="0,0,8,6"
+                    m:HelpLink.Topic="MUSIC_NOTATION.md#repeats"
                     Click="OnInsertRepeat"
                     ToolTip.Tip="Adds 2{ }, for notes that are played twice. Change the 2 to play them more often. With 2?{ }, a force or a rest with .. in it is picked anew each time. If notes are selected, they go in it." />
             <Button x:Name="DeleteButton" Content="Delete Note" VerticalAlignment="Bottom"

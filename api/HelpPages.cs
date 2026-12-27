@@ -137,10 +137,14 @@ public static class HelpPages {
     // WRITE JUMP
     // Makes a page that goes straight on to "heading", the address of a heading in the page at the
     // path "page", and returns its path. It is needed because Windows opens a file in the browser
-    // without the part of its address after the #. Throws if it can't be written.
+    // without the part of its address after the #. Its name has both in it, as several pages can
+    // have the same heading, and a heading can be called the same as a page. Throws if it can't be
+    // written.
     //
     public static string WriteJump(string page, string heading) {
-        string path = Path.Combine(Path.GetDirectoryName(page), $"{heading}.html");
+        string path = Path.Combine(
+            Path.GetDirectoryName(page),
+            $"{Path.GetFileNameWithoutExtension(page)}-{heading}.html");
         string target = $"{Path.GetFileName(page)}#{heading}";
         File.WriteAllText(path, $"""
             <!DOCTYPE html>

@@ -17,6 +17,7 @@ Read this before you change anything in `gui`. The dialogs that belong to one ar
 | `gui/HistoryWindow`, `gui/AddCheckpointWindow`, `gui/DeleteCheckpointWindow` | The history |
 | `gui/PlayButtons`, `gui/Choices.cs`, `gui/MessageWindow.cs` | Parts that are shared: the buttons to play something, the suggested values, and a message box |
 | `gui/WelcomeWindow`, `gui/AboutWindow` | The splash screen and About |
+| `gui/HelpLink.cs`, `api/HelpTopic.cs` | F1, and the ? of the dialogs |
 
 ## Finding your way in MainWindow.axaml.cs
 
@@ -72,6 +73,11 @@ A change goes like this: a control or a method changes the `ScriptDocument`, its
 ## Starting
 
 - `MainWindow.StartAsync` is what happens first when the app opens, in an order that keeps the dialogs out of each other's way: changes to recover, then the script that was named, or else the splash screen. The splash screen can't be used until GitHub has answered, or `WelcomeCheckLimit` has passed, and any update has been dealt with, because installing one closes the app. It says that it checks for at least `WelcomeCheckTime`, unless there is an update to offer, so that this doesn't flash by, which tests make shorter. Without the splash screen, the check is in the background. `WindowSettings` remembers if the splash screen isn't wanted, which the GUI's argument `--welcome` overrides, to try it out. An update isn't offered over any other dialog, and is then left for the next start.
+
+## Help for F1
+
+- `HelpLink` sees F1 before any window or control does, also in a list that is open, and goes out from what has the focus to the nearest thing that says what it is about: `m:HelpLink.Topic` in the XAML, which is a heading in the help or, as in `MUSIC_NOTATION.md#rubato`, in another document, or the text of an entry or a recipe, for which `HelpTopic` looks at the word that the cursor touches. A dialog goes on to the window that it is over.
+- A new dialog needs a `Topic` on its window and an `m:HelpButton` at the bottom left, and a new field, option or word of the notation its own topic, if the help has a heading about it. `HelpPagesTests` finds the headings that aren't there, but not a topic that is missing.
 
 ## The examples and the tutorial
 

@@ -1,7 +1,9 @@
 <!-- The dialog for deleting takes of the whole script. -->
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:m="using:"
         x:Class="DeleteTakesWindow"
+        m:HelpLink.Topic="delete-takes-of-the-whole-script"
         Title="Delete Takes" Width="500" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
   <StackPanel Margin="20" Spacing="16">
@@ -37,9 +39,12 @@
       <CheckBox x:Name="SoundsBox" Content="Also delete the synthesized sounds of this script" />
       <TextBlock x:Name="SoundsText" FontSize="12" TextWrapping="Wrap" Margin="28,0,0,0" />
     </StackPanel>
-    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-      <Button x:Name="DeleteButton" Classes="danger" Content="Delete" Click="OnDelete" />
-      <Button Content="Cancel" IsCancel="True" Click="OnCancel" />
-    </StackPanel>
+    <Panel>
+      <m:HelpButton />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button x:Name="DeleteButton" Classes="danger" Content="Delete" Click="OnDelete" />
+        <Button Content="Cancel" IsCancel="True" Click="OnCancel" />
+      </StackPanel>
+    </Panel>
   </StackPanel>
 </Window>

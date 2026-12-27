@@ -1,7 +1,9 @@
 <!-- The dialog that says what the app is and who made it. -->
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:m="using:"
         x:Class="AboutWindow"
+        m:HelpLink.Topic="more-information"
         Title="About script2audio" Width="360" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
   <StackPanel Margin="20" Spacing="8">
@@ -15,8 +17,11 @@
     <TextBlock x:Name="CreditText" Text="Created by David A. Penny" TextAlignment="Center" />
     <HyperlinkButton x:Name="LicensesLink" Content="Third-party licenses"
                      HorizontalAlignment="Center" Click="OnLicenses" />
-    <Button x:Name="OkButton" Content="OK" MinWidth="80" Margin="0,12,0,0"
-            HorizontalAlignment="Center" HorizontalContentAlignment="Center" IsDefault="True"
-            IsCancel="True" Click="OnOk" />
+    <Panel Margin="0,12,0,0">
+      <m:HelpButton />
+      <Button x:Name="OkButton" Content="OK" MinWidth="80"
+              HorizontalAlignment="Center" HorizontalContentAlignment="Center" IsDefault="True"
+              IsCancel="True" Click="OnOk" />
+    </Panel>
   </StackPanel>
 </Window>

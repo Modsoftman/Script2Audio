@@ -76,7 +76,10 @@ public class ExportOptionsWindow: Window {
         subtitlesBox = this.FindControl<CheckBox>("SubtitlesBox");
         namesBox = this.FindControl<CheckBox>("NamesBox");
         this.FindControl<Control>("MarksPanel").IsVisible = !isByChapter;
-        if(isByChapter) Title = "Export Chapters";
+        if(isByChapter) {
+            Title = "Export Chapters";
+            HelpLink.SetTopic(this, "export-a-file-for-each-chapter");
+        }
 
         formats = isByChapter ? ExportOptions.ChapterFormats : ExportOptions.Formats;
         formatBox.ItemsSource = formats.Select(NameOf).ToArray();

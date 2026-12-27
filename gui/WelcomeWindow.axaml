@@ -1,7 +1,9 @@
 <!-- The splash screen, which offers the tutorial once a newer version was looked for. -->
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:m="using:"
         x:Class="WelcomeWindow"
+        m:HelpLink.Topic="open-the-example-tutorial"
         Title="Welcome to script2audio" Width="440" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
   <StackPanel Margin="20" Spacing="8">
@@ -22,10 +24,13 @@
     <TextBlock FontSize="12" TextWrapping="Wrap"
                Text="You can also do this later, with Help > Open Example Tutorial. Help > Examples has this script and others to look at, play and copy from." />
     <CheckBox x:Name="HideBox" Content="Don't show me this again" Margin="0,8,0,0" />
-    <StackPanel x:Name="Buttons" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8"
-                IsEnabled="False">
-      <Button x:Name="OpenButton" Content="Open the Tutorial" IsDefault="True" Click="OnOpen" />
-      <Button x:Name="LaterButton" Content="Not Now" IsCancel="True" Click="OnLater" />
-    </StackPanel>
+    <Panel>
+      <m:HelpButton />
+      <StackPanel x:Name="Buttons" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8"
+                  IsEnabled="False">
+        <Button x:Name="OpenButton" Content="Open the Tutorial" IsDefault="True" Click="OnOpen" />
+        <Button x:Name="LaterButton" Content="Not Now" IsCancel="True" Click="OnLater" />
+      </StackPanel>
+    </Panel>
   </StackPanel>
 </Window>

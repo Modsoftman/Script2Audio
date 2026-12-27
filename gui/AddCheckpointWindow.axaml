@@ -1,7 +1,9 @@
 <!-- The dialog that asks for the name of a new checkpoint. -->
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:m="using:"
         x:Class="AddCheckpointWindow"
+        m:HelpLink.Topic="undo-and-the-history"
         Title="Add Checkpoint" Width="380" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
   <StackPanel Margin="20" Spacing="8">
@@ -11,9 +13,12 @@
     <!-- This keeps its place when there is nothing to say, so that the window stays the same. -->
     <TextBlock x:Name="TakenText" Text="There is already a checkpoint with this name."
                FontSize="12" />
-    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-      <Button x:Name="AddButton" Content="Add" IsDefault="True" Click="OnAdd" />
-      <Button Content="Cancel" IsCancel="True" Click="OnCancel" />
-    </StackPanel>
+    <Panel>
+      <m:HelpButton />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button x:Name="AddButton" Content="Add" IsDefault="True" Click="OnAdd" />
+        <Button Content="Cancel" IsCancel="True" Click="OnCancel" />
+      </StackPanel>
+    </Panel>
   </StackPanel>
 </Window>

@@ -74,7 +74,8 @@
 
     <!-- A button for each of the moods that every voice has. -->
     <DataTemplate x:Key="MoodButtons" DataType="m:SpeechEntry">
-      <ItemsControl ItemsSource="{x:Static m:ScriptParser.LastingTags}" Margin="0,4,0,0">
+      <ItemsControl ItemsSource="{x:Static m:ScriptParser.LastingTags}" Margin="0,4,0,0"
+                    m:HelpLink.Topic="SCRIPT_FORMAT.md#moods">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
             <WrapPanel ItemSpacing="4" LineSpacing="4" />
@@ -405,7 +406,8 @@
             <MenuItem Header="_New" InputGesture="Ctrl+N" Click="OnNew" />
             <MenuItem Header="_Open…" InputGesture="Ctrl+O" Click="OnOpen" />
             <!-- MainWindow.OnFileMenuOpened fills this, and dims it if there is nothing in it. -->
-            <MenuItem x:Name="OpenRecentItem" Header="Open _Recent" IsEnabled="False" />
+            <MenuItem x:Name="OpenRecentItem" Header="Open _Recent" IsEnabled="False"
+                      m:HelpLink.Topic="open-a-recent-script" />
             <Separator />
             <MenuItem Classes="changes" Header="_Save" InputGesture="Ctrl+S" Click="OnSave" />
             <MenuItem x:Name="SaveAsItem" Header="Save _As…" InputGesture="Ctrl+Shift+S"
@@ -413,29 +415,40 @@
             <!-- MainWindow.Refresh dims this until the script has been saved once, and the one above
                  in the tutorial. -->
             <MenuItem x:Name="SaveAsDirectoryItem" Classes="changes"
+                      m:HelpLink.Topic="save-a-copy-with-all-its-files"
                       Header="Save As _Directory…" Click="OnSaveAsDirectory" />
             <Separator />
             <MenuItem Classes="changes" Header="_Generate Speech…" InputGesture="Ctrl+G"
+                      m:HelpLink.Topic="generate-the-whole-script"
                       Click="OnGenerate" />
-            <MenuItem Header="_Export Audio…" InputGesture="Ctrl+E" Click="OnExport" />
+            <MenuItem Header="_Export Audio…" InputGesture="Ctrl+E" Click="OnExport"
+                      m:HelpLink.Topic="export-the-audio" />
             <!-- MainWindow.ShowOutline dims this if there are no chapters. -->
             <MenuItem x:Name="ExportChaptersItem" Header="Export _Chapters…"
+                      m:HelpLink.Topic="export-a-file-for-each-chapter"
                       Click="OnExportChapters" />
             <MenuItem Header="_Multi-Track Export…" InputGesture="Ctrl+Shift+E"
+                      m:HelpLink.Topic="export-a-track-for-each-character-and-sound"
                       Click="OnExportTracks" />
             <Separator />
-            <MenuItem Classes="changes" Header="_Delete Takes…" Click="OnDeleteTakes" />
-            <MenuItem Classes="changes" Header="De_lete ALL Takes…" Click="OnDeleteAllTakes" />
+            <MenuItem Classes="changes" Header="_Delete Takes…" Click="OnDeleteTakes"
+                      m:HelpLink.Topic="delete-takes-of-the-whole-script" />
+            <MenuItem Classes="changes" Header="De_lete ALL Takes…" Click="OnDeleteAllTakes"
+                      m:HelpLink.Topic="delete-the-takes-of-all-scripts" />
             <Separator />
             <MenuItem Header="E_xit" InputGesture="Alt+F4" Click="OnExit" />
           </MenuItem>
           <MenuItem Header="_Edit" SubmenuOpened="OnEditMenuOpened">
             <!-- MainWindow.ShowHistory adds what each of these would do. -->
-            <MenuItem x:Name="UndoItem" Header="_Undo" InputGesture="Ctrl+Z" Click="OnUndo" />
-            <MenuItem x:Name="RedoItem" Header="_Redo" InputGesture="Ctrl+Y" Click="OnRedo" />
-            <MenuItem Classes="changes" Header="_History…" InputGesture="Ctrl+H" Click="OnHistory" />
+            <MenuItem x:Name="UndoItem" Header="_Undo" InputGesture="Ctrl+Z" Click="OnUndo"
+                      m:HelpLink.Topic="undo-and-the-history" />
+            <MenuItem x:Name="RedoItem" Header="_Redo" InputGesture="Ctrl+Y" Click="OnRedo"
+                      m:HelpLink.Topic="undo-and-the-history" />
+            <MenuItem Classes="changes" Header="_History…" InputGesture="Ctrl+H" Click="OnHistory"
+                      m:HelpLink.Topic="undo-and-the-history" />
             <!-- MainWindow.ShowCheckpoints lists them after the separator. -->
-            <MenuItem x:Name="CheckpointsItem" Classes="changes" Header="Check_points">
+            <MenuItem x:Name="CheckpointsItem" Classes="changes" Header="Check_points"
+                      m:HelpLink.Topic="undo-and-the-history">
               <MenuItem Header="_Add Checkpoint…" Click="OnAddCheckpoint" />
               <MenuItem x:Name="DeleteCheckpointItem" Header="_Delete Checkpoint…"
                         Click="OnDeleteCheckpoint" />
@@ -447,40 +460,52 @@
             <MenuItem Classes="changes" Header="_Paste" InputGesture="Ctrl+V" Click="OnPaste" />
             <MenuItem Header="Select _All" InputGesture="Ctrl+A" Click="OnSelectAll" />
             <Separator />
-            <MenuItem x:Name="FindItem" Header="_Find…" InputGesture="Ctrl+F" Click="OnFind" />
+            <MenuItem x:Name="FindItem" Header="_Find…" InputGesture="Ctrl+F" Click="OnFind"
+                      m:HelpLink.Topic="find-and-replace" />
             <MenuItem Classes="changes" Header="R_eplace…" InputGesture="Ctrl+R"
+                      m:HelpLink.Topic="find-and-replace"
                       Click="OnReplace" />
             <Separator />
             <!-- MainWindow.OnEditMenuOpened says which this does, and gives its shortcut, which
                  InputGesture can't write. -->
             <MenuItem x:Name="CommentItem" Classes="changes" Header="Co_mment Out"
+                      m:HelpLink.Topic="comments"
                       Click="OnToggleComment" />
             <Separator />
             <MenuItem x:Name="RestoreItem" Header="Restore _Deleted Entry" IsEnabled="False"
                       Click="OnRestoreEntry" />
           </MenuItem>
-          <MenuItem Classes="changes" Header="_Append">
-            <MenuItem x:Name="AddMetadataItem" Header="_Metadata" Click="OnAddMetadata" />
+          <MenuItem Classes="changes" Header="_Append" m:HelpLink.Topic="write-the-script">
+            <MenuItem x:Name="AddMetadataItem" Header="_Metadata" Click="OnAddMetadata"
+                      m:HelpLink.Topic="metadata" />
             <MenuItem Header="_Character" Click="OnAddVoice" />
             <MenuItem Header="S_ound" Click="OnAddSound" />
-            <MenuItem Header="P_ronunciation" Click="OnAppendPronunciation" />
+            <MenuItem Header="P_ronunciation" Click="OnAppendPronunciation"
+                      m:HelpLink.Topic="pronunciations" />
             <Separator />
             <MenuItem Header="_Dialog" Click="OnAppendDialog" />
             <MenuItem Header="_Sound Cue" Click="OnAppendCue" />
-            <MenuItem Header="S_ynthesized Sound…" Click="OnAppendSynthesized" />
+            <MenuItem Header="S_ynthesized Sound…" Click="OnAppendSynthesized"
+                      m:HelpLink.Topic="use-a-synthesized-sound-only-once" />
             <MenuItem Header="_Pause" Click="OnAppendPause" />
             <Separator />
-            <MenuItem Header="C_hapter" Click="OnAppendChapter" />
-            <MenuItem Header="S_ection" Click="OnAppendSection" />
+            <MenuItem Header="C_hapter" Click="OnAppendChapter"
+                      m:HelpLink.Topic="chapters-and-sections" />
+            <MenuItem Header="S_ection" Click="OnAppendSection"
+                      m:HelpLink.Topic="chapters-and-sections" />
           </MenuItem>
           <!-- These go to a place and select it. MainWindow.ShowOutline lists the chapters, sections and bookmarks
                after the last separator. -->
-          <MenuItem x:Name="NavigateMenu" Header="_Navigate" SubmenuOpened="OnNavigateMenuOpened">
+          <MenuItem x:Name="NavigateMenu" Header="_Navigate" SubmenuOpened="OnNavigateMenuOpened"
+                    m:HelpLink.Topic="the-navigation-pane">
             <!-- MainWindow.ShowPlaces adds where these go, and fills the list. -->
-            <MenuItem x:Name="BackItem" Header="_Back" InputGesture="Alt+Left" Click="OnGoBack" />
+            <MenuItem x:Name="BackItem" Header="_Back" InputGesture="Alt+Left" Click="OnGoBack"
+                      m:HelpLink.Topic="go-back-to-where-you-were" />
             <MenuItem x:Name="ForwardItem" Header="_Forward" InputGesture="Alt+Right"
+                      m:HelpLink.Topic="go-back-to-where-you-were"
                       Click="OnGoForward" />
-            <MenuItem x:Name="RecentPlacesItem" Header="_Recent Places" IsEnabled="False" />
+            <MenuItem x:Name="RecentPlacesItem" Header="_Recent Places" IsEnabled="False"
+                      m:HelpLink.Topic="go-back-to-where-you-were" />
             <Separator />
             <MenuItem Header="_Title" Click="OnShowTitle" />
             <MenuItem x:Name="ShowMetadataItem" Header="_Metadata" Click="OnShowMetadata" />
@@ -498,14 +523,19 @@
             <MenuItem Header="script2audio _Help" InputGesture="F1" Click="OnHelp" />
             <MenuItem Header="_Turn a Story into a Script with AI" Click="OnStoryHelp" />
             <MenuItem Header="Script _File Format" Click="OnScriptFormat" />
-            <MenuItem Header="Open _Example Tutorial" Click="OnOpenExample" />
+            <MenuItem Header="Open _Example Tutorial" Click="OnOpenExample"
+                      m:HelpLink.Topic="open-the-example-tutorial" />
             <!-- MainWindow.OnHelpMenuOpened lists the examples that are installed. -->
-            <MenuItem x:Name="ExamplesItem" Header="E_xamples" IsEnabled="False" />
+            <MenuItem x:Name="ExamplesItem" Header="E_xamples" IsEnabled="False"
+                      m:HelpLink.Topic="look-at-the-examples" />
             <Separator />
-            <MenuItem Header="Set TaskAGI _Key…" Click="OnSetKey" />
+            <MenuItem Header="Set TaskAGI _Key…" Click="OnSetKey"
+                      m:HelpLink.Topic="set-your-taskagi-key" />
             <Separator />
-            <MenuItem Header="Check for _Updates…" Click="OnCheckForUpdates" />
-            <MenuItem Header="_Release Notes…" Click="OnReleaseNotes" />
+            <MenuItem Header="Check for _Updates…" Click="OnCheckForUpdates"
+                      m:HelpLink.Topic="update-script2audio" />
+            <MenuItem Header="_Release Notes…" Click="OnReleaseNotes"
+                      m:HelpLink.Topic="update-script2audio" />
             <MenuItem Header="_About script2audio" Click="OnAbout" />
           </MenuItem>
         </Menu>
@@ -548,7 +578,8 @@
     </Border>
 
     <!-- Edit > Find and Edit > Replace show this. -->
-    <m:FindBar x:Name="FindBar" DockPanel.Dock="Top" IsVisible="False" />
+    <m:FindBar x:Name="FindBar" DockPanel.Dock="Top" IsVisible="False"
+               m:HelpLink.Topic="find-and-replace" />
 
     <Border DockPanel.Dock="Bottom" Background="{DynamicResource PanelBrush}"
             BorderThickness="0,1,0,0" BorderBrush="{DynamicResource RuleBrush}">
@@ -563,6 +594,7 @@
     </Border>
 
     <Expander x:Name="ProblemsPanel" DockPanel.Dock="Bottom" Margin="12,4,12,0"
+              m:HelpLink.Topic="fix-problems"
               HorizontalAlignment="Stretch">
       <ScrollViewer MaxHeight="130">
         <ItemsControl x:Name="ProblemsList">
@@ -582,6 +614,7 @@
          it is closed, which MainWindow.ShowNavigation sees to. -->
     <Grid x:Name="Columns" ColumnDefinitions="0,0,*,5,330" RowDefinitions="*,Auto">
       <DockPanel x:Name="Navigation" Grid.Column="0" Grid.RowSpan="2" IsVisible="False"
+                 m:HelpLink.Topic="the-navigation-pane"
                  Background="{DynamicResource PanelBrush}">
         <TextBlock x:Name="NavigationHint" DockPanel.Dock="Bottom" Margin="12,8,12,12" FontSize="12"
                    TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}"
@@ -609,7 +642,8 @@
       <GridSplitter x:Name="NavigationSplitter" Grid.Column="1" Grid.RowSpan="2" IsVisible="False"
                     ResizeDirection="Columns" Background="{DynamicResource RuleBrush}" />
 
-      <ScrollViewer x:Name="ScriptScroller" Grid.Column="2" Grid.RowSpan="2">
+      <ScrollViewer x:Name="ScriptScroller" Grid.Column="2" Grid.RowSpan="2"
+                    m:HelpLink.Topic="write-the-script">
         <Panel>
         <StackPanel>
           <!-- This can be selected without the cursor in the title, as an entry can. -->
@@ -629,7 +663,8 @@
 
           <!-- This is only here when there is some, as few scripts need it, and it would push
                everything else down. Append > Metadata starts it. -->
-          <Border x:Name="MetadataSection" Classes="entry" IsVisible="False">
+          <Border x:Name="MetadataSection" Classes="entry" IsVisible="False"
+                  m:HelpLink.Topic="metadata">
             <StackPanel>
               <TextBlock Classes="section" Text="Metadata" />
               <ItemsControl x:Name="MetadataList" Classes="lines" ItemsSource="{Binding Metadata}"
@@ -639,7 +674,7 @@
             </StackPanel>
           </Border>
 
-          <Border x:Name="VoicesSection" Classes="entry">
+          <Border x:Name="VoicesSection" m:HelpLink.Topic="characters-and-voices" Classes="entry">
             <StackPanel>
               <TextBlock Classes="section" Text="Voices" />
               <!-- This is here even if it is empty, as for the options under the title. -->
@@ -654,7 +689,7 @@
           </Border>
 
           <!-- This is here even if there are no sounds, although a file then leaves it out. -->
-          <Border x:Name="SoundsSection" Classes="entry">
+          <Border x:Name="SoundsSection" m:HelpLink.Topic="sounds" Classes="entry">
             <StackPanel>
               <TextBlock Classes="section" Text="Sounds" />
               <!-- This is here even if it is empty, as for the options under the title. -->
@@ -669,7 +704,7 @@
           </Border>
 
           <!-- This is here even if there are none, although a file then leaves it out. -->
-          <Border x:Name="PronunciationsSection" Classes="entry">
+          <Border x:Name="PronunciationsSection" m:HelpLink.Topic="pronunciations" Classes="entry">
             <StackPanel>
               <TextBlock Classes="section" Text="Pronunciations" />
               <ItemsControl x:Name="PronunciationsList" Classes="lines"
@@ -767,19 +802,20 @@
                 <StackPanel>
                   <TextBlock Classes="heading" Text="Options of all voices" />
                   <WrapPanel>
-                    <StackPanel Classes="field" Width="136">
+                    <StackPanel Classes="field" Width="136" m:HelpLink.Topic="speed-and-tempo">
                       <TextBlock Text="Tempo" />
                       <ComboBox IsEditable="True" Text="{Binding Tempo}" PlaceholderText="1"
                                 ItemsSource="{x:Static m:Choices.Tempos}"
                                 ToolTip.Tip="0.5 to 2. Makes all the speech this many times faster, at the same pitch, but not the sounds, delays, pauses or timed loops. It multiplies the tempos of the script, the characters and the dialogs, and changing it uses none of your minutes." />
                     </StackPanel>
-                    <StackPanel Classes="field" Width="136">
+                    <StackPanel Classes="field" Width="136" m:HelpLink.Topic="pitch">
                       <TextBlock Text="Pitch (semitones)" />
                       <ComboBox IsEditable="True" Text="{Binding Pitch}" PlaceholderText="0"
                                 ItemsSource="{x:Static m:Choices.Pitches}"
                                 ToolTip.Tip="-12 to 12. Makes all the voices this many semitones higher, or lower if it is negative. It is added to the pitches of the characters and the dialogs, and changing it uses none of your minutes." />
                     </StackPanel>
-                    <StackPanel Classes="field" Width="136">
+                    <StackPanel Classes="field" Width="136"
+                                m:HelpLink.Topic="SCRIPT_FORMAT.md#volumes">
                       <TextBlock Text="Volume %" />
                       <ComboBox IsEditable="True" Text="{Binding Volume}" PlaceholderText="100"
                                 ItemsSource="{x:Static m:Choices.Volumes}"
@@ -794,19 +830,20 @@
                 <StackPanel>
                   <TextBlock Classes="heading" Text="Options of all sounds" />
                   <WrapPanel>
-                    <StackPanel Classes="field" Width="136">
+                    <StackPanel Classes="field" Width="136" m:HelpLink.Topic="speed-and-tempo">
                       <TextBlock Text="Tempo" />
                       <ComboBox IsEditable="True" Text="{Binding Tempo}" PlaceholderText="1"
                                 ItemsSource="{x:Static m:Choices.Tempos}"
                                 ToolTip.Tip="0.5 to 2. Plays every sound this many times faster, at the same pitch, but changes neither the speech nor how long a timed loop lasts. It multiplies the tempos of the script and of each sound." />
                     </StackPanel>
-                    <StackPanel Classes="field" Width="136">
+                    <StackPanel Classes="field" Width="136" m:HelpLink.Topic="pitch">
                       <TextBlock Text="Pitch (semitones)" />
                       <ComboBox IsEditable="True" Text="{Binding Pitch}" PlaceholderText="0"
                                 ItemsSource="{x:Static m:Choices.Pitches}"
                                 ToolTip.Tip="-12 to 12. Plays every sound this many semitones higher, or lower if it is negative. It is added to the pitches of the sounds and the cues." />
                     </StackPanel>
-                    <StackPanel Classes="field" Width="136">
+                    <StackPanel Classes="field" Width="136"
+                                m:HelpLink.Topic="SCRIPT_FORMAT.md#volumes">
                       <TextBlock Text="Volume %" />
                       <ComboBox IsEditable="True" Text="{Binding Volume}" PlaceholderText="100"
                                 ItemsSource="{x:Static m:Choices.Volumes}"
@@ -821,13 +858,14 @@
                 <StackPanel>
                   <TextBlock Classes="heading" Text="Script options" />
                   <WrapPanel>
-                    <StackPanel Classes="field" Width="136">
+                    <StackPanel Classes="field" Width="136" m:HelpLink.Topic="speed-and-tempo">
                       <TextBlock Text="Tempo" />
                       <ComboBox IsEditable="True" Text="{Binding Tempo}" PlaceholderText="1"
                                 ItemsSource="{x:Static m:Choices.Tempos}"
                                 ToolTip.Tip="0.5 to 2. Makes the whole script this many times faster: the speech and the sounds, at the same pitch, and the delays, pauses and timed loops. It multiplies all the other tempos, and changing it uses none of your minutes." />
                     </StackPanel>
-                    <StackPanel Classes="field" Width="136">
+                    <StackPanel Classes="field" Width="136"
+                                m:HelpLink.Topic="SCRIPT_FORMAT.md#volumes">
                       <TextBlock Text="Volume %" />
                       <ComboBox IsEditable="True" Text="{Binding Volume}" PlaceholderText="100"
                                 ItemsSource="{x:Static m:Choices.Volumes}"
@@ -846,7 +884,7 @@
                     <TextBox x:Name="NameBox" Text="{Binding Name}"
                              ToolTip.Tip="Changing this changes it in the script too" />
                   </StackPanel>
-                  <StackPanel Classes="field">
+                  <StackPanel Classes="field" m:HelpLink.Topic="choose-a-voice">
                     <TextBlock Text="Voice" />
                     <DockPanel>
                       <Button DockPanel.Dock="Right" Classes="changes" Content="Change…" Margin="4,0,0,0"
@@ -883,6 +921,7 @@
                     </StackPanel.IsEnabled>
                     <TextBlock Text="Default mood" />
                     <TextBox x:Name="MoodBox" Text="{Binding Mood}"
+                             m:HelpLink.Topic="SCRIPT_FORMAT.md#moods"
                              PlaceholderText="Choose one below, or type your own"
                              ToolTip.Tip="For any dialog that doesn't start with a mood of its own" />
                     <ContentControl Content="{Binding}"
@@ -891,25 +930,26 @@
                   <TextBlock x:Name="CloneMoodNote" Classes="cloneNote"
                              IsVisible="{Binding !TakesMoods}" />
                   <WrapPanel>
-                    <StackPanel Classes="field" Width="136">
+                    <StackPanel Classes="field" Width="136" m:HelpLink.Topic="speed-and-tempo">
                       <TextBlock Text="Speed" />
                       <ComboBox IsEditable="True" Text="{Binding Speed}" PlaceholderText="1"
                                 ItemsSource="{x:Static m:Choices.Speeds}"
                                 ToolTip.Tip="0.5 to 1.5. Normal speed is 1. This is how fast TaskAGI speaks the words, so a change has to be generated." />
                     </StackPanel>
-                    <StackPanel Classes="field" Width="136">
+                    <StackPanel Classes="field" Width="136" m:HelpLink.Topic="speed-and-tempo">
                       <TextBlock Text="Tempo" />
                       <ComboBox IsEditable="True" Text="{Binding Tempo}" PlaceholderText="1"
                                 ItemsSource="{x:Static m:Choices.Tempos}"
                                 ToolTip.Tip="0.5 to 2. Makes the speech this many times faster once it has been generated, at the same pitch. The tempos of the script and of all voices multiply it. Changing it uses none of your minutes." />
                     </StackPanel>
-                    <StackPanel Classes="field" Width="136">
+                    <StackPanel Classes="field" Width="136" m:HelpLink.Topic="pitch">
                       <TextBlock Text="Pitch (semitones)" />
                       <ComboBox IsEditable="True" Text="{Binding Pitch}" PlaceholderText="0"
                                 ItemsSource="{x:Static m:Choices.Pitches}"
                                 ToolTip.Tip="-12 to 12. Makes the voice this many semitones higher, or lower if it is negative, once the speech has been generated. The pitch of all voices is added to it. Changing it uses none of your minutes." />
                     </StackPanel>
-                    <StackPanel Classes="field" Width="136">
+                    <StackPanel Classes="field" Width="136"
+                                m:HelpLink.Topic="SCRIPT_FORMAT.md#volumes">
                       <TextBlock Text="Volume %" />
                       <ComboBox IsEditable="True" Text="{Binding Volume}" PlaceholderText="100"
                                 ItemsSource="{x:Static m:Choices.Volumes}"
@@ -948,6 +988,7 @@
                     <TextBlock Text="Source" />
                     <Panel>
                       <TextBox x:Name="SourceBox" Text="{Binding Path}" TextWrapping="Wrap"
+                               m:HelpLink.HasRecipe="True"
                                Height="{Binding Path, Converter={x:Static m:Choices.SourceHeight}}"
                                ScrollViewer.VerticalScrollBarVisibility="Auto"
                                ToolTip.Tip="Where the sound comes from: an MP3, Ogg Vorbis, FLAC or WAV file, relative to the script's folder, one that the app makes itself, such as [bell, C4 E4], or [tbd], which is silent until you find a sound" />
@@ -959,43 +1000,49 @@
                     <Button Classes="changes" Content="Browse…" Margin="0,4,4,0" Click="OnBrowse"
                             ToolTip.Tip="Choose the file of a sound" />
                     <Button x:Name="SynthesizeButton" Classes="changes" Content="Synthesize…"
+                            m:HelpLink.Topic="synthesize-a-sound"
                             Margin="0,4,4,0" Click="OnSynthesize"
                             ToolTip.Tip="Make a sound that needs no file, such as notes on a harp, a bell or the wind" />
                     <Button x:Name="TrimButton" Classes="changes" Content="Trim &amp; Level"
+                            m:HelpLink.Topic="trim-and-level-a-sound"
                             Margin="0,4,4,0" Click="OnTrim"
                             ToolTip.Tip="See the waveform of the sound, drag its ends to leave out the start or the end, and set its volume" />
                     <Button x:Name="RegenerateButton" Classes="changes" Content="Regenerate"
+                            m:HelpLink.Topic="regenerate-a-synthesized-sound"
                             Margin="0,4,0,0" Click="OnRegenerate"
                             IsVisible="{Binding Path, Converter={x:Static m:Choices.IsRecipe}}"
                             ToolTip.Tip="Make the sound again from nothing, and play it. Footsteps, weather, wind and what is left to chance, such as T:1..4, are different each time." />
                   </WrapPanel>
                   <WrapPanel>
-                    <StackPanel Classes="field" Width="136">
+                    <StackPanel Classes="field" Width="136"
+                                m:HelpLink.Topic="trim-and-level-a-sound">
                       <TextBlock Text="Trim start (seconds)" />
                       <TextBox x:Name="TrimStartBox" Text="{Binding TrimStart}"
                                PlaceholderText="0"
                                ToolTip.Tip="How much to leave out at the start of the file, in seconds of the file itself. The tempo doesn't change it." />
                     </StackPanel>
-                    <StackPanel Classes="field" Width="136">
+                    <StackPanel Classes="field" Width="136"
+                                m:HelpLink.Topic="trim-and-level-a-sound">
                       <TextBlock Text="Trim end (seconds)" />
                       <TextBox x:Name="TrimEndBox" Text="{Binding TrimEnd}" PlaceholderText="0"
                                ToolTip.Tip="How much to leave out at the end of the file, in seconds of the file itself. The tempo doesn't change it." />
                     </StackPanel>
                   </WrapPanel>
                   <WrapPanel>
-                    <StackPanel Classes="field" Width="136">
+                    <StackPanel Classes="field" Width="136" m:HelpLink.Topic="speed-and-tempo">
                       <TextBlock Text="Tempo" />
                       <ComboBox IsEditable="True" Text="{Binding Tempo}" PlaceholderText="1"
                                 ItemsSource="{x:Static m:Choices.Tempos}"
                                 ToolTip.Tip="0.5 to 2. Plays the sound this many times faster, at the same pitch. The tempos of the script and of all sounds multiply it." />
                     </StackPanel>
-                    <StackPanel Classes="field" Width="136">
+                    <StackPanel Classes="field" Width="136" m:HelpLink.Topic="pitch">
                       <TextBlock Text="Pitch (semitones)" />
                       <ComboBox IsEditable="True" Text="{Binding Pitch}" PlaceholderText="0"
                                 ItemsSource="{x:Static m:Choices.Pitches}"
                                 ToolTip.Tip="-12 to 12. Plays the sound this many semitones higher, or lower if it is negative. It takes as long as before. The pitch of all sounds is added to it." />
                     </StackPanel>
-                    <StackPanel Classes="field" Width="136">
+                    <StackPanel Classes="field" Width="136"
+                                m:HelpLink.Topic="SCRIPT_FORMAT.md#volumes">
                       <TextBlock Text="Volume %" />
                       <ComboBox IsEditable="True" Text="{Binding Volume}" PlaceholderText="100"
                                 ItemsSource="{x:Static m:Choices.Volumes}"
@@ -1105,12 +1152,14 @@
                       </StackPanel.IsEnabled>
                       <TextBlock Text="Mood" />
                       <TextBox x:Name="MoodBox" Text="{Binding Mood}"
+                               m:HelpLink.Topic="SCRIPT_FORMAT.md#moods"
                                PlaceholderText="{Binding Speaker.Mood, FallbackValue=''}"
                                ToolTip.Tip="How the dialog starts. Choose one below, or use your own words. To change it partway through, type another in square brackets among the words." />
                       <ContentControl Content="{Binding}"
                                       ContentTemplate="{StaticResource MoodButtons}" />
                     </StackPanel>
                     <DropDownButton x:Name="InsertSoundButton" Content="Insert Vocal Sound"
+                                    m:HelpLink.Topic="add-a-laugh-or-a-sigh"
                                     Margin="0,2,0,8" Click="OnInsertSound"
                                     IsEnabled="{Binding $parent[m:MainWindow].CanInsertSound}"
                                     ToolTip.ShowOnDisabled="True"
@@ -1119,26 +1168,27 @@
                                IsVisible="{Binding !Speaker.TakesMoods, FallbackValue=False}" />
 
                     <WrapPanel>
-                      <StackPanel Classes="field" Width="136">
+                      <StackPanel Classes="field" Width="136" m:HelpLink.Topic="speed-and-tempo">
                         <TextBlock Text="Speed" />
                         <ComboBox IsEditable="True" Text="{Binding Speed}"
                                   ItemsSource="{x:Static m:Choices.Speeds}"
                                   PlaceholderText="{Binding Speaker.Speed, FallbackValue=''}"
                                   ToolTip.Tip="0.5 to 1.5. Normal speed is 1. This is how fast TaskAGI speaks the words, so a change has to be generated." />
                       </StackPanel>
-                      <StackPanel Classes="field" Width="136">
+                      <StackPanel Classes="field" Width="136" m:HelpLink.Topic="speed-and-tempo">
                         <TextBlock Text="Tempo" />
                         <ComboBox IsEditable="True" Text="{Binding Tempo}" PlaceholderText="1"
                                   ItemsSource="{x:Static m:Choices.Tempos}"
                                   ToolTip.Tip="0.5 to 2. This multiplies the character's own tempo, so 1.2 is a fifth faster than they usually are. Changing it uses none of your minutes." />
                       </StackPanel>
-                      <StackPanel Classes="field" Width="136">
+                      <StackPanel Classes="field" Width="136" m:HelpLink.Topic="pitch">
                         <TextBlock Text="Pitch (semitones)" />
                         <ComboBox IsEditable="True" Text="{Binding Pitch}" PlaceholderText="0"
                                   ItemsSource="{x:Static m:Choices.Pitches}"
                                   ToolTip.Tip="-12 to 12. This is added to the character's own pitch, so -2 is two semitones lower than they usually are. Changing it uses none of your minutes." />
                       </StackPanel>
-                      <StackPanel Classes="field" Width="136">
+                      <StackPanel Classes="field" Width="136"
+                                  m:HelpLink.Topic="SCRIPT_FORMAT.md#volumes">
                         <TextBlock Text="Volume %" />
                         <ComboBox IsEditable="True" Text="{Binding Volume}"
                                   ItemsSource="{x:Static m:Choices.Volumes}"
@@ -1152,7 +1202,8 @@
                                   PlaceholderText="{Binding Speaker.Language, FallbackValue=''}"
                                   ToolTip.Tip="For a dialog in another language than the character usually speaks. TaskAGI is sent this, so a change has to be generated." />
                       </StackPanel>
-                      <StackPanel Classes="field" Width="136">
+                      <StackPanel Classes="field" Width="136"
+                                  m:HelpLink.Topic="SCRIPT_FORMAT.md#interruptions">
                         <TextBlock Text="Delay before, in seconds" />
                         <ComboBox IsEditable="True" Text="{Binding Delay}"
                                   ItemsSource="{x:Static m:Choices.Delays}"
@@ -1164,7 +1215,8 @@
                                   ItemsSource="{x:Static m:Choices.Pauses}"
                                   ToolTip.Tip="Silence after the dialog, in place of its natural pause" />
                       </StackPanel>
-                      <StackPanel x:Name="TakeField" Classes="field" Width="136">
+                      <StackPanel x:Name="TakeField" Classes="field" Width="136"
+                                  m:HelpLink.Topic="try-another-take">
                         <TextBlock Text="Take" />
                         <ComboBox x:Name="DialogTake" IsEditable="True" Text="{Binding Take}"
                                   DropDownClosed="OnTakesClosed"
@@ -1185,6 +1237,7 @@
                                    Text="{Binding $parent[m:MainWindow].TakesNote}"
                                    IsVisible="{Binding $parent[m:MainWindow].TakesNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                         <Button x:Name="DeleteTakeButton" Classes="danger changes"
+                                m:HelpLink.Topic="delete-a-take"
                                 Content="✕ Delete take" FontSize="12" Margin="0,4,0,0"
                                 Click="OnDeleteTake"
                                 IsEnabled="{Binding $parent[m:MainWindow].CanDeleteTake}"
@@ -1234,31 +1287,37 @@
                                  FontWeight="SemiBold" TextWrapping="Wrap" />
                     </StackPanel>
                     <Button x:Name="MoveToFileButton" Classes="changes" Content="Move to File…"
+                            m:HelpLink.Topic="keep-a-chapter-in-its-own-file"
                             Margin="0,12,0,0" Click="OnMoveToFile"
                             IsVisible="{Binding CanMoveToFile}"
                             ToolTip.Tip="Keep this chapter in a file of its own, which the script links to. It stays part of the script, and changes nothing that is heard." />
                     <Button x:Name="LinkToFileButton" Classes="changes"
+                            m:HelpLink.Topic="keep-a-chapter-in-its-own-file"
                             Content="Link to Existing File…" Margin="0,4,0,0" Click="OnLinkToFile"
                             IsVisible="{Binding CanMoveToFile}"
                             IsEnabled="{Binding $parent[m:MainWindow].CanLinkToFile}"
                             ToolTip.ShowOnDisabled="True"
                             ToolTip.Tip="Put a chapter that is already in a file here, with its own title. This chapter has to be empty, without comments either." />
                     <Button x:Name="ImportScriptButton" Classes="changes"
+                            m:HelpLink.Topic="copy-a-chapter-to-or-from-another-script"
                             Content="Import from Script File…" Margin="0,4,0,0"
                             Click="OnImportScript" IsVisible="{Binding CanMoveToFile}"
                             IsEnabled="{Binding $parent[m:MainWindow].CanLinkToFile}"
                             ToolTip.ShowOnDisabled="True"
                             ToolTip.Tip="Put a copy of another script here, with its chapters, characters, sounds and pronunciations. The other script stays as it is. This chapter has to be empty, without comments either." />
                     <Button x:Name="BringBackButton" Classes="changes"
+                            m:HelpLink.Topic="keep-a-chapter-in-its-own-file"
                             Content="Bring Back into Script" Margin="0,4,0,0" Click="OnBringBack"
                             IsVisible="{Binding HasFile}"
                             ToolTip.Tip="Keep this chapter in the script's own file again. The chapter's file stays where it is, but isn't used." />
                     <Button x:Name="ExportToScriptButton" Classes="changes"
+                            m:HelpLink.Topic="copy-a-chapter-to-or-from-another-script"
                             Content="Export to Script File…" Margin="0,4,0,0"
                             Click="OnExportToScript"
                             IsVisible="{Binding IsWholeChapter}"
                             ToolTip.Tip="Make a script of its own from a copy of this chapter, with the characters, sounds and pronunciations that it uses. Loops that are already playing where it starts are cued above its heading. This script stays as it is." />
                     <Button x:Name="LoadChapterButton" Classes="changes" Content="Load Chapter"
+                            m:HelpLink.Topic="keep-a-chapter-in-its-own-file"
                             Margin="0,12,0,0" Click="OnLoadChapter"
                             IsVisible="{Binding UnfollowedLink, Converter={x:Static ObjectConverters.IsNotNull}}"
                             ToolTip.Tip="Put the chapter that is in this file here" />
@@ -1292,6 +1351,7 @@
                                     <TextBlock Text="Sound" />
                                     <Panel>
                                       <TextBox x:Name="InlineSourceBox" Text="{Binding Sound.Path}"
+                                               m:HelpLink.HasRecipe="True"
                                                TextWrapping="Wrap"
                                                Height="{Binding Sound.Path, Converter={x:Static m:Choices.SourceHeight}}"
                                                ScrollViewer.VerticalScrollBarVisibility="Auto"
@@ -1344,26 +1404,29 @@
                                               ItemsSource="{x:Static m:Choices.LoopSeconds}"
                                               PlaceholderText="until stopped" />
                                   </StackPanel>
-                                  <StackPanel Classes="field" Width="122">
+                                  <StackPanel Classes="field" Width="122"
+                                              m:HelpLink.Topic="SCRIPT_FORMAT.md#volumes">
                                     <TextBlock Text="Volume %" />
                                     <ComboBox IsEditable="True" Text="{Binding Volume}"
                                               ItemsSource="{x:Static m:Choices.Volumes}"
                                               PlaceholderText="100"
                                               ToolTip.Tip="0 to 200. This is a percentage of the sound's own volume, so 50 is half as loud as it usually is." />
                                   </StackPanel>
-                                  <StackPanel Classes="field" Width="122">
+                                  <StackPanel Classes="field" Width="122"
+                                              m:HelpLink.Topic="speed-and-tempo">
                                     <TextBlock Text="Tempo" />
                                     <ComboBox IsEditable="True" Text="{Binding Tempo}" PlaceholderText="1"
                                               ItemsSource="{x:Static m:Choices.Tempos}"
                                               ToolTip.Tip="0.5 to 2. Plays the sound this many times faster than it usually is, this time only, at the same pitch. A loop with another tempo doesn't carry on the one before, but starts again." />
                                   </StackPanel>
-                                  <StackPanel Classes="field" Width="122">
+                                  <StackPanel Classes="field" Width="122" m:HelpLink.Topic="pitch">
                                     <TextBlock Text="Pitch, semitones" />
                                     <ComboBox IsEditable="True" Text="{Binding Pitch}" PlaceholderText="0"
                                               ItemsSource="{x:Static m:Choices.Pitches}"
                                               ToolTip.Tip="-12 to 12. Plays the sound this many semitones higher than it usually is, or lower if it is negative, this time only. A loop with another pitch doesn't carry on the one before, but starts again." />
                                   </StackPanel>
-                                  <StackPanel Classes="field" Width="122">
+                                  <StackPanel Classes="field" Width="122"
+                                              m:HelpLink.Topic="SCRIPT_FORMAT.md#ramps">
                                     <TextBlock Text="Start ramp, seconds" />
                                     <ComboBox x:Name="RampStart" IsEditable="True"
                                               Text="{Binding RampStart}"
@@ -1371,7 +1434,8 @@
                                               PlaceholderText="none"
                                               ToolTip.Tip="How long the sound takes to get to this volume, or to silence if the cue stops it. It comes from silence, or from the volume of its loop that is already playing." />
                                   </StackPanel>
-                                  <StackPanel Classes="field" Width="122">
+                                  <StackPanel Classes="field" Width="122"
+                                              m:HelpLink.Topic="SCRIPT_FORMAT.md#ramps">
                                     <TextBlock Text="End ramp, seconds" />
                                     <ComboBox x:Name="RampEnd" IsEditable="True"
                                               Text="{Binding RampEnd}"
@@ -1396,6 +1460,7 @@
                   </ContentControl>
 
                   <CheckBox x:Name="BookmarkBox" Content="Bookmark" Margin="0,12,0,0"
+                            m:HelpLink.Topic="bookmarks"
                             IsChecked="{Binding IsMarked}"
                             IsVisible="{Binding !IsDivision}"
                             ToolTip.Tip="Lists this entry in the Navigate menu, to find it again. It changes nothing that is heard.">
@@ -1407,6 +1472,7 @@
                     </CheckBox.IsEnabled>
                   </CheckBox>
                   <TextBox x:Name="BookmarkNameBox" Margin="0,4,8,0" PlaceholderText="custom name"
+                           m:HelpLink.Topic="bookmarks"
                            Text="{Binding BookmarkName}" IsVisible="{Binding IsMarked}"
                            AutomationProperties.Name="Custom name of the bookmark"
                            ToolTip.Tip="What the Navigate menu calls it. Without a name, it shows how the entry starts." />
@@ -1422,12 +1488,14 @@
       <!-- Plays the audio of the whole script. As in PlayButtons, the texts of the Play button are on
            top of each other. -->
       <Border x:Name="Transport" Grid.Column="4" Grid.Row="1" Padding="14,10,18,10"
+              m:HelpLink.Topic="play-the-whole-script"
               BorderThickness="0,1,0,0" Background="{DynamicResource TransportBrush}"
               BorderBrush="{DynamicResource RuleBrush}">
         <StackPanel Spacing="6">
           <TextBlock Text="Whole script" FontSize="12" Foreground="{DynamicResource MutedBrush}" />
           <WrapPanel ItemSpacing="3" LineSpacing="4">
             <Button x:Name="GenerateButton" Click="OnGenerate" ToolTip.ShowOnDisabled="True"
+                    m:HelpLink.Topic="generate-the-whole-script"
                     IsEnabled="{Binding $parent[m:MainWindow].CanGenerate}"
                     Content="Generate…"
                     AutomationProperties.Name="Generate the speech that is missing"

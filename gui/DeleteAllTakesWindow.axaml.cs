@@ -35,6 +35,7 @@ public class DeleteAllTakesWindow: Window {
                                 TakeTotals allSounds = null, TakeTotals otherSounds = null) {
         AvaloniaXamlLoader.Load(this);
         keepBox = this.FindControl<CheckBox>("KeepScriptBox");
+        HelpLink.SetTopic(this, "delete-the-takes-of-all-scripts");
         keepBox.IsVisible = others.Count < all.Count || otherSounds?.Count < allSounds?.Count;
         this.FindControl<TextBlock>("WarningText").Text =
             "⚠ WARNING: SPEECH WILL BE LOST FOREVER ⚠";
