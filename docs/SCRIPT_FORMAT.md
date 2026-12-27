@@ -113,7 +113,7 @@ Name: voice; speed=number; tempo=number; pitch=number; pan=number; effect=name; 
 | `tempo` | No | 0.5 to 2. [How many times faster](#tempo) to make the speech once it has been generated. 1 leaves it as it was and is the default. The tempos of the script and of all the voices multiply it. |
 | `pitch` | No | -12 to 12. [How many semitones higher](#pitch) to make the voice, or lower if it is negative, once the speech has been generated. 0 leaves it as it was and is the default. The pitch of all the voices is added to it. |
 | `pan` | No | -100 to 100. [How far to the left or the right](#pan) the voice is. 0 is the middle and the default. |
-| `effect` | No | [What the voice is heard through](#effects), such as `through-door`. `none` is the default. |
+| `effect` | No | [What the voice is heard through](#effects), such as `phone`, `radio` or `through-door`. `none` is the default. |
 | `volume` | No | [How loud it sounds](#volumes), as a percentage from 0 to 200. 100 leaves the voice as generated and is the default. The volumes of the script and of all the voices multiply it. |
 | `language` | No | `en`, `fr`, `de`, `es`, `it`, `pt`, `ja`, `zh` or `ko`. If left out, TaskAGI detects it. |
 | default mood | No | Used for any dialog that doesn't start with its own. See [Directions](#directions). A clone can't have one. |
@@ -153,7 +153,7 @@ name: path to file or [what to synthesize]; tempo=number; pitch=number; pan=numb
 | `tempo` | No | 0.5 to 2. [How many times faster](#tempo) to play it, at the same pitch. 1 is the default. The tempos of the script and of all the sounds multiply it. |
 | `pitch` | No | -12 to 12. [How many semitones higher](#pitch) to play it, or lower if it is negative. 0 is the default. The pitch of all the sounds is added to it. |
 | `pan` | No | -100 to 100. [How far to the left or the right](#pan) it is. 0 leaves it where it is in the file and is the default. |
-| `effect` | No | [What the sound is heard through](#effects), such as `through-door`. `none` is the default. |
+| `effect` | No | [What the sound is heard through](#effects), such as `phone`, `radio` or `through-door`. `none` is the default. |
 | `volume` | No | [How loud it sounds](#volumes), as a percentage from 0 to 200. 100 plays the file as recorded and is the default. The volumes of the script, of all the sounds and of a cue [multiply it](#volumes). |
 | `trim-start` | No | How many seconds to leave out at the start of the file, whatever the tempo. 0 is the default. |
 | `trim-end` | No | How many seconds to leave out at the end of the file, whatever the tempo. 0 is the default. |
@@ -340,6 +340,7 @@ Use any of the twelve, with the mood first and the bookmark last. The mood can c
 | `[tempo=1.2]` | A fifth faster than the character usually is, without generating anything again |
 | `[pitch=-2]` | Two semitones lower than the character usually is, without generating anything again |
 | `[pan=-40]` | From the left, without generating anything again |
+| `[effect=phone]` | Over the telephone, without generating anything again |
 | `[effect=through-door]` | From behind a closed door, without generating anything again |
 | `[language=fr]` | In French, for a character who usually speaks another language |
 | `[sad; delay=1.5]` | Sad, after an extra silence of a second and a half |
@@ -859,6 +860,8 @@ An effect is what a voice or a sound is heard through:
 
 | Effect | What it sounds like |
 |---|---|
+| `phone` | The other end of a telephone: thin, with a slight ring and a little distortion |
+| `radio` | An old radio or a walkie-talkie: thinner still, and rough |
 | `through-door` | Behind a closed door or a wall: muffled and a little quieter, but still possible to follow |
 | `none` | As it was generated or recorded, which is the default |
 
@@ -873,7 +876,8 @@ Tom: Thank you.
 ```
 
 - **The nearest one counts,** like a pan. `effect=none` in a dialog or a cue turns off the one of its character or sound.
-- **It is for what is on the other side of the door.** A knock on the door is heard on this side too, so it needs none.
+- **`phone` and `radio` leave a voice about as loud as it was.** They add no noise of their own, so give a radio a sound of static under it if it should hiss.
+- **`through-door` is for what is on the other side of the door.** A knock on the door is heard on this side too, so it needs none.
 - **The options for the whole script, all the voices and all the sounds can't have one.**
 - **A loop that is carried on changes to its new effect gradually,** in a quarter of a second, or in as long as the `ramp-start` of the cue if that is longer. So a storm can be muffled until somebody opens the door: `{storm; under; loop; volume=60; effect=through-door}` and then `{storm; under; loop; volume=200; effect=none; ramp-start=1}`.
 - **A `loop=0` can't have one.** It has that of the loop beside it.

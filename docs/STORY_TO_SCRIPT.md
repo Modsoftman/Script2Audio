@@ -127,7 +127,7 @@ Where the age and the description disagree, trust the description. The age is on
 - Use default moods to establish enduring characteristics of delivery.
 - Use modest adjustments to speed, tempo and pitch where they improve characterization.
 - Leave out the pan unless the user asks for stereo or the story depends on which side something is.
-- Use `effect=through-door` for someone who speaks from behind a closed door or a wall, and nothing else.
+- Use `effect=phone` for someone at the other end of a telephone, `effect=radio` for someone who is heard over a radio, and `effect=through-door` for someone who speaks from behind a closed door or a wall. Use them for nothing else. Whoever is in the same place as the listener has none.
 - Never invent voice names.
 - Never assign moods to cloned voices. They would read them out.
 

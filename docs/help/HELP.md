@@ -110,7 +110,11 @@ Changing the pan is free, and you hear it at once. A script with one is exported
 
 ### Effects
 
-An effect is what a voice or a sound is heard through. Set the **Effect** of a character, a dialog, a sound or a cue in its panel. So far there is one, **through-door**, for somebody or something behind a closed door or a wall.
+An effect is what a voice or a sound is heard through. Set the **Effect** of a character, a dialog, a sound or a cue in its panel. These are the ones to choose from:
+
+- **phone:** the other end of a telephone.
+- **radio:** an old radio or a walkie-talkie. It adds no hiss, so play a sound of static under it if you want one.
+- **through-door:** behind a closed door or a wall.
 
 A dialog's effect is used instead of its character's, and a cue's instead of its sound's. Choose **none** there to turn that off. If a loop carries on with another effect, it changes to that gradually, so a storm can be muffled until somebody opens the door.
 
@@ -578,7 +582,7 @@ Click a line in **Voices** to see the character's settings. They apply to everyt
 5. **Tempo,** from 0.5 to 2. It makes the speech faster or slower [after it has been generated](#speed-and-tempo).
 6. **Pitch,** from -12 to 12 semitones. A negative number makes the voice [lower](#pitch).
 7. **Pan,** from -100, the left, to 100, the right. [0 is the middle](#pan).
-8. **Effect:** [what the voice is heard through](#effects), such as a closed door.
+8. **Effect:** [what the voice is heard through](#effects), such as a telephone, a radio or a closed door.
 9. **Volume,** from 0 to 200%.
 10. **Language.** Leave it empty for TaskAGI to detect it.
 11. **Sample dialog.** Type anything here, and press **Play** to hear the character say it. It isn't part of the script, but it uses your minutes like any other speech.
@@ -739,7 +743,7 @@ Press **Add sound**, and then **Browse…** in the panel to find an MP3, Ogg Vor
 5. **Tempo,** from 0.5 to 2, for every cue that plays this sound. The [tempos of the script and of all the sounds](#speed-and-tempo) multiply it.
 6. **Pitch,** from -12 to 12 semitones. A negative number makes the sound [lower](#pitch).
 7. **Pan,** from -100, the left, to 100, the right. [0 is the middle](#pan).
-8. **Effect:** [what the sound is heard through](#effects), such as a closed door.
+8. **Effect:** [what the sound is heard through](#effects), such as a telephone, a radio or a closed door.
 9. **Volume,** for every cue that plays this sound.
 10. **Play** the sound as it is now, at its tempo, or repeat it. Changing a setting stops it, so press **Play** again to hear the change. If the button is dimmed, hold the pointer over it to see why. A long sound can take a few seconds to read or to make, which the button shows, and pressing it again stops that.
 

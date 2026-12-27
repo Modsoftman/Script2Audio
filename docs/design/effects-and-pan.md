@@ -43,8 +43,8 @@ Tom: That's better. Leave it shut.
 
 | Name | What it sounds like | How it is made, to start with |
 |---|---|---|
-| `phone` | The other end of a telephone | Only 300 to 3,400 Hz, slightly distorted |
-| `radio` | A small radio or a walkie-talkie | Only 400 to 4,000 Hz, more distorted |
+| `phone` | The other end of a telephone | Built. Only 500 to 2,800 Hz, 8 dB louder around 1,800 Hz, and slightly distorted. 300 to 3,400 Hz, what a real telephone carries, wasn't enough of an effect for the user |
+| `radio` | A small radio or a walkie-talkie | Built. Only 700 to 2,500 Hz, and heavily distorted. The user chose the roughest of three |
 | `speaker` | An announcement in a station | Only 250 to 6,000 Hz, with the echoes of a hall |
 | `through-door` | Behind a closed door or a wall | Built. Little above 700 Hz, and less still above 1,800 Hz. The user chose it by ear, over one that let more of the consonants through |
 | `thoughts` | Inside someone's head | Unchanged, with short, soft echoes close around it |
@@ -61,7 +61,7 @@ The frequencies and levels are first guesses, to be tuned by ear. The times are 
 
 - **The nearest one counts,** as for a speed. A dialog's replaces its character's, and a cue's replaces its sound's.
 - **There is one at a time,** and it has no strength. The volume does the rest.
-- **Each has a fixed gain,** so that a typical voice stays about as loud, except for `through-door` and `distant`, which are meant to be quieter. The figures in **Voices** and **Sounds** show what is left of the difference.
+- **Each leaves a voice as loud as it was,** except for `through-door` and `distant`, which are meant to be quieter. The figures in **Voices** and **Sounds** show what is left of the difference.
 - **An unknown name is a mistake,** and the message lists the names.
 
 ### Pan
@@ -186,7 +186,7 @@ In a mono export the sides are averaged, so a voice at 100 is 3 dB quieter there
 Each can be released by itself.
 
 1. **Pan.** Done. It took the settings through every file above. A loop that carries on with another pan is in it too.
-2. **Effects without echoes:** `through-door`, which is done, and then `phone` and `radio`.
+2. **Effects without echoes:** `through-door`, `phone` and `radio`. Done.
 3. **Effects with echoes,** and so the room clip: `room`, `hall`, `cathedral`, `speaker`, `thoughts`, `distant` and `outside`.
 4. **Loops that change their effect** while they play. Done, before the effects with echoes, as the storm in the example needed it.
 

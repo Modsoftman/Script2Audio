@@ -131,18 +131,24 @@ public class Tutorial {
                 "A deeper voice, two semitones lower."),
             Tip("language=en",
                 "Speak English. Without it, TaskAGI works out the language for itself.")),
-        new("French Operator: Hélène; volume=80; language=fr [urgent, through static]",
+        new("French Operator: Hélène; effect=radio; volume=80; language=fr [urgent, through " +
+            "static]",
+            Tip("effect=radio",
+                "Makes the voice thin and rough, as over an old radio. The hiss behind it is a " +
+                "sound of its own, further down."),
             Tip("volume=80",
                 "A little quieter than the others, as it comes over the radio. A dialog's " +
                 "own volume multiplies this one."),
             Tip("language=fr",
                 "This character speaks French.")),
-        new("Radio Operator: Amina; speed=1.1; tempo=1.05; volume=87",
+        new("Radio Operator: Amina; speed=1.1; tempo=1.05; effect=radio; volume=87",
             Tip("speed=1.1",
                 "Asks the voice to speak faster than normal: a hurried call over the radio."),
             Tip("tempo=1.05",
                 "Makes the finished recording a little faster as well. Changing the tempo " +
-                "costs nothing, as the speech isn't generated again.")),
+                "costs nothing, as the speech isn't generated again."),
+            Tip("effect=radio",
+                "The same as for the French operator, as both of them call over the radio.")),
         new("Sounds",
             Stop("Sounds",
                 "The Sounds section gives a name to each sound, and says how loud it is. A " +

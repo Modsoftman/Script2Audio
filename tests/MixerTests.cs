@@ -560,6 +560,30 @@ public sealed class MixerTests: IDisposable {
         Assert.Equal(level, right, 0.01);
     }
 
+    // Over a telephone or a radio, only the middle of a voice is left. It has to stay as loud as it
+    // was, or adding the effect would upset the volumes of the whole script.
+    [Theory]
+    [InlineData("phone", 500)]
+    [InlineData("phone", 30000)]
+    [InlineData("radio", 500)]
+    [InlineData("radio", 30000)]
+    public void ASmallSpeakerKeepsAVoiceAsLoud(string effect, int peak) {
+        int[] pitches = [120, 1500, 9000];
+        short[] samples = Enumerable.Range(0, MixLayout.Rate).Select(i => (short)(peak / 3 *
+            pitches.Sum(pitch => Math.Sin(2 * Math.PI * pitch * i / MixLayout.Rate)))).ToArray();
+        double Power() {
+            var meter = new LoudnessMeter(1);
+            meter.Add(samples);
+            return meter.Measure().Power;
+        }
+        double Level(int pitch) => Tones.Level(
+            samples.Select(sample => sample / 32768f).ToArray(), pitch, 0.5);
+        double before = Power();
+        VoiceEffect.Apply(effect, samples, 1, MixLayout.Rate);
+        Assert.InRange(Power() / before, 0.95, 1.05);
+        Assert.True(Level(1500) > 20 * Math.Max(Level(120), Level(9000)));
+    }
+
     // A pause counts from where the speech ends. A door can leave the last of it so quiet that it
     // would count as silence, but that mustn't move what follows.
     [Fact]

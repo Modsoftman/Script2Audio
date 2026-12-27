@@ -17,8 +17,8 @@ VOICES
 Narrator: Rupert; speed=0.95; pitch=-2; volume=125 [calm and unhurried, like a bedtime story]
 Caoimhe: Nadia [wry and a little tired]
 Old Tom: Victor; speed=0.9; tempo=0.8; pitch=-2; language=en
-French Operator: Hélène; volume=80; language=fr [urgent, through static]
-Radio Operator: Amina; speed=1.1; tempo=1.05; volume=87
+French Operator: Hélène; effect=radio; volume=80; language=fr [urgent, through static]
+Radio Operator: Amina; speed=1.1; tempo=1.05; effect=radio; volume=87
 
 
 SOUNDS

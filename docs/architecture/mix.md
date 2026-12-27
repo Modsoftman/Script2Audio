@@ -64,7 +64,8 @@ In `MainWindow`, look at `UpdateMix`, `OnPlayMix`, `FollowMix`, `MoveMix`, `Show
 - `ClipAudio.LoadSpeech` finds where the speech ends before it applies the effect. Otherwise the last sounds could be too quiet to count as speech, and what comes after the dialog would move. `Subtitles` finds the words in `ClipAudio.Plain`, which is the speech without the effect, for the same reason.
 - In a loop, the filters start as they are at its end, or there would be a click each time that it repeats.
 - Loops that only differ in their effect are other audio, but the same place in both is the same moment, so `ClipAudio.IsSameButForEffect` lets them join. The new `MixClip` has the pieces of the old one too, from the same place on, and `AddPieces` blends from those to its own over `BlendLength`, under the same ramp and pan. So an effect must never change how long a loop is.
-- A filter delays what it lets through a little, so the two partly cancel in the middle of a blend. For `through-door` and the storm of the example, that is 1.8 dB at most. Measure it for a new effect.
+- A filter delays what it lets through a little, so the two partly cancel in the middle of a blend. For `through-door` and the storm of the example, that is 1.8 dB at most, and for `phone` and `radio` 3 to 4 dB. Measure it for a new effect.
+- `phone` and `radio` are distorted by how loud a clip is next to its own peak, so a quiet voice is as rough as a loud one. Afterwards `FindGain` makes the clip as loud as it was, so that an effect doesn't upset the volumes of a script. `MostGain` is its limit, or a rumble that the effect takes away would come back as noise.
 - It uses `SynthFilter` from `SynthTools.cs`. Don't change that for an effect, as every synthesized sound that people have kept would be made again.
 - `TrimWindow` leaves it out, and so does a pronunciation that is played, as for a pan.
 
