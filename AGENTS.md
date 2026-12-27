@@ -69,7 +69,7 @@ When a change makes one of these pages wrong, or there is something new that the
 - Never print the TaskAGI key, or put it in any file but the one that `ApiKey` uses.
 - Never let tests see or change the user's real key, settings, speech or files, nor use the real TaskAGI or GitHub. Give them temporary folders.
 - Never push a tag to try something out, because that publishes a release.
-- If the folder `foleyx` is there, read `foleyx/CLAUDE.md` before you change anything about foley or make a release.
+- If the folder `foleyx` is there, read `foleyx/CLAUDE.md` before you change anything about foley, commit or make a release, and do its checks before every commit.
 - While you work, run the tests that are useful for what you are changing, with `dotnet test --filter` ([overview.md](docs/architecture/overview.md#tests) says which). Leave out those of distant code that the change is unlikely to affect. The small risk of missing something is accepted during development.
 - Don't run tests before you change anything, or after a change that can't affect behavior, such as to a comment or a document.
 - Don't run all the tests because you think that you are done. The user reviews the work first, and often asks for more.
