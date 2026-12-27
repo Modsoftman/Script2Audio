@@ -153,7 +153,8 @@ public record HelpTopic(string Document, string Heading) {
             VoiceEntry         => Parse("characters-and-voices"),
             SoundEntry sound when SoundSampler.IsTbd(sound.Path) =>
                 ForInstrument(SynthRecipe.TbdName),
-            SoundEntry sound   => Parse(sound.IsRecipe ? "synthesize-a-sound" : "add-a-sound"),
+            // Also for a recipe: this describes the panel, and Synthesize has its own help.
+            SoundEntry         => Parse("add-a-sound"),
             PronunciationEntry => Parse("pronunciations"),
             ScriptEntry { IsDivision: true } heading => Parse(
                 heading.HasFile || heading.UnfollowedLink is not null
