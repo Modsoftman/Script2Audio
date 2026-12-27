@@ -151,7 +151,9 @@ public record HelpTopic(string Document, string Heading) {
             OptionsEntry       => new HelpTopic(Format, "options-for-the-whole-script"),
             MetadataEntry      => Parse("metadata"),
             VoiceEntry         => Parse("characters-and-voices"),
-            SoundEntry         => Parse("sounds"),
+            SoundEntry sound when SoundSampler.IsTbd(sound.Path) =>
+                ForInstrument(SynthRecipe.TbdName),
+            SoundEntry sound   => Parse(sound.IsRecipe ? "synthesize-a-sound" : "add-a-sound"),
             PronunciationEntry => Parse("pronunciations"),
             ScriptEntry { IsDivision: true } heading => Parse(
                 heading.HasFile || heading.UnfollowedLink is not null

@@ -206,6 +206,16 @@
       <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
 
+    <!-- One in the top right corner of a part of the main window. -->
+    <Style Selector="Button.help.small">
+      <Setter Property="Width" Value="22" />
+      <Setter Property="Height" Value="22" />
+      <Setter Property="CornerRadius" Value="11" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+      <Setter Property="VerticalAlignment" Value="Top" />
+    </Style>
+
     <!-- A choice among several, such as a mood: a pill, filled in amber when it is chosen. -->
     <Style Selector="ToggleButton.chip">
       <Setter Property="CornerRadius" Value="10" />

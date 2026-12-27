@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // The help for F1, which is about whatever has the cursor or the focus, and the ? button of the
-// dialogs, which is about the whole dialog.
+// dialogs, the panel and the controls for the whole script, which is about all of what it is in.
 
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Automation;
@@ -80,10 +81,13 @@ public class HelpLink {
         // The text of an entry in the script, or its row, if that is selected without the cursor.
         case TextBox { DataContext: TextEntry entry } box when box.Classes.Contains("line"):
             return HelpTopic.ForEntry(entry, box.CaretIndex);
-        case ContentControl { Name: "EntryPanel", Content: TextEntry entry }:
-            return HelpTopic.ForEntry(entry, null);
-        case ContentControl { Name: "EntryPanel", Content: CommentPanel panel }:
-            return HelpTopic.ForEntry(panel.Entry, null);
+        // Everything in the panel, with its ?, which is beside the settings and not in them.
+        case ScrollViewer { Name: "SettingsScroller", Content: Panel all }:
+            object shown = all.Children.OfType<ContentControl>()
+                              .First(control => control.Name == "EntryPanel").Content;
+            if((shown as CommentPanel)?.Entry is TextEntry comment) shown = comment;
+            if(shown is TextEntry current) return HelpTopic.ForEntry(current, null);
+            break;
         case ContentPresenter { Content: TextEntry entry } row when row.Parent is ItemsControl:
             return HelpTopic.ForEntry(entry, null);
         }
@@ -101,7 +105,8 @@ public class HelpLink {
     }
 }
 
-// The ? in a corner of a dialog.
+// The ? in a corner of a dialog, or of a part of the main window. It is about the nearest thing
+// around it that has a topic.
 public class HelpButton: Button {
     protected override Type StyleKeyOverride => typeof(Button);
 
@@ -116,6 +121,6 @@ public class HelpButton: Button {
 
     protected override async void OnClick() {
         base.OnClick();
-        if(TopLevel.GetTopLevel(this) is Window window) await HelpLink.ShowAsync(window);
+        await HelpLink.ShowAsync(this);
     }
 }

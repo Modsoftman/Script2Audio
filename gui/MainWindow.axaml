@@ -778,9 +778,10 @@
                     Background="{DynamicResource RuleBrush}" />
 
       <!-- The settings of the current entry. MainWindow.ShowInPanel sets the content. -->
-      <ScrollViewer x:Name="SettingsScroller" Grid.Column="4" Background="{DynamicResource PanelBrush}">
+      <ScrollViewer x:Name="SettingsScroller" Grid.Column="4" Background="{DynamicResource PanelBrush}"
+                    m:HelpLink.Topic="the-main-window">
         <Panel Margin="14,12,18,12">
-          <TextBlock x:Name="PanelHint" TextWrapping="Wrap"
+          <TextBlock x:Name="PanelHint" TextWrapping="Wrap" Margin="0,0,30,0"
                      Foreground="{DynamicResource MutedBrush}"
                      Text="Click a voice, a sound or any part of the script to see its settings." />
           <ContentControl x:Name="EntryPanel" IsVisible="False"
@@ -1482,6 +1483,9 @@
               </DataTemplate>
             </ContentControl.DataTemplates>
           </ContentControl>
+          <!-- It is over the line with the heading. HelpLink finds what is in the panel. -->
+          <m:HelpButton x:Name="PanelHelpButton" Classes="small"
+              ToolTip.Tip="Help about what this panel shows. F1 is about where the cursor is." />
         </Panel>
       </ScrollViewer>
 
@@ -1492,7 +1496,12 @@
               BorderThickness="0,1,0,0" Background="{DynamicResource TransportBrush}"
               BorderBrush="{DynamicResource RuleBrush}">
         <StackPanel Spacing="6">
-          <TextBlock Text="Whole script" FontSize="12" Foreground="{DynamicResource MutedBrush}" />
+          <Panel>
+            <TextBlock Text="Whole script" FontSize="12" VerticalAlignment="Center"
+                       Foreground="{DynamicResource MutedBrush}" />
+            <m:HelpButton x:Name="TransportHelpButton" Classes="small"
+                ToolTip.Tip="Help about these controls. F1 is about where the cursor is." />
+          </Panel>
           <WrapPanel ItemSpacing="3" LineSpacing="4">
             <Button x:Name="GenerateButton" Click="OnGenerate" ToolTip.ShowOnDisabled="True"
                     m:HelpLink.Topic="generate-the-whole-script"

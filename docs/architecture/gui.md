@@ -17,7 +17,7 @@ Read this before you change anything in `gui`. The dialogs that belong to one ar
 | `gui/HistoryWindow`, `gui/AddCheckpointWindow`, `gui/DeleteCheckpointWindow` | The history |
 | `gui/PlayButtons`, `gui/Choices.cs`, `gui/MessageWindow.cs` | Parts that are shared: the buttons to play something, the suggested values, and a message box |
 | `gui/WelcomeWindow`, `gui/AboutWindow` | The splash screen and About |
-| `gui/HelpLink.cs`, `api/HelpTopic.cs` | F1, and the ? of the dialogs |
+| `gui/HelpLink.cs`, `api/HelpTopic.cs` | F1, and the ? of the dialogs, the panel and the controls for the whole script |
 
 ## Finding your way in MainWindow.axaml.cs
 
@@ -77,7 +77,7 @@ A change goes like this: a control or a method changes the `ScriptDocument`, its
 ## Help for F1
 
 - `HelpLink` sees F1 before any window or control does, also in a list that is open, and goes out from what has the focus to the nearest thing that says what it is about: `m:HelpLink.Topic` in the XAML, which is a heading in the help or, as in `MUSIC_NOTATION.md#rubato`, in another document, or the text of an entry or a recipe, for which `HelpTopic` looks at the word that the cursor touches. A dialog goes on to the window that it is over.
-- A new dialog needs a `Topic` on its window and an `m:HelpButton` at the bottom left, and a new field, option or word of the notation its own topic, if the help has a heading about it. `HelpPagesTests` finds the headings that aren't there, but not a topic that is missing.
+- A ? is about the nearest thing around it that has a topic, which in the panel is the entry that it shows. A new dialog needs a `Topic` on its window and an `m:HelpButton` at the bottom left, and a new field, option or word of the notation its own topic, if the help has a heading about it. `HelpPagesTests` finds the headings that aren't there, but not a topic that is missing.
 
 ## The examples and the tutorial
 

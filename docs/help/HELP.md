@@ -226,7 +226,7 @@ Press **F1** anywhere, and this help opens in your browser at the part about wha
 - **In the panel or a dialog,** it is about the box or the button that has the focus, such as **Rubato** in **Synthesize**.
 - **In a menu,** it is about the item that is highlighted, or else about that menu, if there is something about it.
 
-If there is nothing in particular, it opens at the start. Dialogs also have a **?** in the bottom left corner, which opens the help about the whole dialog. A short question or message has none, but F1 works there too.
+If there is nothing in particular, it opens at the start. Dialogs also have a **?** in the bottom left corner, which opens the help about the whole dialog. The one at the top right of the panel is about the kind of entry that the panel shows, such as a character, a sound, a cue or a pause, and the one above the [controls for the whole script](#play-the-whole-script) is about those. A short question or message has none, but F1 works there too.
 
 ### Compare how loud things are
 

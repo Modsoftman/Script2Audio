@@ -248,7 +248,7 @@ public sealed class Screenshots: IDisposable {
              new Callout(new Point(title.Right - 40, title.Center.Y)),
              Outline(window, "VoicesList"), Outline(window, "SoundsList"),
              Outline(window, "PronunciationsList"), Outline(window, "EntriesList"),
-             Outline(window, "EntryPanel"), Outline(window, "Transport"),
+             Outline(window, "EntryPanel", 40), Outline(window, "Transport", 40),
              new Callout(new Point(status.X + 640, status.Center.Y)));
         window.Height = height;
         Settle();
@@ -803,15 +803,16 @@ public sealed class Screenshots: IDisposable {
         return new Callout(new Point(-Margin / 2, AreaOf(window, control).Center.Y));
     }
 
-    // Puts a line around the part of the control that can be seen, and a number on it.
-    static Callout Outline(Window window, string name) {
+    // Puts a line around the part of the control that can be seen, and a number on it, which is
+    // "left" further to the left if there is something in the corner.
+    static Callout Outline(Window window, string name, double left = 0) {
         Control control = Named(window, name);
         Rect area = AreaOf(window, control).Inflate(6);
         if(control.FindAncestorOfType<ScrollViewer>() is ScrollViewer scroller) {
             area = area.Intersect(AreaOf(window, scroller));
         }
         area = area.Intersect(new Rect(window.ClientSize)).Deflate(1.5);
-        return new Callout(area.TopRight + new Point(-BadgeSize, 0), area);
+        return new Callout(area.TopRight + new Point(-BadgeSize - left, 0), area);
     }
 
 
