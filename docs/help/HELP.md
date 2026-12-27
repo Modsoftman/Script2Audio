@@ -112,7 +112,7 @@ Changing the pan is free, and you hear it at once. A script with one is exported
 
 An effect is what a voice or a sound is heard through. Set the **Effect** of a character, a dialog, a sound or a cue in its panel. So far there is one, **through-door**, for somebody or something behind a closed door or a wall.
 
-A dialog's effect is used instead of its character's, and a cue's instead of its sound's. Choose **none** there to turn that off. If a loop has another effect than the one before it, it starts again.
+A dialog's effect is used instead of its character's, and a cue's instead of its sound's. Choose **none** there to turn that off. If a loop carries on with another effect, it changes to that gradually, so a storm can be muffled until somebody opens the door.
 
 Changing the effect is free, and you hear it at once.
 

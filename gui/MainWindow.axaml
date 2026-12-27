@@ -1658,7 +1658,7 @@
                                     <ComboBox IsEditable="True" Text="{Binding Effect}"
                                               ItemsSource="{x:Static m:VoiceEffect.Names}"
                                               PlaceholderText="{Binding Sound.Effect, FallbackValue=''}"
-                                              ToolTip.Tip="What the sound is heard through, such as a closed door. This is used instead of the sound's own, this time only, and none turns that off. A loop with another effect doesn't carry on the one before, but starts again." />
+                                              ToolTip.Tip="What the sound is heard through, such as a closed door. This is used instead of the sound's own, this time only, and none turns that off. A loop that carries on the one before changes smoothly." />
                                   </StackPanel>
                                   <StackPanel Classes="field" Width="122"
                                               m:HelpLink.Topic="SCRIPT_FORMAT.md#ramps">

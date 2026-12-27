@@ -569,12 +569,42 @@ public sealed class MixerTests: IDisposable {
         Assert.Equal(Seconds("none"), Seconds("through-door"));
     }
 
+    // The door opens while the storm goes on. It has to become the storm that would have been there
+    // without a door, at the same moment of it, and get there evenly. Even if another cue comes at
+    // once, or sets the volume first, it starts from what was heard.
+    [Theory]
+    [InlineData("")]
+    [InlineData("{storm; loop=0}\n\n")]
+    [InlineData("{storm; under; loop}\n\n{storm; under; loop; effect=through-door}\n\n")]
+    public void ALoopCarriesOnIntoAnotherEffect(string between) {
+        float[] Render(string effect) {
+            var renderer = new MixRenderer(LayOut(Read(
+                $"{{storm; loop=1.0103; effect={effect}}}\n\n" + between +
+                "{storm; loop=3; ramp-start=1}")), 0, 1);
+            var samples = new List<float>();
+            for(var step = renderer.Read(); !step.IsEmpty; step = renderer.Read()) {
+                samples.AddRange(step);
+            }
+            return samples.ToArray();
+        }
+        float[] opened = Render("through-door"), clear = Render("none");
+        Assert.Equal(clear.Length, opened.Length);
+        Assert.Equal(clear[(int)(2.02 * MixLayout.Rate)..], opened[(int)(2.02 * MixLayout.Rate)..]);
+        double[] levels = new[] { 0.9, 1.25, 1.5, 1.75, 2.1 }.Select(
+            time => Tones.Level(opened, Storm, time)).ToArray();
+        Assert.Equal(0.019, levels[0], 0.01);
+        Assert.Equal(levels.Order(), levels);
+        Assert.InRange(levels[2], 0.09, 0.15);
+        Assert.Equal(0.25, levels[^1], 0.01);
+    }
+
     // Playing starts anywhere, and has to sound the same as the whole mix does there. The loud part
     // makes the limiter work, and takes it half a second to get over.
     [Theory]
     [InlineData(1, "", "")]
     [InlineData(2, "", "")]
     [InlineData(2, "; pan=-60", "; pan=40")]
+    [InlineData(2, "; effect=through-door", "; pan=40; effect=none")]
     public void RendersTheSameFromAnywhere(int channels, string pan, string next) {
         Script script = Read(
             $"{{storm; under; loop=0.8; volume=200; ramp-start=0.5{pan}}}\n\n{{pause 0.6}}\n\n" +

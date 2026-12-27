@@ -69,7 +69,7 @@ storm: [weather, t=60
   { f=65 28{ rain:4 }
   | f=35..70 28?{ wind:4 }
   | f=15..50 9?{ T:5..12 thunder } }
-]; volume=75
+]; effect=through-door; volume=100
 
 lightning: [weather, f=95 thunder]
 knock: [foley, t=150 u=6 f=60 3{ knock }]
@@ -116,7 +116,7 @@ radio swing: [clarinet, t=112 a=0
     R:1*3 R:2. (Bb3 E4):8t R:4t
     R:1 R:2. (A3 Eb4):8t R:4t R:1 R:2 (A3 C4):4t (A3 D4):8t (A3 C4)
     R:1*2 R:4 (A3 C4):2. (Bb3 D4):2 (Bb3 E4):2 }
-]; tempo=0.8333333333333333; volume=60
+]; tempo=0.8; volume=35
 
 // The hiss and crackle behind the music
 radio static: [static]; tempo=0.83; volume=25
@@ -171,7 +171,7 @@ Narrator: and walked towards the door.
 
 Narrator: [tempo=1.1] She lifted the bar off the door, opened it, and stepped back.
 {door opens; pan=50}
-{storm; under; loop; volume=200; pan=30; ramp-start=1; ramp-end=2}
+{storm; under; loop; volume=150; pan=30; effect=none; ramp-start=1; ramp-end=2}
 {lightning; under; volume=140}
 {pause 2}
 {Tom comes in}
@@ -198,10 +198,10 @@ I'll tell you one thing: it didn't take.
 ### Section #: Radio Call
 {[morse, Gull Rock]; under; volume=50}
 {static; loop=2; ramp-end=1}
-{static; under; loop; volume=60}
-French Operator: [pause=0; #mark French lady] Gull Rock, ici Port Élise. Répondez, s'il vous plaît!
+{static; under; loop; volume=40}
+French Operator: [volume=75; pause=0; #mark French lady] Gull Rock, ici Port Élise. Répondez, s'il vous plaît!
 
-Radio Operator: [fearful; delay=-0.4] Gull Rock, this is Port Élise. Are you receiving?
+Radio Operator: [fearful; volume=75; delay=-0.4] Gull Rock, this is Port Élise. Are you receiving?
 Your light has gone out.
 
 Caoimhe: [brisk and professional; tempo=0.7] Port Élise, this is Gull Rock. [a little worried] Say that again?

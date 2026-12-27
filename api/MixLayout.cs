@@ -93,6 +93,9 @@ public class ClipAudio {
     // Whether it is a sound that is still to be found, which is silent.
     internal bool IsTbd { get; private init; }
 
+    // For a sound, what was decoded.
+    SoundSample Sample { get; init; }
+
     // For a sound, how many seconds it takes, once.
     internal double SoundSeconds { get; private init; }
 
@@ -171,9 +174,20 @@ public class ClipAudio {
     public static ClipAudio LoadSound(SoundSample sample, SoundCache sounds = null) {
         byte[] wav = SoundSampler.Load(sample, MixLayout.Rate, sounds);
         return new ClipAudio(wav, null, 0) {
+            Sample       = sample,
             IsTbd        = SoundSampler.IsTbd(sample.Path),
             SoundSeconds = SoundSampler.FindSeconds(wav),
         };
+    }
+
+
+    // IS SAME BUT FOR EFFECT
+    // Returns whether this and "other", which are sounds, only differ in their effects, if at all.
+    // Then the same place in both is the same moment of the sound, as an effect takes no time.
+    //
+    internal bool IsSameButForEffect(ClipAudio other) {
+        return this == other ||
+               Sample with { Effect = null } == other.Sample with { Effect = null };
     }
 
 
@@ -249,6 +263,16 @@ record MixClip {
     public double PanFrom { get; init; }
     public long PanLength { get; init; }
 
+    // A loop that carries on one with another effect starts as that, and becomes itself evenly over
+    // the first BlendLength samples of it. BlendAudio is what the other one was made from, and
+    // BlendPieces is that from the same place on. All of this is only there for such a loop.
+    public ClipAudio BlendAudio { get; init; }
+    public IReadOnlyList<SoundPiece> BlendPieces { get; init; }
+    public long BlendLength { get; set; }
+
+    // What it sounds like where it ends. If it has no length, that is still what came before it.
+    public ClipAudio LastHeard => End > Start ? Audio : BlendAudio ?? Audio;
+
     public bool IsPanned => Pan != 0 || PanLength > 0;
 
     // At least the most that any of it is multiplied by. If this is 0, all of it is silent. On its
@@ -290,13 +314,26 @@ record MixClip {
     // sides.
     //
     public void AddTo(Span<float> mix, int channels, long position) {
+        if(BlendLength > 0) AddPieces(BlendPieces, mix, channels, position, isLeaving: true);
+        AddPieces(Pieces, mix, channels, position, isLeaving: false);
+    }
+
+
+    // ADD PIECES
+    // Does the same with only "pieces", which are Pieces or, if "isLeaving", BlendPieces. While the
+    // two blend, they add up to the whole gain, as they are the same sound at the same moment.
+    //
+    void AddPieces(IReadOnlyList<SoundPiece> pieces, Span<float> mix, int channels, long position,
+                   bool isLeaving) {
+        long blendEnd = Start + BlendLength;
         long first = Math.Max(position, Start);
-        long last = Math.Min(position + mix.Length / channels, End);
+        long last = Math.Min(position + mix.Length / channels,
+                             isLeaving ? Math.Min(blendEnd, End) : End);
         long pieceStart = Start, panEnd = Start + PanLength;
         // With one channel, there are no sides to choose from.
         bool isPanned = IsPanned && channels == 2;
         Panning settled = isPanned ? Panning.Find(Pan, Channels) : default;
-        foreach(SoundPiece piece in Pieces) {
+        foreach(SoundPiece piece in pieces) {
             if(first >= last) return;
             ReadOnlySpan<short> samples = MemoryMarshal.Cast<byte, short>(piece.Samples);
             int length = samples.Length / Channels;
@@ -310,8 +347,12 @@ record MixClip {
                 if(IsCut) end = Math.Min(end, End - MixLayout.Step + 1);
                 if(Ramp is not null) end = Math.Min(end, Ramp.SteadyUntil(first));
                 bool isMoving = isPanned && first < panEnd;
-                if(isMoving) end = first;
+                if(isMoving || first < blendEnd) end = first;
                 float gain = GainAt(first);
+                if(first < blendEnd) {
+                    float part = (float)(first - Start) / BlendLength;
+                    gain *= isLeaving ? 1 - part : part;
+                }
                 if(end <= first) {
                     end = first + 1;
                     if(IsCut) gain *= Math.Min(1, (float)(End - first) / MixLayout.Step);
@@ -368,9 +409,9 @@ public class MixLayout {
     // nothing doesn't drag on.
     const double DecibelsPerSecond = 15, ShortestChange = 0.01, LongestChange = 2;
 
-    // Where it carries on at another pan, it takes this long to get there, or as long as its
-    // ramp-start if that is longer.
-    const double PanSeconds = 0.25;
+    // Where it carries on at another pan or with another effect, it takes this long to get there,
+    // or as long as its ramp-start if that is longer.
+    const double SettleSeconds = 0.25;
 
     readonly List<MixClip> clips = new();
 
@@ -600,12 +641,12 @@ public class MixLayout {
         // A loop that is cued while the same loop plays, or just as it ends, carries on from where
         // that got to, with no fade between them, so that it doesn't break off and start again.
         // Once a ramp has stopped it, it is over, though. Anything else starts from the beginning,
-        // and so does a loop with another tempo, pitch or effect, as that is other audio. One that
-        // only sets the volume has none of them, so it takes those of the loop beside it.
+        // and so does a loop with another tempo or pitch, as its places are other moments. One that
+        // only sets the volume has no settings but that, so it takes those of the loop beside it.
         bool isOver = last is null || last.Clip.End < now ||
                       last.Clip.End == now && last.Stops.Count > 0;
         bool joins = !isOver && cue.Loop && last.Clip.Loop &&
-                     (last.Clip.Audio == sound || cue.LoopSeconds == 0 ||
+                     (cue.LoopSeconds == 0 || last.Clip.Audio.IsSameButForEffect(sound) ||
                       last is { IsMoment: true, Before: null });
         if(joins && cue.LoopSeconds == 0) sound = last.Clip.Audio;
 
@@ -615,21 +656,30 @@ public class MixLayout {
         double? loopSeconds = cue.LoopSeconds / tempo;
         bool fadesIn = true;
         double pan = cue.Pan, panFrom = 0;
-        long panLength = 0;
+        long panLength = 0, blendLength = 0;
+        ClipAudio heard = null;
         if(joins) {
             MixClip earlier = last.Clip;
             earlier.IsCut = false;
             offset = earlier.Offset + (earlier.End - earlier.Start);
-            earlier.Pieces = sound.GetQueue(loop: true, earlier.LoopSeconds, earlier.Offset,
-                                            fadeIn: !earlier.Joins, fadeOut: false).Pieces;
+            earlier.Pieces = earlier.Audio.GetQueue(
+                loop: true, earlier.LoopSeconds, earlier.Offset, fadeIn: !earlier.Joins,
+                fadeOut: false).Pieces;
+            // It has to have become itself by its end, as only that is carried on.
+            earlier.BlendLength = Math.Min(earlier.BlendLength, earlier.End - earlier.Start);
             // After one that only sets the volume, it can still be the first that is heard.
             fadesIn = !earlier.Joins && earlier.End == earlier.Start;
             double place = earlier.PanAt(earlier.End);
             // One that only sets the volume has no pan of its own either.
             if(cue.LoopSeconds == 0) pan = place;
+            long settling = Samples(Math.Max(SettleSeconds, (cue.RampStart ?? 0) / tempo));
             if(pan != place && !fadesIn) {
                 panFrom = place;
-                panLength = Samples(Math.Max(PanSeconds, (cue.RampStart ?? 0) / tempo));
+                panLength = settling;
+            }
+            if(earlier.LastHeard != sound && !fadesIn) {
+                heard = earlier.LastHeard;
+                blendLength = settling;
             }
         }
         SoundQueue queue = sound.GetQueue(cue.Loop, loopSeconds, offset, fadesIn, fadeOut: true);
@@ -644,6 +694,10 @@ public class MixLayout {
                 Pan         = pan,
                 PanFrom     = panFrom,
                 PanLength   = panLength,
+                BlendAudio  = heard,
+                BlendPieces = heard?.GetQueue(loop: true, seconds: null, offset, fadeIn: false,
+                                              fadeOut: false).Pieces,
+                BlendLength = blendLength,
                 Start       = now,
                 End         = cue.LoopSeconds == 0 ? now : end,
                 Audio       = sound,

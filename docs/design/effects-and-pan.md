@@ -130,9 +130,9 @@ What follows the room clip:
 
 ### A loop that changes its effect
 
-In the example at the top, the storm has to go on when the door shuts, not start again. Today, `MixLayout.Add` only joins loops that have the same `ClipAudio`, and a loop at another tempo breaks off.
+In the example at the top, the storm has to go on when the door shuts, not start again.
 
-An effect never changes how long a loop is, so the same place in both is the same moment of the storm. So two loops also join if their `SoundSample`s differ only in the effect. The new one starts at the old one's offset, and they fade into each other over one step, a hundredth of a second. The old clip has to be laid out one step longer for that, after its offset has been worked out from its real end.
+This is built. An effect never changes how long a loop is, so the same place in both is the same moment of the storm. So two loops also join if their `SoundSample`s differ only in the effect. The new one starts at the old one's offset, and blends from it over a quarter of a second, or over the cue's `ramp-start` if that is longer. The user chose it by ear, over a storm that only got louder.
 
 A new pan goes there over a quarter of a second, or over the cue's `ramp-start` if that is longer, so that it can't click. A long one makes a car drive past.
 
@@ -188,7 +188,7 @@ Each can be released by itself.
 1. **Pan.** Done. It took the settings through every file above. A loop that carries on with another pan is in it too.
 2. **Effects without echoes:** `through-door`, which is done, and then `phone` and `radio`.
 3. **Effects with echoes,** and so the room clip: `room`, `hall`, `cathedral`, `speaker`, `thoughts`, `distant` and `outside`.
-4. **Loops that change their effect** while they play. Until then, a loop with another effect starts again, as with another tempo. The storm in the example needs this, to be muffled until the door opens, so it could come before the echoes.
+4. **Loops that change their effect** while they play. Done, before the effects with echoes, as the storm in the example needed it.
 
 ## Tests
 

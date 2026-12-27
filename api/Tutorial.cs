@@ -157,7 +157,7 @@ public class Tutorial {
                 "needn't write one yourself. It's designed for an AI helper. (See Help > Turn " +
                 "a Story into a Script with AI.)")),
         new("storm: [weather, t=60\n  { f=65 28{ rain:4 }\n  | f=35..70 28?{ wind:4 }\n" +
-            "  | f=15..50 9?{ T:5..12 thunder } }\n]; volume=75",
+            "  | f=15..50 9?{ T:5..12 thunder } }\n]; effect=through-door; volume=100",
             Tip("storm",
                 "The name that the script uses to cue this sound."),
             Stop("[weather, t=60",
@@ -173,7 +173,10 @@ public class Tutorial {
             Stop("T:5..12",
                 "A rest of 5 to 12 seconds, also left to chance, so that the thunder never " +
                 "comes regularly. What is picked stays the same each time you play it."),
-            Tip("volume=75",
+            Tip("effect=through-door",
+                "The storm is outside, so it is muffled. Only the cue for when the door opens " +
+                "turns this off."),
+            Tip("volume=100",
                 "How loud this sound is, wherever it is cued. A cue's own volume " +
                 "multiplies this one.")),
         new("knock: [foley, t=150 u=6 f=60 3{ knock }]",
@@ -303,15 +306,18 @@ public class Tutorial {
         new("{door opens; pan=50}",
             Tip("{door opens; pan=50}",
                 "Plays the door once, and the script goes on when it ends.")),
-        new("{storm; under; loop; volume=200; pan=30; ramp-start=1; ramp-end=2}",
-            Stop("{storm; under; loop; volume=200;",
+        new("{storm; under; loop; volume=150; pan=30; effect=none; ramp-start=1; ramp-end=2}",
+            Stop("{storm; under; loop; volume=150;",
                 "The storm is already looping, so it carries on without a break, and gets " +
                 "much louder: the door is open."),
             Tip("pan=30",
                 "The storm moves towards the door as it gets louder, and back to the middle " +
                 "with its next cue."),
+            Tip("effect=none",
+                "With the door open, nothing muffles the storm any more. It clears gradually, " +
+                "along with its volume and its pan, and goes on from the same moment."),
             Tip("ramp-start=1",
-                "Takes a second to rise from 60 to 200."),
+                "Takes a second to rise from 60 to 150."),
             Tip("ramp-end=2",
                 "Starts to change two seconds before the storm's next cue, as Caoimhe " +
                 "pushes the door shut.")),
@@ -375,19 +381,19 @@ public class Tutorial {
                 "for it."),
             Tip("ramp-end=1",
                 "For the last second, it falls to the volume of the next cue.")),
-        new("{static; under; loop; volume=60}",
-            Tip("{static; under; loop; volume=60}",
-                "Then the static carries on at 60%, under the radio calls.")),
-        new("French Operator: [pause=0; #mark French lady] Gull Rock, ici Port Élise. " +
-            "Répondez, s'il vous plaît!",
+        new("{static; under; loop; volume=40}",
+            Tip("{static; under; loop; volume=40}",
+                "Then the static carries on at 40%, under the radio calls.")),
+        new("French Operator: [volume=75; pause=0; #mark French lady] Gull Rock, ici Port " +
+            "Élise. Répondez, s'il vous plaît!",
             Stop("#mark French lady",
                 "A bookmark, with a name, to find this line again from the Navigate menu " +
                 "or the navigation pane. It changes nothing that is heard."),
             Tip("Gull Rock, ici Port Élise. Répondez, s'il vous plaît!",
                 "A dialog in another language. The script is UTF-8, so accented letters " +
                 "are fine anywhere.")),
-        new("Radio Operator: [fearful; delay=-0.4] Gull Rock, this is Port Élise. Are you " +
-            "receiving?\nYour light has gone out.",
+        new("Radio Operator: [fearful; volume=75; delay=-0.4] Gull Rock, this is Port Élise. " +
+            "Are you receiving?\nYour light has gone out.",
             Tip("fearful",
                 "Another of TaskAGI's mood tags."),
             Tip("delay=-0.4",

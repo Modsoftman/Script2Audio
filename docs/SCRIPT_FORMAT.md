@@ -796,7 +796,7 @@ Mara: [tempo=0.8] Who's there?
 - **The tempo of the voices, a character or a dialog is only for their speech.** The natural pause after a dialog is part of that, but the seconds in its directions aren't changed.
 - **`trim-start` and `trim-end` are seconds of the file as it is,** so no tempo changes them. The number of seconds of a `loop` is how long it is heard for, so only the tempo of the whole script changes that.
 - **Voices and steady sounds take it best.** A sharp sound, such as a knock, can lose its edge, and music can sound rough, the more so the further the tempo is from 1. For a [synthesized sound](#synthesized-sounds), another `t=` in its notes is cleaner.
-- **A loop is only carried on at the same tempo and [pitch](#pitch), and with the same [effect](#effects).** If a cue has another one, its loop starts again from the beginning. Another volume or [pan](#pan) doesn't matter. A `loop=0` has none of them, but takes those of the loop beside it.
+- **A loop is only carried on at the same tempo and [pitch](#pitch).** If a cue has another one, its loop starts again from the beginning. Another volume, [pan](#pan) or [effect](#effects) doesn't matter. A `loop=0` has none of them, but takes those of the loop beside it.
 
 ### Pitch
 
@@ -875,7 +875,7 @@ Tom: Thank you.
 - **The nearest one counts,** like a pan. `effect=none` in a dialog or a cue turns off the one of its character or sound.
 - **It is for what is on the other side of the door.** A knock on the door is heard on this side too, so it needs none.
 - **The options for the whole script, all the voices and all the sounds can't have one.**
-- **A loop with another effect starts again** from the beginning, as with another tempo.
+- **A loop that is carried on changes to its new effect gradually,** in a quarter of a second, or in as long as the `ramp-start` of the cue if that is longer. So a storm can be muffled until somebody opens the door: `{storm; under; loop; volume=60; effect=through-door}` and then `{storm; under; loop; volume=200; effect=none; ramp-start=1}`.
 - **A `loop=0` can't have one.** It has that of the loop beside it.
 - **Changing it costs nothing,** because it isn't sent to TaskAGI, and it moves nothing else in the script.
 - **Version 1.6.0 of the app and older ones** report it as a mistake.
