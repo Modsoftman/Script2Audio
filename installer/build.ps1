@@ -44,6 +44,10 @@ foreach ($project in 'gui', 'cli') {
         --self-contained -p:SatelliteResourceLanguages=en -o $app
 }
 
+# The graphics packages bring debug files that are over 100 MB, and only of use in a native debugger.
+# Ours are small and stay, as they put the line numbers in the crash reports.
+Remove-Item (Join-Path $app 'lib*.pdb')
+
 # The music and the other slow sounds of the examples take seconds to synthesize, so they come ready to
 # play. They are made here and not kept in Git, so that they are always what this version of the
 # synthesizer makes. This stops if a script has a mistake or a sound can't be kept. What comes after
