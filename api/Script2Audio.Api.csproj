@@ -27,7 +27,7 @@
                Area="Shared" />
     <SynthFile Include="SynthesizerInstruments.cs" Area="Instruments" />
     <SynthFile Include="SynthesizerWinds.cs" Area="Winds" />
-    <SynthFile Include="SynthesizerSamples.cs;samples/*.ogg" Area="Samples" />
+    <SynthFile Include="SynthesizerSamples.cs;SynthesizerTrumpet.cs;samples/*.ogg" Area="Samples" />
     <SynthFile Include="SynthesizerDrums.cs" Area="Drums" />
     <SynthFile Include="SynthesizerFoley.cs;FoleyExperimental.cs;foley/experimental.bin" Area="Foley" />
     <SynthFile Include="foley/*.flac" Exclude="foley/thunder-*.flac" Area="Foley" />

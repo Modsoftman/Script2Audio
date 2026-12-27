@@ -23,7 +23,7 @@ What each sound that script2audio can make by itself sounds like, how it behaves
 
 ## The instruments at a glance
 
-The best range is where each sounds the most like itself. All of them can play from `C2` to `C7`, except that the piano goes from `A0` to `C8`, the violin from `G3` to `E7`, the viola from `C3` to `G6`, the cello from `C2` to `A5`, the double bass from `E1` to `G4`, and the timpani from `C2` to `C4`. The last column is about how long a short note is still heard, at `C3`, `C4` and `C5`, with the echo of the room. For a held instrument and the piano, that is counted from the end of the note.
+The best range is where each sounds the most like itself. All of them can play from `C2` to `C7`, except that the piano goes from `A0` to `C8`, the violin from `G3` to `E7`, the viola from `C3` to `G6`, the cello from `C2` to `A5`, the double bass from `E1` to `G4`, the trumpet from `E3` to `Eb6`, and the timpani from `C2` to `C4`. The last column is about how long a short note is still heard, at `C3`, `C4` and `C5`, with the echo of the room. For a held instrument and the piano, that is counted from the end of the note.
 
 | Instrument | Kind | Best range | Start | Heard for, in seconds |
 |---|---|---|---|---|
@@ -40,7 +40,7 @@ The best range is where each sounds the most like itself. All of them can play f
 | `clarinet` | Held | D3 to C6 | Quick | 0.6 |
 | `oboe` | Held | C4 to C6 | Quick | 0.6 |
 | `bassoon` | Held | C2 to C4 | Quick | 0.6 |
-| `trumpet` | Held | G3 to C6 | Quick | 0.6 |
+| `trumpet` | Held | F3 to C6 | Quick | 0.6 |
 | `horn` | Held | C3 to F5 | Quick | 0.6 |
 | `trombone` | Held | E2 to C5 | Quick | 0.6 |
 | `tuba` | Held | C2 to C4 | Quick | 0.6 |
@@ -133,9 +133,9 @@ One player each, close by and with little echo. A note that lasts about a second
 
 ### trumpet, horn, trombone and tuba
 
-One player for each note, so a chord is a brass section. Each short note starts with a little push that is brighter than the rest of it, and so do repeated notes, which makes rhythms clear. One that lasts about a second or more swells instead, with a little vibrato, and recedes, or fades away if a rest comes after it. They are blown moderately hard and not blared, so a `v=` makes them quieter but not mellower.
+One player for each note, so a chord is a brass section. Each short note starts with a little push that is brighter than the rest of it, and so do repeated notes, which makes rhythms clear. One that lasts about a second or more swells instead, with a little vibrato, and recedes, or fades away if a rest comes after it. The horn, the trombone and the tuba are blown moderately hard and not blared, so a `v=` makes them quieter but not mellower. On the trumpet it does both.
 
-- `trumpet` is bright and bold: a fanfare, a signal, a king who arrives, or one lonely tune at night. Chords of three notes in the octave above C4 are the most like a fanfare.
+- `trumpet` plays recordings of a real one, from `E3` to `Eb6`. How hard it is blown makes the most difference. At a `v=` of 80 to 100 it is bright and bold: a fanfare, a signal, a king who arrives. At 30 to 50 it is mellow, for one lonely tune at night. A note that swells, as in `v=10 v~ C5:1 v=100`, opens up from one to the other. Chords of three notes in the octave above C4 are the most like a fanfare.
 - `horn` is a French horn, round and dark, as if from far away. It is noble, and suits a hunt, a wide landscape or a farewell. Chords of three or four between C3 and C5 are warm, and go under words better than the other brass.
 - `trombone` is broad and heavy. A tie between two different notes slides from one to the other, more slowly than on the others. Low chords are solemn or threatening.
 - `tuba` is the lowest, round and weighty. Use it for the bass under the others, or alone for something big and slow, or comical. Small speakers play its lowest notes weakly.

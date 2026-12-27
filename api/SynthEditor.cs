@@ -70,8 +70,9 @@ public record SynthKind(string Name, string Title, string About, string Example 
                 "Low, dry and a little comical. Short notes are a clumsy walk, and long ones " +
                 "are grave. It sounds best from C2 to C4.",
                 "t=108 d=8 C3 R E3 R G3 E3 C3 R G2:4 C3:4"),
-            new("trumpet", "Trumpet",
-                "Bright and bold, for a fanfare or a signal. A chord is several trumpets.",
+            new(SynthRecipe.TrumpetName, "Trumpet",
+                "A real trumpet, bright and bold when it is loud, and mellow when it is soft. A " +
+                "chord is several trumpets.",
                 "t=120 d=8 G4 G4 G4 C5:4. G4 C5 E5 G5:2"),
             new("horn", "French horn",
                 "Round, dark and far away, for something noble, or a call across a valley. " +

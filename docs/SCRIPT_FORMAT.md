@@ -186,7 +186,7 @@ theme: [music box, t=90
 | `[clarinet, notes]` | Hollow and smooth, wistful or sly |
 | `[oboe, notes]` | Thin, nasal and plaintive. Best from C4 to C6. |
 | `[bassoon, notes]` | Low and dry, comical when short and grave when long. Best from C2 to C4. |
-| `[trumpet, notes]` | Bright and bold, for a fanfare or a signal |
+| `[trumpet, notes]` | A real trumpet, from E3 to Eb6: bright and bold for a fanfare or a signal, and mellow when `v=` is low |
 | `[horn, notes]` | A French horn, round and far away, for something noble |
 | `[trombone, notes]` | Broad and heavy, below the trumpet. Tied notes slide. |
 | `[tuba, notes]` | The lowest of the brass. Best from C2 to C4. |

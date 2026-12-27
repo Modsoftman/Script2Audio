@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
-// The brass of Synthesizer, and its woodwinds that have a reed: one player for each note, whose
-// tone gets brighter the harder it is blown. That is what a trumpet is known by, more than by its
-// harmonics.
+// The brass of Synthesizer but for the trumpet, which is in SynthesizerTrumpet.cs, and its
+// woodwinds that have a reed: one player for each note, whose tone gets brighter the harder it is
+// blown. That is what brass is known by, more than by its harmonics.
 
 using System;
 using System.Collections.Generic;
@@ -26,9 +26,6 @@ static partial class Synthesizer {
     internal static bool IsWind(string instrument) => Winds.ContainsKey(instrument);
 
     static readonly Dictionary<string, Wind> Winds = new() {
-        ["trumpet"]  = new(TrumpetBody, Cutoff: 1900, Middle: 350, Floor: 0.25, Attack: 0.035,
-                           Release: 0.07, Blare: 0.3, Scoop: 25, Vibrato: 9, Slide: 0.003,
-                           Breath: 0.008, Chiff: 0.05),
         ["horn"]     = new(HornBody, Cutoff: 1000, Middle: 262, Floor: 0.25, Attack: 0.06,
                            Release: 0.1, Blare: 0.15, Scoop: 20, Vibrato: 5, Slide: 0.005,
                            Breath: 0.008, Chiff: 0.04),
@@ -157,12 +154,6 @@ static partial class Synthesizer {
         return [new Strike(0, samples, 0.2 / loud)];
     }
 
-
-    // The bell of a trumpet gives the most at about 1250 Hz, so low notes have little of their
-    // own pitch.
-    static double TrumpetBody(double tone, int harmonic) {
-        return 0.3 + PeakAt(tone, 1250, 1.1) + 0.35 * PeakAt(tone, 2500, 2.5);
-    }
 
     // The hand in the bell of a horn keeps it dark.
     static double HornBody(double tone, int harmonic) => 0.25 + PeakAt(tone, 380, 0.9);

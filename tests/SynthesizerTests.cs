@@ -133,7 +133,7 @@ public class SynthesizerTests {
     [InlineData("cello, C3~ D3 v=90 C4 D4/A4:2 C5", 4.99, -18.6, -31.2)]
     [InlineData("double bass, E1~ B1~ G2 v=90 D2 A2/D3:2 G3", 5.09, -14.0, -41.1)]
     [InlineData("timpani, v=20 v~ 8{ D2:32 } v=100 D2 C4/A3", 6.76, -21.0, -49.1)]
-    [InlineData("trumpet, C4 (E4 G4)", 1.98, -17.8, -32.9)]
+    [InlineData("trumpet, v=30 C4~ E4 v=20 v~ G4:2 v=100 (C5 E5)", 3.46, -23.7, -36.2)]
     [InlineData("horn, C4 (E4 G4)", 2.03, -15.0, -37.6)]
     [InlineData("trombone, C4 (E4 G4)", 2.03, -15.9, -33.8)]
     [InlineData("tuba, C4 (E4 G4)", 2.03, -14.8, -38.2)]

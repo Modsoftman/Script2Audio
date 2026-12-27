@@ -168,7 +168,7 @@ static partial class Synthesizer {
                                    => new(0.04, 0.8, 0.4, 4),
             SynthRecipe.CelloName  => new(0.12, 0.8, 0.4, 4),
             SynthRecipe.BassName   => new(0.03, 0.8, 0.4, 4),
-            _ when Winds.ContainsKey(recipe.Name)
+            _ when recipe.Name == SynthRecipe.TrumpetName || Winds.ContainsKey(recipe.Name)
                                    => new(0.08, 0.6, 0.4, 4),
             SynthRecipe.FoleyName  => new(0.05, 0.3, 0.7), // the recordings have a little too
             SynthRecipe.WeatherName => new(0, 0, 0, 0), // outdoors
@@ -286,6 +286,9 @@ static partial class Synthesizer {
                         => (note, own) => Bow(
                 note, bowed, TouchAt(recipe.Tune, note, note.Start + note.Seconds / 2), IsOdd(note),
                 IsEnd(note), own),
+            SynthRecipe.TrumpetName
+                        => (note, own) => BlowTrumpet(note, recipe.Tune, IsOdd(note), IsEnd(note),
+                                                      own),
             _ when Winds.TryGetValue(recipe.Name, out Wind wind)
                         => (note, own) => BlowWind(note, wind, IsEnd(note), own),
             _           => null,

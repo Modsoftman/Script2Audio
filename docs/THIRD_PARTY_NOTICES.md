@@ -31,6 +31,7 @@ The setup installs the full text of each license that isn't below in the `licens
 | [Eight recordings of thunder](#recordings) on Freesound | The `thunder` of weather | Fission9, cognito perceptu, Infinita08, fattirewhitey, foad | [CC0](#recordings) |
 | [Salamander Grand Piano](#recordings) 3 | The `piano` | Alexander Holm | [Public domain](#recordings) |
 | [University of Iowa Musical Instrument Samples](#recordings) | The `violin`, the `viola`, the `cello` and the `double bass` | Lawrence Fritts, University of Iowa Electronic Music Studios | [Free for any use](#recordings) |
+| [VSCO 2: Community Edition](#recordings) | The `trumpet` | Versilian Studios, Sam Gossner | [CC0](#recordings) |
 | [Versilian Community Sample Library](#recordings) | The `timpani` | Versilian Studios | [CC0](#recordings) |
 
 ## LAME
@@ -72,6 +73,8 @@ The app also varies the pitch, the brightness and the loudness of each of these 
 The `piano` is made from the [Salamander Grand Piano](https://archive.org/details/SalamanderGrandPianoV3), version 3, by Alexander Holm, a Yamaha C5. It was published under the [Creative Commons Attribution 3.0 license](https://creativecommons.org/licenses/by/3.0/), and [its author put it in the public domain](https://rytmenpinne.wordpress.com/sounds-and-such/salamander-grandpiano/) on 4 March 2022. The recordings were changed: some were picked, tuned, trimmed, faded out and brought to the same level, and the two sides of each were lined up.
 
 The `violin`, the `viola`, the `cello` and the `double bass` are made from the [Musical Instrument Samples](https://theremin.music.uiowa.edu/MIS.html) of the University of Iowa Electronic Music Studios, by Lawrence Fritts, which "may be downloaded and used for any projects, without restrictions". The recordings were changed: some were picked, cut into single notes, cleaned of noise, tuned, trimmed, made steady, and brought to the same level and a similar brightness, and the overtones of the high notes were evened out.
+
+The `trumpet` is made from [VSCO 2: Community Edition](https://github.com/sgossner/VSCO-2-CE) by Versilian Studios and Sam Gossner, which is in the public domain ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)). The recordings were changed: some were picked, made mono, tuned, moved to the notes between them, trimmed, made steady, and brought to the same level.
 
 The `timpani` are made from "Timpani 1" of the [Versilian Community Sample Library](https://github.com/sgossner/VCSL) by Versilian Studios, which is in the public domain ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)). The recordings were changed: some were picked, tuned, trimmed, faded out, made narrower in stereo, and brought to the same level.
 

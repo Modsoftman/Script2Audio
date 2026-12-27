@@ -43,6 +43,7 @@ public static partial class SynthVersions {
     static string[] FindAreas(string instrument) => instrument switch {
         SynthRecipe.PianoName or SynthRecipe.TimpaniName
                                                 => ["instruments", "samples"],
+        SynthRecipe.TrumpetName                 => ["instruments", "winds", "samples"],
         SynthRecipe.DrumsName                   => ["instruments", "drums"],
         SynthRecipe.FoleyName                   => ["foley"],
         SynthRecipe.WeatherName                 => ["foley", "weather"],

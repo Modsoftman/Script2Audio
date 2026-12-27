@@ -27,12 +27,12 @@ public class SynthRecipe {
     public static IReadOnlyList<string> Instruments { get; } =
         ["harp", PianoName, "music box", "bell", "chime", "pad", "guitar", "marimba", "flute",
          "organ", "choir", "choir ooh", "strings", ViolinName, ViolaName, CelloName, BassName,
-         TimpaniName, "trumpet", "horn", "trombone", "tuba", "clarinet", "oboe", "bassoon",
+         TimpaniName, TrumpetName, "horn", "trombone", "tuba", "clarinet", "oboe", "bassoon",
          DrumsName, FoleyName, WeatherName];
 
     public const string PianoName = "piano", ViolinName = "violin", ViolaName = "viola",
                         CelloName = "cello", BassName = "double bass",
-                        TimpaniName = "timpani";
+                        TimpaniName = "timpani", TrumpetName = "trumpet";
 
     // The instrument that has drums to hit in place of notes.
     public const string DrumsName = "drums";
@@ -71,12 +71,13 @@ public class SynthRecipe {
     // The range that nearly all of the instruments sound good in, C2 to C7, that of a whole piano,
     // A0 to C8, which only that has, and those of the recordings of the violin, G3 to E7, the viola,
     // C3 to G6, the cello, C2 to A5, and the double bass, E1 to G4. Real timpani only go from about
-    // C2 to C4.
+    // C2 to C4, and a trumpet from E3 to Eb6.
     static readonly SynthRange Usual = new(12 * 2, 12 * 7), Whole = new(9, 12 * 8),
                                Violin = new(12 * 3 + 7, 12 * 7 + 4),
                                Viola = new(12 * 3, 12 * 6 + 7),
                                Cello = new(12 * 2, 12 * 5 + 9), Bass = new(12 + 4, 12 * 4 + 7),
-                               Timpani = new(12 * 2, 12 * 4);
+                               Timpani = new(12 * 2, 12 * 4),
+                               Trumpet = new(12 * 3 + 4, 12 * 6 + 3);
 
     static readonly string[] KeyNames =
         ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
@@ -442,6 +443,7 @@ public class SynthRecipe {
             CelloName   => Cello,
             BassName    => Bass,
             TimpaniName => Timpani,
+            TrumpetName => Trumpet,
             _           => Usual,
         };
     }

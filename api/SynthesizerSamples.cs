@@ -254,7 +254,7 @@ static partial class Synthesizer {
             pitches[i] = now * ToRatio(cents);
             aims[i] = now;
         }
-        double[] samples = ReadAlong(pitches, bowed.IsEven ? aims : pitches, bowed, layer,
+        double[] samples = ReadAlong(pitches, bowed.IsEven ? aims : pitches, bowed.Name, layer,
                                      isOther, random);
         samples = AddWood(AddBowNoise(samples, pitches, bowed, random), pitches, bowed);
 
@@ -330,7 +330,8 @@ static partial class Synthesizer {
         for(int i = 0; i < held.Length; i++) held[i] = i < left ? pitches[i] : own;
         var heldAims = new double[held.Length];
         for(int i = 0; i < held.Length; i++) heldAims[i] = i < left ? aims[i] : own;
-        double[] sound = ReadAlong(held, heldAims, bowed, layer, isOther, new SynthRandom(7));
+        double[] sound = ReadAlong(held, heldAims, bowed.Name, layer, isOther,
+                                   new SynthRandom(7));
         sound = AddWood(sound, held, bowed);
 
         // The high overtones die away first.
@@ -452,13 +453,13 @@ static partial class Synthesizer {
     // those are. If they have vibrato in them, a wide one goes back and forth between two
     // recordings, which partly cancel each other each time.
     //
-    static double[] ReadAlong(double[] pitches, double[] aims, BowedString bowed, int layer,
+    static double[] ReadAlong(double[] pitches, double[] aims, string name, int layer,
                               bool isOther, SynthRandom random) {
         // How far from a key, in half steps, only its own recording is heard, how long it takes at
         // least to go to another, and how much is compared to put their waves together.
         const double alone = 0.25, quickest = 0.02, compared = 0.02;
         const int block = 32;
-        (int lowest, int highest) = SynthRecipe.FindRange(bowed.Name);
+        (int lowest, int highest) = SynthRecipe.FindRange(name);
         int other = !isOther ? 0 : KeyAt(0) > highest - 1 ? -1 : 1;
 
         // How much of each recording there is at the start of each block.
@@ -499,7 +500,7 @@ static partial class Synthesizer {
             for(int i = 1; i < places.Length; i++) {
                 places[i] = places[i - 1] + pitches[start + i] / recorded;
             }
-            double[] recording = FindSamples($"{bowed.Name.Replace(' ', '-')}-{key:00}-{layer}")[0];
+            double[] recording = FindSamples($"{name.Replace(' ', '-')}-{key:00}-{layer}")[0];
             double first = before.Count == 0 ? 0 : FindAlike(recording, places, start, recorded);
             double[] source = Continue(
                 recording, (int)(first + places[^1]) + SincReach + 1, recorded, random);
