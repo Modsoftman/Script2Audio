@@ -83,7 +83,8 @@ public sealed class TrackMixerTests: IDisposable {
     [InlineData(AudioFormat.Wav, 2, true)]
     public void WithLimitingTheTracksAddUpToTheMix(AudioFormat format, int channels, bool pans) {
         string blocks = !pans ? Loud
-            : Loud.Replace("loop}", "loop; pan=-70}").Replace("delay=-0.5", "delay=-0.5; pan=30");
+            : Loud.Replace("loop}", "loop; pan=-70}")
+                  .Replace("delay=-0.5", "delay=-0.5; pan=30; effect=room");
         MixLayout layout = LayOut(blocks, channels: channels);
         Assert.Equal(pans ? 2 : channels, layout.Channels);
         float[] mix = EncodeMix(layout);

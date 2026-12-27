@@ -303,6 +303,7 @@ public static class SoundSampler {
     // leave nothing of it.
     //
     public static byte[] LoadToPlay(DecodedSound sound, SoundSample sample) {
+        if(VoiceEffect.HasEchoes(sample.Effect)) sound = ToMixRate(sound);
         (int channels, int rate) = (sound.Format.Channels, sound.Format.SampleRate);
         double trimStart = Math.Max(sample.TrimStart, sound.Padding.Start);
         double trimEnd = Math.Max(sample.TrimEnd, sound.Padding.End);
@@ -323,6 +324,8 @@ public static class SoundSampler {
         Span<short> samples = MemoryMarshal.Cast<byte, short>(bytes.AsSpan());
         if(sample.Loop) samples = samples[..JoinEnds(samples, channels, rate)];
         VoiceEffect.Apply(sample.Effect, samples, channels, rate, sample.Loop);
+        short[] echoes = sample.Loop ? null
+                                     : VoiceEffect.FindEchoes(sample.Effect, samples, channels);
         double level = Loudness.ToGain(sample.Volume);
         WaveFormat format = sound.Format;
         if(sample.Pan != 0) {
@@ -330,6 +333,21 @@ public static class SoundSampler {
             bytes = MemoryMarshal.AsBytes(panning.Apply(samples, channels).AsSpan()).ToArray();
             samples = MemoryMarshal.Cast<byte, short>(bytes.AsSpan());
             level *= panning.Most;
+            channels = 2;
+            format = new WaveFormat(rate, 16, channels);
+        }
+        if(echoes is not null) {
+            // The echoes aren't panned. Both are halved, so that there is room for them together.
+            double most = sample.Pan == 0
+                ? 1 : Panning.Find(sample.Pan, sound.Format.Channels).Most;
+            for(int i = 0; i < echoes.Length; i++) {
+                int from = i / 2 * channels + i % 2 * (channels - 1);
+                double dry = from < samples.Length ? samples[from] : 0;
+                echoes[i] = (short)Math.Round((dry + echoes[i] / most) / 2);
+            }
+            bytes = MemoryMarshal.AsBytes(echoes.AsSpan()).ToArray();
+            samples = MemoryMarshal.Cast<byte, short>(bytes.AsSpan());
+            level *= 2;
             channels = 2;
             format = new WaveFormat(rate, 16, channels);
         }
@@ -355,13 +373,26 @@ public static class SoundSampler {
     //
     public static byte[] LoadToPlay(byte[] speech, double tempo, double pitch, double volume,
                                     double pan = 0, string effect = null) {
-        ClipAudio clip = ClipAudio.LoadSpeech(speech, tempo, pitch, effect);
+        ClipAudio clip = ClipAudio.LoadSpeech(speech, tempo, pitch);
         var format = new WaveFormat(MixLayout.Rate, 16, clip.Channels);
         var sound = new DecodedSound(clip.Pieces[0].Samples, format,
                                      MixLayout.ToSeconds(clip.Length), default);
         return LoadToPlay(sound, new SoundSample(null, volume, Loop: false, Seconds: null) {
-            Pan = pan,
+            Pan    = pan,
+            Effect = effect,
         });
+    }
+
+
+    // TO MIX RATE
+    // Returns the sound at the rate of the mix, which is the same one if it has that already.
+    //
+    static DecodedSound ToMixRate(DecodedSound sound) {
+        if(sound.Format.SampleRate == MixLayout.Rate) return sound;
+        using var stream = new RawSourceWaveStream(new MemoryStream(sound.Samples), sound.Format);
+        var resampled = new WdlResamplingSampleProvider(stream.ToSampleProvider(), MixLayout.Rate);
+        return new DecodedSound(ReadSamples(resampled), Make16Bit(resampled.WaveFormat),
+                                sound.Seconds, sound.Padding);
     }
 
 

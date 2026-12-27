@@ -586,11 +586,31 @@ public sealed class MixerTests: IDisposable {
 
     // A pause counts from where the speech ends. A door can leave the last of it so quiet that it
     // would count as silence, but that mustn't move what follows.
-    [Fact]
-    public void AnEffectMovesNothing() {
+    [Theory]
+    [InlineData("through-door")]
+    [InlineData("room")]
+    public void AnEffectMovesNothing(string name) {
         double Seconds(string effect) => LayOut(
             Read($"Tom: [effect={effect}; pause=0] Hi.\n\nMara: Bye."), 0.006).Seconds;
-        Assert.Equal(Seconds("none"), Seconds("through-door"));
+        Assert.Equal(Seconds("none"), Seconds(name));
+    }
+
+    // The echoes of a room go on after a dialog that has no pause, and after a sound. If the sound
+    // is stopped, so are they.
+    [Theory]
+    [InlineData("Mara: [effect=room; pause=0] Hi.", Mara, true)]
+    [InlineData("{storm; effect=room}", Storm, true)]
+    [InlineData("{storm; under; effect=room}\n\n{pause 0.5}\n\n{storm; stop}", Storm, false)]
+    public void TheEchoesOfARoomGoOn(string block, int pitch, bool isHeard) {
+        MixLayout layout = LayOut(Read(block + "\n\n{pause 1}"));
+        double end = layout.Parts[0].SoundEnd ?? layout.Parts[0].Next;
+        var renderer = new MixRenderer(layout, (long)Math.Round(end * MixLayout.Rate), 1);
+        var samples = new List<float>();
+        for(var step = renderer.Read(); !step.IsEmpty; step = renderer.Read()) {
+            samples.AddRange(step);
+        }
+        Assert.Equal(isHeard, Tones.Level(samples.ToArray(), pitch, 0.03) > 0.001);
+        Assert.Equal(0, Tones.Level(samples.ToArray(), pitch, 0.7), 0.0001);
     }
 
     // The door opens while the storm goes on. It has to become the storm that would have been there
@@ -629,6 +649,7 @@ public sealed class MixerTests: IDisposable {
     [InlineData(2, "", "")]
     [InlineData(2, "; pan=-60", "; pan=40")]
     [InlineData(2, "; effect=through-door", "; pan=40; effect=none")]
+    [InlineData(2, "; effect=room", "; pan=40; effect=room")]
     public void RendersTheSameFromAnywhere(int channels, string pan, string next) {
         Script script = Read(
             $"{{storm; under; loop=0.8; volume=200; ramp-start=0.5{pan}}}\n\n{{pause 0.6}}\n\n" +

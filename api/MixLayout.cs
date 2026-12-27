@@ -85,10 +85,15 @@ public class ClipAudio {
     internal IReadOnlyList<SoundPiece> Pieces { get; }
     internal int Channels { get; }
     internal long Length { get; }
-    internal long SpokenLength { get; }
+    internal long SpokenLength { get; private init; }
 
     // For speech, its samples without any effect, as an effect can hide where the words are.
     internal byte[] Plain { get; private init; }
+
+    // Only the echoes that its effect has, from when it starts, or null if there are none or if it
+    // is a sound that repeats, which has them in it. They go on after it, but nothing waits for
+    // them, so they have to be apart.
+    internal ClipAudio Echoes { get; private init; }
 
     // Whether it is a sound that is still to be found, which is silent.
     internal bool IsTbd { get; private init; }
@@ -135,7 +140,6 @@ public class ClipAudio {
         Pieces = [new SoundPiece(samples)];
         Channels = channels;
         Length = samples.Length / sizeof(short) / channels;
-        SpokenLength = FindEnd(samples, channels);
     }
 
 
@@ -159,10 +163,14 @@ public class ClipAudio {
         // An effect can make the last sounds so quiet that they would count as silence, so this
         // finds where the speech ends first. A dialog must never move because of its effect.
         byte[] plain = effect is null ? samples : (byte[])samples.Clone();
-        var clip = new ClipAudio(null, samples, channels) { Plain = plain };
+        long spoken = FindEnd(samples, channels);
         VoiceEffect.Apply(effect, MemoryMarshal.Cast<byte, short>(samples.AsSpan()), channels,
                           MixLayout.Rate);
-        return clip;
+        return new ClipAudio(null, samples, channels) {
+            SpokenLength = spoken,
+            Plain        = plain,
+            Echoes       = FindEchoes(effect, samples, channels),
+        };
     }
 
 
@@ -173,11 +181,30 @@ public class ClipAudio {
     //
     public static ClipAudio LoadSound(SoundSample sample, SoundCache sounds = null) {
         byte[] wav = SoundSampler.Load(sample, MixLayout.Rate, sounds);
+        ClipAudio echoes = null;
+        if(!sample.Loop && VoiceEffect.HasEchoes(sample.Effect)) {
+            using var reader = new WaveFileReader(new MemoryStream(wav));
+            var samples = new byte[reader.Length];
+            reader.ReadExactly(samples);
+            echoes = FindEchoes(sample.Effect, samples, reader.WaveFormat.Channels);
+        }
         return new ClipAudio(wav, null, 0) {
             Sample       = sample,
+            Echoes       = echoes,
             IsTbd        = SoundSampler.IsTbd(sample.Path),
             SoundSeconds = SoundSampler.FindSeconds(wav),
         };
+    }
+
+
+    // FIND ECHOES
+    // Does what VoiceEffect.FindEchoes does.
+    //
+    static ClipAudio FindEchoes(string effect, byte[] samples, int channels) {
+        short[] echoes = VoiceEffect.FindEchoes(
+            effect, MemoryMarshal.Cast<byte, short>(samples.AsSpan()), channels);
+        return echoes is null ? null
+            : new ClipAudio(null, MemoryMarshal.AsBytes(echoes.AsSpan()).ToArray(), 2);
     }
 
 
@@ -284,7 +311,11 @@ record MixClip {
     // Whether it was stopped early, so that it has to fade.
     public bool IsCut { get; set; }
 
-    public bool IsSpeech => Audio is null;
+    public bool IsSpeech { get; init; }
+
+    // Another clip with only the echoes of this one, or null if it has none. That has no pan, as a
+    // room is on both sides of whoever is in it, and it ends later than this.
+    public MixClip Echoes { get; init; }
 
     // For speech, ClipAudio.Plain.
     public byte[] Plain { get; init; }
@@ -503,7 +534,7 @@ public class MixLayout {
                 if(cue.Stop || cue.Wait || sound is not null) Add(cue, sound);
             }
             // A dialog that interrupts begins before the script had got to it.
-            MixClip clip = clips.Count > clipCount ? clips[^1] : null;
+            MixClip clip = clips.Count > clipCount ? clips[clipCount] : null;
             if(clip is not null) start = Math.Min(start, clip.Start);
             places.Add((start, now, clip, block is Cue));
         }
@@ -513,6 +544,9 @@ public class MixLayout {
         // Where a ramp is can depend on what comes after it.
         foreach(SoundPlay play in plays) FitRamps(play);
         foreach(SoundPlay play in plays) AddRamps(play);
+        foreach(SoundPlay play in plays.Where(play => play.Clip.Echoes is not null)) {
+            play.Clip.Echoes.Ramp = play.Clip.Ramp;
+        }
         Length = clips.Select(clip => clip.End).Append(now).Max();
         Channels = clips.Any(clip => clip.Channels > 1 || clip.IsPanned) ? 2 : 1;
         Clips = clips.OrderBy(clip => clip.Start).ToList();
@@ -580,6 +614,7 @@ public class MixLayout {
                 ? (true, dialog.Character.Name, true) : (false, sound.Label, sound.Name != "");
             if(!owners.ContainsKey(owner)) owners[owner] = new List<MixClip>();
             owners[owner].Add(clip);
+            if(clip.Echoes is not null) owners[owner].Add(clip.Echoes);
         }
         return owners.OrderBy(pair => !pair.Key.IsVoice)
             .Select(pair => new MixTrack(pair.Key.Name, pair.Key.IsVoice, pair.Value)).ToList();
@@ -606,14 +641,17 @@ public class MixLayout {
         // A long interruption starts with what it interrupts, and not before.
         long start = now + Samples(dialog.Delay / tempo);
         if(dialog.Delay < 0) start = Math.Max(start, lastStart);
-        clips.Add(new MixClip {
+        float gain = (float)(Loudness.ToGain(dialog.Volume) / short.MaxValue);
+        Add(new MixClip {
+            IsSpeech = true,
             Pieces   = speech.Pieces,
             Plain    = speech.Plain,
             Channels = speech.Channels,
-            Gain     = (float)(Loudness.ToGain(dialog.Volume) / short.MaxValue),
+            Gain     = gain,
             Pan      = dialog.Pan,
             Start    = start,
             End      = start + length,
+            Echoes   = MakeEchoes(speech, isSpeech: true, gain, start),
         });
         lastStart = start;
         now = Math.Max(now, start + length);
@@ -684,13 +722,14 @@ public class MixLayout {
         }
         SoundQueue queue = sound.GetQueue(cue.Loop, loopSeconds, offset, fadesIn, fadeOut: true);
         long end = queue.Length is long length ? now + length : long.MaxValue;
+        float gain = (float)(Loudness.ToGain(cue.Volume) / short.MaxValue);
         var play = new SoundPlay {
             Cue    = cue,
             Before = joins ? last : null,
             Clip   = new MixClip {
                 Pieces      = queue.Pieces,
                 Channels    = queue.Format.Channels,
-                Gain        = (float)(Loudness.ToGain(cue.Volume) / short.MaxValue),
+                Gain        = gain,
                 Pan         = pan,
                 PanFrom     = panFrom,
                 PanLength   = panLength,
@@ -705,15 +744,42 @@ public class MixLayout {
                 LoopSeconds = loopSeconds,
                 Offset      = offset,
                 Joins       = !fadesIn,
+                Echoes      = MakeEchoes(sound, isSpeech: false, gain, now),
             },
         };
         if(joins) last.After = play;
         plays.Add(play);
-        clips.Add(play.Clip);
+        Add(play.Clip);
         playing[cue.Sound] = play;
         if(cue.Under) return;
         lastStart = now;
         now = play.Clip.End;
+    }
+
+
+    // ADD
+    // Adds the clip to the mix, and its echoes after it.
+    //
+    void Add(MixClip clip) {
+        clips.Add(clip);
+        if(clip.Echoes is not null) clips.Add(clip.Echoes);
+    }
+
+
+    // MAKE ECHOES
+    // Returns the clip with the echoes of one that is made from "audio" and begins at "start", or
+    // null if that has none.
+    //
+    static MixClip MakeEchoes(ClipAudio audio, bool isSpeech, float gain, long start) {
+        if(audio.Echoes is not ClipAudio echoes) return null;
+        return new MixClip {
+            IsSpeech = isSpeech,
+            Pieces   = echoes.Pieces,
+            Channels = echoes.Channels,
+            Gain     = gain,
+            Start    = start,
+            End      = start + echoes.Length,
+        };
     }
 
 
@@ -807,12 +873,14 @@ public class MixLayout {
 
 
     // STOP AT
-    // Does nothing if the clip isn't still playing then.
+    // Does nothing if the clip isn't still playing then. Its echoes stop along with it, as they are
+    // of all of it, and the rest was never heard.
     //
     static void StopAt(long position, MixClip clip) {
         if(clip.End <= position) return;
         clip.End = position;
         clip.IsCut = true;
+        if(clip.Echoes is not null) StopAt(position, clip.Echoes);
     }
 
 

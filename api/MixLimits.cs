@@ -232,8 +232,10 @@ class MixLimits {
             };
             tallies.Add(tally);
             long until = 0;
-            foreach(MixClip clip in target.Blocks.Select(block => layout.BlockClips[block])
-                                                 .OrderBy(clip => clip.Start)) {
+            foreach(MixClip clip in target.Blocks
+                        .Select(block => layout.BlockClips[block])
+                        .SelectMany(clip => new[] { clip, clip.Echoes })
+                        .Where(clip => clip is not null).OrderBy(clip => clip.Start)) {
                 // A lower volume can't help with what is silent anyway.
                 if(clip.MostGain == 0) continue;
                 // Where several play at once, the time only counts once.

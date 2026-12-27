@@ -19,7 +19,16 @@ public static class VoiceEffect {
     // Hz. Ring is by how many decibels it is louder around RingFrequency. Drive is null if it isn't
     // distorted, and otherwise by how many decibels the loudest moment is over what a small speaker
     // can take. Then it is also made as loud as it was without the effect.
-    record Recipe(double[] LowCuts, double[] HighCuts, double Ring = 0, double? Drive = null);
+    // Echoes are added to all of that, or null for none.
+    record Recipe(double[] LowCuts, double[] HighCuts, double Ring = 0, double? Drive = null,
+                  Echoes Echoes = null);
+
+    // The echoes of a room, as SynthReverb makes them. Feedback is how much of an echo is left the
+    // next time around, Damping is as there, and Level is what to multiply them by.
+    record Echoes(double Feedback, double Damping, double Level) {
+        // SynthReverb is made for larger rooms, so this can be below 0 for it.
+        public SynthReverb Make(bool isRight) => new(isRight, (Feedback - 0.7) / 0.28, Damping);
+    }
 
     // These were chosen by ear. The door takes away the consonants, but leaves the words clear
     // enough to follow.
@@ -27,6 +36,7 @@ public static class VoiceEffect {
         ["phone"]        = new([500, 500], [2800, 2800], Ring: 8, Drive: 6),
         ["radio"]        = new([700, 700], [2500, 2500], Drive: 22),
         ["through-door"] = new([], [700, 1800]),
+        ["room"]         = new([], [], Echoes: new(Feedback: 0.4, Damping: 0.7, Level: 0.006)),
     };
 
     public static readonly string[] Names = [None, .. Recipes.Keys];
@@ -44,6 +54,9 @@ public static class VoiceEffect {
     // More than enough for a filter to forget what came before.
     const double LeadInSeconds = 0.1;
 
+    // How long the echoes go on. They are 60 decibels quieter after 0.3 seconds.
+    const double EchoSeconds = 0.5;
+
 
     // TRY READ
     // Returns false if the text isn't the name of an effect. "effect" is null for no effect, which
@@ -58,12 +71,24 @@ public static class VoiceEffect {
 
     // APPLY
     // Changes the samples to how they sound with the effect, which may be null. They stay as long.
-    // "rate" is in samples of each channel a second. If they repeat, the end leads into the start.
+    // "rate" is in samples of each channel a second. If they repeat, the end leads into the start,
+    // and they get their echoes too. Otherwise FindEchoes has those.
     //
     public static void Apply(string effect, Span<short> samples, int channels, int rate,
                              bool isLoop = false) {
         if(effect is null || samples.IsEmpty) return;
         Recipe recipe = Recipes[effect];
+        if(recipe.LowCuts.Length + recipe.HighCuts.Length > 0) {
+            Filter(recipe, samples, channels, rate, isLoop);
+        }
+        if(recipe.Echoes is not null && isLoop) AddEchoes(recipe.Echoes, samples, channels, rate);
+    }
+
+
+    // FILTER
+    // Does the part of Apply that isn't about echoes.
+    //
+    static void Filter(Recipe recipe, Span<short> samples, int channels, int rate, bool isLoop) {
         double peak = 0;
         foreach(short sample in samples) peak = Math.Max(peak, Math.Abs((double)sample));
         if(peak == 0) return;
@@ -82,9 +107,62 @@ public static class VoiceEffect {
         }
         double gain = recipe.Drive is null ? 1 : FindGain(samples, changed, channels, drive);
         for(int i = 0; i < samples.Length; i++) {
-            samples[i] = (short)Math.Clamp(Math.Round(changed[i] * gain), short.MinValue,
-                                           short.MaxValue);
+            samples[i] = ToSample(changed[i] * gain);
         }
+    }
+
+
+    // ADD ECHOES
+    // Adds the echoes to samples that repeat, so that those of the end are heard at the start.
+    //
+    static void AddEchoes(Echoes echoes, Span<short> samples, int channels, int rate) {
+        int count = samples.Length / channels, leadIn = (int)(EchoSeconds * rate);
+        var changed = new short[samples.Length];
+        for(int channel = 0; channel < channels; channel++) {
+            SynthReverb reverb = echoes.Make(isRight: channel == 1);
+            for(int i = -leadIn; i < count; i++) {
+                int from = i >= 0 ? i : (i % count + count) % count;
+                double echo = reverb.Add(MixChannels(samples, from, channels)) * echoes.Level;
+                if(i < 0) continue;
+                changed[i * channels + channel] = ToSample(samples[i * channels + channel] + echo);
+            }
+        }
+        changed.CopyTo(samples);
+    }
+
+
+    // FIND ECHOES
+    // Returns only the echoes of the samples, which have been through Apply and don't repeat, or
+    // null if the effect has none or is null. They are for two channels, start along with the
+    // samples and go on for longer. The rate has to be that of the mix, as a room is made for it.
+    //
+    public static short[] FindEchoes(string effect, ReadOnlySpan<short> samples, int channels) {
+        if(effect is null || samples.IsEmpty) return null;
+        if(Recipes[effect].Echoes is not Echoes echoes) return null;
+        SynthReverb left = echoes.Make(isRight: false), right = echoes.Make(isRight: true);
+        int count = samples.Length / channels;
+        var result = new short[(count + (int)(EchoSeconds * MixLayout.Rate)) * 2];
+        for(int i = 0; i < result.Length / 2; i++) {
+            double sample = i < count ? MixChannels(samples, i, channels) : 0;
+            result[2 * i] = ToSample(left.Add(sample) * echoes.Level);
+            result[2 * i + 1] = ToSample(right.Add(sample) * echoes.Level);
+        }
+        return result;
+    }
+
+    public static bool HasEchoes(string effect) {
+        return effect is not null && Recipes[effect].Echoes is not null;
+    }
+
+    // Returns the average of the channels at that place, as a room has one of each echo.
+    static double MixChannels(ReadOnlySpan<short> samples, int place, int channels) {
+        double sum = 0;
+        for(int i = 0; i < channels; i++) sum += samples[place * channels + i];
+        return sum / channels;
+    }
+
+    static short ToSample(double value) {
+        return (short)Math.Clamp(Math.Round(value), short.MinValue, short.MaxValue);
     }
 
 

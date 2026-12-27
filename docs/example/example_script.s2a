@@ -15,8 +15,8 @@ Publisher: Modsoftman
 VOICES
 [volume=150]
 Narrator: Rupert; speed=0.95; pitch=-2; volume=125 [calm and unhurried, like a bedtime story]
-Caoimhe: Nadia [wry and a little tired]
-Old Tom: Victor; speed=0.9; tempo=0.8; pitch=-2; language=en
+Caoimhe: Nadia; effect=room [wry and a little tired]
+Old Tom: Victor; speed=0.9; tempo=0.8; pitch=-2; effect=room; language=en
 French Operator: Hélène; effect=radio; volume=80; language=fr [urgent, through static]
 Radio Operator: Amina; speed=1.1; tempo=1.05; effect=radio; volume=87
 
@@ -72,15 +72,15 @@ storm: [weather, t=60
 ]; effect=through-door; volume=100
 
 lightning: [weather, f=95 thunder]
-knock: [foley, t=150 u=6 f=60 3{ knock }]
-pounding: [foley, t=230 u=7 f=95 6{ knock }]
-pounding again: sounds/knocking.mp3; volume=110
-door opens: [foley, f=75 dooropen]; volume=170
-door slams: [foley, f=90 doorshut]
+knock: [foley, t=150 u=6 f=60 3{ knock }]; effect=room
+pounding: [foley, t=230 u=7 f=95 6{ knock }]; effect=room
+pounding again: sounds/knocking.mp3; effect=room; volume=110
+door opens: [foley, f=75 dooropen]; effect=room; volume=170
+door slams: [foley, f=90 doorshut]; effect=room
 
-Tom comes in: [foley, t=75 u=10 f=75 p=50 p~ 2?{ stonestep } p=40 stonestep]; volume=200
+Tom comes in: [foley, t=75 u=10 f=75 p=50 p~ 2?{ stonestep } p=40 stonestep]; effect=room; volume=200
 
-Tom sits down: [foley, t=80 u=10 f=45 p=40 p~ 6{ woodstep } p=-50]
+Tom sits down: [foley, t=80 u=10 f=45 p=40 p~ 6{ woodstep } p=-50]; effect=room
 static: [static]; volume=107
 
 // A big band on Caoimhe's old radio, in a
@@ -166,7 +166,7 @@ Narrator: Caoimhe turned off the radio
 {radio swing; stop}
 {radio static; stop}
 Narrator: and walked towards the door.
-{[foley, t=90 v=30 f=10 p=-50 p~ 6{woodstep} p=50]; volume=150}
+{[foley, t=90 v=30 f=10 p=-50 p~ 6{woodstep} p=50]; volume=150; effect=room}
 {pause 0.6}
 
 Narrator: [tempo=1.1] She lifted the bar off the door, opened it, and stepped back.
