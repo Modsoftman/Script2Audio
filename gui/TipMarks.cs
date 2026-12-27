@@ -31,9 +31,10 @@ public class TipMarks: Control {
     public Func<IEnumerable<(IReadOnlyList<Rect> Lines, bool IsCurrent)>> FindPhrases { get; set; }
 
     // Returns where on "on" the "length" characters from "start" on in "layout", which is that of
-    // "text", are, with a rectangle for each line.
+    // "text", are, with a rectangle for each line. There are none if the text is hidden.
     public static IReadOnlyList<Rect> FindLines(Visual text, TextLayout layout, int start,
                                                 int length, Visual on) {
+        if(!text.IsEffectivelyVisible) return [];
         if(text.TransformToVisual(on) is not Matrix matrix) return [];
         return layout.HitTestTextRange(start, length).Where(line => line.Width > 0)
                      .Select(line => line.TransformToAABB(matrix)).ToList();

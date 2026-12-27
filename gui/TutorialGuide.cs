@@ -77,7 +77,9 @@ public class TutorialGuide {
             .Where(tip => tip.Part == TutorialPart.Text)
             .Select(tip => (FindPlaces(tip, marks), IsOpen && tip == current));
         marks.InvalidateVisual();
-        if(tutorial is not null) GoTo(tutorial.Stops[0]);
+        if(tutorial is null) return;
+        window.Unfold(document.Sounds.FirstOrDefault(sound => sound.Name == Tutorial.ShownRecipe));
+        GoTo(tutorial.Stops[0]);
     }
 
     // Goes to what the tip is about, and shows its balloon there. That gets the focus, so that
@@ -217,6 +219,14 @@ public class TutorialGuide {
         }
         if(part is TextBlock heading) {
             return TipMarks.FindLines(heading, heading.TextLayout, tip.Start, tip.Length, on);
+        }
+        // While a recipe is hidden, only the name of its sound is there.
+        if(FindIn<StackPanel>(row, "folded") is { IsVisible: true } folded) {
+            var name = (TextBlock)((WrapPanel)folded.Children[^1]).Children[0];
+            int start = name.Text.IndexOf(tip.Entry.Text.Substring(tip.Start, tip.Length),
+                                          StringComparison.Ordinal);
+            return start < 0 ? []
+                : TipMarks.FindLines(name, name.TextLayout, start, tip.Length, on);
         }
         TextPresenter words =
             part.GetVisualDescendants().OfType<TextPresenter>().FirstOrDefault();

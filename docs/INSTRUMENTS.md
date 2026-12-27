@@ -65,7 +65,7 @@ Bright strings that ring into each other in a medium-sized room. Rising notes or
 
 Recordings of a real Yamaha grand piano, close by and with little echo, so that each note is distinct. It has all 88 keys, from `A0` to `C8`, so it goes lower and higher than any other instrument. It suits almost any mood, from a lonely tune to a grand ending, and a scene where somebody plays one. A note stops when its duration ends, so for what a pianist would do with the pedal, give each note a part of its own that lasts until the end of the bar, as in `{ G5:2. | R F#5:2 | R:2 C#5 }`. That suits slow, tender music, and fast music is clearer without it. The highest notes, from F6 up, ring on for two or three seconds in any case, as those of a real piano do. Quick notes are played with a lighter touch and overlap a little, as a pianist would. A lower `v=` is a softer touch, and so mellower as well as quieter: play the accompaniment at 40 to 60 and the tune at 80 to 100. Keep chords below about C3 open, such as `(C2 G2 C3)`, or they sound muddy.
 
-To hear what it can do, open [piano_pieces.s2a](example/piano_pieces.s2a) in the app.
+To hear what it can do, open [synthesized_sounds.s2a](example/synthesized_sounds.s2a) in the app, and go to **Piano pieces**.
 
 `[piano, t=84 { v=60 C3:1 | v=60 d=8 R G3 C4 E4 | v=90 G4:2. E4:4 } (C3 G3 C4 E4 C5):1]`
 
@@ -198,7 +198,7 @@ Recordings of a real double bass, close by, with one player and a bow. It is dee
 
 It is bowed as the `cello` is, above.
 
-To hear what the four of them can do, alone, with a piano and together, open [string_pieces.s2a](example/string_pieces.s2a) in the app.
+To hear what the four of them can do, alone, with a piano and together, open [synthesized_sounds.s2a](example/synthesized_sounds.s2a) in the app, and go to **Strings alone**, near the end.
 
 `[double bass, t=54 v=30 v~ E1:1~ v=95 E1:2 v~ F1:4 E1:4 v=40 E1:1]`
 

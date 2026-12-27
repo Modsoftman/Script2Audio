@@ -149,11 +149,9 @@ You can open the tutorial at any time with **Help > Open Example Tutorial**. The
 **Help > Examples** lists the scripts that come with script2audio, and opens the one that you choose:
 
 - **The Keeper of Gull Rock** is the radio play of the tutorial, without the balloons.
-- **Piano Pieces** shows what the piano can do.
-- **String Pieces** does the same for the violin, the viola, the cello and the double bass: alone, with a piano and together.
-- **Synthesized Sounds** has every sound that script2audio can [make by itself](#synthesize-a-sound).
+- **Synthesized Sounds** has every sound that script2audio can [make by itself](#synthesize-a-sound), with music for the piano, for strings and for bands.
 
-They are read-only. You can look at every setting, [find](#find-and-replace) something, and play them straight away, as their speech and most of their music are included. Only the long pieces at the end of **Synthesized Sounds** and **String Pieces** aren't. The app makes those while you listen to the rest, the first time that you open them. Playing an example needs no TaskAGI key and uses none of your minutes. You can also select text and copy it, to paste it into a script of your own.
+They are read-only. You can look at every setting, [find](#find-and-replace) something, and play them straight away, as their speech and most of their music are included. Only the long pieces at the end of **Synthesized Sounds** aren't. The app makes those while you listen to the rest, the first time that you open it. Playing an example needs no TaskAGI key and uses none of your minutes. You can also select text and copy it, to paste it into a script of your own.
 
 To change one, press **Save As…** at the top, or choose **File > Save As…**. This saves a copy where you choose, with its sound files in a folder called `sounds` beside it and its cover in one called `art`, and opens the copy. If there is a different file with the same name in one of those folders, yours stays as it is, and the copy's gets a number. Only what you change so that it [has to be generated again](#speech-is-only-paid-for-once) needs a key and minutes.
 
@@ -733,6 +731,12 @@ The **Drum machine** has ten drums and cymbals in place of the piano. They work 
 Some things can be left to chance, so that they don't come like clockwork. For foley and weather, as the **Force**, `20..90` gives each step or thunder after it a force of its own, from 20 to 90, and `50?` gives each one a force that is mostly near 50. For a rest whose length varies, type it in the recipe of any instrument, such as `T:1..5` for 1 to 5 ticks, or `T:1..5?` for one that is mostly near the middle. [Mostly near a middle](../MUSIC_NOTATION.md#mostly-near-a-middle) says how to set how much they vary, and to have a much harder one or a much longer rest now and then. A repeat plays the same choices each time. To have new ones each time, put a `?` after its count, as in `6?{ thunder T:2..4 }`. The **Loop** of a cue always repeats the whole sound exactly, so make the sound longer if that is noticed. What the app picks stays the same whenever you play or export the script, until you [regenerate](#regenerate-a-synthesized-sound) the sound.
 
 [Musical notation](../MUSIC_NOTATION.md) describes everything that you can type in the recipe. You can write it in the script itself too, after the name of the sound and in square brackets, on as many lines as you like. To hear what is possible, open **Help > Examples > Synthesized Sounds**, which has every sound and an example of all of the notation.
+
+### Show or hide a long recipe
+
+If the recipe of a sound in **Sounds** goes over several lines, those are hidden when you open a script, so that only the name of the sound is left, with the comment above it if it has one. Click the small **+** in its brackets to show the lines, and the **−** to the left of them to hide them again. The tour of the [tutorial](#open-the-example-tutorial) starts by showing the recipe of the storm, which it explains.
+
+While a recipe is hidden, click the sound to see and change all of it in the panel. The arrow keys take the cursor past it. If you press **Enter** while the sound is selected, or find something in it with [Find](#find-and-replace), the recipe is shown again. Showing or hiding one changes nothing in the script.
 
 ### Regenerate a synthesized sound
 

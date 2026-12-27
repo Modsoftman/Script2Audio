@@ -46,8 +46,10 @@ public class Tutorial {
     static Note Stop(string phrase, string text) => new(TutorialPart.Text, phrase, text, true);
     static Note Stop(TutorialPart part, string text) => new(part, null, text, true);
 
-    // Another stop at the same words as the one before it.
-    static Note StopAgain(string text) => new(TutorialPart.Text, null, text, true);
+    // The sound whose recipe the tour explains, and shows as it starts. The other recipes of several
+    // lines stay hidden, as in any script that opens, so no tip is about anything in them but the
+    // name.
+    public const string ShownRecipe = "storm";
 
     static readonly Line[] Lines = [
         new("# The Keeper of Gull Rock",
@@ -150,22 +152,10 @@ public class Tutorial {
                 "An option for all the sounds. It multiplies the volume of each of them.")),
         new("fanfare: [organ, t=100\n",
             Stop("fanfare",
-                "The music that opens the play, which the app makes from these notes. It has " +
-                "a full synthesizer, with instruments from a grand piano to a trumpet, and " +
-                "drums."),
-            StopAgain(
-                "You needn't write this yourself. We pointed an AI at the online " +
-                "instructions for AI, and asked it for the complex sounds. Help > Turn a " +
-                "Story into a Script with AI has the link."),
-            Stop("3{ (C3 C4 Eb4 G4) } (Ab2 C4 Eb4 Ab4 C5):2.",
-                "\"Da da da DAAA\". Notes in parentheses are a chord, 3{ } plays one three " +
-                "times, and :2. holds the last for a dotted half note."),
-            Stop("i=trumpet",
-                "Each | starts another part, which plays at the same time. This one is for a " +
-                "trumpet, and a trombone, timpani and drums follow."),
-            Stop("v=90 v~ 64{ C2:16 } v=30",
-                "A roll on the timpani that dies away. v~ changes the volume little by " +
-                "little, up to the next v=. The tempo can change like that too.")),
+                "The music that opens the play, which the app makes itself from a recipe of " +
+                "notes. Click the + to see it. Recipes can get very complicated, but you " +
+                "needn't write one yourself. It's designed for an AI helper. (See Help > Turn " +
+                "a Story into a Script with AI.)")),
         new("storm: [weather, t=60\n  { f=65 28{ rain:4 }\n  | f=35..70 28?{ wind:4 }\n" +
             "  | f=15..50 9?{ T:5..12 thunder } }\n]; volume=75",
             Tip("storm",
@@ -196,11 +186,6 @@ public class Tutorial {
         new("pounding again: sounds/knocking.mp3; volume=110",
             Stop("sounds/knocking.mp3",
                 "An MP3, Ogg Vorbis, FLAC, or WAV file, in a folder next to the script.")),
-        new("radio swing: [clarinet, t=112 a=0\n",
-            Stop("a=0",
-                "Accents, which this tune turns off. a=50/2,4 would stress beats 2 and 4. " +
-                "With m=3/4 for the bars and r= for rubato, where the tempo gives way as a " +
-                "player's does, music sounds less like a machine.")),
         new("Pronunciations",
             Tip("Pronunciations",
                 "This optional section says how to pronounce names and words, for the whole " +

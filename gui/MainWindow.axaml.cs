@@ -127,6 +127,16 @@ public class MainWindow: Window {
     public static string GetLimitTip(Control row) => row.GetValue(LimitTipProperty);
     public static void SetLimitTip(Control row, string tip) => row.SetValue(LimitTipProperty, tip);
 
+    // What the row of a sound shows while the lines of its recipe are hidden, or null if it has none
+    // to hide.
+    public static readonly AttachedProperty<FoldedSound> FoldedProperty =
+        AvaloniaProperty.RegisterAttached<MainWindow, Control, FoldedSound>("Folded");
+
+    public static FoldedSound GetFolded(Control row) => row.GetValue(FoldedProperty);
+    public static void SetFolded(Control row, FoldedSound folded) {
+        row.SetValue(FoldedProperty, folded);
+    }
+
     // Whether any speech has to be generated.
     public static readonly StyledProperty<bool> CanGenerateProperty =
         AvaloniaProperty.Register<MainWindow, bool>(nameof(CanGenerate), true);
@@ -279,6 +289,10 @@ public class MainWindow: Window {
 
     // The sounds that were played or trimmed last, which the dialog that trims them shares.
     readonly SoundCache sounds;
+
+    // The sounds whose recipes are hidden, which all those of several lines are when a script opens.
+    // One that is written after that is shown until the user hides it.
+    readonly HashSet<SoundEntry> folded = [];
 
     // Where the synthesized sounds are kept, the recipes of the script as it is on disk, and the
     // work of keeping them, one after another.
@@ -1119,6 +1133,9 @@ public class MainWindow: Window {
         lastTextBox = null;
         ShowInPanel(null);
         deleted.Clear();
+        folded.Clear();
+        // Long recipes would push the script far down the page.
+        folded.UnionWith(document.Sounds.Where(sound => sound.Folded is not null));
         ShowHistory();
         historyWindow?.Follow(history);
 
@@ -2064,6 +2081,7 @@ public class MainWindow: Window {
     void EditText(Action<TextBox> action) {
         // The last box may have gone, with its entry.
         if(lastTextBox?.IsAttachedToVisualTree() != true) return;
+        if(lastTextBox.DataContext is TextEntry entry) Unfold(entry);
         lastTextBox.Focus();
         action(lastTextBox);
     }
@@ -2142,7 +2160,8 @@ public class MainWindow: Window {
         if(last is not null) {
             GoToMatch(last);
         } else if(current is not null) {
-            GoToEntry(current, Math.Min(currentPosition, current.Text.Length));
+            GoToEntry(current, Math.Min(currentPosition, current.Text.Length),
+                      hasCursor: !IsFolded(current));
         } else {
             (selectedHeading ?? TitleRow).Focus();
         }
@@ -2199,6 +2218,7 @@ public class MainWindow: Window {
         if(match is null) return;
         bool canFocus = !findBar.IsKeyboardFocusWithin;
         if(match.Entry is not null) {
+            Unfold(match.Entry);
             Pass(() => GoToEntry(match.Entry, match.End, match.Length, canFocus));
             MarkMatch(match);
             return;
@@ -2549,7 +2569,8 @@ public class MainWindow: Window {
             if(place.Entry is null) {
                 ChooseItem(navigation[0]);
             } else {
-                GoToEntry(place.Entry, place.Position, hasCursor: !IsMixPlaying, top: place.Top);
+                GoToEntry(place.Entry, place.Position,
+                          hasCursor: !IsMixPlaying && !IsFolded(place.Entry), top: place.Top);
             }
         } finally {
             isOnTrail = false;
@@ -3303,7 +3324,36 @@ public class MainWindow: Window {
         container.Classes.Set("mixed", live.IsReady(entry) &&
                                        entry is not ScriptEntry { IsDivision: true });
         if(entry is VoiceEntry or SoundEntry) MarkLoudness(container, entry);
+        if(entry is SoundEntry sound) MarkFolding(container, sound);
         MarkLimit(container, entry);
+    }
+
+    // Whether the lines of the entry's recipe are hidden.
+    bool IsFolded(TextEntry entry) {
+        return entry is SoundEntry { Folded: not null } sound && folded.Contains(sound);
+    }
+
+    // Shows whether the row has a recipe whose lines can be hidden, and hides them if they are.
+    void MarkFolding(Control container, SoundEntry sound) {
+        SetFolded(container, sound.Folded);
+        container.Classes.Set("foldable", sound.Folded is not null);
+        container.Classes.Set("folded", IsFolded(sound));
+    }
+
+    void OnToggleFold(object sender, RoutedEventArgs e) {
+        var sound = (SoundEntry)((Control)sender).DataContext;
+        if(!folded.Remove(sound)) folded.Add(sound);
+        MarkFolding(RowOf(sound), sound);
+    }
+
+    // Shows the lines of the entry's recipe again if they are hidden, as for the cursor to go
+    // there.
+    public void Unfold(TextEntry entry) {
+        if(!IsFolded(entry)) return;
+        var sound = (SoundEntry)entry;
+        folded.Remove(sound);
+        if(RowOf(sound) is Control row) MarkFolding(row, sound);
+        UpdateLayout();
     }
 
     // Shows where the limiter steps in, once that has been found.
@@ -3586,17 +3636,20 @@ public class MainWindow: Window {
         bool atEnd = box.CaretIndex == length && !hasSelection;
         TextEntry previous = index > 0 ? page[index - 1] : null;
         TextEntry next = index + 1 < page.Count ? page[index + 1] : null;
+        // The cursor goes past recipes that are hidden.
+        TextEntry above = page.Take(Math.Max(index, 0)).LastOrDefault(part => !IsFolded(part));
+        TextEntry below = page.Skip(index + 1).FirstOrDefault(part => !IsFolded(part));
 
         bool goesBack = e.Key == Key.Left && atStart || e.Key == Key.Up && IsOnLine(box, 0);
         bool goesOn = e.Key == Key.Right && atEnd || e.Key == Key.Down && IsOnLine(box, ^1);
 
-        if(previous is not null && goesBack) {
-            Pass(() => GoToEntry(previous, previous.Text.Length));
-        } else if(next is not null && goesOn) {
-            Pass(() => GoToEntry(next, 0));
+        if(above is not null && goesBack) {
+            Pass(() => GoToEntry(above, above.Text.Length));
+        } else if(below is not null && goesOn) {
+            Pass(() => GoToEntry(below, 0));
         } else if(entry is OptionsEntry && e.Key == Key.Enter) {
             // There is only one line of these, so this goes on to what is under it.
-            if(next is not null) GoToEntry(next, 0);
+            if(below is not null) GoToEntry(below, 0);
         } else if(previous is not null && e.Key == Key.Back && atStart) {
             JoinEntries(previous, entry);
         } else if(next is not null && e.Key == Key.Delete && atEnd) {
@@ -3937,6 +3990,7 @@ public class MainWindow: Window {
     // window to put it, or null for wherever suits it.
     void GoToEntry(TextEntry entry, int position, int selected = 0, bool canFocus = true,
                    bool hasCursor = true, double? top = null) {
+        if(canFocus && hasCursor) Unfold(entry);
         ShowInPanel(entry);
         currentPosition = position;
         // While a long script opens, its row may not be there yet, nor those after it.
@@ -3994,6 +4048,12 @@ public class MainWindow: Window {
         PauseMix(goToEntry: false);
         Pass(() => {
             if(tip.Entry is not null) {
+                // The name can be seen while the recipe is hidden.
+                string phrase = tip.Entry.Text.Substring(tip.Start, tip.Length);
+                if(tip.Entry is SoundEntry { Folded: FoldedSound shown } &&
+                   !shown.Name.Contains(phrase)) {
+                    Unfold(tip.Entry);
+                }
                 GoToEntry(tip.Entry, 0, canFocus: false);
             } else if(tip.Heading == Tutorial.Title) {
                 SelectHeading(TitleRow);

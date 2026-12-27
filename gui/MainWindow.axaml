@@ -72,6 +72,59 @@
       </Border>
     </DataTemplate>
 
+    <!-- A sound in Sounds. A recipe of several lines has a button in the margin that hides them. Then
+         only its comment and its name take the place of the box, with a button to show the rest.
+         MainWindow.MarkFolding says which are hidden. The buttons don't take the focus, so clicking
+         one selects the row, which shows the whole recipe in the panel. -->
+    <DataTemplate x:Key="SoundText" DataType="m:SoundEntry">
+      <Border Classes="entry">
+        <DockPanel>
+          <Border Classes="bar" DockPanel.Dock="Left" />
+          <Panel>
+            <TextBox Classes="page line" Text="{Binding Text}" AcceptsReturn="True" NewLine="&#10;"
+                     TextWrapping="Wrap" />
+            <!-- The transparent background is for clicks. -->
+            <StackPanel Classes="folded" Background="Transparent">
+              <TextBlock FontSize="15" TextWrapping="Wrap" Opacity="0.55"
+                         Text="{Binding $parent[ContentPresenter].(m:MainWindow.Folded).Comment}"
+                         IsVisible="{Binding $parent[ContentPresenter].(m:MainWindow.Folded).Comment, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <WrapPanel>
+                <TextBlock FontSize="15" TextWrapping="Wrap"
+                           Text="{Binding $parent[ContentPresenter].(m:MainWindow.Folded).Name}" />
+                <Button Classes="fold" Focusable="False" Click="OnToggleFold"
+                        AutomationProperties.Name="Show the recipe"
+                        ToolTip.Tip="Show the lines of this recipe. Or click the sound to see them in the panel.">
+                  <Path Data="M0.5,0.5 H9.5 V9.5 H0.5 Z M2.5,5 H7.5 M5,2.5 V7.5"
+                        Stroke="{DynamicResource MutedBrush}" StrokeThickness="1" />
+                </Button>
+                <TextBlock FontSize="15" Text="…]" />
+              </WrapPanel>
+            </StackPanel>
+            <Button Classes="fold hide" Focusable="False" Click="OnToggleFold"
+                    HorizontalAlignment="Left" VerticalAlignment="Top"
+                    AutomationProperties.Name="Hide the recipe"
+                    ToolTip.Tip="Hide the lines of this recipe. Click the sound to see them in the panel.">
+              <Path Data="M0.5,0.5 H9.5 V9.5 H0.5 Z M2.5,5 H7.5"
+                    Stroke="{DynamicResource MutedBrush}" StrokeThickness="1" />
+            </Button>
+            <Panel Classes="limit" Width="16" Height="14" Background="Transparent"
+                   HorizontalAlignment="Right" VerticalAlignment="Top"
+                   AutomationProperties.Name="The limiter turns this down"
+                   ToolTip.Tip="{Binding $parent[ContentPresenter].(m:MainWindow.LimitTip)}">
+              <Path Data="M1.5,2 H14.5" StrokeThickness="1.6" StrokeLineCap="Round"
+                    Stroke="{DynamicResource LimitBrush}" />
+              <Path Data="M1,13.2 C4,13.2 3.6,4.6 5.4,4.6 H10.6 C12.4,4.6 12,13.2 15,13.2 Z"
+                    Fill="{DynamicResource LimitBrush}" />
+            </Panel>
+            <TextBlock Classes="loudness" HorizontalAlignment="Right" VerticalAlignment="Top"
+                       Margin="0,5,18,0"
+                       Text="{Binding $parent[ContentPresenter].(m:MainWindow.LoudnessText)}"
+                       ToolTip.Tip="{Binding $parent[ContentPresenter].(m:MainWindow.LoudnessTip)}" />
+          </Panel>
+        </DockPanel>
+      </Border>
+    </DataTemplate>
+
     <!-- A button for each of the moods that every voice has. -->
     <DataTemplate x:Key="MoodButtons" DataType="m:SpeechEntry">
       <ItemsControl ItemsSource="{x:Static m:ScriptParser.LastingTags}" Margin="0,4,0,0"
@@ -258,6 +311,41 @@
     </Style>
     <Style Selector="ContentPresenter.comment TextBlock.mark, ContentPresenter.comment TextBlock.loudness, ContentPresenter.comment Panel.limit, ContentPresenter.comment TextBlock.now">
       <Setter Property="IsVisible" Value="False" />
+    </Style>
+
+    <!-- What is there while the lines of a recipe are hidden, in the same place as in the box, with a
+         button to show them, and the button in the margin that hides them. -->
+    <Style Selector="StackPanel.folded">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="StackPanel.folded > TextBlock, StackPanel.folded > WrapPanel">
+      <Setter Property="Margin" Value="14,0,86,0" />
+    </Style>
+    <Style Selector="ContentPresenter.folded StackPanel.folded">
+      <Setter Property="IsVisible" Value="True" />
+      <Setter Property="Margin" Value="0,4" />
+    </Style>
+    <Style Selector="ContentPresenter.folded TextBox.line">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="Button.fold">
+      <Setter Property="Width" Value="14" />
+      <Setter Property="Height" Value="20" />
+      <Setter Property="MinHeight" Value="0" />
+      <!-- The bottom of the box is on the baseline of the text. -->
+      <Setter Property="Padding" Value="0,6,0,0" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Top" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.hide">
+      <Setter Property="IsVisible" Value="False" />
+      <Setter Property="Margin" Value="0,4,0,0" />
+    </Style>
+    <Style Selector="ContentPresenter.foldable:not(.folded) Button.hide">
+      <Setter Property="IsVisible" Value="True" />
     </Style>
 
     <!-- Where a click adds a bookmark. Only the cursor shows it until there is one, which has a
@@ -697,7 +785,7 @@
                             ItemsSource="{Binding SoundOptionsList}"
                             ItemTemplate="{StaticResource EntryText}" />
               <ItemsControl x:Name="SoundsList" Classes="lines" ItemsSource="{Binding Sounds}"
-                            ItemTemplate="{StaticResource EntryText}" />
+                            ItemTemplate="{StaticResource SoundText}" />
               <Button Classes="changes" Content="Add sound" FontSize="12" Margin="18,6,0,12"
                       Click="OnAddSound" />
             </StackPanel>

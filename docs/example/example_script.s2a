@@ -23,8 +23,9 @@ Radio Operator: Amina; speed=1.1; tempo=1.05; volume=87
 Sounds
 [volume=112]
 
-// The opening of an old radio play: "da da da DAAA", four times, higher each time.
-// The last chord is held for the title to be spoken over, while a cue fades it out.
+// The opening of an old radio play.
+// The last chord is held for the title to be
+// spoken over, while a cue fades it out.
 fanfare: [organ, t=100
   { v=75 d=8t
     3{ (C3 C4 Eb4 G4) } (Ab2 C4 Eb4 Ab4 C5):2.
@@ -40,8 +41,9 @@ fanfare: [organ, t=100
     v=90 v~ 64{ C2:16 } v=30
   | i=drums v=70 R:4 crash:2. R:4 crash:2. R:4 crash:2. R:4 v=100 (kick crash):2. }
 ]; volume=95
-// The same theme to close: a low chord swells under "The End", and then the "da da da DAAA"
-// comes back and ends in a major key, now that it is all over
+// The same theme to close: a low chord swells
+// under "The End", and then the opening motif
+// comes back and ends in a major key.
 closing: [organ, t=100
   { d=8t v=25 v~ (C2 G2 C3 Eb3 G3):1. v=75
     3{ (F2 C4 F4 Ab4) } (Ab2 C4 Eb4 Ab4 C5):2.
@@ -57,8 +59,9 @@ closing: [organ, t=100
     3{ F2 } Ab2:2. 3{ G2 } G2:2. 3{ G2 } v=60 v~ 20{ C2:16 } v=100 C2:4
   | i=drums v=70 R:1. R:4 crash:2. R:4 crash:2. R:4 v=100 (kick crash):1. }
 ]; volume=95
-// Rain, wind and far thunder, for as long as the story, so that a repeat isn't noticed.
-// The close thunder has cues of its own, so that it comes when the story needs it.
+// Rain, wind and far thunder, for as long
+// as the story. The close thunder has cues
+// of its own, so that it comes when needed.
 storm: [weather, t=60
   { f=65 28{ rain:4 }
   | f=35..70 28?{ wind:4 }
@@ -70,12 +73,12 @@ pounding: [foley, t=230 u=7 f=95 6{ knock }]
 pounding again: sounds/knocking.mp3; volume=110
 door opens: [foley, f=75 dooropen]; volume=170
 door slams: [foley, f=90 doorshut]
-Tom comes in: [foley, t=75 u=10 f=75 p=-40 p~ 2?{ stonestep } p=0 stonestep]; volume=200
+Tom comes in: [foley, t=75 u=10 f=75 p=-40
+p~ 2?{ stonestep } p=0 stonestep]; volume=200
 Tom sits down: [foley, t=80 u=10 f=45 6{ woodstep }]
 static: [static]; volume=107
-// A big band on Caoimhe's old radio, in a gentle swing: reeds in front, trombones that answer
-// them, and a bass, a guitar and drums. The tempo undoes that of the script, so that the music
-// isn't stretched. It loops without a gap.
+// A big band on Caoimhe's old radio, in a
+// gentle swing that loops without a gap.
 radio swing: [clarinet, t=112 a=0
   { v=100 d=4 2{
       R (C4 F4 A4):4t (F4 A4 C5):8t (F4 A4 D5):4t (F4 A4 C5):8t (C4 F4 A4)

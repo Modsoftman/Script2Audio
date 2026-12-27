@@ -656,7 +656,7 @@ public sealed class Screenshots: IDisposable {
         Assert.True(await window.OpenTutorialAsync());
         Settle();
         var balloon = window.FindControl<Balloon>("TutorialBalloon");
-        for(int i = 1; i < 18; i++) Click(balloon.Next);
+        for(int i = 1; i < 14; i++) Click(balloon.Next);
         WaitForMix(window);
         Settle();
         Take(window, "tutorial");

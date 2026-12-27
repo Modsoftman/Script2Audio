@@ -54,6 +54,11 @@ A change goes like this: a control or a method changes the `ScriptDocument`, its
 - Only the window's thread can make rows, and each takes some milliseconds, so `MainWindow.ShowRows` fills the window when a script opens and adds the rest in short slices. `RowList` is the entries that have a row so far, and follows every change to `ScriptDocument.Entries`. So an entry may not have a row yet, and whatever needs one has to call `RowList.GrowTo` first, as `GoToEntry` does.
 - Whatever scrolls the script to an entry does it with `MainWindow.ShowRow`, which leaves room for the entries around it, and not with `BringIntoView`, which would put it at the very edge. Only headings go to the top, with `ScrollToTop`.
 
+## Recipes that are hidden
+
+- `MainWindow.folded` has the sounds whose recipes are hidden, which all those of several lines are when a script opens. It is only about the window, so it isn't in the document, the file or the history. The box of such a sound is still in its row, but hidden, so it can't get the focus. `GoToEntry` calls `Unfold` before it puts the cursor in one, and anything else that needs the text to be seen or typed in has to do the same. What only goes past, such as the arrow keys and Back, leaves it hidden. The tutorial opens like any script, and `TutorialGuide.Start` then shows `Tutorial.ShownRecipe`. The others stay hidden, so no tip can be about anything in the other recipes but the name.
+- The rows of Sounds have a template of their own, `SoundText`, so that the thousands of rows that a script can have don't each make a button. A change to `EntryText` can be needed there too.
+
 ## Notes that light up
 
 - `MainWindow.ShowNotes` lights up the notes that can be heard, with `NoteLights` for the whole page and a `RecipeMarks` over the box in the panel. A recipe in a cue lights up whatever plays it, even a later cue that carries on its loop. One in Sounds only lights up when it is played there, and never for a cue. While an edited recipe is prepared, the old one is still heard, so nothing lights up unless `SynthRecipe.AreSame` says that the recipe on the page is the one that is playing.
