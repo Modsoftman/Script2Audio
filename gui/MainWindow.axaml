@@ -74,8 +74,9 @@
 
     <!-- A sound in Sounds. A recipe of several lines has a button in the margin that hides them. Then
          only its comment and its name take the place of the box, with a button to show the rest.
-         MainWindow.MarkFolding says which are hidden. The buttons don't take the focus, so clicking
-         one selects the row, which shows the whole recipe in the panel. -->
+         MainWindow.MarkFolding says which are hidden. Clicking the comment or the name shows the box
+         with the cursor there. The buttons don't take the focus, so clicking one selects the row,
+         as clicking beside the text does, which shows the whole recipe in the panel. -->
     <DataTemplate x:Key="SoundText" DataType="m:SoundEntry">
       <Border Classes="entry">
         <DockPanel>
@@ -85,11 +86,14 @@
                      TextWrapping="Wrap" />
             <!-- The transparent background is for clicks. -->
             <StackPanel Classes="folded" Background="Transparent">
-              <TextBlock FontSize="15" TextWrapping="Wrap" Opacity="0.55"
+              <TextBlock Classes="unfolds" FontSize="15" TextWrapping="Wrap" Opacity="0.55"
+                         HorizontalAlignment="Left" Background="Transparent"
+                         PointerPressed="OnFoldedTextPressed"
                          Text="{Binding $parent[ContentPresenter].(m:MainWindow.Folded).Comment}"
                          IsVisible="{Binding $parent[ContentPresenter].(m:MainWindow.Folded).Comment, Converter={x:Static ObjectConverters.IsNotNull}}" />
               <WrapPanel>
-                <TextBlock FontSize="15" TextWrapping="Wrap"
+                <TextBlock Classes="unfolds" FontSize="15" TextWrapping="Wrap"
+                           Background="Transparent" PointerPressed="OnFoldedTextPressed"
                            Text="{Binding $parent[ContentPresenter].(m:MainWindow.Folded).Name}" />
                 <Button Classes="fold" Focusable="False" Click="OnToggleFold"
                         AutomationProperties.Name="Show the recipe"
@@ -324,6 +328,10 @@
     <Style Selector="ContentPresenter.folded StackPanel.folded">
       <Setter Property="IsVisible" Value="True" />
       <Setter Property="Margin" Value="0,4" />
+    </Style>
+    <!-- No text has the cursor in the tutorial. -->
+    <Style Selector=":is(Window):not(.tutorial) TextBlock.unfolds">
+      <Setter Property="Cursor" Value="IBeam" />
     </Style>
     <Style Selector="ContentPresenter.folded TextBox.line">
       <Setter Property="IsVisible" Value="False" />

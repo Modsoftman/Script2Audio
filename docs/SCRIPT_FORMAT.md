@@ -836,7 +836,8 @@ A line that starts with `//` is a comment, after any spaces. It can be anywhere 
 
 A comment of many lines starts a line with `/*` and ends one with `*/`, which can be the same line:
 
-- **It can have anything in it,** including blank lines, headings and `//`, and stands alone, with a blank line, or the start or end of the file, before and after it.
+- **It can have anything in it,** including blank lines, headings and `//`. The blank lines in it don't divide anything.
+- **It can touch an entry,** just as a `//` comment can, and then belongs to it. Nothing else can be on the lines with its `/*` and `*/`.
 - **It ends at the first line that ends with `*/`,** so one can't be put inside another.
 - **`/*` or `*/` anywhere else in a dialog is a mistake,** as it would be read out loud. Elsewhere, as in the path of a sound or in the title, they are only text.
 
@@ -847,7 +848,7 @@ What is commented out isn't there at all:
 - **A sound goes on playing under a comment,** and the dialog after one can still [interrupt](#interruptions) what is before it.
 - **A dialog whose first line is commented out has no character,** as the name is on that line, so it is a mistake if the rest isn't commented out too.
 
-Up to version 1.2.0, a line of a dialog that started with `//` was spoken. It is a comment now.
+Up to version 1.2.0, a line of a dialog that started with `//` was spoken. It is a comment now. Up to version 1.6.0, a comment in `/*` and `*/` had to have a blank line before and after it, so those versions report one that touches an entry as a mistake.
 
 ## How a script maps to the API
 
@@ -948,7 +949,6 @@ Errors, which stop the run:
 - A comma where a semicolon is needed, as in `[sad, speed=0.8]`, which would otherwise be read as one long mood
 - A dialog with no words to speak
 - A `/*` that is never closed, which is reported on its line, with everything after it still read as usual from the next blank line
-- A comment in `/*` and `*/` that doesn't have a blank line before and after it
 - `/*` or `*/` in a dialog, apart from a comment of its own
 - A dialog whose first line, with the character's name, is commented out, but not the rest
 - More than 2,000 characters in one request

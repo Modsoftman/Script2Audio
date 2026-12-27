@@ -109,6 +109,13 @@ public record OutlineItem(ScriptEntry Entry, string Name, int Depth) {
 public class ChapterFile: Editable {
     string path;
 
+    // The blank lines around the link in the script and its place, as TextEntry has those of an
+    // entry, and how many blank lines there are at the end of the chapter's own file.
+    internal int? BlanksBefore { get; init; }
+    internal int? BlanksAfter { get; init; }
+    internal int? Place { get; init; }
+    internal int BlanksAtEnd { get; init; }
+
     // As the link in the script has it, relative to the script's folder.
     public string Path { get => path; internal set => Set(ref path, value); }
 
@@ -203,6 +210,14 @@ public class ScriptDocument: Editable {
     // How the file was written, so that saving it doesn't change every line.
     public string NewLine { get; init; } = "\n";
     public bool HasByteOrderMark { get; init; }
+
+    // The blank lines around the headings of the sections, by name, and at the end of the file.
+    internal Dictionary<string, SectionSpacing> SectionBlanks { get; } =
+        new(StringComparer.OrdinalIgnoreCase);
+    internal int BlanksAtEnd { get; set; }
+
+    // The TextEntry.Place of the next thing to be read.
+    internal int NextPlace { get; set; }
 
     public ScriptDocument() {
         PropertyChanged += (_, _) => Changed?.Invoke();
@@ -406,6 +421,11 @@ public class ScriptDocument: Editable {
         foreach(Match match in EndsOf(entry).Matches(text)) {
             int newLine = text.IndexOf('\n', match.Index);
             if(blocks.Exists(block => newLine >= block.Start && newLine < block.End)) continue;
+            // The line under a comment is for what that is about, until another is started.
+            if(entry.IsComment && text.LastIndexOf('\n') == newLine &&
+               CommentTyping.IsUnderComment(entry, text.Length) && text[newLine..].Trim() == "") {
+                continue;
+            }
             pieces.Add((text[start..match.Index], start));
             start = match.Index + match.Length;
         }
@@ -456,7 +476,7 @@ public class ScriptDocument: Editable {
     // Divides "entry" where the file format would, if its text has got that far: at a blank line
     // after a dialog or a comment, or at any new line after a sound cue or a heading, or in the
     // lists, but never in a /* */ or a [ ] with a sound, nor between a comment and what it touches
-    // there. "entry" itself becomes the first piece that isn't blank, so that whatever uses a
+    // there. "entry" itself becomes the piece that FindKept returns, so that whatever uses a
     // character or sound still does. A dialog that is split off with words but no character's name
     // is given the name of the dialog before it, in front of its first line that isn't a comment,
     // and its settings, unless "addsNames" is false. Returns the entries it became, in order, where
@@ -469,7 +489,7 @@ public class ScriptDocument: Editable {
 
         IList list = ListOf(entry);
         int index = list.IndexOf(entry);
-        int kept = Math.Max(0, pieces.FindIndex(piece => piece.Text.Trim() != ""));
+        int kept = FindKept(entry, pieces);
         var entries = new List<(TextEntry Entry, int Start, int Added)>();
         ScriptEntry before = null;
         bool isNext = false; // whether there is nothing between that dialog and this piece
@@ -500,6 +520,27 @@ public class ScriptDocument: Editable {
             entries.Add((piece, pieces[i].Start, added));
         }
         return entries;
+    }
+
+
+    // FIND KEPT
+    // Returns the index of the piece that goes on being the entry that is split, which is what the
+    // cues of a sound, the dialogs of a character and the file of a chapter belong to. So it is
+    // never a comment if there is anything else, nor, for a character or a sound, a line without a
+    // colon, or that starts with what is left of the mark of a comment, if there is another.
+    //
+    static int FindKept(TextEntry entry, List<(string Text, int Start)> pieces) {
+        bool IsContent((string Text, int) piece) {
+            return piece.Text.Trim() != "" && !ScriptComments.IsComment(piece.Text);
+        }
+        int kept = entry is VoiceEntry or SoundEntry
+            ? pieces.FindIndex(piece => IsContent(piece) &&
+                                        ScriptComments.Mask(piece.Text).Contains(':') &&
+                                        ScriptComments.Mask(piece.Text).Trim()[0] != '/')
+            : -1;
+        if(kept < 0) kept = pieces.FindIndex(IsContent);
+        if(kept < 0) kept = pieces.FindIndex(piece => piece.Text.Trim() != "");
+        return Math.Max(0, kept);
     }
 
 
@@ -618,14 +659,46 @@ public class ScriptDocument: Editable {
     }
 
 
+    // JOIN COMMENT
+    // Attaches a comment that stands alone to what is next to it, or two such comments to each
+    // other, on lines of their own. "first" comes just before "second". The one that isn't a
+    // comment stays, so that whatever uses it still does. Returns the one that stays, with the
+    // position in its text where "second" starts, or null if neither is a comment, or they have to
+    // stay apart: a /* that isn't closed would take in the other, a line of options is never typed
+    // around, and what touches a chapter in a file could be in either file.
+    //
+    public (TextEntry Entry, int Position)? JoinComment(TextEntry first, TextEntry second) {
+        static bool StaysApart(TextEntry entry) {
+            return entry is OptionsEntry or ScriptEntry { IsLinked: true } ||
+                   entry.Text.Trim() == "" ||
+                   ScriptComments.Find(entry.Text.Split('\n'), 0, isEntry: true)
+                                 .Any(span => !span.IsClosed);
+        }
+        if(!first.IsComment && !second.IsComment || first.GetType() != second.GetType() ||
+           StaysApart(first) || StaysApart(second)) {
+            return null;
+        }
+        string start = first.Text.TrimEnd() + "\n", joined = start + second.Text;
+        (TextEntry kept, TextEntry gone) = first.IsComment && !second.IsComment
+            ? (second, first) : (first, second);
+        ListOf(gone).Remove(gone);
+        kept.Text = joined;
+        return (kept, start.Length);
+    }
+
+
     // START CUE
     // Adds a sound cue, with only an opening brace in it, before or after the entry, depending on
     // whether "position" is at the start or the end of its text. Returns the cue, or null if there
     // are words on both sides, because a cue can't go inside a dialog. It is also null for a
-    // heading, as a title can have braces in it, and inside a recipe, which can have them too.
+    // heading, as a title can have braces in it, and inside a recipe, which can have them too, and
+    // where the entry itself becomes the cue, under its comment.
     //
     public ScriptEntry StartCue(ScriptEntry entry, int position) {
-        if(entry.IsDivision || ScriptComments.IsInComment(entry.Text, position)) return null;
+        if(entry.IsDivision || ScriptComments.IsInComment(entry.Text, position) ||
+           CommentTyping.IsUnderComment(entry, position)) {
+            return null;
+        }
         bool isBefore = entry.Text[..position].Trim() == "";
         if(!isBefore && entry is { Cue.IsInline: true, IsUnfinished: true }) return null;
         if(!isBefore && entry.Text[position..].Trim() != "") return null;
@@ -644,7 +717,10 @@ public class ScriptDocument: Editable {
     // far, or all that a character says. An entry that is already a heading needs nothing done.
     //
     public static bool StartsDivision(ScriptEntry entry, int position) {
-        if(entry.IsDivision || ScriptComments.IsInComment(entry.Text, position)) return false;
+        if(entry.IsDivision || ScriptComments.IsInComment(entry.Text, position) ||
+           CommentTyping.IsUnderComment(entry, position)) {
+            return false;
+        }
         string before = entry.Text[..position];
         return ScriptParser.IsSigns(before[(before.LastIndexOf('\n') + 1)..]) ||
                HasOnlySigns(entry, position);
@@ -961,6 +1037,16 @@ public abstract class TextEntry: Editable {
 
     // Text without its comments, which is all that the settings are read from.
     public string Content => content;
+
+    // How many blank lines were before and after it in the file that it was read from, or null if it
+    // is new, or if that is up to the heading that is there. Spacing says what they are for. They
+    // never change after that, so undo always gives back the same file.
+    internal int? BlanksBefore { get; set; }
+    internal int? BlanksAfter { get; set; }
+
+    // Where it was among everything that was read, or null if it is new. Two with numbers in a row
+    // were next to each other. It never changes either.
+    internal int? Place { get; set; }
 
     // Whether the entry is only a comment, which stands alone: it has no settings, and nothing in
     // it is ever heard.

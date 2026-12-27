@@ -155,14 +155,8 @@ public class ScriptDocumentChecker {
         if(entry.AttachedComments.Count == 0) return false;
         string[] lines = entry.Text.Split('\n');
         List<CommentSpan> spans = ScriptComments.Find(lines, 0, isEntry: true);
-        foreach(CommentSpan span in spans.Where(span => span.IsBlock)) {
-            bool isAlone = lines.Where((line, i) => i < span.First || i > span.Last)
-                                .All(line => line.Trim() == "");
-            if(!span.IsClosed) {
-                Report(Lower(ScriptComments.Unclosed));
-            } else if(!isAlone) {
-                Report(Lower(ScriptComments.NotAlone));
-            }
+        foreach(CommentProblem problem in ScriptComments.FindProblems(spans)) {
+            Report(Lower(problem.Message));
         }
         if(entry.IsComment && entry is VoiceEntry or SoundEntry && IsUsed(entry)) {
             Report("the script uses it, so it can't be a comment.", blocksSaving: true);

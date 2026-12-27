@@ -203,7 +203,7 @@ public static class ScriptParser {
         // Everything else passes over them, and they are never part of the Script.
         List<CommentSpan> spans = ScriptComments.Find(lines, 1, isEntry: false);
         bool[] isComment = ScriptComments.Mark(lines, spans);
-        foreach(CommentProblem problem in ScriptComments.FindProblems(lines, spans)) {
+        foreach(CommentProblem problem in ScriptComments.FindProblems(spans)) {
             problems.Add(Error(problem.Line + 1, problem.Message));
         }
         int Find(int from, Func<string, bool> isWanted) {

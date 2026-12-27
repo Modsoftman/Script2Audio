@@ -81,6 +81,8 @@ Each of these questions is answered in one place, and everything else asks it. D
 | Question | Class |
 |---|---|
 | What is a comment? | `ScriptComments` |
+| What does a key do in a comment? | `CommentTyping` |
+| How many blank lines go between two entries in a file? | `Spacing` |
 | What is a heading of a chapter or section? | `ScriptParser.SplitDivision` |
 | What number does a heading have? | `DivisionCounter` |
 | Is a heading a link to a file, and can it be followed? | `ChapterLinks` |
@@ -149,6 +151,7 @@ Many classes in `api` have a file of tests with the same name, such as `tests/Ta
 |---|---|
 | `TaskAgiClient`, `SpeechCache` and speech for single dialogs | `TaskAgiClientTests`, `DialogSamplerTests` |
 | `ScriptDocument`, `ScriptDocumentFile`, `ScriptDocumentChecker`, `ScriptCompletion` | `ScriptDocumentTests` |
+| `CommentTyping` | `ScriptCommentsTests` |
 | `MixLayout`, `MixRenderer`, `Mixer` | `MixerTests` |
 | `SynthStore`, `SynthVersions` | `SynthStoreTests` |
 | `LiveMix`, `ClipCache`, `ScriptMix`, `ScriptLoudness` | `MixPlaybackTests` |

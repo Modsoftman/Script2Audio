@@ -192,9 +192,6 @@ public class ScriptCommentsTests {
 
     [Theory]
     [InlineData("Mara: Hi.\n\n/* off\nTom: Hi.\n\nTom: Bye.\n\n{door}", 16, "isn't closed")]
-    [InlineData("Mara: Hi.\n/* off */\n\n{door}\n\nTom: Hi.", 15, "stand alone")]
-    [InlineData("/* off */\nMara: Hi.\n\n{door}\n\nTom: Hi.", 14, "stand alone")]
-    [InlineData("Mara: Hi.\n\n/* a\nb */\n{door}\n\nTom: Hi.", 16, "stand alone")]
     [InlineData("Mara: Hi /* off */\n\n{door}\n\nTom: Hi.", 14, "read out loud")]
     [InlineData("Mara: Hi\n*/ there.\n\n{door}\n\nTom: Hi.", 15, "read out loud")]
     [InlineData("// Mara: Hi\nthere.\n\n{door}\n\nTom: Hi.", 15, "Is the line with its name")]
@@ -390,6 +387,125 @@ public class ScriptCommentsTests {
             document.Split(entry);
             Assert.Equal([text + "\n// under", ""], document.Entries.Take(2).Select(e => e.Text));
         }
+    }
+
+    // The dialogs and cues keep the character and the sound when a comment is divided from it, or
+    // attached to it again, and a chapter keeps its file.
+    [Fact]
+    public void ACommentNeverTakesTheNameThatTheScriptUses() {
+        ScriptDocument document = Read(Header + "Mara: Hi.\n\n{door; under}\n\n## One\n");
+        string[] script = document.Entries.Select(e => e.Text).ToArray();
+        document.MoveToFile(document.Entries[2], "one.s2b");
+        foreach(TextEntry entry in new TextEntry[] {
+            document.Voices[0], document.Sounds[0], document.Entries[2],
+        }) {
+            string text = entry.Text;
+            System.Collections.IList list = document.ListOf(entry);
+            int index = list.IndexOf(entry);
+            entry.Text = "// note\n\n" + text;
+            document.Split(entry);
+            Assert.Same(entry, list[index + 1]);
+            Assert.Equal(text, entry.Text);
+            Assert.Equal(script, document.Entries.Where(e => !e.IsComment).Select(e => e.Text));
+            if(entry is ScriptEntry) continue;
+
+            var joined = document.JoinComment((TextEntry)list[index], entry);
+            Assert.Equal((entry, 8), joined);
+            Assert.Equal("// note\n" + text, entry.Text);
+            // A / that is all there is left of a comment isn't the name.
+            entry.Text = "/\n" + text;
+            document.Split(entry);
+            Assert.Equal(text, entry.Text);
+            Assert.Equal(script, document.Entries.Select(e => e.Text));
+        }
+        Assert.True(document.Entries[^1].IsLinked);
+    }
+
+    // The | is the cursor. What is null does what the key always does.
+    [Theory]
+    [InlineData("Enter", "// a|\ndoor: x.mp3", "// a\n// |\ndoor: x.mp3")]
+    [InlineData("Enter", "//a |b\ndoor: x.mp3", "//a\n//|b\ndoor: x.mp3")]
+    [InlineData("Enter", "door: x.mp3\n// a|", "door: x.mp3\n// a\n// |")]
+    [InlineData("Enter", "// a\n|door: x.mp3", null)]
+    [InlineData("Enter", "/* a| */\ndoor: x.mp3", "/* a\n| */\ndoor: x.mp3")]
+    [InlineData("Enter", "/* a */|\ndoor: x.mp3", "/* a */\n|door: x.mp3")]
+    [InlineData("Enter", "/* a */|", null)]
+    [InlineData("/", "/|door: x.mp3", "//|\ndoor: x.mp3")]
+    [InlineData("/", "// a\n/|door: [organ\n  { C4 }]", "// a\n//|\ndoor: [organ\n  { C4 }]")]
+    [InlineData("/", "door: [organ\n  /|{ C4 }]", null)]
+    [InlineData("/", "|door: x.mp3", null)]
+    [InlineData("/", "/* a *| */\ndoor: x.mp3", "/* a */|\ndoor: x.mp3")]
+    [InlineData("*", "/|", "/*| */")]
+    [InlineData("*", "/|door: x.mp3", "/*| */\ndoor: x.mp3")]
+    [InlineData("*", "door: a/|", null)]
+    [InlineData("*", "/* a| */", null)]
+    [InlineData("b", "/* a */|\ndoor: x.mp3", "/* a b| */\ndoor: x.mp3")]
+    [InlineData("b", "/* a */|", "/* a */\nb|")]
+    [InlineData("Back", "// a\n// |\ndoor: x.mp3", "// a|\ndoor: x.mp3")]
+    [InlineData("Back", "//|\ndoor: x.mp3", "|door: x.mp3")]
+    [InlineData("Back", "// a\n// |", "// a\n|")]
+    [InlineData("Back", "/* a */\n// |", "/* a */\n|")]
+    [InlineData("Back", "// a\n// |door: x.mp3", "// a\n|door: x.mp3")]
+    [InlineData("Back", "// a\n// |b\ndoor: x.mp3", null)]
+    [InlineData("Back", "// a|\ndoor: x.mp3", null)]
+    [InlineData("Back", "/*| */\ndoor: x.mp3", "|door: x.mp3")]
+    [InlineData("Back", "/* a */|\ndoor: x.mp3", "/* a| */\ndoor: x.mp3")]
+    public void TypingACommentLeavesTheRestOfTheEntryAlone(string key, string text,
+                                                           string expected) {
+        ScriptDocument document = Read(Header + "{door}\n");
+        SoundEntry sound = document.Sounds[0];
+        int position = text.IndexOf('|');
+        sound.Text = text.Remove(position, 1);
+        (string Text, int Position)? typed = key switch {
+            "Enter" => CommentTyping.Enter(sound, position),
+            "Back"  => CommentTyping.Backspace(sound, position),
+            _       => CommentTyping.Type(document, sound, position, key),
+        };
+        Assert.Equal(expected, typed?.Text.Insert(typed.Value.Position, "|"));
+    }
+
+    // The | is before what is deleted.
+    [Theory]
+    [InlineData("// a|\ndoor: x.mp3", true)]
+    [InlineData("/|/ a: b\ndoor: x.mp3", true)]
+    [InlineData("/* a *|/\ndoor: x.mp3", true)]
+    [InlineData("/|* a\nb: c */\ndoor: x.mp3", true)]
+    [InlineData("// |a\ndoor: x.mp3", false)]
+    [InlineData("// a|\n// b\ndoor: x.mp3", false)]
+    [InlineData("// a\n|door: x.mp3", false)]
+    public void DeletingInACommentCannotLoseTheName(string text, bool isStopped) {
+        ScriptDocument document = Read(Header + "{door}\n");
+        SoundEntry sound = document.Sounds[0];
+        int position = text.IndexOf('|');
+        sound.Text = text.Remove(position, 1);
+        Assert.Equal(isStopped, CommentTyping.BreaksName(document, sound, position));
+    }
+
+    // A /* */ can touch anything that a // can, with blank lines and headings in it too, and is
+    // written back as it was.
+    [Fact]
+    public void ABlockCanBePartOfAnEntry() {
+        string text = "T\n/* o */\n[tempo=1.1]\n\nVoices\n\n/* m\n\nSounds */\nMara: Nadia\n" +
+                      "Tom: Victor\n/* t */\n\nSounds\n\n/* b */\nbell: [harp,\n/* n\n\n] */\n" +
+                      "  C4]\n\nScript\n\n/* h\n\n## No */\n## One\n/* u */\n\n" +
+                      "Mara: Hi\n/* x\n\nTom: No. */\nthere.\n/* y */\n\n" +
+                      "/* c */\n{bell}\n\nTom: Bye.\n";
+        CheckResult result = Parse(text);
+        Assert.Empty(result.Problems);
+        Assert.Equal(["Hi there.", "Bye."], result.Script.Dialogs.Select(d => d.Text));
+        ScriptDocument document = Read(text);
+        Assert.Equal(text, Write(document));
+        Assert.Equal((2, 1, 4),
+                     (document.Voices.Count, document.Sounds.Count, document.Entries.Count));
+        Assert.Empty(Check(document));
+        foreach(TextEntry entry in document.Page) Assert.False(ScriptDocument.CanSplit(entry));
+        ScriptEntry dialog = document.Entries[1];
+        dialog.Mood = "sad";
+        Assert.Equal("Mara: [sad] Hi\n/* x\n\nTom: No. */\nthere.\n/* y */", dialog.Text);
+        document.ToggleComment(dialog);
+        Assert.False(ScriptDocument.CanSplit(dialog));
+        document.ToggleComment(dialog);
+        Assert.Equal("Mara: [sad] Hi\n/* x\n\nTom: No. */\nthere.\n/* y */", dialog.Text);
     }
 
     // Joining after a split gives back the same text.

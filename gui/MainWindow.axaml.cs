@@ -294,6 +294,9 @@ public class MainWindow: Window {
     // One that is written after that is shown until the user hides it.
     readonly HashSet<SoundEntry> folded = [];
 
+    // Whether whatever asks for the script to scroll is ignored for now.
+    bool isScrollKept;
+
     // Where the synthesized sounds are kept, the recipes of the script as it is on disk, and the
     // work of keeping them, one after another.
     readonly SynthStore synths;
@@ -521,6 +524,10 @@ public class MainWindow: Window {
             MarkOutline(e.Container);
         };
         entriesList.AddHandler(PointerPressedEvent, OnMarginPressed, RoutingStrategies.Tunnel);
+        // This is before the next, which makes a cue of a brace.
+        foreach(ItemsControl list in PageLists) {
+            list.AddHandler(TextInputEvent, OnCommentTextInput, RoutingStrategies.Tunnel);
+        }
         entriesList.AddHandler(TextInputEvent, OnEntryTextInput, RoutingStrategies.Tunnel);
         // What a block can start with depends on where the cursor is in it, and the box moves it
         // after these.
@@ -536,7 +543,7 @@ public class MainWindow: Window {
             bool isUnwanted =
                 e.TargetObject is TextPresenter { DataContext: TextEntry entry } text &&
                 text.FindAncestorOfType<TextBox>()?.IsFocused != true && entry != match?.Entry;
-            e.Handled |= isUnwanted || IsScrollBarHeld;
+            e.Handled |= isUnwanted || IsScrollBarHeld || isScrollKept;
         });
         // The list stays where it was opened, so it has to be opened again under its box.
         scroller.ScrollChanged += (_, _) => {
@@ -2471,6 +2478,12 @@ public class MainWindow: Window {
             }
             return;
         }
+        // The row of a hidden recipe gets the focus before OnFoldedTextPressed, and then the box
+        // does, and each asks for all of it to be seen, although what was clicked is already.
+        if(e.Source is TextBlock text && text.Classes.Contains("unfolds")) {
+            isScrollKept = true;
+            Dispatcher.UIThread.Post(() => isScrollKept = false, DispatcherPriority.Background);
+        }
         // Whoever clicks in an entry, or in its settings, is there to do something.
         if(e.Source is Visual source && (((Visual)scroller.Content).IsVisualAncestorOf(source) ||
                                          entryPanel.IsVisualAncestorOf(source))) {
@@ -3346,6 +3359,25 @@ public class MainWindow: Window {
         MarkFolding(RowOf(sound), sound);
     }
 
+    // Shows the lines of a recipe once its comment or its name is clicked, with the cursor where
+    // that was. The box takes the place of what was clicked, so nothing scrolls, as it would with
+    // GoToEntry, which makes room for the whole recipe.
+    void OnFoldedTextPressed(object sender, PointerPressedEventArgs e) {
+        var text = (TextBlock)sender;
+        PointerPoint point = e.GetCurrentPoint(text);
+        if(IsTutorial || !point.Properties.IsLeftButtonPressed) return;
+        e.Handled = true;
+        var sound = (SoundEntry)text.DataContext;
+        int position = text.TextLayout.HitTestPoint(point.Position).TextPosition;
+        // The name is under the comment.
+        string comment = sound.Folded.Comment;
+        if(comment is not null && text.Text != comment) position += comment.Length + 1;
+        Unfold(sound);
+        TextBox box = BoxIn(RowOf(sound));
+        box.CaretIndex = Math.Min(position, sound.Text.Length);
+        box.Focus();
+    }
+
     // Shows the lines of the entry's recipe again if they are hidden, as for the cursor to go
     // there.
     public void Unfold(TextEntry entry) {
@@ -3586,6 +3618,52 @@ public class MainWindow: Window {
         GoToEntry(cue, cue.Text.Length);
     }
 
+    // Some of what starts a comment, or is typed after one, needs more than the letter.
+    void OnCommentTextInput(object sender, TextInputEventArgs e) {
+        if(string.IsNullOrEmpty(e.Text) || !IsEntryBox(e.Source)) return;
+        var box = (TextBox)e.Source;
+        var entry = (TextEntry)box.DataContext;
+        if(CanEditAtCaret(box, entry)) {
+            e.Handled = Retype(box, entry,
+                               CommentTyping.Type(Document, entry, box.CaretIndex, e.Text));
+        }
+    }
+
+    // Whether what is typed can be put in the entry's text instead of the box. Positions in the box
+    // are only right for that if they are the same.
+    bool CanEditAtCaret(TextBox box, TextEntry entry) {
+        return !IsReadOnly && box.SelectionStart == box.SelectionEnd && box.Text == entry.Text;
+    }
+
+    // Gives the entry in the box the text, with the cursor at the position, as one step to undo.
+    // Returns false if there is none. Unlike GoToEntry, this scrolls no more than typing does.
+    bool Retype(TextBox box, TextEntry entry, (string Text, int Position)? typed) {
+        if(typed is not (string text, int position)) return false;
+        if(text != entry.Text) history.Do(() => entry.Text = text);
+        box.CaretIndex = position;
+        return true;
+    }
+
+    // Does what Enter, Backspace and Delete do differently in and around a comment that is part of
+    // an entry. Returns whether that was anything.
+    bool UseCommentKey(Key key, TextBox box, TextEntry entry) {
+        if(key is not (Key.Enter or Key.Back or Key.Delete) || !CanEditAtCaret(box, entry)) {
+            return false;
+        }
+        int caret = box.CaretIndex;
+        if(key == Key.Enter) return Retype(box, entry, CommentTyping.Enter(entry, caret));
+        if(key == Key.Back && Retype(box, entry, CommentTyping.Backspace(entry, caret))) {
+            return true;
+        }
+        if(!CommentTyping.BreaksName(Document, entry, key == Key.Back ? caret - 1 : caret)) {
+            return false;
+        }
+        string name = entry is VoiceEntry voice ? voice.Name : ((SoundEntry)entry).Name;
+        status.Text = $"'{name}' has to stay on a line of its own, apart from the comment. To " +
+                      "delete the comment, select all of it.";
+        return true;
+    }
+
     // A blank line ends an entry of the script, and a new line ends one of the lists or a sound. So
     // typing or pasting one makes a new entry of what comes after it, with the character's name if
     // it is a dialog, and moves the cursor there.
@@ -3647,6 +3725,8 @@ public class MainWindow: Window {
             Pass(() => GoToEntry(above, above.Text.Length));
         } else if(below is not null && goesOn) {
             Pass(() => GoToEntry(below, 0));
+        } else if(UseCommentKey(e.Key, box, entry)) {
+            // It has been done.
         } else if(entry is OptionsEntry && e.Key == Key.Enter) {
             // There is only one line of these, so this goes on to what is under it.
             if(below is not null) GoToEntry(below, 0);
@@ -3804,6 +3884,14 @@ public class MainWindow: Window {
             // Keep the one that the script may use.
             history.Do(() => Document.ListOf(first).Remove(first));
             GoToEntry(second, 0);
+            return;
+        }
+        (TextEntry Entry, int Position)? attached = null;
+        if(first.IsComment || second.IsComment) {
+            history.Do(() => attached = Document.JoinComment(first, second));
+        }
+        if(attached is (TextEntry kept, int at)) {
+            GoToEntry(kept, at);
             return;
         }
         if(Document.IsUsed(second)) {

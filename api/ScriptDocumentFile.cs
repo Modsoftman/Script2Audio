@@ -54,7 +54,7 @@ public static class ScriptDocumentFile {
     // Does the work of both. "addBlocks" adds the blocks of the script to the document, or is null
     // to add them as they are.
     //
-    static ScriptDocument Read(byte[] file, Action<ScriptDocument, List<string>> addBlocks) {
+    static ScriptDocument Read(byte[] file, Action<ScriptDocument, List<Block>> addBlocks) {
         var problems = new List<Problem>();
         List<string> lines = ScriptParser.DecodeLines(file, problems);
         if(lines is null) throw new InvalidDataException(problems[0].ToString());
@@ -69,9 +69,10 @@ public static class ScriptDocumentFile {
         var reader = new Reader(document, lines, indented, hasTitle ? 1 : 0);
         reader.Read();
         addBlocks ??= (document, blocks) => {
-            foreach(string block in blocks) document.Entries.Add(new ScriptEntry(document, block));
+            foreach(Block block in blocks) document.Entries.Add(block.MakeEntry(document));
         };
         addBlocks(document, reader.Blocks);
+        document.BlanksAtEnd = reader.BlanksAtEnd;
         document.Options.Finish();
         document.VoiceOptions.Finish();
         document.SoundOptions.Finish();
@@ -81,16 +82,31 @@ public static class ScriptDocumentFile {
     }
 
 
+    // BLOCK
+    // The text of a block of the script, with the blank lines around it, as TextEntry has them.
+    //
+    class Block {
+        public string Text { get; init; }
+        public int? BlanksBefore { get; set; }
+        public int? BlanksAfter { get; set; }
+        public int Place { get; set; }
+
+        public ScriptEntry MakeEntry(ScriptDocument document) => new(document, Text) {
+            BlanksBefore = BlanksBefore, BlanksAfter = BlanksAfter, Place = Place,
+        };
+    }
+
+
     // ADD LINKED
     // Adds the blocks of the script's own file, with each chapter in place of the link to it, which
     // "open" follows. Adds the files that have to be saved to "unsettled".
     //
-    static void AddLinked(ScriptDocument document, List<string> blocks,
+    static void AddLinked(ScriptDocument document, List<Block> blocks,
                           HashSet<ChapterFile> unsettled, Func<string, ChapterText> open) {
         // The file of the last chapter so far, if the last thing in the script's was its link.
         ChapterFile last = null;
-        foreach(string block in blocks) {
-            var entry = new ScriptEntry(document, block);
+        foreach(Block block in blocks) {
+            ScriptEntry entry = block.MakeEntry(document);
             if(entry.UnfollowedLink is string link) {
                 ChapterText chapter = open(link);
                 if(chapter.Mistake is null) {
@@ -118,6 +134,14 @@ public static class ScriptDocumentFile {
     //
     static ChapterFile AddChapter(ScriptDocument document, int index, ScriptEntry link,
                                   ChapterText chapter, HashSet<ChapterFile> unsettled) {
+        // The link back to the script isn't shown, as it is written again whenever this is saved.
+        List<string> WithoutLink(IReadOnlyList<string> lines) {
+            return lines.Where((_, i) => i != 1 || !chapter.HasBackLink).ToList();
+        }
+        var reader = new Reader(document, WithoutLink(chapter.Lines), WithoutLink(
+            ScriptParser.DecodeLines(chapter.Bytes, new List<Problem>(), keepsIndents: true)));
+        reader.Read();
+
         ILookup<bool, string> comments =
             link.AttachedComments.ToLookup(line => line.Before == 0, line => line.Text);
         var file = new ChapterFile {
@@ -126,20 +150,17 @@ public static class ScriptDocumentFile {
             HasByteOrderMark = chapter.Bytes.AsSpan().StartsWith(Encoding.UTF8.Preamble),
             CommentsBefore   = comments[true].ToList(),
             CommentsAfter    = comments[false].ToList(),
+            BlanksBefore     = link.BlanksBefore,
+            BlanksAfter      = link.BlanksAfter,
+            Place            = link.Place,
+            BlanksAtEnd      = reader.BlanksAtEnd,
         };
         document.ChapterFiles.Add(file);
         if(chapter.BackMistake is not null) unsettled.Add(file);
 
-        // The link back to the script isn't shown, as it is written again whenever this is saved.
-        List<string> WithoutLink(IReadOnlyList<string> lines) {
-            return lines.Where((_, i) => i != 1 || !chapter.HasBackLink).ToList();
-        }
-        var reader = new Reader(document, WithoutLink(chapter.Lines), WithoutLink(
-            ScriptParser.DecodeLines(chapter.Bytes, new List<Problem>(), keepsIndents: true)));
-        reader.Read();
         bool isFirst = true;
-        foreach(string block in reader.Blocks) {
-            var entry = new ScriptEntry(document, block);
+        foreach(Block block in reader.Blocks) {
+            ScriptEntry entry = block.MakeEntry(document);
             if(isFirst) {
                 entry.File = file;
             } else if(entry.StartsChapter) {
@@ -189,7 +210,13 @@ public static class ScriptDocumentFile {
         readonly bool isChapter;
 
         // The blocks of the script, once it has been read.
-        public List<string> Blocks { get; } = new();
+        public List<Block> Blocks { get; } = new();
+
+        // How many blank lines there are after everything.
+        public int BlanksAtEnd { get; private set; }
+
+        // Where everything is, in the order of the file.
+        readonly List<Part> parts = new();
 
         // The section that the lines are in now, "" before any heading.
         string section = "";
@@ -197,12 +224,46 @@ public static class ScriptDocumentFile {
         // Whether the options of the script could still come.
         bool canBeOptions = true;
 
-        // The comments since the last line that wasn't one, in this paragraph.
+        // The comments since the last line that wasn't one, in this paragraph, and the index of the
+        // first.
         readonly List<string> pending = new();
+        int pendingStart;
 
         // The entry of a list that the last line made, if there has been no blank line or heading
         // since.
         TextEntry last;
+
+        // PART
+        // Something that goes from the line with index "First" to "Last": an entry of a list, a
+        // block of the script, or if both are null, the heading of a section. IsDivision is whether
+        // the block is the heading of a chapter or a section.
+        //
+        class Part {
+            public int First { get; init; }
+            public int Last { get; set; }
+            public string Section { get; init; }
+            public TextEntry Entry { get; init; }
+            public Block Block { get; init; }
+            public bool IsDivision { get; init; }
+
+            public bool IsHeading => Entry is null && Block is null;
+            public bool IsOptions => Entry is OptionsEntry;
+
+            public void SetBefore(int blanks) {
+                if(Entry is not null) Entry.BlanksBefore = blanks;
+                if(Block is not null) Block.BlanksBefore = blanks;
+            }
+
+            public void SetAfter(int blanks) {
+                if(Entry is not null) Entry.BlanksAfter = blanks;
+                if(Block is not null) Block.BlanksAfter = blanks;
+            }
+
+            public void SetPlace(int place) {
+                if(Entry is not null) Entry.Place = place;
+                if(Block is not null) Block.Place = place;
+            }
+        }
 
         // "indented" is the same lines with the blanks in front of them, which only matter where a
         // sound goes over several lines.
@@ -240,7 +301,47 @@ public static class ScriptDocumentFile {
                 }
                 ReadParagraph(paragraph);
             }
+            KeepBlanks();
         }
+
+
+        // KEEP BLANKS
+        // Notes where the parts are, and how many blank lines there are between them. Those beside
+        // a heading are its own, and what is on the other side of them isn't told.
+        //
+        void KeepBlanks() {
+            Part above = null;
+            // Nothing in this file is next to anything in the one before.
+            document.NextPlace++;
+            foreach(Part part in parts) {
+                part.SetPlace(document.NextPlace++);
+                // The title is on the line before the first. A chapter's file starts with a part.
+                int blanks = part.First - (above?.Last ?? start - 1) - 1;
+                bool isFirst = !part.IsHeading && !part.IsOptions &&
+                               (above is null || above.IsHeading || above.IsOptions);
+                if(part.IsHeading) {
+                    document.SectionBlanks.TryAdd(part.Section, new SectionSpacing(blanks, null));
+                } else if(part.IsOptions) {
+                    part.SetBefore(blanks);
+                    if(above is { IsOptions: true }) above.SetAfter(blanks);
+                } else if(isFirst && !isChapter) {
+                    SectionSpacing known = document.SectionBlanks.GetValueOrDefault(part.Section);
+                    if(known?.First is null) {
+                        document.SectionBlanks[part.Section] =
+                            new SectionSpacing(known?.Before, blanks);
+                    }
+                } else if(!isFirst) {
+                    if(above.IsDivision || !part.IsDivision) above.SetAfter(blanks);
+                    if(part.IsDivision || !above.IsDivision) part.SetBefore(blanks);
+                }
+                above = part;
+            }
+            // The end of the last line is what comes after its new line.
+            BlanksAtEnd = Math.Max(0, lines.Count - (above?.Last ?? start - 1) - 2);
+        }
+
+        // The name of the section that the lines are in, for SectionBlanks.
+        string SectionName => IsScript || section == "" ? "Script" : section;
 
 
         // READ PARAGRAPH
@@ -251,6 +352,7 @@ public static class ScriptDocumentFile {
             for(int k = 0; k < paragraph.Count; k++) {
                 int i = paragraph[k];
                 if(isComment[i]) {
+                    if(pending.Count == 0) pendingStart = i;
                     pending.Add(lines[i]);
                 } else if(!isChapter && ScriptParser.IsAnyHeading(lines[i]) &&
                           (!IsScript || pending.Count == k)) {
@@ -258,9 +360,10 @@ public static class ScriptDocumentFile {
                     section = lines[i];
                     canBeOptions = false;
                     last = null;
+                    parts.Add(new Part { First = i, Last = i, Section = SectionName });
                 } else if(section == "" && canBeOptions && IsOptionsLine(lines[i])) {
                     canBeOptions = false;
-                    AddTo(document.Options, lines[i]);
+                    AddTo(document.Options, lines[i], i, i);
                 } else if(IsScript || section == "") {
                     canBeOptions = false;
                     section = "Script";
@@ -271,7 +374,7 @@ public static class ScriptDocumentFile {
                     int last = !ScriptParser.IsHeading(section, "Sounds") ? i
                         : SynthRecipe.FindLast(lines, isComment, i, isEntry: false);
                     ReadListLine(string.Join('\n', indented[(i + 1)..(last + 1)]
-                                                       .Prepend(lines[i])));
+                                                       .Prepend(lines[i])), i, last);
                     k += last - i;
                 }
             }
@@ -289,24 +392,24 @@ public static class ScriptDocumentFile {
 
         // READ LIST LINE
         // Reads a line that is in one of the lists, or all of the lines of a sound, with the
-        // comments before it.
+        // comments before it. It goes from the index "first" to "end".
         //
-        void ReadListLine(string line) {
+        void ReadListLine(string line, int first, int end) {
             if(ScriptParser.IsHeading(section, "Metadata")) {
-                document.Metadata.Add(Add(new MetadataEntry(), line));
+                document.Metadata.Add(Add(new MetadataEntry(), line, first, end));
             } else if(ScriptParser.IsHeading(section, "Voices") && IsOptionsLine(line) &&
                document.Voices.All(voice => voice.IsComment) && document.VoiceOptions.Text == "") {
-                AddTo(document.VoiceOptions, line);
+                AddTo(document.VoiceOptions, line, first, end);
             } else if(ScriptParser.IsHeading(section, "Voices")) {
-                document.Voices.Add(Add(new VoiceEntry(), line));
+                document.Voices.Add(Add(new VoiceEntry(), line, first, end));
             } else if(ScriptParser.IsHeading(section, "Sounds") && IsOptionsLine(line) &&
                       document.Sounds.All(sound => sound.IsComment) &&
                       document.SoundOptions.Text == "") {
-                AddTo(document.SoundOptions, line);
+                AddTo(document.SoundOptions, line, first, end);
             } else if(ScriptParser.IsHeading(section, "Sounds")) {
-                document.Sounds.Add(Add(new SoundEntry(), line));
+                document.Sounds.Add(Add(new SoundEntry(), line, first, end));
             } else {
-                document.Pronunciations.Add(Add(new PronunciationEntry(), line));
+                document.Pronunciations.Add(Add(new PronunciationEntry(), line, first, end));
             }
         }
 
@@ -315,12 +418,14 @@ public static class ScriptDocumentFile {
         // Gives the entry the text of the line, with the comments before it. Returns the same
         // entry.
         //
-        T Add<T>(T entry, string line) where T: TextEntry {
-            AddTo(entry, line);
+        T Add<T>(T entry, string line, int first, int end) where T: TextEntry {
+            AddTo(entry, line, first, end);
             return entry;
         }
 
-        void AddTo(TextEntry entry, string line) {
+        void AddTo(TextEntry entry, string line, int first, int end) {
+            if(pending.Count > 0) first = pendingStart;
+            parts.Add(new Part { First = first, Last = end, Section = SectionName, Entry = entry });
             pending.Add(line);
             entry.Text = string.Join('\n', pending);
             pending.Clear();
@@ -336,33 +441,42 @@ public static class ScriptDocumentFile {
         void EndComments() {
             if(pending.Count == 0) return;
             string text = string.Join('\n', pending);
+            int end = pendingStart + pending.Count - 1;
             pending.Clear();
+            T Alone<T>(T entry) where T: TextEntry {
+                entry.Text = text;
+                parts.Add(new Part {
+                    First = pendingStart, Last = end, Section = SectionName, Entry = entry,
+                });
+                return entry;
+            }
             if(last is not null) {
                 last.Text += "\n" + text;
+                parts[^1].Last = end;
             } else if(ScriptParser.IsHeading(section, "Metadata")) {
-                document.Metadata.Add(new MetadataEntry { Text = text });
+                document.Metadata.Add(Alone(new MetadataEntry()));
             } else if(ScriptParser.IsHeading(section, "Voices")) {
                 bool isFirst = document.Voices.All(voice => voice.IsComment) &&
                                document.VoiceOptions.Text == "";
                 if(isFirst) {
                     document.VoiceOptionsList.Insert(document.VoiceOptionsList.IndexOf(
-                        document.VoiceOptions), new VoiceOptionsEntry { Text = text });
+                        document.VoiceOptions), Alone(new VoiceOptionsEntry()));
                 } else {
-                    document.Voices.Add(new VoiceEntry { Text = text });
+                    document.Voices.Add(Alone(new VoiceEntry()));
                 }
             } else if(ScriptParser.IsHeading(section, "Sounds")) {
                 bool isFirst = document.Sounds.All(sound => sound.IsComment) &&
                                document.SoundOptions.Text == "";
                 if(isFirst) {
                     document.SoundOptionsList.Insert(document.SoundOptionsList.IndexOf(
-                        document.SoundOptions), new SoundOptionsEntry { Text = text });
+                        document.SoundOptions), Alone(new SoundOptionsEntry()));
                 } else {
-                    document.Sounds.Add(new SoundEntry { Text = text });
+                    document.Sounds.Add(Alone(new SoundEntry()));
                 }
             } else if(ScriptParser.IsHeading(section, "Pronunciations")) {
-                document.Pronunciations.Add(new PronunciationEntry { Text = text });
+                document.Pronunciations.Add(Alone(new PronunciationEntry()));
             } else if(section == "") {
-                var comment = new OptionsEntry { Text = text };
+                var comment = Alone(new OptionsEntry());
                 if(canBeOptions) {
                     document.OptionsList.Insert(document.OptionsList.IndexOf(document.Options),
                                                 comment);
@@ -370,9 +484,21 @@ public static class ScriptDocumentFile {
                     document.OptionsList.Add(comment);
                 }
             } else {
-                Blocks.Add(text);
+                AddBlock(text, pendingStart, end, isDivision: false);
             }
             last = null;
+        }
+
+
+        void AddBlock(string text, int first, int end, bool isDivision) {
+            Blocks.Add(new Block { Text = text });
+            parts.Add(new Part {
+                First      = first,
+                Last       = end,
+                Section    = SectionName,
+                Block      = Blocks[^1],
+                IsDivision = isDivision,
+            });
         }
 
 
@@ -383,6 +509,7 @@ public static class ScriptDocumentFile {
         //
         void ReadBlocks(List<int> paragraph) {
             var block = new List<string>(pending);
+            int first = pending.Count > 0 ? pendingStart : paragraph[0];
             pending.Clear();
             int k = 0;
             bool isDivision =
@@ -397,7 +524,7 @@ public static class ScriptDocumentFile {
                 if(isDivision && k > 0 && !isComment[i]) break;
                 block.Add(isInline && i > content[0] && i <= content[^1] ? indented[i] : lines[i]);
             }
-            Blocks.Add(string.Join('\n', block));
+            AddBlock(string.Join('\n', block), first, paragraph[k - 1], isDivision);
             last = null;
             if(k < paragraph.Count) ReadBlocks(paragraph.GetRange(k, paragraph.Count - k));
         }
@@ -674,7 +801,7 @@ public static class ScriptDocumentFile {
     // something else.
     //
     public static byte[] Write(ScriptDocument document) {
-        return Encode(WriteScript(document, document.Entries.Select(e => e.WriteWithComments())),
+        return Encode(WriteScript(document, document.Entries.Select(Space)),
                       document.NewLine, document.HasByteOrderMark);
     }
 
@@ -686,17 +813,23 @@ public static class ScriptDocumentFile {
     public static IReadOnlyList<(ChapterFile File, byte[] Contents)> WriteFiles(
         ScriptDocument document, string scriptPath) {
         var files = new List<(ChapterFile, byte[])>();
-        var script = new List<string>();
+        var script = new List<Spaced>();
         for(int i = 0; i < document.Entries.Count; i++) {
             ScriptEntry entry = document.Entries[i];
             if(!entry.IsLinked) {
-                script.Add(entry.WriteWithComments());
+                script.Add(Space(entry));
                 continue;
             }
             ChapterFile file = entry.File;
-            script.Add(string.Join('\n', [
+            string link = string.Join('\n', [
                 .. file.CommentsBefore, $"## [{file.Path}]", .. file.CommentsAfter,
-            ]));
+            ]);
+            script.Add(Space(entry) with {
+                Text   = link,
+                Before = file.BlanksBefore ?? entry.BlanksBefore,
+                After  = file.BlanksAfter,
+                Place  = file.Place ?? entry.Place,
+            });
             IReadOnlyList<ScriptEntry> chapter = document.FindChapter(i);
 
             // The first line has to be the title, so a comment above it goes below.
@@ -706,9 +839,9 @@ public static class ScriptDocumentFile {
                 WriteEntry(entry), $"[{ChapterLinks.Relate(folder, scriptPath)}]",
                 .. entry.AttachedComments.Select(line => line.Text),
             ]);
-            IEnumerable<string> blocks = chapter.Skip(1).Select(e => e.WriteWithComments())
-                .Where(block => block != "").Prepend(heading);
-            files.Add((file, Encode(string.Join("\n\n", blocks) + "\n", file.NewLine,
+            string text = Spacing.Join(
+                chapter.Skip(1).Select(Space).Prepend(Space(entry) with { Text = heading }));
+            files.Add((file, Encode(text + Spacing.NewLines(file.BlanksAtEnd), file.NewLine,
                                     file.HasByteOrderMark)));
             i += chapter.Count - 1;
         }
@@ -723,53 +856,58 @@ public static class ScriptDocumentFile {
     }
 
 
+    static Spaced Space(TextEntry entry) => Spaced.From(entry, entry.WriteWithComments());
+
+
     // WRITE SCRIPT
     // Returns the text of a script file with everything in the document but its entries, for which
-    // it has "entries". A section with nothing in it is left out.
+    // it has "entries". A section with nothing in it is left out. The entries of the lists are on
+    // lines of their own with nothing between them, unless the file had blank lines there, apart
+    // from a comment that stands alone, which has a blank line before and after it, and an entry
+    // that ends with a comment, which has one after it, or the comment would touch the next and
+    // belong to that when the file is read again.
     //
-    static string WriteScript(ScriptDocument document, IEnumerable<string> entries) {
-        var blocks = new List<string>();
-        string metadata = WriteGroup(null, document.Metadata);
-        if(metadata != "") blocks.AddRange(["Metadata", metadata]);
-        AddSection("Voices", document.VoiceOptionsList, document.Voices);
-        AddSection("Sounds", document.SoundOptionsList, document.Sounds);
-        string pronunciations = WriteGroup(null, document.Pronunciations);
-        if(pronunciations != "") blocks.AddRange(["Pronunciations", pronunciations]);
-        List<string> written = entries.Where(entry => entry != "").ToList();
-        if(written.Count > 0) blocks.AddRange(["Script", .. written]);
-
-        void AddSection(string heading, IEnumerable<TextEntry> options,
-                        IEnumerable<TextEntry> list) {
-            string lines = WriteGroup(null, list);
-            if(lines == "" && WriteGroup(null, options) == "") return;
-            blocks.AddRange([WriteGroup(heading, options), lines]);
-        }
-
+    static string WriteScript(ScriptDocument document, IEnumerable<Spaced> entries) {
         // Line 1 is the title's, even if it is missing.
-        blocks.Insert(0, WriteGroup(OneLine(document.Title), document.OptionsList));
-        return string.Join("\n\n", blocks.Where((block, i) => i == 0 || block != "")) + "\n";
-    }
+        var text = new StringBuilder(OneLine(document.Title));
+        AddOptions(document.OptionsList);
+        AddSection("Metadata", [], document.Metadata.Select(Space));
+        AddSection("Voices", document.VoiceOptionsList, document.Voices.Select(Space));
+        AddSection("Sounds", document.SoundOptionsList, document.Sounds.Select(Space));
+        AddSection("Pronunciations", [], document.Pronunciations.Select(Space));
+        AddSection("Script", [], entries);
+        return text + Spacing.NewLines(document.BlanksAtEnd);
 
-
-    // WRITE GROUP
-    // Returns "first", unless it is null, followed by the lines of "entries", with their comments.
-    // Those are on lines of their own with nothing between them, apart from a comment that stands
-    // alone, which has a blank line before and after it, and an entry that ends with a comment,
-    // which has one after it, or the comment would touch the next and belong to that when the file
-    // is read again. Entries with nothing in them are left out.
-    //
-    static string WriteGroup(string first, IEnumerable<TextEntry> entries) {
-        var text = new StringBuilder(first ?? "");
-        bool hasAny = first is not null, needsBlank = false;
-        foreach(TextEntry entry in entries) {
-            string written = entry.WriteWithComments();
-            if(written == "") continue;
-            if(hasAny) text.Append(needsBlank || entry.IsComment ? "\n\n" : "\n");
-            text.Append(written);
-            hasAny = true;
-            needsBlank = entry.IsComment || ScriptComments.EndsWithComment(written);
+        // Adds the options and the comments around them, straight under the title or a heading.
+        // Returns the last, or null if there are none.
+        Spaced? AddOptions(IEnumerable<OptionsEntry> options) {
+            Spaced? above = null;
+            foreach(Spaced entry in options.Select(Space).Where(entry => entry.Text != "")) {
+                int blanks = above is Spaced other ? Spacing.FindGap([other, entry], 1, [])
+                    : entry.Before ?? (entry.NeedsBefore ? 1 : 0);
+                text.Append(Spacing.NewLines(blanks)).Append(entry.Text);
+                above = entry;
+            }
+            return above;
         }
-        return text.ToString();
+
+        void AddSection(string heading, IEnumerable<OptionsEntry> options,
+                        IEnumerable<Spaced> list) {
+            List<Spaced> written = list.Where(entry => entry.Text != "").ToList();
+            if(written.Count == 0 && options.All(entry => entry.WriteWithComments() == "")) return;
+            SectionSpacing known = document.SectionBlanks.GetValueOrDefault(heading);
+            int before = known?.Before ??
+                         document.SectionBlanks.Values.Min(section => section.Before) ?? 1;
+            text.Append(Spacing.NewLines(before)).Append(heading);
+            Spaced? above = AddOptions(options);
+            if(written.Count == 0) return;
+            int first = known?.First ??
+                        document.SectionBlanks.Values.Min(section => section.First) ?? 1;
+            // A comment would otherwise be read as part of the options, or they as part of it.
+            bool needsBlank = above is Spaced last && (last.NeedsAfter || written[0].NeedsBefore);
+            text.Append(Spacing.NewLines(needsBlank ? Math.Max(first, 1) : first))
+                .Append(Spacing.Join(written));
+        }
     }
 
 

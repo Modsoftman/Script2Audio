@@ -288,7 +288,12 @@ A character that the script uses can't be deleted. Delete what uses it first, or
 A comment is a note for yourself, or a part of the script that is turned off for now. It is never spoken, sent to TaskAGI or heard, so it uses none of your minutes. Comments can go in every section, and between the title and **Voices**.
 
 - **Type `//` at the start of a line** to make that line a comment. Elsewhere in a line, `//` is part of the text.
-- **Type `/*` at the start of a line and `*/` at the end of a later one** to make all the lines between a comment, even blank ones. A comment like this stands alone, with a blank line before and after it.
+- **Type `/*` at the start of a line** for a comment that can have several lines, even blank ones. The app adds the `*/` that ends it, and moves anything after the cursor to the line below. Press Enter for another line of the comment. When you are done, type `*/`, which takes the place of the one that is there, or go past it with the arrow keys.
+- **To add a comment above a character or a sound that the script uses,** type `//` or `/*` in front of its name. The comment gets a line of its own, and the name moves down to the next.
+- **After the `*/`,** press Enter to write what the comment is about, which is then attached to it, or to go to it if it is there already. Press Enter twice to leave the comment in a row of its own. Backspace goes back into the comment, and takes it away once it is empty.
+- **Press Enter in a `//` comment** to go on with it on another line, which starts with `//` too.
+- **Press Backspace straight after that** to write what the comment is about instead, such as a dialog or a sound cue, which is then attached to the comment. If that is under the comment already, Backspace takes the empty line away. To leave the comment in a row of its own, press Enter again after the Backspace.
+- **To attach a comment that is in a row of its own to the entry under it,** press Backspace at the start of that entry, or Delete at the end of the comment. To separate them again, press Enter at the start of the entry's first line under the comment.
 - **Press Ctrl+/, or choose Edit > Comment Out,** to turn the entry that you are in off, or that is selected. It puts `//` in front of each of its lines, even those that are comments already. Press it again, or choose **Edit > Uncomment**, to take one `//` off each line, and the entry is back as it was. Uncommenting a comment in `/*` and `*/` takes those away, and what was inside becomes entries of its own. One **Undo** puts back either.
 
 ![A comment by itself, and one that is part of a dialog](screenshots/comments.png)
@@ -736,7 +741,7 @@ Some things can be left to chance, so that they don't come like clockwork. For f
 
 If the recipe of a sound in **Sounds** goes over several lines, those are hidden when you open a script, so that only the name of the sound is left, with the comment above it if it has one. Click the small **+** in its brackets to show the lines, and the **−** to the left of them to hide them again. The tour of the [tutorial](#open-the-example-tutorial) starts by showing the recipe of the storm, which it explains.
 
-While a recipe is hidden, click the sound to see and change all of it in the panel. The arrow keys take the cursor past it. If you press **Enter** while the sound is selected, or find something in it with [Find](#find-and-replace), the recipe is shown again. Showing or hiding one changes nothing in the script.
+To change the comment or the name of such a sound, click it: the recipe is shown, with the cursor where you clicked. To see and change all of the sound in the panel while its recipe stays hidden, click beside the text instead. The arrow keys take the cursor past it. If you press **Enter** while the sound is selected, or find something in it with [Find](#find-and-replace), the recipe is shown again. Showing or hiding one changes nothing in the script.
 
 ### Regenerate a synthesized sound
 

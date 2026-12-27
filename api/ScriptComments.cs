@@ -44,14 +44,10 @@ public static class ScriptComments {
     public const string Unclosed =
         "The comment that starts here isn't closed. End it with */ at the end of a line.";
 
-    // What is wrong with a /* */ that touches something else.
-    public const string NotAlone =
-        "A comment in /* */ has to stand alone, with a blank line before and after it.";
-
     // What is wrong with /* or */ among the words of a dialog.
     public const string InDialog =
         "/* and */ would be read out loud here. A comment in /* */ starts a line with /* and " +
-        "ends one with */, and stands alone, with a blank line before and after it.";
+        "ends one with */, with nothing else on those lines.";
 
     // What is wrong with a dialog whose first line is a comment, if that is a character's.
     public const string NameCommented =
@@ -127,22 +123,11 @@ public static class ScriptComments {
 
 
     // FIND PROBLEMS
-    // Returns what is wrong with the comments that Find found: a /* that isn't closed, or one that
-    // doesn't stand alone, as a blank line or the start or end of "lines" on each side of it. Index
-    // 0 isn't blank, as the title is always there.
+    // Returns what is wrong with the comments that Find found: a /* that isn't closed.
     //
-    public static List<CommentProblem> FindProblems(IReadOnlyList<string> lines,
-                                                    IEnumerable<CommentSpan> spans) {
-        var problems = new List<CommentProblem>();
-        foreach(CommentSpan span in spans.Where(span => span.IsBlock)) {
-            if(!span.IsClosed) {
-                problems.Add(new CommentProblem(span.First, Unclosed));
-            } else if(span.First > 0 && lines[span.First - 1].Trim() != "" ||
-                      span.Last + 1 < lines.Count && lines[span.Last + 1].Trim() != "") {
-                problems.Add(new CommentProblem(span.First, NotAlone));
-            }
-        }
-        return problems;
+    public static List<CommentProblem> FindProblems(IEnumerable<CommentSpan> spans) {
+        return spans.Where(span => !span.IsClosed)
+                    .Select(span => new CommentProblem(span.First, Unclosed)).ToList();
     }
 
 
@@ -273,11 +258,14 @@ public static class ScriptComments {
 
     // COMMENT OUT
     // Returns the whole text of an entry with // in front of every line that isn't blank, including
-    // those that are comments already, so that UncommentText gives it back as it was.
+    // those that are comments already, so that Uncomment gives it back as it was. A blank line in a
+    // /* */ gets one too, or it would divide the entry.
     //
     public static string CommentOut(string text) {
-        return string.Join('\n', text.Split('\n').Select(
-            line => line.Trim() == "" ? line : LineStart + " " + line));
+        string[] lines = text.Split('\n');
+        bool[] marks = Mark(lines, Find(lines, 0, isEntry: true));
+        return string.Join('\n', lines.Select(
+            (line, i) => line.Trim() != "" ? LineStart + " " + line : marks[i] ? LineStart : line));
     }
 
 

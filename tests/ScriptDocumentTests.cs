@@ -40,7 +40,7 @@ public class ScriptDocumentTests {
         Assert.Equal([("Author", "Zoé; and others"), ("Writer", "Me"), ("Year", "")],
                      document.Metadata.Select(entry => (entry.Field, entry.Value)));
         Assert.Equal("Title\n[tempo=1.1]\n\nMetadata\n\nAuthor: Zoé; and others\nWriter: Me\n" +
-                     "Year:\n\nVoices\n\nMara: Nadia\n\nScript\n\nMara: Hi.\n", Write(document));
+                     "Year:\n\nVoices\nMara: Nadia\n\nScript\n\nMara: Hi.\n", Write(document));
 
         // A comment is kept where it is, and isn't a field.
         string commented = "Title\n\nMetadata\n\n// Who made it\nAuthor: Zoé\n\n// To do\n\n" +
