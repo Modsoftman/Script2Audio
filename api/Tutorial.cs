@@ -68,11 +68,11 @@ public class Tutorial {
                 "This opens the navigation pane, with the chapters, sections and " +
                 "bookmarks. While the script plays, click there or in the script, or use " +
                 "the up and down arrow keys, to move the playhead.")),
-        new("[tempo=1.2; volume=40]",
+        new("[tempo=1.2; volume=45]",
             Stop("tempo=1.2",
                 "Makes the whole script a fifth faster, at the same pitch: the speech, the " +
                 "sounds and the timing."),
-            Tip("volume=40",
+            Tip("volume=45",
                 "How loud the whole script is, as a percentage. Every other volume is " +
                 "multiplied by this one.")),
         new("Metadata",
@@ -246,8 +246,8 @@ public class Tutorial {
             Tip("{radio swing; under; loop; pan=-50; ramp-start=3}",
                 "The music on Caoimhe's radio fades in on the left, over its static and the " +
                 "storm. Any number of sounds can play at once.")),
-        new("{radio swing; under; loop; volume=60; pan=-50; ramp-start=1.5}",
-            Tip("{radio swing; under; loop; volume=60; pan=-50; ramp-start=1.5}",
+        new("{radio swing; under; loop; volume=75; pan=-50; ramp-start=1.5}",
+            Tip("{radio swing; under; loop; volume=75; pan=-50; ramp-start=1.5}",
                 "The music carries on without a break, but goes down behind the words.")),
         new("Narrator: [tempo=1.1] Nobody had visited the lighthouse at Gull Rock since " +
             "October. So when the knocking came, a little after midnight, Caoimhe took it " +

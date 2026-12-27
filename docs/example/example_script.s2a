@@ -1,5 +1,5 @@
 # The Keeper of Gull Rock
-[tempo=1.2; volume=40]
+[tempo=1.2; volume=45]
 
 
 METADATA
@@ -116,7 +116,7 @@ radio swing: [clarinet, t=112 a=0
     R:1*3 R:2. (Bb3 E4):8t R:4t
     R:1 R:2. (A3 Eb4):8t R:4t R:1 R:2 (A3 C4):4t (A3 D4):8t (A3 C4)
     R:1*2 R:4 (A3 C4):2. (Bb3 D4):2 (Bb3 E4):2 }
-]; tempo=0.8; volume=35
+]; tempo=0.8; effect=radio; volume=35
 
 // The hiss and crackle behind the music
 radio static: [static]; tempo=0.83; volume=25
@@ -145,11 +145,11 @@ Narrator: [pan=-20; volume=150; pause=2] [#title]
 Narrator: [pan=20; volume=150; pause=3] [##title]
 
 // Caoimhe's radio plays by itself for a moment, and then goes down behind the words
-{radio static; under; loop; pan=-50; ramp-start=2}
+{radio static; under; loop; volume=150; pan=-50; ramp-start=2}
 {radio swing; under; loop; pan=-50; ramp-start=3}
 {pause 6}
-{radio static; under; loop; volume=70; pan=-50; ramp-start=1.5}
-{radio swing; under; loop; volume=60; pan=-50; ramp-start=1.5}
+{radio static; under; loop; volume=125; pan=-50; ramp-start=1.5}
+{radio swing; under; loop; volume=75; pan=-50; ramp-start=1.5}
 
 Narrator: [tempo=1.1] Nobody had visited the lighthouse at Gull Rock since October. So when the knocking came, a little after midnight, Caoimhe took it for the wind.
 {knock; volume=115; pan=50}
