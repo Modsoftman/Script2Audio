@@ -73,6 +73,95 @@ static partial class Synthesizer {
     }
 
 
+    // The keys of the timpani that were recorded, each with three strengths, and two of each.
+    static readonly int[] TimpaniKeys = [30, 35, 37, 40, 43];
+
+    // How a drum is hit: which strength and which of its recordings it is, how far it is part of a
+    // roll, from 0 to 1, how many seconds early or late it is, how many seconds later that drum is
+    // hit again, how much higher it is, and how loud.
+    record TimpaniHit(int Layer, int Take, double Rolled, double Late, double Next, double Higher,
+                      double Level);
+
+
+    // PLAN TIMPANI
+    // Returns how each note is hit, which depends on the others of its pitch. No two that follow
+    // each other are the same recording, and each is a little different, or a roll would sound like
+    // a machine.
+    //
+    static Dictionary<SynthNote, TimpaniHit> PlanTimpani(SynthTune tune, SynthRandom random) {
+        var hits = new Dictionary<SynthNote, TimpaniHit>(ReferenceEqualityComparer.Instance);
+        foreach(var drum in tune.Notes.GroupBy(note => note.Pitches[0].Frequency)) {
+            List<SynthNote> notes = drum.OrderBy(note => note.Start).ToList();
+            TimpaniHit last = null;
+            for(int i = 0; i < notes.Count; i++) {
+                double start = notes[i].Start;
+                double since = i > 0 ? start - notes[i - 1].Start : double.PositiveInfinity;
+                double next = i + 1 < notes.Count ? notes[i + 1].Start - start
+                                                  : double.PositiveInfinity;
+                double gap = Math.Min(since, next);
+                // The first and the last hit of a roll are struck like any other.
+                double rolled = i == 0 || next > 0.3 ? 0 : 1 - Math.Clamp((gap - 0.1) / 0.12, 0, 1);
+
+                double touch = TouchAt(tune, notes[i], start);
+                double strength = touch <= 0.3  ? 1 + touch
+                                : touch <= 0.65 ? 1.3 + (touch - 0.3) / 0.35 * 0.9
+                                                : 2.2 + (touch - 0.65) / 0.35 * 0.8;
+                // Where they are close together, chance decides between two strengths, so that a
+                // swell doesn't step from one to the next. The strokes of a roll are lighter.
+                double chance = random.Next() - 0.5;
+                strength += (gap < 0.3 ? 0.7 * chance : 0) - 0.5 * rolled;
+                int layer = Math.Clamp((int)Math.Round(strength), 1, 3);
+                int take = random.Next() < 0.5 ? 1 : 2;
+                if(last is not null && (last.Layer, last.Take) == (layer, take)) take = 3 - take;
+                last = new TimpaniHit(layer, take, rolled, 0.008 * rolled * (random.Next() - 0.5),
+                                      next, Math.Pow(2, 8 * (random.Next() - 0.5) / 1200),
+                                      1 - 0.12 * random.Next());
+                hits[notes[i]] = last;
+            }
+        }
+        return hits;
+    }
+
+
+    // STRIKE TIMPANI
+    // Returns what makes a kettledrum of "pitch" Hz. "glide" is as for StrikePartials.
+    //
+    static Func<Strike[]> StrikeTimpani(double pitch, TimpaniHit hit, SynthGlide glide) {
+        double key = 12 * Math.Log2(pitch / 440) + 57;
+        int near = TimpaniKeys.MinBy(recorded => Math.Abs(recorded - key));
+        // A little higher than it should be is the same as if the drum was recorded lower.
+        double drum = 440 * Math.Pow(2, (near - 57) / 12.0) / hit.Higher;
+        return () => {
+            double[][] sides = FindSamples($"timpani-{near}-{hit.Layer}-{hit.Take}");
+            double[] places = FindPlaces(sides[0].Length, int.MaxValue, drum, pitch, glide);
+            return [MakeSide(sides[0], places, -1), MakeSide(sides[1], places, 1)];
+        };
+
+        Strike MakeSide(double[] side, double[] places, double pan) {
+            double[] samples = Array.ConvertAll(places, place => ReadBetween(side, place));
+            // The mallet damps what the last hit left.
+            for(int i = (int)Math.Min(samples.Length, hit.Next * Rate); i < samples.Length; i++) {
+                samples[i] *= FallAt((double)i / Rate - hit.Next, 1.1);
+            }
+            if(hit.Rolled > 0) Soften(samples, hit.Rolled);
+            Fade(samples, 0, 0.02);
+            return new Strike(hit.Late, samples, hit.Level, pan);
+        }
+    }
+
+    // On a head that rings already, a light stroke hardly clicks. Without this, the mallets of a
+    // roll clatter.
+    static void Soften(double[] samples, double rolled) {
+        double part = 1 - Math.Exp(-2 * Math.PI * 415 / Rate), dull = 0.85 * rolled;
+        double once = 0, twice = 0, rise = 0.006 * rolled * Rate;
+        for(int i = 0; i < samples.Length; i++) {
+            once += part * (samples[i] - once);
+            twice += part * (once - twice);
+            samples[i] = (samples[i] * (1 - dull) + 1.15 * twice * dull) * Math.Min(1, i / rise);
+        }
+    }
+
+
     // What differs between the bowed strings that have recordings. "Least" is how much the lowest
     // notes get of what high ones need, from 0 to 1. "Speed" is how many waves of vibrato there are
     // in a second. "Width" is how wide they are, "Wait" how long they take to come in a long note,

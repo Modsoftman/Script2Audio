@@ -157,7 +157,7 @@ static partial class Synthesizer {
             SynthRecipe.PianoName  => new(0.08, 0.75, 0.45, 3),
             "guitar"               => new(0.35, 0.6, 0.5, 3),
             "marimba"              => new(0.3, 0.6, 0.5, 3),
-            "timpani"              => new(0.5, 0.8, 0.4, 4),
+            SynthRecipe.TimpaniName => new(0.5, 0.8, 0.4, 4),
             "flute"                => new(0.5, 0.75, 0.4, 4),
             "organ"                => new(1, 0.95, 0.2, 7),
             "choir" or "choir ooh" => new(0.7, 0.88, 0.35, 5),
@@ -189,6 +189,8 @@ static partial class Synthesizer {
         // The random numbers are taken here, always in the same order, and what takes long is left
         // for later.
         var makers = new List<Func<Strike[]>>();
+        Dictionary<SynthNote, TimpaniHit> hits =
+            recipe.Name == SynthRecipe.TimpaniName ? PlanTimpani(recipe.Tune, random) : null;
         foreach(SynthNote note in recipe.Tune.Notes) {
             double level = 1;
             List<List<SynthPitch>> pieces = FindPieces(note);
@@ -215,7 +217,7 @@ static partial class Synthesizer {
                     "guitar"    => PluckGuitar(pitch, note.Seconds, FindOrder(note),
                                                note.ChordSize, random, glide),
                     "marimba"   => StrikeMarimba(pitch, random, glide),
-                    "timpani"   => StrikeTimpani(pitch, random, glide),
+                    "timpani"   => StrikeTimpani(pitch, hits[note], glide),
                     _           => HoldPad(pitch, note.Seconds, from, to, random, glide),
                 };
                 // The notes of a chord share its loudness, and none are quite alike.
@@ -248,7 +250,7 @@ static partial class Synthesizer {
 
         // The strength of the timpani is in tones so low that it seems quiet for its peaks. Drums
         // and steps are hardly more than peaks, and what is hit together has the highest.
-        double FindSqueeze() => recipe.Name == "timpani" ? 1.4
+        double FindSqueeze() => recipe.Name == SynthRecipe.TimpaniName ? 1.4
                               : recipe.Hits == SynthRecipe.Drums || HasOnlySteps(recipe) ? 2
                               : 0;
 

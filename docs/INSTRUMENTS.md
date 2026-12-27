@@ -23,7 +23,7 @@ What each sound that script2audio can make by itself sounds like, how it behaves
 
 ## The instruments at a glance
 
-The best range is where each sounds the most like itself. All of them can play from `C2` to `C7`, except that the piano goes from `A0` to `C8`, the violin from `G3` to `E7`, the viola from `C3` to `G6`, the cello from `C2` to `A5`, and the double bass from `E1` to `G4`. The last column is about how long a short note is still heard, at `C3`, `C4` and `C5`, with the echo of the room. For a held instrument and the piano, that is counted from the end of the note.
+The best range is where each sounds the most like itself. All of them can play from `C2` to `C7`, except that the piano goes from `A0` to `C8`, the violin from `G3` to `E7`, the viola from `C3` to `G6`, the cello from `C2` to `A5`, the double bass from `E1` to `G4`, and the timpani from `C2` to `C4`. The last column is about how long a short note is still heard, at `C3`, `C4` and `C5`, with the echo of the room. For a held instrument and the piano, that is counted from the end of the note.
 
 | Instrument | Kind | Best range | Start | Heard for, in seconds |
 |---|---|---|---|---|
@@ -34,7 +34,7 @@ The best range is where each sounds the most like itself. All of them can play f
 | `chime` | Struck | C4 to C6 | At once | 1.8, 2.1, 2.1 |
 | `guitar` | Plucked | E2 to E5 | At once | 2.7, 2.1, 1.6 |
 | `marimba` | Struck | C3 to C6 | At once | 2.2, 1.4, 1.0 |
-| `timpani` | Struck | C2 to C3 | At once | 2.5, 2.3, 2.2 |
+| `timpani` | Struck | C2 to C4 | At once | 2.1, 2.0 (`C3`, `C4`) |
 | `pad` | Held | C3 to C5 | Slow, about half a second | 2 |
 | `flute` | Held | C4 to C6 | Quick | 1.5 |
 | `clarinet` | Held | D3 to C6 | Quick | 0.6 |
@@ -101,7 +101,7 @@ Warm wooden bars that fade quickly, so fast tunes stay clear. It is light, playf
 
 ### timpani
 
-Kettledrums with a deep, clear pitch. One hit marks a shock or an ending. A roll that gets louder builds up to one. Two notes a fourth apart, such as `C3 G2`, are a march or a fanfare. Small speakers play the lowest notes weakly.
+Recordings of real kettledrums, with a deep, clear pitch, from `C2` to `C4`. One hit marks a shock or an ending. A roll that gets louder builds up to one. Two notes a fourth apart, such as `C3 G2`, are a march or a fanfare. A lower `v=` is a softer stroke, and so mellower as well as quieter. For a roll, repeat notes that take a tenth of a second or less, such as `:32` at `t=100`: those are played with lighter strokes that run into each other, and slower ones as separate hits. Small speakers play the lowest notes weakly.
 
 `[timpani, t=100 v=15 v~ 32{ D2:32 } v=100 D2:1]`
 

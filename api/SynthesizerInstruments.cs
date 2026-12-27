@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
-// The instruments of Synthesizer that imitate real ones: a guitar, a marimba and timpani, which
-// are struck, and a flute, an organ, a choir and strings, which are held. The brass and the other
-// woodwinds are in SynthesizerWinds.cs.
+// The instruments of Synthesizer that imitate real ones: a guitar and a marimba, which are struck,
+// and a flute, an organ, a choir and strings, which are held. The brass and the other woodwinds are
+// in SynthesizerWinds.cs.
 
 using System;
 using System.Collections.Generic;
@@ -190,43 +190,6 @@ static partial class Synthesizer {
             AddNoise(samples, knock, noise, Math.Min(1800, 500 + pitch), 0.8,
                      time => 0.22 * hard * FallAt(time, 0.035));
             return [new Strike(0, samples, 0.6, PanOf(pitch, 330, 0.25))];
-        };
-    }
-
-
-    // STRIKE TIMPANI
-    // Returns what makes a kettledrum of "pitch" Hz, hit with a felt mallet. "glide" is as for
-    // StrikePartials.
-    //
-    static Func<Strike[]> StrikeTimpani(double pitch, SynthRandom random, SynthGlide glide) {
-        double longer = Math.Sqrt(110 / pitch);
-        (double some, double others) = (0.85 + 0.3 * random.Next(), 0.85 + 0.3 * random.Next());
-        Partial[] partials = new Partial[] {
-            new(0.86, 0.35, 0.35 * longer), new(1, 1, 3.6 * longer), new(1.003, 0.12, 3 * longer),
-            new(1.504, 0.85 * some, 2.6 * longer), new(1.99, 0.65 * others, 1.9 * longer),
-            new(2.44, 0.42 * some, 1.3 * longer), new(2.89, 0.28 * others, 0.9 * longer),
-            new(1.73, 0.18, 0.25), new(2.35, 0.14, 0.2), new(3.4, 0.18, 0.5),
-            new(4.1, 0.12, 0.35),
-        }.Select(partial => partial with {
-            // The lowest tones are hard to hear, and would only keep the rest from being loud.
-            Level = partial.Level * 1.5 / (1 + Math.Pow(150 / (pitch * partial.Ratio), 2)),
-        }).ToArray();
-        const double thump = 0.25, slap = 0.05;
-        double all = 4 * longer;
-        SynthRandom phases = random.SplitOff(partials.Length);
-        SynthRandom noise = SplitOffNoise(random, (int)(all * Rate), thump, slap);
-        return () => {
-            double[] samples = StrikePartials(pitch, all, partials, 0.003, 0.012, 0.08, glide,
-                                              phases);
-            AddNoise(samples, thump, noise, 550, 0.6,
-                     time => 1.3 * Ease(time / 0.002) * FallAt(time, 0.11), isLow: true);
-            AddNoise(samples, slap, noise, 1400, 0.7, time => 0.35 * FallAt(time, 0.035));
-            // The skin gives way to a hard hit, which gives it more overtones.
-            for(int i = 0; i < samples.Length; i++) {
-                samples[i] = Math.Tanh(1.5 * samples[i] + 0.15) - Math.Tanh(0.15);
-            }
-            Fade(samples, 0, 0.03);
-            return [new Strike(0, samples, 0.6, PanOf(pitch, 100, 0.3))];
         };
     }
 

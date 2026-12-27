@@ -48,8 +48,8 @@ public record SynthKind(string Name, string Title, string About, string Example 
                 "A big bell that rings for a long time. Low notes, such as E3, sound the " +
                 "largest. Repeat one for a bell that tolls.",
                 "t=80 d=1 E3 E3"),
-            new("timpani", "Timpani (kettledrums)",
-                "Deep drums that have a pitch, for a big moment. They sound best from C2 to C3. " +
+            new(SynthRecipe.TimpaniName, "Timpani (kettledrums)",
+                "Real kettledrums, deep and with a pitch, for a big moment, from C2 to C4. " +
                 "Repeat short notes for a roll.",
                 "t=100 v=15 v~ 16{ D2:32 } v=100 D2:1"),
         ]),
