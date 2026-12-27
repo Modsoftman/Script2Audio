@@ -385,7 +385,9 @@ public sealed class LiveMix: IDisposable {
         foreach(SoundEntry sound in document.Sounds) {
             SoundSample sample = SoundSampler.TryRead(sound, folder, out _, document);
             if(sample is null || FindChanged(sample, files) is not DateTime changed) continue;
-            SoundSample once = sample with { Volume = 100 }, loop = once with { Loop = true };
+            // The volume and the pan are left to the mix, as they are by Mixer.ReadSample.
+            SoundSample once = sample with { Volume = 100, Pan = 0 };
+            SoundSample loop = once with { Loop = true };
             bool isLoop = keys.Contains((loop, changed)) && !keys.Contains((once, changed));
             sounds.Add((sound, sample.Volume, SoundSource(isLoop ? loop : once, changed)));
         }
@@ -449,7 +451,7 @@ public sealed class LiveMix: IDisposable {
         var alone = new List<SoundAlone>();
         foreach((SoundEntry sound, double volume, ClipSource source) in sounds) {
             if(!clips.TryGet(source.Key, out ClipAudio audio) || audio is null) continue;
-            alone.Add(new SoundAlone(volume, audio, [
+            alone.Add(new SoundAlone(volume, ScriptParser.ReadPan(sound.Pan) ?? 0, audio, [
                 new(sound, OwnVolume(sound)),
                 new(document.SoundOptions, OwnVolume(document.SoundOptions)),
                 new(document.Options, OwnVolume(document.Options)),

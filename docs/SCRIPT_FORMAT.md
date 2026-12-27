@@ -102,7 +102,7 @@ The title, on line 1, is always in the tags too, as the title of a file of the w
 One line for each character. A narrator is a character like any other.
 
 ```text
-Name: voice; speed=number; tempo=number; pitch=number; volume=number; language=code [default mood]
+Name: voice; speed=number; tempo=number; pitch=number; pan=number; volume=number; language=code [default mood]
 ```
 
 | Part | Required | Meaning |
@@ -112,13 +112,14 @@ Name: voice; speed=number; tempo=number; pitch=number; volume=number; language=c
 | `speed` | No | 0.5 to 1.5. Normal speed is 1.0, which is the default. This is how fast the voice speaks the words. |
 | `tempo` | No | 0.5 to 2. [How many times faster](#tempo) to make the speech once it has been generated. 1 leaves it as it was and is the default. The tempos of the script and of all the voices multiply it. |
 | `pitch` | No | -12 to 12. [How many semitones higher](#pitch) to make the voice, or lower if it is negative, once the speech has been generated. 0 leaves it as it was and is the default. The pitch of all the voices is added to it. |
+| `pan` | No | -100 to 100. [How far to the left or the right](#pan) the voice is. 0 is the middle and the default. |
 | `volume` | No | [How loud it sounds](#volumes), as a percentage from 0 to 200. 100 leaves the voice as generated and is the default. The volumes of the script and of all the voices multiply it. |
 | `language` | No | `en`, `fr`, `de`, `es`, `it`, `pt`, `ja`, `zh` or `ko`. If left out, TaskAGI detects it. |
 | default mood | No | Used for any dialog that doesn't start with its own. See [Directions](#directions). A clone can't have one. |
 
-`speed`, `tempo`, `pitch`, `volume` and `language` can be in any order. The default mood always comes last.
+`speed`, `tempo`, `pitch`, `pan`, `volume` and `language` can be in any order. The default mood always comes last.
 
-The speed and mood are only defaults, and any dialog can
+The speed, pan and mood are only defaults, and any dialog can
 [override them](#directions). A dialog's own [tempo](#tempo) and [volume](#volumes)
 multiply the character's instead, and its [pitch](#pitch) is added to it. Two characters can share a voice.
 
@@ -141,7 +142,7 @@ They are `tempo`, from 0.5 to 2, `pitch`, from -12 to 12, and `volume`, from 0 t
 This section is optional. It has an entry for each sound, which is an audio file or [is synthesized](#synthesized-sounds).
 
 ```text
-name: path to file or [what to synthesize]; tempo=number; pitch=number; volume=number; trim-start=seconds; trim-end=seconds
+name: path to file or [what to synthesize]; tempo=number; pitch=number; pan=number; volume=number; trim-start=seconds; trim-end=seconds
 ```
 
 | Part | Required | Meaning |
@@ -150,6 +151,7 @@ name: path to file or [what to synthesize]; tempo=number; pitch=number; volume=n
 | path | Yes | An MP3, Ogg Vorbis, FLAC or WAV file, relative to the folder the script is in. It can contain spaces and commas, but not `;`, and doesn't need quotes. Or, in square brackets, [what to synthesize](#synthesized-sounds), or `[tbd]` for a sound that is [still to be found](#sounds-still-to-be-found). |
 | `tempo` | No | 0.5 to 2. [How many times faster](#tempo) to play it, at the same pitch. 1 is the default. The tempos of the script and of all the sounds multiply it. |
 | `pitch` | No | -12 to 12. [How many semitones higher](#pitch) to play it, or lower if it is negative. 0 is the default. The pitch of all the sounds is added to it. |
+| `pan` | No | -100 to 100. [How far to the left or the right](#pan) it is. 0 leaves it where it is in the file and is the default. |
 | `volume` | No | [How loud it sounds](#volumes), as a percentage from 0 to 200. 100 plays the file as recorded and is the default. The volumes of the script, of all the sounds and of a cue [multiply it](#volumes). |
 | `trim-start` | No | How many seconds to leave out at the start of the file, whatever the tempo. 0 is the default. |
 | `trim-end` | No | How many seconds to leave out at the end of the file, whatever the tempo. 0 is the default. |
@@ -320,13 +322,13 @@ on as many lines as you like.
 
 ### Directions
 
-Directions say how a dialog is spoken. They usually go straight after the colon, in square brackets, and can contain a mood, a speed, a tempo, a pitch, a volume, a language, a delay, a pause, a [take](#takes) and a [bookmark](#bookmarks):
+Directions say how a dialog is spoken. They usually go straight after the colon, in square brackets, and can contain a mood, a speed, a tempo, a pitch, a pan, a volume, a language, a delay, a pause, a [take](#takes) and a [bookmark](#bookmarks):
 
 ```text
-[mood; speed=number; tempo=number; pitch=number; volume=number; language=code; delay=seconds; pause=seconds; take=number; #mark name]
+[mood; speed=number; tempo=number; pitch=number; pan=number; volume=number; language=code; delay=seconds; pause=seconds; take=number; #mark name]
 ```
 
-Use any of the ten, with the mood first and the bookmark last. The mood can contain commas, but not semicolons. The eight settings apply to the whole of this dialog, and the mood to what comes after it. The mood, speed and language each replace the character's, and the [tempo](#tempo) and the [volume](#volumes) multiply the character's, and the [pitch](#pitch) is added to it. If you leave one out, the character's setting applies.
+Use any of the eleven, with the mood first and the bookmark last. The mood can contain commas, but not semicolons. The nine settings apply to the whole of this dialog, and the mood to what comes after it. The mood, speed, language and [pan](#pan) each replace the character's, and the [tempo](#tempo) and the [volume](#volumes) multiply the character's, and the [pitch](#pitch) is added to it. If you leave one out, the character's setting applies.
 
 | Directions | Effect |
 |---|---|
@@ -335,6 +337,7 @@ Use any of the ten, with the mood first and the bookmark last. The mood can cont
 | `[speed=1.3; volume=150]` | At speed 1.3, and half as loud again as the character usually is, in their default mood |
 | `[tempo=1.2]` | A fifth faster than the character usually is, without generating anything again |
 | `[pitch=-2]` | Two semitones lower than the character usually is, without generating anything again |
+| `[pan=-40]` | From the left, without generating anything again |
 | `[language=fr]` | In French, for a character who usually speaks another language |
 | `[sad; delay=1.5]` | Sad, after an extra silence of a second and a half |
 | `[angry; delay=-0.8]` | Angry, and starting 0.8 seconds early, to [interrupt](#interruptions) |
@@ -343,7 +346,7 @@ Use any of the ten, with the mood first and the bookmark last. The mood can cont
 | `[take=2]` | Another [performance](#takes) of the same words |
 | `[#mark]` | A [bookmark](#bookmarks), which changes nothing that is heard |
 
-Speed, tempo, pitch and volume have the same ranges as in `Voices`, and the language has the same codes. How well a voice speaks a language that isn't its own depends on the voice, so listen to it.
+Speed, tempo, pitch, pan and volume have the same ranges as in `Voices`, and the language has the same codes. How well a voice speaks a language that isn't its own depends on the voice, so listen to it.
 
 The delay and the pause control the timing before and after the dialog:
 
@@ -364,7 +367,7 @@ Mara: [happy; speed=1.1] I got the job! [sigh] [a little worried] The commute wi
 - **The settings are for the whole dialog, wherever the first pair is.** `Mara: I got the job! [sigh; speed=1.1] Oh well.` is the same as `Mara: [speed=1.1] I got the job! [sigh] Oh well.`, which is how the GUI writes it.
 - **The default mood is for a dialog that doesn't start with a mood.** It applies until the first one among the words.
 
-To change the speed, the tempo, the pitch, the volume or the language partway through a speech, start a new dialog with the same character:
+To change the speed, the tempo, the pitch, the pan, the volume or the language partway through a speech, start a new dialog with the same character:
 
 ```text
 Mara: [happy] I got the job!
@@ -459,6 +462,7 @@ The exception is `#mark`, which can go with anything, and comes last:
 | `volume=number` | Multiplies the sound's own volume by this percentage, this time only. See [Volumes](#volumes). |
 | `tempo=number` | Multiplies the sound's own tempo by this, this time only. 0.5 to 2. See [Tempo](#tempo). |
 | `pitch=number` | Is added to the sound's own pitch, this time only. -12 to 12. See [Pitch](#pitch). |
+| `pan=number` | Replaces the sound's own pan, this time only. -100 to 100. See [Pan](#pan). |
 | `ramp-start=seconds` | How long after this cue the sound takes to get to the cue's volume, or to silence with `stop`. It starts from silence, or from the volume that the sound's loop already has if this cue carries it on. See [Ramps](#ramps). |
 | `ramp-end=seconds` | How long before the sound ends, or another cue takes it over, its volume starts to change. It goes to silence, or to the volume of the next cue if that carries on the same loop. Can't be used with `stop`. See [Ramps](#ramps). |
 | `#mark`, `#mark name` | Gives the cue a [bookmark](#bookmarks). |
@@ -788,7 +792,7 @@ Mara: [tempo=0.8] Who's there?
 - **The tempo of the voices, a character or a dialog is only for their speech.** The natural pause after a dialog is part of that, but the seconds in its directions aren't changed.
 - **`trim-start` and `trim-end` are seconds of the file as it is,** so no tempo changes them. The number of seconds of a `loop` is how long it is heard for, so only the tempo of the whole script changes that.
 - **Voices and steady sounds take it best.** A sharp sound, such as a knock, can lose its edge, and music can sound rough, the more so the further the tempo is from 1. For a [synthesized sound](#synthesized-sounds), another `t=` in its notes is cleaner.
-- **A loop is only carried on at the same tempo and [pitch](#pitch).** If a cue has another one, its loop starts again from the beginning. A `loop=0` has neither, but takes those of the loop beside it.
+- **A loop is only carried on at the same tempo and [pitch](#pitch).** If a cue has another one, its loop starts again from the beginning. Another volume or [pan](#pan) doesn't matter. A `loop=0` has neither, but takes those of the loop beside it.
 
 ### Pitch
 
@@ -814,6 +818,36 @@ Giant: [pitch=2] Who's there?
 - **Changing it costs nothing,** because it isn't sent to TaskAGI.
 - **Music can sound rough** far from its own pitch. For a [synthesized sound](#synthesized-sounds), other notes are cleaner.
 - **Version 1.5.0 of the app and older ones** report the pitch of a sound, and a tempo or a pitch in a cue, as mistakes.
+
+### Pan
+
+The pan puts a voice or a sound to the left or the right. `pan=-100` is all the way to the left, `pan=100` all the way to the right, and 0 is the middle, which is the default. It can have decimals.
+
+It can be given for a character or a dialog, and for a sound or a cue:
+
+```text
+Voices
+
+Mara: Nadia; pan=-25
+Tom: Victor; pan=25
+
+Script
+
+Mara: Where are you?
+
+Tom: [pan=80] Over here!
+```
+
+- **The nearest one counts,** like a speed. Tom is at 80 in this dialog, and not at 25 + 80. `pan=0` in a dialog puts it in the middle, wherever its character is.
+- **The options for the whole script, all the voices and all the sounds can't have one.**
+- **From about 15 to 40 is enough for people who talk to each other.** At 100, a voice is in one ear only, which is tiring in headphones.
+- **It sounds about as loud wherever it is.**
+- **A sound that is in stereo stays so.** The side that it moves away from is faded into the other, so nothing in it is lost. The `p=` in the [notes](MUSIC_NOTATION.md) of a synthesized sound is for each note, and this moves all of them.
+- **A loop that is carried on goes to its new pan gradually,** in a quarter of a second, or in as long as the `ramp-start` of the cue if that is longer. So `{car; under; loop=5; pan=100; ramp-start=5}` after a loop at `pan=-100` drives past.
+- **A `loop=0` can't have one.** It stays where the loop before it is.
+- **Changing it costs nothing,** because it isn't sent to TaskAGI, and it moves nothing else in the script.
+- **A script with one is exported in stereo** unless you choose mono. In mono, what is all the way to one side is a little quieter.
+- **Version 1.6.0 of the app and older ones** report it as a mistake.
 
 ## Comments
 
@@ -893,7 +927,7 @@ is sent as:
   the `speed` field.
 - **The language goes in the `language` field.** It is the dialog's own, or else the character's, and is left out if neither has one.
 - **A word with a [pronunciation](#pronunciations) is sent as that.** So if it changes, the dialogs that have the word are generated again, and no others.
-- **The tempo and the pitch aren't sent.** script2audio changes the speech that comes back.
+- **The tempo, the pitch and the pan aren't sent.** script2audio changes the speech that comes back.
 - **The volume isn't sent**, because TaskAGI has no setting for it. script2audio
   applies it when it mixes the script. Play, in the GUI, rounds the volume of a dialog to
   the nearest step of about 1.5 decibels, so there a volume from about 95 to 105 changes nothing.
@@ -906,7 +940,7 @@ is sent as:
 - **A reference to a heading is sent as the words that it stands for.** So if the number or the title changes, the dialog is generated again.
 - **The delay and pause aren't sent**, because TaskAGI has no timed pauses. script2audio adds the delay before the audio that comes back, and trims or adds silence at its end to make the pause. For a negative delay, it mixes the two overlapping parts together.
 - **The take isn't sent.** The same request is made again for each one, and what comes back is kept apart from the other takes.
-- **The speech is kept**, so a dialog is only generated again if something that is sent changes, or for a take that it hasn't had. The tempo, pitch, volume, delay and pause aren't sent, so changing them costs nothing. What Play generates in the GUI is used for the whole script too.
+- **The speech is kept**, so a dialog is only generated again if something that is sent changes, or for a take that it hasn't had. The tempo, pitch, pan, volume, delay and pause aren't sent, so changing them costs nothing. What Play generates in the GUI is used for the whole script too.
 - **Each request is limited to 2,000 characters**, including the moods, and with the pronunciations in place of the words. Split a
   longer speech into several dialogs.
 - **`format` and `emotion` aren't in the file format**, because TaskAGI accepts
@@ -952,7 +986,7 @@ Errors, which stop the run:
 - A cue that combines `wait` with another option, or `stop` with any but `ramp-start` and `under`, not counting `#mark`
 - A cue with `stop` and `under` but no `ramp-start`
 - Ramps that add up to more than the number of seconds of their `loop`
-- A tempo or a pitch on a `loop=0`
+- A tempo, a pitch or a pan on a `loop=0`
 - A `wait` cue for a sound that is playing under the script with a plain `loop`, which would never end
 - A cue with a plain `loop` but no `under`
 - A bracket or brace that isn't closed
@@ -960,7 +994,7 @@ Errors, which stop the run:
 - A mood for a character with a cloned voice, as a default mood or in one of their dialogs
 - Square brackets with nothing in them
 - `#mark` as a default mood, in square brackets that aren't the first in their dialog, or with a semicolon straight after it, because it has to come last
-- A mood that comes after a speed, tempo, pitch, volume, language, delay, pause or take
+- A mood that comes after a speed, tempo, pitch, pan, volume, language, delay, pause or take
 - A pronunciation without a word, or without how to say it, or with `:`, `;`, a bracket or a brace where it can't be
 - A pronunciation of the same words as another, for the same language, unless only one of them has `match-case`
 - A comma where a semicolon is needed, as in `[sad, speed=0.8]`, which would otherwise be read as one long mood

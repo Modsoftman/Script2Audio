@@ -85,7 +85,7 @@ public class ExportOptionsWindow: Window {
         formatBox.ItemsSource = formats.Select(NameOf).ToArray();
         // The last choice may have been for one file, and not be there for chapters.
         formatBox.SelectedIndex = Math.Max(0, formats.ToList().IndexOf(options.Format));
-        channelsBox.ItemsSource = new[] { "Automatic: stereo if a sound is", "Mono" };
+        channelsBox.ItemsSource = new[] { "Automatic: stereo if needed", "Mono" };
         channelsBox.SelectedIndex = options.Mono ? 1 : 0;
         qualityBox.ItemsSource = new[] { "Smaller file", "Standard", "High" };
         qualityBox.SelectedIndex = (int)options.Quality;

@@ -19,13 +19,15 @@ using NVorbis;
 // What to play: the file at "Path", or what the recipe there makes, at "Volume", a percentage that
 // can be up to 400. If "Loop" is true it repeats, for "Seconds" in total, or until it is stopped if
 // that is null. TrimStart and TrimEnd are the seconds to leave out at each end, every time it
-// repeats. What is left is played Tempo times faster, and Pitch semitones higher. RampStart and
+// repeats. What is left is played Tempo times faster, Pitch semitones higher, and at Pan, which is
+// from -100, the left, to 100, the right. Load leaves out the volume and the pan. RampStart and
 // RampEnd are the seconds that it takes, with every repeat, to rise from silence and to fall to it.
 // Its player has to do that.
 //
 public record SoundSample(string Path, double Volume, bool Loop, double? Seconds) {
     public double Tempo { get; init; } = 1;
     public double Pitch { get; init; }
+    public double Pan { get; init; }
     public double TrimStart { get; init; }
     public double TrimEnd { get; init; }
     public double RampStart { get; init; }
@@ -121,6 +123,7 @@ public static class SoundSampler {
             problem ??= "There is a mistake: " +
                         ScriptParser.DescribePitch(ScriptParser.SoundPitches, pitch);
         }
+        double? pan = ReadPan(sound.Pan, ref problem);
         double? volume = ReadVolume(sound.Volume, ref problem);
         double trimStart = ReadTrim("trim-start", sound.TrimStart, ref problem);
         double trimEnd = ReadTrim("trim-end", sound.TrimEnd, ref problem);
@@ -129,6 +132,7 @@ public static class SoundSampler {
                                Seconds: null) {
             Tempo     = tempo,
             Pitch     = pitch,
+            Pan       = pan ?? 0,
             TrimStart = trimStart,
             TrimEnd   = trimEnd,
         };
@@ -173,9 +177,23 @@ public static class SoundSampler {
     }
 
 
+    // READ PAN
+    // Does the same for a pan, but returns null if there is none that can be used.
+    //
+    static double? ReadPan(string text, ref string problem) {
+        if(ScriptParser.ReadPan(text) is double pan) return pan;
+        if(ReadNumber(text) is not null) {
+            problem ??= "The pan must be a number " +
+                $"{ScriptParser.DescribeRange(ScriptParser.MinPan, ScriptParser.MaxPan)}.";
+        }
+        return null;
+    }
+
+
     // TRY READ
-    // Does the same for a cue, whose own tempo and pitch go with those of its sound. The tempo of
-    // the script makes a loop with a length, and the ramps, shorter or longer too.
+    // Does the same for a cue, whose own tempo and pitch go with those of its sound, and whose pan
+    // replaces it. The tempo of the script makes a loop with a length, and the ramps, shorter or
+    // longer too.
     //
     public static SoundSample TryRead(SoundCue cue, string folder, out string problem,
                                       ScriptDocument document = null) {
@@ -197,6 +215,7 @@ public static class SoundSampler {
             problem ??= "There is a mistake: " +
                         ScriptParser.DescribePitch(ScriptParser.CuePitches, pitch);
         }
+        double? pan = ReadPan(cue.Pan, ref problem);
         double? volume = ReadVolume(cue.Volume, ref problem);
         double? seconds = cue.Loop ? ReadNumber(cue.LoopSeconds) : null;
         if(seconds is not null && !(seconds >= 0 && seconds <= double.MaxValue)) {
@@ -219,6 +238,7 @@ public static class SoundSampler {
             Seconds   = seconds / timing,
             Tempo     = tempo,
             Pitch     = pitch,
+            Pan       = pan ?? sound.Pan,
             RampStart = rampStart / timing,
             RampEnd   = rampEnd / timing,
         };
@@ -261,9 +281,9 @@ public static class SoundSampler {
 
 
     // LOAD TO PLAY
-    // Returns the part of the sound that the sample plays, at its tempo, pitch and volume, as a WAV
-    // with 16-bit samples, to play by itself. If it repeats, its end leads into its start. Like
-    // Mixer, this turns down what would be too loud. Throws if the trims leave nothing of it.
+    // Returns the part of the sound that the sample plays, at its tempo, pitch, pan and volume, as
+    // a WAV with 16-bit samples, to play by itself. If it repeats, its end leads into its start.
+    // Like Mixer, this turns down what would be too loud. Throws if the trims leave nothing of it.
     //
     public static byte[] LoadToPlay(DecodedSound sound, SoundSample sample) {
         (int channels, int rate) = (sound.Format.Channels, sound.Format.SampleRate);
@@ -285,9 +305,19 @@ public static class SoundSampler {
         byte[] bytes = MemoryMarshal.AsBytes(kept).ToArray();
         Span<short> samples = MemoryMarshal.Cast<byte, short>(bytes.AsSpan());
         if(sample.Loop) samples = samples[..JoinEnds(samples, channels, rate)];
-        Limiter.LimitAll(samples, Loudness.ToGain(sample.Volume), channels, rate);
+        double level = Loudness.ToGain(sample.Volume);
+        WaveFormat format = sound.Format;
+        if(sample.Pan != 0) {
+            Panning panning = Panning.Find(sample.Pan, channels);
+            bytes = MemoryMarshal.AsBytes(panning.Apply(samples, channels).AsSpan()).ToArray();
+            samples = MemoryMarshal.Cast<byte, short>(bytes.AsSpan());
+            level *= panning.Most;
+            channels = 2;
+            format = new WaveFormat(rate, 16, channels);
+        }
+        Limiter.LimitAll(samples, level, channels, rate);
         using var output = new MemoryStream(bytes.Length + 100); // with room for the header
-        using(var writer = new WaveFileWriter(output, sound.Format)) {
+        using(var writer = new WaveFileWriter(output, format)) {
             writer.Write(bytes, 0, samples.Length * sizeof(short));
         }
         return output.ToArray();
@@ -302,14 +332,17 @@ public static class SoundSampler {
 
     // LOAD TO PLAY
     // Returns an MP3 at "tempo" times its speed, "pitch" semitones higher and at "volume", a
-    // percentage, as a WAV to play by itself, as for a sound. Throws if it can't be used.
+    // percentage, as a WAV to play by itself, at "pan", as for a sound. Throws if it can't be used.
     //
-    public static byte[] LoadToPlay(byte[] speech, double tempo, double pitch, double volume) {
+    public static byte[] LoadToPlay(byte[] speech, double tempo, double pitch, double volume,
+                                    double pan = 0) {
         ClipAudio clip = ClipAudio.LoadSpeech(speech, tempo, pitch);
         var format = new WaveFormat(MixLayout.Rate, 16, clip.Channels);
         var sound = new DecodedSound(clip.Pieces[0].Samples, format,
                                      MixLayout.ToSeconds(clip.Length), default);
-        return LoadToPlay(sound, new SoundSample(null, volume, Loop: false, Seconds: null));
+        return LoadToPlay(sound, new SoundSample(null, volume, Loop: false, Seconds: null) {
+            Pan = pan,
+        });
     }
 
 

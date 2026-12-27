@@ -255,14 +255,16 @@ public sealed class ScriptImporter {
     static bool IsSame(VoiceEntry a, VoiceEntry b) {
         return AreSame(a.Voice, b.Voice) && AreSame(a.Mood, b.Mood) &&
                IsSameNumber(a.Speed, b.Speed, 1) && IsSameNumber(a.Tempo, b.Tempo, 1) &&
-               IsSameNumber(a.Pitch, b.Pitch, 0) && IsSameNumber(a.Volume, b.Volume, 100) &&
+               IsSameNumber(a.Pitch, b.Pitch, 0) && IsSameNumber(a.Pan, b.Pan, 0) &&
+               IsSameNumber(a.Volume, b.Volume, 100) &&
                AreSame(a.Language.ToLowerInvariant(), b.Language.ToLowerInvariant()) &&
                AreSame(a.Unrecognized, b.Unrecognized);
     }
 
     bool IsSame(SoundEntry a, SoundEntry b) {
         return IsSamePath(a.Path, b.Path) && IsSameNumber(a.Tempo, b.Tempo, 1) &&
-               IsSameNumber(a.Pitch, b.Pitch, 0) && IsSameNumber(a.Volume, b.Volume, 100) &&
+               IsSameNumber(a.Pitch, b.Pitch, 0) && IsSameNumber(a.Pan, b.Pan, 0) &&
+               IsSameNumber(a.Volume, b.Volume, 100) &&
                IsSameNumber(a.TrimStart, b.TrimStart, 0) &&
                IsSameNumber(a.TrimEnd, b.TrimEnd, 0) && AreSame(a.Unrecognized, b.Unrecognized);
     }

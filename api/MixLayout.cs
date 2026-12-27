@@ -94,6 +94,31 @@ public class ClipAudio {
     internal double SoundSeconds { get; private init; }
 
 
+    // PEAKS AT
+    // Returns Peaks as they are at "pan". Unless that is the middle, this goes through the sound.
+    //
+    internal IReadOnlyList<float> PeaksAt(double pan) {
+        if(pan == 0) return Peaks;
+        using var reader = new WaveFileReader(new MemoryStream(wav));
+        int channels = reader.WaveFormat.Channels;
+        Panning panning = Panning.Find(pan, channels);
+        var buffer = new byte[MixLayout.Step * reader.WaveFormat.BlockAlign];
+        var mix = new float[MixLayout.Step * 2];
+        var found = new List<float>();
+        int count;
+        while((count = reader.Read(buffer, 0, buffer.Length)) > 0) {
+            ReadOnlySpan<short> samples = MemoryMarshal.Cast<byte, short>(buffer.AsSpan(0, count));
+            Span<float> step = mix.AsSpan(0, samples.Length / channels * 2);
+            step.Clear();
+            panning.Add(step, samples, channels, 1f / short.MaxValue);
+            float peak = 0;
+            foreach(float sample in step) peak = Math.Max(peak, Math.Abs(sample));
+            found.Add(peak);
+        }
+        return found;
+    }
+
+
     // CONSTRUCTOR
     // Is for speech if "samples", which are 16-bit, isn't null, and otherwise for "wav", a sound.
     //
@@ -208,8 +233,19 @@ record MixClip {
     public long Start { get; init; }
     public long End { get; set; }
 
-    // At least the most that any of it is multiplied by. If this is 0, all of it is silent.
-    public float MostGain => Math.Max(Gain, Ramp?.Most ?? 0);
+    // Where it is, from -100, the left, to 100, the right. A loop that carries on one that was
+    // somewhere else goes there evenly from PanFrom, which takes the first PanLength samples of it.
+    public double Pan { get; init; }
+    public double PanFrom { get; init; }
+    public long PanLength { get; init; }
+
+    public bool IsPanned => Pan != 0 || PanLength > 0;
+
+    // At least the most that any of it is multiplied by. If this is 0, all of it is silent. On its
+    // way from one pan to another, nothing is louder than at one of the two.
+    public float MostGain => Math.Max(Gain, Ramp?.Most ?? 0) *
+        (!IsPanned ? 1 : Math.Max(Panning.Find(Pan, Channels).Most,
+                                  PanLength > 0 ? Panning.Find(PanFrom, Channels).Most : 0));
 
     // Whether it was stopped early, so that it has to fade.
     public bool IsCut { get; set; }
@@ -230,6 +266,11 @@ record MixClip {
     //
     public float GainAt(long position) => Ramp?.At(position) ?? Gain;
 
+    public double PanAt(long position) {
+        if(position >= Start + PanLength) return Pan;
+        return PanFrom + (Pan - PanFrom) * (position - Start) / PanLength;
+    }
+
 
     // ADD TO
     // Adds the part of the clip that is heard from "position" on. One channel is heard on both
@@ -238,7 +279,10 @@ record MixClip {
     public void AddTo(Span<float> mix, int channels, long position) {
         long first = Math.Max(position, Start);
         long last = Math.Min(position + mix.Length / channels, End);
-        long pieceStart = Start;
+        long pieceStart = Start, panEnd = Start + PanLength;
+        // With one channel, there are no sides to choose from.
+        bool isPanned = IsPanned && channels == 2;
+        Panning settled = isPanned ? Panning.Find(Pan, Channels) : default;
         foreach(SoundPiece piece in Pieces) {
             if(first >= last) return;
             ReadOnlySpan<short> samples = MemoryMarshal.Cast<byte, short>(piece.Samples);
@@ -252,14 +296,22 @@ record MixClip {
                 long end = Math.Min(Math.Min(last, pieceEnd), first + length - from);
                 if(IsCut) end = Math.Min(end, End - MixLayout.Step + 1);
                 if(Ramp is not null) end = Math.Min(end, Ramp.SteadyUntil(first));
+                bool isMoving = isPanned && first < panEnd;
+                if(isMoving) end = first;
                 float gain = GainAt(first);
                 if(end <= first) {
                     end = first + 1;
                     if(IsCut) gain *= Math.Min(1, (float)(End - first) / MixLayout.Step);
                 }
                 int count = (int)(end - first);
-                AddSamples(mix.Slice((int)(first - position) * channels, count * channels),
-                           channels, samples.Slice(from * Channels, count * Channels), gain);
+                Span<float> to = mix.Slice((int)(first - position) * channels, count * channels);
+                ReadOnlySpan<short> some = samples.Slice(from * Channels, count * Channels);
+                if(isPanned) {
+                    Panning panning = isMoving ? Panning.Find(PanAt(first), Channels) : settled;
+                    panning.Add(to, some, Channels, gain);
+                } else {
+                    AddSamples(to, channels, some, gain);
+                }
                 first = end;
             }
             pieceStart = pieceEnd;
@@ -302,6 +354,10 @@ public class MixLayout {
     // least long enough not to click, and at most long enough that a change to or from almost
     // nothing doesn't drag on.
     const double DecibelsPerSecond = 15, ShortestChange = 0.01, LongestChange = 2;
+
+    // Where it carries on at another pan, it takes this long to get there, or as long as its
+    // ramp-start if that is longer.
+    const double PanSeconds = 0.25;
 
     readonly List<MixClip> clips = new();
 
@@ -404,7 +460,7 @@ public class MixLayout {
         foreach(SoundPlay play in plays) FitRamps(play);
         foreach(SoundPlay play in plays) AddRamps(play);
         Length = clips.Select(clip => clip.End).Append(now).Max();
-        Channels = clips.Any(clip => clip.Channels > 1) ? 2 : 1;
+        Channels = clips.Any(clip => clip.Channels > 1 || clip.IsPanned) ? 2 : 1;
         Clips = clips.OrderBy(clip => clip.Start).ToList();
 
         // Only now is it known when every sound is stopped.
@@ -500,6 +556,7 @@ public class MixLayout {
             Pieces   = speech.Pieces,
             Channels = speech.Channels,
             Gain     = (float)(Loudness.ToGain(dialog.Volume) / short.MaxValue),
+            Pan      = dialog.Pan,
             Start    = start,
             End      = start + length,
         });
@@ -543,6 +600,8 @@ public class MixLayout {
         long offset = 0;
         double? loopSeconds = cue.LoopSeconds / tempo;
         bool fadesIn = true;
+        double pan = cue.Pan, panFrom = 0;
+        long panLength = 0;
         if(joins) {
             MixClip earlier = last.Clip;
             earlier.IsCut = false;
@@ -551,6 +610,13 @@ public class MixLayout {
                                             fadeIn: !earlier.Joins, fadeOut: false).Pieces;
             // After one that only sets the volume, it can still be the first that is heard.
             fadesIn = !earlier.Joins && earlier.End == earlier.Start;
+            double place = earlier.PanAt(earlier.End);
+            // One that only sets the volume has no pan of its own either.
+            if(cue.LoopSeconds == 0) pan = place;
+            if(pan != place && !fadesIn) {
+                panFrom = place;
+                panLength = Samples(Math.Max(PanSeconds, (cue.RampStart ?? 0) / tempo));
+            }
         }
         SoundQueue queue = sound.GetQueue(cue.Loop, loopSeconds, offset, fadesIn, fadeOut: true);
         long end = queue.Length is long length ? now + length : long.MaxValue;
@@ -561,6 +627,9 @@ public class MixLayout {
                 Pieces      = queue.Pieces,
                 Channels    = queue.Format.Channels,
                 Gain        = (float)(Loudness.ToGain(cue.Volume) / short.MaxValue),
+                Pan         = pan,
+                PanFrom     = panFrom,
+                PanLength   = panLength,
                 Start       = now,
                 End         = cue.LoopSeconds == 0 ? now : end,
                 Audio       = sound,

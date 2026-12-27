@@ -34,7 +34,7 @@ public static class App {
                          or .m4b, an audiobook in one file (both on Windows only), .ogg, .flac
                          or .wav. The default is the script's name with .mp3 on Windows, and
                          .ogg on other systems.
-          --mono         Use one channel, even if a sound is in stereo.
+          --mono         Use one channel, even if a sound is in stereo or has a pan.
           --quality      How good an .mp3, .m4b or .ogg sounds: smaller, standard or high. The
                          better it is, the bigger the file. The default is standard.
           --loudness     Bring the audio to a level: podcast (-16 LUFS), youtube (-14 LUFS),

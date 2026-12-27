@@ -16,7 +16,7 @@ Read this before you change anything about generating, keeping, dividing or dele
 | `api/ProgressEstimate.cs` | How long something still takes, for exports too |
 | `gui/GenerateWindow`, `gui/VoiceWindow`, `gui/SetKeyWindow`, `gui/DeleteTakesWindow`, `gui/DeleteAllTakesWindow`, `gui/TakeChoice.cs` | The dialogs for these, and a row in the list of takes |
 
-What is sent, and so what is in the key of the cache, is the text with its mood (`Dialog.RequestText`), the voice, the speed and the language. The number of the take is in the key too, from the second on. Volume, tempo, pitch, delay and pause aren't: they are applied to the audio afterwards, so changing them costs nothing.
+What is sent, and so what is in the key of the cache, is the text with its mood (`Dialog.RequestText`), the voice, the speed and the language. The number of the take is in the key too, from the second on. Volume, tempo, pitch, pan, delay and pause aren't: they are applied to the audio afterwards, so changing them costs nothing.
 
 In `MainWindow`, all of this starts from `GenerateAsync`, `PlaySpeechAsync` and `SayChosenTake`.
 

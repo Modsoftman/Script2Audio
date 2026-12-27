@@ -31,9 +31,9 @@ public sealed class MixerTests: IDisposable {
         Directory.Delete(folder, recursive: true);
     }
 
-    Script Read(string blocks, string options = "") {
+    Script Read(string blocks, string options = "", string toms = "") {
         CheckResult check = ScriptParser.Parse(Encoding.UTF8.GetBytes(
-            $"Title\n{options}Voices\nMara: Nadia\nTom: Amina\nSounds\nstorm: storm.wav\n" +
+            $"Title\n{options}Voices\nMara: Nadia\nTom: Amina{toms}\nSounds\nstorm: storm.wav\n" +
             $"knock: knock.mp3; volume=50\nScript\n{blocks}"), folder);
         Assert.NotNull(check.Script);
         return check.Script;
@@ -490,20 +490,69 @@ public sealed class MixerTests: IDisposable {
         }
     }
 
+    // Each sound is only decoded once, as a loop can only carry on one with the same audio.
+    MixLayout LayOut(Script script, double level = Full) {
+        IReadOnlyList<byte[]> speech = Speech(script, level);
+        var sounds = new Dictionary<SoundSample, ClipAudio>();
+        int dialogs = 0;
+        return new MixLayout(script, block => {
+            if(block is not Cue cue) return ClipAudio.LoadSpeech(speech[dialogs++]);
+            SoundSample sample = Mixer.ReadSample(cue, folder);
+            if(!sounds.ContainsKey(sample)) sounds[sample] = ClipAudio.LoadSound(sample);
+            return sounds[sample];
+        });
+    }
+
+    // Returns how loud "pitch" is on the left and on the right of the mix at "time".
+    (double Left, double Right) Sides(Script script, int pitch, double time) {
+        var renderer = new MixRenderer(LayOut(script), 0, 2);
+        var sides = (Left: new List<float>(), Right: new List<float>());
+        for(var step = renderer.Read(); !step.IsEmpty; step = renderer.Read()) {
+            for(int i = 0; i < step.Length; i += 2) {
+                sides.Left.Add(step[i]);
+                sides.Right.Add(step[i + 1]);
+            }
+        }
+        return (Tones.Level(sides.Left.ToArray(), pitch, time),
+                Tones.Level(sides.Right.ToArray(), pitch, time));
+    }
+
+    // It is as strong everywhere, and the nearest pan counts. The loop goes on where it was, and
+    // takes a while to get to the other side. One that only sets the volume mustn't move it.
+    [Theory]
+    [InlineData("Mara: Hi.", Mara, 0.5, 0.25, 0.25)]
+    [InlineData("Mara: [pan=-100] Hi.", Mara, 0.5, 0.3536, 0)]
+    [InlineData("Mara: [pan=50] Hi.", Mara, 0.5, 0.1353, 0.3266)]
+    [InlineData("Tom: Hi.", Tom, 0.5, 0, 0.3536)]
+    [InlineData("Tom: [pan=0] Hi.", Tom, 0.5, 0.25, 0.25)]
+    [InlineData("{storm; loop=2; pan=-100}", Storm, 0.5, 0.3536, 0)]
+    [InlineData("{storm; loop=1; pan=-100}\n\n{storm; loop=0}\n\n{storm; loop=3; pan=100; " +
+                "ramp-start=2}", Storm, 0.5, 0.3536, 0)]
+    [InlineData("{storm; loop=1; pan=-100}\n\n{storm; loop=0}\n\n{storm; loop=3; pan=100; " +
+                "ramp-start=2}", Storm, 2, 0.25, 0.25)]
+    [InlineData("{storm; loop=1; pan=-100}\n\n{storm; loop=0}\n\n{storm; loop=3; pan=100; " +
+                "ramp-start=2}", Storm, 3.5, 0, 0.3536)]
+    public void APanMovesTheAudio(string blocks, int pitch, double time, double left,
+                                  double right) {
+        Script script = Read(blocks, "", "; pan=100");
+        (double onLeft, double onRight) = Sides(script, pitch, time);
+        Assert.Equal(left, onLeft, 0.02);
+        Assert.Equal(right, onRight, 0.02);
+    }
+
     // Playing starts anywhere, and has to sound the same as the whole mix does there. The loud part
     // makes the limiter work, and takes it half a second to get over.
     [Theory]
-    [InlineData(1)]
-    [InlineData(2)]
-    public void RendersTheSameFromAnywhere(int channels) {
-        Script script = Read("{storm; under; loop=1.3; volume=200; ramp-start=0.5}\n\n" +
-                             "Mara: [pause=0.1; volume=200] Hi.\n\n" +
-                             "Tom: [delay=-0.3; volume=200] Hi.\n\n{storm; under}\n\n{pause 1}");
-        IReadOnlyList<byte[]> speech = Speech(script, 0.9);
-        int dialogs = 0;
-        var layout = new MixLayout(script, block => block is Cue cue
-            ? ClipAudio.LoadSound(Mixer.ReadSample(cue, folder))
-            : ClipAudio.LoadSpeech(speech[dialogs++]));
+    [InlineData(1, "", "")]
+    [InlineData(2, "", "")]
+    [InlineData(2, "; pan=-60", "; pan=40")]
+    public void RendersTheSameFromAnywhere(int channels, string pan, string next) {
+        Script script = Read(
+            $"{{storm; under; loop=0.8; volume=200; ramp-start=0.5{pan}}}\n\n{{pause 0.6}}\n\n" +
+            $"{{storm; under; loop=1.3; volume=200; ramp-start=0.5{next}}}\n\n" +
+            $"Mara: [pause=0.1; volume=200{pan}] Hi.\n\n" +
+            $"Tom: [delay=-0.3; volume=200{next}] Hi.\n\n{{storm; under}}\n\n{{pause 1}}");
+        MixLayout layout = LayOut(script, 0.9);
         float[] Render(long position) {
             var renderer = new MixRenderer(layout, position, channels);
             var samples = new List<float>();

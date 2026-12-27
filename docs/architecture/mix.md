@@ -11,7 +11,7 @@ Read this before you change when or how loud anything is heard, or how the scrip
 | `api/ClipCache.cs` | Decodes in the background |
 | `api/MixPlayback.cs` | Plays a `ScriptMix`, and follows where it is |
 | `api/MixLimits.cs`, `api/ScriptLoudness.cs`, `api/LoudnessMeter.cs` | The marks and the figures for volumes in the main window |
-| `api/Loudness.cs`, `api/TempoChanger.cs` | Volume, tempo and pitch |
+| `api/Loudness.cs`, `api/TempoChanger.cs`, `api/Panning.cs` | Volume, tempo and pitch, and pan |
 | `api/SoundQueue.cs`, `gui/QueuePlayer.cs` | One sound by itself, repeated or not, without clicks |
 | `gui/MixPlayer.cs`, `gui/SamplePlayer.cs`, `gui/AudioOutput.cs` | The speakers |
 
@@ -22,6 +22,7 @@ How the settings of a script, a section, an entry and a block are combined, all 
 | Speed | the nearest one counts | speech | yes |
 | Tempo | multiplying | speech, sounds and, for the script's own, the timing | no |
 | Pitch | adding | speech and sounds | no |
+| Pan | the nearest one counts | speech and sounds | no |
 | Volume | multiplying percentages | everything | no |
 
 In `MainWindow`, look at `UpdateMix`, `OnPlayMix`, `FollowMix`, `MoveMix`, `ShowMixBusy` and `MarkLimits`.
@@ -46,6 +47,14 @@ In `MainWindow`, look at `UpdateMix`, `OnPlayMix`, `FollowMix`, `MoveMix`, `Show
 - `LoudnessMeter` measures how loud audio is to listen to. `ClipAudio` keeps what it finds, and `LiveMix` has `ScriptLoudness` compare the characters and the sounds with the character who speaks for the longest, who is at 100%, for the figures beside them in the main window. Those only use speech that is kept, and only the volumes in `Voices` and `Sounds`.
 - `Limiter` turns down what would be too loud. `MixRenderer` uses two for the mix, one that turns down only the sounds, to make room for the speech, and then one for everything, `SoundSampler.LoadToPlay` for a sound that is played by itself, and `Waveform` to draw what it does, so that all three agree about a sound that plays alone. `MixRenderer.StepsBefore` has to be long enough for both to settle, or playing from the middle would sound different.
 - `MixLimits` finds which entries the limiter turns down and what volume would avoid it, for the marks in the main window. It asks `MixRenderer` what its limiters did, so it has to change with them. It goes through the whole mix, so `LiveMix` runs it in the background, a moment after a change that can be heard, and raises `LimitsFound`, which is apart from `Decoded` because it needs no new layout. An hour-long script that is limited throughout takes it about two seconds in a Release build.
+
+## Pan
+
+- Only `Panning` turns a pan into what to multiply each side by, for the mix and for what is played by itself. It isn't part of any audio that is decoded, so it stays out of the keys of `LiveMix` and out of `Mixer.ReadSample`, as the volume does, and a change to one is heard without decoding anything again.
+- A pan can make one side louder than the audio is, so `MixClip.MostGain` counts it, and `ClipAudio.PeaksAt` is for a sound by itself. `MixLimits` leaves out whatever they say can't be too loud, so without them it would miss marks.
+- A clip with a pan makes `MixLayout.Channels` 2. One without any takes the same way through `MixClip.AddTo` as before there was a pan, and must give the same samples.
+- A loop that carries on goes to its new pan over `MixClip.PanLength`, from where the one before had got to. A `loop=0` has no pan, and `MixLayout` keeps it where that is.
+- `TrimWindow` leaves it out, as it does the tempo, and so does a pronunciation that is played.
 
 ## Tempo and pitch
 

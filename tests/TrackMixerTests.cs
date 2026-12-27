@@ -76,11 +76,16 @@ public sealed class TrackMixerTests: IDisposable {
     }
 
     [Theory]
-    [InlineData(AudioFormat.Flac, 1)]
-    [InlineData(AudioFormat.Flac, 2)]
-    [InlineData(AudioFormat.Wav, 1)]
-    public void WithLimitingTheTracksAddUpToTheMix(AudioFormat format, int channels) {
-        MixLayout layout = LayOut(Loud, channels: channels);
+    [InlineData(AudioFormat.Flac, 1, false)]
+    [InlineData(AudioFormat.Flac, 2, false)]
+    [InlineData(AudioFormat.Wav, 1, false)]
+    [InlineData(AudioFormat.Wav, 1, true)]
+    [InlineData(AudioFormat.Wav, 2, true)]
+    public void WithLimitingTheTracksAddUpToTheMix(AudioFormat format, int channels, bool pans) {
+        string blocks = !pans ? Loud
+            : Loud.Replace("loop}", "loop; pan=-70}").Replace("delay=-0.5", "delay=-0.5; pan=30");
+        MixLayout layout = LayOut(blocks, channels: channels);
+        Assert.Equal(pans ? 2 : channels, layout.Channels);
         float[] mix = EncodeMix(layout);
         AssertSame(mix, Add(Encode(layout, new TrackOptions(format, AvoidLimiting: false))));
         // The limiter does have something to do.

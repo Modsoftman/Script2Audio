@@ -41,7 +41,7 @@ script2audio keeps all the speech that it generates. A dialog is only generated 
 
 | Changing this uses minutes | Changing this is free |
 |---|---|
-| The words, or how to pronounce them | The volume, the tempo and the pitch |
+| The words, or how to pronounce them | The volume, the tempo, the pitch and the pan |
 | The mood | The delay and the pause |
 | The speed | Sounds, cues and pauses |
 | The voice or the language | The order of the script, and the names of characters |
@@ -57,7 +57,7 @@ A long piece of [synthesized](#synthesize-a-sound) music takes a few seconds to 
 
 ### Defaults and exceptions
 
-A character has a default mood, speed and language, which apply to everything they say. A dialog can have its own, which is used instead.
+A character has a default mood, speed, language and pan, which apply to everything they say. A dialog can have its own, which is used instead. The pan of a cue is used instead of its sound's too.
 
 Volumes and tempos are different, because they multiply. A volume says how loud something sounds, so a dialog at 50% is about half as loud as its character usually is, and a cue at 50% is about half as loud as its sound usually is. So you can make a character or sound louder everywhere, and keep the differences between its dialogs or cues.
 
@@ -98,6 +98,16 @@ Pitches add up, so if a character is at -3 and one of their dialogs at 1, that d
 
 Changing the pitch is free, like the tempo, and the speech or the sound takes as long as before. Music can sound rough far from its own pitch or tempo. If the app [synthesized it](#synthesize-a-sound), changing its notes is cleaner.
 
+### Pan
+
+You can put a voice or a sound to the left or the right, so that listeners can tell who is speaking, or where a door is. Set the **Pan** of a character, a dialog, a sound or a cue in its panel.
+
+It is from -100, all the way to the left, to 100, all the way to the right, and 0 is the middle. For people who talk to each other, about 15 to 40 to each side is enough. At 100, a voice is in one ear only, which is tiring in headphones.
+
+A dialog's pan is used instead of its character's, and a cue's instead of its sound's, so 0 puts one line in the middle. If a loop carries on with another pan, it moves there gradually. With a long start ramp, that can be a car that drives past.
+
+Changing the pan is free, and you hear it at once. A script with one is exported in stereo, unless you [choose mono](#export-the-audio). Then everything is in the middle again, and what was far to one side is a little quieter.
+
 ### Time runs down the page
 
 Each entry of the script starts when the one before it ends. There are two ways to overlap them:
@@ -107,7 +117,7 @@ Each entry of the script starts when the one before it ends. There are two ways 
 
 ### The audio follows the script
 
-There is nothing to generate again after a change that is free, such as to a volume, a tempo, a pitch, a pause or the order of the script. You hear it the next time you press **Play**, or almost at once if the script is playing. The [colored bars](#what-the-colors-mean) beside the script show what can be heard, and what needs new speech first.
+There is nothing to generate again after a change that is free, such as to a volume, a tempo, a pitch, a pan, a pause or the order of the script. You hear it the next time you press **Play**, or almost at once if the script is playing. The [colored bars](#what-the-colors-mean) beside the script show what can be heard, and what needs new speech first.
 
 ## Get started
 
@@ -559,10 +569,11 @@ Click a line in **Voices** to see the character's settings. They apply to everyt
 4. **Speed,** from 0.5 to 1.5. Normal speed is 1.
 5. **Tempo,** from 0.5 to 2. It makes the speech faster or slower [after it has been generated](#speed-and-tempo).
 6. **Pitch,** from -12 to 12 semitones. A negative number makes the voice [lower](#pitch).
-7. **Volume,** from 0 to 200%.
-8. **Language.** Leave it empty for TaskAGI to detect it.
-9. **Sample dialog.** Type anything here, and press **Play** to hear the character say it. It isn't part of the script, but it uses your minutes like any other speech.
-10. **Move or delete** the character.
+7. **Pan,** from -100, the left, to 100, the right. [0 is the middle](#pan).
+8. **Volume,** from 0 to 200%.
+9. **Language.** Leave it empty for TaskAGI to detect it.
+10. **Sample dialog.** Type anything here, and press **Play** to hear the character say it. It isn't part of the script, but it uses your minutes like any other speech.
+11. **Move or delete** the character.
 
 ### Choose a voice
 
@@ -578,7 +589,7 @@ Press **Change…** to compare the voices. Listening to the samples doesn't use 
 
 Directable and standard are TaskAGI's own labels. Both types of voice can be given any mood. The voices that you have cloned at TaskAGI are listed too, as the type **Clone**, under every language, as they can speak any of them. A clone's sample is the recording that it was made from. Voices that you have made in TaskAGI HyperVoice Studio, by describing them in a prompt, are listed as clones too. Since a clone can't be given moods, put how the voice should sound in the prompt.
 
-A clone doesn't follow moods: it reads out whatever is in square brackets as if it were part of the words. So giving a character a clone takes away their default mood, and the mood is dimmed for them and their dialogs. A mood that one of their dialogs already has is reported as a mistake, for you to take out. Their dialogs can still have a speed, tempo, pitch, volume, language, delay, pause and take.
+A clone doesn't follow moods: it reads out whatever is in square brackets as if it were part of the words. So giving a character a clone takes away their default mood, and the mood is dimmed for them and their dialogs. A mood that one of their dialogs already has is reported as a mistake, for you to take out. Their dialogs can still have a speed, tempo, pitch, pan, volume, language, delay, pause and take.
 
 ## Dialogs
 
@@ -592,12 +603,13 @@ Click a dialog to see its directions, which say how it is spoken.
 4. **Speed.** The gray number is the character's own speed, which applies if you leave this empty.
 5. **Tempo,** which [multiplies the character's own](#speed-and-tempo). Changing it uses none of your minutes.
 6. **Pitch,** which is [added to the character's own](#pitch). This is free to change too.
-7. **Volume,** as a percentage of the character's own.
-8. **Language.** The gray code is the character's own, which applies if you leave this empty. It is for someone who says a line in another language. How well a voice does that depends on the voice, so listen to it.
-9. **Delay before:** extra silence before the dialog. A negative number starts it early, to [interrupt](../SCRIPT_FORMAT.md#interruptions) whoever is speaking.
-10. **Pause after:** the length of the silence after the dialog. If this is empty, there is a short, natural pause.
-11. **Take:** which [performance](#try-another-take) of the dialog to use. If this is empty, it is the first. Those with a ♪ in the list have been generated, so they are free to choose, and the note under it says how many there are. Choosing any other generates it at once, which uses your minutes. Either way, you hear it once. **Delete take** [deletes the one that is chosen](#delete-a-take).
-12. **Play** this dialog. If its speech hasn't been generated, that happens first, and uses your minutes. **♪ Audio generated** means that it is free to play.
+7. **Pan,** from [the left to the right](#pan), instead of the character's own, which is in gray. This is free to change too.
+8. **Volume,** as a percentage of the character's own.
+9. **Language.** The gray code is the character's own, which applies if you leave this empty. It is for someone who says a line in another language. How well a voice does that depends on the voice, so listen to it.
+10. **Delay before:** extra silence before the dialog. A negative number starts it early, to [interrupt](../SCRIPT_FORMAT.md#interruptions) whoever is speaking.
+11. **Pause after:** the length of the silence after the dialog. If this is empty, there is a short, natural pause.
+12. **Take:** which [performance](#try-another-take) of the dialog to use. If this is empty, it is the first. Those with a ♪ in the list have been generated, so they are free to choose, and the note under it says how many there are. Choosing any other generates it at once, which uses your minutes. Either way, you hear it once. **Delete take** [deletes the one that is chosen](#delete-a-take).
+13. **Play** this dialog. If its speech hasn't been generated, that happens first, and uses your minutes. **♪ Audio generated** means that it is free to play.
 
 To change the mood partway through a dialog, type another one in square brackets among the words: `Mara: [happy] You're soaked. [gently] Come in, then.`
 
@@ -716,8 +728,9 @@ Press **Add sound**, and then **Browse…** in the panel to find an MP3, Ogg Vor
 4. **Trim & Level** shows the waveform, to [trim the sound and set its volume](#trim-and-level-a-sound). You can also type how many seconds to leave out at the start and the end. These are seconds of the file itself, whatever the tempo. The file isn't changed.
 5. **Tempo,** from 0.5 to 2, for every cue that plays this sound. The [tempos of the script and of all the sounds](#speed-and-tempo) multiply it.
 6. **Pitch,** from -12 to 12 semitones. A negative number makes the sound [lower](#pitch).
-7. **Volume,** for every cue that plays this sound.
-8. **Play** the sound as it is now, at its tempo, or repeat it. Changing a setting stops it, so press **Play** again to hear the change. If the button is dimmed, hold the pointer over it to see why. A long sound can take a few seconds to read or to make, which the button shows, and pressing it again stops that.
+7. **Pan,** from -100, the left, to 100, the right. [0 is the middle](#pan).
+8. **Volume,** for every cue that plays this sound.
+9. **Play** the sound as it is now, at its tempo, or repeat it. Changing a setting stops it, so press **Play** again to hear the change. If the button is dimmed, hold the pointer over it to see why. A long sound can take a few seconds to read or to make, which the button shows, and pressing it again stops that.
 
 The panel of a synthesized sound also has **Regenerate**, which [makes it again](#regenerate-a-synthesized-sound), with other choices for whatever is plainly random in it.
 
@@ -839,8 +852,9 @@ A cue is the name of a sound in braces, such as `{knock}`. Normally the script w
 7. **Volume,** as a percentage of the sound's own.
 8. **Tempo,** which multiplies [the sound's own](#speed-and-tempo), for this cue only.
 9. **Pitch,** which is [added to the sound's own](#pitch), for this cue only.
-10. **Start ramp:** how many seconds the sound takes to get to this volume, up from silence. If its loop is already playing, it goes there from the volume that it has. If the cue stops the sound, this is how long it takes to fade out.
-11. **End ramp:** how many seconds before its end the sound starts to fall to silence. If the same loop is cued again, it goes to the volume of that cue instead.
+10. **Pan,** from [the left to the right](#pan), instead of the sound's own, for this cue only.
+11. **Start ramp:** how many seconds the sound takes to get to this volume, up from silence. If its loop is already playing, it goes there from the volume that it has. If the cue stops the sound, this is how long it takes to fade out.
+12. **End ramp:** how many seconds before its end the sound starts to fall to silence. If the same loop is cued again, it goes to the volume of that cue instead.
 
 **Play** plays the cue by itself, with its ramps. How two loops run into each other can only be heard by playing the script.
 
@@ -926,7 +940,7 @@ Choose **File > Export Audio** to save the whole script as one file, as it is no
     - **Ogg Vorbis** is about as small as an MP3, and can be made on any system, but some players, such as Apple's, may not play it.
     - **FLAC** loses nothing, like a WAV, but is often about half as big. Most audio editors can open it, and so can many players.
     - **WAV** isn't compressed, so it loses nothing, but it is large. Any audio or video editor can open it. It can't be bigger than 4 GB, which is about 6 hours in stereo.
-2. **Channels.** **Automatic** is stereo if any sound in the script is, and mono if none are. **Mono** is always one channel, which makes a smaller file. Something that is only on one side is then half as loud. Playing the script in the app is always in stereo. An Ogg Vorbis file always has two channels, which are the same if it is mono.
+2. **Channels.** **Automatic** is stereo if any sound in the script is, or if anything has a [pan](#pan), and otherwise mono. **Mono** is always one channel, which makes a smaller file. Something that is only on one side is then quieter. Playing the script in the app is always in stereo. An Ogg Vorbis file always has two channels, which are the same if it is mono.
 3. **Quality,** for an MP3, an M4B or an Ogg Vorbis file. The better it is, the bigger the file.
 4. **[Loudness](#loudness).** Under it is how loud the script is now.
 5. **[Chapter marks](#chapter-marks).**
@@ -1018,7 +1032,7 @@ Choose **File > Multi-Track Export** to mix the script in another app, such as A
 
 Press **Export…** to choose where to put the tracks. They go in a folder there with the name of the script, such as `visitor-Tracks`, and are called `Voice-Mara.flac` and `Sound-storm.flac`, for example. Blanks and punctuation in a name become underscores, as in `Voice-Old_Tom.flac`, so that the files are easy to use on any system. The app asks before it replaces any, but it doesn't delete the track of a character or sound that you have since renamed or taken out, so look out for old ones.
 
-- **The tracks are stereo if any sound in the script is,** even those that are the same on both sides. Some apps play a mono track more quietly than a stereo one, which would change the balance.
+- **The tracks are stereo if any sound in the script is, or if anything has a [pan](#pan),** even those that are the same on both sides. Some apps play a mono track more quietly than a stereo one, which would change the balance.
 - **They have no [loudness](#loudness) to choose,** because they have to add up to the mix. Set that in the other app, once you have mixed them.
 - **In the other app, volumes are in decibels.** Halving a volume in script2audio takes away 10 decibels. To bring the tracks back up, raise the volume of all of them, or of the whole project, by the same amount, and add a limiter there if they get too loud.
 

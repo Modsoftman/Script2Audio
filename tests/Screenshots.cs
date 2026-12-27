@@ -273,18 +273,18 @@ public sealed class Screenshots: IDisposable {
     void TakePanels(MainWindow window) {
         Enter(window, window.Document.Voices[1]);
         TakePanel(window, "character", Field("Name"), Field("Voice"), Field("Default mood"),
-                  Field("Speed"), Field("Tempo"), Field("Pitch (semitones)"),
+                  Field("Speed"), Field("Tempo"), Field("Pitch (semitones)"), Field("Pan"),
                   Field("Volume %"), Field("Language"), Field("Sample dialog"),
                   Labeled("✕ Delete"));
         Enter(window, window.Document.Sounds[1]);
         TakePanel(window, "sound", Field("Name"), Field("Source"),
                   Labeled("Synthesize…", Side.Above),
-                  Labeled("Trim & Level"), Field("Tempo"), Field("Pitch (semitones)"),
+                  Labeled("Trim & Level"), Field("Tempo"), Field("Pitch (semitones)"), Field("Pan"),
                   Field("Volume %"), LoopButton);
         Enter(window, window.Document.Entries[4]);
         TakePanel(window, "dialog", Field("Character"), Field("Mood"),
                   Labeled("Insert Vocal Sound"), Field("Speed"),
-                  Field("Tempo"), Field("Pitch (semitones)"),
+                  Field("Tempo"), Field("Pitch (semitones)"), Field("Pan"),
                   Field("Volume %"), Field("Language"), Field("Delay before, in seconds"),
                   Field("Pause after, in seconds"), Field("Take"),
                   new Part(control => control.Name == "GeneratedText", Side.Right));
@@ -294,7 +294,7 @@ public sealed class Screenshots: IDisposable {
                   Labeled("Wait for it to end, instead of playing it"),
                   Labeled("Play it under the script"), Labeled("Loop"),
                   Field("Loop for, in seconds"), Field("Volume %"),
-                  Field("Tempo"), Field("Pitch, semitones"),
+                  Field("Tempo"), Field("Pitch, semitones"), Field("Pan"),
                   Field("Start ramp, seconds"), Field("End ramp, seconds"));
     }
 
@@ -333,9 +333,9 @@ public sealed class Screenshots: IDisposable {
             Path.Combine(AppContext.BaseDirectory, "docs", "example"))));
         Assert.True(await window.SaveExampleAsync(Path.Combine(folder, "example_script.s2a")));
         ScriptEntry dialog = window.Document.Entries.First(
-            entry => entry.Text.StartsWith("Caoimhe: The wind"));
+            entry => entry.Text.StartsWith("Caoimhe: [pan=-50] The wind"));
         dialog.Mood = "sad";
-        Assert.StartsWith("Caoimhe: [sad]", dialog.Text);
+        Assert.StartsWith("Caoimhe: [sad; pan=-50]", dialog.Text);
         Enter(window, dialog);
         WaitForMix(window);
         // The real path would have the name of whoever takes this.

@@ -47,6 +47,9 @@ public record Character(string Name, string Voice, int Line) {
     // isn't sent either. It is the one on the line added to that of all the voices.
     public double Pitch { get; init; }
 
+    // Where the voice is, from -100, the left, to 100, the right. This isn't sent either.
+    public double Pan { get; init; }
+
     // A percentage, as Loudness describes. TaskAGI has no setting for it, so it is applied to the
     // audio. It is the one on the line multiplied by those of the script and of all the voices.
     public double Volume { get; init; } = 100;
@@ -63,12 +66,14 @@ public record Character(string Name, string Voice, int Line) {
 // it can be relative to the script's folder. Volume is a percentage. Tempo is how many times faster
 // to play it. Both are the one on the line multiplied by those of the script and of all the sounds.
 // Pitch is how many semitones higher to play it, which is the one on the line and that of all the
-// sounds added together. The trims are in seconds of the file, whatever the tempo.
+// sounds added together. Pan is from -100, the left, to 100, the right. The trims are in seconds of
+// the file, whatever the tempo.
 //
 public record Sound(string Name, string Path, int Line) {
     public double Volume { get; init; } = 100;
     public double Tempo { get; init; } = 1;
     public double Pitch { get; init; }
+    public double Pan { get; init; }
     public double TrimStart { get; init; }
     public double TrimEnd { get; init; }
 
@@ -90,7 +95,7 @@ public abstract record Block(int Line);
 // DIALOG
 // One block of speech, which becomes one request to TaskAGI. Text is the words, with any moods
 // that come after its start still among them in square brackets. Mood is the one it starts with, or
-// null if it has none or Text starts with one. That, the speed and the language are the
+// null if it has none or Text starts with one. That, the speed, the language and the pan are the
 // character's, unless the dialog's directions replace them. The volume is the character's
 // multiplied by the one in the directions, so it can be more than 200. The tempo is multiplied too,
 // and the pitch is added to the character's. Take is which performance of the words to use, and is
@@ -102,6 +107,7 @@ public record Dialog(Character Character, string Text, int Line): Block(Line) {
     public string Language { get; init; } = Character.Language;
     public double Tempo { get; init; } = Character.Tempo;
     public double Pitch { get; init; } = Character.Pitch;
+    public double Pan { get; init; } = Character.Pan;
     public double Volume { get; init; } = Character.Volume;
 
     // The seconds of silence to add before it, or if it is negative, how much sooner to start.
@@ -128,9 +134,10 @@ public record Dialog(Character Character, string Text, int Line): Block(Line) {
 // One sound cue. It either stops its sound, waits for it to end, or plays it with the rest of
 // these. If it loops, that is for LoopSeconds, or until it is stopped if that is null. The volume
 // is the sound's multiplied by the one in the cue, so it can be up to 400. The tempo is
-// multiplied too, and the pitch is added to the sound's. RampStart is how many seconds the sound
-// takes to get to its volume after the cue, or to silence if the cue stops it, and RampEnd how long
-// before its end its volume starts to change. They are null if they aren't given.
+// multiplied too, the pitch is added to the sound's, and the pan replaces it. RampStart is how many
+// seconds the sound takes to get to its volume after the cue, or to silence if the cue stops it,
+// and RampEnd how long before its end its volume starts to change. They are null if they aren't
+// given.
 //
 public record Cue(Sound Sound, int Line): Block(Line) {
     public bool Stop { get; init; }
@@ -141,6 +148,7 @@ public record Cue(Sound Sound, int Line): Block(Line) {
     public double Volume { get; init; } = Sound.Volume;
     public double Tempo { get; init; } = Sound.Tempo;
     public double Pitch { get; init; } = Sound.Pitch;
+    public double Pan { get; init; } = Sound.Pan;
     public double? RampStart { get; init; }
     public double? RampEnd { get; init; }
 }

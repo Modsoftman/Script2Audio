@@ -22,6 +22,11 @@ public static class Choices {
         ["-12", "-9", "-6", "-5", "-4", "-3", "-2", "-1", "0", "1", "2", "3", "4", "5", "6", "9",
          "12"];
 
+    // From the left to the right.
+    public static readonly string[] Pans =
+        ["-100", "-75", "-50", "-40", "-30", "-20", "-10", "0", "10", "20", "30", "40", "50", "75",
+         "100"];
+
     public static readonly string[] Volumes =
         ["0", "25", "50", "75", "100", "125", "150", "175", "200"];
 

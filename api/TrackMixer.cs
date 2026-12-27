@@ -258,7 +258,7 @@ public class TrackMixer {
         }
         // In a FLAC, silence takes almost no room, and nor does a channel that is the same.
         return (long)(layout.Tracks.SelectMany(track => track.Clips).Sum(
-            clip => (clip.End - clip.Start) * clip.Channels) * sizeof(short) *
+            clip => (clip.End - clip.Start) * (clip.IsPanned ? 2 : clip.Channels)) * sizeof(short) *
             ExportOptions.FlacPart);
     }
 

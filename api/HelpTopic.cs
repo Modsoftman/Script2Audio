@@ -25,6 +25,7 @@ public record HelpTopic(string Document, string Heading) {
         ["speed"]      = Parse("speed-and-tempo"),
         ["tempo"]      = Parse("speed-and-tempo"),
         ["pitch"]      = Parse("pitch"),
+        ["pan"]        = Parse("pan"),
         ["volume"]     = new(Format, "volumes"),
         ["language"]   = new(Format, "directions"),
         ["take"]       = Parse("try-another-take"),

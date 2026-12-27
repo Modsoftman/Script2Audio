@@ -620,6 +620,7 @@ public class ScriptDocument: Editable {
         if(second.Speed.Trim() == "") second.Speed = first.Speed;
         if(second.Tempo.Trim() == "") second.Tempo = first.Tempo;
         if(second.Pitch.Trim() == "") second.Pitch = first.Pitch;
+        if(second.Pan.Trim() == "") second.Pan = first.Pan;
         if(second.Volume.Trim() == "") second.Volume = first.Volume;
         if(second.Language.Trim() == "") second.Language = first.Language;
         if(isNext && second.Pause.Trim() == "" && first.Pause.Trim() != "") {
@@ -660,14 +661,14 @@ public class ScriptDocument: Editable {
         if(!HaveSameSpeaker(first, second)) return;
         (ScriptEntry a, ScriptEntry b) = ((ScriptEntry)first, (ScriptEntry)second);
         static string[] Read(ScriptEntry entry) => new[] {
-            entry.Speed, entry.Tempo, entry.Pitch, entry.Volume, entry.Language,
+            entry.Speed, entry.Tempo, entry.Pitch, entry.Pan, entry.Volume, entry.Language,
         }.Select(setting => setting.Trim()).ToArray();
         if(!Read(a).SequenceEqual(Read(b), StringComparer.OrdinalIgnoreCase)) return;
 
         string mood = MoodAfter(a);
         if(mood == "") mood = a.Speaker.Mood.Trim();
         if(mood.Equals(b.Mood.Trim(), StringComparison.OrdinalIgnoreCase)) b.Mood = "";
-        b.Speed = b.Tempo = b.Pitch = b.Volume = b.Language = b.Take = "";
+        b.Speed = b.Tempo = b.Pitch = b.Pan = b.Volume = b.Language = b.Take = "";
         if(b.Pause.Trim() != "") {
             a.Pause = b.Pause;
             b.Pause = "";
@@ -1221,12 +1222,13 @@ public class SoundOptionsEntry: SectionOptionsEntry;
 // An entry that says how words are spoken: for a character, or for one dialog.
 //
 public abstract class SpeechEntry: TextEntry {
-    string mood = "", speed = "", tempo = "", pitch = "", volume = "", language = "";
+    string mood = "", speed = "", tempo = "", pitch = "", pan = "", volume = "", language = "";
 
     public string Mood { get => mood; set => SetText(ref mood, value); }
     public string Speed { get => speed; set => SetText(ref speed, value); }
     public string Tempo { get => tempo; set => SetText(ref tempo, value); }
     public string Pitch { get => pitch; set => SetText(ref pitch, value); }
+    public string Pan { get => pan; set => SetText(ref pan, value); }
     public string Volume { get => volume; set => SetText(ref volume, value); }
     public string Language { get => language; set => SetText(ref language, value); }
 
@@ -1279,13 +1281,14 @@ public record FoldedSound(string Comment, string Name);
 // lines.
 //
 public class SoundEntry: TextEntry {
-    string name = "", path = "", tempo = "", pitch = "", volume = "";
+    string name = "", path = "", tempo = "", pitch = "", pan = "", volume = "";
     string trimStart = "", trimEnd = "";
 
     public string Name { get => name; set => SetText(ref name, value); }
     public string Path { get => path; set => SetText(ref path, value); }
     public string Tempo { get => tempo; set => SetText(ref tempo, value); }
     public string Pitch { get => pitch; set => SetText(ref pitch, value); }
+    public string Pan { get => pan; set => SetText(ref pan, value); }
     public string Volume { get => volume; set => SetText(ref volume, value); }
 
     // How many seconds of the file to leave out at each end, whatever the tempo.
@@ -1628,7 +1631,7 @@ public class SoundCue: Editable {
     SoundEntry sound;
     bool stop, wait, under, loop, isInline;
     string loopSeconds = "", seconds = "", volume = "", unrecognized = "";
-    string tempo = "", pitch = "", rampStart = "", rampEnd = "";
+    string tempo = "", pitch = "", pan = "", rampStart = "", rampEnd = "";
 
     // Setting this to null does nothing, for the same reason as ScriptEntry.Speaker.
     public SoundEntry Sound {
@@ -1696,6 +1699,7 @@ public class SoundCue: Editable {
     public string Volume { get => volume; set => SetText(ref volume, value); }
     public string Tempo { get => tempo; set => SetText(ref tempo, value); }
     public string Pitch { get => pitch; set => SetText(ref pitch, value); }
+    public string Pan { get => pan; set => SetText(ref pan, value); }
     public string RampStart { get => rampStart; set => SetText(ref rampStart, value); }
     public string RampEnd { get => rampEnd; set => SetText(ref rampEnd, value); }
     public string Unrecognized { get => unrecognized; set => SetText(ref unrecognized, value); }

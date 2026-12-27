@@ -82,7 +82,7 @@ public static class Mixer {
 
     // READ SAMPLE
     // Returns what has to be decoded for a cue that plays its sound. The path of that is relative
-    // to "folder". The volume and how long a loop lasts are left to MixLayout.
+    // to "folder". The volume, the pan and how long a loop lasts are left to MixLayout.
     //
     public static SoundSample ReadSample(Cue cue, string folder) {
         return new SoundSample(SoundSampler.Resolve(folder, cue.Sound.Path), 100, cue.Loop,

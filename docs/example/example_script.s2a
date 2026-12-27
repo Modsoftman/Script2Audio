@@ -1,5 +1,5 @@
 # The Keeper of Gull Rock
-[tempo=1.2; volume=50]
+[tempo=1.2; volume=40]
 
 
 METADATA
@@ -17,7 +17,7 @@ VOICES
 Narrator: Rupert; speed=0.95; pitch=-2; volume=125 [calm and unhurried, like a bedtime story]
 Caoimhe: Nadia [wry and a little tired]
 Old Tom: Victor; speed=0.9; tempo=0.8; pitch=-2; language=en
-French Operator: Hélène; volume=87; language=fr [urgent, through static]
+French Operator: Hélène; volume=80; language=fr [urgent, through static]
 Radio Operator: Amina; speed=1.1; tempo=1.05; volume=87
 
 
@@ -78,10 +78,9 @@ pounding again: sounds/knocking.mp3; volume=110
 door opens: [foley, f=75 dooropen]; volume=170
 door slams: [foley, f=90 doorshut]
 
-Tom comes in: [foley, t=75 u=10 f=75 p=-40
-p~ 2?{ stonestep } p=0 stonestep]; volume=200
+Tom comes in: [foley, t=75 u=10 f=75 p=50 p~ 2?{ stonestep } p=40 stonestep]; volume=200
 
-Tom sits down: [foley, t=80 u=10 f=45 6{ woodstep }]
+Tom sits down: [foley, t=80 u=10 f=45 p=40 p~ 6{ woodstep } p=-50]
 static: [static]; volume=107
 
 // A big band on Caoimhe's old radio, in a
@@ -141,38 +140,38 @@ SCRIPT
 {fanfare; stop; under; ramp-start=6}
 {pause 0.8}
 
-Narrator: [volume=150; pause=2] [#title]
+Narrator: [pan=-20; volume=150; pause=2] [#title]
 
-Narrator: [volume=150; pause=3] [##title]
+Narrator: [pan=20; volume=150; pause=3] [##title]
 
 // Caoimhe's radio plays by itself for a moment, and then goes down behind the words
-{radio static; under; loop; ramp-start=2}
-{radio swing; under; loop; ramp-start=3}
+{radio static; under; loop; pan=-50; ramp-start=2}
+{radio swing; under; loop; pan=-50; ramp-start=3}
 {pause 6}
-{radio static; under; loop; volume=70; ramp-start=1.5}
-{radio swing; under; loop; volume=60; ramp-start=1.5}
+{radio static; under; loop; volume=70; pan=-50; ramp-start=1.5}
+{radio swing; under; loop; volume=60; pan=-50; ramp-start=1.5}
 
 Narrator: [tempo=1.1] Nobody had visited the lighthouse at Gull Rock since October. So when the knocking came, a little after midnight, Caoimhe took it for the wind.
-{knock; volume=150}
+{knock; volume=115; pan=50}
 
-Caoimhe: The wind doesn't usually knock three times.
+Caoimhe: [pan=-50] The wind doesn't usually knock three times.
 
-{pounding; volume=150}
+{pounding; volume=115; pan=50}
 
-Caoimhe: [calling out, cautious; pause=0] Who's there?
+Caoimhe: [calling out, cautious; pan=-50; pause=0] Who's there?
 
-Old Tom: [hoarse, shouting over the wind; speed=1.1; tempo=0.9; volume=115; delay=-0.3] It's Tom! Tom Brennan! Let me in before I drown standing up!
+Old Tom: [hoarse, shouting over the wind; speed=1.1; tempo=0.9; pan=50; volume=115; delay=-0.3] It's Tom! Tom Brennan! Let me in before I drown standing up!
 
 Narrator: Caoimhe turned off the radio
 {radio swing; stop}
 {radio static; stop}
 Narrator: and walked towards the door.
-{[foley, t=90 v=30 f=10 6{woodstep}]; volume=150}
+{[foley, t=90 v=30 f=10 p=-50 p~ 6{woodstep} p=50]; volume=150}
 {pause 0.6}
 
 Narrator: [tempo=1.1] She lifted the bar off the door, opened it, and stepped back.
-{door opens}
-{storm; under; loop; volume=200; ramp-start=1; ramp-end=2}
+{door opens; pan=50}
+{storm; under; loop; volume=200; pan=30; ramp-start=1; ramp-end=2}
 {lightning; under; volume=140}
 {pause 2}
 {Tom comes in}
@@ -180,20 +179,20 @@ Narrator: [tempo=1.1] She lifted the bar off the door, opened it, and stepped ba
 // The volume goes up so he can be heard over the storm
 Narrator: [volume=150] The storm came in first, and the old man came in after it. Caoimhe pushed the door shut behind him.
 {storm; under; loop; volume=60; ramp-start=1; ramp-end=2}
-{door slams; volume=200}
+{door slams; volume=150; pan=50}
 
 ## Chapter #: Old Tom
 Narrator: [volume=150; delay=1.5] [##title]
 {Tom sits down; under}
-Old Tom: [sigh; delay=1.5] That's better. You've let the fire go down, I see.
+Old Tom: [sigh; pan=-50; delay=1.5] That's better. You've let the fire go down, I see.
 
-Caoimhe: [flat disbelief; pause=2; take=2] Tom. They buried you in the spring.
+Caoimhe: [flat disbelief; pan=-50; pause=2; take=2] Tom. They buried you in the spring.
 
 {lightning; under; volume=100}
 {storm; loop=0; volume=130}
 {storm; under; loop; volume=60; ramp-start=3}
 
-Old Tom: [slowly, with quiet amusement; volume=150] Did they? Well.
+Old Tom: [slowly, with quiet amusement; pan=-50; volume=150] Did they? Well.
 I'll tell you one thing: it didn't take.
 
 ### Section #: Radio Call
@@ -213,15 +212,15 @@ Radio Operator: [fearful] Repeat, your light is out.
 ### Section #: The Surprise
 Caoimhe: [whispering; speed=0.8] I lit it myself an hour ago.
 
-Old Tom: [laugh; delay=0.5] An hour, was it? [gently, almost kindly] Look again, Caoimhe.
+Old Tom: [laugh; pan=-50; delay=0.5] An hour, was it? [gently, almost kindly] Look again, Caoimhe.
 
 Narrator: And somebody
 {[weather, v=100 f=100 thunder]; under}
-{pounding again; under; loop; volume=150}
+{pounding again; under; loop; volume=115; pan=50}
 Narrator: [delay=1] knocked on the door again.
 {pause 2}
 
-Old Tom: [said in an evil and cruel manner; volume=150] Now, who could that possibly be? [laugh]
+Old Tom: [said in an evil and cruel manner; pan=-50; volume=150] Now, who could that possibly be? [laugh]
 
 /*
 Now fade out the two sounds,

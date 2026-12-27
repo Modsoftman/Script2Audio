@@ -32,10 +32,10 @@ record LimitTarget(TextEntry Entry, double Volume, IReadOnlyList<int> Blocks);
 
 
 // SOUND ALONE
-// A sound of the script as it is when it is played by itself. Volume is all of its volumes
+// A sound of the script as it is when it is played by itself, at Pan. Volume is all of its volumes
 // multiplied, and Levels are the entries that those are of, each with its own.
 //
-record SoundAlone(double Volume, ClipAudio Audio, IReadOnlyList<SoundLevel> Levels);
+record SoundAlone(double Volume, double Pan, ClipAudio Audio, IReadOnlyList<SoundLevel> Levels);
 
 record SoundLevel(TextEntry Entry, double Volume);
 
@@ -111,6 +111,7 @@ class MixLimits {
         return targets.Count == other.targets.Count && sounds.Count == other.sounds.Count &&
                sounds.Zip(other.sounds).All(
                    pair => pair.First.Volume == pair.Second.Volume &&
+                           pair.First.Pan == pair.Second.Pan &&
                            pair.First.Audio == pair.Second.Audio &&
                            pair.First.Levels.SequenceEqual(pair.Second.Levels)) &&
                targets.Zip(other.targets).All(
@@ -167,7 +168,7 @@ class MixLimits {
     // it could be multiplied by for that not to happen, or null if it doesn't.
     //
     static (double Percent, double Gain)? FindAlone(SoundAlone sound) {
-        IReadOnlyList<float> peaks = sound.Audio.Peaks;
+        IReadOnlyList<float> peaks = sound.Audio.PeaksAt(sound.Pan);
         double level = Loudness.ToGain(sound.Volume);
         double loudest = peaks.DefaultIfEmpty(0).Max() * level;
         if(loudest <= Limiter.Ceiling) return null;

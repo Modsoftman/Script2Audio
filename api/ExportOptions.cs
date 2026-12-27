@@ -22,7 +22,7 @@ public enum AudioQuality { Smaller, Standard, High }
 
 
 // EXPORT OPTIONS
-// What the user can choose about a file. If Mono is false, it is stereo only if a sound is. If
+// What the user can choose about a file. If Mono is false, it is stereo only if the mix is. If
 // ChapterMarks, it has a mark for each chapter, if there are any and its format can have them.
 // Loudness is what to bring it to. CustomLevel is the last level that the user typed, in LUFS, which
 // is only used if Loudness is Custom.
