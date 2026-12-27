@@ -150,6 +150,7 @@ You can open the tutorial at any time with **Help > Open Example Tutorial**. The
 
 - **The Keeper of Gull Rock** is the radio play of the tutorial, without the balloons.
 - **Piano Pieces** shows what the piano can do.
+- **String Pieces** does the same for the violin, the viola, the cello and the double bass: alone, with a piano and together.
 - **Synthesized Sounds** has every sound that script2audio can [make by itself](#synthesize-a-sound).
 
 They are read-only. You can look at every setting, [find](#find-and-replace) something, and play them straight away, as their speech and most of their music are included. Only the long pieces at the end of **Synthesized Sounds** and **String Pieces** aren't. The app makes those while you listen to the rest, the first time that you open them. Playing an example needs no TaskAGI key and uses none of your minutes. You can also select text and copy it, to paste it into a script of your own.
@@ -629,9 +630,9 @@ Choose **File > Delete Takes** to see how many takes there are for the dialogs o
 
 Choose **File > Delete ALL Takes** to delete every take that is kept on this computer, for all the scripts there have ever been, and not only the one that is open. This includes speech from before you changed a dialog. The app first says how many takes there are, how much room they use, and very roughly how many minutes it would take to generate them again, which it can only guess from the length of the audio.
 
-**Keep the takes of the script that is open** is ticked to begin with, so only the other scripts lose their speech. It keeps the unused takes too, but only of what the dialogs say now, and not of any that have a mistake in them. It isn't there if the script has no takes.
+**Keep the takes of the script that is open** is ticked to begin with, so only the other scripts lose their speech. It keeps the unused takes too, but only of what the dialogs say now, and not of any that have a mistake in them. It isn't there if the script has no takes or synthesized sounds that are kept.
 
-The [synthesized sounds](#synthesized-sounds-are-kept-too) that are kept are deleted too, and the app says how much room those use. Nothing is lost with them, as they are made again when a script needs them.
+The [synthesized sounds](#synthesized-sounds-are-kept-too) that are kept are deleted too, except those of the script that is open if you keep its takes, and the app says how much room they use. Nothing is lost with them, as they are made again when a script needs them.
 
 **This can't be undone.** The scripts whose speech is deleted have to be generated again, which uses your minutes and sounds different.
 
@@ -677,11 +678,12 @@ Press **Add sound**, and then **Browse…** in the panel to find an MP3, Ogg Vor
 2. **Source.** Where the sound comes from: the path of a file, or a sound that the app makes, in square brackets. A path is relative to the folder of the script, so you can move the whole folder somewhere else. **Browse…** finds a file.
 3. **Synthesize…** makes [a sound without a file](#synthesize-a-sound).
 4. **Trim & Level** shows the waveform, to [trim the sound and set its volume](#trim-and-level-a-sound). You can also type how many seconds to leave out at the start and the end. These are seconds of the file itself, whatever the tempo. The file isn't changed.
-5. **Regenerate** [makes a synthesized sound again](#regenerate-a-synthesized-sound), with other choices for whatever is plainly random in it.
-6. **Tempo,** from 0.5 to 2, for every cue that plays this sound. The [tempos of the script and of all the sounds](#speed-and-tempo) multiply it.
-7. **Pitch,** from -12 to 12 semitones. A negative number makes the sound [lower](#pitch).
-8. **Volume,** for every cue that plays this sound.
-9. **Play** the sound as it is now, at its tempo, or repeat it. Changing a setting stops it, so press **Play** again to hear the change. If the button is dimmed, hold the pointer over it to see why. A long sound can take a few seconds to read or to make, which the button shows, and pressing it again stops that.
+5. **Tempo,** from 0.5 to 2, for every cue that plays this sound. The [tempos of the script and of all the sounds](#speed-and-tempo) multiply it.
+6. **Pitch,** from -12 to 12 semitones. A negative number makes the sound [lower](#pitch).
+7. **Volume,** for every cue that plays this sound.
+8. **Play** the sound as it is now, at its tempo, or repeat it. Changing a setting stops it, so press **Play** again to hear the change. If the button is dimmed, hold the pointer over it to see why. A long sound can take a few seconds to read or to make, which the button shows, and pressing it again stops that.
+
+The panel of a synthesized sound also has **Regenerate**, which [makes it again](#regenerate-a-synthesized-sound), with other choices for whatever is plainly random in it.
 
 ### Synthesize a sound
 
@@ -698,7 +700,7 @@ Press **Synthesize…** in the panel of a sound, and choose one from the list. U
    - **Instrument** goes on with another instrument, or with drums, so that one sound can have a whole band. To have two at once, press **Parallel**, and insert the instrument at the start of the second part. It is then only for that part. The piano or the drums under the recipe are for the instrument where the cursor is. If one is too loud, insert a lower volume in its part. Foley and weather can't be mixed with instruments.
    - **Rubato** and **Accents** keep music from sounding like a machine. With rubato, the beat moves on in the middle of each phrase and slows down at its end. In 60/4, 60 is how much, up to 200, where 100 is already a lot, and 4 how many bars there are in a phrase. With accents, some beats are stronger than the others. In 50, or 50/2,4, the number is how much, up to 100, and after the / you can say which beats. Without that, they are the usual ones, such as the first of each bar. & is halfway to the next beat, so 50/& stresses the offbeats.
    - **Time signature** says where the bars are for both of those, and changes nothing by itself. The first bar starts where you insert it. Once there is one, the line under the recipe also says how many bars there are, which shows whether a duration is wrong. The time signature and the rubato can't go in one of several parallel parts, but go in front of them.
-5. **The piano.** A key adds a note at the cursor. If a note is selected, the key changes it. It grows with the window. If that is too narrow for all of the keys, arrows beside them go to lower and higher notes. The piano as an instrument has all 88 keys, and the other instruments the 61 in the middle. When a sound has both, the keys that the instrument at the cursor can't play are gray.
+5. **The piano.** A key adds a note at the cursor. If a note is selected, the key changes it. It grows with the window. If that is too narrow for all of the keys, arrows beside them go to lower and higher notes. The piano as an instrument has all 88 keys, the violin, the viola, the cello and the double bass those of their [own ranges](../INSTRUMENTS.md#the-instruments-at-a-glance), and the other instruments the 61 in the middle. When a sound has several instruments, the keys that the instrument at the cursor can't play are gray.
 6. **Note duration,** for the next note, or for the one that the cursor is in.
 7. **Chord** has each key add to the note at the cursor, or take it out. Holding **Shift** does the same, and so does typing a `+` after a note.
 8. **Tie** holds the note at the cursor on into the next one. **Glide** has it slide to the next key that you click. Both undo it if you press them again.

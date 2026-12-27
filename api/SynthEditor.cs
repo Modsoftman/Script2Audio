@@ -116,9 +116,8 @@ public record SynthKind(string Name, string Title, string About, string Example 
                 "Pipes in a big church. The notes are held for as long as you say.",
                 "t=72 d=2 (C3 E4 G4 C5) (F2 F4 A4 C5) (G2 D4 G4 B4) (C3 E4 G4 C5)"),
             new("pad", "Pad (soft chords)",
-                "Soft chords, to put under a scene. They are held for as long as you say, while " +
-                "the other instruments only ring, so this is the best one for a volume that " +
-                "swells.",
+                "Smooth, soft chords, to put under a scene. They are held for as long as you say, " +
+                "and start slowly. Let the volume swell for a change of mood.",
                 "t=90 d=1 v=30 v~ (A3 C4 E4) v=100 (F3 A3 C4)"),
         ]),
         ("Rhythm", [
