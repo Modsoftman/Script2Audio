@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
-// The dialog for deleting takes of the whole script. It closes with true to delete all of them,
-// false to delete only those that aren't used, or null if the user cancels.
+// The dialog for deleting takes of the whole script, and its synthesized sounds. It closes with
+// whether to delete what is chosen in it.
 
 using System.Globalization;
 using Avalonia.Controls;
@@ -9,16 +9,23 @@ using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 
 public class DeleteTakesWindow: Window {
+    // At most one of the first two is true. If neither is, the takes are kept.
+    public bool DeletesUnused => unusedButton.IsChecked == true;
+    public bool DeletesAll => allButton.IsChecked == true;
+    public bool DeletesSounds => soundsBox.IsChecked == true;
+
     readonly ScriptTakes takes;
-    readonly RadioButton allButton;
+    readonly RadioButton unusedButton, allButton;
+    readonly CheckBox soundsBox;
 
     // The XAML loader needs a constructor without parameters.
     public DeleteTakesWindow(): this(new DialogSampler(new SpeechCache(null, ""))
-                                         .FindAllTakes(new ScriptDocument())) {
+                                         .FindAllTakes(new ScriptDocument()), null) {
     }
 
-    // Shows how many takes there are of each kind.
-    public DeleteTakesWindow(ScriptTakes takes) {
+    // Shows how many takes there are of each kind. "sounds" has the totals of what is kept of the
+    // synthesized sounds of the script, or is null if it has none.
+    public DeleteTakesWindow(ScriptTakes takes, TakeTotals sounds) {
         AvaloniaXamlLoader.Load(this);
         this.takes = takes;
         Show("Used", takes.Used);
@@ -26,14 +33,30 @@ public class DeleteTakesWindow: Window {
         ShowMistakes(this.FindControl<TextBlock>("MistakesText"), takes);
 
         // Deleting everything is never chosen for the user.
-        var unusedButton = this.FindControl<RadioButton>("UnusedButton");
-        var deleteButton = this.FindControl<Button>("DeleteButton");
+        unusedButton = this.FindControl<RadioButton>("UnusedButton");
         allButton = this.FindControl<RadioButton>("AllButton");
+        soundsBox = this.FindControl<CheckBox>("SoundsBox");
         unusedButton.IsEnabled = takes.Unused.Count > 0;
-        unusedButton.IsChecked = takes.Unused.Count > 0;
         allButton.IsEnabled = takes.Used.Count + takes.Unused.Count > 0;
-        deleteButton.IsEnabled = takes.Unused.Count > 0;
-        allButton.IsCheckedChanged += (_, _) => deleteButton.IsEnabled = true;
+        (takes.Unused.Count > 0 ? unusedButton : this.FindControl<RadioButton>("KeepButton"))
+            .IsChecked = true;
+
+        // There can be some in memory even if there are no files.
+        soundsBox.IsEnabled = sounds is not null;
+        this.FindControl<TextBlock>("SoundsText").Text =
+            sounds is null ? "This script has none."
+            : (sounds.Count == 0 ? "None are on disk yet. "
+               : $"{sounds.Count} {(sounds.Count == 1 ? "is" : "are")} on disk, " +
+                 $"{DescribeSize(sounds)}. ") +
+              "They sound the same when they are made again, which is free but can take a while.";
+
+        unusedButton.IsCheckedChanged += (_, _) => ShowChoice();
+        allButton.IsCheckedChanged += (_, _) => ShowChoice();
+        soundsBox.IsCheckedChanged += (_, _) => ShowChoice();
+        ShowChoice();
+
+        void ShowChoice() => this.FindControl<Button>("DeleteButton").IsEnabled =
+            DeletesUnused || DeletesAll || DeletesSounds;
     }
 
     void Show(string name, TakeTotals totals) {
@@ -68,12 +91,10 @@ public class DeleteTakesWindow: Window {
     }
 
     async void OnDelete(object sender, RoutedEventArgs e) {
-        if(allButton.IsChecked != true) {
-            Close(false);
-        } else if(await new DeleteAllTakesWindow(takes).ShowDialog<bool>(this)) {
+        if(!DeletesAll || await new DeleteAllTakesWindow(takes).ShowDialog<bool>(this)) {
             Close(true);
         }
     }
 
-    void OnCancel(object sender, RoutedEventArgs e) => Close(null);
+    void OnCancel(object sender, RoutedEventArgs e) => Close(false);
 }

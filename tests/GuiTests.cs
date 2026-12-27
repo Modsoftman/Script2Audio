@@ -290,7 +290,7 @@ public sealed class GuiTests: IDisposable {
         Assert.Equal(("", "1 take generated"), (entry.Take, window.TakesNote));
         Assert.StartsWith("Deleted 2 unused takes.", Status());
 
-        // Now there are no unused ones, so nothing is chosen.
+        // Now there are no unused ones, so none are deleted unless the user chooses that.
         dialog = OpenFromMenu();
         Assert.False(dialog.FindControl<RadioButton>("UnusedButton").IsEnabled);
         Assert.False(dialog.FindControl<Button>("DeleteButton").IsEnabled);

@@ -24,12 +24,18 @@
     </Grid>
     <TextBlock x:Name="MistakesText" FontSize="12" TextWrapping="Wrap" />
     <StackPanel Spacing="4">
+      <RadioButton x:Name="KeepButton" GroupName="Which" Content="Keep all takes"
+                   Margin="0,0,0,8" />
       <RadioButton x:Name="UnusedButton" GroupName="Which" Content="Delete unused takes only" />
       <TextBlock FontSize="12" TextWrapping="Wrap" Margin="28,0,0,8"
                  Text="The script sounds the same. The takes that are left are numbered again from 1." />
       <RadioButton x:Name="AllButton" GroupName="Which" Content="⚠ Delete all takes" />
       <TextBlock FontSize="12" TextWrapping="Wrap" Margin="28,0,0,0"
                  Text="The script loses all of its speech, and has to be generated again." />
+    </StackPanel>
+    <StackPanel Spacing="4">
+      <CheckBox x:Name="SoundsBox" Content="Also delete the synthesized sounds of this script" />
+      <TextBlock x:Name="SoundsText" FontSize="12" TextWrapping="Wrap" Margin="28,0,0,0" />
     </StackPanel>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
       <Button x:Name="DeleteButton" Classes="danger" Content="Delete" Click="OnDelete" />

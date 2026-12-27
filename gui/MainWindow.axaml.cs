@@ -3106,12 +3106,33 @@ public class MainWindow: Window {
         await PlaySpeechAsync(isOnce: true);
     }
 
-    // Asks which takes of the whole script to delete, and does it as one step of the history.
+    // Asks which takes of the whole script to delete, and does it as one step of the history. Its
+    // synthesized sounds can go too, which is no step, as they are only made again.
     async void OnDeleteTakes(object sender, RoutedEventArgs e) {
         if(FindAllTakes() is not ScriptTakes found) return;
-        if(await new DeleteTakesWindow(found).ShowDialog<bool?>(this) is bool isAll) {
-            DeleteTakes(found, isAll);
+        // What it has now, and what is kept of it as it was saved.
+        List<string> recipes = FindRecipes(Document).Union(savedRecipes).ToList();
+        TakeTotals kept;
+        try {
+            kept = recipes.Count > 0 ? synths.Measure(recipes) : null;
+        } catch(Exception ex) when(IsFileError(ex)) {
+            status.Text = $"Couldn't look for the synthesized sounds. {ex.Message}";
+            return;
         }
+        var dialog = new DeleteTakesWindow(found, kept);
+        if(!await dialog.ShowDialog<bool>(this)) return;
+        status.Text = "";
+        if(dialog.DeletesUnused || dialog.DeletesAll) DeleteTakes(found, dialog.DeletesAll);
+        if(!dialog.DeletesSounds) return;
+
+        // Closing the script would keep them again, and so would what is still being kept.
+        savedRecipes = [];
+        await keeping;
+        foreach(string recipe in recipes) sounds.Forget(recipe);
+        UpdateMixSoon();
+        string message = "Deleted the synthesized sounds of this script. They are made again " +
+                         "when they are needed.";
+        status.Text = string.IsNullOrEmpty(status.Text) ? message : $"{status.Text} {message}";
     }
 
     // Does that if there is no speech, but maybe synthesized sounds, which "all" has the totals of.

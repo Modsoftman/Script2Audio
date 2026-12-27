@@ -97,6 +97,18 @@ public class SynthStore {
     }
 
 
+    // MEASURE
+    // Returns how many files are kept for the recipes, up to date or not, and their size. Making
+    // them again costs no minutes. Throws if a file can't be looked at.
+    //
+    public TakeTotals Measure(IEnumerable<string> recipes) {
+        List<FileInfo> files = FileNames(recipes).Distinct()
+            .Select(name => new FileInfo(Path.Combine(folders[0], name)))
+            .Where(file => file.Exists).ToList();
+        return new TakeTotals(files.Count, files.Sum(file => file.Length), 0);
+    }
+
+
     // DELETE
     // Deletes what is kept for the recipes.
     //

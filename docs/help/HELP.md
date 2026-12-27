@@ -617,9 +617,11 @@ Choose **File > Delete Takes** to see how many takes there are for the dialogs o
 
 ![The dialog for deleting takes](screenshots/delete-takes.png)
 
+- **Keep all takes** is for deleting only the synthesized sounds.
 - **Delete unused takes only** does so at once. The script sounds the same afterwards. The takes that are left are numbered again from 1, so `take=` goes from the dialogs. The only ones that keep a number are dialogs that are exactly the same but use different takes.
 - **Delete all takes** leaves the script without any speech, so you have to generate all of it again, which uses your minutes and sounds different. The app asks again first.
-- **Edit > Undo** brings them back until you close the script, as for a single take.
+- **Also delete the synthesized sounds of this script** throws away what is [kept of them](#synthesized-sounds-are-kept-too), on disk and in memory, as if you pressed [Regenerate](#regenerate-a-synthesized-sound) for each, but without changing any recipe. Use it to free the room, or if they don't sound as they should. They are made again when they are needed, which is free and sounds the same, and kept again once you save the script. Undo doesn't bring them back, and needn't.
+- **Edit > Undo** brings the takes back until you close the script, as for a single take.
 - **Other scripts with exactly the same dialogs share their speech,** so they lose it too.
 - **Only what the script says now is counted.** Speech from before you changed a dialog is still kept, but isn't listed here. Dialogs with a mistake in them are left out too.
 
