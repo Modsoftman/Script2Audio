@@ -60,7 +60,8 @@ public static class Mixer {
         int dialogs = 0;
         ClipAudio Load(Block block) {
             if(block is Dialog dialog) {
-                return ClipAudio.LoadSpeech(speech[dialogs++], dialog.Tempo, dialog.Pitch);
+                return ClipAudio.LoadSpeech(speech[dialogs++], dialog.Tempo, dialog.Pitch,
+                                            dialog.Effect);
             }
             SoundSample sample = ReadSample((Cue)block, folder);
             if(!loaded.TryGetValue(sample, out ClipAudio sound)) {
@@ -89,6 +90,7 @@ public static class Mixer {
                                Seconds: null) {
             Tempo     = cue.Tempo,
             Pitch     = cue.Pitch,
+            Effect    = cue.Effect,
             TrimStart = cue.Sound.TrimStart,
             TrimEnd   = cue.Sound.TrimEnd,
         };

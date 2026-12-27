@@ -275,7 +275,8 @@ public class Tutorial {
             Tip("pause=0",
                 "No silence after she speaks, so that Tom can cut in.")),
         new("Old Tom: [hoarse, shouting over the wind; speed=1.1; tempo=0.9; pan=50; " +
-            "volume=115; delay=-0.3] It's Tom! Tom Brennan! Let me in before I drown standing up!",
+            "effect=through-door; volume=115; delay=-0.3] It's Tom! Tom Brennan! Let me in before I " +
+            "drown standing up!",
             Tip("hoarse, shouting over the wind",
                 "A mood in your own words."),
             Tip("speed=1.1",
@@ -284,7 +285,10 @@ public class Tutorial {
                 "A little slower afterwards, which takes some of the hurry out of the " +
                 "faster speed."),
             Tip("pan=50",
-                "On the right, behind the door."),
+                "On the right, where the door is."),
+            Stop("effect=through-door",
+                "Muffles him, as he is still outside. An effect costs nothing, as it is added " +
+                "to the recording. Sounds can have one too."),
             Tip("volume=115",
                 "115% of Tom's volume, for this dialog only."),
             Stop("delay=-0.3",

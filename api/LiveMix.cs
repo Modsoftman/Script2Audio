@@ -333,15 +333,15 @@ public sealed class LiveMix: IDisposable {
     // Returns null if the dialog has no speech.
     //
     ClipSource FindSpeech(Dialog dialog) {
-        // The same speech at another tempo or pitch is other audio.
-        var key = (speeches.KeyOf(dialog), dialog.Tempo, dialog.Pitch);
+        // The same speech at another tempo or pitch, or with another effect, is other audio.
+        var key = (speeches.KeyOf(dialog), dialog.Tempo, dialog.Pitch, dialog.Effect);
 
         // If it has been decoded, there is no need to look for its file.
         if(clips.TryGet(key, out _)) return new ClipSource(key, null);
         Func<byte[]> read = speeches.Find(dialog);
         if(read is null) return null;
         return new ClipSource(key, () => Measure(
-            ClipAudio.LoadSpeech(read(), dialog.Tempo, dialog.Pitch)));
+            ClipAudio.LoadSpeech(read(), dialog.Tempo, dialog.Pitch, dialog.Effect)));
     }
 
 

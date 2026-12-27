@@ -76,7 +76,7 @@ public static class Subtitles {
             if(clip.Start >= until || clip.End <= from) continue;
             string text = ScriptParser.Direction.Replace(dialog.Written ?? dialog.Text, " ");
             List<TimedWord> words = SpeechTimer.Split(text);
-            SpeechTimer.SetTimes(words, MemoryMarshal.Cast<byte, short>(clip.Pieces[0].Samples),
+            SpeechTimer.SetTimes(words, MemoryMarshal.Cast<byte, short>(clip.Plain),
                                  clip.Channels, MixLayout.Rate);
             string name = dialog.Character.Name;
             bool isNamed = options.SpeakerNames && name != speaker &&

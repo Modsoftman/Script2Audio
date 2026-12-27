@@ -56,6 +56,7 @@ Everything that script2audio does, in brief. [Help](help/HELP.md) says how to us
 - Make speech and sounds faster or slower at the same pitch, without using minutes
 - Set the volume of a line, a character, or a sound; or of all the voices, all the sounds, or the whole script
 - Put voices and sounds to the left or the right, and move a loop from one side to the other
+- Have voices and sounds heard through a closed door
 - See how loud each character and sound is next to the others
 - Sounds make room for speech when the mix gets too loud
 - See what is too loud, and the highest volume that would avoid it

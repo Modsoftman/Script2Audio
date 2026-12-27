@@ -12,6 +12,7 @@ Read this before you change when or how loud anything is heard, or how the scrip
 | `api/MixPlayback.cs` | Plays a `ScriptMix`, and follows where it is |
 | `api/MixLimits.cs`, `api/ScriptLoudness.cs`, `api/LoudnessMeter.cs` | The marks and the figures for volumes in the main window |
 | `api/Loudness.cs`, `api/TempoChanger.cs`, `api/Panning.cs` | Volume, tempo and pitch, and pan |
+| `api/VoiceEffect.cs` | What a voice or a sound is heard through |
 | `api/SoundQueue.cs`, `gui/QueuePlayer.cs` | One sound by itself, repeated or not, without clicks |
 | `gui/MixPlayer.cs`, `gui/SamplePlayer.cs`, `gui/AudioOutput.cs` | The speakers |
 
@@ -23,6 +24,7 @@ How the settings of a script, a section, an entry and a block are combined, all 
 | Tempo | multiplying | speech, sounds and, for the script's own, the timing | no |
 | Pitch | adding | speech and sounds | no |
 | Pan | the nearest one counts | speech and sounds | no |
+| Effect | the nearest one counts | speech and sounds | no |
 | Volume | multiplying percentages | everything | no |
 
 In `MainWindow`, look at `UpdateMix`, `OnPlayMix`, `FollowMix`, `MoveMix`, `ShowMixBusy` and `MarkLimits`.
@@ -55,6 +57,14 @@ In `MainWindow`, look at `UpdateMix`, `OnPlayMix`, `FollowMix`, `MoveMix`, `Show
 - A clip with a pan makes `MixLayout.Channels` 2. One without any takes the same way through `MixClip.AddTo` as before there was a pan, and must give the same samples.
 - A loop that carries on goes to its new pan over `MixClip.PanLength`, from where the one before had got to. A `loop=0` has no pan, and `MixLayout` keeps it where that is.
 - `TrimWindow` leaves it out, as it does the tempo, and so does a pronunciation that is played.
+
+## Effects
+
+- `VoiceEffect` is the only thing that knows what the effects are, and both readers, the messages and the panels take the names from it. Unlike a pan, an effect is part of the audio that is decoded, like a tempo, so it is in the keys of `LiveMix` and in `Mixer.ReadSample`, and never in the key of `SpeechCache`.
+- `ClipAudio.LoadSpeech` finds where the speech ends before it applies the effect. Otherwise the last sounds could be too quiet to count as speech, and what comes after the dialog would move. `Subtitles` finds the words in `ClipAudio.Plain`, which is the speech without the effect, for the same reason.
+- In a loop, the filters start as they are at its end, or there would be a click each time that it repeats. A loop with another effect is other audio, so it isn't carried on.
+- It uses `SynthFilter` from `SynthTools.cs`. Don't change that for an effect, as every synthesized sound that people have kept would be made again.
+- `TrimWindow` leaves it out, and so does a pronunciation that is played, as for a pan.
 
 ## Tempo and pitch
 

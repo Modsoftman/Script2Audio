@@ -107,8 +107,8 @@ public static class ScriptParser {
 
     // A comma where a semicolon was probably meant, as in "Amina, speed=0.9".
     static readonly Regex CommaBeforeSetting =
-        new Regex(@",\s*(speed|tempo|pitch|pan|volume|language|delay|pause|take|loop|seconds|" +
-                  @"trim-start|trim-end|ramp-start|ramp-end)\s*=", RegexOptions.IgnoreCase);
+        new Regex(@",\s*(speed|tempo|pitch|pan|effect|volume|language|delay|pause|take|loop|" +
+                  @"seconds|trim-start|trim-end|ramp-start|ramp-end)\s*=", RegexOptions.IgnoreCase);
 
     // A pair of square brackets in a dialog, and what is in them, unless that refers to a heading
     // or was probably meant to.
@@ -483,6 +483,8 @@ public static class ScriptParser {
                 };
             } else if(key == "pan" && value is not null) {
                 character = character with { Pan = ParsePan(value, line, problems) };
+            } else if(key == "effect" && value is not null) {
+                character = character with { Effect = ParseEffect(value, line, problems) };
             } else if(key == "volume" && value is not null) {
                 character = character with {
                     Volume = shared.Volume *
@@ -495,7 +497,7 @@ public static class ScriptParser {
             } else {
                 problems.Add(Error(line,
                     $"'{part}' isn't a voice option. They are speed=number, tempo=number, " +
-                    "pitch=number, pan=number, volume=number and language=code."));
+                    "pitch=number, pan=number, effect=name, volume=number and language=code."));
             }
         }
 
@@ -622,6 +624,21 @@ public static class ScriptParser {
     static double ParsePan(string value, int line, List<Problem> problems) {
         ParseNumber("pan", value, MinPan, MaxPan, line, problems);
         return ReadPan(value) ?? 0;
+    }
+
+
+    // What is wrong with an effect that there isn't.
+    internal static readonly string WrongEffect =
+        $"the effect must be one of {string.Join(", ", VoiceEffect.Names)}";
+
+
+    // PARSE EFFECT
+    // Returns null for no effect, or after adding an error if it isn't the name of one.
+    //
+    static string ParseEffect(string value, int line, List<Problem> problems) {
+        if(value != "" && VoiceEffect.TryRead(value, out string effect)) return effect;
+        problems.Add(Error(line, $"T{WrongEffect[1..]}, not '{value}'."));
+        return null;
     }
 
 
@@ -849,11 +866,12 @@ public static class ScriptParser {
             if(part == "") {
                 problems.Add(Error(line, "There is a semicolon with no option after it."));
             } else if(setting.Length < 2 ||
-                      key is not ("tempo" or "pitch" or "pan" or "volume" or "trim-start" or
-                                  "trim-end")) {
+                      key is not ("tempo" or "pitch" or "pan" or "effect" or "volume" or
+                                  "trim-start" or "trim-end")) {
                 problems.Add(Error(line,
                     $"'{part}' isn't a sound option. They are tempo=number, pitch=number, " +
-                    "pan=number, volume=number, trim-start=seconds and trim-end=seconds."));
+                    "pan=number, effect=name, volume=number, trim-start=seconds and " +
+                    "trim-end=seconds."));
             } else if(!seen.Add(key)) {
                 problems.Add(Error(line, $"'{key}' is given more than once."));
             } else if(key == "tempo") {
@@ -866,6 +884,8 @@ public static class ScriptParser {
                 };
             } else if(key == "pan") {
                 sound = sound with { Pan = ParsePan(setting[1], line, problems) };
+            } else if(key == "effect") {
+                sound = sound with { Effect = ParseEffect(setting[1], line, problems) };
             } else {
                 double max = key == "volume" ? MaxVolume : double.MaxValue;
                 double number = ParseNumber(key, setting[1], 0, max, line, problems);
@@ -1112,7 +1132,7 @@ public static class ScriptParser {
                 problems.Add(Error(first + 1,
                     $"'{character.Name}' has a cloned voice, so this dialog can't have a mood. " +
                     $"{CloneMoodReason} Its first square brackets can still have a speed, " +
-                    "tempo, pitch, pan, volume, language, delay, pause and take."));
+                    "tempo, pitch, pan, effect, volume, language, delay, pause and take."));
             }
             if(!HasWords(dialog.Text)) {
                 problems.Add(Error(first + 1, "This dialog has no words to speak."));
@@ -1444,13 +1464,15 @@ public static class ScriptParser {
                 cue = cue with { Pitch = sound.Pitch + ParsePitch(value, line, problems) };
             } else if(key == "pan" && value is not null) {
                 cue = cue with { Pan = ParsePan(value, line, problems) };
+            } else if(key == "effect" && value is not null) {
+                cue = cue with { Effect = ParseEffect(value, line, problems) };
             } else if(part == "") {
                 problems.Add(Error(line, "There is a semicolon with no option after it."));
             } else {
                 problems.Add(Error(line,
                     $"'{part}' isn't a cue option. They are under, loop, loop=seconds, " +
                     "volume=number, tempo=number, pitch=number, pan=number, " +
-                    "ramp-start=seconds, " +
+                    "effect=name, ramp-start=seconds, " +
                     "ramp-end=seconds, stop, wait and #mark."));
             }
         }
@@ -1462,7 +1484,7 @@ public static class ScriptParser {
         } else if(cue.Stop && seen.Except(["stop", "under", "ramp-start", "ramp-end"]).Any()) {
             problems.Add(Error(line, "A cue that stops a sound can't have other options, except " +
                                      "ramp-start and under."));
-        } else if(cue.LoopSeconds == 0 && seen.Overlaps(["tempo", "pitch", "pan"])) {
+        } else if(cue.LoopSeconds == 0 && seen.Overlaps(["tempo", "pitch", "pan", "effect"])) {
             problems.Add(Error(line, char.ToUpperInvariant(MomentHasNone[0]) +
                                      MomentHasNone[1..]));
         } else if(mistake is not null) {
@@ -1487,10 +1509,10 @@ public static class ScriptParser {
     }
 
 
-    // What is wrong with a tempo, a pitch or a pan on a loop that only sets the volume.
+    // What is wrong with a tempo, a pitch, a pan or an effect on a loop that only sets the volume.
     internal const string MomentHasNone =
-        "a loop of 0 seconds can't have a tempo, a pitch or a pan. It has those of the loop " +
-        "beside it.";
+        "a loop of 0 seconds can't have a tempo, a pitch, a pan or an effect. It has those of " +
+        "the loop beside it.";
 
     // What is missing from a cue that stops its sound under the script.
     internal const string UnderNeedsRamp =
@@ -1557,7 +1579,8 @@ public static class ScriptParser {
                 ? "The square brackets have no mood in them."
                 : IsMark(later) ? MisplacedMark
                 : "Only the first square brackets in a dialog can have a speed, tempo, pitch, " +
-                  "pan, volume, language, delay, pause or take. The others can only have a mood."));
+                  "pan, effect, volume, language, delay, pause or take. The others can only have " +
+                  "a mood."));
             return match.Value;
         });
         if(before.Trim() != "") {
@@ -1655,12 +1678,13 @@ public static class ScriptParser {
             if(part == "") {
                 problems.Add(Error(line, "There is a semicolon without a direction on each side."));
             } else if(setting.Length < 2 ||
-                      key is not ("speed" or "tempo" or "pitch" or "pan" or "volume" or
-                                  "language" or "delay" or "pause" or "take")) {
+                      key is not ("speed" or "tempo" or "pitch" or "pan" or "effect" or
+                                  "volume" or "language" or "delay" or "pause" or "take")) {
                 problems.Add(Error(line,
                     $"'{part}' isn't a direction. They are a mood, which comes first, " +
-                    "speed=number, tempo=number, pitch=number, pan=number, volume=number, " +
-                    "language=code, delay=seconds, pause=seconds, take=number and #mark."));
+                    "speed=number, tempo=number, pitch=number, pan=number, effect=name, " +
+                    "volume=number, language=code, delay=seconds, pause=seconds, " +
+                    "take=number and #mark."));
             } else if(!seen.Add(key)) {
                 problems.Add(Error(line, $"'{key}' is given more than once."));
             } else if(key == "speed") {
@@ -1675,6 +1699,8 @@ public static class ScriptParser {
                 dialog = dialog with { Pitch = dialog.Character.Pitch + pitch };
             } else if(key == "pan") {
                 dialog = dialog with { Pan = ParsePan(setting[1], line, problems) };
+            } else if(key == "effect") {
+                dialog = dialog with { Effect = ParseEffect(setting[1], line, problems) };
             } else if(key == "volume") {
                 double volume = ParseNumber(key, setting[1], 0, MaxVolume, line, problems);
                 dialog = dialog with { Volume = dialog.Character.Volume * volume / 100 };

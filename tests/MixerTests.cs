@@ -9,6 +9,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using Xunit;
 
 public sealed class MixerTests: IDisposable {
@@ -496,7 +497,10 @@ public sealed class MixerTests: IDisposable {
         var sounds = new Dictionary<SoundSample, ClipAudio>();
         int dialogs = 0;
         return new MixLayout(script, block => {
-            if(block is not Cue cue) return ClipAudio.LoadSpeech(speech[dialogs++]);
+            if(block is Dialog dialog) {
+                return ClipAudio.LoadSpeech(speech[dialogs++], effect: dialog.Effect);
+            }
+            var cue = (Cue)block;
             SoundSample sample = Mixer.ReadSample(cue, folder);
             if(!sounds.ContainsKey(sample)) sounds[sample] = ClipAudio.LoadSound(sample);
             return sounds[sample];
@@ -538,6 +542,31 @@ public sealed class MixerTests: IDisposable {
         (double onLeft, double onRight) = Sides(script, pitch, time);
         Assert.Equal(left, onLeft, 0.02);
         Assert.Equal(right, onRight, 0.02);
+    }
+
+    // The nearest effect counts, and "none" turns off that of the character. The voices are only
+    // tones, each further above what comes through a door than the one before.
+    [Theory]
+    [InlineData("Tom: Hi.", Tom, 0.044)]
+    [InlineData("Tom: [effect=none] Hi.", Tom, 0.25)]
+    [InlineData("Mara: Hi.", Mara, 0.25)]
+    [InlineData("Mara: [effect=Through-Door] Hi.", Mara, 0.105)]
+    [InlineData("{storm; loop=1}", Storm, 0.25)]
+    [InlineData("{storm; loop=1; effect=through-door}", Storm, 0.019)]
+    public void AnEffectChangesTheAudio(string block, int pitch, double level) {
+        Script script = Read(block, "", "; effect=through-door");
+        (double left, double right) = Sides(script, pitch, 0.5);
+        Assert.Equal(level, left, 0.01);
+        Assert.Equal(level, right, 0.01);
+    }
+
+    // A pause counts from where the speech ends. A door can leave the last of it so quiet that it
+    // would count as silence, but that mustn't move what follows.
+    [Fact]
+    public void AnEffectMovesNothing() {
+        double Seconds(string effect) => LayOut(
+            Read($"Tom: [effect={effect}; pause=0] Hi.\n\nMara: Bye."), 0.006).Seconds;
+        Assert.Equal(Seconds("none"), Seconds("through-door"));
     }
 
     // Playing starts anywhere, and has to sound the same as the whole mix does there. The loud part

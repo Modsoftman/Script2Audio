@@ -685,6 +685,7 @@ public class SynthWindow: Window {
         Tempo  = sound.Tempo,
         Pitch  = sound.Pitch,
         Pan    = sound.Pan,
+        Effect = sound.Effect,
     };
 
     // Returns how many times faster the recipe is played, because of the sound and the script.
@@ -692,9 +693,9 @@ public class SynthWindow: Window {
         return SoundSampler.TryRead(MakeSound(recipe), null, out _, document)?.Tempo ?? 1;
     }
 
-    // Returns the audio of "recipe" with the volume, tempo, pitch and pan of the sound, to be
-    // repeated if "isLooping" is true, or what is wrong with it. It is made in the background, and
-    // both are null if "cancel" is cancelled.
+    // Returns the audio of "recipe" with the volume, tempo, pitch, pan and effect of the sound, to
+    // be repeated if "isLooping" is true, or what is wrong with it. It is made in the background,
+    // and both are null if "cancel" is cancelled.
     async Task<(byte[] Audio, string Problem)> LoadAsync(string recipe, bool isLooping,
                                                          CancellationToken cancel = default) {
         SoundSample sample = SoundSampler.TryRead(MakeSound(recipe), null, out string mistake,

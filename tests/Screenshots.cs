@@ -126,7 +126,11 @@ public sealed class Screenshots: IDisposable {
             Application.Current.RequestedThemeVariant = ThemeVariant.Light;
             MainWindow window = await OpenAsync();
             TakeMainWindow(window);
+            // The longest panel has to be there down to its last buttons.
+            double height = window.Height;
+            window.Height = 940;
             TakePanels(window);
+            window.Height = height;
             await TakeFullWindowAsync();
             await TakeTrimAsync(window);
             TakeSynthesize(window);
@@ -274,17 +278,19 @@ public sealed class Screenshots: IDisposable {
         Enter(window, window.Document.Voices[1]);
         TakePanel(window, "character", Field("Name"), Field("Voice"), Field("Default mood"),
                   Field("Speed"), Field("Tempo"), Field("Pitch (semitones)"), Field("Pan"),
+                  Field("Effect"),
                   Field("Volume %"), Field("Language"), Field("Sample dialog"),
                   Labeled("✕ Delete"));
         Enter(window, window.Document.Sounds[1]);
         TakePanel(window, "sound", Field("Name"), Field("Source"),
                   Labeled("Synthesize…", Side.Above),
                   Labeled("Trim & Level"), Field("Tempo"), Field("Pitch (semitones)"), Field("Pan"),
+                  Field("Effect"),
                   Field("Volume %"), LoopButton);
         Enter(window, window.Document.Entries[4]);
         TakePanel(window, "dialog", Field("Character"), Field("Mood"),
                   Labeled("Insert Vocal Sound"), Field("Speed"),
-                  Field("Tempo"), Field("Pitch (semitones)"), Field("Pan"),
+                  Field("Tempo"), Field("Pitch (semitones)"), Field("Pan"), Field("Effect"),
                   Field("Volume %"), Field("Language"), Field("Delay before, in seconds"),
                   Field("Pause after, in seconds"), Field("Take"),
                   new Part(control => control.Name == "GeneratedText", Side.Right));
@@ -294,7 +300,7 @@ public sealed class Screenshots: IDisposable {
                   Labeled("Wait for it to end, instead of playing it"),
                   Labeled("Play it under the script"), Labeled("Loop"),
                   Field("Loop for, in seconds"), Field("Volume %"),
-                  Field("Tempo"), Field("Pitch, semitones"), Field("Pan"),
+                  Field("Tempo"), Field("Pitch, semitones"), Field("Pan"), Field("Effect"),
                   Field("Start ramp, seconds"), Field("End ramp, seconds"));
     }
 
@@ -674,7 +680,14 @@ public sealed class Screenshots: IDisposable {
         var balloon = window.FindControl<Balloon>("TutorialBalloon");
         for(int i = 1; i < 14; i++) Click(balloon.Next);
         WaitForMix(window);
-        Settle();
+        // The script can be played before the slowest sounds are ready, and those have no figure
+        // for how loud they are until then.
+        bool IsMeasuring() => Find<TextBlock>(window, text => text.Text == "–").Any();
+        for(int i = 0; i < 6000 && IsMeasuring(); i++) {
+            Thread.Sleep(10);
+            Settle();
+        }
+        Assert.False(IsMeasuring());
         Take(window, "tutorial");
         window.Close();
     }

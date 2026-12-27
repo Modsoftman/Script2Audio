@@ -87,6 +87,9 @@ public class ClipAudio {
     internal long Length { get; }
     internal long SpokenLength { get; }
 
+    // For speech, its samples without any effect, as an effect can hide where the words are.
+    internal byte[] Plain { get; private init; }
+
     // Whether it is a sound that is still to be found, which is silent.
     internal bool IsTbd { get; private init; }
 
@@ -134,10 +137,11 @@ public class ClipAudio {
 
 
     // LOAD SPEECH
-    // Decodes an MP3, and makes it "tempo" times faster and "pitch" semitones higher. Throws if it
-    // can't be used.
+    // Decodes an MP3, and makes it "tempo" times faster and "pitch" semitones higher, with
+    // "effect", which may be null. Throws if it can't be used.
     //
-    public static ClipAudio LoadSpeech(byte[] speech, double tempo = 1, double pitch = 0) {
+    public static ClipAudio LoadSpeech(byte[] speech, double tempo = 1, double pitch = 0,
+                                       string effect = null) {
         byte[] wav = SoundSampler.LoadMp3(
             speech, new SoundSample(null, 100, Loop: false, Seconds: null), MixLayout.Rate);
         using var reader = new WaveFileReader(new MemoryStream(wav));
@@ -149,14 +153,20 @@ public class ClipAudio {
                                                   channels, MixLayout.Rate, tempo, pitch);
             samples = MemoryMarshal.AsBytes(changed.AsSpan()).ToArray();
         }
-        return new ClipAudio(null, samples, channels);
+        // An effect can make the last sounds so quiet that they would count as silence, so this
+        // finds where the speech ends first. A dialog must never move because of its effect.
+        byte[] plain = effect is null ? samples : (byte[])samples.Clone();
+        var clip = new ClipAudio(null, samples, channels) { Plain = plain };
+        VoiceEffect.Apply(effect, MemoryMarshal.Cast<byte, short>(samples.AsSpan()), channels,
+                          MixLayout.Rate);
+        return clip;
     }
 
 
     // LOAD SOUND
-    // Decodes the sound's file, trimmed, at its tempo and pitch, and ready to repeat if it loops.
-    // Its volume and its seconds don't matter here. "sounds" is as for SoundSampler.Load. Throws if
-    // the file can't be used.
+    // Decodes the sound's file, trimmed, at its tempo and pitch, with its effect, and ready to
+    // repeat if it loops. Its volume and its seconds don't matter here. "sounds" is as for
+    // SoundSampler.Load. Throws if the file can't be used.
     //
     public static ClipAudio LoadSound(SoundSample sample, SoundCache sounds = null) {
         byte[] wav = SoundSampler.Load(sample, MixLayout.Rate, sounds);
@@ -251,6 +261,9 @@ record MixClip {
     public bool IsCut { get; set; }
 
     public bool IsSpeech => Audio is null;
+
+    // For speech, ClipAudio.Plain.
+    public byte[] Plain { get; init; }
 
     // For a sound, what it was made from, so that a loop that follows on can join it: its audio,
     // how it loops, how far into the sound it began, and whether it joined one before it.
@@ -554,6 +567,7 @@ public class MixLayout {
         if(dialog.Delay < 0) start = Math.Max(start, lastStart);
         clips.Add(new MixClip {
             Pieces   = speech.Pieces,
+            Plain    = speech.Plain,
             Channels = speech.Channels,
             Gain     = (float)(Loudness.ToGain(dialog.Volume) / short.MaxValue),
             Pan      = dialog.Pan,
@@ -586,8 +600,8 @@ public class MixLayout {
         // A loop that is cued while the same loop plays, or just as it ends, carries on from where
         // that got to, with no fade between them, so that it doesn't break off and start again.
         // Once a ramp has stopped it, it is over, though. Anything else starts from the beginning,
-        // and so does a loop with another tempo or pitch, as that is other audio. One that only
-        // sets the volume has neither, so it takes those of the loop beside it.
+        // and so does a loop with another tempo, pitch or effect, as that is other audio. One that
+        // only sets the volume has none of them, so it takes those of the loop beside it.
         bool isOver = last is null || last.Clip.End < now ||
                       last.Clip.End == now && last.Stops.Count > 0;
         bool joins = !isOver && cue.Loop && last.Clip.Loop &&

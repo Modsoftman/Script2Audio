@@ -69,6 +69,7 @@ public class ScriptDocumentTests {
     [InlineData("Mara: [speed=1.2; tempo=1.1; volume=50] Hi.")]
     [InlineData("Mara: [sad; tempo=1.1; pitch=-2.5; volume=50] Hi.")]
     [InlineData("Mara: [sad; pitch=1; pan=-30; volume=50] Hi.")]
+    [InlineData("Mara: [sad; pan=5; effect=through-door; volume=50] Hi.")]
     [InlineData("Mara: [speed=1.2; pich=3] Hi.")]
     [InlineData("Mara: [sad; volume=50; language=fr; delay=1] Hi.")]
     [InlineData("Mara: [language=xx] Hi.")]
@@ -428,8 +429,8 @@ public class ScriptDocumentTests {
 
     // "|" is where it is divided. Joined back, it is as it was.
     [Theory]
-    [InlineData("[sad; speed=0.9; tempo=1.2; pitch=1; pan=9; volume=80; language=en] One.|Two.",
-                "[sad; speed=0.9; tempo=1.2; pitch=1; pan=9; volume=80; language=en] Two.")]
+    [InlineData("[sad; tempo=1.2; pitch=1; pan=9; effect=none; volume=80; language=en] One.|Two.",
+                "[sad; tempo=1.2; pitch=1; pan=9; effect=none; volume=80; language=en] Two.")]
     [InlineData("[sad] One. [slowly, with menace] Two. [sigh] Three.|Four.",
                 "[slowly, with menace] Four.")]
     [InlineData("[laugh] One.|Two.", "Two.")]

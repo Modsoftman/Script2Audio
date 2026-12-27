@@ -127,6 +127,7 @@ Where the age and the description disagree, trust the description. The age is on
 - Use default moods to establish enduring characteristics of delivery.
 - Use modest adjustments to speed, tempo and pitch where they improve characterization.
 - Leave out the pan unless the user asks for stereo or the story depends on which side something is.
+- Use `effect=through-door` for someone who speaks from behind a closed door or a wall, and nothing else.
 - Never invent voice names.
 - Never assign moods to cloned voices. They would read them out.
 
@@ -239,7 +240,7 @@ Remember that `pause=` replaces the natural pause, so it sets the total trailing
 
 Avoid excessive pauses and unnecessary manipulation of speed, tempo, pitch and volume.
 
-When you revise a script whose speech has been generated, remember what each change costs. Changing the words, a mood, the voice, the speed or the language generates that dialog again, which uses the account's minutes. Changing the tempo, pitch, pan, volume, delay or pause is free, so prefer those for fine-tuning.
+When you revise a script whose speech has been generated, remember what each change costs. Changing the words, a mood, the voice, the speed or the language generates that dialog again, which uses the account's minutes. Changing the tempo, pitch, pan, effect, volume, delay or pause is free, so prefer those for fine-tuning.
 
 ## 7. Divide the text into dialogs
 

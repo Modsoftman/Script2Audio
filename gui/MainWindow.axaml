@@ -1134,6 +1134,13 @@
                                 PlaceholderText="0"
                                 ToolTip.Tip="-100 to 100. -100 is the left, 0 the middle, and 100 the right. Changing it uses none of your minutes." />
                     </StackPanel>
+                    <StackPanel Classes="field" Width="136" m:HelpLink.Topic="effects">
+                      <TextBlock Text="Effect" />
+                      <ComboBox IsEditable="True" Text="{Binding Effect}"
+                                ItemsSource="{x:Static m:VoiceEffect.Names}"
+                                PlaceholderText="none"
+                                ToolTip.Tip="What the voice is heard through, such as a closed door. Changing it uses none of your minutes." />
+                    </StackPanel>
                     <StackPanel Classes="field" Width="136"
                                 m:HelpLink.Topic="SCRIPT_FORMAT.md#volumes">
                       <TextBlock Text="Volume %" />
@@ -1233,6 +1240,13 @@
                                 ItemsSource="{x:Static m:Choices.Pans}"
                                 PlaceholderText="0"
                                 ToolTip.Tip="-100 to 100. -100 is the left, 0 the middle, and 100 the right." />
+                    </StackPanel>
+                    <StackPanel Classes="field" Width="136" m:HelpLink.Topic="effects">
+                      <TextBlock Text="Effect" />
+                      <ComboBox IsEditable="True" Text="{Binding Effect}"
+                                ItemsSource="{x:Static m:VoiceEffect.Names}"
+                                PlaceholderText="none"
+                                ToolTip.Tip="What the sound is heard through, such as a closed door." />
                     </StackPanel>
                     <StackPanel Classes="field" Width="136"
                                 m:HelpLink.Topic="SCRIPT_FORMAT.md#volumes">
@@ -1386,6 +1400,13 @@
                                   ItemsSource="{x:Static m:Choices.Pans}"
                                   PlaceholderText="{Binding Speaker.Pan, FallbackValue=''}"
                                   ToolTip.Tip="-100 to 100. -100 is the left, 0 the middle, and 100 the right. This is used instead of the character's own. Changing it uses none of your minutes." />
+                      </StackPanel>
+                      <StackPanel Classes="field" Width="136" m:HelpLink.Topic="effects">
+                        <TextBlock Text="Effect" />
+                        <ComboBox IsEditable="True" Text="{Binding Effect}"
+                                  ItemsSource="{x:Static m:VoiceEffect.Names}"
+                                  PlaceholderText="{Binding Speaker.Effect, FallbackValue=''}"
+                                  ToolTip.Tip="What the voice is heard through, such as a closed door. This is used instead of the character's own, and none turns that off. Changing it uses none of your minutes." />
                       </StackPanel>
                       <StackPanel Classes="field" Width="136"
                                   m:HelpLink.Topic="SCRIPT_FORMAT.md#volumes">
@@ -1631,6 +1652,13 @@
                                               ItemsSource="{x:Static m:Choices.Pans}"
                                               PlaceholderText="{Binding Sound.Pan, FallbackValue=''}"
                                               ToolTip.Tip="-100 to 100. -100 is the left, 0 the middle, and 100 the right. This is used instead of the sound's own, this time only. A loop that carries on the one before moves there smoothly." />
+                                  </StackPanel>
+                                  <StackPanel Classes="field" Width="122" m:HelpLink.Topic="effects">
+                                    <TextBlock Text="Effect" />
+                                    <ComboBox IsEditable="True" Text="{Binding Effect}"
+                                              ItemsSource="{x:Static m:VoiceEffect.Names}"
+                                              PlaceholderText="{Binding Sound.Effect, FallbackValue=''}"
+                                              ToolTip.Tip="What the sound is heard through, such as a closed door. This is used instead of the sound's own, this time only, and none turns that off. A loop with another effect doesn't carry on the one before, but starts again." />
                                   </StackPanel>
                                   <StackPanel Classes="field" Width="122"
                                               m:HelpLink.Topic="SCRIPT_FORMAT.md#ramps">

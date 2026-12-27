@@ -49,10 +49,10 @@ public class DialogSampler {
 
 
     // GET ASYNC
-    // Has the character speak in their default mood, at their speed, tempo, pitch, pan and
-    // volume. "document" has the options of the script and of all the voices, or is null. Returns
-    // an MP3 file, or a WAV if a tempo, a pitch or a pan changes it. Throws if there is a mistake
-    // in the settings or the words, or if the speech can't be generated.
+    // Has the character speak in their default mood, at their speed, tempo, pitch, pan,
+    // effect and volume. "document" has the options of the script and of all the voices, or is
+    // null. Returns an MP3 file, or a WAV if anything but the volume changes it. Throws if there
+    // is a mistake in the settings or the words, or if the speech can't be generated.
     //
     public Task<byte[]> GetAsync(VoiceEntry character, string words,
                                  ScriptDocument document = null) {
@@ -61,7 +61,7 @@ public class DialogSampler {
 
 
     // GET ASYNC
-    // Returns the audio of a dialog as an MP3 file, or a WAV if a tempo, a pitch or a pan changes
+    // Returns the audio of a dialog as an MP3 file, or a WAV if anything but the volume changes
     // it. Its delay and pause are left out, because they are about what comes before and after it.
     // Throws if it isn't a dialog, if there is a mistake in it or its character, or if the speech
     // can't be generated.
@@ -297,19 +297,21 @@ public class DialogSampler {
 
 
     // GET ASYNC
-    // Returns the audio of the only dialog in "result", at its tempo, pitch, pan and volume. Throws
-    // if there are mistakes instead, which would otherwise be paid for, or if the speech can't be
-    // generated.
+    // Returns the audio of the only dialog in "result", at its tempo, pitch, pan and volume, and
+    // with its effect. Throws if there are mistakes instead, which would otherwise be paid for, or
+    // if the speech can't be generated.
     //
     async Task<byte[]> GetAsync(CheckResult result) {
         Dialog dialog = FindDialog(result);
         byte[] speech = await speeches.GetAsync(dialog);
         var audio = new Mp3Joiner();
         try {
-            if(dialog.Tempo != 1 || dialog.Pitch != 0 || dialog.Pan != 0) {
+            if(dialog.Tempo != 1 || dialog.Pitch != 0 || dialog.Pan != 0 ||
+               dialog.Effect is not null) {
                 // An MP3 has to be decoded for this, which the GUI shouldn't wait for.
                 return await Task.Run(() => SoundSampler.LoadToPlay(
-                    speech, dialog.Tempo, dialog.Pitch, dialog.Volume, dialog.Pan));
+                    speech, dialog.Tempo, dialog.Pitch, dialog.Volume, dialog.Pan,
+                    dialog.Effect));
             }
             audio.Add(speech, dialog.Volume);
         } catch(InvalidDataException ex) {
@@ -359,7 +361,7 @@ public class DialogSampler {
         CheckResult result = Read(entry, document);
         problem = result.Problems.FirstOrDefault(p => p.Severity == Severity.Error)?.Message;
         if(result.Script is null) return null;
-        return ReadContents(result.Script.Dialogs.Single() with { Pan = 0 });
+        return ReadContents(result.Script.Dialogs.Single() with { Pan = 0, Effect = null });
     }
 
 
@@ -370,7 +372,7 @@ public class DialogSampler {
     internal static object ReadContents(Dialog dialog) {
         return (dialog.RequestText, dialog.Character.Voice, dialog.Speed,
                 dialog.Language, dialog.Take, dialog.Tempo, dialog.Pitch, dialog.Pan,
-                dialog.Volume);
+                dialog.Effect, dialog.Volume);
     }
 
 
@@ -404,6 +406,7 @@ public class DialogSampler {
             Tempo        = entry.Tempo,
             Pitch        = entry.Pitch,
             Pan          = entry.Pan,
+            Effect       = entry.Effect,
             Volume       = entry.Volume,
             Language     = entry.Language,
             Take         = entry.Take,

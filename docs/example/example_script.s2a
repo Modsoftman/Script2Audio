@@ -160,7 +160,7 @@ Caoimhe: [pan=-50] The wind doesn't usually knock three times.
 
 Caoimhe: [calling out, cautious; pan=-50; pause=0] Who's there?
 
-Old Tom: [hoarse, shouting over the wind; speed=1.1; tempo=0.9; pan=50; volume=115; delay=-0.3] It's Tom! Tom Brennan! Let me in before I drown standing up!
+Old Tom: [hoarse, shouting over the wind; speed=1.1; tempo=0.9; pan=50; effect=through-door; volume=115; delay=-0.3] It's Tom! Tom Brennan! Let me in before I drown standing up!
 
 Narrator: Caoimhe turned off the radio
 {radio swing; stop}

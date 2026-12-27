@@ -19,15 +19,16 @@ using NVorbis;
 // What to play: the file at "Path", or what the recipe there makes, at "Volume", a percentage that
 // can be up to 400. If "Loop" is true it repeats, for "Seconds" in total, or until it is stopped if
 // that is null. TrimStart and TrimEnd are the seconds to leave out at each end, every time it
-// repeats. What is left is played Tempo times faster, Pitch semitones higher, and at Pan, which is
-// from -100, the left, to 100, the right. Load leaves out the volume and the pan. RampStart and
-// RampEnd are the seconds that it takes, with every repeat, to rise from silence and to fall to it.
-// Its player has to do that.
+// repeats. What is left is played Tempo times faster, Pitch semitones higher, with Effect, one of
+// VoiceEffect.Names or null, and at Pan, from -100, the left, to 100, the right. Load leaves out
+// the volume and the pan. RampStart and RampEnd are the seconds that it takes, with every repeat,
+// to rise from silence and to fall to it. Its player has to do that.
 //
 public record SoundSample(string Path, double Volume, bool Loop, double? Seconds) {
     public double Tempo { get; init; } = 1;
     public double Pitch { get; init; }
     public double Pan { get; init; }
+    public string Effect { get; init; }
     public double TrimStart { get; init; }
     public double TrimEnd { get; init; }
     public double RampStart { get; init; }
@@ -124,6 +125,7 @@ public static class SoundSampler {
                         ScriptParser.DescribePitch(ScriptParser.SoundPitches, pitch);
         }
         double? pan = ReadPan(sound.Pan, ref problem);
+        string effect = ReadEffect(sound.Effect, ref problem);
         double? volume = ReadVolume(sound.Volume, ref problem);
         double trimStart = ReadTrim("trim-start", sound.TrimStart, ref problem);
         double trimEnd = ReadTrim("trim-end", sound.TrimEnd, ref problem);
@@ -133,6 +135,7 @@ public static class SoundSampler {
             Tempo     = tempo,
             Pitch     = pitch,
             Pan       = pan ?? 0,
+            Effect    = effect,
             TrimStart = trimStart,
             TrimEnd   = trimEnd,
         };
@@ -190,10 +193,21 @@ public static class SoundSampler {
     }
 
 
+    // READ EFFECT
+    // Returns null for no effect, and also if the text isn't the name of one, which it says in
+    // "problem" unless there is one already.
+    //
+    static string ReadEffect(string text, ref string problem) {
+        if(VoiceEffect.TryRead(text, out string effect)) return effect;
+        problem ??= $"T{ScriptParser.WrongEffect[1..]}.";
+        return null;
+    }
+
+
     // TRY READ
     // Does the same for a cue, whose own tempo and pitch go with those of its sound, and whose pan
-    // replaces it. The tempo of the script makes a loop with a length, and the ramps, shorter or
-    // longer too.
+    // and effect replace it. The tempo of the script makes a loop with a length, and the ramps,
+    // shorter or longer too.
     //
     public static SoundSample TryRead(SoundCue cue, string folder, out string problem,
                                       ScriptDocument document = null) {
@@ -216,6 +230,7 @@ public static class SoundSampler {
                         ScriptParser.DescribePitch(ScriptParser.CuePitches, pitch);
         }
         double? pan = ReadPan(cue.Pan, ref problem);
+        string effect = ReadEffect(cue.Effect, ref problem);
         double? volume = ReadVolume(cue.Volume, ref problem);
         double? seconds = cue.Loop ? ReadNumber(cue.LoopSeconds) : null;
         if(seconds is not null && !(seconds >= 0 && seconds <= double.MaxValue)) {
@@ -239,6 +254,7 @@ public static class SoundSampler {
             Tempo     = tempo,
             Pitch     = pitch,
             Pan       = pan ?? sound.Pan,
+            Effect    = cue.Effect.Trim() == "" ? sound.Effect : effect,
             RampStart = rampStart / timing,
             RampEnd   = rampEnd / timing,
         };
@@ -281,9 +297,10 @@ public static class SoundSampler {
 
 
     // LOAD TO PLAY
-    // Returns the part of the sound that the sample plays, at its tempo, pitch, pan and volume, as
-    // a WAV with 16-bit samples, to play by itself. If it repeats, its end leads into its start.
-    // Like Mixer, this turns down what would be too loud. Throws if the trims leave nothing of it.
+    // Returns the part of the sound that the sample plays, at its tempo, pitch, pan and volume and
+    // with its effect, as a WAV with 16-bit samples, to play by itself. If it repeats, its end
+    // leads into its start. Like Mixer, this turns down what would be too loud. Throws if the trims
+    // leave nothing of it.
     //
     public static byte[] LoadToPlay(DecodedSound sound, SoundSample sample) {
         (int channels, int rate) = (sound.Format.Channels, sound.Format.SampleRate);
@@ -305,6 +322,7 @@ public static class SoundSampler {
         byte[] bytes = MemoryMarshal.AsBytes(kept).ToArray();
         Span<short> samples = MemoryMarshal.Cast<byte, short>(bytes.AsSpan());
         if(sample.Loop) samples = samples[..JoinEnds(samples, channels, rate)];
+        VoiceEffect.Apply(sample.Effect, samples, channels, rate, sample.Loop);
         double level = Loudness.ToGain(sample.Volume);
         WaveFormat format = sound.Format;
         if(sample.Pan != 0) {
@@ -332,11 +350,12 @@ public static class SoundSampler {
 
     // LOAD TO PLAY
     // Returns an MP3 at "tempo" times its speed, "pitch" semitones higher and at "volume", a
-    // percentage, as a WAV to play by itself, at "pan", as for a sound. Throws if it can't be used.
+    // percentage, as a WAV to play by itself, at "pan" and with "effect", as for a sound. Throws if
+    // it can't be used.
     //
     public static byte[] LoadToPlay(byte[] speech, double tempo, double pitch, double volume,
-                                    double pan = 0) {
-        ClipAudio clip = ClipAudio.LoadSpeech(speech, tempo, pitch);
+                                    double pan = 0, string effect = null) {
+        ClipAudio clip = ClipAudio.LoadSpeech(speech, tempo, pitch, effect);
         var format = new WaveFormat(MixLayout.Rate, 16, clip.Channels);
         var sound = new DecodedSound(clip.Pieces[0].Samples, format,
                                      MixLayout.ToSeconds(clip.Length), default);
@@ -612,7 +631,8 @@ public static class SoundSampler {
         using var output = new MemoryStream();
         WaveFileWriter.WriteWavFileToStream(output, new SampleToWaveProvider16(audio));
         byte[] wav = output.ToArray();
-        bool isChanged = sample.Loop || sample.Tempo != 1 || sample.Pitch != 0;
+        bool isChanged = sample.Loop || sample.Tempo != 1 || sample.Pitch != 0 ||
+                         sample.Effect is not null;
         return isChanged ? Finish(wav, sample) : wav;
     }
 
@@ -627,8 +647,8 @@ public static class SoundSampler {
 
 
     // FINISH
-    // Returns a WAV with 16-bit samples at the tempo and pitch of the sample, and ready to repeat
-    // without a click if that loops.
+    // Returns a WAV with 16-bit samples at the tempo and pitch of the sample and with its effect,
+    // and ready to repeat without a click if that loops.
     //
     static byte[] Finish(byte[] wav, SoundSample sample) {
         using var reader = new WaveFileReader(new MemoryStream(wav));
@@ -641,6 +661,7 @@ public static class SoundSampler {
                                           isSpeech: false);
         }
         if(sample.Loop) samples = samples[..JoinEnds(samples, channels, rate)];
+        VoiceEffect.Apply(sample.Effect, samples, channels, rate, sample.Loop);
         using var output = new MemoryStream();
         using(var writer = new WaveFileWriter(output, reader.WaveFormat)) {
             writer.Write(MemoryMarshal.AsBytes(samples));

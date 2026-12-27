@@ -1,6 +1,6 @@
 # Design: effects and pan
 
-Step 1, the pan, has been built, and [mix.md](../architecture/mix.md#pan) has its rules. The effects are a proposal. The design adds two settings to characters, dialogs, sounds and cues:
+The pan and the first effect, `through-door`, have been built, and [mix.md](../architecture/mix.md#pan) has their rules. The other effects are a proposal. The design adds two settings to characters, dialogs, sounds and cues:
 
 - **`effect`** says what a voice or a sound is heard through or where it is: a telephone, a door, a cathedral.
 - **`pan`** says how far to the left or the right it is.
@@ -24,7 +24,7 @@ Mara: [effect=cathedral] Is anybody in here?
 
 Operator: Hold the line, please.
 
-{storm; under; loop; effect=door}
+{storm; under; loop; effect=through-door}
 
 Tom: That's better. Leave it shut.
 ```
@@ -46,7 +46,7 @@ Tom: That's better. Leave it shut.
 | `phone` | The other end of a telephone | Only 300 to 3,400 Hz, slightly distorted |
 | `radio` | A small radio or a walkie-talkie | Only 400 to 4,000 Hz, more distorted |
 | `speaker` | An announcement in a station | Only 250 to 6,000 Hz, with the echoes of a hall |
-| `door` | Behind a closed door or a wall | Little above 700 Hz, and quieter |
+| `through-door` | Behind a closed door or a wall | Built. Little above 700 Hz, and less still above 1,800 Hz. The user chose it by ear, over one that let more of the consonants through |
 | `thoughts` | Inside someone's head | Unchanged, with short, soft echoes close around it |
 | `room` | A bare room | Echoes for about 0.8 seconds |
 | `hall` | A large hall | Echoes for about 1.9 seconds |
@@ -55,11 +55,13 @@ Tom: That's better. Leave it shut.
 | `outside` | In the open, with nothing close by | Slightly less of the lowest sounds, and one or two faint, separate echoes in place of a room's |
 | `none` | As it was generated or recorded | Turns off the effect of the character or the sound |
 
+**`distant` and `outside` were far too echoey** in the first samples, which had an echo at -15 dB after 130 ms for `outside`, and for `distant` six echoes from 61 to 367 ms that were louder than the voice. Try them with little or no echo, and have the user listen before they are built. The same goes for every effect: make samples from speech that is kept, outside the app, and build the one that is chosen.
+
 The frequencies and levels are first guesses, to be tuned by ear. The times are what `SynthReverb` gives with a room of 0.2, 0.7 and 0.9.
 
 - **The nearest one counts,** as for a speed. A dialog's replaces its character's, and a cue's replaces its sound's.
 - **There is one at a time,** and it has no strength. The volume does the rest.
-- **Each has a fixed gain,** so that a typical voice stays about as loud, except for `door` and `distant`, which are meant to be quieter. The figures in **Voices** and **Sounds** show what is left of the difference.
+- **Each has a fixed gain,** so that a typical voice stays about as loud, except for `through-door` and `distant`, which are meant to be quieter. The figures in **Voices** and **Sounds** show what is left of the difference.
 - **An unknown name is a mistake,** and the message lists the names.
 
 ### Pan
@@ -118,7 +120,7 @@ What follows the room clip:
 | `FindTracks` | It goes in the track of its character or sound, so the tracks add up |
 | `MixLimits` | It belongs to the same block, so the marks count it. `BlockClips` still has only the main clip |
 
-`phone`, `radio` and `door` have no echoes, so they need none of this.
+`phone`, `radio` and `through-door` have no echoes, so they need none of this.
 
 ### Sounds
 
@@ -177,16 +179,16 @@ In a mono export the sides are averaged, so a voice at 100 is 3 dB quieter there
 | The panel | A list for the effect and a number for the pan, for a character, a dialog, a sound and a cue. `HelpTopic` for F1 |
 | Documents | `SCRIPT_FORMAT.md`, the help, `FEATURES.md` and the website, `STORY_TO_SCRIPT.md`, `mix.md`, `speech.md` |
 
-`STORY_TO_SCRIPT.md` should tell agents to use `phone`, `radio` and `door` where the story says so, and to leave the pan alone unless they are asked. `SCRIPT_FORMAT.md` should say that version 1.6.0 and older report both as mistakes.
+`STORY_TO_SCRIPT.md` should tell agents to use `phone`, `radio` and `through-door` where the story says so, and to leave the pan alone unless they are asked. `SCRIPT_FORMAT.md` should say that version 1.6.0 and older report both as mistakes.
 
 ## Steps
 
 Each can be released by itself.
 
 1. **Pan.** Done. It took the settings through every file above. A loop that carries on with another pan is in it too.
-2. **Effects without echoes:** `phone`, `radio` and `door`. These are what scripts need most.
+2. **Effects without echoes:** `through-door`, which is done, and then `phone` and `radio`.
 3. **Effects with echoes,** and so the room clip: `room`, `hall`, `cathedral`, `speaker`, `thoughts`, `distant` and `outside`.
-4. **Loops that change their effect** while they play. Until then, a loop with another effect starts again, as with another tempo.
+4. **Loops that change their effect** while they play. Until then, a loop with another effect starts again, as with another tempo. The storm in the example needs this, to be muffled until the door opens, so it could come before the echoes.
 
 ## Tests
 

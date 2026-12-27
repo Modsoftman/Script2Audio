@@ -201,6 +201,7 @@ public class ScriptDocumentChecker {
             CheckNumber("tempo", voice.Tempo, ScriptParser.MinTempo, ScriptParser.MaxTempo);
             CheckNumber("pitch", voice.Pitch, ScriptParser.MinPitch, ScriptParser.MaxPitch);
             CheckNumber("pan", voice.Pan, ScriptParser.MinPan, ScriptParser.MaxPan);
+            CheckEffect(voice.Effect);
             CheckNumber("volume", voice.Volume, 0, ScriptParser.MaxVolume);
             CheckLanguage(voice.Language);
             if(voice.Mood.AsSpan().IndexOfAny(";[]{}=") >= 0) {
@@ -229,6 +230,7 @@ public class ScriptDocumentChecker {
                          document.Options.Tempo, document.SoundOptions.Tempo, sound.Tempo);
             CheckNumber("pitch", sound.Pitch, ScriptParser.MinPitch, ScriptParser.MaxPitch);
             CheckNumber("pan", sound.Pan, ScriptParser.MinPan, ScriptParser.MaxPan);
+            CheckEffect(sound.Effect);
             CheckSum(ScriptParser.SoundPitches, document.SoundOptions.Pitch, sound.Pitch);
             CheckNumber("volume", sound.Volume, 0, ScriptParser.MaxVolume);
             CheckNumber("trim-start", sound.TrimStart, 0, double.MaxValue);
@@ -438,6 +440,7 @@ public class ScriptDocumentChecker {
         CheckSum(ScriptParser.DialogPitches, document.VoiceOptions.Pitch,
                  entry.Speaker?.Pitch ?? "", entry.Pitch);
         CheckNumber("pan", entry.Pan, ScriptParser.MinPan, ScriptParser.MaxPan);
+        CheckEffect(entry.Effect);
         CheckNumber("volume", entry.Volume, 0, ScriptParser.MaxVolume);
         CheckLanguage(entry.Language);
         CheckNumber("delay", entry.Delay, double.MinValue, double.MaxValue);
@@ -469,8 +472,8 @@ public class ScriptDocumentChecker {
                 Report(ScriptParser.MisplacedMark);
             } else if(!ScriptParser.IsOnlyMood(mood)) {
                 Report($"'{match.Value}' can only have a mood in it. The first square brackets " +
-                       "can also have a speed, tempo, pitch, pan, volume, language, delay, " +
-                       "pause and take.");
+                       "can also have a speed, tempo, pitch, pan, effect, volume, language, " +
+                       "delay, pause and take.");
             }
         }
     }
@@ -507,7 +510,7 @@ public class ScriptDocumentChecker {
         double? rampStart = SoundSampler.ReadNumber(cue.RampStart);
         double? rampEnd = SoundSampler.ReadNumber(cue.RampEnd);
         bool hasTempo = cue.Tempo.Trim() != "" || cue.Pitch.Trim() != "" ||
-                        cue.Pan.Trim() != "";
+                        cue.Pan.Trim() != "" || cue.Effect.Trim() != "";
         bool hasPlayOptions = cue.Loop || cue.Volume.Trim() != "" || hasTempo;
         bool hasRamps = rampStart is not null || rampEnd is not null;
         if(cue.Stop && (hasPlayOptions || cue.Wait)) {
@@ -538,6 +541,7 @@ public class ScriptDocumentChecker {
         }
         if(cue.Loop) CheckNumber("loop", cue.LoopSeconds, 0, double.MaxValue);
         CheckNumber("pan", cue.Pan, ScriptParser.MinPan, ScriptParser.MaxPan);
+        CheckEffect(cue.Effect);
         CheckNumber("volume", cue.Volume, 0, ScriptParser.MaxVolume);
         CheckNumber("tempo", cue.Tempo, ScriptParser.MinTempo, ScriptParser.MaxTempo);
         CheckNumber("pitch", cue.Pitch, ScriptParser.MinPitch, ScriptParser.MaxPitch);
@@ -651,6 +655,15 @@ public class ScriptDocumentChecker {
                                         out double number);
         if(value == "" || (isNumber && number >= min && number <= max)) return;
         Report($"the {key} must be a number {ScriptParser.DescribeRange(min, max)}.");
+    }
+
+
+    // CHECK EFFECT
+    // The name of the effect can be left empty.
+    //
+    void CheckEffect(string effect) {
+        CheckCharacters("effect", effect, ";[]{}");
+        if(!VoiceEffect.TryRead(effect, out _)) Report(ScriptParser.WrongEffect + ".");
     }
 
 

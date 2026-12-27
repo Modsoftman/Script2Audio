@@ -17,7 +17,8 @@ public static class ScriptDocumentFile {
 
     // The settings that can be in the directions of a dialog.
     static readonly string[] DirectionNames =
-        ["speed", "tempo", "pitch", "pan", "volume", "language", "delay", "pause", "take"];
+        ["speed", "tempo", "pitch", "pan", "effect", "volume", "language", "delay", "pause",
+         "take"];
 
     // Names that a block of text might start with. Anything longer is probably a sentence with
     // a colon in it, after a stray blank line.
@@ -575,13 +576,15 @@ public static class ScriptDocumentFile {
         if(mood.EndsWith(']')) mood = mood[..^1];
 
         Options options = Options.Read(bracket < 0 ? entry : entry[..bracket],
-                                       "speed", "tempo", "pitch", "pan", "volume", "language");
+                                       "speed", "tempo", "pitch", "pan", "effect", "volume",
+                                       "language");
         voice.Name = name;
         voice.Voice = options.First;
         voice.Speed = options.Take("speed");
         voice.Tempo = options.Take("tempo");
         voice.Pitch = options.Take("pitch");
         voice.Pan = options.Take("pan");
+        voice.Effect = options.Take("effect");
         voice.Volume = options.Take("volume");
         voice.Language = options.Take("language");
         voice.Mood = mood.Trim();
@@ -598,13 +601,14 @@ public static class ScriptDocumentFile {
         bool isRecipe = SynthRecipe.IsRecipe(path);
         Options options = isRecipe
             ? Options.Read(";" + settings)
-            : Options.Read(entry ?? "", "tempo", "pitch", "pan", "volume", "trim-start",
-                           "trim-end");
+            : Options.Read(entry ?? "", "tempo", "pitch", "pan", "effect", "volume",
+                           "trim-start", "trim-end");
         sound.Name = name;
         sound.Path = isRecipe ? path : options.First;
         sound.Tempo = options.Take("tempo");
         sound.Pitch = options.Take("pitch");
         sound.Pan = options.Take("pan");
+        sound.Effect = options.Take("effect");
         sound.Volume = options.Take("volume");
         sound.TrimStart = options.Take("trim-start");
         sound.TrimEnd = options.Take("trim-end");
@@ -722,6 +726,7 @@ public static class ScriptDocumentFile {
         entry.Tempo = options.Take("tempo");
         entry.Pitch = options.Take("pitch");
         entry.Pan = options.Take("pan");
+        entry.Effect = options.Take("effect");
         entry.Volume = options.Take("volume");
         entry.Language = options.Take("language");
         entry.Delay = options.Take("delay");
@@ -791,6 +796,7 @@ public static class ScriptDocumentFile {
         cue.Tempo = isPause ? "" : options.Take("tempo");
         cue.Pitch = isPause ? "" : options.Take("pitch");
         cue.Pan = isPause ? "" : options.Take("pan");
+        cue.Effect = isPause ? "" : options.Take("effect");
         cue.RampStart = isPause ? "" : options.Take("ramp-start");
         cue.RampEnd = isPause ? "" : options.Take("ramp-end");
         cue.Unrecognized = options.Rest;
@@ -1029,6 +1035,7 @@ public static class ScriptDocumentFile {
                                       Setting("tempo", voice.Tempo),
                                       Setting("pitch", voice.Pitch),
                                       Setting("pan", voice.Pan),
+                                      Setting("effect", voice.Effect),
                                       Setting("volume", voice.Volume),
                                       Setting("language", voice.Language), voice.Unrecognized);
         string mood = OneLine(voice.Mood);
@@ -1047,6 +1054,7 @@ public static class ScriptDocumentFile {
         string options = WriteOptions("", Setting("tempo", sound.Tempo),
                                       Setting("pitch", sound.Pitch),
                                       Setting("pan", sound.Pan),
+                                      Setting("effect", sound.Effect),
                                       Setting("volume", sound.Volume),
                                       Setting("trim-start", sound.TrimStart),
                                       Setting("trim-end", sound.TrimEnd), sound.Unrecognized);
@@ -1092,7 +1100,7 @@ public static class ScriptDocumentFile {
         string directions = string.Join("; ", new[] {
             OneLine(entry.Mood), Setting("speed", entry.Speed), Setting("tempo", entry.Tempo),
             Setting("pitch", entry.Pitch), Setting("pan", entry.Pan),
-            Setting("volume", entry.Volume),
+            Setting("effect", entry.Effect), Setting("volume", entry.Volume),
             Setting("language", entry.Language), Setting("delay", entry.Delay),
             Setting("pause", entry.Pause), Setting("take", entry.Take),
             OneLine(entry.Unrecognized), mark,
@@ -1122,6 +1130,7 @@ public static class ScriptDocumentFile {
                                   Setting("volume", cue.Volume),
                                   Setting("tempo", cue.Tempo), Setting("pitch", cue.Pitch),
                                   Setting("pan", cue.Pan),
+                                  Setting("effect", cue.Effect),
                                   Setting("ramp-start", cue.RampStart),
                                   Setting("ramp-end", cue.RampEnd), cue.Unrecognized, mark) + "}";
     }
