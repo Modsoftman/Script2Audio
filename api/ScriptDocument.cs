@@ -669,7 +669,10 @@ public class ScriptDocument: Editable {
 
         string mood = MoodAfter(a);
         if(mood == "") mood = a.Speaker.Mood.Trim();
-        if(mood.Equals(b.Mood.Trim(), StringComparison.OrdinalIgnoreCase)) b.Mood = "";
+        if(mood.Equals(b.Mood.Trim(), StringComparison.OrdinalIgnoreCase) ||
+           mood == "" && ScriptParser.IsNoMood(b.Mood)) {
+            b.Mood = "";
+        }
         b.Speed = b.Tempo = b.Pitch = b.Pan = b.Effect = b.Volume = b.Language = b.Take = "";
         if(b.Pause.Trim() != "") {
             a.Pause = b.Pause;

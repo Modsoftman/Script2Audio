@@ -209,7 +209,8 @@ public class ScriptDocumentChecker {
                        "'='.");
             }
             if(ScriptParser.IsMark(voice.Mood)) Report(ScriptParser.DefaultMark);
-            if(!voice.TakesMoods && voice.Mood.Trim() != "") {
+            if(!voice.TakesMoods && voice.Mood.Trim() != "" &&
+               !ScriptParser.IsNoMood(voice.Mood)) {
                 Report($"the voice is a clone, so it can't have a default mood. " +
                        ScriptParser.CloneMoodReason);
             }
@@ -453,7 +454,8 @@ public class ScriptDocumentChecker {
 
         string said = divisions.Expand(entry.Words, (_, message) => Report(message));
         if(!entry.TakesMoods &&
-           (entry.Mood.Trim() != "" || ScriptParser.Direction.IsMatch(entry.Words))) {
+           (entry.Mood.Trim() != "" && !ScriptParser.IsNoMood(entry.Mood) ||
+            ScriptParser.Direction.IsMatch(entry.Words))) {
             Report($"'{entry.Speaker.Name}' has a cloned voice, so this dialog can't have a " +
                    $"mood. {ScriptParser.CloneMoodReason}");
         }
@@ -470,6 +472,8 @@ public class ScriptDocumentChecker {
                 Report("it has square brackets with no mood in them.");
             } else if(ScriptParser.IsMark(mood)) {
                 Report(ScriptParser.MisplacedMark);
+            } else if(ScriptParser.IsNoMood(mood)) {
+                Report(ScriptParser.MisplacedNone);
             } else if(!ScriptParser.IsOnlyMood(mood)) {
                 Report($"'{match.Value}' can only have a mood in it. The first square brackets " +
                        "can also have a speed, tempo, pitch, pan, effect, volume, language, " +

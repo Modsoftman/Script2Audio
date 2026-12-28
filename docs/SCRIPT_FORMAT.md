@@ -336,6 +336,7 @@ Use any of the twelve, with the mood first and the bookmark last. The mood can c
 |---|---|
 | `[sad]` | Sad, at the character's usual speed and volume |
 | `[slowly, with quiet menace; speed=0.8]` | The mood is `slowly, with quiet menace`, and the speed is 0.8 |
+| `[none]` | In no mood, not even the character's default one |
 | `[speed=1.3; volume=150]` | At speed 1.3, and half as loud again as the character usually is, in their default mood |
 | `[tempo=1.2]` | A fifth faster than the character usually is, without generating anything again |
 | `[pitch=-2]` | Two semitones lower than the character usually is, without generating anything again |
@@ -370,6 +371,7 @@ Mara: [happy; speed=1.1] I got the job! [sigh] [a little worried] The commute wi
 - **Only the first pair of square brackets can have the settings or a [bookmark](#bookmarks).** The others can only have a mood each.
 - **The settings are for the whole dialog, wherever the first pair is.** `Mara: I got the job! [sigh; speed=1.1] Oh well.` is the same as `Mara: [speed=1.1] I got the job! [sigh] Oh well.`, which is how the GUI writes it.
 - **The default mood is for a dialog that doesn't start with a mood.** It applies until the first one among the words.
+- **`[none]` leaves out the default mood,** as in `Mara: [none; speed=0.9] Hello.` It can only be at the start of a dialog, as a voice can't be told to stop following a mood. Start a new dialog for that.
 
 To change the speed, the tempo, the pitch, the pan, the effect, the volume or the language partway through a speech, start a new dialog with the same character:
 
@@ -1039,6 +1041,7 @@ Errors, which stop the run:
 - Anything but a mood in square brackets that aren't the first in their dialog
 - A mood for a character with a cloned voice, as a default mood or in one of their dialogs
 - Square brackets with nothing in them
+- `[none]` after the start of a dialog
 - `#mark` as a default mood, in square brackets that aren't the first in their dialog, or with a semicolon straight after it, because it has to come last
 - A mood that comes after a speed, tempo, pitch, pan, effect, volume, language, delay, pause or take
 - A pronunciation without a word, or without how to say it, or with `:`, `;`, a bracket or a brace where it can't be

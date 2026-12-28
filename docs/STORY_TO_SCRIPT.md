@@ -124,7 +124,7 @@ Where the age and the description disagree, trust the description. The age is on
 - For first-person narration, normally use the same voice for the narrator and that character's spoken dialogue.
 - Any library voice can be given moods, including those that TaskAGI doesn't call directable. Choose by the description, not by that.
 - Use a cloned voice only if the user asks for it.
-- Use default moods to establish enduring characteristics of delivery.
+- Use default moods to establish enduring characteristics of delivery. `[none]` at the start of a dialog leaves the default mood out.
 - Use modest adjustments to speed, tempo and pitch where they improve characterization.
 - Leave out the pan unless the user asks for stereo or the story depends on which side something is.
 - Use `effect=phone` for someone at the other end of a telephone, `effect=radio` for someone who is heard over a radio, `effect=speaker` for an announcement over loudspeakers, and `effect=through-door` for someone who speaks from behind a closed door or a wall. Use them for nothing else. Use `effect=distant` for somebody who shouts from far away outdoors, without a lower volume, as it is quieter already. Use `effect=thoughts` for a dialog that a character only thinks. Leave out `effect=room` unless the user asks for it. Use `effect=hall` for a scene in a large hall or a church, and `effect=cathedral` for one in a cathedral or a cave, for everyone who speaks there but not for the narrator, unless the narrator is there too. Whoever is in the same place as the listener has none.

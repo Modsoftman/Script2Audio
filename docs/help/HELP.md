@@ -619,7 +619,7 @@ Click a dialog to see its directions, which say how it is spoken.
 ![The panel for a dialog](screenshots/dialog.png)
 
 1. **Character.** **Edit** goes to the settings of the character.
-2. **Mood.** Press a button, or describe it in your own words, such as `slowly, with quiet menace`. If this is empty, the character's default mood applies. It is dimmed for a character with a cloned voice, who would read it out.
+2. **Mood.** Press a button, or describe it in your own words, such as `slowly, with quiet menace`. If this is empty, the character's default mood applies. Type `none` for no mood at all. It is dimmed for a character with a cloned voice, who would read it out.
 3. **Insert Vocal Sound** puts a laugh, a sigh or [another sound](#add-a-laugh-or-a-sigh) among the words, where the cursor is.
 4. **Speed.** The gray number is the character's own speed, which applies if you leave this empty.
 5. **Tempo,** which [multiplies the character's own](#speed-and-tempo). Changing it uses none of your minutes.

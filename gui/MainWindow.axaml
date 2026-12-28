@@ -1361,7 +1361,7 @@
                       <TextBox x:Name="MoodBox" Text="{Binding Mood}"
                                m:HelpLink.Topic="SCRIPT_FORMAT.md#moods"
                                PlaceholderText="{Binding Speaker.Mood, FallbackValue=''}"
-                               ToolTip.Tip="How the dialog starts. Choose one below, or use your own words. To change it partway through, type another in square brackets among the words." />
+                               ToolTip.Tip="How the dialog starts. Choose one below, or use your own words, or none for not even the character's own. To change it partway through, type another in square brackets among the words." />
                       <ContentControl Content="{Binding}"
                                       ContentTemplate="{StaticResource MoodButtons}" />
                     </StackPanel>

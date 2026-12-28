@@ -367,6 +367,8 @@ public class ScriptParserTests {
     [InlineData("[speed=0.8] Hi. [sad] Bye.", "[wry] Hi. [sad] Bye.", 0.8)]
     [InlineData("Hi. [sad; speed=0.8] Bye. [happy] So.", "[wry] Hi. [sad] Bye. [happy] So.", 0.8)]
     [InlineData("Hi.\n[speed=0.8]\nBye.", "[wry] Hi. Bye.", 0.8)]
+    [InlineData("[none; speed=0.8] Hi.", "Hi.", 0.8)]
+    [InlineData("[speed=0.8] [None] Hi. [sad] Bye.", "Hi. [sad] Bye.", 0.8)]
     public void MoodsCanBeAnywhere(string words, string sent, double? speed = null) {
         CheckResult result = Parse($"Title\nVoices\nA: Amina [wry]\nScript\nA: {words}");
         Assert.Empty(result.Problems);

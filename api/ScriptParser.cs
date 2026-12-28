@@ -724,7 +724,7 @@ public static class ScriptParser {
         } else if(!IsOnlyMood(mood)) {
             problems.Add(Error(line, "Only a mood can go in the square brackets here. Put " +
                                      "other options before them."));
-        } else {
+        } else if(!IsNoMood(mood)) {
             return ParseMood(mood, line, problems);
         }
         return null;
@@ -742,6 +742,15 @@ public static class ScriptParser {
         mood = CollapseBlanks(mood);
         string tag = mood.ToLowerInvariant();
         return Tags.Contains(tag) ? tag : mood;
+    }
+
+
+    // IS NO MOOD
+    // Returns whether what is in a pair of square brackets says that there is no mood, not even the
+    // character's own. It must never be sent, as TaskAGI would take it for a mood.
+    //
+    internal static bool IsNoMood(string text) {
+        return text.Trim().Equals("none", StringComparison.OrdinalIgnoreCase);
     }
 
 
@@ -1571,9 +1580,28 @@ public static class ScriptParser {
                                  dialog, problems, out string mood);
         int end = first.Index + first.Length;
         string before = text[..first.Index];
+        bool isAtStart = before.Trim() == "";
+        if(mood is null && isAtStart) {
+            // It can be in brackets of its own after the settings, as any other mood can.
+            Match next = Direction.Match(text, end);
+            if(next.Success && text[end..next.Index].Trim() == "" &&
+               IsNoMood(next.Groups["text"].Value)) {
+                mood = next.Groups["text"].Value;
+                end = next.Index + next.Length;
+            }
+        }
+        bool isNone = mood is not null && IsNoMood(mood);
+        if(isNone) {
+            mood = null;
+            if(!isAtStart) problems.Add(Error(LineAt(first.Index), MisplacedNone));
+        }
         string after = Direction.Replace(text[end..], match => {
             string later = match.Groups["text"].Value.Replace('\n', ' ').Trim();
             int line = LineAt(end + match.Index);
+            if(IsNoMood(later)) {
+                problems.Add(Error(line, MisplacedNone));
+                return match.Value;
+            }
             if(IsOnlyMood(later)) return $"[{ParseMood(later, line, problems)}]";
             problems.Add(Error(line, later == ""
                 ? "The square brackets have no mood in them."
@@ -1583,17 +1611,25 @@ public static class ScriptParser {
                   "a mood."));
             return match.Value;
         });
-        if(before.Trim() != "") {
+        if(!isAtStart) {
             return dialog with { Text = JoinLines(JoinAround(before, mood, after)) };
         }
 
         // A mood straight after the settings replaces the character's, as one among them would.
         string words = JoinLines(after);
-        if(mood is not null || words.StartsWith('[')) dialog = dialog with { Mood = mood };
+        if(mood is not null || isNone || words.StartsWith('[')) {
+            dialog = dialog with { Mood = mood };
+        }
         return dialog with { Text = words };
 
         int LineAt(int index) => numbers[text.AsSpan(0, index).Count('\n')];
     }
+
+
+    // What is wrong with no mood after words that may have had one.
+    internal const string MisplacedNone =
+        "'[none]' can only be at the start of a dialog, as a voice can't be told to stop " +
+        "following a mood. Start a new dialog with it instead.";
 
 
     // What is wrong with a bookmark in square brackets that aren't the first.
