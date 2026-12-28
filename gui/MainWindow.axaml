@@ -1139,7 +1139,7 @@
                       <ComboBox IsEditable="True" Text="{Binding Effect}"
                                 ItemsSource="{x:Static m:VoiceEffect.Names}"
                                 PlaceholderText="none"
-                                ToolTip.Tip="What the voice is heard through, such as a telephone, a radio or a closed door, or the room, hall or cathedral that it is in. For a thought, choose thoughts. Changing it uses none of your minutes." />
+                                ToolTip.Tip="What the voice is heard through, such as a telephone, a radio or a closed door, or the room, hall or cathedral that it is in. Choose distant for somebody who shouts from far away, and thoughts for a thought. Changing it uses none of your minutes." />
                     </StackPanel>
                     <StackPanel Classes="field" Width="136"
                                 m:HelpLink.Topic="SCRIPT_FORMAT.md#volumes">
@@ -1246,7 +1246,7 @@
                       <ComboBox IsEditable="True" Text="{Binding Effect}"
                                 ItemsSource="{x:Static m:VoiceEffect.Names}"
                                 PlaceholderText="none"
-                                ToolTip.Tip="What the sound is heard through, such as a telephone, a radio or a closed door, or the room, hall or cathedral that it is in. For a thought, choose thoughts." />
+                                ToolTip.Tip="What the sound is heard through, such as a telephone, a radio or a closed door, or the room, hall or cathedral that it is in. Choose distant for somebody who shouts from far away, and thoughts for a thought." />
                     </StackPanel>
                     <StackPanel Classes="field" Width="136"
                                 m:HelpLink.Topic="SCRIPT_FORMAT.md#volumes">
@@ -1406,7 +1406,7 @@
                         <ComboBox IsEditable="True" Text="{Binding Effect}"
                                   ItemsSource="{x:Static m:VoiceEffect.Names}"
                                   PlaceholderText="{Binding Speaker.Effect, FallbackValue=''}"
-                                  ToolTip.Tip="What the voice is heard through, such as a telephone, a radio or a closed door, or the room, hall or cathedral that it is in. For a thought, choose thoughts. This is used instead of the character's own, and none turns that off. Changing it uses none of your minutes." />
+                                  ToolTip.Tip="What the voice is heard through, such as a telephone, a radio or a closed door, or the room, hall or cathedral that it is in. Choose distant for somebody who shouts from far away, and thoughts for a thought. This is used instead of the character's own, and none turns that off. Changing it uses none of your minutes." />
                       </StackPanel>
                       <StackPanel Classes="field" Width="136"
                                   m:HelpLink.Topic="SCRIPT_FORMAT.md#volumes">
@@ -1658,7 +1658,7 @@
                                     <ComboBox IsEditable="True" Text="{Binding Effect}"
                                               ItemsSource="{x:Static m:VoiceEffect.Names}"
                                               PlaceholderText="{Binding Sound.Effect, FallbackValue=''}"
-                                              ToolTip.Tip="What the sound is heard through, such as a telephone, a radio or a closed door, or the room, hall or cathedral that it is in. For a thought, choose thoughts. This is used instead of the sound's own, this time only, and none turns that off. A loop that carries on the one before changes smoothly." />
+                                              ToolTip.Tip="What the sound is heard through, such as a telephone, a radio or a closed door, or the room, hall or cathedral that it is in. Choose distant for somebody who shouts from far away, and thoughts for a thought. This is used instead of the sound's own, this time only, and none turns that off. A loop that carries on the one before changes smoothly." />
                                   </StackPanel>
                                   <StackPanel Classes="field" Width="122"
                                               m:HelpLink.Topic="SCRIPT_FORMAT.md#ramps">

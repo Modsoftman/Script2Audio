@@ -866,6 +866,7 @@ An effect is what a voice or a sound is heard through:
 | `room` | In a small room: faint, short echoes, which take the voice away from the microphone |
 | `hall` | In a large hall, a church or a station: faint echoes, which take about two seconds to die away |
 | `cathedral` | In a cathedral or a cave: stronger echoes, for about four seconds |
+| `distant` | Far away and outdoors: thin and much quieter, and swelling a little, as if the wind carried it |
 | `thoughts` | Inside somebody's head: warm, with soft echoes, and from no direction |
 | `none` | As it was generated or recorded, which is the default |
 
@@ -882,6 +883,7 @@ Tom: Thank you.
 - **The nearest one counts,** like a pan. `effect=none` in a dialog or a cue turns off the one of its character or sound.
 - **`phone` and `radio` leave a voice about as loud as it was.** They add no noise of their own, so give a radio a sound of static under it if it should hiss.
 - **`room`, `hall` and `cathedral` are for everybody and everything that is in there,** so give it to the sounds there too, or they seem to be somewhere else than the voices. Their echoes go on after a dialog or a sound, over whatever comes next, and stop with a sound that is stopped. A script with one is exported in stereo unless you choose mono.
+- **`distant` is best for somebody who is shouting,** as a calm voice only sounds small. It is 9 dB quieter by itself, so it needs no volume, but one can bring somebody nearer or further away.
 - **`thoughts` is for what a character thinks, but doesn't say.** The two sides are slightly out of phase, which is heard best in headphones. In mono, and on a device with one speaker, the voice is about 1 dB quieter. A script with one is exported in stereo unless you choose mono.
 - **`through-door` is for what is on the other side of the door.** A knock on the door is heard on this side too, so it needs none.
 - **The options for the whole script, all the voices and all the sounds can't have one.**

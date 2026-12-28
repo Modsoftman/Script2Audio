@@ -51,7 +51,7 @@ Tom: That's better. Leave it shut.
 | `room` | A small room | Built. Echoes for about 0.3 seconds, 22 dB quieter than the voice. At 0.8 seconds, the user found echoes that were just as quiet too much |
 | `hall` | A large hall, a church or a station | Built. Echoes for about 2.3 seconds, 20 dB quieter than the voice |
 | `cathedral` | A cathedral or a cave | Built. Echoes for about 3.9 seconds, 14 dB quieter than the voice |
-| `distant` | Someone who calls from far away | Little below 300 or above 3,000 Hz, quieter, and with more of the echoes than of the voice itself |
+| `distant` | Someone who shouts from far away outdoors | Built. Little below 400 or above 1,800 Hz, no echoes, 9 dB quieter, and swelling and fading by up to 4.5 dB as if the wind carried it. The user liked that better than without the wind, or with a faint echo |
 | `outside` | In the open, with nothing close by | Slightly less of the lowest sounds, and one or two faint, separate echoes in place of a room's |
 | `none` | As it was generated or recorded | Turns off the effect of the character or the sound |
 
@@ -187,7 +187,7 @@ Each can be released by itself.
 
 1. **Pan.** Done. It took the settings through every file above. A loop that carries on with another pan is in it too.
 2. **Effects without echoes:** `through-door`, `phone` and `radio`. Done.
-3. **Effects with echoes,** and so the room clip. `room`, `hall`, `cathedral` and `thoughts` are done. Then, if any, and always with samples first: `speaker`, `distant` and `outside`.
+3. **Effects with echoes,** and so the room clip. `room`, `hall`, `cathedral`, `thoughts` and `distant` are done. Then, if any, and always with samples first: `speaker` and `outside`.
 4. **Loops that change their effect** while they play. Done, before the effects with echoes, as the storm in the example needed it.
 
 ## Tests

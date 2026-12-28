@@ -589,6 +589,7 @@ public sealed class MixerTests: IDisposable {
     [Theory]
     [InlineData("through-door")]
     [InlineData("thoughts")]
+    [InlineData("distant")]
     public void AnEffectMovesNothing(string name) {
         double Seconds(string effect) => LayOut(
             Read($"Tom: [effect={effect}; pause=0] Hi.\n\nMara: Bye."), 0.006).Seconds;

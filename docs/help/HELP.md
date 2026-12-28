@@ -118,6 +118,7 @@ An effect is what a voice or a sound is heard through. Set the **Effect** of a c
 - **room:** in a small room, with faint, short echoes.
 - **hall:** in a large hall, a church or a station, with faint echoes that take about two seconds to die away.
 - **cathedral:** in a cathedral or a cave, with stronger echoes, for about four seconds.
+- **distant:** far away and outdoors, for somebody who is shouting. It is thin and much quieter, and swells a little, as if the wind carried it. You don't have to turn it down yourself.
 - **thoughts:** inside somebody's head, for what a character thinks but doesn't say. It is warm, with soft echoes, and seems to come from no direction, which is heard best in headphones.
 
 Give **room**, **hall** or **cathedral** to everybody and every sound that is in the same place. Their echoes go on after the words, over whatever comes next, but nothing in the script moves.

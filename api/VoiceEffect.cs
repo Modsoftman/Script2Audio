@@ -22,9 +22,12 @@ public static class VoiceEffect {
     // Echoes are added to all of that, or null for none. If IsWarm, there is more of its lowest
     // sounds and less of its highest, and it is made as loud as it was too. Spread is how many
     // degrees each side is out of phase with the voice, in opposite directions, so that it seems to
-    // come from nowhere. That is only for an effect with echoes.
+    // come from nowhere. That is only for an effect with echoes. If IsFar, it is dulled, and swells
+    // and fades as if the wind carried it. Quieter is by how many decibels it is then quieter than
+    // it was without the effect.
     record Recipe(double[] LowCuts, double[] HighCuts, double Ring = 0, double? Drive = null,
-                  Echoes Echoes = null, bool IsWarm = false, double Spread = 0);
+                  Echoes Echoes = null, bool IsWarm = false, double Spread = 0,
+                  bool IsFar = false, double Quieter = 0);
 
     // The echoes of a room, as SynthReverb makes them. Feedback is how much of an echo is left the
     // next time around, Damping is as there, and Level is what to multiply them by. Seconds is how
@@ -45,6 +48,7 @@ public static class VoiceEffect {
         ["cathedral"]    = new([], [], Echoes: new(0.95, 0.4, Level: 0.0044, Seconds: 5)),
         ["thoughts"]     = new([], [7000], Echoes: new(0.84, 1, Level: 0.0093, Seconds: 1.5),
                                IsWarm: true, Spread: 30),
+        ["distant"]      = new([200, 400], [2800], IsFar: true, Quieter: 9),
     };
 
     public static readonly string[] Names = [None, .. Recipes.Keys];
@@ -60,6 +64,14 @@ public static class VoiceEffect {
     // HighShelf Hz change, and how gradually.
     const double LowShelf = 200, LowChange = 4, HighShelf = 4500, HighChange = -9,
                  ShelfSharpness = 0.5;
+
+    // What is above this many Hz gets gradually less from far away.
+    const double DullFrequency = 1800;
+
+    // The gusts of the wind are two slow waves, each with how many there are in a second, how many
+    // decibels they go up and down, and where in the first one a voice starts, in radians.
+    static readonly (double Rate, double Decibels, double Start)[] Gusts =
+        [(0.63, 2.5, 0.45), (1.37, 2, 3.07)];
 
     // Half as many samples as it takes to put audio out of phase, down to about 100 Hz.
     const int PhaseReach = 511;
@@ -123,10 +135,32 @@ public static class VoiceEffect {
                 if(i >= 0) changed[i * channels + channel] = (float)sample;
             }
         }
-        double gain = recipe.Drive is null && !recipe.IsWarm
-            ? 1 : FindGain(samples, changed, channels, drive);
+        if(recipe.IsFar) AddGusts(changed, channels, rate, isLoop);
+        double gain = recipe.Drive is null && !recipe.IsWarm && !recipe.IsFar
+            ? 1 : FindGain(samples, changed, channels, drive, ToGain(-recipe.Quieter));
         for(int i = 0; i < samples.Length; i++) {
             samples[i] = ToSample(changed[i] * gain);
+        }
+    }
+
+
+    // ADD GUSTS
+    // Has the samples swell and fade. If they repeat, a whole number of gusts fits in them, so that
+    // the end leads into the start.
+    //
+    static void AddGusts(float[] samples, int channels, int rate, bool isLoop) {
+        double seconds = (double)samples.Length / channels / rate;
+        var speeds = Gusts.Select(gust => 2 * Math.PI / rate * (
+            isLoop ? Math.Round(gust.Rate * seconds) / seconds : gust.Rate)).ToArray();
+        for(int i = 0; i < samples.Length / channels; i++) {
+            double decibels = 0;
+            for(int j = 0; j < speeds.Length; j++) {
+                decibels += Gusts[j].Decibels * Math.Sin(speeds[j] * i + Gusts[j].Start);
+            }
+            float gain = (float)ToGain(decibels);
+            for(int channel = 0; channel < channels; channel++) {
+                samples[i * channels + channel] *= gain;
+            }
         }
     }
 
@@ -233,11 +267,11 @@ public static class VoiceEffect {
 
 
     // FIND GAIN
-    // Returns what to multiply "changed" by for it to be as loud to listen to as "samples", but
-    // without going over the loudest that a sample can be.
+    // Returns what to multiply "changed" by for it to be "level" times as loud to listen to as
+    // "samples", but without going over the loudest that a sample can be.
     //
     static double FindGain(ReadOnlySpan<short> samples, float[] changed, int channels,
-                           double drive) {
+                           double drive, double level) {
         var before = new LoudnessMeter(channels);
         var after = new LoudnessMeter(channels);
         before.Add(samples);
@@ -248,7 +282,7 @@ public static class VoiceEffect {
         }
         double power = after.Measure().Power;
         if(power == 0) return most;
-        return Math.Min(most, Math.Sqrt(before.Measure().Power / power) * 32768);
+        return Math.Min(most, level * Math.Sqrt(before.Measure().Power / power) * 32768);
     }
 
     static double ToGain(double decibels) => Math.Pow(10, decibels / 20);
@@ -261,6 +295,10 @@ public static class VoiceEffect {
         readonly List<SynthFilter> lowCuts, highCuts, lastLowCuts = new(), lastHighCuts = new();
         readonly SynthFilter ring, lowShelf, highShelf;
         readonly double ringGain, drive;
+
+        // How much of the way to each sample a far voice gets, and where it has got to.
+        readonly double dulling;
+        double dulled;
 
         // The square root of the gain of each shelf.
         readonly double low = ToGain(LowChange / 2), high = ToGain(HighChange / 2);
@@ -281,6 +319,7 @@ public static class VoiceEffect {
                 ringGain = gain - 1;
                 ring = Make(RingFrequency, RingSharpness * Math.Sqrt(gain));
             }
+            if(recipe.IsFar) dulling = 1 - Math.Exp(-2 * Math.PI * DullFrequency / rate);
             if(recipe.IsWarm) {
                 // A shelf is halfway there at its frequency, for which the filter has to be moved.
                 double Move(double frequency, double by) =>
@@ -296,6 +335,7 @@ public static class VoiceEffect {
 
         public double Add(double sample) {
             sample = Cut(sample, lowCuts, highCuts);
+            if(dulling > 0) sample = dulled += (sample - dulled) * dulling;
             if(lowShelf is not null) {
                 lowShelf.Add(sample);
                 sample += (low - 1) * lowShelf.Band + (low * low - 1) * lowShelf.Low;
