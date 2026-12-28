@@ -390,6 +390,32 @@ Script
 
 {pause 1}
 
+## Voices
+
+// The same man each time. f= is how disgusted he is.
+{[foley, t=60 f=20 eww f=60 eww f=100 eww]; #mark More and more disgusted}
+
+{pause 1}
+
+{[foley, t=60 f=20 yuck f=60 yuck f=100 yuck]; #mark The same, with yuck}
+
+{pause 1}
+
+// s= makes voices higher or lower, in semitones, so that he can be somebody else.
+{[foley, t=60 f=60 s=-4 eww s=0 yuck s=7 eww]; #mark Three people}
+
+{pause 1}
+
+// With a ? it is left to chance: mostly near 6, with a spread of 3.
+{[foley, t=150 f=30..90 s=6?3 12?{ eww T:0..0.5 }]; #mark A whole class}
+
+{pause 1}
+
+// s~ starts a ramp, which ends at the next s=.
+{[foley, t=60 f=60 s=-6 s~ 5{ eww } s=6 eww]; #mark A voice that goes up}
+
+{pause 1}
+
 ## Weather
 
 ### Rain

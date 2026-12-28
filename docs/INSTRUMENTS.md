@@ -228,12 +228,13 @@ fill: [drums, t=120 d=16 high high high high mid mid mid mid low low low low (ki
 
 ## Foley
 
-`foley` has [footsteps, slaps, doors and knocks](MUSIC_NOTATION.md#foley) in place of notes, and is made from recordings. There are several of each, from soft to hard, and every hit is one of them, a little higher or lower, brighter or duller. So a long row of them doesn't sound like one recording that repeats. It has `woodstep`, a boot on a wooden floor, with a hollow knock, and `stonestep`, a shoe on stone or concrete, hard and dry. Its `slap` is an open hand on bare skin, a bright, sharp crack that starts at once and is gone in about a third of a second, with no voice in it. `dooropen` and `doorshut` are an ordinary wooden door inside a house, without a creak, a key or a knock. Opening it is the click and rattle of the latch as the door comes free. Shutting it is the latch and then a thump. Each lasts about a second. `knock` is one knock on a wooden door, short and dry: knuckles up to a force of about 50, then heavier and heavier, and from about 90 a fist that pounds, on a door that booms a little.
+`foley` has [footsteps, slaps, doors, knocks and two voices](MUSIC_NOTATION.md#foley) in place of notes, and is made from recordings. There are several of each, from soft to hard, and every hit is one of them, a little higher or lower, brighter or duller. So a long row of them doesn't sound like one recording that repeats. It has `woodstep`, a boot on a wooden floor, with a hollow knock, and `stonestep`, a shoe on stone or concrete, hard and dry. Its `slap` is an open hand on bare skin, a bright, sharp crack that starts at once and is gone in about a third of a second, with no voice in it. `dooropen` and `doorshut` are an ordinary wooden door inside a house, without a creak, a key or a knock. Opening it is the click and rattle of the latch as the door comes free. Shutting it is the latch and then a thump. Each lasts about a second. `knock` is one knock on a wooden door, short and dry: knuckles up to a force of about 50, then heavier and heavier, and from about 90 a fist that pounds, on a door that booms a little. `eww` and `yuck` are a man who is disgusted. An `eww` falls from high to low and lasts 0.6 to 1 second. A `yuck` lasts about 0.6 seconds, and ends with a hard k.
 
 - **The force,** `f=`, makes the most difference. About 30 is somebody creeping, 50 is walking, and 90 is stamping. A slap is a light tap below 30, firm from about 60, and a loud crack from 80. A door is closed with care below 20, as usual at about 40, firmly at 60 to 70, and slammed from 90. However hard it is opened, it is never as loud as when it is slammed. A knock is timid below 20, polite at about 35, firm at 65, and pounding from 90.
 - **Set `u=` from 4 to 8,** or 8 to 15 for slaps, or it sounds like a machine.
 - **The tempo is the number of steps or slaps in a minute,** as each takes one [tick](MUSIC_NOTATION.md#ticks). About 80 is a stroll, 110 is an ordinary walk, 130 is a hurry, and 170 or more is a run. Slaps are slow at 45, steady at 65 and quick from 150.
 - **Knocks are quicker than steps:** three at `t=200` are a polite visitor, five at `t=250` somebody insistent, and seven at `t=290` the police. Slow ones, at `t=80`, are ominous. One from another room only needs a lower `volume`.
+- **A voice** is mildly put off at a force of about 20, and revolted at 90. `s=` makes it higher or lower, for [somebody else](MUSIC_NOTATION.md#voices). For several people, give each a pitch of their own.
 - **Leave a door time:** write `dooropen:1.5` or more before what comes next, or it is shut while it still opens. To have words in between, use a sound for each.
 - **A ramp of the pan** has them cross the room, and one of the volume has them come or go.
 - **For a long walk, write more steps** rather than looping a few, as a loop repeats them exactly. With `f=40..60 30?{ woodstep }`, each step has a force of its own, [left to chance](MUSIC_NOTATION.md#left-to-chance).
@@ -252,6 +253,8 @@ sneaking out: [foley, f=5 dooropen:3 doorshut]
 slammed: [foley, f=100 doorshut]
 a visitor: [foley, t=200 u=6 f=35 3{ knock }]
 pounding: [foley, t=290 u=7 f=100 7{ knock }]
+disgusted: [foley, t=60 f=60 eww f=80 yuck]
+a whole class: [foley, t=150 f=30..90 s=6?3 12?{ eww T:0..0.5 }]
 someone comes to the door: [foley, u=6 t=105 f=45 5{ woodstep } T t=200 3{ knock } t=60 T:1.5 f=40 dooropen]
 ```
 
@@ -313,7 +316,7 @@ These only have a name, except for `morse`, which is followed by the words to se
 
 At the same volume, all the instruments and the drums sound about equally loud. A drum part that has one hit much louder than the rest, such as a last `(kick crash)` after a ride, is quieter. `wind`, `surf`, `static` and `drone` are quieter already, as they go under words. `ringing` is the loudest by far, so turn it down.
 
-Everything is made as loud as it can be at `v=100`, except for `weather` and sounds with a `slap`, which are as loud as their force says. So for music under a voice, start at `volume=25` to `volume=35` for the sound in the script. High and busy notes get in the way of words more than low and slow ones. The `v=` in the notes is for how loud some are next to the others, so leave the loudest at 100. If all of them are lower, the whole sound is quieter.
+Everything is made as loud as it can be at `v=100`, except for `weather` and sounds with a `slap`, a door, a `knock`, an `eww` or a `yuck`, which are as loud as their force says. So for music under a voice, start at `volume=25` to `volume=35` for the sound in the script. High and busy notes get in the way of words more than low and slow ones. The `v=` in the notes is for how loud some are next to the others, so leave the loudest at 100. If all of them are lower, the whole sound is quieter.
 
 ## Choosing one
 
@@ -336,6 +339,7 @@ Everything is made as loud as it can be at `v=100`, except for `weather` and sou
 | A slap, or a row of them | `foley`, with `slap` |
 | A door that is opened, shut or slammed | `foley`, with `dooropen` or `doorshut` |
 | A knock on a door, or pounding | `foley`, with `knock` |
+| Somebody who is disgusted | `foley`, with `eww` or `yuck` |
 | Rain, thunder or a storm | `weather` |
 
 One sound can have [several instruments](MUSIC_NOTATION.md#several-instruments), such as a tune on the `flute` over chords on the `guitar`, with `drums`. Only `foley` and `weather` have to be sounds of their own. Several cues can also play at once, with `under`.

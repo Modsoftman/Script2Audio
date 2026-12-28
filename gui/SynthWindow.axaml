@@ -213,6 +213,22 @@
                         ToolTip.Tip="Puts this where the cursor is, for everything after it" />
               </StackPanel>
             </StackPanel>
+            <StackPanel x:Name="VoicePanel" Classes="field" Margin="0,0,16,6"
+                        m:HelpLink.Topic="MUSIC_NOTATION.md#voices">
+              <TextBlock Text="Voice" />
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <ComboBox x:Name="VoiceBox" Width="84" VerticalAlignment="Center" IsEditable="True" Text="0"
+                          ItemsSource="{x:Static m:Choices.Voices}"
+                          ToolTip.Tip="How many semitones higher the voices are, or lower if it is negative. Each voice has its own limits. With -1..1, each one gets its own, from -1 to 1, and with 0?, one that is mostly near 0. Whatever has no voice stays as it is." />
+                <Button x:Name="VoiceButton" Content="Insert"
+                        AutomationProperties.Name="Insert Voice"
+                        ToolTip.Tip="Puts this where the cursor is, for everything after it" />
+                <Button x:Name="VoiceRampButton" Content="Start Voice Ramp"
+                        m:HelpLink.Topic="MUSIC_NOTATION.md#ramps"
+                        Click="OnStartVoiceRamp"
+                        ToolTip.Tip="Has the voices go up or down little by little from the cursor on. Add some, and then insert the value to end at." />
+              </StackPanel>
+            </StackPanel>
           </WrapPanel>
           <TextBlock x:Name="KeysHelp" TextWrapping="Wrap" FontSize="12" Margin="0,0,0,6"
                      Foreground="{DynamicResource MutedBrush}"

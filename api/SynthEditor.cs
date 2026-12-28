@@ -127,9 +127,9 @@ public record SynthKind(string Name, string Title, string About, string Example 
                 "are hit together. Repeat a bar for a beat.",
                 "t=112 d=8 2{ (kick hat) hat (snare hat) hat (kick hat) kick (snare hat) open }"),
             new(SynthRecipe.FoleyName, "Foley (footsteps, doors)",
-                "Footsteps on wood and stone, a door that opens and shuts, knocks, and slaps, " +
-                "from recordings. Set the force for how hard they are, and make them uneven, as " +
-                "a person would be.",
+                "Footsteps on wood and stone, a door that opens and shuts, knocks, slaps, and " +
+                "a man who says eww or yuck, from recordings. Set the force for how hard they " +
+                "are, and make them uneven, as a person would be.",
                 "t=110 u=6 f=30 f~ 8{ woodstep } f=80 woodstep"),
         ]),
         ("Places and moods", [
@@ -180,7 +180,7 @@ public class SynthEditor {
     // What starts each setting that holds from where it is on.
     public const string Tempo = "t=", Duration = "d=", Volume = "v=", Pan = "p=",
                         Force = "f=", Uneven = "u=", Meter = "m=", Rubato = "r=",
-                        Accent = "a=", Instrument = "i=";
+                        Accent = "a=", Instrument = "i=", Voice = "s=";
 
     // A note, a chord or a rest in the text, from the index "Start" up to "End". "Tones" are the
     // names in it, and "Length" is its own, which is empty if it isn't given. A glide has only one
@@ -410,13 +410,14 @@ public class SynthEditor {
     }
 
     // Whether "setting" can change little by little.
-    static bool HasRamp(string setting) => setting is Tempo or Volume or Pan or Force;
+    static bool HasRamp(string setting) => setting is Tempo or Volume or Pan or Force or Voice;
 
     // Returns what starts a ramp of "setting", for which HasRamp has to be true.
     static string RampOf(string setting) => setting switch {
         Tempo  => SynthTune.TempoRamp,
         Volume => SynthTune.VolumeRamp,
         Force  => SynthTune.ForceRamp,
+        Voice  => SynthTune.ShiftRamp,
         _      => SynthTune.PanRamp,
     };
 
@@ -425,6 +426,12 @@ public class SynthEditor {
     // Returns whether the value is a good one for the setting, one of those above.
     //
     public bool CanInsert(string setting, string value) {
+        if(value.Any(char.IsWhiteSpace)) return false;
+        // Each voice has its own limits, and which one this is for depends on where it goes.
+        if(setting == Voice) {
+            return SynthRecipe.Voices.Any(voice => SynthTune.TryParse(
+                $"{setting}{value} {voice}", out _, SynthRecipe.FoleyName) is not null);
+        }
         // The force is only for foley and weather, and the unevenness for foley. Which beats there
         // are depends on where this goes.
         // Every instrument can rest.
@@ -435,8 +442,7 @@ public class SynthEditor {
             _                      => ("harp", "C4"),
         };
         string before = setting == Accent ? "m=32/4 " : "";
-        return !value.Any(char.IsWhiteSpace) &&
-               SynthTune.TryParse($"{before}{setting}{value} {note}", out _, name) is not null;
+        return SynthTune.TryParse($"{before}{setting}{value} {note}", out _, name) is not null;
     }
 
 
@@ -629,6 +635,10 @@ public class SynthEditor {
         }
         if(FindSetting(note.Start, Force) is string force && force != SynthTune.ForceRamp) {
             start += force + " ";
+        }
+        if(FindSetting(note.Start, Voice) is string voice && voice != SynthTune.ShiftRamp &&
+           note.Tones.Any(SynthRecipe.Voices.Contains)) {
+            start += voice + " ";
         }
         string name = WriteNote(note.Tones, LengthOf(note), isTied: false);
         if(tempo == SynthTune.TempoRamp) {

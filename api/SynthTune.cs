@@ -53,7 +53,11 @@ public readonly record struct SynthRange(int Lowest, int Highest) {
 //
 public record SynthNote(double Start, double Seconds, int ChordSize, int Volume, int Pan,
                         int Force, double Stray, double Strength,
-                        string Instrument, IReadOnlyList<SynthPitch> Pitches);
+                        string Instrument, IReadOnlyList<SynthPitch> Pitches) {
+    // How many semitones higher a voice is than in its recording. Its "Pitches" say only which hit
+    // it is, so this can't be in those. It is 0 for everything without a voice.
+    public double Shift { get; init; }
+}
 
 
 // SYNTH SPAN
@@ -73,8 +77,9 @@ public record SynthToken(int Start, int End, string Text) {
     // Whether it sets something, and takes no time.
     public bool IsControl => Text is SynthTune.TempoRamp or SynthTune.VolumeRamp or
                                      SynthTune.PanRamp or SynthTune.ForceRamp or
+                                     SynthTune.ShiftRamp or
                                      ['t' or 'm' or 'r' or 'a' or 'd' or 'v' or 'p' or 'f' or
-                                      'u' or 'i', '=', ..];
+                                      's' or 'u' or 'i', '=', ..];
 
     // Whether it is a {, with or without the count of a repeat in front of it.
     public bool IsOpen => Text.EndsWith(SynthTune.Open);
@@ -100,7 +105,8 @@ public record SynthWord(SynthToken Token, double Start, double End);
 public class SynthTune {
     // A rest is as long as a note or, if it is a Wait, a number of ticks.
     public const string Rest = "R", Wait = "T", Tie = "~", Glide = "/";
-    public const string TempoRamp = "t~", VolumeRamp = "v~", PanRamp = "p~", ForceRamp = "f~";
+    public const string TempoRamp = "t~", VolumeRamp = "v~", PanRamp = "p~", ForceRamp = "f~",
+                        ShiftRamp = "s~";
     public const string Open = "{", Next = "|", Close = "}";
     // The second one is in ticks.
     public const string DefaultLength = "4", DefaultTicks = "1";

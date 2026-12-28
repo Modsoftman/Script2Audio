@@ -8,12 +8,12 @@ Write `name: [instrument, settings notes]; volume=60` under `Sounds`, or `{[inst
 
 | | Music | `foley` and `weather` |
 |---|---|---|
-| **What is played** | `C4` `F#4` `Bb3`, or a chord, `(C4 E4 G4)` | For `foley`, `woodstep` `stonestep` `slap` `dooropen` `doorshut` `knock`. For `weather`, `rain` `wind` `thunder`. |
+| **What is played** | `C4` `F#4` `Bb3`, or a chord, `(C4 E4 G4)` | For `foley`, `woodstep` `stonestep` `slap` `dooropen` `doorshut` `knock` `eww` `yuck`. For `weather`, `rain` `wind` `thunder`. |
 | **Length** | A fraction of a whole note: `:1` whole, `:2` half, `:4` quarter, `:8` eighth, `:4.` dotted, `:8t` triplet | Ticks, which are beats of the tempo: `:2` is two, and `:0.5` half of one |
 | **Without a length** | A quarter note, or what `d=8` says | One tick, or what `d=2` says |
 | **Rest** | `R:2`, or `T:3` in ticks | `T:3` only |
 | **Tempo** | Starts at `t=120` | Starts at `t=60`, so a tick is a second |
-| **Strength** | `v=0` to `v=100`, the volume | `f=0` to `f=100`, the force. For `foley`, `u=5` to `u=15` makes the timing human. |
+| **Strength** | `v=0` to `v=100`, the volume | `f=0` to `f=100`, the force. For `foley`, `u=5` to `u=15` makes the timing human, and `s=-6` to `s=12` the voice in `eww` and `yuck` lower or higher, in semitones. |
 
 - **Instruments:** `harp`, `piano`, `music box`, `bell`, `chime`, `pad`, `guitar`, `marimba`, `flute`, `clarinet`, `oboe`, `bassoon`, `trumpet`, `horn`, `trombone`, `tuba`, `organ`, `choir`, `choir ooh`, `strings`, `violin`, `viola`, `cello`, `double bass`, `timpani`.
 - **Their notes** go from `C2` to `C7`, except for the piano, `A0` to `C8`, the violin, `G3` to `E7`, the viola, `C3` to `G6`, the cello, `C2` to `A5`, the double bass, `E1` to `G4`, the trumpet, `E3` to `Eb6`, and the timpani, `C2` to `C4`.
@@ -22,8 +22,8 @@ Write `name: [instrument, settings notes]; volume=60` under `Sounds`, or `{[inst
 - **Repeats:** `4{ … }` plays exactly the same four times. `4?{ … }` picks what is left to chance anew each time.
 - **Parts:** `{ … | … }` plays them together. `i=drums` or `i=music-box` goes on with another instrument.
 - **Ties and glides:** `C4~ C4` is one long note, and `C4/G4:2` slides.
-- **Left to chance:** `T:1..4` is a rest of 1 to 4 ticks, and `f=35..60` a force that differs.
-- **Ramps:** `v=20 v~ … v=100` gets louder. `t~` for the tempo, `p~` for the pan, from -100 to 100, and `f~` for the force work in the same way.
+- **Left to chance:** `T:1..4` is a rest of 1 to 4 ticks, and `f=35..60` a force that differs. `s=0?` has each voice differ a little.
+- **Ramps:** `v=20 v~ … v=100` gets louder. `t~` for the tempo, `p~` for the pan, from -100 to 100, `f~` for the force and `s~` for voices work in the same way.
 
 ## Patterns to copy
 

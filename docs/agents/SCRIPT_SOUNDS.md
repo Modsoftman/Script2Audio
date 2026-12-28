@@ -55,7 +55,7 @@ Add the sounds that the story needs, even if the user hasn't supplied any, but o
 For each sound, use the first of these that fits:
 
 1. **A file from the user,** with the path that they gave you. Never make up a path.
-2. **A sound that the app makes,** which needs no file: footsteps on wood or stone, slaps, knocks, a wooden door, rain, wind, thunder, a church bell, a chime, a heartbeat, a heart monitor, a telephone, Morse code, surf, radio static, a low hum, or music. Never use one for a different sound, such as surf for a river, or one only because it is there.
+2. **A sound that the app makes,** which needs no file: footsteps on wood or stone, slaps, knocks, a wooden door, a man's eww or yuck, rain, wind, thunder, a church bell, a chime, a heartbeat, a heart monitor, a telephone, Morse code, surf, radio static, a low hum, or music. Never use one for a different sound, such as surf for a river, or one only because it is there.
 3. **`[tbd]`,** for all others. It is silent until the user finds a file. Put a `//` comment straight above it, on one line, that says what to look for: what is heard, its character, from where, how long, and whether it has to loop.
 
 ## Write them

@@ -29,7 +29,7 @@
     <SynthFile Include="SynthesizerWinds.cs" Area="Winds" />
     <SynthFile Include="SynthesizerSamples.cs;SynthesizerTrumpet.cs;samples/*.ogg" Area="Samples" />
     <SynthFile Include="SynthesizerDrums.cs" Area="Drums" />
-    <SynthFile Include="SynthesizerFoley.cs;FoleyExperimental.cs;foley/experimental.bin" Area="Foley" />
+    <SynthFile Include="SynthesizerFoley.cs;FoleyExperimental.cs;TempoChanger.cs;foley/experimental.bin" Area="Foley" />
     <SynthFile Include="foley/*.flac" Exclude="foley/thunder-*.flac" Area="Foley" />
     <SynthFile Include="SynthesizerWeather.cs;foley/thunder-*.flac" Area="Weather" />
   </ItemGroup>

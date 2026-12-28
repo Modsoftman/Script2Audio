@@ -71,6 +71,10 @@ public static class Choices {
 
     public static readonly string[] Unevenness = ["0", "5", "10", "15", "20", "30", "50"];
 
+    // In semitones.
+    public static readonly string[] Voices =
+        ["-6", "-3", "0", "3", "6", "9", "12", "-1..1", "0?"];
+
     public static readonly string[] NotePans =
         ["-100", "-75", "-50", "-25", "0", "25", "50", "75", "100"];
 

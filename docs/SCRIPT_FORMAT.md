@@ -204,7 +204,7 @@ theme: [music box, t=90
 | `[double bass, notes]` | A real double bass, bowed, deep and heavy, from E1 to G4. Notes that are tied are played with one stroke of the bow. |
 | `[timpani, notes]` | Real kettledrums, for a big moment or a roll, from C2 to C4. |
 | `[drums, notes]` | A drum machine. Its notes are the [names of drums](MUSIC_NOTATION.md#drums), such as `kick` and `snare`. |
-| `[foley, notes]` | Footsteps on wood or stone, slaps, knocks, or a door that opens or shuts, as hard, as fast and as uneven as you say, from recordings. It has [`woodstep`, `stonestep`, `slap`, `dooropen`, `doorshut` and `knock`](MUSIC_NOTATION.md#foley) in place of notes. |
+| `[foley, notes]` | Footsteps on wood or stone, slaps, knocks, a door that opens or shuts, or a man who says eww or yuck, as hard, as fast and as uneven as you say, from recordings. It has [`woodstep`, `stonestep`, `slap`, `dooropen`, `doorshut`, `knock`, `eww` and `yuck`](MUSIC_NOTATION.md#foley) in place of notes. |
 | `[weather, notes]` | Rain, wind and thunder, alone or together, from a drizzle to a storm. It has [`rain`, `wind` and `thunder`](MUSIC_NOTATION.md#weather) in place of notes. |
 | `[morse, words]` | The words in Morse code. They can have letters, digits and most punctuation. |
 | `[monitor]` | The beep of a heart monitor |

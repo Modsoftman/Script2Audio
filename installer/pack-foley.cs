@@ -2,8 +2,8 @@
 //
 // Packs the recordings of Foley Experimental, the FLACs in the folder "foleyx", which Git ignores,
 // into api/foley/experimental.bin. Those of a hit are numbered from the softest to the hardest, as
-// in name-01.flac. It also packs levels.txt, if it is there. The key is the one in the user's own
-// file. Run it from the top folder:
+// in name-01.flac. It also packs levels.txt and voices.txt, if they are there. The key is the one
+// in the user's own file. Run it from the top folder:
 //
 //   dotnet run installer/pack-foley.cs
 
@@ -32,8 +32,10 @@ using(var zip = new ZipArchive(bytes, ZipArchiveMode.Create, leaveOpen: true)) {
     foreach(string file in files) {
         zip.CreateEntryFromFile(file, Path.GetFileName(file), CompressionLevel.NoCompression);
     }
-    string levels = Path.Combine("foleyx", FoleyExperimental.LevelsFile);
-    if(File.Exists(levels)) zip.CreateEntryFromFile(levels, FoleyExperimental.LevelsFile);
+    foreach(string name in new[] { FoleyExperimental.LevelsFile, FoleyExperimental.VoicesFile }) {
+        string list = Path.Combine("foleyx", name);
+        if(File.Exists(list)) zip.CreateEntryFromFile(list, name);
+    }
 }
 File.WriteAllBytes(Path.Combine("api", "foley", "experimental.bin"),
                    FoleyExperimental.Encrypt(bytes.ToArray(), key));

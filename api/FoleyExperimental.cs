@@ -18,16 +18,20 @@ using System.Security.Cryptography;
 // Opens the pack and adds what is in it to SynthRecipe.Foley. The names of the hits are only in the
 // pack, as those of its files: the one of "name-01.flac" is "name". "name-room-01.flac" is no hit,
 // but the noise of the room that goes on under it. LevelsFile, if it is there, has a line for each
-// hit whose force decides how loud a recipe is, with its name and what FindSqueezed returns for it.
+// hit whose force decides how loud a recipe is, with its name and what FindSqueezed returns for it,
+// which is 0 for one that isn't pushed down.
+// VoicesFile has one for each hit with a voice, with what FindVoice returns for it.
 //
 public static class FoleyExperimental {
-    public const string KeyFile = "foleyx.txt", LevelsFile = "levels.txt";
+    public const string KeyFile = "foleyx.txt", LevelsFile = "levels.txt",
+                        VoicesFile = "voices.txt";
 
     const string Pack = "foley/experimental.bin";
     const int SaltSize = 16, NonceSize = 12, TagSize = 16, KeySize = 32, Rounds = 100_000;
 
     static readonly Dictionary<string, List<byte[]>> recordings = [];
     static readonly Dictionary<string, double> squeezed = [];
+    static readonly Dictionary<string, (double Least, double Most)> voices = [];
 
     // Where the key is, along with what else the app keeps for the user.
     public static string DefaultFolder => Path.Combine(
@@ -49,7 +53,15 @@ public static class FoleyExperimental {
         foreach(ZipArchiveEntry entry in zip.Entries.OrderBy(e => e.Name, StringComparer.Ordinal)) {
             using Stream file = entry.Open();
             if(entry.Name == LevelsFile) {
-                ReadLevels(file);
+                foreach((string hit, double[] numbers) in ReadLines(file)) {
+                    squeezed[hit] = numbers[0];
+                }
+                continue;
+            }
+            if(entry.Name == VoicesFile) {
+                foreach((string hit, double[] numbers) in ReadLines(file)) {
+                    voices[hit] = (numbers[0], numbers[1]);
+                }
                 continue;
             }
             string name = entry.Name[..entry.Name.LastIndexOf('-')];
@@ -64,12 +76,14 @@ public static class FoleyExperimental {
     }
 
 
-    static void ReadLevels(Stream file) {
+    // Returns the name of the hit that each line is about, and the numbers after it.
+    static IEnumerable<(string Hit, double[] Numbers)> ReadLines(Stream file) {
         using var reader = new StreamReader(file);
         while(reader.ReadLine() is string line) {
             string[] words = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             if(words.Length == 0) continue;
-            squeezed[words[0]] = double.Parse(words[1], CultureInfo.InvariantCulture);
+            yield return (words[0], Array.ConvertAll(
+                words[1..], word => double.Parse(word, CultureInfo.InvariantCulture)));
         }
     }
 
@@ -99,6 +113,22 @@ public static class FoleyExperimental {
     // aren't, and its force doesn't decide how loud a recipe is.
     //
     internal static double FindSqueezed(string name) => squeezed.GetValueOrDefault(name);
+
+
+    // IS ALONE
+    // Returns whether the force of a hit decides how loud a recipe is, as it does for a door,
+    // without its peaks being pushed down.
+    //
+    internal static bool IsAlone(string name) => squeezed.TryGetValue(name, out double s) && s == 0;
+
+
+    // FIND VOICE
+    // Returns the fewest and the most semitones higher that the voice in a hit can be, or null if
+    // it has none.
+    //
+    internal static (double Least, double Most)? FindVoice(string name) {
+        return voices.TryGetValue(name, out (double, double) limits) ? limits : null;
+    }
 
 
     // ENCRYPT

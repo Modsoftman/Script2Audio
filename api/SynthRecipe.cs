@@ -46,12 +46,16 @@ public class SynthRecipe {
     public static IReadOnlyList<string> Mixable { get; } =
         [..Instruments.Where(name => !HasForce(name)).Select(name => name.Replace(' ', '-'))];
 
-    // The one that has footsteps, doors and the like, in the same way. Each needs its recordings.
+    // The one that has footsteps, doors, voices and the like, in the same way. Each needs its
+    // recordings.
     // FoleyExperimental can add more, but only as the app starts, before anything reads them.
     public const string FoleyName = "foley";
     public static IReadOnlyList<string> Foley => foley;
     static readonly List<string> foley =
-        ["woodstep", "stonestep", "slap", "dooropen", "doorshut", "knock"];
+        ["woodstep", "stonestep", "slap", "dooropen", "doorshut", "knock", "eww", "yuck"];
+
+    // The hits of foley that have a voice, which are the only ones that s= changes.
+    public static IEnumerable<string> Voices => Foley.Where(name => FindVoice(name) is not null);
 
     // The one that has the weather, in the same way. Rain and wind go on for as long as they are
     // held, and thunder is only struck.
@@ -180,6 +184,15 @@ public class SynthRecipe {
     //
     internal SynthRecipe TakePart(string instrument) {
         return new SynthRecipe(instrument) { Tune = Tune.TakePart(instrument), Seed = Seed };
+    }
+
+
+    // FIND VOICE
+    // Returns the recommended maximum range of the voice in a hit of foley, as the fewest and the
+    // most semitones higher that it can be, or null if it has none.
+    //
+    internal static (double Least, double Most)? FindVoice(string hit) {
+        return hit is "eww" or "yuck" ? (-6, 12) : FoleyExperimental.FindVoice(hit);
     }
 
 

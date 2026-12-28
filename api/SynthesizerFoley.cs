@@ -27,12 +27,14 @@ static partial class Synthesizer {
     // hard ones.
     const double HardestSlap = 0.56;
 
-    // The same for doors and knocks on them, which are mostly heard by themselves. No recording of
-    // one has a peak that is higher than about this, so that none of them turns the sound down.
-    const double HardestDoor = 0.57;
+    // The same for doors, knocks on them and voices, which are mostly heard by themselves. No
+    // recording of one has a peak that is higher than about this, so that none of them turns the
+    // sound down.
+    const double HardestAlone = 0.57;
 
     // How many decibels softer the softest hit is than the hardest, before the peaks are pushed
-    // down. Soft slaps and doors would be lost behind anything else with as much as the others.
+    // down. Soft slaps, doors and voices would be lost behind anything else with as much as the
+    // others.
     const double FoleyRange = 16, SlapRange = 10;
 
     // How much the peak of a slap is pushed down, as for SynthTrack.Squeeze, as it is hardly more
@@ -112,15 +114,19 @@ static partial class Synthesizer {
         return name == "slap" ? double.PositiveInfinity : FoleyExperimental.FindSqueezed(name);
     }
 
-    // HAS DOORS
-    // Returns whether the recipe is for foley, and has a door that opens, shuts or is knocked on.
+    // HAS ALONE
+    // Returns whether the recipe is for foley, and has something that is mostly heard by itself:
+    // a door that opens, shuts or is knocked on, or a voice that is built in.
     //
-    static bool HasDoors(SynthRecipe recipe) {
+    static bool HasAlone(SynthRecipe recipe) {
         return recipe.Hits == SynthRecipe.Foley &&
-               recipe.Tune.Notes.Any(note => IsDoor(NameOf(note)));
+               recipe.Tune.Notes.Any(note => IsAlone(NameOf(note)));
     }
 
-    static bool IsDoor(string name) => name is "dooropen" or "doorshut" or "knock";
+    static bool IsAlone(string name) {
+        return name is "dooropen" or "doorshut" or "knock" or "eww" or "yuck" ||
+               FoleyExperimental.IsAlone(name);
+    }
 
     // HAS ONLY STEPS
     // Returns whether the recipe is for foley, and all of its hits are footsteps.
@@ -156,12 +162,25 @@ static partial class Synthesizer {
             double[] recording = last[name] =
                 PickRecording(name, force, last.GetValueOrDefault(name), random);
             double squeezed = FindSqueezed(name);
-            double[] hit = VaryHit(recording, force, random,
-                                   squeezed > 0 || IsDoor(name) ? SlapRange : FoleyRange);
+            double[] hit = VaryHit(ShiftVoice(recording, note.Shift), force, random,
+                                   squeezed > 0 || IsAlone(name) ? SlapRange : FoleyRange);
             if(squeezed > 0) hit = SqueezeHit(hit, squeezed);
             yield return new Strike(Math.Max(0, start + late) + wait, hit,
                                     Pan: 0.1 * random.Noise());
         }
+    }
+
+
+    // SHIFT VOICE
+    // Returns the recording with its voice "semitones" higher, which takes as long. It sounds as it
+    // would with that pitch for the whole sound.
+    //
+    static double[] ShiftVoice(double[] recording, double semitones) {
+        if(semitones == 0) return recording;
+        short[] samples = Array.ConvertAll(recording, sample => (short)Math.Round(sample * 32768));
+        return Array.ConvertAll(
+            TempoChanger.Change(samples, 1, Rate, tempo: 1, semitones, isSpeech: false),
+            sample => sample / 32768.0);
     }
 
 
@@ -230,7 +249,7 @@ static partial class Synthesizer {
     // Returns the level at "time", where a span that starts then counts and one that ends then
     // doesn't.
     //
-    static double LevelAt(IReadOnlyList<SynthSpan> spans, double time) {
+    internal static double LevelAt(IReadOnlyList<SynthSpan> spans, double time) {
         SynthSpan span = spans.LastOrDefault(span => span.Start <= time, spans[0]);
         if(span.From == span.To) return span.To;
         return span.From + (span.To - span.From) * (time - span.Start) / (span.End - span.Start);

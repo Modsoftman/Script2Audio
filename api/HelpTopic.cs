@@ -111,8 +111,9 @@ public record HelpTopic(string Document, string Heading) {
                 SynthEditor.Accent     => "accents",
                 SynthEditor.Instrument => "several-instruments",
                 SynthEditor.Duration   => SynthRecipe.HasTicks(instrument) ? "ticks" : "durations",
-                SynthEditor.Force when isChance => "left-to-chance",
+                SynthEditor.Force or SynthEditor.Voice when isChance => "left-to-chance",
                 SynthEditor.Force when instrument == SynthRecipe.WeatherName => "weather",
+                SynthEditor.Voice => "voices",
                 SynthEditor.Force or SynthEditor.Uneven => "foley",
                 _ => "settings",
             };

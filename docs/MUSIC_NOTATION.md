@@ -34,8 +34,9 @@ This page describes the notes. The instruments, and the other sounds that can be
 | `slap:0.5` `rain:10` | For `foley` and `weather`, every duration is in [ticks](#ticks) |
 | `f=80` | For `foley` and `weather` only: how hard the steps or slaps are, or how strong the weather is |
 | `u=10` | For `foley` only: how uneven the steps or slaps are |
+| `s=3` `s=0?` | For `foley` only: how many semitones higher [the voices](#voices) are |
 | `T:1..4` | A rest that is [left to chance](#left-to-chance) |
-| `f=20..90` | For `foley` and `weather` only: a force that is left to chance |
+| `f=20..90` | For `foley` and `weather` only: a force that is left to chance. For `foley`, `s=-2..2` too. |
 | `f=50?` `T:1..2..6?` | The same, but [mostly near a middle](#mostly-near-a-middle) |
 | `seed=42` | [Other choices](#other-choices-with-a-seed) for everything that is random. It can only be the first thing after the comma. |
 | `i=drums` `i=music-box` | [Another instrument](#several-instruments) from here on |
@@ -46,7 +47,7 @@ This page describes the notes. The instruments, and the other sounds that can be
 | `d=8` | The duration of the notes that don't have their own. It starts at 4, or for `foley` and `weather` at 1. |
 | `v=50` | The volume, from 0 to 100, where it starts |
 | `p=-50` | The pan, from -100, the left, to 100, the right. It starts at 0, the middle. |
-| `t~` `v~` `p~` `f~` | The start of a ramp, which ends at the next `t=`, `v=`, `p=` or `f=` |
+| `t~` `v~` `p~` `f~` `s~` | The start of a ramp, which ends at the next `t=`, `v=`, `p=`, `f=` or `s=` |
 
 Everything has a blank or a new line on each side, and nothing has a blank inside it, except for chords and what is in braces. Capitals matter: notes, `R` and `T` are capitals, and everything else is small.
 
@@ -143,7 +144,7 @@ beat: [drums, t=112 d=8 4{ (kick hat) hat (snare hat) hat (kick hat) kick (snare
 
 ## Foley
 
-`foley` is for sound effects rather than music. It works like `drums`, but plays real recordings. It has six:
+`foley` is for sound effects rather than music. It works like `drums`, but plays real recordings. It has eight:
 
 | Write | For |
 |---|---|
@@ -153,6 +154,8 @@ beat: [drums, t=112 d=8 4{ (kick hat) hat (snare hat) hat (kick hat) kick (snare
 | `dooropen` | A wooden door that is opened: the click of the latch, with no creak |
 | `doorshut` | A wooden door that is shut, from gently to a slam |
 | `knock` | One knock on a wooden door, from a gentle tap of the knuckles to pounding |
+| `eww` | A man who says "eww", from mild distaste to disgust |
+| `yuck` | The same man, who says "yuck" |
 
 ```text
 walking: [foley, t=110 u=6 f=50 10{ woodstep }]
@@ -160,6 +163,7 @@ walking past: [foley, t=105 u=6 f=50 p=-80 p~ 11{ stonestep } p=80 stonestep]
 slaps: [foley, t=65 u=12 f=50 8{ slap } f=90 slap]
 someone comes in: [foley, f=40 dooropen:1.5 doorshut]
 someone knocks: [foley, t=200 u=6 f=35 3{ knock }]
+disgusted: [foley, t=60 f=60 eww f=80 yuck]
 storming out: [foley, t=130 u=6 f=80 5{ woodstep } dooropen:2 f=100 doorshut]
 ```
 
@@ -177,7 +181,24 @@ breaking into a run: [foley, u=6 t=90 f=30 t~ f~ 14{ woodstep } t=170 f=90 woods
 in bursts: [foley, t=170 u=6 f=75 3{ 5{ stonestep } T:4 }]
 ```
 
-Unlike with the volume, only the differences in force count: the whole sound is made as loud as it can be, so a sound with nothing but gentle steps needs a lower `volume` in the script. Slaps, knocks and doors are different: a sound with any in it is as loud as their force says, so a gentle one by itself is as quiet as it is next to a hard one.
+Unlike with the volume, only the differences in force count: the whole sound is made as loud as it can be, so a sound with nothing but gentle steps needs a lower `volume` in the script. Slaps, knocks, doors and voices are different: a sound with any in it is as loud as their force says, so a gentle one by itself is as quiet as it is next to a hard one.
+
+### Voices
+
+`eww` and `yuck` are voices, and `s=` makes them higher or lower, as the [pitch](SCRIPT_FORMAT.md#pitch) of a sound does. It is in semitones, from -6 to 12, can have decimals, and starts at 0:
+
+```text
+three people: [foley, t=70 f=60 s=-3 eww s=2 yuck s=8 eww]
+a whole class: [foley, t=150 f=30..90 s=6?3 12?{ eww T:0..0.5 }]
+more and more disgusted: [foley, t=50 f=20 s=0 f~ s~ 5{ eww } f=100 s=4 eww]
+```
+
+- **Up to about 3 either way** can pass for another man. Around 6 to 9 higher is more like a woman or a child, and 3 to 6 lower a giant.
+- **How long each takes stays the same.**
+- **It is only for voices.** Steps, slaps, knocks and doors stay as they are, and if nothing in the sound has a voice, `s=` is reported as a mistake.
+- **It can be [left to chance](#left-to-chance),** as in `s=-2..2` or `s=0?`, so that each voice gets its own. `s~` starts a [ramp](#ramps) of it.
+- **The `pitch` in the script is added to it,** and changes everything in the sound. Doing both sounds a little rougher than one of them.
+- **Version 1.7.1 of the app and older ones** report `s=`, `eww` and `yuck` as mistakes.
 
 ## Weather
 
@@ -218,10 +239,11 @@ storm coming: [weather, t=60
 
 ## Left to chance
 
-Steps, slaps, chimes and thunder that come too regularly sound like a machine. Two things can be a range, with `..` between its ends, and the app picks a value in it, each as likely as any other:
+Steps, slaps, chimes and thunder that come too regularly sound like a machine. Three things can be a range, with `..` between its ends, and the app picks a value in it, each as likely as any other:
 
 - **A rest in ticks,** for every instrument, as in `T:1..4`, which is from 1 to 4 [ticks](#ticks) long. It can start at 0, so with `T:0..3` there is sometimes hardly any.
 - **The force,** for `foley` and `weather`, as in `f=20..90`. Everything after it gets a force of its own, up to the next `f=`.
+- **How high [a voice](#voices) is,** for `foley`, in the same way, as in `s=-2..2`.
 
 ```text
 irregular thunder: [weather, t=60 f=20..90 5?{ thunder T:2..12 }]
@@ -254,11 +276,12 @@ With a `?` at its end, what is near the middle of a range is picked more often t
 | `f=20..30..90?10` | Mostly near 30, which is the middle here |
 | `f=20..30..90?10?50` | The same, but above 30 it goes further, so there is a much harder one now and then |
 | `f=50?` `f=50?20` `f=30?10?50` | A force needs no range, and then can be anything from 0 to 100 |
+| `s=0?` `s=-3?0.5` | The same for a voice, which can then be anything from -6 to 12, with a spread of 1 if none is given |
 | `T:1..5?` | A rest of mostly about 3 ticks |
 | `T:1..2..8?1?50` | Mostly about 2 ticks, with a spread of 1, and sometimes much longer |
 
 - **The middle is what is picked most often.** Without one, it is halfway between the ends.
-- **The spread is how far from the middle most of them are.** About two thirds are within one spread of it, and nearly all within two. (It is the standard deviation of a normal distribution.) That of a force is a whole number from 1 to 100, and that of a rest is in ticks. Without one, it is a fifth of the range, or 10 for a force without a range. If it is large for its range, everything in it is almost as likely.
+- **The spread is how far from the middle most of them are.** About two thirds are within one spread of it, and nearly all within two. (It is the standard deviation of a normal distribution.) That of a force is a whole number from 1 to 100, that of a voice is in semitones, and that of a rest is in ticks. Without one, it is a fifth of the range, or without a range, 10 for a force and 1 for a voice. If it is large for its range, everything in it is almost as likely.
 - **The skew makes one side longer,** and the other shorter. It is from `-100` to `100`: above 0, more are higher or longer than the middle, and some of them by far, and below 0, more are lower or shorter. 50 is a good one to start with. At 100, there is hardly anything on the short side. Without one, both sides are the same. For a skew with the default spread, leave the spread out, as in `f=30??50`.
 - **Nothing is ever outside the range.** Give a long side enough room, or most of it is cut off.
 - **A rest always needs a range,** so that none is far too long.
@@ -270,7 +293,7 @@ mostly far thunder: [weather, t=60 f=25?10?60 5?{ thunder T:2..4..12?2?50 }]
 
 ## Settings
 
-`i=`, `t=`, `m=`, `r=`, `a=`, `d=`, `v=` and `p=`, `f=` for [foley](#foley) and [weather](#weather), and `u=` for foley, hold from where they are until they change. They take no time themselves.
+`i=`, `t=`, `m=`, `r=`, `a=`, `d=`, `v=` and `p=`, `f=` for [foley](#foley) and [weather](#weather), and `u=` and `s=` for foley, hold from where they are until they change. They take no time themselves.
 
 - **The tempo** is any whole number above 0. The [tempo of the sound](SCRIPT_FORMAT.md#tempo) in the script multiplies it.
 - **The volume** says how loud it sounds, so 50 is about half as loud. It changes everything that is heard at the time, along with the notes that still ring. The highest one in a sound sets how loud all of it is: at 100, that is as loud as it can be, and a sound that never goes above 50 is about half as loud. So leave the loudest part at 100, and turn the others down. On the piano, notes at a lower volume are also mellower, as with a softer touch. To make the whole sound louder or quieter, use its `volume` in the script, after the `]`, which can go above 100.
@@ -325,7 +348,7 @@ oompah: [guitar, t=120
 
 ### Ramps
 
-`v~` has the volume change evenly from there to the next `v=`, `t~` the tempo to the next `t=`, `p~` the pan to the next `p=`, and `f~` the [force](#foley) to the next `f=`:
+`v~` has the volume change evenly from there to the next `v=`, `t~` the tempo to the next `t=`, `p~` the pan to the next `p=`, `f~` the [force](#foley) to the next `f=`, and `s~` the pitch of [voices](#voices) to the next `s=`:
 
 ```text
 crescendo: [harp, d=8 v=20 v~ C4 D4 E4 F4 G4 A4 B4 v=100 C5:2]
@@ -337,8 +360,8 @@ passing by: [pad, p=-100 v=0
 
 - **It goes on through notes that are held,** and doesn't only change from one to the next.
 - **It needs an end,** with at least one note or rest before that.
-- **Ramps of the volume, the tempo, the pan and the force can overlap,** but not two of the same.
-- **The volume, the pan and the force change evenly in time, and the tempo from beat to beat.**
+- **Ramps of the volume, the tempo, the pan, the force and the voices can overlap,** but not two of the same.
+- **The volume, the pan, the force and the voices change evenly in time, and the tempo from beat to beat.**
 
 ## Repeats
 

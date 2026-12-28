@@ -41,9 +41,9 @@ public class SynthWindow: Window {
     readonly TextBox recipeBox, wordsBox;
     readonly TextBlock aboutText, status, morseText;
     readonly Control wordsPanel, notesPanel, pianoPanel, keysHelp, padsHelp, forcePanel,
-                     unevenPanel, instrumentPanel, meterPanel, rubatoPanel, accentPanel;
+                     unevenPanel, voicePanel, instrumentPanel, meterPanel, rubatoPanel, accentPanel;
     readonly Button useButton, exampleButton, deleteButton, tieButton, tempoRampButton,
-                    volumeRampButton, panRampButton, forceRampButton, glideButton,
+                    volumeRampButton, panRampButton, forceRampButton, voiceRampButton, glideButton,
                     downButton, upButton;
     readonly ToggleButton chordButton;
     readonly PianoKeys piano;
@@ -124,6 +124,7 @@ public class SynthWindow: Window {
         volumeRampButton = this.FindControl<Button>("VolumeRampButton");
         panRampButton = this.FindControl<Button>("PanRampButton");
         forceRampButton = this.FindControl<Button>("ForceRampButton");
+        voiceRampButton = this.FindControl<Button>("VoiceRampButton");
         glideButton = this.FindControl<Button>("GlideButton");
         downButton = this.FindControl<Button>("DownButton");
         upButton = this.FindControl<Button>("UpButton");
@@ -137,6 +138,7 @@ public class SynthWindow: Window {
         padsHelp = this.FindControl<Control>("PadsHelp");
         forcePanel = this.FindControl<Control>("ForcePanel");
         unevenPanel = this.FindControl<Control>("UnevenPanel");
+        voicePanel = this.FindControl<Control>("VoicePanel");
         instrumentPanel = this.FindControl<Control>("InstrumentPanel");
         meterPanel = this.FindControl<Control>("MeterPanel");
         rubatoPanel = this.FindControl<Control>("RubatoPanel");
@@ -213,6 +215,7 @@ public class SynthWindow: Window {
         ConnectSetting(SynthEditor.Pan, "PanBox", "PanButton");
         ConnectSetting(SynthEditor.Force, "ForceBox", "ForceButton");
         ConnectSetting(SynthEditor.Uneven, "UnevenBox", "UnevenButton");
+        ConnectSetting(SynthEditor.Voice, "VoiceBox", "VoiceButton");
         playButtons.PropertyChanged += (_, e) => {
             // A sound that repeats is made differently, so that its last notes ring over the start.
             if(e.Property != PlayButtons.IsLoopingProperty) return;
@@ -309,6 +312,7 @@ public class SynthWindow: Window {
         if(pads.IsVisible) pads.Names = editor.Hits;
         forcePanel.IsVisible = kind is not null && SynthRecipe.HasForce(kind.Name);
         unevenPanel.IsVisible = kind?.Name == SynthRecipe.FoleyName;
+        voicePanel.IsVisible = unevenPanel.IsVisible;
         ShowTopics(kind);
         // Foley and weather can't be mixed with instruments, and don't sound like a machine anyway.
         instrumentPanel.IsVisible = meterPanel.IsVisible = rubatoPanel.IsVisible =
@@ -331,6 +335,7 @@ public class SynthWindow: Window {
         volumeRampButton.IsEnabled = editor.CanStartRamp(SynthEditor.Volume);
         panRampButton.IsEnabled = editor.CanStartRamp(SynthEditor.Pan);
         forceRampButton.IsEnabled = editor.CanStartRamp(SynthEditor.Force);
+        voiceRampButton.IsEnabled = editor.CanStartRamp(SynthEditor.Voice);
         glideButton.IsEnabled = editor.CanGlide;
         LightKeys(FindLitKeys());
 
@@ -512,6 +517,10 @@ public class SynthWindow: Window {
 
     void OnStartForceRamp(object sender, RoutedEventArgs e) {
         Change(() => editor.StartRamp(SynthEditor.Force), returnsToText: true);
+    }
+
+    void OnStartVoiceRamp(object sender, RoutedEventArgs e) {
+        Change(() => editor.StartRamp(SynthEditor.Voice), returnsToText: true);
     }
 
     void OnGlide(object sender, RoutedEventArgs e) {
