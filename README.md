@@ -120,7 +120,7 @@ dotnet run site/build.cs http://localhost:8123
 - [Musical notation](docs/MUSIC_NOTATION.md): the notes of synthesized sounds.
 - [Instruments and synthesized sounds](docs/INSTRUMENTS.md): what each of them sounds like and is good for.
 - [Story to script](docs/STORY_TO_SCRIPT.md): instructions to give to an AI agent, along with the script file format, to have it turn a short story into a script. If it can't run the command line app, give it the [list of voices](docs/voices/VOICES.md) for the story's language too.
-- [example_script.s2a](docs/example/example_script.s2a): a longer script to learn from, and [what it sounds like](docs/example/example_script.mp3), also [as an M4B audiobook](docs/example/example_script.m4b). **Help > Open Example Tutorial** in the app explains it and plays it without a key. [effects.s2a](docs/example/effects.s2a) is a short comedy with every effect, and [what that sounds like](docs/example/effects.mp3). **Help > Examples** opens all the examples, to look at, play and save a copy of.
+- [example_script.s2a](docs/example/example_script.s2a): a longer script to learn from, and [what it sounds like](docs/example/example_script.mp3), also [as an M4B audiobook](docs/example/example_script.m4b). **Help > Open Example Tutorial** in the app explains it and plays it without a key. [effects.s2a](docs/example/effects.s2a) is a short comedy with every effect. **Help > Examples** opens all the examples, to look at, play and save a copy of.
 - [TaskAGI HyperVoice v5 API](docs/TASKAGI_API.md): how the service behaves, including what each mood does.
 - [Architecture](docs/architecture/overview.md), [conventions](docs/conventions.md) and [AGENTS.md](AGENTS.md): how the code is organized and written, and the rules for changing it.
 
