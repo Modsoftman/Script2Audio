@@ -51,6 +51,21 @@ public sealed class HelpPagesTests: IDisposable {
         }
     }
 
+    // An agent can't tell that a link is broken from what it reads, and goes on without the file.
+    [Fact]
+    public void EveryLinkForAnAgentGoesSomewhere() {
+        const string Address = "https://example.com/agents";
+        AgentPages.Write(Source, folder, Address, "https://example.com/HELP.html");
+        string[] files = Directory.GetFiles(folder, "*.md", SearchOption.AllDirectories);
+        Assert.Contains(Path.Combine(folder, "SCRIPT_FORMAT", "ramps.md"), files);
+        foreach(string file in files) {
+            string text = File.ReadAllText(file);
+            foreach(string link in FindAll(text, @"\]\((" + Address + @"[^)#]*)")) {
+                Assert.True(File.Exists(folder + link[Address.Length..]), $"{file}: {link}");
+            }
+        }
+    }
+
     // F1 goes to the wrong place, and says nothing, if a heading is renamed that a window or the
     // code goes to.
     [Fact]

@@ -36,10 +36,11 @@ Read what the task needs, when it needs it:
 - [docs/SCRIPT_FORMAT.md](docs/SCRIPT_FORMAT.md): the script file format, and the mistakes to report. All of it can be edited in the GUI and turned into audio.
 - [docs/MUSIC_NOTATION.md](docs/MUSIC_NOTATION.md): the notes of the sounds that the app synthesizes, for users and for agents that write scripts.
 - [docs/INSTRUMENTS.md](docs/INSTRUMENTS.md): what each of those sounds is like, for choosing one without hearing it. Its times and ranges were measured, so measure again after a new sound or a change to one.
-- [docs/SOUND_CHEAT_SHEET.md](docs/SOUND_CHEAT_SHEET.md): a page about those sounds for agents that write scripts, with patterns to copy. It repeats parts of the two above, so keep it right when they change, and keep it short.
+- [docs/agents/SOUND_CHEAT_SHEET.md](docs/agents/SOUND_CHEAT_SHEET.md): a page about those sounds for agents that write scripts, with patterns to copy. It repeats parts of the two above, so keep it right when they change, and keep it short.
 - [docs/TASKAGI_API.md](docs/TASKAGI_API.md): how the TaskAGI API behaves. Read it before you change `api/TaskAgiClient.cs`.
-- [docs/STORY_TO_SCRIPT.md](docs/STORY_TO_SCRIPT.md): instructions for an AI agent that turns a short story into a script. They are for whoever uses them, not for work on the code, so follow them only when asked to convert a story.
-- [docs/voices/VOICES.md](docs/voices/VOICES.md): TaskAGI's library voices, with a file for each language, for agents that can't run `script2audio --list-voices`. `installer/update-voices.ps1` writes the whole folder, so never edit it by hand. Run that before every release, and commit the files with the new version. They must never have the user's clones in them.
+- [docs/agents/STORY_TO_SCRIPT.md](docs/agents/STORY_TO_SCRIPT.md): instructions for an AI agent that turns a short story into a script. They are for whoever uses them, not for work on the code, so follow them only when asked to convert a story.
+- [docs/agents/SCRIPT_BASICS.md](docs/agents/SCRIPT_BASICS.md), [docs/agents/SCRIPT_SOUNDS.md](docs/agents/SCRIPT_SOUNDS.md), [docs/agents/LONG_STORIES.md](docs/agents/LONG_STORIES.md) and [docs/agents/MAKE_COVER.md](docs/agents/MAKE_COVER.md): what those instructions send an agent to, each only when it needs it. They repeat the parts of the script format that agents need most. Keep them right when it changes, and keep them short, as every line takes room from the agent's story.
+- [docs/agents/voices/VOICES.md](docs/agents/voices/VOICES.md): TaskAGI's library voices, with a file for each language and their descriptions cut down to what helps to cast a story, for agents that can't run `script2audio --list-voices`. `installer/update-voices.ps1` writes the whole folder, so never edit it by hand. Run that before every release, and commit the files with the new version. They must never have the user's clones in them.
 
 ## Architecture
 

@@ -1,6 +1,6 @@
 # Sound cheat sheet
 
-This is a short guide to the sounds that script2audio makes itself, for an AI agent that writes scripts. [MUSIC_NOTATION.md](MUSIC_NOTATION.md) describes all of the notation, and [INSTRUMENTS.md](INSTRUMENTS.md) what each sound is like.
+This is a short guide to the sounds that script2audio makes itself, for an AI agent that writes scripts. [MUSIC_NOTATION.md](../MUSIC_NOTATION.md) describes all of the notation, and [INSTRUMENTS.md](../INSTRUMENTS.md) what each sound is like.
 
 Write `name: [instrument, settings notes]; volume=60` under `Sounds`, or `{[instrument, settings notes]}` as a cue. Separate everything with blanks. Capitals matter.
 

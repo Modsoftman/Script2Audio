@@ -120,7 +120,7 @@ Each of these questions is answered in one place, and everything else asks it. D
 8. If it changes what is heard: `ClipAudio` or `MixLayout`, `DialogSampler` or `SoundSampler.TryRead` for playing the entry by itself, and the key of the clip in `LiveMix`.
 9. If it is a path to a file: `ScriptAssets` and `ChapterExporter.MovePaths`.
 10. The panel in `gui/MainWindow.axaml`.
-11. `docs/SCRIPT_FORMAT.md`, the help and `docs/FEATURES.md`, and check `docs/STORY_TO_SCRIPT.md`.
+11. `docs/SCRIPT_FORMAT.md`, the help and `docs/FEATURES.md`, and check `docs/agents/STORY_TO_SCRIPT.md`, `docs/agents/SCRIPT_BASICS.md` and `docs/agents/SCRIPT_SOUNDS.md`.
 
 ### A new format to export
 
@@ -132,7 +132,7 @@ Each of these questions is answered in one place, and everything else asks it. D
 
 ### A new sound to synthesize
 
-`SynthRecipe` for its name, `Synthesizer` for how it is made, a file of its own in the right area of `SynthFile` in `api/Script2Audio.Api.csproj`, `docs/MUSIC_NOTATION.md`, `docs/INSTRUMENTS.md`, `docs/SOUND_CHEAT_SHEET.md` and `docs/example/synthesized_sounds.s2a`. The sounds that are there already must stay the same. See [sounds.md](sounds.md).
+`SynthRecipe` for its name, `Synthesizer` for how it is made, a file of its own in the right area of `SynthFile` in `api/Script2Audio.Api.csproj`, `docs/MUSIC_NOTATION.md`, `docs/INSTRUMENTS.md`, `docs/agents/SOUND_CHEAT_SHEET.md` and `docs/example/synthesized_sounds.s2a`. The sounds that are there already must stay the same. See [sounds.md](sounds.md).
 
 ## Finding things
 

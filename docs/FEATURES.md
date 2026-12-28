@@ -97,7 +97,7 @@ Everything that script2audio does, in brief. [Help](help/HELP.md) says how to us
 ## Also included
 
 - A command line app that shares the same key and speech, and can check a script or list the voices without using minutes
-- Instructions for an AI agent, to have it turn a short story into a script
+- Instructions for an AI agent, to have it turn a story into a script, in small files that it reads only as it needs them, which leaves its context for the story
 - Built-in update checks, and the release notes of every version
 - A tutorial that explains an example script, with a tour and a balloon for each part that you click
 - Three example scripts, one of them with every effect, with their sounds, music, and speech, to look at, play without a key or using minutes, copy from, and save a copy of to change

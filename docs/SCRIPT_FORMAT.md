@@ -434,8 +434,7 @@ Mara: [sad; take=2] Who's there?
 
 ### Sound cues
 
-A cue is a sound's name in braces. It is always on a line of its own, with a blank
-line before and after it:
+A cue is a sound's name in braces. It is always on a line of its own:
 
 ```text
 Mara: Who's there?

@@ -38,13 +38,15 @@ public static class HelpPages {
     // instructions for an AI agent are there because the first two link to them, and the voices
     // because the instructions do.
     static readonly string[] Documents =
-        [Help, ScriptFormat, "MUSIC_NOTATION.md", "INSTRUMENTS.md", "SOUND_CHEAT_SHEET.md",
-         "STORY_TO_SCRIPT.md", "voices/VOICES.md", "TASKAGI_API.md", "example/example_script.s2a",
+        [Help, ScriptFormat, "MUSIC_NOTATION.md", "INSTRUMENTS.md",
+         "agents/STORY_TO_SCRIPT.md", "agents/SCRIPT_BASICS.md", "agents/SCRIPT_SOUNDS.md",
+         "agents/SOUND_CHEAT_SHEET.md", "agents/LONG_STORIES.md", "agents/MAKE_COVER.md",
+         "agents/voices/VOICES.md", "TASKAGI_API.md", "example/example_script.s2a",
          "example/synthesized_sounds.s2a", Notices];
 
     // Where the lists of voices are. Those of the languages have pages too, but only VOICES.md,
     // which links to them, is in the table of contents, as there are so many.
-    const string VoicesFolder = "voices";
+    const string VoicesFolder = "agents/voices";
 
     // Where the screenshots and the logo are: beside the help, which has links to them, and beside
     // its page.

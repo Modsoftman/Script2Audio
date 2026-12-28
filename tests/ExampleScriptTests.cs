@@ -55,13 +55,18 @@ public sealed class ExampleScriptTests: IDisposable {
     }
 
     // An AI agent copies how it is written, so a change to the format mustn't leave it wrong.
-    [Fact]
-    public void TheScriptInTheInstructionsForAnAgentHasNoMistakes() {
-        string text = File.ReadAllText(Path.Combine(Source, "..", "STORY_TO_SCRIPT.md"));
-        string script = text.ReplaceLineEndings("\n").Split("```text\n")[^1].Split("```")[0];
+    [Theory]
+    [InlineData("STORY_TO_SCRIPT.md", "The Late Train")]
+    [InlineData("SCRIPT_BASICS.md", "The Visitor")]
+    [InlineData("SCRIPT_SOUNDS.md", "The Storm")]
+    public void TheScriptInTheInstructionsForAnAgentHasNoMistakes(string name, string title) {
+        string path = Path.Combine(Source, "..", "agents", name);
+        string text = File.ReadAllText(path).ReplaceLineEndings("\n");
+        string script = text.Split("```text\n").Single(part => part.StartsWith(title + "\n"))
+                            .Split("```")[0];
         CheckResult result = ScriptParser.Parse(Encoding.UTF8.GetBytes(script));
         Assert.Empty(result.Problems);
-        Assert.Equal("The Late Train.", result.Script.Dialogs.First().Text);
+        Assert.NotEmpty(result.Script.Dialogs);
     }
 
     // What it is saved over or beside is the user's, and so is everything that they do in it then.
