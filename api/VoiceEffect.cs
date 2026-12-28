@@ -61,7 +61,7 @@ public static class VoiceEffect {
     static readonly Dictionary<string, Recipe> Recipes = new() {
         ["phone"]        = new([500, 500], [2800, 2800]) { Rings = [new(1800, 1.5, 8)], Drive = 6 },
         ["radio"]        = new([700, 700], [2500, 2500]) { Drive = 22 },
-        ["speaker"]      = new([500, 500], [3600]) {
+        ["loudspeaker"]  = new([500, 500], [3600]) {
             Rings     = [new(750, 4, 10), new(1500, 4, 12), new(2700, 5, 12)],
             Drive     = 34,
             IsHarsh   = true,

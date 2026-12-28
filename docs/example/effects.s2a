@@ -1,4 +1,5 @@
 # The Ring
+[volume=59]
 
 METADATA
 Author: Claude Code
@@ -17,7 +18,7 @@ Leo: Freddie
 Nell: Olivia
 Priya: Priya
 Dispatcher: Marek; effect=radio [gruff and bored]
-Announcer: Nigel; effect=speaker [formal, bored, reading it out for the thousandth time]
+Announcer: Nigel; effect=loudspeaker [formal, bored, reading it out for the thousandth time]
 Priest: Ambrose; effect=cathedral [solemn and kindly]
 
 
@@ -25,7 +26,7 @@ SOUNDS
 knock: [foley, t=150 u=6 f=55 3{ knock }]; effect=room
 phone rings: [phone]; effect=room; volume=60
 static: [static]; volume=40
-station chime: [chime, t=100 G4 E5 C5:2]; effect=speaker; volume=70
+station chime: [chime, t=100 G4 E5 C5:2]; effect=loudspeaker; volume=70
 wind: [weather, t=60 f=5..20 6?{ wind:4 }]; volume=60
 running: [foley, t=170 u=8 f=70 8{ stonestep }]; effect=hall
 church bell: [bell, t=50 3{E3 E3:2}]; effect=cathedral; volume=60
@@ -115,7 +116,7 @@ Narrator: [announcing clearly; tempo=0.7; volume=175] [#title] !
 
 Narrator: One lost ring, one very bad morning, and nine ways to hear it.
 
-Narrator: [tempo=1.1] This is a demonstration of "effects" that can be added atop voices and sounds: Room, Thoughts, Through a Door, Phone, Radio, Loudspeaker, Distant, Hall, and Cathedral.
+Narrator: [tempo=1] This is a demonstration of "effects" that can be added atop voices and sounds: Room, Thoughts, Through a Door, Phone, Radio, Loudspeaker, Distant, Hall, and Cathedral.
 
 Narrator: [pause=1.5] I'm the narrator. Nobody has done anything to my voice, and I'd like to keep it that way.
 
@@ -181,9 +182,9 @@ Dispatcher: Car nine, car nine. Two for the station. One of them has a very long
 {pause 1}
 
 
-## Speaker
+## Loudspeaker
 
-Narrator: [tempo=1.1] Speaker. The loudspeakers of a railway station. You may not catch every word. Nobody ever has.
+Narrator: [tempo=1.1] Loudspeaker. The kind in a railway station. You may not catch every word. Nobody ever has.
 
 {station chime; volume=50}
 

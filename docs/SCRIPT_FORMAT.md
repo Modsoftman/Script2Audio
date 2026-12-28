@@ -864,7 +864,7 @@ An effect is what a voice or a sound is heard through:
 |---|---|
 | `phone` | The other end of a telephone: thin, with a slight ring and a little distortion |
 | `radio` | An old radio or a walkie-talkie: thinner still, and rough |
-| `speaker` | An announcement in a train station: harsh, from a metal horn, and from more than one loudspeaker |
+| `loudspeaker` | An announcement in a train station: harsh, from a metal horn, and from more than one loudspeaker |
 | `through-door` | Behind a closed door or a wall: muffled and a little quieter, but still possible to follow |
 | `room` | In a small room: faint, short echoes, which take the voice away from the microphone |
 | `hall` | In a large hall, a church or a station: faint echoes, which take about two seconds to die away |
@@ -884,9 +884,9 @@ Tom: Thank you.
 ```
 
 - **The nearest one counts,** like a pan. `effect=none` in a dialog or a cue turns off the one of its character or sound.
-- **`phone`, `radio` and `speaker` leave a voice about as loud as it was.** They add no noise of their own, so give a radio a sound of static under it if it should hiss.
+- **`phone`, `radio` and `loudspeaker` leave a voice about as loud as it was.** They add no noise of their own, so give a radio a sound of static under it if it should hiss.
 - **`room`, `hall` and `cathedral` are for everybody and everything that is in there,** so give it to the sounds there too, or they seem to be somewhere else than the voices. Their echoes go on after a dialog or a sound, over whatever comes next, and stop with a sound that is stopped. A script with one is exported in stereo unless you choose mono.
-- **`speaker` can be hard to follow,** as in a real station. Keep what has to be understood short, or have somebody repeat it.
+- **`loudspeaker` can be hard to follow,** as in a real station. Keep what has to be understood short, or have somebody repeat it.
 - **`distant` is best for somebody who is shouting,** as a calm voice only sounds small. It is 9 dB quieter by itself, so it needs no volume, but one can bring somebody nearer or further away.
 - **`thoughts` is for what a character thinks, but doesn't say.** The two sides are slightly out of phase, which is heard best in headphones. In mono, and on a device with one speaker, the voice is about 1 dB quieter. A script with one is exported in stereo unless you choose mono.
 - **`through-door` is for what is on the other side of the door.** A knock on the door is heard on this side too, so it needs none.

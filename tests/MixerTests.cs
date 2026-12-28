@@ -650,7 +650,7 @@ public sealed class MixerTests: IDisposable {
     [InlineData(2, "", "")]
     [InlineData(2, "; pan=-60", "; pan=40")]
     [InlineData(2, "; effect=through-door", "; pan=40; effect=none")]
-    [InlineData(2, "; effect=thoughts", "; pan=40; effect=speaker")]
+    [InlineData(2, "; effect=thoughts", "; pan=40; effect=loudspeaker")]
     public void RendersTheSameFromAnywhere(int channels, string pan, string next) {
         Script script = Read(
             $"{{storm; under; loop=0.8; volume=200; ramp-start=0.5{pan}}}\n\n{{pause 0.6}}\n\n" +
