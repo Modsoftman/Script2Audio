@@ -115,7 +115,11 @@ An effect is what a voice or a sound is heard through. Set the **Effect** of a c
 - **phone:** the other end of a telephone.
 - **radio:** an old radio or a walkie-talkie. It adds no hiss, so play a sound of static under it if you want one.
 - **through-door:** behind a closed door or a wall.
-- **room:** in a small room, with faint, short echoes. Give it to everybody and every sound that is in there. The echoes go on for a moment after the words, but nothing in the script moves.
+- **room:** in a small room, with faint, short echoes.
+- **hall:** in a large hall, a church or a station, with faint echoes that take about two seconds to die away.
+- **cathedral:** in a cathedral or a cave, with stronger echoes, for about four seconds.
+
+Give one of the last three to everybody and every sound that is in the same place. Their echoes go on after the words, over whatever comes next, but nothing in the script moves.
 
 A dialog's effect is used instead of its character's, and a cue's instead of its sound's. Choose **none** there to turn that off. If a loop carries on with another effect, it changes to that gradually, so a storm can be muffled until somebody opens the door.
 

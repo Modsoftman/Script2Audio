@@ -24,8 +24,9 @@ public static class VoiceEffect {
                   Echoes Echoes = null);
 
     // The echoes of a room, as SynthReverb makes them. Feedback is how much of an echo is left the
-    // next time around, Damping is as there, and Level is what to multiply them by.
-    record Echoes(double Feedback, double Damping, double Level) {
+    // next time around, Damping is as there, and Level is what to multiply them by. Seconds is how
+    // long they go on, which is a little longer than they take to be 60 decibels quieter.
+    record Echoes(double Feedback, double Damping, double Level, double Seconds) {
         // SynthReverb is made for larger rooms, so this can be below 0 for it.
         public SynthReverb Make(bool isRight) => new(isRight, (Feedback - 0.7) / 0.28, Damping);
     }
@@ -36,7 +37,9 @@ public static class VoiceEffect {
         ["phone"]        = new([500, 500], [2800, 2800], Ring: 8, Drive: 6),
         ["radio"]        = new([700, 700], [2500, 2500], Drive: 22),
         ["through-door"] = new([], [700, 1800]),
-        ["room"]         = new([], [], Echoes: new(Feedback: 0.4, Damping: 0.7, Level: 0.006)),
+        ["room"]         = new([], [], Echoes: new(0.4, 0.7, Level: 0.006, Seconds: 0.5)),
+        ["hall"]         = new([], [], Echoes: new(0.917, 0.4, Level: 0.0029, Seconds: 3)),
+        ["cathedral"]    = new([], [], Echoes: new(0.95, 0.4, Level: 0.0044, Seconds: 5)),
     };
 
     public static readonly string[] Names = [None, .. Recipes.Keys];
@@ -53,9 +56,6 @@ public static class VoiceEffect {
 
     // More than enough for a filter to forget what came before.
     const double LeadInSeconds = 0.1;
-
-    // How long the echoes go on. They are 60 decibels quieter after 0.3 seconds.
-    const double EchoSeconds = 0.5;
 
 
     // TRY READ
@@ -116,7 +116,7 @@ public static class VoiceEffect {
     // Adds the echoes to samples that repeat, so that those of the end are heard at the start.
     //
     static void AddEchoes(Echoes echoes, Span<short> samples, int channels, int rate) {
-        int count = samples.Length / channels, leadIn = (int)(EchoSeconds * rate);
+        int count = samples.Length / channels, leadIn = (int)(echoes.Seconds * rate);
         var changed = new short[samples.Length];
         for(int channel = 0; channel < channels; channel++) {
             SynthReverb reverb = echoes.Make(isRight: channel == 1);
@@ -134,20 +134,24 @@ public static class VoiceEffect {
     // FIND ECHOES
     // Returns only the echoes of the samples, which have been through Apply and don't repeat, or
     // null if the effect has none or is null. They are for two channels, start along with the
-    // samples and go on for longer. The rate has to be that of the mix, as a room is made for it.
+    // samples and go on until they can't be heard. The rate has to be that of the mix, as a room
+    // is made for it.
     //
     public static short[] FindEchoes(string effect, ReadOnlySpan<short> samples, int channels) {
         if(effect is null || samples.IsEmpty) return null;
         if(Recipes[effect].Echoes is not Echoes echoes) return null;
         SynthReverb left = echoes.Make(isRight: false), right = echoes.Make(isRight: true);
         int count = samples.Length / channels;
-        var result = new short[(count + (int)(EchoSeconds * MixLayout.Rate)) * 2];
+        var result = new short[(count + (int)(echoes.Seconds * MixLayout.Rate)) * 2];
         for(int i = 0; i < result.Length / 2; i++) {
             double sample = i < count ? MixChannels(samples, i, channels) : 0;
             result[2 * i] = ToSample(left.Add(sample) * echoes.Level);
             result[2 * i + 1] = ToSample(right.Add(sample) * echoes.Level);
         }
-        return result;
+        // Those of a quiet voice are gone sooner, and a long script has thousands of dialogs.
+        int end = result.Length;
+        while(end > samples.Length / channels * 2 && result[end - 1] == 0) end--;
+        return result[..(end + end % 2)];
     }
 
     public static bool HasEchoes(string effect) {

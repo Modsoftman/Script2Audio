@@ -49,15 +49,15 @@ Tom: That's better. Leave it shut.
 | `through-door` | Behind a closed door or a wall | Built. Little above 700 Hz, and less still above 1,800 Hz. The user chose it by ear, over one that let more of the consonants through |
 | `thoughts` | Inside someone's head | Unchanged, with short, soft echoes close around it |
 | `room` | A small room | Built. Echoes for about 0.3 seconds, 22 dB quieter than the voice. At 0.8 seconds, the user found echoes that were just as quiet too much |
-| `hall` | A large hall | Echoes for about 1.9 seconds |
-| `cathedral` | A cathedral or a cave | Echoes for about 4 seconds |
+| `hall` | A large hall, a church or a station | Built. Echoes for about 2.3 seconds, 20 dB quieter than the voice |
+| `cathedral` | A cathedral or a cave | Built. Echoes for about 3.9 seconds, 14 dB quieter than the voice |
 | `distant` | Someone who calls from far away | Little below 300 or above 3,000 Hz, quieter, and with more of the echoes than of the voice itself |
 | `outside` | In the open, with nothing close by | Slightly less of the lowest sounds, and one or two faint, separate echoes in place of a room's |
 | `none` | As it was generated or recorded | Turns off the effect of the character or the sound |
 
 **`distant` and `outside` were far too echoey** in the first samples, which had an echo at -15 dB after 130 ms for `outside`, and for `distant` six echoes from 61 to 367 ms that were louder than the voice. Try them with little or no echo, and have the user listen before they are built. The same goes for every effect: make samples from speech that is kept, outside the app, and build the one that is chosen.
 
-The frequencies and levels are first guesses, to be tuned by ear. The times are what `SynthReverb` gives with a room of 0.7 and 0.9.
+The frequencies and levels are first guesses, to be tuned by ear.
 
 - **The nearest one counts,** as for a speed. A dialog's replaces its character's, and a cue's replaces its sound's.
 - **There is one at a time,** and it has no strength. The volume does the rest.
@@ -187,7 +187,7 @@ Each can be released by itself.
 
 1. **Pan.** Done. It took the settings through every file above. A loop that carries on with another pan is in it too.
 2. **Effects without echoes:** `through-door`, `phone` and `radio`. Done.
-3. **Effects with echoes,** and so the room clip. `room` is done. Then, if any, and always with samples first: `hall`, `cathedral`, `speaker`, `thoughts`, `distant` and `outside`.
+3. **Effects with echoes,** and so the room clip. `room`, `hall` and `cathedral` are done. Then, if any, and always with samples first: `speaker`, `thoughts`, `distant` and `outside`.
 4. **Loops that change their effect** while they play. Done, before the effects with echoes, as the storm in the example needed it.
 
 ## Tests
