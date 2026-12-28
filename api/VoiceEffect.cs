@@ -16,45 +16,71 @@ public static class VoiceEffect {
     public const string None = "none";
 
     // How an effect is made. It keeps what is above each of LowCuts and below each of HighCuts, in
-    // Hz. Ring is by how many decibels it is louder around RingFrequency. Drive is null if it isn't
-    // distorted, and otherwise by how many decibels the loudest moment is over what a small speaker
-    // can take. Then it is also made as loud as it was without the effect.
+    // Hz, and is louder around each of Rings. Drive is null if it isn't distorted, and otherwise by
+    // how many decibels the loudest moment is over what a small speaker can take. IsHarsh is
+    // whether that cuts it off, rather than bends it, and LastRings are for afterwards. Then it is
+    // also made as loud as it was without the effect.
+    //
     // Echoes are added to all of that, or null for none. If IsWarm, there is more of its lowest
     // sounds and less of its highest, and it is made as loud as it was too. Spread is how many
     // degrees each side is out of phase with the voice, in opposite directions, so that it seems to
     // come from nowhere. That is only for an effect with echoes. If IsFar, it is dulled, and swells
     // and fades as if the wind carried it. Quieter is by how many decibels it is then quieter than
     // it was without the effect.
-    record Recipe(double[] LowCuts, double[] HighCuts, double Ring = 0, double? Drive = null,
-                  Echoes Echoes = null, bool IsWarm = false, double Spread = 0,
-                  bool IsFar = false, double Quieter = 0);
+    record Recipe(double[] LowCuts, double[] HighCuts) {
+        public Ring[] Rings { get; init; } = [];
+        public double? Drive { get; init; }
+        public bool IsHarsh { get; init; }
+        public Ring[] LastRings { get; init; } = [];
+        public Echoes Echoes { get; init; }
+        public bool IsWarm { get; init; }
+        public double Spread { get; init; }
+        public bool IsFar { get; init; }
+        public double Quieter { get; init; }
+    }
+
+    // A frequency in Hz at which something small rings. The sharper it is, the narrower.
+    record Ring(double Frequency, double Sharpness, double Decibels);
 
     // The echoes of a room, as SynthReverb makes them. Feedback is how much of an echo is left the
     // next time around, Damping is as there, and Level is what to multiply them by. Seconds is how
     // long they go on, which is a little longer than they take to be 60 decibels quieter.
     record Echoes(double Feedback, double Damping, double Level, double Seconds) {
+        // Other loudspeakers, further away, that play the same.
+        public Repeat[] Repeats { get; init; } = [];
+
         // SynthReverb is made for larger rooms, so this can be below 0 for it.
         public SynthReverb Make(bool isRight) => new(isRight, (Feedback - 0.7) / 0.28, Damping);
     }
 
+    // Everything again, "Seconds" later, "Level" times as loud, and only what is below HighCut Hz.
+    record Repeat(double Seconds, double Level, double HighCut);
+
     // These were chosen by ear. The door takes away the consonants, but leaves the words clear
     // enough to follow.
     static readonly Dictionary<string, Recipe> Recipes = new() {
-        ["phone"]        = new([500, 500], [2800, 2800], Ring: 8, Drive: 6),
-        ["radio"]        = new([700, 700], [2500, 2500], Drive: 22),
+        ["phone"]        = new([500, 500], [2800, 2800]) { Rings = [new(1800, 1.5, 8)], Drive = 6 },
+        ["radio"]        = new([700, 700], [2500, 2500]) { Drive = 22 },
+        ["speaker"]      = new([500, 500], [3600]) {
+            Rings     = [new(750, 4, 10), new(1500, 4, 12), new(2700, 5, 12)],
+            Drive     = 34,
+            IsHarsh   = true,
+            LastRings = [new(1500, 4, 3)],
+            Echoes    = new(0.8, 0.5, Level: 0.005, Seconds: 1.5) {
+                Repeats = [new(0.095, 0.5, 2500), new(0.21, 0.2, 2000)],
+            },
+        },
         ["through-door"] = new([], [700, 1800]),
-        ["room"]         = new([], [], Echoes: new(0.4, 0.7, Level: 0.006, Seconds: 0.5)),
-        ["hall"]         = new([], [], Echoes: new(0.917, 0.4, Level: 0.0029, Seconds: 3)),
-        ["cathedral"]    = new([], [], Echoes: new(0.95, 0.4, Level: 0.0044, Seconds: 5)),
-        ["thoughts"]     = new([], [7000], Echoes: new(0.84, 1, Level: 0.0093, Seconds: 1.5),
-                               IsWarm: true, Spread: 30),
-        ["distant"]      = new([200, 400], [2800], IsFar: true, Quieter: 9),
+        ["room"]         = new([], []) { Echoes = new(0.4, 0.7, Level: 0.006, Seconds: 0.5) },
+        ["hall"]         = new([], []) { Echoes = new(0.917, 0.4, Level: 0.0029, Seconds: 3) },
+        ["cathedral"]    = new([], []) { Echoes = new(0.95, 0.4, Level: 0.0044, Seconds: 5) },
+        ["thoughts"]     = new([], [7000]) {
+            Echoes = new(0.84, 1, Level: 0.0093, Seconds: 1.5), IsWarm = true, Spread = 30,
+        },
+        ["distant"]      = new([200, 400], [2800]) { IsFar = true, Quieter = 9 },
     };
 
     public static readonly string[] Names = [None, .. Recipes.Keys];
-
-    // Where the small speaker of a telephone rings, and how narrowly.
-    const double RingFrequency = 1800, RingSharpness = 1.5;
 
     // The most that quiet moments are made louder, in decibels, to make up for what an effect takes
     // away. Voices need less. Otherwise a deep rumble would turn into loud noise.
@@ -175,10 +201,10 @@ public static class VoiceEffect {
         int count = samples.Length / channels, leadIn = (int)(echoes.Seconds * rate);
         var changed = new short[samples.Length];
         for(int channel = 0; channel < channels; channel++) {
-            SynthReverb reverb = echoes.Make(isRight: channel == 1);
+            var line = new EchoLine(echoes, isRight: channel == 1, rate);
             for(int i = -leadIn; i < count; i++) {
                 int from = i >= 0 ? i : (i % count + count) % count;
-                double echo = reverb.Add(MixChannels(samples, from, channels)) * echoes.Level;
+                double echo = line.Add(MixChannels(samples, from, channels));
                 if(i < 0) continue;
                 if(spread is not null) echo += channel == 0 ? spread[i] : -spread[i];
                 changed[i * channels + channel] = ToSample(samples[i * channels + channel] + echo);
@@ -199,14 +225,15 @@ public static class VoiceEffect {
         Recipe recipe = Recipes[effect];
         if(recipe.Echoes is not Echoes echoes) return null;
         float[] spread = FindSpread(recipe, samples, channels, isLoop: false);
-        SynthReverb left = echoes.Make(isRight: false), right = echoes.Make(isRight: true);
+        var left = new EchoLine(echoes, isRight: false, MixLayout.Rate);
+        var right = new EchoLine(echoes, isRight: true, MixLayout.Rate);
         int count = samples.Length / channels;
         var result = new short[(count + (int)(echoes.Seconds * MixLayout.Rate)) * 2];
         for(int i = 0; i < result.Length / 2; i++) {
             double sample = i < count ? MixChannels(samples, i, channels) : 0;
             double side = spread is not null && i < count ? spread[i] : 0;
-            result[2 * i] = ToSample(left.Add(sample) * echoes.Level + side);
-            result[2 * i + 1] = ToSample(right.Add(sample) * echoes.Level - side);
+            result[2 * i] = ToSample(left.Add(sample) + side);
+            result[2 * i + 1] = ToSample(right.Add(sample) - side);
         }
         // Those of a quiet voice are gone sooner, and a long script has thousands of dialogs.
         int end = result.Length;
@@ -288,13 +315,57 @@ public static class VoiceEffect {
     static double ToGain(double decibels) => Math.Pow(10, decibels / 20);
 
 
+    // ECHO LINE
+    // Makes all of the echoes for one side, one sample at a time.
+    //
+    class EchoLine {
+        readonly SynthReverb reverb;
+        readonly Echoes echoes;
+
+        // What each of the other loudspeakers hasn't played yet, and where it has got to in that.
+        readonly double[][] waiting;
+        readonly int[] at;
+        readonly SynthFilter[] filters;
+
+        public EchoLine(Echoes echoes, bool isRight, int rate) {
+            this.echoes = echoes;
+            reverb = echoes.Make(isRight);
+            waiting = Array.ConvertAll(echoes.Repeats,
+                                       repeat => new double[(int)(repeat.Seconds * rate)]);
+            at = new int[waiting.Length];
+            filters = Array.ConvertAll(echoes.Repeats, repeat => MakeFilter(
+                repeat.HighCut, Smooth, rate));
+        }
+
+        public double Add(double sample) {
+            double echo = reverb.Add(sample) * echoes.Level, whole = sample + echo;
+            for(int i = 0; i < waiting.Length; i++) {
+                filters[i].Add(waiting[i][at[i]]);
+                waiting[i][at[i]] = whole;
+                if(++at[i] == waiting[i].Length) at[i] = 0;
+                echo += filters[i].Low * echoes.Repeats[i].Level;
+            }
+            return echo;
+        }
+    }
+
+    // A filter is tuned for the rate of the synthesizer.
+    static SynthFilter MakeFilter(double frequency, double sharpness, int rate) {
+        return new SynthFilter().Tune(frequency * Synthesizer.Rate / rate, sharpness);
+    }
+
+
     // CHAIN
     // Everything that one channel goes through, one sample at a time.
     //
     class Chain {
         readonly List<SynthFilter> lowCuts, highCuts, lastLowCuts = new(), lastHighCuts = new();
-        readonly SynthFilter ring, lowShelf, highShelf;
-        readonly double ringGain, drive;
+        readonly List<(SynthFilter Filter, double Gain)> rings, lastRings;
+        readonly SynthFilter lowShelf, highShelf;
+        readonly double drive;
+
+        // If it is cut off, the last sample, or null.
+        double? last;
 
         // How much of the way to each sample a far voice gets, and where it has got to.
         readonly double dulling;
@@ -308,17 +379,18 @@ public static class VoiceEffect {
         // "drive" is what to multiply by before distorting it, or 0 not to.
         //
         public Chain(Recipe recipe, double drive, int rate) {
-            // A filter is tuned for the rate of the synthesizer.
             SynthFilter Make(double frequency, double sharpness) =>
-                new SynthFilter().Tune(frequency * Synthesizer.Rate / rate, sharpness);
+                MakeFilter(frequency, sharpness, rate);
+            List<(SynthFilter, double)> MakeRings(Ring[] rings) => rings.Select(ring => {
+                double gain = ToGain(ring.Decibels);
+                return (Make(ring.Frequency, ring.Sharpness * Math.Sqrt(gain)), gain - 1);
+            }).ToList();
             this.drive = drive;
             lowCuts = recipe.LowCuts.Select(cut => Make(cut, Smooth)).ToList();
             highCuts = recipe.HighCuts.Select(cut => Make(cut, Smooth)).ToList();
-            if(recipe.Ring != 0) {
-                double gain = ToGain(recipe.Ring);
-                ringGain = gain - 1;
-                ring = Make(RingFrequency, RingSharpness * Math.Sqrt(gain));
-            }
+            rings = MakeRings(recipe.Rings);
+            lastRings = MakeRings(recipe.LastRings);
+            if(recipe.IsHarsh) last = 0;
             if(recipe.IsFar) dulling = 1 - Math.Exp(-2 * Math.PI * DullFrequency / rate);
             if(recipe.IsWarm) {
                 // A shelf is halfway there at its frequency, for which the filter has to be moved.
@@ -343,12 +415,31 @@ public static class VoiceEffect {
                 sample = high * high * sample + (1 - high) * high * highShelf.Band +
                          (1 - high * high) * highShelf.Low;
             }
-            if(ring is not null) {
-                ring.Add(sample);
-                sample += ring.Band * ringGain;
+            sample = AddRings(sample, rings);
+            if(drive == 0) return sample;
+            sample = Cut(Distort(sample * drive), lastLowCuts, lastHighCuts);
+            return AddRings(sample, lastRings);
+        }
+
+        // Cutting it off makes high sounds that there is no room for at this rate, and would come
+        // back as wrong notes. The average of some moments in between leaves most of them out.
+        double Distort(double sample) {
+            if(last is not double from) return Math.Tanh(sample);
+            const int moments = 8;
+            double sum = 0;
+            for(int i = 1; i <= moments; i++) {
+                sum += Math.Clamp(from + (sample - from) * i / moments, -1, 1);
             }
-            return drive == 0 ? sample
-                              : Cut(Math.Tanh(sample * drive), lastLowCuts, lastHighCuts);
+            last = sample;
+            return sum / moments;
+        }
+
+        static double AddRings(double sample, List<(SynthFilter Filter, double Gain)> rings) {
+            foreach((SynthFilter filter, double gain) in rings) {
+                filter.Add(sample);
+                sample += filter.Band * gain;
+            }
+            return sample;
         }
 
         static double Cut(double sample, List<SynthFilter> lowCuts, List<SynthFilter> highCuts) {

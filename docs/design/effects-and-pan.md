@@ -45,7 +45,7 @@ Tom: That's better. Leave it shut.
 |---|---|---|
 | `phone` | The other end of a telephone | Built. Only 500 to 2,800 Hz, 8 dB louder around 1,800 Hz, and slightly distorted. 300 to 3,400 Hz, what a real telephone carries, wasn't enough of an effect for the user |
 | `radio` | A small radio or a walkie-talkie | Built. Only 700 to 2,500 Hz, and heavily distorted. The user chose the roughest of three |
-| `speaker` | An announcement in a station | Only 250 to 6,000 Hz, with the echoes of a hall |
+| `speaker` | An announcement in a station | Built. Only 500 to 3,600 Hz, with a horn that rings at 750, 1,500 and 2,700 Hz, overdriven until it is cut off, echoes for about 0.9 seconds, and two more loudspeakers after 95 and 210 ms. The user asked for more of both the distortion and the loudspeakers than in the first samples, but less echo |
 | `through-door` | Behind a closed door or a wall | Built. Little above 700 Hz, and less still above 1,800 Hz. The user chose it by ear, over one that let more of the consonants through |
 | `thoughts` | Inside someone's head | Built. Warmer, with soft echoes for about 1.1 seconds, 14 dB quieter than the voice, and the two sides 60 degrees out of phase. The user wanted it to come from behind. At 90 degrees, something was missing, and at 180 it is silent in mono |
 | `room` | A small room | Built. Echoes for about 0.3 seconds, 22 dB quieter than the voice. At 0.8 seconds, the user found echoes that were just as quiet too much |
@@ -187,7 +187,7 @@ Each can be released by itself.
 
 1. **Pan.** Done. It took the settings through every file above. A loop that carries on with another pan is in it too.
 2. **Effects without echoes:** `through-door`, `phone` and `radio`. Done.
-3. **Effects with echoes,** and so the room clip. `room`, `hall`, `cathedral`, `thoughts` and `distant` are done. Then, if any, and always with samples first: `speaker` and `outside`.
+3. **Effects with echoes,** and so the room clip. `room`, `hall`, `cathedral`, `thoughts`, `distant` and `speaker` are done. Only `outside` is left, if it is ever needed, and always with samples first.
 4. **Loops that change their effect** while they play. Done, before the effects with echoes, as the storm in the example needed it.
 
 ## Tests

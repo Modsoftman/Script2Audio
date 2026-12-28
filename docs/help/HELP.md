@@ -114,6 +114,7 @@ An effect is what a voice or a sound is heard through. Set the **Effect** of a c
 
 - **phone:** the other end of a telephone.
 - **radio:** an old radio or a walkie-talkie. It adds no hiss, so play a sound of static under it if you want one.
+- **speaker:** an announcement in a train station, from a metal horn and more than one loudspeaker. It can be hard to follow, so keep it short.
 - **through-door:** behind a closed door or a wall.
 - **room:** in a small room, with faint, short echoes.
 - **hall:** in a large hall, a church or a station, with faint echoes that take about two seconds to die away.
