@@ -20,10 +20,12 @@ public static class AgentPages {
     // The folder of the documents that are only for agents, all of which are published.
     const string OwnFolder = "agents/";
 
+    // The folder of the example scripts, all of which are published too.
+    const string ExampleFolder = "example";
+
     // The others that agents need, as paths in the folder of documents.
     static readonly string[] Others =
-        ["SCRIPT_FORMAT.md", "MUSIC_NOTATION.md", "INSTRUMENTS.md", "TASKAGI_API.md",
-         "example/example_script.s2a", "example/synthesized_sounds.s2a"];
+        ["SCRIPT_FORMAT.md", "MUSIC_NOTATION.md", "INSTRUMENTS.md", "TASKAGI_API.md"];
 
     // The ones that are also written in parts. They are for looking things up, not for reading.
     static readonly string[] Divided =
@@ -48,11 +50,12 @@ public static class AgentPages {
     // can't be read or a file can't be written.
     //
     public static void Write(string source, string target, string address, string helpAddress) {
-        List<string> names = Others.Concat(
-            Directory.GetFiles(Path.Combine(source, OwnFolder), "*.md",
-                               SearchOption.AllDirectories)
-                     .Select(path => Path.GetRelativePath(source, path).Replace('\\', '/')))
-            .ToList();
+        IEnumerable<string> own = Directory.GetFiles(
+            Path.Combine(source, OwnFolder), "*.md", SearchOption.AllDirectories);
+        IEnumerable<string> examples = Directory.GetFiles(
+            Path.Combine(source, ExampleFolder), "*" + ScriptParser.FileExtension);
+        List<string> names = Others.Concat(own.Concat(examples)
+            .Select(path => Path.GetRelativePath(source, path).Replace('\\', '/'))).ToList();
         var texts = names.ToDictionary(name => name, name => File.ReadAllText(
             Path.Combine(source, name)).ReplaceLineEndings("\n"));
 

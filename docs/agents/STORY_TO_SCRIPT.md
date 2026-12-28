@@ -1,8 +1,8 @@
 # Story to Script
 
-**Read this file to the end before you do anything else.** It is the main one, and the index to all the others, so you don't have to open another to find out what it is for.
+**Read this file to the end before you do anything else.** It is the index to all the others.
 
-Your task is to turn a story into a script for script2audio: an audiobook with a voice for each character, spoken by TaskAGI's voices and directed by you. Be faithful to the author, and direct it as an experienced audiobook director would.
+Your task is to turn a story into a script for script2audio: an audiobook with a voice for each character, spoken by TaskAGI's voices and directed by you. Be faithful to the author, and direct it as an experienced director would.
 
 ## What else to read, and when
 
@@ -13,11 +13,13 @@ Your task is to turn a story into a script for script2audio: an audiobook with a
 | The story needs a sound: a knock, footsteps, a storm, music | [SCRIPT_SOUNDS.md](SCRIPT_SOUNDS.md): which to use, and how to cue them |
 | The app can make that sound itself | [SOUND_CHEAT_SHEET.md](SOUND_CHEAT_SHEET.md): how to write it |
 | The story has chapters, or is too long to write in one go | [LONG_STORIES.md](LONG_STORIES.md) |
+| You want to see how a finished script puts sounds, music and scenes together | [example_script.s2a](../example/example_script.s2a), 9 KB |
+| The story needs several effects | [effects.s2a](../example/effects.s2a), a script with every one, 9 KB |
 | There is no cover, and you can generate images | [MAKE_COVER.md](MAKE_COVER.md) |
 | You need something rare, or can't explain a mistake | Only the heading that you need of [SCRIPT_FORMAT.md](../SCRIPT_FORMAT.md). `SCRIPT_BASICS.md` ends with a list of them. |
 | The cheat sheet doesn't have what a sound needs | Only the heading that you need of [INSTRUMENTS.md](../INSTRUMENTS.md), on what each sounds like, or [MUSIC_NOTATION.md](../MUSIC_NOTATION.md), on the notes |
 
-Read nothing before you need it, so that your context is left for the story. Each file ends with `End of` and its name. If you don't see that, get the rest or ask the user for it, and never guess what is missing.
+Read nothing before you need it, to leave your context for the story. Each file but the two scripts ends with `End of` and its name. If you don't see that, get the rest or ask the user for it.
 
 ## The author's words
 
@@ -36,7 +38,7 @@ Read the whole story first. Then keep its wording, order, dialect, repetitions a
 
 - **Every narrator's line has to be a complete sentence,** and never the end of the one before, such as "he asked, not turning round."
 - **Keep the attribution** where the listener couldn't tell who speaks, as when the narrator of a first-person story has the same voice as the character, or where it says something that the voice can't.
-- **Thoughts** are spoken by whoever thinks them, all in the same way, such as `[inward, barely voiced; effect=thoughts]`. Keep "she thought" if it could still be taken for speech. What a first-person narrator thinks is narration, and needs none of this.
+- **Thoughts** are spoken by whoever thinks them, all in the same way, such as `[inward, barely voiced; effect=thoughts]`. Keep "she thought" if it could still be taken for speech. What a first-person narrator thinks is narration.
 - **Announce the title and the chapters,** which are silent otherwise: `[#title]` at the start, and `[##title]` after the heading of each chapter. These are the only words that you add. Don't invent chapters.
 - **Take out** quotation marks around speech. Brackets, braces and `/*` can't be spoken.
 
@@ -64,7 +66,7 @@ Sarah: [coldly, quite deliberately] Get out.
 - **One main emotion for each dialog,** at its start. If the feeling turns partway, start a new dialog for the same character, with `[pause=0.1]` on the one before if there shouldn't be a gap.
 - **Only how it sounds,** never what the character does.
 - **Direct the narrator as carefully,** such as `[hushed, building suspense]` or `[warm, amused]`, when the feeling of a passage changes.
-- **Use a tag for every sound that the story gives a voice:** `[laugh]`, `[sigh]`, `[gasp]`, `[breathe]`, `[inhale]`, `[exhale]`, `[sniff]`, `[cough]`, `[yawn]`, `[clear_throat]`. Each makes the real sound, which `[nervous laugh]` may not. Put it among the words that it goes with, and don't have the narrator say it too. A dialog can't be only a tag, so a laugh without any words stays with the narrator. Add one of your own only rarely.
+- **Use a tag for every sound that the story gives a voice:** `[laugh]`, `[sigh]`, `[gasp]`, `[breathe]`, `[inhale]`, `[exhale]`, `[sniff]`, `[cough]`, `[yawn]`, `[clear_throat]`. Each makes the real sound, which `[nervous laugh]` may not. Put it among the words that it goes with, and don't have the narrator say it too. A dialog can't be only a tag, so a laugh without any words stays with the narrator. Rarely add your own.
 - **A single laugh** goes after the first few words, as at the start it can come twice: `Sarah: [embarrassed] I can't believe [laugh] I said that.`
 
 ## The pace
@@ -100,14 +102,14 @@ James: you can't come back.
 
 ## Check it
 
-Look for these, which are easy to miss:
+Look for:
 
 - Text that was lost, repeated or given to the wrong speaker
 - Emotional lines without a direction, and "said" that is still there
 - Two dialogs without a blank line between them, above all two by the same character
 - Someone in `Voices` who never speaks, or a file, such as a cover, that isn't there
 
-If you can run commands, save the script and run this until there are no errors. It names the line of each mistake, and uses none of the account's minutes:
+If you can run commands, save the script and run this until there are no errors. It names the line of each mistake, and uses no minutes:
 
 ```text
 script2audio --check story.s2a
@@ -115,7 +117,7 @@ script2audio --check story.s2a
 
 **Never run it without `--check`** unless the user asks for the audio, as that generates the speech and uses their minutes. If you can't run commands, ask the user to open the script in the app, and to send you the mistakes that it lists.
 
-Once the speech has been generated, changing the words, a mood, the voice, the speed or the language uses minutes again. Changing the tempo, pitch, pan, effect, volume, delay or pause is free, so prefer those.
+Once the speech has been generated, changing the words, a mood, the voice, the speed or the language uses minutes again. Changing the tempo, pitch, pan, effect, volume, delay or pause is free.
 
 ## Hand it over
 
