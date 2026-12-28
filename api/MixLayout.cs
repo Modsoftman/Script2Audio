@@ -238,8 +238,20 @@ public class ClipAudio {
     //
     ClipLoudness Measure() {
         if(wav is null) {
-            var speech = new LoudnessMeter(Channels);
-            speech.Add(MemoryMarshal.Cast<byte, short>(Pieces[0].Samples));
+            ReadOnlySpan<short> spoken = MemoryMarshal.Cast<byte, short>(Pieces[0].Samples);
+            var speech = new LoudnessMeter(Echoes is null ? Channels : 2);
+            if(Echoes is null) {
+                speech.Add(spoken);
+                return speech.Measure();
+            }
+            // With some effects, part of the voice itself is along with the echoes.
+            ReadOnlySpan<short> echoes = MemoryMarshal.Cast<byte, short>(Echoes.Pieces[0].Samples);
+            var both = new float[Length * 2];
+            for(int i = 0; i < both.Length; i++) {
+                float voice = spoken[i / 2 * Channels + i % 2 * (Channels - 1)];
+                both[i] = (voice + (i < echoes.Length ? echoes[i] : 0)) / 32768;
+            }
+            speech.Add(both);
             return speech.Measure();
         }
         using var reader = new WaveFileReader(new MemoryStream(wav));

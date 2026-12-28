@@ -588,7 +588,7 @@ public sealed class MixerTests: IDisposable {
     // would count as silence, but that mustn't move what follows.
     [Theory]
     [InlineData("through-door")]
-    [InlineData("room")]
+    [InlineData("thoughts")]
     public void AnEffectMovesNothing(string name) {
         double Seconds(string effect) => LayOut(
             Read($"Tom: [effect={effect}; pause=0] Hi.\n\nMara: Bye."), 0.006).Seconds;
@@ -649,7 +649,7 @@ public sealed class MixerTests: IDisposable {
     [InlineData(2, "", "")]
     [InlineData(2, "; pan=-60", "; pan=40")]
     [InlineData(2, "; effect=through-door", "; pan=40; effect=none")]
-    [InlineData(2, "; effect=room", "; pan=40; effect=cathedral")]
+    [InlineData(2, "; effect=thoughts", "; pan=40; effect=cathedral")]
     public void RendersTheSameFromAnywhere(int channels, string pan, string next) {
         Script script = Read(
             $"{{storm; under; loop=0.8; volume=200; ramp-start=0.5{pan}}}\n\n{{pause 0.6}}\n\n" +

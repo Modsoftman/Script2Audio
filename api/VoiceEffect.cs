@@ -19,9 +19,12 @@ public static class VoiceEffect {
     // Hz. Ring is by how many decibels it is louder around RingFrequency. Drive is null if it isn't
     // distorted, and otherwise by how many decibels the loudest moment is over what a small speaker
     // can take. Then it is also made as loud as it was without the effect.
-    // Echoes are added to all of that, or null for none.
+    // Echoes are added to all of that, or null for none. If IsWarm, there is more of its lowest
+    // sounds and less of its highest, and it is made as loud as it was too. Spread is how many
+    // degrees each side is out of phase with the voice, in opposite directions, so that it seems to
+    // come from nowhere. That is only for an effect with echoes.
     record Recipe(double[] LowCuts, double[] HighCuts, double Ring = 0, double? Drive = null,
-                  Echoes Echoes = null);
+                  Echoes Echoes = null, bool IsWarm = false, double Spread = 0);
 
     // The echoes of a room, as SynthReverb makes them. Feedback is how much of an echo is left the
     // next time around, Damping is as there, and Level is what to multiply them by. Seconds is how
@@ -40,6 +43,8 @@ public static class VoiceEffect {
         ["room"]         = new([], [], Echoes: new(0.4, 0.7, Level: 0.006, Seconds: 0.5)),
         ["hall"]         = new([], [], Echoes: new(0.917, 0.4, Level: 0.0029, Seconds: 3)),
         ["cathedral"]    = new([], [], Echoes: new(0.95, 0.4, Level: 0.0044, Seconds: 5)),
+        ["thoughts"]     = new([], [7000], Echoes: new(0.84, 1, Level: 0.0093, Seconds: 1.5),
+                               IsWarm: true, Spread: 30),
     };
 
     public static readonly string[] Names = [None, .. Recipes.Keys];
@@ -50,6 +55,14 @@ public static class VoiceEffect {
     // The most that quiet moments are made louder, in decibels, to make up for what an effect takes
     // away. Voices need less. Otherwise a deep rumble would turn into loud noise.
     const double MostGain = 24;
+
+    // How a warm voice is made: by how many decibels the sounds below LowShelf Hz and above
+    // HighShelf Hz change, and how gradually.
+    const double LowShelf = 200, LowChange = 4, HighShelf = 4500, HighChange = -9,
+                 ShelfSharpness = 0.5;
+
+    // Half as many samples as it takes to put audio out of phase, down to about 100 Hz.
+    const int PhaseReach = 511;
 
     // How sharply a filter starts to take away, without making what is just below it louder.
     static readonly double Smooth = Math.Sqrt(0.5);
@@ -81,7 +94,12 @@ public static class VoiceEffect {
         if(recipe.LowCuts.Length + recipe.HighCuts.Length > 0) {
             Filter(recipe, samples, channels, rate, isLoop);
         }
-        if(recipe.Echoes is not null && isLoop) AddEchoes(recipe.Echoes, samples, channels, rate);
+        if(recipe.Spread != 0 && (channels == 2 || !isLoop)) {
+            // The rest of its power is in what makes the sides differ.
+            double kept = Math.Cos(recipe.Spread * Math.PI / 180);
+            foreach(ref short sample in samples) sample = ToSample(sample * kept);
+        }
+        if(recipe.Echoes is not null && isLoop) AddEchoes(recipe, samples, channels, rate);
     }
 
 
@@ -105,7 +123,8 @@ public static class VoiceEffect {
                 if(i >= 0) changed[i * channels + channel] = (float)sample;
             }
         }
-        double gain = recipe.Drive is null ? 1 : FindGain(samples, changed, channels, drive);
+        double gain = recipe.Drive is null && !recipe.IsWarm
+            ? 1 : FindGain(samples, changed, channels, drive);
         for(int i = 0; i < samples.Length; i++) {
             samples[i] = ToSample(changed[i] * gain);
         }
@@ -115,7 +134,10 @@ public static class VoiceEffect {
     // ADD ECHOES
     // Adds the echoes to samples that repeat, so that those of the end are heard at the start.
     //
-    static void AddEchoes(Echoes echoes, Span<short> samples, int channels, int rate) {
+    static void AddEchoes(Recipe recipe, Span<short> samples, int channels, int rate) {
+        Echoes echoes = recipe.Echoes;
+        // With one channel, there are no sides that could differ.
+        float[] spread = channels == 2 ? FindSpread(recipe, samples, channels, isLoop: true) : null;
         int count = samples.Length / channels, leadIn = (int)(echoes.Seconds * rate);
         var changed = new short[samples.Length];
         for(int channel = 0; channel < channels; channel++) {
@@ -124,6 +146,7 @@ public static class VoiceEffect {
                 int from = i >= 0 ? i : (i % count + count) % count;
                 double echo = reverb.Add(MixChannels(samples, from, channels)) * echoes.Level;
                 if(i < 0) continue;
+                if(spread is not null) echo += channel == 0 ? spread[i] : -spread[i];
                 changed[i * channels + channel] = ToSample(samples[i * channels + channel] + echo);
             }
         }
@@ -132,26 +155,65 @@ public static class VoiceEffect {
 
 
     // FIND ECHOES
-    // Returns only the echoes of the samples, which have been through Apply and don't repeat, or
-    // null if the effect has none or is null. They are for two channels, start along with the
-    // samples and go on until they can't be heard. The rate has to be that of the mix, as a room
-    // is made for it.
+    // Returns only the echoes of the samples, which have been through Apply and don't repeat, along
+    // with what makes the two sides differ if the effect has that. Returns null if it has no
+    // echoes or is null. They are for two channels, start along with the samples and go on until
+    // they can't be heard. The rate has to be that of the mix, as a room is made for it.
     //
     public static short[] FindEchoes(string effect, ReadOnlySpan<short> samples, int channels) {
         if(effect is null || samples.IsEmpty) return null;
-        if(Recipes[effect].Echoes is not Echoes echoes) return null;
+        Recipe recipe = Recipes[effect];
+        if(recipe.Echoes is not Echoes echoes) return null;
+        float[] spread = FindSpread(recipe, samples, channels, isLoop: false);
         SynthReverb left = echoes.Make(isRight: false), right = echoes.Make(isRight: true);
         int count = samples.Length / channels;
         var result = new short[(count + (int)(echoes.Seconds * MixLayout.Rate)) * 2];
         for(int i = 0; i < result.Length / 2; i++) {
             double sample = i < count ? MixChannels(samples, i, channels) : 0;
-            result[2 * i] = ToSample(left.Add(sample) * echoes.Level);
-            result[2 * i + 1] = ToSample(right.Add(sample) * echoes.Level);
+            double side = spread is not null && i < count ? spread[i] : 0;
+            result[2 * i] = ToSample(left.Add(sample) * echoes.Level + side);
+            result[2 * i + 1] = ToSample(right.Add(sample) * echoes.Level - side);
         }
         // Those of a quiet voice are gone sooner, and a long script has thousands of dialogs.
         int end = result.Length;
         while(end > samples.Length / channels * 2 && result[end - 1] == 0) end--;
         return result[..(end + end % 2)];
+    }
+
+    // FIND SPREAD
+    // Returns what to add to the left of the samples, and take from the right, for the sides to be
+    // out of phase, or null if the effect has no such thing. In mono, it cancels out. This is the
+    // samples a quarter of a cycle later, at every frequency, which is their Hilbert transform.
+    //
+    static float[] FindSpread(Recipe recipe, ReadOnlySpan<short> samples, int channels,
+                              bool isLoop) {
+        if(recipe.Spread == 0) return null;
+        // Every other weight is 0, and those before a sample are the opposite of those after it.
+        var weights = new float[(PhaseReach + 1) / 2];
+        double level = Math.Tan(recipe.Spread * Math.PI / 180);
+        for(int i = 0; i < weights.Length; i++) {
+            int distance = 2 * i + 1;
+            double fade = 0.5 + 0.5 * Math.Cos(Math.PI * distance / (PhaseReach + 1));
+            weights[i] = (float)(level * fade * 2 / (Math.PI * distance));
+        }
+
+        int count = samples.Length / channels;
+        var padded = new float[count + 2 * PhaseReach];
+        for(int i = 0; i < padded.Length; i++) {
+            int from = i - PhaseReach;
+            if(isLoop) from = (from % count + count) % count;
+            if(from >= 0 && from < count) padded[i] = (float)MixChannels(samples, from, channels);
+        }
+        var result = new float[count];
+        for(int i = 0; i < count; i++) {
+            int middle = i + PhaseReach;
+            float sum = 0;
+            for(int j = 0; j < weights.Length; j++) {
+                sum += weights[j] * (padded[middle - 2 * j - 1] - padded[middle + 2 * j + 1]);
+            }
+            result[i] = sum;
+        }
+        return result;
     }
 
     public static bool HasEchoes(string effect) {
@@ -180,7 +242,7 @@ public static class VoiceEffect {
         var after = new LoudnessMeter(channels);
         before.Add(samples);
         after.Add(changed);
-        double most = ToGain(MostGain) / drive;
+        double most = ToGain(MostGain) / (drive == 0 ? 1 : drive);
         foreach(float sample in changed) {
             if(sample != 0) most = Math.Min(most, short.MaxValue / Math.Abs((double)sample));
         }
@@ -197,8 +259,11 @@ public static class VoiceEffect {
     //
     class Chain {
         readonly List<SynthFilter> lowCuts, highCuts, lastLowCuts = new(), lastHighCuts = new();
-        readonly SynthFilter ring;
+        readonly SynthFilter ring, lowShelf, highShelf;
         readonly double ringGain, drive;
+
+        // The square root of the gain of each shelf.
+        readonly double low = ToGain(LowChange / 2), high = ToGain(HighChange / 2);
 
 
         // CONSTRUCTOR
@@ -216,6 +281,13 @@ public static class VoiceEffect {
                 ringGain = gain - 1;
                 ring = Make(RingFrequency, RingSharpness * Math.Sqrt(gain));
             }
+            if(recipe.IsWarm) {
+                // A shelf is halfway there at its frequency, for which the filter has to be moved.
+                double Move(double frequency, double by) =>
+                    Math.Atan(Math.Tan(Math.PI * frequency / rate) * by) * rate / Math.PI;
+                lowShelf = Make(Move(LowShelf, 1 / Math.Sqrt(low)), ShelfSharpness);
+                highShelf = Make(Move(HighShelf, Math.Sqrt(high)), ShelfSharpness);
+            }
             if(drive == 0) return;
             // Distorting it adds sounds outside what is kept, so they are taken away again.
             lastLowCuts.Add(Make(recipe.LowCuts[0], Smooth));
@@ -224,6 +296,13 @@ public static class VoiceEffect {
 
         public double Add(double sample) {
             sample = Cut(sample, lowCuts, highCuts);
+            if(lowShelf is not null) {
+                lowShelf.Add(sample);
+                sample += (low - 1) * lowShelf.Band + (low * low - 1) * lowShelf.Low;
+                highShelf.Add(sample);
+                sample = high * high * sample + (1 - high) * high * highShelf.Band +
+                         (1 - high * high) * highShelf.Low;
+            }
             if(ring is not null) {
                 ring.Add(sample);
                 sample += ring.Band * ringGain;

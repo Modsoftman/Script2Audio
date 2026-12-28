@@ -866,6 +866,7 @@ An effect is what a voice or a sound is heard through:
 | `room` | In a small room: faint, short echoes, which take the voice away from the microphone |
 | `hall` | In a large hall, a church or a station: faint echoes, which take about two seconds to die away |
 | `cathedral` | In a cathedral or a cave: stronger echoes, for about four seconds |
+| `thoughts` | Inside somebody's head: warm, with soft echoes, and from no direction |
 | `none` | As it was generated or recorded, which is the default |
 
 It can be given for a character or a dialog, and for a sound or a cue:
@@ -881,6 +882,7 @@ Tom: Thank you.
 - **The nearest one counts,** like a pan. `effect=none` in a dialog or a cue turns off the one of its character or sound.
 - **`phone` and `radio` leave a voice about as loud as it was.** They add no noise of their own, so give a radio a sound of static under it if it should hiss.
 - **`room`, `hall` and `cathedral` are for everybody and everything that is in there,** so give it to the sounds there too, or they seem to be somewhere else than the voices. Their echoes go on after a dialog or a sound, over whatever comes next, and stop with a sound that is stopped. A script with one is exported in stereo unless you choose mono.
+- **`thoughts` is for what a character thinks, but doesn't say.** The two sides are slightly out of phase, which is heard best in headphones. In mono, and on a device with one speaker, the voice is about 1 dB quieter. A script with one is exported in stereo unless you choose mono.
 - **`through-door` is for what is on the other side of the door.** A knock on the door is heard on this side too, so it needs none.
 - **The options for the whole script, all the voices and all the sounds can't have one.**
 - **A loop that is carried on changes to its new effect gradually,** in a quarter of a second, or in as long as the `ramp-start` of the cue if that is longer. So a storm can be muffled until somebody opens the door: `{storm; under; loop; volume=60; effect=through-door}` and then `{storm; under; loop; volume=200; effect=none; ramp-start=1}`.

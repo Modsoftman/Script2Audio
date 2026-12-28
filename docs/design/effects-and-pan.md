@@ -47,7 +47,7 @@ Tom: That's better. Leave it shut.
 | `radio` | A small radio or a walkie-talkie | Built. Only 700 to 2,500 Hz, and heavily distorted. The user chose the roughest of three |
 | `speaker` | An announcement in a station | Only 250 to 6,000 Hz, with the echoes of a hall |
 | `through-door` | Behind a closed door or a wall | Built. Little above 700 Hz, and less still above 1,800 Hz. The user chose it by ear, over one that let more of the consonants through |
-| `thoughts` | Inside someone's head | Unchanged, with short, soft echoes close around it |
+| `thoughts` | Inside someone's head | Built. Warmer, with soft echoes for about 1.1 seconds, 14 dB quieter than the voice, and the two sides 60 degrees out of phase. The user wanted it to come from behind. At 90 degrees, something was missing, and at 180 it is silent in mono |
 | `room` | A small room | Built. Echoes for about 0.3 seconds, 22 dB quieter than the voice. At 0.8 seconds, the user found echoes that were just as quiet too much |
 | `hall` | A large hall, a church or a station | Built. Echoes for about 2.3 seconds, 20 dB quieter than the voice |
 | `cathedral` | A cathedral or a cave | Built. Echoes for about 3.9 seconds, 14 dB quieter than the voice |
@@ -187,7 +187,7 @@ Each can be released by itself.
 
 1. **Pan.** Done. It took the settings through every file above. A loop that carries on with another pan is in it too.
 2. **Effects without echoes:** `through-door`, `phone` and `radio`. Done.
-3. **Effects with echoes,** and so the room clip. `room`, `hall` and `cathedral` are done. Then, if any, and always with samples first: `speaker`, `thoughts`, `distant` and `outside`.
+3. **Effects with echoes,** and so the room clip. `room`, `hall`, `cathedral` and `thoughts` are done. Then, if any, and always with samples first: `speaker`, `distant` and `outside`.
 4. **Loops that change their effect** while they play. Done, before the effects with echoes, as the storm in the example needed it.
 
 ## Tests
