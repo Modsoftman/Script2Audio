@@ -10,10 +10,15 @@ using SDL;
 using Xunit;
 
 public sealed class MixPlayerTests: IDisposable {
+    // SDL's silent device often takes no samples if it is opened just as it is closed, which real
+    // ones don't do. So one is open for as long as the tests run.
+    static readonly Lazy<AudioOutput> KeptOpen = new(() => new AudioOutput(2, 44100));
+
     readonly MixPlayer player = new();
 
     public MixPlayerTests() {
         SDL3.SDL_SetHint(SDL3.SDL_HINT_AUDIO_DRIVER, "dummy");
+        _ = KeptOpen.Value;
     }
 
     public void Dispose() => player.Close();
