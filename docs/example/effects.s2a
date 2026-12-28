@@ -1,0 +1,279 @@
+# The Ring
+
+METADATA
+Author: Claude Code
+Narrator: The script2audio cast
+Year: 2026
+Genre: Comedy
+Description: Every effect that script2audio has, in one very bad morning
+Publisher: Modsoftman
+
+
+VOICES
+[tempo=1.2]
+// The narrator has no effect, to compare the others with.
+Narrator: Beatrice [dry, unhurried, privately enjoying this]
+Leo: Freddie
+Nell: Olivia
+Priya: Priya
+Dispatcher: Marek; effect=radio [gruff and bored]
+Announcer: Nigel; effect=speaker [formal, bored, reading it out for the thousandth time]
+Priest: Ambrose; effect=cathedral [solemn and kindly]
+
+
+SOUNDS
+knock: [foley, t=150 u=6 f=55 3{ knock }]; effect=room
+phone rings: [phone]; effect=room; volume=60
+static: [static]; volume=40
+station chime: [chime, t=100 G4 E5 C5:2]; effect=speaker; volume=70
+wind: [weather, t=60 f=5..20 6?{ wind:4 }]; volume=60
+running: [foley, t=170 u=8 f=70 8{ stonestep }]; effect=hall
+church bell: [bell, t=50 3{E3 E3:2}]; effect=cathedral; volume=60
+// Wagner's Bridal Chorus, from 1850, as it would go with Leo in charge of it. It gets softer
+// halfway, for the title. A trombone slides off the last note, straight into "shave and a haircut".
+here comes the bride: [clarinet, t=140 m=4/4
+  { v=100 a=30
+    C5 F5:8. F5:16 F5:2
+    C5 G5:8. E5:16 F5:2
+    v=70 C5 F5:8. Bb5:16 Bb5 A5:8. G5:16
+    F5 E5:8. F5:16 G5:2
+    v=100 F5 C5:8 C5:8 D5 C5
+    R E5 F5 R
+  | i=tuba v=80 a=30
+    F2 R C2 R
+    C2 R F2 R
+    v=60 F2 R Bb2 R
+    C2 R C2 R
+    v=80 F2 C2:8 C2:8 D2 C2
+    R C2 F2 R
+  | i=marimba v=60
+    2{ R (A3 C4 F4) R (A3 C4 F4) }
+    v=50 R (A3 C4 F4) R (Bb3 D4 F4)
+    R (A3 C4 F4) R (G3 Bb3 E4)
+    v=60 R:1
+    R (G3 Bb3 E4) (A3 C4 F4) R
+  | i=trombone v=70
+    R:1*3
+    R:2 G4/C3:2
+    v=90 F3 C3:8 C3:8 D3 C3
+    R C3 F3 R
+  | i=drums v=70
+    R:1*5
+    R snare (kick crash) R }
+]; tempo=1.4; volume=45
+
+// Mendelssohn's Wedding March, from 1842: the fanfare, the tune, which is soft so that everybody can
+// say goodbye over it.
+recessional: [organ, t=152
+  i=trumpet v=50 3{ C5:8t } m=4/4
+  { i=organ v=45 a=30 d=8t
+    R:1 R:1
+    (C4 E4):4 3{ (C4 E4) } (C4 E4):4 3{ (C4 E4) }
+    (C4 E4 G4):4 3{ (C4 E4 G4) } (C4 E4 G4):4 R:4
+  | i=trumpet v=50 v~ a=40 d=8t
+    C5:2 R:4 3{ C5 } C5:2 R:4 3{ C5 }
+    E5:4 3{ E5 } E5:4 3{ E5 } v=70 G5:4 3{ G5 } G5:4 R:4 }
+  i=organ v=45 a=30
+  { (C5 E5 F#5 C6):2 (B4 D#5 F#5 B5):4. (B4 D#5 F#5):8 (B4 D#5 F#5 A5) (B4 E5 G5) (A4 D5 F5) (A4 D5)
+    (G4 C5):2 (G4 D5) G4:8. D5:16 (G4 C5 E5) R R:8 C5:8 E5:8 G5:8
+    (C5 E5 F#5 C6):2 (B4 D#5 F#5 B5):4. (B4 D#5 F#5):8 (B4 D#5 F#5 A5) (B4 E5 G5) (A4 D5 F5) (A4 D5)
+    (G4 C5):2 (G4 E5) (B4 D5):8. E5:16 (G4 B4 D5):2 (G4 C5):2
+  | (A3 C4 E4 F#4):2 (B3 D#4 F#4 A4):4. (B3 D#4 F#4 A4):8 (B3 D#4 F#4 A4) (B3 E4 G4) (A3 D4 F4) (A3 D4 F4)
+    (G3 C4 E4):2 (G3 B3 F4) (G3 B3 F4) (G3 C4 E4) 2{ C4:8 E4:8 G4:8 }
+    (A3 C4 E4 F#4):2 (B3 D#4 F#4 A4):4. (B3 D#4 F#4 A4):8 (B3 D#4 F#4 A4) (B3 E4 G4) (A3 D4 F4) (A3 D4 F4)
+    (G3 C4 E4):2 (G3 G4) (G3 F4) (G3 F4):2 (C4 E4):2
+  | A2:2 B2:4. B2:8 E3:2 F3 F3 G2:2 G3:2 C3 R R:2 A2:2 B2:4. B2:8 E3:2 F3 F3 G2:2 G3 G2 G2:2 C3:2 }
+]; volume=100
+
+// Eight bells in changes, each time in another order.
+wedding bells: [bell, t=152 m=4/4 a=50 d=8 p=30
+  v=85
+  C6 B5 A5 G5 F5 E5 D5 C5
+  B5 C6 G5 A5 E5 F5 C5 D5
+  B5 G5 C6 E5 A5 C5 F5 D5
+  G5 B5 E5 C6 C5 A5 D5 F5
+  G5 E5 B5 C5 C6 D5 A5 F5
+  E5 G5 C5 B5 D5 C6 F5 A5
+  E5 C5 G5 D5 B5 F5 C6 A5
+  C5 E5 D5 G5 F5 B5 A5 C6
+  v=100
+  C5 D5 E5 F5 G5 A5 B5 C6
+  D5 C5 F5 E5 A5 G5 C6 B5
+  C6 B5 A5 G5 F5 E5 D5 C5 (C5 C6):1
+]; volume=50
+
+
+SCRIPT
+
+{here comes the bride; under}
+{pause 2.5}
+
+Narrator: [announcing clearly; tempo=0.7; volume=175] [#title] !
+
+{here comes the bride; wait}
+{pause 0.3}
+
+Narrator: One lost ring, one very bad morning, and nine ways to hear it.
+
+Narrator: [tempo=1.1] This is a demonstration of "effects" that can be added atop voices and sounds: Room, Thoughts, Through a Door, Phone, Radio, Loudspeaker, Distant, Hall, and Cathedral.
+
+Narrator: [pause=1.5] I'm the narrator. Nobody has done anything to my voice, and I'd like to keep it that way.
+
+
+## Room
+
+Narrator: Room. A small one, with walls close enough to answer back. This is a kitchen, two hours before a wedding.
+
+Leo: [trying hard to sound calm; tempo=1.2; effect=room] Don't panic. The ring was on this table ten minutes ago.
+
+Nell: [flat; effect=room] Leo. You're the best man. You had one job.
+
+Leo: [wounded; effect=room; pause=1.5] Two. I also had to wear matching socks.
+
+
+## Thoughts
+
+Narrator: Thoughts. What somebody is far too polite to say. It comes from nowhere in particular, like most thoughts.
+
+Nell: [quietly, to herself, weary but fond; effect=thoughts; pause=2] He lost the car keys. Then he lost the car. And I said, give Leo the ring. What could possibly go wrong?
+
+
+## Through a door
+
+Narrator: Through-door. Muffled, because there's a door in the way. This one is the bathroom's.
+
+{knock}
+
+Nell: [calling out, suspicious; effect=room] Leo? What was that splash?
+
+Leo: [much too quickly; effect=through-door; pause=1] Nothing!
+
+Leo: [far too casual; effect=through-door; pause=1.5] Do we own a very long spoon?
+
+
+## Phone
+
+Narrator: Phone. A small voice from a small speaker, always at the worst possible time. It's the bride.
+
+{phone rings; volume=50}
+
+Priya: [bright and happy; effect=phone] Nell! Just checking. You have got the ring?
+
+Nell: [horribly cheerful; effect=room] We've never had more ring!
+
+Priya: [suddenly suspicious; effect=phone] What does that mean?
+
+Nell: [pretending badly; effect=room] Sorry, you're breaking up!
+
+Priya: [deadpan; effect=phone; pause=1.5] No, I'm not.
+
+
+## Radio
+
+Narrator: [tempo=1.1] Radio. Rough, thin and in a hurry. Put a little static under it, and you're in the back of a taxi.
+
+{static; under; loop; volume=50}
+{pause 0.4}
+
+Dispatcher: Car nine, car nine. Two for the station. One of them has a very long spoon. Don't ask. Over.
+
+{static; stop; ramp-start=0.5}
+{pause 1}
+
+
+## Speaker
+
+Narrator: [tempo=1.1] Speaker. The loudspeakers of a railway station. You may not catch every word. Nobody ever has.
+
+{station chime; volume=50}
+
+Announcer: The train now standing at platform two should be standing at platform nine. Passengers standing at platform nine should be sitting on the train at platform two.
+
+{station chime; volume=50}
+{pause 1}
+
+
+## Distant
+
+Narrator: Distant. Somebody a long way off, shouting, while the wind helps itself to half of it. On platform nine, for instance.
+
+{wind; under; loop; volume=75; ramp-start=1}
+{pause 0.8}
+
+Leo: [shouting at the top of his voice, far away; effect=distant; volume=125] Nell! I'm on the wrong platform!
+
+Nell: [shouting back, exasperated; volume=175] Which one are you on?
+
+Leo: [shouting at the top of his voice, as if it were obvious; effect=distant; volume=125] The wrong one!
+
+{wind; stop; ramp-start=1.5}
+{pause 0.5}
+
+
+## Hall
+
+Narrator: [tempo=1.1] Hall. A big, hard space that takes a second or two to forget what you said. Here, it's the ticket hall.
+
+{running; volume=50}
+
+Nell: [hushed and furious; effect=hall] Tell me you found it.
+
+Leo: [hushed; effect=hall] Why are we whispering?
+
+Nell: [an angry whisper; effect=hall] Because it echoes!
+
+Leo: [loud, utterly delighted; effect=hall; pause=2] Echoes!
+
+
+## Cathedral
+
+Narrator: Cathedral. Bigger still, and in no hurry at all. Speak slowly in here, and only say what you mean.
+
+{church bell; volume=75}
+
+Priest: [delay=-7] Dearly beloved, we are gathered here today to join Priya and Daniel in marriage.
+
+Priest: [pause=1.5] The ring, please.
+
+Leo: [rising panic, under his breath; tempo=1.2; effect=thoughts; volume=50] Left pocket. Right pocket. Sock. Other sock.
+
+Priest: [gently, after a long silence; volume=75; delay=-1] Anytime now...
+
+Priya: [quiet, amused, very patient, whispering; effect=hall; volume=75; delay=0.5] Leo. It's on your finger.
+
+Leo: [in a very small voice, whispering; effect=hall; volume=50; pause=3] I put it there so I wouldn't lose it.
+
+
+## None
+
+Narrator: [tempo=1.1; delay=-2] And if you want somebody back exactly as they were, the effect is called none. It sounds like me.
+
+{wedding bells; under; volume=50}
+{pause 1}
+
+Leo: And me... Leo.
+
+{pause 1}
+
+Nell: And me, Nell
+
+{pause 1}
+
+{recessional; under}
+{wedding bells; stop; under; ramp-start=5}
+
+Priya: [tempo=0.83; volume=150] And me, Priya
+
+{pause 1}
+
+Dispatcher: [none; tempo=0.83; effect=none; volume=150] I was the dispatcher!
+
+{pause 1}
+
+Announcer: [none; tempo=0.83; effect=none; volume=150] I was the station announcer.
+
+{pause 1}
+
+Priest: [none; tempo=0.7; effect=none; volume=175] And I played the priest. Blessings to all, and to all a good day.
+
+{recessional; wait}

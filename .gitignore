@@ -2,11 +2,12 @@ bin/
 obj/
 .env
 env.dev
-# Generated audio, but not the sounds and the speech of the example script, nor its audio.
+# Generated audio, but not the sounds and the speech of the example scripts, nor their audio.
 *.mp3
 !docs/example/sounds/*.mp3
 !docs/example/speech/*.mp3
 !docs/example/example_script.mp3
+!docs/example/effects.mp3
 !docs/example/example_script.m4b
 installer/out/
 site/out/

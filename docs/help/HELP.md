@@ -179,6 +179,7 @@ You can open the tutorial at any time with **Help > Open Example Tutorial**. The
 **Help > Examples** lists the scripts that come with script2audio, and opens the one that you choose:
 
 - **The Keeper of Gull Rock** is the radio play of the tutorial, without the balloons.
+- **The Ring** is a short comedy that plays each of the [effects](#effects), such as a telephone, a hall or somebody's thoughts, with a narrator who says which is which.
 - **Synthesized Sounds** has every sound that script2audio can [make by itself](#synthesize-a-sound), with music for the piano, for strings and for bands.
 
 They are read-only. You can look at every setting, [find](#find-and-replace) something, and play them straight away, as their speech and most of their music are included. Only the long pieces at the end of **Synthesized Sounds** aren't. The app makes those while you listen to the rest, the first time that you open it. Playing an example needs no TaskAGI key and uses none of your minutes. You can also select text and copy it, to paste it into a script of your own.
