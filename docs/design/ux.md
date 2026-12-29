@@ -1,0 +1,276 @@
+# Design: a clearer, steadier window
+
+The user has agreed to this design, but for the questions under [To decide](#to-decide). [Building it](#building-it) says how far it has got. It reviews the whole GUI, not only the things that were noticed, and suggests one layout that fixes most of them together.
+
+The pictures under **The design** are mock-ups, drawn by `ux/mockups.html`. To change one, edit that, and run `python docs/design/ux/render.py`. The two pictures under **What is wrong** are of the app as it is.
+
+## In short
+
+Most of the problems have the same four causes, so four changes fix most of them:
+
+1. **The panel gets a frame that never moves.** Play, the takes, move, bookmark and delete are at the top, and the controls for the whole script stay at the bottom, where they are now. Only the settings between them scroll.
+2. **The settings are in one column, in named groups, in the same order everywhere:** Volume, Tempo, Pitch, Pan, Effect.
+3. **The app remembers how it was left:** the size and place of the window, the width of the panel, and the height of every box that can be resized.
+4. **One text size for everything:** menus, labels and buttons too.
+
+## What is wrong
+
+I went through the main window, every panel and the main dialogs in the code and the screenshots, and measured the panels in the real window, at its default size and with the smallest and largest text that matter here (16, the default, and 24, the largest). **You** marks what you noticed.
+
+### Things move under the pointer
+
+![The panel before and after Play, with the pointer in the same place](ux/now-play-moves.png)
+
+This is the most serious one. The first time that a dialog is played, two things appear above the Play button, which moves down by 50 pixels. If the panel is wide enough for three columns, as in the picture, **Delete take** then appears exactly where **Play** was. So a second click, meant as Pause, deletes the take that was just paid for. It asks nothing first, although Undo brings the take back. **(You: "disconcerting")**
+
+- Turning on **Loop** in a cue puts a new field first, so all nine fields after it change places.
+- **Regenerate** comes and goes with the kind of source, and can add a row that moves everything under it.
+- The description of a voice has as many lines as it needs, so the fields under it are at another height for every character.
+- The list of problems appears above the status line while you type, and takes that height from the script. A long message in the status line does the same.
+
+### What is needed most is out of sight
+
+The panel shows 604 pixels at the default window size. **(You: "useful stuff is scrolled off the bottom")**
+
+| Panel | Height, text 16 | Height, text 24 | What is out of sight |
+|---|---|---|---|
+| Dialog with a take | 669 | 736 | Move and Delete. With large text, Play too |
+| Character | 641 | 733 | Most of Move and Delete. With large text, Play too |
+| Synthesized sound | 709 | 759 | **Play**, at any size |
+| Sound from a file | fits | fits | |
+| Cue | fits | 648 | With large text, Move and Delete |
+
+- The window always opens at 1060 by 740, whatever the screen, and never remembers its size, its place or the width of the panel. The navigation pane and the text size are remembered. The Synthesize, Trim, Voices and History windows forget their sizes too. **(You)**
+- Voices, Sounds and Pronunciations are always open above the script. With many sounds, the script itself starts far down, and the navigation pane has no line for any of the three.
+
+### There is no order to find things by
+
+- **The order of the fields follows no rule.** Volume is the setting used most, and is third under Voices and Sounds, last for a sound, sixth for a character and a dialog, and second for a cue that loops. **(You)**
+- **They wrap like words,** so the same field is on the left or the right depending on the width of the panel. **(You)**
+- **The one difference that costs money isn't shown.** Speed and Language use minutes, and Tempo, Pitch, Pan, Effect and Volume are free. They are all mixed together, and only the tooltips say which is which. Speed and Tempo side by side look like the same thing twice.
+- **Buttons aren't grouped.** For a sound, those that choose a source, edit it and remake it are in one row that wraps. Play, Bookmark, Move and Delete are at the end, below all the settings. **(You)**
+- **The same thing has several names:** "Delay before, in seconds" and "Delay, in seconds", "Pitch (semitones)" and "Pitch, semitones".
+- **An empty field doesn't say what applies.** Tempo shows a gray 1, but Speed, Pan, Effect and Language are blank in a dialog if the character has none.
+- **A cue offers what it can't have.** Stop, Wait and Loop are separate boxes, though only one of them makes sense at a time. With **Stop** on, volume, tempo, pitch, pan, effect, delay, pause and loop can still be filled in, and each is then reported as a mistake.
+
+### Boxes are the wrong size
+
+- **The value of a Description is one line**, which shows about 40 characters, for what is usually two or three sentences. **(You)**
+- **Source has two fixed heights,** 96 or 220 pixels. That is too much for a path, and too little for a long recipe. It can't be changed, and neither can the Recipe box of Synthesize. **(You)**
+
+### Text sizes don't match
+
+![The app now, with the largest text](ux/now-large-text.png)
+
+- **Menus, labels, buttons and tooltips stay small** when the text is made larger. The labels of the fields are 11 pixels, the smallest text in the app. **(You)**
+- **The fields don't get wider,** so with large text there is room for only a few characters in each.
+- **The labels are faint:** their contrast with the panel is 3.7 to 1 in the light theme. The usual minimum for small text (WCAG AA) is 4.5.
+
+### Commands are hard to find or guess
+
+- **There are two Play buttons,** one for the entry and one for the whole script, with the same label, often close together.
+- **Go to the start of this entry gets stuck.** Pressing it again never goes to the one before, whether the script is playing or not. **(You)**
+- **There is no way to skip within an entry,** so to hear the end of a long sound again, all of it has to be played. **(You)**
+- **Play has no keyboard shortcut**, neither for an entry nor for the script. Neither do Move and Delete.
+- **File has 14 commands,** with takes and speech among them, and the TaskAGI key is under Help.
+- **Nothing shows that the margin of an entry adds a bookmark.** The help says so itself.
+- **An entry has no right-click menu** for playing, moving, commenting out or deleting it.
+
+### Foley and weather are hard to get at
+
+- **They are 28th and 29th in the list of sounds,** below every instrument, so the list has to be scrolled for them each time. **(You)**
+- **There are too many buttons, in no groups.** For foley, there are 7 **Insert** and 5 **Start … Ramp** buttons, 5 for the notes, and a pad for every sound, with nothing to show which belong together. **(You)**
+- **The pads always have the same height in all,** so each new sound makes them smaller. With those of Foley Experimental, each is only 18 pixels high.
+
+## Rules for the new design
+
+Each of these can be checked, for this work and for whatever is added later:
+
+1. **Nothing that you can click moves because of what you clicked.** What can't be used is dimmed in its place, not hidden. Text that varies has a fixed space.
+2. **Play never scrolls away** for a dialog, a sound or a cue, and is in the same place for each.
+3. **Volume, Tempo, Pitch, Pan, Effect,** in that order, in every panel, dialog and hint.
+4. **One column.** Labels line up on the left, and so do the fields.
+5. **What costs minutes is apart from what is free,** and says so.
+6. **Deleting is always red, at the far end, and never beside what is pressed often.**
+7. **Whatever the user resizes stays that way.**
+8. **An empty field shows, in gray, the value that applies.**
+
+## The design
+
+### The main window
+
+![Mock-up of the main window](ux/main-window.png)
+
+1. **The top of the panel** has the kind of entry, and what can be done with it: bookmark, move up, move down, delete. They are icons with tooltips. The ribbon is also where a [bookmark is named](#bookmarks).
+2. **The play strip** has Play for this entry, whether that is free, and its takes. Neither this nor the top ever scrolls or changes height.
+3. **The settings,** in groups. Only this part scrolls.
+4. **The controls for the whole script** stay at the bottom right, so that they are close to the settings while you listen and adjust. The button says **Play script**, the time is new, and [going back and skipping](#going-back-and-skipping) work better. **Generate…** is seldom used, so it is only in the menu, with Ctrl+G. The two Play buttons are now at opposite ends of the panel.
+5. **What is left to generate, and the problems,** are counted in the status line. A click on the problems opens the list. It never opens by itself while you type. The status line always has one line, with all of a longer message in its tooltip.
+6. **The sections fold.** Click the triangle, and only the heading is left, with how many entries it has. The navigation pane lists the sections as well.
+
+When the app is first opened, the window takes most of the screen: 90% of its width and height, but no more than 1400 by 1000. After that, it opens as it was left, maximized or not. If that screen isn't there any more, it goes back to the first size.
+
+### Going back and skipping
+
+- **⏮ goes back step by step.** More than one second into an entry, it goes to the start of that entry. In the first second, or if the audio is paused at the start, it goes to the entry before. So each quick press goes one further back. For an entry of less than two seconds, half its length counts in place of the second, so that its start can still be reached.
+- **While the script plays, it passes over what takes no time,** such as a sound that starts under the next dialog. Otherwise it would go to that sound, the script would be in the next dialog again at once, and the next press would go back to the same sound for ever. The arrow keys pass over these already.
+- **−5 s and +5 s** skip through the audio, beside both Play buttons. For the whole script, they go through its time, and into the next or the last entry if that is where 5 seconds end up. For a single entry, they stay in it: back stops at its start, and forward past its end ends it, or starts it again if it repeats. If it is paused, it stays paused.
+- **Synthesize has them too,** as its sounds can be long. Trim doesn't need them, as it has the waveform.
+
+### Bookmarks
+
+![Mock-up of naming a bookmark](ux/bookmark.png)
+
+- **A click on the ribbon** in the panel adds the bookmark at once, and opens a small box over the panel with the cursor in its name. Type one and press Enter, or just click elsewhere to leave it without. It is then called by how the entry starts, as now.
+- **Another click** opens the same box, to change the name or remove the bookmark.
+- **In the navigation pane,** a right-click on a bookmark has Rename and Remove.
+- The margin of an entry, and typing `#mark The knock` in the text, work as before.
+
+### The panel for a dialog
+
+![Mock-up of the panel for a dialog, before and after Play](ux/dialog-steady.png)
+
+- **What Play will cost** is beside it, in few words: **♪ Free**, or about how many minutes. The tooltip says the rest.
+- **The takes are part of the play strip,** as they are about hearing the dialog. They are there from the start, dimmed, so nothing moves.
+- **New take** does what choosing the next number did, which few would guess. It uses minutes, and its tooltip says so. Choosing a number then only goes between takes that there are.
+- **Speech and Mix** are apart, so Speed and Tempo are no longer neighbors: Speed is how TaskAGI speaks, and Tempo is what the app does afterwards.
+- **↺** takes a setting out again. Its space is always there.
+
+One column is a little taller than two: about 690 pixels in all for a dialog, against 669 now. All of it fits in a window that is at least about 860 pixels high. In a smaller one, as on many laptops, it is the end of the settings that scrolls away, and never Play.
+
+### Characters and sounds
+
+![Mock-up of the panels for a character and a sound](ux/character-and-sound.png)
+
+- **The handle under Source** resizes it, from two lines to as far as you like. The height is remembered, one for recipes and one for files. A double-click on the handle fits the box to the text.
+- **The same handle** goes under every box for long text: the recipe in a cue, Description, and the Recipe of Synthesize.
+- **The buttons under Source** are all about where the sound comes from. Regenerate is dimmed for a file. **Trim & Level…** is with the trims.
+- **A sound has Play at the top,** like a dialog, as it is pressed all the time. It no longer scrolls away under a long recipe.
+- **A character has no play strip.** The sample dialog is seldom needed, so it is one line at the end, **Try a line**, with a Play button of its own. **Sample**, which is TaskAGI's own and free, stays at the top, beside the voice.
+- **What is known about a voice** has two lines, always. The rest is in a tooltip.
+
+### Sound cues
+
+![Mock-up of the panel for a cue](ux/cue.png)
+
+- **Action** is one choice: play the sound, stop it, or wait for its end.
+- **What the action can't have is dimmed,** so the panel can't make those mistakes. If the text of the script has such a setting, its field stays usable, to take it out. The mood of a cloned voice works like that already.
+- **Loop for** is on one line with its box, which is always there.
+
+Pauses, headings, pronunciations and comments get the same frame. A pause has only its length. A pronunciation has Play in the strip.
+
+### Options and metadata
+
+![Mock-up of the panels for options and metadata](ux/options-and-metadata.png)
+
+- **The options** under the title, Voices and Sounds are in one column: Volume, Tempo, Pitch. The title has no pitch, as the format has none for the whole script. The gray hints in the script change to the same order. The order in files that exist stays as it is.
+- **Metadata becomes one form** with all eight fields, whichever line you click. Filling in an empty one adds its line, and clearing it takes the line out. A description is still one line in the file, so Enter does nothing there, but it wraps in the box.
+
+### The size of the text
+
+![Mock-up of the main window with large text](ux/large-text.png)
+
+**View > Larger Text** makes everything larger: menus, labels, buttons, tooltips and dialogs. The fields and the narrowest width of the panel grow with it, so that as many characters fit as before. Labels go from 11 to 13 pixels at the default size, and get darker, to a contrast of 5.3 to 1. Dialogs that would get higher than the screen scroll, with their buttons staying in sight.
+
+### Synthesize
+
+![Mock-up of the Synthesize dialog](ux/synthesize.png)
+
+- **Notes come first.** The piano or the pads, and the tools for notes, are straight under the recipe. The settings that are inserted now and then are below.
+- **The settings share one line.** Choose which in the row of names, and the line under it has its value, **Insert** and **Start ramp**. That is 2 buttons in place of up to 12, always in the same place. Start ramp is dimmed for a setting that can't have one. The dialog opens with the setting that was used last. The price is one more click to go from one setting to another.
+- **The recipe has the handle,** gets the room that this saves, and the window remembers its size.
+
+#### Foley and weather
+
+![Mock-up of the list of sounds, now and in the new order](ux/sound-list.png)
+
+- **They are the first two in the list,** under **Sound effects**, and the instruments come after all the effects.
+- **Append > Foley…** and **Append > Weather…** are new, and open the dialog with that sound chosen, without the list.
+
+![Mock-up of the Synthesize dialog for foley](ux/synthesize-foley.png)
+
+- **A menu for each category,** such as Steps, Doors, Hits and Voices, in place of a pad for every sound. Choosing a sound adds it at the cursor, as a pad did. More sounds make a menu longer, and move nothing.
+- **In this recipe** has a pad for each sound that the recipe has already, so the second and all later hits of it still take one click. The pads light up as they are played. A new one goes after the others, and none goes away until the dialog is closed, so they stay where they are. There is room for two rows of five, and more of them scroll.
+- **For** is on the line of the setting, as it is part of what is inserted: force, 70, for the knocks. It is dimmed for the tempo, the duration and the unevenness, which are always for everything.
+- **Weather** has only three sounds, so it keeps its pads, and has no menus. The drum machine keeps its ten too.
+- **Foley Experimental** gets its categories from its own pack, like the levels, so that none of its names, nor those of its categories, are in the code.
+
+The other dialogs need less: Trim, Voices and History remember their sizes, the zoom buttons of Trim go beside the waveform, and **Proceed** in Generate Speech becomes **Generate**.
+
+### Menus and keys
+
+| Menu | What is in it |
+|---|---|
+| File | New, Open, Open Recent, Close, Save, Save As, Save As Directory, the three exports, Exit |
+| Edit | As now, with Move Up, Move Down and Delete Entry |
+| View | As now, with Problems, and Fold All Sections |
+| Append | As now, with Foley… and Weather… |
+| **Audio** (new) | Play Entry, Play Script, New Take, Generate Speech, Delete Takes, Delete ALL Takes, Set TaskAGI Key |
+| Navigate | As now |
+| Help | As now, without the key |
+
+| Key | What it does |
+|---|---|
+| F5 | Play or pause the entry |
+| Shift+F5 | Play or pause the script from here |
+| Alt+Up, Alt+Down | Move the entry |
+
+F5 is as good as Play: it can use minutes if the entry has no speech. Space can't be used, since it types a space.
+
+A right-click on an entry gives the same commands: Play Entry, Play Script from Here, Append, Bookmark, Comment Out, Move and Delete, after Cut, Copy and Paste.
+
+## What stays as it is
+
+- The script as text, and the panel that follows it. Nothing changes in the file format.
+- The look: paper, brown and amber, in light and dark.
+- The meaning of the colored bars. Yellow for "ready" is unusual, but it was chosen so that nobody has to tell green from red.
+- What uses minutes, and when it asks.
+- Everything that is read-only in the tutorial and the examples.
+
+## Building it
+
+Each step is useful by itself, and can be released by itself. They are built one at a time, each in a new session, because nearly all of them change `gui/MainWindow.axaml`. A step is done once the user has tried it in the app. Then mark it here, and change whatever in this document turned out differently, in the same commit.
+
+| Step | What | Size | Needs | Done |
+|---|---|---|---|---|
+| 1 | Keep the takes and Delete take from moving Play. Window and panel sizes remembered, and a larger first size. Description with several lines. Options in one column | Small | | |
+| 2 | One text size for everything, and darker labels | Medium | Question 5 | |
+| 3 | The panel's frame: the icons at the top, naming a bookmark, the play strip with the takes, and the controls for the whole script without Generate | Medium | Question 1 | |
+| 4 | The settings in groups, in one column, for characters, dialogs and sounds | Medium | | |
+| 5 | The cue's Action, and the metadata form | Medium | Question 2 | |
+| 6 | The handles, going back step by step, and skipping by 5 seconds | Medium | Question 8, by trying it | |
+| 7 | Foley and weather: first in the list, in the Append menu, and the menus for the categories | Medium | Question 3 | |
+| 8 | The rest of Synthesize: the order of its parts, and one line for the settings | Medium | Question 4 | |
+| 9 | Problems in the status line, folding sections, menus, keys and right-click | Medium | Questions 6, 7 and 9 | |
+
+What to look out for:
+
+- **Text size:** `TextSizes` already changes resources for the whole app. The menus and buttons can follow the font size of the Fluent theme in the same way, but about 75 sizes in the XAML are fixed numbers, and have to be replaced. Icons and paddings need checking at 24.
+- **Skipping** is easy for the whole script, as `MixPlayer` can start at any time. `SamplePlayer`, which plays single entries, can only go back to the start, so `SoundQueue` has to learn to start partway through, also in a loop and in a ramp.
+- **The tutorial** points at the panel, the takes and the controls for the whole script, so its stops have to find them in their new places.
+- **The help** has numbered screenshots of every panel, whose numbers and lists change with steps 3 to 5, 7 and 8. `docs/FEATURES.md` and the website need a line about the text size and the remembered window.
+- **Foley Experimental:** its pack has to be made again for the categories, and `foleyx/CLAUDE.md` has to say that a new sound needs one. A sound without a category goes in one called Other. The names stay out of the code, the help and the screenshots.
+- **Read-only:** the new buttons and menu items need the class `changes`, and the new keys have to check `IsReadOnly`.
+
+## To decide
+
+| | Question | What I suggest |
+|---|---|---|
+| 1 | Are icons enough for Bookmark, Move and Delete, or should they have words? | Icons with tooltips. In words, they need a row of their own |
+| 2 | Should metadata be one form, or stay one line at a time with a larger box? | One form. It is the only panel that wouldn't be about a single line |
+| 3 | Are Steps, Doors, Hits and Voices the right categories for foley? | Yes, for those that are public. Those of Foley Experimental are for you to choose |
+| 4 | Should the settings of Synthesize share one line, or each keep its own box and buttons, in an even grid? | One line. It is what takes away most of the buttons |
+| 5 | One text size for everything, or one for the script and one for the rest? | One. Two can come later if somebody misses it |
+| 6 | Should folded sections be remembered for each script? | Yes, on this computer, and not in the file |
+| 7 | Should there be an **Audio** menu, for what is about speech and is now in File and Help? | Yes |
+| 8 | Is one second right for ⏮? | Try it, and change it by feel. Music players use about three, but many dialogs are shorter than that |
+| 9 | Are F5 and Shift+F5 the right keys? | Yes, unless you already use them for something in another app |
+
+## Decided
+
+- **The controls for the whole script stay at the bottom right.** You often go between Play and the panel with the mouse. The first draft had them along the bottom of the window.
+- **Generate is only in the menu,** as you rarely use it. The status line still says how much speech is missing.
+- **⏮ goes further back with each press,** and 5 seconds can be skipped either way.
+- **Append keeps its name.** What it adds goes after the entry that you are in, and Insert would suggest before it.
+- **The sample dialog of a character is out of the way,** and Play for a sound is at the top.
+- **Foley and weather come first,** and foley has menus by category.
