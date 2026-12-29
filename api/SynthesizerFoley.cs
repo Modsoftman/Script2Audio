@@ -187,7 +187,7 @@ static partial class Synthesizer {
             double luck = random.Noise();
             if(note.Start != start) (start, late) = (note.Start, luck * note.Stray);
             string name = NameOf(note);
-            double force = LevelAt(tune.Forces[note.Force], note.Start) / 100;
+            double force = ForceOf(tune, note);
             double[] recording = last[name] =
                 PickRecording(name, force, last.GetValueOrDefault(name), random);
             HitVariation variation = HitVariation.Pick(random);
@@ -195,6 +195,11 @@ static partial class Synthesizer {
                                   variation, Pan: 0.1 * random.Noise()));
         }
         return hits;
+    }
+
+    // Returns how hard the note is hit, from 0 to 1.
+    static double ForceOf(SynthTune tune, SynthNote note) {
+        return Math.Min(1, LevelAt(tune.Forces[note.Force], note.Start) * note.ForceShare / 100);
     }
 
     internal static List<FoleyHit> PlanFoley(SynthRecipe recipe) {
@@ -255,7 +260,8 @@ static partial class Synthesizer {
         bool isPanned = IsPanned(recipe.Tune);
         foreach(var group in heard.GroupBy(h => (h.Moved, h.Hit.Note.Volume))) {
             List<Strike> strikes = group.Select(h => MakeHit(h.Hit) with {
-                Path = isPanned ? FindPath(recipe.Tune, h.Hit.Note) : null,
+                Level = GainOf(h.Hit.Note),
+                Path  = isPanned ? FindPath(recipe.Tune, h.Hit.Note) : null,
             }).ToList();
             int first = strikes.Min(PlaceOf);
             SynthTrack part = MakeTrack(strikes, first, 0, FoleyRoom);
@@ -375,7 +381,7 @@ static partial class Synthesizer {
         if(notes.Count == 0) return null;
 
         double[] noise = FindFoley(NameOf(notes[0]) + RoomSuffix)[0];
-        double force = notes.Average(note => LevelAt(tune.Forces[note.Force], note.Start)) / 100;
+        double force = notes.Average(note => ForceOf(tune, note));
         int fade = (int)(RoomFade * Rate);
         var samples = new double[(int)Math.Round(recipe.Seconds * Rate) + fade];
         for(int i = 0; i < samples.Length; i++) {
@@ -383,7 +389,7 @@ static partial class Synthesizer {
             samples[i] = noise[i % noise.Length] * Math.Sin(edge * Math.PI / 2);
         }
         (double level, double range) = FindLevel(NameOf(notes[0]));
-        return new Strike(0, samples, ToGain(level - range * (1 - force)),
+        return new Strike(0, samples, ToGain(level - range * (1 - force)) * GainOf(notes[0]),
                           Volume: notes[0].Volume);
     }
 

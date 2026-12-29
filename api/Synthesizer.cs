@@ -149,6 +149,10 @@ static partial class Synthesizer {
     }
 
 
+    // Returns what to multiply the note by for its strength.
+    static double GainOf(SynthNote note) => Loudness.ToGain(100 * note.Strength);
+
+
     // PLAY INSTRUMENT
     // Returns the notes of a recipe that has only one instrument, the one that it is named for.
     //
@@ -243,8 +247,6 @@ static partial class Synthesizer {
         return Finish();
 
         SynthPath PathOf(SynthNote note) => isPanned ? FindPath(recipe.Tune, note) : null;
-
-        double GainOf(SynthNote note) => Loudness.ToGain(100 * note.Strength);
 
         // Returns which note of its chord "note" is, from the lowest up.
         int FindOrder(SynthNote note) => note.ChordSize == 1 ? 0 : recipe.Tune.Notes.Count(

@@ -48,7 +48,8 @@ public readonly record struct SynthRange(int Lowest, int Highest) {
 // different notes that it is tied to. "ChordSize" is how many notes start with it, and itself.
 // "Volume", "Pan" and "Force" are which of the volumes, the pans and the forces of the tune it has.
 // "Stray" is how many seconds too early or too late it can land, which "Start" leaves out.
-// "Strength" is how loud it sounds for where it is in its bar, up to 1, apart from its volume.
+// "Strength" is how loud it sounds apart from its volume: for where it is in its bar, up to 1, or
+// for a volume that only its sound has, up to 2.
 // "Instrument" is the name of the one that plays it, as in SynthRecipe.Instruments.
 //
 public record SynthNote(double Start, double Seconds, int ChordSize, int Volume, int Pan,
@@ -57,6 +58,9 @@ public record SynthNote(double Start, double Seconds, int ChordSize, int Volume,
     // How many semitones higher a voice is than in its recording. Its "Pitches" say only which hit
     // it is, so this can't be in those. It is 0 for everything without a voice.
     public double Shift { get; init; }
+
+    // How many times as hard as its force says it is hit, for a sound with a percentage of that.
+    public double ForceShare { get; init; } = 1;
 }
 
 
@@ -80,6 +84,14 @@ public record SynthToken(int Start, int End, string Text) {
                                      SynthTune.ShiftRamp or
                                      ['t' or 'm' or 'r' or 'a' or 'd' or 'v' or 'p' or 'f' or
                                       's' or 'u' or 'i', '=', ..];
+
+    // Whether what it sets is only for the sounds that come after a /, as in f=50/slap.
+    public bool IsOwn => Text is ['f' or 'v' or 's' or 'p', '=', ..] &&
+                         Text.Contains(SynthTune.For);
+
+    // The names of those sounds.
+    public IReadOnlyList<string> Sounds =>
+        IsOwn ? Text[(Text.IndexOf(SynthTune.For) + 1)..].Split(',') : [];
 
     // Whether it is a {, with or without the count of a repeat in front of it.
     public bool IsOpen => Text.EndsWith(SynthTune.Open);
@@ -108,6 +120,9 @@ public class SynthTune {
     public const string TempoRamp = "t~", VolumeRamp = "v~", PanRamp = "p~", ForceRamp = "f~",
                         ShiftRamp = "s~";
     public const string Open = "{", Next = "|", Close = "}";
+    // What comes between a setting and the only sounds that it is for, and after a percentage of
+    // what the others have.
+    public const char For = '/', Percent = '%';
     // The second one is in ticks.
     public const string DefaultLength = "4", DefaultTicks = "1";
 

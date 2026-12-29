@@ -38,6 +38,7 @@ This page describes the notes. The instruments, and the other sounds that can be
 | `T:1..4` | A rest that is [left to chance](#left-to-chance) |
 | `f=20..90` | For `foley` and `weather` only: a force that is left to chance. For `foley`, `s=-2..2` too. |
 | `f=50?` `T:1..2..6?` | The same, but [mostly near a middle](#mostly-near-a-middle) |
+| `f=50/slap` `v=50%/slap` | For `foley` only: a force or a volume [for one sound](#settings-for-single-sounds), here `slap`. `s=` and `p=` can have this too. |
 | `seed=42` | [Other choices](#other-choices-with-a-seed) for everything that is random. It can only be the first thing after the comma. |
 | `i=drums` `i=music-box` | [Another instrument](#several-instruments) from here on |
 | `t=90` | The tempo, in quarter notes a minute. It starts at 120, or for `foley` and `weather` at 60. |
@@ -181,7 +182,7 @@ breaking into a run: [foley, u=6 t=90 f=30 t~ f~ 14{ woodstep } t=170 f=90 woods
 in bursts: [foley, t=170 u=6 f=75 3{ 5{ stonestep } T:4 }]
 ```
 
-The force alone decides how loud each hit is, whatever else is in the sound. So a gentle one by itself is as quiet as it is next to a hard one, and adding a slap or a door never changes the rest. Hits of the same force are about right next to each other, so `v=` is only for effect, such as steps that go away. To make the whole sound louder or quieter, use its `volume` in the script.
+The force alone decides how loud each hit is, whatever else is in the sound. So a gentle one by itself is as quiet as it is next to a hard one, and adding a slap or a door never changes the rest. Hits of the same force are about right next to each other, so `v=` is only for effect, such as steps that go away. If you still want one sound to be louder or softer than the others, give it [a setting of its own](#settings-for-single-sounds). To make the whole sound louder or quieter, use its `volume` in the script.
 
 ### Voices
 
@@ -199,6 +200,36 @@ more and more disgusted: [foley, t=50 f=20 s=0 f~ s~ 5{ eww } f=100 s=4 eww]
 - **It can be [left to chance](#left-to-chance),** as in `s=-2..2` or `s=0?`, so that each voice gets its own. `s~` starts a [ramp](#ramps) of it.
 - **The `pitch` in the script is added to it,** and changes everything in the sound. Doing both sounds a little rougher than one of them.
 - **Version 1.7.1 of the app and older ones** report `s=`, `eww` and `yuck` as mistakes.
+
+### Settings for single sounds
+
+With a `/` and the name of a sound after it, `f=`, `v=`, `s=` and `p=` are only for that sound, wherever it comes after that. The others stay as they are:
+
+| Write | Meaning |
+|---|---|
+| `f=50/slap` | Every slap has force 50, whatever the other `f=` and `f~` say |
+| `f=50%/slap` | Every slap has half the force that the others have at that moment, so it follows each `f=` and `f~` |
+| `v=50/slap` `v=150%/slap` | The same for the volume |
+| `s=4/eww` | The voice of every `eww` is 4 semitones higher |
+| `p=-40/knock` | Every knock comes from there |
+| `f=60..100/slap` `s=0?/eww` | Each one picks its own, which is [left to chance](#left-to-chance). `f=40..60%/slap` works too. |
+| `v=50/slap,knock` | Several sounds, with commas and no blanks |
+| `f=/slap` | Slaps have the same force as the others again. `v=/slap`, `s=/slap` and `p=/slap` work in the same way. |
+
+Here the steps get harder, and the knocks with them, but always half as hard. The door is shut at 40, whatever comes before it:
+
+```text
+who is there: [foley, t=110 u=6 f=50%/knock f=40/doorshut
+  f=40 f~ 6{ woodstep } 2{ knock } 6{ woodstep } 2{ knock } f=100 woodstep doorshut]
+```
+
+- **It goes on until it is changed or ended.** In one of several [parts that are played together](#parts-that-are-played-together), it ends with that part. In front of the `{`, it is for all of them.
+- **A percentage** can be from 0 to 200, and only `f=` and `v=` can have one. The force never gets above 100, though.
+- **A volume** for single sounds can be up to 200, so you can raise a soft sound instead of turning down the rest. Something that is as loud as it can be already, such as a door that is slammed, hardly gets any louder.
+- **It is for whole hits.** A plain `v=` also changes what still rings, but `v=50/slap` starts with the next slap.
+- **A sound can't have a ramp of its own.** With a percentage it follows that of the others. For anything else, put it in a part of its own.
+- **It changes nothing about the other sounds,** including what they leave to chance.
+- **Version 1.7.2 of the app and older ones** report these as mistakes.
 
 ## Weather
 

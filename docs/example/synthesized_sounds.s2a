@@ -360,6 +360,14 @@ Script
 
 {pause 1}
 
+// With a / and a name, a setting is only for that sound. The knocks are always half as hard as the
+// steps, which get harder, and come from the left.
+{[foley, t=110 u=6 f=50%/knock p=-40/knock
+  f=40 f~ 6{ woodstep } 2{ knock } 6{ woodstep } 2{ knock } f=100 woodstep
+]; #mark Knocks with a force and a place of their own}
+
+{pause 1}
+
 ## Slaps
 
 ### A slap in the face

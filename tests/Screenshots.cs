@@ -414,7 +414,8 @@ public sealed class Screenshots: IDisposable {
         recipe.CaretIndex = recipe.Text.IndexOf(" hat) hat (kick");
         Settle();
         Take(dialog, "synthesize-drums");
-        recipe.Text = "foley, u=6 t=90 f=30 t~ f~\n  12{ woodstep }\n  t=170 f=90 woodstep";
+        recipe.Text = "foley, u=6 t=90 f=50%/knock f=30 t~ f~\n  12{ woodstep } 3{ knock }\n" +
+                      "  t=170 f=90 woodstep";
         recipe.CaretIndex = recipe.Text.IndexOf(" }");
         Settle();
         Take(dialog, "synthesize-foley");

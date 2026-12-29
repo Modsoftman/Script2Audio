@@ -100,6 +100,7 @@ public record HelpTopic(string Document, string Heading) {
         if(text.StartsWith(SynthRecipe.SeedStart)) return "other-choices-with-a-seed";
         if(token.IsRepeat) return text.Contains('?') ? "left-to-chance" : "repeats";
         if(token.IsBracket) return "parts-that-are-played-together";
+        if(token.IsOwn) return "settings-for-single-sounds";
 
         bool isChance = text.Contains("..") && (token.IsControl || text.StartsWith("T:"));
         if(text.Contains('?')) return "mostly-near-a-middle";

@@ -363,8 +363,14 @@ public class SynthEditor {
     // The words after the name, for an instrument.
     List<SynthToken> Tokens => SynthTune.FindTokens(Text, NotesStart);
 
+    // Whether the word sets "what" for everything.
     static bool Sets(SynthToken token, string what) {
-        return token.IsControl && token.Text.StartsWith(what);
+        return token.IsControl && !token.IsOwn && token.Text.StartsWith(what);
+    }
+
+    // Whether what it sets is for "sound", and maybe others, but not for everything.
+    static bool SetsOwn(SynthToken token, string what, string sound) {
+        return token.IsOwn && token.Text.StartsWith(what) && token.Sounds.Contains(sound);
     }
 
     // Where a setting is inserted: where the cursor is, or in front of the first note that is
@@ -389,9 +395,9 @@ public class SynthEditor {
     // FIND SETTING
     // Returns the last word before "place" that says what "what" is there, which can be the start
     // of a ramp, or null if there is none. What is set in a part between { and } is only for that
-    // part, unless it is one that repeats.
+    // part, unless it is one that repeats. If "sound" isn't null, this is about what only that has.
     //
-    string FindSetting(int place, string what) {
+    string FindSetting(int place, string what, string sound = null) {
         string current = null;
         var outer = new Stack<(string Setting, bool IsRepeat)>();
         foreach(SynthToken token in Tokens.TakeWhile(token => token.End <= place)) {
@@ -402,7 +408,9 @@ public class SynthEditor {
             } else if(token.Text == SynthTune.Close && outer.Count > 0) {
                 (string setting, bool isRepeat) = outer.Pop();
                 if(!isRepeat) current = setting;
-            } else if(token.IsControl && token.Text[0] == what[0]) {
+            } else if(sound is null ? token is { IsControl: true, IsOwn: false } &&
+                                      token.Text[0] == what[0]
+                                    : SetsOwn(token, what, sound)) {
                 current = token.Text;
             }
         }
@@ -422,11 +430,29 @@ public class SynthEditor {
     };
 
 
+    // The sounds in the recipe that can have settings of their own, in the order that they come.
+    public IReadOnlyList<string> Sounds => Kind?.Name != SynthRecipe.FoleyName ? []
+        : Notes.SelectMany(note => note.Tones).Where(SynthRecipe.Foley.Contains).Distinct()
+               .ToList();
+
+    // Returns the word that InsertSetting adds.
+    static string WriteSetting(string setting, string value, string sound) {
+        return setting + value + (sound is null ? "" : SynthTune.For + sound);
+    }
+
+
     // CAN INSERT
-    // Returns whether the value is a good one for the setting, one of those above.
+    // Returns whether the value is a good one for the setting, one of those above. "sound" is as
+    // for InsertSetting.
     //
-    public bool CanInsert(string setting, string value) {
+    public bool CanInsert(string setting, string value, string sound = null) {
         if(value.Any(char.IsWhiteSpace)) return false;
+        // The user can also type the sounds after the value.
+        string word = WriteSetting(setting, value, sound);
+        if(Kind?.Name == SynthRecipe.FoleyName && new SynthToken(0, 0, word).IsOwn) {
+            return SynthTune.TryParse($"{word} {SynthRecipe.Foley[0]}", out _,
+                                      SynthRecipe.FoleyName) is not null;
+        }
         // Each voice has its own limits, and which one this is for depends on where it goes.
         if(setting == Voice) {
             return SynthRecipe.Voices.Any(voice => SynthTune.TryParse(
@@ -448,12 +474,28 @@ public class SynthEditor {
 
     // INSERT SETTING
     // Adds the setting at the cursor, for everything after it, or changes the one that is there
-    // already. Those that have ramps can be the end of one.
+    // already. Those that have ramps can be the end of one. If "sound" isn't null, it is only for
+    // that one of Sounds, and without a "value", that sound then has what the others have.
     //
-    public void InsertSetting(string setting, string value) {
+    public void InsertSetting(string setting, string value, string sound = null) {
         FinishName();
         int place = ControlPlace;
         (List<SynthToken> before, List<SynthToken> after) = FindControls(place);
+        string word = WriteSetting(setting, value, sound);
+        if(new SynthToken(0, 0, word) is { IsOwn: true } own) {
+            SynthToken same = after.Concat(before).FirstOrDefault(
+                token => token.IsOwn && token.Text.StartsWith(setting) &&
+                         token.Sounds.SequenceEqual(own.Sounds));
+            // One for several sounds stays, and this then has to come after it to count.
+            SynthToken shared = after.FindLast(
+                token => own.Sounds.Any(name => SetsOwn(token, setting, name)));
+            if(same is not null) {
+                Replace(same.Start, same.End, word);
+            } else {
+                InsertWord(shared?.End ?? place, word);
+            }
+            return;
+        }
         SynthToken old = after.FindLast(token => Sets(token, setting)) ??
                          before.FindLast(token => Sets(token, setting));
         if(old is not null) {
@@ -639,6 +681,12 @@ public class SynthEditor {
         if(FindSetting(note.Start, Voice) is string voice && voice != SynthTune.ShiftRamp &&
            note.Tones.Any(SynthRecipe.Voices.Contains)) {
             start += voice + " ";
+        }
+        foreach(string sound in note.Tones.Where(SynthRecipe.Foley.Contains)) {
+            foreach(string setting in new[] { Pan, Force, Voice }) {
+                if(FindSetting(note.Start, setting, sound) is not string own) continue;
+                start += own[..own.IndexOf(SynthTune.For)] + SynthTune.For + sound + " ";
+            }
         }
         string name = WriteNote(note.Tones, LengthOf(note), isTied: false);
         if(tempo == SynthTune.TempoRamp) {

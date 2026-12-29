@@ -185,6 +185,12 @@
             </StackPanel>
           </WrapPanel>
           <WrapPanel>
+            <StackPanel x:Name="ForPanel" Classes="field" Margin="0,0,16,6"
+                        m:HelpLink.Topic="MUSIC_NOTATION.md#settings-for-single-sounds">
+              <TextBlock Text="For" />
+              <ComboBox x:Name="ForBox" Width="140" SelectionChanged="OnChooseFor"
+                        ToolTip.Tip="What the volume, the pan, the force and the voice that you insert are for: everything, or only one of the sounds in the recipe. That sound then ignores what the others have. With a volume or a force such as 50%, it has half of theirs, and follows their ramps. Leave the value empty to have it follow the others again." />
+            </StackPanel>
             <StackPanel x:Name="ForcePanel" Classes="field" Margin="0,0,16,6"
                         m:HelpLink.Topic="MUSIC_NOTATION.md#foley">
               <TextBlock Text="Force" />

@@ -3,6 +3,7 @@
 // Tests for the notation of the notes that synthesized sounds play.
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Xunit;
 
@@ -47,6 +48,47 @@ public class SynthTuneTests {
         SynthTune tune = Read(text);
         Assert.Equal(seconds, tune.Seconds, 6);
         Assert.Equal(notes, Describe(tune));
+    }
+
+    // Writes the force and the volume of each hit.
+    static string DescribeHits(string text) {
+        SynthTune tune = SynthTune.TryParse(text, out string mistake, SynthRecipe.FoleyName);
+        Assert.Null(mistake);
+        return string.Join(" ", tune.Notes.Select(note => FormattableString.Invariant(
+            $"{LevelAt(tune.Forces[note.Force], note.Start) * note.ForceShare:0}/") +
+            FormattableString.Invariant(
+                $"{LevelAt(tune.Volumes[note.Volume], note.Start) * note.Strength:0}")));
+
+        static double LevelAt(IReadOnlyList<SynthSpan> spans, double at) {
+            SynthSpan span = spans.Last(span => span.Start <= at);
+            return span.From + (span.To == span.From ? 0
+                : (span.To - span.From) * (at - span.Start) / (span.End - span.Start));
+        }
+    }
+
+    // A sound with a percentage of its own follows the others, also up a ramp, and one with a value
+    // of its own doesn't.
+    [Theory]
+    [InlineData("f=50%/slap f=80 slap f=20 f~ slap knock slap f=80 slap f=/slap slap",
+                "40/100 10/100 40/100 30/100 40/100 80/100")]
+    [InlineData("v=150/slap v=50%/knock f=30/knock v=60 2{ slap knock } v=/slap slap",
+                "70/150 30/30 70/150 30/30 70/60")]
+    [InlineData("v~ { f=20/slap v=40/slap slap | (slap knock) } slap v=0 slap",
+                "20/40 70/100 70/100 70/50 70/0")]
+    public void ASoundCanHaveSettingsOfItsOwn(string text, string hits) {
+        Assert.Equal(hits, DescribeHits(text));
+    }
+
+    // Someone who only balances one sound mustn't get other pauses and steps for it.
+    [Fact]
+    public void SettingsOfOneSoundLeaveTheOthersToTheSameChance() {
+        const string rest = "f=20..90 s=0? 5?{ knock T:0..2 slap eww }";
+        SynthTune plain = SynthTune.TryParse(rest, out _, SynthRecipe.FoleyName);
+        SynthTune own = SynthTune.TryParse($"v=150%/slap f=5..90/slap {rest}", out _,
+                                           SynthRecipe.FoleyName);
+        Assert.Equal(plain.Notes.Select(note => (note.Start, note.Shift)),
+                     own.Notes.Select(note => (note.Start, note.Shift)));
+        Assert.Equal(plain.Forces[0], own.Forces[0]);
     }
 
     // A repeat is the same as writing it out, whatever is in it or around it.

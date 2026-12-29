@@ -31,21 +31,28 @@ public class SynthWindow: Window {
     const double LeastPianoHeight = 150, LeastRecipeHeight = 128, PlainRecipeHeight = 186,
                  PadsHeight = 116, SpareHeight = 20;
 
+    // In the list of what a setting is for.
+    const string Everything = "Everything";
+
     readonly SynthEditor editor = new();
     readonly SoundEntry sound;
     readonly ScriptDocument document;
     readonly SoundCache sounds;
     readonly SamplePlayer player;
 
-    readonly ComboBox kindBox, lengthBox, tempoBox, durationBox;
+    readonly ComboBox kindBox, lengthBox, tempoBox, durationBox, forBox;
     readonly TextBox recipeBox, wordsBox;
     readonly TextBlock aboutText, status, morseText;
     readonly Control wordsPanel, notesPanel, pianoPanel, keysHelp, padsHelp, forcePanel,
-                     unevenPanel, voicePanel, instrumentPanel, meterPanel, rubatoPanel, accentPanel;
+                     unevenPanel, forPanel, voicePanel, instrumentPanel, meterPanel, rubatoPanel,
+                     accentPanel;
     readonly Button useButton, exampleButton, deleteButton, tieButton, tempoRampButton,
                     volumeRampButton, panRampButton, forceRampButton, voiceRampButton, glideButton,
                     downButton, upButton;
     readonly ToggleButton chordButton;
+
+    // Each brings the Insert button of a setting that can be for a single sound up to date.
+    readonly List<Action> settingButtons = [];
     readonly PianoKeys piano;
     readonly ScrollViewer scroller;
     readonly DrumPads pads;
@@ -139,6 +146,8 @@ public class SynthWindow: Window {
         forcePanel = this.FindControl<Control>("ForcePanel");
         unevenPanel = this.FindControl<Control>("UnevenPanel");
         voicePanel = this.FindControl<Control>("VoicePanel");
+        forPanel = this.FindControl<Control>("ForPanel");
+        forBox = this.FindControl<ComboBox>("ForBox");
         instrumentPanel = this.FindControl<Control>("InstrumentPanel");
         meterPanel = this.FindControl<Control>("MeterPanel");
         rubatoPanel = this.FindControl<Control>("RubatoPanel");
@@ -322,7 +331,8 @@ public class SynthWindow: Window {
         if(pads.IsVisible) pads.Names = editor.Hits;
         forcePanel.IsVisible = kind is not null && SynthRecipe.HasForce(kind.Name);
         unevenPanel.IsVisible = kind?.Name == SynthRecipe.FoleyName;
-        voicePanel.IsVisible = unevenPanel.IsVisible;
+        voicePanel.IsVisible = forPanel.IsVisible = unevenPanel.IsVisible;
+        ShowSounds();
         ShowTopics(kind);
         // Foley and weather can't be mixed with instruments, and don't sound like a machine anyway.
         instrumentPanel.IsVisible = meterPanel.IsVisible = rubatoPanel.IsVisible =
@@ -342,10 +352,7 @@ public class SynthWindow: Window {
         deleteButton.IsEnabled = editor.HasTarget;
         tieButton.IsEnabled = editor.CanTie;
         tempoRampButton.IsEnabled = editor.CanStartRamp(SynthEditor.Tempo);
-        volumeRampButton.IsEnabled = editor.CanStartRamp(SynthEditor.Volume);
-        panRampButton.IsEnabled = editor.CanStartRamp(SynthEditor.Pan);
-        forceRampButton.IsEnabled = editor.CanStartRamp(SynthEditor.Force);
-        voiceRampButton.IsEnabled = editor.CanStartRamp(SynthEditor.Voice);
+        ShowSettings();
         glideButton.IsEnabled = editor.CanGlide;
         LightKeys(FindLitKeys());
 
@@ -491,18 +498,49 @@ public class SynthWindow: Window {
 
     // Has the button put the setting in the recipe, with what is in the box, which does nothing
     // until then. Enter in the box does the same.
+    // Brings the list of the sounds that a setting can be for up to date with the recipe.
+    void ShowSounds() {
+        List<string> choices = [Everything, ..editor.Sounds];
+        if(forBox.ItemsSource is IEnumerable<string> old && old.SequenceEqual(choices)) return;
+        object chosen = forBox.SelectedItem;
+        forBox.ItemsSource = choices;
+        forBox.SelectedItem = chosen is string sound && choices.Contains(sound) ? sound
+                                                                                : Everything;
+    }
+
+    // Shows which settings and ramps can be inserted for what is chosen. A ramp is for everything.
+    void ShowSettings() {
+        bool isForAll = ChosenSound is null;
+        volumeRampButton.IsEnabled = isForAll && editor.CanStartRamp(SynthEditor.Volume);
+        panRampButton.IsEnabled = isForAll && editor.CanStartRamp(SynthEditor.Pan);
+        forceRampButton.IsEnabled = isForAll && editor.CanStartRamp(SynthEditor.Force);
+        voiceRampButton.IsEnabled = isForAll && editor.CanStartRamp(SynthEditor.Voice);
+        foreach(Action show in settingButtons) show();
+    }
+
+    void OnChooseFor(object sender, SelectionChangedEventArgs e) {
+        if(!isShowing) ShowSettings();
+    }
+
+    // The sound that the settings are for, or null if they are for everything.
+    string ChosenSound => forPanel.IsVisible && forBox.SelectedItem is string sound &&
+                          sound != Everything ? sound : null;
+
     void ConnectSetting(string setting, string boxName, string buttonName) {
         var box = this.FindControl<ComboBox>(boxName);
         var button = this.FindControl<Button>(buttonName);
+        bool canBeOwn = setting is SynthEditor.Volume or SynthEditor.Pan or SynthEditor.Force or
+                                   SynthEditor.Voice;
         string Value() => (box.Text ?? "").Trim();
+        string Sound() => canBeOwn ? ChosenSound : null;
+        void ShowButton() => button.IsEnabled = editor.CanInsert(setting, Value(), Sound());
         void Insert() {
-            Change(() => editor.InsertSetting(setting, Value()), returnsToText: true);
+            Change(() => editor.InsertSetting(setting, Value(), Sound()), returnsToText: true);
         }
+        if(canBeOwn) settingButtons.Add(ShowButton);
         button.Click += (_, _) => Insert();
         box.PropertyChanged += (_, e) => {
-            if(e.Property == ComboBox.TextProperty) {
-                button.IsEnabled = editor.CanInsert(setting, Value());
-            }
+            if(e.Property == ComboBox.TextProperty) ShowButton();
         };
         box.AddHandler(KeyDownEvent, (_, e) => {
             if(e.Key != Key.Enter || box.IsDropDownOpen) return;

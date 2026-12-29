@@ -22,6 +22,10 @@ using System.Text.RegularExpressions;
 class SynthTuneReader(string instrument, int? seed) {
     const int DefaultTempo = 120, MostLevel = 100;
 
+    // The most that a volume for single sounds can be, and a percentage of the usual volume or
+    // force.
+    const int MostOwn = 200;
+
     // For foley and weather, so that a tick is a second.
     const int DefaultTicks = 60;
 
@@ -181,6 +185,14 @@ class SynthTuneReader(string instrument, int? seed) {
     record Shifts(SynthToken Token, bool HasRange, double Least, double Most, double Middle,
                   double? Spread, double Skew);
 
+    // OWN
+    // What only one sound has in place of the volume, the pan or the force of the others: "Value",
+    // or a percentage of theirs if "IsPercent" is true. Forces that are left to chance are picked
+    // from "Forces" instead, and voices always from "Shifts", which are as in State.
+    //
+    record Own(double Value, bool IsPercent = false,
+               (long Least, long Most, Odds Odds)? Forces = null, Shifts Shifts = null);
+
     // STATE
     // What is in effect where a part has been read up to. Each part starts with a copy of what is
     // in effect around it, and whatever it changes is only for itself.
@@ -218,6 +230,9 @@ class SynthTuneReader(string instrument, int? seed) {
         // The same for how much higher the voice in each hit is.
         public Shifts Shifts;
 
+        // What single sounds have of their own, by the letter of the setting and the key.
+        public Dictionary<(char Setting, int Key), Own> Owns = [];
+
         // The Copy of all that is around this part, or 0 if no repeat with a ? is.
         public ulong Copy;
 
@@ -241,8 +256,12 @@ class SynthTuneReader(string instrument, int? seed) {
     // Only ReadLevel uses the values of this one, for its ramps. ReadShift reads the rest.
     readonly Scale shift = new("voice", SynthTune.ShiftRamp, "s=2", -MostShift, null);
 
-    // The notes with a voice, each with its hit, its word and which of the spans of "shift" it has.
-    readonly List<(int Note, string Hit, SynthToken Token, int Spans)> voices = [];
+    // The notes with a voice, each with its hit, its word and which of the spans of "shift" it has,
+    // unless it has a value of its own.
+    readonly List<(int Note, string Hit, SynthToken Token, int Spans, double? Own)> voices = [];
+
+    // Which spans of each scale never change, by their value.
+    readonly Dictionary<(Scale Scale, double Value), int> flats = new();
 
     // The first word that is about voices, or null if there is none.
     SynthToken firstShift;
@@ -320,7 +339,9 @@ class SynthTuneReader(string instrument, int? seed) {
         int number = 0;
         foreach(SynthToken token in tokens) {
             blamed = token;
-            number++;
+            // What is for single sounds doesn't count, so that adding it doesn't change anything
+            // that others leave to chance.
+            if(!token.IsOwn) number++;
             switch(token.Text) {
                 case SynthTune.Open when last is not null && IsCount(last.Text):
                     return $"There can't be a blank between '{last.Text}' and the {{, as in " +
@@ -486,6 +507,7 @@ class SynthTuneReader(string instrument, int? seed) {
                                          changes: state.Shifts is not null),
                 Forces       = state.Forces,
                 Shifts       = state.Shifts,
+                Owns         = new(state.Owns),
                 Uneven       = state.Uneven,
                 Copy         = group.Copy == 0 ? state.Copy : Mix(state.Copy, group.Copy),
                 IsTempoFixed = state.IsTempoFixed || state.IsTempoRamping,
@@ -527,7 +549,8 @@ class SynthTuneReader(string instrument, int? seed) {
             Index   = level.Index,
         };
         if(changes ||
-           part.Exists(item => item.Token.IsControl && item.Text[0] == scale.Ramp[0])) {
+           part.Exists(item => item.Token is { IsControl: true, IsOwn: false } &&
+                               item.Text[0] == scale.Ramp[0])) {
             own.Index = scale.Spans.Count;
             scale.Spans.Add([]);
         }
@@ -548,6 +571,15 @@ class SynthTuneReader(string instrument, int? seed) {
     //
     string ReadControl(SynthToken token, State state) {
         string text = token.Text;
+        if(token.IsOwn) return ReadOwn(token, state);
+        if(IsFoley && text[0] is 't' or 'u' or 'd' && text.Contains(SynthTune.For)) {
+            return $"'{text}' can't be for single sounds. Only f=, v=, s= and p= can, as in " +
+                   "f=50/slap.";
+        }
+        if(IsFoley && text[0] is 'f' or 'v' && text.EndsWith(SynthTune.Percent)) {
+            return $"'{text}' needs the sounds that it is for, as in {text}/slap, which then " +
+                   "have that much of what the others have. For everything, leave out the %.";
+        }
         if(text[0] == 'f' && !HasForce) {
             return $"'{text}' is only for {SynthRecipe.FoleyName} and {SynthRecipe.WeatherName}. " +
                    "How loud something is is set with v=, as in v=50.";
@@ -615,13 +647,27 @@ class SynthTuneReader(string instrument, int? seed) {
             state.Forces = null;
             return ReadLevel(token, force, state.Force, state.Seconds);
         }
-        string mistake = ReadRange(text[2..], text, "f=20..90", false, out string[] range,
+        if(ReadForces(text[2..], text, MostLevel, out var forces) is string mistake) return mistake;
+        state.Forces = forces;
+        // A ramp can end here or start next, so this picks one too.
+        return ReadLevel(token with { Text = $"f={PickForce(forces)}" }, force, state.Force,
+                         state.Seconds);
+    }
+
+
+    // READ FORCES
+    // Reads what forces are picked from, "value", which is in "text", and is from 0 to "limit".
+    //
+    static string ReadForces(string value, string text, long limit,
+                             out (long Least, long Most, Odds Odds) result) {
+        result = default;
+        string mistake = ReadRange(value, text, "f=20..90", false, out string[] range,
                                    out string spread, out double skew);
         if(mistake is not null) return mistake;
         var forces = new long[range.Length];
         for(int i = 0; i < range.Length; i++) {
-            if(!TryReadNumber(range[i], out forces[i]) || forces[i] > MostLevel) {
-                return $"The forces in '{text}' must be whole numbers from 0 to {MostLevel}, " +
+            if(!TryReadNumber(range[i], out forces[i]) || forces[i] > limit) {
+                return $"The forces in '{text}' must be whole numbers from 0 to {limit}, " +
                        "as in f=20..90.";
             }
         }
@@ -632,7 +678,7 @@ class SynthTuneReader(string instrument, int? seed) {
                    $"{MostLevel}, as in f=20..90?10.";
         }
         // With only a middle, it can be any force there is.
-        long least = 0, most = MostLevel;
+        long least = 0, most = limit;
         bool hasRange = forces.Length > 1;
         if(hasRange) {
             (least, most) = (Math.Min(forces[0], forces[^1]), Math.Max(forces[0], forces[^1]));
@@ -647,15 +693,14 @@ class SynthTuneReader(string instrument, int? seed) {
             odds = new Odds((middle - least + 0.5) / count,
                             width > 0 ? width / count : Odds.DefaultSpread, skew);
         }
-        state.Forces = (least, most, odds);
-        // A ramp can end here or start next, so this picks one too.
-        return ReadLevel(token with { Text = $"f={PickForce(state)}" }, force, state.Force,
-                         state.Seconds);
+        result = (least, most, odds);
+        return null;
     }
 
-    long PickForce(State state) {
-        (long least, long most, Odds odds) = state.Forces.Value;
-        return Math.Min(most, least + (long)(Pick(odds) * (most - least + 1)));
+    // Returns one of the forces. "purpose" is as for Pick.
+    long PickForce((long Least, long Most, Odds Odds) forces, ulong purpose = 0) {
+        (long least, long most, Odds odds) = forces;
+        return Math.Min(most, least + (long)(Pick(odds, purpose) * (most - least + 1)));
     }
 
 
@@ -674,11 +719,28 @@ class SynthTuneReader(string instrument, int? seed) {
         if(!Chance.IsMatch(text)) {
             state.Shifts = null;
             return TryReadShift(text[2..], out double value)
-                ? SetLevel(text, shift, state.Shift, state.Seconds, value)
-                : $"The voice in '{text}' must be a number of semitones from -{MostShift} to " +
-                  $"{MostShift}, such as 2 or -0.5.";
+                ? SetLevel(text, shift, state.Shift, state.Seconds, value) : DescribeShift(text);
         }
-        string mistake = ReadRange(text[2..], text, "s=-1..1", false, out string[] range,
+        if(ReadShifts(text[2..], token, out Shifts shifts) is string mistake) return mistake;
+        state.Shifts = shifts;
+        // A ramp can end here or start next, so this picks one too.
+        return SetLevel(text, shift, state.Shift, state.Seconds,
+                        PickShift(shifts, shifts.Least, shifts.Most));
+    }
+
+    static string DescribeShift(string text) {
+        return $"The voice in '{text}' must be a number of semitones from -{MostShift} to " +
+               $"{MostShift}, such as 2 or -0.5.";
+    }
+
+
+    // READ SHIFTS
+    // Reads what the semitones are picked from, "value", which is in "token".
+    //
+    static string ReadShifts(string value, SynthToken token, out Shifts result) {
+        string text = token.Text;
+        result = null;
+        string mistake = ReadRange(value, text, "s=-1..1", false, out string[] range,
                                    out string spread, out double skew);
         if(mistake is not null) return mistake;
         var shifts = new double[range.Length];
@@ -701,11 +763,9 @@ class SynthTuneReader(string instrument, int? seed) {
         double middle = shifts.Length == 2 ? (least + most) / 2 : shifts[shifts.Length / 2];
         if(middle < least || middle > most) return DescribeOutside(text);
         if(width == 0 && !hasRange) width = DefaultShiftSpread;
-        state.Shifts = new Shifts(token, hasRange, least, most, middle,
-                                  spread is null ? null : width, skew);
-        // A ramp can end here or start next, so this picks one too.
-        return SetLevel(text, shift, state.Shift, state.Seconds,
-                        PickShift(state.Shifts, least, most));
+        result = new Shifts(token, hasRange, least, most, middle, spread is null ? null : width,
+                            skew);
+        return null;
     }
 
     static bool TryReadShift(string text, out double value) {
@@ -715,13 +775,13 @@ class SynthTuneReader(string instrument, int? seed) {
                                out value) && Math.Abs(value) <= MostShift;
     }
 
-    double PickShift(Shifts shifts, double least, double most) {
+    double PickShift(Shifts shifts, double least, double most, ulong purpose = ShiftChance) {
         double all = most - least;
         if(all == 0) return least;
         Odds odds = shifts.Spread is not double spread ? null
             : new Odds((shifts.Middle - least) / all,
                        spread > 0 ? spread / all : Odds.DefaultSpread, shifts.Skew);
-        double picked = Math.Round(least + Pick(odds, ShiftChance) * all, 2);
+        double picked = Math.Round(least + Pick(odds, purpose) * all, 2);
         return Math.Clamp(picked, least, most);
     }
 
@@ -729,7 +789,8 @@ class SynthTuneReader(string instrument, int? seed) {
     // PICK SHIFT
     // Has the hits that start at "start" pick how much higher their voices are, if that is left to
     // chance and any of them has one. Returns what is wrong, or null if nothing is. What could be
-    // picked is checked and not what is, or only another seed would show the mistake.
+    // picked is checked and not what is, or only another seed would show the mistake. Sounds with
+    // a value of their own don't count.
     //
     string PickShift(List<int> keys, double start, State state) {
         if(state.Shifts is not Shifts shifts) return null;
@@ -738,10 +799,10 @@ class SynthTuneReader(string instrument, int? seed) {
         foreach(int key in keys) {
             string hit = SynthRecipe.Foley[key];
             if(SynthRecipe.FindVoice(hit) is not (double, double) limits) continue;
+            if(state.Owns.ContainsKey(('s', key))) continue;
             hasVoice = true;
             (double lowest, double highest) = limits;
-            if(shifts.HasRange ? least < lowest || most > highest
-                               : shifts.Middle < lowest || shifts.Middle > highest) {
+            if(!Fits(shifts, limits)) {
                 blamed = shifts.Token;
                 return DescribeVoice(hit, lowest, highest);
             }
@@ -755,6 +816,14 @@ class SynthTuneReader(string instrument, int? seed) {
         return null;
     }
 
+    // Whether a voice with these limits can have whatever is picked. Without a range, only the
+    // middle counts, as the rest is cut off at the limits.
+    static bool Fits(Shifts shifts, (double Least, double Most) limits) {
+        return shifts.HasRange
+            ? shifts.Least >= limits.Least && shifts.Most <= limits.Most
+            : shifts.Middle >= limits.Least && shifts.Middle <= limits.Most;
+    }
+
     static string DescribeVoice(string hit, double least, double most) {
         return string.Create(CultureInfo.InvariantCulture,
             $"The voice of {hit} can only be from {least} to {most} semitones higher.");
@@ -766,15 +835,14 @@ class SynthTuneReader(string instrument, int? seed) {
     // is. This has to wait until the end of every ramp is known.
     //
     string ShiftVoices() {
-        if(firstShift is null) return null;
-        if(voices.Count == 0) {
+        if(firstShift is not null && voices.Count == 0) {
             blamed = firstShift;
             string[] names = SynthRecipe.Voices.ToArray();
             return $"'{firstShift.Text}' is only for what has a voice, and nothing here does." +
                    (names.Length == 0 ? "" : $" The choices are {string.Join(", ", names)}.");
         }
-        foreach((int note, string hit, SynthToken token, int spans) in voices) {
-            double value = Synthesizer.LevelAt(shift.Spans[spans], notes[note].Start);
+        foreach((int note, string hit, SynthToken token, int spans, double? own) in voices) {
+            double value = own ?? Synthesizer.LevelAt(shift.Spans[spans], notes[note].Start);
             (double least, double most) = SynthRecipe.FindVoice(hit).Value;
             if(value < least || value > most) {
                 blamed = token;
@@ -783,6 +851,138 @@ class SynthTuneReader(string instrument, int? seed) {
             notes[note] = notes[note] with { Shift = value };
         }
         return null;
+    }
+
+
+    // READ OWN
+    // Reads a token that sets something only for some sounds, such as f=50/slap or
+    // v=80%/slap,knock, or has them follow the others again, such as f=/slap. A ramp from outside
+    // doesn't matter to it, as it doesn't change what the others have.
+    //
+    string ReadOwn(SynthToken token, State state) {
+        string text = token.Text, value = text[2..text.IndexOf(SynthTune.For)];
+        char setting = text[0];
+        if(!IsFoley) return $"'{text}' is only for the sounds of {SynthRecipe.FoleyName}.";
+        var keys = new List<int>();
+        foreach(string name in token.Sounds) {
+            if(SynthRecipe.ReadKey(name, SynthRecipe.Foley) is not int key) {
+                return $"'{text}' needs the names of sounds after the /, with commas and no " +
+                       $"blanks, as in {text[..2]}{value}/slap,knock. The choices are " +
+                       $"{string.Join(", ", SynthRecipe.Foley)}.";
+            }
+            if(setting == 's' && SynthRecipe.FindVoice(name) is null) {
+                return $"'{text}' is only for what has a voice, and {name} has none.";
+            }
+            keys.Add(key);
+        }
+        if(value == "") {
+            foreach(int key in keys) state.Owns.Remove((setting, key));
+            return null;
+        }
+        bool isPercent = value.EndsWith(SynthTune.Percent);
+        if(isPercent && setting is 's' or 'p') {
+            return $"'{text}' can't be a percentage. Only f= and v= can.";
+        }
+        if(isPercent) value = value[..^1];
+        string mistake = setting switch {
+            'f' => ReadOwnForce(value, isPercent, text, out Own force) ?? Set(force),
+            's' => ReadOwnShift(value, token, out Own shift) ?? Set(shift),
+            _   => ReadOwnLevel(value, isPercent, text, out Own level) ?? Set(level),
+        };
+        return mistake;
+
+        string Set(Own own) {
+            foreach(int key in keys) state.Owns[(setting, key)] = own;
+            return null;
+        }
+    }
+
+    static string ReadOwnForce(string value, bool isPercent, string text, out Own own) {
+        own = null;
+        long limit = isPercent ? MostOwn : MostLevel;
+        if(!Chance.IsMatch(value)) return ReadOwnLevel(value, isPercent, text, out own);
+        if(ReadForces(value, text, limit, out var forces) is string mistake) return mistake;
+        own = new Own(0, isPercent, forces);
+        return null;
+    }
+
+    // Reads a number, and which setting it is for from "text".
+    static string ReadOwnLevel(string value, bool isPercent, string text, out Own own) {
+        own = null;
+        bool isPan = text[0] == 'p', isMinus = isPan && value.StartsWith('-');
+        long limit = isPercent || text[0] == 'v' ? MostOwn : MostLevel;
+        string digits = isPan && value.StartsWith('+') || isMinus ? value[1..] : value;
+        if(!TryReadNumber(digits, out long number) || number > limit) {
+            string what = text[0] switch { 'f' => "force", 'v' => "volume", _ => "pan" };
+            return $"The {what} in '{text}' must be a whole number from " +
+                   $"{(isPan ? -limit : 0)} to {limit}.";
+        }
+        own = new Own(isMinus ? -number : number, isPercent);
+        return null;
+    }
+
+    static string ReadOwnShift(string value, SynthToken token, out Own own) {
+        own = null;
+        Shifts shifts = null;
+        if(Chance.IsMatch(value)) {
+            if(ReadShifts(value, token, out shifts) is string mistake) return mistake;
+        } else if(TryReadShift(value, out double number)) {
+            shifts = new Shifts(token, true, number, number, number, null, 0);
+        } else {
+            return DescribeShift(token.Text);
+        }
+        foreach(string name in token.Sounds) {
+            (double least, double most) = SynthRecipe.FindVoice(name).Value;
+            if(!Fits(shifts, (least, most))) return DescribeVoice(name, least, most);
+        }
+        own = new Own(0, Shifts: shifts);
+        return null;
+    }
+
+
+    // GIVE OWN
+    // Gives the note, which is a hit of "key", what only its sound has. Its voice is done by
+    // ShiftVoices.
+    //
+    void GiveOwn(int note, int key, State state) {
+        SynthNote hit = notes[note];
+        if(state.Owns.TryGetValue(('f', key), out Own own)) {
+            double value = own.Forces is var (least, most, odds)
+                ? PickForce((least, most, odds), PurposeOf('f', key)) : own.Value;
+            hit = own.IsPercent ? hit with { ForceShare = value / 100 }
+                                : hit with { Force = FindFlat(force, value) };
+        }
+        if(state.Owns.TryGetValue(('v', key), out own)) {
+            hit = hit with {
+                Strength = own.Value / 100,
+                Volume   = own.IsPercent ? hit.Volume : FindFlat(volume, MostLevel),
+            };
+        }
+        if(state.Owns.TryGetValue(('p', key), out own)) {
+            hit = hit with { Pan = FindFlat(pan, own.Value) };
+        }
+        notes[note] = hit;
+    }
+
+    // Returns how much higher the voice of "key" is, if it has its own, or else null.
+    double? PickOwnShift(int key, State state) {
+        if(!state.Owns.TryGetValue(('s', key), out Own own)) return null;
+        (double lowest, double highest) = SynthRecipe.FindVoice(SynthRecipe.Foley[key]).Value;
+        return PickShift(own.Shifts, Math.Max(own.Shifts.Least, lowest),
+                         Math.Min(own.Shifts.Most, highest), PurposeOf('s', key));
+    }
+
+    // The sounds that are hit together each pick for themselves, whatever the others pick. This
+    // goes by the name, as there can be more sounds one day.
+    static ulong PurposeOf(char setting, int key) {
+        return SynthRecipe.Foley[key].Aggregate((ulong)setting, (all, letter) => Mix(all, letter));
+    }
+
+    // Returns which of the spans of "scale" are always "value".
+    int FindFlat(Scale scale, double value) {
+        if(flats.TryGetValue((scale, value), out int index)) return index;
+        scale.Spans.Add([new SynthSpan(0, double.PositiveInfinity, value, value)]);
+        return flats[(scale, value)] = scale.Spans.Count - 1;
     }
 
 
@@ -1231,6 +1431,10 @@ class SynthTuneReader(string instrument, int? seed) {
     //
     string ReadEvent(SynthToken token, State state) {
         string text = token.Text;
+        if(IsFoley && text is ['f' or 'v' or 's' or 'p', '~', SynthTune.For, ..]) {
+            return $"'{text}' can't be for single sounds. Put them in a part of their own, with " +
+                   $"{text[..2]} in it.";
+        }
         if(text[0] == '(' && !text.Contains(')')) return $"The chord '{text}' has no ) at its end.";
         Match match = Event.Match(text);
         IReadOnlyList<string> hits = state.Hits;
@@ -1290,7 +1494,7 @@ class SynthTuneReader(string instrument, int? seed) {
         double start = state.Seconds;
         if(!isRest && state.Forces is not null) {
             AddSpan(force, state.Force, start, state.Force.Value);
-            state.Force.Value = PickForce(state);
+            state.Force.Value = PickForce(state.Forces.Value);
         }
         if(IsFoley && !isRest && PickShift(keys, start, state) is string wrong) return wrong;
         double strength = state.Accent.StrengthAt(state.Place, state.Meter);
@@ -1303,11 +1507,14 @@ class SynthTuneReader(string instrument, int? seed) {
             for(int i = 0; i < keys.Count; i++) {
                 string hit = SynthRecipe.Foley[keys[i]];
                 if(SynthRecipe.FindVoice(hit) is not null) {
-                    voices.Add((notes.Count + i, hit, token, state.Shift.Index));
+                    voices.Add((notes.Count + i, hit, token, state.Shift.Index,
+                                PickOwnShift(keys[i], state)));
                 }
             }
         }
+        int first = notes.Count;
         Hold(keys, start, strength, state);
+        for(int i = first; IsFoley && i < notes.Count; i++) GiveOwn(i, keys[i - first], state);
         if(isGlide) Bend(state, from, to, start);
         (state.Tied, state.IsTiedGlide) = (isTied ? token : null, isGlide);
         return null;

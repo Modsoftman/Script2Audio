@@ -23,6 +23,7 @@ Write `name: [instrument, settings notes]; volume=60` under `Sounds`, or `{[inst
 - **Parts:** `{ … | … }` plays them together. `i=drums` or `i=music-box` goes on with another instrument.
 - **Ties and glides:** `C4~ C4` is one long note, and `C4/G4:2` slides.
 - **Left to chance:** `T:1..4` is a rest of 1 to 4 ticks, and `f=35..60` a force that differs. `s=0?` has each voice differ a little.
+- **For one sound:** in `foley`, `f=50/knock` is only for the knocks, and `f=50%/knock` has them half as hard as the rest, ramps included. `v=` works in the same way, and `s=4/eww` and `p=-40/knock` without a `%`. It is rarely needed, as sounds of the same force go together.
 - **Ramps:** `v=20 v~ … v=100` gets louder. `t~` for the tempo, `p~` for the pan, from -100 to 100, `f~` for the force and `s~` for voices work in the same way.
 
 ## Patterns to copy
