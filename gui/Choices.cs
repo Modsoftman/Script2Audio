@@ -90,6 +90,10 @@ public static class Choices {
     public static readonly IValueConverter IsCover = new FuncValueConverter<string, bool>(
         field => BookMetadata.FindField(field ?? "") == "Cover");
 
+    // Whether a metadata field is the description, which is usually a few sentences.
+    public static readonly IValueConverter IsDescription = new FuncValueConverter<string, bool>(
+        field => BookMetadata.FindField(field ?? "") == "Description");
+
     // Whether the path of a sound is something to synthesize.
     public static readonly IValueConverter IsRecipe = new FuncValueConverter<string, bool>(
         path => !SoundSampler.IsFile(path ?? "") && !SoundSampler.IsTbd(path));

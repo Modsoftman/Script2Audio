@@ -233,7 +233,7 @@ Each step is useful by itself, and can be released by itself. They are built one
 
 | Step | What | Size | Needs | Done |
 |---|---|---|---|---|
-| 1 | Keep the takes and Delete take from moving Play. Window and panel sizes remembered, and a larger first size. Description with several lines. Options in one column | Small | | |
+| 1 | Keep the takes and Delete take from moving Play. Window and panel sizes remembered, and a larger first size. Description with several lines. Options in one column | Small | | Yes |
 | 2 | One text size for everything, and darker labels | Medium | Question 5 | |
 | 3 | The panel's frame: the icons at the top, naming a bookmark, the play strip with the takes, and the controls for the whole script without Generate | Medium | Question 1 | |
 | 4 | The settings in groups, in one column, for characters, dialogs and sounds | Medium | | |
@@ -243,12 +243,18 @@ Each step is useful by itself, and can be released by itself. They are built one
 | 8 | The rest of Synthesize: the order of its parts, and one line for the settings | Medium | Question 4 | |
 | 9 | Problems in the status line, folding sections, menus, keys and right-click | Medium | Questions 6, 7 and 9 | |
 
+How step 1 differs from the rest of this document, until later steps change it:
+
+- **The takes have a row of their own** under the other settings, with the note and **Delete take** beside the box, until step 3 moves them to the play strip. Under the box, **Delete take** would be covered by the open list, where a double-click on a take could delete one. Mind the same in the strip.
+- **The box for a Description** always has eight lines, until step 6 gives it a handle.
+- **The panel** can't be made narrower than 200 pixels, so that it is never remembered as out of sight.
+
 What to look out for:
 
 - **Text size:** `TextSizes` already changes resources for the whole app. The menus and buttons can follow the font size of the Fluent theme in the same way, but about 75 sizes in the XAML are fixed numbers, and have to be replaced. Icons and paddings need checking at 24.
 - **Skipping** is easy for the whole script, as `MixPlayer` can start at any time. `SamplePlayer`, which plays single entries, can only go back to the start, so `SoundQueue` has to learn to start partway through, also in a loop and in a ramp.
 - **The tutorial** points at the panel, the takes and the controls for the whole script, so its stops have to find them in their new places.
-- **The help** has numbered screenshots of every panel, whose numbers and lists change with steps 3 to 5, 7 and 8. `docs/FEATURES.md` and the website need a line about the text size and the remembered window.
+- **The help** has numbered screenshots of every panel, whose numbers and lists change with steps 3 to 5, 7 and 8. `docs/FEATURES.md` and the website need a line about the text size. `docs/FEATURES.md` has one about the remembered window, which the website still needs.
 - **Foley Experimental:** its pack has to be made again for the categories, and `foleyx/CLAUDE.md` has to say that a new sound needs one. A sound without a category goes in one called Other. The names stay out of the code, the help and the screenshots.
 - **Read-only:** the new buttons and menu items need the class `changes`, and the new keys have to check `IsReadOnly`.
 

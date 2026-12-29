@@ -12,6 +12,7 @@ Read this before you change anything in `gui`. The dialogs that belong to one ar
 | `api/PlaceTrail.cs` | Back and Forward |
 | `api/RowList.cs` | Fills the window a little at a time |
 | `api/WindowSettings.cs` | What the window remembers. See [files.md](files.md) |
+| `gui/PlaceKeeper.cs` | Puts the window and the larger dialogs back as they were |
 | `gui/TextSizes.cs` | The size of the text that the user types |
 | `gui/BlankRows.cs` | The blank lines in one place, while they are shown |
 | `gui/CommentShades.cs`, `gui/NoteLights.cs`, `gui/PronunciationMarks.cs`, `gui/TipMarks.cs` | What is drawn over the text |
@@ -73,6 +74,15 @@ A change goes like this: a control or a method changes the `ScriptDocument`, its
 - `TextSizes.Show` sets resources of the whole app, which the styles of every `TextBox` and `ComboBox` use, so a new one follows the size by itself unless it has a `FontSize` of its own. Text that takes the place of a box, or goes with it, needs `{DynamicResource TextSize}` or one of the others there. So does the text of the navigation pane, and the name and description of the voice in the panel. Labels and buttons keep their size.
 - What is beside an entry is placed for text of 15 pixels, and `MarkShift` moves it down to be level with the first line of larger text. A new mark needs to be in that style in `GuiApp.axaml`.
 - A dialog where a lot is typed has to pass its keys on to `MainWindow.ChangeTextSize`, as `SynthWindow` does, because it can't use the View menu.
+
+## The size and place of windows
+
+- `PlaceKeeper` puts the main window back before it opens, and notes its size and place whenever they change, but only while it is neither maximized nor minimized. Windows says that a window has another size before it says that it was maximized, so `PlaceKeeper` looks a moment later. A place is in the pixels of the screen and a size is scaled, so `WindowPlace` needs the `ScreenArea` of a screen, with its scaling, to compare the two. Try a change on two screens with different scalings, as the tests have only one.
+- A new dialog that is worth resizing needs `PlaceKeeper.FollowSize` before it is shown. The size is remembered under the name of its class, and only if the user changed it, so that another size in the XAML still reaches everyone else.
+
+## Nothing moves under the pointer
+
+- Nothing that can be clicked in the panel moves because of what was clicked. What can't be used is dimmed in its place, not hidden, and a note that varies always has some text. **Delete take** is beside the take, in a row of its own, so that it is never where **Play** was, nor under the open list of takes, where the second click of a double-click would delete one. It deletes paid speech without asking, so keep it so.
 
 ## Notes that light up
 

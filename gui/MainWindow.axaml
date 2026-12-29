@@ -293,19 +293,27 @@
       <Setter Property="Margin" Value="0,0,0,8" />
     </Style>
     <Style Selector="ItemsControl#OptionsList TextBox.line">
-      <Setter Property="PlaceholderText" Value="[tempo=number; volume=number]" />
+      <Setter Property="PlaceholderText" Value="[volume=number; tempo=number]" />
     </Style>
     <Style Selector="ItemsControl#MetadataList TextBox.line">
       <Setter Property="PlaceholderText" Value="Field: value, such as Author: Jane Doe" />
     </Style>
     <Style Selector="ItemsControl#VoiceOptionsList TextBox.line, ItemsControl#SoundOptionsList TextBox.line">
-      <Setter Property="PlaceholderText" Value="[tempo=number; pitch=number; volume=number]" />
+      <Setter Property="PlaceholderText" Value="[volume=number; tempo=number; pitch=number]" />
     </Style>
     <Style Selector="ItemsControl#VoicesList TextBox.line">
       <Setter Property="PlaceholderText" Value="Name: voice; speed=number [default mood]" />
     </Style>
     <Style Selector="ItemsControl#SoundsList TextBox.line">
       <Setter Property="PlaceholderText" Value="name: path to file, or [ for a synthesized sound" />
+    </Style>
+    <!-- The value of a Description. It has the same height for any text, so that the buttons under
+         it stay where they are while it is typed. -->
+    <Style Selector="TextBox#ValueBox.long">
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="MinLines" Value="8" />
+      <Setter Property="MaxLines" Value="8" />
+      <Setter Property="VerticalContentAlignment" Value="Top" />
     </Style>
     <Style Selector="TextBox#TitleBox">
       <Setter Property="PlaceholderText" Value="Title" />
@@ -990,27 +998,27 @@
               <DataTemplate DataType="m:VoiceOptionsEntry">
                 <StackPanel>
                   <TextBlock Classes="heading" Text="Options of all voices" />
-                  <WrapPanel>
-                    <StackPanel Classes="field" Width="136" m:HelpLink.Topic="speed-and-tempo">
-                      <TextBlock Text="Tempo" />
-                      <ComboBox IsEditable="True" Text="{Binding Tempo}" PlaceholderText="1"
-                                ItemsSource="{x:Static m:Choices.Tempos}"
-                                ToolTip.Tip="0.5 to 2. Makes all the speech this many times faster, at the same pitch, but not the sounds, delays, pauses or timed loops. It multiplies the tempos of the script, the characters and the dialogs, and changing it uses none of your minutes." />
-                    </StackPanel>
-                    <StackPanel Classes="field" Width="136" m:HelpLink.Topic="pitch">
-                      <TextBlock Text="Pitch (semitones)" />
-                      <ComboBox IsEditable="True" Text="{Binding Pitch}" PlaceholderText="0"
-                                ItemsSource="{x:Static m:Choices.Pitches}"
-                                ToolTip.Tip="-12 to 12. Makes all the voices this many semitones higher, or lower if it is negative. It is added to the pitches of the characters and the dialogs, and changing it uses none of your minutes." />
-                    </StackPanel>
-                    <StackPanel Classes="field" Width="136"
-                                m:HelpLink.Topic="SCRIPT_FORMAT.md#volumes">
-                      <TextBlock Text="Volume %" />
-                      <ComboBox IsEditable="True" Text="{Binding Volume}" PlaceholderText="100"
-                                ItemsSource="{x:Static m:Choices.Volumes}"
-                                ToolTip.Tip="0 to 200. How loud all the voices are, next to the sounds. It multiplies the volumes of the script, the characters and the dialogs." />
-                    </StackPanel>
-                  </WrapPanel>
+                  <StackPanel Classes="field" Width="136" HorizontalAlignment="Left"
+                              m:HelpLink.Topic="SCRIPT_FORMAT.md#volumes">
+                    <TextBlock Text="Volume %" />
+                    <ComboBox IsEditable="True" Text="{Binding Volume}" PlaceholderText="100"
+                              ItemsSource="{x:Static m:Choices.Volumes}"
+                              ToolTip.Tip="0 to 200. How loud all the voices are, next to the sounds. It multiplies the volumes of the script, the characters and the dialogs." />
+                  </StackPanel>
+                  <StackPanel Classes="field" Width="136" HorizontalAlignment="Left"
+                              m:HelpLink.Topic="speed-and-tempo">
+                    <TextBlock Text="Tempo" />
+                    <ComboBox IsEditable="True" Text="{Binding Tempo}" PlaceholderText="1"
+                              ItemsSource="{x:Static m:Choices.Tempos}"
+                              ToolTip.Tip="0.5 to 2. Makes all the speech this many times faster, at the same pitch, but not the sounds, delays, pauses or timed loops. It multiplies the tempos of the script, the characters and the dialogs, and changing it uses none of your minutes." />
+                  </StackPanel>
+                  <StackPanel Classes="field" Width="136" HorizontalAlignment="Left"
+                              m:HelpLink.Topic="pitch">
+                    <TextBlock Text="Pitch (semitones)" />
+                    <ComboBox IsEditable="True" Text="{Binding Pitch}" PlaceholderText="0"
+                              ItemsSource="{x:Static m:Choices.Pitches}"
+                              ToolTip.Tip="-12 to 12. Makes all the voices this many semitones higher, or lower if it is negative. It is added to the pitches of the characters and the dialogs, and changing it uses none of your minutes." />
+                  </StackPanel>
                   <ContentControl Content="{Binding}"
                                   ContentTemplate="{StaticResource UnrecognizedField}" />
                 </StackPanel>
@@ -1018,27 +1026,27 @@
               <DataTemplate DataType="m:SoundOptionsEntry">
                 <StackPanel>
                   <TextBlock Classes="heading" Text="Options of all sounds" />
-                  <WrapPanel>
-                    <StackPanel Classes="field" Width="136" m:HelpLink.Topic="speed-and-tempo">
-                      <TextBlock Text="Tempo" />
-                      <ComboBox IsEditable="True" Text="{Binding Tempo}" PlaceholderText="1"
-                                ItemsSource="{x:Static m:Choices.Tempos}"
-                                ToolTip.Tip="0.5 to 2. Plays every sound this many times faster, at the same pitch, but changes neither the speech nor how long a timed loop lasts. It multiplies the tempos of the script and of each sound." />
-                    </StackPanel>
-                    <StackPanel Classes="field" Width="136" m:HelpLink.Topic="pitch">
-                      <TextBlock Text="Pitch (semitones)" />
-                      <ComboBox IsEditable="True" Text="{Binding Pitch}" PlaceholderText="0"
-                                ItemsSource="{x:Static m:Choices.Pitches}"
-                                ToolTip.Tip="-12 to 12. Plays every sound this many semitones higher, or lower if it is negative. It is added to the pitches of the sounds and the cues." />
-                    </StackPanel>
-                    <StackPanel Classes="field" Width="136"
-                                m:HelpLink.Topic="SCRIPT_FORMAT.md#volumes">
-                      <TextBlock Text="Volume %" />
-                      <ComboBox IsEditable="True" Text="{Binding Volume}" PlaceholderText="100"
-                                ItemsSource="{x:Static m:Choices.Volumes}"
-                                ToolTip.Tip="0 to 200. How loud all the sounds are, next to the voices. It multiplies the volumes of the script, the sounds and the cues." />
-                    </StackPanel>
-                  </WrapPanel>
+                  <StackPanel Classes="field" Width="136" HorizontalAlignment="Left"
+                              m:HelpLink.Topic="SCRIPT_FORMAT.md#volumes">
+                    <TextBlock Text="Volume %" />
+                    <ComboBox IsEditable="True" Text="{Binding Volume}" PlaceholderText="100"
+                              ItemsSource="{x:Static m:Choices.Volumes}"
+                              ToolTip.Tip="0 to 200. How loud all the sounds are, next to the voices. It multiplies the volumes of the script, the sounds and the cues." />
+                  </StackPanel>
+                  <StackPanel Classes="field" Width="136" HorizontalAlignment="Left"
+                              m:HelpLink.Topic="speed-and-tempo">
+                    <TextBlock Text="Tempo" />
+                    <ComboBox IsEditable="True" Text="{Binding Tempo}" PlaceholderText="1"
+                              ItemsSource="{x:Static m:Choices.Tempos}"
+                              ToolTip.Tip="0.5 to 2. Plays every sound this many times faster, at the same pitch, but changes neither the speech nor how long a timed loop lasts. It multiplies the tempos of the script and of each sound." />
+                  </StackPanel>
+                  <StackPanel Classes="field" Width="136" HorizontalAlignment="Left"
+                              m:HelpLink.Topic="pitch">
+                    <TextBlock Text="Pitch (semitones)" />
+                    <ComboBox IsEditable="True" Text="{Binding Pitch}" PlaceholderText="0"
+                              ItemsSource="{x:Static m:Choices.Pitches}"
+                              ToolTip.Tip="-12 to 12. Plays every sound this many semitones higher, or lower if it is negative. It is added to the pitches of the sounds and the cues." />
+                  </StackPanel>
                   <ContentControl Content="{Binding}"
                                   ContentTemplate="{StaticResource UnrecognizedField}" />
                 </StackPanel>
@@ -1046,21 +1054,20 @@
               <DataTemplate DataType="m:OptionsEntry">
                 <StackPanel>
                   <TextBlock Classes="heading" Text="Script options" />
-                  <WrapPanel>
-                    <StackPanel Classes="field" Width="136" m:HelpLink.Topic="speed-and-tempo">
-                      <TextBlock Text="Tempo" />
-                      <ComboBox IsEditable="True" Text="{Binding Tempo}" PlaceholderText="1"
-                                ItemsSource="{x:Static m:Choices.Tempos}"
-                                ToolTip.Tip="0.5 to 2. Makes the whole script this many times faster: the speech and the sounds, at the same pitch, and the delays, pauses and timed loops. It multiplies all the other tempos, and changing it uses none of your minutes." />
-                    </StackPanel>
-                    <StackPanel Classes="field" Width="136"
-                                m:HelpLink.Topic="SCRIPT_FORMAT.md#volumes">
-                      <TextBlock Text="Volume %" />
-                      <ComboBox IsEditable="True" Text="{Binding Volume}" PlaceholderText="100"
-                                ItemsSource="{x:Static m:Choices.Volumes}"
-                                ToolTip.Tip="0 to 200. How loud the whole script is. It multiplies all the other volumes." />
-                    </StackPanel>
-                  </WrapPanel>
+                  <StackPanel Classes="field" Width="136" HorizontalAlignment="Left"
+                              m:HelpLink.Topic="SCRIPT_FORMAT.md#volumes">
+                    <TextBlock Text="Volume %" />
+                    <ComboBox IsEditable="True" Text="{Binding Volume}" PlaceholderText="100"
+                              ItemsSource="{x:Static m:Choices.Volumes}"
+                              ToolTip.Tip="0 to 200. How loud the whole script is. It multiplies all the other volumes." />
+                  </StackPanel>
+                  <StackPanel Classes="field" Width="136" HorizontalAlignment="Left"
+                              m:HelpLink.Topic="speed-and-tempo">
+                    <TextBlock Text="Tempo" />
+                    <ComboBox IsEditable="True" Text="{Binding Tempo}" PlaceholderText="1"
+                              ItemsSource="{x:Static m:Choices.Tempos}"
+                              ToolTip.Tip="0.5 to 2. Makes the whole script this many times faster: the speech and the sounds, at the same pitch, and the delays, pauses and timed loops. It multiplies all the other tempos, and changing it uses none of your minutes." />
+                  </StackPanel>
                   <ContentControl Content="{Binding}"
                                   ContentTemplate="{StaticResource UnrecognizedField}" />
                 </StackPanel>
@@ -1304,7 +1311,10 @@
                       <Button x:Name="CoverButton" DockPanel.Dock="Right" Classes="changes"
                               Content="Browse…" Margin="4,0,0,0" Click="OnBrowseCover"
                               IsVisible="{Binding Field, Converter={x:Static m:Choices.IsCover}}" />
+                      <!-- The value is one line in the file, so Enter does nothing here. -->
                       <TextBox x:Name="ValueBox" Text="{Binding Value}"
+                               Classes.long="{Binding Field, Converter={x:Static m:Choices.IsDescription}}"
+                               PastingFromClipboard="OnPasteValue"
                                ToolTip.Tip="For the cover, a JPEG or PNG picture, relative to the script's folder. For the year, such as 2026 or 2026-12-21." />
                     </DockPanel>
                   </StackPanel>
@@ -1457,7 +1467,12 @@
                                   ItemsSource="{x:Static m:Choices.Pauses}"
                                   ToolTip.Tip="Silence after the dialog, in place of its natural pause" />
                       </StackPanel>
-                      <StackPanel x:Name="TakeField" Classes="field" Width="136"
+                    </WrapPanel>
+                    <!-- This has a row of its own, where everything is always there, so that Play stays
+                         in place once there is speech. The button is beside the box and never above
+                         Play, nor under the open list, where a second click could delete a take. -->
+                    <Grid ColumnDefinitions="144,Auto">
+                      <StackPanel x:Name="TakeField" Classes="field"
                                   m:HelpLink.Topic="try-another-take">
                         <TextBlock Text="Take" />
                         <ComboBox x:Name="DialogTake" IsEditable="True" Text="{Binding Take}"
@@ -1475,18 +1490,19 @@
                             </DataTemplate>
                           </ComboBox.ItemTemplate>
                         </ComboBox>
-                        <TextBlock x:Name="TakesNote" FontSize="12"
-                                   Text="{Binding $parent[m:MainWindow].TakesNote}"
-                                   IsVisible="{Binding $parent[m:MainWindow].TakesNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                      </StackPanel>
+                      <DockPanel Grid.Column="1" m:HelpLink.Topic="delete-a-take" Margin="0,0,0,6">
+                        <TextBlock x:Name="TakesNote" DockPanel.Dock="Top" FontSize="11"
+                                   Foreground="{DynamicResource MutedBrush}"
+                                   Text="{Binding $parent[m:MainWindow].TakesNote}" />
                         <Button x:Name="DeleteTakeButton" Classes="danger changes"
-                                m:HelpLink.Topic="delete-a-take"
-                                Content="✕ Delete take" FontSize="12" Margin="0,4,0,0"
+                                Content="✕ Delete take" FontSize="12" VerticalAlignment="Center"
                                 Click="OnDeleteTake"
                                 IsEnabled="{Binding $parent[m:MainWindow].CanDeleteTake}"
-                                IsVisible="{Binding $parent[m:MainWindow].TakesNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                ToolTip.Tip="Delete the audio of the take that is chosen above. Those after it move down by one, for free." />
-                      </StackPanel>
-                    </WrapPanel>
+                                ToolTip.ShowOnDisabled="True"
+                                ToolTip.Tip="Delete the audio of the take that is chosen beside this. Those after it move down by one, for free. This is dimmed if that take hasn't been generated." />
+                      </DockPanel>
+                    </Grid>
                     <ContentControl Content="{Binding}"
                                     ContentTemplate="{StaticResource UnrecognizedField}" />
                     <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,8,0,0">

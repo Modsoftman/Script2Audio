@@ -422,7 +422,7 @@ public sealed class GuiTests: IDisposable {
         Assert.Equal(("", true), (entry.Take, window.IsGenerated));
         Click(delete);
         Assert.Equal(("", false), (entry.Take, window.IsGenerated));
-        Assert.False(delete.IsEffectivelyVisible);
+        Assert.False(delete.IsEnabled);
         Assert.StartsWith("Deleted take 1.", window.FindControl<TextBlock>("Status").Text);
         for(int i = 0; i < 3; i++) Go(PhysicalKey.Z);
         Assert.Equal(("2", "3 takes generated"), (entry.Take, window.TakesNote));

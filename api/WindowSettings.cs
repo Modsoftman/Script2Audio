@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
-// What the main window looked like when it was last used, with whether it showed the blank lines
-// and how large its text was, and whether the splash screen comes first.
+// What the main window looked like when it was last used, with where it was, whether it showed the
+// blank lines and how large its text was, the sizes of the larger dialogs, and whether the splash
+// screen comes first.
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
@@ -13,6 +15,50 @@ using System.Linq;
 //
 public record NavigationPane(bool IsOpen = false, int Width = 220) {
     public const int MinWidth = 120, MaxWidth = 600;
+}
+
+
+// SCREEN AREA
+// The part of a screen that windows can use, without the taskbar, in the screen's own pixels. There
+// are "Scaling" of those to each pixel of a window's size.
+//
+public record ScreenArea(int X, int Y, int Width, int Height, double Scaling);
+
+
+// WINDOW PLACE
+// Where the main window is and how large, or was before it was maximized. X and Y are in the
+// screen's own pixels, and Width and Height are scaled, as Avalonia has them.
+//
+public record WindowPlace(int Width, int Height, int X, int Y, bool IsMaximized = false) {
+    const int MaxFirstWidth = 1400, MaxFirstHeight = 1000;
+
+    // How much of the top of a window has to be on a screen for the user to be able to drag it.
+    const int LeastWidth = 100, TitleHeight = 30;
+
+
+    // FIRST ON
+    // Returns where the window goes the first time: over most of the screen, in the middle.
+    //
+    public static WindowPlace FirstOn(ScreenArea screen) {
+        int width = (int)Math.Min(MaxFirstWidth, 0.9 * screen.Width / screen.Scaling);
+        int height = (int)Math.Min(MaxFirstHeight, 0.9 * screen.Height / screen.Scaling);
+        return new WindowPlace(width, height,
+                               screen.X + (int)(screen.Width - width * screen.Scaling) / 2,
+                               screen.Y + (int)(screen.Height - height * screen.Scaling) / 2);
+    }
+
+
+    // IS ON
+    // Returns whether the title bar can be reached on that screen, which it can't if the window was
+    // on one that has been unplugged since.
+    //
+    public bool IsOn(ScreenArea screen) {
+        double right = Math.Min(X + Width * screen.Scaling, screen.X + screen.Width);
+        // A window at the very top can be a few pixels above it, with its invisible border.
+        return right - Math.Max(X, screen.X) >= LeastWidth * screen.Scaling &&
+               Y >= screen.Y - TitleHeight / 2 * screen.Scaling &&
+               Y <= screen.Y + screen.Height - TitleHeight * screen.Scaling;
+    }
 }
 
 
@@ -43,12 +89,18 @@ public static class TextSize {
 //
 public class WindowSettings {
     const string ShowsWelcome = "ShowsWelcome", ShowsBlankLines = "ShowsBlankLines",
-                 Size = "TextSize";
+                 Size = "TextSize", PanelWidth = "PanelWidth";
 
-    readonly string path, viewPath, textPath, welcomePath;
+    // The narrowest that the panel on the right can be, and how wide it is at first.
+    public const int MinPanelWidth = 200, DefaultPanelWidth = 330;
+
+    readonly string path, placePath, panelPath, dialogsPath, viewPath, textPath, welcomePath;
 
     public WindowSettings(string settingsFolder) {
         path = Path.Combine(settingsFolder, "window.txt");
+        placePath = Path.Combine(settingsFolder, "place.txt");
+        panelPath = Path.Combine(settingsFolder, "panel.txt");
+        dialogsPath = Path.Combine(settingsFolder, "dialogs.txt");
         viewPath = Path.Combine(settingsFolder, "view.txt");
         textPath = Path.Combine(settingsFolder, "text.txt");
         welcomePath = Path.Combine(settingsFolder, "welcome.txt");
@@ -81,6 +133,83 @@ public class WindowSettings {
     public void Write(NavigationPane pane) {
         SettingsFile.Write(path, (nameof(pane.IsOpen), pane.IsOpen),
                            (nameof(pane.Width), pane.Width));
+    }
+
+
+    // READ PLACE
+    // Returns where the main window was, or null if that isn't known.
+    //
+    public WindowPlace ReadPlace() {
+        Dictionary<string, string> values =
+            SettingsFile.Read(placePath).DistinctBy(setting => setting.Name)
+                        .ToDictionary(setting => setting.Name, setting => setting.Value);
+        int? Number(string name) {
+            return int.TryParse(values.GetValueOrDefault(name), out int number) ? number : null;
+        }
+        if(Number(nameof(WindowPlace.Width)) is int width and > 0 &&
+           Number(nameof(WindowPlace.Height)) is int height and > 0 &&
+           Number(nameof(WindowPlace.X)) is int x && Number(nameof(WindowPlace.Y)) is int y) {
+            return new WindowPlace(
+                width, height, x, y,
+                values.GetValueOrDefault(nameof(WindowPlace.IsMaximized)) == bool.TrueString);
+        }
+        return null;
+    }
+
+
+    // WRITE PLACE
+    // Does nothing if the file can't be written.
+    //
+    public void WritePlace(WindowPlace place) {
+        SettingsFile.Write(placePath, (nameof(place.Width), place.Width),
+                           (nameof(place.Height), place.Height), (nameof(place.X), place.X),
+                           (nameof(place.Y), place.Y),
+                           (nameof(place.IsMaximized), place.IsMaximized));
+    }
+
+
+    // READ PANEL WIDTH
+    // Returns how wide the panel on the right was, or the default if that isn't known.
+    //
+    public int ReadPanelWidth() {
+        foreach((string name, string value) in SettingsFile.Read(panelPath)) {
+            if(name == PanelWidth && int.TryParse(value, out int width)) {
+                return Math.Max(width, MinPanelWidth);
+            }
+        }
+        return DefaultPanelWidth;
+    }
+
+
+    // WRITE PANEL WIDTH
+    // Does nothing if the file can't be written.
+    //
+    public void WritePanelWidth(int width) => SettingsFile.Write(panelPath, (PanelWidth, width));
+
+
+    // READ DIALOG SIZE
+    // Returns the size that the user gave the dialog with that name, or null if there is none.
+    //
+    public (int Width, int Height)? ReadDialogSize(string dialog) {
+        foreach((string name, string value) in SettingsFile.Read(dialogsPath)) {
+            if(name == dialog && value.Split('x') is [string width, string height] &&
+               int.TryParse(width, out int x) && int.TryParse(height, out int y) &&
+               x > 0 && y > 0) {
+                return (x, y);
+            }
+        }
+        return null;
+    }
+
+
+    // WRITE DIALOG SIZE
+    // Keeps those of the other dialogs. Does nothing if the file can't be written.
+    //
+    public void WriteDialogSize(string dialog, int width, int height) {
+        SettingsFile.Write(dialogsPath, SettingsFile.Read(dialogsPath)
+            .Where(size => size.Name != dialog)
+            .Append((dialog, $"{width}x{height}"))
+            .Select(size => (size.Item1, (object)size.Item2)).ToArray());
     }
 
 

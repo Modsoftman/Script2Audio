@@ -14,6 +14,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
@@ -289,6 +290,9 @@ public class MainWindow: Window {
     readonly Dictionary<string, string> shownHeadings = [];
 
     WindowSettings windowSettings;
+
+    // How much room the panel leaves for the script when the window isn't as it was.
+    const int LeastScriptWidth = 300;
     int textSize = TextSize.Default;
     int navigationWidth = new NavigationPane().Width;
 
@@ -526,6 +530,7 @@ public class MainWindow: Window {
             box.LostFocus += (_, _) => FinishHeading(section);
         }
         columns = this.FindControl<Grid>("Columns");
+        PanelColumn.MinWidth = WindowSettings.MinPanelWidth;
         navigationHint = this.FindControl<TextBlock>("NavigationHint");
         outlineList = this.FindControl<ListBox>("OutlineList");
         outlineList.ItemsSource = navigation;
@@ -655,6 +660,7 @@ public class MainWindow: Window {
             recoveryTimer.Stop();
             Recovery?.Remove();
             KeepNavigation();
+            WindowSettings?.WritePanelWidth((int)Math.Round(PanelColumn.Width.Value));
         };
     }
 
@@ -706,9 +712,10 @@ public class MainWindow: Window {
     // Remembers the scripts for File > Open Recent, or null to list none.
     public RecentFiles RecentFiles { get; set; }
 
-    // Remembers the navigation pane, the size of the text, and whether to show the blank lines and
-    // the splash screen, or null to have the pane closed, the text its normal size, the blank lines
-    // hidden and the splash screen shown whenever the window opens.
+    // Remembers the size and place of the window, the sizes of the larger dialogs, the panel and
+    // the navigation pane, the size of the text, and whether to show the blank lines and the splash
+    // screen. With null, each is as it is the first time whenever the window opens, but the window
+    // itself has the size in the XAML. This has to be set before the window opens.
     public WindowSettings WindowSettings {
         get => windowSettings;
         set {
@@ -719,6 +726,15 @@ public class MainWindow: Window {
             textSize = value?.ReadTextSize() ?? TextSize.Default;
             TextSizes.Show(textSize);
             windowSettings = value;
+            if(value is null) return;
+            int panelWidth = value.ReadPanelWidth();
+            if(!PlaceKeeper.Follow(this, value.ReadPlace(), value.WritePlace)) {
+                // The window can be smaller than when the panel got its width, on another screen.
+                double others = LeastScriptWidth + (pane.IsOpen ? pane.Width : 0);
+                panelWidth = Math.Max(WindowSettings.MinPanelWidth,
+                                      Math.Min(panelWidth, (int)(Width - others)));
+            }
+            PanelColumn.Width = new GridLength(panelWidth);
         }
     }
 
@@ -2431,6 +2447,7 @@ public class MainWindow: Window {
             historyWindow.StepChosen += GoToStep;
             historyWindow.Closed += (_, _) => historyWindow = null;
             historyWindow.Follow(history);
+            PlaceKeeper.FollowSize(historyWindow, this, WindowSettings);
             historyWindow.Show(this);
         } else {
             historyWindow.Activate();
@@ -2964,6 +2981,8 @@ public class MainWindow: Window {
         FollowOutline();
     }
 
+    ColumnDefinition PanelColumn => columns.ColumnDefinitions[4];
+
     // Notes how wide the user has made the navigation pane, if it is there.
     void ReadNavigationWidth() {
         GridLength width = columns.ColumnDefinitions[0].Width;
@@ -3186,7 +3205,7 @@ public class MainWindow: Window {
         while(Takes.Count > count) Takes.RemoveAt(Takes.Count - 1);
         while(Takes.Count < count) Takes.Add(new TakeChoice(Takes.Count + 1));
         foreach(TakeChoice take in Takes) take.IsGenerated = kept.Contains(take.Number);
-        TakesNote = kept.Count == 0 ? ""
+        TakesNote = kept.Count == 0 ? "No takes generated"
             : $"{kept.Count} take{(kept.Count == 1 ? "" : "s")} generated";
         ShowCanDeleteTake();
     }
@@ -4507,6 +4526,7 @@ public class MainWindow: Window {
         PauseMix(goToEntry: false);
         int index = IndexAfterCurrent();
         var window = new SynthWindow(new SoundEntry(), Document, sounds, player);
+        PlaceKeeper.FollowSize(window, this, WindowSettings);
         if(!await window.ShowDialog<bool>(this)) return;
         history.Do(() => {
             var entry = new ScriptEntry(Document, $"{{{SoundSampler.Tbd}}}");
@@ -4872,6 +4892,7 @@ public class MainWindow: Window {
         PauseMix(goToEntry: false);
         var character = (VoiceEntry)current;
         var window = new VoiceWindow(character, GetVoicesAsync, client, player, voiceSamples);
+        PlaceKeeper.FollowSize(window, this, WindowSettings);
         VoiceChoice choice = await window.ShowDialog<VoiceChoice>(this);
         if(choice is not null) history.Do(() => choice.ApplyTo(character));
     }
@@ -4919,6 +4940,7 @@ public class MainWindow: Window {
         var sound = (SoundEntry)current;
         var window = new TrimWindow(sound, Folder, sounds, player,
                                     SoundSampler.SharedVolume(Document));
+        PlaceKeeper.FollowSize(window, this, WindowSettings);
         if(!await window.ShowDialog<bool>(this)) return;
         history.Do(() => {
             sound.TrimStart = window.TrimStart;
@@ -5494,6 +5516,7 @@ public class MainWindow: Window {
         PauseMix(goToEntry: false);
         SoundEntry sound = current as SoundEntry ?? ((ScriptEntry)current).Cue.Sound;
         var window = new SynthWindow(sound, Document, sounds, player);
+        PlaceKeeper.FollowSize(window, this, WindowSettings);
         if(!await window.ShowDialog<bool>(this)) return;
         history.Do(() => {
             // The trims were for the file that it had.
@@ -5535,6 +5558,19 @@ public class MainWindow: Window {
         if(picturePath is null) return;
         if(Folder is not null) picturePath = Path.GetRelativePath(Folder, picturePath);
         metadata.Value = picturePath.Replace(Path.DirectorySeparatorChar, '/');
+    }
+
+
+    // Pastes several lines as one, as the value is a single line in the file. The box would leave
+    // out all but the first.
+    async void OnPasteValue(object sender, RoutedEventArgs e) {
+        var box = (TextBox)sender;
+        if(box.IsReadOnly) return;
+        e.Handled = true;
+        string text = Clipboard is null ? null : await Clipboard.TryGetTextAsync();
+        if(string.IsNullOrEmpty(text)) return;
+        text = text.ReplaceLineEndings("\n").Trim('\n');
+        box.SelectedText = Regex.Replace(text, @"\s*\n\s*", " ");
     }
 
 

@@ -236,9 +236,9 @@ The title bar then shows how many minutes you have used in this session and this
 ![The main window, with its parts numbered](screenshots/main-window.png)
 
 1. **The menus.** Anything that has a keyboard shortcut shows it there. They are all [listed below](#keyboard-shortcuts). The button with three lines beside them shows the [navigation pane](#the-navigation-pane).
-2. **The title** of the script, and under it a line for options that apply to all of it, such as the [tempo](#speed-and-tempo) and the volume. If the script has [metadata](#metadata), it is under that.
-3. **Voices:** a line for each character. The blue figure is [how loud they are](#compare-how-loud-things-are). The line above them is for options of all the voices.
-4. **Sounds:** a line for each audio file, with the same figure. The line above them is for options of all the sounds.
+2. **The title** of the script, and under it a line for options that apply to all of it, the volume and the [tempo](#speed-and-tempo). If the script has [metadata](#metadata), it is under that.
+3. **Voices:** a line for each character. The blue figure is [how loud they are](#compare-how-loud-things-are). The line above them is for options of all the voices: the volume, the tempo and the [pitch](#pitch).
+4. **Sounds:** a line for each audio file, with the same figure. The line above them is for the same options of all the sounds.
 5. **Pronunciations:** a line for each word that is [said another way](#pronunciations).
 6. **The script itself.** The note (♪) means that the speech of a dialog has been generated. An orange wave with a flat top, here or in the lists above, means that something is [too loud](#find-what-is-too-loud). A blue ribbon is a [bookmark](#bookmarks). A dotted line is under each word that has a pronunciation.
 7. **The panel,** with the settings of the entry that you are in. Click any entry to see its settings.
@@ -246,6 +246,8 @@ The title bar then shows how many minutes you have used in this session and this
 9. **Messages** about what has just happened.
 
 If there are mistakes in the script, a list of [problems](#fix-problems) appears above the messages. Drag the bar between the script and the panel to resize them.
+
+The first time, the window takes most of the screen. After that, it opens with the size and place that it had, maximized or not, and the panel is as wide as you left it. The windows of **Synthesize**, **Trim & Level**, **Voices** and **History** keep the size that you give them too. If the screen that the window was on isn't there any more, it goes back to how it was the first time.
 
 ### Get help where you are
 
@@ -570,7 +572,7 @@ The metadata of a script is who wrote it, who narrates it, its cover and the lik
 
 1. Choose **Append > Metadata**. That starts a **Metadata** section under the title, and adds a line each time, with a list of the fields that the section doesn't have yet.
 2. Choose one from the list, or type the start of its name and press Enter. Then type the value after the colon, as in `Author: Jane Doe`. Press Enter at the end of the line to start another.
-3. To change which field a line is, choose another **Field** in the panel. For the **Cover**, press **Browse…** to choose a JPEG or PNG picture.
+3. To change which field a line is, choose another **Field** in the panel. For the **Cover**, press **Browse…** to choose a JPEG or PNG picture. The **Value** of a **Description** has several lines in the panel, but it is a single line in the file. So Enter does nothing there, and if you paste several lines, they become one.
 
 | Field | What to type |
 |---|---|
@@ -638,7 +640,7 @@ Click a dialog to see its directions, which say how it is spoken.
 10. **Language.** The gray code is the character's own, which applies if you leave this empty. It is for someone who says a line in another language. How well a voice does that depends on the voice, so listen to it.
 11. **Delay before:** extra silence before the dialog. A negative number starts it early, to [interrupt](../SCRIPT_FORMAT.md#interruptions) whoever is speaking.
 12. **Pause after:** the length of the silence after the dialog. If this is empty, there is a short, natural pause.
-13. **Take:** which [performance](#try-another-take) of the dialog to use. If this is empty, it is the first. Those with a ♪ in the list have been generated, so they are free to choose, and the note under it says how many there are. Choosing any other generates it at once, which uses your minutes. Either way, you hear it once. **Delete take** [deletes the one that is chosen](#delete-a-take).
+13. **Take:** which [performance](#try-another-take) of the dialog to use. If this is empty, it is the first. Those with a ♪ in the list have been generated, so they are free to choose, and the note beside it says how many there are. Choosing any other generates it at once, which uses your minutes. Either way, you hear it once. **Delete take** [deletes the one that is chosen](#delete-a-take).
 14. **Play** this dialog. If its speech hasn't been generated, that happens first, and uses your minutes. **♪ Audio generated** means that it is free to play.
 
 To change the mood partway through a dialog, type another one in square brackets among the words: `Mara: [happy] You're soaked. [gently] Come in, then.`
@@ -683,7 +685,7 @@ If you split a dialog that has been generated, by pressing Enter twice in it, it
 
 #### Delete a take
 
-Choose the take in the panel, and press **Delete take** under it. The button is dimmed if the take hasn't been generated, and while speech is being generated or the script is playing.
+Choose the take in the panel, and press **Delete take** beside it. The button is dimmed if the take hasn't been generated, and while speech is being generated or the script is playing.
 
 - **Later takes move down by one.** If there are three and you delete the second, the third becomes the second. That is free, as nothing is generated again.
 - **The dialog goes on to the next take,** which has the same number now, or to the last one if there is none after it. You hear it once.
