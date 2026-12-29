@@ -1089,7 +1089,8 @@ public sealed class GuiTests: IDisposable {
         OpenTutorial(window);
         int CountSpeech() => server.Requests.Count(request => request.Method == "POST");
         int before = CountSpeech();
-        Button Play() => InPanel<PlayButtons>(window)[0].FindControl<Button>("PlayButton");
+        // A character's panel has one for the free sample of the voice too, above this one.
+        Button Play() => InPanel<PlayButtons>(window)[^1].FindControl<Button>("PlayButton");
 
         SelectRow(EntryBoxes(window).First(box => box.Text.StartsWith("Narrator")));
         Click(Play());

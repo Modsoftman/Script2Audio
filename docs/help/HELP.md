@@ -337,6 +337,12 @@ The headings of the sections, such as **Voices**, are then shown as the file has
 
 An empty line for options isn't in the file, so it isn't there while the blank lines are shown. The app remembers whether you were showing them.
 
+### The size of the text
+
+To make the text that you type larger or smaller, choose **View > Larger Text** or **View > Smaller Text**, or press Ctrl and `+` or `-`. **View > Normal Text Size**, or Ctrl+0, puts it back.
+
+This is for the script and for every box that you type in, such as those in the panel and the recipe of [a synthesized sound](#synthesize-a-sound), where the same keys work. Buttons and menus stay as they are. It changes nothing in the script or its audio, and the app remembers it.
+
 ### Comments
 
 A comment is a note for yourself, or a part of the script that is turned off for now. It is never spoken, sent to TaskAGI or heard, so it uses none of your minutes. Comments can go in every section, and between the title and **Voices**.
@@ -1134,6 +1140,8 @@ If something doesn't work as this help says, or you have a suggestion, [open an 
 | F3 and Shift+F3 | Go to the next match, or the one before |
 | Alt+Left and Alt+Right | Go back to where you were, or forward again |
 | Ctrl+Shift+O | Show or hide the navigation pane |
+| Ctrl+`+` and Ctrl+`-` | Make [the text](#the-size-of-the-text) larger or smaller |
+| Ctrl+0 | Put the text back to its normal size |
 | Ctrl+/ | Comment out the entry, or uncomment it. On a keyboard where `/` needs Shift, Ctrl+Shift and that key does it too. |
 | Ctrl+X, Ctrl+C, Ctrl+V | Cut, copy and paste |
 | Ctrl+A | Select all the text of the entry |

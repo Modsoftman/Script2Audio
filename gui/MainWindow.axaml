@@ -91,13 +91,13 @@
                        TextWrapping="Wrap" />
               <!-- The transparent background is for clicks. -->
               <StackPanel Classes="folded" Background="Transparent">
-                <TextBlock Classes="unfolds" FontSize="15" TextWrapping="Wrap" Opacity="0.55"
+                <TextBlock Classes="unfolds" FontSize="{DynamicResource TextSize}" TextWrapping="Wrap" Opacity="0.55"
                            HorizontalAlignment="Left" Background="Transparent"
                            PointerPressed="OnFoldedTextPressed"
                            Text="{Binding $parent[ContentPresenter].(m:MainWindow.Folded).Comment}"
                            IsVisible="{Binding $parent[ContentPresenter].(m:MainWindow.Folded).Comment, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 <WrapPanel>
-                  <TextBlock Classes="unfolds" FontSize="15" TextWrapping="Wrap"
+                  <TextBlock Classes="unfolds" FontSize="{DynamicResource TextSize}" TextWrapping="Wrap"
                              Background="Transparent" PointerPressed="OnFoldedTextPressed"
                              Text="{Binding $parent[ContentPresenter].(m:MainWindow.Folded).Name}" />
                   <Button Classes="fold" Focusable="False" Click="OnToggleFold"
@@ -106,7 +106,7 @@
                     <Path Data="M0.5,0.5 H9.5 V9.5 H0.5 Z M2.5,5 H7.5 M5,2.5 V7.5"
                           Stroke="{DynamicResource MutedBrush}" StrokeThickness="1" />
                   </Button>
-                  <TextBlock FontSize="15" Text="…]" />
+                  <TextBlock FontSize="{DynamicResource TextSize}" Text="…]" />
                 </WrapPanel>
               </StackPanel>
               <Button Classes="fold hide" Focusable="False" Click="OnToggleFold"
@@ -393,21 +393,21 @@
 
     <Style Selector="ContentPresenter.chapter TextBlock.numbered">
       <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}" />
-      <Setter Property="FontSize" Value="20" />
+      <Setter Property="FontSize" Value="{DynamicResource ChapterTextSize}" />
     </Style>
     <Style Selector="ContentPresenter.section TextBlock.numbered">
       <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}" />
-      <Setter Property="FontSize" Value="17" />
+      <Setter Property="FontSize" Value="{DynamicResource SectionTextSize}" />
     </Style>
 
     <!-- The headings of chapters and sections look like those of the page. -->
     <Style Selector="ContentPresenter.chapter TextBox.line">
       <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}" />
-      <Setter Property="FontSize" Value="20" />
+      <Setter Property="FontSize" Value="{DynamicResource ChapterTextSize}" />
     </Style>
     <Style Selector="ContentPresenter.section TextBox.line">
       <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}" />
-      <Setter Property="FontSize" Value="17" />
+      <Setter Property="FontSize" Value="{DynamicResource SectionTextSize}" />
     </Style>
 
     <!-- This leaves room for the name of the file. -->
@@ -451,6 +451,7 @@
     <!-- While the blank lines are shown, every line has a rule under it, and nothing says what an
          empty one is for, as it is only a blank line. -->
     <Style Selector="m|BlankRows">
+      <Setter Property="RowHeight" Value="{DynamicResource BlankRowHeight}" />
       <Setter Property="Rule" Value="{DynamicResource SystemControlForegroundBaseLowBrush}" />
       <Setter Property="Bar" Value="{DynamicResource SystemAccentColor}" />
       <Setter Property="CursorBrush" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
@@ -459,7 +460,7 @@
          of the labels, which they look like. -->
     <Style Selector="TextBox.section">
       <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}" />
-      <Setter Property="FontSize" Value="18" />
+      <Setter Property="FontSize" Value="{DynamicResource PageHeadingTextSize}" />
       <Setter Property="MinHeight" Value="0" />
       <Setter Property="Padding" Value="18,12,14,6" />
       <Setter Property="IsVisible" Value="False" />
@@ -628,6 +629,13 @@
                       m:HelpLink.Topic="the-navigation-pane" InputGesture="Ctrl+Shift+O" />
             <MenuItem x:Name="BlanksItem" Header="_Blank Lines" ToggleType="CheckBox"
                       m:HelpLink.Topic="blank-lines" />
+            <Separator />
+            <MenuItem Header="_Larger Text" InputGesture="Ctrl+OemPlus" Click="OnLargerText"
+                      m:HelpLink.Topic="the-size-of-the-text" />
+            <MenuItem Header="_Smaller Text" InputGesture="Ctrl+OemMinus" Click="OnSmallerText"
+                      m:HelpLink.Topic="the-size-of-the-text" />
+            <MenuItem Header="Normal Text Si_ze" InputGesture="Ctrl+D0" Click="OnNormalText"
+                      m:HelpLink.Topic="the-size-of-the-text" />
           </MenuItem>
           <MenuItem Classes="changes" Header="_Append" m:HelpLink.Topic="write-the-script">
             <MenuItem x:Name="AddMetadataItem" Header="_Metadata" Click="OnAddMetadata"
@@ -801,7 +809,7 @@
           <Border Classes="entry heading" Focusable="True" KeyboardNavigation.IsTabStop="False"
                   AutomationProperties.Name="Title">
             <TextBox x:Name="TitleBox" Classes="page" Text="{Binding Title}" Margin="4,0,0,0"
-                     FontFamily="{DynamicResource HeadingFont}" FontSize="24" />
+                     FontFamily="{DynamicResource HeadingFont}" FontSize="{DynamicResource TitleTextSize}" />
           </Border>
 
           <!-- This is here even if it is empty, although a file then leaves it out. -->

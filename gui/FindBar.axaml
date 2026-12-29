@@ -5,8 +5,10 @@
              x:Class="FindBar">
   <UserControl.Styles>
     <Style Selector="TextBox, Button, ComboBox, CheckBox">
-      <Setter Property="FontSize" Value="13" />
       <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button, ComboBox, CheckBox">
+      <Setter Property="FontSize" Value="13" />
     </Style>
     <Style Selector="CheckBox">
       <Setter Property="MinHeight" Value="28" />

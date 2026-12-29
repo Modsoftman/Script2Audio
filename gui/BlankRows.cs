@@ -25,7 +25,8 @@ public class BlankRows: Control {
     public static readonly StyledProperty<IBrush> CursorBrushProperty =
         AvaloniaProperty.Register<BlankRows, IBrush>(nameof(CursorBrush));
 
-    public const double RowHeight = 22;
+    public static readonly StyledProperty<double> RowHeightProperty =
+        AvaloniaProperty.Register<BlankRows, double>(nameof(RowHeight), 22);
 
     // Where the text of the entries starts, after the bar.
     const double TextLeft = 18, BarWidth = 4;
@@ -38,8 +39,9 @@ public class BlankRows: Control {
     static BlankRows() {
         FocusableProperty.OverrideDefaultValue<BlankRows>(true);
         CursorProperty.OverrideDefaultValue<BlankRows>(new Cursor(StandardCursorType.Ibeam));
-        AffectsMeasure<BlankRows>(CountProperty);
-        AffectsRender<BlankRows>(CountProperty, RuleProperty, BarProperty, CursorBrushProperty);
+        AffectsMeasure<BlankRows>(CountProperty, RowHeightProperty);
+        AffectsRender<BlankRows>(CountProperty, RowHeightProperty, RuleProperty, BarProperty,
+                                 CursorBrushProperty);
     }
 
     public BlankRows() {
@@ -51,6 +53,11 @@ public class BlankRows: Control {
     }
 
     public int Count { get => GetValue(CountProperty); set => SetValue(CountProperty, value); }
+
+    public double RowHeight {
+        get => GetValue(RowHeightProperty);
+        set => SetValue(RowHeightProperty, value);
+    }
 
     public IBrush Rule { get => GetValue(RuleProperty); set => SetValue(RuleProperty, value); }
 

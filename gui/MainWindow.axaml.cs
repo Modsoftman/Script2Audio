@@ -289,6 +289,7 @@ public class MainWindow: Window {
     readonly Dictionary<string, string> shownHeadings = [];
 
     WindowSettings windowSettings;
+    int textSize = TextSize.Default;
     int navigationWidth = new NavigationPane().Width;
 
     // The files being edited, and the path of the script's own, or null if it was never saved.
@@ -705,9 +706,9 @@ public class MainWindow: Window {
     // Remembers the scripts for File > Open Recent, or null to list none.
     public RecentFiles RecentFiles { get; set; }
 
-    // Remembers the navigation pane, and whether to show the blank lines and the splash screen, or
-    // null to have the pane closed, the blank lines hidden and the splash screen shown whenever the
-    // window opens.
+    // Remembers the navigation pane, the size of the text, and whether to show the blank lines and
+    // the splash screen, or null to have the pane closed, the text its normal size, the blank lines
+    // hidden and the splash screen shown whenever the window opens.
     public WindowSettings WindowSettings {
         get => windowSettings;
         set {
@@ -715,6 +716,8 @@ public class MainWindow: Window {
             navigationWidth = pane.Width;
             IsNavigationOpen = pane.IsOpen;
             IsShowingBlanks = value?.ReadShowsBlankLines() == true;
+            textSize = value?.ReadTextSize() ?? TextSize.Default;
+            TextSizes.Show(textSize);
             windowSettings = value;
         }
     }
@@ -1966,6 +1969,10 @@ public class MainWindow: Window {
         if(guide.IsOpen && e.Key == Key.Escape) {
             e.Handled = true;
             guide.Close();
+            return;
+        }
+        if(ChangeTextSize(e)) {
+            e.Handled = true;
             return;
         }
         Func<Task> action = (e.KeyModifiers, e.Key) switch {
@@ -4159,6 +4166,46 @@ public class MainWindow: Window {
         }
     }
 
+    void OnLargerText(object sender, RoutedEventArgs e) {
+        SetTextSize(TextSize.Step(textSize, 1));
+    }
+
+    void OnSmallerText(object sender, RoutedEventArgs e) {
+        SetTextSize(TextSize.Step(textSize, -1));
+    }
+
+    void OnNormalText(object sender, RoutedEventArgs e) => SetTextSize(TextSize.Default);
+
+    // Changes the size of the text if the key is one of the shortcuts for that, also for a dialog
+    // that is over this window. Returns false if it isn't.
+    public bool ChangeTextSize(KeyEventArgs e) {
+        if(TextSizes.SizeAfter(e, textSize) is not int size) return false;
+        SetTextSize(size);
+        return true;
+    }
+
+    // Lines wrap in other places then, so this keeps the current entry where it is, or the first
+    // one in the window if that can't be seen.
+    void SetTextSize(int size) {
+        if(size == textSize) return;
+        bool IsInView(TextEntry entry) => TopOf(entry) is double top && top >= 0 &&
+                                          top < scroller.Viewport.Height;
+        TextEntry kept = IsInView(current) ? current : Document?.Page.FirstOrDefault(IsInView);
+        double? top = TopOf(kept);
+        textSize = size;
+        TextSizes.Show(size);
+        WindowSettings?.WriteTextSize(size);
+        scroller.UpdateLayout();
+        if(TopOf(kept) is not double now || top is not double before) return;
+        // The title stays in view at the top of the script.
+        if(kept != current && scroller.Offset.Y == 0) return;
+        // The current entry can have become too high for the room under it.
+        double bottom = before + RowOf(kept).Bounds.Height;
+        double hidden = kept == current ? Math.Max(0, bottom - scroller.Viewport.Height) : 0;
+        double moved = now - before + Math.Min(hidden, before);
+        scroller.Offset = scroller.Offset.WithY(Math.Max(0, scroller.Offset.Y + moved));
+    }
+
     // Returns how far down the window the text of the entry is, without its blank lines, or null if
     // it has no row.
     double? TopOf(TextEntry entry) {
@@ -4184,7 +4231,7 @@ public class MainWindow: Window {
         rows.Index = index;
         rows.Focus();
         if(rows.TranslatePoint(rows.Line.Position, scroller) is not Point place) return;
-        double lowest = scroller.Viewport.Height - BlankRows.RowHeight - ScrollMargin;
+        double lowest = scroller.Viewport.Height - rows.RowHeight - ScrollMargin;
         double hidden = place.Y < 0 ? place.Y : Math.Max(0, place.Y - Math.Max(0, lowest));
         scroller.Offset = scroller.Offset.WithY(Math.Max(0, scroller.Offset.Y + hidden));
     }

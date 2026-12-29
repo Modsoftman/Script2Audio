@@ -236,6 +236,19 @@
       <Setter Property="ClearSelectionOnLostFocus" Value="False" />
     </Style>
 
+    <!-- What the user types has the size that they chose. TextSizes sets it, and those that go
+         with it. -->
+    <Style Selector="TextBox, ComboBox">
+      <Setter Property="FontSize" Value="{DynamicResource TextSize}" />
+    </Style>
+    <!-- The text starts where it does in a TextBox, so that longer values fit in the panel. -->
+    <Style Selector="ComboBox">
+      <Setter Property="Padding" Value="6,1,0,3" />
+    </Style>
+    <Style Selector="TextBlock.mark, TextBlock.now, TextBlock.loudness, Panel.limit, Panel.bookmark Path, Button.fold">
+      <Setter Property="RenderTransform" Value="{DynamicResource MarkShift}" />
+    </Style>
+
     <!-- A box around one cue in the panel. -->
     <Style Selector="Border.card">
       <Setter Property="BorderBrush" Value="{DynamicResource RuleBrush}" />
@@ -248,7 +261,6 @@
 
     <!-- Text that is edited in place: it looks like text on a page, rather than a box. -->
     <Style Selector="TextBox.page">
-      <Setter Property="FontSize" Value="15" />
       <Setter Property="Padding" Value="14,10" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="CornerRadius" Value="0" />
@@ -327,7 +339,7 @@
     </Style>
     <Style Selector="TextBlock.section">
       <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}" />
-      <Setter Property="FontSize" Value="18" />
+      <Setter Property="FontSize" Value="{DynamicResource PageHeadingTextSize}" />
       <Setter Property="Margin" Value="18,12,0,6" />
     </Style>
 

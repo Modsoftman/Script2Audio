@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
-// What the main window looked like when it was last used, with whether it showed the blank lines,
-// and whether the splash screen comes first.
+// What the main window looked like when it was last used, with whether it showed the blank lines
+// and how large its text was, and whether the splash screen comes first.
 
 using System;
 using System.IO;
+using System.Linq;
 
 
 // NAVIGATION PANE
@@ -15,17 +16,41 @@ public record NavigationPane(bool IsOpen = false, int Width = 220) {
 }
 
 
+// TEXT SIZE
+// The sizes that the user can choose for the text that they type, in pixels.
+//
+public static class TextSize {
+    public const int Default = 16;
+
+    static readonly int[] Sizes = [13, 14, 15, Default, 18, 20, 22, 24];
+
+
+    // STEP
+    // Returns the next larger size if "direction" is positive, or else the next smaller one. At
+    // either end it stays the same.
+    //
+    public static int Step(int size, int direction) {
+        return direction > 0 ? Sizes.FirstOrDefault(other => other > size, Sizes[^1])
+                             : Sizes.LastOrDefault(other => other < size, Sizes[0]);
+    }
+
+    public static int Clamp(int size) => Math.Clamp(size, Sizes[0], Sizes[^1]);
+}
+
+
 // WINDOW SETTINGS
 // Remembers those, each in a file next to the saved TaskAGI key.
 //
 public class WindowSettings {
-    const string ShowsWelcome = "ShowsWelcome", ShowsBlankLines = "ShowsBlankLines";
+    const string ShowsWelcome = "ShowsWelcome", ShowsBlankLines = "ShowsBlankLines",
+                 Size = "TextSize";
 
-    readonly string path, viewPath, welcomePath;
+    readonly string path, viewPath, textPath, welcomePath;
 
     public WindowSettings(string settingsFolder) {
         path = Path.Combine(settingsFolder, "window.txt");
         viewPath = Path.Combine(settingsFolder, "view.txt");
+        textPath = Path.Combine(settingsFolder, "text.txt");
         welcomePath = Path.Combine(settingsFolder, "welcome.txt");
     }
 
@@ -73,6 +98,23 @@ public class WindowSettings {
     public void WriteShowsBlankLines(bool shows) {
         SettingsFile.Write(viewPath, (ShowsBlankLines, shows));
     }
+
+
+    // READ TEXT SIZE
+    // Returns the size that the user chose, or the default if there is none that makes sense.
+    //
+    public int ReadTextSize() {
+        foreach((string name, string value) in SettingsFile.Read(textPath)) {
+            if(name == Size && int.TryParse(value, out int size)) return TextSize.Clamp(size);
+        }
+        return TextSize.Default;
+    }
+
+
+    // WRITE TEXT SIZE
+    // Does nothing if the file can't be written.
+    //
+    public void WriteTextSize(int size) => SettingsFile.Write(textPath, (Size, size));
 
 
     // READ SHOWS WELCOME

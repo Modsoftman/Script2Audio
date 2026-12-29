@@ -16,6 +16,7 @@ public class GuiApp: Application {
 
     public override void Initialize() {
         AvaloniaXamlLoader.Load(this);
+        TextSizes.Show(TextSize.Default);
     }
 
     public override void OnFrameworkInitializationCompleted() {

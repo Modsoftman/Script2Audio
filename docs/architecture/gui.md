@@ -12,6 +12,7 @@ Read this before you change anything in `gui`. The dialogs that belong to one ar
 | `api/PlaceTrail.cs` | Back and Forward |
 | `api/RowList.cs` | Fills the window a little at a time |
 | `api/WindowSettings.cs` | What the window remembers. See [files.md](files.md) |
+| `gui/TextSizes.cs` | The size of the text that the user types |
 | `gui/BlankRows.cs` | The blank lines in one place, while they are shown |
 | `gui/CommentShades.cs`, `gui/NoteLights.cs`, `gui/PronunciationMarks.cs`, `gui/TipMarks.cs` | What is drawn over the text |
 | `api/Tutorial.cs`, `gui/TutorialGuide.cs`, `gui/Balloon` | The tutorial |
@@ -66,6 +67,12 @@ A change goes like this: a control or a method changes the `ScriptDocument`, its
 - While `MainWindow.IsShowingBlanks` is true, `blanks` has the `BlankLines` of the document, and is null otherwise. The blank lines above an entry are a `BlankRows` in the row of that entry, so that the lists still have one row for each entry, and those at the end of a section are in `sectionBlanks`. A blank line isn't an entry, so nothing is current while the cursor is in one: `lastBlank` says which has it, for **Append** and **Paste**.
 - Going to a blank line, or making an entry of one, has to put the cursor there at once, and not later as `GoToEntry` does, or the next letter that is typed would start another entry.
 - An empty entry would look like a blank line that isn't in the file. So while the blank lines are shown, `SplitEntry` and `MakeBlank` make a real one of it, `FinishLine` takes away any that is left in the script, and the line for options is hidden until it has some.
+
+## The size of the text
+
+- `TextSizes.Show` sets resources of the whole app, which the styles of every `TextBox` and `ComboBox` use, so a new one follows the size by itself unless it has a `FontSize` of its own. Text that takes the place of a box, or goes with it, needs `{DynamicResource TextSize}` or one of the others there.
+- What is beside an entry is placed for text of 15 pixels, and `MarkShift` moves it down to be level with the first line of larger text. A new mark needs to be in that style in `GuiApp.axaml`.
+- A dialog where a lot is typed has to pass its keys on to `MainWindow.ChangeTextSize`, as `SynthWindow` does, because it can't use the View menu.
 
 ## Notes that light up
 

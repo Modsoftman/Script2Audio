@@ -25,9 +25,9 @@ public class SynthWindow: Window {
     // by itself takes to fade when its time is up.
     const double ShortestPress = 0.25, NoteFade = 0.08;
 
-    // The least heights of the piano and of the recipe, how high that is for a sound without notes,
-    // how high the drums are when there is no piano to take turns with, and the room that is left
-    // under everything, for a mistake that takes another line.
+    // The least heights of the piano and of the recipe, which is for text of the normal size, how
+    // high that is for a sound without notes, how high the drums are when there is no piano to take
+    // turns with, and the room that is left under everything, for a mistake that takes another line.
     const double LeastPianoHeight = 150, LeastRecipeHeight = 128, PlainRecipeHeight = 186,
                  PadsHeight = 116, SpareHeight = 20;
 
@@ -252,6 +252,16 @@ public class SynthWindow: Window {
     public string Recipe => editor.Recipe;
 
 
+    // The main window has the size of the text for this one too.
+    protected override void OnKeyDown(KeyEventArgs e) {
+        if((Owner as MainWindow)?.ChangeTextSize(e) == true) {
+            e.Handled = true;
+            ShareHeightSoon();
+        }
+        base.OnKeyDown(e);
+    }
+
+
     // Changing the recipe
 
     // Changes the recipe, and shows what comes of it. If "returnsToText" is true, the text gets the
@@ -439,17 +449,19 @@ public class SynthWindow: Window {
         bool hasPiano = notesPanel.IsVisible && pianoPanel.IsVisible;
         bool hasPads = notesPanel.IsVisible && pads.IsVisible;
         Control keys = hasPads ? pads : piano;
+        double leastRecipe = LeastRecipeHeight *
+                             Math.Max(1, recipeBox.FontSize / TextSize.Default);
         double others = ((Control)scroller.Content).DesiredSize.Height - recipeBox.Height -
                         (hasPiano || hasPads ? keys.Height : 0);
         double room = scroller.Bounds.Height - others - SpareHeight, width = scroller.Bounds.Width;
         if(hasPiano || hasPads) {
             keys.Height = hasPads && !editor.IsMixed
                 ? PadsHeight : Math.Max(LeastPianoHeight, Math.Min(width / piano.Shape,
-                                                                   room - LeastRecipeHeight));
+                                                                   room - leastRecipe));
             downButton.IsVisible = upButton.IsVisible = width < LeastPianoHeight * piano.Shape;
             room -= keys.Height;
         }
-        recipeBox.Height = notesPanel.IsVisible ? Math.Max(LeastRecipeHeight, room)
+        recipeBox.Height = notesPanel.IsVisible ? Math.Max(leastRecipe, room)
                                                 : PlainRecipeHeight;
     }
 
