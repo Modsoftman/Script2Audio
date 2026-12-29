@@ -23,7 +23,7 @@ Everything that script2audio does, in brief. [Help](help/HELP.md) says how to us
 
 ## Voices and acting
 
-- Filter and search TaskAGI's voices, and hear samples for free
+- Filter and search TaskAGI's voices, and hear samples for free, also of the voice that a character has already
 - Direct a line in your own words, such as `[slowly, with quiet menace]`
 - Make a voice or a sound higher or lower, without using minutes
 - Change mood partway through a line, and insert a laugh, a sigh, a gasp, or another vocal sound wherever the cursor is

@@ -1069,6 +1069,12 @@
                       <Button DockPanel.Dock="Right" Classes="changes" Content="Change…" Margin="4,0,0,0"
                               ToolTip.Tip="Compare all the voices, and hear samples of them"
                               Click="OnChangeVoice" />
+                      <m:PlayButtons x:Name="VoiceSampleButtons" DockPanel.Dock="Right"
+                                     Margin="8,0,0,0" IsOnlyPlay="True" CanCancel="True"
+                                     PlayClick="OnPlayVoice"
+                                     IsPlaying="{Binding $parent[m:MainWindow].IsVoicePlaying}"
+                                     IsBusy="{Binding $parent[m:MainWindow].IsLoadingVoice}"
+                                     PlayTip="Hear TaskAGI's sample of this voice, or stop it. It uses none of your minutes." />
                       <TextBlock x:Name="VoiceName" Text="{Binding Voice}" FontSize="15"
                                  FontWeight="SemiBold" VerticalAlignment="Center"
                                  TextTrimming="CharacterEllipsis" />

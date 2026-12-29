@@ -619,9 +619,10 @@ public sealed class GuiTests: IDisposable {
         return Task.CompletedTask;
     });
 
-    // The buttons that play what is in the panel, or the voice in the dialog for choosing one.
+    // The buttons that play what is in the panel, or the voice in the dialog for choosing one. A
+    // character's panel has one for the voice too, above them.
     static Button SampleButton(Window window, string name) {
-        return Find<Button>(window, b => b.Name == name && b.IsEffectivelyVisible).Single();
+        return Find<Button>(window, b => b.Name == name && b.IsEffectivelyVisible).Last();
     }
 
     static Button PlayButton(Window window) => SampleButton(window, "PlayButton");

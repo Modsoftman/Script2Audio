@@ -45,7 +45,7 @@ public class VoiceWindow: Window {
               Func<VoiceChoice, bool>   PassesAny)[] filters;
 
     // The samples that have been downloaded, by address, so that they replay at once.
-    readonly Dictionary<string, byte[]> samples = new();
+    readonly Dictionary<string, byte[]> samples;
 
     // Stops the sample that is being downloaded.
     CancellationTokenSource playing = new();
@@ -63,19 +63,22 @@ public class VoiceWindow: Window {
     bool isUpdating;
 
     // The XAML loader needs a constructor without parameters.
-    public VoiceWindow(): this(new VoiceEntry(), null, null, null) {
+    public VoiceWindow(): this(new VoiceEntry(), null, null, null, new()) {
     }
 
     // Chooses one of the voices that "getVoices" returns for "character". Samples are downloaded
-    // with "client", which is null if there is no key, and played with "player".
+    // with "client", which is null if there is no key, and played with "player". Those in "samples"
+    // aren't downloaded again, and any others are added to it.
     public VoiceWindow(VoiceEntry                             character,
                        Func<Task<IReadOnlyList<VoiceChoice>>> getVoices,
                        TaskAgiClient                          client,
-                       SamplePlayer                           player) {
+                       SamplePlayer                           player,
+                       Dictionary<string, byte[]>             samples) {
         this.character = character;
         this.getVoices = getVoices;
         this.client = client;
         this.player = player;
+        this.samples = samples;
 
         AvaloniaXamlLoader.Load(this);
         status = this.FindControl<TextBlock>("Status");

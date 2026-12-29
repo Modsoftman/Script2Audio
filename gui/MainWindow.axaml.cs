@@ -76,6 +76,12 @@ public class MainWindow: Window {
     public static readonly StyledProperty<bool> IsSampleLoopingProperty =
         AvaloniaProperty.Register<MainWindow, bool>(nameof(IsSampleLooping));
 
+    // Whether TaskAGI's sample of the voice in the panel can be heard now, and is being downloaded.
+    public static readonly StyledProperty<bool> IsVoicePlayingProperty =
+        AvaloniaProperty.Register<MainWindow, bool>(nameof(IsVoicePlaying));
+    public static readonly StyledProperty<bool> IsLoadingVoiceProperty =
+        AvaloniaProperty.Register<MainWindow, bool>(nameof(IsLoadingVoice));
+
     // Whether there is anything in the script to play, and whether it can be heard now.
     public static readonly StyledProperty<bool> HasMixProperty =
         AvaloniaProperty.Register<MainWindow, bool>(nameof(HasMix));
@@ -177,6 +183,7 @@ public class MainWindow: Window {
     static readonly TimeSpan RecentSearchLimit = TimeSpan.FromSeconds(1);
 
     const string GeneratingSpeech = "Generating the speech…";
+    const string LoadingVoice = "Loading the sample of the voice…";
     const string PausedAtGap = "Paused, because this can't be played yet. It needs new speech, " +
                                "or has a mistake. Play goes on after it.";
 
@@ -370,6 +377,9 @@ public class MainWindow: Window {
     readonly SamplePlayer player;
     Task<IReadOnlyList<VoiceChoice>> loadingVoices;
 
+    // The samples of voices that have been downloaded, by address, so that they replay at once.
+    readonly Dictionary<string, byte[]> voiceSamples = new();
+
     // The minutes of the TaskAGI plan, for the title bar.
     UsageMeter usage = new();
     int rolloverDay;
@@ -386,6 +396,9 @@ public class MainWindow: Window {
     // null. Once there is audio it has started, though it can be paused.
     object playingSample;
     bool isSampleStarted;
+
+    // The voice whose sample is playing, or is being downloaded, as the character has it, or null.
+    string playingVoice;
 
     // While that is a sound with a recipe, the entry that has the recipe, and how it goes through
     // it. Otherwise both are null. The timer has the notes light up.
@@ -646,7 +659,10 @@ public class MainWindow: Window {
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change) {
         base.OnPropertyChanged(change);
-        if(change.Property == IsSampleLoopingProperty) player.IsLooping = IsSampleLooping;
+        // The sample of a voice has no Repeat button, so the one below it isn't about that.
+        if(change.Property == IsSampleLoopingProperty && playingVoice is null) {
+            player.IsLooping = IsSampleLooping;
+        }
         // The sample dialog isn't part of the document, so Refresh isn't called for it.
         if(change.Property == SampleDialogProperty) StopChangedSample();
         if(change.Property == IsGeneratingProperty || change.Property == IsMixPlayingProperty ||
@@ -657,8 +673,9 @@ public class MainWindow: Window {
         if(change.Property == IsShowingBlanksProperty) ToggleBlanks();
         if(change.Property == IsReadOnlyProperty) Classes.Set("readonly", IsReadOnly);
         if(change.Property == IsTutorialProperty) Classes.Set("tutorial", IsTutorial);
-        if(change.Property == IsMixPlayingProperty || change.Property == IsSamplePlayingProperty) {
-            guide.SetPlaying(IsMixPlaying || IsSamplePlaying,
+        if(change.Property == IsMixPlayingProperty || change.Property == IsSamplePlayingProperty ||
+           change.Property == IsVoicePlayingProperty) {
+            guide.SetPlaying(IsMixPlaying || IsSamplePlaying || IsVoicePlaying,
                 scrollsBack: change.Property == IsMixPlayingProperty && !isPausedToLook);
         }
     }
@@ -790,6 +807,16 @@ public class MainWindow: Window {
     public bool IsSamplePlaying {
         get => GetValue(IsSamplePlayingProperty);
         private set => SetValue(IsSamplePlayingProperty, value);
+    }
+
+    public bool IsVoicePlaying {
+        get => GetValue(IsVoicePlayingProperty);
+        private set => SetValue(IsVoicePlayingProperty, value);
+    }
+
+    public bool IsLoadingVoice {
+        get => GetValue(IsLoadingVoiceProperty);
+        private set => SetValue(IsLoadingVoiceProperty, value);
     }
 
     public bool IsSampleLooping {
@@ -4797,9 +4824,46 @@ public class MainWindow: Window {
         StopPlaying();
         PauseMix(goToEntry: false);
         var character = (VoiceEntry)current;
-        var window = new VoiceWindow(character, GetVoicesAsync, client, player);
+        var window = new VoiceWindow(character, GetVoicesAsync, client, player, voiceSamples);
         VoiceChoice choice = await window.ShowDialog<VoiceChoice>(this);
         if(choice is not null) history.Do(() => choice.ApplyTo(character));
+    }
+
+    // Plays TaskAGI's sample of the character's voice, or stops it. This never uses the user's
+    // minutes, so it works in the examples too.
+    async void OnPlayVoice(object sender, RoutedEventArgs e) {
+        bool isStop = playingVoice is not null;
+        StopPlaying();
+        if(isStop) return;
+        PauseMix(goToEntry: false);
+
+        var character = (VoiceEntry)current;
+        int number = playNumber;
+        playingVoice = character.Voice;
+        try {
+            status.Text = LoadingVoice;
+            IsLoadingVoice = true;
+            VoiceChoice voice = (await GetVoicesAsync())
+                .FirstOrDefault(choice => choice.IsVoiceOf(character));
+            if(number != playNumber) return;
+            if(string.IsNullOrEmpty(voice?.Sample)) {
+                throw new TaskAgiException("TaskAGI has no sample of this voice.");
+            }
+            if(!voiceSamples.TryGetValue(voice.Sample, out byte[] sample)) {
+                sample = await client.DownloadSampleAsync(voice.Sample);
+                voiceSamples[voice.Sample] = sample;
+                if(number != playNumber) return;
+            }
+            IsLoadingVoice = false;
+            player.IsLooping = false;
+            player.Play(sample);
+            status.Text = "";
+            IsVoicePlaying = true;
+        } catch(Exception ex) when(ex is TaskAgiException || IsFileError(ex)) {
+            if(number != playNumber) return;
+            StopPlaying();
+            status.Text = $"Couldn't play the sample. {ex.Message}";
+        }
     }
 
     async void OnTrim(object sender, RoutedEventArgs e) {
@@ -4958,6 +5022,9 @@ public class MainWindow: Window {
     // Stops what is playing, or is paused or being generated, if it has been changed, so that the
     // next Play uses the change. A cue that becomes one that stops a sound has no buttons either.
     void StopChangedSample() {
+        if(playingVoice is not null && playingVoice != (current as VoiceEntry)?.Voice) {
+            StopPlaying();
+        }
         if(playingSample is null || playingSample.Equals(ReadSample(out _))) return;
         StopPlaying();
     }
@@ -4968,12 +5035,13 @@ public class MainWindow: Window {
         playNumber++;
         player?.Stop();
         playingSample = null;
-        isSampleStarted = IsSamplePlaying = false;
-        IsGenerating = IsReadingSound = false;
+        playingVoice = null;
+        isSampleStarted = IsSamplePlaying = IsVoicePlaying = false;
+        IsGenerating = IsReadingSound = IsLoadingVoice = false;
         playingRecipe = default;
         notesTimer.Stop();
         ShowNotes();
-        if(status.Text == GeneratingSpeech) status.Text = "";
+        if(status.Text is GeneratingSpeech or LoadingVoice) status.Text = "";
     }
 
     void OnChooseMood(object sender, RoutedEventArgs e) {
