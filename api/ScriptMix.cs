@@ -102,7 +102,7 @@ public class ScriptMix {
     // END OF
     // Returns where the script goes on after the entry, which must be in the script, in seconds.
     // This is where it starts too if it takes no time, such as a cue for a sound under what
-    // follows.
+    // follows. That is after its start if a negative delay makes the sound start early.
     //
     public double EndOf(ScriptEntry entry) {
         return parts[places[entry]].Next;
@@ -111,10 +111,10 @@ public class ScriptMix {
 
     // TAKES NO TIME
     // Returns whether the entry is in the mix but the script goes on from it at once, so that it
-    // can't be stayed at while the mix plays.
+    // can't be stayed at while the mix plays. It does from a sound under it that starts early too.
     //
     public bool TakesNoTime(ScriptEntry entry) {
-        return IsReady(entry) && EndOf(entry) <= StartOf(entry);
+        return IsReady(entry) && (EndOf(entry) <= StartOf(entry) || entry.Cue is { Under: true });
     }
 
 
@@ -123,16 +123,23 @@ public class ScriptMix {
     // or up to "length" seconds after it.
     //
     public IReadOnlyList<ScriptEntry> SoundsAt(double time, double length = 0) {
-        return entries.Where((_, i) => parts[i].Start <= time + length && time < parts[i].SoundEnd)
-                      .ToList();
+        return entries.Where((_, i) => parts[i].SoundStart <= time + length &&
+                                       time < parts[i].SoundEnd).ToList();
     }
 
 
     // RUN OF
     // Returns how the sound that the cue, which must be in the script, starts goes on, or null if
-    // it doesn't start one. It starts at StartOf the cue.
+    // it doesn't start one. It starts at SoundStartOf the cue.
     //
     public SoundRun RunOf(ScriptEntry cue) => parts[places[cue]].Run;
+
+
+    // SOUND START OF
+    // Returns where the sound that the cue starts is first heard, in seconds, which is after
+    // StartOf the cue if it has a delay.
+    //
+    public double SoundStartOf(ScriptEntry cue) => parts[places[cue]].SoundStart;
 
 
     // FOLLOW

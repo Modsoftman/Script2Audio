@@ -1640,6 +1640,7 @@ public class SoundCue: Editable {
     bool stop, wait, under, loop, isInline;
     string loopSeconds = "", seconds = "", volume = "", unrecognized = "";
     string tempo = "", pitch = "", pan = "", effect = "", rampStart = "", rampEnd = "";
+    string delay = "", pause = "";
 
     // Setting this to null does nothing, for the same reason as ScriptEntry.Speaker.
     public SoundEntry Sound {
@@ -1711,5 +1712,10 @@ public class SoundCue: Editable {
     public string Effect { get => effect; set => SetText(ref effect, value); }
     public string RampStart { get => rampStart; set => SetText(ref rampStart, value); }
     public string RampEnd { get => rampEnd; set => SetText(ref rampEnd, value); }
+    public string Delay { get => delay; set => SetText(ref delay, value); }
+
+    // The silence after the sound. A cue that is only a pause has its length in Seconds instead.
+    public string Pause { get => pause; set => SetText(ref pause, value); }
+
     public string Unrecognized { get => unrecognized; set => SetText(ref unrecognized, value); }
 }

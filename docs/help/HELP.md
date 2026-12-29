@@ -133,7 +133,7 @@ Changing the effect is free, and you hear it at once.
 Each entry of the script starts when the one before it ends. There are two ways to overlap them:
 
 - **A sound can play under the script.** The script goes on while it plays, so rain can fall behind a whole conversation.
-- **A dialog can start early.** A negative delay makes one character interrupt another.
+- **A dialog or a sound can start early.** A negative delay makes one character interrupt another, or a door slam over somebody's last word.
 
 ### The audio follows the script
 
@@ -880,8 +880,10 @@ A cue is the name of a sound in braces, such as `{knock}`. Normally the script w
 11. **Effect:** [what the sound is heard through](#effects), instead of its own, for this cue only.
 12. **Start ramp:** how many seconds the sound takes to get to this volume, up from silence. If its loop is already playing, it goes there from the volume that it has. If the cue stops the sound, this is how long it takes to fade out.
 13. **End ramp:** how many seconds before its end the sound starts to fall to silence. If the same loop is cued again, it goes to the volume of that cue instead.
+14. **Delay:** how many seconds after the cue the sound starts. If it plays under the script, the script goes on in the meantime, so a sound can come partway through a dialog. A negative number starts it early, over the end of what comes before.
+15. **Pause:** silence after the sound, before the script goes on. A sound under the script can't have one.
 
-**Play** plays the cue by itself, with its ramps. How two loops run into each other can only be heard by playing the script.
+**Play** plays the cue by itself, with its ramps, but without its delay and pause. How two loops run into each other can only be heard by playing the script.
 
 For example, this plays a storm quietly behind two dialogs:
 
@@ -897,7 +899,7 @@ Mara: Who's there?
 
 To fade the storm in and out, use `{storm; under; loop; volume=50; ramp-start=3}` and `{storm; stop; ramp-start=4}`. The script waits for a sound to fade out, unless the cue also has `under`.
 
-[Sound cues](../SCRIPT_FORMAT.md#sound-cues) and [Ramps](../SCRIPT_FORMAT.md#ramps) in the file format have more examples.
+[Sound cues](../SCRIPT_FORMAT.md#sound-cues), [Delays and pauses of sounds](../SCRIPT_FORMAT.md#delays-and-pauses-of-sounds) and [Ramps](../SCRIPT_FORMAT.md#ramps) in the file format have more examples.
 
 ### Pauses
 

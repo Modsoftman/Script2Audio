@@ -1684,6 +1684,22 @@
                                               PlaceholderText="none"
                                               ToolTip.Tip="How long before the sound ends it starts to fall to silence, or to the volume of the same loop if another cue carries it on" />
                                   </StackPanel>
+                                  <StackPanel Classes="field" Width="122"
+                                              m:HelpLink.Topic="SCRIPT_FORMAT.md#delays-and-pauses-of-sounds">
+                                    <TextBlock Text="Delay, in seconds" />
+                                    <ComboBox IsEditable="True" Text="{Binding Delay}"
+                                              ItemsSource="{x:Static m:Choices.Delays}"
+                                              PlaceholderText="0"
+                                              ToolTip.Tip="How long after this cue the sound starts. A negative number starts it early, over the end of what comes before. If it plays under the script, the script doesn't wait for the delay." />
+                                  </StackPanel>
+                                  <StackPanel Classes="field" Width="122"
+                                              m:HelpLink.Topic="SCRIPT_FORMAT.md#delays-and-pauses-of-sounds">
+                                    <TextBlock Text="Pause, in seconds" />
+                                    <ComboBox IsEditable="True" Text="{Binding Pause}"
+                                              ItemsSource="{x:Static m:Choices.Pauses}"
+                                              PlaceholderText="0"
+                                              ToolTip.Tip="Silence after the sound, before the script goes on. A sound that plays under the script can't have one." />
+                                  </StackPanel>
                                 </WrapPanel>
                               </StackPanel>
                               <StackPanel Classes="field"

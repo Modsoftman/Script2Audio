@@ -52,7 +52,7 @@ Everything that script2audio does, in brief. [Help](help/HELP.md) says how to us
 
 ## Timing and mixing
 
-- Set exact delays and pauses
+- Set exact delays and pauses for lines and sounds, and start either one early, over the end of what comes before
 - Make speech and sounds faster or slower at the same pitch, without using minutes
 - Set the volume of a line, a character, or a sound; or of all the voices, all the sounds, or the whole script
 - Put voices and sounds to the left or the right, and move a loop from one side to the other

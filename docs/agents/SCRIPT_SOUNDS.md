@@ -76,6 +76,7 @@ In `Script`, a cue is a name in braces, always **on a line of its own**, never i
 | `{storm; under; loop; volume=60; ramp-start=2}` | Changes a loop that is playing to this volume, over 2 seconds. A `pan` or an `effect` changes in the same way. |
 
 - **A cue can also have** `volume`, `tempo`, `pitch`, `pan` and `effect`, for this time only, and `ramp-end`, to fade out at the end.
+- **To place a sound exactly,** use `delay`, in seconds: `{thunder; under; delay=2}` comes 2 seconds into what follows, and `{slam; delay=-0.4}` over the end of what comes before, as for an interruption.
 - **A sound that is heard once** can be in its cue, and not in `Sounds`: `{[weather, f=95 thunder]; under}`. Give it a name there only if a later cue has to stop it or wait for it: `{gale: [wind]; under; loop}`. A file can't be in a cue.
 - **Put a cue where the sound is heard,** just before anyone reacts to it. If that is partway through a dialog, divide the dialog between two sentences, or make two of one that has it in the middle.
 - **A background** is `under` and `loop`, at a volume of about 20 to 40, so that the words stay clear. Bring it in and out with ramps, and stop it where the scene ends, or it goes on to the end of the script.

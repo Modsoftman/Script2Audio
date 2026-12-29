@@ -362,6 +362,62 @@ public sealed class MixerTests: IDisposable {
         AssertLength(start + 1.4, mix);
     }
 
+    // The storm lasts a second, or as long as it loops, and the knock half a second. The dialogs
+    // last a second. Each sound that is heard is listed with when it starts and ends, in the order
+    // of the cues, and then when the script goes on.
+    [Theory]
+    [InlineData("{storm; delay=0.5; pause=0.7}", "storm 0.5-1.5", 2.2)]
+    [InlineData("{storm; under; delay=0.5}", "storm 0.5-1.5", 0)]
+    [InlineData("Mara: [pause=0] Hi.\n\n{storm; delay=-0.4}", "storm 0.6-1.6", 1.6)]
+    [InlineData("Mara: [pause=0] Hi.\n\n{storm; under; delay=-0.4}", "storm 0.6-1.6", 1)]
+    [InlineData("Mara: [pause=0] Hi.\n\n{knock; delay=-0.8}", "knock 0.2-0.7", 1)]
+    [InlineData("Mara: [pause=0] Hi.\n\n{knock; delay=-9}", "knock 0-0.5", 1)]
+    // Each cuts off the one before when it starts, and not when it is cued.
+    [InlineData("{storm; under; delay=1}\n\n{storm; under; delay=1.5}",
+                "storm 1-1.5, storm 1.5-2.5", 0)]
+    [InlineData("{storm; under; delay=2}\n\n{storm; under; delay=1}", "storm 1-2", 0)]
+    [InlineData("{storm; under; loop=3}\n\n{storm; under; delay=2}\n\n{storm; delay=1}",
+                "storm 0-1, storm 1-2", 2)]
+    // It is stopped before it starts, so it doesn't cut off what was playing either.
+    [InlineData("{storm; under; delay=1}\n\n{storm; stop}\n\n{pause 2}", "", 2)]
+    [InlineData("{storm; under; loop}\n\n{storm; under; delay=2}\n\n{pause 1}\n\n" +
+                "{storm; stop}\n\n{pause 3}", "storm 0-1", 4)]
+    [InlineData("{storm; under; loop}\n\n{storm; under; loop; delay=9; volume=50}\n\n{pause 1}",
+                "storm 0-1", 1)]
+    [InlineData("{storm; under; delay=1}\n\n{storm; wait}", "storm 1-2", 2)]
+    // It starts before the stop, so there is nothing left to stop.
+    [InlineData("{storm; under; loop}\n\nMara: [pause=0] Hi.\n\n{storm; stop}\n\n" +
+                "{storm; loop=2; delay=-0.5}", "storm 0-0.5, storm 0.5-2.5", 2.5)]
+    public void ADelayMovesASound(string blocks, string sounds, double end) {
+        Script script = Read(blocks);
+        MixLayout layout = LayOut(script);
+        Assert.Equal(sounds, string.Join(", ", script.Blocks.Zip(layout.Parts)
+            .Where(pair => pair.Second.SoundEnd > pair.Second.SoundStart)
+            .Select(pair => string.Create(CultureInfo.InvariantCulture,
+                $"{((Cue)pair.First).Sound.Name} {Math.Round(pair.Second.SoundStart, 1)}-" +
+                $"{Math.Round(pair.Second.SoundEnd.Value, 1)}"))));
+        Assert.Equal(end, layout.Parts[^1].Next, 0.03);
+    }
+
+    // The loop goes on through all of it, and only its volume changes, where the second cue starts.
+    [Theory]
+    [InlineData("{storm; under; loop}\n\n{storm; under; loop; volume=50; delay=2}\n\n{pause 4}",
+                "0.5:100 1.5:100 3:50 3.8:50")]
+    [InlineData("{storm; under; loop}\n\n{knock}\n\n{pause 2.5}\n\n" +
+                "{storm; loop=3; volume=50; delay=-1}",
+                "0.5:100 1.5:100 3:50 4.8:50")]
+    // A stop that comes before the delay is over finds the first one still playing.
+    [InlineData("{storm; under; loop}\n\n{storm; under; loop; volume=0; delay=2}\n\n" +
+                "{pause 1}\n\n{storm; stop; ramp-start=2}\n\n{pause 1}",
+                "0.5:100 2:50 3.5:0")]
+    // The ramp of the stop never starts.
+    [InlineData("{storm; under; loop}\n\n{knock}\n\n{pause 2.5}\n\n" +
+                "{storm; stop; under; ramp-start=4}\n\n" +
+                "{storm; loop=3; delay=-1}", "0.5:100 2.5:100 4:100 4.8:100")]
+    public void ADelayedLoopCarriesOn(string blocks, string levels) {
+        AssertVolumes(Mix(blocks), levels);
+    }
+
     // Tom interrupts and stops first, so the script goes on when Mara has finished.
     [Fact]
     public void ContinuesWhenBothHaveFinished() {

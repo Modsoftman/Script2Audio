@@ -471,6 +471,8 @@ The exception is `#mark`, which can go with anything, and comes last:
 | `effect=name` | Replaces the sound's own effect, this time only. See [Effects](#effects). |
 | `ramp-start=seconds` | How long after this cue the sound takes to get to the cue's volume, or to silence with `stop`. It starts from silence, or from the volume that the sound's loop already has if this cue carries it on. See [Ramps](#ramps). |
 | `ramp-end=seconds` | How long before the sound ends, or another cue takes it over, its volume starts to change. It goes to silence, or to the volume of the next cue if that carries on the same loop. Can't be used with `stop`. See [Ramps](#ramps). |
+| `delay=seconds` | Starts the sound this long after the cue, or before it if it is negative. See [Delays and pauses of sounds](#delays-and-pauses-of-sounds). |
+| `pause=seconds` | Adds this much silence after the sound before the script continues. Can't be used with `under`. |
 | `#mark`, `#mark name` | Gives the cue a [bookmark](#bookmarks). |
 
 For example:
@@ -480,6 +482,30 @@ For example:
 | `{static; loop=5}` | Five seconds of static, then the script continues |
 | `{storm; under; loop=20}` | A storm behind the next 20 seconds of the script |
 | `{storm; under; loop; volume=40}` | A storm at 40% of its usual volume, which lasts until it is stopped |
+| `{thunder; under; delay=2}` | Thunder in two seconds' time, while the script continues |
+| `{slam; delay=-0.5}` | A door that slams over the last half second of what comes before |
+
+#### Delays and pauses of sounds
+
+A cue that plays a sound can have a `delay` and a `pause`, as a [dialog](#directions) can. Here the thunder comes partway through Mara's words, and the door slams over the end of them:
+
+```text
+{thunder; under; delay=2}
+
+Mara: [pause=0] It's only a storm. It will have passed over by the morning.
+
+{slam; delay=-0.5; pause=1}
+
+Mara: Who's there?
+```
+
+- **With `under`, only the sound waits for the delay.** The script continues at once. Without it, the script waits for the delay, the sound and the pause.
+- **A negative delay starts the sound early,** over the end of what comes before. As for an [interruption](#interruptions), it is counted back from where the script has got to, so it uses up any silence there first, and the sound never starts before the dialog or sound that it overlaps. The script continues when both have ended.
+- **A `pause` is added after the sound.** Unlike that of a dialog, it doesn't replace any silence that is in the sound itself. It can't be negative, and a sound that plays `under` the script can't have one, as nothing waits for it.
+- **Both are in seconds,** and can have decimals. The [tempo](#tempo) of the whole script makes them shorter or longer.
+- **They are only for cues that play a sound.** `Sounds` can't have them, and nor can a cue with `stop`, `wait` or `loop=0`.
+- **Everything about a sound that is [cued again](#several-sounds-at-once) happens when it starts, and not at its cue.** Until the delay is over, the same sound goes on as it was. Then it starts again or, if both are loops, carries on with the new options.
+- **A sound that is still to start can be called off.** It never starts if a `stop` comes first, or another cue that starts the same sound sooner. Nor does a plain `loop` if the script ends first.
 
 #### Sounds in a cue
 
@@ -618,6 +644,7 @@ A pause is written in braces like a sound cue: the word `pause`, a space, and ho
 - Like a cue, it is always on a line of its own.
 - Sounds that are already playing under the script continue through it.
 - After a dialog, it is added to the silence that the dialog ends with. To set the whole length of that silence, use the [`pause` direction](#directions) instead.
+- After a sound, it is the same as a [`pause` in its cue](#delays-and-pauses-of-sounds).
 - `pause` is reserved, so no sound in `Sounds` can be called `pause`, or have a name that starts with the word `pause`.
 
 ### Chapters and sections
@@ -1019,7 +1046,7 @@ Errors, which stop the run:
 - A block in the script that starts with neither a listed character, a brace nor a `#`. This is often a stray blank line, or a cue, in the middle of a dialog.
 - A later line of a dialog that starts with a listed character's name and a colon. This usually means the blank line before it is missing.
 - A sound cue or pause that isn't on a line of its own
-- A negative delay on a dialog with no dialog or sound before it to overlap
+- A negative delay on a dialog or a cue with no dialog or sound before it to overlap
 - A cue for a sound that isn't listed, or a sound file that doesn't exist, unless it is `[tbd]`
 - A sound to synthesize that doesn't exist, whose `[` isn't closed, or that has a mistake in its [notes](MUSIC_NOTATION.md)
 - Options of a synthesized sound that are inside its brackets
@@ -1032,7 +1059,8 @@ Errors, which stop the run:
 - A cue that combines `wait` with another option, or `stop` with any but `ramp-start` and `under`, not counting `#mark`
 - A cue with `stop` and `under` but no `ramp-start`
 - Ramps that add up to more than the number of seconds of their `loop`
-- A tempo, a pitch, a pan or an effect on a `loop=0`
+- A tempo, a pitch, a pan, an effect, a delay or a pause on a `loop=0`
+- A `pause` on a cue with `under`
 - An effect that there isn't
 - A `wait` cue for a sound that is playing under the script with a plain `loop`, which would never end
 - A cue with a plain `loop` but no `under`

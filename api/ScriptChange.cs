@@ -593,6 +593,8 @@ public class ScriptChange {
                 new("effect", cue.Effect),
                 new("start ramp", cue.RampStart, Unit.Seconds),
                 new("end ramp", cue.RampEnd, Unit.Seconds),
+                new("delay", cue.Delay, Unit.Seconds),
+                new("pause", cue.Pause, Unit.Seconds),
                 new("length", cue.Seconds, Unit.Seconds),
                 Flag(Bookmark, block.IsMarked),
                 new(BookmarkName, block.BookmarkName),

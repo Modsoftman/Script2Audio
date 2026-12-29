@@ -18,6 +18,9 @@ using NAudio.Wave;
 // ends or is stopped, which can be long after Next, or null if it doesn't start one.
 //
 public record MixPart(double Start, double Next, double? SoundEnd) {
+    // When the sound that it starts is first heard, which is after Start if it has a delay.
+    public double SoundStart { get; init; } = Start;
+
     // How the sound that it starts goes on, or null if it doesn't start one.
     public SoundRun Run { get; init; }
 }
@@ -470,6 +473,13 @@ public class MixLayout {
         public SoundPlay After { get; set; }
         public List<(long At, long End)> Stops { get; } = new();
 
+        // Whether a cue has stopped it without a ramp.
+        public bool IsStopped { get; set; }
+
+        // Puts what its sound last played back to how it was before this cut that off or carried
+        // it on, for when this turns out never to start.
+        public Action Undo { get; init; }
+
         // How long its ramps are, once they fit, and how much of the change to the volume of After
         // comes before that starts.
         public long StartLength { get; set; }
@@ -480,8 +490,9 @@ public class MixLayout {
         public bool IsMoment => Cue.LoopSeconds == 0;
     }
 
-    // Everything that the cues have started, in order, and the last of each sound, which is the
-    // only one that can still be playing.
+    // Everything that the cues have started, in the order of the cues, and the last of each sound,
+    // which is the only one that can still be playing after it has started. With a delay, that can
+    // be later than where the script has got to. Those of one sound start in the same order.
     readonly List<SoundPlay> plays = new();
     readonly Dictionary<Sound, SoundPlay> playing = new();
 
@@ -535,22 +546,27 @@ public class MixLayout {
         for(int i = 0; i < script.Blocks.Count; i++) {
             beforeBlock?.Invoke(i);
             Block block = script.Blocks[i];
-            int clipCount = clips.Count;
             long start = now;
+            MixClip clip = null;
             if(block is Dialog dialog) {
-                if(findAudio(dialog) is ClipAudio speech) Add(dialog, speech);
+                if(findAudio(dialog) is ClipAudio speech) clip = Add(dialog, speech);
             } else if(block is PauseCue pause) {
                 now += Samples(pause.Seconds / tempo);
             } else if(block is Cue cue) {
                 ClipAudio sound = cue.Stop || cue.Wait ? null : findAudio(cue);
-                if(cue.Stop || cue.Wait || sound is not null) Add(cue, sound);
+                if(cue.Stop || cue.Wait || sound is not null) clip = Add(cue, sound);
             }
-            // A dialog that interrupts begins before the script had got to it.
-            MixClip clip = clips.Count > clipCount ? clips[clipCount] : null;
+            // What has a negative delay begins before the script had got to it.
             if(clip is not null) start = Math.Min(start, clip.Start);
             places.Add((start, now, clip, block is Cue));
         }
 
+        // One that repeats until it is stopped never starts if its delay goes on for longer than
+        // the script, so what it would have cut off goes on until then.
+        foreach(Sound sound in playing.Keys.ToList()) {
+            while(playing.TryGetValue(sound, out SoundPlay last) &&
+                  last.Clip.End == long.MaxValue && last.Clip.Start > now) Cancel(last);
+        }
         // Sounds that repeat until they are stopped end with the script. Others finish.
         foreach(MixClip clip in clips.Where(clip => clip.End == long.MaxValue)) StopAt(now, clip);
         // Where a ramp is can depend on what comes after it.
@@ -567,7 +583,8 @@ public class MixLayout {
         Parts = places.Zip(script.Blocks, (place, block) => new MixPart(
             ToSeconds(place.Start), ToSeconds(place.Next),
             place.IsSound && place.Clip is not null ? ToSeconds(place.Clip.End) : null) {
-            Run = FindRun(block as Cue, place.Clip),
+            SoundStart = ToSeconds(place.Clip?.Start ?? place.Start),
+            Run        = FindRun(block as Cue, place.Clip),
         }).ToList();
         BlockClips = places.Select(place => place.Clip).ToList();
         Speech = script.Blocks.Zip(BlockClips)
@@ -642,19 +659,17 @@ public class MixLayout {
 
 
     // ADD
-    // Puts the dialog where the script has got to, which then continues after it.
+    // Puts the dialog where the script has got to, which then continues after it. Returns its clip.
     //
-    void Add(Dialog dialog, ClipAudio speech) {
+    MixClip Add(Dialog dialog, ClipAudio speech) {
         long length = speech.Length;
         if(dialog.Pause is double pause) {
             length = speech.SpokenLength + Samples(pause / tempo);
         }
 
-        // A long interruption starts with what it interrupts, and not before.
-        long start = now + Samples(dialog.Delay / tempo);
-        if(dialog.Delay < 0) start = Math.Max(start, lastStart);
+        long start = FindStart(dialog.Delay);
         float gain = (float)(Loudness.ToGain(dialog.Volume) / short.MaxValue);
-        Add(new MixClip {
+        MixClip clip = Add(new MixClip {
             IsSpeech = true,
             Pieces   = speech.Pieces,
             Plain    = speech.Plain,
@@ -667,47 +682,63 @@ public class MixLayout {
         });
         lastStart = start;
         now = Math.Max(now, start + length);
+        return clip;
+    }
+
+
+    // FIND START
+    // Returns where something with this delay starts, if the script has got to it. If it overlaps
+    // something for a long time, it starts along with that, and not before.
+    //
+    long FindStart(double delay) {
+        long start = now + Samples(delay / tempo);
+        return delay < 0 ? Math.Max(start, lastStart) : start;
     }
 
 
     // ADD
     // Does what the cue says where the script has got to. "sound" is the audio that it plays, or
-    // null if it doesn't play any.
+    // null if it doesn't play any. Returns the clip of that, or null.
     //
-    void Add(Cue cue, ClipAudio sound) {
-        playing.TryGetValue(cue.Sound, out SoundPlay last);
+    MixClip Add(Cue cue, ClipAudio sound) {
         if(cue.Wait) {
-            if(last is null) return;
+            if(!playing.TryGetValue(cue.Sound, out SoundPlay heard) || heard.IsStopped) return null;
             // A dialog can now overlap the sound, but still can't start before the last dialog.
-            lastStart = Math.Max(lastStart, last.Clip.Start);
-            now = Math.Max(now, last.Clip.End);
-            return;
+            lastStart = Math.Max(lastStart, heard.Clip.Start);
+            now = Math.Max(now, heard.Clip.End);
+            return null;
         }
         if(cue.Stop) {
-            if(last is not null) Stop(cue, last);
-            return;
+            if(FindLast(cue.Sound, now) is SoundPlay stopped) Stop(cue, stopped);
+            return null;
         }
+        long start = FindStart(cue.Delay);
+        SoundPlay last = FindLast(cue.Sound, start);
+        Action undo = Remember(cue.Sound, last);
 
         // A loop that is cued while the same loop plays, or just as it ends, carries on from where
         // that got to, with no fade between them, so that it doesn't break off and start again.
         // Once a ramp has stopped it, it is over, though. Anything else starts from the beginning,
         // and so does a loop with another tempo or pitch, as its places are other moments. One that
         // only sets the volume has no settings but that, so it takes those of the loop beside it.
-        bool isOver = last is null || last.Clip.End < now ||
-                      last.Clip.End == now && last.Stops.Count > 0;
+        // With a negative delay, it can start before a cue that stopped the sound, which then
+        // stopped nothing.
+        last?.Stops.RemoveAll(stop => stop.At > start);
+        bool isOver = last is null || last.Clip.End < start ||
+                      last.Clip.End == start && (last.Stops.Count > 0 || last.IsStopped);
         bool joins = !isOver && cue.Loop && last.Clip.Loop &&
                      (cue.LoopSeconds == 0 || last.Clip.Audio.IsSameButForEffect(sound) ||
                       last is { IsMoment: true, Before: null });
         if(joins && cue.LoopSeconds == 0) sound = last.Clip.Audio;
 
         // A sound only plays one copy at a time, so starting it again while it plays stops it too.
-        if(last is not null) StopAt(now, last.Clip);
+        if(last is not null) StopAt(start, last.Clip);
         long offset = 0;
         double? loopSeconds = cue.LoopSeconds / tempo;
         bool fadesIn = true;
         double pan = cue.Pan, panFrom = 0;
         long panLength = 0, blendLength = 0;
-        ClipAudio heard = null;
+        ClipAudio blended = null;
         if(joins) {
             MixClip earlier = last.Clip;
             earlier.IsCut = false;
@@ -728,16 +759,17 @@ public class MixLayout {
                 panLength = settling;
             }
             if(earlier.LastHeard != sound && !fadesIn) {
-                heard = earlier.LastHeard;
+                blended = earlier.LastHeard;
                 blendLength = settling;
             }
         }
         SoundQueue queue = sound.GetQueue(cue.Loop, loopSeconds, offset, fadesIn, fadeOut: true);
-        long end = queue.Length is long length ? now + length : long.MaxValue;
+        long end = queue.Length is long length ? start + length : long.MaxValue;
         float gain = (float)(Loudness.ToGain(cue.Volume) / short.MaxValue);
         var play = new SoundPlay {
             Cue    = cue,
             Before = joins ? last : null,
+            Undo   = undo,
             Clip   = new MixClip {
                 Pieces      = queue.Pieces,
                 Channels    = queue.Format.Channels,
@@ -745,36 +777,85 @@ public class MixLayout {
                 Pan         = pan,
                 PanFrom     = panFrom,
                 PanLength   = panLength,
-                BlendAudio  = heard,
-                BlendPieces = heard?.GetQueue(loop: true, seconds: null, offset, fadeIn: false,
+                BlendAudio  = blended,
+                BlendPieces = blended?.GetQueue(loop: true, seconds: null, offset, fadeIn: false,
                                               fadeOut: false).Pieces,
                 BlendLength = blendLength,
-                Start       = now,
-                End         = cue.LoopSeconds == 0 ? now : end,
+                Start       = start,
+                End         = cue.LoopSeconds == 0 ? start : end,
                 Audio       = sound,
                 Loop        = cue.Loop,
                 LoopSeconds = loopSeconds,
                 Offset      = offset,
                 Joins       = !fadesIn,
-                Echoes      = MakeEchoes(sound, isSpeech: false, gain, now),
+                Echoes      = MakeEchoes(sound, isSpeech: false, gain, start),
             },
         };
         if(joins) last.After = play;
         plays.Add(play);
         Add(play.Clip);
         playing[cue.Sound] = play;
-        if(cue.Under) return;
-        lastStart = now;
-        now = play.Clip.End;
+        if(cue.Under) return play.Clip;
+        lastStart = start;
+        now = Math.Max(now, play.Clip.End + Samples(cue.Pause / tempo));
+        return play.Clip;
     }
 
 
     // ADD
-    // Adds the clip to the mix, and its echoes after it.
+    // Adds the clip to the mix, and its echoes after it. Returns the clip.
     //
-    void Add(MixClip clip) {
+    MixClip Add(MixClip clip) {
         clips.Add(clip);
         if(clip.Echoes is not null) clips.Add(clip.Echoes);
+        return clip;
+    }
+
+
+    // FIND LAST
+    // Returns what the sound last played that has started by "time", or null if there is none.
+    // Anything that would start later, because of its delay, never does.
+    //
+    SoundPlay FindLast(Sound sound, long time) {
+        while(playing.TryGetValue(sound, out SoundPlay last)) {
+            if(last.Clip.Start <= time) return last;
+            Cancel(last);
+        }
+        return null;
+    }
+
+
+    // CANCEL
+    // Takes out what a cue would have played, which must be the last of its sound.
+    //
+    void Cancel(SoundPlay play) {
+        // Clips that sound the same are equal.
+        clips.RemoveAll(clip => ReferenceEquals(clip, play.Clip) ||
+                                ReferenceEquals(clip, play.Clip.Echoes));
+        plays.Remove(play);
+        play.Clip.End = play.Clip.Start;
+        if(play.Clip.Echoes is MixClip echoes) echoes.End = echoes.Start;
+        play.Undo();
+    }
+
+
+    // REMEMBER
+    // Returns what puts "last", what the sound last played, back to how it is now. It can be null.
+    //
+    Action Remember(Sound sound, SoundPlay last) {
+        if(last is null) return () => playing.Remove(sound);
+        MixClip clip = last.Clip, was = clip with { };
+        MixClip echoes = clip.Echoes, echoesWere = echoes is null ? null : echoes with { };
+        List<(long, long)> stops = last.Stops.ToList();
+        return () => {
+            (clip.Pieces, clip.End, clip.IsCut, clip.BlendLength) =
+                (was.Pieces, was.End, was.IsCut, was.BlendLength);
+            if(echoes is not null) (echoes.End, echoes.IsCut) = (echoesWere.End, echoesWere.IsCut);
+            last.Stops.Clear();
+            last.Stops.AddRange(stops);
+            last.After = null;
+            playing[sound] = last;
+        };
     }
 
 
@@ -804,7 +885,7 @@ public class MixLayout {
         MixClip clip = last.Clip;
         if(clip.End <= now || !(cue.RampStart > 0)) {
             StopAt(now, clip);
-            playing.Remove(cue.Sound);
+            last.IsStopped = true;
             return;
         }
         long length = Samples(cue.RampStart.Value / tempo);

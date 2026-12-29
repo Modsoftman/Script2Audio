@@ -142,7 +142,8 @@ public record Dialog(Character Character, string Text, int Line): Block(Line) {
 // too, the pitch is added to the sound's, and the pan and the effect replace it. RampStart is how
 // many seconds the sound takes to get to its volume after the cue, or to silence if the cue stops
 // it, and RampEnd how long before its end its volume starts to change. They are null if they aren't
-// given.
+// given. Delay is as for a Dialog, and Pause how many seconds of silence come after the sound before
+// the script goes on, which one under the script never has.
 //
 public record Cue(Sound Sound, int Line): Block(Line) {
     public bool Stop { get; init; }
@@ -157,6 +158,8 @@ public record Cue(Sound Sound, int Line): Block(Line) {
     public string Effect { get; init; } = Sound.Effect;
     public double? RampStart { get; init; }
     public double? RampEnd { get; init; }
+    public double Delay { get; init; }
+    public double Pause { get; init; }
 }
 
 

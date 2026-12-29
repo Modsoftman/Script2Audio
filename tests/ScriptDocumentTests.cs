@@ -281,6 +281,10 @@ public class ScriptDocumentTests {
         cue.RampEnd = "2";
         cue.RampStart = "0.5";
         Assert.Equal("{door; under; loop; ramp-start=0.5; ramp-end=2}", document.Entries[1].Text);
+        document.Entries[1].Text = "{door; Pause=1; delay = -0.5; volume=50}";
+        Assert.Equal(("-0.5", "1", ""), (cue.Delay, cue.Pause, cue.Unrecognized));
+        cue.Volume = "";
+        Assert.Equal("{door; delay=-0.5; pause=1}", document.Entries[1].Text);
         document.Entries[1].Text = "{door; Ramp-Start = 3}";
         Assert.Equal(("3", "", ""), (cue.RampStart, cue.RampEnd, cue.Unrecognized));
     }
@@ -559,6 +563,9 @@ public class ScriptDocumentTests {
     [InlineData("{door; stop; ramp-end=1}", "can't have a ramp-end")]
     [InlineData("{door; stop; under}", "needs a ramp-start")]
     [InlineData("{door; stop; loop=1}", "can't have other options")]
+    [InlineData("{door; wait; delay=1}", "can't have other options")]
+    [InlineData("{door; under; pause=1}", "can't have a pause")]
+    [InlineData("{door; loop=0; pause=1}", "a loop of 0 seconds can't have")]
     [InlineData("{door; under; loop}\n\n{door; wait}", "Entry 2: this would wait forever")]
     [InlineData("{door; seconds=3}", "'seconds=3' isn't an option")]
     [InlineData("{pause}", "needs a number of seconds")]
@@ -580,6 +587,7 @@ public class ScriptDocumentTests {
     [InlineData("{door; under; loop; ramp-end=2}\n\n{door; stop; under; ramp-start=4}\n\n" +
                 "{door; wait}")]
     [InlineData("{door; loop=0}\n\n{door; loop=3; ramp-start=2; ramp-end=1}")]
+    [InlineData("{door; delay=-1; pause=0.5}\n\n{door; under; delay=2}")]
     [InlineData("{pause 12.38}")]
     public void FindsNoProblemsInGoodScripts(string entries) {
         Assert.Empty(ScriptDocumentChecker.Check(Read(Header + entries), null));

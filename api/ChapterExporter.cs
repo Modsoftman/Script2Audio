@@ -64,11 +64,12 @@ public static class ChapterExporter {
         MovePaths(copy, folder, newFolder);
         foreach(ScriptEntry entry in playing) {
             // Its comments and its bookmark are about where it is in the whole script, and it has
-            // got to its volume by now.
+            // started and got to its volume by now.
             var cue = new ScriptEntry(copy, entry.Content);
             copy.Entries.Add(cue);
             cue.IsMarked = false;
             cue.Cue.RampStart = "";
+            cue.Cue.Delay = "";
         }
         foreach(ScriptEntry entry in chapter) {
             var added = new ScriptEntry(copy, entry.Text);

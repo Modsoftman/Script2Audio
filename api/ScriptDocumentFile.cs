@@ -799,6 +799,8 @@ public static class ScriptDocumentFile {
         cue.Effect = isPause ? "" : options.Take("effect");
         cue.RampStart = isPause ? "" : options.Take("ramp-start");
         cue.RampEnd = isPause ? "" : options.Take("ramp-end");
+        cue.Delay = isPause ? "" : options.Take("delay");
+        cue.Pause = isPause ? "" : options.Take("pause");
         cue.Unrecognized = options.Rest;
         return bookmark;
     }
@@ -1132,7 +1134,9 @@ public static class ScriptDocumentFile {
                                   Setting("pan", cue.Pan),
                                   Setting("effect", cue.Effect),
                                   Setting("ramp-start", cue.RampStart),
-                                  Setting("ramp-end", cue.RampEnd), cue.Unrecognized, mark) + "}";
+                                  Setting("ramp-end", cue.RampEnd),
+                                  Setting("delay", cue.Delay), Setting("pause", cue.Pause),
+                                  cue.Unrecognized, mark) + "}";
     }
 
 

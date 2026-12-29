@@ -515,14 +515,16 @@ public class ScriptDocumentChecker {
         double? rampEnd = SoundSampler.ReadNumber(cue.RampEnd);
         bool hasTempo = cue.Tempo.Trim() != "" || cue.Pitch.Trim() != "" ||
                         cue.Pan.Trim() != "" || cue.Effect.Trim() != "";
-        bool hasPlayOptions = cue.Loop || cue.Volume.Trim() != "" || hasTempo;
+        bool hasTiming = cue.Delay.Trim() != "" || cue.Pause.Trim() != "";
+        bool hasPlayOptions = cue.Loop || cue.Volume.Trim() != "" || hasTempo || hasTiming;
         bool hasRamps = rampStart is not null || rampEnd is not null;
         if(cue.Stop && (hasPlayOptions || cue.Wait)) {
             Report($"the cue that stops '{name}' can't have other options, except ramp-start " +
                    "and under.");
         } else if(cue.Wait && (hasPlayOptions || cue.Under || hasRamps)) {
             Report($"the cue that waits for '{name}' can't have other options.");
-        } else if(cue.Loop && hasTempo && SoundSampler.ReadNumber(cue.LoopSeconds) == 0) {
+        } else if(cue.Loop && (hasTempo || hasTiming) &&
+                  SoundSampler.ReadNumber(cue.LoopSeconds) == 0) {
             Report(ScriptParser.MomentHasNone);
         } else if(ScriptParser.DescribeRampMistake(
                       cue.Stop, cue.Loop, SoundSampler.ReadNumber(cue.LoopSeconds), rampStart,
@@ -530,6 +532,8 @@ public class ScriptDocumentChecker {
             Report(mistake);
         } else if(cue.Stop && cue.Under && rampStart is null) {
             Report($"to stop '{name}' under the script, {ScriptParser.UnderNeedsRamp}");
+        } else if(cue.Under && cue.Pause.Trim() != "") {
+            Report(ScriptParser.UnderHasNoPause);
         }
         if(cue.Wait && !cue.IsInline) {
             SoundCue last = document.Entries.TakeWhile(e => e != entry).Select(e => e.Cue)
@@ -560,6 +564,8 @@ public class ScriptDocumentChecker {
         }
         CheckNumber("ramp-start", cue.RampStart, 0, double.MaxValue);
         CheckNumber("ramp-end", cue.RampEnd, 0, double.MaxValue);
+        CheckNumber("delay", cue.Delay, double.MinValue, double.MaxValue);
+        CheckNumber("pause", cue.Pause, 0, double.MaxValue);
         CheckUnrecognized(cue.Unrecognized);
     }
 

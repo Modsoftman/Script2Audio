@@ -205,7 +205,10 @@ public record HelpTopic(string Document, string Heading) {
            // A mood can be any word.
            (match.Groups[2].Value == "=" || entry is ScriptEntry { Cue: not null }) &&
            Options.TryGetValue(match.Groups[1].Value, out HelpTopic option)) {
-            return option;
+            // Those of a dialog have other headings.
+            bool isTiming = match.Groups[1].Value.ToLowerInvariant() is "delay" or "pause";
+            return isTiming && !isDialog
+                ? new HelpTopic(Format, "delays-and-pauses-of-sounds") : option;
         }
         if(part.StartsWith("#mark", StringComparison.OrdinalIgnoreCase)) return Parse("bookmarks");
         if(!isInBrackets || entry is not SpeechEntry) return null;

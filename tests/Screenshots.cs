@@ -301,7 +301,8 @@ public sealed class Screenshots: IDisposable {
                   Labeled("Play it under the script"), Labeled("Loop"),
                   Field("Loop for, in seconds"), Field("Volume %"),
                   Field("Tempo"), Field("Pitch, semitones"), Field("Pan"), Field("Effect"),
-                  Field("Start ramp, seconds"), Field("End ramp, seconds"));
+                  Field("Start ramp, seconds"), Field("End ramp, seconds"),
+                  Field("Delay, in seconds"), Field("Pause, in seconds"));
     }
 
     // Has the panel for a pronunciation, beside the script with the word that it is for.

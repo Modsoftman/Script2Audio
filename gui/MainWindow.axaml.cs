@@ -5711,7 +5711,7 @@ public class MainWindow: Window {
             foreach(ScriptEntry cue in playback.Sounds) {
                 SoundRun run = playback.Mix.RunOf(cue);
                 Add(FindRecipe(cue), run,
-                    run.PlaceAt(playback.Time - playback.Mix.StartOf(cue)));
+                    run.PlaceAt(playback.Time - playback.Mix.SoundStartOf(cue)));
             }
         }
         tunes = used;

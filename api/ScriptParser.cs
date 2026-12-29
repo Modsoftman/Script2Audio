@@ -1025,7 +1025,7 @@ public static class ScriptParser {
             .Where(name => name is not null).ToHashSet(StringComparer.OrdinalIgnoreCase);
         // Those that were, but have been stopped or waited for.
         var ended = new HashSet<Sound>();
-        // Whether there is something that a dialog can overlap.
+        // Whether there is something that a dialog or a sound can overlap.
         bool canOverlap = false;
         var divisions = new DivisionCounter(title);
         for(int i = start; i < lines.Count; i++) {
@@ -1054,6 +1054,7 @@ public static class ScriptParser {
             if(inline is not null) {
                 Cue starter = ParseInline(inline, first + 1, sounds, shared, problems);
                 if(starter is null) continue;
+                CheckDelay(starter.Delay, starter.Line);
                 used.Add(starter.Sound);
                 if(starter.Under) playing[starter.Sound] = starter;
                 canOverlap |= !starter.Under;
@@ -1077,6 +1078,7 @@ public static class ScriptParser {
                 }
                 Cue cue = ParseCue(content, first + 1, sounds, laterNames, problems);
                 if(cue is null) continue;
+                CheckDelay(cue.Delay, cue.Line);
                 used.Add(cue.Sound);
                 bool wasPlaying = playing.Remove(cue.Sound, out Cue started);
                 string misuse = !cue.Sound.IsInline ? null : InlineSound.DescribeUse(
@@ -1158,11 +1160,7 @@ public static class ScriptParser {
                 string message = DescribePitch(DialogPitches, dialog.Pitch);
                 problems.Add(Error(first + 1, char.ToUpperInvariant(message[0]) + message[1..]));
             }
-            if(dialog.Delay < 0 && !canOverlap) {
-                problems.Add(Error(first + 1,
-                    "The delay can't be negative, because there is no dialog or sound before " +
-                    "this one to overlap."));
-            }
+            CheckDelay(dialog.Delay, first + 1);
             canOverlap = true;
             blocks.Add(dialog);
         }
@@ -1178,6 +1176,13 @@ public static class ScriptParser {
                                      $"'{name}' is never used in the script."));
         }
         return blocks;
+
+        void CheckDelay(double delay, int line) {
+            if(delay >= 0 || canOverlap) return;
+            problems.Add(Error(line,
+                "The delay can't be negative, because there is no dialog or sound before this " +
+                "one to overlap."));
+        }
     }
 
 
@@ -1464,6 +1469,15 @@ public static class ScriptParser {
                 double ramp = ParseNumber(key, value, 0, double.MaxValue, line, problems);
                 cue = key == "ramp-start" ? cue with { RampStart = ramp }
                                           : cue with { RampEnd = ramp };
+            } else if(key == "delay" && value is not null) {
+                cue = cue with {
+                    Delay = ParseNumber(key, value, double.MinValue, double.MaxValue, line,
+                                        problems),
+                };
+            } else if(key == "pause" && value is not null) {
+                cue = cue with {
+                    Pause = ParseNumber(key, value, 0, double.MaxValue, line, problems),
+                };
             } else if(key == "volume" && value is not null) {
                 double volume = ParseNumber(key, value, 0, 200, line, problems);
                 cue = cue with { Volume = sound.Volume * volume / 100 };
@@ -1481,8 +1495,8 @@ public static class ScriptParser {
                 problems.Add(Error(line,
                     $"'{part}' isn't a cue option. They are under, loop, loop=seconds, " +
                     "volume=number, tempo=number, pitch=number, pan=number, " +
-                    "effect=name, ramp-start=seconds, " +
-                    "ramp-end=seconds, stop, wait and #mark."));
+                    "effect=name, ramp-start=seconds, ramp-end=seconds, delay=seconds, " +
+                    "pause=seconds, stop, wait and #mark."));
             }
         }
 
@@ -1493,13 +1507,17 @@ public static class ScriptParser {
         } else if(cue.Stop && seen.Except(["stop", "under", "ramp-start", "ramp-end"]).Any()) {
             problems.Add(Error(line, "A cue that stops a sound can't have other options, except " +
                                      "ramp-start and under."));
-        } else if(cue.LoopSeconds == 0 && seen.Overlaps(["tempo", "pitch", "pan", "effect"])) {
+        } else if(cue.LoopSeconds == 0 && seen.Overlaps(["tempo", "pitch", "pan", "effect",
+                                                         "delay", "pause"])) {
             problems.Add(Error(line, char.ToUpperInvariant(MomentHasNone[0]) +
                                      MomentHasNone[1..]));
         } else if(mistake is not null) {
             problems.Add(Error(line, char.ToUpperInvariant(mistake[0]) + mistake[1..]));
         } else if(cue.Stop && cue.Under && cue.RampStart is null) {
             problems.Add(Error(line, $"To stop the sound under the script, {UnderNeedsRamp}"));
+        } else if(cue.Under && seen.Contains("pause")) {
+            problems.Add(Error(line, char.ToUpperInvariant(UnderHasNoPause[0]) +
+                                     UnderHasNoPause[1..]));
         } else if(cue.Loop && cue.LoopSeconds is null && !cue.Under) {
             problems.Add(Error(line,
                 "This would loop forever. Give it a number of seconds, as in loop=5, or add " +
@@ -1518,10 +1536,15 @@ public static class ScriptParser {
     }
 
 
-    // What is wrong with a tempo, a pitch, a pan or an effect on a loop that only sets the volume.
+    // What is wrong with anything but a volume on a loop that only sets that.
     internal const string MomentHasNone =
-        "a loop of 0 seconds can't have a tempo, a pitch, a pan or an effect. It has those of " +
-        "the loop beside it.";
+        "a loop of 0 seconds can't have a tempo, a pitch, a pan, an effect, a delay or a pause. " +
+        "It only sets the volume of the loop beside it.";
+
+    // What is wrong with a pause after a sound that the script doesn't wait for.
+    internal const string UnderHasNoPause =
+        "a sound under the script can't have a pause, because the script doesn't wait for it. " +
+        "For silence before the script goes on, add a pause of its own, as in {pause 2}.";
 
     // What is missing from a cue that stops its sound under the script.
     internal const string UnderNeedsRamp =
