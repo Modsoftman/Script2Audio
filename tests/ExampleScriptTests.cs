@@ -59,6 +59,7 @@ public sealed class ExampleScriptTests: IDisposable {
     [InlineData("STORY_TO_SCRIPT.md", "The Late Train")]
     [InlineData("SCRIPT_BASICS.md", "The Visitor")]
     [InlineData("SCRIPT_SOUNDS.md", "The Storm")]
+    [InlineData("DIRECT_VOICES.md", "The Last Ferry")]
     public void TheScriptInTheInstructionsForAnAgentHasNoMistakes(string name, string title) {
         string path = Path.Combine(Source, "..", "agents", name);
         string text = File.ReadAllText(path).ReplaceLineEndings("\n");

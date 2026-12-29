@@ -15,6 +15,7 @@ Your task is to turn a story into a script for script2audio: an audiobook with a
 | The story has chapters, or is too long to write in one go | [LONG_STORIES.md](LONG_STORIES.md) |
 | You want to see how a finished script puts sounds, music and scenes together | [example_script.s2a](../example/example_script.s2a), 9 KB |
 | The story needs several effects | [effects.s2a](../example/effects.s2a), a script with every one, 9 KB |
+| Characters clash, plead or interrupt each other, or the user has listened to the script and wants it better | [DIRECT_VOICES.md](DIRECT_VOICES.md): casting for contrast, small changes of tempo, pitch and volume, and how to improve a script from an MP3 |
 | There is no cover, and you can generate images | [MAKE_COVER.md](MAKE_COVER.md) |
 | You need something rare, or can't explain a mistake | Only the heading that you need of [SCRIPT_FORMAT.md](../SCRIPT_FORMAT.md). `SCRIPT_BASICS.md` ends with a list of them. |
 | The cheat sheet doesn't have what a sound needs | Only the heading that you need of [INSTRUMENTS.md](../INSTRUMENTS.md), on what each sounds like, or [MUSIC_NOTATION.md](../MUSIC_NOTATION.md), on the notes |
@@ -121,7 +122,7 @@ Once the speech has been generated, changing the words, a mood, the voice, the s
 
 ## Hand it over
 
-Save it as UTF-8 in a file that ends in `.s2a`. Then say where it is, what needs the user's judgment, and which sounds you added or still need a file. If you can't write files, reply with only the script as plain text, line 1 being the title, and put the rest in another message, or clearly after it.
+Save it as UTF-8 in a file that ends in `.s2a`. Then say where it is, what needs the user's judgment, and which sounds you added or still need a file. Suggest that they generate the speech, listen, and give you an MP3 with what bothers them, so that you can [improve it](DIRECT_VOICES.md#listen-and-improve-it). If you can't write files, reply with only the script as plain text, line 1 being the title, and put the rest in another message, or clearly after it.
 
 If there is a cover, name it in `Metadata`. If there isn't and you can't make one, give the user a prompt for an image generator.
 
