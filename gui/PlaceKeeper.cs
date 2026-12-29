@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Knows the size and place that a window has when it isn't maximized or minimized, also while it
-// is, and puts the main window and the larger dialogs back as they were.
+// is, and puts the main window back as it was. DialogSizes sees to the dialogs.
 
 using System;
 using System.Linq;
@@ -62,28 +62,11 @@ sealed class PlaceKeeper {
         return isBack;
     }
 
-    // Gives a dialog the size that the user gave it last, if any, before it opens over "owner".
-    // Another size is only remembered if the user chose it, so that a new version of the app can
-    // still have a better one.
-    public static void FollowSize(Window dialog, Window owner, WindowSettings settings) {
-        if(settings is null) return;
-        string name = dialog.GetType().Name;
-        if(settings.ReadDialogSize(name) is (int width, int height)) {
-            if(owner.Screens.ScreenFromWindow(owner) is Screen screen) {
-                ScreenArea area = AreaOf(screen);
-                width = Math.Min(width, (int)(area.Width / area.Scaling));
-                height = Math.Min(height, (int)(area.Height / area.Scaling));
-            }
-            (dialog.Width, dialog.Height) = (width, height);
-        }
-        (int Width, int Height) opened = (RoundUp(dialog.Width), RoundUp(dialog.Height));
-        var keeper = new PlaceKeeper(dialog) { size = new Size(dialog.Width, dialog.Height) };
-        dialog.Closed += (_, _) => {
-            (int Width, int Height) last = (RoundUp(keeper.size.Width),
-                                            RoundUp(keeper.size.Height));
-            if(last != opened) settings.WriteDialogSize(name, last.Width, last.Height);
-        };
-    }
+    // Follows a dialog, which has "size" until it says another.
+    public static PlaceKeeper Of(Window dialog, Size size) => new(dialog) { size = size };
+
+    // What the window has when it isn't maximized or minimized.
+    public Size Size => size;
 
     static ScreenArea AreaOf(Screen screen) {
         PixelRect area = screen.WorkingArea;
@@ -92,5 +75,7 @@ sealed class PlaceKeeper {
 
     // A window gets a whole number of the screen's pixels, which can make it a little smaller than
     // it was told to be. Rounding up gives that number again, or it would shrink each time.
+    public static Size RoundUp(Size size) => new(RoundUp(size.Width), RoundUp(size.Height));
+
     static int RoundUp(double length) => (int)Math.Ceiling(length - 0.01);
 }

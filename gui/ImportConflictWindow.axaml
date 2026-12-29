@@ -6,33 +6,37 @@
         m:HelpLink.Topic="copy-a-chapter-to-or-from-another-script"
         Title="Import from Script File" Width="520" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
-  <StackPanel Margin="20" Spacing="14">
-    <TextBlock x:Name="QuestionText" TextWrapping="Wrap" />
-    <StackPanel Spacing="4">
-      <TextBlock Text="In this script" FontWeight="SemiBold" />
-      <TextBlock x:Name="OwnText" TextWrapping="Wrap" />
-    </StackPanel>
-    <StackPanel Spacing="4">
-      <TextBlock x:Name="ImportedLabel" FontWeight="SemiBold" TextWrapping="Wrap" />
-      <TextBlock x:Name="ImportedText" TextWrapping="Wrap" />
-    </StackPanel>
-    <StackPanel Spacing="2">
-      <RadioButton x:Name="KeepOwnButton" GroupName="Choice" IsChecked="True"
-                   Content="Keep this script's, for both" />
-      <RadioButton x:Name="UseImportedButton" GroupName="Choice"
-                   Content="Use the imported one, for both" />
-      <RadioButton x:Name="RenameImportedButton" GroupName="Choice"
-                   Content="Keep both, and rename the imported one" />
-      <RadioButton x:Name="RenameOwnButton" GroupName="Choice"
-                   Content="Keep both, and rename this script's" />
-    </StackPanel>
-    <StackPanel x:Name="NamePanel" Spacing="4">
-      <TextBlock Text="New name" />
-      <TextBox x:Name="NameBox" AutomationProperties.Name="New name" />
-      <TextBlock x:Name="MistakeText" FontSize="12" TextWrapping="Wrap" />
-    </StackPanel>
-    <TextBlock x:Name="NoteText" FontSize="12" TextWrapping="Wrap" />
-    <DockPanel>
+  <Grid RowDefinitions="*,Auto" Margin="20">
+    <ScrollViewer Classes="dialog">
+      <StackPanel Spacing="14">
+        <TextBlock x:Name="QuestionText" TextWrapping="Wrap" />
+        <StackPanel Spacing="4">
+          <TextBlock Text="In this script" FontWeight="SemiBold" />
+          <TextBlock x:Name="OwnText" TextWrapping="Wrap" />
+        </StackPanel>
+        <StackPanel Spacing="4">
+          <TextBlock x:Name="ImportedLabel" FontWeight="SemiBold" TextWrapping="Wrap" />
+          <TextBlock x:Name="ImportedText" TextWrapping="Wrap" />
+        </StackPanel>
+        <StackPanel Spacing="2">
+          <RadioButton x:Name="KeepOwnButton" GroupName="Choice" IsChecked="True"
+                       Content="Keep this script's, for both" />
+          <RadioButton x:Name="UseImportedButton" GroupName="Choice"
+                       Content="Use the imported one, for both" />
+          <RadioButton x:Name="RenameImportedButton" GroupName="Choice"
+                       Content="Keep both, and rename the imported one" />
+          <RadioButton x:Name="RenameOwnButton" GroupName="Choice"
+                       Content="Keep both, and rename this script's" />
+        </StackPanel>
+        <StackPanel x:Name="NamePanel" Spacing="4">
+          <TextBlock Text="New name" />
+          <TextBox x:Name="NameBox" AutomationProperties.Name="New name" />
+          <TextBlock x:Name="MistakeText" Classes="note" TextWrapping="Wrap" />
+        </StackPanel>
+        <TextBlock x:Name="NoteText" Classes="note" TextWrapping="Wrap" />
+      </StackPanel>
+    </ScrollViewer>
+    <DockPanel Grid.Row="1" Margin="0,14,0,0">
       <m:HelpButton DockPanel.Dock="Left" Margin="0,0,12,0" />
       <TextBlock x:Name="CountText" VerticalAlignment="Center" />
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
@@ -41,5 +45,5 @@
                 ToolTip.Tip="Import nothing" />
       </StackPanel>
     </DockPanel>
-  </StackPanel>
+  </Grid>
 </Window>

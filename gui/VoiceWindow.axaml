@@ -47,7 +47,7 @@
 
     <Grid ColumnDefinitions="1.5*,*" ColumnSpacing="16">
       <DockPanel>
-        <TextBlock x:Name="CountText" DockPanel.Dock="Top" FontSize="11" Opacity="0.7"
+        <TextBlock x:Name="CountText" DockPanel.Dock="Top" Classes="note" Opacity="0.7"
                    Margin="0,0,0,4" />
         <ListBox x:Name="VoicesList" Focusable="True"
                  SelectionChanged="OnSelect" DoubleTapped="OnDoubleTapped">
@@ -55,13 +55,13 @@
             <DataTemplate DataType="m:VoiceChoice">
               <StackPanel>
                 <DockPanel>
-                  <TextBlock DockPanel.Dock="Right" Text="{Binding Type}" FontSize="11"
+                  <TextBlock DockPanel.Dock="Right" Text="{Binding Type}" Classes="note"
                              Opacity="0.7" VerticalAlignment="Center" />
                   <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
                 </DockPanel>
-                <TextBlock Text="{Binding Summary}" FontSize="12"
+                <TextBlock Text="{Binding Summary}" Classes="note"
                            IsVisible="{Binding Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                <TextBlock Text="{Binding Description}" FontSize="12" Opacity="0.7"
+                <TextBlock Text="{Binding Description}" Classes="note" Opacity="0.7"
                            TextWrapping="Wrap"
                            IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
               </StackPanel>
@@ -80,7 +80,7 @@
             <ContentControl.ContentTemplate>
               <DataTemplate DataType="m:VoiceChoice">
                 <StackPanel Spacing="12">
-                  <TextBlock Text="{Binding Name}" FontSize="24" FontWeight="SemiBold"
+                  <TextBlock Text="{Binding Name}" FontSize="{DynamicResource TitleTextSize}" FontWeight="SemiBold"
                              TextWrapping="Wrap" />
                   <m:PlayButtons PlayClick="OnPlay" RewindClick="OnRewind"
                                  IsPlaying="{Binding $parent[m:VoiceWindow].IsSamplePlaying}"

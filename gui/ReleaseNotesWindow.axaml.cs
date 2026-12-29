@@ -12,6 +12,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 
 public class ReleaseNotesWindow: Window {
@@ -74,15 +75,15 @@ public class ReleaseNotesWindow: Window {
         if(release.Version == check.Current) heading += " (you have this one)";
         releaseList.Children.Add(new SelectableTextBlock {
             Text         = heading,
-            FontSize     = 20,
             FontWeight   = FontWeight.SemiBold,
             TextWrapping = TextWrapping.Wrap,
+            [!TextBlock.FontSizeProperty] = new DynamicResourceExtension("ChapterTextSize"),
         });
         if(release.Date is DateTime date) {
             releaseList.Children.Add(new TextBlock {
-                Text     = date.ToLocalTime().ToString("D", CultureInfo.CurrentCulture),
-                FontSize = 12,
-                Opacity  = 0.75,
+                Text    = date.ToLocalTime().ToString("D", CultureInfo.CurrentCulture),
+                Opacity = 0.75,
+                [!TextBlock.FontSizeProperty] = new DynamicResourceExtension("NoteTextSize"),
             });
         }
         releaseList.Children.Add(new MarkdownView {

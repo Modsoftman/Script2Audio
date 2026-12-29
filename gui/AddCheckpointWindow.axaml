@@ -12,7 +12,7 @@
     <TextBox x:Name="NameBox" MaxLength="80" AutomationProperties.Name="Name" />
     <!-- This keeps its place when there is nothing to say, so that the window stays the same. -->
     <TextBlock x:Name="TakenText" Text="There is already a checkpoint with this name."
-               FontSize="12" />
+               Classes="note" />
     <Panel>
       <m:HelpButton />
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">

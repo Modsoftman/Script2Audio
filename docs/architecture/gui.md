@@ -12,8 +12,9 @@ Read this before you change anything in `gui`. The dialogs that belong to one ar
 | `api/PlaceTrail.cs` | Back and Forward |
 | `api/RowList.cs` | Fills the window a little at a time |
 | `api/WindowSettings.cs` | What the window remembers. See [files.md](files.md) |
-| `gui/PlaceKeeper.cs` | Puts the window and the larger dialogs back as they were |
-| `gui/TextSizes.cs` | The size of the text that the user types |
+| `gui/PlaceKeeper.cs` | Puts the window back as it was |
+| `gui/DialogSizes.cs` | Makes the dialogs larger with the text, keeps them on the screen, and remembers the sizes of the larger ones |
+| `gui/TextSizes.cs` | The size of all the text, and of what grows with it |
 | `gui/BlankRows.cs` | The blank lines in one place, while they are shown |
 | `gui/CommentShades.cs`, `gui/NoteLights.cs`, `gui/PronunciationMarks.cs`, `gui/TipMarks.cs` | What is drawn over the text |
 | `api/Tutorial.cs`, `gui/TutorialGuide.cs`, `gui/Balloon` | The tutorial |
@@ -71,14 +72,17 @@ A change goes like this: a control or a method changes the `ScriptDocument`, its
 
 ## The size of the text
 
-- `TextSizes.Show` sets resources of the whole app, which the styles of every `TextBox` and `ComboBox` use, so a new one follows the size by itself unless it has a `FontSize` of its own. Text that takes the place of a box, or goes with it, needs `{DynamicResource TextSize}` or one of the others there. So does the text of the navigation pane, and the name and description of the voice in the panel. Labels and buttons keep their size.
-- What is beside an entry is placed for text of 15 pixels, and `MarkShift` moves it down to be level with the first line of larger text. A new mark needs to be in that style in `GuiApp.axaml`.
+- There is one text size for everything. `TextSizes.Show` sets resources of the whole app in proportion to it, and those of the Fluent theme for menus, buttons, all other text and tooltips are among them. So never give anything a `FontSize` in pixels: leave it out, use the class `note` for an explanation or a small button, or use one of the resources there. Code that draws text by itself asks for `TextElement.FontSize`.
+- All the resources are in one dictionary, which is replaced at once, because every control looks for its own again each time that one changes, and a long script has thousands of rows.
+- A field with a width or a height in pixels has `m:TextSizes.Width="136"` and the like, not `Width`, so that as many characters fit in it with larger text. `TextSizes.Growth` is how much larger those, the panel and the dialogs are. It is never less than 1, because the paddings and the piano don't get smaller. The widths of the panel that `WindowSettings` has, the least one too, are for text of the default size.
+- The marks beside an entry, and the room for them, grow with the text. The margins and the shifts that keep them level with its first line, and apart from each other, are resources too, so a new mark needs its own in `TextSizes`.
 - A dialog where a lot is typed has to pass its keys on to `MainWindow.ChangeTextSize`, as `SynthWindow` does, because it can't use the View menu.
 
 ## The size and place of windows
 
 - `PlaceKeeper` puts the main window back before it opens, and notes its size and place whenever they change, but only while it is neither maximized nor minimized. Windows says that a window has another size before it says that it was maximized, so `PlaceKeeper` looks a moment later. A place is in the pixels of the screen and a size is scaled, so `WindowPlace` needs the `ScreenArea` of a screen, with its scaling, to compare the two. Try a change on two screens with different scalings, as the tests have only one.
-- A new dialog that is worth resizing needs `PlaceKeeper.FollowSize` before it is shown. The size is remembered under the name of its class, and only if the user changed it, so that another size in the XAML still reaches everyone else.
+- `DialogSizes` sees to every dialog by itself as it opens: the size in the XAML is for text of the default size, and grows with the text up to the size of the screen. One that is as high as its contents needs those in a `ScrollViewer` of the class `dialog`, with the buttons in a row of their own under it, so that they stay in sight when it has to scroll. The buttons come last in the XAML, or Tab would go to them first.
+- A new dialog that is worth resizing needs `DialogSizes.Remember` before it is shown. The size is remembered under the name of its class, for text of the default size, and only if the user changed it, so that another size in the XAML still reaches everyone else.
 
 ## Nothing moves under the pointer
 

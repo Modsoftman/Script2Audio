@@ -2,13 +2,14 @@
      controls go on to another line in a narrow window. -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:"
              x:Class="FindBar">
   <UserControl.Styles>
     <Style Selector="TextBox, Button, ComboBox, CheckBox">
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="Button, ComboBox, CheckBox">
-      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontSize" Value="{DynamicResource NoteTextSize}" />
     </Style>
     <Style Selector="CheckBox">
       <Setter Property="MinHeight" Value="28" />
@@ -22,7 +23,7 @@
               AutomationProperties.Name="Close" ToolTip.Tip="Close (Esc)" />
       <StackPanel Spacing="6">
         <WrapPanel ItemSpacing="8" LineSpacing="4">
-          <TextBox x:Name="FindBox" Width="220" PlaceholderText="Find"
+          <TextBox x:Name="FindBox" m:TextSizes.Width="220" PlaceholderText="Find"
                    AutomationProperties.Name="Find" />
           <StackPanel Orientation="Horizontal" Spacing="3">
             <Button x:Name="PreviousButton" Content="↑" AutomationProperties.Name="Previous match"
@@ -31,7 +32,7 @@
                     ToolTip.Tip="Next match (F3)" />
           </StackPanel>
           <!-- These are in the order of SearchScope. The choice lasts until the app closes. -->
-          <ComboBox x:Name="ScopeBox" SelectedIndex="0" Width="130"
+          <ComboBox x:Name="ScopeBox" SelectedIndex="0" m:TextSizes.Width="130"
                     AutomationProperties.Name="Where to look">
             <ComboBoxItem Content="Dialog only"
                           ToolTip.Tip="Only the words that the characters say, without names or anything in square brackets" />
@@ -42,11 +43,11 @@
           </ComboBox>
           <CheckBox x:Name="CaseBox" Content="Match case" />
           <CheckBox x:Name="WordsBox" Content="Whole words" />
-          <TextBlock x:Name="CountText" MinWidth="80" FontSize="12" VerticalAlignment="Center"
+          <TextBlock x:Name="CountText" m:TextSizes.MinWidth="80" Classes="note" VerticalAlignment="Center"
                      Foreground="{DynamicResource MutedBrush}" />
         </WrapPanel>
         <WrapPanel x:Name="ReplaceRow" ItemSpacing="8" LineSpacing="4">
-          <TextBox x:Name="ReplaceBox" Width="220" PlaceholderText="Replace with"
+          <TextBox x:Name="ReplaceBox" m:TextSizes.Width="220" PlaceholderText="Replace with"
                    AutomationProperties.Name="Replace with" />
           <Button x:Name="ReplaceButton" Content="Replace"
                   ToolTip.Tip="Replace this match and go to the next (Enter)" />

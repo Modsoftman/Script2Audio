@@ -294,6 +294,10 @@ public class MainWindow: Window {
     // How much room the panel leaves for the script when the window isn't as it was.
     const int LeastScriptWidth = 300;
     int textSize = TextSize.Default;
+
+    // How wide the user wants the panel to be with text of the default size, and how wide it was
+    // made for that, which can be less if there is no room.
+    double panelWidth = WindowSettings.DefaultPanelWidth, shownPanelWidth;
     int navigationWidth = new NavigationPane().Width;
 
     // The files being edited, and the path of the script's own, or null if it was never saved.
@@ -530,7 +534,7 @@ public class MainWindow: Window {
             box.LostFocus += (_, _) => FinishHeading(section);
         }
         columns = this.FindControl<Grid>("Columns");
-        PanelColumn.MinWidth = WindowSettings.MinPanelWidth;
+        ShowPanelWidth();
         navigationHint = this.FindControl<TextBlock>("NavigationHint");
         outlineList = this.FindControl<ListBox>("OutlineList");
         outlineList.ItemsSource = navigation;
@@ -660,7 +664,8 @@ public class MainWindow: Window {
             recoveryTimer.Stop();
             Recovery?.Remove();
             KeepNavigation();
-            WindowSettings?.WritePanelWidth((int)Math.Round(PanelColumn.Width.Value));
+            WindowSettings?.WritePanelWidth(
+                (int)Math.Round(PanelColumn.Width.Value / TextSizes.Growth));
         };
     }
 
@@ -727,14 +732,10 @@ public class MainWindow: Window {
             TextSizes.Show(textSize);
             windowSettings = value;
             if(value is null) return;
-            int panelWidth = value.ReadPanelWidth();
-            if(!PlaceKeeper.Follow(this, value.ReadPlace(), value.WritePlace)) {
-                // The window can be smaller than when the panel got its width, on another screen.
-                double others = LeastScriptWidth + (pane.IsOpen ? pane.Width : 0);
-                panelWidth = Math.Max(WindowSettings.MinPanelWidth,
-                                      Math.Min(panelWidth, (int)(Width - others)));
-            }
-            PanelColumn.Width = new GridLength(panelWidth);
+            panelWidth = value.ReadPanelWidth();
+            // The window can be smaller than when the panel got its width, on another screen.
+            bool isBack = PlaceKeeper.Follow(this, value.ReadPlace(), value.WritePlace);
+            ShowPanelWidth(isBack ? double.PositiveInfinity : Width);
         }
     }
 
@@ -2447,7 +2448,7 @@ public class MainWindow: Window {
             historyWindow.StepChosen += GoToStep;
             historyWindow.Closed += (_, _) => historyWindow = null;
             historyWindow.Follow(history);
-            PlaceKeeper.FollowSize(historyWindow, this, WindowSettings);
+            DialogSizes.Remember(historyWindow, WindowSettings);
             historyWindow.Show(this);
         } else {
             historyWindow.Activate();
@@ -2982,6 +2983,23 @@ public class MainWindow: Window {
     }
 
     ColumnDefinition PanelColumn => columns.ColumnDefinitions[4];
+
+    // Gives the panel its width, in proportion to the text, but leaves some of a window that is
+    // "room" wide for the script.
+    void ShowPanelWidth(double room = double.PositiveInfinity) {
+        double least = Math.Round(WindowSettings.MinPanelWidth * TextSizes.Growth);
+        double others = LeastScriptWidth + (IsNavigationOpen ? navigationWidth : 0);
+        shownPanelWidth = Math.Max(least, Math.Min(Math.Round(panelWidth * TextSizes.Growth),
+                                                   room - others));
+        PanelColumn.MinWidth = least;
+        PanelColumn.Width = new GridLength(shownPanelWidth);
+    }
+
+    // Notes how wide the user has made the panel, if they have since it was last given a width.
+    void ReadPanelWidth() {
+        double width = PanelColumn.Width.Value;
+        if(width != shownPanelWidth) panelWidth = width / TextSizes.Growth;
+    }
 
     // Notes how wide the user has made the navigation pane, if it is there.
     void ReadNavigationWidth() {
@@ -4211,8 +4229,11 @@ public class MainWindow: Window {
                                           top < scroller.Viewport.Height;
         TextEntry kept = IsInView(current) ? current : Document?.Page.FirstOrDefault(IsInView);
         double? top = TopOf(kept);
+        ReadPanelWidth();
+        ReadNavigationWidth();
         textSize = size;
         TextSizes.Show(size);
+        ShowPanelWidth(ClientSize.Width);
         WindowSettings?.WriteTextSize(size);
         scroller.UpdateLayout();
         if(TopOf(kept) is not double now || top is not double before) return;
@@ -4526,7 +4547,7 @@ public class MainWindow: Window {
         PauseMix(goToEntry: false);
         int index = IndexAfterCurrent();
         var window = new SynthWindow(new SoundEntry(), Document, sounds, player);
-        PlaceKeeper.FollowSize(window, this, WindowSettings);
+        DialogSizes.Remember(window, WindowSettings);
         if(!await window.ShowDialog<bool>(this)) return;
         history.Do(() => {
             var entry = new ScriptEntry(Document, $"{{{SoundSampler.Tbd}}}");
@@ -4892,7 +4913,7 @@ public class MainWindow: Window {
         PauseMix(goToEntry: false);
         var character = (VoiceEntry)current;
         var window = new VoiceWindow(character, GetVoicesAsync, client, player, voiceSamples);
-        PlaceKeeper.FollowSize(window, this, WindowSettings);
+        DialogSizes.Remember(window, WindowSettings);
         VoiceChoice choice = await window.ShowDialog<VoiceChoice>(this);
         if(choice is not null) history.Do(() => choice.ApplyTo(character));
     }
@@ -4940,7 +4961,7 @@ public class MainWindow: Window {
         var sound = (SoundEntry)current;
         var window = new TrimWindow(sound, Folder, sounds, player,
                                     SoundSampler.SharedVolume(Document));
-        PlaceKeeper.FollowSize(window, this, WindowSettings);
+        DialogSizes.Remember(window, WindowSettings);
         if(!await window.ShowDialog<bool>(this)) return;
         history.Do(() => {
             sound.TrimStart = window.TrimStart;
@@ -5516,7 +5537,7 @@ public class MainWindow: Window {
         PauseMix(goToEntry: false);
         SoundEntry sound = current as SoundEntry ?? ((ScriptEntry)current).Cue.Sound;
         var window = new SynthWindow(sound, Document, sounds, player);
-        PlaceKeeper.FollowSize(window, this, WindowSettings);
+        DialogSizes.Remember(window, WindowSettings);
         if(!await window.ShowDialog<bool>(this)) return;
         history.Do(() => {
             // The trims were for the file that it had.

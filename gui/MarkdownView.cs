@@ -70,7 +70,9 @@ public class MarkdownView: StackPanel {
         case HeadingBlock heading:
             SelectableTextBlock title = MakeText(heading.Inline);
             double scale = HeadingScales[Math.Min(heading.Level, HeadingScales.Length) - 1];
-            title.FontSize = GetValue(TextElement.FontSizeProperty) * scale;
+            title.Bind(TextBlock.FontSizeProperty, title.GetResourceObservable(
+                "ControlContentThemeFontSize",
+                size => size is double number ? number * scale : AvaloniaProperty.UnsetValue));
             title.FontWeight = FontWeight.SemiBold;
             title.Margin = new Thickness(0, Children.Count == 0 ? 0 : 6, 0, 0);
             return title;

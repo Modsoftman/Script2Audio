@@ -22,26 +22,26 @@ public class MessageWindow: Window {
             Spacing             = 8,
         };
         for(int i = 0; i < buttons.Length; i++) {
-            string text = buttons[i];
+            string answer = buttons[i];
             var button = new Button {
-                Content   = text,
+                Content   = answer,
                 MinWidth  = 80,
                 IsDefault = i == 0,
                 IsCancel  = i == buttons.Length - 1,
                 HorizontalContentAlignment = HorizontalAlignment.Center,
             };
-            button.Click += (_, _) => Close(text);
+            button.Click += (_, _) => Close(answer);
             row.Children.Add(button);
         }
-        Content = new StackPanel {
-            Margin   = new Thickness(20),
-            Spacing  = 20,
-            Children = {
-                new TextBlock {
-                    Text = message, MaxWidth = 460, TextWrapping = TextWrapping.Wrap,
-                },
-                row,
-            },
+        var text = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap };
+        TextSizes.SetMaxWidth(text, 460);
+        var scroller = new ScrollViewer { Classes = { "dialog" }, Content = text };
+        row.Margin = new Thickness(0, 20, 0, 0);
+        Grid.SetRow(row, 1);
+        Content = new Grid {
+            RowDefinitions = new RowDefinitions("*,Auto"),
+            Margin         = new Thickness(20),
+            Children       = { scroller, row },
         };
     }
 

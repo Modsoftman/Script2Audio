@@ -21,7 +21,7 @@
           <SolidColorBrush x:Key="TransportButtonBrush" Color="#FBF8F2" />
           <SolidColorBrush x:Key="RuleBrush" Color="#E3DBCC" />
           <SolidColorBrush x:Key="OnAmberBrush" Color="#FBF8F2" />
-          <SolidColorBrush x:Key="MutedBrush" Color="#857A6A" />
+          <SolidColorBrush x:Key="MutedBrush" Color="#6B6152" />
           <SolidColorBrush x:Key="LoudnessBrush" Color="#1F63B5" />
           <SolidColorBrush x:Key="LimitBrush" Color="#B86E00" />
           <SolidColorBrush x:Key="BrownBrush" Color="#5E4720" />
@@ -98,7 +98,7 @@
           <SolidColorBrush x:Key="TransportButtonBrush" Color="#3A3229" />
           <SolidColorBrush x:Key="RuleBrush" Color="#3A332A" />
           <SolidColorBrush x:Key="OnAmberBrush" Color="#1E1B17" />
-          <SolidColorBrush x:Key="MutedBrush" Color="#A89C88" />
+          <SolidColorBrush x:Key="MutedBrush" Color="#AFA38F" />
           <SolidColorBrush x:Key="LoudnessBrush" Color="#7DB4F5" />
           <SolidColorBrush x:Key="LimitBrush" Color="#F2A93B" />
           <SolidColorBrush x:Key="BrownBrush" Color="#D9C7A3" />
@@ -194,11 +194,18 @@
       <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
     </Style>
 
+    <!-- What a dialog has above its buttons. It scrolls if the dialog would get higher than the
+         screen, with the bar in the margin, where it covers nothing. -->
+    <Style Selector="ScrollViewer.dialog">
+      <Setter Property="Margin" Value="0,0,-18,0" />
+      <Setter Property="Padding" Value="0,0,18,0" />
+    </Style>
+
     <!-- The ? of a dialog, which is round. -->
     <Style Selector="Button.help">
-      <Setter Property="Width" Value="28" />
-      <Setter Property="Height" Value="28" />
-      <Setter Property="CornerRadius" Value="14" />
+      <Setter Property="Width" Value="{DynamicResource HelpButtonSize}" />
+      <Setter Property="Height" Value="{DynamicResource HelpButtonSize}" />
+      <Setter Property="CornerRadius" Value="100" />
       <Setter Property="Padding" Value="0" />
       <Setter Property="HorizontalAlignment" Value="Left" />
       <Setter Property="VerticalAlignment" Value="Center" />
@@ -208,17 +215,16 @@
 
     <!-- One in the top right corner of a part of the main window. -->
     <Style Selector="Button.help.small">
-      <Setter Property="Width" Value="22" />
-      <Setter Property="Height" Value="22" />
-      <Setter Property="CornerRadius" Value="11" />
-      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Width" Value="{DynamicResource SmallHelpButtonSize}" />
+      <Setter Property="Height" Value="{DynamicResource SmallHelpButtonSize}" />
+      <Setter Property="FontSize" Value="{DynamicResource ToolTipContentThemeFontSize}" />
       <Setter Property="HorizontalAlignment" Value="Right" />
       <Setter Property="VerticalAlignment" Value="Top" />
     </Style>
 
     <!-- A choice among several, such as a mood: a pill, filled in amber when it is chosen. -->
     <Style Selector="ToggleButton.chip">
-      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="CornerRadius" Value="100" />
       <Setter Property="Padding" Value="10,2" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Background" Value="{DynamicResource ChipBrush}" />
@@ -236,8 +242,8 @@
       <Setter Property="ClearSelectionOnLostFocus" Value="False" />
     </Style>
 
-    <!-- What the user types has the size that they chose. TextSizes sets it, and those that go
-         with it. -->
+    <!-- What the user types has the size that they chose. TextSizes sets it, and that of everything
+         else in proportion. -->
     <Style Selector="TextBox, ComboBox">
       <Setter Property="FontSize" Value="{DynamicResource TextSize}" />
     </Style>
@@ -245,8 +251,28 @@
     <Style Selector="ComboBox">
       <Setter Property="Padding" Value="6,1,0,3" />
     </Style>
-    <Style Selector="TextBlock.mark, TextBlock.now, TextBlock.loudness, Panel.limit, Panel.bookmark Path, Button.fold">
+    <!-- An explanation, or anything else that is smaller than the rest. -->
+    <Style Selector="TextBlock.note, :is(Button).note">
+      <Setter Property="TextElement.FontSize" Value="{DynamicResource NoteTextSize}" />
+    </Style>
+    <Style Selector="CheckBox /template/ Grid > Grid, RadioButton /template/ Grid > Grid">
+      <Setter Property="RenderTransform" Value="{DynamicResource CheckShift}" />
+    </Style>
+    <Style Selector="ToolTip">
+      <Setter Property="MaxWidth" Value="{DynamicResource ToolTipMaxWidth}" />
+    </Style>
+    <Style Selector="TextBlock.mark, TextBlock.now, TextBlock.loudness">
       <Setter Property="RenderTransform" Value="{DynamicResource MarkShift}" />
+    </Style>
+    <Style Selector="TextBlock.mark, TextBlock.now">
+      <Setter Property="FontSize" Value="{DynamicResource MarkTextSize}" />
+      <Setter Property="Margin" Value="{DynamicResource MarkMargin}" />
+    </Style>
+    <Style Selector="Panel.limit, Panel.bookmark Path">
+      <Setter Property="RenderTransform" Value="{DynamicResource MarkIconShift}" />
+    </Style>
+    <Style Selector="Button.fold">
+      <Setter Property="RenderTransform" Value="{DynamicResource FoldShift}" />
     </Style>
 
     <!-- A box around one cue in the panel. -->
@@ -298,7 +324,6 @@
     <!-- A mark in the corner of an entry, only there if its speech has been generated. -->
     <Style Selector="TextBlock.mark">
       <Setter Property="IsVisible" Value="False" />
-      <Setter Property="FontSize" Value="15" />
       <Setter Property="Foreground" Value="{DynamicResource SystemAccentColor}" />
     </Style>
     <Style Selector="ContentPresenter.generated TextBlock.mark">
@@ -308,10 +333,10 @@
     <!-- A mark beside that one or the loudness, only there if the limiter turns the entry down. -->
     <Style Selector="Panel.limit">
       <Setter Property="IsVisible" Value="False" />
-      <Setter Property="Margin" Value="0,13,34,0" />
+      <Setter Property="Margin" Value="{DynamicResource LimitMargin}" />
     </Style>
     <Style Selector="ItemsControl.lines Panel.limit">
-      <Setter Property="Margin" Value="0,8,62,0" />
+      <Setter Property="Margin" Value="{DynamicResource LineLimitMargin}" />
     </Style>
     <Style Selector="ContentPresenter.limited Panel.limit">
       <Setter Property="IsVisible" Value="True" />
@@ -320,6 +345,7 @@
     <!-- How loud a voice or sound is. It is fainter if some of its dialogs have no speech. -->
     <Style Selector="TextBlock.loudness">
       <Setter Property="IsVisible" Value="False" />
+      <Setter Property="Margin" Value="{DynamicResource LoudnessMargin}" />
       <Setter Property="Foreground" Value="{DynamicResource LoudnessBrush}" />
     </Style>
     <Style Selector="ItemsControl.lines TextBlock.loudness">
@@ -332,7 +358,7 @@
     <!-- The lists of voices and sounds are closer together, as they are in a file. There is room
          on the right for how loud they are, and the mark of the limiter. -->
     <Style Selector="ItemsControl.lines TextBox.page">
-      <Setter Property="Padding" Value="14,4,86,4" />
+      <Setter Property="Padding" Value="{DynamicResource LinePadding}" />
     </Style>
     <Style Selector="ItemsControl.lines Border.entry">
       <Setter Property="BorderThickness" Value="0" />
@@ -346,7 +372,7 @@
     <!-- A heading in the panel. -->
     <Style Selector="TextBlock.heading">
       <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}" />
-      <Setter Property="FontSize" Value="18" />
+      <Setter Property="FontSize" Value="{DynamicResource SectionTextSize}" />
       <Setter Property="Margin" Value="0,0,0,8" />
     </Style>
 
@@ -356,7 +382,7 @@
       <Setter Property="Margin" Value="0,0,8,6" />
     </Style>
     <Style Selector="StackPanel.field > TextBlock">
-      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontSize" Value="{DynamicResource NoteTextSize}" />
       <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
     </Style>
     <Style Selector="StackPanel.field > ComboBox">
@@ -370,7 +396,12 @@
     </Style>
     <Style Selector=":is(Button).skip > Path">
       <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Stretch" Value="Uniform" />
+      <Setter Property="Height" Value="{DynamicResource IconSize}" />
       <Setter Property="Fill" Value="{Binding $self.(TextElement.Foreground)}" />
+    </Style>
+    <Style Selector="ToggleButton.skip > Path">
+      <Setter Property="Height" Value="{DynamicResource LoopIconSize}" />
     </Style>
 
     <!-- The Play button while it waits for its audio: dimmed, with a spinner over its text, which
@@ -392,8 +423,8 @@
     </Style>
     <Style Selector="Arc.spinner">
       <Setter Property="IsVisible" Value="False" />
-      <Setter Property="Width" Value="14" />
-      <Setter Property="Height" Value="14" />
+      <Setter Property="Width" Value="{DynamicResource SpinnerSize}" />
+      <Setter Property="Height" Value="{DynamicResource SpinnerSize}" />
       <Setter Property="SweepAngle" Value="270" />
       <Setter Property="StrokeThickness" Value="2" />
       <Setter Property="Stroke" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />

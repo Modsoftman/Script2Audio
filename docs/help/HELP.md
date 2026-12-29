@@ -341,9 +341,9 @@ An empty line for options isn't in the file, so it isn't there while the blank l
 
 ### The size of the text
 
-To make the text that you type larger or smaller, choose **View > Larger Text** or **View > Smaller Text**, or press Ctrl and `+` or `-`. **View > Reset Text Size**, or Ctrl+0, puts it back.
+To make everything larger or smaller, choose **View > Larger Text** or **View > Smaller Text**, or press Ctrl and `+` or `-`. **View > Reset Text Size**, or Ctrl+0, puts it back.
 
-This is for the script and for every box that you type in, such as those in the panel and the recipe of [a synthesized sound](#synthesize-a-sound), where the same keys work. [The navigation pane](#the-navigation-pane), and the name and description of a character's voice in the panel, change with it. Buttons and menus stay as they are. It changes nothing in the script or its audio, and the app remembers it.
+This is for the script, the menus, the buttons, the panel, [the navigation pane](#the-navigation-pane) and all the other windows. With larger text, the panel and the windows get larger too, so that as much fits in them as before. If a window would get higher than your screen, it scrolls, and its buttons stay in sight. The keys also work while you [synthesize a sound](#synthesize-a-sound). It changes nothing in the script or its audio, and the app remembers it.
 
 ### Comments
 

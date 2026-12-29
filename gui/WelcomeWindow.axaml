@@ -6,25 +6,29 @@
         m:HelpLink.Topic="open-the-example-tutorial"
         Title="Welcome to script2audio" Width="440" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
-  <StackPanel Margin="20" Spacing="8">
-    <Image Source="/logo.ico" Width="128" Height="128"
-           RenderOptions.BitmapInterpolationMode="HighQuality" />
-    <TextBlock Text="Welcome to script2audio" FontSize="22" FontWeight="SemiBold"
-               HorizontalAlignment="Center" />
-    <!-- That a newer version is being looked for, and then what was found. The dots have a width of
-         their own, so that the text stays where it is while they change. -->
-    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-      <TextBlock x:Name="CheckText" Text="Checking for a new version" FontSize="12" />
-      <TextBlock x:Name="DotsText" FontSize="12" Width="12" />
-    </StackPanel>
-    <TextBlock TextWrapping="Wrap" Margin="0,8,0,0"
-               Text="Would you like a tour of an example? It is a short radio play, with balloons that explain what each part of the script does." />
-    <TextBlock TextWrapping="Wrap"
-               Text="Its speech is included, so you can play it straight away, without a TaskAGI key." />
-    <TextBlock FontSize="12" TextWrapping="Wrap"
-               Text="You can also do this later, with Help > Open Example Tutorial. Help > Examples has this script and one of synthesized sounds, to look at, play and copy from." />
-    <CheckBox x:Name="HideBox" Content="Don't show me this again" Margin="0,8,0,0" />
-    <Panel>
+  <Grid RowDefinitions="*,Auto" Margin="20">
+    <ScrollViewer Classes="dialog">
+      <StackPanel Spacing="8">
+        <Image Source="/logo.ico" Width="128" Height="128"
+               RenderOptions.BitmapInterpolationMode="HighQuality" />
+        <TextBlock Text="Welcome to script2audio" FontSize="{DynamicResource ChapterTextSize}" FontWeight="SemiBold"
+                   HorizontalAlignment="Center" />
+        <!-- That a newer version is being looked for, and then what was found. The dots have a width of
+             their own, so that the text stays where it is while they change. -->
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+          <TextBlock x:Name="CheckText" Text="Checking for a new version" Classes="note" />
+          <TextBlock x:Name="DotsText" Classes="note" m:TextSizes.Width="14" />
+        </StackPanel>
+        <TextBlock TextWrapping="Wrap" Margin="0,8,0,0"
+                   Text="Would you like a tour of an example? It is a short radio play, with balloons that explain what each part of the script does." />
+        <TextBlock TextWrapping="Wrap"
+                   Text="Its speech is included, so you can play it straight away, without a TaskAGI key." />
+        <TextBlock Classes="note" TextWrapping="Wrap"
+                   Text="You can also do this later, with Help > Open Example Tutorial. Help > Examples has this script and one of synthesized sounds, to look at, play and copy from." />
+        <CheckBox x:Name="HideBox" Content="Don't show me this again" Margin="0,8,0,0" />
+      </StackPanel>
+    </ScrollViewer>
+    <Panel Grid.Row="1" Margin="0,8,0,0">
       <m:HelpButton />
       <StackPanel x:Name="Buttons" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8"
                   IsEnabled="False">
@@ -32,5 +36,5 @@
         <Button x:Name="LaterButton" Content="Not Now" IsCancel="True" Click="OnLater" />
       </StackPanel>
     </Panel>
-  </StackPanel>
+  </Grid>
 </Window>

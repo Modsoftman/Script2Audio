@@ -13,6 +13,7 @@ using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Input;
 using Avalonia.Media;
 
@@ -45,7 +46,7 @@ public class PianoKeys: Control {
     // it.
     static readonly double[] BlackShift = [-0.1, 0.1, 0, -0.13, 0, 0.13, 0];
 
-    const double LabelSize = 10, LabelGap = 4;
+    const double LabelPart = 10.0 / 14, LabelGap = 4;
 
     // The keys of an octave that are white.
     static readonly int[] White = [0, 2, 4, 5, 7, 9, 11];
@@ -202,7 +203,8 @@ public class PianoKeys: Control {
             if(!isWhite || key % OctaveKeys != 0) continue;
             var label = new FormattedText(
                 SynthRecipe.NameKey(key), CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-                Typeface.Default, LabelSize, Ebony);
+                Typeface.Default,
+                GetValue(TextElement.FontSizeProperty) * LabelPart, Ebony);
             context.DrawText(label, new Point(area.Center.X - label.Width / 2,
                                               area.Bottom - label.Height - LabelGap));
         }

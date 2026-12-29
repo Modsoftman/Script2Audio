@@ -63,7 +63,7 @@
 
     <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
       <TextBlock Text="Volume %" VerticalAlignment="Center" />
-      <ComboBox x:Name="VolumeBox" Width="100" Margin="8,0" IsEditable="True" PlaceholderText="100"
+      <ComboBox x:Name="VolumeBox" m:TextSizes.Width="100" Margin="8,0" IsEditable="True" PlaceholderText="100"
                 ItemsSource="{x:Static m:Choices.Volumes}" AutomationProperties.Name="Volume %"
                 ToolTip.Tip="0 to 200. 100 plays the file as recorded. Anything above the dotted lines is turned down, rather than being distorted." />
       <TextBlock x:Name="LimitText" TextWrapping="Wrap" HorizontalAlignment="Left"

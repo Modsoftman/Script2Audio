@@ -17,7 +17,7 @@
   </Window.Styles>
 
   <DockPanel Margin="12">
-    <TextBlock DockPanel.Dock="Top" FontSize="12" Opacity="0.7" TextWrapping="Wrap" Margin="0,0,0,8"
+    <TextBlock DockPanel.Dock="Top" Classes="note" Opacity="0.7" TextWrapping="Wrap" Margin="0,0,0,8"
                Text="Click a step or a checkpoint (⚑) to go back to how the script was just after it. Dimmed steps have been undone, and clicking one does them again." />
     <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,10,0,0">
       <m:HelpButton />

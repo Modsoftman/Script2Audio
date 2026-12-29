@@ -10,6 +10,7 @@ using System.Globalization;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Input;
 using Avalonia.Media;
 
@@ -19,7 +20,7 @@ public class DrumPads: Control {
         AvaloniaProperty.Register<DrumPads, IBrush>(nameof(LitBrush), Brushes.Orange);
 
     const int Columns = 5;
-    const double Gap = 6, TitleSize = 14;
+    const double Gap = 6;
 
     static readonly IBrush Skin = new SolidColorBrush(Color.Parse("#FFFDF8"));
     static readonly IBrush Ink = new SolidColorBrush(Color.Parse("#3A2F22"));
@@ -29,7 +30,7 @@ public class DrumPads: Control {
     IReadOnlyList<string> names = SynthRecipe.Drums;
 
     static DrumPads() {
-        AffectsRender<DrumPads>(LitBrushProperty);
+        AffectsRender<DrumPads>(LitBrushProperty, TextElement.FontSizeProperty);
     }
 
     // Raised when a pad is pressed, with whether Shift was held.
@@ -90,7 +91,8 @@ public class DrumPads: Control {
             context.DrawRectangle(lit.Contains(drum) ? LitBrush : Skin, Edge, area.Deflate(0.5), 6);
             var title = new FormattedText(
                 TitleOf(names[drum]), CultureInfo.InvariantCulture,
-                FlowDirection.LeftToRight, Typeface.Default, TitleSize, Ink);
+                FlowDirection.LeftToRight, Typeface.Default,
+                GetValue(TextElement.FontSizeProperty), Ink);
             context.DrawText(title, new Point(area.Center.X - title.Width / 2,
                                               area.Center.Y - title.Height / 2));
         }

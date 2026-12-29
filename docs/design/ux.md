@@ -170,7 +170,7 @@ Pauses, headings, pronunciations and comments get the same frame. A pause has on
 
 ![Mock-up of the main window with large text](ux/large-text.png)
 
-**View > Larger Text** makes everything larger: menus, labels, buttons, tooltips and dialogs. The fields and the narrowest width of the panel grow with it, so that as many characters fit as before. Labels go from 11 to 13 pixels at the default size, and get darker, to a contrast of 5.3 to 1. Dialogs that would get higher than the screen scroll, with their buttons staying in sight.
+**View > Larger Text** makes everything larger: menus, labels, buttons, tooltips and dialogs. The fields, the panel and the dialogs grow with it, so that as many characters fit as before. The widths and sizes that you chose are remembered for text of the default size. With text smaller than that, they stay as they are, as the buttons wouldn't fit otherwise. Labels go from 11 to 13 pixels at the default size, and get darker, to a contrast of 5.3 to 1. Dialogs that would get higher than the screen scroll, with their buttons staying in sight.
 
 ### Synthesize
 
@@ -234,7 +234,7 @@ Each step is useful by itself, and can be released by itself. They are built one
 | Step | What | Size | Needs | Done |
 |---|---|---|---|---|
 | 1 | Keep the takes and Delete take from moving Play. Window and panel sizes remembered, and a larger first size. Description with several lines. Options in one column | Small | | Yes |
-| 2 | One text size for everything, and darker labels | Medium | Question 5 | |
+| 2 | One text size for everything, and darker labels | Medium | | Yes |
 | 3 | The panel's frame: the icons at the top, naming a bookmark, the play strip with the takes, and the controls for the whole script without Generate | Medium | Question 1 | |
 | 4 | The settings in groups, in one column, for characters, dialogs and sounds | Medium | | |
 | 5 | The cue's Action, and the metadata form | Medium | Question 2 | |
@@ -251,10 +251,9 @@ How step 1 differs from the rest of this document, until later steps change it:
 
 What to look out for:
 
-- **Text size:** `TextSizes` already changes resources for the whole app. The menus and buttons can follow the font size of the Fluent theme in the same way, but about 75 sizes in the XAML are fixed numbers, and have to be replaced. Icons and paddings need checking at 24.
 - **Skipping** is easy for the whole script, as `MixPlayer` can start at any time. `SamplePlayer`, which plays single entries, can only go back to the start, so `SoundQueue` has to learn to start partway through, also in a loop and in a ramp.
 - **The tutorial** points at the panel, the takes and the controls for the whole script, so its stops have to find them in their new places.
-- **The help** has numbered screenshots of every panel, whose numbers and lists change with steps 3 to 5, 7 and 8. `docs/FEATURES.md` and the website need a line about the text size. `docs/FEATURES.md` has one about the remembered window, which the website still needs.
+- **The help** has numbered screenshots of every panel, whose numbers and lists change with steps 3 to 5, 7 and 8. `docs/FEATURES.md` has lines about the text size and the remembered window, which the website still needs.
 - **Foley Experimental:** its pack has to be made again for the categories, and `foleyx/CLAUDE.md` has to say that a new sound needs one. A sound without a category goes in one called Other. The names stay out of the code, the help and the screenshots.
 - **Read-only:** the new buttons and menu items need the class `changes`, and the new keys have to check `IsReadOnly`.
 
@@ -266,7 +265,6 @@ What to look out for:
 | 2 | Should metadata be one form, or stay one line at a time with a larger box? | One form. It is the only panel that wouldn't be about a single line |
 | 3 | Are Steps, Doors, Hits and Voices the right categories for foley? | Yes, for those that are public. Those of Foley Experimental are for you to choose |
 | 4 | Should the settings of Synthesize share one line, or each keep its own box and buttons, in an even grid? | One line. It is what takes away most of the buttons |
-| 5 | One text size for everything, or one for the script and one for the rest? | One. Two can come later if somebody misses it |
 | 6 | Should folded sections be remembered for each script? | Yes, on this computer, and not in the file |
 | 7 | Should there be an **Audio** menu, for what is about speech and is now in File and Help? | Yes |
 | 8 | Is one second right for ⏮? | Try it, and change it by feel. Music players use about three, but many dialogs are shorter than that |
@@ -274,6 +272,7 @@ What to look out for:
 
 ## Decided
 
+- **There is one text size for everything,** not one for the script and another for the rest.
 - **The controls for the whole script stay at the bottom right.** You often go between Play and the panel with the mouse. The first draft had them along the bottom of the window.
 - **Generate is only in the menu,** as you rarely use it. The status line still says how much speech is missing.
 - **⏮ goes further back with each press,** and 5 seconds can be skipped either way.

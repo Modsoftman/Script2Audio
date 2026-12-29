@@ -8,29 +8,32 @@
         x:DataType="x:String"
         Title="Generate Speech" Width="560" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
-  <StackPanel Margin="20" Spacing="16">
-    <TextBlock x:Name="Summary" TextWrapping="Wrap" />
+  <Grid RowDefinitions="*,Auto" Margin="20">
+    <ScrollViewer Classes="dialog">
+      <StackPanel Spacing="16">
+        <TextBlock x:Name="Summary" TextWrapping="Wrap" />
 
-    <!-- Mistakes, or else warnings. -->
-    <ScrollViewer x:Name="ProblemsPanel" MaxHeight="220" IsVisible="False">
-      <ItemsControl x:Name="ProblemsList">
-        <ItemsControl.ItemTemplate>
-          <DataTemplate DataType="x:String">
-            <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,0,12,8" />
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
+        <!-- Mistakes, or else warnings. -->
+        <ScrollViewer x:Name="ProblemsPanel" m:TextSizes.MaxHeight="220" IsVisible="False">
+          <ItemsControl x:Name="ProblemsList">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="x:String">
+                <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,0,12,8" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+
+        <StackPanel x:Name="ProgressPanel" Spacing="6" IsVisible="False">
+          <DockPanel>
+            <TextBlock x:Name="PercentText" DockPanel.Dock="Right" Margin="8,0,0,0" />
+            <TextBlock x:Name="StageText" TextTrimming="CharacterEllipsis" />
+          </DockPanel>
+          <ProgressBar x:Name="Bar" Minimum="0" Maximum="1" />
+        </StackPanel>
+      </StackPanel>
     </ScrollViewer>
-
-    <StackPanel x:Name="ProgressPanel" Spacing="6" IsVisible="False">
-      <DockPanel>
-        <TextBlock x:Name="PercentText" DockPanel.Dock="Right" Margin="8,0,0,0" />
-        <TextBlock x:Name="StageText" TextTrimming="CharacterEllipsis" />
-      </DockPanel>
-      <ProgressBar x:Name="Bar" Minimum="0" Maximum="1" />
-    </StackPanel>
-
-    <Panel>
+    <Panel Grid.Row="1" Margin="0,16,0,0">
       <m:HelpButton />
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
         <Button x:Name="ProceedButton" Content="Proceed" IsDefault="True" IsEnabled="False"
@@ -38,5 +41,5 @@
         <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" Click="OnCancel" />
       </StackPanel>
     </Panel>
-  </StackPanel>
+  </Grid>
 </Window>

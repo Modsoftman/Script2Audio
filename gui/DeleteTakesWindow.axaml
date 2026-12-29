@@ -6,45 +6,49 @@
         m:HelpLink.Topic="delete-takes-of-the-whole-script"
         Title="Delete Takes" Width="500" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
-  <StackPanel Margin="20" Spacing="16">
-    <TextBlock TextWrapping="Wrap"
-               Text="These are the takes that have been generated for the dialogs of this script, as they are now." />
-    <Grid ColumnDefinitions="*,Auto,Auto,Auto" RowDefinitions="Auto,Auto,Auto"
-          ColumnSpacing="24" RowSpacing="6">
-      <TextBlock Grid.Column="1" Text="Takes" FontSize="12" HorizontalAlignment="Right" />
-      <TextBlock Grid.Column="2" Text="Size on disk" FontSize="12" HorizontalAlignment="Right" />
-      <TextBlock Grid.Column="3" Text="Minutes to generate" FontSize="12"
-                 HorizontalAlignment="Right" />
-      <TextBlock Grid.Row="1" Text="Used by the script" />
-      <TextBlock x:Name="UsedCount" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Right" />
-      <TextBlock x:Name="UsedSize" Grid.Row="1" Grid.Column="2" HorizontalAlignment="Right" />
-      <TextBlock x:Name="UsedMinutes" Grid.Row="1" Grid.Column="3" HorizontalAlignment="Right" />
-      <TextBlock Grid.Row="2" Text="Unused" />
-      <TextBlock x:Name="UnusedCount" Grid.Row="2" Grid.Column="1" HorizontalAlignment="Right" />
-      <TextBlock x:Name="UnusedSize" Grid.Row="2" Grid.Column="2" HorizontalAlignment="Right" />
-      <TextBlock x:Name="UnusedMinutes" Grid.Row="2" Grid.Column="3" HorizontalAlignment="Right" />
-    </Grid>
-    <TextBlock x:Name="MistakesText" FontSize="12" TextWrapping="Wrap" />
-    <StackPanel Spacing="4">
-      <RadioButton x:Name="KeepButton" GroupName="Which" Content="Keep all takes"
-                   Margin="0,0,0,8" />
-      <RadioButton x:Name="UnusedButton" GroupName="Which" Content="Delete unused takes only" />
-      <TextBlock FontSize="12" TextWrapping="Wrap" Margin="28,0,0,8"
-                 Text="The script sounds the same. The takes that are left are numbered again from 1." />
-      <RadioButton x:Name="AllButton" GroupName="Which" Content="⚠ Delete all takes" />
-      <TextBlock FontSize="12" TextWrapping="Wrap" Margin="28,0,0,0"
-                 Text="The script loses all of its speech, and has to be generated again." />
-    </StackPanel>
-    <StackPanel Spacing="4">
-      <CheckBox x:Name="SoundsBox" Content="Also delete the synthesized sounds of this script" />
-      <TextBlock x:Name="SoundsText" FontSize="12" TextWrapping="Wrap" Margin="28,0,0,0" />
-    </StackPanel>
-    <Panel>
+  <Grid RowDefinitions="*,Auto" Margin="20">
+    <ScrollViewer Classes="dialog">
+      <StackPanel Spacing="16">
+        <TextBlock TextWrapping="Wrap"
+                   Text="These are the takes that have been generated for the dialogs of this script, as they are now." />
+        <Grid ColumnDefinitions="*,Auto,Auto,Auto" RowDefinitions="Auto,Auto,Auto"
+              ColumnSpacing="24" RowSpacing="6">
+          <TextBlock Grid.Column="1" Text="Takes" Classes="note" HorizontalAlignment="Right" />
+          <TextBlock Grid.Column="2" Text="Size on disk" Classes="note" HorizontalAlignment="Right" />
+          <TextBlock Grid.Column="3" Text="Minutes to generate" Classes="note"
+                     HorizontalAlignment="Right" />
+          <TextBlock Grid.Row="1" Text="Used by the script" />
+          <TextBlock x:Name="UsedCount" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Right" />
+          <TextBlock x:Name="UsedSize" Grid.Row="1" Grid.Column="2" HorizontalAlignment="Right" />
+          <TextBlock x:Name="UsedMinutes" Grid.Row="1" Grid.Column="3" HorizontalAlignment="Right" />
+          <TextBlock Grid.Row="2" Text="Unused" />
+          <TextBlock x:Name="UnusedCount" Grid.Row="2" Grid.Column="1" HorizontalAlignment="Right" />
+          <TextBlock x:Name="UnusedSize" Grid.Row="2" Grid.Column="2" HorizontalAlignment="Right" />
+          <TextBlock x:Name="UnusedMinutes" Grid.Row="2" Grid.Column="3" HorizontalAlignment="Right" />
+        </Grid>
+        <TextBlock x:Name="MistakesText" Classes="note" TextWrapping="Wrap" />
+        <StackPanel Spacing="4">
+          <RadioButton x:Name="KeepButton" GroupName="Which" Content="Keep all takes"
+                       Margin="0,0,0,8" />
+          <RadioButton x:Name="UnusedButton" GroupName="Which" Content="Delete unused takes only" />
+          <TextBlock Classes="note" TextWrapping="Wrap" Margin="28,0,0,8"
+                     Text="The script sounds the same. The takes that are left are numbered again from 1." />
+          <RadioButton x:Name="AllButton" GroupName="Which" Content="⚠ Delete all takes" />
+          <TextBlock Classes="note" TextWrapping="Wrap" Margin="28,0,0,0"
+                     Text="The script loses all of its speech, and has to be generated again." />
+        </StackPanel>
+        <StackPanel Spacing="4">
+          <CheckBox x:Name="SoundsBox" Content="Also delete the synthesized sounds of this script" />
+          <TextBlock x:Name="SoundsText" Classes="note" TextWrapping="Wrap" Margin="28,0,0,0" />
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+    <Panel Grid.Row="1" Margin="0,16,0,0">
       <m:HelpButton />
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
         <Button x:Name="DeleteButton" Classes="danger" Content="Delete" Click="OnDelete" />
         <Button Content="Cancel" IsCancel="True" Click="OnCancel" />
       </StackPanel>
     </Panel>
-  </StackPanel>
+  </Grid>
 </Window>

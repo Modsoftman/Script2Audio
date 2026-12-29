@@ -6,61 +6,65 @@
         m:HelpLink.Topic="export-the-audio"
         Title="Export Audio" Width="420" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
-  <StackPanel Margin="20" Spacing="14">
-    <StackPanel Spacing="4">
-      <TextBlock Text="Format" />
-      <ComboBox x:Name="FormatBox" HorizontalAlignment="Stretch"
-                AutomationProperties.Name="Format" />
-      <TextBlock x:Name="FormatText" FontSize="12" TextWrapping="Wrap" />
-    </StackPanel>
-    <StackPanel Spacing="4">
-      <TextBlock Text="Channels" />
-      <ComboBox x:Name="ChannelsBox" HorizontalAlignment="Stretch"
-                AutomationProperties.Name="Channels" />
-    </StackPanel>
-    <StackPanel x:Name="QualityPanel" Spacing="4">
-      <TextBlock Text="Quality" />
-      <ComboBox x:Name="QualityBox" HorizontalAlignment="Stretch"
-                AutomationProperties.Name="Quality" />
-    </StackPanel>
-    <StackPanel Spacing="4" m:HelpLink.Topic="loudness">
-      <TextBlock Text="Loudness" />
-      <ComboBox x:Name="LoudnessBox" HorizontalAlignment="Stretch"
-                AutomationProperties.Name="Loudness" />
-      <StackPanel x:Name="LevelPanel" Orientation="Horizontal" Spacing="8">
-        <TextBox x:Name="LevelBox" Width="90" AutomationProperties.Name="Level in LUFS" />
-        <TextBlock Text="LUFS" VerticalAlignment="Center" />
+  <Grid RowDefinitions="*,Auto" Margin="20">
+    <ScrollViewer Classes="dialog">
+      <StackPanel Spacing="14">
+        <StackPanel Spacing="4">
+          <TextBlock Text="Format" />
+          <ComboBox x:Name="FormatBox" HorizontalAlignment="Stretch"
+                    AutomationProperties.Name="Format" />
+          <TextBlock x:Name="FormatText" Classes="note" TextWrapping="Wrap" />
+        </StackPanel>
+        <StackPanel Spacing="4">
+          <TextBlock Text="Channels" />
+          <ComboBox x:Name="ChannelsBox" HorizontalAlignment="Stretch"
+                    AutomationProperties.Name="Channels" />
+        </StackPanel>
+        <StackPanel x:Name="QualityPanel" Spacing="4">
+          <TextBlock Text="Quality" />
+          <ComboBox x:Name="QualityBox" HorizontalAlignment="Stretch"
+                    AutomationProperties.Name="Quality" />
+        </StackPanel>
+        <StackPanel Spacing="4" m:HelpLink.Topic="loudness">
+          <TextBlock Text="Loudness" />
+          <ComboBox x:Name="LoudnessBox" HorizontalAlignment="Stretch"
+                    AutomationProperties.Name="Loudness" />
+          <StackPanel x:Name="LevelPanel" Orientation="Horizontal" Spacing="8">
+            <TextBox x:Name="LevelBox" m:TextSizes.Width="90" AutomationProperties.Name="Level in LUFS" />
+            <TextBlock Text="LUFS" VerticalAlignment="Center" />
+          </StackPanel>
+          <TextBlock x:Name="LoudnessText" Classes="note" TextWrapping="Wrap" />
+          <TextBlock x:Name="LevelsText" Classes="note" TextWrapping="Wrap" />
+        </StackPanel>
+        <StackPanel x:Name="MarksPanel" m:HelpLink.Topic="chapter-marks" Spacing="2">
+          <CheckBox x:Name="MarksBox" Content="Chapter marks" />
+          <TextBlock x:Name="MarksText" Classes="note" TextWrapping="Wrap" />
+        </StackPanel>
+        <StackPanel Spacing="2" m:HelpLink.Topic="subtitles">
+          <CheckBox x:Name="SubtitlesBox" Content="Subtitles" />
+          <TextBlock x:Name="SubtitlesText" Classes="note" TextWrapping="Wrap" />
+          <StackPanel x:Name="NamesPanel" Margin="28,0,0,0" Spacing="2">
+            <CheckBox x:Name="NamesBox" Content="Say who speaks, when that changes" />
+            <DockPanel x:Name="UnnamedPanel" HorizontalSpacing="8">
+              <TextBlock Text="Except for" VerticalAlignment="Center" />
+              <ComboBox x:Name="UnnamedBox" HorizontalAlignment="Stretch"
+                        AutomationProperties.Name="Except for" />
+            </DockPanel>
+          </StackPanel>
+        </StackPanel>
+        <StackPanel Spacing="2">
+          <TextBlock Text="Tags" />
+          <TextBlock x:Name="TagsText" Classes="note" TextWrapping="Wrap" />
+        </StackPanel>
+        <TextBlock x:Name="SizeText" TextWrapping="Wrap" />
       </StackPanel>
-      <TextBlock x:Name="LoudnessText" FontSize="12" TextWrapping="Wrap" />
-      <TextBlock x:Name="LevelsText" FontSize="12" TextWrapping="Wrap" />
-    </StackPanel>
-    <StackPanel x:Name="MarksPanel" m:HelpLink.Topic="chapter-marks" Spacing="2">
-      <CheckBox x:Name="MarksBox" Content="Chapter marks" />
-      <TextBlock x:Name="MarksText" FontSize="12" TextWrapping="Wrap" />
-    </StackPanel>
-    <StackPanel Spacing="2" m:HelpLink.Topic="subtitles">
-      <CheckBox x:Name="SubtitlesBox" Content="Subtitles" />
-      <TextBlock x:Name="SubtitlesText" FontSize="12" TextWrapping="Wrap" />
-      <StackPanel x:Name="NamesPanel" Margin="28,0,0,0" Spacing="2">
-        <CheckBox x:Name="NamesBox" Content="Say who speaks, when that changes" />
-        <DockPanel x:Name="UnnamedPanel" HorizontalSpacing="8">
-          <TextBlock Text="Except for" VerticalAlignment="Center" />
-          <ComboBox x:Name="UnnamedBox" HorizontalAlignment="Stretch"
-                    AutomationProperties.Name="Except for" />
-        </DockPanel>
-      </StackPanel>
-    </StackPanel>
-    <StackPanel Spacing="2">
-      <TextBlock Text="Tags" />
-      <TextBlock x:Name="TagsText" FontSize="12" TextWrapping="Wrap" />
-    </StackPanel>
-    <TextBlock x:Name="SizeText" TextWrapping="Wrap" />
-    <Panel>
+    </ScrollViewer>
+    <Panel Grid.Row="1" Margin="0,14,0,0">
       <m:HelpButton />
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
         <Button x:Name="ExportButton" Content="Export…" IsDefault="True" Click="OnExport" />
         <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" Click="OnCancel" />
       </StackPanel>
     </Panel>
-  </StackPanel>
+  </Grid>
 </Window>

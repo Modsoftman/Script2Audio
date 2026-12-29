@@ -6,22 +6,26 @@
         m:HelpLink.Topic="update-script2audio"
         Title="Update script2audio" Width="480" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
-  <StackPanel Margin="20" Spacing="8">
-    <TextBlock x:Name="HeadingText" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
-    <TextBlock x:Name="CurrentText" TextWrapping="Wrap" />
-    <TextBlock Text="What's new:" Margin="0,8,0,0" />
-    <!-- The notes are Markdown, which MarkdownView shows formatted. -->
-    <Border BorderBrush="{DynamicResource TextControlBorderBrush}" BorderThickness="1"
-            CornerRadius="4">
-      <ScrollViewer Height="240" Focusable="True" HorizontalScrollBarVisibility="Disabled"
-                    AutomationProperties.Name="Release notes">
-        <m:MarkdownView x:Name="NotesView" Margin="10,8" />
-      </ScrollViewer>
-    </Border>
-    <TextBlock x:Name="ExplanationText" FontSize="12" TextWrapping="Wrap" />
-    <ProgressBar x:Name="DownloadBar" Minimum="0" Maximum="1" IsVisible="False" />
-    <TextBlock x:Name="ErrorText" FontSize="12" TextWrapping="Wrap" IsVisible="False" />
-    <Panel Margin="0,8,0,0">
+  <Grid RowDefinitions="*,Auto" Margin="20">
+    <ScrollViewer Classes="dialog">
+      <StackPanel Spacing="8">
+        <TextBlock x:Name="HeadingText" FontSize="{DynamicResource TextSize}" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <TextBlock x:Name="CurrentText" TextWrapping="Wrap" />
+        <TextBlock Text="What's new:" Margin="0,8,0,0" />
+        <!-- The notes are Markdown, which MarkdownView shows formatted. -->
+        <Border BorderBrush="{DynamicResource TextControlBorderBrush}" BorderThickness="1"
+                CornerRadius="4">
+          <ScrollViewer m:TextSizes.Height="240" Focusable="True" HorizontalScrollBarVisibility="Disabled"
+                        AutomationProperties.Name="Release notes">
+            <m:MarkdownView x:Name="NotesView" Margin="10,8" />
+          </ScrollViewer>
+        </Border>
+        <TextBlock x:Name="ExplanationText" Classes="note" TextWrapping="Wrap" />
+        <ProgressBar x:Name="DownloadBar" Minimum="0" Maximum="1" IsVisible="False" />
+        <TextBlock x:Name="ErrorText" Classes="note" TextWrapping="Wrap" IsVisible="False" />
+      </StackPanel>
+    </ScrollViewer>
+    <Panel Grid.Row="1" Margin="0,16,0,0">
       <m:HelpButton />
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
         <Button x:Name="InstallButton" IsDefault="True" Click="OnInstall" />
@@ -29,5 +33,5 @@
         <Button x:Name="LaterButton" Content="Later" IsCancel="True" Click="OnLater" />
       </StackPanel>
     </Panel>
-  </StackPanel>
+  </Grid>
 </Window>

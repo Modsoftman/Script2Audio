@@ -6,22 +6,26 @@
         m:HelpLink.Topic="more-information"
         Title="About script2audio" Width="360" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
-  <StackPanel Margin="20" Spacing="8">
-    <Image Source="/logo.ico" Width="128" Height="128"
-           RenderOptions.BitmapInterpolationMode="HighQuality" />
-    <TextBlock Text="script2audio" FontSize="22" FontWeight="SemiBold"
-               HorizontalAlignment="Center" />
-    <TextBlock x:Name="VersionText" HorizontalAlignment="Center" />
-    <TextBlock Text="Edits scripts and turns them into audio." TextWrapping="Wrap"
-               TextAlignment="Center" />
-    <TextBlock x:Name="CreditText" Text="Created by David A. Penny" TextAlignment="Center" />
-    <HyperlinkButton x:Name="LicensesLink" Content="Third-party licenses"
-                     HorizontalAlignment="Center" Click="OnLicenses" />
-    <Panel Margin="0,12,0,0">
+  <Grid RowDefinitions="*,Auto" Margin="20">
+    <ScrollViewer Classes="dialog">
+      <StackPanel Spacing="8">
+        <Image Source="/logo.ico" Width="128" Height="128"
+               RenderOptions.BitmapInterpolationMode="HighQuality" />
+        <TextBlock Text="script2audio" FontSize="{DynamicResource ChapterTextSize}" FontWeight="SemiBold"
+                   HorizontalAlignment="Center" />
+        <TextBlock x:Name="VersionText" HorizontalAlignment="Center" />
+        <TextBlock Text="Edits scripts and turns them into audio." TextWrapping="Wrap"
+                   TextAlignment="Center" />
+        <TextBlock x:Name="CreditText" Text="Created by David A. Penny" TextAlignment="Center" />
+        <HyperlinkButton x:Name="LicensesLink" Content="Third-party licenses"
+                         HorizontalAlignment="Center" Click="OnLicenses" />
+      </StackPanel>
+    </ScrollViewer>
+    <Panel Grid.Row="1" Margin="0,20,0,0">
       <m:HelpButton />
       <Button x:Name="OkButton" Content="OK" MinWidth="80"
               HorizontalAlignment="Center" HorizontalContentAlignment="Center" IsDefault="True"
               IsCancel="True" Click="OnOk" />
     </Panel>
-  </StackPanel>
+  </Grid>
 </Window>

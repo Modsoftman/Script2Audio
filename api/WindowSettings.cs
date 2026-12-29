@@ -63,7 +63,8 @@ public record WindowPlace(int Width, int Height, int X, int Y, bool IsMaximized 
 
 
 // TEXT SIZE
-// The sizes that the user can choose for the text that they type, in pixels.
+// The sizes that the user can choose for the text of the script, in pixels. Everything else is in
+// proportion to it.
 //
 public static class TextSize {
     public const int Default = 16;
@@ -91,7 +92,8 @@ public class WindowSettings {
     const string ShowsWelcome = "ShowsWelcome", ShowsBlankLines = "ShowsBlankLines",
                  Size = "TextSize", PanelWidth = "PanelWidth";
 
-    // The narrowest that the panel on the right can be, and how wide it is at first.
+    // The narrowest that the panel on the right can be, and how wide it is at first. These, what is
+    // remembered of it and the sizes of the dialogs are for text of the default size.
     public const int MinPanelWidth = 200, DefaultPanelWidth = 330;
 
     readonly string path, placePath, panelPath, dialogsPath, viewPath, textPath, welcomePath;

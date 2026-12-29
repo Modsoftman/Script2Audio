@@ -18,7 +18,7 @@ Everything that script2audio does, in brief. [Help](help/HELP.md) says how to us
 - Save a copy of a script in a folder of its own, with its chapters, sounds, cover, and speech, to give to someone else or use on another computer
 - Chapters and sections that number themselves, with numbers and titles that a dialog can say
 - A navigation pane that lists them, takes you to each one, and follows along as the script plays
-- Make the text that you type larger or smaller, in the script, the settings and the synthesizer
+- Make all the text larger or smaller: the script, the menus, the buttons, the settings and every window
 - The window opens as you left it, with the same size, place and panel, and the larger dialogs keep their sizes too
 - Go back to where you were in the script, and forward again, or choose from the places where you were last
 - Comments, for notes and for turning off part of a script, which are never spoken and cost nothing; Ctrl+/ comments out an entry and back

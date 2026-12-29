@@ -11,7 +11,7 @@
                TextWrapping="Wrap" />
     <TextBox x:Name="NameBox" MaxLength="80" AutomationProperties.Name="Name" />
     <!-- This keeps its place when there is nothing to say, so that the window stays the same. -->
-    <TextBlock x:Name="MistakeText" Text=" " FontSize="12" />
+    <TextBlock x:Name="MistakeText" Text=" " Classes="note" />
     <Panel>
       <m:HelpButton />
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">

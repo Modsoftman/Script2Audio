@@ -291,8 +291,8 @@ public sealed class Screenshots: IDisposable {
         TakePanel(window, "dialog", Field("Character"), Field("Mood"),
                   Labeled("Insert Vocal Sound"), Field("Speed"),
                   Field("Tempo"), Field("Pitch (semitones)"), Field("Pan"), Field("Effect"),
-                  Field("Volume %"), Field("Language"), Field("Delay before, in seconds"),
-                  Field("Pause after, in seconds"), Field("Take"),
+                  Field("Volume %"), Field("Language"), Field("Delay before, seconds"),
+                  Field("Pause after, seconds"), Field("Take"),
                   new Part(control => control.Name == "GeneratedText", Side.Right));
         Enter(window, window.Document.Entries[0]);
         TakePanel(window, "cue", Labeled("Edit", Side.Above),

@@ -6,28 +6,32 @@
         m:HelpLink.Topic="delete-takes-of-the-whole-script"
         Title="⚠ Delete All Takes" Width="500" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
-  <StackPanel Margin="20" Spacing="16">
-    <Border BorderBrush="{DynamicResource DangerBrush}" BorderThickness="2" CornerRadius="6"
-            Padding="16">
-      <StackPanel Spacing="12">
-        <TextBlock x:Name="WarningText" Text="⚠ WARNING: ALL SPEECH WILL BE DELETED ⚠" FontWeight="Bold" FontSize="17"
-                   Foreground="{DynamicResource DangerBrush}" HorizontalAlignment="Center"
-                   TextAlignment="Center" TextWrapping="Wrap" />
-        <TextBlock x:Name="TotalsText" TextWrapping="Wrap" FontWeight="Bold" />
-        <TextBlock x:Name="CostText" TextWrapping="Wrap" />
-        <TextBlock x:Name="SoundsText" TextWrapping="Wrap" IsVisible="False" />
-        <TextBlock TextWrapping="Wrap"
-                   Text="⚠ You will never get the same performances back. TaskAGI performs the same words differently each time." />
-        <TextBlock x:Name="OthersText" TextWrapping="Wrap"
-                   Text="⚠ Any other script with exactly the same dialogs loses their speech too." />
-        <TextBlock x:Name="UndoText" TextWrapping="Wrap"
-                   Text="⚠ Undo only works until you close this script. After that, nothing can bring the speech back." />
+  <Grid RowDefinitions="*,Auto" Margin="20">
+    <ScrollViewer Classes="dialog">
+      <StackPanel Spacing="16">
+        <Border BorderBrush="{DynamicResource DangerBrush}" BorderThickness="2" CornerRadius="6"
+                Padding="16">
+          <StackPanel Spacing="12">
+            <TextBlock x:Name="WarningText" Text="⚠ WARNING: ALL SPEECH WILL BE DELETED ⚠" FontWeight="Bold" FontSize="{DynamicResource SectionTextSize}"
+                       Foreground="{DynamicResource DangerBrush}" HorizontalAlignment="Center"
+                       TextAlignment="Center" TextWrapping="Wrap" />
+            <TextBlock x:Name="TotalsText" TextWrapping="Wrap" FontWeight="Bold" />
+            <TextBlock x:Name="CostText" TextWrapping="Wrap" />
+            <TextBlock x:Name="SoundsText" TextWrapping="Wrap" IsVisible="False" />
+            <TextBlock TextWrapping="Wrap"
+                       Text="⚠ You will never get the same performances back. TaskAGI performs the same words differently each time." />
+            <TextBlock x:Name="OthersText" TextWrapping="Wrap"
+                       Text="⚠ Any other script with exactly the same dialogs loses their speech too." />
+            <TextBlock x:Name="UndoText" TextWrapping="Wrap"
+                       Text="⚠ Undo only works until you close this script. After that, nothing can bring the speech back." />
+          </StackPanel>
+        </Border>
+        <CheckBox x:Name="KeepScriptBox" IsChecked="True" IsVisible="False"
+                  Content="Keep the takes of the script that is open" />
+        <TextBlock x:Name="MistakesText" Classes="note" TextWrapping="Wrap" />
       </StackPanel>
-    </Border>
-    <CheckBox x:Name="KeepScriptBox" IsChecked="True" IsVisible="False"
-              Content="Keep the takes of the script that is open" />
-    <TextBlock x:Name="MistakesText" FontSize="12" TextWrapping="Wrap" />
-    <Panel>
+    </ScrollViewer>
+    <Panel Grid.Row="1" Margin="0,16,0,0">
       <m:HelpButton />
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
         <Button x:Name="DeleteAllButton" Classes="danger" Content="⚠ Delete All Takes"
@@ -37,5 +41,5 @@
                 Click="OnCancel" />
       </StackPanel>
     </Panel>
-  </StackPanel>
+  </Grid>
 </Window>
