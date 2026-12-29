@@ -35,6 +35,9 @@ public class PlayButtons: UserControl {
     public static readonly StyledProperty<bool> IsOnlyPlayProperty =
         AvaloniaProperty.Register<PlayButtons, bool>(nameof(IsOnlyPlay));
 
+    public static readonly StyledProperty<string> PlayTextProperty =
+        AvaloniaProperty.Register<PlayButtons, string>(nameof(PlayText), "▶ Play");
+
     public static readonly StyledProperty<string> PlayTipProperty =
         AvaloniaProperty.Register<PlayButtons, string>(nameof(PlayTip), "Play this, or pause it");
 
@@ -73,6 +76,11 @@ public class PlayButtons: UserControl {
     public bool IsOnlyPlay {
         get => GetValue(IsOnlyPlayProperty);
         set => SetValue(IsOnlyPlayProperty, value);
+    }
+
+    public string PlayText {
+        get => GetValue(PlayTextProperty);
+        set => SetValue(PlayTextProperty, value);
     }
 
     public string PlayTip {

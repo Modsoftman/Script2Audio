@@ -70,7 +70,7 @@ A change goes like this: a control or a method changes the `ScriptDocument`, its
 
 ## The size of the text
 
-- `TextSizes.Show` sets resources of the whole app, which the styles of every `TextBox` and `ComboBox` use, so a new one follows the size by itself unless it has a `FontSize` of its own. Text that takes the place of a box, or goes with it, needs `{DynamicResource TextSize}` or one of the others there.
+- `TextSizes.Show` sets resources of the whole app, which the styles of every `TextBox` and `ComboBox` use, so a new one follows the size by itself unless it has a `FontSize` of its own. Text that takes the place of a box, or goes with it, needs `{DynamicResource TextSize}` or one of the others there. So does the text of the navigation pane, and the name and description of the voice in the panel. Labels and buttons keep their size.
 - What is beside an entry is placed for text of 15 pixels, and `MarkShift` moves it down to be level with the first line of larger text. A new mark needs to be in that style in `GuiApp.axaml`.
 - A dialog where a lot is typed has to pass its keys on to `MainWindow.ChangeTextSize`, as `SynthWindow` does, because it can't use the View menu.
 

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Shows the text that the user types, in every window, in the size that they chose, with the
-// headings of the script and what is beside the text in proportion. Also the keys that change it.
+// headings of the script, what is beside the text, the navigation pane and what is known about a
+// voice in proportion. Also the keys that change it.
 
 using System;
 using Avalonia;
@@ -23,6 +24,10 @@ public static class TextSizes {
         resources["ChapterTextSize"] = Scale(20);
         resources["PageHeadingTextSize"] = Scale(18);
         resources["SectionTextSize"] = Scale(17);
+        resources["OutlineTitleTextSize"] = Scale(17);
+        resources["OutlineTextSize"] = Scale(14);
+        resources["OutlineBookmarkTextSize"] = Scale(13);
+        resources["NoteTextSize"] = Scale(12);
         resources["BlankRowHeight"] = Scale(22);
         // The marks beside an entry are level with the first line of its text.
         TransformOperations.Builder shift = TransformOperations.CreateBuilder(1);

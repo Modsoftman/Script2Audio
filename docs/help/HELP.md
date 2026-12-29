@@ -339,9 +339,9 @@ An empty line for options isn't in the file, so it isn't there while the blank l
 
 ### The size of the text
 
-To make the text that you type larger or smaller, choose **View > Larger Text** or **View > Smaller Text**, or press Ctrl and `+` or `-`. **View > Normal Text Size**, or Ctrl+0, puts it back.
+To make the text that you type larger or smaller, choose **View > Larger Text** or **View > Smaller Text**, or press Ctrl and `+` or `-`. **View > Reset Text Size**, or Ctrl+0, puts it back.
 
-This is for the script and for every box that you type in, such as those in the panel and the recipe of [a synthesized sound](#synthesize-a-sound), where the same keys work. Buttons and menus stay as they are. It changes nothing in the script or its audio, and the app remembers it.
+This is for the script and for every box that you type in, such as those in the panel and the recipe of [a synthesized sound](#synthesize-a-sound), where the same keys work. [The navigation pane](#the-navigation-pane), and the name and description of a character's voice in the panel, change with it. Buttons and menus stay as they are. It changes nothing in the script or its audio, and the app remembers it.
 
 ### Comments
 
@@ -591,7 +591,7 @@ Click a line in **Voices** to see the character's settings. They apply to everyt
 ![The panel for a character](screenshots/character.png)
 
 1. **Name.** If you change it here, it changes throughout the script.
-2. **Voice,** and what is known about it. **Play** lets you hear TaskAGI's sample of it, which uses none of your minutes. So when you open a script that an AI has written, you can go through the characters and hear whether each voice suits them. **Change…** lets you [compare all the voices](#choose-a-voice).
+2. **Voice,** and what is known about it. **Sample** lets you hear TaskAGI's sample of it, which uses none of your minutes. So when you open a script that an AI has written, you can go through the characters and hear whether each voice suits them. **Change…** lets you [compare all the voices](#choose-a-voice).
 3. **Default mood,** for dialogs that don't start with a mood of their own. Press one of the buttons, or type your own words. Press the button again to remove the mood. A character with a cloned voice can't have one, so it is dimmed for them.
 4. **Speed,** from 0.5 to 1.5. Normal speed is 1.
 5. **Tempo,** from 0.5 to 2. It makes the speech faster or slower [after it has been generated](#speed-and-tempo).

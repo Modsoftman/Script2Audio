@@ -18,7 +18,7 @@
             IsEnabled="{Binding $parent[m:PlayButtons].CanPlay}" ToolTip.ShowOnDisabled="True"
             ToolTip.Tip="{Binding $parent[m:PlayButtons].PlayTip}">
       <Panel>
-        <TextBlock Text="▶ Play" HorizontalAlignment="Center"
+        <TextBlock Text="{Binding $parent[m:PlayButtons].PlayText}" HorizontalAlignment="Center"
                    Classes.hidden="{Binding $parent[m:PlayButtons].IsPlaying}" />
         <TextBlock Text="■ Stop" HorizontalAlignment="Center"
                    IsVisible="{Binding $parent[m:PlayButtons].IsOnlyPlay}"

@@ -4174,7 +4174,7 @@ public class MainWindow: Window {
         SetTextSize(TextSize.Step(textSize, -1));
     }
 
-    void OnNormalText(object sender, RoutedEventArgs e) => SetTextSize(TextSize.Default);
+    void OnResetTextSize(object sender, RoutedEventArgs e) => SetTextSize(TextSize.Default);
 
     // Changes the size of the text if the key is one of the shortcuts for that, also for a dialog
     // that is over this window. Returns false if it isn't.

@@ -429,6 +429,7 @@
 
     <!-- What is in the navigation pane. -->
     <Style Selector="ListBox#OutlineList ListBoxItem">
+      <Setter Property="FontSize" Value="{DynamicResource OutlineTextSize}" />
       <Setter Property="Padding" Value="12,4,8,4" />
       <Setter Property="Cursor" Value="Hand" />
     </Style>
@@ -437,15 +438,15 @@
     </Style>
     <Style Selector="TextBlock.title">
       <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}" />
-      <Setter Property="FontSize" Value="17" />
+      <Setter Property="FontSize" Value="{DynamicResource OutlineTitleTextSize}" />
     </Style>
     <Style Selector="TextBlock.chapter">
       <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}" />
-      <Setter Property="FontSize" Value="15" />
+      <Setter Property="FontSize" Value="{DynamicResource TextSize}" />
     </Style>
     <Style Selector="TextBlock.bookmark">
       <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
-      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontSize" Value="{DynamicResource OutlineBookmarkTextSize}" />
     </Style>
 
     <!-- While the blank lines are shown, every line has a rule under it, and nothing says what an
@@ -634,7 +635,7 @@
                       m:HelpLink.Topic="the-size-of-the-text" />
             <MenuItem Header="_Smaller Text" InputGesture="Ctrl+OemMinus" Click="OnSmallerText"
                       m:HelpLink.Topic="the-size-of-the-text" />
-            <MenuItem Header="Normal Text Si_ze" InputGesture="Ctrl+D0" Click="OnNormalText"
+            <MenuItem Header="Reset Text Si_ze" InputGesture="Ctrl+D0" Click="OnResetTextSize"
                       m:HelpLink.Topic="the-size-of-the-text" />
           </MenuItem>
           <MenuItem Classes="changes" Header="_Append" m:HelpLink.Topic="write-the-script">
@@ -775,8 +776,9 @@
       <DockPanel x:Name="Navigation" Grid.Column="0" Grid.RowSpan="2" IsVisible="False"
                  m:HelpLink.Topic="the-navigation-pane"
                  Background="{DynamicResource PanelBrush}">
-        <TextBlock x:Name="NavigationHint" DockPanel.Dock="Bottom" Margin="12,8,12,12" FontSize="12"
-                   TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}"
+        <TextBlock x:Name="NavigationHint" DockPanel.Dock="Bottom" Margin="12,8,12,12"
+                   FontSize="{DynamicResource NoteTextSize}" TextWrapping="Wrap"
+                   Foreground="{DynamicResource MutedBrush}"
                    Text="Divide the script up with Append &gt; Chapter and Append &gt; Section, or type a line such as ## The Storm or ### Midnight." />
         <!-- MainWindow.ShowOutline fills this. What is selected is only where the script is
              scrolled to, or has been played to. -->
@@ -786,8 +788,8 @@
           <ListBox.ItemTemplate>
             <DataTemplate DataType="m:OutlineItem">
               <DockPanel Margin="{Binding Depth, Converter={x:Static m:Choices.Indent}}">
-                <Path DockPanel.Dock="Left" Data="M0,0 H7 V11 L3.5,8 L0,11 Z" Margin="0,4,7,0"
-                      VerticalAlignment="Top" Fill="{DynamicResource SystemAccentColor}"
+                <Path DockPanel.Dock="Left" Data="M0,0 H7 V11 L3.5,8 L0,11 Z" Margin="0,0,7,0"
+                      VerticalAlignment="Center" Fill="{DynamicResource SystemAccentColor}"
                       IsVisible="{Binding IsBookmark}" AutomationProperties.Name="Bookmark" />
                 <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"
                            ToolTip.Tip="{Binding Name}" Classes.title="{Binding IsTitle}"
@@ -1077,15 +1079,19 @@
                       <Button DockPanel.Dock="Right" Classes="changes" Content="Change…" Margin="4,0,0,0"
                               ToolTip.Tip="Compare all the voices, and hear samples of them"
                               Click="OnChangeVoice" />
-                      <m:PlayButtons x:Name="VoiceSampleButtons" DockPanel.Dock="Right"
-                                     Margin="8,0,0,0" IsOnlyPlay="True" CanCancel="True"
-                                     PlayClick="OnPlayVoice"
-                                     IsPlaying="{Binding $parent[m:MainWindow].IsVoicePlaying}"
-                                     IsBusy="{Binding $parent[m:MainWindow].IsLoadingVoice}"
-                                     PlayTip="Hear TaskAGI's sample of this voice, or stop it. It uses none of your minutes." />
-                      <TextBlock x:Name="VoiceName" Text="{Binding Voice}" FontSize="15"
-                                 FontWeight="SemiBold" VerticalAlignment="Center"
-                                 TextTrimming="CharacterEllipsis" />
+                      <!-- Only as wide as the name and the button, so that they stay together,
+                           with room for the button however long the name is. -->
+                      <DockPanel HorizontalAlignment="Left">
+                        <m:PlayButtons x:Name="VoiceSampleButtons" DockPanel.Dock="Right"
+                                       Margin="6,0,0,0" IsOnlyPlay="True" CanCancel="True"
+                                       PlayText="▶ Sample" PlayClick="OnPlayVoice"
+                                       IsPlaying="{Binding $parent[m:MainWindow].IsVoicePlaying}"
+                                       IsBusy="{Binding $parent[m:MainWindow].IsLoadingVoice}"
+                                       PlayTip="Hear TaskAGI's sample of this voice, or stop it. It uses none of your minutes." />
+                        <TextBlock x:Name="VoiceName" Text="{Binding Voice}"
+                                   FontSize="{DynamicResource TextSize}" FontWeight="SemiBold"
+                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                      </DockPanel>
                     </DockPanel>
                   </StackPanel>
                   <!-- What TaskAGI says about the voice. There is nothing if it isn't known. -->
@@ -1095,9 +1101,10 @@
                       <DataTemplate DataType="m:VoiceChoice">
                         <StackPanel>
                           <TextBlock x:Name="VoiceSummary" Text="{Binding TypeAndSummary}"
-                                     FontSize="12" TextWrapping="Wrap" />
+                                     FontSize="{DynamicResource NoteTextSize}" TextWrapping="Wrap" />
                           <TextBlock x:Name="VoiceDescription" Text="{Binding Description}"
-                                     FontSize="12" Opacity="0.7" TextWrapping="Wrap"
+                                     FontSize="{DynamicResource NoteTextSize}" Opacity="0.7"
+                                     TextWrapping="Wrap"
                                      IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                         </StackPanel>
                       </DataTemplate>
