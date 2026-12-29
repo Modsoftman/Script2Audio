@@ -145,6 +145,34 @@ public class DialogSampler {
     }
 
 
+    // FIND MINUTES
+    // Returns about how many minutes of the TaskAGI plan playing the entry uses now, which is 0 if
+    // its speech is kept, or null if it isn't a dialog or has a mistake in it.
+    //
+    public double? FindMinutes(ScriptEntry entry) => FindMinutes(ReadAgain(entry));
+
+
+    // FIND MINUTES
+    // Does the same for a character saying words, with "document" as for GetAsync.
+    //
+    public double? FindMinutes(VoiceEntry character, string words, ScriptDocument document) {
+        return FindMinutes(Read(character, words, document).Script?.Dialogs.Single());
+    }
+
+
+    // FIND MINUTES
+    // Does the same for what GetRepeatingAsync plays.
+    //
+    public double? FindMinutes(PronunciationEntry entry, ScriptDocument document) {
+        return FindMinutes(Read(entry, document).Script?.Dialogs.Single());
+    }
+
+    double? FindMinutes(Dialog dialog) {
+        return dialog is null ? null
+            : speeches.Contains(dialog) ? 0 : UsageMeter.EstimateMinutes(dialog.RequestLength);
+    }
+
+
     // READ SAID
     // Returns what tells what the entry says, and how, from anything else, whichever take it uses.
     // This is null if it isn't a dialog or has a mistake in it.

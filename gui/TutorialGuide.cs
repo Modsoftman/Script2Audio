@@ -107,7 +107,6 @@ public class TutorialGuide {
                 }
             }
         }
-        if(current.Part == TutorialPart.Takes) FindTakes(current.Entry)?.BringIntoView();
         // Until this has been done, everything is still where it was before scrolling, and the
         // balloon could stay hidden, when it can't get the focus.
         scroller.UpdateLayout();
@@ -204,7 +203,7 @@ public class TutorialGuide {
             TutorialPart.Loudness   => FindIn<TextBlock>(row, "loudness"),
             TutorialPart.Bar        => FindIn<Border>(row, "bar"),
             TutorialPart.Takes      => FindTakes(tip.Entry),
-            TutorialPart.Panel      => window.FindControl<ScrollViewer>("SettingsScroller"),
+            TutorialPart.Panel      => window.FindControl<DockPanel>("PanelFrame"),
             TutorialPart.Transport  => window.FindControl<Border>("Transport"),
             TutorialPart.Navigation => window.FindControl<Control>("NavigationButton"),
             TutorialPart.HelpMenu   => window.FindControl<MenuItem>("HelpMenu"),
@@ -234,11 +233,10 @@ public class TutorialGuide {
             : TipMarks.FindLines(words, words.TextLayout, tip.Start, tip.Length, on);
     }
 
-    // Returns the setting for the entry's take, or null if the panel has something else.
+    // Returns the row with the entry's takes, or null if the panel has something else.
     Control FindTakes(TextEntry entry) {
-        return window.FindControl<ContentControl>("EntryPanel").GetVisualDescendants()
-                     .OfType<StackPanel>().FirstOrDefault(
-                         field => field.Name == "TakeField" && field.DataContext == entry);
+        return window.FindControl<ContentControl>("PlayStrip").GetVisualDescendants()
+                     .OfType<TakesRow>().FirstOrDefault(row => row.DataContext == entry);
     }
 
     static T FindIn<T>(Control row, string name) where T: Control {

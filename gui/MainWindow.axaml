@@ -156,18 +156,33 @@
       </ItemsControl>
     </DataTemplate>
 
-    <!-- Plays what the character says, in the sample dialog or in the script. -->
-    <DataTemplate x:Key="SpeechButtons" DataType="m:SpeechEntry">
+    <!-- Whether Play is free, or about what it costs. It has no size of its own in the row, so what is
+         beside it stays in place. -->
+    <DataTemplate x:Key="PlayCost" DataType="m:TextEntry">
+      <DockPanel HorizontalAlignment="Right" VerticalAlignment="Center" Background="Transparent"
+                 m:HelpLink.Topic="speech-is-only-paid-for-once"
+                 ToolTip.Tip="{Binding $parent[m:MainWindow].PlayCostTip}">
+        <TextBlock DockPanel.Dock="Left" Classes="note" Text="♪" Margin="0,0,4,0"
+                   Foreground="{DynamicResource SystemAccentColor}"
+                   IsVisible="{Binding $parent[m:MainWindow].IsPlayFree}" />
+        <TextBlock x:Name="PlayCostText" Classes="note" TextTrimming="CharacterEllipsis"
+                   Foreground="{DynamicResource MutedBrush}"
+                   Text="{Binding $parent[m:MainWindow].PlayCost}" />
+      </DockPanel>
+    </DataTemplate>
+
+    <!-- Plays the dialog in the panel. -->
+    <DataTemplate x:Key="SpeechButtons" DataType="m:ScriptEntry">
       <m:PlayButtons PlayClick="OnPlaySample" RewindClick="OnRewindSample"
                      IsPlaying="{Binding $parent[m:MainWindow].IsSamplePlaying}"
                      IsBusy="{Binding $parent[m:MainWindow].IsGenerating}"
                      IsLooping="{Binding $parent[m:MainWindow].IsSampleLooping}"
-                     PlayTip="Hear this with the settings above, or pause it. It uses your TaskAGI quota the first time, and again only if you change the words, voice, mood, speed or language." />
+                     PlayTip="Hear this with the settings below, or pause it. It uses your TaskAGI quota the first time, and again only if you change the words, voice, mood, speed or language." />
     </DataTemplate>
 
     <!-- Plays a sound, or what a sound cue plays. -->
     <DataTemplate x:Key="SoundButtons" DataType="m:Editable">
-      <m:PlayButtons PlayClick="OnPlaySample" RewindClick="OnRewindSample" Margin="0,8,0,0"
+      <m:PlayButtons PlayClick="OnPlaySample" RewindClick="OnRewindSample"
                      IsPlaying="{Binding $parent[m:MainWindow].IsSamplePlaying}"
                      IsBusy="{Binding $parent[m:MainWindow].IsReadingSound}" CanCancel="True"
                      IsLooping="{Binding $parent[m:MainWindow].IsSampleLooping}"
@@ -177,7 +192,7 @@
 
     <!-- Says a pronunciation again and again. -->
     <DataTemplate x:Key="PronunciationButtons" DataType="m:PronunciationEntry">
-      <m:PlayButtons PlayClick="OnPlaySample" Margin="0,8,0,0" IsOnlyPlay="True"
+      <m:PlayButtons PlayClick="OnPlaySample" IsOnlyPlay="True"
                      IsPlaying="{Binding $parent[m:MainWindow].IsSamplePlaying}"
                      IsBusy="{Binding $parent[m:MainWindow].IsGenerating}"
                      CanPlay="{Binding $parent[m:MainWindow].CanPlaySound}"
@@ -192,14 +207,6 @@
         <TextBox Text="{Binding Unrecognized}" />
       </StackPanel>
     </DataTemplate>
-
-    <DataTemplate x:Key="MoveButtons" DataType="m:TextEntry">
-      <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,24,0,0">
-        <Button Classes="changes" Content="↑ Move up" Click="OnMoveUp" />
-        <Button Classes="changes" Content="↓ Move down" Click="OnMoveDown" />
-        <Button Classes="danger changes" Content="✕ Delete" Click="OnDeleteEntry" />
-      </StackPanel>
-    </DataTemplate>
   </Window.Resources>
 
   <Window.Styles>
@@ -208,11 +215,41 @@
       <Setter Property="IsUndoEnabled" Value="False" />
     </Style>
 
-    <!-- The bar at the foot of the panel is close to the usual fill of a button, so its buttons
-         are filled with something lighter, to stand out from it as they do elsewhere. Hovering,
-         pressing, being checked and being disabled still look as they do everywhere else. -->
-    <Style Selector="Border#Transport :is(Button)">
+    <!-- The play strip, and the bar at the foot of the panel. They are close to the usual fill of a
+         button, so their buttons are filled with something lighter, to stand out from them as they do
+         elsewhere. Hovering, pressing, being checked and being disabled still look as they do
+         everywhere else. -->
+    <Style Selector="Border.strip">
+      <Setter Property="Background" Value="{DynamicResource TransportBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource RuleBrush}" />
+    </Style>
+    <Style Selector="Border.strip :is(Button)">
       <Setter Property="Background" Value="{DynamicResource TransportButtonBrush}" />
+    </Style>
+
+    <!-- What can be done with the entry, at the top of the panel: only an icon each. -->
+    <Style Selector="Button.icon">
+      <Setter Property="Width" Value="{DynamicResource PanelIconWidth}" />
+      <Setter Property="VerticalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="ToolTip.ShowOnDisabled" Value="True" />
+    </Style>
+    <Style Selector="Button.icon Path">
+      <Setter Property="Stretch" Value="Uniform" />
+      <Setter Property="Height" Value="{DynamicResource PanelIconSize}" />
+      <Setter Property="Stroke" Value="{Binding $self.(TextElement.Foreground)}" />
+      <Setter Property="StrokeThickness" Value="1.5" />
+      <Setter Property="StrokeLineCap" Value="Round" />
+      <Setter Property="StrokeJoin" Value="Round" />
+    </Style>
+    <Style Selector="Border.divider">
+      <Setter Property="Width" Value="1" />
+      <Setter Property="Margin" Value="3,4" />
+      <Setter Property="Background" Value="{DynamicResource ButtonBorderBrush}" />
     </Style>
 
     <!-- The bar is yellow if the entry can be heard as it is now. It isn't green, which some people
@@ -493,8 +530,8 @@
     </Style>
 
     <!-- Nothing can be changed in the tutorial or another example. The settings are still there to
-         look at. A style can't change what is bound in a control, so BookmarkBox sees to it by
-         itself. MainWindow deals with the keys. -->
+         look at. A style can't change what is bound or set in a control, so ShowPanelTop sees to the
+         icons by itself. MainWindow deals with the keys. -->
     <Style Selector=":is(Window).readonly TextBox">
       <Setter Property="IsReadOnly" Value="True" />
     </Style>
@@ -511,7 +548,7 @@
       <Setter Property="IsEnabled" Value="False" />
     </Style>
     <!-- One that is disabled would be hard to read. -->
-    <Style Selector=":is(Window).readonly ContentControl#EntryPanel ComboBox">
+    <Style Selector=":is(Window).readonly ContentControl#EntryPanel ComboBox, :is(Window).readonly ContentControl#PlayStrip ComboBox">
       <Setter Property="IsHitTestVisible" Value="False" />
       <Setter Property="Focusable" Value="False" />
       <Setter Property="Opacity" Value="0.75" />
@@ -520,8 +557,8 @@
       <Setter Property="IsReadOnly" Value="True" />
       <Setter Property="Focusable" Value="False" />
     </Style>
-    <!-- The sample dialog has no speech yet, so it would use the user's minutes. -->
-    <Style Selector=":is(Window).readonly ContentControl.sample m|PlayButtons">
+    <!-- The words to try have no speech yet, so they would use the user's minutes. -->
+    <Style Selector=":is(Window).readonly m|PlayButtons#TryButtons">
       <Setter Property="CanPlay" Value="False" />
     </Style>
 
@@ -573,7 +610,7 @@
                       m:HelpLink.Topic="save-a-copy-with-all-its-files"
                       Header="Save As _Directory…" Click="OnSaveAsDirectory" />
             <Separator />
-            <MenuItem Classes="changes" Header="_Generate Speech…" InputGesture="Ctrl+G"
+            <MenuItem x:Name="GenerateItem" Classes="changes" Header="_Generate Speech…" InputGesture="Ctrl+G"
                       m:HelpLink.Topic="generate-the-whole-script"
                       Click="OnGenerate" />
             <MenuItem Header="_Export Audio…" InputGesture="Ctrl+E" Click="OnExport"
@@ -790,6 +827,13 @@
         <ListBox x:Name="OutlineList" Background="Transparent" Margin="0,8,0,0"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                  AutomationProperties.Name="Chapters, sections and bookmarks">
+          <!-- This is only for a bookmark. -->
+          <ListBox.ContextMenu>
+            <ContextMenu Opening="OnOutlineMenuOpening" Closed="OnOutlineMenuClosed">
+              <MenuItem x:Name="RenameBookmarkItem" Header="_Rename…" Click="OnRenameBookmark" />
+              <MenuItem x:Name="RemoveBookmarkItem" Header="Re_move" Click="OnRemoveBookmark" />
+            </ContextMenu>
+          </ListBox.ContextMenu>
           <ListBox.ItemTemplate>
             <DataTemplate DataType="m:OutlineItem">
               <DockPanel Margin="{Binding Depth, Converter={x:Static m:Choices.Indent}}">
@@ -971,11 +1015,125 @@
       <GridSplitter Grid.Column="3" Grid.RowSpan="2" ResizeDirection="Columns"
                     Background="{DynamicResource RuleBrush}" />
 
-      <!-- The settings of the current entry. MainWindow.ShowInPanel sets the content. -->
-      <ScrollViewer x:Name="SettingsScroller" Grid.Column="4" Background="{DynamicResource PanelBrush}"
-                    m:HelpLink.Topic="the-main-window">
+      <!-- The panel for the current entry. Its top and the play strip never scroll, and only the
+           settings under them do. MainWindow.ShowInPanel sets the content. -->
+      <DockPanel x:Name="PanelFrame" Grid.Column="4" Background="{DynamicResource PanelBrush}"
+                 m:HelpLink.Topic="the-main-window">
+        <Border x:Name="PanelTop" DockPanel.Dock="Top" Padding="14,7,18,7">
+          <!-- MainWindow.ShowPanelTop says what the entry is, and which of these it can have. -->
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+              <Button x:Name="BookmarkButton" Classes="icon changes" Click="OnBookmark"
+                      m:HelpLink.Topic="bookmarks">
+                <Panel>
+                  <Path Data="M0,0 H8 V12 L4,8.5 L0,12 Z" />
+                  <Path x:Name="BookmarkFill" Data="M0,0 H8 V12 L4,8.5 L0,12 Z"
+                        Stroke="{DynamicResource SystemAccentColor}"
+                        Fill="{DynamicResource SystemAccentColor}" />
+                </Panel>
+              </Button>
+              <Border x:Name="BookmarkDivider" Classes="divider" />
+              <Button x:Name="MoveUpButton" Classes="icon changes" Click="OnMoveUp"
+                      AutomationProperties.Name="Move up"
+                      ToolTip.Tip="Move this up, before the one above it">
+                <Path Data="M5,12 V0.5 M0.5,5 L5,0.5 L9.5,5" />
+              </Button>
+              <Button x:Name="MoveDownButton" Classes="icon changes" Click="OnMoveDown"
+                      AutomationProperties.Name="Move down"
+                      ToolTip.Tip="Move this down, after the one below it">
+                <Path Data="M5,0 V11.5 M0.5,7 L5,11.5 L9.5,7" />
+              </Button>
+              <Border x:Name="DeleteDivider" Classes="divider" />
+              <Button x:Name="DeleteButton" Classes="icon danger changes" Click="OnDeleteEntry"
+                      AutomationProperties.Name="Delete"
+                      ToolTip.Tip="Delete this. Edit &gt; Undo brings it back.">
+                <Path Data="M0,2.5 H11 M3.5,2.5 V0.5 H7.5 V2.5 M1.5,2.5 L2,12.5 H9 L9.5,2.5 M4.2,5 V10 M6.8,5 V10" />
+              </Button>
+              <m:HelpButton x:Name="PanelHelpButton" Classes="small" Margin="6,0,0,0"
+                  VerticalAlignment="Center"
+                  ToolTip.Tip="Help about what this panel shows. F1 is about where the cursor is." />
+            </StackPanel>
+            <TextBlock x:Name="PanelTitle" Classes="heading" Margin="0" VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis" />
+          </DockPanel>
+        </Border>
+
+        <!-- Plays the current entry. For each kind of entry, it always has the same height, and Play
+             is always in the same place. -->
+        <Border x:Name="PlayStripBorder" DockPanel.Dock="Top" Classes="strip" Padding="14,8,18,8"
+                BorderThickness="0,1,0,1">
+          <ContentControl x:Name="PlayStrip" HorizontalContentAlignment="Stretch">
+            <ContentControl.DataTemplates>
+              <DataTemplate DataType="m:SoundEntry">
+                <DockPanel>
+                  <ContentControl DockPanel.Dock="Left" Content="{Binding}"
+                                  ContentTemplate="{StaticResource SoundButtons}" />
+                  <ContentControl Content="{Binding}" ContentTemplate="{StaticResource PlayCost}"
+                                  HorizontalContentAlignment="Stretch" Margin="8,0,0,0" />
+                </DockPanel>
+              </DataTemplate>
+              <DataTemplate DataType="m:PronunciationEntry">
+                <DockPanel>
+                  <ContentControl DockPanel.Dock="Left" Content="{Binding}"
+                                  ContentTemplate="{StaticResource PronunciationButtons}" />
+                  <ContentControl Content="{Binding}" ContentTemplate="{StaticResource PlayCost}"
+                                  HorizontalContentAlignment="Stretch" Margin="8,0,0,0" />
+                </DockPanel>
+              </DataTemplate>
+              <DataTemplate DataType="m:ScriptEntry">
+                <StackPanel Spacing="6">
+                  <DockPanel>
+                    <Panel DockPanel.Dock="Left">
+                      <ContentControl Content="{Binding}" IsVisible="{Binding IsDialog}"
+                                      ContentTemplate="{StaticResource SpeechButtons}" />
+                      <ContentControl Content="{Binding}" IsVisible="{Binding !IsDialog}"
+                                      ContentTemplate="{StaticResource SoundButtons}" />
+                    </Panel>
+                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource PlayCost}"
+                                    HorizontalContentAlignment="Stretch" Margin="8,0,0,0" />
+                  </DockPanel>
+                  <!-- Everything here is always there, dimmed if it can't be used. The open list must
+                       not cover the buttons, which TakesRow sees to. -->
+                  <m:TakesRow x:Name="TakeField" IsVisible="{Binding IsDialog}"
+                              m:HelpLink.Topic="try-another-take">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                      <TextBlock Text="Take" Classes="note" VerticalAlignment="Center"
+                                 Foreground="{DynamicResource MutedBrush}" />
+                      <!-- The gray text is for a take in the script that can't be read. -->
+                      <ComboBox x:Name="DialogTake" m:TextSizes.Width="58"
+                                MaxDropDownHeight="260"
+                                ItemsSource="{Binding $parent[m:MainWindow].Takes}"
+                                SelectedItem="{Binding $parent[m:MainWindow].ChosenTake, Mode=TwoWay}"
+                                IsEnabled="{Binding $parent[m:MainWindow].HasTakes}"
+                                PlaceholderText="{Binding Take}"
+                                AutomationProperties.Name="Take"
+                                ToolTip.Tip="Go to another take of this dialog that has been generated, and hear it. It uses none of your minutes. The script uses the one that is chosen." />
+                      <TextBlock x:Name="TakesText" Classes="note" VerticalAlignment="Center"
+                                 m:TextSizes.MinWidth="32"
+                                 Foreground="{DynamicResource MutedBrush}"
+                                 Text="{Binding $parent[m:MainWindow].TakesNote}" />
+                    </StackPanel>
+                    <Button x:Name="NewTakeButton" Classes="note changes" Content="New take"
+                            VerticalAlignment="Center" Padding="7,4" Click="OnNewTake"
+                            IsEnabled="{Binding $parent[m:MainWindow].CanMakeTake}"
+                            ToolTip.ShowOnDisabled="True"
+                            ToolTip.Tip="Generate another performance of the same words, and hear it. This uses your TaskAGI minutes, like any other speech. Every take is kept until you delete it. This is dimmed until the dialog has been generated once, which Play does." />
+                    <Button x:Name="DeleteTakeButton" Classes="note danger changes"
+                            Content="Delete take" VerticalAlignment="Center" Padding="7,4"
+                            m:HelpLink.Topic="delete-a-take" Click="OnDeleteTake"
+                            IsEnabled="{Binding $parent[m:MainWindow].CanDeleteTake}"
+                            ToolTip.ShowOnDisabled="True"
+                            ToolTip.Tip="Delete the audio of the take that is chosen. Those after it move down by one, for free. This is dimmed if that take hasn't been generated." />
+                  </m:TakesRow>
+                </StackPanel>
+              </DataTemplate>
+            </ContentControl.DataTemplates>
+          </ContentControl>
+        </Border>
+
+      <ScrollViewer x:Name="SettingsScroller">
         <Panel Margin="14,12,18,12">
-          <TextBlock x:Name="PanelHint" TextWrapping="Wrap" Margin="0,0,30,0"
+          <TextBlock x:Name="PanelHint" TextWrapping="Wrap"
                      Foreground="{DynamicResource MutedBrush}"
                      Text="Click a voice, a sound or any part of the script to see its settings." />
           <ContentControl x:Name="EntryPanel" IsVisible="False"
@@ -984,7 +1142,6 @@
               <!-- An entry of any section that is only a comment, which has no settings. -->
               <DataTemplate DataType="m:CommentPanel">
                 <StackPanel>
-                  <TextBlock Classes="heading" Text="Comment" />
                   <TextBlock TextWrapping="Wrap" Margin="0,0,0,12"
                              Text="This is a comment. It isn't spoken or sent to TaskAGI, and nothing in it is heard." />
                   <Button x:Name="UncommentButton" Classes="changes" Content="Uncomment"
@@ -995,7 +1152,6 @@
               <!-- These two are OptionsEntry too, so they have to come first. -->
               <DataTemplate DataType="m:VoiceOptionsEntry">
                 <StackPanel>
-                  <TextBlock Classes="heading" Text="Options of all voices" />
                   <StackPanel Classes="field" m:TextSizes.Width="136" HorizontalAlignment="Left"
                               m:HelpLink.Topic="SCRIPT_FORMAT.md#volumes">
                     <TextBlock Text="Volume %" />
@@ -1023,7 +1179,6 @@
               </DataTemplate>
               <DataTemplate DataType="m:SoundOptionsEntry">
                 <StackPanel>
-                  <TextBlock Classes="heading" Text="Options of all sounds" />
                   <StackPanel Classes="field" m:TextSizes.Width="136" HorizontalAlignment="Left"
                               m:HelpLink.Topic="SCRIPT_FORMAT.md#volumes">
                     <TextBlock Text="Volume %" />
@@ -1051,7 +1206,6 @@
               </DataTemplate>
               <DataTemplate DataType="m:OptionsEntry">
                 <StackPanel>
-                  <TextBlock Classes="heading" Text="Script options" />
                   <StackPanel Classes="field" m:TextSizes.Width="136" HorizontalAlignment="Left"
                               m:HelpLink.Topic="SCRIPT_FORMAT.md#volumes">
                     <TextBlock Text="Volume %" />
@@ -1072,7 +1226,6 @@
               </DataTemplate>
               <DataTemplate DataType="m:VoiceEntry">
                 <StackPanel>
-                  <TextBlock Classes="heading" Text="Character" />
                   <StackPanel Classes="field">
                     <TextBlock Text="Name" />
                     <TextBox x:Name="NameBox" Text="{Binding Name}"
@@ -1180,24 +1333,31 @@
                                 ItemsSource="{x:Static m:ScriptParser.Languages}" />
                     </StackPanel>
                   </WrapPanel>
-                  <StackPanel Classes="field">
-                    <TextBlock Text="Sample dialog" />
-                    <TextBox x:Name="SampleBox" TextWrapping="Wrap" IsUndoEnabled="True"
-                             Text="{Binding $parent[m:MainWindow].SampleDialog, Mode=TwoWay}"
-                             ToolTip.Tip="Words to try the voice with. They aren't saved in the script." />
-                    <ContentControl Classes="sample" Content="{Binding}" Margin="0,4,0,0"
-                                    ContentTemplate="{StaticResource SpeechButtons}" />
-                  </StackPanel>
                   <ContentControl Content="{Binding}"
                                   ContentTemplate="{StaticResource UnrecognizedField}" />
-                  <ContentControl Content="{Binding}"
-                                  ContentTemplate="{StaticResource MoveButtons}" />
+                  <StackPanel Classes="field" m:HelpLink.Topic="characters-and-voices">
+                    <DockPanel>
+                      <TextBlock DockPanel.Dock="Left" Classes="note" Text="Try a line"
+                                 Foreground="{DynamicResource MutedBrush}" />
+                      <ContentControl Content="{Binding}" HorizontalContentAlignment="Stretch"
+                                      ContentTemplate="{StaticResource PlayCost}" />
+                    </DockPanel>
+                    <DockPanel>
+                      <m:PlayButtons x:Name="TryButtons" DockPanel.Dock="Right" Margin="4,0,0,0"
+                                     IsOnlyPlay="True" PlayClick="OnPlaySample"
+                                     IsPlaying="{Binding $parent[m:MainWindow].IsSamplePlaying}"
+                                     IsBusy="{Binding $parent[m:MainWindow].IsGenerating}"
+                                     PlayTip="Hear the character say this with the settings above, or stop it. It uses your TaskAGI quota the first time, and again only if you change the words, voice, mood, speed or language." />
+                      <TextBox x:Name="SampleBox" IsUndoEnabled="True"
+                               Text="{Binding $parent[m:MainWindow].SampleDialog, Mode=TwoWay}"
+                               ToolTip.Tip="Words to try the voice with. They aren't saved in the script." />
+                    </DockPanel>
+                  </StackPanel>
                 </StackPanel>
               </DataTemplate>
 
               <DataTemplate DataType="m:SoundEntry">
                 <StackPanel>
-                  <TextBlock Classes="heading" Text="Sound" />
                   <StackPanel Classes="field">
                     <TextBlock Text="Name" />
                     <TextBox x:Name="NameBox" Text="{Binding Name}"
@@ -1283,17 +1443,12 @@
                     </StackPanel>
                   </WrapPanel>
                   <ContentControl Content="{Binding}"
-                                  ContentTemplate="{StaticResource SoundButtons}" />
-                  <ContentControl Content="{Binding}"
                                   ContentTemplate="{StaticResource UnrecognizedField}" />
-                  <ContentControl Content="{Binding}"
-                                  ContentTemplate="{StaticResource MoveButtons}" />
                 </StackPanel>
               </DataTemplate>
 
               <DataTemplate DataType="m:MetadataEntry">
                 <StackPanel>
-                  <TextBlock Classes="heading" Text="Metadata" />
                   <TextBlock Classes="note" TextWrapping="Wrap" Margin="0,0,0,8"
                              Foreground="{DynamicResource MutedBrush}"
                              Text="The exported files are tagged with it. It doesn't change the audio." />
@@ -1316,14 +1471,11 @@
                                ToolTip.Tip="For the cover, a JPEG or PNG picture, relative to the script's folder. For the year, such as 2026 or 2026-12-21." />
                     </DockPanel>
                   </StackPanel>
-                  <ContentControl Content="{Binding}"
-                                  ContentTemplate="{StaticResource MoveButtons}" />
                 </StackPanel>
               </DataTemplate>
 
               <DataTemplate DataType="m:PronunciationEntry">
                 <StackPanel>
-                  <TextBlock Classes="heading" Text="Pronunciation" />
                   <StackPanel Classes="field">
                     <TextBlock Text="Word or phrase" />
                     <TextBox x:Name="WordBox" Text="{Binding Word}"
@@ -1345,18 +1497,13 @@
                     </StackPanel>
                   </WrapPanel>
                   <ContentControl Content="{Binding}"
-                                  ContentTemplate="{StaticResource PronunciationButtons}" />
-                  <ContentControl Content="{Binding}"
                                   ContentTemplate="{StaticResource UnrecognizedField}" />
-                  <ContentControl Content="{Binding}"
-                                  ContentTemplate="{StaticResource MoveButtons}" />
                 </StackPanel>
               </DataTemplate>
 
               <DataTemplate DataType="m:ScriptEntry">
                 <StackPanel>
                   <StackPanel IsVisible="{Binding IsDialog}">
-                    <TextBlock Classes="heading" Text="Directions" />
 
                     <StackPanel Classes="field">
                       <TextBlock Text="Character" />
@@ -1466,54 +1613,11 @@
                                   ToolTip.Tip="Silence after the dialog, in place of its natural pause" />
                       </StackPanel>
                     </WrapPanel>
-                    <!-- This has a row of its own, where everything is always there, so that Play stays
-                         in place once there is speech. The button is beside the box and never above
-                         Play, nor under the open list, where a second click could delete a take. -->
-                    <Grid ColumnDefinitions="Auto,Auto">
-                      <StackPanel x:Name="TakeField" Classes="field" m:TextSizes.Width="136"
-                                  m:HelpLink.Topic="try-another-take">
-                        <TextBlock Text="Take" />
-                        <ComboBox x:Name="DialogTake" IsEditable="True" Text="{Binding Take}"
-                                  DropDownClosed="OnTakesClosed"
-                                  ItemsSource="{Binding $parent[m:MainWindow].Takes}"
-                                  PlaceholderText="1"
-                                  ToolTip.Tip="1 to 99. TaskAGI performs the same words differently each time, so choose another number to generate and hear another performance, which uses your quota. Every take is kept until you delete it, so going back to one with a ♪ is free, and you hear it at once.">
-                          <ComboBox.ItemTemplate>
-                            <DataTemplate DataType="m:TakeChoice">
-                              <StackPanel Orientation="Horizontal" Spacing="8">
-                                <TextBlock Text="{Binding Number}" />
-                                <TextBlock Text="♪" IsVisible="{Binding IsGenerated}"
-                                           AutomationProperties.Name="Audio generated" />
-                              </StackPanel>
-                            </DataTemplate>
-                          </ComboBox.ItemTemplate>
-                        </ComboBox>
-                      </StackPanel>
-                      <DockPanel Grid.Column="1" m:HelpLink.Topic="delete-a-take" Margin="0,0,0,6">
-                        <TextBlock x:Name="TakesNote" DockPanel.Dock="Top" Classes="note"
-                                   Foreground="{DynamicResource MutedBrush}"
-                                   Text="{Binding $parent[m:MainWindow].TakesNote}" />
-                        <Button x:Name="DeleteTakeButton" Classes="note danger changes"
-                                Content="✕ Delete take" VerticalAlignment="Center"
-                                Click="OnDeleteTake"
-                                IsEnabled="{Binding $parent[m:MainWindow].CanDeleteTake}"
-                                ToolTip.ShowOnDisabled="True"
-                                ToolTip.Tip="Delete the audio of the take that is chosen beside this. Those after it move down by one, for free. This is dimmed if that take hasn't been generated." />
-                      </DockPanel>
-                    </Grid>
                     <ContentControl Content="{Binding}"
                                     ContentTemplate="{StaticResource UnrecognizedField}" />
-                    <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,8,0,0">
-                      <ContentControl Content="{Binding}"
-                                      ContentTemplate="{StaticResource SpeechButtons}" />
-                      <TextBlock x:Name="GeneratedText" Text="♪ Audio generated" Classes="note"
-                                 VerticalAlignment="Center"
-                                 IsVisible="{Binding $parent[m:MainWindow].IsGenerated}" />
-                    </StackPanel>
                   </StackPanel>
 
                   <StackPanel IsVisible="{Binding IsDivision}">
-                    <TextBlock Classes="heading" Text="Heading" />
                     <StackPanel Classes="field">
                       <TextBlock Text="Title" />
                       <TextBox x:Name="DivisionTitleBox" Text="{Binding Title}"
@@ -1583,9 +1687,6 @@
                     <ContentControl.ContentTemplate>
                       <DataTemplate DataType="m:SoundCue">
                         <StackPanel>
-                          <TextBlock Classes="heading" Text="Sound Cue"
-                                     IsVisible="{Binding !IsPause}" />
-                          <TextBlock Classes="heading" Text="Pause" IsVisible="{Binding IsPause}" />
                           <Border Classes="card">
                             <StackPanel>
                               <StackPanel Classes="field" m:TextSizes.Width="122" HorizontalAlignment="Left"
@@ -1736,64 +1837,74 @@
                                 <TextBlock Text="Not recognized" />
                                 <TextBox Text="{Binding Unrecognized}" />
                               </StackPanel>
-                              <ContentControl Content="{Binding}" IsVisible="{Binding PlaysSound}"
-                                              ContentTemplate="{StaticResource SoundButtons}" />
                             </StackPanel>
                           </Border>
                         </StackPanel>
                       </DataTemplate>
                     </ContentControl.ContentTemplate>
                   </ContentControl>
-
-                  <CheckBox x:Name="BookmarkBox" Content="Bookmark" Margin="0,12,0,0"
-                            m:HelpLink.Topic="bookmarks"
-                            IsChecked="{Binding IsMarked}"
-                            IsVisible="{Binding !IsDivision}"
-                            ToolTip.Tip="Lists this entry in the Navigate menu, to find it again. It changes nothing that is heard.">
-                    <CheckBox.IsEnabled>
-                      <MultiBinding Converter="{x:Static BoolConverters.And}">
-                        <Binding Path="CanMark" />
-                        <Binding Path="!$parent[m:MainWindow].IsReadOnly" />
-                      </MultiBinding>
-                    </CheckBox.IsEnabled>
-                  </CheckBox>
-                  <TextBox x:Name="BookmarkNameBox" Margin="0,4,8,0" PlaceholderText="custom name"
-                           m:HelpLink.Topic="bookmarks"
-                           Text="{Binding BookmarkName}" IsVisible="{Binding IsMarked}"
-                           AutomationProperties.Name="Custom name of the bookmark"
-                           ToolTip.Tip="What the Navigate menu calls it. Without a name, it shows how the entry starts." />
-                  <ContentControl Content="{Binding}"
-                                  ContentTemplate="{StaticResource MoveButtons}" />
                 </StackPanel>
               </DataTemplate>
             </ContentControl.DataTemplates>
           </ContentControl>
-          <!-- It is over the line with the heading. HelpLink finds what is in the panel. -->
-          <m:HelpButton x:Name="PanelHelpButton" Classes="small"
-              ToolTip.Tip="Help about what this panel shows. F1 is about where the cursor is." />
         </Panel>
       </ScrollViewer>
+      </DockPanel>
+
+      <!-- Names or removes a bookmark, over the panel or the navigation pane. MainWindow.ShowBookmark
+           opens it. It is drawn in the window itself, so that it never stays in front of other
+           apps. -->
+      <Popup x:Name="BookmarkPopup" Grid.Column="4" IsLightDismissEnabled="True"
+             ShouldUseOverlayLayer="True" Closed="OnBookmarkClosed">
+        <Border x:Name="BookmarkFlyout" x:DataType="m:ScriptEntry" m:TextSizes.Width="290"
+                Padding="12" Margin="6,0,6,8" CornerRadius="6" BorderThickness="1"
+                m:HelpLink.Topic="bookmarks" BoxShadow="0 3 10 0 #40000000"
+                Background="{DynamicResource PaperBrush}"
+                BorderBrush="{DynamicResource ButtonBorderBrush}">
+          <StackPanel Spacing="10">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Left" Text="Name" Classes="note" Margin="0,0,12,0"
+                         VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}" />
+              <TextBox x:Name="BookmarkNameBox" Text="{Binding BookmarkName}"
+                       PlaceholderText="{Binding Summary, Mode=OneWay}"
+                       KeyDown="OnBookmarkNameKeyDown"
+                       AutomationProperties.Name="Name of the bookmark"
+                       ToolTip.Tip="What the navigation pane and the Navigate menu call it. Without a name, they show how the entry starts." />
+            </DockPanel>
+            <DockPanel>
+              <Button DockPanel.Dock="Right" x:Name="RemoveBookmarkButton" Classes="note danger"
+                      Content="Remove bookmark" Click="OnRemoveNamedBookmark" />
+              <TextBlock Text="Enter closes this" Classes="note" VerticalAlignment="Center"
+                         TextTrimming="CharacterEllipsis"
+                         Foreground="{DynamicResource MutedBrush}" />
+            </DockPanel>
+          </StackPanel>
+        </Border>
+      </Popup>
 
       <!-- Plays the audio of the whole script. As in PlayButtons, the texts of the Play button are on
            top of each other. -->
-      <Border x:Name="Transport" Grid.Column="4" Grid.Row="1" Padding="14,10,18,10"
-              m:HelpLink.Topic="play-the-whole-script"
-              BorderThickness="0,1,0,0" Background="{DynamicResource TransportBrush}"
-              BorderBrush="{DynamicResource RuleBrush}">
+      <Border x:Name="Transport" Classes="strip" Grid.Column="4" Grid.Row="1" Padding="14,8,18,10"
+              m:HelpLink.Topic="play-the-whole-script" BorderThickness="0,1,0,0">
         <StackPanel Spacing="6">
-          <Panel>
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+              <ToggleButton x:Name="LoopButton" Classes="skip" Click="OnLoop"
+                            AutomationProperties.Name="Repeat this part"
+                            ToolTip.Tip="Play the same part again and again, until this is turned off">
+                <Path Data="{StaticResource LoopIcon}" />
+              </ToggleButton>
+              <m:HelpButton x:Name="TransportHelpButton" Classes="small" VerticalAlignment="Center"
+                  ToolTip.Tip="Help about these controls. F1 is about where the cursor is." />
+            </StackPanel>
+            <TextBlock x:Name="MixTime" DockPanel.Dock="Right" Classes="note" Margin="8,0,10,0"
+                       VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}"
+                       ToolTip.Tip="Where the audio is, or where Play script would start, and how long the script is. The length is only known once all the speech has been generated." />
             <TextBlock Text="Whole script" Classes="note" VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis"
                        Foreground="{DynamicResource MutedBrush}" />
-            <m:HelpButton x:Name="TransportHelpButton" Classes="small"
-                ToolTip.Tip="Help about these controls. F1 is about where the cursor is." />
-          </Panel>
+          </DockPanel>
           <WrapPanel ItemSpacing="3" LineSpacing="4">
-            <Button x:Name="GenerateButton" Click="OnGenerate" ToolTip.ShowOnDisabled="True"
-                    m:HelpLink.Topic="generate-the-whole-script"
-                    IsEnabled="{Binding $parent[m:MainWindow].CanGenerate}"
-                    Content="Generate…"
-                    AutomationProperties.Name="Generate the speech that is missing"
-                    ToolTip.Tip="Generate the speech that the script still needs, after showing what it will cost. This is dimmed when there is none." />
             <Button x:Name="RewindToStartButton" Classes="skip" Click="OnRewindToStart"
                     AutomationProperties.Name="Go to the start of the script"
                     ToolTip.Tip="Go to the start of the script">
@@ -1811,18 +1922,13 @@
                     AutomationProperties.Name="Play or pause the whole script"
                     ToolTip.Tip="Play the script from the entry that you are in, or pause it">
               <Panel>
-                <TextBlock Text="▶ Play" HorizontalAlignment="Center"
+                <TextBlock Text="▶ Play script" HorizontalAlignment="Center"
                            Classes.hidden="{Binding $parent[m:MainWindow].IsMixPlaying}" />
                 <TextBlock Text="❚❚ Pause" HorizontalAlignment="Center"
                            Classes.hidden="{Binding !$parent[m:MainWindow].IsMixPlaying}" />
                 <Arc Classes="spinner" />
               </Panel>
             </Button>
-            <ToggleButton x:Name="LoopButton" Classes="skip" Click="OnLoop"
-                          AutomationProperties.Name="Repeat this part"
-                          ToolTip.Tip="Play the same part again and again, until this is turned off">
-              <Path Data="{StaticResource LoopIcon}" />
-            </ToggleButton>
             <Button x:Name="ForwardButton" Classes="skip" Click="OnForward"
                     AutomationProperties.Name="Go to the next part"
                     ToolTip.Tip="Go to the start of the next part">

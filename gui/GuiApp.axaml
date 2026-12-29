@@ -82,6 +82,10 @@
           <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#DCD2C0" />
           <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#B8893E" />
           <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="#B8893E" />
+          <SolidColorBrush x:Key="ComboBoxBackgroundDisabled" Color="Transparent" />
+          <SolidColorBrush x:Key="ComboBoxForegroundDisabled" Color="#B3A894" />
+          <SolidColorBrush x:Key="ComboBoxBorderBrushDisabled" Color="#E3DBCC" />
+          <SolidColorBrush x:Key="ComboBoxDropDownGlyphForegroundDisabled" Color="#B3A894" />
           <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#B8893E" />
           <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="#A67A33" />
           <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPressed" Color="#A67A33" />
@@ -159,6 +163,10 @@
           <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#4A4236" />
           <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#C99A4E" />
           <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="#C99A4E" />
+          <SolidColorBrush x:Key="ComboBoxBackgroundDisabled" Color="Transparent" />
+          <SolidColorBrush x:Key="ComboBoxForegroundDisabled" Color="#6E6456" />
+          <SolidColorBrush x:Key="ComboBoxBorderBrushDisabled" Color="#3A332A" />
+          <SolidColorBrush x:Key="ComboBoxDropDownGlyphForegroundDisabled" Color="#6E6456" />
           <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#C99A4E" />
           <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="#D7AA5E" />
           <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPressed" Color="#D7AA5E" />

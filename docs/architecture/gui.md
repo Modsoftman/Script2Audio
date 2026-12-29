@@ -15,6 +15,7 @@ Read this before you change anything in `gui`. The dialogs that belong to one ar
 | `gui/PlaceKeeper.cs` | Puts the window back as it was |
 | `gui/DialogSizes.cs` | Makes the dialogs larger with the text, keeps them on the screen, and remembers the sizes of the larger ones |
 | `gui/TextSizes.cs` | The size of all the text, and of what grows with it |
+| `gui/TakesRow.cs` | The row with the takes in the play strip |
 | `gui/BlankRows.cs` | The blank lines in one place, while they are shown |
 | `gui/CommentShades.cs`, `gui/NoteLights.cs`, `gui/PronunciationMarks.cs`, `gui/TipMarks.cs` | What is drawn over the text |
 | `api/Tutorial.cs`, `gui/TutorialGuide.cs`, `gui/Balloon` | The tutorial |
@@ -37,15 +38,15 @@ It is too long to read whole, so search for one of these methods and read around
 | Keys and menus | `OnKeyDown`, `OnFileMenuOpened`, `OnEditMenuOpened` |
 | Find and replace | `OpenFind`, `GoToMatch`, `ReplaceAll` |
 | Undo, history and checkpoints | `MakeStep`, `GoToCheckpoint`, `ShowHistory` |
-| Back, forward and navigation | `NoteSpot`, `Pass`, `GoToPlace`, `ShowOutline`, `ChooseItem`, `FollowOutline` |
-| The selection and the panel | `ShowInPanel`, `PanelContentOf` |
-| Takes and the marks beside the entries | `SayChosenTake`, `MarkReadiness`, `MarkLimit`, `MarkLoudness` |
+| Back, forward and navigation | `NoteSpot`, `Pass`, `GoToPlace`, `ShowOutline`, `ChooseItem`, `FollowOutline`, `ShowBookmark` |
+| The selection and the panel | `ShowInPanel`, `PanelContentOf`, `ShowPanelTop` |
+| Takes and the marks beside the entries | `ShowTakes`, `ChooseTake`, `OnNewTake`, `ShowPlayCost`, `MarkReadiness`, `MarkLimit`, `MarkLoudness` |
 | Typing: splitting, joining and the list that completes a name | `OnEntryKeyDown`, `SplitEntry`, `JoinEntries`, `ShowCompletions` |
 | The blank lines | `ShowBlanks`, `OnBlankKeyDown`, `GoToBlank`, `StartEntry`, `MakeBlank` |
 | Adding, deleting and moving entries | `InsertEntry`, `OnDeleteEntry`, `MoveCurrent` |
 | Voices, and playing samples | `OnChangeVoice`, `PlaySpeechAsync`, `PlaySoundAsync` |
 | Chapters in files, importing and exporting | `LinkToFileAsync`, `MoveToFileAsync`, `ImportScriptAsync` |
-| Playing the script | `UpdateMix`, `OnPlayMix`, `SkipTo`, `FollowMix`, `ShowMixBusy`, `ShowNotes` |
+| Playing the script | `UpdateMix`, `OnPlayMix`, `SkipTo`, `FollowMix`, `ShowMixTime`, `ShowMixBusy`, `ShowNotes` |
 | Help, the key and updates | `ShowHelpAsync`, `UseKey`, `CheckForUpdatesQuietlyAsync` |
 
 A change goes like this: a control or a method changes the `ScriptDocument`, its `Changed` event has `RefreshSoon` call `Refresh`, once for however many things changed together. `Refresh` has `history` record the change, `ScriptDocumentChecker` look for mistakes and `LiveMix` bring the mix up to date, and shows it all. So a new feature mostly changes the document, and leaves the rest to `Refresh`.
@@ -86,7 +87,11 @@ A change goes like this: a control or a method changes the `ScriptDocument`, its
 
 ## Nothing moves under the pointer
 
-- Nothing that can be clicked in the panel moves because of what was clicked. What can't be used is dimmed in its place, not hidden, and a note that varies always has some text. **Delete take** is beside the take, in a row of its own, so that it is never where **Play** was, nor under the open list of takes, where the second click of a double-click would delete one. It deletes paid speech without asking, so keep it so.
+- Nothing that can be clicked in the panel moves because of what was clicked. What can't be used is dimmed in its place, not hidden, and text that varies has a fixed space.
+- `PanelFrame` is the whole panel. Its top (`PanelTop`) and the play strip (`PlayStrip`) are outside the `ScrollViewer`, so they never scroll. `ShowPanelTop` says what the top has for each kind of entry, and whether there is a strip. The strip has templates of its own, by the kind of entry, and never changes height for one entry at one width. A cue that stops a sound keeps it, with **Play** dimmed, or its check boxes would move when one is ticked. `EntryPanel` has only the settings, so code about the whole panel, such as for the focus, has to use `panelFrame`.
+- The open list of takes must never cover **New take** or **Delete take**, where the second click of a double-click would pay for a take or delete one. So `TakesRow` puts them beside the list, or above it in a narrow panel, and decides that only by widths that don't depend on what the dialog has. **Delete take** deletes paid speech without asking, so keep it so.
+- `ShowPanelTop` sets `IsEnabled` in code, which a style can't override, so it looks at `IsReadOnly` itself.
+- The box for the name of a bookmark is a `Popup` in the overlay layer of the window, for the entry of the panel or for one in the navigation pane. It gives the focus back to whatever had it.
 
 ## Notes that light up
 

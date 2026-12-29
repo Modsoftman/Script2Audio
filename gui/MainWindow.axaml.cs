@@ -18,6 +18,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
@@ -49,9 +50,20 @@ public class MainWindow: Window {
     public static readonly StyledProperty<bool> IsGeneratedProperty =
         AvaloniaProperty.Register<MainWindow, bool>(nameof(IsGenerated));
 
-    // How many takes that dialog has, or empty if there are none.
+    // How many takes that dialog has, as "of 2", and whether there are any to choose from.
     public static readonly StyledProperty<string> TakesNoteProperty =
         AvaloniaProperty.Register<MainWindow, string>(nameof(TakesNote), "");
+    public static readonly StyledProperty<bool> HasTakesProperty =
+        AvaloniaProperty.Register<MainWindow, bool>(nameof(HasTakes));
+
+    // The take that is chosen in the panel, or null while there is no dialog there, or its take is
+    // a mistake.
+    public static readonly StyledProperty<int?> ChosenTakeProperty =
+        AvaloniaProperty.Register<MainWindow, int?>(nameof(ChosenTake));
+
+    // Whether another take can be generated, and whether the chosen one can be deleted.
+    public static readonly StyledProperty<bool> CanMakeTakeProperty =
+        AvaloniaProperty.Register<MainWindow, bool>(nameof(CanMakeTake));
     public static readonly StyledProperty<bool> CanDeleteTakeProperty =
         AvaloniaProperty.Register<MainWindow, bool>(nameof(CanDeleteTake));
 
@@ -69,6 +81,14 @@ public class MainWindow: Window {
         AvaloniaProperty.Register<MainWindow, bool>(nameof(CanPlaySound));
     public static readonly StyledProperty<string> PlaySoundTipProperty =
         AvaloniaProperty.Register<MainWindow, string>(nameof(PlaySoundTip));
+
+    // What the panel says beside its Play button about what that costs, and its tooltip.
+    public static readonly StyledProperty<string> PlayCostProperty =
+        AvaloniaProperty.Register<MainWindow, string>(nameof(PlayCost));
+    public static readonly StyledProperty<string> PlayCostTipProperty =
+        AvaloniaProperty.Register<MainWindow, string>(nameof(PlayCostTip));
+    public static readonly StyledProperty<bool> IsPlayFreeProperty =
+        AvaloniaProperty.Register<MainWindow, bool>(nameof(IsPlayFree));
 
     // Whether the speech or sound in the panel can be heard now, which turns its Play button into a
     // Pause button, and whether it is to be repeated.
@@ -145,10 +165,6 @@ public class MainWindow: Window {
         row.SetValue(FoldedProperty, folded);
     }
 
-    // Whether any speech has to be generated.
-    public static readonly StyledProperty<bool> CanGenerateProperty =
-        AvaloniaProperty.Register<MainWindow, bool>(nameof(CanGenerate), true);
-
     // Whether the navigation pane is there.
     public static readonly StyledProperty<bool> IsNavigationOpenProperty =
         AvaloniaProperty.Register<MainWindow, bool>(nameof(IsNavigationOpen));
@@ -213,11 +229,24 @@ public class MainWindow: Window {
 
     readonly TextBlock status;
     readonly ProgressBar openingBar;
+    readonly TextBlock mixTime;
+
+    // Where a bookmark is named, and what had the focus before it was opened.
+    readonly Popup bookmarkPopup;
+    IInputElement focusedBefore;
+
+    // The bookmark in the navigation pane that was last clicked for its menu, or null.
+    OutlineItem menuItem;
+
     readonly ScrollViewer scroller;
     readonly Expander problemsPanel;
     readonly ItemsControl problemsList, optionsList, metadataList, voiceOptionsList, voicesList,
                           soundOptionsList, soundsList, pronunciationsList, entriesList;
-    readonly ContentControl entryPanel;
+    // The whole panel, what is at the top of it, and the settings of the current entry.
+    readonly DockPanel panelFrame;
+    readonly TextBlock panelTitle;
+    readonly Button bookmarkButton, moveUpButton, moveDownButton, deleteButton;
+    readonly ContentControl playStrip, entryPanel;
     readonly TextBlock panelHint;
     readonly MenuItem undoItem, redoItem, checkpointsItem, deleteCheckpointItem, restoreItem,
                       saveAsDirectoryItem, openRecentItem, saveAsItem, findItem,
@@ -432,8 +461,10 @@ public class MainWindow: Window {
     // Whether ShowTakes is about to run.
     bool isTakesDue;
 
-    // The dialog that is in the panel and its take, as they last were.
-    (ScriptEntry Entry, int? Take) shownTake;
+    // The takes of the dialog in the panel that have speech, and whether ShowTakes is changing what
+    // is chosen, rather than the user.
+    IReadOnlyList<int> keptTakes = [];
+    bool isShowingTakes;
 
     // Whether UpdateMix is about to run because something has been decoded, as 1 or 0.
     int isMixDue;
@@ -547,6 +578,15 @@ public class MainWindow: Window {
         findBar.ReplaceAllRequested += ReplaceAll;
         findBar.CloseRequested += CloseFind;
         noteLights = this.FindControl<NoteLights>("NoteLights");
+        panelFrame = this.FindControl<DockPanel>("PanelFrame");
+        panelTitle = this.FindControl<TextBlock>("PanelTitle");
+        bookmarkButton = this.FindControl<Button>("BookmarkButton");
+        moveUpButton = this.FindControl<Button>("MoveUpButton");
+        moveDownButton = this.FindControl<Button>("MoveDownButton");
+        deleteButton = this.FindControl<Button>("DeleteButton");
+        mixTime = this.FindControl<TextBlock>("MixTime");
+        bookmarkPopup = this.FindControl<Popup>("BookmarkPopup");
+        playStrip = this.FindControl<ContentControl>("PlayStrip");
         entryPanel = this.FindControl<ContentControl>("EntryPanel");
         panelHint = this.FindControl<TextBlock>("PanelHint");
         completionPopup = this.FindControl<Popup>("CompletionPopup");
@@ -676,10 +716,14 @@ public class MainWindow: Window {
             player.IsLooping = IsSampleLooping;
         }
         // The sample dialog isn't part of the document, so Refresh isn't called for it.
-        if(change.Property == SampleDialogProperty) StopChangedSample();
+        if(change.Property == SampleDialogProperty) {
+            StopChangedSample();
+            ShowPlayCost();
+        }
+        if(change.Property == ChosenTakeProperty && !isShowingTakes) ChooseTake();
         if(change.Property == IsGeneratingProperty || change.Property == IsMixPlayingProperty ||
            change.Property == IsReadOnlyProperty) {
-            ShowCanDeleteTake();
+            ShowTakeButtons();
         }
         if(change.Property == IsNavigationOpenProperty) ShowNavigation();
         if(change.Property == IsShowingBlanksProperty) ToggleBlanks();
@@ -805,6 +849,21 @@ public class MainWindow: Window {
         private set => SetValue(PlaySoundTipProperty, value);
     }
 
+    public string PlayCost {
+        get => GetValue(PlayCostProperty);
+        private set => SetValue(PlayCostProperty, value);
+    }
+
+    public string PlayCostTip {
+        get => GetValue(PlayCostTipProperty);
+        private set => SetValue(PlayCostTipProperty, value);
+    }
+
+    public bool IsPlayFree {
+        get => GetValue(IsPlayFreeProperty);
+        private set => SetValue(IsPlayFreeProperty, value);
+    }
+
     public bool IsGenerated {
         get => GetValue(IsGeneratedProperty);
         private set => SetValue(IsGeneratedProperty, value);
@@ -815,6 +874,21 @@ public class MainWindow: Window {
         private set => SetValue(TakesNoteProperty, value);
     }
 
+    public bool HasTakes {
+        get => GetValue(HasTakesProperty);
+        private set => SetValue(HasTakesProperty, value);
+    }
+
+    public int? ChosenTake {
+        get => GetValue(ChosenTakeProperty);
+        set => SetValue(ChosenTakeProperty, value);
+    }
+
+    public bool CanMakeTake {
+        get => GetValue(CanMakeTakeProperty);
+        private set => SetValue(CanMakeTakeProperty, value);
+    }
+
     // Whether the take that the dialog uses has speech to delete, and nothing else is going on.
     public bool CanDeleteTake {
         get => GetValue(CanDeleteTakeProperty);
@@ -822,7 +896,7 @@ public class MainWindow: Window {
     }
 
     // The takes to choose from for the dialog in the panel.
-    public ObservableCollection<TakeChoice> Takes { get; } = [];
+    public ObservableCollection<int> Takes { get; } = [];
 
     public bool IsSamplePlaying {
         get => GetValue(IsSamplePlayingProperty);
@@ -881,11 +955,6 @@ public class MainWindow: Window {
 
     // Why nothing happens when the user tries to change an example.
     string ReadOnlyNote => IsTutorial ? TutorialNote : ExampleNote;
-
-    public bool CanGenerate {
-        get => GetValue(CanGenerateProperty);
-        private set => SetValue(CanGenerateProperty, value);
-    }
 
     // Whether some of the script is still being decoded.
     public bool IsPreparing => live.IsPreparing;
@@ -1517,11 +1586,11 @@ public class MainWindow: Window {
         ShowCanLinkToFile();
         ShowGenerated();
         ShowOutline();
+        ShowPanelTop();
         ShowMatchCount();
         pronunciationMarks.Update();
         // Starting it again doesn't put it off, so a copy is made while the user goes on typing.
         if(Recovery is not null) recoveryTimer.Start();
-        SayChosenTake();
     }
 
     // Lets the user save any changes before they are lost. Returns false if they cancel.
@@ -2133,7 +2202,7 @@ public class MainWindow: Window {
             isPausedByMenu = true;
         }
         // Playback would take the focus away from these when it gets to the next entry.
-        if(entryPanel.IsVisualAncestorOf(control) || control is MenuItem || isInFindBar ||
+        if(panelFrame.IsVisualAncestorOf(control) || control is MenuItem || isInFindBar ||
            control == TitleRow || control == ScriptHeading || control is BlankRows ||
            control == this.FindControl<TextBox>("TitleBox")) {
             PauseMix(goToEntry: false);
@@ -2473,13 +2542,10 @@ public class MainWindow: Window {
                 ShowInPanel(null);
             }
             SelectInPanel();
-            shownTake = ReadShownTake();
             status.Text = $"Couldn't {(distance < 0 ? "undo" : "redo")} it. {ex.Message}";
             return;
         }
         if(place is null) return;
-        // This isn't the user choosing a take, which could have to be paid for.
-        shownTake = ReadShownTake();
         // Deleting a take can leave the script the same.
         RefreshSoon();
         status.Text = distance == -1 ? $"Undone: {undone}"
@@ -2492,7 +2558,8 @@ public class MainWindow: Window {
 
         // Someone who is using the panel, the history or find and replace stays there.
         bool canFocus = historyWindow?.IsActive != true && !findBar.IsKeyboardFocusWithin &&
-                        !(place.Entry == current && entryPanel.IsKeyboardFocusWithin);
+                        !bookmarkPopup.IsOpen &&
+                        !(place.Entry == current && panelFrame.IsKeyboardFocusWithin);
         if(place.Entry is not null) {
             GoToEntry(place.Entry, place.Position, canFocus: canFocus);
         } else if(canFocus) {
@@ -2606,7 +2673,7 @@ public class MainWindow: Window {
         }
         // Whoever clicks in an entry, or in its settings, is there to do something.
         if(e.Source is Visual source && (((Visual)scroller.Content).IsVisualAncestorOf(source) ||
-                                         entryPanel.IsVisualAncestorOf(source))) {
+                                         panelFrame.IsVisualAncestorOf(source))) {
             trail.Stay();
             NoteSpotSoon();
         }
@@ -2909,6 +2976,82 @@ public class MainWindow: Window {
         if(box is not null) box.CaretIndex = MovePosition(before, entry.Text, caret);
     }
 
+    // Adds a bookmark to the entry in the panel, if it has none, and lets the user name it.
+    void OnBookmark(object sender, RoutedEventArgs e) {
+        if(IsReadOnly || current is not ScriptEntry { CanMark: true } entry) return;
+        if(!entry.IsMarked) history.Do(() => entry.IsMarked = true);
+        ShowBookmark(entry, this.FindControl<Border>("PanelTop"),
+                     PlacementMode.BottomEdgeAlignedRight);
+    }
+
+    // Shows the box with the name of the entry's bookmark beside "target".
+    void ShowBookmark(ScriptEntry entry, Control target, PlacementMode placement) {
+        // It would take the focus along to the next entry.
+        PauseMix(goToEntry: false);
+        bookmarkPopup.IsOpen = false;
+        focusedBefore = FocusManager.GetFocusedElement();
+        (bookmarkPopup.PlacementTarget, bookmarkPopup.Placement) = (target, placement);
+        ((Control)bookmarkPopup.Child).DataContext = entry;
+        bookmarkPopup.IsOpen = true;
+        // This is once it is on the screen, and a menu that it was chosen in has closed.
+        Dispatcher.UIThread.Post(() => {
+            if(!bookmarkPopup.IsOpen) return;
+            var box = this.FindControl<TextBox>("BookmarkNameBox");
+            box.Focus();
+            box.SelectAll();
+        }, DispatcherPriority.Background);
+    }
+
+    void OnBookmarkNameKeyDown(object sender, KeyEventArgs e) {
+        if(e.Key is not (Key.Enter or Key.Escape)) return;
+        e.Handled = true;
+        bookmarkPopup.IsOpen = false;
+    }
+
+    void OnBookmarkClosed(object sender, EventArgs e) {
+        history.Break();
+        // It can have gone since, with the entry that it belonged to.
+        if(focusedBefore is Visual before && before.IsAttachedToVisualTree()) focusedBefore.Focus();
+        focusedBefore = null;
+    }
+
+    void OnRemoveNamedBookmark(object sender, RoutedEventArgs e) {
+        var entry = (ScriptEntry)((Control)sender).DataContext;
+        bookmarkPopup.IsOpen = false;
+        history.Do(() => entry.IsMarked = false);
+    }
+
+    // The menu of a bookmark in the navigation pane. Nothing else there has one.
+    void OnOutlineMenuOpening(object sender, CancelEventArgs e) {
+        menuItem ??= outlineList.SelectedItem as OutlineItem;
+        e.Cancel = menuItem?.IsBookmark != true;
+        foreach(string name in new[] { "RenameBookmarkItem", "RemoveBookmarkItem" }) {
+            this.FindControl<MenuItem>(name).IsEnabled = !IsReadOnly;
+        }
+        // It isn't closed then.
+        if(e.Cancel) menuItem = null;
+    }
+
+    // What is chosen in it comes first.
+    void OnOutlineMenuClosed(object sender, RoutedEventArgs e) {
+        Dispatcher.UIThread.Post(() => menuItem = null, DispatcherPriority.Background);
+    }
+
+    void OnRenameBookmark(object sender, RoutedEventArgs e) {
+        (ScriptEntry entry, Control row) =
+            (menuItem?.Entry, outlineList.ContainerFromIndex(navigation.IndexOf(menuItem)));
+        if(IsReadOnly || entry is not { IsMarked: true } || row is null) return;
+        // Closing the menu gives the focus back first.
+        Dispatcher.UIThread.Post(
+            () => ShowBookmark(entry, row, PlacementMode.BottomEdgeAlignedLeft),
+            DispatcherPriority.Background);
+    }
+
+    void OnRemoveBookmark(object sender, RoutedEventArgs e) {
+        ScriptEntry entry = menuItem?.Entry;
+        if(!IsReadOnly && entry is not null) history.Do(() => entry.IsMarked = false);
+    }
+
     // Shows which entries of the script have a bookmark or are headings, and lists them in the menu
     // and the navigation pane, if they have changed.
     void ShowOutline() {
@@ -3015,9 +3158,14 @@ public class MainWindow: Window {
     // Goes to what is pressed in the navigation pane. It would otherwise get the focus, and take
     // the cursor away from wherever the user is typing.
     void OnOutlinePressed(object sender, PointerPressedEventArgs e) {
-        if(!e.GetCurrentPoint(outlineList).Properties.IsLeftButtonPressed) return;
+        PointerPointProperties pressed = e.GetCurrentPoint(outlineList).Properties;
         var row = (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true);
-        if(row?.DataContext is not OutlineItem item) return;
+        if(pressed.IsRightButtonPressed) {
+            // Only its menu opens, which the title hasn't got.
+            menuItem = row?.DataContext as OutlineItem ?? navigation[0];
+            e.Handled = true;
+        }
+        if(!pressed.IsLeftButtonPressed || row?.DataContext is not OutlineItem item) return;
         e.Handled = true;
         ChooseItem(item);
     }
@@ -3143,9 +3291,10 @@ public class MainWindow: Window {
 
         // Going through null makes new controls, so that none of them can carry anything over
         // from the last entry.
-        entryPanel.Content = null;
+        entryPanel.Content = playStrip.Content = null;
+        bookmarkPopup.IsOpen = false;
         ShowTakes();
-        shownTake = ReadShownTake();
+        ShowPanelTop();
         entryPanel.Content = PanelContentOf(entry);
         entryPanel.IsVisible = entry is not null;
         panelHint.IsVisible = entry is null;
@@ -3172,6 +3321,67 @@ public class MainWindow: Window {
         if(current is null || (entryPanel.Content is CommentPanel) == current.IsComment) return;
         entryPanel.Content = null;
         entryPanel.Content = PanelContentOf(current);
+        ShowPanelTop();
+    }
+
+    // Shows what the current entry is, at the top of the panel, with what can be done with it, and
+    // the play strip if there is anything to play. What a kind of entry never has is left out, and
+    // what this one can't have is dimmed.
+    void ShowPanelTop() {
+        bool isComment = current is { IsComment: true };
+        panelTitle.Text = current switch {
+            null                                   => "Settings",
+            _ when isComment                       => "Comment",
+            VoiceOptionsEntry                      => "Options of all voices",
+            SoundOptionsEntry                      => "Options of all sounds",
+            OptionsEntry                           => "Script options",
+            MetadataEntry                          => "Metadata",
+            VoiceEntry                             => "Character",
+            SoundEntry                             => "Sound",
+            PronunciationEntry                     => "Pronunciation",
+            ScriptEntry { IsDivision: true }       => "Heading",
+            ScriptEntry { Cue: { IsPause: true } } => "Pause",
+            ScriptEntry { Cue: not null }          => "Sound cue",
+            _                                      => "Dialog",
+        };
+
+        var block = current as ScriptEntry;
+        bool canHaveBookmark = block is { IsDivision: false } && !isComment;
+        bookmarkButton.IsVisible = canHaveBookmark;
+        this.FindControl<Border>("BookmarkDivider").IsVisible = canHaveBookmark;
+        // The style for an example can't change what is set here.
+        bookmarkButton.IsEnabled = !IsReadOnly && block?.CanMark == true;
+        bool isMarked = block?.IsMarked == true;
+        this.FindControl<Control>("BookmarkFill").IsVisible = isMarked;
+        string name = isMarked ? "Rename or remove the bookmark" : "Add a bookmark";
+        AutomationProperties.SetName(bookmarkButton, name);
+        ToolTip.SetTip(bookmarkButton, isMarked ? name : $"{name}, to find this again from the " +
+            "navigation pane or the Navigate menu. It changes nothing that is heard.");
+        // Undo, or typing in the text, can have taken it away, or its entry.
+        if(bookmarkPopup.IsOpen &&
+           ((Control)bookmarkPopup.Child).DataContext is ScriptEntry named &&
+           !(named.IsMarked && Document.Entries.Contains(named))) {
+            bookmarkPopup.IsOpen = false;
+        }
+
+        bool canMove = current is not (null or OptionsEntry);
+        foreach(Control control in new Control[] {
+            moveUpButton, moveDownButton, deleteButton, this.FindControl<Border>("DeleteDivider"),
+        }) {
+            control.IsVisible = canMove;
+        }
+        IList list = canMove ? Document.ListOf(current) : null;
+        int index = list?.IndexOf(current) ?? -1;
+        moveUpButton.IsEnabled = !IsReadOnly && index > 0;
+        moveDownButton.IsEnabled = !IsReadOnly && index >= 0 && index < list.Count - 1;
+        deleteButton.IsEnabled = !IsReadOnly && index >= 0;
+
+        bool canPlay = !isComment && current is SoundEntry or PronunciationEntry or
+            ScriptEntry { IsDialog: true } or ScriptEntry { Cue: { IsPause: false } };
+        this.FindControl<Border>("PlayStripBorder").IsVisible = canPlay;
+        // It keeps its controls, whatever is typed, until this is another entry.
+        object shown = canPlay ? current : null;
+        if(playStrip.Content != shown) playStrip.Content = shown;
     }
 
     Border ScriptHeading => this.FindControl<Border>("ScriptSection");
@@ -3211,27 +3421,36 @@ public class MainWindow: Window {
         ShowTakesSoon();
     }
 
-    // Shows which takes the dialog in the panel has. The list goes on to the one after the last
-    // that it has, or that it uses. It is changed rather than replaced, and always has the one that
-    // is used, because the box would lose its text if what is selected in it went.
+    // Shows which takes the dialog in the panel has. The list is only of those that can be heard,
+    // and of the one that the dialog uses, even if it has to be generated.
     void ShowTakes() {
         var dialog = current as ScriptEntry;
-        IReadOnlyList<int> kept = dialog is null ? []
+        keptTakes = dialog is null ? []
             : IsReadOnly ? sampler.FindTakes(dialog) : sampler.CloseGaps(dialog);
-        int count = Math.Min(ScriptParser.MaxTake, Math.Max(
-            kept.LastOrDefault() + 1, ScriptParser.ReadTake(dialog?.Take ?? "") ?? 0));
-        while(Takes.Count > count) Takes.RemoveAt(Takes.Count - 1);
-        while(Takes.Count < count) Takes.Add(new TakeChoice(Takes.Count + 1));
-        foreach(TakeChoice take in Takes) take.IsGenerated = kept.Contains(take.Number);
-        TakesNote = kept.Count == 0 ? "No takes generated"
-            : $"{kept.Count} take{(kept.Count == 1 ? "" : "s")} generated";
-        ShowCanDeleteTake();
+        int? used = ReadShownTake().Take;
+        // Before there are any, the box is empty, or it would say "1 of 0".
+        if(keptTakes.Count == 0) used = null;
+        List<int> all = keptTakes.Concat(used is int take ? [take] : [])
+                                 .Distinct().Order().ToList();
+        isShowingTakes = true;
+        if(!Takes.SequenceEqual(all)) {
+            Takes.Clear();
+            foreach(int number in all) Takes.Add(number);
+        }
+        ChosenTake = used;
+        isShowingTakes = false;
+        TakesNote = $"of {keptTakes.Count}";
+        HasTakes = keptTakes.Count > 0;
+        ShowTakeButtons();
     }
 
-    void ShowCanDeleteTake() {
+    void ShowTakeButtons() {
         int? used = ReadShownTake().Take;
+        // The first take is up to Play.
+        CanMakeTake = !IsReadOnly && !IsGenerating &&
+                      keptTakes.Count is > 0 and < ScriptParser.MaxTake;
         CanDeleteTake = !IsReadOnly && !IsGenerating && !IsMixPlaying &&
-                        Takes.Any(take => take.Number == used && take.IsGenerated);
+                        used is int take && keptTakes.Contains(take);
     }
 
     // Returns the dialog in the panel and its take, or null for what there isn't or is a mistake.
@@ -3240,36 +3459,29 @@ public class MainWindow: Window {
         return (entry, entry.Take.Trim() == "" ? 1 : ScriptParser.ReadTake(entry.Take));
     }
 
-    // Plays the take that the user has just chosen in the panel, once, and generates it first if it
-    // is new. That uses the user's minutes, so only choosing one there does it, and not typing in
-    // the text or going past one in the open list. While the script plays, one that has speech is
-    // only heard in that.
-    void SayChosenTake() {
-        (ScriptEntry Entry, int? Take) last = shownTake;
-        shownTake = ReadShownTake();
-        if(IsReadOnly || shownTake.Entry is null || shownTake.Take is null ||
-           shownTake.Entry != last.Entry || shownTake.Take == last.Take) {
-            return;
-        }
-        ComboBox list = entryPanel.GetVisualDescendants().OfType<ComboBox>()
-                                  .FirstOrDefault(list => list.Name == "DialogTake");
-        if(list is { IsDropDownOpen: true }) {
-            // Nothing is chosen until it closes, which calls this again.
-            shownTake = last;
-            return;
-        }
-        if(list is not { IsKeyboardFocusWithin: true }) return;
-        if(HasSpeech(current)) {
+    // Uses the take that the user has chosen in the panel, and plays it once. While the script
+    // plays, it is only heard in that. This never generates any.
+    void ChooseTake() {
+        (ScriptEntry entry, int? used) = ReadShownTake();
+        if(IsReadOnly || entry is null || ChosenTake is not int take || take == used) return;
+        entry.Take = take == 1 ? "" : $"{take}";
+        // This is once Refresh has been called for that.
+        Dispatcher.UIThread.Post(() => {
             if(!IsMixPlaying) _ = SayTakeAsync();
-            return;
-        }
-        StopPlaying();
-        PauseMix(goToEntry: false);
-        _ = PlaySpeechAsync(isOnce: true);
+        });
     }
 
-    // The focus is back in the box, and the script has the take, only after this.
-    void OnTakesClosed(object sender, EventArgs e) => Dispatcher.UIThread.Post(SayChosenTake);
+    // Generates another take of the dialog in the panel, and plays it once. That uses the user's
+    // minutes, so nothing but this button does it.
+    async void OnNewTake(object sender, RoutedEventArgs e) {
+        // The dialog can have changed since they were last looked for.
+        ShowTakes();
+        if(!CanMakeTake) return;
+        StopPlaying();
+        PauseMix(goToEntry: false);
+        ReadShownTake().Entry.Take = $"{keptTakes[^1] + 1}";
+        await PlaySpeechAsync(isOnce: true);
+    }
 
     // Plays the dialog in the panel once, even if Repeat is on, unless it would have to be
     // generated.
@@ -3362,7 +3574,6 @@ public class MainWindow: Window {
             }
             takes.SettleRestored(Document);
         }, description: "Go back to the first takes");
-        shownTake = ReadShownTake();
         Refresh();
         ShowTakes();
     }
@@ -3391,7 +3602,6 @@ public class MainWindow: Window {
             status.Text = $"Couldn't delete the takes. {ex.Message}";
             return;
         }
-        shownTake = ReadShownTake();
         Refresh();
         ShowTakes();
         status.Text = $"Deleted {what}. Until you close the script, Edit > Undo brings " +
@@ -3408,8 +3618,6 @@ public class MainWindow: Window {
             status.Text = $"Couldn't delete take {take}. {ex.Message}";
             return;
         }
-        // The number can be the same as before, and be another performance.
-        shownTake = ReadShownTake();
         Refresh();
         ShowTakes();
         status.Text = "";
@@ -3434,6 +3642,42 @@ public class MainWindow: Window {
     // Shows whether the pronunciation or the sound in the panel, or the sound of the cue there, can
     // be played. A sound that has been started can always be paused, even if its file has gone.
     void ShowPlayable() {
+        ShowCanPlay();
+        ShowPlayCost();
+    }
+
+    // Shows beside Play whether it is free, or about how many minutes it uses. There is nothing if
+    // it can't be played.
+    void ShowPlayCost() {
+        double? minutes = current switch {
+            null or { IsComment: true }                 => null,
+            SoundEntry or ScriptEntry { Cue: not null } => CanPlaySound ? 0 : null,
+            ScriptEntry dialog                          => sampler.FindMinutes(dialog),
+            PronunciationEntry pronunciation => sampler.FindMinutes(pronunciation, Document),
+            VoiceEntry character => sampler.FindMinutes(character, SampleDialog, Document),
+            _                    => null,
+        };
+        IsPlayFree = minutes == 0;
+        // An example has the speech of its dialogs, and never uses the user's minutes for the rest.
+        bool isMissing = IsReadOnly && minutes > 0;
+        string about = minutes < 0.01 ? "less than 0.01" : $"about {minutes:0.00}";
+        PlayCost = minutes is null ? ""
+            : IsPlayFree ? "Free"
+            : isMissing ? "No speech"
+            : minutes < 0.01 ? "<0.01 min" : $"~{minutes:0.00} min";
+        PlayCostTip = minutes is null ? null
+            : current is SoundEntry or ScriptEntry { Cue: not null }
+                ? "Sounds never use your TaskAGI minutes."
+            : IsPlayFree
+                ? "This has been generated already, so playing it uses none of your TaskAGI " +
+                  "minutes."
+            : isMissing
+                ? "This hasn't been generated, and an example never uses your TaskAGI minutes."
+            : $"This has to be generated first, which uses {about} of your TaskAGI minutes. Then " +
+              "it is free to play, until you change something that TaskAGI is sent.";
+    }
+
+    void ShowCanPlay() {
         if(current is PronunciationEntry pronunciation) {
             ReadSample(out string mistake);
             CanPlaySound = mistake is null;
@@ -3450,7 +3694,7 @@ public class MainWindow: Window {
             problem = $"There is no file '{sample.Path}'.";
         }
         CanPlaySound = problem is null || isSampleStarted;
-        PlaySoundTip = CanPlaySound ? "Hear this with the settings above, or pause it"
+        PlaySoundTip = CanPlaySound ? "Hear this with the settings below, or pause it"
                                     : $"This can't be played. {problem}";
     }
 
@@ -4978,8 +5222,8 @@ public class MainWindow: Window {
             StopPlaying();
             return;
         }
-        // A pronunciation is only stopped, as there is nothing in it to go on from.
-        if(isSampleStarted && current is PronunciationEntry) {
+        // These are only stopped, as there is hardly anything in them to go on from.
+        if(isSampleStarted && current is PronunciationEntry or VoiceEntry) {
             StopPlaying();
             return;
         }
@@ -5041,7 +5285,9 @@ public class MainWindow: Window {
             });
             if(number != playNumber) return;
             IsGenerating = false;
-            StartSample(speech, loop: current is PronunciationEntry, isOnce: isOnce);
+            // The words to try a voice with have no Repeat button.
+            StartSample(speech, loop: current is PronunciationEntry,
+                        isOnce: isOnce || current is VoiceEntry);
         } catch(Exception ex) when(ex is TaskAgiException || IsFileError(ex)) {
             if(number != playNumber) return;
             StopPlaying();
@@ -5602,7 +5848,6 @@ public class MainWindow: Window {
         bool wasPlaying = IsMixPlaying;
         ScriptMix mix = live.Update(Document, problems, Folder, files, current as ScriptEntry);
         ControlMix(() => playback.Load(mix));
-        CanGenerate = live.NeedsSpeech && !IsReadOnly;
         if(wasPlaying && playback.State == PlaybackState.Paused) ShowGap();
     }
 
@@ -5766,8 +6011,32 @@ public class MainWindow: Window {
         ShowRow(entriesList.ContainerFromItem(shownEntry));
     }
 
+    // Shows where the audio is, or where Play would start, and how long all of it is. That isn't
+    // known until everything can be played.
+    void ShowMixTime() {
+        // This is while another script is opened too, when there is none.
+        if(playback.Mix is not ScriptMix mix || !live.HasAudio) {
+            mixTime.Text = "";
+            return;
+        }
+        double time = playback.Time;
+        if(!IsMixPlaying) {
+            ScriptEntry next = mix.FindNext(PlaceInScript);
+            time = playback.FindPause(PlaceInScript) ?? (next is null ? 0 : mix.StartOf(next));
+        }
+        mixTime.Text = Format(time) +
+                       (live.IsComplete ? $" of {Format(mix.Layout.Seconds)}" : "");
+
+        static string Format(double seconds) {
+            TimeSpan length = TimeSpan.FromSeconds(Math.Max(0, seconds));
+            return length.ToString(length.TotalHours >= 1 ? @"h\:mm\:ss" : @"m\:ss",
+                                   CultureInfo.InvariantCulture);
+        }
+    }
+
     // Shows whether Play has to wait for what it would play, or is waiting for it already.
     void ShowMixBusy() {
+        ShowMixTime();
         ScriptEntry place = PlaceInScript;
         IsMixBusy = IsMixPlaying ? playback.IsWaiting
                                  : live.MustWait(place, playback.FindPause(place));

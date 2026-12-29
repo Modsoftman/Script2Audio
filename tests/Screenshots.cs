@@ -253,20 +253,20 @@ public sealed class Screenshots: IDisposable {
              new Callout(new Point(title.Right - 40, title.Center.Y)),
              Outline(window, "VoicesList"), Outline(window, "SoundsList"),
              Outline(window, "PronunciationsList"), Outline(window, "EntriesList"),
-             Outline(window, "EntryPanel", 40), Outline(window, "Transport", 40),
+             Outline(window, "PanelFrame", 175, 7), Outline(window, "Transport", 85),
              new Callout(new Point(status.X + 640, status.Center.Y)));
         window.Height = height;
         Settle();
         TakePronunciation(window);
 
-        Control[] buttons = new[] {
-            "GenerateButton", "RewindToStartButton", "RewindButton", "PlayMixButton", "LoopButton",
-            "ForwardButton", "ForwardToEndButton",
-        }.Select(name => Named(window, name)).ToArray();
-        Rect row = buttons.Select(button => AreaOf(window, button)).Aggregate((a, b) => a.Union(b));
-        Save(window, "transport", row.Inflate(5), new Thickness(0, Margin, 0, 0),
-             buttons.Select(button => new Callout(
-                 new Point(AreaOf(window, button).Center.X, row.Y - 5 - Margin / 2))).ToArray());
+        // The numbers of the upper row are above it, and those of the lower row below.
+        Rect bar = AreaOf(window, Named(window, "Transport"));
+        string[] parts = ["MixTime", "LoopButton", "RewindToStartButton", "RewindButton",
+                          "PlayMixButton", "ForwardButton", "ForwardToEndButton"];
+        Save(window, "transport", bar, new Thickness(0, Margin),
+             parts.Select((name, i) => new Callout(new Point(
+                 AreaOf(window, Named(window, name)).Center.X,
+                 i < 2 ? bar.Y - Margin / 2 : bar.Bottom + Margin / 2))).ToArray());
 
         Enter(window, window.Document.Entries[1]);
         Click(Named(window, "PlayMixButton"));
@@ -279,21 +279,22 @@ public sealed class Screenshots: IDisposable {
         TakePanel(window, "character", Field("Name"), Field("Voice"), Field("Default mood"),
                   Field("Speed"), Field("Tempo"), Field("Pitch (semitones)"), Field("Pan"),
                   Field("Effect"),
-                  Field("Volume %"), Field("Language"), Field("Sample dialog"),
-                  Labeled("✕ Delete"));
+                  Field("Volume %"), Field("Language"),
+                  new Part(control => control.Name == "SampleBox", Side.Corner));
         Enter(window, window.Document.Sounds[1]);
         TakePanel(window, "sound", Field("Name"), Field("Source"),
                   Labeled("Synthesize…", Side.Above),
                   Labeled("Trim & Level"), Field("Tempo"), Field("Pitch (semitones)"), Field("Pan"),
                   Field("Effect"),
-                  Field("Volume %"), LoopButton);
+                  Field("Volume %"));
         Enter(window, window.Document.Entries[4]);
         TakePanel(window, "dialog", Field("Character"), Field("Mood"),
                   Labeled("Insert Vocal Sound"), Field("Speed"),
                   Field("Tempo"), Field("Pitch (semitones)"), Field("Pan"), Field("Effect"),
                   Field("Volume %"), Field("Language"), Field("Delay before, seconds"),
-                  Field("Pause after, seconds"), Field("Take"),
-                  new Part(control => control.Name == "GeneratedText", Side.Right));
+                  Field("Pause after, seconds"));
+        TakePanelTop(window);
+        TakeBookmark(window);
         Enter(window, window.Document.Entries[0]);
         TakePanel(window, "cue", Labeled("Edit", Side.Above),
                   Labeled("Stop it, instead of playing it"),
@@ -305,6 +306,37 @@ public sealed class Screenshots: IDisposable {
                   Field("Delay, in seconds"), Field("Pause, in seconds"));
     }
 
+    // The top of the panel for a dialog, which never scrolls.
+    void TakePanelTop(MainWindow window) {
+        Rect area = AreaOf(window, Named(window, "PanelTop"))
+            .Union(AreaOf(window, Named(window, "PlayStripBorder")));
+        Point Above(string name) => new(AreaOf(window, Named(window, name)).Center.X,
+                                        area.Y - Margin / 2);
+        Point Below(string name) => new(AreaOf(window, Named(window, name)).Center.X,
+                                        area.Bottom + Margin / 2);
+        Point Beside(string name) => AreaOf(window, Named(window, name)).Center;
+        Save(window, "panel", area, new Thickness(0, Margin, Margin, Margin),
+             new Callout(Above("BookmarkButton")),
+             new Callout(Above("MoveUpButton") + new Point(12, 0)),
+             new Callout(Above("DeleteButton")),
+             new Callout(Beside("LoopSampleButton") + new Point(BadgeSize + 6, 0)),
+             new Callout(new Point(area.Right + Margin / 2, Beside("PlayCostText").Y)),
+             new Callout(Below("DialogTake")), new Callout(Below("NewTakeButton")),
+             new Callout(Below("DeleteTakeButton")));
+    }
+
+    // The box for the name of a bookmark. This leaves the entry as it was.
+    void TakeBookmark(MainWindow window) {
+        Click(Named(window, "BookmarkButton"));
+        Settle();
+        Save(window, "bookmark", AreaOf(window, Named(window, "PanelTop"))
+            .Union(AreaOf(window, Named(window, "BookmarkFlyout")).Inflate(10))
+            .Intersect(new Rect(window.ClientSize)), default);
+        window.FindControl<Popup>("BookmarkPopup").IsOpen = false;
+        // Undone and not removed, so that the picture of the history doesn't have it.
+        Click(window.FindControl<MenuItem>("UndoItem"));
+    }
+
     // Has the panel for a pronunciation, beside the script with the word that it is for.
     void TakePronunciation(MainWindow window) {
         Enter(window, window.Document.Pronunciations[0]);
@@ -313,12 +345,10 @@ public sealed class Screenshots: IDisposable {
         scroller.Offset = new Vector(
             0, heading.TranslatePoint(default, (Visual)scroller.Content).Value.Y);
         Settle();
-        Control panel = Named(window, "EntryPanel");
+        Control panel = Named(window, "PanelFrame");
         Rect section = AreaOf(window, Named(window, "PronunciationsSection"));
         Rect dialog = AreaOf(window, Container(window, window.Document.Entries[1]));
-        Rect last = AreaOf(window, Find(panel, Labeled("✕ Delete").Matches).Single());
-        Rect area = section.Union(dialog).Union(AreaOf(window, panel)
-            .WithHeight(last.Bottom - AreaOf(window, panel).Y).Inflate(10));
+        Rect area = section.Union(dialog).Union(PanelArea(window));
         Part[] parts = [
             Field("Word or phrase"), Field("Say it as"), Labeled("Match case"),
             Field("Language"),
@@ -480,7 +510,7 @@ public sealed class Screenshots: IDisposable {
         Enter(window, document.Entries[0]);
         Rect alone = AreaOf(window, Container(window, document.Entries[0]));
         Rect part = AreaOf(window, Container(window, mara));
-        Rect panel = AreaOf(window, Named(window, "EntryPanel"));
+        Rect panel = AreaOf(window, Named(window, "PanelFrame"));
         Rect button = AreaOf(window, Named(window, "UncommentButton"));
         var area = new Rect(alone.X, panel.Y, panel.Right - alone.X,
                             Math.Max(part.Bottom, button.Bottom + 16) - panel.Y);
@@ -841,10 +871,12 @@ public sealed class Screenshots: IDisposable {
     }
 
     // Puts a line around the part of the control that can be seen, and a number on it, which is
-    // "left" further to the left if there is something in the corner.
-    static Callout Outline(Window window, string name, double left = 0) {
+    // "left" further to the left if there is something in the corner. The line ends "below" higher,
+    // where there is another line under it.
+    static Callout Outline(Window window, string name, double left = 0, double below = 0) {
         Control control = Named(window, name);
         Rect area = AreaOf(window, control).Inflate(6);
+        area = area.WithHeight(area.Height - below);
         if(control.FindAncestorOfType<ScrollViewer>() is ScrollViewer scroller) {
             area = area.Intersect(AreaOf(window, scroller));
         }
@@ -858,11 +890,14 @@ public sealed class Screenshots: IDisposable {
     // Saves what there is in the panel on the right, with numbers on "parts" of it.
     void TakePanel(MainWindow window, string name, params Part[] parts) {
         Control panel = Named(window, "EntryPanel");
-        Rect area = AreaOf(window, panel);
-        Rect last = AreaOf(window, Find(panel, Labeled("✕ Delete").Matches).Single());
-        area = area.WithHeight(last.Bottom - area.Y).Inflate(10);
-        Save(window, name, area, default,
+        Save(window, name, PanelArea(window), default,
              parts.Select(part => Place(window, panel, part)).ToArray());
+    }
+
+    // Where the panel is, from its top to the end of the settings.
+    static Rect PanelArea(MainWindow window) {
+        Rect area = AreaOf(window, Named(window, "PanelFrame"));
+        return area.WithHeight(AreaOf(window, Named(window, "EntryPanel")).Bottom + 10 - area.Y);
     }
 
     // Saves the part of the script that can be seen, with numbers next to "entries".
@@ -877,13 +912,28 @@ public sealed class Screenshots: IDisposable {
         Save(window, name, new Rect(window.ClientSize), default, callouts);
     }
 
+    // Returns a picture of the window. RenderTargetBitmap makes what is in a popup too large, so
+    // while one is open, this is what the window itself has drawn.
+    static Bitmap Draw(Window window, Vector dpi) {
+        if(window.FindControl<Popup>("BookmarkPopup") is { IsOpen: true }) {
+            window.SetRenderScaling(Scale);
+            Settle();
+            Bitmap drawn = window.CaptureRenderedFrame();
+            window.SetRenderScaling(1);
+            Settle();
+            return drawn;
+        }
+        var frame = new RenderTargetBitmap(PixelSize.FromSize(window.ClientSize, Scale), dpi);
+        frame.Render(window);
+        return frame;
+    }
+
     // Saves what is in "area" of "window" as the screenshot "name", with a blank "margin" around
     // it. Each of "callouts" has its number drawn, starting with 1.
     void Save(Window window, string name, Rect area, Thickness margin, params Callout[] callouts) {
         Settle();
         Vector dpi = new Vector(96, 96) * Scale;
-        using var frame = new RenderTargetBitmap(PixelSize.FromSize(window.ClientSize, Scale), dpi);
-        frame.Render(window);
+        using Bitmap frame = Draw(window, dpi);
         Rect all = area.Inflate(margin);
         using var image = new RenderTargetBitmap(PixelSize.FromSize(all.Size, Scale), dpi);
         using(DrawingContext drawing = image.CreateDrawingContext()) {

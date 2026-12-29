@@ -4,7 +4,6 @@
 // dialogs, the panel and the controls for the whole script, which is about all of what it is in.
 
 using System;
-using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Automation;
@@ -81,10 +80,9 @@ public class HelpLink {
         // The text of an entry in the script, or its row, if that is selected without the cursor.
         case TextBox { DataContext: TextEntry entry } box when box.Classes.Contains("line"):
             return HelpTopic.ForEntry(entry, box.CaretIndex);
-        // Everything in the panel, with its ?, which is beside the settings and not in them.
-        case ScrollViewer { Name: "SettingsScroller", Content: Panel all }:
-            object shown = all.Children.OfType<ContentControl>()
-                              .First(control => control.Name == "EntryPanel").Content;
+        // Everything in the panel, with its ?, which is above the settings and not in them.
+        case DockPanel { Name: "PanelFrame" } frame:
+            object shown = frame.FindControl<ContentControl>("EntryPanel").Content;
             if((shown as CommentPanel)?.Entry is TextEntry comment) shown = comment;
             if(shown is TextEntry current) return HelpTopic.ForEntry(current, null);
             break;

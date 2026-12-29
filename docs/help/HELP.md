@@ -227,8 +227,8 @@ The title bar then shows how many minutes you have used in this session and this
 3. Press Enter twice, and type a name, a colon and some words, such as `Mara: Who's there?`
 4. Click somewhere else. Anyone new is added to **Voices**, with a voice that suits their name.
 5. Click a dialog, and press **Play** in the panel to hear it.
-6. Press **Generate…** at the bottom right. The app says what it will cost. Press **Proceed**.
-7. Press **Play**, next to it, to hear the whole script.
+6. Choose **File > Generate Speech**. The app says what it will cost. Press **Proceed**.
+7. Press **Play script**, at the bottom right, to hear the whole script.
 8. Choose **File > Export Audio** to save it as a file.
 
 ## The main window
@@ -241,13 +241,30 @@ The title bar then shows how many minutes you have used in this session and this
 4. **Sounds:** a line for each audio file, with the same figure. The line above them is for the same options of all the sounds.
 5. **Pronunciations:** a line for each word that is [said another way](#pronunciations).
 6. **The script itself.** The note (♪) means that the speech of a dialog has been generated. An orange wave with a flat top, here or in the lists above, means that something is [too loud](#find-what-is-too-loud). A blue ribbon is a [bookmark](#bookmarks). A dotted line is under each word that has a pronunciation.
-7. **The panel,** with the settings of the entry that you are in. Click any entry to see its settings.
+7. **[The panel](#the-panel),** with the settings of the entry that you are in. Click any entry to see its settings.
 8. **The controls for the whole script.** See [Play the whole script](#play-the-whole-script).
 9. **Messages** about what has just happened.
 
 If there are mistakes in the script, a list of [problems](#fix-problems) appears above the messages. Drag the bar between the script and the panel to resize them.
 
 The first time, the window takes most of the screen. After that, it opens with the size and place that it had, maximized or not, and the panel is as wide as you left it. The windows of **Synthesize**, **Trim & Level**, **Voices** and **History** keep the size that you give them too. If the screen that the window was on isn't there any more, it goes back to how it was the first time.
+
+### The panel
+
+The panel shows the entry that you are in. Its top has the same things for every kind of entry, and never scrolls. Only the settings under it do.
+
+![The top of the panel for a dialog](screenshots/panel.png)
+
+1. **Add a bookmark,** or [name or remove it](#bookmarks). The ribbon is filled if there is one.
+2. **Move** the entry up or down.
+3. **Delete** the entry. **Edit > Undo** brings it back.
+4. **Play** this entry by itself, or pause it. The button on its left goes back to the start, and the one on its right repeats it until you turn that off. If **Play** is dimmed, hold the pointer over it to see why.
+5. **What playing it costs:** **♪ Free** if its speech has been generated already, or else about how many minutes of your TaskAGI plan that will use. Sounds are always free.
+6. **Take:** which [performance](#try-another-take) of the dialog to use, and how many there are. Choosing one is free, and plays it once.
+7. **New take** generates [another one](#try-another-take), which uses your minutes.
+8. **Delete take** [deletes the one that is chosen](#delete-a-take).
+
+What an entry can't have now is dimmed, and what its kind never has isn't there. Only dialogs have takes, for example, and a pause or a heading has nothing to play. In a narrow panel, the takes are on two lines.
 
 ### Get help where you are
 
@@ -310,10 +327,10 @@ An entry can also be **selected** without the cursor in it, to look at its setti
 | Add an entry after the one that you are in | Use the **Append** menu |
 | Add an entry at the end | Press a button below the script, such as **Add dialog** or **Add chapter** |
 | Start a chapter or a section | Type `## ` or `### ` and its title at the start of a line, or choose **Append > Chapter** or **Append > Section**. See [Chapters and sections](#chapters-and-sections). |
-| Add or remove a bookmark | Click at the far right of the entry, where the pointer turns into a hand, or use **Bookmark** in the panel. See [Bookmarks](#bookmarks). |
+| Add or remove a bookmark | Click at the far right of the entry, where the pointer turns into a hand, or use the ribbon at the top of the panel. See [Bookmarks](#bookmarks). |
 | Go to a chapter, a section or a bookmark | Use the [navigation pane](#the-navigation-pane) or the **Navigate** menu |
 | Go back to where you were | Press Alt+Left. See [Go back to where you were](#go-back-to-where-you-were). |
-| Move or delete an entry | Use the buttons at the bottom of the panel |
+| Move or delete an entry | Use the arrows and the bin at the top of [the panel](#the-panel) |
 | Comment out an entry, or uncomment it | Press Ctrl+/, or choose **Edit > Comment Out** or **Edit > Uncomment**. See [Comments](#comments). |
 
 ![The list of what a new entry can start with](screenshots/completions.png)
@@ -511,14 +528,18 @@ The app remembers whether the pane was open, and how wide it was.
 Give an entry of the script a bookmark to find it again quickly. Any of these does it:
 
 - Click at the far right of the entry, where the pointer turns into a hand. Nothing else shows that you can.
-- Tick **Bookmark** in the panel.
+- Press the ribbon at the top of [the panel](#the-panel). A small box opens, where you can type a name for the bookmark. Press Enter, or click somewhere else, to close it, with or without a name.
 - Type `#mark` as the last option, as in `Mara: [sad; #mark] Who's there?`, `Mara: [#mark] Hello.` or `{storm; #mark}`.
 
 The entry then has a blue ribbon on its right. Click there again to remove the bookmark.
 
+![The box for the name of a bookmark, over the panel](screenshots/bookmark.png)
+
+**To rename or remove a bookmark,** press the ribbon in the panel again, or right-click the bookmark in the [navigation pane](#the-navigation-pane) and choose **Rename** or **Remove**.
+
 Bookmarks are in the [navigation pane](#the-navigation-pane). The **Navigate** menu has them too, under [**Back**, **Forward** and **Recent Places**](#go-back-to-where-you-were): first the title, **Metadata**, **Voices**, **Sounds**, **Pronunciations** and **Script**, and then the chapters, the sections and the bookmarks in the order of the script. Choosing one does the same as [clicking it in the pane](#the-navigation-pane).
 
-Both call a bookmark by how its entry starts. To call it something else, type a **custom name** in the box under **Bookmark**, or after `#mark` in the text, as in `Mara: [sad; #mark The storm starts] Who's there?`. The name goes on to the closing bracket, so nothing can come after it. It can have semicolons in it, but no brackets or braces. Removing the bookmark removes its name too.
+Both call a bookmark by its name, or by how its entry starts if it has none. You can also type the name after `#mark` in the text, as in `Mara: [sad; #mark The storm starts] Who's there?`. The name goes on to the closing bracket, so nothing can come after it. It can have semicolons in it, but no brackets or braces. Removing the bookmark removes its name too.
 
 A bookmark is part of the script, so it is saved with it, and you can undo adding or removing one. It changes nothing that is heard, and uses none of your minutes. An empty entry, or text without a character's name, can't have one. Nor can a heading, which is listed already.
 
@@ -603,8 +624,7 @@ Click a line in **Voices** to see the character's settings. They apply to everyt
 8. **Effect:** [what the voice is heard through](#effects), such as a telephone, a radio or a closed door.
 9. **Volume,** from 0 to 200%.
 10. **Language.** Leave it empty for TaskAGI to detect it.
-11. **Sample dialog.** Type anything here, and press **Play** to hear the character say it. It isn't part of the script, but it uses your minutes like any other speech.
-12. **Move or delete** the character.
+11. **Try a line.** Type anything here, and press **Play** beside it to hear the character say it. It isn't part of the script, but it uses your minutes like any other speech. About how many is above the button.
 
 ### Choose a voice
 
@@ -624,7 +644,7 @@ A clone doesn't follow moods: it reads out whatever is in square brackets as if 
 
 ## Dialogs
 
-Click a dialog to see its directions, which say how it is spoken.
+Click a dialog to see its directions, which say how it is spoken. The buttons above them, which play the dialog and choose its take, are described under [The panel](#the-panel).
 
 ![The panel for a dialog](screenshots/dialog.png)
 
@@ -640,8 +660,6 @@ Click a dialog to see its directions, which say how it is spoken.
 10. **Language.** The gray code is the character's own, which applies if you leave this empty. It is for someone who says a line in another language. How well a voice does that depends on the voice, so listen to it.
 11. **Delay before:** extra silence before the dialog. A negative number starts it early, to [interrupt](../SCRIPT_FORMAT.md#interruptions) whoever is speaking.
 12. **Pause after:** the length of the silence after the dialog. If this is empty, there is a short, natural pause.
-13. **Take:** which [performance](#try-another-take) of the dialog to use. If this is empty, it is the first. Those with a ♪ in the list have been generated, so they are free to choose, and the note beside it says how many there are. Choosing any other generates it at once, which uses your minutes. Either way, you hear it once. **Delete take** [deletes the one that is chosen](#delete-a-take).
-14. **Play** this dialog. If its speech hasn't been generated, that happens first, and uses your minutes. **♪ Audio generated** means that it is free to play.
 
 To change the mood partway through a dialog, type another one in square brackets among the words: `Mara: [happy] You're soaked. [gently] Come in, then.`
 
@@ -664,14 +682,14 @@ It goes into the text in square brackets, such as `Mara: I can't believe [laugh]
 
 TaskAGI performs the same words differently each time. If you like the words and the mood of a dialog, but not how it came out, generate another take of it:
 
-1. Click the dialog, and choose **2** for its **Take** in the panel. The new take is generated at once, which uses your minutes like any other speech, and then plays once.
-2. Choose **3** for another one, or go back to **1**. The list has a ♪ beside each take that has been generated. Choosing one of those is free, and plays it once. While the whole script is playing, you hear the change in the script instead.
+1. Click the dialog, and press **New take** at the top of the panel. The take is generated at once, which uses your minutes like any other speech, and then plays once. The button is dimmed until the dialog has been generated the first time, which **Play** does.
+2. Press it again for another one, or go back to an earlier one with **Take**, beside it. That is free, and plays the take once. While the whole script is playing, you hear the change in the script instead.
 
-You can also type the take in the text, as in `Mara: [sad; take=2] Who's there?` Then nothing is generated until you press **Play**.
+You can also type the take in the text, as in `Mara: [sad; take=2] Who's there?` Then nothing is generated until you press **Play**. It has to be a take that you have, or the next one.
 
 - **Every take is kept** until you delete it, so going back to one that you have generated is free. The script uses the one that is chosen.
 - **A take belongs to what is said and how.** If you change the words, the mood, the speed, the voice or the language, there are no takes of that yet, so the dialog goes back to its first take. Change it back, and they are there again, with the one that you had chosen.
-- **There are never gaps.** You can only choose a take that has been generated, or the next one. If you open a script that uses others, as when it comes from another computer, the app changes those dialogs to the last take that there is, and says so.
+- **There are never gaps.** If you open a script that uses others, as when it comes from another computer, the app changes those dialogs to the last take that there is, and says so.
 - **Dialogs that are exactly the same share their speech.** Give one of them another take to have it performed differently.
 
 #### Divide a dialog with its speech
@@ -685,7 +703,7 @@ If you split a dialog that has been generated, by pressing Enter twice in it, it
 
 #### Delete a take
 
-Choose the take in the panel, and press **Delete take** beside it. The button is dimmed if the take hasn't been generated, and while speech is being generated or the script is playing.
+Choose the take in the panel, and press **Delete take**, at the far end of the same row. The button is dimmed if the take hasn't been generated, and while speech is being generated or the script is playing.
 
 - **Later takes move down by one.** If there are three and you delete the second, the third becomes the second. That is free, as nothing is generated again.
 - **The dialog goes on to the next take,** which has the same number now, or to the last one if there is none after it. You hear it once.
@@ -763,7 +781,8 @@ Press **Add sound**, and then **Browse…** in the panel to find an MP3, Ogg Vor
 7. **Pan,** from -100, the left, to 100, the right. [0 is the middle](#pan).
 8. **Effect:** [what the sound is heard through](#effects), such as a telephone, a radio or a closed door.
 9. **Volume,** for every cue that plays this sound.
-10. **Play** the sound as it is now, at its tempo, or repeat it. Changing a setting stops it, so press **Play** again to hear the change. If the button is dimmed, hold the pointer over it to see why. A long sound can take a few seconds to read or to make, which the button shows, and pressing it again stops that.
+
+**Play**, at the top of [the panel](#the-panel), plays the sound as it is now, at its tempo. Changing a setting stops it, so press **Play** again to hear the change. If the button is dimmed, hold the pointer over it to see why. A long sound can take a few seconds to read or to make, which the button shows, and pressing it again stops that.
 
 The panel of a synthesized sound also has **Regenerate**, which [makes it again](#regenerate-a-synthesized-sound), with other choices for whatever is plainly random in it.
 
@@ -853,7 +872,7 @@ An AI assistant that [turns a story into a script](#turn-a-story-into-a-script-w
 
 ### Delete a sound
 
-Click the sound under **Sounds**, and press **Delete**. If the script uses it, the app asks whether to delete all of its cues too, wherever they are, including in chapters that are in their own files. This is a quick way to get rid of a sound that an AI assistant added and you don't want. The dialogs stay as they are, so no speech has to be generated again. **Edit > Undo** brings all of it back, and so does **Edit > Restore Deleted Entry** if you have changed other things since. Each cue then goes after the entry that it used to follow, or as near to there as it can.
+Click the sound under **Sounds**, and press the bin at the top of the panel. If the script uses it, the app asks whether to delete all of its cues too, wherever they are, including in chapters that are in their own files. This is a quick way to get rid of a sound that an AI assistant added and you don't want. The dialogs stay as they are, so no speech has to be generated again. **Edit > Undo** brings all of it back, and so does **Edit > Restore Deleted Entry** if you have changed other things since. Each cue then goes after the entry that it used to follow, or as near to there as it can.
 
 ### Trim and level a sound
 
@@ -892,7 +911,7 @@ A cue is the name of a sound in braces, such as `{knock}`. Normally the script w
 14. **Delay:** how many seconds after the cue the sound starts. If it plays under the script, the script goes on in the meantime, so a sound can come partway through a dialog. A negative number starts it early, over the end of what comes before.
 15. **Pause:** silence after the sound, before the script goes on. A sound under the script can't have one.
 
-**Play** plays the cue by itself, with its ramps, but without its delay and pause. How two loops run into each other can only be heard by playing the script.
+**Play**, at the top of the panel, plays the cue by itself, with its ramps, but without its delay and pause. It is dimmed for a cue that stops a sound or waits for one. How two loops run into each other can only be heard by playing the script.
 
 For example, this plays a storm quietly behind two dialogs:
 
@@ -916,13 +935,13 @@ Choose **Append > Pause** for a silence after the entry that you are in, and set
 
 ## Generate the whole script
 
-Press **Generate…** at the bottom right, or choose **File > Generate Speech**. The app works out which dialogs have no speech yet, and about how many minutes they will use. Nothing is sent until you press **Proceed**.
+Choose **File > Generate Speech**, or press Ctrl+G. The app works out which dialogs have no speech yet, and about how many minutes they will use. Nothing is sent until you press **Proceed**.
 
 ![The window that says what generating will cost](screenshots/generate.png)
 
-- The button is dimmed while nothing new has to be spoken.
+- If nothing new has to be spoken, it says so.
 - If you cancel, or something goes wrong, the speech that has already been generated is kept. Trying again costs less.
-- Nothing else uses your minutes without asking, except playing a single dialog that has no speech yet. Playing the whole script never does.
+- Nothing else uses your minutes without asking, except **New take**, and playing a single dialog, a pronunciation or the line of a character that has no speech yet. The panel shows [what that will cost](#the-panel). Playing the whole script never does.
 
 ### What the colors mean
 
@@ -941,11 +960,11 @@ A line in **Voices**, **Sounds** or **Pronunciations** can have a yellow bar too
 
 ![The controls for the whole script](screenshots/transport.png)
 
-1. **Generate** the speech that is missing.
-2. Go to the **start of the script**.
-3. Go to the **start of this entry**.
-4. **Play** from the entry that you are in, or **pause**.
-5. **Repeat** this entry until you turn this off.
+1. **The time** that the audio has got to, or where it would start, and how long the whole script is. The length is only there once all the speech has been [generated](#generate-the-whole-script).
+2. **Repeat** this entry until you turn this off.
+3. Go to the **start of the script**.
+4. Go to the **start of this entry**.
+5. **Play** the script from the entry that you are in, or **pause** it.
 6. Go to the **next entry**.
 7. Go to the **last entry**.
 
@@ -960,9 +979,9 @@ In a cue with [its own synthesized sound](#use-a-synthesized-sound-only-once), t
 
 Click another entry to go on from there, or press the up or down arrow to go to the one before or after. The arrows pass over anything that takes no time, such as a sound that starts under the next dialog. You can also edit the script while it plays, and hear the change almost at once.
 
-The audio pauses when it gets to an entry that needs new speech, or that has a mistake. Press **Play** to go on after it, or generate its speech or put it right first. If an entry is still being prepared, the audio waits for it, and then goes on by itself.
+The audio pauses when it gets to an entry that needs new speech, or that has a mistake. Press **Play script** to go on after it, or generate its speech or put it right first. If an entry is still being prepared, the audio waits for it, and then goes on by itself.
 
-After a change to a tempo, a pitch or a sound, the app has to make that audio again, which can take a few seconds if it is long. Until then, **Play** is dimmed and shows a spinner if you are in that entry, less than five seconds before it, or where that sound can be heard. You can play from anywhere else in the meantime. If the audio then gets to the entry before it is ready, it waits, and you can press the spinner to pause.
+After a change to a tempo, a pitch or a sound, the app has to make that audio again, which can take a few seconds if it is long. Until then, **Play script** is dimmed and shows a spinner if you are in that entry, less than five seconds before it, or where that sound can be heard. You can play from anywhere else in the meantime. If the audio then gets to the entry before it is ready, it waits, and you can press the spinner to pause.
 
 ### Export the audio
 
@@ -1109,7 +1128,7 @@ The app checks the script as you edit it, and lists what is wrong at the bottom 
 | A sound file isn't found | Click the sound, and find the file with **Browse…** |
 | No TaskAGI key was found | Choose [**Help > Set TaskAGI Key**](#set-your-taskagi-key) |
 | There may not be enough minutes | Wait until they reset, or generate the script in parts. What you have generated is kept. |
-| `[#mark]` is a bookmark, not a mood | Only the first square brackets of a dialog can have a [bookmark](#bookmarks). Delete it, and tick **Bookmark** in the panel instead. |
+| `[#mark]` is a bookmark, not a mood | Only the first square brackets of a dialog can have a [bookmark](#bookmarks). Delete it, and press the ribbon at the top of the panel instead. |
 | `[##]` or another reference has nothing to refer to | It is for a [chapter or a section](#refer-to-a-heading-in-a-dialog) that the dialog is in, so there has to be one above it. A new chapter starts without a section. |
 | A heading needs a title | Write one after the signs of the [chapter or the section](#chapters-and-sections) |
 | A chapter's file doesn't exist, or can't be used | Check the path in the link, and that the first two lines of the file are its title and a link to this script. Then press **Load Chapter**. The rest of the script can still be saved, and that never changes the chapter's file. See [Keep a chapter in its own file](#keep-a-chapter-in-its-own-file). |

@@ -12,7 +12,7 @@ Everything that script2audio does, in brief. [Help](help/HELP.md) says how to us
 - Open a recent script again from the File menu
 - Mistakes are listed as you write, and a click takes you to each one
 - Find and replace, in the whole file, only the script, or only the words that are spoken
-- Chapters, sections, and bookmarks, to find your way around a long script
+- Chapters, sections, and bookmarks with names, to find your way around a long script
 - Chapters can be in files of their own, to work on one at a time or share the work, and still be edited and played as one script
 - Export a chapter as a script of its own, or import another script as chapters, with its characters, sounds, and pronunciations merged into yours
 - Save a copy of a script in a folder of its own, with its chapters, sounds, cover, and speech, to give to someone else or use on another computer
@@ -32,7 +32,7 @@ Everything that script2audio does, in brief. [Help](help/HELP.md) says how to us
 - Give each character a default mood, speed, volume, and language
 - Say how to pronounce a name or a word, once for the whole script, without changing how it is written
 - Let characters interrupt and talk over each other
-- Generate several takes of a line, see which there are, and switch between them for free, hearing each as you choose it
+- Generate several takes of a line with a click, see how many there are, and switch between them for free, hearing each as you choose it
 - Split a generated line in two at a pause, and its speech is split too, without using minutes
 - Delete the takes that you don't want: one, all the unused ones, or those of every script, after seeing how much room they use and what they would cost to generate again, and the synthesized sounds too
 - Mix languages in one script, with a different one for each character, or for a single line
@@ -67,7 +67,8 @@ Everything that script2audio does, in brief. [Help](help/HELP.md) says how to us
 
 ## Listening
 
-- Play from any line, or repeat one
+- Play from any line, or repeat one, and see how far the script has got and how long it is
+- See what playing a line will cost before you press Play, or that it is free
 - Edit while the script plays, and hear the change almost at once
 - Colored bars show what is ready and what needs new speech
 

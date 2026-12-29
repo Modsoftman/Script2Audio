@@ -165,9 +165,15 @@ public sealed class GuiTests: IDisposable {
         return Find<TextBox>(window, box => box.Classes.Contains("line") && box.DataContext is T);
     }
 
-    // The controls of the panel on the right.
+    // The settings in the panel on the right.
     static T[] InPanel<T>(MainWindow window, Func<T, bool> matches = null) where T: Control {
         return Find(window.FindControl<ContentControl>("EntryPanel"), matches);
+    }
+
+    // The controls above those, which play the entry, choose its take, move it and delete it.
+    static T AbovePanel<T>(MainWindow window, string name) where T: Control {
+        return Find<T>(window.FindControl<DockPanel>("PanelFrame"),
+                       control => control.Name == name)[0];
     }
 
     // Puts the cursor in the entry with that index, as clicking there does.
@@ -190,29 +196,26 @@ public sealed class GuiTests: IDisposable {
     }
 
     // Has speech generated for takes 1 to "count" of the first dialog, each longer than the last,
-    // and returns the list of takes in the panel, which is at the last of them.
+    // and returns what chooses one in the panel, which is at the last of them.
     ComboBox GenerateTakes(MainWindow window, int count) {
         Enter(window, 0);
-        ComboBox box = InPanel<ComboBox>(window, list => list.Name == "DialogTake")[0];
         for(int take = 1; take <= count; take++) {
-            box.Text = $"{take}";
-            Dispatcher.UIThread.RunJobs();
             server.Audio = FakeMp3.Clip(frames: take + 1);
-            Click(InPanel<Button>(window, button => button.Name == "PlayButton")[0]);
-            WaitFor(() => window.IsGenerated && !window.IsGenerating);
+            Click(AbovePanel<Button>(window, take == 1 ? "PlayButton" : "NewTakeButton"));
+            WaitFor(() => window.TakesNote == $"of {take}" && !window.IsGenerating);
         }
         Dispatcher.UIThread.RunJobs();
-        return box;
+        return AbovePanel<ComboBox>(window, "DialogTake");
     }
 
-    // A new one is generated for that. Those that the user only comes past, with undo or by going
-    // to another dialog, aren't, as it would have to be paid for.
+    // Choosing one, going past one with undo and going to another dialog use none of the user's
+    // minutes, even if the one that the dialog then has isn't generated.
     [Fact]
-    public Task ChoosingATakeSaysItOnce() => Run(window => {
+    public Task OnlyNewTakeGeneratesAnother() => Run(window => {
         ComboBox box = GenerateTakes(window, 2);
         byte[] second = player.Playing;
+        Assert.Equal(2, SpeechRequests.Length);
         window.IsSampleLooping = true;
-        box.Focus();
         box.SelectedIndex = 0;
         Dispatcher.UIThread.RunJobs();
         WaitFor(() => window.IsSamplePlaying);
@@ -223,44 +226,24 @@ public sealed class GuiTests: IDisposable {
         WaitFor(() => window.IsSamplePlaying);
         Assert.Equal(second, player.Playing);
 
-        server.Audio = FakeMp3.Clip(frames: 9);
-        box.SelectedIndex = 2;
-        Dispatcher.UIThread.RunJobs();
-        WaitFor(() => window.IsSamplePlaying);
-        Assert.Equal(server.Audio, player.Playing);
-        Assert.Equal(3, SpeechRequests.Length);
-
+        // The one that is typed isn't there yet.
         ScriptEntry entry = window.Document.Entries[0];
-        box.SelectedIndex = 3;
-        WaitFor(() => SpeechRequests.Length == 4 && window.IsSamplePlaying);
+        entry.Take = "3";
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(3, box.SelectedItem);
+        Enter(window, 2);
+        Enter(window, 0);
+        box = AbovePanel<ComboBox>(window, "DialogTake");
         box.SelectedIndex = 0;
         Dispatcher.UIThread.RunJobs();
         WaitFor(() => window.IsSamplePlaying);
         Enter(window, 2);
         Enter(window, 0);
-        InPanel<ComboBox>(window, list => list.Name == "DialogTake")[0].Focus();
+        AbovePanel<ComboBox>(window, "DialogTake").Focus();
         window.KeyPressQwerty(PhysicalKey.Z, RawInputModifiers.Control);
         Dispatcher.UIThread.RunJobs();
-        Assert.Equal("4", entry.Take);
+        Assert.Equal("3", entry.Take);
         Assert.Null(player.Playing);
-        Assert.Equal(4, SpeechRequests.Length);
-        return Task.CompletedTask;
-    });
-
-    // The arrow keys can go through an open list, and only what is then chosen may be paid for.
-    [Fact]
-    public Task GoingThroughTheTakesGeneratesNothing() => Run(window => {
-        ComboBox box = GenerateTakes(window, 1);
-        box.Focus();
-        box.IsDropDownOpen = true;
-        Dispatcher.UIThread.RunJobs();
-        box.SelectedIndex = 1;
-        Dispatcher.UIThread.RunJobs();
-        Assert.Single(SpeechRequests);
-        box.IsDropDownOpen = false;
-        Dispatcher.UIThread.RunJobs();
-        Assert.Equal("2", window.Document.Entries[0].Take);
-        WaitFor(() => window.IsSamplePlaying && window.IsGenerated);
         Assert.Equal(2, SpeechRequests.Length);
         return Task.CompletedTask;
     });
@@ -287,7 +270,7 @@ public sealed class GuiTests: IDisposable {
                                   dialog.FindControl<TextBlock>("UnusedCount").Text));
         Click(dialog.FindControl<Button>("DeleteButton"));
         Assert.False(dialog.IsVisible);
-        Assert.Equal(("", "1 take generated"), (entry.Take, window.TakesNote));
+        Assert.Equal(("", "of 1"), (entry.Take, window.TakesNote));
         Assert.StartsWith("Deleted 2 unused takes.", Status());
 
         // Now there are no unused ones, so none are deleted unless the user chooses that.
@@ -312,7 +295,7 @@ public sealed class GuiTests: IDisposable {
             window.KeyPressQwerty(PhysicalKey.Z, RawInputModifiers.Control);
             Dispatcher.UIThread.RunJobs();
         }
-        Assert.Equal(("3", "3 takes generated"), (entry.Take, window.TakesNote));
+        Assert.Equal(("3", "of 3"), (entry.Take, window.TakesNote));
 
         Assert.Equal(3, SpeechRequests.Length);
         return Task.CompletedTask;
@@ -337,8 +320,8 @@ public sealed class GuiTests: IDisposable {
             Dispatcher.UIThread.RunJobs();
         }
         // Undo could bring this one back until now.
-        Click(InPanel<Button>(window, button => button.Name == "DeleteTakeButton")[0]);
-        Assert.Equal("2 takes generated", window.TakesNote);
+        Click(AbovePanel<Button>(window, "DeleteTakeButton"));
+        Assert.Equal("of 2", window.TakesNote);
 
         Choose();
         // The script's own are kept unless the user says so, and there are no others.
@@ -355,7 +338,7 @@ public sealed class GuiTests: IDisposable {
         Warning().KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
         Dispatcher.UIThread.RunJobs();
         Assert.Empty(window.OwnedWindows);
-        Assert.Equal("2 takes generated", window.TakesNote);
+        Assert.Equal("of 2", window.TakesNote);
 
         // Another dialog is as good as another script.
         string text = entry.Text;
@@ -368,7 +351,7 @@ public sealed class GuiTests: IDisposable {
         Click(Warning().FindControl<Button>("KeepButton"));
         entry.Text = text;
         Dispatcher.UIThread.RunJobs();
-        Assert.Equal("2 takes generated", window.TakesNote);
+        Assert.Equal("of 2", window.TakesNote);
 
         Choose();
         KeepBox().IsChecked = false;
@@ -392,13 +375,13 @@ public sealed class GuiTests: IDisposable {
         ComboBox box = GenerateTakes(window, 3);
         byte[] third = player.Playing;
         ScriptEntry entry = window.Document.Entries[0];
-        Button delete = InPanel<Button>(window, button => button.Name == "DeleteTakeButton")[0];
+        Button delete = AbovePanel<Button>(window, "DeleteTakeButton");
         void Go(PhysicalKey key) {
             window.KeyPressQwerty(key, RawInputModifiers.Control);
             Dispatcher.UIThread.RunJobs();
         }
 
-        box.SelectedIndex = 3;
+        entry.Take = "4";
         Dispatcher.UIThread.RunJobs();
         Assert.False(delete.IsEnabled); // there is nothing to delete yet
         box.SelectedIndex = 1;
@@ -407,15 +390,15 @@ public sealed class GuiTests: IDisposable {
         Click(delete);
         WaitFor(() => window.IsSamplePlaying);
         Assert.Equal(third, player.Playing);
-        Assert.Equal(("2", "2"), (box.Text, entry.Take));
-        Assert.Equal("2 takes generated", window.TakesNote);
+        Assert.Equal((2, "2"), (window.ChosenTake, entry.Take));
+        Assert.Equal("of 2", window.TakesNote);
         Assert.StartsWith("Deleted take 2.", window.FindControl<TextBlock>("Status").Text);
 
         // The script is the same after this as before it, but it can still be undone.
         Go(PhysicalKey.Z);
-        Assert.Equal(("2", "3 takes generated"), (entry.Take, window.TakesNote));
+        Assert.Equal(("2", "of 3"), (entry.Take, window.TakesNote));
         Go(PhysicalKey.Y);
-        Assert.Equal(("2", "2 takes generated"), (entry.Take, window.TakesNote));
+        Assert.Equal(("2", "of 2"), (entry.Take, window.TakesNote));
 
         // The last one leaves the one before.
         Click(delete);
@@ -425,7 +408,7 @@ public sealed class GuiTests: IDisposable {
         Assert.False(delete.IsEnabled);
         Assert.StartsWith("Deleted take 1.", window.FindControl<TextBlock>("Status").Text);
         for(int i = 0; i < 3; i++) Go(PhysicalKey.Z);
-        Assert.Equal(("2", "3 takes generated"), (entry.Take, window.TakesNote));
+        Assert.Equal(("2", "of 3"), (entry.Take, window.TakesNote));
         Assert.Equal(3, SpeechRequests.Length);
         return Task.CompletedTask;
     });
@@ -438,14 +421,14 @@ public sealed class GuiTests: IDisposable {
     public Task LosingChangesBringsBackTheTakes(bool isSaved, int left) => Run(async window => {
         GenerateTakes(window, 3);
         Assert.True(await window.SaveFileAsync(ScriptPath));
-        Click(InPanel<Button>(window, button => button.Name == "DeleteTakeButton")[0]);
+        Click(AbovePanel<Button>(window, "DeleteTakeButton"));
         Assert.Equal("2", window.Document.Entries[0].Take);
         if(isSaved) Assert.True(await window.SaveFileAsync(ScriptPath));
         window.Document.Entries[0].Pause = "1";
         Assert.True(await window.OpenFileAsync(ScriptPath));
         Enter(window, 0);
         Dispatcher.UIThread.RunJobs();
-        Assert.Equal($"{left} takes generated", window.TakesNote);
+        Assert.Equal($"of {left}", window.TakesNote);
         Assert.Equal($"{left}", window.Document.Entries[0].Take);
         Assert.True(window.IsGenerated);
     });
@@ -524,12 +507,12 @@ public sealed class GuiTests: IDisposable {
         ScriptEntry first = window.Document.Entries[0];
         string before = Text(window);
         Enter(window, 0);
-        Click(InPanel<Button>(window, b => b.Content as string == "↓ Move down")[0]);
+        Click(AbovePanel<Button>(window, "MoveDownButton"));
         Assert.Same(first, window.Document.Entries[1]);
-        Click(InPanel<Button>(window, b => b.Content as string == "↑ Move up")[0]);
+        Click(AbovePanel<Button>(window, "MoveUpButton"));
         Assert.Equal(before, Text(window));
 
-        Click(InPanel<Button>(window, b => b.Content as string == "✕ Delete")[0]);
+        Click(AbovePanel<Button>(window, "DeleteButton"));
         Assert.Equal(2, window.Document.Entries.Count);
         Assert.Equal(0, SelectedEntry(window));
         ClickMenu(window, "Restore _Deleted Entry");
@@ -563,9 +546,9 @@ public sealed class GuiTests: IDisposable {
         Did();
         InPanel<ComboBox>(window, list => !list.IsEditable)[0].SelectedIndex = 1;
         Did();
-        Click(InPanel<Button>(window, b => b.Content as string == "↓ Move down")[0]);
+        Click(AbovePanel<Button>(window, "MoveDownButton"));
         Did();
-        Click(InPanel<Button>(window, b => b.Content as string == "✕ Delete")[0]);
+        Click(AbovePanel<Button>(window, "DeleteButton"));
         Did();
         ClickMenu(window, "S_ound");
         Did();
@@ -619,8 +602,8 @@ public sealed class GuiTests: IDisposable {
         return Task.CompletedTask;
     });
 
-    // The buttons that play what is in the panel, or the voice in the dialog for choosing one. A
-    // character's panel has one for the voice too, above them.
+    // The buttons that play what is in the panel, or the voice in the dialog for choosing one. The
+    // settings of a character have one for the voice, and then one for the words to try it with.
     static Button SampleButton(Window window, string name) {
         return Find<Button>(window, b => b.Name == name && b.IsEffectivelyVisible).Last();
     }
@@ -823,7 +806,6 @@ public sealed class GuiTests: IDisposable {
         Assert.NotEqual(YellowBar, bars[3]);
         Assert.Equal(2, SpeechRequests.Length);
         Assert.True(window.HasMix);
-        Assert.True(window.CanGenerate);
         return Task.CompletedTask;
     });
 
@@ -886,7 +868,6 @@ public sealed class GuiTests: IDisposable {
         Assert.True(await window.OpenFileAsync(ScriptPath));
         WaitForMix(window);
         Assert.True(window.HasMix);
-        Assert.False(window.CanGenerate);
         Assert.Equal([YellowBar, YellowBar, YellowBar], Bars(window));
         Click(Transport(window)[0]);
         Assert.False(mixPlayer.IsPaused);
@@ -1089,8 +1070,7 @@ public sealed class GuiTests: IDisposable {
         OpenTutorial(window);
         int CountSpeech() => server.Requests.Count(request => request.Method == "POST");
         int before = CountSpeech();
-        // A character's panel has one for the free sample of the voice too, above this one.
-        Button Play() => InPanel<PlayButtons>(window)[^1].FindControl<Button>("PlayButton");
+        Button Play() => SampleButton(window, "PlayButton");
 
         SelectRow(EntryBoxes(window).First(box => box.Text.StartsWith("Narrator")));
         Click(Play());
@@ -1104,7 +1084,7 @@ public sealed class GuiTests: IDisposable {
         Assert.False(Play().IsEffectivelyEnabled);
         Click(Play());
         Assert.Null(player.Playing);
-        Assert.False(window.FindControl<Button>("GenerateButton").IsEffectivelyEnabled);
+        Assert.False(window.FindControl<MenuItem>("GenerateItem").IsEffectivelyEnabled);
         Assert.Equal(before, CountSpeech());
         return Task.CompletedTask;
     });

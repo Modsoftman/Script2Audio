@@ -115,6 +115,8 @@ public class TextSizes {
             ["IconSize"]            = Of(10),
             ["RibbonSize"]          = Of(11),
             ["LoopIconSize"]        = Of(12),
+            ["PanelIconSize"]       = Of(14),
+            ["PanelIconWidth"]      = Of(25),
             ["SpinnerSize"]         = Of(14),
             ["HelpButtonSize"]      = Of(28),
             ["SmallHelpButtonSize"] = Of(22),

@@ -63,7 +63,7 @@ public class Tutorial {
             Stop(TutorialPart.Transport,
                 "These play the script from wherever you are, and go to the part before or " +
                 "after. The balloons are hidden while the script plays, and come back as " +
-                "soon as you pause it. Try Play now."),
+                "soon as you pause it. Try Play script now."),
             Stop(TutorialPart.Navigation,
                 "This opens the navigation pane, with the chapters, sections and " +
                 "bookmarks. While the script plays, click there or in the script, or use " +
@@ -364,9 +364,9 @@ public class Tutorial {
                 "several takes of a dialog. This one uses the second."),
             Stop(TutorialPart.Takes,
                 "The take that is used, and how many there are. In a script of your own, " +
-                "choose one that has a ♪ in the list to hear it for free, or the next number " +
-                "to generate another, which uses your minutes. You can delete those that " +
-                "you don't want.")),
+                "choosing another is free, and plays it. New take generates one more, " +
+                "which uses your minutes, and Delete take takes away one that you don't " +
+                "want.")),
         new("{storm; loop=0; volume=130}",
             Tip("{storm; loop=0; volume=130}",
                 "A gust of wind. A loop of no length only sets the volume, so the storm " +
@@ -457,9 +457,10 @@ public class Tutorial {
             Tip("The End",
                 "The last dialog."),
             Stop(TutorialPart.Panel,
-                "The settings of whatever you click, here the last dialog. In a script of " +
-                "your own, you can change them here or in the text on the left, and the " +
-                "other always follows.")),
+                "The settings of whatever you click, here the last dialog. At the top, you " +
+                "can bookmark, move or delete it, and play it by itself. In a script of " +
+                "your own, you can change the settings here or in the text on the left, and " +
+                "the other always follows.")),
         new(null,
             Stop(TutorialPart.FileMenu,
                 "In a script of your own, this menu generates the speech, which uses the " +

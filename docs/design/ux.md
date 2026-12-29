@@ -1,6 +1,6 @@
 # Design: a clearer, steadier window
 
-The user has agreed to this design, but for the questions under [To decide](#to-decide). [Building it](#building-it) says how far it has got. It reviews the whole GUI, not only the things that were noticed, and suggests one layout that fixes most of them together.
+The user has agreed to this design. Two details are left [to decide](#to-decide), each in the step that builds it. [Building it](#building-it) says how far it has got. It reviews the whole GUI, not only the things that were noticed, and suggests one layout that fixes most of them together.
 
 The pictures under **The design** are mock-ups, drawn by `ux/mockups.html`. To change one, edit that, and run `python docs/design/ux/render.py`. The two pictures under **What is wrong** are of the app as it is.
 
@@ -75,6 +75,7 @@ The panel shows 604 pixels at the default window size. **(You: "useful stuff is 
 - **File has 14 commands,** with takes and speech among them, and the TaskAGI key is under Help.
 - **Nothing shows that the margin of an entry adds a bookmark.** The help says so itself.
 - **An entry has no right-click menu** for playing, moving, commenting out or deleting it.
+- **Nothing shows that the dividers can be dragged,** beside the navigation pane and the panel. **(You)**
 
 ### Foley and weather are hard to get at
 
@@ -109,6 +110,8 @@ Each of these can be checked, for this work and for whatever is added later:
 6. **The sections fold.** Click the triangle, and only the heading is left, with how many entries it has. The navigation pane lists the sections as well.
 
 When the app is first opened, the window takes most of the screen: 90% of its width and height, but no more than 1400 by 1000. After that, it opens as it was left, maximized or not. If that screen isn't there any more, it goes back to the first size.
+
+The dividers beside the navigation pane and the panel both have a short bar in the middle, in a muted brown, quieter than the amber handles of the text boxes. While the pointer is over a divider, all of it turns amber, as it can be dragged anywhere. The area that can be grabbed is about 9 pixels wide, and the line stays as thin as now. A double-click gives the pane or the panel its normal width again. The mock-ups don't show this yet.
 
 ### Going back and skipping
 
@@ -235,19 +238,27 @@ Each step is useful by itself, and can be released by itself. They are built one
 |---|---|---|---|---|
 | 1 | Keep the takes and Delete take from moving Play. Window and panel sizes remembered, and a larger first size. Description with several lines. Options in one column | Small | | Yes |
 | 2 | One text size for everything, and darker labels | Medium | | Yes |
-| 3 | The panel's frame: the icons at the top, naming a bookmark, the play strip with the takes, and the controls for the whole script without Generate | Medium | Question 1 | |
+| 3 | The panel's frame: the icons at the top, naming a bookmark, the play strip with the takes, and the controls for the whole script without Generate | Medium | | Yes |
 | 4 | The settings in groups, in one column, for characters, dialogs and sounds | Medium | | |
-| 5 | The cue's Action, and the metadata form | Medium | Question 2 | |
-| 6 | The handles, going back step by step, and skipping by 5 seconds | Medium | Question 8, by trying it | |
-| 7 | Foley and weather: first in the list, in the Append menu, and the menus for the categories | Medium | Question 3 | |
-| 8 | The rest of Synthesize: the order of its parts, and one line for the settings | Medium | Question 4 | |
-| 9 | Problems in the status line, folding sections, menus, keys and right-click | Medium | Questions 6, 7 and 9 | |
+| 5 | The cue's Action, and the metadata form | Medium | | |
+| 6 | The handles, also on the dividers, going back step by step, and skipping by 5 seconds | Medium | The time for ⏮, by trying it | |
+| 7 | Foley and weather: first in the list, in the Append menu, and the menus for the categories | Medium | The categories of Foley Experimental | |
+| 8 | The rest of Synthesize: the order of its parts, and one line for the settings | Medium | | |
+| 9 | Problems in the status line, folding sections, menus, keys and right-click | Medium | | |
 
 How step 1 differs from the rest of this document, until later steps change it:
 
-- **The takes have a row of their own** under the other settings, with the note and **Delete take** beside the box, until step 3 moves them to the play strip. Under the box, **Delete take** would be covered by the open list, where a double-click on a take could delete one. Mind the same in the strip.
 - **The box for a Description** always has eight lines, until step 6 gives it a handle.
 - **The panel** can't be made narrower than 200 pixels, so that it is never remembered as out of sight.
+
+How step 3 differs from the mock-ups:
+
+- **Sounds and cues** say **♪ Free** too, as nothing about them uses minutes.
+- **In a narrow panel,** New take and Delete take go on a line above the takes, and not under them, where the open list would cover them.
+- **Before the first take,** the box is empty, beside "of 0".
+- **The time of the whole script** is at the right of the upper row, beside repeat. How long the script is isn't known until all its speech has been generated, so until then only the first time is there.
+- **A comment** can be moved and deleted at the top of the panel too.
+- **Going back step by step and skipping** aren't there until step 6. ⏮ and ⏭ work as before.
 
 What to look out for:
 
@@ -259,16 +270,10 @@ What to look out for:
 
 ## To decide
 
-| | Question | What I suggest |
+| Step | Question | What is known |
 |---|---|---|
-| 1 | Are icons enough for Bookmark, Move and Delete, or should they have words? | Icons with tooltips. In words, they need a row of their own |
-| 2 | Should metadata be one form, or stay one line at a time with a larger box? | One form. It is the only panel that wouldn't be about a single line |
-| 3 | Are Steps, Doors, Hits and Voices the right categories for foley? | Yes, for those that are public. Those of Foley Experimental are for you to choose |
-| 4 | Should the settings of Synthesize share one line, or each keep its own box and buttons, in an even grid? | One line. It is what takes away most of the buttons |
-| 6 | Should folded sections be remembered for each script? | Yes, on this computer, and not in the file |
-| 7 | Should there be an **Audio** menu, for what is about speech and is now in File and Help? | Yes |
-| 8 | Is one second right for ⏮? | Try it, and change it by feel. Music players use about three, but many dialogs are shorter than that |
-| 9 | Are F5 and Shift+F5 the right keys? | Yes, unless you already use them for something in another app |
+| 6 | Is one second right for ⏮? | It starts as one second, and is adjusted when you try it. Music players use about three, but many dialogs are shorter than that |
+| 7 | Which categories does Foley Experimental have? | They are for you to choose. Those of the public foley are decided |
 
 ## Decided
 
@@ -279,3 +284,11 @@ What to look out for:
 - **Append keeps its name.** What it adds goes after the entry that you are in, and Insert would suggest before it.
 - **The sample dialog of a character is out of the way,** and Play for a sound is at the top.
 - **Foley and weather come first,** and foley has menus by category.
+- **Bookmark, Move and Delete are icons with tooltips,** without words, which would need a row of their own.
+- **The metadata is one form.** It is the only panel that isn't about a single line.
+- **The public foley has the categories Steps, Doors, Hits and Voices.**
+- **The settings of Synthesize share one line,** which takes away most of the buttons.
+- **Folded sections are remembered for each script,** on this computer and not in the file.
+- **There is an Audio menu,** for what is about speech and is now in File and Help.
+- **F5 and Shift+F5** play the entry and the script.
+- **The dividers have handles that can always be seen,** not only under the pointer, since they would have to be found first.
