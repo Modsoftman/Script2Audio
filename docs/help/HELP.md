@@ -884,7 +884,7 @@ A cue is the name of a sound in braces, such as `{knock}`. Normally the script w
 9. **Pitch,** which is [added to the sound's own](#pitch), for this cue only.
 10. **Pan,** from [the left to the right](#pan), instead of the sound's own, for this cue only.
 11. **Effect:** [what the sound is heard through](#effects), instead of its own, for this cue only.
-12. **Start ramp:** how many seconds the sound takes to get to this volume, up from silence. If its loop is already playing, it goes there from the volume that it has. If the cue stops the sound, this is how long it takes to fade out.
+12. **Start ramp:** how many seconds the sound takes to get to this volume, up from silence. If its loop is already playing, it goes there from the volume that it has. If the cue stops the sound, this is how long it takes to fade out. Without a ramp, a sound stops at once, except that foley, such as steps and knocks, [finishes its last hit](../SCRIPT_FORMAT.md#stopping-foley).
 13. **End ramp:** how many seconds before its end the sound starts to fall to silence. If the same loop is cued again, it goes to the volume of that cue instead.
 14. **Delay:** how many seconds after the cue the sound starts. If it plays under the script, the script goes on in the meantime, so a sound can come partway through a dialog. A negative number starts it early, over the end of what comes before.
 15. **Pause:** silence after the sound, before the script goes on. A sound under the script can't have one.

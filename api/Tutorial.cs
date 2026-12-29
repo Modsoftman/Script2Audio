@@ -310,8 +310,8 @@ public class Tutorial {
         new("{radio swing; stop}",
             Tip("{radio swing; stop}",
                 "Stops the music at once, as she turns off the radio.")),
-        new("{[foley, t=90 v=30 f=10 p=-50 p~ 6{woodstep} p=50]; volume=150; effect=room}",
-            Stop("{[foley, t=90 v=30 f=10 p=-50 p~ 6{woodstep} p=50]; volume=150; effect=room}",
+        new("{[foley, t=90 v=66 f=10 p=-50 p~ 6{woodstep} p=50]; volume=150; effect=room}",
+            Stop("{[foley, t=90 v=66 f=10 p=-50 p~ 6{woodstep} p=50]; volume=150; effect=room}",
                 "Six soft footsteps, from the left to the door on the right. A sound that is " +
                 "used only once can be in its cue, without a name in the Sounds section.")),
         new("{door opens; pan=50}",

@@ -431,7 +431,6 @@ public class ScriptParserTests {
     [InlineData("{knock; ramp-end=-1}", "ramp-end must be a number of seconds, 0 or more")]
     [InlineData("{knock; wait; ramp-start=1}", "can't have other options")]
     [InlineData("{knock; stop; ramp-end=1}", "can't have a ramp-end. Use ramp-start")]
-    [InlineData("{knock; stop; under}", "needs a ramp-start")]
     [InlineData("{knock; loop=0; ramp-end=1}", "no time for a ramp")]
     [InlineData("{knock; loop=3; ramp-start=2; ramp-end=1.5}",
                 "take 3.5 seconds, but the loop only 3.")]

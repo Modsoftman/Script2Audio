@@ -144,6 +144,11 @@ static partial class Synthesizer {
     }
 
 
+    static SynthPath FindPath(SynthTune tune, SynthNote note) {
+        return new SynthPath(tune.Pans[note.Pan], note.Start, note.Start + note.Seconds);
+    }
+
+
     // PLAY INSTRUMENT
     // Returns the notes of a recipe that has only one instrument, the one that it is named for.
     //
@@ -170,7 +175,7 @@ static partial class Synthesizer {
             SynthRecipe.BassName   => new(0.03, 0.8, 0.4, 4),
             _ when recipe.Name == SynthRecipe.TrumpetName || Winds.ContainsKey(recipe.Name)
                                    => new(0.08, 0.6, 0.4, 4),
-            SynthRecipe.FoleyName  => new(0.05, 0.3, 0.7), // the recordings have a little too
+            SynthRecipe.FoleyName  => FoleyRoom, // the recordings have a little too
             SynthRecipe.WeatherName => new(0, 0, 0, 0), // outdoors
             _                      => new(0.12, 0.35, 0.6), // the drums
         };
@@ -237,9 +242,7 @@ static partial class Synthesizer {
         strikes.AddRange(MakeSeveral(makers, make => make(), cancel).SelectMany(tone => tone));
         return Finish();
 
-        SynthPath PathOf(SynthNote note) => isPanned
-            ? new SynthPath(recipe.Tune.Pans[note.Pan], note.Start, note.Start + note.Seconds)
-            : null;
+        SynthPath PathOf(SynthNote note) => isPanned ? FindPath(recipe.Tune, note) : null;
 
         double GainOf(SynthNote note) => Loudness.ToGain(100 * note.Strength);
 
@@ -249,17 +252,17 @@ static partial class Synthesizer {
                      other.Pitches[0].Frequency < note.Pitches[0].Frequency);
 
         // The strength of the timpani is in tones so low that it seems quiet for its peaks. Drums
-        // and steps are hardly more than peaks, and what is hit together has the highest.
+        // are hardly more than peaks, and what is hit together has the highest.
         double FindSqueeze() => recipe.Name == SynthRecipe.TimpaniName ? 1.4
-                              : recipe.Hits == SynthRecipe.Drums || HasOnlySteps(recipe) ? 2
+                              : recipe.Hits == SynthRecipe.Drums ? 2
                               : 0;
 
         Take Finish() => MakeTake(strikes, recipe.Seconds, room, null, recipe.Tune.Volumes,
                                   squeeze: FindSqueeze(),
-                                  hardest: HasSlaps(recipe) ? HardestSlap :
-                                           HasAlone(recipe) ? HardestAlone :
+                                  hardest: recipe.Hits == SynthRecipe.Foley ? HardestSlap :
                                            recipe.Hits == SynthRecipe.Weather ? StrongestWeather
-                                                                              : 0);
+                                                                              : 0,
+                                  isLimited: recipe.Hits == SynthRecipe.Foley);
     }
 
 
@@ -274,7 +277,9 @@ static partial class Synthesizer {
             SynthRecipe recipe, SynthRandom random, CancellationToken cancel) {
         IReadOnlyList<SynthNote> notes = recipe.Tune.Notes;
         if(recipe.Hits == SynthRecipe.Drums) return notes.Zip(MakeDrums(notes, random));
-        if(recipe.Hits == SynthRecipe.Foley) return notes.Zip(MakeFoley(recipe, random));
+        if(recipe.Hits == SynthRecipe.Foley) {
+            return notes.Zip(MakeSeveral(PlanFoley(recipe, random), MakeHit, cancel));
+        }
         if(recipe.Hits == SynthRecipe.Weather) return MakeWeather(recipe, random, cancel);
         Func<SynthNote, SynthRandom, IEnumerable<Strike>> play = recipe.Name switch {
             "flute"     => BlowFlute,
@@ -863,11 +868,12 @@ static partial class Synthesizer {
     // it can be louder. If "squeeze" isn't 0, the highest peaks are pushed down, the more the
     // higher it is, and everything else is louder for it. If "hardest" isn't 0, that is the peak
     // that is made as loud as can be without the limiter, instead of the highest one here, so that
-    // what is softer stays as much quieter. Only a higher peak still turns everything down.
+    // what is softer stays as much quieter. Only a higher peak still turns everything down, or if
+    // "isLimited" is true, just the moment that it is in.
     //
     static Take MakeTake(IEnumerable<Strike> strikes, double seconds, Room room, double? decibels,
                          IReadOnlyList<IReadOnlyList<SynthSpan>> volumes = null,
-                         double squeeze = 0, double hardest = 0) {
+                         double squeeze = 0, double hardest = 0, bool isLimited = false) {
         List<Strike> all = strikes.ToList();
         int period = (int)Math.Round(seconds * Rate);
         SynthTrack track = MakeTrack(all, 0, period, room);
@@ -882,7 +888,7 @@ static partial class Synthesizer {
         double peak = Math.Max(middle.FindPeak(), repeated.FindPeak()), gain = 1;
         double highest = 100;
         if(peak > 0) gain = Peak / peak; // not if there are only rests
-        if(hardest > 0) gain = Limiter.Ceiling / Math.Max(peak, hardest);
+        if(hardest > 0) gain = Limiter.Ceiling / Math.Max(isLimited ? 0 : peak, hardest);
         if(decibels is double level) gain = Math.Min(gain, ToGain(level) / repeated.FindLevel());
         if(volumes is not null) {
             track = SetVolumes(track, all, volumes, room);
@@ -898,7 +904,12 @@ static partial class Synthesizer {
                                    MostBoost);
             }
         }
-        if(isPanned && peak * gain > PannedPeak) gain = PannedPeak / peak;
+        if(isLimited) {
+            LimitTrack(track, gain, repeats: false);
+            LimitTrack(repeated, gain, repeats: true);
+        } else if(isPanned && peak * gain > PannedPeak) {
+            gain = PannedPeak / peak;
+        }
         if(squeeze > 0 && peak > 0) {
             track.Squeeze(squeeze, peak);
             repeated.Squeeze(squeeze, peak);

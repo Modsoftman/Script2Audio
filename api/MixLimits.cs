@@ -234,7 +234,7 @@ class MixLimits {
             long until = 0;
             foreach(MixClip clip in target.Blocks
                         .Select(block => layout.BlockClips[block])
-                        .SelectMany(clip => new[] { clip, clip.Echoes })
+                        .SelectMany(clip => new[] { clip, clip.Echoes, clip.Ending })
                         .Where(clip => clip is not null).OrderBy(clip => clip.Start)) {
                 // A lower volume can't help with what is silent anyway.
                 if(clip.MostGain == 0) continue;

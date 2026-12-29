@@ -561,7 +561,6 @@ public class ScriptDocumentTests {
     [InlineData("{door; ramp-start=soon}", "ramp-start must be a number")]
     [InlineData("{door; wait; ramp-start=1}", "can't have other options")]
     [InlineData("{door; stop; ramp-end=1}", "can't have a ramp-end")]
-    [InlineData("{door; stop; under}", "needs a ramp-start")]
     [InlineData("{door; stop; loop=1}", "can't have other options")]
     [InlineData("{door; wait; delay=1}", "can't have other options")]
     [InlineData("{door; under; pause=1}", "can't have a pause")]

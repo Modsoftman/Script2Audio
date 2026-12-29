@@ -530,8 +530,6 @@ public class ScriptDocumentChecker {
                       cue.Stop, cue.Loop, SoundSampler.ReadNumber(cue.LoopSeconds), rampStart,
                       rampEnd) is string mistake) {
             Report(mistake);
-        } else if(cue.Stop && cue.Under && rampStart is null) {
-            Report($"to stop '{name}' under the script, {ScriptParser.UnderNeedsRamp}");
         } else if(cue.Under && cue.Pause.Trim() != "") {
             Report(ScriptParser.UnderHasNoPause);
         }

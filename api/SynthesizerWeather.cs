@@ -253,7 +253,8 @@ static partial class Synthesizer {
     // never sounded like the real thing. The more force it has, the closer and louder it is.
     //
     static double[][] MakeThunder(double[] recording, double force, SynthRandom random) {
-        double[] middle = VaryHit(recording, force, random, ThunderRange);
+        double[] middle = VaryHit(recording, force, HitVariation.Pick(random),
+                                  ThunderRange);
 
         // The recordings have one channel, but a real one is all around. What is added to one side
         // is taken from the other, so that nothing is lost where both are played as one.

@@ -98,6 +98,9 @@ public class ClipAudio {
     // them, so they have to be apart.
     internal ClipAudio Echoes { get; private init; }
 
+    // For a sound that is hit, what it takes to stop it without cutting off a hit, or null.
+    internal HitEndings Endings { get; private init; }
+
     // Whether it is a sound that is still to be found, which is silent.
     internal bool IsTbd { get; private init; }
 
@@ -191,11 +194,13 @@ public class ClipAudio {
             reader.ReadExactly(samples);
             echoes = FindEchoes(sample.Effect, samples, reader.WaveFormat.Channels);
         }
+        double seconds = SoundSampler.FindSeconds(wav);
         return new ClipAudio(wav, null, 0) {
             Sample       = sample,
             Echoes       = echoes,
+            Endings      = HitEndings.Find(sample, seconds),
             IsTbd        = SoundSampler.IsTbd(sample.Path),
-            SoundSeconds = SoundSampler.FindSeconds(wav),
+            SoundSeconds = seconds,
         };
     }
 
@@ -331,6 +336,10 @@ record MixClip {
     // Another clip with only the echoes of this one, or null if it has none. That has no pan, as a
     // room is on both sides of whoever is in it, and it ends later than this.
     public MixClip Echoes { get; init; }
+
+    // Another clip with what still rings of the last hit once this has been stopped, or null. It
+    // fades in as this fades out, and they are the same until then.
+    public MixClip Ending { get; set; }
 
     // For speech, ClipAudio.Plain.
     public byte[] Plain { get; init; }
@@ -568,17 +577,16 @@ public class MixLayout {
                   last.Clip.End == long.MaxValue && last.Clip.Start > now) Cancel(last);
         }
         // Sounds that repeat until they are stopped end with the script. Others finish.
-        foreach(MixClip clip in clips.Where(clip => clip.End == long.MaxValue)) StopAt(now, clip);
+        foreach(SoundPlay play in plays.Where(play => play.Clip.End == long.MaxValue)) {
+            StopAt(now, play.Clip);
+            play.IsStopped = true;
+        }
         // Where a ramp is can depend on what comes after it.
         foreach(SoundPlay play in plays) FitRamps(play);
         foreach(SoundPlay play in plays) AddRamps(play);
         foreach(SoundPlay play in plays.Where(play => play.Clip.Echoes is not null)) {
             play.Clip.Echoes.Ramp = play.Clip.Ramp;
         }
-        Length = clips.Select(clip => clip.End).Append(now).Max();
-        Channels = clips.Any(clip => clip.Channels > 1 || clip.IsPanned) ? 2 : 1;
-        Clips = clips.OrderBy(clip => clip.Start).ToList();
-
         // Only now is it known when every sound is stopped.
         Parts = places.Zip(script.Blocks, (place, block) => new MixPart(
             ToSeconds(place.Start), ToSeconds(place.Next),
@@ -586,6 +594,10 @@ public class MixLayout {
             SoundStart = ToSeconds(place.Clip?.Start ?? place.Start),
             Run        = FindRun(block as Cue, place.Clip),
         }).ToList();
+        foreach(SoundPlay play in plays) AddEnding(play);
+        Length = clips.Select(clip => clip.End).Append(now).Max();
+        Channels = clips.Any(clip => clip.Channels > 1 || clip.IsPanned) ? 2 : 1;
+        Clips = clips.OrderBy(clip => clip.Start).ToList();
         BlockClips = places.Select(place => place.Clip).ToList();
         Speech = script.Blocks.Zip(BlockClips)
             .Where(pair => pair.First is Dialog && pair.Second is { MostGain: > 0 })
@@ -644,6 +656,7 @@ public class MixLayout {
             if(!owners.ContainsKey(owner)) owners[owner] = new List<MixClip>();
             owners[owner].Add(clip);
             if(clip.Echoes is not null) owners[owner].Add(clip.Echoes);
+            if(clip.Ending is not null) owners[owner].Add(clip.Ending);
         }
         return owners.OrderBy(pair => !pair.Key.IsVoice)
             .Select(pair => new MixTrack(pair.Key.Name, pair.Key.IsVoice, pair.Value)).ToList();
@@ -878,14 +891,18 @@ public class MixLayout {
 
     // STOP
     // Stops "last", what the cue's sound last played, where the script has got to. With a ramp, it
-    // plays on until that ends, if it is as long as that, and the script waits for it unless it is
-    // under the script.
+    // plays on until that ends, if it is as long as that. The script waits for it, or without a
+    // ramp for the last hit of a sound that has hits, unless it is under the script.
     //
     void Stop(Cue cue, SoundPlay last) {
         MixClip clip = last.Clip;
         if(clip.End <= now || !(cue.RampStart > 0)) {
+            bool isHeard = clip.End > now && last.Cue.Volume > 0 && !(last.Cue.RampEnd > 0);
             StopAt(now, clip);
             last.IsStopped = true;
+            if(isHeard && !cue.Under && clip.Audio.Endings is HitEndings endings) {
+                now += endings.FindWait(clip.Offset + now - clip.Start);
+            }
             return;
         }
         long length = Samples(cue.RampStart.Value / tempo);
@@ -962,6 +979,43 @@ public class MixLayout {
         var ramp = new Ramp(null, place, length, from, after.Gain, IsInDecibels: !hasRamp);
         if(play.Handover > 0) clip.Ramp = ramp with { Before = clip.Ramp };
         if(!play.After.IsMoment && place + length > clip.End) after.Ramp = ramp;
+    }
+
+
+    // ADD ENDING
+    // Lets the last hit of a sound that has hits, and has been stopped, ring out. Otherwise it
+    // would be cut off, or one that has only just begun would be heard as a click. With a ramp, no
+    // hit starts once that has got to half of the volume. Its ramps must have been added.
+    //
+    void AddEnding(SoundPlay play) {
+        MixClip clip = play.Clip;
+        bool hasRamp = play.Stops.Count > 0;
+        if(play.After is not null || clip.Audio.Endings is not HitEndings endings ||
+           !hasRamp && !(play.IsStopped && clip.IsCut)) return;
+        long until = clip.End;
+        if(hasRamp) {
+            long place = play.Stops[0].At;
+            float half = clip.GainAt(place) * (float)Loudness.ToGain(50);
+            while(place < clip.End && clip.GainAt(place) > half) place += Step;
+            StopAt(place, clip);
+        }
+        float gain = clip.GainAt(clip.End - 1);
+        if(clip.End - clip.Start < Step || gain <= 0) return;
+        long offset = clip.Offset + clip.End - clip.Start;
+        long start = clip.End - Step, length = endings.FindLength(offset);
+        if(length <= Step) return;
+        clip.Ending = new MixClip {
+            Pieces      = endings.GetPieces(offset),
+            Channels    = Synthesizer.Channels,
+            Gain        = hasRamp ? clip.Gain : gain,
+            Ramp        = hasRamp ? clip.Ramp : null,
+            Pan         = clip.PanAt(clip.End),
+            Start       = start,
+            End         = hasRamp ? Math.Min(until, start + length) : start + length,
+            BlendPieces = [],
+            BlendLength = Step,
+        };
+        clips.Add(clip.Ending);
     }
 
 

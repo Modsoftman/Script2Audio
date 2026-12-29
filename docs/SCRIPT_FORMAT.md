@@ -452,7 +452,7 @@ Mara: I said, who's there?
 |---|---|
 | `{knock}` | Plays the sound once, and the script continues when it ends |
 | `{storm; under}` | Starts the sound, and the script continues over it. It plays once, unless it is stopped first. |
-| `{storm; stop}` | Stops that sound. Any others keep playing. It can stop gradually, with a [ramp](#ramps). |
+| `{storm; stop}` | Stops that sound. Any others keep playing. It can stop gradually, with a [ramp](#ramps). [Foley](#stopping-foley) finishes its last hit. |
 | `{storm; wait}` | Waits for that sound, which was started with `under`, to end. Then the script continues. |
 
 These options go after the sound's name, in any order, and can be combined with
@@ -591,7 +591,7 @@ For example:
 - **Both are in seconds,** 0 or more, and can have decimals. The [tempo](#tempo) of the whole script makes them shorter or longer.
 - **A ramp is part of the sound's length,** and doesn't add to it.
 - **It is even in [volume](#volumes),** so it sounds even. A ramp from 100 to silence is at 50 halfway.
-- **With `stop`, only `ramp-start` can be used,** because the ramp comes after the cue. `stop` with `under` needs one.
+- **With `stop`, only `ramp-start` can be used,** because the ramp comes after the cue.
 
 **Loops in a row** are one continuous sound, so a ramp between them goes straight from one volume to the other. The `ramp-end` of the first and the `ramp-start` of the second make one ramp. Here the storm is at 100 for 3 seconds, takes 5 seconds to change to 50, and stays there for 2:
 
@@ -626,6 +626,17 @@ Mara: I think it's passing.
 - **A ramp that stops a sound finishes even if the script ends first.**
 - **Before a plain `stop` or the end of the script,** a loop with a `ramp-end` has reached silence just as it stops.
 - **The ramps of a loop with a number of seconds have to fit in it.** Any others that don't fit are shortened, both by as much. That can happen if a sound is short, or is stopped or taken over early.
+
+### Stopping foley
+
+A sound made of [foley](MUSIC_NOTATION.md#foley), such as steps or knocks, is never cut off in the middle of a hit:
+
+- **`{steps; stop}` starts no more hits,** and the last one rings out. The script goes on when the next one was due, if that is within a second, so that what follows comes on the beat. Otherwise it goes on once the last can't be heard any more.
+- **`{steps; stop; under}` does the same,** but the script goes on at once.
+- **With a ramp,** no hit starts once the volume has got to half of what it was.
+- **At the end of the script,** a loop that is still playing also finishes its last hit.
+
+It makes no difference to a loop with a number of seconds, which ends just then.
 
 ### Pauses
 
@@ -1057,7 +1068,6 @@ Errors, which stop the run:
 - A sound called `pause`
 - A pause without a number of seconds, or with any option but `#mark`
 - A cue that combines `wait` with another option, or `stop` with any but `ramp-start` and `under`, not counting `#mark`
-- A cue with `stop` and `under` but no `ramp-start`
 - Ramps that add up to more than the number of seconds of their `loop`
 - A tempo, a pitch, a pan, an effect, a delay or a pause on a `loop=0`
 - A `pause` on a cue with `under`

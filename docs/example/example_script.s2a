@@ -78,9 +78,9 @@ pounding again: sounds/knocking.mp3; effect=room; volume=110
 door opens: [foley, f=75 dooropen]; effect=room; volume=170
 door slams: [foley, f=90 doorshut]; effect=room
 
-Tom comes in: [foley, t=75 u=10 f=75 p=50 p~ 2?{ stonestep } p=40 stonestep]; effect=room; volume=200
+Tom comes in: [foley, t=75 u=10 f=75 p=50 p~ 2?{ stonestep } p=40 stonestep]; effect=room; volume=187
 
-Tom sits down: [foley, t=80 u=10 f=45 p=40 p~ 6{ woodstep } p=-50]; effect=room
+Tom sits down: [foley, t=80 u=10 f=45 p=40 p~ 6{ woodstep } p=-50]; effect=room; volume=147
 static: [static]; volume=107
 
 // A big band on Caoimhe's old radio, in a
@@ -166,7 +166,7 @@ Narrator: Caoimhe turned off the radio
 {radio swing; stop}
 {radio static; stop}
 Narrator: and walked towards the door.
-{[foley, t=90 v=30 f=10 p=-50 p~ 6{woodstep} p=50]; volume=150; effect=room}
+{[foley, t=90 v=66 f=10 p=-50 p~ 6{woodstep} p=50]; volume=150; effect=room}
 {pause 0.6}
 
 Narrator: [tempo=1.1] She lifted the bar off the door, opened it, and stepped back.

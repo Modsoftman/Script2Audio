@@ -50,6 +50,7 @@ Everything that script2audio does, in brief. [Help](help/HELP.md) says how to us
 - Trim and level sounds on a waveform, without changing the file
 - Play sounds between lines, under the dialog, or in a loop, with any number at once
 - Fade sounds in and out, or from one volume to another
+- Stop foley at any moment without cutting off a sound, and go on right on the beat
 
 ## Timing and mixing
 

@@ -98,6 +98,7 @@ Each of these questions is answered in one place, and everything else asks it. D
 | What does a volume multiply the samples by? | `Loudness` |
 | Is this speech kept already? | `SpeechCache` |
 | Is a synthesized sound that is kept still right? | `SynthVersions` |
+| When does the script go on after foley is stopped? | `HitEndings` |
 
 ## Threads
 
@@ -153,7 +154,7 @@ Many classes in `api` have a file of tests with the same name, such as `tests/Ta
 | `TaskAgiClient`, `SpeechCache` and speech for single dialogs | `TaskAgiClientTests`, `DialogSamplerTests` |
 | `ScriptDocument`, `ScriptDocumentFile`, `ScriptDocumentChecker`, `ScriptCompletion` | `ScriptDocumentTests` |
 | `CommentTyping` | `ScriptCommentsTests` |
-| `MixLayout`, `MixRenderer`, `Mixer` | `MixerTests` |
+| `MixLayout`, `HitEndings`, `MixRenderer`, `Mixer` | `MixerTests` |
 | `SynthStore`, `SynthVersions` | `SynthStoreTests` |
 | `LiveMix`, `ClipCache`, `ScriptMix`, `ScriptLoudness` | `MixPlaybackTests` |
 | `Limiter` | `MixerTests`, `MixLimitsTests` |

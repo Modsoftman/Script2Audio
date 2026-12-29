@@ -5,6 +5,7 @@ Read this before you change when or how loud anything is heard, or how the scrip
 | File | What it does |
 |---|---|
 | `api/MixLayout.cs` | When everything starts and ends. `ClipAudio` and `MixClip` are here too |
+| `api/HitEndings.cs` | How a sound that is made of hits stops |
 | `api/MixRenderer.cs`, `api/Limiter.cs`, `api/Ramp.cs` | Add it together, a step at a time, with ramps and limiting |
 | `api/LiveMix.cs` | Keeps the mix up to date with the document |
 | `api/ScriptMix.cs` | One state of it: where each entry is, and what to do at a gap |
@@ -35,6 +36,8 @@ In `MainWindow`, look at `UpdateMix`, `OnPlayMix`, `FollowMix`, `MoveMix`, `Show
 - `MixLayout` turns the ramps of cues into a `Ramp` for each `MixClip`, only after it has placed everything, as a `ramp-end` depends on what comes after it. Loops that join share one ramp, so a change to how they join has to keep both sides of it the same. The change at 15 decibels a second is only for loops that join without a ramp. A cue that is played by itself gets its ramps from `SoundQueue.AddRamps`, and `QueuePlayer` applies them.
 
 - With a delay, a sound doesn't start where its cue is, so in `MixLayout` anything about a cue that plays one goes by its `start` and not by `now`. Cueing a sound cuts off or carries on what it last played, and that can turn out to be wrong: the delayed one may be stopped before it starts, or another may start sooner. `FindLast` then cancels it, and `SoundPlay.Undo` puts the one before back as it was. So whatever else `Add` changes in the clip before has to go in `Remember` too. `MixPart.SoundStart` is when the sound is first heard, and `Start` is where the cue is, or the sound if that comes sooner.
+
+- A foley sound that a cue or the end of the script stops isn't cut off by the clock, because a hit that had only just begun was heard as a click, and people hid that with ramps. `MixLayout.AddEnding` gives it a `MixClip.Ending`: only the hits that had started by then, going on until they have died away. The two are the same where they meet, and cross over within a step, which also hides that a changed tempo, pitch or effect can't be joined exactly. `HitEndings.FindWait` decides when the script goes on. With a ramp, the ending starts where that has got to half. `MixLayout` runs in the window's thread after every change, so `HitEndings` only works with times there, and `LazyPieces` makes the audio when `MixLimits` or `MixRenderer` first reads it. `BlockClips` only has the main clip, so whatever needs `Echoes` needs `Ending` too. Files, music and weather stop as they always did.
 
 - `MixPart.Run`, a `SoundRun`, is how a sound that a cue starts goes through its file or recipe, to light up its notes. It has to count whatever moves that: the trims, the tempo, and where a loop that joins another started. So anything new that does has to go in there too.
 

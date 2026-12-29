@@ -1104,7 +1104,9 @@ public static class ScriptParser {
                     playing.Add(cue.Sound, started);
                 }
                 // A sound that a ramp stops can be waited for, and stopped again, until that ends.
-                if(cue.Under && (wasPlaying || !cue.Stop)) playing[cue.Sound] = cue;
+                if(cue.Under && (!cue.Stop || wasPlaying && cue.RampStart is not null)) {
+                    playing[cue.Sound] = cue;
+                }
                 // A loop of no length only sets the volume, so what it carries on is still there.
                 if(cue.Sound.IsInline && cue.LoopSeconds == 0) playing[cue.Sound] = started;
                 if(!playing.ContainsKey(cue.Sound)) ended.Add(cue.Sound);
@@ -1297,7 +1299,7 @@ public static class ScriptParser {
                 if(cues[i].LoopSeconds != 0) continue;
                 // The fade of one that stops it can still be under way.
                 bool hasBefore = i > 0 && (cues[i - 1].Loop || cues[i - 1] is
-                                               { Stop: true, Under: true });
+                                               { Stop: true, Under: true, RampStart: not null });
                 bool hasAfter = i + 1 < cues.Count && cues[i + 1].Loop;
                 if(hasBefore || hasAfter) continue;
                 problems.Add(new Problem(Severity.Warning, cues[i].Line,
@@ -1513,8 +1515,6 @@ public static class ScriptParser {
                                      MomentHasNone[1..]));
         } else if(mistake is not null) {
             problems.Add(Error(line, char.ToUpperInvariant(mistake[0]) + mistake[1..]));
-        } else if(cue.Stop && cue.Under && cue.RampStart is null) {
-            problems.Add(Error(line, $"To stop the sound under the script, {UnderNeedsRamp}"));
         } else if(cue.Under && seen.Contains("pause")) {
             problems.Add(Error(line, char.ToUpperInvariant(UnderHasNoPause[0]) +
                                      UnderHasNoPause[1..]));
@@ -1545,11 +1545,6 @@ public static class ScriptParser {
     internal const string UnderHasNoPause =
         "a sound under the script can't have a pause, because the script doesn't wait for it. " +
         "For silence before the script goes on, add a pause of its own, as in {pause 2}.";
-
-    // What is missing from a cue that stops its sound under the script.
-    internal const string UnderNeedsRamp =
-        "the cue needs a ramp-start, as in {storm; stop; under; ramp-start=3}. Without one, it " +
-        "stops at once.";
 
 
     // DESCRIBE RAMP MISTAKE

@@ -70,7 +70,7 @@ In `Script`, a cue is a name in braces, always **on a line of its own**, never i
 | `{knock; under}` | Plays it, and the script goes on over it |
 | `{storm; under; loop}` | Repeats it under the script until it is stopped |
 | `{storm; loop=5}` | Repeats it for 5 seconds, and the script waits |
-| `{storm; stop}` | Stops it |
+| `{storm; stop}` | Stops it. Foley finishes its last hit first, so it needs no ramp for that. |
 | `{storm; stop; under; ramp-start=4}` | Fades it out over 4 seconds, and the script goes on |
 | `{storm; wait}` | Waits for one that was started with `under` to end. Never for a plain `loop`. |
 | `{storm; under; loop; volume=60; ramp-start=2}` | Changes a loop that is playing to this volume, over 2 seconds. A `pan` or an `effect` changes in the same way. |
@@ -94,7 +94,7 @@ Footsteps, knocks, slaps and doors tell the listener who comes and goes, and in 
 | Somebody who storms out | `[foley, t=130 u=6 f=80 5{ woodstep } dooropen:2 f=100 doorshut]` |
 | Somebody who walks away | `[foley, t=110 u=6 f=50 v~ 14{ stonestep } v=5 stonestep]` |
 
-- Someone creeps at a force of about 30, walks at 50 and stamps at 90. A door is eased shut at 5 and slammed at 100.
+- Someone creeps at a force of about 30, walks at 50 and stamps at 90. A door is eased shut at 5 and slammed at 100. The force also sets how loud each is, so don't balance them with `v=`.
 - Set `u=` so that the hits aren't exactly even, and leave some to chance, as in `f=35..60` and `T:1..4`, for someone who paces or hesitates.
 - Tell a small event in one sound where the story does: steps that come nearer, a pause, a knock, and then the door.
 - Let the weather follow the story, growing as a storm comes nearer. Loop 40 seconds or more, with a part each for the rain, the wind and the thunder.

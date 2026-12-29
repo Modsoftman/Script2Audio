@@ -524,6 +524,39 @@ public sealed class MixerTests: IDisposable {
         AssertHeard(mix, Mara, 1, 2);
     }
 
+    // A sound that is made of hits is never stopped in the middle of one, and never starts another.
+    // The script goes on when the next was due, unless it is told not to wait. The slaps are a
+    // second apart, and this stops them just after the third.
+    [Theory]
+    [InlineData("{slaps; stop}", 3)]
+    [InlineData("{slaps; stop; under}", 2.05)]
+    [InlineData("{slaps; stop; ramp-start=1.5}", 3.55)]
+    public void AStopLetsTheLastHitRingOut(string stop, double next) {
+        const string start = "{slaps: [foley, t=60 5{ slap }]; under; loop}\n\n{pause 2.05}\n\n";
+        (MixLayout layout, float[] stopped) = Render($"{start}{stop}\n\n{{pause 2}}");
+        (_, float[] whole) = Render($"{start}{{pause 2}}");
+        Assert.Equal(next, layout.Parts[2].Next, 0.01);
+        double Loudest(double from, double to, Func<int, float> sample) =>
+            Enumerable.Range((int)(from * 96000), (int)((to - from) * 96000))
+                      .Max(i => Math.Abs(sample(i)));
+        // At the start of a ramp, the volume has hardly changed.
+        double alike = stop.Contains("ramp") ? 0.1 : 0.001;
+        Assert.InRange(Loudest(2, 2.2, i => stopped[i] - whole[i]), 0, alike);
+        Assert.InRange(Loudest(2, 2.2, i => stopped[i]), 0.2, 1);
+        Assert.InRange(Loudest(2.95, 4, i => stopped[i]), 0, 0.01);
+        Assert.InRange(Loudest(2.95, 4, i => whole[i]), 0.2, 1);
+
+        (MixLayout, float[]) Render(string blocks) {
+            MixLayout mix = LayOut(Read(blocks));
+            var samples = new List<float>();
+            var renderer = new MixRenderer(mix, 0, 2);
+            for(var step = renderer.Read(); !step.IsEmpty; step = renderer.Read()) {
+                samples.AddRange(step);
+            }
+            return (mix, samples.ToArray());
+        }
+    }
+
     // Every block is listed with when it starts, when the script goes on, and when its sound ends.
     [Fact]
     public void SaysWhereEverythingIs() {

@@ -181,7 +181,7 @@ breaking into a run: [foley, u=6 t=90 f=30 t~ f~ 14{ woodstep } t=170 f=90 woods
 in bursts: [foley, t=170 u=6 f=75 3{ 5{ stonestep } T:4 }]
 ```
 
-Unlike with the volume, only the differences in force count: the whole sound is made as loud as it can be, so a sound with nothing but gentle steps needs a lower `volume` in the script. Slaps, knocks, doors and voices are different: a sound with any in it is as loud as their force says, so a gentle one by itself is as quiet as it is next to a hard one.
+The force alone decides how loud each hit is, whatever else is in the sound. So a gentle one by itself is as quiet as it is next to a hard one, and adding a slap or a door never changes the rest. Hits of the same force are about right next to each other, so `v=` is only for effect, such as steps that go away. To make the whole sound louder or quieter, use its `volume` in the script.
 
 ### Voices
 
@@ -296,7 +296,7 @@ mostly far thunder: [weather, t=60 f=25?10?60 5?{ thunder T:2..4..12?2?50 }]
 `i=`, `t=`, `m=`, `r=`, `a=`, `d=`, `v=` and `p=`, `f=` for [foley](#foley) and [weather](#weather), and `u=` and `s=` for foley, hold from where they are until they change. They take no time themselves.
 
 - **The tempo** is any whole number above 0. The [tempo of the sound](SCRIPT_FORMAT.md#tempo) in the script multiplies it.
-- **The volume** says how loud it sounds, so 50 is about half as loud. It changes everything that is heard at the time, along with the notes that still ring. The highest one in a sound sets how loud all of it is: at 100, that is as loud as it can be, and a sound that never goes above 50 is about half as loud. So leave the loudest part at 100, and turn the others down. On the piano, notes at a lower volume are also mellower, as with a softer touch. To make the whole sound louder or quieter, use its `volume` in the script, after the `]`, which can go above 100.
+- **The volume** says how loud it sounds, so 50 is about half as loud. It changes everything that is heard at the time, along with the notes that still ring. The highest one in a sound sets how loud all of it is, except for foley and weather, where the force does: at 100, that is as loud as it can be, and a sound that never goes above 50 is about half as loud. So leave the loudest part at 100, and turn the others down. On the piano, notes at a lower volume are also mellower, as with a softer touch. To make the whole sound louder or quieter, use its `volume` in the script, after the `]`, which can go above 100.
 - **The pan** is where the notes are heard. The strength stays the same, wherever that is. A note follows the pan for as long as it is held. After that, what still rings stays where it is if the pan jumps, but goes on moving with a ramp. A mono export has both sides in one, so nothing is lost there, but notes far to one side are a little quieter.
 
 ### Time signatures

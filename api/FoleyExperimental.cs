@@ -18,8 +18,8 @@ using System.Security.Cryptography;
 // Opens the pack and adds what is in it to SynthRecipe.Foley. The names of the hits are only in the
 // pack, as those of its files: the one of "name-01.flac" is "name". "name-room-01.flac" is no hit,
 // but the noise of the room that goes on under it. LevelsFile, if it is there, has a line for each
-// hit whose force decides how loud a recipe is, with its name and what FindSqueezed returns for it,
-// which is 0 for one that isn't pushed down.
+// hit with its name, what FindSqueezed returns for it, the two numbers that FindLevel does,
+// and 1 if IsRounded is true for it.
 // VoicesFile has one for each hit with a voice, with what FindVoice returns for it.
 //
 public static class FoleyExperimental {
@@ -30,7 +30,7 @@ public static class FoleyExperimental {
     const int SaltSize = 16, NonceSize = 12, TagSize = 16, KeySize = 32, Rounds = 100_000;
 
     static readonly Dictionary<string, List<byte[]>> recordings = [];
-    static readonly Dictionary<string, double> squeezed = [];
+    static readonly Dictionary<string, double[]> levels = [];
     static readonly Dictionary<string, (double Least, double Most)> voices = [];
 
     // Where the key is, along with what else the app keeps for the user.
@@ -54,7 +54,7 @@ public static class FoleyExperimental {
             using Stream file = entry.Open();
             if(entry.Name == LevelsFile) {
                 foreach((string hit, double[] numbers) in ReadLines(file)) {
-                    squeezed[hit] = numbers[0];
+                    levels[hit] = numbers;
                 }
                 continue;
             }
@@ -110,16 +110,28 @@ public static class FoleyExperimental {
 
     // FIND SQUEEZED
     // Returns for how many seconds from the start of a hit its peaks are pushed down, or 0 if they
-    // aren't, and its force doesn't decide how loud a recipe is.
+    // aren't.
     //
-    internal static double FindSqueezed(string name) => squeezed.GetValueOrDefault(name);
+    internal static double FindSqueezed(string name) {
+        return levels.TryGetValue(name, out double[] numbers) ? numbers[0] : 0;
+    }
 
 
-    // IS ALONE
-    // Returns whether the force of a hit decides how loud a recipe is, as it does for a door,
-    // without its peaks being pushed down.
+    // FIND LEVEL
+    // Returns the same as for a hit that is built in.
     //
-    internal static bool IsAlone(string name) => squeezed.TryGetValue(name, out double s) && s == 0;
+    internal static (double Level, double Range) FindLevel(string name) {
+        return levels.TryGetValue(name, out double[] numbers) && numbers.Length >= 3
+            ? (numbers[1], numbers[2]) : (0, Synthesizer.FoleyRange);
+    }
+
+
+    // IS ROUNDED
+    // Returns the same as for a hit that is built in.
+    //
+    internal static bool IsRounded(string name) {
+        return levels.TryGetValue(name, out double[] numbers) && numbers is [_, _, _, 1];
+    }
 
 
     // FIND VOICE

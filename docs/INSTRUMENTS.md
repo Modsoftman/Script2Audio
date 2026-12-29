@@ -316,7 +316,7 @@ These only have a name, except for `morse`, which is followed by the words to se
 
 At the same volume, all the instruments and the drums sound about equally loud. A drum part that has one hit much louder than the rest, such as a last `(kick crash)` after a ride, is quieter. `wind`, `surf`, `static` and `drone` are quieter already, as they go under words. `ringing` is the loudest by far, so turn it down.
 
-Everything is made as loud as it can be at `v=100`, except for `weather` and sounds with a `slap`, a door, a `knock`, an `eww` or a `yuck`, which are as loud as their force says. So for music under a voice, start at `volume=25` to `volume=35` for the sound in the script. High and busy notes get in the way of words more than low and slow ones. The `v=` in the notes is for how loud some are next to the others, so leave the loudest at 100. If all of them are lower, the whole sound is quieter.
+Everything is made as loud as it can be at `v=100`, except for `foley` and `weather`, which are as loud as their force says. So for music under a voice, start at `volume=25` to `volume=35` for the sound in the script. High and busy notes get in the way of words more than low and slow ones. The `v=` in the notes is for how loud some are next to the others, so leave the loudest at 100. If all of them are lower, the whole sound is quieter.
 
 ## Choosing one
 
