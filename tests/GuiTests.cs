@@ -60,7 +60,7 @@ public sealed class GuiTests: IDisposable {
             Playing = audio;
         }
 
-        public override void PlayHeld(HeldNote note) {}
+        public override void PlayHeld(HeldNotes notes) {}
 
         public override void Pause() {}
 

@@ -122,7 +122,7 @@
             <ToggleButton x:Name="ChordButton" Content="Chord" VerticalAlignment="Bottom"
                           m:HelpLink.Topic="MUSIC_NOTATION.md#notes-chords-and-rests"
                           Margin="0,0,8,6" IsCheckedChanged="OnChord"
-                          ToolTip.Tip="Has the keys or drums that you click make one new chord, and a second click take one out again. For another chord, turn this off and on, or move the cursor. Holding Shift does this too, until you let go. To add to a note that is there already, type a + after it." />
+                          ToolTip.Tip="Has the keys or drums that you click make one new chord, and a second click take one out again. If notes are selected, they become the chord, for you to change. For another chord, turn this off and on, or move the cursor. Holding Shift does this too, until you let go. To add to a note that is there already, type a + after it." />
             <Button x:Name="TieButton" Content="Tie" VerticalAlignment="Bottom" Margin="0,0,8,6"
                     m:HelpLink.Topic="MUSIC_NOTATION.md#ties"
                     Click="OnTie"
@@ -207,13 +207,13 @@
                          Margin="0,0,0,6" Foreground="{DynamicResource MutedBrush}"
                          Text="Choose a sound from a menu, or click its pad, to hear it with the duration and the settings that you see here. Nothing is added to the recipe." />
             </Panel>
-            <WrapPanel x:Name="FoleyMenus" ItemSpacing="6" LineSpacing="6" Margin="0,0,0,2" />
+            <WrapPanel x:Name="FoleyMenus" ItemSpacing="6" LineSpacing="6" Margin="0,0,0,12" />
           </StackPanel>
           <DockPanel m:HelpLink.Topic="synthesize-a-sound">
-            <CheckBox x:Name="AuditionBox" Content="Audition" DockPanel.Dock="Right"
+            <CheckBox x:Name="AuditionBox" Content="Audition (Shift to sustain)" DockPanel.Dock="Right"
                       VerticalAlignment="Bottom" Margin="24,0,0,6"
                       IsCheckedChanged="OnAudition"
-                      ToolTip.Tip="Has the keys and the pads only play, with the instrument, the duration and all the settings that you see here, also those that aren't in the recipe yet. Nothing is added or changed." />
+                      ToolTip.Tip="Has the keys and the pads only play, with the instrument, the duration and all the settings that you see here, also those that aren't in the recipe yet. Nothing is added or changed. Shift is the pedal of a piano: while you hold it, all the notes go on after you let go of their keys, until you let go of it too. Turn this off while you hold it to add those notes to the recipe." />
             <!-- Each has its room all the time, so that nothing moves as they take turns. They are the
                  same for keys and pads. -->
             <Panel VerticalAlignment="Center">

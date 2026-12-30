@@ -697,8 +697,15 @@ public class SynthEditor {
             Set(Text, second, second);
             return;
         }
+        InsertParts(2);
+    }
+
+    // Adds that many empty parts, and puts the cursor in the first.
+    void InsertParts(int count) {
         int place = FindEnd();
-        string word = $"{SynthTune.Open}  {SynthTune.Next}  {SynthTune.Close}";
+        string word = $"{SynthTune.Open} " +
+                      string.Join($" {SynthTune.Next} ", Enumerable.Repeat("", count)) +
+                      $" {SynthTune.Close}";
         InsertWord(place, word);
         place = Text.IndexOf(word, place) + "{ ".Length;
         Set(Text, place, place);
@@ -1357,6 +1364,7 @@ public class SynthEditor {
         IReadOnlyList<string> hits = Hits;
         string name = SynthRecipe.NameKey(key, hits);
         string player = CursorInstrument;
+        if(OpenChordStart is int inside) return PressOpen(name, key, inside);
         // A chord has only one instrument, so another one starts a new note. Other settings wait
         // for one. Between ( and ), there may be nothing yet.
         Note open = isChord && !IsGliding ? ChordNote : null;
@@ -1385,7 +1393,7 @@ public class SynthEditor {
                 return false;
             }
             string chord = WriteNote(tones, target.Length, target.IsTied);
-            // After StartChord or OpenChord, the cursor goes on to the end of it.
+            // After StartChord, the cursor goes on to the end of it.
             bool isDone = IsInChord;
             Replace(target.Start, target.End, chord);
             int end = target.Start + chord.Length;
@@ -1409,6 +1417,63 @@ public class SynthEditor {
         return true;
     }
 
+
+    // PRESS ALL
+    // Adds the keys of each instrument together, as Press does, in one chord. If there are several
+    // instruments, each gets a part of its own, and what was chosen for the next note is still
+    // chosen after them, as it only applies in the parts.
+    //
+    public void PressAll(IReadOnlyList<(string Player, IReadOnlyList<int> Keys)> notes) {
+        EndChord();
+        string player = NextInstrument;
+        var wanted = new Dictionary<(string Setting, string Sound), string>(chosen);
+        if(notes.Count == 1) {
+            PressTogether(notes[0].Player, notes[0].Keys);
+            // The user can have chosen another one after playing these.
+            if(notes[0].Player != player) ChooseNextInstrument(player);
+            return;
+        }
+        if(SelectionStart < SelectionEnd) DeleteNote();
+        FinishName();
+        InsertParts(notes.Count);
+        foreach((string own, IReadOnlyList<int> keys) in notes) {
+            chosen = new(wanted);
+            PressTogether(own, keys);
+            EndChord();
+            // Past the | after this part, or the } after the last.
+            int end = Text.IndexOfAny([SynthTune.Next[0], SynthTune.Close[0]], SelectionEnd) + 1;
+            if(Text[end - 1] == SynthTune.Next[0]) end++;
+            Set(Text, end, end);
+        }
+        chosen = wanted;
+    }
+
+    void PressTogether(string player, IReadOnlyList<int> keys) {
+        if(player != NextInstrument) ChooseNextInstrument(player);
+        // Only one key can end a glide, and a key that a chord has already would be taken out.
+        if(IsGliding) keys = [keys[^1]];
+        foreach(int key in keys.Except(ChordKeys).ToList()) Press(key, isChord: true);
+    }
+
+    // Where the tones of the chord that the cursor is in start, if the user hasn't typed its ) yet,
+    // or else null.
+    int? OpenChordStart => IsInChord && Tokens.FindLast(token => token.Start < SelectionStart)
+        is SynthToken token && !token.Text.Contains(')') ? token.Start + 1 : null;
+
+    // Adds the tone to a chord without a ), or takes it out of there. What comes after the cursor
+    // may not be meant to be in the chord, so that stays as it is.
+    bool PressOpen(string name, int key, int start) {
+        string[] before = Text[start..SelectionStart].Split((char[])null,
+                                                            StringSplitOptions.RemoveEmptyEntries);
+        List<string> tones = before.Where(tone => SynthRecipe.ReadKey(tone, Hits) != key).ToList();
+        if(tones.Count == before.Length) tones.Add(name);
+        string written = string.Join(' ', tones);
+        bool needsBlank = SelectionStart < Text.Length && !char.IsWhiteSpace(Text[SelectionStart]);
+        Replace(start, SelectionStart, written + (needsBlank ? " " : ""));
+        Set(Text, start + written.Length, start + written.Length);
+        return tones.Count > 0;
+    }
+
     // Whether the cursor is between the ( and the ) of a chord.
     public bool IsInChord => SelectionStart == SelectionEnd && Tokens.Exists(
         token => token.Text[0] == '(' && token.Start < SelectionStart &&
@@ -1429,16 +1494,37 @@ public class SynthEditor {
     }
 
 
-    // OPEN CHORD
-    // Is for a ( that the user types. It adds the ) too, and puts the cursor between them.
+    // JOIN CHORD
+    // Makes one chord of the notes that are selected, which the next keys then go on with. It has
+    // the duration of the first, and whatever is set between them comes after it. The rests go.
+    // Returns false, and changes nothing, if no notes are selected, or they can't be together.
     //
-    public void OpenChord() {
-        FinishName();
-        int place = Math.Max(SelectionStart, NotesStart);
-        Replace(place, Math.Max(SelectionEnd, place), "");
-        InsertWord(place, "()");
-        place = Text.IndexOf("()", place) + 1;
-        Set(Text, place, place);
+    public bool JoinChord() {
+        if(SelectionStart == SelectionEnd) return false;
+        List<Note> notes = Selected, played = notes.Where(note => !note.IsRest).ToList();
+        if(played.Count == 0) return false;
+        (string text, int from, int to, string mistake) =
+            (Text, SelectionStart, SelectionEnd, Mistake);
+        (int start, int end) = (notes[0].Start, notes[^1].End);
+        IReadOnlyList<string> hits = HitsOf(played[0]);
+        List<string> tones = played.SelectMany(note => note.Tones)
+            .SelectMany(tone => tone.Split(SynthTune.Glide)).Where(tone => tone != "")
+            .DistinctBy(tone => SynthRecipe.ReadKey(tone, hits)?.ToString() ?? tone).ToList();
+        string chord = WriteNote(tones, played[0].Length, played[^1].IsTied);
+        IEnumerable<string> settings = Tokens
+            .Where(token => !token.IsEvent && start <= token.Start && token.End <= end)
+            .Select(token => token.Text);
+        Replace(start, end, string.Join(' ', settings.Prepend(chord)));
+        Set(Text, start + chord.Length, start + chord.Length);
+        if(mistake is null && Mistake is not null) {
+            Set(text, from, to);
+            return false;
+        }
+        // The next key is for this chord, and not for another instrument.
+        DropNext(Instrument);
+        ForgetTried();
+        (chordStart, chordState) = (start, State);
+        return true;
     }
 
 

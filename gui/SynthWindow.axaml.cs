@@ -34,6 +34,10 @@ public class SynthWindow: Window {
     // The first and the longest of the notes that are made for a key that is held.
     const double ShortestHeld = 4, LongestHeld = 60;
 
+    // Under the pedal, a note is made at least this long from the start. A shorter one could die
+    // away before the next is ready, and then come back.
+    const double ShortestSustained = 1;
+
     // The least heights of the piano and of the recipe, which a sound without notes always has, and
     // how high the pads of the weather are, all but the first for text of the normal size. Two rows
     // of foley are a little lower, as it has menus too, which are this wide for text of the normal
@@ -127,16 +131,42 @@ public class SynthWindow: Window {
     // What is wrong with playing it, or why a key can't be heard, until something changes.
     string playProblem;
 
-    // The keys that were just clicked, which stay lit for as long as their note is held.
+    // Under the pedal, the oldest note ends when there would be more than this.
+    const int MostStrikes = 24;
+
+    // Keys or pads that were pressed, and sound until they are let go or, under the pedal, until
+    // that is. "Seconds" is how long they last if that was only a click, and "Made" how long the
+    // longest note is that was made for them so far. "Ready" is for when they can be heard.
+    // "Ending" is null while they are held, by the user or the pedal. What can't be held, such as
+    // drums, never is, and dies away by itself.
+    sealed class Strike {
+        public HeldNote Note;
+        public IReadOnlyList<int> Keys;
+        public string Recipe, Player;
+        public double Tempo, Seconds, Made;
+        public bool CanHold;
+        public readonly TaskCompletionSource Ready = new();
+        public readonly Stopwatch Time = Stopwatch.StartNew();
+        public CancellationTokenSource Cancel = new();
+        public object Ending;
+    }
+
+    // Those that are still lit, in the order that they were pressed, the one that the user holds
+    // or null, and what plays them, which is null until there is something to play. "isStriking"
+    // is whether they are what was played last, and not the recipe or a note in it.
+    readonly List<Strike> strikes = [];
+    Strike heldStrike;
+    HeldNotes heldNotes;
+    bool isStriking;
+
+    // Whether Shift is held during an audition, which is like the sustain pedal of a piano.
+    bool isPedalDown;
+
+    // The keys that were just clicked, but can't be heard. They stay lit for a moment.
     IReadOnlyList<int> pressedKeys = [];
     readonly DispatcherTimer pressTimer = new();
 
-    // The note whose key is held, how long it lasts if that was only a click, and since when. While
-    // "isKeyDown" is true, what is played is for a key that has just been pressed.
-    HeldNote heldNote;
-    double heldSeconds;
-    readonly Stopwatch heldTime = new();
-    CancellationTokenSource cancelHeld;
+    // While this is true, a key is being pressed that the user goes on holding.
     bool isKeyDown;
 
     // Whether Chord is on because the user typed a +.
@@ -293,7 +323,7 @@ public class SynthWindow: Window {
         // The box itself handles these first. Every click on a note plays it, but a key only does
         // when it moves the cursor to another one.
         recipeBox.AddHandler(PointerPressedEvent, (_, e) => {
-            if(e.GetCurrentPoint(recipeBox).Properties.IsLeftButtonPressed) PlayNote(false);
+            if(e.GetCurrentPoint(recipeBox).Properties.IsLeftButtonPressed) PlayNote();
         }, RoutingStrategies.Bubble, handledEventsToo: true);
         int? place = null;
         recipeBox.AddHandler(KeyDownEvent, (_, _) => place = editor.Place,
@@ -301,7 +331,7 @@ public class SynthWindow: Window {
         recipeBox.AddHandler(KeyDownEvent, (_, e) => {
             bool isMove = e.Key is Key.Left or Key.Right or Key.Up or Key.Down or Key.Home or
                                    Key.End && !e.KeyModifiers.HasFlag(KeyModifiers.Shift);
-            if(isMove && editor.Place != place) PlayNote(false);
+            if(isMove && editor.Place != place) PlayNote();
         }, RoutingStrategies.Bubble, handledEventsToo: true);
         recipeBox.AddHandler(TextInputEvent, TypeInRecipe, RoutingStrategies.Tunnel);
         recipeBox.LostFocus += (_, _) => {
@@ -314,6 +344,17 @@ public class SynthWindow: Window {
                 editor.EndChord();
             }
         }, RoutingStrategies.Bubble, handledEventsToo: true);
+        AddHandler(KeyDownEvent, (_, e) => {
+            if(e.Key is Key.LeftShift or Key.RightShift) MovePedal(true);
+        }, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(KeyUpEvent, (_, e) => {
+            if(e.Key is Key.LeftShift or Key.RightShift) MovePedal(false);
+        }, RoutingStrategies.Tunnel, handledEventsToo: true);
+        // Shift can be let go while a menu or another window has the keys.
+        AddHandler(PointerMovedEvent, (_, e) => {
+            if(!e.KeyModifiers.HasFlag(KeyModifiers.Shift)) MovePedal(false);
+        }, RoutingStrategies.Tunnel, handledEventsToo: true);
+        Deactivated += (_, _) => MovePedal(false);
         pressTimer.Tick += (_, _) => {
             ReleaseKeys();
             ShowControls();
@@ -617,11 +658,23 @@ public class SynthWindow: Window {
         Change(editor.SetDefaultLength, returnsToText: true);
     }
 
+    // If the pedal holds notes when the audition ends, they go in the recipe.
     void OnAudition(object sender, RoutedEventArgs e) {
+        List<(string, IReadOnlyList<int>)> held = isPedalDown
+            ? strikes.Where(strike => strike.CanHold && strike.Ending is null)
+                     .GroupBy(strike => strike.Player, strike => strike.Keys)
+                     .Select(own => (own.Key, (IReadOnlyList<int>)own.SelectMany(keys => keys)
+                                                                     .Distinct().ToList()))
+                     .ToList()
+            : [];
+        MovePedal(false);
         editor.ForgetTried();
         playProblem = null;
         ShowControls();
         recipeBox.Focus();
+        if(held.Count == 0) return;
+        Change(() => editor.PressAll(held), returnsToText: true);
+        PlayAdded();
     }
 
     // Adds a pad for each sound of foley that the recipe has, but for "unfinished", after those
@@ -676,7 +729,8 @@ public class SynthWindow: Window {
     // Lights up the instruments that are playing now.
     void LightPlayers() {
         IReadOnlyList<string> lit = isStarted
-            ? playingTune?.FindInstruments(PlayingTime) ?? [] : [notePlayer];
+            ? playingTune?.FindInstruments(PlayingTime) ?? []
+            : [notePlayer, ..strikes.Select(strike => strike.Player)];
         foreach(Control button in playersPanel.Children) {
             button.Classes.Set("lit", lit.Contains((string)button.Tag));
         }
@@ -745,7 +799,8 @@ public class SynthWindow: Window {
             return playingTune.FindKeys(PlayingTime, editor.Hits);
         }
         IEnumerable<int> chord = chordButton.IsChecked == true ? editor.ChordKeys : [];
-        return editor.FindKeys(false).Union(chord).Union(pressedKeys).ToList();
+        return editor.FindKeys(false).Union(chord).Union(pressedKeys)
+            .Union(strikes.SelectMany(strike => strike.Keys)).ToList();
     }
 
     // How many seconds of the notes have gone by where the sound has got to.
@@ -1096,7 +1151,7 @@ public class SynthWindow: Window {
         Change(editor.InsertParallel, returnsToText: true);
     }
 
-    // Typing a + adds to the note before the cursor, and a ( starts a new chord. Both turn Chord
+    // Typing a + adds to the note before the cursor, and a ( is only typed. Both turn Chord
     // on, and a ) or a space after the chord turns it off again, unless the button was used to turn
     // it on.
     void TypeInRecipe(object sender, TextInputEventArgs e) {
@@ -1105,19 +1160,29 @@ public class SynthWindow: Window {
             Change(() => e.Handled = editor.CloseChord());
             if(isChordTyped) chordButton.IsChecked = false;
         } else if(e.Text == "+" || e.Text == "(" && !editor.IsInChord) {
-            e.Handled = true;
-            Change(e.Text == "+" ? editor.StartChord : editor.OpenChord);
+            if(e.Text == "+") {
+                e.Handled = true;
+                Change(editor.StartChord);
+            }
             if(chordButton.IsChecked == true) return;
-            chordButton.IsChecked = true;
             isChordTyped = true;
+            chordButton.IsChecked = true;
         } else if(e.Text == " " && isChordTyped && !editor.IsInChord) {
             chordButton.IsChecked = false;
         }
     }
 
+    // The button makes a chord of the notes that are selected, to go on with. An audition changes
+    // nothing.
     void OnChord(object sender, RoutedEventArgs e) {
-        isChordTyped = false;
+        bool isOn = chordButton.IsChecked == true;
+        isChordTyped = isChordTyped && isOn;
         editor.EndChord();
+        if(isOn && !isChordTyped && auditionBox.IsChecked != true) {
+            bool isJoined = false;
+            Change(() => isJoined = editor.JoinChord());
+            if(isJoined) PlayAdded();
+        }
         ShowControls();
         recipeBox.Focus();
     }
@@ -1137,44 +1202,90 @@ public class SynthWindow: Window {
         isKeyDown = false;
     }
 
-    // Lets the note end, and the key go dark along with it.
+    // Is for when the user lets go of the key. Under the pedal, its note goes on.
     void LetKeyGo() {
-        if(heldNote is null) return;
-        double time = heldTime.Elapsed.TotalSeconds;
-        heldNote.Release(time);
-        DropHeld();
-        double left = time < HeldNote.ClickSeconds ? Math.Max(ShortestPress, heldSeconds) - time
-                                                   : 0;
-        pressTimer.Interval = TimeSpan.FromSeconds(Math.Max(0.01, left));
-        pressTimer.Start();
+        if(heldStrike is not Strike strike) return;
+        heldStrike = null;
+        if(!isPedalDown) LetGo(strike);
     }
 
-    void DropHeld() {
-        cancelHeld?.Cancel();
-        (heldNote, cancelHeld) = (null, null);
+    // Lets the note end, and its keys go dark along with it. A click has it end only after its
+    // duration, unless "isDamped" is true.
+    void LetGo(Strike strike, bool isDamped = false) {
+        double time = strike.Time.Elapsed.TotalSeconds;
+        if(isDamped) time = Math.Max(time, HeldNote.ClickSeconds);
+        strike.Cancel.Cancel();
+        strike.Note.Release(time);
+        Darken(strike, time < HeldNote.ClickSeconds
+                           ? Math.Max(ShortestPress, strike.Seconds) - time : 0);
+    }
+
+    async void Darken(Strike strike, double seconds) {
+        object ending = strike.Ending = new object();
+        if(seconds > 0) await Task.Delay(TimeSpan.FromSeconds(seconds));
+        if(strike.Ending == ending && strikes.Remove(strike)) ShowKeys();
+    }
+
+    // Presses the pedal or lets go of it, if this is an audition. Pressing it also catches what
+    // still sounds after a click. Letting go of it ends every note whose key isn't held.
+    void MovePedal(bool isDown) {
+        if(isDown == isPedalDown || isDown && auditionBox.IsChecked != true) return;
+        isPedalDown = isDown;
+        foreach(Strike strike in strikes.Where(own => own.CanHold && own != heldStrike).ToList()) {
+            if(!isDown) {
+                if(strike.Ending is null) LetGo(strike, isDamped: true);
+            } else if(strike.Note.Hold()) {
+                strike.Ending = null;
+                strike.Cancel = new CancellationTokenSource();
+                MakeLonger(strike);
+            }
+        }
+    }
+
+    // Ends the notes of a key that the pedal holds, for when the user presses it again. A real
+    // piano would strike it again, but the user wanted a way to take back a mistake. Returns false
+    // if there are none.
+    bool TakeOut(int key) {
+        List<Strike> held = strikes.Where(own => own.CanHold && own.Ending is null &&
+                                                 own.Keys.Contains(key)).ToList();
+        foreach(Strike strike in held) LetGo(strike, isDamped: true);
+        return held.Count > 0;
     }
 
     // Changes the recipe as the key does, and plays what its note is now, with the rest of its
     // chord. For an audition, it only plays it.
     void PressKey(int key, bool isShiftDown) {
-        bool isChord = isShiftDown || chordButton.IsChecked == true, isHeard = false;
         if(auditionBox.IsChecked == true) {
-            Audition(key, isChord);
+            MovePedal(isShiftDown);
+            // Under the pedal, the notes sound together anyway, and each can end by itself.
+            if(!isPedalDown) {
+                Audition(key, chordButton.IsChecked == true);
+            } else if(!TakeOut(key)) {
+                Audition(key, isChord: false);
+            }
             return;
         }
+        bool isChord = isShiftDown || chordButton.IsChecked == true, isHeard = false;
         Change(() => isHeard = editor.Press(key, isChord), returnsToText: true);
         StopSound();
-        if(!isHeard || !PlayNote(true)) return;
-        pressedKeys = editor.FindKeys(true);
+        if(isHeard) PlayAdded();
+    }
+
+    // Plays the note that was just added, with the rest of its chord.
+    void PlayAdded() {
+        if(editor.Preview(true, out string recipe) is not SynthRecipe note) return;
+        PlayKeys(note, recipe, editor.FindKeys(true));
         ShowControls();
     }
 
     // Plays the key with everything that is chosen, and changes nothing. If it can't be heard, the
-    // line above the recipe says why.
+    // line above the recipe says why. Under the pedal, the notes before it go on.
     void Audition(int key, bool isChord) {
-        StopSound();
+        if(!isPedalDown || !isStriking) StopSound();
+        playProblem = null;
         recipeBox.Focus();
         SynthRecipe note = editor.TryKey(key, isChord, out string recipe, out bool isSilent);
+        IReadOnlyList<int> keys = isChord && !editor.IsGliding ? editor.ChordKeys : [key];
         if(note is null) {
             playProblem = "This can't be played with the duration and the settings that are " +
                           "chosen.";
@@ -1182,18 +1293,17 @@ public class SynthWindow: Window {
             playProblem = "The volume is 0 here, so nothing can be heard. Choose another volume " +
                           "to hear it.";
         } else {
-            PlayNote(note, recipe);
+            PlayKeys(note, recipe, keys);
         }
-        pressedKeys = isChord && !editor.IsGliding ? editor.ChordKeys : [key];
-        ShowControls();
         if(note is null || isSilent) {
+            pressedKeys = keys;
             pressTimer.Interval = TimeSpan.FromSeconds(ShortestPress);
             pressTimer.Start();
         }
+        ShowControls();
     }
 
     void ReleaseKeys() {
-        DropHeld();
         pressTimer.Stop();
         pressedKeys = [];
         notePlayer = null;
@@ -1263,22 +1373,16 @@ public class SynthWindow: Window {
         (prepared, cancelPrepared) = (null, null);
     }
 
-    // Plays the note that the cursor touches or, if "isBefore" is true, that or the last one before
-    // it, for as long as it is held, and lights up its instrument. Returns whether there is one.
-    bool PlayNote(bool isBefore) {
-        if(editor.Preview(isBefore, out string recipe) is not SynthRecipe note) return false;
+    // Plays the note that the cursor touches, if there is one, and lights up its instrument.
+    void PlayNote() {
+        if(editor.Preview(false, out string recipe) is not SynthRecipe note) return;
         StopSound();
         PlayNote(note, recipe);
-        return true;
     }
 
     // Plays "recipe", which is "note", a single one.
     void PlayNote(SynthRecipe note, string recipe) {
-        double tempo = FindTempo(recipe), seconds = note.Seconds / tempo;
-        if(isKeyDown && SynthEditor.Lengthen(recipe, 1) is not null) {
-            HoldNote(note, recipe, tempo);
-            return;
-        }
+        double seconds = note.Seconds / FindTempo(recipe);
         // A hit isn't held, so it is heard until it has died away.
         PlayFor(recipe, note.Hits is not null ? double.PositiveInfinity : seconds);
         notePlayer = note.Name;
@@ -1287,20 +1391,36 @@ public class SynthWindow: Window {
         LightPlayers();
     }
 
-    // Plays it until LetKeyGo. While the key is held, longer ones are made in the background, each
-    // while the one before it sounds.
-    async void HoldNote(SynthRecipe note, string recipe, double tempo) {
-        heldSeconds = note.Seconds / tempo;
-        // Weather goes on for a while after its duration, and is heard until it has died away.
-        var held = new HeldNote(note.Hits is not null ? double.PositiveInfinity : heldSeconds);
-        var cancel = new CancellationTokenSource();
-        (heldNote, cancelHeld) = (held, cancel);
-        heldTime.Restart();
-        notePlayer = note.Name;
+    // Plays "recipe", which is "note", for keys that were just pressed, along with the notes that
+    // the pedal holds. It goes on until LetGo, if it can be held.
+    async void PlayKeys(SynthRecipe note, string recipe, IReadOnlyList<int> keys) {
+        double tempo = FindTempo(recipe), seconds = note.Seconds / tempo;
+        var strike = new Strike {
+            // Weather goes on for a while after its duration, and is heard until it has died away.
+            Note    = new HeldNote(note.Hits is not null ? double.PositiveInfinity : seconds),
+            Keys    = keys,
+            Recipe  = recipe,
+            Player  = note.Name,
+            Tempo   = tempo,
+            Seconds = seconds,
+            CanHold = SynthEditor.Lengthen(recipe, 1) is not null,
+        };
+        isStriking = true;
+        List<Strike> before = strikes.Where(own => own.CanHold && own.Ending is null).ToList();
+        if(before.Count >= MostStrikes) LetGo(before[0], isDamped: true);
+        strikes.Add(strike);
+        if(strike.CanHold) MakeLonger(strike);
+        if(isKeyDown && strike.CanHold) {
+            heldStrike = strike;
+        } else if(!strike.CanHold || !isPedalDown) {
+            LetGo(strike);
+        }
         LightPlayers();
         int number = playNumber;
-        double seconds = Math.Max(ShortestHeld, heldSeconds * 2);
-        Task<(byte[], string)> next = LoadLonger(seconds);
+        if(isPedalDown && strike.CanHold && seconds < ShortestSustained) {
+            seconds = ShortestSustained;
+            recipe = SynthEditor.Lengthen(recipe, seconds * tempo);
+        }
         (byte[] audio, string problem) = await LoadAsync(recipe, isLooping: false);
         if(number != playNumber) return;
         if(problem is not null) {
@@ -1308,19 +1428,28 @@ public class SynthWindow: Window {
             ShowPlayProblem(problem);
             return;
         }
-        held.Add(audio, heldSeconds);
-        ControlSound(() => player.PlayHeld(held));
-        while(true) {
-            (audio, _) = await next;
-            if(audio is null || cancel.IsCancellationRequested) return;
-            held.Add(audio, seconds);
-            seconds *= 3;
-            if(seconds > LongestHeld) return;
-            next = LoadLonger(seconds);
-        }
+        strike.Note.Add(audio, seconds);
+        strike.Ready.SetResult();
+        if(heldNotes?.Add(strike.Note) == true) return;
+        heldNotes = new HeldNotes(strike.Note);
+        ControlSound(() => player.PlayHeld(heldNotes));
+    }
 
-        Task<(byte[], string)> LoadLonger(double length) => LoadAsync(
-            SynthEditor.Lengthen(recipe, length * tempo), isLooping: false, cancel.Token);
+    // Makes longer notes in the background for as long as the strike is held, each while the one
+    // before it sounds.
+    async void MakeLonger(Strike strike) {
+        CancellationToken cancel = strike.Cancel.Token;
+        while(strike.Made * 3 <= LongestHeld) {
+            double seconds = strike.Made == 0 ? Math.Max(ShortestHeld, strike.Seconds * 2)
+                                              : strike.Made * 3;
+            (byte[] audio, _) = await LoadAsync(
+                SynthEditor.Lengthen(strike.Recipe, seconds * strike.Tempo), isLooping: false,
+                cancel);
+            await strike.Ready.Task;
+            if(audio is null || cancel.IsCancellationRequested) return;
+            strike.Note.Add(audio, seconds);
+            strike.Made = seconds;
+        }
     }
 
     async void PlayFor(string recipe, double seconds) {
@@ -1417,6 +1546,9 @@ public class SynthWindow: Window {
         playingTune = null;
         keysTimer.Stop();
         playProblem = null;
+        foreach(Strike strike in strikes) strike.Cancel.Cancel();
+        strikes.Clear();
+        (heldStrike, heldNotes, isStriking) = (null, null, false);
         ReleaseKeys();
         if(wasStarted) ShowKeys();
     }

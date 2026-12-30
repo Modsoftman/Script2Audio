@@ -46,7 +46,7 @@ public class Limiter {
     // without it. Otherwise one could almost vanish at each loud syllable, which is easily heard.
     const float LeastOfSounds = 0.5f;
 
-    readonly float ceiling;
+    readonly float ceiling, recovery;
 
     // What the last step ended up multiplied by, and what the one after it must be, at most.
     float gain = 1, limit = 1;
@@ -54,10 +54,11 @@ public class Limiter {
 
     // CONSTRUCTOR
     // Lets nothing go further than "ceiling" from silence. Only an export with a loudness to reach
-    // has another one than the usual.
+    // has another one than the usual. "recovery" is how much of the volume comes back in each step.
     //
-    public Limiter(float ceiling = Ceiling) {
+    public Limiter(float ceiling = Ceiling, float recovery = Recovery) {
         this.ceiling = ceiling;
+        this.recovery = recovery;
     }
 
 
@@ -75,7 +76,7 @@ public class Limiter {
     //
     public (float From, float To) FollowGain(float following) {
         float from = gain;
-        gain = Math.Min(Math.Min(limit, following), gain + Recovery);
+        gain = Math.Min(Math.Min(limit, following), gain + recovery);
         limit = following;
         return (from, gain);
     }

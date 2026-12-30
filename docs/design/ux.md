@@ -382,7 +382,7 @@ How step 12 differs from the mock-up:
 
 How step 13 differs from the mock-up:
 
-- **Try without adding** is called **Audition**, and is just above the right end of the piano or the pads, as the user asked once they saw it. It is off whenever the dialog opens.
+- **Try without adding** is called **Audition**, and is just above the right end of the piano or the pads, as the user asked once they saw it. It is off whenever the dialog opens. **Shift** is its sustain pedal, which the user asked for later, and a second click on a note that it holds takes that out. Turning Audition off while it holds notes adds those to the recipe.
 - **A changed value** has the frame of the chosen instrument, around the value beside its name and around the box, with ↺ in it.
 - **What isn't allowed at the cursor waits,** and the explanation says why. So does what the next note doesn't need: a rest takes only the tempo, the time signature and the rubato, and the voice shift and what is for a single sound wait for a sound that they are for.
 - **In a chord,** other settings than the instrument wait for the next note, and the tone joins the chord. **In a glide** that waits for its second key, all of them are dimmed. **A tie** stays.

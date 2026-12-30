@@ -94,7 +94,7 @@ public sealed class Screenshots: IDisposable {
         public override void Play(byte[] audio, bool loop = false, double? seconds = null,
                                   double rampStart = 0, double rampEnd = 0) { }
 
-        public override void PlayHeld(HeldNote note) { }
+        public override void PlayHeld(HeldNotes notes) { }
 
         public override void Pause() { }
 

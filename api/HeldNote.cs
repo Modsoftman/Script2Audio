@@ -107,6 +107,20 @@ public class HeldNote {
         }
     }
 
+
+    // HOLD
+    // Is for when the pedal catches the note while it still sounds after a click. It then goes on
+    // as if its key were held, until the next Release. Returns false if it has ended, or is about
+    // to.
+    //
+    public bool Hold() {
+        lock(locker) {
+            if(released is not null && end is long last && place >= last - fade) return false;
+            (released, end) = (null, null);
+            return true;
+        }
+    }
+
     void Finish(double time) {
         bool isClick = time < ClickSeconds;
         fade = (long)(Math.Min(FadeOut, isClick ? seconds / 2 : time / 2) * Rate);

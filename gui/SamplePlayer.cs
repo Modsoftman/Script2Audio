@@ -21,7 +21,7 @@ public class SamplePlayer {
     // Looks for the end of the sample.
     DispatcherTimer timer;
 
-    // Plays a note while its key is held, in place of a sample.
+    // Plays notes while their keys or the pedal are held, in place of a sample.
     NotePlayer notePlayer;
 
     // Whether a sample starts again when it comes to its end, until this is changed.
@@ -72,12 +72,12 @@ public class SamplePlayer {
         timer.Start();
     }
 
-    // Plays a note until its key is let go, in place of anything that is playing. It has to have
-    // something to play already. Finished isn't raised for it. Throws an IOException if it can't be
-    // played.
-    public virtual void PlayHeld(HeldNote note) {
+    // Plays notes until all of them have ended, in place of anything that is playing. Others can be
+    // added to them until then. Finished isn't raised for them. Throws an IOException if they can't
+    // be played.
+    public virtual void PlayHeld(HeldNotes notes) {
         Stop();
-        notePlayer = new NotePlayer(note);
+        notePlayer = new NotePlayer(notes);
     }
 
     // Holds the sample where it is, until Resume. Throws an IOException if it can't.
