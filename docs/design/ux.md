@@ -1,6 +1,6 @@
 # Design: a clearer, steadier window
 
-The user has agreed to this design. Steps 1 to 10 are built, and steps 11 to 14, about [music](#music), are still to come. [Building it](#building-it) says what turned out differently. It reviews the whole GUI, not only the things that were noticed, and suggests one layout that fixes most of them together.
+The user has agreed to this design. Steps 1 to 11 are built, and steps 12 to 14, about [music](#music), are still to come. [Building it](#building-it) says what turned out differently. It reviews the whole GUI, not only the things that were noticed, and suggests one layout that fixes most of them together.
 
 The pictures under **The design** are mock-ups, drawn by `ux/mockups.html`. To change one, edit that, and run `python docs/design/ux/render.py`. The two pictures under **What is wrong** are of the app as it is.
 
@@ -271,7 +271,7 @@ Each step is useful by itself, and can be released by itself. They are built one
 | 8 | The rest of Synthesize: its settings share one line | Small | | Yes |
 | 9 | Problems in the status line, folding sections, menus, keys and right-click | Medium | | Yes |
 | 10 | The notation: `music,` and `{ }` without a number | Small | | Yes |
-| 11 | The list of sounds: Music with its default instrument, and the signals and machines in Simple effects. **Proceed** in Generate Speech becomes **Generate** | Medium | 10 | |
+| 11 | The list of sounds: Music with its default instrument, and the signals and machines in Simple effects. **Proceed** in Generate Speech becomes **Generate** | Medium | 10 | Yes |
 | 12 | The instruments: a menu for each family, and those in the recipe, in place of Instrument in the line | Medium | 11 | |
 | 13 | The settings: one duration, the values at the cursor, adding what was changed with the next note, Try without adding, and the short explanations. Also for foley and weather | Large | 12 | |
 | 14 | The guides for agents, the examples, and all the pictures of Synthesize | Small | 13 | |
@@ -358,11 +358,19 @@ What step 10 decided, and left for later:
 - **A rest needs no instrument,** so `music, R` is right, and silent. A `music,` with nothing after it is a mistake, as for any instrument.
 - **All braces are a scope,** also those of a repeat, whose settings used to go on after it. The user decided this when they tried the step. A ramp has to end in the braces that it starts in, but a tie can cross the ends of a repeat, as it isn't a setting.
 - **An `i=` isn't counted when what is left to chance is picked,** so no change of the default instrument changes the rests.
-- **Music isn't in the list of sounds yet.** Until step 11, the box only shows its name for a recipe that starts with `music,`. Its `SynthKind` is there already.
 - **A key that is pressed where there is no instrument** adds its note, without a sound, and the line above the recipe says what is missing.
 - **The example of synthesized sounds** has no `music,` yet. Once step 14 adds one, take the exception out of `TheSynthesizedSoundsHaveNoMistakes`.
 
-What to look out for in steps 10 to 14:
+How step 11 differs from the mock-ups:
+
+- **The labels** of Sound and Default instrument are above their boxes, like the others in the dialog. In a narrow window, the second box goes under the first.
+- **The list of sounds** has no headings any more, as only five lines are left: Nothing yet, Foley, Weather, Simple effects and Music.
+- **The simple effects** are in two groups, In the background, and Signals and machines. The box for the words of Morse code is under its button, which is the last, so that nothing moves.
+- **The recipe is lower** for all the sounds without notes, as the nine simple effects need the room.
+- **Each kind of sound gets back all of its text,** so Music has its default instrument again after a look at Foley. If the name in front of the comma has a mistake in it, what comes after it is kept too.
+- **The families** are in `SynthKind.Families`, for the menus of step 12.
+
+What to look out for in steps 12 to 14:
 
 - **Nobody relies on old recipes yet,** the user said, so they may change if there is a reason. What is left to chance is picked by the number of each word, not counting an `i=`. `music, i=piano D3` has to sound exactly like `piano, D3`.
 - **Nothing is written by itself.** Opening a recipe, moving the cursor or trying a key never changes it.

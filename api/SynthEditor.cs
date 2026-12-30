@@ -12,25 +12,28 @@ using System.Text.RegularExpressions;
 
 // SYNTH KIND
 // One of the sounds that can be synthesized, as the dialog shows it. "Name" is the one in recipes,
-// and "Title" the one in the list. "About" explains it.
+// and "Title" the one in the lists. "About" explains it.
 //
 public record SynthKind(string Name, string Title, string About) {
-    // The list, under its headings. The first has none. What is used most comes first.
-    public static IReadOnlyList<(string Heading, IReadOnlyList<SynthKind> Kinds)> Groups { get; } =
+    // Those that have a line of their own in the list of sounds. After them come one for all the
+    // simple effects, and one for Music, with all the instruments.
+    public static IReadOnlyList<SynthKind> Single { get; } = [
+        new(SynthRecipe.TbdName, "Nothing yet",
+            "Silence, for a sound that you still have to find. It keeps its place in the " +
+            "script until then."),
+        new(SynthRecipe.FoleyName, "Foley (footsteps, doors)",
+            "Footsteps on wood and stone, a door that opens and shuts, knocks, slaps, and " +
+            "a man who says eww or yuck, from recordings. Set the force for how hard they " +
+            "are, and make them uneven, as a person would be."),
+        new(SynthRecipe.WeatherName, "Weather (rain, storms)",
+            "Rain, wind and thunder, together or alone. Set the force for how strong each " +
+            "is: from a drizzle to a downpour, and from a far rumble to a crack of lightning."),
+    ];
+
+    // The simple effects, under their headings.
+    public static IReadOnlyList<(string Heading, IReadOnlyList<SynthKind> Kinds)> Simple { get; } =
     [
-        (null, [
-            new(SynthRecipe.TbdName, "Nothing yet",
-                "Silence, for a sound that you still have to find. It keeps its place in the " +
-                "script until then."),
-        ]),
-        ("Sound effects", [
-            new(SynthRecipe.FoleyName, "Foley (footsteps, doors)",
-                "Footsteps on wood and stone, a door that opens and shuts, knocks, slaps, and " +
-                "a man who says eww or yuck, from recordings. Set the force for how hard they " +
-                "are, and make them uneven, as a person would be."),
-            new(SynthRecipe.WeatherName, "Weather (rain, storms)",
-                "Rain, wind and thunder, together or alone. Set the force for how strong each " +
-                "is: from a drizzle to a downpour, and from a far rumble to a crack of lightning."),
+        ("In the background", [
             new("wind", "Wind",
                 "Wind that rises and falls. Loop it under a scene."),
             new("surf", "Surf",
@@ -42,9 +45,9 @@ public record SynthKind(string Name, string Title, string About) {
         ]),
         ("Signals and machines", [
             new("phone", "Old telephone",
-                "The bell of an old telephone, in the room."),
+                "Two rings of an old bell, in the room."),
             new("ringing", "Ringing, heard in the phone",
-                "What a caller hears until somebody answers."),
+                "What a caller hears. Loop it until somebody answers."),
             new("monitor", "Heart monitor",
                 "The beep of a monitor beside a hospital bed. Loop it, to keep the patient alive."),
             new("heartbeat", "Heartbeat",
@@ -53,54 +56,26 @@ public record SynthKind(string Name, string Title, string About) {
                 "Beeps the words that you type, which can have letters, digits and most " +
                 "punctuation."),
         ]),
-        ("Plucked and struck", [
-            new("harp", "Harp",
-                "Plucked strings that ring on. Good for stings, dreams and changes of scene."),
+    ];
+
+    // All the instruments, by family. This is the only place that has these.
+    public static IReadOnlyList<(string Heading, IReadOnlyList<SynthKind> Kinds)> Families {
+        get;
+    } = [
+        ("Keyboards", [
             new("piano", "Piano",
                 "A real grand piano, with all of its 88 keys. A note is held for as long as you " +
                 "say, and then stops. The lower the volume, the softer the touch."),
+            new("organ", "Church organ",
+                "Pipes in a big church. The notes are held for as long as you say."),
+        ]),
+        ("Plucked", [
+            new("harp", "Harp",
+                "Plucked strings that ring on. Good for stings, dreams and changes of scene."),
             new("guitar", "Guitar",
                 "Nylon strings. A chord is strummed, and stops at its end. Single notes ring on."),
-            new("music box", "Music box",
-                "Small, bright and a little eerie. It sounds best from C5 up."),
-            new("marimba", "Marimba",
-                "Wooden bars, warm and light. Repeat short notes quickly for a roll."),
-            new("chime", "Doorbell chime",
-                "Soft metal bars. Two notes make a doorbell, and more an announcement."),
-            new("bell", "Church bell",
-                "A big bell that rings for a long time. Low notes, such as E3, sound the " +
-                "largest. Repeat one for a bell that tolls."),
-            new(SynthRecipe.TimpaniName, "Timpani (kettledrums)",
-                "Real kettledrums, deep and with a pitch, for a big moment, from C2 to C4. " +
-                "Repeat short notes for a roll."),
         ]),
-        ("Held", [
-            new("flute", "Flute",
-                "Soft and breathy, for a lonely tune. It sounds best from C4 up. Tie the notes " +
-                "to play them in one breath."),
-            new("clarinet", "Clarinet",
-                "Hollow and smooth, dark on low notes and clear on high ones. It can be wistful " +
-                "or sly."),
-            new("oboe", "Oboe",
-                "Thin, nasal and plaintive, for a tune that has to be heard over everything " +
-                "else. It sounds best from C4 to C6."),
-            new("bassoon", "Bassoon",
-                "Low, dry and a little comical. Short notes are a clumsy walk, and long ones " +
-                "are grave. It sounds best from C2 to C4."),
-            new(SynthRecipe.TrumpetName, "Trumpet",
-                "A real trumpet, bright and bold when it is loud, and mellow when it is soft. A " +
-                "chord is several trumpets."),
-            new("horn", "French horn",
-                "Round, dark and far away, for something noble, or a call across a valley. " +
-                "Chords of them are warm."),
-            new("trombone", "Trombone",
-                "Broad and heavy, below the trumpet. Tie two notes to slide from one to the " +
-                "other."),
-            new("tuba", "Tuba",
-                "The lowest of the brass, round and weighty. It sounds best from C2 to C4."),
-            new("strings", "Strings",
-                "The violins, cellos and basses of an orchestra, held for as long as you say. " +
-                "Let them swell for drama, or repeat short notes for suspense."),
+        ("Bowed", [
             new(SynthRecipe.ViolinName, "Violin",
                 "A real violin, sweet and bright, held for as long as you say. Tie notes to play " +
                 "them with one stroke of the bow."),
@@ -113,41 +88,92 @@ public record SynthKind(string Name, string Title, string About) {
             new(SynthRecipe.BassName, "Double bass",
                 "A real double bass, bowed, deep and heavy, held for as long as you say. Tie notes " +
                 "to play them with one stroke of the bow."),
+            new("strings", "Strings",
+                "The violins, cellos and basses of an orchestra, held for as long as you say. " +
+                "Let them swell for drama, or repeat short notes for suspense."),
+        ]),
+        ("Woodwinds", [
+            new("flute", "Flute",
+                "Soft and breathy, for a lonely tune. It sounds best from C4 up. Tie the notes " +
+                "to play them in one breath."),
+            new("clarinet", "Clarinet",
+                "Hollow and smooth, dark on low notes and clear on high ones. It can be wistful " +
+                "or sly."),
+            new("oboe", "Oboe",
+                "Thin, nasal and plaintive, for a tune that has to be heard over everything " +
+                "else. It sounds best from C4 to C6."),
+            new("bassoon", "Bassoon",
+                "Low, dry and a little comical. Short notes are a clumsy walk, and long ones " +
+                "are grave. It sounds best from C2 to C4."),
+        ]),
+        ("Brass", [
+            new(SynthRecipe.TrumpetName, "Trumpet",
+                "A real trumpet, bright and bold when it is loud, and mellow when it is soft. A " +
+                "chord is several trumpets."),
+            new("horn", "French horn",
+                "Round, dark and far away, for something noble, or a call across a valley. " +
+                "Chords of them are warm."),
+            new("trombone", "Trombone",
+                "Broad and heavy, below the trumpet. Tie two notes to slide from one to the " +
+                "other."),
+            new("tuba", "Tuba",
+                "The lowest of the brass, round and weighty. It sounds best from C2 to C4."),
+        ]),
+        ("Percussion", [
+            new(SynthRecipe.DrumsName, "Drum machine",
+                "Drums and cymbals. Each note is the name of a drum, and a chord is several that " +
+                "are hit together. Repeat a bar for a beat."),
+            new(SynthRecipe.TimpaniName, "Timpani (kettledrums)",
+                "Real kettledrums, deep and with a pitch, for a big moment, from C2 to C4. " +
+                "Repeat short notes for a roll."),
+            new("bell", "Church bell",
+                "A big bell that rings for a long time. Low notes, such as E3, sound the " +
+                "largest. Repeat one for a bell that tolls."),
+            new("chime", "Doorbell chime",
+                "Soft metal bars. Two notes make a doorbell, and more an announcement."),
+            new("music box", "Music box",
+                "Small, bright and a little eerie. It sounds best from C5 up."),
+            new("marimba", "Marimba",
+                "Wooden bars, warm and light. Repeat short notes quickly for a roll."),
+        ]),
+        ("Voices and pads", [
             new("choir", "Choir, aah",
                 "Voices that sing without words, held for as long as you say. The low notes are " +
                 "men and the high ones women."),
             new("choir ooh", "Choir, ooh",
                 "The same voices with their mouths nearly closed, which is softer and further " +
                 "away."),
-            new("organ", "Church organ",
-                "Pipes in a big church. The notes are held for as long as you say."),
             new("pad", "Pad (soft chords)",
                 "Smooth, soft chords, to put under a scene. They are held for as long as you say, " +
                 "and start slowly. Let the volume swell for a change of mood."),
         ]),
-        ("Rhythm", [
-            new(SynthRecipe.DrumsName, "Drum machine",
-                "Drums and cymbals. Each note is the name of a drum, and a chord is several that " +
-                "are hit together. Repeat a bar for a beat."),
-        ]),
     ];
 
-    // Notes that have no instrument until an i=. It isn't in the list yet.
-    static readonly SynthKind music = new(SynthRecipe.MusicName, "Music",
-        "Notes without a default instrument. Each is played by the last i= in front of it, as in " +
-        "i=piano C4.");
+    // Notes for any instruments, and a recipe that starts without a default one.
+    public static SynthKind Music { get; } = new(SynthRecipe.MusicName, "Music",
+        "Notes for one instrument, or for several together. The default instrument plays them, " +
+        "until another one is inserted.");
 
     public static IReadOnlyList<SynthKind> All { get; } =
-        [.. Groups.SelectMany(group => group.Kinds), music];
+        [..Single, ..Simple.Concat(Families).SelectMany(group => group.Kinds), Music];
 
-    // What the list has in place of those for which IsSimple is true, and explains them.
-    public const string SimpleTitle = "Simple effects (wind, surf)",
-        SimpleAbout = "One sound that goes on by itself, to loop under a scene. There is nothing " +
-                      "to set. For several sounds together, or to say when each one comes and " +
-                      "how strong it is, choose Foley, or Weather, which has a wind of its own.";
+    // What the list of sounds has in place of the simple effects, and explains them.
+    public const string SimpleTitle = "Simple effects (wind, telephone)",
+        SimpleAbout = "One sound with nothing to set, except for the words of Morse code. Those " +
+                      "in the background are made to be looped, and so is any other that says " +
+                      "so. For several sounds together, or to say when each one comes and how " +
+                      "strong it is, choose Foley, or Weather, which has a wind of its own.";
 
-    public bool IsSimple => Name is "wind" or "surf" or "static" or "drone";
+    // What stands for no default instrument, and explains that.
+    public const string NoDefaultTitle = "No default",
+        NoDefaultAbout = "The recipe says which instrument plays, with an i= in front of the " +
+                         "first note, as in i=piano C4.";
+
+    public bool IsSimple => Simple.Any(group => group.Kinds.Contains(this));
     public bool HasTune => SynthRecipe.HasTune(Name);
+
+    // Whether it is Music or one of the instruments that can be the default in it.
+    public bool IsMusic => HasTune && !SynthRecipe.HasForce(Name);
 
     // Whether notes or words come after its name.
     public bool HasNotes => HasTune || Name == "morse";
@@ -212,10 +238,12 @@ public class SynthEditor {
         public bool CanBeChord => !IsRest && !IsGlide;
     }
 
-    // What came after the name of each sound when it was last chosen, so that choosing another one
-    // for a moment doesn't lose it. Notes that an instrument only took over from another aren't
-    // here until they are changed.
+    // The text that each sound had last, so that choosing another one for a moment doesn't lose
+    // it. All the instruments share the one of Music.
     readonly Dictionary<SynthKind, string> remembered = new();
+
+    // The last sound that the text named, or null if it never has.
+    SynthKind lastKind;
 
     // The length of the notes to add, or null for the one that is in effect where they go.
     string nextLength;
@@ -236,11 +264,17 @@ public class SynthEditor {
         Text = text;
         SelectionStart = Math.Clamp(Math.Min(start, end), 0, text.Length);
         SelectionEnd = Math.Clamp(Math.Max(start, end), 0, text.Length);
-        if(isChanged && Kind is SynthKind kind) remembered[kind] = Settings;
+        if(Kind is not SynthKind kind) return;
+        lastKind = kind;
+        if(isChanged) Remember(kind, text);
     }
 
 
     // The sound
+
+    void Remember(SynthKind kind, string text) {
+        remembered[kind.IsMusic ? SynthKind.Music : kind] = text;
+    }
 
     // The sound that the text is for, or null if it doesn't name one.
     public SynthKind Kind {
@@ -309,20 +343,31 @@ public class SynthEditor {
 
 
     // CHOOSE
-    // Makes the text one for this kind. If that sound was chosen before, it gets back what it had.
-    // An instrument without any notes takes over those of the instrument before it, if their notes
-    // have the same names, which those of the drums, foley and weather don't.
+    // Makes the text one for this kind, which is one of the list of sounds or a simple effect. If
+    // that sound was chosen before, it gets back what it had, and Music its default instrument too.
+    // What comes after a name that isn't right is kept for the sound that it was for.
     //
     public void Choose(SynthKind kind) {
-        if(Kind == kind) return;
-        string settings = remembered.GetValueOrDefault(kind, "");
+        if(Kind == kind || kind.IsMusic && Kind is { IsMusic: true }) return;
+        if(Kind is null && Settings != "") {
+            SynthKind owner = lastKind ?? (kind.HasNotes ? kind : SynthKind.Music);
+            if(owner.HasNotes) Remember(owner, owner.Name + Text[Text.IndexOf(',')..]);
+        }
         // The same number would be another length.
         if(SynthRecipe.HasTicks(kind.Name) != HasTicks) nextLength = null;
-        bool takesOver = settings == "" && kind.HasTune && Kind is { HasTune: true } &&
-                         kind.Hits == Kind.Hits;
-        if(takesOver) settings = Settings;
-        Write(kind.Name + (kind.HasNotes ? $", {settings}" : ""));
-        if(takesOver) remembered.Remove(kind);
+        Write(remembered.GetValueOrDefault(kind, kind.Name + (kind.HasNotes ? ", " : "")));
+    }
+
+
+    // CHOOSE INSTRUMENT
+    // Makes this the default instrument, or takes that away if it is Music. It only changes the
+    // word in front of the comma. Does nothing if the text isn't for music.
+    //
+    public void ChooseInstrument(SynthKind kind) {
+        if(Kind is not { IsMusic: true } || Kind == kind) return;
+        (int start, int end) = FindText(0, Text.Split(',')[0].Length).Value;
+        Replace(start, end, kind.Name);
+        FinishName();
     }
 
     // Replaces all of the text, and puts the cursor at its end.

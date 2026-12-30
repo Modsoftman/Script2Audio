@@ -36,8 +36,8 @@
     <Panel Grid.Row="1" Margin="0,16,0,0">
       <m:HelpButton />
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-        <Button x:Name="ProceedButton" Content="Proceed" IsDefault="True" IsEnabled="False"
-                Click="OnProceed" />
+        <Button x:Name="GenerateButton" Content="Generate" IsDefault="True" IsEnabled="False"
+                Click="OnGenerate" />
         <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" Click="OnCancel" />
       </StackPanel>
     </Panel>

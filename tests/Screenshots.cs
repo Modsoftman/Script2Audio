@@ -444,6 +444,7 @@ public sealed class Screenshots: IDisposable {
         recipe.CaretIndex = recipe.Text.IndexOf(" G4):2");
         Settle();
         Take(dialog, "synthesize", Place(dialog, Named(dialog, "KindBox"), Side.Right),
+             Place(dialog, Named(dialog, "DefaultBox"), Side.Right),
              Place(dialog, recipe, Side.Corner),
              Place(dialog, Named(dialog, "LengthBox"), Side.Corner),
              Place(dialog, Named(dialog, "ChordButton"), Side.Above),
@@ -468,6 +469,9 @@ public sealed class Screenshots: IDisposable {
         recipe.CaretIndex = recipe.Text.IndexOf(" } }");
         Settle();
         Take(dialog, "synthesize-weather");
+        recipe.Text = "morse, SOS";
+        Settle();
+        Take(dialog, "synthesize-simple");
         dialog.Close();
         Settle();
     }
@@ -843,7 +847,7 @@ public sealed class Screenshots: IDisposable {
     }
 
     static void Generate(GenerateWindow dialog) {
-        Click(dialog.FindControl<Button>("ProceedButton"));
+        Click(dialog.FindControl<Button>("GenerateButton"));
         for(int i = 0; i < 1000 && dialog.IsVisible; i++) {
             Thread.Sleep(10);
             Settle();

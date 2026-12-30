@@ -21,30 +21,39 @@
 
     <ScrollViewer x:Name="Scroller">
       <StackPanel>
-        <StackPanel Classes="field">
-          <TextBlock Text="Sound" />
-          <ComboBox x:Name="KindBox" m:TextSizes.Width="280" HorizontalAlignment="Left"
-                    MaxDropDownHeight="600"
-                    SelectionChanged="OnChooseKind">
-            <ComboBox.Styles>
-              <Style Selector="ComboBoxItem">
-                <Setter Property="Padding" Value="24,4" />
-              </Style>
-              <!-- The headings, which can't be chosen. -->
-              <Style Selector="ComboBoxItem:disabled">
-                <Setter Property="Padding" Value="11,6" />
-                <Setter Property="Margin" Value="0,6,0,2" />
-                <Setter Property="FontSize" Value="{DynamicResource SectionTextSize}" />
-                <Setter Property="FontWeight" Value="Bold" />
-              </Style>
-              <!-- Otherwise they would be dimmed, like anything else that is disabled. -->
-              <Style Selector="ComboBoxItem:disabled /template/ ContentPresenter">
-                <Setter Property="Foreground" Value="{DynamicResource BrownBrush}" />
-                <Setter Property="Background" Value="{DynamicResource ChipBrush}" />
-              </Style>
-            </ComboBox.Styles>
-          </ComboBox>
-        </StackPanel>
+        <WrapPanel ItemSpacing="24">
+          <StackPanel Classes="field">
+            <TextBlock Text="Sound" />
+            <ComboBox x:Name="KindBox" m:TextSizes.Width="280" HorizontalAlignment="Left"
+                      PlaceholderText="Choose a sound" SelectionChanged="OnChooseKind" />
+          </StackPanel>
+          <StackPanel x:Name="InstrumentPanel" Classes="field">
+            <TextBlock Text="Default instrument" />
+            <ComboBox x:Name="DefaultBox" m:TextSizes.Width="280" HorizontalAlignment="Left"
+                      MaxDropDownHeight="600"
+                      SelectionChanged="OnChooseDefault">
+              <ComboBox.Styles>
+                <!-- The box itself is in italics if there is no default. -->
+                <Style Selector="ComboBoxItem">
+                  <Setter Property="Padding" Value="24,4" />
+                  <Setter Property="FontStyle" Value="Normal" />
+                </Style>
+                <!-- The headings, which can't be chosen. -->
+                <Style Selector="ComboBoxItem:disabled">
+                  <Setter Property="Padding" Value="11,6" />
+                  <Setter Property="Margin" Value="0,6,0,2" />
+                  <Setter Property="FontSize" Value="{DynamicResource SectionTextSize}" />
+                  <Setter Property="FontWeight" Value="Bold" />
+                </Style>
+                <!-- Otherwise they would be dimmed, like anything else that is disabled. -->
+                <Style Selector="ComboBoxItem:disabled /template/ ContentPresenter">
+                  <Setter Property="Foreground" Value="{DynamicResource BrownBrush}" />
+                  <Setter Property="Background" Value="{DynamicResource ChipBrush}" />
+                </Style>
+              </ComboBox.Styles>
+            </ComboBox>
+          </StackPanel>
+        </WrapPanel>
         <TextBlock x:Name="AboutText" TextWrapping="Wrap" Margin="0,0,0,10" />
 
         <StackPanel Classes="field">
@@ -67,16 +76,17 @@
           <m:SizeHandle x:Name="RecipeHandle" Box="{Binding #RecipeBox}" Kind="Synthesize" />
         </StackPanel>
 
-        <StackPanel x:Name="WordsPanel" Classes="field"
+        <!-- SynthWindow puts a radio button for each of the simple effects in it. Morse code is the
+             last, so its words come after them, where they move nothing. -->
+        <StackPanel x:Name="SimplePanel" Spacing="4"
+                    m:HelpLink.Topic="INSTRUMENTS.md#sounds-without-notes" />
+
+        <StackPanel x:Name="WordsPanel" Classes="field" Margin="28,2,0,0"
                     m:HelpLink.Topic="INSTRUMENTS.md#sounds-without-notes">
           <TextBlock Text="Words" />
           <TextBox x:Name="WordsBox" />
           <TextBlock x:Name="MorseText" FontSize="{DynamicResource SectionTextSize}" TextWrapping="Wrap" Margin="0,6,0,0" />
         </StackPanel>
-
-        <!-- SynthWindow puts a radio button for each of the simple effects in it. -->
-        <StackPanel x:Name="SimplePanel" Spacing="4"
-                    m:HelpLink.Topic="INSTRUMENTS.md#sounds-without-notes" />
 
         <StackPanel x:Name="NotesPanel">
           <WrapPanel Margin="0,0,0,4">

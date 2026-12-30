@@ -29,12 +29,12 @@ public class SynthWindow: Window {
     // by itself takes to fade when its time is up.
     const double ShortestPress = 0.25, NoteFade = 0.08;
 
-    // The least heights of the piano and of the recipe, how high that is for a sound without
-    // notes, how high the drums are when there is no piano to take turns with, all but the first
-    // for text of the normal size. Two rows of foley are a little lower, as it has menus too, which
+    // The least heights of the piano and of the recipe, which a sound without notes always has, and
+    // how high the drums are when there is no piano to take turns with, all but the first for text
+    // of the normal size. Two rows of foley are a little lower, as it has menus too, which
     // are this wide for text of the normal size.
-    const double LeastPianoHeight = 150, LeastRecipeHeight = 128, PlainRecipeHeight = 186,
-                 PadsHeight = 116, FoleyPadsHeight = 76, MenuWidth = 136;
+    const double LeastPianoHeight = 150, LeastRecipeHeight = 128, PadsHeight = 116,
+                 FoleyPadsHeight = 76, MenuWidth = 136;
 
     // In the list of what a setting is for.
     const string Everything = "Everything";
@@ -56,11 +56,11 @@ public class SynthWindow: Window {
     readonly SoundCache sounds;
     readonly SamplePlayer player;
 
-    readonly ComboBox kindBox, lengthBox, tempoBox, durationBox, forBox;
+    readonly ComboBox kindBox, defaultBox, lengthBox, tempoBox, durationBox, forBox;
     readonly TextBox recipeBox, wordsBox;
     readonly TextBlock aboutText, status, morseText;
     readonly Control wordsPanel, notesPanel, pianoPanel, keysHelp, padsHelp, forPanel,
-                     foleyPanel, settingLine;
+                     foleyPanel, settingLine, instrumentPanel;
     readonly Button useButton, deleteButton, tieButton, insertButton, rampButton, glideButton,
                     downButton, upButton;
     readonly ToggleButton chordButton;
@@ -89,7 +89,7 @@ public class SynthWindow: Window {
 
     // The simple effect that is chosen, or was last. Only one of them can be in a recipe.
     readonly Panel simplePanel;
-    SynthKind simple = SynthKind.All.First(kind => kind.IsSimple);
+    SynthKind simple = SynthKind.Simple[0].Kinds[0];
 
     // Whether this is changing the controls, and not the user.
     bool isShowing;
@@ -147,6 +147,8 @@ public class SynthWindow: Window {
         lastSettings = windowSettings?.ReadLastSettings() ?? [];
         AvaloniaXamlLoader.Load(this);
         kindBox = this.FindControl<ComboBox>("KindBox");
+        defaultBox = this.FindControl<ComboBox>("DefaultBox");
+        instrumentPanel = this.FindControl<Control>("InstrumentPanel");
         lengthBox = this.FindControl<ComboBox>("LengthBox");
         tempoBox = this.FindControl<ComboBox>("TempoBox");
         durationBox = this.FindControl<ComboBox>("DurationBox");
@@ -185,22 +187,25 @@ public class SynthWindow: Window {
         marks = this.FindControl<RecipeMarks>("Marks");
 
         Title = sound.Name.Trim() == "" ? "Synthesize" : $"Synthesize: {sound.Name.Trim()}";
-        foreach((string heading, IReadOnlyList<SynthKind> kinds) in SynthKind.Groups) {
-            if(heading is not null) {
-                var item = new ComboBoxItem { Content = heading, IsEnabled = false };
-                // Otherwise, typing its first letter would choose it.
-                TextSearch.SetText(item, " ");
-                kindBox.Items.Add(item);
-            }
-            foreach(SynthKind kind in kinds) {
-                if(kind.IsSimple) simplePanel.Children.Add(MakeChoice(kind));
-                // The first stands for all of them.
-                if(kind.IsSimple && kind != simple) continue;
-                kindBox.Items.Add(new ComboBoxItem {
-                    Content = kind.IsSimple ? SynthKind.SimpleTitle : kind.Title,
-                    Tag     = kind,
-                });
-            }
+        foreach(SynthKind kind in SynthKind.Single) AddItem(kindBox, kind, kind.Title);
+        // One of them stands for all.
+        AddItem(kindBox, simple, SynthKind.SimpleTitle);
+        AddItem(kindBox, SynthKind.Music, SynthKind.Music.Title);
+        AddItem(defaultBox, SynthKind.Music, SynthKind.NoDefaultTitle).FontStyle =
+            FontStyle.Italic;
+        foreach((string heading, IReadOnlyList<SynthKind> kinds) in SynthKind.Families) {
+            var item = new ComboBoxItem { Content = heading, IsEnabled = false };
+            // Otherwise, typing its first letter would choose it.
+            TextSearch.SetText(item, " ");
+            defaultBox.Items.Add(item);
+            foreach(SynthKind kind in kinds) AddItem(defaultBox, kind, kind.Title);
+        }
+        foreach((string heading, IReadOnlyList<SynthKind> kinds) in SynthKind.Simple) {
+            simplePanel.Children.Add(new TextBlock {
+                Text   = heading,
+                Margin = new Thickness(0, simplePanel.Children.Count == 0 ? 0 : 10, 0, 0),
+            });
+            foreach(SynthKind kind in kinds) simplePanel.Children.Add(MakeChoice(kind));
         }
         var menus = this.FindControl<Panel>("FoleyMenus");
         foreach(FoleyCategory category in FoleyCategory.All) menus.Children.Add(MakeMenu(category));
@@ -323,7 +328,7 @@ public class SynthWindow: Window {
     }
 
 
-    // Chooses the sound with this name, one of SynthRecipe.Names.
+    // Chooses the sound with this name, one of SynthRecipe.Names that isn't an instrument.
     public void Choose(string name) {
         Change(() => editor.Choose(SynthKind.All.First(kind => kind.Name == name)));
     }
@@ -363,8 +368,8 @@ public class SynthWindow: Window {
 
     // Has F1 be about the sound that is chosen, where that makes a difference.
     void ShowTopics(SynthKind kind) {
-        HelpTopic about = HelpTopic.ForInstrument(kind?.Name);
-        HelpLink.SetTopic(kindBox, $"{about.Document}#{about.Heading}");
+        SetTopic(kindBox, kind is { IsMusic: true } ? SynthKind.Music : kind);
+        SetTopic(defaultBox, kind);
         HelpLink.SetTopic(FindSetting(SynthEditor.Force).Choice, "MUSIC_NOTATION.md#" +
             (kind?.Name == SynthRecipe.WeatherName ? "weather" : "foley"));
         bool hasTicks = kind is not null && SynthRecipe.HasTicks(kind.Name);
@@ -373,6 +378,32 @@ public class SynthWindow: Window {
         }) {
             HelpLink.SetTopic(box, "MUSIC_NOTATION.md#" + (hasTicks ? "ticks" : "durations"));
         }
+
+        static void SetTopic(Control box, SynthKind kind) {
+            HelpTopic about = HelpTopic.ForInstrument(kind?.Name);
+            HelpLink.SetTopic(box, $"{about.Document}#{about.Heading}");
+        }
+    }
+
+    // Shows the default instrument, which only music has.
+    void ShowDefault(SynthKind kind) {
+        instrumentPanel.IsVisible = kind is { IsMusic: true };
+        if(!instrumentPanel.IsVisible) return;
+        SelectItem(defaultBox, own => own == kind);
+        bool hasNone = kind == SynthKind.Music;
+        defaultBox.FontStyle = hasNone ? FontStyle.Italic : FontStyle.Normal;
+        ToolTip.SetTip(defaultBox, hasNone ? SynthKind.NoDefaultAbout : kind.About);
+    }
+
+    static ComboBoxItem AddItem(ComboBox box, SynthKind kind, string title) {
+        var item = new ComboBoxItem { Content = title, Tag = kind };
+        box.Items.Add(item);
+        return item;
+    }
+
+    static void SelectItem(ComboBox box, Predicate<SynthKind> matches) {
+        box.SelectedItem = box.Items.OfType<ComboBoxItem>().FirstOrDefault(
+            item => item.Tag is SynthKind own && matches(own));
     }
 
     // Brings everything but the text up to date with it. "unfinished" is a sound that gets no pad
@@ -380,17 +411,16 @@ public class SynthWindow: Window {
     void ShowControls(string unfinished = null) {
         isShowing = true;
         SynthKind kind = editor.Kind;
-        kindBox.SelectedItem = kindBox.Items.OfType<ComboBoxItem>().FirstOrDefault(
-            item => item.Tag is SynthKind own &&
-                    (own == kind || own.IsSimple && kind is { IsSimple: true }));
-        // One that isn't in the list is named here.
-        kindBox.PlaceholderText = kind?.Title ?? "Choose a sound";
+        SelectItem(kindBox, own => own == kind || own.IsSimple && kind is { IsSimple: true } ||
+                                   own.IsMusic && kind is { IsMusic: true });
+        ShowDefault(kind);
         simplePanel.IsVisible = kind is { IsSimple: true };
         if(simplePanel.IsVisible) simple = kind;
-        foreach(RadioButton choice in simplePanel.Children.Cast<RadioButton>()) {
-            choice.IsChecked = choice.Tag == simple;
+        foreach(RadioButton choice in simplePanel.Children.OfType<RadioButton>()) {
+            choice.IsChecked = choice.Tag as SynthKind == simple;
         }
-        aboutText.Text = simplePanel.IsVisible ? SynthKind.SimpleAbout : kind?.About ??
+        aboutText.Text = simplePanel.IsVisible ? SynthKind.SimpleAbout :
+                         instrumentPanel.IsVisible ? SynthKind.Music.About : kind?.About ??
                          "These sounds need no file. The app makes them itself, for free.";
         notesPanel.IsVisible = kind is { HasTune: true };
         // With notes, there is too much under it for that to have a line of its own.
@@ -557,8 +587,7 @@ public class SynthWindow: Window {
         bool hasPiano = notesPanel.IsVisible && pianoPanel.IsVisible;
         bool hasPads = notesPanel.IsVisible && pads.IsVisible;
         Control keys = hasPads ? padsScroller : piano;
-        double leastRecipe = LeastRecipeHeight *
-                             TextSizes.Growth;
+        double leastRecipe = LeastRecipeHeight * TextSizes.Growth;
         double others = ((Control)scroller.Content).DesiredSize.Height - recipeBox.Height -
                         (hasPiano || hasPads ? keys.Height : 0);
         // Everything is laid out in whole pixels, so a fraction more would already have to scroll.
@@ -573,13 +602,18 @@ public class SynthWindow: Window {
             room -= keys.Height;
         }
         if(recipeHandle.IsChosen) return;
-        recipeBox.Height = notesPanel.IsVisible ? Math.Max(leastRecipe, room)
-                                                : PlainRecipeHeight * TextSizes.Growth;
+        recipeBox.Height = notesPanel.IsVisible ? Math.Max(leastRecipe, room) : leastRecipe;
     }
 
     void OnChooseKind(object sender, SelectionChangedEventArgs e) {
         if(!isShowing && kindBox.SelectedItem is ComboBoxItem { Tag: SynthKind kind }) {
             Change(() => editor.Choose(kind.IsSimple ? simple : kind));
+        }
+    }
+
+    void OnChooseDefault(object sender, SelectionChangedEventArgs e) {
+        if(!isShowing && defaultBox.SelectedItem is ComboBoxItem { Tag: SynthKind kind }) {
+            Change(() => editor.ChooseInstrument(kind));
         }
     }
 

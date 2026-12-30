@@ -26,7 +26,7 @@ public class GenerateWindow: Window {
     readonly Control problemsPanel, progressPanel;
     readonly ItemsControl problemsList;
     readonly ProgressBar bar;
-    readonly Button proceedButton;
+    readonly Button generateButton;
     readonly CancellationTokenSource closing = new();
 
     // The script, once it has been checked, or null if it has mistakes.
@@ -59,7 +59,7 @@ public class GenerateWindow: Window {
         progressPanel = this.FindControl<Control>("ProgressPanel");
         problemsList = this.FindControl<ItemsControl>("ProblemsList");
         bar = this.FindControl<ProgressBar>("Bar");
-        proceedButton = this.FindControl<Button>("ProceedButton");
+        generateButton = this.FindControl<Button>("GenerateButton");
 
         Opened += async (_, _) => await CheckAsync();
         // This is also how Cancel stops whatever is being done.
@@ -83,8 +83,8 @@ public class GenerateWindow: Window {
                 await ProceedAsync();
                 return;
             }
-            proceedButton.IsEnabled = true;
-            proceedButton.Focus();
+            generateButton.IsEnabled = true;
+            generateButton.Focus();
         } catch(TaskAgiException ex) {
             summary.Text = $"The script couldn't be checked. {ex.Message}";
         } catch(OperationCanceledException) {
@@ -138,7 +138,7 @@ public class GenerateWindow: Window {
                              $"{number:N0} {noun}{(number == 1 ? "" : "s")}");
     }
 
-    async void OnProceed(object sender, RoutedEventArgs e) => await ProceedAsync();
+    async void OnGenerate(object sender, RoutedEventArgs e) => await ProceedAsync();
 
     async Task ProceedAsync() {
         SetWorking(true);
@@ -160,13 +160,13 @@ public class GenerateWindow: Window {
                 ex is ScriptException failure ? Describe(failure.Line, failure.Reason) : ex.Message,
             };
             problemsPanel.IsVisible = true;
-            proceedButton.Content = "Try Again";
+            generateButton.Content = "Try Again";
         }
     }
 
     void SetWorking(bool isWorking) {
         progressPanel.IsVisible = isWorking;
-        proceedButton.IsEnabled = !isWorking;
+        generateButton.IsEnabled = !isWorking;
     }
 
     static bool IsExpected(Exception ex) {

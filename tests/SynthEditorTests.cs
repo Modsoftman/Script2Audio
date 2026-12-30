@@ -26,7 +26,8 @@ public class SynthEditorTests {
         Assert.Equal(SynthRecipe.Names.Order(), SynthKind.All.Select(kind => kind.Name).Order());
         Assert.All(SynthKind.All, kind => {
             var editor = new SynthEditor();
-            editor.Choose(kind);
+            editor.Choose(kind.IsMusic ? SynthKind.Music : kind);
+            if(kind.IsMusic) editor.ChooseInstrument(kind);
             Assert.Equal(kind, editor.Kind);
         });
     }

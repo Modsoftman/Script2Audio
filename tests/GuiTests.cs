@@ -713,8 +713,8 @@ public sealed class GuiTests: IDisposable {
     // Generates the speech of the whole script, as it is now, and waits until it can be heard.
     void Generate(MainWindow window) {
         GenerateWindow dialog = OpenGenerate(window);
-        if(dialog is not null && ButtonOf(dialog, "ProceedButton").IsEnabled) {
-            Click(ButtonOf(dialog, "ProceedButton"));
+        if(dialog is not null && ButtonOf(dialog, "GenerateButton").IsEnabled) {
+            Click(ButtonOf(dialog, "GenerateButton"));
         }
         WaitFor(() => dialog?.IsVisible != true);
         WaitForMix(window);
@@ -730,7 +730,7 @@ public sealed class GuiTests: IDisposable {
         Assert.Equal(["door: door.mp3\n'door' is never used in the script."], ProblemsOf(dialog));
         Assert.Empty(SpeechRequests);
 
-        Click(ButtonOf(dialog, "ProceedButton"));
+        Click(ButtonOf(dialog, "GenerateButton"));
         WaitFor(() => !dialog.IsVisible);
         Assert.False(dialog.IsVisible);
         Assert.Equal(2, SpeechRequests.Length);
@@ -750,7 +750,7 @@ public sealed class GuiTests: IDisposable {
         dialog = OpenGenerate(window);
         Assert.StartsWith("1 dialog must be generated, with 8 characters.",
                           TextOf(dialog, "Summary"));
-        Click(ButtonOf(dialog, "ProceedButton"));
+        Click(ButtonOf(dialog, "GenerateButton"));
         WaitFor(() => !dialog.IsVisible);
         Assert.Equal(3, SpeechRequests.Length);
         WaitForMix(window);
@@ -778,7 +778,7 @@ public sealed class GuiTests: IDisposable {
         var first = new TaskCompletionSource();
         var second = new TaskCompletionSource();
         server.Ready = first.Task;
-        Click(ButtonOf(dialog, "ProceedButton"));
+        Click(ButtonOf(dialog, "GenerateButton"));
         Assert.Equal("Generating the speech, 1 of 3 (Mara)",
                      TextOf(dialog, "StageText"));
         Assert.Equal(0, bar.Value);

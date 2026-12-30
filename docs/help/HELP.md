@@ -227,7 +227,7 @@ The title bar then shows how many minutes you have used in this session and this
 3. Press Enter twice, and type a name, a colon and some words, such as `Mara: Who's there?`
 4. Click somewhere else. Anyone new is added to **Voices**, with a voice that suits their name.
 5. Click a dialog, and press **Play** in the panel to hear it.
-6. Choose **Audio > Generate Speech**. The app says what it will cost. Press **Proceed**.
+6. Choose **Audio > Generate Speech**. The app says what it will cost. Press **Generate**.
 7. Press **Play script**, at the bottom right, to hear the whole script.
 8. Choose **File > Export Audio** to save it as a file.
 
@@ -828,25 +828,26 @@ Press **Add sound**, and then **Browse…** in the panel to find an MP3, Ogg Vor
 
 The app can make some sounds itself: a harp, a grand piano, a violin, a viola, a cello, a double bass, a trumpet and timpani, which play recordings of real ones, a music box, a church bell, a doorbell chime, soft chords, a guitar, a marimba, a flute, a clarinet, an oboe, a bassoon, a French horn, a trombone, a tuba, a church organ, a choir and strings, which play any notes that you like, a drum machine, footsteps, slaps, rain, thunder, and Morse code, a heartbeat, a heart monitor, telephones, wind, surf, radio static and a drone. They need no file, are free, and use none of your minutes.
 
-Press **Synthesize…** in the panel of a sound, and choose one from the list. The **Sound effects** come first, with foley and weather at the top, and the instruments last: under **Plucked and struck** are those whose notes die away by themselves, and under **Held** those whose notes last as long as you say. **Simple effects** are wind, surf, radio static and a drone. Choose one of the four, which needs nothing else. For Morse code, type the words. An instrument needs notes, which you can click on the piano, type, or both:
+Press **Synthesize…** in the panel of a sound, and choose a kind of sound from the list: **Foley**, **Weather**, **Simple effects** or **Music**. [Simple effects](#simple-effects) need nothing else. Music has all the instruments, and needs notes, which you can click on the piano, type, or both:
 
 ![The dialog that synthesizes a sound](screenshots/synthesize.png)
 
-1. **Sound.** Hold the pointer over it to read what it is like and good for. If you change from one instrument to another, the new one gets the same notes, unless it has its own from before. Each sound keeps what you gave it until you close the dialog, so you can go back to it.
-2. **Recipe.** What goes in the script. The controls below only change this text, and always agree with it, and **Ctrl+Z** undoes what they did too. Click a note to hear it, or go from one to the next with the arrow keys. Beside its label is how long the sound takes, or what is wrong with it, and the part to blame is marked in red. If that is too long to fit, hold the pointer over it. Drag the handle under the box to make it higher or lower, or double-click it to fit the box to the recipe.
-3. **Note duration,** for the next note, or for the one that the cursor is in.
-4. **Chord** has each key add to the note at the cursor, or take it out. Holding **Shift** does the same, and so does typing a `+` after a note.
-5. **Tie** holds the note at the cursor on into the next one. **Glide** has it slide to the next key that you click. Both undo it if you press them again.
-6. **Rest** adds a silence, as long as the note duration. For one in [ticks](../MUSIC_NOTATION.md#ticks), which are beats of the tempo, type `T:4`. **Parallel** adds `{ | }`, for parts that are played together, and **Repeat** adds `2{ }`, for notes that are played twice, or as often as the number says. If notes are selected, these go around them.
-7. **The piano.** A key adds a note at the cursor. If a note is selected, the key changes it. It grows with the window. If that is too narrow for all of the keys, arrows beside them go to lower and higher notes. The piano as an instrument has all 88 keys, the violin, the viola, the cello, the double bass, the trumpet and the timpani those of their [own ranges](../INSTRUMENTS.md#the-instruments-at-a-glance), and the other instruments the 61 in the middle. When a sound has several instruments, the keys that the instrument at the cursor can't play are gray.
-8. **The settings.** Choose one in the row of names, and type its value in the box under them, or choose one from its list. It does nothing until you press **Insert**, or **Enter** in the box, which puts it where the cursor is, for all the notes after it. **Pan** is where the notes are heard, from -100, the left, to 100, the right. For a change that comes little by little, press **Start Ramp**, add some notes, and then insert the volume, tempo or pan to end at. The button is dimmed for the settings that can't change like that. The dialog opens with the setting that you used last.
+1. **Sound,** which is **Music** here. If you choose another kind, each keeps what you gave it until you close the dialog, so you can go back to it.
+2. **Default instrument,** which plays the notes until you insert another **Instrument**. The instruments are sorted by family, such as **Keyboards** and **Bowed**. Hold the pointer over the box to read what the one that you chose is like and good for. Choosing another only changes the word in front of the comma of the recipe, and all the notes stay as they are. *No default* writes `music` there, as in a new recipe. Then there has to be an instrument in front of the first note, as in `music, i=piano C4`, and the line above the recipe says so if there is none.
+3. **Recipe.** What goes in the script. The controls below only change this text, and always agree with it, and **Ctrl+Z** undoes what they did too. Click a note to hear it, or go from one to the next with the arrow keys. Beside its label is how long the sound takes, or what is wrong with it, and the part to blame is marked in red. If that is too long to fit, hold the pointer over it. Drag the handle under the box to make it higher or lower, or double-click it to fit the box to the recipe.
+4. **Note duration,** for the next note, or for the one that the cursor is in.
+5. **Chord** has each key add to the note at the cursor, or take it out. Holding **Shift** does the same, and so does typing a `+` after a note.
+6. **Tie** holds the note at the cursor on into the next one. **Glide** has it slide to the next key that you click. Both undo it if you press them again.
+7. **Rest** adds a silence, as long as the note duration. For one in [ticks](../MUSIC_NOTATION.md#ticks), which are beats of the tempo, type `T:4`. **Parallel** adds `{ | }`, for parts that are played together, and **Repeat** adds `2{ }`, for notes that are played twice, or as often as the number says. If notes are selected, these go around them.
+8. **The piano.** A key adds a note at the cursor. If a note is selected, the key changes it. It grows with the window. If that is too narrow for all of the keys, arrows beside them go to lower and higher notes. The piano as an instrument has all 88 keys, the violin, the viola, the cello, the double bass, the trumpet and the timpani those of their [own ranges](../INSTRUMENTS.md#the-instruments-at-a-glance), and the other instruments the 61 in the middle. When a sound has several instruments, the keys that the instrument at the cursor can't play are gray.
+9. **The settings.** Choose one in the row of names, and type its value in the box under them, or choose one from its list. It does nothing until you press **Insert**, or **Enter** in the box, which puts it where the cursor is, for all the notes after it. **Pan** is where the notes are heard, from -100, the left, to 100, the right. For a change that comes little by little, press **Start Ramp**, add some notes, and then insert the volume, tempo or pan to end at. The button is dimmed for the settings that can't change like that. The dialog opens with the setting that you used last.
    - **Instrument** goes on with another instrument, or with drums, so that one sound can have a whole band. To have two at once, press **Parallel**, and insert the instrument at the start of the second part. It is then only for that part. The piano or the drums under the recipe are for the instrument where the cursor is. If one is too loud, insert a lower volume in its part. Foley and weather can't be mixed with instruments.
    - **Rubato** and **Accents** keep music from sounding like a machine. With rubato, the beat moves on in the middle of each phrase and slows down at its end. In 60/4, 60 is how much, up to 200, where 100 is already a lot, and 4 how many bars there are in a phrase. With accents, some beats are stronger than the others. In 50, or 50/2,4, the number is how much, up to 100, and after the / you can say which beats. Without that, they are the usual ones, such as the first of each bar. & is halfway to the next beat, so 50/& stresses the offbeats.
    - **Time signature** says where the bars are for both of those, and changes nothing by itself. The first bar starts where you insert it. Once there is one, the line above the recipe also says how many bars there are, which shows whether a duration is wrong. The time signature and the rubato can't go in one of several parallel parts, but go in front of them.
-9. **Play** or repeat the sound as it is now, go back to its start, or skip back or forward 5 seconds in it. The piano shows the keys as they are played, and the recipe lights up the notes and rests that it has got to, and scrolls along with them. It can take a few seconds to make. When the whole script plays, its sounds are made beforehand, so there is no delay.
-10. **Use This Sound** puts it in the script.
+10. **Play** or repeat the sound as it is now, go back to its start, or skip back or forward 5 seconds in it. The piano shows the keys as they are played, and the recipe lights up the notes and rests that it has got to, and scrolls along with them. It can take a few seconds to make. When the whole script plays, its sounds are made beforehand, so there is no delay.
+11. **Use This Sound** puts it in the script.
 
-The **Drum machine** has ten drums and cymbals in place of the piano. They work like the keys: click one to add it, or turn on **Chord** to hit several together. Select a bar and press **Repeat** to make a beat of it. To have drums along with a tune, choose the instrument of the tune as the sound, and insert `drums` as the **Instrument** of a parallel part.
+The **Drum machine**, under **Percussion**, has ten drums and cymbals in place of the piano. They work like the keys: click one to add it, or turn on **Chord** to hit several together. Select a bar and press **Repeat** to make a beat of it. To have drums along with a tune, choose the instrument of the tune as the default, and insert `drums` as the **Instrument** of a parallel part.
 
 ![The drums, in place of the piano](screenshots/synthesize-drums.png)
 
@@ -856,13 +857,24 @@ Foley has three more settings in the row of names, in place of those that are on
 
 ![Foley, with a menu for each kind of sound, and a pad for each one in the recipe](screenshots/synthesize-foley.png)
 
-**Weather** has pads for rain, wind and thunder, which work in the same way. **Force** is how strong each is, from 0 to 100: from a drizzle to a downpour, from a breeze to a gale, and from a rumble far away to lightning that strikes close by. Rain and wind last for their durations, which are in ticks too, and thunder for as long as it rolls. For a storm, put the three in **Parallel** parts. A sound is as loud as its force says, so a drizzle by itself is quiet. In a script, the name for these is `weather`. For wind alone, without any settings, there is also one in **Simple effects**.
+**Weather** has pads for rain, wind and thunder, which work in the same way. **Force** is how strong each is, from 0 to 100: from a drizzle to a downpour, from a breeze to a gale, and from a rumble far away to lightning that strikes close by. Rain and wind last for their durations, which are in ticks too, and thunder for as long as it rolls. For a storm, put the three in **Parallel** parts. A sound is as loud as its force says, so a drizzle by itself is quiet. In a script, the name for these is `weather`. For wind alone, without any settings, there is also one in [Simple effects](#simple-effects).
 
 ![Weather, with a storm whose thunder is left to chance](screenshots/synthesize-weather.png)
 
 Some things can be left to chance, so that they don't come like clockwork. For foley and weather, as the **Force**, `20..90` gives each step or thunder after it a force of its own, from 20 to 90, and `50?` gives each one a force that is mostly near 50. For a rest whose length varies, type it in the recipe of any instrument, such as `T:1..5` for 1 to 5 ticks, or `T:1..5?` for one that is mostly near the middle. [Mostly near a middle](../MUSIC_NOTATION.md#mostly-near-a-middle) says how to set how much they vary, and to have a much harder one or a much longer rest now and then. A repeat plays the same choices each time. To have new ones each time, put a `?` after its count, as in `6?{ thunder T:2..4 }`. The **Loop** of a cue always repeats the whole sound exactly, so make the sound longer if that is noticed. What the app picks stays the same whenever you play or export the script, until you [regenerate](#regenerate-a-synthesized-sound) the sound.
 
 [Musical notation](../MUSIC_NOTATION.md) describes everything that you can type in the recipe. You can write it in the script itself too, after the name of the sound and in square brackets, on as many lines as you like. To hear what is possible, open **Help > Examples > Synthesized Sounds**, which has every sound and an example of all of the notation.
+
+### Simple effects
+
+These are single sounds that need no notes and have nothing to set. Under **Synthesize…**, choose **Simple effects** from the list, and then one of them:
+
+![The simple effects, with Morse code chosen](screenshots/synthesize-simple.png)
+
+- **In the background:** wind, surf, radio static and a drone. They are made to be [looped](#cue-a-sound) under a scene.
+- **Signals and machines:** an old telephone, the ringing that a caller hears, a heart monitor, a heartbeat and Morse code. Loop the ringing, the monitor or the heartbeat for as long as you need it. For Morse code, type the words in the box under it, which shows their dots and dashes too.
+
+[Sounds without notes](../INSTRUMENTS.md#sounds-without-notes) says how long each one lasts.
 
 ### Show or hide a long recipe
 
@@ -976,7 +988,7 @@ Choose **Append > Pause** for a silence after the entry that you are in, and set
 
 ## Generate the whole script
 
-Choose **Audio > Generate Speech**, or press Ctrl+G. The app works out which dialogs have no speech yet, and about how many minutes they will use. Nothing is sent until you press **Proceed**.
+Choose **Audio > Generate Speech**, or press Ctrl+G. The app works out which dialogs have no speech yet, and about how many minutes they will use. Nothing is sent until you press **Generate**.
 
 ![The window that says what generating will cost](screenshots/generate.png)
 

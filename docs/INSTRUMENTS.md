@@ -296,7 +296,7 @@ storm: [weather, t=60
 
 ## Sounds without notes
 
-These only have a name, except for `morse`, which is followed by the words to send. All can be looped without a gap.
+These only have a name, except for `morse`, which is followed by the words to send. All can be looped without a gap. In the **Synthesize…** dialog, they are the **Simple effects**.
 
 | Sound | What is heard | Lasts, in seconds |
 |---|---|---|
