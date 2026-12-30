@@ -73,6 +73,8 @@
   .drop { position:absolute; left:60.4%; top:2.2em; width:19%; background:#fff; border:1px solid var(--line); box-shadow:0 3px 8px #0003; z-index:2; font-size:.9em; } .drop div { padding:.35em .8em; } .hov { background:var(--chip); } .b.open { background:#D6C5A3; }
   .list { width:300px; height:430px; overflow:hidden; border:1px solid var(--line); background:#fff; font-size:15px; } .list div { padding:4px 24px; } .list .h { padding:5px 11px; margin:4px 0 2px; background:var(--chip); color:var(--brown); font-weight:700; } .list .me { background:var(--amber); color:#fff; }
   .set { display:grid; grid-template-columns:repeat(4,1fr); gap:.5em 1.4em; } .set label { font-size:.8125em; color:#3f382d; display:block; margin-bottom:.1em; } .set .r .in { flex:1; width:auto; }
+  .vals { display:inline-flex; border:1px solid var(--line); border-radius:3px; overflow:hidden; font-size:.875em; } .vals span { padding:.28em .7em; background:var(--btn); color:var(--brown); border-right:1px solid var(--line); min-width:7em; display:flex; justify-content:space-between; gap:.6em; } .vals span:last-child { border:0; } .vals u { text-decoration:none; opacity:.65; } .vals .on { background:var(--amber); color:#fff; } .vals .ch u { opacity:1; font-weight:700; } .vals .ch:not(.on) u { color:var(--blue); }
+  .now { font:600 1.05em "Segoe UI"; color:var(--brown); width:7.6em; } .ins { min-width:7em; } .ins.lit { background:var(--amber); color:#fff; }
 </style></head><body><script>
 // Icons
 const svg = (d, w = 16) => `<svg viewBox="0 0 ${w} 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -162,6 +164,24 @@ const foley = synthFrame('Foley', 'Real recordings of steps, doors, knocks, slap
    <div class="drop"><div class="hov">Eww</div><div>Yuck</div></div></div>
    <div class="note" style="margin:.5em 0 .3em">In this recipe</div><div class="pads">${pad('Step on wood')}${pad('Knock', 1)}${pad('Door shuts')}${pad('')}${pad('')}</div></div>`,
   settings([['Volume','Tempo','Pan','Duration'],['Force','Uneven','Voice']], 'Force', '70', '0 to 100', { for: 'Everything' }));
+// The dialog for music: steps 11 to 13.
+const vals = (names, on) => `<span class="vals">${names.map(([n, v, ch]) => `<span class="${n == on ? 'on' : ''} ${ch ? 'ch' : ''}">${n}<u>${v}</u></span>`).join('')}</span>`;
+const music = `<div class="win" style="padding:16px;gap:9px">
+  <div class="r"><label class="note" style="width:4em">Sound</label><span class="in" style="width:15em">Music</span><span class="note" style="margin-left:1.4em">Default instrument</span><span class="in" style="width:12em">Harp</span></div>
+  <div><div class="r"><span class="note">Recipe</span><span class="note" style="margin-left:1.5em">4.8 seconds, and then it fades</span></div>
+  <div class="box" style="height:9.6em;margin-top:.2em">harp, t=100 d=8
+  { { C3 G3 C4 G3 }
+  | i=cello v=60 (C3 E3):2 G3 A3
+  | i=flute C5:2 E5:2 }</div><div class="grip"></div></div>
+  <div class="r" style="gap:.4em">${note('Default (8)', btn('Tie') + btn('Glide','off')).replace('width:4.6em', 'width:7.6em').replace('</span><span class="b ">Rest', '</span>' + btn('Set as default','off') + sep + '<span class="b ">Rest')}<span style="margin-left:auto"></span><span class="c on">Try without adding</span></div>
+  <div><div class="r" style="gap:.4em;flex-wrap:wrap"><span class="note" style="width:7em">Instrument</span><span class="now">Cello</span>${['Keyboards','Plucked','Bowed','Woodwinds','Brass','Percussion','Voices and pads'].map(t => btn(t + ' ▾')).join('')}</div>
+   <div class="r" style="gap:.4em;margin-top:.5em"><span class="note" style="width:7em">In this recipe</span>${btn('Harp','ins lit')}${btn('Cello','ins')}${btn('Flute','ins lit')}</div></div>
+  <div class="note">Click a key to hear an eighth note on the cello, with the settings below. Nothing is added to the recipe.</div>
+  <div class="keys">${Array.from({length:36},(_, i) => `<i class="${[2,6].includes(i % 7) || i == 35 ? '' : 'bk'} ${[7,11,21].includes(i) ? 'lit' : ''}"></i>`).join('')}</div>
+  <div><div class="r" style="gap:.5em">${vals([['Volume','60'],['Tempo','100'],['Pan','-40',1]], 'Pan')}${vals([['Time signature','4/4'],['Rubato','none'],['Accents','none']], 'Pan')}</div>
+  <div class="r" style="gap:.5em;margin-top:.55em"><span class="in">-40</span>${btn('Insert')}${btn('Start Ramp')}<span class="undo" style="margin:0 .2em">↺</span><span class="note">Stereo pan: -100 is full left, 100 is full right. Choose a value, or type your own.</span></div></div>
+  <div style="flex:1"></div>
+  <div class="r"><span class="ic q" style="margin:0">?</span><span style="margin:auto" class="r">${playing()}</span>${btn('Use This Sound','main')}&nbsp;${btn('Cancel')}</div></div>`;
 const list = items => `<div class="list">${items.map(t => t[0] == '#' ? `<div class="h">${t.slice(1)}</div>` : t[0] == '*' ? `<div class="me">${t.slice(1)}</div>` : `<div>${t}</div>`).join('')}</div>`;
 
 const options = head('All sounds', { bare: 1 }) + `<div class="body"><div class="note">For every sound in the script, on top of its own.</div>` + group('Mix', 'free to change', row('Volume','80','%',{ set: 1 }) + row('Tempo','1','times') + row('Pitch','0','semitones')) + `</div>`;
@@ -182,6 +202,7 @@ const figures = [
   ['large-text', 1400, 880, `<div class="win" style="font-size:22px"><div class="title" style="font-size:12px"><span>visitor.s2a - script2audio</span><span>—&nbsp;&nbsp;&nbsp;□&nbsp;&nbsp;&nbsp;✕</span></div>${menu}<div class="cols">${script}${panel('22.5em', dialog({ done: 1 }) + transport, '')}</div>${status('1 dialog needs speech, about 0.05 min&nbsp;&nbsp;·&nbsp;&nbsp;⚠ 1 problem')}</div>`],
   ['synthesize', 1100, 660, synth],
   ['synthesize-foley', 1100, 660, foley],
+  ['synthesize-music', 1100, 740, music],
   ['sound-list', 640, 470, `<div class="side"><div><p class="cap">The top of the list now</p>${list(['Nothing yet','#Plucked and struck','Harp','Piano','Guitar','Music box','Marimba','Doorbell chime','Church bell','Timpani (kettledrums)','#Held','Flute','Clarinet','Oboe','Bassoon'])}</div><div><p class="cap">The new order</p>${list(['Nothing yet','#Sound effects','*Foley (footsteps, doors)','*Weather (rain, storms)','Wind','Surf','Radio static','Drone','#Signals and machines','Old telephone','Ringing, heard in the phone','Heart monitor','Heartbeat','Morse code'])}</div></div>`],
 ];
 const only = location.hash.slice(1);

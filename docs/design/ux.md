@@ -1,6 +1,6 @@
 # Design: a clearer, steadier window
 
-The user has agreed to this design, and all of its steps are built, but for the button in Generate Speech, which is still called Proceed. [Building it](#building-it) says what turned out differently. It reviews the whole GUI, not only the things that were noticed, and suggests one layout that fixes most of them together.
+The user has agreed to this design. Steps 1 to 9 are built, and steps 10 to 14, about [music](#music), are still to come. [Building it](#building-it) says what turned out differently. It reviews the whole GUI, not only the things that were noticed, and suggests one layout that fixes most of them together.
 
 The pictures under **The design** are mock-ups, drawn by `ux/mockups.html`. To change one, edit that, and run `python docs/design/ux/render.py`. The two pictures under **What is wrong** are of the app as it is.
 
@@ -198,6 +198,30 @@ Pauses, headings, pronunciations and comments get the same frame. A pause has on
 - **Weather** has only three sounds, so it keeps its pads, and has no menus. The drum machine keeps its ten too.
 - **Foley Experimental** gets its categories from its own pack, like the levels, so that none of its names, nor those of its categories, are in the code.
 
+#### Music
+
+The user asked for this once steps 8 and 9 were built. Steps 10 to 14 are about it.
+
+![Mock-up of the Synthesize dialog for music](ux/synthesize-music.png)
+
+- **All the instruments are one choice in the list,** called **Music**, with a **Default instrument** beside it. The signals and machines join the **Simple effects**.
+- **The default instrument is the word before the comma,** as in `harp, C4 E4`. Choosing another one always changes that word, and nothing else. An `i=` stays as it is, even if it now says the same as the default, as in `cello, i=cello D3`, which is right but not needed.
+- **`music,` means that there is no default.** A new recipe starts with it. Then there has to be an `i=` before the first note, as in `music, i=piano D3`, and `music, D3` is a mistake that says so. *No default*, in italics, is the first choice in the list for the default instrument. It is what a new recipe shows, and choosing it writes `music,` again.
+- **A menu for each family of instruments** is above the piano: Keyboards (piano, organ), Plucked (harp, guitar), Bowed (violin, viola, cello, double bass, strings), Woodwinds (flute, clarinet, oboe, bassoon), Brass (trumpet, horn, trombone, tuba), Percussion (drums, timpani, church bell, doorbell chime, music box, marimba), and Voices and pads (both choirs, pad). The list for the default has the same groups.
+- **In this recipe** has a button for each instrument that the recipe has, as for foley. They light up while they play, and that is all that their color means.
+- **The chosen instrument is named in bold** at the start of the row of menus, always in the same place, whether the recipe has it yet or not. It is the one for the piano and for the next note. Choosing one, from a menu or from those in the recipe, adds nothing by itself. If it is the drums, their pads take the place of the piano.
+- **The instrument and the settings are those at the cursor,** and follow it. The row of names shows the value of each, so that all of them can be seen although they share one line. A value that is changed there stands out until it is used. It stays while the cursor moves, so that it can be taken to another place, and ↺ gives it up.
+- **Adding a note first adds whatever was changed,** the instrument too, and nothing that applies there already. As with **Insert**, that is then for the notes after it as well, up to the next change or the end of the part.
+- **Try without adding** makes the piano and the pads only play, with the chosen instrument and all the values that are shown, also those that aren't in the recipe yet. So settings can be tried with an instrument before they are used.
+- **There is only one duration,** the **Note duration** above the piano. It is what a key plays, with **Try without adding** or without it, and what the next note gets. The first choice is **Default (8)**, with whatever the default is at the cursor. A note that is added with it doesn't say its duration, as in `C4`, and changes along with the default. Any other choice is written in the note, as in `C4:8`, even if it is the same as the default, so that the note keeps it. With the cursor in a note, the box shows which of the two that one has, and choosing Default takes its own duration out. **Set as default** adds the `d=` that **Duration** in the line did, for the notes from the cursor on that don't say their own, and the box then says Default. It is dimmed on Default, and when it would change nothing. So Duration leaves the line, for foley and weather too, where it is in ticks.
+- **Each setting has a short explanation** beside **Start Ramp**, with its range, and all of it in the tooltip. It ends by saying that a value can be typed too.
+- **Foley and weather** work in the same way: the values at the cursor, what was changed is added with the next sound, **Try without adding**, and the explanations. With **For**, the values are those of the sound that it names.
+- **`{ }` without a number** plays once, like `1{ }`. With a `|` in it, it is still parts that are played together.
+
+Older versions of the app can't read a recipe with `music,` or with a plain `{ }`.
+
+#### Other dialogs
+
 The other dialogs need less: Trim, Voices and History remember their sizes, the zoom buttons of Trim go beside the waveform, and **Proceed** in Generate Speech becomes **Generate**.
 
 ### Menus and keys
@@ -245,6 +269,11 @@ Each step is useful by itself, and can be released by itself. They are built one
 | 7 | Foley and weather: first in the list, in the Append menu, and the menus for the categories. The order of the parts of Synthesize | Medium | | Yes |
 | 8 | The rest of Synthesize: its settings share one line | Small | | Yes |
 | 9 | Problems in the status line, folding sections, menus, keys and right-click | Medium | | Yes |
+| 10 | The notation: `music,` and `{ }` without a number | Small | | |
+| 11 | The list of sounds: Music with its default instrument, and the signals and machines in Simple effects. **Proceed** in Generate Speech becomes **Generate** | Medium | 10 | |
+| 12 | The instruments: a menu for each family, and those in the recipe, in place of Instrument in the line | Medium | 11 | |
+| 13 | The settings: one duration, the values at the cursor, adding what was changed with the next note, Try without adding, and the short explanations. Also for foley and weather | Large | 12 | |
+| 14 | The guides for agents, the examples, and all the pictures of Synthesize | Small | 13 | |
 
 **Between steps 7 and 8,** the user asked for one more thing: a sound whose recipe is hidden stays so when its comment or its name is clicked or typed in. Both can be changed in place, and only the **+** opens it, or Find for a match in the recipe.
 
@@ -323,6 +352,14 @@ How step 9 differs from the mock-ups:
 - **The list of problems** is as high as the problems in it, up to five, and scrolls if there are more. It has a handle, and the height that is dragged is remembered. A double-click makes it fit again.
 - **The list slides up and down,** and a triangle folds it, as an ✕ looked as if it dismissed the problems.
 
+What to look out for in steps 10 to 14:
+
+- **Old recipes keep their sound.** What is left to chance is picked by the number of each word, so those numbers can't change. `music, i=piano D3` has to sound exactly like `piano, D3`.
+- **The reader and the dialog have to agree** on whether a plain `{` repeats or has parts, because what is set in a repeat goes on after it, and what is set in a part doesn't.
+- **Nothing is written by itself.** Opening a recipe, moving the cursor or trying a key never changes it.
+- **In a ramp,** the value at the cursor is the one that it has reached there. It counts as changed only if the user changes it, so a note that is added in a ramp doesn't end it.
+- **A note at the start of a ramp from silence** can't be heard. When a key is tried at volume 0, the status should say so.
+
 What to look out for:
 
 - **The tutorial** points at the panel, the takes and the controls for the whole script, so its stops have to find them in their new places.
@@ -332,7 +369,11 @@ What to look out for:
 
 ## Decided
 
-- **The settings of Synthesize share one line,** and aren't all in sight in boxes, as they were in step 7. The instruments will leave it.
+- **The settings of Synthesize share one line,** and aren't all in sight in boxes, as they were in step 7. The instruments leave it in step 12.
+- **`music,` is only for a recipe without a default instrument.** Changing the default always changes the word before the comma, and only that.
+- **Trying a key uses what the settings are showing,** and not only what is in the recipe, and a new note takes along what was changed.
+- **There is one duration in Synthesize,** and not one for the next note and another for the default, which were easy to mix up.
+- **Bells and mallets are percussion.**
 - **There is one text size for everything,** not one for the script and another for the rest.
 - **The controls for the whole script stay at the bottom right.** You often go between Play and the panel with the mouse. The first draft had them along the bottom of the window.
 - **Generate is only in the menu,** as you rarely use it. The status line still says how much speech is missing.
