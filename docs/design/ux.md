@@ -246,6 +246,8 @@ Each step is useful by itself, and can be released by itself. They are built one
 | 8 | The rest of Synthesize: whether its settings share one line | Small | Whether the settings share one line | |
 | 9 | Problems in the status line, folding sections, menus, keys and right-click | Medium | | |
 
+**Between steps 7 and 8,** the user asked for one more thing: a sound whose recipe is hidden stays so when its comment or its name is clicked or typed in. Both can be changed in place, and only the **+** opens it, or Find for a match in the recipe.
+
 How step 1 differs from the rest of this document, until later steps change it:
 
 - **The box for a Description** always has eight lines, until step 6 gives it a handle.

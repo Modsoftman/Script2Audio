@@ -219,18 +219,23 @@ public class TutorialGuide {
         if(part is TextBlock heading) {
             return TipMarks.FindLines(heading, heading.TextLayout, tip.Start, tip.Length, on);
         }
-        // While a recipe is hidden, only the name of its sound is there.
+        // While a recipe is hidden, only the comment and the name of its sound are there.
+        int start = tip.Start;
         if(FindIn<StackPanel>(row, "folded") is { IsVisible: true } folded) {
-            var name = (TextBlock)((WrapPanel)folded.Children[^1]).Children[0];
-            int start = name.Text.IndexOf(tip.Entry.Text.Substring(tip.Start, tip.Length),
-                                          StringComparison.Ordinal);
-            return start < 0 ? []
-                : TipMarks.FindLines(name, name.TextLayout, start, tip.Length, on);
+            if(tip.Entry is not SoundEntry { Folded: FoldedSound shown } ||
+               !shown.Shows(tip.Start, tip.Length)) {
+                return [];
+            }
+            FoldedBox box = folded.GetVisualDescendants().OfType<FoldedBox>()
+                                  .First(found => found.IsName == start >= shown.NameStart);
+            part = box;
+            start -= box.Start;
         }
         TextPresenter words =
             part.GetVisualDescendants().OfType<TextPresenter>().FirstOrDefault();
         return words is null ? []
-            : TipMarks.FindLines(words, words.TextLayout, tip.Start, tip.Length, on);
+            : TipMarks.FindLines(words, words.TextLayout, start,
+                                 Math.Min(tip.Length, words.Text.Length - start), on);
     }
 
     // Returns the row with the entry's takes, or null if the panel has something else.

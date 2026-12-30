@@ -62,9 +62,10 @@ public class CommentShades: Control {
                    entry.AttachedComments.Count == 0) {
                     continue;
                 }
-                // The text can be changed a moment before the box shows it.
+                // The text can be changed a moment before the box shows it. While a recipe is
+                // hidden, so is this box, and that of the comment is dim already.
                 TextBox box = row.GetVisualDescendants().OfType<TextBox>().FirstOrDefault();
-                if(box?.Text != entry.Text) continue;
+                if(box?.Text != entry.Text || !box.IsVisible) continue;
                 TextPresenter text =
                     box.GetVisualDescendants().OfType<TextPresenter>().FirstOrDefault();
                 if(text is null) continue;

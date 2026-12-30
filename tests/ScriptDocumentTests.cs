@@ -696,4 +696,50 @@ public class ScriptDocumentTests {
         Assert.Contains(ScriptDocumentChecker.Check(document, null),
                         problem => problem.BlocksSaving && problem.Message.Contains("heading"));
     }
+
+    // Whatever is typed or pasted in the comment or the name of a sound while its recipe is
+    // hidden, nothing after the name changes, which the user couldn't see, and the file reads back
+    // the same.
+    [Theory]
+    [InlineData("")]
+    [InlineData("// One.\n// Two.\n")]
+    [InlineData("/* One.\n\n   Two. */\n")]
+    public void TypingBesideAHiddenRecipeKeepsTheRecipe(string comment) {
+        const string rest =
+            ": [weather, t=60\n  { rain:4 }\n// Inside.\n  | { wind:4 } }]; volume=60";
+        string[] parts =
+            ["", " ", "/", "//", "/*", "*/", "\n", "\r\n\n", "a: b", "[c]", "; d", "// e"];
+        var typed = from a in parts from b in parts from c in parts select a + b + c;
+        foreach(string text in typed.Distinct()) {
+            foreach(bool isName in new[] { false, true }) {
+                ScriptDocument document = Read($"T\n\nSounds\n\n{comment}storm{rest}\n" +
+                                               "door: door.mp3\n\nScript\n\n{storm}\n");
+                SoundEntry sound = document.Sounds[0];
+                (string fitted, int position) = isName
+                    ? FoldedSound.FitName(text, text.Length)
+                    : FoldedSound.FitComment(text, text.Length);
+                Assert.InRange(position, 0, fitted.Length);
+                string changed = isName ? sound.Folded.ReplaceName(sound, fitted)
+                                        : sound.Folded.ReplaceComment(sound, fitted);
+                // Only a name that would start a comment is refused.
+                if(changed is null) {
+                    Assert.True(isName && (fitted.StartsWith("//") || fitted.StartsWith("/*")));
+                    continue;
+                }
+                sound.Text = changed;
+                Assert.EndsWith(rest, sound.Text);
+                Assert.Equal(isName ? fitted : "storm", sound.Folded.Name);
+                if(!isName) Assert.Equal(fitted, sound.Folded.Comment ?? "");
+                Assert.False(ScriptDocument.CanSplit(sound));
+                SoundEntry again = Read(Write(document)).Sounds[0];
+                Assert.Equal((sound.Path, "60"), (again.Path, again.Volume));
+                Assert.Equal(TrimLines(sound.Folded.Comment), again.Folded.Comment);
+                Assert.Equal(sound.Name, again.Name);
+            }
+        }
+
+        // Reading a file takes away the blanks at the ends of its lines.
+        static string TrimLines(string text) => text is null ? null
+            : string.Join('\n', text.Split('\n').Select(line => line.Trim()));
+    }
 }

@@ -21,6 +21,7 @@ Read this before you change anything in `gui`. The dialogs that belong to one ar
 | `gui/SizeHandle.cs` | The handle under a box for long text, and the heights that it remembers |
 | `gui/SettingRow.cs` | One setting in the panel, with its label, unit and ↺ |
 | `gui/VoiceLine.cs` | The name of a character's voice in the panel, with its two buttons, level with each other by the middle of their letters |
+| `gui/FoldedBox.cs` | The comment or the name of a sound whose recipe is hidden |
 | `gui/BlankRows.cs` | The blank lines in one place, while they are shown |
 | `gui/CommentShades.cs`, `gui/NoteLights.cs`, `gui/PronunciationMarks.cs`, `gui/TipMarks.cs` | What is drawn over the text |
 | `api/Tutorial.cs`, `gui/TutorialGuide.cs`, `gui/Balloon` | The tutorial |
@@ -67,7 +68,10 @@ A change goes like this: a control or a method changes the `ScriptDocument`, its
 
 ## Recipes that are hidden
 
-- `MainWindow.folded` has the sounds whose recipes are hidden, which all those of several lines are when a script opens. It is only about the window, so it isn't in the document, the file or the history. The box of such a sound is still in its row, but hidden, so it can't get the focus. `GoToEntry` calls `Unfold` before it puts the cursor in one, and anything else that needs the text to be seen or typed in has to do the same. Clicking the comment or the name does it in `OnFoldedTextPressed` without `GoToEntry`, which would scroll to make room for the recipe. What only goes past, such as the arrow keys and Back, leaves it hidden. The tutorial opens like any script, and `TutorialGuide.Start` then shows `Tutorial.ShownRecipe`. The others stay hidden, so no tip can be about anything in the other recipes but the name.
+- `MainWindow.folded` has the sounds whose recipes are hidden, which all those of several lines are when a script opens. It is only about the window, so it isn't in the document, the file or the history. The box with all of the text is still in the row, but hidden. The comment and the name have a `FoldedBox` each in its place.
+- The user never wants one to open by itself. Only the **+** does it, Find for a match that is in what is hidden, and joining the next line to the end of a recipe. `GoToEntry` never does: it puts the cursor at the nearest place in the comment or the name. Undo and Back, for which that would be wrong, ask `IsHidden` and select the row instead, and the panel then shows the recipe. The tutorial opens like any script, and `TutorialGuide.Start` then shows `Tutorial.ShownRecipe`, and a tip about a hidden part shows that.
+- Positions, such as those of the cursor in the history and of a match, are always in the whole text of the entry. The name's box starts further on in that, so go through `BoxAt`, `StartOf`, `CaretOf` and `RangeIn`, and never use the `CaretIndex` of a box for an entry as it is.
+- What is typed in a `FoldedBox` isn't bound to the entry. `ChangeFolded` first has `FoldedSound` make it fit, which replaces only the comment or the name, and refuses anything after which the text from the colon on would be read differently. Keep it so, as the user can't see what would be lost. Keys in and around the marks of a comment go through `CommentTyping`, as in any other box.
 - The rows of Sounds have a template of their own, `SoundText`, so that the thousands of rows that a script can have don't each make a button. A change to `EntryText` can be needed there too.
 
 ## Blank lines

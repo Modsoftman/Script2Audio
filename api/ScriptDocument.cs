@@ -1275,13 +1275,6 @@ public record DeletedSound(SoundEntry Sound, int Index, IReadOnlyList<ScriptEntr
                            IReadOnlyList<ScriptEntry> Order);
 
 
-// FOLDED SOUND
-// What is shown of a sound while the lines of its recipe are hidden: the comment above it, or null
-// if it has none, and its name, up to where the window has the button that shows the recipe.
-//
-public record FoldedSound(string Comment, string Name);
-
-
 // SOUND ENTRY
 // A sound in the Sounds section, or in the cue that starts it, as SoundCue.IsInline says. Path is
 // relative to the script's folder, or is a recipe in square brackets, which can go over several
@@ -1290,6 +1283,12 @@ public record FoldedSound(string Comment, string Name);
 public class SoundEntry: TextEntry {
     string name = "", path = "", tempo = "", pitch = "", pan = "", effect = "", volume = "";
     string trimStart = "", trimEnd = "";
+
+    public SoundEntry() {
+        PropertyChanged += (_, e) => {
+            if(e.PropertyName == nameof(Text)) Raise(nameof(Folded));
+        };
+    }
 
     public string Name { get => name; set => SetText(ref name, value); }
     public string Path { get => path; set => SetText(ref path, value); }
@@ -1306,16 +1305,9 @@ public class SoundEntry: TextEntry {
     // Whether it is synthesized, or still to be found, and has no file.
     public bool IsRecipe => SynthRecipe.IsRecipe(Path);
 
-    // What to show of it while the lines of its recipe are hidden, or null if the recipe is only one
-    // line, or there is none.
-    public FoldedSound Folded {
-        get {
-            if(!IsRecipe || !Content.Trim().Contains('\n')) return null;
-            string comment = string.Join("\n", AttachedComments.Where(line => line.Before == 0)
-                                                               .Select(line => line.Text));
-            return new FoldedSound(comment == "" ? null : comment, $"{Name}: […");
-        }
-    }
+    // What to show of it while the lines of its recipe are hidden, or null if the recipe is only
+    // one line, or there is none.
+    public FoldedSound Folded => FoldedSound.Read(this);
 
     protected override void ReadSettings(string text) => ScriptDocumentFile.ReadSound(text, this);
 

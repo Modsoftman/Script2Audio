@@ -74,9 +74,9 @@
     </DataTemplate>
 
     <!-- A sound in Sounds. A recipe of several lines has a button in the margin that hides them. Then
-         only its comment and its name take the place of the box, with a button to show the rest.
-         MainWindow.MarkFolding says which are hidden. Clicking the comment or the name shows the box
-         with the cursor there. The buttons don't take the focus, so clicking one selects the row,
+         a box each for its comment and its name take the place of the one with everything, with a
+         button to show the rest. MainWindow.MarkFolding says which are hidden. The buttons don't take
+         the focus, so clicking one selects the row,
          as clicking beside the text does, which shows the whole recipe in the panel. -->
     <DataTemplate x:Key="SoundText" DataType="m:SoundEntry">
       <StackPanel>
@@ -89,15 +89,14 @@
                        TextWrapping="Wrap" />
               <!-- The transparent background is for clicks. -->
               <StackPanel Classes="folded" Background="Transparent">
-                <TextBlock Classes="unfolds" FontSize="{DynamicResource TextSize}" TextWrapping="Wrap" Opacity="0.55"
-                           HorizontalAlignment="Left" Background="Transparent"
-                           PointerPressed="OnFoldedTextPressed"
-                           Text="{Binding $parent[ContentPresenter].(m:MainWindow.Folded).Comment}"
-                           IsVisible="{Binding $parent[ContentPresenter].(m:MainWindow.Folded).Comment, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <m:FoldedBox Classes="page part" Shown="{Binding Folded.Comment}" Opacity="0.55"
+                             AcceptsReturn="True" NewLine="&#10;" TextWrapping="Wrap"
+                             HorizontalAlignment="Left" AutomationProperties.Name="Comment" />
                 <WrapPanel>
-                  <TextBlock Classes="unfolds" FontSize="{DynamicResource TextSize}" TextWrapping="Wrap"
-                             Background="Transparent" PointerPressed="OnFoldedTextPressed"
-                             Text="{Binding $parent[ContentPresenter].(m:MainWindow.Folded).Name}" />
+                  <m:FoldedBox Classes="page part" IsName="True" Shown="{Binding Folded.Name}"
+                               AcceptsReturn="True" NewLine="&#10;" TextWrapping="Wrap"
+                               AutomationProperties.Name="Name" />
+                  <TextBlock FontSize="{DynamicResource TextSize}" Text=": […" />
                   <Button Classes="fold" Focusable="False" Click="OnToggleFold"
                           AutomationProperties.Name="Show the recipe"
                           ToolTip.Tip="Show the lines of this recipe. Or click the sound to see them in the panel.">
@@ -399,16 +398,18 @@
     <Style Selector="StackPanel.folded">
       <Setter Property="IsVisible" Value="False" />
     </Style>
-    <Style Selector="StackPanel.folded > TextBlock, StackPanel.folded > WrapPanel">
+    <Style Selector="StackPanel.folded > TextBox, StackPanel.folded > WrapPanel">
       <Setter Property="Margin" Value="{DynamicResource FoldedMargin}" />
     </Style>
     <Style Selector="ContentPresenter.folded StackPanel.folded">
       <Setter Property="IsVisible" Value="True" />
       <Setter Property="Margin" Value="0,4" />
     </Style>
-    <!-- No text has the cursor in the tutorial. -->
-    <Style Selector=":is(Window):not(.tutorial) TextBlock.unfolds">
-      <Setter Property="Cursor" Value="IBeam" />
+    <!-- Only as large as its text, so that a click beside that selects the row. -->
+    <Style Selector="TextBox.part">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="MinWidth" Value="4" />
+      <Setter Property="MinHeight" Value="0" />
     </Style>
     <Style Selector="ContentPresenter.folded TextBox.line">
       <Setter Property="IsVisible" Value="False" />

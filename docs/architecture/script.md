@@ -14,6 +14,7 @@ Read this before you change how a script is read, checked, written or edited. [S
 | `BlankLines.cs` | Shows and changes them, for **View > Blank Lines** |
 | `ScriptComments.cs` | What is a comment |
 | `CommentTyping.cs` | What the keys do in and around a comment |
+| `FoldedSound.cs` | The comment and the name of a sound whose recipe is hidden, and changing them without the rest |
 | `MetadataForm.cs` | The metadata as a form with every field, for the panel |
 | `Pronouncer.cs` | Which words are said differently |
 | `DivisionCounter.cs` | The numbers of the headings |

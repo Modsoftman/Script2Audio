@@ -78,6 +78,8 @@ public class HelpLink {
         case TextBox box when GetHasRecipe(box) && TopLevel.GetTopLevel(box) is SynthWindow:
             return HelpTopic.ForRecipe(box.Text ?? "", box.CaretIndex);
         // The text of an entry in the script, or its row, if that is selected without the cursor.
+        case FoldedBox { DataContext: TextEntry entry } box:
+            return HelpTopic.ForEntry(entry, box.Start + box.CaretIndex);
         case TextBox { DataContext: TextEntry entry } box when box.Classes.Contains("line"):
             return HelpTopic.ForEntry(entry, box.CaretIndex);
         // Everything in the panel, with its ?, which is above the settings and not in them.

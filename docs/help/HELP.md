@@ -847,7 +847,9 @@ Some things can be left to chance, so that they don't come like clockwork. For f
 
 If the recipe of a sound in **Sounds** goes over several lines, those are hidden when you open a script, so that only the name of the sound is left, with the comment above it if it has one. Click the small **+** in its brackets to show the lines, and the **−** to the left of them to hide them again. The tour of the [tutorial](#open-the-example-tutorial) starts by showing the recipe of the storm, which it explains.
 
-To change the comment or the name of such a sound, click it: the recipe is shown, with the cursor where you clicked. To see and change all of the sound in the panel while its recipe stays hidden, click beside the text instead. The arrow keys take the cursor past it. If you press **Enter** while the sound is selected, or find something in it with [Find](#find-and-replace), the recipe is shown again. Showing or hiding one changes nothing in the script.
+To change the comment or the name of such a sound, click it and type. The rest of the recipe stays hidden and exactly as it is, whatever you type or paste: a line in the comment gets a `//` if it has none, and a name can't have a colon. If you delete the whole comment, you can type another in its place until you go somewhere else. The arrow keys go from the comment to the name and on to the next sound. If you press **Enter** while the sound is selected, the cursor goes to its comment, or to its name if it has none.
+
+To see and change all of the sound in the panel while its recipe stays hidden, click beside the text instead. Only the **+** shows the lines in the script, or [Find](#find-and-replace) if what it finds is in them. Showing or hiding them changes nothing in the script.
 
 ### Regenerate a synthesized sound
 

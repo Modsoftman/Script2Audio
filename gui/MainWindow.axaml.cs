@@ -158,16 +158,6 @@ public class MainWindow: Window {
     public static string GetLimitTip(Control row) => row.GetValue(LimitTipProperty);
     public static void SetLimitTip(Control row, string tip) => row.SetValue(LimitTipProperty, tip);
 
-    // What the row of a sound shows while the lines of its recipe are hidden, or null if it has none
-    // to hide.
-    public static readonly AttachedProperty<FoldedSound> FoldedProperty =
-        AvaloniaProperty.RegisterAttached<MainWindow, Control, FoldedSound>("Folded");
-
-    public static FoldedSound GetFolded(Control row) => row.GetValue(FoldedProperty);
-    public static void SetFolded(Control row, FoldedSound folded) {
-        row.SetValue(FoldedProperty, folded);
-    }
-
     // Whether the navigation pane is there.
     public static readonly StyledProperty<bool> IsNavigationOpenProperty =
         AvaloniaProperty.Register<MainWindow, bool>(nameof(IsNavigationOpen));
@@ -358,9 +348,6 @@ public class MainWindow: Window {
     // The sounds whose recipes are hidden, which all those of several lines are when a script opens.
     // One that is written after that is shown until the user hides it.
     readonly HashSet<SoundEntry> folded = [];
-
-    // Whether whatever asks for the script to scroll is ignored for now.
-    bool isScrollKept;
 
     // Where the synthesized sounds are kept, the recipes of the script as it is on disk, and the
     // work of keeping them, one after another.
@@ -659,7 +646,7 @@ public class MainWindow: Window {
             bool isUnwanted =
                 e.TargetObject is TextPresenter { DataContext: TextEntry entry } text &&
                 text.FindAncestorOfType<TextBox>()?.IsFocused != true && entry != match?.Entry;
-            e.Handled |= isUnwanted || IsScrollBarHeld || isScrollKept;
+            e.Handled |= isUnwanted || IsScrollBarHeld;
         });
         // The list stays where it was opened, so it has to be opened again under its box.
         scroller.ScrollChanged += (_, _) => {
@@ -2196,7 +2183,7 @@ public class MainWindow: Window {
             }
         } else if(IsRow(control)) {
             // The Edit menu works on the text of the entry that is selected.
-            TextBox text = BoxIn(control);
+            TextBox text = BoxAt((TextEntry)control.DataContext, 0);
             if(text != lastTextBox) lastTextBox?.ClearSelection();
             lastTextBox = text;
             ShowInPanel((TextEntry)control.DataContext);
@@ -2297,7 +2284,6 @@ public class MainWindow: Window {
     void EditText(Action<TextBox> action) {
         // The last box may have gone, with its entry.
         if(lastTextBox?.IsAttachedToVisualTree() != true) return;
-        if(lastTextBox.DataContext is TextEntry entry) Unfold(entry);
         lastTextBox.Focus();
         action(lastTextBox);
     }
@@ -2362,7 +2348,7 @@ public class MainWindow: Window {
         }
         // The title has the whole document as its DataContext.
         var entry = box.DataContext as TextEntry;
-        int start = Math.Min(box.SelectionStart, box.SelectionEnd);
+        int start = StartOf(box) + Math.Min(box.SelectionStart, box.SelectionEnd);
         findBar.Open(replaces, selected);
         GoToMatch(search.FindNext(findBar.Options, entry, start));
     }
@@ -2377,7 +2363,7 @@ public class MainWindow: Window {
             GoToMatch(last);
         } else if(current is not null) {
             GoToEntry(current, Math.Min(currentPosition, current.Text.Length),
-                      hasCursor: !IsFolded(current));
+                      hasCursor: !IsHidden(current, currentPosition));
         } else {
             (selectedHeading ?? TitleRow).Focus();
         }
@@ -2405,9 +2391,9 @@ public class MainWindow: Window {
     (TextEntry Entry, int Position) SearchPlace(bool isForward) {
         if(IsAtMatch) return (match.Entry, isForward ? match.End : match.Start);
         if(FocusManager.GetFocusedElement() is TextBox box && IsEntryBox(box)) {
-            return ((TextEntry)box.DataContext,
-                    isForward ? Math.Max(box.SelectionStart, box.SelectionEnd)
-                              : Math.Min(box.SelectionStart, box.SelectionEnd));
+            return ((TextEntry)box.DataContext, StartOf(box) +
+                    (isForward ? Math.Max(box.SelectionStart, box.SelectionEnd)
+                               : Math.Min(box.SelectionStart, box.SelectionEnd)));
         }
         if(current is not null) return (current, currentPosition);
         return selectedHeading == ScriptHeading ? (Document.Entries.FirstOrDefault(), 0)
@@ -2417,13 +2403,13 @@ public class MainWindow: Window {
     // Whether the match is still what the user is at. The cursor can have been moved in its text.
     bool IsAtMatch => match is not null &&
         (BoxOf(match) is not { IsFocused: true } box ||
-         Math.Min(box.SelectionStart, box.SelectionEnd) == match.Start &&
-         Math.Max(box.SelectionStart, box.SelectionEnd) == match.End);
+         (Math.Min(box.SelectionStart, box.SelectionEnd),
+          Math.Max(box.SelectionStart, box.SelectionEnd)) == RangeIn(box, match.Start, match.End));
 
     // Returns the box that the match is in, or null if it hasn't been made yet.
     TextBox BoxOf(SearchMatch found) {
         if(found.Entry is null) return this.FindControl<TextBox>("TitleBox");
-        return RowOf(found.Entry) is Control row ? BoxIn(row) : null;
+        return BoxAt(found.Entry, found.Start);
     }
 
     // Shows the match, which is null if there is none. The cursor stays in the bar if it is there.
@@ -2434,7 +2420,11 @@ public class MainWindow: Window {
         if(match is null) return;
         bool canFocus = !findBar.IsKeyboardFocusWithin;
         if(match.Entry is not null) {
-            Unfold(match.Entry);
+            // The comment and the name can be seen anyway.
+            if(match.Entry is SoundEntry { Folded: FoldedSound seen } &&
+               !seen.Shows(match.Start, match.Length)) {
+                Unfold(match.Entry);
+            }
             Pass(() => GoToEntry(match.Entry, match.End, match.Length, canFocus));
             MarkMatch(match);
             return;
@@ -2450,9 +2440,10 @@ public class MainWindow: Window {
         SearchMatch shown = match;
         Dispatcher.UIThread.Post(() => {
             if(shown != match || BoxOf(shown) is not TextBox box) return;
-            box.CaretIndex = shown.End;
-            box.SelectionStart = shown.Start;
-            box.SelectionEnd = shown.End;
+            (int start, int end) = RangeIn(box, shown.Start, shown.End);
+            box.CaretIndex = end;
+            box.SelectionStart = start;
+            box.SelectionEnd = end;
         }, DispatcherPriority.Loaded);
     }
 
@@ -2584,7 +2575,9 @@ public class MainWindow: Window {
                         !bookmarkPopup.IsOpen &&
                         !(place.Entry == current && panelFrame.IsKeyboardFocusWithin);
         if(place.Entry is not null) {
-            GoToEntry(place.Entry, place.Position, canFocus: canFocus);
+            // The panel shows a change to a recipe that is hidden.
+            GoToEntry(place.Entry, place.Position, canFocus: canFocus,
+                      hasCursor: !IsHidden(place.Entry, place.Position));
         } else if(canFocus) {
             TextBox titleBox = this.FindControl<TextBox>("TitleBox");
             titleBox.Focus();
@@ -2688,12 +2681,6 @@ public class MainWindow: Window {
             }
             return;
         }
-        // The row of a hidden recipe gets the focus before OnFoldedTextPressed, and then the box
-        // does, and each asks for all of it to be seen, although what was clicked is already.
-        if(e.Source is TextBlock text && text.Classes.Contains("unfolds")) {
-            isScrollKept = true;
-            Dispatcher.UIThread.Post(() => isScrollKept = false, DispatcherPriority.Background);
-        }
         // Whoever clicks in an entry, or in its settings, is there to do something.
         if(e.Source is Visual source && (((Visual)scroller.Content).IsVisualAncestorOf(source) ||
                                          panelFrame.IsVisualAncestorOf(source))) {
@@ -2793,7 +2780,8 @@ public class MainWindow: Window {
                 ChooseItem(navigation[0]);
             } else {
                 GoToEntry(place.Entry, place.Position,
-                          hasCursor: !IsMixPlaying && !IsFolded(place.Entry), top: place.Top);
+                          hasCursor: !IsMixPlaying && !IsHidden(place.Entry, place.Position),
+                          top: place.Top);
             }
         } finally {
             isOnTrail = false;
@@ -3290,8 +3278,32 @@ public class MainWindow: Window {
     // The page of text
 
     static bool IsEntryBox(object control) {
-        return control is TextBox box && box.Classes.Contains("line") &&
-               box.DataContext is TextEntry;
+        return control is TextBox { DataContext: TextEntry } box &&
+               (box is FoldedBox || box.Classes.Contains("line"));
+    }
+
+    // Where the text of the box of an entry starts in the entry's own, which is only further on for
+    // the name of a sound whose recipe is hidden.
+    static int StartOf(TextBox box) => (box as FoldedBox)?.Start ?? 0;
+
+    // Where the cursor of the box is in the entry's text.
+    static int CaretOf(TextBox box) => StartOf(box) + box.CaretIndex;
+
+    // Returns as much of a part of the entry's text as is in the box, as positions in that.
+    static (int Start, int End) RangeIn(TextBox box, int start, int end) {
+        int first = StartOf(box), length = box.Text?.Length ?? 0;
+        return (Math.Clamp(start - first, 0, length), Math.Clamp(end - first, 0, length));
+    }
+
+    // Returns the box with that position of the entry's text, or null if it hasn't been made. While
+    // a recipe is hidden, that is the comment's or the name's, whichever is nearer.
+    TextBox BoxAt(TextEntry entry, int position) {
+        if(RowOf(entry) is not Control row) return null;
+        if(!IsFolded(entry)) return BoxIn(row);
+        FoldedSound shown = ((SoundEntry)entry).Folded;
+        bool isName = shown.Comment is null || position > shown.Comment.Length;
+        return row.GetVisualDescendants().OfType<FoldedBox>()
+                  .FirstOrDefault(box => box.IsName == isName);
     }
 
     // Whether this is the row of an entry, which is what has the focus when the entry is selected
@@ -3811,46 +3823,72 @@ public class MainWindow: Window {
         return entry is SoundEntry { Folded: not null } sound && folded.Contains(sound);
     }
 
+    // Whether that position of the entry's text is in a recipe that is hidden, or after it.
+    bool IsHidden(TextEntry entry, int position) {
+        return IsFolded(entry) && position > ((SoundEntry)entry).Folded.NameEnd;
+    }
+
     // Shows whether the row has a recipe whose lines can be hidden, and hides them if they are.
     void MarkFolding(Control container, SoundEntry sound) {
-        SetFolded(container, sound.Folded);
         container.Classes.Set("foldable", sound.Folded is not null);
         container.Classes.Set("folded", IsFolded(sound));
     }
 
     void OnToggleFold(object sender, RoutedEventArgs e) {
         var sound = (SoundEntry)((Control)sender).DataContext;
-        if(!folded.Remove(sound)) folded.Add(sound);
-        MarkFolding(RowOf(sound), sound);
+        SetFolded(sound, !folded.Contains(sound));
     }
 
-    // Shows the lines of a recipe once its comment or its name is clicked, with the cursor where
-    // that was. The box takes the place of what was clicked, so nothing scrolls, as it would with
-    // GoToEntry, which makes room for the whole recipe.
-    void OnFoldedTextPressed(object sender, PointerPressedEventArgs e) {
-        var text = (TextBlock)sender;
-        PointerPoint point = e.GetCurrentPoint(text);
-        if(IsTutorial || !point.Properties.IsLeftButtonPressed) return;
-        e.Handled = true;
-        var sound = (SoundEntry)text.DataContext;
-        int position = text.TextLayout.HitTestPoint(point.Position).TextPosition;
-        // The name is under the comment.
-        string comment = sound.Folded.Comment;
-        if(comment is not null && text.Text != comment) position += comment.Length + 1;
-        Unfold(sound);
-        TextBox box = BoxIn(RowOf(sound));
-        box.CaretIndex = Math.Min(position, sound.Text.Length);
-        box.Focus();
-    }
-
-    // Shows the lines of the entry's recipe again if they are hidden, as for the cursor to go
-    // there.
+    // Shows the lines of the entry's recipe if they are hidden. This is only for what has to be
+    // seen or typed there, as the comment and the name have boxes of their own.
     public void Unfold(TextEntry entry) {
-        if(!IsFolded(entry)) return;
-        var sound = (SoundEntry)entry;
-        folded.Remove(sound);
-        if(RowOf(sound) is Control row) MarkFolding(row, sound);
+        if(IsFolded(entry)) SetFolded((SoundEntry)entry, false);
+    }
+
+    // Shows or hides the lines of the sound's recipe. The Edit menu then works on what took the
+    // place of the box that had the cursor last.
+    void SetFolded(SoundEntry sound, bool isFolded) {
+        bool isLast = lastTextBox?.DataContext == sound;
+        int position = isLast ? CaretOf(lastTextBox) : 0;
+        if(isFolded) {
+            folded.Add(sound);
+        } else {
+            folded.Remove(sound);
+        }
+        if(RowOf(sound) is not Control row) return;
+        MarkFolding(row, sound);
         UpdateLayout();
+        if(!isLast || BoxAt(sound, position) is not TextBox box) return;
+        lastTextBox = box;
+        box.CaretIndex = RangeIn(box, position, position).End;
+    }
+
+    // Puts what was typed or pasted in the comment or the name of a sound whose recipe is hidden in
+    // the script, as far as it can go there without changing the recipe.
+    void ChangeFolded(FoldedBox box) {
+        string typed = box.Text ?? "";
+        if(typed == (box.Shown ?? "") || IsReadOnly ||
+           box.DataContext is not SoundEntry { Folded: FoldedSound shown } sound) {
+            return;
+        }
+        (string fitted, int position) = box.IsName
+            ? FoldedSound.FitName(typed, box.CaretIndex)
+            : FoldedSound.FitComment(typed, box.CaretIndex);
+        string text = box.IsName ? shown.ReplaceName(sound, fitted)
+                                 : shown.ReplaceComment(sound, fitted);
+        if(text is null) {
+            status.Text = "A name can't start a comment, because the recipe would be part of it.";
+            box.Text = box.Shown;
+            return;
+        }
+        if(box.IsName && typed.Contains(':')) {
+            status.Text = "A name can't have a colon, because that is where it ends.";
+        }
+        // Another comment can still be typed in place of one that is gone.
+        bool isStarting = !box.IsName && fitted == "";
+        box.Take(() => sound.Text = text, isStarting ? typed : fitted, position);
+        trail.Stay();
+        NoteSpotSoon();
     }
 
     // Shows where the limiter steps in, once that has been found.
@@ -3984,13 +4022,17 @@ public class MainWindow: Window {
         if(!IsEntryBox(e.Source)) return;
         var box = (TextBox)e.Source;
         // The selection has gone by now, but the cursor is still at one end of where it was.
-        if(match is not null && match.Entry == box.DataContext && box.CaretIndex != match.Start &&
-           box.CaretIndex != match.End) {
-            ForgetMatch();
+        if(match is not null && match.Entry == box.DataContext) {
+            (int start, int end) = RangeIn(box, match.Start, match.End);
+            if(box.CaretIndex != start && box.CaretIndex != end) ForgetMatch();
+        }
+        if(box is FoldedBox part) {
+            ChangeFolded(part);
+            part.Leave();
         }
         if(box.DataContext == current) {
             currentText = current.Text;
-            currentPosition = box.CaretIndex;
+            currentPosition = CaretOf(box);
         }
         FillIn();
         Dispatcher.UIThread.Post(() => ShowCompletions());
@@ -4030,7 +4072,9 @@ public class MainWindow: Window {
         var box = (TextBox)e.Source;
         var entry = (TextEntry)box.DataContext;
         if(entry == current) ShowPanelKind();
-        if(box.IsFocused) {
+        if(box is FoldedBox part) {
+            ChangeFolded(part);
+        } else if(box.IsFocused) {
             trail.Stay();
             NoteSpotSoon();
             Dispatcher.UIThread.Post(() => {
@@ -4093,14 +4137,15 @@ public class MainWindow: Window {
         var entry = (TextEntry)box.DataContext;
         if(CanEditAtCaret(box, entry)) {
             e.Handled = Retype(box, entry,
-                               CommentTyping.Type(Document, entry, box.CaretIndex, e.Text));
+                               CommentTyping.Type(Document, entry, CaretOf(box), e.Text));
         }
     }
 
     // Whether what is typed can be put in the entry's text instead of the box. Positions in the box
-    // are only right for that if they are the same.
+    // are only right for that if they have the same.
     bool CanEditAtCaret(TextBox box, TextEntry entry) {
-        return !IsReadOnly && box.SelectionStart == box.SelectionEnd && box.Text == entry.Text;
+        string shown = box is FoldedBox part ? part.Shown : entry.Text;
+        return !IsReadOnly && box.SelectionStart == box.SelectionEnd && box.Text == shown;
     }
 
     // Gives the entry in the box the text, with the cursor at the position, as one step to undo.
@@ -4108,8 +4153,53 @@ public class MainWindow: Window {
     bool Retype(TextBox box, TextEntry entry, (string Text, int Position)? typed) {
         if(typed is not (string text, int position)) return false;
         if(text != entry.Text) history.Do(() => entry.Text = text);
-        box.CaretIndex = position;
+        PutCursor(box, entry, position);
         return true;
+    }
+
+    // Puts the cursor at that position in the text of the entry that the box is for. In a sound
+    // whose recipe is hidden, that can be in the other box.
+    void PutCursor(TextBox box, TextEntry entry, int position) {
+        if(box is FoldedBox && BoxAt(entry, position) is TextBox other && other != box) {
+            other.Focus();
+            box = other;
+        }
+        box.CaretIndex = RangeIn(box, position, position).End;
+    }
+
+    // Does what is different for the keys in the comment and the name of a sound whose recipe is
+    // hidden. The arrows go from one to the other, and nothing gets at what is after the name.
+    // Returns whether there is no more to do.
+    bool UseFoldedKey(Key key, FoldedBox box, SoundEntry sound) {
+        if(sound.Folded is not FoldedSound shown) return false;
+        bool hasSelection = box.SelectionStart != box.SelectionEnd;
+        bool atStart = box.CaretIndex == 0 && !hasSelection;
+        bool atEnd = box.CaretIndex == (box.Text?.Length ?? 0) && !hasSelection;
+        string comment = shown.Comment;
+        if(box.IsName && comment is not null) {
+            int line = comment.LastIndexOf('\n') + 1;
+            if(key == Key.Left && atStart || key == Key.Up && IsOnLine(box, 0)) {
+                PutCursor(box, sound, key == Key.Left
+                    ? comment.Length : Math.Min(line + box.CaretIndex, comment.Length));
+                return true;
+            }
+        }
+        if(!box.IsName) {
+            if(key == Key.Right && atEnd || key == Key.Down && IsOnLine(box, ^1)) {
+                int column = box.CaretIndex - ((box.Text ?? "").LastIndexOf('\n') + 1);
+                PutCursor(box, sound, key == Key.Right
+                    ? shown.NameStart : Math.Min(shown.NameStart + column, shown.NameEnd));
+                return true;
+            }
+            // There is nothing in it.
+            if(comment is null && key is Key.Enter or Key.Back && (box.Text ?? "") == "") {
+                PutCursor(box, sound, shown.NameStart);
+                return true;
+            }
+        }
+        if(UseCommentKey(key, box, sound)) return true;
+        // Enter over a selection in a comment goes on with a line of its own.
+        return key == Key.Enter && (box.IsName || !hasSelection) || key == Key.Delete && atEnd;
     }
 
     // Does what Enter, Backspace and Delete do differently in and around a comment that is part of
@@ -4118,7 +4208,7 @@ public class MainWindow: Window {
         if(key is not (Key.Enter or Key.Back or Key.Delete) || !CanEditAtCaret(box, entry)) {
             return false;
         }
-        int caret = box.CaretIndex;
+        int caret = CaretOf(box);
         if(key == Key.Enter) return Retype(box, entry, CommentTyping.Enter(entry, caret));
         if(key == Key.Back && Retype(box, entry, CommentTyping.Backspace(entry, caret))) {
             return true;
@@ -4194,35 +4284,44 @@ public class MainWindow: Window {
         bool hasSelection = box.SelectionStart != box.SelectionEnd;
         bool atStart = box.CaretIndex == 0 && !hasSelection;
         bool atEnd = box.CaretIndex == length && !hasSelection;
+        // Whether there is nothing of the entry above the box, or under it, for the cursor.
+        var part = box as FoldedBox;
+        bool isFirst = part is not { IsName: true } ||
+                       ((SoundEntry)entry).Folded?.Comment is null;
+        bool isLast = part is not { IsName: false };
         TextEntry previous = index > 0 ? page[index - 1] : null;
         TextEntry next = index + 1 < page.Count ? page[index + 1] : null;
-        // The cursor goes past recipes that are hidden.
-        TextEntry above = page.Take(Math.Max(index, 0)).LastOrDefault(part => !IsFolded(part));
-        TextEntry below = page.Skip(index + 1).FirstOrDefault(part => !IsFolded(part));
 
-        bool goesBack = e.Key == Key.Left && atStart || e.Key == Key.Up && IsOnLine(box, 0);
-        bool goesOn = e.Key == Key.Right && atEnd || e.Key == Key.Down && IsOnLine(box, ^1);
+        bool goesBack = isFirst &&
+                        (e.Key == Key.Left && atStart || e.Key == Key.Up && IsOnLine(box, 0));
+        bool goesOn = isLast &&
+                      (e.Key == Key.Right && atEnd || e.Key == Key.Down && IsOnLine(box, ^1));
 
         if(blanks is not null) {
             bool isDone = goesBack || goesOn
                 ? MoveFrom(stop => stop.Entry == entry, goesBack ? -1 : 1)
-                : ChangeBlanksBeside(e.Key, entry, atStart, atEnd);
+                : ChangeBlanksBeside(e.Key, entry, atStart && isFirst, atEnd && part is null);
             if(isDone) {
                 e.Handled = true;
                 return;
             }
         }
-        if(above is not null && goesBack) {
-            Pass(() => GoToEntry(above, above.Text.Length));
-        } else if(below is not null && goesOn) {
-            Pass(() => GoToEntry(below, 0));
+        if(previous is not null && goesBack) {
+            Pass(() => GoToEntry(previous, previous.Text.Length));
+        } else if(next is not null && goesOn) {
+            Pass(() => GoToEntry(next, 0));
+        } else if(part is not null && UseFoldedKey(e.Key, part, (SoundEntry)entry)) {
+            // It has been done.
         } else if(UseCommentKey(e.Key, box, entry)) {
             // It has been done.
         } else if(entry is OptionsEntry && e.Key == Key.Enter) {
             // There is only one line of these, so this goes on to what is under it.
-            if(below is not null) GoToEntry(below, 0);
-        } else if(previous is not null && e.Key == Key.Back && atStart) {
-            JoinEntries(previous, entry);
+            if(next is not null) GoToEntry(next, 0);
+        } else if(previous is not null && e.Key == Key.Back && atStart && isFirst) {
+            // Only what is in sight changes while a recipe is hidden.
+            if(part is null || previous.IsComment || previous.Text.Trim() == "") {
+                JoinEntries(previous, entry);
+            }
         } else if(next is not null && e.Key == Key.Delete && atEnd) {
             JoinEntries(entry, next);
         } else {
@@ -4248,7 +4347,9 @@ public class MainWindow: Window {
         if(e.Key == Key.Enter && IsRow(e.Source)) {
             e.Handled = true;
             var entry = (TextEntry)((Control)e.Source).DataContext;
-            GoToEntry(entry, entry.Text.Length);
+            // The comment comes first in a sound whose recipe is hidden.
+            GoToEntry(entry, IsFolded(entry) && ((SoundEntry)entry).Folded.Comment is string comment
+                                 ? comment.Length : entry.Text.Length);
             return;
         }
         if(e.Key is not (Key.Up or Key.Down)) return;
@@ -4601,12 +4702,12 @@ public class MainWindow: Window {
         scroller.Offset = scroller.Offset.WithY(Math.Max(0, scroller.Offset.Y + hidden));
     }
 
-    // Goes from the entry or the blank lines that "isHere" finds to what is before or after, and
-    // past recipes that are hidden. Returns false if there is nothing.
+    // Goes from the entry or the blank lines that "isHere" finds to what is before or after.
+    // Returns false if there is nothing.
     bool MoveFrom(Predicate<(BlankGap Gap, TextEntry Entry, string Heading)> isHere, int step) {
         List<(BlankGap Gap, TextEntry Entry, string Heading)> stops = blanks.ListStops().FindAll(
             stop => stop.Heading is not null ? headings[stop.Heading].Box.IsEffectivelyVisible
-                : stop.Entry is null || IsShown(stop.Entry) && !IsFolded(stop.Entry));
+                : stop.Entry is null || IsShown(stop.Entry));
         int index = stops.FindIndex(isHere) + step;
         if(index < 0 || index >= stops.Count) return false;
         (BlankGap gap, TextEntry entry, string heading) = stops[index];
@@ -4836,6 +4937,8 @@ public class MainWindow: Window {
             return;
         }
 
+        // The rest is added after a recipe, which has to be seen then.
+        if(second.Text.Trim() != "") Unfold(first);
         int position = 0;
         history.Do(() => {
             ScriptDocument.DropSharedSettings(first, second);
@@ -5021,13 +5124,13 @@ public class MainWindow: Window {
     }
 
     // Shows "entry" in the panel, scrolls to it and puts the cursor at "position" in its text,
-    // once its box has been made. The "selected" characters before that are selected. If "canFocus"
-    // is false, the focus stays where it is. If "hasCursor" is false, the row gets the focus and
-    // not the box, so the cursor doesn't show and nothing can be typed. "top" is how far down the
-    // window to put it, or null for wherever suits it.
+    // once its box has been made. The "selected" characters before that are selected. If
+    // "canFocus" is false, the focus stays where it is. If "hasCursor" is false, the row gets the
+    // focus and not the box, so the cursor doesn't show and nothing can be typed. A recipe that is
+    // hidden stays so, and the cursor goes to the nearest place in the comment or the name. "top"
+    // is how far down the window to put it, or null for wherever suits it.
     void GoToEntry(TextEntry entry, int position, int selected = 0, bool canFocus = true,
                    bool hasCursor = true, double? top = null) {
-        if(canFocus && hasCursor) Unfold(entry);
         ShowInPanel(entry);
         currentPosition = position;
         // While a long script opens, its row may not be there yet, nor those after it.
@@ -5038,16 +5141,17 @@ public class MainWindow: Window {
             // A new row has no box before this, and it can still be to come.
             UpdateLayout();
             Control container = RowOf(entry);
-            TextBox box = container is null ? null : BoxIn(container);
+            TextBox box = BoxAt(entry, position);
             if(box is null) return;
             ShowRow(container, top);
             // No text has the cursor in the tutorial.
             if(canFocus) (hasCursor && !IsTutorial ? box : container).Focus();
             box.ClearSelection();
-            box.CaretIndex = position;
+            (int start, int end) = RangeIn(box, position - selected, position);
+            box.CaretIndex = end;
             if(selected > 0) {
-                box.SelectionStart = position - selected;
-                box.SelectionEnd = position;
+                box.SelectionStart = start;
+                box.SelectionEnd = end;
             }
         }, DispatcherPriority.Loaded);
     }
@@ -5086,9 +5190,8 @@ public class MainWindow: Window {
         Pass(() => {
             if(tip.Entry is not null) {
                 // The name can be seen while the recipe is hidden.
-                string phrase = tip.Entry.Text.Substring(tip.Start, tip.Length);
                 if(tip.Entry is SoundEntry { Folded: FoldedSound shown } &&
-                   !shown.Name.Contains(phrase)) {
+                   !shown.Shows(tip.Start, tip.Length)) {
                     Unfold(tip.Entry);
                 }
                 GoToEntry(tip.Entry, 0, canFocus: false);
@@ -5524,7 +5627,8 @@ public class MainWindow: Window {
         if(lastTextBox is null || !IsEntryBox(lastTextBox) || lastTextBox.DataContext != current) {
             return currentPosition;
         }
-        return Math.Min(lastTextBox.CaretIndex,
+        return StartOf(lastTextBox) +
+               Math.Min(lastTextBox.CaretIndex,
                         Math.Min(lastTextBox.SelectionStart, lastTextBox.SelectionEnd));
     }
 
