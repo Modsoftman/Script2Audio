@@ -837,7 +837,7 @@ class SynthTuneReader(string instrument, int? seed) {
     string ShiftVoices() {
         if(firstShift is not null && voices.Count == 0) {
             blamed = firstShift;
-            string[] names = SynthRecipe.Voices.ToArray();
+            string[] names = SynthRecipe.Voices.Intersect(SynthRecipe.ShownFoley).ToArray();
             return $"'{firstShift.Text}' is only for what has a voice, and nothing here does." +
                    (names.Length == 0 ? "" : $" The choices are {string.Join(", ", names)}.");
         }
@@ -868,7 +868,7 @@ class SynthTuneReader(string instrument, int? seed) {
             if(SynthRecipe.ReadKey(name, SynthRecipe.Foley) is not int key) {
                 return $"'{text}' needs the names of sounds after the /, with commas and no " +
                        $"blanks, as in {text[..2]}{value}/slap,knock. The choices are " +
-                       $"{string.Join(", ", SynthRecipe.Foley)}.";
+                       $"{string.Join(", ", SynthRecipe.ShownFoley)}.";
             }
             if(setting == 's' && SynthRecipe.FindVoice(name) is null) {
                 return $"'{text}' is only for what has a voice, and {name} has none.";
@@ -1638,7 +1638,8 @@ class SynthTuneReader(string instrument, int? seed) {
                                        : IsWeather ? ("weather", "(rain wind)")
                                                    : ("a drum", "(kick hat)");
             string rest = HasTicks ? SynthTune.Wait : SynthTune.Rest;
-            return $"'{text}' isn't {what}. The choices are {string.Join(", ", hits)}, with " +
+            IEnumerable<string> shown = IsFoley ? SynthRecipe.ShownFoley : hits;
+            return $"'{text}' isn't {what}. The choices are {string.Join(", ", shown)}, with " +
                    $"{rest} for a rest, and parentheses around those that start together, as in " +
                    $"{both}. A length goes after a colon, as in {hits[0]}:" +
                    (HasTicks ? "2." : "8.");

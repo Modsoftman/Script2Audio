@@ -54,6 +54,10 @@ public class SynthRecipe {
     static readonly List<string> foley =
         ["woodstep", "stonestep", "slap", "dooropen", "doorshut", "knock", "eww", "yuck"];
 
+    // Those to offer to the user. The others still play in the scripts that have them.
+    public static IEnumerable<string> ShownFoley =>
+        Foley.Where(name => !FoleyExperimental.IsHidden(name));
+
     // The hits of foley that have a voice, which are the only ones that s= changes.
     public static IEnumerable<string> Voices => Foley.Where(name => FindVoice(name) is not null);
 

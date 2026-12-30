@@ -19,6 +19,12 @@
         <TextBlock x:Name="CreditText" Text="Created by David A. Penny" TextAlignment="Center" />
         <HyperlinkButton x:Name="LicensesLink" Content="Third-party licenses"
                          HorizontalAlignment="Center" Click="OnLicenses" />
+        <StackPanel x:Name="ExperimentalPanel" IsVisible="False" Spacing="2">
+          <CheckBox x:Name="ExperimentalBox" Content="Experimental features"
+                    HorizontalAlignment="Center" Click="OnExperimental" />
+          <TextBlock x:Name="ExperimentalText" Classes="note" TextWrapping="Wrap"
+                     TextAlignment="Center" />
+        </StackPanel>
       </StackPanel>
     </ScrollViewer>
     <Panel Grid.Row="1" Margin="0,20,0,0">
