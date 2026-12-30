@@ -40,8 +40,8 @@ public class ScriptChange {
     readonly bool isSingle;
     readonly TextEntry subject;
 
-    // The entry that was added, if that is all that changed, or null.
-    readonly TextEntry started;
+    // The entry that was added or taken out, if that is all that changed, or null.
+    readonly TextEntry started, ended;
 
     // The entry that the user moved, or null if that isn't known. Swapping two entries looks the
     // same whichever of them it was.
@@ -89,9 +89,16 @@ public class ScriptChange {
         if(added.Count == 1 && removed.Count == 0 && changed.Count == 0 && !IsTitleChanged) {
             started = added[0].Entry;
         }
+        if(removed.Count == 1 && added.Count == 0 && changed.Count == 0 && !IsTitleChanged) {
+            ended = removed[0].Entry;
+        }
+        if(added.Count == 1 && removed.Count == 1 && changed.Count == 0 && !IsTitleChanged) {
+            if(IsWithout(removed[0], added[0])) ended = removed[0].Entry;
+            if(IsWithout(added[0], removed[0])) started = added[0].Entry;
+        }
         IsTyping = isSingle && !IsFileChanged && ListTexts().Any(texts => {
             (_, _, string come) = Compare(texts.Before, texts.After);
-            return come.Length <= 1 && come != "\n";
+            return CountLetters(come) <= 1 && come != "\n";
         });
         Description = Describe();
     }
@@ -100,16 +107,36 @@ public class ScriptChange {
     // CONTINUES
     // Returns whether this is more of the same as "last", the change before it, so that they are
     // one step for the user: the next letter in the same place, if it came soon enough after it,
-    // which "isSoon" says. The last can also be one that added the entry.
+    // which "isSoon" says. The last can also be one that added the entry. Deleting the last letter
+    // of a field of the metadata takes its line out, which is more of the same too.
     //
     public bool Continues(ScriptChange last, bool isSoon) {
+        if(isSoon && ended is MetadataEntry && (last.subject ?? last.started) == ended) {
+            return new MetadataEntry { Text = removed[0].Text }.Value.Length <= 1;
+        }
         bool isSame = last.started is not null ? subject == last.started
                                                : last.isSingle && subject == last.subject;
         if(!isSoon || !isSingle || !isSame) return false;
         return ListTexts().Any(texts => {
             (_, string gone, string come) = Compare(texts.Before, texts.After);
-            return gone.Length + come.Length == 1 && come != "\n";
+            return CountLetters(gone) + CountLetters(come) == 1 && come != "\n";
         });
+    }
+
+    // A blank at the end of a setting isn't in the script until a letter comes after it, so the two
+    // are one.
+    static int CountLetters(string text) => text.Trim(' ') == "" ? text.Length
+                                                                 : text.TrimStart(' ').Length;
+
+
+    // IS WITHOUT
+    // Returns whether "comments" is all that MetadataForm leaves of "line" when that is taken out.
+    //
+    static bool IsWithout(EntryState line, EntryState comments) {
+        return line.Entry is MetadataEntry && comments.Entry is MetadataEntry &&
+               !ScriptComments.IsComment(line.Text) && comments.Text != "" &&
+               comments.Text == string.Join(
+                   '\n', ScriptComments.Separate(line.Text).Comments.Select(line => line.Text));
     }
 
 
@@ -221,7 +248,11 @@ public class ScriptChange {
             after.All.Select(state => state.Entry));
 
     string Describe() {
-        if(added.Count > 0 && removed.Count > 0) return "Change several entries";
+        if(added.Count > 0 && removed.Count > 0) {
+            return started is not null ? $"Add {Name(added[0], after)}"
+                : ended is not null ? $"Delete {Name(removed[0], before)}"
+                : "Change several entries";
+        }
         if(added.Count > 0) return DescribeAdded();
         if(removed.Count > 0) return DescribeRemoved();
         if(IsOnlyLayout) {

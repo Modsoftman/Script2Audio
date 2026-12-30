@@ -347,7 +347,7 @@
     <Style Selector="StackPanel.checks CheckBox">
       <Setter Property="Margin" Value="0,4" />
     </Style>
-    <!-- The settings of a cue, with as many beside each other as there is room for. -->
+    <!-- Two settings of a cue that belong together, beside each other if there is room. -->
     <Style Selector="WrapPanel.cue">
       <Setter Property="ItemSpacing" Value="6" />
     </Style>
@@ -358,9 +358,13 @@
     <Style Selector="ContentControl#EntryPanel TextBox:empty, ContentControl#EntryPanel ComboBox /template/ TextBox:empty">
       <Setter Property="FontStyle" Value="Italic" />
     </Style>
+    <!-- The field of the metadata line that the cursor is in, in the script. -->
+    <Style Selector="ContentControl#EntryPanel TextBox.here">
+      <Setter Property="BorderBrush" Value="{DynamicResource AmberBrush}" />
+    </Style>
     <!-- The value of a Description. It has the same height for any text, so that the buttons under
          it stay where they are while it is typed. -->
-    <Style Selector="TextBox#ValueBox.long">
+    <Style Selector="ContentControl#EntryPanel TextBox.long">
       <Setter Property="TextWrapping" Value="Wrap" />
       <Setter Property="MinLines" Value="8" />
       <Setter Property="MaxLines" Value="8" />
@@ -1442,52 +1446,53 @@
                 </StackPanel>
               </DataTemplate>
 
-              <DataTemplate DataType="m:MetadataEntry">
-                <StackPanel>
+              <!-- All the lines of the section at once. Each field is one line in the file, so Enter does
+                   nothing here. -->
+              <DataTemplate DataType="m:MetadataForm">
+                <StackPanel m:HelpLink.Topic="metadata">
                   <TextBlock Classes="note" TextWrapping="Wrap" Margin="0,0,0,8"
                              Foreground="{DynamicResource MutedBrush}"
                              Text="The exported files are tagged with it. It doesn't change the audio." />
-                  <StackPanel Classes="field">
-                    <TextBlock Text="Field" />
-                    <ComboBox IsEditable="True" Text="{Binding Field}"
-                              HorizontalAlignment="Stretch"
-                              ItemsSource="{x:Static m:BookMetadata.Fields}" />
-                  </StackPanel>
-                  <StackPanel Classes="field">
-                    <TextBlock Text="Value" />
-                    <DockPanel>
-                      <Button x:Name="CoverButton" DockPanel.Dock="Right" Classes="changes"
-                              Content="Browse…" Margin="4,0,0,0" Click="OnBrowseCover"
-                              IsVisible="{Binding Field, Converter={x:Static m:Choices.IsCover}}" />
-                      <!-- The value is one line in the file, so Enter does nothing here. -->
-                      <TextBox x:Name="ValueBox" Text="{Binding Value}"
-                               Classes.long="{Binding Field, Converter={x:Static m:Choices.IsDescription}}"
-                               PastingFromClipboard="OnPasteValue"
-                               ToolTip.Tip="For the cover, a JPEG or PNG picture, relative to the script's folder. For the year, such as 2026 or 2026-12-21." />
-                    </DockPanel>
-                  </StackPanel>
+                  <ItemsControl ItemsSource="{Binding Fields}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="m:MetadataField">
+                        <m:SettingRow Label="{Binding Name}" Value="{Binding Value}" CanReset="True"
+                                      IsTall="{Binding IsDescription}">
+                          <DockPanel>
+                            <Button DockPanel.Dock="Right" Classes="changes" Content="Browse…"
+                                    Margin="4,0,0,0" Click="OnBrowseCover"
+                                    IsVisible="{Binding IsCover}"
+                                    ToolTip.Tip="Choose the picture" />
+                            <TextBox Text="{Binding Value}"
+                                     Classes.long="{Binding IsDescription}"
+                                     Classes.here="{Binding IsCurrent}"
+                                     PastingFromClipboard="OnPasteValue"
+                                     AutomationProperties.Name="{Binding Name}"
+                                     ToolTip.Tip="{Binding Name, Converter={x:Static m:Choices.MetadataTip}}" />
+                          </DockPanel>
+                        </m:SettingRow>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
                 </StackPanel>
               </DataTemplate>
 
               <DataTemplate DataType="m:PronunciationEntry">
                 <StackPanel>
-                  <StackPanel Classes="field">
-                    <TextBlock Text="Word or phrase" />
-                    <TextBox x:Name="WordBox" Text="{Binding Word}"
-                             ToolTip.Tip="As it is written in the dialogs, which stay as they are. Only whole words are changed." />
-                  </StackPanel>
-                  <StackPanel Classes="field">
-                    <TextBlock Text="Say it as" />
+                  <m:SettingRow Label="Word">
+                    <TextBox x:Name="WordBox" Text="{Binding Word}" AutomationProperties.Name="Word"
+                             ToolTip.Tip="A word or a phrase, as it is written in the dialogs, which stay as they are. Only whole words are changed." />
+                  </m:SettingRow>
+                  <m:SettingRow Label="Say it as">
                     <TextBox x:Name="ReplacementBox" Text="{Binding Replacement}"
+                             AutomationProperties.Name="Say it as"
                              ToolTip.Tip="Spell it as it sounds, as in shi-VAWN. TaskAGI is sent this in place of the word, so the dialogs that have it have to be generated again." />
-                  </StackPanel>
-                  <CheckBox Classes="note" Content="Match case" IsChecked="{Binding MatchCase}"
-                            ToolTip.Tip="Only change the word where its capitals are the same, as for US and not us" />
-                  <WrapPanel>
+                  </m:SettingRow>
                   <m:SettingRow Label="Language" Value="{Binding Language}"
                                 Choices="{x:Static m:ScriptParser.Languages}" Empty="any"
                                 Tip="Only for dialogs that have this language, or whose character has it. If this is empty, it is for all of them." />
-                  </WrapPanel>
+                  <CheckBox Content="Match case" IsChecked="{Binding MatchCase}"
+                            ToolTip.Tip="Only change the word where its capitals are the same, as for US and not us" />
                   <ContentControl Content="{Binding}"
                                   ContentTemplate="{StaticResource UnrecognizedField}" />
                 </StackPanel>
@@ -1608,11 +1613,11 @@
                   </StackPanel>
 
                   <StackPanel IsVisible="{Binding IsDivision}">
-                    <StackPanel Classes="field">
-                      <TextBlock Text="Title" />
+                    <m:SettingRow Label="Title">
                       <TextBox x:Name="DivisionTitleBox" Text="{Binding Title}"
+                               AutomationProperties.Name="Title"
                                ToolTip.Tip="What the navigation pane, the Navigate menu and the chapters of an export call it. A # in it becomes its number. It isn't spoken." />
-                    </StackPanel>
+                    </m:SettingRow>
                     <StackPanel Orientation="Horizontal" Spacing="16">
                       <RadioButton Content="Chapter" GroupName="Level" Click="OnChooseLevel"
                                    Tag="{x:Static m:DivisionLevel.Chapter}"
@@ -1631,11 +1636,10 @@
                         </RadioButton.IsEnabled>
                       </RadioButton>
                     </StackPanel>
-                    <StackPanel Classes="field" Margin="0,12,0,0" IsVisible="{Binding HasFile}">
-                      <TextBlock Text="File" />
+                    <m:SettingRow Label="File" Margin="0,8,0,0" IsVisible="{Binding HasFile}">
                       <TextBlock x:Name="ChapterFileName" Text="{Binding File.Path, FallbackValue=''}"
                                  FontWeight="SemiBold" TextWrapping="Wrap" />
-                    </StackPanel>
+                    </m:SettingRow>
                     <Button x:Name="MoveToFileButton" Classes="changes" Content="Move to File…"
                             m:HelpLink.Topic="keep-a-chapter-in-its-own-file"
                             Margin="0,12,0,0" Click="OnMoveToFile"
@@ -1677,145 +1681,182 @@
                     <ContentControl.ContentTemplate>
                       <DataTemplate DataType="m:SoundCue">
                         <StackPanel>
-                          <Border Classes="card">
-                            <StackPanel>
-                              <StackPanel Classes="field" m:TextSizes.Width="122" HorizontalAlignment="Left"
-                                          IsVisible="{Binding IsPause}">
-                                <TextBlock Text="Length, in seconds" />
-                                <ComboBox x:Name="PauseSeconds" IsEditable="True"
-                                          Text="{Binding Seconds}"
-                                          ItemsSource="{x:Static m:Choices.PauseSeconds}"
-                                          ToolTip.Tip="Silence before the script continues. Sounds that are playing under it carry on." />
-                              </StackPanel>
-                              <StackPanel IsVisible="{Binding !IsPause}">
-                                <StackPanel IsVisible="{Binding IsInline}">
-                                  <StackPanel Classes="field">
-                                    <TextBlock Text="Name (optional)" />
-                                    <TextBox x:Name="InlineNameBox" Text="{Binding Sound.Name}"
-                                             ToolTip.Tip="Only for later cues to stop this sound, wait for it or carry on its loop, while it plays" />
-                                  </StackPanel>
-                                  <StackPanel Classes="field">
-                                    <TextBlock Text="Sound" />
-                                    <Panel>
-                                      <TextBox x:Name="InlineSourceBox" Text="{Binding Sound.Path}"
-                                               m:HelpLink.HasRecipe="True"
-                                               TextWrapping="Wrap"
-                                               m:TextSizes.Height="{Binding Sound.Path, Converter={x:Static m:Choices.SourceHeight}}"
-                                               ScrollViewer.VerticalScrollBarVisibility="Auto"
-                                               ToolTip.Tip="What to synthesize, such as [bell, C4 E4]. A file has to be listed in Sounds." />
-                                      <m:RecipeMarks Box="{Binding #InlineSourceBox}" IsHitTestVisible="False"
-                                                     LitBrush="{DynamicResource AmberBrush}" />
-                                    </Panel>
-                                  </StackPanel>
-                                  <WrapPanel Margin="0,0,0,8">
-                                    <Button Classes="changes" Content="Synthesize…" Margin="0,4,4,0"
-                                            Click="OnSynthesize"
-                                            ToolTip.Tip="Change the sound, with a piano or drums for the notes" />
-                                    <Button Classes="changes" Content="Move to Sounds" Margin="0,4,4,0"
-                                            Click="OnNameSound"
-                                            ToolTip.Tip="List this sound in Sounds, so that any cue can play it" />
-                                    <Button Classes="changes" Content="Regenerate" Margin="0,4,0,0"
-                                            Click="OnRegenerate"
-                                            IsVisible="{Binding Sound.Path, Converter={x:Static m:Choices.IsRecipe}}"
-                                            ToolTip.Tip="Make the sound again from nothing, and play it. Footsteps, weather, wind and what is left to chance, such as T:1..4, are different each time." />
-                                  </WrapPanel>
-                                </StackPanel>
-                                <DockPanel Margin="0,0,0,6" IsVisible="{Binding !IsInline}">
-                                  <Button DockPanel.Dock="Right" Content="Edit" Margin="4,0,0,0"
-                                          ToolTip.Tip="Go to this sound" Click="OnEditSound" />
-                                  <ComboBox HorizontalAlignment="Stretch"
-                                      ItemsSource="{Binding $parent[Window].((m:ScriptDocument)DataContext).Sounds}"
-                                      SelectedItem="{Binding Sound}"
-                                      PlaceholderText="{Binding Sound.Name, Converter={x:Static m:Choices.NameOrHint}}">
-                                    <ComboBox.ItemTemplate>
-                                      <DataTemplate DataType="m:SoundEntry">
-                                        <TextBlock Text="{Binding Name}" />
-                                      </DataTemplate>
-                                    </ComboBox.ItemTemplate>
-                                  </ComboBox>
-                                </DockPanel>
-                                <StackPanel Classes="checks">
-                                  <CheckBox Content="Stop it, instead of playing it"
-                                            IsVisible="{Binding !IsInline}"
-                                            IsChecked="{Binding Stop}" />
-                                  <CheckBox Content="Wait for it to end, instead of playing it"
-                                            IsVisible="{Binding !IsInline}"
-                                            IsChecked="{Binding Wait}"
-                                            ToolTip.Tip="For a sound that was started under the script. It can't be one that loops until it is stopped." />
-                                  <CheckBox Content="Play it under the script" IsChecked="{Binding Under}"
-                                            ToolTip.Tip="The script continues over the sound, instead of waiting for it" />
-                                  <!-- How long it loops is dimmed without Loop, so that nothing moves. -->
-                                  <WrapPanel ItemSpacing="8">
-                                    <CheckBox Content="Loop" IsChecked="{Binding Loop}" />
-                                    <m:SettingRow x:Name="LoopRow" IsInline="True" Unit="sec"
-                                                  IsEnabled="{Binding Loop}" Margin="0"
-                                                  VerticalAlignment="Center"
-                                                  Value="{Binding LoopSeconds}"
-                                                  Choices="{x:Static m:Choices.LoopSeconds}"
-                                                  Empty="until stopped"
-                                                  Tip="How many seconds it loops for. If this is empty, it loops until another cue stops it." />
-                                  </WrapPanel>
-                                </StackPanel>
-                                <WrapPanel Classes="cue">
-                                  <m:SettingRow Label="Volume, %"
-                                                m:HelpLink.Topic="SCRIPT_FORMAT.md#volumes"
-                                                Value="{Binding Volume}"
-                                                Choices="{x:Static m:Choices.Volumes}" Empty="100"
-                                                Tip="0 to 200. This is a percentage of the sound's own volume, so 50 is half as loud as it usually is." />
-                                  <m:SettingRow Label="Tempo" m:HelpLink.Topic="speed-and-tempo"
-                                                Value="{Binding Tempo}"
-                                                Choices="{x:Static m:Choices.Tempos}" Empty="1"
-                                                Tip="0.5 to 2. Plays the sound this many times faster than it usually is, this time only, at the same pitch. A loop with another tempo doesn't carry on the one before, but starts again." />
-                                  <m:SettingRow Label="Pitch, semitones" m:HelpLink.Topic="pitch"
-                                                Value="{Binding Pitch}"
-                                                Choices="{x:Static m:Choices.Pitches}" Empty="0"
-                                                Tip="-12 to 12. Plays the sound this many semitones higher than it usually is, or lower if it is negative, this time only. A loop with another pitch doesn't carry on the one before, but starts again." />
-                                  <m:SettingRow Label="Pan" m:HelpLink.Topic="pan"
-                                                Value="{Binding Pan}"
-                                                Choices="{x:Static m:Choices.Pans}"
-                                                Empty="{Binding Sound.Pan, Converter={x:Static m:Choices.OrElse}, ConverterParameter='0', FallbackValue='0'}"
-                                                Tip="-100 to 100. -100 is the left, 0 the middle, and 100 the right. This is used instead of the sound's own, this time only. A loop that carries on the one before moves there smoothly." />
-                                  <m:SettingRow Label="Effect" m:HelpLink.Topic="effects"
-                                                Value="{Binding Effect}"
-                                                Choices="{x:Static m:VoiceEffect.Names}"
-                                                Empty="{Binding Sound.Effect, Converter={x:Static m:Choices.OrElse}, ConverterParameter='none', FallbackValue='none'}"
-                                                Tip="What the sound is heard through, such as a telephone, a radio, a loudspeaker or a closed door, or the room, hall or cathedral that it is in. Choose distant for somebody who shouts from far away, and thoughts for a thought. This is used instead of the sound's own, this time only, and none turns that off. A loop that carries on the one before changes smoothly." />
-                                </WrapPanel>
-                                <!-- These two are beside each other, and so are those after them, or
-                                     under each other in a narrow panel. Nothing else is beside
-                                     them. -->
-                                <WrapPanel Classes="cue">
-                                  <m:SettingRow x:Name="RampStart" Label="Start ramp, seconds"
-                                                m:HelpLink.Topic="SCRIPT_FORMAT.md#ramps"
-                                                Value="{Binding RampStart}"
-                                                Choices="{x:Static m:Choices.Ramps}" Empty="none"
-                                                Tip="How long the sound takes to get to this volume, or to silence if the cue stops it. It comes from silence, or from the volume of its loop that is already playing." />
-                                  <m:SettingRow x:Name="RampEnd" Label="End ramp, seconds"
-                                                m:HelpLink.Topic="SCRIPT_FORMAT.md#ramps"
-                                                Value="{Binding RampEnd}"
-                                                Choices="{x:Static m:Choices.Ramps}" Empty="none"
-                                                Tip="How long before the sound ends it starts to fall to silence, or to the volume of the same loop if another cue carries it on" />
-                                </WrapPanel>
-                                <WrapPanel Classes="cue">
-                                  <m:SettingRow Label="Delay, seconds"
-                                                m:HelpLink.Topic="SCRIPT_FORMAT.md#delays-and-pauses-of-sounds"
-                                                Value="{Binding Delay}"
-                                                Choices="{x:Static m:Choices.Delays}" Empty="0"
-                                                Tip="How long after this cue the sound starts. A negative number starts it early, over the end of what comes before. If it plays under the script, the script doesn't wait for the delay." />
-                                  <m:SettingRow Label="Pause, seconds"
-                                                m:HelpLink.Topic="SCRIPT_FORMAT.md#delays-and-pauses-of-sounds"
-                                                Value="{Binding Pause}"
-                                                Choices="{x:Static m:Choices.Pauses}" Empty="0"
-                                                Tip="Silence after the sound, before the script goes on. A sound that plays under the script can't have one." />
-                                </WrapPanel>
-                              </StackPanel>
-                              <StackPanel Classes="field"
-                                          IsVisible="{Binding Unrecognized, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                                <TextBlock Text="Not recognized" />
-                                <TextBox Text="{Binding Unrecognized}" />
-                              </StackPanel>
+                          <m:SettingRow x:Name="PauseRow" Label="Length" Unit="seconds" IsRequired="True"
+                                        IsVisible="{Binding IsPause}" Value="{Binding Seconds}"
+                                        Choices="{x:Static m:Choices.PauseSeconds}" Empty="needed"
+                                        Tip="Silence before the script continues. Sounds that are playing under it carry on." />
+                          <StackPanel IsVisible="{Binding !IsPause}">
+                            <StackPanel IsVisible="{Binding IsInline}">
+                              <m:SettingRow Label="Name">
+                                <TextBox x:Name="InlineNameBox" Text="{Binding Sound.Name}"
+                                         AutomationProperties.Name="Name"
+                                         PlaceholderText="none"
+                                         ToolTip.Tip="It doesn't need one. It is only for later cues to stop this sound, wait for it or carry on its loop, while it plays." />
+                              </m:SettingRow>
+                              <TextBlock Classes="label" Text="Sound" Margin="0,2,0,3" />
+                              <Panel>
+                                <TextBox x:Name="InlineSourceBox" Text="{Binding Sound.Path}"
+                                         m:HelpLink.HasRecipe="True" AutomationProperties.Name="Sound"
+                                         TextWrapping="Wrap"
+                                         m:TextSizes.Height="{Binding Sound.Path, Converter={x:Static m:Choices.SourceHeight}}"
+                                         ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                         ToolTip.Tip="What to synthesize, such as [bell, C4 E4]. A file has to be listed in Sounds." />
+                                <m:RecipeMarks Box="{Binding #InlineSourceBox}" IsHitTestVisible="False"
+                                               LitBrush="{DynamicResource AmberBrush}" />
+                              </Panel>
+                              <WrapPanel Margin="0,6,0,8" ItemSpacing="4" LineSpacing="4">
+                                <Button Classes="changes" Content="Synthesize…" Click="OnSynthesize"
+                                        ToolTip.Tip="Change the sound, with a piano or drums for the notes" />
+                                <Button Classes="changes" Content="Move to Sounds" Click="OnNameSound"
+                                        ToolTip.Tip="List this sound in Sounds, so that any cue can play it" />
+                                <Button Classes="changes" Content="Regenerate" Click="OnRegenerate"
+                                        m:HelpLink.Topic="regenerate-a-synthesized-sound"
+                                        ToolTip.ShowOnDisabled="True"
+                                        ToolTip.Tip="Make the sound again from nothing, and play it. Footsteps, weather, wind and what is left to chance, such as T:1..4, are different each time.">
+                                  <Button.IsEnabled>
+                                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                      <Binding Path="Sound.Path" Converter="{x:Static m:Choices.IsRecipe}" />
+                                      <Binding Path="!$parent[m:MainWindow].IsReadOnly" />
+                                    </MultiBinding>
+                                  </Button.IsEnabled>
+                                </Button>
+                              </WrapPanel>
                             </StackPanel>
-                          </Border>
+                            <m:SettingRow Label="Sound" IsVisible="{Binding !IsInline}">
+                              <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="Edit" Margin="4,0,0,0"
+                                        ToolTip.Tip="Go to this sound" Click="OnEditSound" />
+                                <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Sound"
+                                    ItemsSource="{Binding $parent[Window].((m:ScriptDocument)DataContext).Sounds}"
+                                    SelectedItem="{Binding Sound}"
+                                    PlaceholderText="{Binding Sound.Name, Converter={x:Static m:Choices.NameOrHint}}">
+                                  <ComboBox.ItemTemplate>
+                                    <DataTemplate DataType="m:SoundEntry">
+                                      <TextBlock Text="{Binding Name}" />
+                                    </DataTemplate>
+                                  </ComboBox.ItemTemplate>
+                                </ComboBox>
+                              </DockPanel>
+                            </m:SettingRow>
+                            <!-- What the action can't have is dimmed in its place. Usable decides, and
+                                 leaves on whatever the cue has anyway, to take it out. It is for the
+                                 panels around these buttons and boxes, as the style that turns them off
+                                 in an example can't change what is bound. -->
+                            <m:SettingRow Label="Action">
+                              <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                                <RadioButton Classes="note segment first" Content="Play"
+                                             Theme="{StaticResource {x:Type ToggleButton}}"
+                                             GroupName="Action" Click="OnChooseAction"
+                                             Tag="{x:Static m:CueAction.Play}"
+                                             IsChecked="{Binding Action, Mode=OneWay, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static m:CueAction.Play}}"
+                                             ToolTip.Tip="Start the sound" />
+                                <Panel IsEnabled="{Binding Usable.Stop}">
+                                  <RadioButton Classes="note segment" Content="Stop"
+                                               Theme="{StaticResource {x:Type ToggleButton}}"
+                                               GroupName="Action" Click="OnChooseAction"
+                                               Tag="{x:Static m:CueAction.Stop}"
+                                               IsChecked="{Binding Action, Mode=OneWay, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static m:CueAction.Stop}}"
+                                               ToolTip.Tip="End the sound, which was started earlier. A start ramp fades it out." />
+                                </Panel>
+                                <Panel IsEnabled="{Binding Usable.Wait}">
+                                  <RadioButton Classes="note segment last" Content="Wait for its end"
+                                               Theme="{StaticResource {x:Type ToggleButton}}"
+                                               GroupName="Action" Click="OnChooseAction"
+                                               Tag="{x:Static m:CueAction.Wait}"
+                                               IsChecked="{Binding Action, Mode=OneWay, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static m:CueAction.Wait}}"
+                                               ToolTip.Tip="Hold the script until the sound has ended, which was started under it. It can't be one that loops until it is stopped." />
+                                </Panel>
+                              </StackPanel>
+                            </m:SettingRow>
+                            <StackPanel Classes="checks">
+                              <Panel IsEnabled="{Binding Usable.Under}">
+                                <CheckBox Content="Under the script" IsChecked="{Binding Under}"
+                                          ToolTip.Tip="The script continues over the sound, instead of waiting for it" />
+                              </Panel>
+                              <!-- How long it loops is dimmed without a loop, so that nothing moves. -->
+                              <WrapPanel ItemSpacing="8">
+                                <Panel IsEnabled="{Binding Usable.Loop}">
+                                  <CheckBox Content="Loop for" IsChecked="{Binding Loop}"
+                                            ToolTip.Tip="Repeat the sound" />
+                                </Panel>
+                                <m:SettingRow x:Name="LoopRow" IsInline="True" Unit="sec"
+                                              IsEnabled="{Binding Loop}" Margin="0"
+                                              VerticalAlignment="Center"
+                                              Value="{Binding LoopSeconds}"
+                                              Choices="{x:Static m:Choices.LoopSeconds}"
+                                              Empty="until stopped"
+                                              Tip="How many seconds it loops for. If this is empty, it loops until another cue stops it." />
+                              </WrapPanel>
+                            </StackPanel>
+                            <Border Classes="group">
+                              <DockPanel>
+                                <TextBlock DockPanel.Dock="Left" Classes="name" Text="Mix" />
+                                <TextBlock Classes="unit" Text="free to change" />
+                              </DockPanel>
+                            </Border>
+                            <m:SettingRow Label="Volume" Unit="%" m:HelpLink.Topic="SCRIPT_FORMAT.md#volumes"
+                                          IsEnabled="{Binding Usable.Volume}"
+                                          Value="{Binding Volume}" Choices="{x:Static m:Choices.Volumes}"
+                                          Empty="100"
+                                          Tip="0 to 200. This is a percentage of the sound's own volume, so 50 is half as loud as it usually is." />
+                            <m:SettingRow Label="Tempo" Unit="times" m:HelpLink.Topic="speed-and-tempo"
+                                          IsEnabled="{Binding Usable.Tempo}"
+                                          Value="{Binding Tempo}" Choices="{x:Static m:Choices.Tempos}"
+                                          Empty="1"
+                                          Tip="0.5 to 2. Plays the sound this many times faster than it usually is, this time only, at the same pitch. A loop with another tempo doesn't carry on the one before, but starts again." />
+                            <m:SettingRow Label="Pitch" Unit="semitones" m:HelpLink.Topic="pitch"
+                                          IsEnabled="{Binding Usable.Pitch}"
+                                          Value="{Binding Pitch}" Choices="{x:Static m:Choices.Pitches}"
+                                          Empty="0"
+                                          Tip="-12 to 12. Plays the sound this many semitones higher than it usually is, or lower if it is negative, this time only. A loop with another pitch doesn't carry on the one before, but starts again." />
+                            <m:SettingRow Label="Pan" Unit="left – right" m:HelpLink.Topic="pan"
+                                          IsEnabled="{Binding Usable.Pan}"
+                                          Value="{Binding Pan}" Choices="{x:Static m:Choices.Pans}"
+                                          Empty="{Binding Sound.Pan, Converter={x:Static m:Choices.OrElse}, ConverterParameter='0', FallbackValue='0'}"
+                                          Tip="-100 to 100. -100 is the left, 0 the middle, and 100 the right. This is used instead of the sound's own, this time only. A loop that carries on the one before moves there smoothly." />
+                            <m:SettingRow Label="Effect" m:HelpLink.Topic="effects"
+                                          IsEnabled="{Binding Usable.Effect}"
+                                          Value="{Binding Effect}" Choices="{x:Static m:VoiceEffect.Names}"
+                                          Empty="{Binding Sound.Effect, Converter={x:Static m:Choices.OrElse}, ConverterParameter='none', FallbackValue='none'}"
+                                          Tip="What the sound is heard through, such as a telephone, a radio, a loudspeaker or a closed door, or the room, hall or cathedral that it is in. Choose distant for somebody who shouts from far away, and thoughts for a thought. This is used instead of the sound's own, this time only, and none turns that off. A loop that carries on the one before changes smoothly." />
+                            <Border Classes="group">
+                              <DockPanel>
+                                <TextBlock DockPanel.Dock="Left" Classes="name" Text="Timing" />
+                                <TextBlock Classes="unit" Text="free to change" />
+                              </DockPanel>
+                            </Border>
+                            <!-- These two are beside each other, and so are those after them, or under
+                                 each other in a narrow panel. Nothing else is beside them. -->
+                            <WrapPanel Classes="cue">
+                              <m:SettingRow Label="Delay, seconds" m:HelpLink.Topic="SCRIPT_FORMAT.md#delays-and-pauses-of-sounds"
+                                            IsEnabled="{Binding Usable.Delay}"
+                                            Value="{Binding Delay}" Choices="{x:Static m:Choices.Delays}"
+                                            Empty="0"
+                                            Tip="How long after this cue the sound starts. A negative number starts it early, over the end of what comes before. If it plays under the script, the script doesn't wait for the delay." />
+                              <m:SettingRow Label="Pause, seconds" m:HelpLink.Topic="SCRIPT_FORMAT.md#delays-and-pauses-of-sounds"
+                                            IsEnabled="{Binding Usable.Pause}"
+                                            Value="{Binding Pause}" Choices="{x:Static m:Choices.Pauses}"
+                                            Empty="0"
+                                            Tip="Silence after the sound, before the script goes on. A sound that plays under the script can't have one." />
+                            </WrapPanel>
+                            <WrapPanel Classes="cue">
+                              <m:SettingRow Label="Start ramp, seconds" m:HelpLink.Topic="SCRIPT_FORMAT.md#ramps"
+                                            IsEnabled="{Binding Usable.RampStart}"
+                                            Value="{Binding RampStart}" Choices="{x:Static m:Choices.Ramps}"
+                                            Empty="none"
+                                            Tip="How long the sound takes to get to this volume, or to silence if the cue stops it. It comes from silence, or from the volume of its loop that is already playing." />
+                              <m:SettingRow Label="End ramp, seconds" m:HelpLink.Topic="SCRIPT_FORMAT.md#ramps"
+                                            IsEnabled="{Binding Usable.RampEnd}"
+                                            Value="{Binding RampEnd}" Choices="{x:Static m:Choices.Ramps}"
+                                            Empty="none"
+                                            Tip="How long before the sound ends it starts to fall to silence, or to the volume of the same loop if another cue carries it on" />
+                            </WrapPanel>
+                          </StackPanel>
+                          <StackPanel Classes="field"
+                                      IsVisible="{Binding Unrecognized, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                            <TextBlock Text="Not recognized" />
+                            <TextBox Text="{Binding Unrecognized}" />
+                          </StackPanel>
                         </StackPanel>
                       </DataTemplate>
                     </ContentControl.ContentTemplate>

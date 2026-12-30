@@ -88,13 +88,19 @@ public static class Choices {
     public static readonly IValueConverter NameOrHint = new FuncValueConverter<string, string>(
         name => string.IsNullOrEmpty(name) ? "Choose a sound" : name);
 
-    // Whether a metadata field is the cover, which has a file to choose.
-    public static readonly IValueConverter IsCover = new FuncValueConverter<string, bool>(
-        field => BookMetadata.FindField(field ?? "") == "Cover");
-
-    // Whether a metadata field is the description, which is usually a few sentences.
-    public static readonly IValueConverter IsDescription = new FuncValueConverter<string, bool>(
-        field => BookMetadata.FindField(field ?? "") == "Description");
+    // What to type in a metadata field.
+    public static readonly IValueConverter MetadataTip = new FuncValueConverter<string, string>(
+        field => field switch {
+            "Author"      => "Who wrote it",
+            "Narrator"    => "Who reads it",
+            "Cover"       => "A JPEG or PNG picture, relative to the script's folder",
+            "Year"        => "A year, such as 2026, or a date, such as 2026-12-21",
+            "Genre"       => "Such as Audiobook or Drama",
+            "Description" => "What it is about, in a sentence or two. It is one line in the " +
+                             "file, so Enter does nothing here.",
+            "Copyright"   => "Such as © 2026 Jane Doe",
+            _             => "Who publishes it",
+        });
 
     // Whether the path of a sound is something to synthesize.
     public static readonly IValueConverter IsRecipe = new FuncValueConverter<string, bool>(

@@ -289,6 +289,20 @@ public class ScriptDocumentTests {
         Assert.Equal(("3", "", ""), (cue.RampStart, cue.RampEnd, cue.Unrecognized));
     }
 
+    // The settings that the new action can't have are taken out, but aren't lost.
+    [Fact]
+    public void ChangingTheActionOfACueAndBackKeepsItsSettings() {
+        const string text = "{door; under; loop=20; volume=50; tempo=1.1; pitch=1; pan=-10; " +
+            "effect=room; ramp-start=1; ramp-end=2; delay=0.5; pause=x; more=3; #mark Here}";
+        ScriptEntry entry = Read(Header + text).Entries[0];
+        entry.Cue.ChangeAction(CueAction.Stop);
+        Assert.Equal("{door; stop; under; ramp-start=1; more=3; #mark Here}", entry.Text);
+        entry.Cue.ChangeAction(CueAction.Wait);
+        Assert.Equal("{door; wait; more=3; #mark Here}", entry.Text);
+        entry.Cue.ChangeAction(CueAction.Play);
+        Assert.Equal(text, entry.Text);
+    }
+
     // Only the mood that a dialog starts with is a setting. The others are part of the words.
     [Fact]
     public void MoodsCanBeAmongTheWords() {

@@ -85,6 +85,7 @@ public class HelpLink {
             object shown = frame.FindControl<ContentControl>("EntryPanel").Content;
             if((shown as CommentPanel)?.Entry is TextEntry comment) shown = comment;
             if(shown is TextEntry current) return HelpTopic.ForEntry(current, null);
+            if(shown is MetadataForm) return HelpTopic.Parse("metadata");
             break;
         case ContentPresenter { Content: TextEntry entry } row when row.Parent is ItemsControl:
             return HelpTopic.ForEntry(entry, null);

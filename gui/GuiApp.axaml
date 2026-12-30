@@ -259,6 +259,20 @@
       <Setter Property="Background" Value="{DynamicResource AmberBrush}" />
     </Style>
 
+    <!-- One of a few choices in a row that touch, of which one is always chosen. -->
+    <Style Selector="RadioButton.segment">
+      <Setter Property="Padding" Value="9,4" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="BorderThickness" Value="0,1,1,1" />
+    </Style>
+    <Style Selector="RadioButton.segment.first">
+      <Setter Property="CornerRadius" Value="4,0,0,4" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="RadioButton.segment.last">
+      <Setter Property="CornerRadius" Value="0,4,4,0" />
+    </Style>
+
     <!-- The Edit menu needs the selection after the box has lost the focus to the menu.
          MainWindow clears it when another box is used. -->
     <Style Selector="TextBox">
@@ -296,16 +310,6 @@
     </Style>
     <Style Selector="Button.fold">
       <Setter Property="RenderTransform" Value="{DynamicResource FoldShift}" />
-    </Style>
-
-    <!-- A box around one cue in the panel. -->
-    <Style Selector="Border.card">
-      <Setter Property="BorderBrush" Value="{DynamicResource RuleBrush}" />
-      <Setter Property="Background" Value="{DynamicResource PaperBrush}" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="6" />
-      <Setter Property="Padding" Value="10" />
-      <Setter Property="Margin" Value="0,0,0,10" />
     </Style>
 
     <!-- Text that is edited in place: it looks like text on a page, rather than a box. -->
@@ -426,7 +430,7 @@
     <Style Selector="TextBlock.unit">
       <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
     </Style>
-    <Style Selector="m|SettingRow:disabled > TextBlock.label">
+    <Style Selector="m|SettingRow:disabled > TextBlock.label, m|SettingRow:disabled > TextBlock.unit">
       <Setter Property="Opacity" Value="0.5" />
     </Style>
     <Style Selector="Border.group">

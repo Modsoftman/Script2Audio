@@ -240,7 +240,7 @@ Each step is useful by itself, and can be released by itself. They are built one
 | 2 | One text size for everything, and darker labels | Medium | | Yes |
 | 3 | The panel's frame: the icons at the top, naming a bookmark, the play strip with the takes, and the controls for the whole script without Generate | Medium | | Yes |
 | 4 | The settings in groups, in one column, for characters, dialogs and sounds | Medium | | Yes |
-| 5 | The cue's Action, and the metadata form | Medium | | |
+| 5 | The cue's Action, and the metadata form | Medium | | Yes |
 | 6 | The handles, also on the dividers, going back step by step, and skipping by 5 seconds | Medium | The time for ⏮, by trying it | |
 | 7 | Foley and weather: first in the list, in the Append menu, and the menus for the categories | Medium | The categories of Foley Experimental | |
 | 8 | The rest of Synthesize: the order of its parts, and one line for the settings | Medium | | |
@@ -272,6 +272,17 @@ How step 4 differs from the mock-ups:
 - **The heading of Try a line** says what this line will cost, like the play strip, and not only that it uses minutes.
 - **The gray values** are in italics, in cues too, so that a 1 that is set never looks like one that isn't. They show whenever a field is empty, also while the cursor is in it.
 - **A dialog** fits in a window of about 810 pixels.
+
+How step 5 differs from the mock-ups:
+
+- **Changing the action** takes the settings that the new one can't have out of the script, and the status line names them. Going back to **Play** brings them back, and so does Undo, in one step.
+- **In a cue,** the delay and the pause are a pair, and so are the ramps, as step 4 left them. **Under the script** and **Loop for** start at the left edge, as the seconds wouldn't fit beside **Loop for** otherwise in a panel of the normal width.
+- **A cue with its own sound** can only play it, so **Stop** and **Wait for its end** are dimmed.
+- **The metadata has ↺** beside every field that is filled in, like all the other settings.
+- **Clicking a line of the metadata** leaves the cursor in the script, or nothing could be typed there. The form shows its field with an amber line around it.
+- **A field that is there twice** shows the line that you are in, or else the first.
+- **Description** still has eight lines, until step 6.
+- **A pronunciation** has its language before **Match case**, and its first field is called **Word**, as **Word or phrase** doesn't fit beside it.
 
 What to look out for:
 

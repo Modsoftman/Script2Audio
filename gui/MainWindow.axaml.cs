@@ -1300,7 +1300,10 @@ public class MainWindow: Window {
         trail = new PlaceTrail(document);
         // Nothing can be changed in an example.
         if(!isReadOnly) {
-            history.Settling = () => KeepCursor(() => takes.Settle(Document));
+            history.Settling = () => KeepCursor(() => {
+                MetadataForm?.Settle();
+                takes.Settle(Document);
+            });
             history.Restored = () => KeepCursor(() => takes.SettleRestored(Document));
         }
         savedStep = history.Steps[0];
@@ -1566,6 +1569,7 @@ public class MainWindow: Window {
     // Updates everything that depends on the whole document.
     void Refresh() {
         history.Record();
+        FollowMetadata();
         if(IsShowingBlanks) ShowBlanks();
         restoreItem.IsEnabled = FindDeleted() >= 0;
         ShowTitle();
@@ -2173,6 +2177,8 @@ public class MainWindow: Window {
                 ShowInPanel((TextEntry)box.DataContext);
                 box.PropertyChanged -= OnEntryBoxChanged;
                 box.PropertyChanged += OnEntryBoxChanged;
+            } else if(box.DataContext is MetadataField field) {
+                ShowInPanel(field.Entry);
             }
         } else if(IsRow(control)) {
             // The Edit menu works on the text of the entry that is selected.
@@ -2536,6 +2542,7 @@ public class MainWindow: Window {
         string undone = history.Steps[history.Index].Description;
         int distance = index - history.Index;
         HistoryPlace place;
+        bool wasThere = current is MetadataEntry line && Document.Metadata.Contains(line);
         try {
             place = history.GoTo(index);
         } catch(Exception ex) when(IsFileError(ex)) {
@@ -2553,6 +2560,7 @@ public class MainWindow: Window {
             : distance == 1 ? $"Redone: {history.Steps[index].Description}"
             : $"Went {(distance < 0 ? "back" : "forward")} to: {history.Steps[index].Description}";
 
+        if(StayInMetadata(place, wasThere)) return;
         if(current is not null && !Document.ListOf(current).Contains(current)) ShowInPanel(null);
         SelectInPanel();
         currentText = originalText = current?.Text ?? "";
@@ -3291,12 +3299,16 @@ public class MainWindow: Window {
         currentPosition = currentText.Length;
 
         // Going through null makes new controls, so that none of them can carry anything over
-        // from the last entry.
-        entryPanel.Content = playStrip.Content = null;
+        // from the last entry. The form for the metadata is the same for all of its lines, though,
+        // and the cursor can be in it.
+        bool isInForm = MetadataForm is not null && entry is MetadataEntry { IsComment: false };
+        if(!isInForm) entryPanel.Content = null;
+        playStrip.Content = null;
         bookmarkPopup.IsOpen = false;
         ShowTakes();
         ShowPanelTop();
-        entryPanel.Content = PanelContentOf(entry);
+        if(!isInForm) entryPanel.Content = PanelContentOf(entry);
+        FollowMetadata();
         entryPanel.IsVisible = entry is not null;
         panelHint.IsVisible = entry is null;
         ShowCurrentVoice();
@@ -3311,9 +3323,49 @@ public class MainWindow: Window {
         if(entry is ScriptEntry && live.IsPreparing) UpdateMixSoon();
     }
 
-    // Returns what the panel shows for the entry: its settings, or what a comment has instead.
-    static object PanelContentOf(TextEntry entry) {
-        return entry is { IsComment: true } ? new CommentPanel(entry) : entry;
+    // Returns what the panel shows for the entry: its settings, or what a comment has instead. A
+    // line of the metadata has a form with all of them.
+    object PanelContentOf(TextEntry entry) {
+        return entry is { IsComment: true } ? new CommentPanel(entry)
+             : entry is MetadataEntry ? new MetadataForm(Document, history.DoTyping) : entry;
+    }
+
+    // The form that the panel shows, or null if it shows something else.
+    MetadataForm MetadataForm => entryPanel.Content as MetadataForm;
+
+    // Has the form show what the script has now, and which line is the current one. While the
+    // cursor is in the script, that field has to be in sight.
+    void FollowMetadata() {
+        MetadataForm form = MetadataForm;
+        if(form is null) return;
+        form.Follow(current);
+        if(form.Find(current) is not MetadataField field) return;
+        Dispatcher.UIThread.Post(() => {
+            if(form == MetadataForm && field.IsCurrent && !panelFrame.IsKeyboardFocusWithin) {
+                BoxOf(field)?.BringIntoView();
+            }
+        }, DispatcherPriority.Loaded);
+    }
+
+    // Returns null if the form isn't shown yet.
+    TextBox BoxOf(MetadataField field) => entryPanel.GetVisualDescendants().OfType<TextBox>()
+        .FirstOrDefault(box => box.DataContext == field);
+
+    // After undo or redo, keeps the user who is in the form there. "place" is where the change was,
+    // and "wasThere" is whether the script had the current line. Returns whether they were in it.
+    bool StayInMetadata(HistoryPlace place, bool wasThere) {
+        if(MetadataForm is not MetadataForm form || !panelFrame.IsKeyboardFocusWithin) return false;
+        MetadataField last = form.Find(current), changed = null;
+        if(last is null) return false;
+        form.Follow(null);
+        if(place.Entry is MetadataEntry line) changed = form.Find(line);
+        // A line that has gone leaves its field empty, and the place is then a line next to it.
+        if(wasThere && !Document.Metadata.Contains(current)) changed = last;
+        if(changed is null) return false;
+        ShowInPanel(changed.Entry);
+        BoxOf(changed)?.Focus();
+        currentText = originalText = current.Text;
+        return true;
     }
 
     // Shows the panel again if the current entry has become a comment as it was typed, or stopped
@@ -5388,6 +5440,22 @@ public class MainWindow: Window {
         history.Do(() => row.SetCurrentValue(SettingRow.ValueProperty, ""));
     }
 
+    void OnChooseAction(object sender, RoutedEventArgs e) {
+        var action = (CueAction)((Control)sender).Tag;
+        SoundCue cue = ((ScriptEntry)current).Cue;
+        if(IsReadOnly || cue.Action == action) return;
+        (IReadOnlyList<string> gone, IReadOnlyList<string> back) = ([], []);
+        history.Do(() => (gone, back) = cue.ChangeAction(action));
+        string what = action == CueAction.Stop ? "stops a sound" : "waits for a sound";
+        status.Text = gone.Count > 0
+            ? $"Took out {Join(gone)}, which a cue that {what} can't have. Play, or Undo, brings " +
+              $"{(gone.Count == 1 ? "it" : "them")} back."
+            : back.Count > 0 ? $"Brought back {Join(back)}." : "";
+
+        static string Join(IReadOnlyList<string> names) => names.Count == 1 ? names[0]
+            : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
+    }
+
     void OnChooseMood(object sender, RoutedEventArgs e) {
         var mood = (string)((Control)sender).DataContext;
         var entry = (SpeechEntry)current;
@@ -5822,7 +5890,8 @@ public class MainWindow: Window {
 
 
     async void OnBrowseCover(object sender, RoutedEventArgs e) {
-        var metadata = (MetadataEntry)current;
+        var cover = (MetadataField)((Control)sender).DataContext;
+        ShowInPanel(cover.Entry);
         IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(
             new FilePickerOpenOptions {
                 Title                  = "Choose a Cover",
@@ -5832,7 +5901,7 @@ public class MainWindow: Window {
         string picturePath = files.FirstOrDefault()?.TryGetLocalPath();
         if(picturePath is null) return;
         if(Folder is not null) picturePath = Path.GetRelativePath(Folder, picturePath);
-        metadata.Value = picturePath.Replace(Path.DirectorySeparatorChar, '/');
+        cover.Value = picturePath.Replace(Path.DirectorySeparatorChar, '/');
     }
 
 

@@ -292,16 +292,32 @@ public sealed class Screenshots: IDisposable {
         TakePanelTop(window);
         TakeBookmark(window);
         Enter(window, window.Document.Entries[0]);
-        TakePanel(window, "cue", Labeled("Edit", Side.Above),
-                  Labeled("Stop it, instead of playing it"),
-                  Labeled("Wait for it to end, instead of playing it"),
-                  Labeled("Play it under the script"), Labeled("Loop", Side.Left),
+        TakePanel(window, "cue", Labeled("Edit", Side.Above), Labeled("Wait for its end"),
+                  Labeled("Under the script"),
                   new Part(control => control is ComboBox && control.Parent is { Name: "LoopRow" },
                            Side.Corner),
-                  Row("Volume, %"), Row("Tempo"), Row("Pitch, semitones"), Row("Pan"),
-                  Row("Effect"), Row("Start ramp, seconds"),
-                  Row("End ramp, seconds"), Row("Delay, seconds"),
-                  Row("Pause, seconds"));
+                  Row("Volume"), Row("Tempo"), Row("Pitch"), Row("Pan"), Row("Effect"),
+                  Row("Delay, seconds"), Row("Pause, seconds"), Row("Start ramp, seconds"),
+                  Row("End ramp, seconds"));
+        TakeMetadata(window);
+    }
+
+    // The form for the metadata. This leaves the script without any.
+    void TakeMetadata(MainWindow window) {
+        ScriptDocument document = window.Document;
+        foreach(string line in new[] {
+            "Author: Jane Doe", "Year: 2026", "Genre: Audiobook",
+            "Description: A storm, a knock at midnight, and a guest nobody invited.",
+        }) {
+            document.Metadata.Add(new MetadataEntry { Text = line });
+        }
+        Settle();
+        Enter(window, document.Metadata[0]);
+        TakePanel(window, "metadata");
+        // Undone and not removed, so that the picture of the history doesn't have it.
+        Click(window.FindControl<MenuItem>("UndoItem"));
+        Settle();
+        Assert.Empty(document.Metadata);
     }
 
     // The top of the panel for a dialog, which never scrolls.
@@ -348,8 +364,7 @@ public sealed class Screenshots: IDisposable {
         Rect dialog = AreaOf(window, Container(window, window.Document.Entries[1]));
         Rect area = section.Union(dialog).Union(PanelArea(window));
         Part[] parts = [
-            Field("Word or phrase"), Field("Say it as"), Labeled("Match case"),
-            Row("Language"),
+            Row("Word"), Row("Say it as"), Row("Language"), Labeled("Match case"),
             new Part(control => control is Button { Name: "PlayButton" }, Side.Right),
         ];
         Save(window, "pronunciation", area, default,

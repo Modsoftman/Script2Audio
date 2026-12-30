@@ -14,6 +14,7 @@ Read this before you change how a script is read, checked, written or edited. [S
 | `BlankLines.cs` | Shows and changes them, for **View > Blank Lines** |
 | `ScriptComments.cs` | What is a comment |
 | `CommentTyping.cs` | What the keys do in and around a comment |
+| `MetadataForm.cs` | The metadata as a form with every field, for the panel |
 | `Pronouncer.cs` | Which words are said differently |
 | `DivisionCounter.cs` | The numbers of the headings |
 | `ScriptCompletion.cs` | What the list offers as a block is typed |
@@ -38,6 +39,11 @@ Read this before you change how a script is read, checked, written or edited. [S
 - `ScriptParser.LastingTags` are the moods on the buttons, and `SoundTags` the vocal sounds in Vocal sound, which goes where the cursor is. `ScriptEntry.CanInsertSound` is the only thing that decides where one can go. It must never let one in front of brackets with settings, as only the first in a dialog can have those.
 - `[none]` is no mood, instead of the character's. `ScriptParser` makes the `Mood` of the dialog null, as if the character had none, so it is never sent and finds the same speech. In a `ScriptDocument`, the `Mood` is `none` as it is written, so ask `ScriptParser.IsNoMood`.
 - `Dialog.Language` is the dialog's own language or else its character's, and is what is sent and in the key of `SpeechCache`. Don't use the character's for a dialog.
+
+## Cues and metadata
+
+- What a cue does with its sound is `SoundCue.Action`. `ChangeAction` takes out the settings that the new action can't have, and keeps them in the cue, but not in the document, to bring them back later. A new setting of a cue has to be in the list `Settings`, or the wrong action keeps it, and in `UsableSettings`, which says what the panel leaves on: what the action can have, and anything else that the text has anyway, so that it can be taken out. If `ScriptParser` starts to report another setting as a mistake, change `UsableSettings` too.
+- `MetadataForm` changes only the lines of the fields that the user fills in or clears. Comments, lines with mistakes and the second line of a field stay as they are. A comment that is attached to a line which is taken out stays as an entry of its own, until the line comes back. An emptied line only goes in `Settle`, which `ScriptHistory.Settling` calls, because typing over a value can empty the box first. Until the user goes somewhere else, the field remembers where its line was, and doesn't show another line of the same field, or going on deleting would empty that too.
 
 ## Headings and bookmarks
 

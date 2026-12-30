@@ -598,9 +598,15 @@ The assistant's own service gets your story, under its own terms. script2audio d
 
 The metadata of a script is who wrote it, who narrates it, its cover and the like. The files that you export are tagged with it, so that players and audiobook apps show it. It never changes the audio, and nothing that you change in it uses your minutes.
 
-1. Choose **Append > Metadata**. That starts a **Metadata** section under the title, and adds a line each time, with a list of the fields that the section doesn't have yet.
-2. Choose one from the list, or type the start of its name and press Enter. Then type the value after the colon, as in `Author: Jane Doe`. Press Enter at the end of the line to start another.
-3. To change which field a line is, choose another **Field** in the panel. For the **Cover**, press **Browse…** to choose a JPEG or PNG picture. The **Value** of a **Description** has several lines in the panel, but it is a single line in the file. So Enter does nothing there, and if you paste several lines, they become one.
+Choose **Append > Metadata**. That starts a **Metadata** section under the title. Click any line of it, and the panel has a form with all the fields:
+
+![The panel for the metadata, with a box for every field](screenshots/metadata.png)
+
+- **Fill in a field,** and its line is added to the script, at its usual place. Clear it, or press **↺**, and the line is taken out again. **Edit > Undo** brings it back.
+- **For the Cover,** press **Browse…** to choose a JPEG or PNG picture.
+- **The Description** has several lines in the panel, but it is a single line in the file. So Enter does nothing there, and if you paste several lines, they become one.
+- **You can type in the script too,** as in `Author: Jane Doe`. **Append > Metadata** adds a line each time, with a list of the fields that the section doesn't have yet. Choose one, or type the start of its name and press Enter, and then type the value after the colon. Press Enter at the end of the line to start another. The form has an amber line around the field of the line that you are in.
+- **Anything else in the section,** such as [comments](#comments), stays as it is. If a field is there twice, the form has the line that you are in, or else the first.
 
 | Field | What to type |
 |---|---|
@@ -754,10 +760,10 @@ The word then has a dotted line under it wherever a character says it. Hold the 
 
 ![The panel for a pronunciation, beside a dialog with the word underlined](screenshots/pronunciation.png)
 
-1. **Word or phrase,** as it is written in the dialogs. Only whole words change, so `Tom` is also said in `Tom's`, but not in `Tomorrow`.
+1. **Word,** or a phrase, as it is written in the dialogs. Only whole words change, so `Tom` is also said in `Tom's`, but not in `Tomorrow`.
 2. **Say it as** this. TaskAGI is sent it in place of the word.
-3. **Match case** is for a word such as `US`, which would otherwise also be found in `Tell us`.
-4. **Language.** Leave this empty for all the dialogs. If you choose one, it is only for dialogs that have that language, or whose character has it.
+3. **Language.** Leave this empty for all the dialogs. If you choose one, it is only for dialogs that have that language, or whose character has it.
+4. **Match case** is for a word such as `US`, which would otherwise also be found in `Tell us`.
 5. **Play** it, as the character who says it first in the script would, or as the first character if nobody does. Each spelling uses your minutes the first time only, even if you close the script and open it again. If the button is dimmed, hold the pointer over it to see why.
 
 There are no special symbols for sounds, only other ways to spell. These often help:
@@ -902,20 +908,20 @@ A cue is the name of a sound in braces, such as `{knock}`. Normally the script w
 ![The panel for a sound cue](screenshots/cue.png)
 
 1. **Which sound** to play. **Edit** goes to its settings.
-2. **Stop it:** end a sound that was started earlier. To fade it out, give it a start ramp too.
-3. **Wait for it to end:** hold the script until a sound that was started earlier has finished.
-4. **Play it under the script:** go on with the script while it plays, or while it fades out.
-5. **Loop:** repeat it. If the same sound's loop is playing or has just ended, it carries on from where that got to, and changes gradually to its new volume, unless this cue has another tempo or pitch. Then it starts from the beginning. A cue that doesn't loop always starts the sound from the beginning, at its new volume straight away.
-6. **How many seconds** to loop for, beside **Loop**, which has to be on. If this is empty, it repeats until another cue stops it, or the script ends.
-7. **Volume,** as a percentage of the sound's own.
-8. **Tempo,** which multiplies [the sound's own](#speed-and-tempo), for this cue only.
-9. **Pitch,** which is [added to the sound's own](#pitch), for this cue only.
-10. **Pan,** from [the left to the right](#pan), instead of the sound's own, for this cue only.
-11. **Effect:** [what the sound is heard through](#effects), instead of its own, for this cue only.
+2. **Action:** what to do with the sound. **Play** starts it. **Stop** ends one that was started earlier. To fade it out, give it a start ramp too. **Wait for its end** holds the script until one that was started earlier has finished.
+3. **Under the script:** go on with the script while the sound plays, or while it fades out.
+4. **Loop for** this many seconds, repeating the sound. If the number is empty, it repeats until another cue stops it, or the script ends. If the same sound's loop is playing or has just ended, it carries on from where that got to, and changes gradually to its new volume, unless this cue has another tempo or pitch. Then it starts from the beginning. A cue that doesn't loop always starts the sound from the beginning, at its new volume straight away.
+5. **Volume,** as a percentage of the sound's own.
+6. **Tempo,** which multiplies [the sound's own](#speed-and-tempo), for this cue only.
+7. **Pitch,** which is [added to the sound's own](#pitch), for this cue only.
+8. **Pan,** from [the left to the right](#pan), instead of the sound's own, for this cue only.
+9. **Effect:** [what the sound is heard through](#effects), instead of its own, for this cue only.
+10. **Delay:** how many seconds after the cue the sound starts. If it plays under the script, the script goes on in the meantime, so a sound can come partway through a dialog. A negative number starts it early, over the end of what comes before.
+11. **Pause:** silence after the sound, before the script goes on. A sound under the script can't have one.
 12. **Start ramp:** how many seconds the sound takes to get to this volume, up from silence. If its loop is already playing, it goes there from the volume that it has. If the cue stops the sound, this is how long it takes to fade out. Without a ramp, a sound stops at once, except that foley, such as steps and knocks, [finishes its last hit](../SCRIPT_FORMAT.md#stopping-foley).
 13. **End ramp:** how many seconds before its end the sound starts to fall to silence. If the same loop is cued again, it goes to the volume of that cue instead.
-14. **Delay:** how many seconds after the cue the sound starts. If it plays under the script, the script goes on in the meantime, so a sound can come partway through a dialog. A negative number starts it early, over the end of what comes before.
-15. **Pause:** silence after the sound, before the script goes on. A sound under the script can't have one.
+
+What the action can't have is dimmed: a cue that stops a sound can only have a start ramp and be **Under the script**, and one that waits has no settings. If you choose another action, the settings that it can't have are taken out of the script, and the status line says which. They come back when you choose an action that can have them, or with **Edit > Undo**. If you typed such a setting in the script yourself, its field stays usable, so that you can take it out.
 
 **Play**, at the top of the panel, plays the cue by itself, with its ramps, but without its delay and pause. It is dimmed for a cue that stops a sound or waits for one. How two loops run into each other can only be heard by playing the script.
 

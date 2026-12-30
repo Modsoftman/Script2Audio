@@ -1565,6 +1565,8 @@ public class ScriptEntry: SpeechEntry {
     }
 
     void OnCueChanged(object sender, PropertyChangedEventArgs e) {
+        // This only follows the others.
+        if(e.PropertyName == nameof(SoundCue.Usable)) return;
         Raise(nameof(Cue));
         if(Cue is { IsInline: true }) document.OnInlineChanged(Cue.Sound);
     }
@@ -1636,11 +1638,42 @@ public class ScriptEntry: SpeechEntry {
 // is then only in here, and not in the list. Other cues can use its name, if it has one.
 //
 public class SoundCue: Editable {
+    // The settings that depend on the action: their names, how to read them, which gives an empty
+    // text without one, and how to write them.
+    static readonly (string Name, Func<SoundCue, string> Get, Action<SoundCue, string> Set)[]
+        Settings = [
+            (Script,     cue => cue.Under ? "on" : "",   (cue, value) => cue.Under = value != ""),
+            ("loop",     cue => cue.Loop ? "on" : "",    (cue, value) => cue.Loop = value != ""),
+            (LoopLength, cue => cue.LoopSeconds,         (cue, value) => cue.LoopSeconds = value),
+            ("volume",   cue => cue.Volume,              (cue, value) => cue.Volume = value),
+            ("tempo",    cue => cue.Tempo,               (cue, value) => cue.Tempo = value),
+            ("pitch",    cue => cue.Pitch,               (cue, value) => cue.Pitch = value),
+            ("pan",      cue => cue.Pan,                 (cue, value) => cue.Pan = value),
+            ("effect",   cue => cue.Effect,              (cue, value) => cue.Effect = value),
+            ("delay",    cue => cue.Delay,               (cue, value) => cue.Delay = value),
+            ("pause",    cue => cue.Pause,               (cue, value) => cue.Pause = value),
+            (StartRamp,  cue => cue.RampStart,           (cue, value) => cue.RampStart = value),
+            ("end ramp", cue => cue.RampEnd,             (cue, value) => cue.RampEnd = value),
+        ];
+
+    const string Script = "under the script", LoopLength = "how long it loops",
+                 StartRamp = "start ramp";
+
+    // What ChangeAction has taken out, by name, to bring it back if the user changes their mind.
+    // It isn't in the document.
+    readonly Dictionary<string, string> aside = [];
+
     SoundEntry sound;
     bool stop, wait, under, loop, isInline;
     string loopSeconds = "", seconds = "", volume = "", unrecognized = "";
     string tempo = "", pitch = "", pan = "", effect = "", rampStart = "", rampEnd = "";
     string delay = "", pause = "";
+
+    public SoundCue() {
+        PropertyChanged += (_, e) => {
+            if(e.PropertyName != nameof(Usable)) Raise(nameof(Usable));
+        };
+    }
 
     // Setting this to null does nothing, for the same reason as ScriptEntry.Speaker.
     public SoundEntry Sound {
@@ -1690,6 +1723,7 @@ public class SoundCue: Editable {
         set {
             Set(ref stop, value);
             Raise(nameof(PlaysSound));
+            Raise(nameof(Action));
         }
     }
 
@@ -1698,7 +1732,48 @@ public class SoundCue: Editable {
         set {
             Set(ref wait, value);
             Raise(nameof(PlaysSound));
+            Raise(nameof(Action));
         }
+    }
+
+    // What it does with its sound, or null if the text says both to stop it and to wait for it,
+    // which is a mistake.
+    public CueAction? Action => Stop && Wait ? null
+                              : Stop ? CueAction.Stop
+                              : Wait ? CueAction.Wait : CueAction.Play;
+
+    // Which of the settings the user can change.
+    public UsableSettings Usable => new(this);
+
+
+    // CHANGE ACTION
+    // Has the cue do something else with its sound. Takes out the settings that it can't have then,
+    // and keeps them, to bring them back once it can. Returns the names of both.
+    //
+    public (IReadOnlyList<string> Out, IReadOnlyList<string> Back) ChangeAction(CueAction action) {
+        // What is kept is from the last time that it played its sound.
+        if(PlaysSound) aside.Clear();
+        List<string> gone = [], back = [];
+        Stop = action == CueAction.Stop;
+        Wait = action == CueAction.Wait;
+        foreach(var setting in Settings) {
+            string value = setting.Get(this);
+            bool isAllowed = action == CueAction.Play ||
+                             action == CueAction.Stop && setting.Name is Script or StartRamp;
+            if(!isAllowed && value.Trim() != "") {
+                aside[setting.Name] = value;
+                setting.Set(this, "");
+                gone.Add(setting.Name);
+            } else if(isAllowed && aside.Remove(setting.Name, out string old) &&
+                      value.Trim() == "") {
+                setting.Set(this, old);
+                back.Add(setting.Name);
+            }
+        }
+        // It is only there with the loop.
+        gone.Remove(LoopLength);
+        back.Remove(LoopLength);
+        return (gone, back);
     }
 
     public bool Under { get => under; set => Set(ref under, value); }
@@ -1718,4 +1793,51 @@ public class SoundCue: Editable {
     public string Pause { get => pause; set => SetText(ref pause, value); }
 
     public string Unrecognized { get => unrecognized; set => SetText(ref unrecognized, value); }
+}
+
+
+// CUE ACTION
+// What a sound cue does with its sound: starts it, stops it, or waits for its end.
+//
+public enum CueAction { Play, Stop, Wait }
+
+
+// USABLE SETTINGS
+// Which settings the user can change in a cue: those that its action can have, as
+// docs/SCRIPT_FORMAT.md says, and any others that it has anyway, to take them out.
+//
+public class UsableSettings {
+    public bool Stop { get; }
+    public bool Wait { get; }
+    public bool Under { get; }
+    public bool Loop { get; }
+    public bool Volume { get; }
+    public bool Tempo { get; }
+    public bool Pitch { get; }
+    public bool Pan { get; }
+    public bool Effect { get; }
+    public bool Delay { get; }
+    public bool Pause { get; }
+    public bool RampStart { get; }
+    public bool RampEnd { get; }
+
+    public UsableSettings(SoundCue cue) {
+        // A loop of 0 seconds only sets the volume.
+        bool canPlay = cue.PlaysSound &&
+                       !(cue.Loop && SoundSampler.ReadNumber(cue.LoopSeconds) == 0);
+        // A cue with its own sound is what starts that.
+        Stop      = !cue.IsInline || cue.Stop;
+        Wait      = !cue.IsInline || cue.Wait;
+        Under     = !cue.Wait || cue.Under;
+        Loop      = cue.PlaysSound || cue.Loop;
+        Volume    = cue.PlaysSound || cue.Volume != "";
+        Tempo     = canPlay || cue.Tempo != "";
+        Pitch     = canPlay || cue.Pitch != "";
+        Pan       = canPlay || cue.Pan != "";
+        Effect    = canPlay || cue.Effect != "";
+        Delay     = canPlay || cue.Delay != "";
+        Pause     = canPlay && !cue.Under || cue.Pause != "";
+        RampStart = canPlay || cue.Action == CueAction.Stop || cue.RampStart != "";
+        RampEnd   = canPlay || cue.RampEnd != "";
+    }
 }

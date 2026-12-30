@@ -47,12 +47,19 @@ public class SettingRow: Panel {
     // Whether it has no label and is only as wide as it needs, to go after something on a line.
     public bool IsInline { get; set; }
 
+    // Whether the entry can't do without it, so that there is no ↺.
+    public bool IsRequired { get; set; }
+
+    // Whether its field has several lines. The label and ↺ are then beside the first.
+    public static readonly StyledProperty<bool> IsTallProperty =
+        AvaloniaProperty.Register<SettingRow, bool>(nameof(IsTall));
+
     // Raised by ↺. The window changes the script, so that it can make that a step to undo.
     public static readonly RoutedEvent<RoutedEventArgs> ResetEvent =
         RoutedEvent.Register<SettingRow, RoutedEventArgs>("Reset", RoutingStrategies.Bubble);
 
     static SettingRow() {
-        AffectsMeasure<SettingRow>(LabelProperty, IsStackedProperty);
+        AffectsMeasure<SettingRow>(LabelProperty, IsStackedProperty, IsTallProperty);
         ValueProperty.Changed.AddClassHandler<SettingRow>((row, _) => row.ShowReset());
     }
 
@@ -101,9 +108,14 @@ public class SettingRow: Panel {
         set => SetValue(IsStackedProperty, value);
     }
 
+    public bool IsTall {
+        get => GetValue(IsTallProperty);
+        set => SetValue(IsTallProperty, value);
+    }
+
     protected override void OnInitialized() {
         base.OnInitialized();
-        label.Text = Label;
+        label[!TextBlock.TextProperty] = this[!LabelProperty];
         field = Children.SingleOrDefault();
         Children.Insert(0, label);
         if(field is not null) {
@@ -135,7 +147,7 @@ public class SettingRow: Panel {
     // needed.
     void ShowReset() {
         bool isSet = !string.IsNullOrWhiteSpace(Value);
-        if(reset is null && isSet && CanReset && field is not null) {
+        if(reset is null && isSet && CanReset && !IsRequired && field is not null) {
             // Clicking it leaves the cursor where it is.
             reset = new Button {
                 Classes = { "reset", "changes" }, Content = "↺", Focusable = false,
@@ -165,7 +177,8 @@ public class SettingRow: Panel {
         (Rect at, _) = Place(final.Width);
         bool isAbove = at.Y > 0;
         // A field that wraps has the label beside its first line.
-        double line = field is VoiceLine voice ? voice.FirstLine : final.Height;
+        double line = field is VoiceLine voice ? voice.FirstLine
+                    : IsTall ? Math.Min(label.DesiredSize.Height + 14, final.Height) : final.Height;
         Arrange(label, 0, isAbove ? 0 : (line - label.DesiredSize.Height) / 2);
         field.Arrange(at.WithHeight(final.Height - at.Y));
         double middle = at.Y + (final.Height - at.Y) / 2;
@@ -174,6 +187,7 @@ public class SettingRow: Panel {
         }
         if(reset is null) return final;
         if(IsStacked) middle = label.DesiredSize.Height / 2;
+        if(IsTall) middle = at.Y + line / 2;
         Arrange(reset, final.Width - reset.DesiredSize.Width,
                 middle - reset.DesiredSize.Height / 2);
         return final;

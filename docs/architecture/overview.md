@@ -120,7 +120,7 @@ Each of these questions is answered in one place, and everything else asks it. D
 7. If TaskAGI is sent it: `TaskAgiClient` and the key in `SpeechCache.FileName`, and in such a way that speech without the setting keeps its name. If it isn't sent: it must stay out of that key.
 8. If it changes what is heard: `ClipAudio` or `MixLayout`, `DialogSampler` or `SoundSampler.TryRead` for playing the entry by itself, and the key of the clip in `LiveMix`.
 9. If it is a path to a file: `ScriptAssets` and `ChapterExporter.MovePaths`.
-10. The panel in `gui/MainWindow.axaml`.
+10. The panel in `gui/MainWindow.axaml`. For a cue, also `SoundCue.Settings` and `UsableSettings`, or changing its action goes wrong.
 11. `docs/SCRIPT_FORMAT.md`, the help and `docs/FEATURES.md`, and check `docs/agents/STORY_TO_SCRIPT.md`, `docs/agents/SCRIPT_BASICS.md` and `docs/agents/SCRIPT_SOUNDS.md`.
 
 ### A new format to export
@@ -154,6 +154,7 @@ Many classes in `api` have a file of tests with the same name, such as `tests/Ta
 | `TaskAgiClient`, `SpeechCache` and speech for single dialogs | `TaskAgiClientTests`, `DialogSamplerTests` |
 | `ScriptDocument`, `ScriptDocumentFile`, `ScriptDocumentChecker`, `ScriptCompletion` | `ScriptDocumentTests` |
 | `CommentTyping` | `ScriptCommentsTests` |
+| `MetadataForm` | `MetadataFormTests` |
 | `MixLayout`, `HitEndings`, `MixRenderer`, `Mixer` | `MixerTests` |
 | `SynthStore`, `SynthVersions` | `SynthStoreTests` |
 | `LiveMix`, `ClipCache`, `ScriptMix`, `ScriptLoudness` | `MixPlaybackTests` |
