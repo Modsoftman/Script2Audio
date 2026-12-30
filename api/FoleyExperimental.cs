@@ -2,7 +2,8 @@
 //
 // Foley Experimental: more hits for foley, which aren't finished. Their recordings are in
 // foley/experimental.bin, an encrypted zip that installer/pack-foley.cs makes, and are only there
-// for whoever has its key in a file in the app's own folder.
+// for whoever has its key in a file in the app's own folder. A second line in that file, "on" or
+// "off", says whether experimental features are wanted.
 
 using System;
 using System.Collections.Generic;
@@ -27,7 +28,7 @@ public static class FoleyExperimental {
     public const string KeyFile = "foleyx.txt", LevelsFile = "levels.txt",
                         VoicesFile = "voices.txt", CategoriesFile = "categories.txt";
 
-    const string Pack = "foley/experimental.bin";
+    const string Pack = "foley/experimental.bin", On = "on", Off = "off";
     const int SaltSize = 16, NonceSize = 12, TagSize = 16, KeySize = 32, Rounds = 100_000;
 
     static readonly Dictionary<string, List<byte[]>> recordings = [];
@@ -39,6 +40,15 @@ public static class FoleyExperimental {
     // In the order of the file. They can leave out some of the hits.
     internal static IReadOnlyList<FoleyCategory> Categories => categories;
 
+    // Whether Unlock found the right key, also if experimental features are turned off.
+    public static bool IsAvailable { get; private set; }
+
+    // Whether the hits were added as the app started. Otherwise it takes a restart to get them.
+    public static bool IsLoaded => recordings.Count > 0;
+
+    // Any thread can ask for this, as it is in what the app says is wrong with a recipe.
+    static volatile bool isHidden;
+
     // Where the key is, along with what else the app keeps for the user.
     public static string DefaultFolder => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "script2audio");
@@ -46,7 +56,8 @@ public static class FoleyExperimental {
 
     // UNLOCK
     // Adds the hits to foley if the file with the key is in "folder". Without it, or if the key is
-    // wrong, nothing happens. This has to come before anything else uses foley.
+    // wrong, nothing happens, and if they are turned off, only IsAvailable is set. This has to come
+    // before anything else uses foley.
     //
     public static void Unlock(string folder) {
         if(ReadKey(folder) is not string key) return;
@@ -54,6 +65,8 @@ public static class FoleyExperimental {
         var pack = new byte[stream.Length];
         stream.ReadExactly(pack);
         if(Decrypt(pack, key) is not byte[] bytes) return;
+        IsAvailable = true;
+        if(!IsOn(folder)) return;
 
         using var zip = new ZipArchive(new MemoryStream(bytes));
         foreach(ZipArchiveEntry entry in zip.Entries.OrderBy(e => e.Name, StringComparer.Ordinal)) {
@@ -111,13 +124,45 @@ public static class FoleyExperimental {
     // Returns null if there is no key that can be read.
     //
     public static string ReadKey(string folder) {
+        string key = ReadLine(folder, 0);
+        return key == "" ? null : key;
+    }
+
+
+    // IS ON
+    // Returns whether experimental features are wanted, which they are unless the file says "off".
+    //
+    public static bool IsOn(string folder) => ReadLine(folder, 1) != Off;
+
+
+    // TURN ON
+    // Remembers whether experimental features are wanted, and hides the hits or shows them again at
+    // once, if they are loaded. Hidden ones still play in scripts until the app is restarted.
+    // The key is kept, and the file is replaced in one go, so that it can't be lost. Throws if
+    // there is no key, or if the file can't be written.
+    //
+    public static void TurnOn(string folder, bool isOn) {
+        string key = ReadKey(folder) ?? throw new IOException($"There is no key in {KeyFile}.");
+        string path = Path.Combine(folder, KeyFile), temporary = path + ".tmp";
+        File.WriteAllText(temporary, $"{key}\n{(isOn ? On : Off)}\n");
+        File.Move(temporary, path, overwrite: true);
+        isHidden = !isOn;
+    }
+
+    // Returns null if the file has no such line, or can't be read.
+    static string ReadLine(string folder, int index) {
         try {
-            string key = File.ReadAllText(Path.Combine(folder, KeyFile)).Trim();
-            return key == "" ? null : key;
+            return File.ReadLines(Path.Combine(folder, KeyFile)).ElementAtOrDefault(index)?.Trim();
         } catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) {
             return null;
         }
     }
+
+
+    // IS HIDDEN
+    // Returns whether a hit is one of these, and they were turned off after the app started.
+    //
+    internal static bool IsHidden(string name) => isHidden && recordings.ContainsKey(name);
 
 
     // FIND

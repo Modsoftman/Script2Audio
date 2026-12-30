@@ -204,9 +204,9 @@ public record FoleyCategory(string Name, IReadOnlyList<string> Sounds) {
         new("Voices", ["eww", "yuck"]),
     ];
 
-    // Those of all the sounds that there are, in the order of the app.
+    // Those of all the sounds to offer, in the order of the app.
     public static IReadOnlyList<FoleyCategory> All =>
-        Sort(SynthRecipe.Foley, [..builtIn, ..FoleyExperimental.Categories]);
+        Sort([..SynthRecipe.ShownFoley], [..builtIn, ..FoleyExperimental.Categories]);
 
 
     // SORT
@@ -521,10 +521,11 @@ public class SynthEditor {
     };
 
 
-    // The sounds in the recipe that can have settings of their own, in the order that they come.
+    // The sounds in the recipe that can have settings of their own, in the order that they come,
+    // without those that are hidden.
     public IReadOnlyList<string> Sounds => Kind?.Name != SynthRecipe.FoleyName ? []
-        : Notes.SelectMany(note => note.Tones).Where(SynthRecipe.Foley.Contains).Distinct()
-               .ToList();
+        : Notes.SelectMany(note => note.Tones).Where(SynthRecipe.ShownFoley.Contains)
+               .Distinct().ToList();
 
     // The instruments that the recipe has, in the order that they come. The default one is only
     // there if it has a note.
