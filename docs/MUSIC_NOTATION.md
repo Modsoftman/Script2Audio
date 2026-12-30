@@ -42,6 +42,7 @@ This page describes the notes. The instruments, and the other sounds that can be
 | `f=50/slap` `v=50%/slap` | For `foley` only: a force or a volume [for one sound](#settings-for-single-sounds), here `slap`. `s=` and `p=` can have this too. |
 | `seed=42` | [Other choices](#other-choices-with-a-seed) for everything that is random. It can only be the first thing after the comma. |
 | `i=drums` `i=music-box` | [Another instrument](#several-instruments) from here on |
+| `i=default` | The instrument in front of the comma again |
 | `music, i=piano C4` | [No default instrument](#no-default-instrument), so each note needs an `i=` in front of it |
 | `t=90` | The tempo, in quarter notes a minute. It starts at 120, or for `foley` and `weather` at 60. |
 | `m=3/4` | The [time signature](#time-signatures). It starts at 4/4, and only matters for rubato and accents. |
@@ -109,7 +110,7 @@ A `~` at the end of a note ties it to the next one, which goes on without being 
 - **The next note can be another one.** `C4~ E4` changes the pitch and strikes nothing, as a slur does.
 - **Chords can be tied too.** Notes that are in both are held. The others change to the new ones, from the highest down. If the second chord has more notes, the rest of them are struck, and if it has fewer, the rest of the old ones end.
 - **Settings can come between them,** as in `C4:2~ v=50 C4:2`.
-- **A rest, a `{` or the end can't come after a tie.**
+- **A rest, [parts that are played together](#parts-that-are-played-together) or the end can't come after a tie.**
 
 ### Glides
 

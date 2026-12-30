@@ -65,7 +65,7 @@ here comes the bride: [clarinet, t=140 m=4/4
 
 // Mendelssohn's Wedding March, from 1842: the fanfare, the tune, which is soft so that everybody can
 // say goodbye over it.
-recessional: [organ, t=152
+recessional: [music, t=152
   i=trumpet v=50 3{ C5:8t } m=4/4
   { i=organ v=45 a=30 d=8t
     R:1 R:1

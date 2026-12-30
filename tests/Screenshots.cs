@@ -457,7 +457,7 @@ public sealed class Screenshots: IDisposable {
              Place(dialog, Named(dialog, "ChordButton"), Side.Above),
              Place(dialog, Named(dialog, "TieButton"), Side.Above),
              Place(dialog, dialog, Labeled("Rest", Side.Above)),
-             Place(dialog, Named(dialog, "NextPanel"), Side.Above),
+             Place(dialog, Named(dialog, "NextPanel"), Side.Left),
              Place(dialog, ((Panel)Named(dialog, "PlayersPanel")).Children[^1], Side.Right),
              Place(dialog, Named(dialog, "Piano"), Side.Corner),
              Place(dialog, Named(dialog, "AuditionBox"), Side.Left),

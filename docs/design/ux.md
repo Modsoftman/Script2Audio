@@ -274,7 +274,7 @@ Each step is useful by itself, and can be released by itself. They are built one
 | 11 | The list of sounds: Music with its default instrument, and the signals and machines in Simple effects. **Proceed** in Generate Speech becomes **Generate** | Medium | 10 | Yes |
 | 12 | The instruments: a menu for each family, and those in the recipe, in place of Instrument in the line | Medium | 11 | Yes |
 | 13 | The settings: one duration, the values at the cursor, adding what was changed with the next note, Audition, and the short explanations. Also for foley and weather | Large | 12 | Yes |
-| 14 | The guides for agents, the examples, and all the pictures of Synthesize | Small | 13 | |
+| 14 | The guides for agents, the examples, and all the pictures of Synthesize | Small | 13 | Yes |
 
 **Between steps 7 and 8,** the user asked for one more thing: a sound whose recipe is hidden stays so when its comment or its name is clicked or typed in. Both can be changed in place, and only the **+** opens it, or Find for a match in the recipe.
 
@@ -359,7 +359,6 @@ What step 10 decided, and left for later:
 - **All braces are a scope,** also those of a repeat, whose settings used to go on after it. The user decided this when they tried the step. A ramp has to end in the braces that it starts in, but a tie can cross the ends of a repeat, as it isn't a setting.
 - **An `i=` isn't counted when what is left to chance is picked,** so no change of the default instrument changes the rests.
 - **A key that is pressed where there is no instrument** added its note, without a sound. Since step 13, the piano is blank there.
-- **The example of synthesized sounds** has no `music,` yet. Once step 14 adds one, take the exception out of `TheSynthesizedSoundsHaveNoMistakes`.
 
 How step 11 differs from the mock-ups:
 
@@ -397,10 +396,18 @@ How step 13 differs from the mock-up:
 - **Without an instrument,** neither a default one nor an `i=` nor one chosen for the next note, the piano is blank and says to choose one first, as the user asked. A typed note without one is a mistake as before, and the line above the recipe is now red for any mistake that has a place in it.
 - **Chord** starts a new chord with the first key, and no longer adds to the note before the cursor. Audition builds one up too, without adding it.
 - **Scope** is a new button that adds `{ }`, or puts it around the notes that are selected. The order is Scope, Repeat, Parallel.
-- **`i=default`** is new in the notation, as the user asked for a way back to the default instrument. ↺ beside the instrument chooses it if nothing else is chosen. Step 14 has to add it to the guides for agents and the example of synthesized sounds.
+- **`i=default`** is new in the notation, as the user asked for a way back to the default instrument. ↺ beside the instrument chooses it if nothing else is chosen.
 - **Insert** beside the instrument writes its `i=` at the cursor without a note, for changing notes that are there already.
 - **The Append menu** has the four kinds of sounds with the names of the list in the dialog, and no Synthesized Sound any more.
 - **A click on a key** plays the note for its duration, and a key that is held sounds until it is let go, with Audition on or off. What is written always has the chosen duration. Drums, foley and thunder can't be held.
+
+What step 14 found, and what the website needs:
+
+- **The pictures** were right already, as step 13 had taken them again. Only the number of the instrument was moved, as it seemed to belong to **Set as default**.
+- **`i=default` and `music,`** need an example each, as `music,` has no default instrument to go back to. They are under Several instruments in `synthesized_sounds.s2a`.
+- **The Wedding March** in The Ring starts with `music,` too, as each of its parts names its instrument. It sounds exactly the same.
+- **Only the sound cheat sheet** has the notation, so `SCRIPT_SOUNDS.md`, which sends agents there, didn't have to change.
+- **The website** gets the documents, the agents' files, the examples and the pictures by itself with a release. The list of features on modsoftman.com needs nothing for this step, as `docs/FEATURES.md` didn't change.
 
 What to look out for in steps 13 and 14:
 

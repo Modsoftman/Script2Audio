@@ -20,8 +20,9 @@ Write `name: [instrument, settings notes]; volume=60` under `Sounds`, or `{[inst
 - **`drums`** has names in place of notes: `kick` `snare` `hat` `open` `clap` `high` `mid` `low` `ride` `crash`.
 - **Sounds without notes:** `[heartbeat]` `[monitor]` `[phone]` `[ringing]` `[wind]` `[surf]` `[static]` `[drone]`. Morse code has words: `[morse, SOS]`.
 - **Repeats:** `4{ … }` plays exactly the same four times. `4?{ … }` picks what is left to chance anew each time.
-- **Settings for some notes only:** `C4 { v=50 d=8 D4 E4 } F4`. After the `}`, everything is as before.
-- **Parts:** `{ … | … }` plays them together. `i=drums` or `i=music-box` goes on with another instrument.
+- **Settings for some notes only:** `C4 { v=50 d=8 D4 E4 } F4`. After the `}` of any braces, also of repeats and parts, everything is as before the `{`.
+- **Parts:** `{ … | … }` plays them together.
+- **Several instruments:** `i=cello` or `i=music-box` goes on with another one, and `i=default` with the first again. With `music` in place of the first, there is none until an `i=`, which suits parts that each have their own.
 - **Ties and glides:** `C4~ C4` is one long note, and `C4/G4:2` slides.
 - **Left to chance:** `T:1..4` is a rest of 1 to 4 ticks, and `f=35..60` a force that differs. `s=0?` has each voice differ a little.
 - **For one sound:** in `foley`, `f=50/knock` is only for the knocks, and `f=50%/knock` has them half as hard as the rest, ramps included. `v=` works in the same way, and `s=4/eww` and `p=-40/knock` without a `%`. It is rarely needed, as sounds of the same force go together.
@@ -35,9 +36,9 @@ doorbell: [chime, t=90 E5 C5:2]
 church bell: [bell, t=60 3{ E3 T:3 }]
 dread: [pad, t=60 v=0 v~ (C3 G3 Eb4):1*2 v=100 (C3 G3 Eb4):1]
 drum roll: [timpani, t=120 v=20 v~ 16{ C3:32 } v=100 C3:1]
-tune and bass: [piano, t=90
-  { v=50 2{ C3:2 G2:2 }
-  | v=100 E4 G4 C5 G4 E4:2 D4:2 }
+tune and bass: [music, t=90
+  { i=cello v=50 2{ C3:2 G2:2 }
+  | i=flute v=100 E4 G4 C5 G4 E4:2 D4:2 }
 ]
 timid knock: [foley, t=200 u=6 f=30 3{ knock }]
 walking away: [foley, t=110 u=6 f=50 v~ 14{ stonestep } v=5 stonestep]
@@ -59,6 +60,7 @@ storm: [weather, t=60
 | `4 { C4 }` | `4{ C4 }` |
 | `[harp, C4:0.5]` | `[harp, C4:8]`. Only foley and weather have lengths in ticks. |
 | `[foley, knock R knock]` | `[foley, knock T knock]` |
+| `[music, { i=harp C4 } E4]` | `[music, i=harp { C4 } E4]`. After `music`, each note needs an `i=` that still holds. |
 | `[harp, f=50 C4]` | `[harp, v=50 C4]`. Force is only for foley and weather. |
 | `v=20 v~ C4` | `v=20 v~ C4 v=100`. A ramp needs an end. |
 | `[foley, t=80 seed=42 knock]` | `[foley, seed=42 t=80 knock]`. A seed goes first. |
@@ -67,7 +69,7 @@ storm: [weather, t=60
 
 The app reports all of those, but not these:
 
-- **Settings hold until they change,** or until the `}` of the braces that they are in, also each time in a repeat.
+- **Settings hold until they change,** or until the `}` of the braces that they are in.
 - **Parts can have different lengths,** so add up the beats in each. If one is too short, nothing says so.
 - **What is left to chance can last longer than you expect.** Give the rain under it some time to spare.
 
