@@ -264,7 +264,14 @@ The panel shows the entry that you are in. Its top has the same things for every
 7. **New take** generates [another one](#try-another-take), which uses your minutes.
 8. **Delete take** [deletes the one that is chosen](#delete-a-take).
 
-What an entry can't have now is dimmed, and what its kind never has isn't there. Only dialogs have takes, for example, and a pause or a heading has nothing to play. In a narrow panel, the takes are on two lines.
+What an entry can't have now is dimmed, and what its kind never has isn't there. Only dialogs have takes, for example, and a pause or a heading has nothing to play. In a narrow panel, the takes are on two lines, and the name of each setting is above its box.
+
+The settings of a character, a dialog or a sound are in groups. At the right of each group's name is what a change costs:
+
+- **Speech** is what TaskAGI is sent. After a change, the speech has to be generated again, which uses minutes.
+- **Mix** and **Timing** are what the app does with the audio afterwards. They are free to change as often as you like.
+
+An empty box shows in gray italics what applies, such as the character's own speed. That isn't set in this entry, and it goes away as soon as you type. **↺** is there if the entry has a setting of its own. It takes that out of the script again, and **Edit > Undo** brings it back.
 
 ### Get help where you are
 
@@ -615,15 +622,15 @@ Click a line in **Voices** to see the character's settings. They apply to everyt
 ![The panel for a character](screenshots/character.png)
 
 1. **Name.** If you change it here, it changes throughout the script.
-2. **Voice,** and what is known about it. **Sample** lets you hear TaskAGI's sample of it, which uses none of your minutes. So when you open a script that an AI has written, you can go through the characters and hear whether each voice suits them. **Change…** lets you [compare all the voices](#choose-a-voice).
+2. **Voice,** and under it, what is known about it. **sample** lets you hear TaskAGI's sample of the voice, which uses none of your minutes. So when you open a script that an AI has written, you can go through the characters and hear whether each voice suits them. **Change…** lets you [compare all the voices](#choose-a-voice).
 3. **Default mood,** for dialogs that don't start with a mood of their own. Press one of the buttons, or type your own words. Press the button again to remove the mood. A character with a cloned voice can't have one, so it is dimmed for them.
 4. **Speed,** from 0.5 to 1.5. Normal speed is 1.
-5. **Tempo,** from 0.5 to 2. It makes the speech faster or slower [after it has been generated](#speed-and-tempo).
-6. **Pitch,** from -12 to 12 semitones. A negative number makes the voice [lower](#pitch).
-7. **Pan,** from -100, the left, to 100, the right. [0 is the middle](#pan).
-8. **Effect:** [what the voice is heard through](#effects), such as a telephone, a radio or a closed door.
-9. **Volume,** from 0 to 200%.
-10. **Language.** Leave it empty for TaskAGI to detect it.
+5. **Language.** Leave it empty for TaskAGI to detect it.
+6. **Volume,** from 0 to 200%.
+7. **Tempo,** from 0.5 to 2. It makes the speech faster or slower [after it has been generated](#speed-and-tempo).
+8. **Pitch,** from -12 to 12 semitones. A negative number makes the voice [lower](#pitch).
+9. **Pan,** from -100, the left, to 100, the right. [0 is the middle](#pan).
+10. **Effect:** [what the voice is heard through](#effects), such as a telephone, a radio or a closed door.
 11. **Try a line.** Type anything here, and press **Play** beside it to hear the character say it. It isn't part of the script, but it uses your minutes like any other speech. About how many is above the button.
 
 ### Choose a voice
@@ -650,14 +657,14 @@ Click a dialog to see its directions, which say how it is spoken. The buttons ab
 
 1. **Character.** **Edit** goes to the settings of the character.
 2. **Mood.** Press a button, or describe it in your own words, such as `slowly, with quiet menace`. If this is empty, the character's default mood applies. Type `none` for no mood at all. It is dimmed for a character with a cloned voice, who would read it out.
-3. **Insert Vocal Sound** puts a laugh, a sigh or [another sound](#add-a-laugh-or-a-sigh) among the words, where the cursor is.
-4. **Speed.** The gray number is the character's own speed, which applies if you leave this empty.
-5. **Tempo,** which [multiplies the character's own](#speed-and-tempo). Changing it uses none of your minutes.
-6. **Pitch,** which is [added to the character's own](#pitch). This is free to change too.
-7. **Pan,** from [the left to the right](#pan), instead of the character's own, which is in gray. This is free to change too.
-8. **Effect:** [what the voice is heard through](#effects), instead of the character's own, which is in gray. This is free to change too.
-9. **Volume,** as a percentage of the character's own.
-10. **Language.** The gray code is the character's own, which applies if you leave this empty. It is for someone who says a line in another language. How well a voice does that depends on the voice, so listen to it.
+3. **Vocal sound** puts a laugh, a sigh or [another sound](#add-a-laugh-or-a-sigh) among the words, where the cursor is.
+4. **Speed.** If this is empty, the character's own applies, which is in gray.
+5. **Language.** If this is empty, the character's own applies, which is in gray. This is for someone who says a line in another language. How well a voice does that depends on the voice, so listen to it.
+6. **Volume,** as a percentage of the character's own.
+7. **Tempo,** which [multiplies the character's own](#speed-and-tempo).
+8. **Pitch,** which is [added to the character's own](#pitch).
+9. **Pan,** from [the left to the right](#pan), instead of the character's own, which is in gray.
+10. **Effect:** [what the voice is heard through](#effects), instead of the character's own, which is in gray.
 11. **Delay before:** extra silence before the dialog. A negative number starts it early, to [interrupt](../SCRIPT_FORMAT.md#interruptions) whoever is speaking.
 12. **Pause after:** the length of the silence after the dialog. If this is empty, there is a short, natural pause.
 
@@ -670,7 +677,7 @@ To change the mood partway through a dialog, type another one in square brackets
 The voices can make sounds as well as speak: laugh, sigh, gasp, breathe, inhale, exhale, cough, clear their throat, sniff and yawn. To add one:
 
 1. Click in the text of the dialog, between two words, where you want to hear it.
-2. Choose it from **Insert Vocal Sound** in the panel.
+2. Choose it from the list beside **Vocal sound** in the panel.
 
 It goes into the text in square brackets, such as `Mara: I can't believe [laugh] I said that.` You can type it yourself too, and delete it like any other text.
 
@@ -773,18 +780,17 @@ Press **Add sound**, and then **Browse…** in the panel to find an MP3, Ogg Vor
 ![The panel for a sound](screenshots/sound.png)
 
 1. **Name.** This is what the cues call it.
-2. **Source.** Where the sound comes from: the path of a file, or a sound that the app makes, in square brackets. A path is relative to the folder of the script, so you can move the whole folder somewhere else. **Browse…** finds a file.
-3. **Synthesize…** makes [a sound without a file](#synthesize-a-sound).
-4. **Trim & Level** shows the waveform, to [trim the sound and set its volume](#trim-and-level-a-sound). You can also type how many seconds to leave out at the start and the end. These are seconds of the file itself, whatever the tempo. The file isn't changed.
+2. **Source.** Where the sound comes from: the path of a file, or a sound that the app makes, in square brackets. A path is relative to the folder of the script, so you can move the whole folder somewhere else.
+3. **Browse…** finds a file, and **Synthesize…** makes [a sound without one](#synthesize-a-sound). **Regenerate** makes a synthesized sound [again](#regenerate-a-synthesized-sound), with other choices for whatever is plainly random in it. It is dimmed for a file.
+4. **Volume,** for every cue that plays this sound.
 5. **Tempo,** from 0.5 to 2, for every cue that plays this sound. The [tempos of the script and of all the sounds](#speed-and-tempo) multiply it.
 6. **Pitch,** from -12 to 12 semitones. A negative number makes the sound [lower](#pitch).
 7. **Pan,** from -100, the left, to 100, the right. [0 is the middle](#pan).
 8. **Effect:** [what the sound is heard through](#effects), such as a telephone, a radio or a closed door.
-9. **Volume,** for every cue that plays this sound.
+9. **Start** and **End:** how many seconds to leave out there. These are seconds of the file itself, whatever the tempo. The file isn't changed.
+10. **Trim & Level…** shows the waveform, to [trim the sound and set its volume](#trim-and-level-a-sound).
 
 **Play**, at the top of [the panel](#the-panel), plays the sound as it is now, at its tempo. Changing a setting stops it, so press **Play** again to hear the change. If the button is dimmed, hold the pointer over it to see why. A long sound can take a few seconds to read or to make, which the button shows, and pressing it again stops that.
-
-The panel of a synthesized sound also has **Regenerate**, which [makes it again](#regenerate-a-synthesized-sound), with other choices for whatever is plainly random in it.
 
 ### Synthesize a sound
 
@@ -900,7 +906,7 @@ A cue is the name of a sound in braces, such as `{knock}`. Normally the script w
 3. **Wait for it to end:** hold the script until a sound that was started earlier has finished.
 4. **Play it under the script:** go on with the script while it plays, or while it fades out.
 5. **Loop:** repeat it. If the same sound's loop is playing or has just ended, it carries on from where that got to, and changes gradually to its new volume, unless this cue has another tempo or pitch. Then it starts from the beginning. A cue that doesn't loop always starts the sound from the beginning, at its new volume straight away.
-6. **Loop for** this many seconds. If this is empty, it repeats until another cue stops it, or the script ends.
+6. **How many seconds** to loop for, beside **Loop**, which has to be on. If this is empty, it repeats until another cue stops it, or the script ends.
 7. **Volume,** as a percentage of the sound's own.
 8. **Tempo,** which multiplies [the sound's own](#speed-and-tempo), for this cue only.
 9. **Pitch,** which is [added to the sound's own](#pitch), for this cue only.

@@ -9,6 +9,8 @@ using Avalonia;
 using Avalonia.Data.Converters;
 
 public static class Choices {
+    const string NotForClones = "not for a cloned voice";
+
     // Each list has the lowest and the highest value that can be used, if there is one. Delays can
     // be anything, and pauses, loops and ramps have no longest.
     public static readonly string[] Speeds =
@@ -97,6 +99,35 @@ public static class Choices {
     // Whether the path of a sound is something to synthesize.
     public static readonly IValueConverter IsRecipe = new FuncValueConverter<string, bool>(
         path => !SoundSampler.IsFile(path ?? "") && !SoundSampler.IsTbd(path));
+
+    // What kind of source a sound has, for the panel.
+    public static readonly IValueConverter SourceKind = new FuncValueConverter<string, string>(
+        path => SoundSampler.IsTbd(path ?? "") ? "still to be found"
+                : !SoundSampler.IsFile(path ?? "") ? "synthesized"
+                : string.IsNullOrWhiteSpace(path) ? "" : "a file");
+
+    // What a dialog has if its character says nothing about that either, which is the parameter.
+    public static readonly IValueConverter OrElse =
+        new FuncValueConverter<string, string, string>(
+            (value, otherwise) => string.IsNullOrWhiteSpace(value) ? otherwise : value);
+
+    // The gray text of an empty mood, from whether the voice takes moods and what the character's
+    // own is. A clone reads moods out, so it can't have one.
+    public static readonly IMultiValueConverter EmptyMood =
+        new FuncMultiValueConverter<object, string>(values => values.ToArray() switch {
+            [false, ..]                                             => NotForClones,
+            [_, string mood] when !string.IsNullOrWhiteSpace(mood) => mood,
+            _                                                       => "none",
+        });
+
+    // The same for the default mood of a character.
+    public static readonly IValueConverter EmptyDefaultMood = new FuncValueConverter<bool, string>(
+        takesMoods => takesMoods ? "none" : NotForClones);
+
+    // Why the mood is dimmed, or null if it isn't.
+    public static readonly IValueConverter CloneTip = new FuncValueConverter<bool, string>(
+        takesMoods => takesMoods ? null : "A cloned voice reads out whatever is in square " +
+                                          "brackets, so it can't have a mood.");
 
     // How high the box for the path of a sound is. A recipe can be long, and its notes light up in
     // it as they are played, but one that is still to be found has none.

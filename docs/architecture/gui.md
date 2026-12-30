@@ -16,6 +16,8 @@ Read this before you change anything in `gui`. The dialogs that belong to one ar
 | `gui/DialogSizes.cs` | Makes the dialogs larger with the text, keeps them on the screen, and remembers the sizes of the larger ones |
 | `gui/TextSizes.cs` | The size of all the text, and of what grows with it |
 | `gui/TakesRow.cs` | The row with the takes in the play strip |
+| `gui/SettingRow.cs` | One setting in the panel, with its label, unit and ↺ |
+| `gui/VoiceLine.cs` | The name of a character's voice in the panel, with its two buttons, level with each other by the middle of their letters |
 | `gui/BlankRows.cs` | The blank lines in one place, while they are shown |
 | `gui/CommentShades.cs`, `gui/NoteLights.cs`, `gui/PronunciationMarks.cs`, `gui/TipMarks.cs` | What is drawn over the text |
 | `api/Tutorial.cs`, `gui/TutorialGuide.cs`, `gui/Balloon` | The tutorial |
@@ -90,8 +92,16 @@ A change goes like this: a control or a method changes the `ScriptDocument`, its
 - Nothing that can be clicked in the panel moves because of what was clicked. What can't be used is dimmed in its place, not hidden, and text that varies has a fixed space.
 - `PanelFrame` is the whole panel. Its top (`PanelTop`) and the play strip (`PlayStrip`) are outside the `ScrollViewer`, so they never scroll. `ShowPanelTop` says what the top has for each kind of entry, and whether there is a strip. The strip has templates of its own, by the kind of entry, and never changes height for one entry at one width. A cue that stops a sound keeps it, with **Play** dimmed, or its check boxes would move when one is ticked. `EntryPanel` has only the settings, so code about the whole panel, such as for the focus, has to use `panelFrame`.
 - The open list of takes must never cover **New take** or **Delete take**, where the second click of a double-click would pay for a take or delete one. So `TakesRow` puts them beside the list, or above it in a narrow panel, and decides that only by widths that don't depend on what the dialog has. **Delete take** deletes paid speech without asking, so keep it so.
+- The description of a voice is shown in full, and always has room for three lines, so that a short one moves nothing when the voices arrive. An empty mood says that a cloned voice can't have one.
 - `ShowPanelTop` sets `IsEnabled` in code, which a style can't override, so it looks at `IsReadOnly` itself.
 - The box for the name of a bookmark is a `Popup` in the overlay layer of the window, for the entry of the panel or for one in the navigation pane. It gives the focus back to whatever had it.
+
+## The settings in the panel
+
+- The settings of a dialog, a character and a sound are in groups, in one column, with Volume, Tempo, Pitch, Pan and Effect in that order. **Speech** has whatever TaskAGI is sent, so a change to it uses minutes, and **Mix** and **Timing** the rest. A new setting has to go in the right one, as its heading says what a change costs.
+- Each is a `SettingRow`, which makes the field, the unit and ↺ from its `Value` and `Choices`. One with a field of its own in the XAML gives that all the room, and has ↺ only with `CanReset`, as the mood does. In a cue, the rows are `IsStacked`, with the label above, so that they go side by side. The ramps are a pair there, and so are the delay and the pause, so each pair has a `WrapPanel` of its own. How long a loop lasts is `IsInline`, after the check box, and only dimmed without a loop. When the panel is narrow, the label goes above the field. That may depend only on the width, or the rows wouldn't agree, so `UnitWidth` has to fit the longest unit.
+- `Empty` is the gray text, which has to be what applies while the field is empty. In a dialog, that is the character's own for what is used instead of it, and what changes nothing for the volume, the tempo and the pitch, which are combined with the character's. It is light and italic, so that it never looks like a value that is set. It shows whenever the field is empty, also while the cursor is in it.
+- Every setting that can be left out has ↺, in every panel. It raises `SettingRow.ResetEvent`, and `MainWindow.OnResetSetting` empties the setting in a step of its own, or it would be undone along with what was typed there just before. The button is only made once a row has a value, because every move to another entry makes the whole panel again.
 
 ## Notes that light up
 

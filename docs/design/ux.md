@@ -150,7 +150,7 @@ One column is a little taller than two: about 690 pixels in all for a dialog, ag
 - **The buttons under Source** are all about where the sound comes from. Regenerate is dimmed for a file. **Trim & Level…** is with the trims.
 - **A sound has Play at the top,** like a dialog, as it is pressed all the time. It no longer scrolls away under a long recipe.
 - **A character has no play strip.** The sample dialog is seldom needed, so it is one line at the end, **Try a line**, with a Play button of its own. **Sample**, which is TaskAGI's own and free, stays at the top, beside the voice.
-- **What is known about a voice** has two lines, always. The rest is in a tooltip.
+- **What is known about a voice** is shown in full, in at least four lines.
 
 ### Sound cues
 
@@ -239,7 +239,7 @@ Each step is useful by itself, and can be released by itself. They are built one
 | 1 | Keep the takes and Delete take from moving Play. Window and panel sizes remembered, and a larger first size. Description with several lines. Options in one column | Small | | Yes |
 | 2 | One text size for everything, and darker labels | Medium | | Yes |
 | 3 | The panel's frame: the icons at the top, naming a bookmark, the play strip with the takes, and the controls for the whole script without Generate | Medium | | Yes |
-| 4 | The settings in groups, in one column, for characters, dialogs and sounds | Medium | | |
+| 4 | The settings in groups, in one column, for characters, dialogs and sounds | Medium | | Yes |
 | 5 | The cue's Action, and the metadata form | Medium | | |
 | 6 | The handles, also on the dividers, going back step by step, and skipping by 5 seconds | Medium | The time for ⏮, by trying it | |
 | 7 | Foley and weather: first in the list, in the Append menu, and the menus for the categories | Medium | The categories of Foley Experimental | |
@@ -259,6 +259,19 @@ How step 3 differs from the mock-ups:
 - **The time of the whole script** is at the right of the upper row, beside repeat. How long the script is isn't known until all its speech has been generated, so until then only the first time is there.
 - **A comment** can be moved and deleted at the top of the panel too.
 - **Going back step by step and skipping** aren't there until step 6. ⏮ and ⏭ work as before.
+
+How step 4 differs from the mock-ups:
+
+- **The sample button** is small and green, and always right after the name of the voice. Change… is at the right end of that line. If there isn't enough room, as for a long name at the normal width of the panel, Change… goes to the next line, under the sample button. A name that still doesn't fit is cut off, with all of it in its tooltip.
+- **The description of a voice** is shown in full, instead of two lines with the rest in a tooltip, and the name of the voice is larger than the other text.
+- **In a narrow panel,** below about 305 pixels, the label of each setting goes above its field, as the three don't fit beside each other.
+- **Language and Effect** have no unit, so their fields are a little wider than the others in a panel of the normal width. The longest effects wouldn't fit otherwise.
+- **The mood has ↺ too,** and so have the options, cues and the language of a pronunciation, so that it is the same everywhere.
+- **The options** under the title, Voices and Sounds have a Mix group like the others.
+- **Cues** have ↺ beside each label. The two ramps are always a pair on a line of their own, and so are Delay and Pause. In a narrow panel, the two go under each other. How long a loop lasts is beside Loop, and dimmed without Loop, so that nothing moves. Step 5 has to keep that.
+- **The heading of Try a line** says what this line will cost, like the play strip, and not only that it uses minutes.
+- **The gray values** are in italics, in cues too, so that a 1 that is set never looks like one that isn't. They show whenever a field is empty, also while the cursor is in it.
+- **A dialog** fits in a window of about 810 pixels.
 
 What to look out for:
 

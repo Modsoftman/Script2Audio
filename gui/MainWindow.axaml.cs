@@ -588,6 +588,7 @@ public class MainWindow: Window {
         bookmarkPopup = this.FindControl<Popup>("BookmarkPopup");
         playStrip = this.FindControl<ContentControl>("PlayStrip");
         entryPanel = this.FindControl<ContentControl>("EntryPanel");
+        entryPanel.AddHandler(SettingRow.ResetEvent, OnResetSetting);
         panelHint = this.FindControl<TextBlock>("PanelHint");
         completionPopup = this.FindControl<Popup>("CompletionPopup");
         completionList = this.FindControl<ListBox>("CompletionList");
@@ -5378,6 +5379,13 @@ public class MainWindow: Window {
         notesTimer.Stop();
         ShowNotes();
         if(status.Text is GeneratingSpeech or LoadingVoice) status.Text = "";
+    }
+
+    // Takes the setting out, as clearing its field does, but always as a step of its own.
+    void OnResetSetting(object sender, RoutedEventArgs e) {
+        if(IsReadOnly) return;
+        var row = (SettingRow)e.Source;
+        history.Do(() => row.SetCurrentValue(SettingRow.ValueProperty, ""));
     }
 
     void OnChooseMood(object sender, RoutedEventArgs e) {

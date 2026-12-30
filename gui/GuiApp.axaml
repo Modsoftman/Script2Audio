@@ -1,6 +1,7 @@
 <!-- The look that all the windows share. -->
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:"
              x:Class="GuiApp"
              Name="script2audio"
              RequestedThemeVariant="Default">
@@ -25,6 +26,9 @@
           <SolidColorBrush x:Key="LoudnessBrush" Color="#1F63B5" />
           <SolidColorBrush x:Key="LimitBrush" Color="#B86E00" />
           <SolidColorBrush x:Key="BrownBrush" Color="#5E4720" />
+          <SolidColorBrush x:Key="SampleBrush" Color="#4F8A4B" />
+          <SolidColorBrush x:Key="SampleHoverBrush" Color="#437A40" />
+          <SolidColorBrush x:Key="SampleTextBrush" Color="#FFFFFF" />
           <SolidColorBrush x:Key="AmberBrush" Color="#B8893E" />
           <SolidColorBrush x:Key="AmberHoverBrush" Color="#A67A33" />
           <SolidColorBrush x:Key="ChipBrush" Color="#EADFC9" />
@@ -82,6 +86,10 @@
           <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#DCD2C0" />
           <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#B8893E" />
           <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="#B8893E" />
+          <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="Transparent" />
+          <SolidColorBrush x:Key="TextControlForegroundDisabled" Color="#B3A894" />
+          <SolidColorBrush x:Key="TextControlPlaceholderForegroundDisabled" Color="#B3A894" />
+          <SolidColorBrush x:Key="TextControlBorderBrushDisabled" Color="#E3DBCC" />
           <SolidColorBrush x:Key="ComboBoxBackgroundDisabled" Color="Transparent" />
           <SolidColorBrush x:Key="ComboBoxForegroundDisabled" Color="#B3A894" />
           <SolidColorBrush x:Key="ComboBoxBorderBrushDisabled" Color="#E3DBCC" />
@@ -106,6 +114,9 @@
           <SolidColorBrush x:Key="LoudnessBrush" Color="#7DB4F5" />
           <SolidColorBrush x:Key="LimitBrush" Color="#F2A93B" />
           <SolidColorBrush x:Key="BrownBrush" Color="#D9C7A3" />
+          <SolidColorBrush x:Key="SampleBrush" Color="#4B8347" />
+          <SolidColorBrush x:Key="SampleHoverBrush" Color="#579453" />
+          <SolidColorBrush x:Key="SampleTextBrush" Color="#FFFFFF" />
           <SolidColorBrush x:Key="AmberBrush" Color="#C99A4E" />
           <SolidColorBrush x:Key="AmberHoverBrush" Color="#D7AA5E" />
           <SolidColorBrush x:Key="ChipBrush" Color="#3A3229" />
@@ -163,6 +174,10 @@
           <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#4A4236" />
           <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#C99A4E" />
           <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="#C99A4E" />
+          <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="Transparent" />
+          <SolidColorBrush x:Key="TextControlForegroundDisabled" Color="#6E6456" />
+          <SolidColorBrush x:Key="TextControlPlaceholderForegroundDisabled" Color="#6E6456" />
+          <SolidColorBrush x:Key="TextControlBorderBrushDisabled" Color="#3A332A" />
           <SolidColorBrush x:Key="ComboBoxBackgroundDisabled" Color="Transparent" />
           <SolidColorBrush x:Key="ComboBoxForegroundDisabled" Color="#6E6456" />
           <SolidColorBrush x:Key="ComboBoxBorderBrushDisabled" Color="#3A332A" />
@@ -395,6 +410,65 @@
     </Style>
     <Style Selector="StackPanel.field > ComboBox">
       <Setter Property="HorizontalAlignment" Value="Stretch" />
+    </Style>
+
+    <!-- One setting on a line, and the heading of a group of them, which has what a change costs at
+         its right. -->
+    <Style Selector="m|SettingRow">
+      <Setter Property="Margin" Value="0,0,0,4" />
+    </Style>
+    <Style Selector="TextBlock.label, TextBlock.unit, Border.group TextBlock.name">
+      <Setter Property="FontSize" Value="{DynamicResource NoteTextSize}" />
+    </Style>
+    <Style Selector="TextBlock.label, Border.group TextBlock.name">
+      <Setter Property="Foreground" Value="{DynamicResource BrownBrush}" />
+    </Style>
+    <Style Selector="TextBlock.unit">
+      <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+    </Style>
+    <Style Selector="m|SettingRow:disabled > TextBlock.label">
+      <Setter Property="Opacity" Value="0.5" />
+    </Style>
+    <Style Selector="Border.group">
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+      <Setter Property="BorderBrush" Value="{DynamicResource RuleBrush}" />
+      <Setter Property="Padding" Value="0,0,0,2" />
+      <Setter Property="Margin" Value="0,8,0,5" />
+    </Style>
+    <Style Selector="Border.group TextBlock.name">
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Border.group TextBlock.unit">
+      <Setter Property="HorizontalAlignment" Value="Right" />
+      <Setter Property="Margin" Value="8,0,0,0" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <!-- Hears a voice for free, which is another kind of thing than what the other buttons do. It
+         is beside the name of the voice, so not much higher than that. -->
+    <Style Selector="m|PlayButtons.sample Button">
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="FontSize" Value="{DynamicResource ToolTipContentThemeFontSize}" />
+      <Setter Property="Padding" Value="6,0,6,1" />
+      <Setter Property="Background" Value="{DynamicResource SampleBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SampleBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource SampleTextBrush}" />
+    </Style>
+    <Style Selector="m|PlayButtons.sample Button:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SampleHoverBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SampleHoverBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource SampleTextBrush}" />
+    </Style>
+    <Style Selector="Button.reset">
+      <Setter Property="FontSize" Value="{DynamicResource TextSize}" />
+      <Setter Property="Padding" Value="3,0" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <!-- This says why the mood is dimmed, wherever the pointer is on it. -->
+    <Style Selector="StackPanel.mood">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="ToolTip.ShowOnDisabled" Value="True" />
     </Style>
 
     <!-- The buttons for playing that only have an icon. -->

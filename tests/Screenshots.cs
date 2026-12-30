@@ -78,7 +78,7 @@ public sealed class Screenshots: IDisposable {
 
     // Where a number goes: in the top right corner of a control, where its label doesn't reach, or
     // on one side of it.
-    enum Side { Corner, Right, Above }
+    enum Side { Corner, Left, Right, Above }
 
     // A control of the panel to put a number on.
     record Part(Func<Control, bool> Matches, Side Side);
@@ -276,34 +276,32 @@ public sealed class Screenshots: IDisposable {
 
     void TakePanels(MainWindow window) {
         Enter(window, window.Document.Voices[1]);
-        TakePanel(window, "character", Field("Name"), Field("Voice"), Field("Default mood"),
-                  Field("Speed"), Field("Tempo"), Field("Pitch (semitones)"), Field("Pan"),
-                  Field("Effect"),
-                  Field("Volume %"), Field("Language"),
+        TakePanel(window, "character", Row("Name"), Row("Voice"), Row("Default mood"),
+                  Row("Speed"), Row("Language"), Row("Volume"), Row("Tempo"), Row("Pitch"),
+                  Row("Pan"), Row("Effect"),
                   new Part(control => control.Name == "SampleBox", Side.Corner));
         Enter(window, window.Document.Sounds[1]);
-        TakePanel(window, "sound", Field("Name"), Field("Source"),
-                  Labeled("Synthesize…", Side.Above),
-                  Labeled("Trim & Level"), Field("Tempo"), Field("Pitch (semitones)"), Field("Pan"),
-                  Field("Effect"),
-                  Field("Volume %"));
+        TakePanel(window, "sound", Row("Name"),
+                  new Part(control => control.Name == "SourceBox", Side.Corner),
+                  Labeled("Regenerate"), Row("Volume"), Row("Tempo"), Row("Pitch"), Row("Pan"),
+                  Row("Effect"), Row("Start"), Labeled("Trim & Level…"));
         Enter(window, window.Document.Entries[4]);
-        TakePanel(window, "dialog", Field("Character"), Field("Mood"),
-                  Labeled("Insert Vocal Sound"), Field("Speed"),
-                  Field("Tempo"), Field("Pitch (semitones)"), Field("Pan"), Field("Effect"),
-                  Field("Volume %"), Field("Language"), Field("Delay before, seconds"),
-                  Field("Pause after, seconds"));
+        TakePanel(window, "dialog", Row("Character"), Row("Mood"), Row("Vocal sound"),
+                  Row("Speed"), Row("Language"), Row("Volume"), Row("Tempo"), Row("Pitch"),
+                  Row("Pan"), Row("Effect"), Row("Delay before"), Row("Pause after"));
         TakePanelTop(window);
         TakeBookmark(window);
         Enter(window, window.Document.Entries[0]);
         TakePanel(window, "cue", Labeled("Edit", Side.Above),
                   Labeled("Stop it, instead of playing it"),
                   Labeled("Wait for it to end, instead of playing it"),
-                  Labeled("Play it under the script"), Labeled("Loop"),
-                  Field("Loop for, in seconds"), Field("Volume %"),
-                  Field("Tempo"), Field("Pitch, semitones"), Field("Pan"), Field("Effect"),
-                  Field("Start ramp, seconds"), Field("End ramp, seconds"),
-                  Field("Delay, in seconds"), Field("Pause, in seconds"));
+                  Labeled("Play it under the script"), Labeled("Loop", Side.Left),
+                  new Part(control => control is ComboBox && control.Parent is { Name: "LoopRow" },
+                           Side.Corner),
+                  Row("Volume, %"), Row("Tempo"), Row("Pitch, semitones"), Row("Pan"),
+                  Row("Effect"), Row("Start ramp, seconds"),
+                  Row("End ramp, seconds"), Row("Delay, seconds"),
+                  Row("Pause, seconds"));
     }
 
     // The top of the panel for a dialog, which never scrolls.
@@ -351,7 +349,7 @@ public sealed class Screenshots: IDisposable {
         Rect area = section.Union(dialog).Union(PanelArea(window));
         Part[] parts = [
             Field("Word or phrase"), Field("Say it as"), Labeled("Match case"),
-            Field("Language"),
+            Row("Language"),
             new Part(control => control is Button { Name: "PlayButton" }, Side.Right),
         ];
         Save(window, "pronunciation", area, default,
@@ -383,7 +381,7 @@ public sealed class Screenshots: IDisposable {
         Rect text = AreaOf(window, Container(window, dialog)).Deflate(1.5);
         Control panel = Named(window, "EntryPanel");
         Rect mood = Find<ToggleButton>(panel, button => button.Classes.Contains("chip"))
-            .Append(Find(panel, Field("Mood").Matches).First())
+            .Append(Find(panel, Row("Mood").Matches).First())
             .Select(control => AreaOf(window, control)).Aggregate((a, b) => a.Union(b)).Inflate(6);
         Take(window, "full-window", new Callout(text.TopRight + new Point(-40, 0), text),
              new Callout(mood.BottomRight + new Point(-BadgeSize, 0), mood));
@@ -838,6 +836,11 @@ public sealed class Screenshots: IDisposable {
         control => control is StackPanel field && field.Classes.Contains("field") &&
                    field.Children[0] is TextBlock text && text.Text == label, Side.Corner);
 
+    // The number goes on the field of the setting, which is after its label.
+    static Part Row(string label) => new Part(
+        control => control.Parent is SettingRow row && row.Label == label &&
+                   control == row.Children[1], Side.Corner);
+
     static Part Labeled(string label, Side side = Side.Right) => new Part(
         control => control is ContentControl { Content: string text } and Button && text == label,
         side);
@@ -855,6 +858,7 @@ public sealed class Screenshots: IDisposable {
         Rect area = AreaOf(window, control);
         return new Callout(side switch {
             Side.Corner => new Point(area.Right - 5, area.Y + 6),
+            Side.Left   => new Point(area.X - BadgeSize / 2 - 3, area.Center.Y),
             Side.Right  => new Point(area.Right + BadgeSize / 2 + 3, area.Center.Y),
             _           => new Point(area.Center.X, area.Y - 7),
         });
@@ -897,7 +901,10 @@ public sealed class Screenshots: IDisposable {
     // Where the panel is, from its top to the end of the settings.
     static Rect PanelArea(MainWindow window) {
         Rect area = AreaOf(window, Named(window, "PanelFrame"));
-        return area.WithHeight(AreaOf(window, Named(window, "EntryPanel")).Bottom + 10 - area.Y);
+        // It is as high as the window, and the settings can end above that.
+        Control panel = Named(window, "EntryPanel");
+        double bottom = AreaOf(window, panel).Y + panel.DesiredSize.Height;
+        return area.WithHeight(bottom + 10 - area.Y);
     }
 
     // Saves the part of the script that can be seen, with numbers next to "entries".

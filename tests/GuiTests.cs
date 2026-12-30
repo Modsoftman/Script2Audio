@@ -537,12 +537,15 @@ public sealed class GuiTests: IDisposable {
             texts.Add(Text(window));
         }
 
+        ComboBox Pan() => InPanel<ComboBox>(
+            window, list => list.Parent is SettingRow { Label: "Pan" })[0];
+
         TextBox box = Enter(window, 0, 31);
         Type(window, " No?");
         Did();
-        InPanel<ComboBox>(window, list => list.IsEditable)[3].SelectedItem = "50";
+        Pan().SelectedItem = "50";
         Did();
-        InPanel<ComboBox>(window, list => list.IsEditable)[3].SelectedItem = "75";
+        Pan().SelectedItem = "75";
         Did();
         InPanel<ComboBox>(window, list => !list.IsEditable)[0].SelectedIndex = 1;
         Did();
