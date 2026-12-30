@@ -21,6 +21,9 @@ public class SamplePlayer {
     // Looks for the end of the sample.
     DispatcherTimer timer;
 
+    // Plays a note while its key is held, in place of a sample.
+    NotePlayer notePlayer;
+
     // Whether a sample starts again when it comes to its end, until this is changed.
     public bool IsLooping { get; set; }
 
@@ -67,6 +70,14 @@ public class SamplePlayer {
         timer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(30),
                                       DispatcherPriority.Normal, (_, _) => CheckForEnd());
         timer.Start();
+    }
+
+    // Plays a note until its key is let go, in place of anything that is playing. It has to have
+    // something to play already. Finished isn't raised for it. Throws an IOException if it can't be
+    // played.
+    public virtual void PlayHeld(HeldNote note) {
+        Stop();
+        notePlayer = new NotePlayer(note);
     }
 
     // Holds the sample where it is, until Resume. Throws an IOException if it can't.
@@ -122,7 +133,8 @@ public class SamplePlayer {
     public virtual void Stop() {
         timer?.Stop();
         queuePlayer?.Dispose();
-        (queue, queuePlayer) = (null, null);
+        notePlayer?.Dispose();
+        (queue, queuePlayer, notePlayer) = (null, null, null);
     }
 
     void CheckForEnd() {

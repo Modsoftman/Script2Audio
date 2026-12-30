@@ -473,6 +473,7 @@ band: [piano, t=112 d=8 m=4/4 r=30/4
 
 - **It works like the other settings:** it holds until it changes, and in one of the [parts that are played together](#parts-that-are-played-together), it is only for that part. So put it at the start of a part to hear both at once.
 - **All the instruments can be mixed,** and so can `drums`. A name with a blank has a hyphen in its place: `i=music-box` and `i=choir-ooh`. Capitals matter here.
+- **`i=default` goes back to the instrument in front of the comma,** as in `[harp, C4 i=cello D3 i=default E4]`, whichever that is. Version 1.7.2 of the app and older ones report it as a mistake.
 - **After `i=drums`,** the notes are the [names of drums](#drums), up to the next `i=` or the end of the part.
 - **Balance them with the volume.** At the same `v=`, each is about as loud as the others, just as if they were separate sounds. Leave the loudest at 100, and turn down the rest.
 - **The tempo, the time signature and the rubato** go in front of the `{`, once for all of them.
@@ -492,6 +493,7 @@ duet: [music, t=100
 
 - **Every note needs an `i=` that applies to it,** by the same rules as for any other setting. `[music, D3]` is a mistake, and so is a note after the `}` above, as an `i=` in braces is only for what is in there. Write `[music, i=piano D3]` or `[piano, D3]`, which sound exactly the same.
 - **Rests need none,** as nothing plays them.
+- **`i=default` is a mistake here,** as there is none to go back to.
 - **An `i=` that names the instrument that plays anyway** isn't needed, but isn't a mistake either, as in `[cello, i=cello D3]`.
 - **Version 1.7.2 of the app and older ones** report `music` as a mistake.
 

@@ -30,11 +30,13 @@
         <Separator />
         <MenuItem Header="_Dialog" Click="OnAppendDialog" />
         <MenuItem Header="_Sound Cue" Click="OnAppendCue" />
-        <MenuItem Header="_Foley…" Click="OnAppendFoley"
+        <MenuItem Header="_Foley (footsteps, doors)…" Click="OnAppendFoley"
                   m:HelpLink.Topic="use-a-synthesized-sound-only-once" />
-        <MenuItem Header="_Weather…" Click="OnAppendWeather"
+        <MenuItem Header="_Weather (rain, storms)…" Click="OnAppendWeather"
                   m:HelpLink.Topic="use-a-synthesized-sound-only-once" />
-        <MenuItem Header="S_ynthesized Sound…" Click="OnAppendSynthesized"
+        <MenuItem Header="S_imple effects (wind, telephone)…" Click="OnAppendSimple"
+                  m:HelpLink.Topic="use-a-synthesized-sound-only-once" />
+        <MenuItem Header="M_usic…" Click="OnAppendMusic"
                   m:HelpLink.Topic="use-a-synthesized-sound-only-once" />
         <MenuItem Header="_Pause" Click="OnAppendPause" />
         <Separator />
@@ -832,11 +834,13 @@
             <Separator />
             <MenuItem Header="_Dialog" Click="OnAppendDialog" />
             <MenuItem Header="_Sound Cue" Click="OnAppendCue" />
-            <MenuItem Header="_Foley…" Click="OnAppendFoley"
+            <MenuItem Header="_Foley (footsteps, doors)…" Click="OnAppendFoley"
                       m:HelpLink.Topic="use-a-synthesized-sound-only-once" />
-            <MenuItem Header="_Weather…" Click="OnAppendWeather"
+            <MenuItem Header="_Weather (rain, storms)…" Click="OnAppendWeather"
                       m:HelpLink.Topic="use-a-synthesized-sound-only-once" />
-            <MenuItem Header="S_ynthesized Sound…" Click="OnAppendSynthesized"
+            <MenuItem Header="S_imple effects (wind, telephone)…" Click="OnAppendSimple"
+                      m:HelpLink.Topic="use-a-synthesized-sound-only-once" />
+            <MenuItem Header="M_usic…" Click="OnAppendMusic"
                       m:HelpLink.Topic="use-a-synthesized-sound-only-once" />
             <MenuItem Header="_Pause" Click="OnAppendPause" />
             <Separator />

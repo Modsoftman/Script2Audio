@@ -1,6 +1,6 @@
 # Design: a clearer, steadier window
 
-The user has agreed to this design. Steps 1 to 12 are built, and steps 13 and 14, about [music](#music), are still to come. [Building it](#building-it) says what turned out differently. It reviews the whole GUI, not only the things that were noticed, and suggests one layout that fixes most of them together.
+The user has agreed to this design. Steps 1 to 13 are built, and step 14, the guides and the examples for [music](#music), is still to come. [Building it](#building-it) says what turned out differently. It reviews the whole GUI, not only the things that were noticed, and suggests one layout that fixes most of them together.
 
 The pictures under **The design** are mock-ups, drawn by `ux/mockups.html`. To change one, edit that, and run `python docs/design/ux/render.py`. The two pictures under **What is wrong** are of the app as it is.
 
@@ -212,10 +212,10 @@ The user asked for this once steps 8 and 9 were built. Steps 10 to 14 are about 
 - **The chosen instrument is named in bold** at the start of the row of menus, always in the same place, whether the recipe has it yet or not. It is the one for the piano and for the next note. Choosing one, from a menu or from those in the recipe, adds nothing by itself. If it is the drums, their pads take the place of the piano.
 - **The instrument and the settings are those at the cursor,** and follow it. The row of names shows the value of each, so that all of them can be seen although they share one line. A value that is changed there stands out until it is used. It stays while the cursor moves, so that it can be taken to another place, and ↺ gives it up.
 - **Adding a note first adds whatever was changed,** the instrument too, and nothing that applies there already. As with **Insert**, that is then for the notes after it as well, up to the next change or the end of the part.
-- **Try without adding** makes the piano and the pads only play, with the chosen instrument and all the values that are shown, also those that aren't in the recipe yet. So settings can be tried with an instrument before they are used.
-- **There is only one duration,** the **Note duration** above the piano. It is what a key plays, with **Try without adding** or without it, and what the next note gets. The first choice is **Default (8)**, with whatever the default is at the cursor. A note that is added with it doesn't say its duration, as in `C4`, and changes along with the default. Any other choice is written in the note, as in `C4:8`, even if it is the same as the default, so that the note keeps it. With the cursor in a note, the box shows which of the two that one has, and choosing Default takes its own duration out. **Set as default** adds the `d=` that **Duration** in the line did, for the notes from the cursor on that don't say their own, and the box then says Default. It is dimmed on Default, and when it would change nothing. So Duration leaves the line, for foley and weather too, where it is in ticks.
+- **Audition** makes the piano and the pads only play, with the chosen instrument and all the values that are shown, also those that aren't in the recipe yet. So settings can be tried with an instrument before they are used.
+- **There is only one duration,** the **Note duration** above the piano. It is what a key plays, with **Audition** or without it, and what the next note gets. The first choice is **Default (8)**, with whatever the default is at the cursor. A note that is added with it doesn't say its duration, as in `C4`, and changes along with the default. Any other choice is written in the note, as in `C4:8`, even if it is the same as the default, so that the note keeps it. With the cursor in a note, the box shows which of the two that one has, and choosing Default takes its own duration out. **Set as default** adds the `d=` that **Duration** in the line did, for the notes from the cursor on that don't say their own, and the box then says Default. It is dimmed on Default, and when it would change nothing. So Duration leaves the line, for foley and weather too, where it is in ticks.
 - **Each setting has a short explanation** beside **Start Ramp**, with its range, and all of it in the tooltip. It ends by saying that a value can be typed too.
-- **Foley and weather** work in the same way: the values at the cursor, what was changed is added with the next sound, **Try without adding**, and the explanations. With **For**, the values are those of the sound that it names.
+- **Foley and weather** work in the same way: the values at the cursor, what was changed is added with the next sound, **Audition**, and the explanations. With **For**, the values are those of the sound that it names.
 - **`{ }` without a number** plays once. With a `|` in it, it is still parts that are played together.
 - **Whatever is set in any `{ }` is only for that,** each time in a repeat too. After the `}`, everything is as it was before the `{`.
 
@@ -273,7 +273,7 @@ Each step is useful by itself, and can be released by itself. They are built one
 | 10 | The notation: `music,` and `{ }` without a number | Small | | Yes |
 | 11 | The list of sounds: Music with its default instrument, and the signals and machines in Simple effects. **Proceed** in Generate Speech becomes **Generate** | Medium | 10 | Yes |
 | 12 | The instruments: a menu for each family, and those in the recipe, in place of Instrument in the line | Medium | 11 | Yes |
-| 13 | The settings: one duration, the values at the cursor, adding what was changed with the next note, Try without adding, and the short explanations. Also for foley and weather | Large | 12 | |
+| 13 | The settings: one duration, the values at the cursor, adding what was changed with the next note, Audition, and the short explanations. Also for foley and weather | Large | 12 | Yes |
 | 14 | The guides for agents, the examples, and all the pictures of Synthesize | Small | 13 | |
 
 **Between steps 7 and 8,** the user asked for one more thing: a sound whose recipe is hidden stays so when its comment or its name is clicked or typed in. Both can be changed in place, and only the **+** opens it, or Find for a match in the recipe.
@@ -358,7 +358,7 @@ What step 10 decided, and left for later:
 - **A rest needs no instrument,** so `music, R` is right, and silent. A `music,` with nothing after it is a mistake, as for any instrument.
 - **All braces are a scope,** also those of a repeat, whose settings used to go on after it. The user decided this when they tried the step. A ramp has to end in the braces that it starts in, but a tie can cross the ends of a repeat, as it isn't a setting.
 - **An `i=` isn't counted when what is left to chance is picked,** so no change of the default instrument changes the rests.
-- **A key that is pressed where there is no instrument** adds its note, without a sound, and the line above the recipe says what is missing.
+- **A key that is pressed where there is no instrument** added its note, without a sound. Since step 13, the piano is blank there.
 - **The example of synthesized sounds** has no `music,` yet. Once step 14 adds one, take the exception out of `TheSynthesizedSoundsHaveNoMistakes`.
 
 How step 11 differs from the mock-ups:
@@ -380,6 +380,27 @@ How step 12 differs from the mock-up:
 - **The piano and the drums** have the same height, which only the size of the window changes. The piano with all 88 keys is a little lower, with room under it.
 - **Tie and Glide** stay in their places for the drums, but are dimmed.
 - **The help above the piano** is one shorter text, the same for keys and pads.
+
+How step 13 differs from the mock-up:
+
+- **Try without adding** is called **Audition**, and is just above the right end of the piano or the pads, as the user asked once they saw it. It is off whenever the dialog opens.
+- **A changed value** has the frame of the chosen instrument, around the value beside its name and around the box, with ↺ in it.
+- **What isn't allowed at the cursor waits,** and the explanation says why. So does what the next note doesn't need: a rest takes only the tempo, the time signature and the rubato, and the voice shift and what is for a single sound wait for a sound that they are for.
+- **In a chord,** other settings than the instrument wait for the next note, and the tone joins the chord. **In a glide** that waits for its second key, all of them are dimmed. **A tie** stays.
+- **In a ramp that has an end,** another value ends the ramp in front of the new note, where it has got to, so that the notes before it stay as they were, as in `v=50 v=20 D4`. One without an end yet ends with the new value. Straight after its start, the ramp starts from the new value.
+- **Start Ramp** starts from the value that is shown, and writes that too if it was changed.
+- **A setting that would make a mistake further on,** as a shorter bar can for accents, waits too.
+- **Set as default** also takes the duration out of the notes that are selected, if it is the same, so that the box says Default.
+- **For** has nothing to do with the duration, which is always for everything. With a single sound chosen there, the values are those of that sound, and the short explanations say what a percentage does.
+- **A note that is added** is still played at full volume, or a crescendo from silence would be written without hearing it. Only Audition has the volume.
+- **The explanation** goes under the line in a narrow window. It always has room for two lines.
+- **Without an instrument,** neither a default one nor an `i=` nor one chosen for the next note, the piano is blank and says to choose one first, as the user asked. A typed note without one is a mistake as before, and the line above the recipe is now red for any mistake that has a place in it.
+- **Chord** starts a new chord with the first key, and no longer adds to the note before the cursor. Audition builds one up too, without adding it.
+- **Scope** is a new button that adds `{ }`, or puts it around the notes that are selected. The order is Scope, Repeat, Parallel.
+- **`i=default`** is new in the notation, as the user asked for a way back to the default instrument. ↺ beside the instrument chooses it if nothing else is chosen. Step 14 has to add it to the guides for agents and the example of synthesized sounds.
+- **Insert** beside the instrument writes its `i=` at the cursor without a note, for changing notes that are there already.
+- **The Append menu** has the four kinds of sounds with the names of the list in the dialog, and no Synthesized Sound any more.
+- **A click on a key** plays the note for its duration, and a key that is held sounds until it is let go, with Audition on or off. What is written always has the chosen duration. Drums, foley and thunder can't be held.
 
 What to look out for in steps 13 and 14:
 

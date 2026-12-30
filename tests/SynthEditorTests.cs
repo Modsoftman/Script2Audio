@@ -42,6 +42,7 @@ public class SynthEditorTests {
                 "harp, { i=cello C3 | i=choir-ooh D3^ } C4")]
     [InlineData("harp, C4 i=flute ^", "cello", false, "D3", "harp, C4 i=cello D3 ^")]
     [InlineData("harp, C4 ^D4^ E4", "cello", false, "D3", "harp, C4 i=cello ^D3^ E4")]
+    [InlineData("harp, i=cello C4 ^", "default", false, "D4", "harp, i=cello C4 i=default D4 ^")]
     [InlineData("harp, C4~^", "cello", false, "D3", "harp, C4 i=cello D3 ^")]
     [InlineData("harp, (C4 ^E4)", "cello", true, "D3", "harp, (C4 E4) i=cello D3 ^")]
     [InlineData("harp, C4/^", "cello", false, "D4", "harp, C4/D4^")]
@@ -53,6 +54,33 @@ public class SynthEditorTests {
         editor.ChooseNextInstrument(instrument);
         Assert.Equal(marked, Show(editor));
         editor.Press(SynthRecipe.ReadKey(key, editor.Hits).Value, isChord);
+        Assert.Equal(expected, Show(editor));
+        Assert.Null(editor.Mistake);
+    }
+
+    // Settings that were changed go in front of the next note, but never change the ones before it,
+    // and wait where the notation doesn't allow them.
+    [Theory]
+    [InlineData("harp, C4 ^", "v=50 p=0", "D4", "harp, C4 v=50 D4 ^")]
+    [InlineData("harp, C4 v=30 ^E4", "v=50", "D4", "harp, C4 v=50 D4^ E4")]
+    [InlineData("harp, C4 ^D4^ E4", "v=50", "F4", "harp, C4 v=50 ^F4^ E4")]
+    [InlineData("harp, v=0 v~ C4 ^ D4 v=100", "t=120", "F4", "harp, v=0 v~ C4 F4^ D4 v=100")]
+    [InlineData("harp, v=0 v~ C4 ^ D4 v=100", "v=20", "F4",
+                "harp, v=0 v~ C4 v=50 v=20 F4^ D4 v=100")]
+    [InlineData("harp, v=0 v~ C4 ^", "v=20", "F4", "harp, v=0 v~ C4 v=20 F4 ^")]
+    [InlineData("harp, v=0 v~ ^C4 v=100", "v=20", "F4", "harp, v=20 v~ F4^ C4 v=100")]
+    [InlineData("harp, C4 v~ D4 v=100 ^E4", "v=20", "F4", "harp, C4 v~ D4 v=100 v=20 F4^ E4")]
+    [InlineData("harp, v~ 2{ D4 ^} v=0", "v=20 p=30", "F4", "harp, v~ 2{ D4 p=30 F4^ } v=0")]
+    [InlineData("harp, { D4 | ^}", "m=3/4 a=30", "F4", "harp, { D4 | a=30 F4^ }")]
+    [InlineData("harp, D4 ^ a=50/2,4 D4", "m=2/4", "F4", "harp, D4 F4^ a=50/2,4 D4")]
+    public void ANewNoteGetsTheSettingsThatAreChosen(string marked, string settings, string key,
+                                                     string expected) {
+        SynthEditor editor = Open(marked);
+        foreach(string setting in settings.Split(' ')) {
+            editor.ChooseNext(setting[..2], setting[2..]);
+        }
+        Assert.Equal(marked, Show(editor));
+        editor.Press(SynthRecipe.ReadKey(key).Value, isChord: false);
         Assert.Equal(expected, Show(editor));
         Assert.Null(editor.Mistake);
     }

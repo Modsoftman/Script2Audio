@@ -81,6 +81,9 @@ public class PianoKeys: Control {
     // Raised when a key is pressed, with whether Shift was held.
     public event Action<int, bool> Pressed;
 
+    // Raised when the pointer is let go after that, which can be more than once.
+    public event Action Released;
+
     public int First {
         get => GetValue(FirstProperty);
         set => SetValue(FirstProperty, value);
@@ -228,5 +231,16 @@ public class PianoKeys: Control {
             Pressed?.Invoke(key, e.KeyModifiers.HasFlag(KeyModifiers.Shift));
             return;
         }
+    }
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e) {
+        base.OnPointerReleased(e);
+        if(e.InitialPressMouseButton == MouseButton.Left) Released?.Invoke();
+    }
+
+    // The pointer can also be taken away, as when another window comes to the front.
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e) {
+        base.OnPointerCaptureLost(e);
+        Released?.Invoke();
     }
 }

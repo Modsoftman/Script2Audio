@@ -7,6 +7,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -30,6 +31,9 @@ public class SynthWindow: Window {
     // by itself takes to fade when its time is up.
     const double ShortestPress = 0.25, NoteFade = 0.08;
 
+    // The first and the longest of the notes that are made for a key that is held.
+    const double ShortestHeld = 4, LongestHeld = 60;
+
     // The least heights of the piano and of the recipe, which a sound without notes always has, and
     // how high the pads of the weather are, all but the first for text of the normal size. Two rows
     // of foley are a little lower, as it has menus too, which are this wide for text of the normal
@@ -43,11 +47,17 @@ public class SynthWindow: Window {
     // In the list of what a setting is for.
     const string Everything = "Everything";
 
+    // The narrowest that the explanation of a setting is beside its line, for text of the normal
+    // size, before it goes under that.
+    const double LeastHelpWidth = 230;
+
     // One of the settings that are inserted at the cursor. "Name" is what it is remembered as,
-    // "Word" is one of those of SynthEditor, and "RampTip" is null if it can't have a ramp.
-    sealed record Setting(string Name, string Word, RadioButton Choice, ComboBox Box,
+    // "Word" is one of those of SynthEditor, and "RampTip" is null if it can't have a ramp. "Value"
+    // shows its value beside its name, in "Frame". "Help" is the short explanation, and "OwnHelp"
+    // the one for a single sound, or null if that is the same.
+    sealed record Setting(string Name, string Word, string Title, RadioButton Choice, ComboBox Box,
+                          Border Frame, TextBlock Value, string Help, string OwnHelp,
                           string InsertTip, string RampTip) {
-        public string Title => (string)Choice.Content;
 
         // Whether it can be for a single sound of foley.
         public bool CanBeOwn => Word is SynthEditor.Volume or SynthEditor.Pan or
@@ -60,15 +70,20 @@ public class SynthWindow: Window {
     readonly SoundCache sounds;
     readonly SamplePlayer player;
 
-    readonly ComboBox kindBox, defaultBox, lengthBox, tempoBox, durationBox, forBox;
+    readonly ComboBox kindBox, defaultBox, lengthBox, tempoBox, forBox;
     readonly TextBox recipeBox, wordsBox;
-    readonly TextBlock aboutText, status, morseText;
-    readonly Control wordsPanel, notesPanel, pianoPanel, keysPanel, keysHelp, forPanel,
-                     foleyPanel, settingLine, defaultPanel, instrumentRows, nextPanel;
+    readonly TextBlock aboutText, status, morseText, valueHelp;
+    readonly Control wordsPanel, notesPanel, pianoPanel, noInstrument, keysPanel,
+                     keysHelp, auditionHelp,
+                     foleyHelp, foleyAuditionHelp, padsLabel, forPanel, foleyPanel, settingsPanel,
+                     settingLine, defaultPanel, instrumentRows, nextPanel, nextValuePanel,
+                     valueHelpPanel;
     readonly TextBlock nextText;
     readonly Button useButton, deleteButton, tieButton, insertButton, rampButton, glideButton,
-                    downButton, upButton, dropNextButton;
+                    downButton, upButton, insertInstrumentButton, dropNextButton,
+                    dropValueButton, setDefaultButton;
     readonly ToggleButton chordButton;
+    readonly CheckBox auditionBox;
 
     // All of them, in the order that they are shown, the one that the line is for, and the names of
     // those that were used last, by SettingsGroup. "windowSettings" remembers these, and can be
@@ -106,16 +121,23 @@ public class SynthWindow: Window {
     // Whether this is changing the controls, and not the user.
     bool isShowing;
 
-    // Whether the tempo and the durations are shown in ticks, and their tips if they aren't.
-    bool hasTicks;
-    readonly (object Tempo, object Duration) noteTips;
+    // The tip of the tempo if it isn't in ticks.
+    readonly object tempoTip;
 
-    // What is wrong with playing it, until something changes.
+    // What is wrong with playing it, or why a key can't be heard, until something changes.
     string playProblem;
 
     // The keys that were just clicked, which stay lit for as long as their note is held.
     IReadOnlyList<int> pressedKeys = [];
     readonly DispatcherTimer pressTimer = new();
+
+    // The note whose key is held, how long it lasts if that was only a click, and since when. While
+    // "isKeyDown" is true, what is played is for a key that has just been pressed.
+    HeldNote heldNote;
+    double heldSeconds;
+    readonly Stopwatch heldTime = new();
+    CancellationTokenSource cancelHeld;
+    bool isKeyDown;
 
     // Whether Chord is on because the user typed a +.
     bool isChordTyped;
@@ -163,8 +185,7 @@ public class SynthWindow: Window {
         defaultPanel = this.FindControl<Control>("DefaultPanel");
         lengthBox = this.FindControl<ComboBox>("LengthBox");
         tempoBox = this.FindControl<ComboBox>("TempoBox");
-        durationBox = this.FindControl<ComboBox>("DurationBox");
-        noteTips = (ToolTip.GetTip(tempoBox), ToolTip.GetTip(durationBox));
+        tempoTip = ToolTip.GetTip(tempoBox);
         recipeBox = this.FindControl<TextBox>("RecipeBox");
         wordsBox = this.FindControl<TextBox>("WordsBox");
         aboutText = this.FindControl<TextBlock>("AboutText");
@@ -184,7 +205,19 @@ public class SynthWindow: Window {
         scroller = this.FindControl<ScrollViewer>("Scroller");
         recipeHandle = this.FindControl<SizeHandle>("RecipeHandle");
         pianoPanel = this.FindControl<Control>("PianoPanel");
+        noInstrument = this.FindControl<Control>("NoInstrument");
         keysHelp = this.FindControl<Control>("KeysHelp");
+        auditionHelp = this.FindControl<Control>("AuditionHelp");
+        foleyHelp = this.FindControl<Control>("FoleyHelp");
+        foleyAuditionHelp = this.FindControl<Control>("FoleyAuditionHelp");
+        padsLabel = this.FindControl<Control>("PadsLabel");
+        auditionBox = this.FindControl<CheckBox>("AuditionBox");
+        setDefaultButton = this.FindControl<Button>("SetDefaultButton");
+        settingsPanel = this.FindControl<Control>("SettingsPanel");
+        nextValuePanel = this.FindControl<Control>("NextValuePanel");
+        dropValueButton = this.FindControl<Button>("DropValueButton");
+        valueHelp = this.FindControl<TextBlock>("ValueHelp");
+        valueHelpPanel = this.FindControl<Control>("ValueHelpPanel");
         pads = this.FindControl<DrumPads>("Pads");
         padsScroller = this.FindControl<ScrollViewer>("PadsScroller");
         keysPanel = this.FindControl<Control>("KeysPanel");
@@ -192,6 +225,7 @@ public class SynthWindow: Window {
         nextPanel = this.FindControl<Control>("NextPanel");
         nextText = this.FindControl<TextBlock>("NextText");
         dropNextButton = this.FindControl<Button>("DropNextButton");
+        insertInstrumentButton = this.FindControl<Button>("InsertInstrumentButton");
         playersPanel = this.FindControl<Panel>("PlayersPanel");
         foleyPanel = this.FindControl<Control>("FoleyPanel");
         simplePanel = this.FindControl<Panel>("SimplePanel");
@@ -252,6 +286,7 @@ public class SynthWindow: Window {
             }
             if(e.Property == TextBox.TextProperty) StopSound();
             pressedKeys = [];
+            playProblem = null;
             editor.Set(recipeBox.Text ?? "", recipeBox.SelectionStart, recipeBox.SelectionEnd);
             ShowControls(editor.UnfinishedSound);
         };
@@ -273,6 +308,12 @@ public class SynthWindow: Window {
             ShowFoleyPads();
             ShowPlayers();
         };
+        // With Shift, a chord is finished once that is let go.
+        AddHandler(KeyUpEvent, (_, e) => {
+            if(e.Key is Key.LeftShift or Key.RightShift && chordButton.IsChecked != true) {
+                editor.EndChord();
+            }
+        }, RoutingStrategies.Bubble, handledEventsToo: true);
         pressTimer.Tick += (_, _) => {
             ReleaseKeys();
             ShowControls();
@@ -286,32 +327,55 @@ public class SynthWindow: Window {
         };
         lengthBox.PropertyChanged += (_, e) => {
             if(!isShowing && e.Property == ComboBox.TextProperty) {
-                Change(() => editor.Length = lengthBox.Text ?? "");
+                string length = (lengthBox.Text ?? "").Trim();
+                // While the user is typing another one, it can be empty for a moment.
+                if(length == "") return;
+                Change(() => editor.Length = IsDefault(length) ? "" : length);
             }
         };
-        const string FromHere = "Puts this where the cursor is, for everything after it";
-        AddSetting("Volume", SynthEditor.Volume, FromHere,
-                   "Has the volume change little by little from the cursor on. Add some notes, " +
-                   "and then insert the volume to end at.");
-        AddSetting("Tempo", SynthEditor.Tempo, FromHere,
-                   "Has the tempo change little by little from the cursor on. Add some notes, " +
-                   "and then insert the tempo to end at.");
-        AddSetting("Pan", SynthEditor.Pan, FromHere,
-                   "Has the sound move little by little from the cursor on. Add some notes, and " +
-                   "then insert the pan to end at.");
-        AddSetting("Duration", SynthEditor.Duration, FromHere);
-        AddSetting("Meter", SynthEditor.Meter, "Puts this where the cursor is. The first bar " +
-                   "starts there, so notes that lead into it go in front.");
+        lengthBox.LostFocus += (_, _) => ShowControls();
+        const string FromHere = "Puts this where the cursor is, for everything after it, without " +
+                                "waiting for the next note",
+                     Type = " Choose a value, or type your own.";
+        AddSetting("Volume", SynthEditor.Volume,
+                   "How loud the notes are, from 0 to 100, which is full volume." + Type, FromHere,
+                   "Has the volume change little by little from the cursor on, starting with the " +
+                   "one that you see here. Add some notes, and then insert the volume to end at.",
+                   "How loud this sound is, from 0 to 200. 50% is half of what the others have." +
+                   Type);
+        AddSetting("Tempo", SynthEditor.Tempo, "", FromHere,
+                   "Has the tempo change little by little from the cursor on, starting with the " +
+                   "one that you see here. Add some notes, and then insert the tempo to end at.");
+        AddSetting("Pan", SynthEditor.Pan,
+                   "Stereo pan: -100 is full left, 0 the middle, 100 full right." + Type, FromHere,
+                   "Has the sound move little by little from the cursor on, starting with the " +
+                   "pan that you see here. Add some notes, and then insert the pan to end at.");
+        AddSetting("Meter", SynthEditor.Meter,
+                   "Beats in a bar, up to 32, and which note each is: 2, 4, 8 or 16." + Type,
+                   "Puts this where the cursor is. The first bar starts there, so notes that " +
+                   "lead into it go in front.");
         AddSetting("Rubato", SynthEditor.Rubato,
+                   "How much the beat gives way, from 0 to 200, and the bars in a phrase." + Type,
                    "Puts this where the cursor is. The first phrase starts there.");
-        AddSetting("Accent", SynthEditor.Accent, FromHere);
-        AddSetting("Force", SynthEditor.Force, FromHere,
-                   "Has the force change little by little from the cursor on. Add some, and then " +
-                   "insert the force to end at.");
-        AddSetting("Uneven", SynthEditor.Uneven, FromHere);
-        AddSetting("Voice", SynthEditor.Voice, FromHere,
-                   "Has the voices go up or down little by little from the cursor on. Add some, " +
-                   "and then insert the value to end at.");
+        AddSetting("Accent", SynthEditor.Accent,
+                   "How much softer the other beats are, from 0 to 100, and which are stressed." +
+                   Type, FromHere);
+        AddSetting("Force", SynthEditor.Force,
+                   "How hard or strong each is, from 0 to 100, or in a range, as in 20..90." + Type,
+                   FromHere,
+                   "Has the force change little by little from the cursor on, starting with the " +
+                   "one that you see here. Add some, and then insert the force to end at.",
+                   "How hard this sound is, from 0 to 100. 50% is half of what the others have." +
+                   Type);
+        AddSetting("Uneven", SynthEditor.Uneven,
+                   "How early or late each can be, from 0 to 50% of its duration." + Type,
+                   FromHere);
+        AddSetting("Voice", SynthEditor.Voice,
+                   "Semitones higher, from -6 to 12. Below 0 is lower. Only voices change." + Type,
+                   FromHere,
+                   "Has the voices go up or down little by little from the cursor on, starting " +
+                   "with the value that you see here. Add some, and then insert the value to end " +
+                   "at.");
         playButtons.PropertyChanged += (_, e) => {
             // A sound that repeats is made differently, so that its last notes ring over the start.
             if(e.Property != PlayButtons.IsLoopingProperty) return;
@@ -320,12 +384,19 @@ public class SynthWindow: Window {
             PrepareSoon();
             if(wasWanted) OnPlay(this, null);
         };
-        piano.Pressed += PressKey;
+        piano.Pressed += HoldKey;
+        piano.Released += LetKeyGo;
         piano.PropertyChanged += (_, e) => {
             if(e.Property == PianoKeys.FirstProperty || e.Property == BoundsProperty) ShowOctaves();
         };
-        pads.Pressed += PressKey;
-        scroller.SizeChanged += (_, _) => ShareHeight();
+        pads.Pressed += HoldKey;
+        pads.Released += LetKeyGo;
+        scroller.SizeChanged += (_, _) => {
+            PlaceHelp();
+            ShareHeight();
+            // The explanation may have gone to another place, which changes how much is left.
+            ShareHeightSoon();
+        };
         aboutText.PropertyChanged += (_, e) => {
             // Another sound has other things around the recipe, which have to be laid out first.
             if(e.Property == TextBlock.TextProperty) ShareHeightSoon();
@@ -366,6 +437,7 @@ public class SynthWindow: Window {
     // focus back.
     void Change(Action change, bool returnsToText = false) {
         string before = editor.Text;
+        playProblem = null;
         change();
         if(editor.Text != before) StopSound();
         ShowText();
@@ -399,9 +471,7 @@ public class SynthWindow: Window {
         HelpLink.SetTopic(FindSetting(SynthEditor.Force).Choice, "MUSIC_NOTATION.md#" +
             (kind?.Name == SynthRecipe.WeatherName ? "weather" : "foley"));
         bool hasTicks = kind is not null && SynthRecipe.HasTicks(kind.Name);
-        foreach(Control box in new Control[] {
-            FindSetting(SynthEditor.Duration).Choice, lengthBox,
-        }) {
+        foreach(Control box in new Control[] { lengthBox, setDefaultButton }) {
             HelpLink.SetTopic(box, "MUSIC_NOTATION.md#" + (hasTicks ? "ticks" : "durations"));
         }
 
@@ -456,12 +526,22 @@ public class SynthWindow: Window {
         // They are for the instrument that is chosen, which can be another one.
         pads.IsVisible = padsScroller.IsVisible = editor.Hits is not null;
         foleyPanel.IsVisible = kind?.Name == SynthRecipe.FoleyName;
-        keysHelp.IsVisible = !foleyPanel.IsVisible;
+        padsLabel.IsVisible = foleyPanel.IsVisible;
+        keysHelp.IsVisible = auditionHelp.IsVisible = !foleyPanel.IsVisible;
+        // The hidden one still takes up its room.
+        bool isAudition = auditionBox.IsChecked == true;
+        // Without an instrument, there are no keys to explain.
+        bool hasKeys = editor.NextInstrument is not null;
+        keysHelp.Opacity = foleyHelp.Opacity = hasKeys && !isAudition ? 1 : 0;
+        auditionHelp.Opacity = foleyAuditionHelp.Opacity = hasKeys && isAudition ? 1 : 0;
         if(pads.IsVisible) pads.Names = editor.Hits;
         ShowFoleyPads(unfinished);
         forPanel.IsVisible = foleyPanel.IsVisible;
         ShowTopics(kind);
         pianoPanel.IsVisible = !pads.IsVisible;
+        pianoPanel.Opacity = hasKeys ? 1 : 0;
+        pianoPanel.IsEnabled = pianoPanel.IsHitTestVisible = hasKeys;
+        noInstrument.IsVisible = pianoPanel.IsVisible && !hasKeys;
         // They stay where they are for the drums, which can't have them.
         tieButton.IsVisible = glideButton.IsVisible = instrumentRows.IsVisible =
             defaultPanel.IsVisible;
@@ -473,8 +553,7 @@ public class SynthWindow: Window {
         if(pianoPanel.IsVisible) piano.SetRange(editor.WidestRange, editor.Range);
         if(piano.Shape != shape) ShareHeightSoon();
 
-        ShowTicks();
-        ShowIn(lengthBox, ComboBox.TextProperty, editor.Length);
+        ShowLength();
         ShowIn(wordsBox, TextBox.TextProperty, wordsPanel.IsVisible ? editor.Words : "");
         morseText.Text = SynthRecipe.WriteMorse(wordsPanel.IsVisible ? editor.Words : "");
         deleteButton.IsEnabled = editor.HasTarget;
@@ -487,9 +566,12 @@ public class SynthWindow: Window {
         marks.Mistake = editor.FindMistake();
         useButton.IsEnabled = mistake is null;
         playButtons.IsEnabled = mistake is null && !SoundSampler.IsTbd(Recipe);
-        status.Text = editor.Text.Trim() == "" ? "" : mistake ?? playProblem ??
+        status.Text = editor.Text.Trim() == "" ? "" : playProblem ?? mistake ??
                       DescribeLength(SynthRecipe.Parse(Recipe));
         ToolTip.SetTip(status, status.Text == "" ? null : status.Text);
+        // A recipe that has no notes yet is only unfinished.
+        status.Classes.Set("mistake", (playProblem is not null || marks.Mistake is not null) &&
+                                      status.Text != "");
         isShowing = false;
         PrepareSoon();
 
@@ -500,6 +582,46 @@ public class SynthWindow: Window {
             if(shown == "" && box.IsKeyboardFocusWithin) return;
             if(shown != text) box.SetCurrentValue(property, text);
         }
+    }
+
+    // Shows how long the note at the cursor is, or the next one. The default is the first choice.
+    void ShowLength() {
+        string standard = $"Default ({editor.DefaultLength})", length = editor.Length;
+        string typed = (lengthBox.Text ?? "").Trim();
+        string[] choices =
+            [standard, ..editor.HasTicks ? Choices.Ticks : Choices.NoteLengths];
+        // Other choices would empty the box.
+        if(lengthBox.ItemsSource is not string[] old || !old.SequenceEqual(choices)) {
+            lengthBox.ItemsSource = choices;
+        }
+        string shown = length == "" ? standard : length;
+        if(typed == "" && lengthBox.IsKeyboardFocusWithin) shown = "";
+        if(lengthBox.Text?.Trim() != shown) lengthBox.SetCurrentValue(ComboBox.TextProperty, shown);
+        ToolTip.SetTip(lengthBox,
+            "How long the next note that you add is. If the cursor is in a note, this changes " +
+            "that one, and no others.\n\nDefault changes along with the default. A number stays. " +
+            (editor.HasTicks
+                ? "It is in ticks, such as 4 or 0.5, and you can type your own."
+                : "1 is a whole note, 2 a half, 4 a quarter, 8 an eighth and so on. A dot makes " +
+                  "one half as long again, and three with a t take as long as two without. You " +
+                  "can type your own."));
+        setDefaultButton.IsEnabled = editor.CanSetDefaultLength;
+    }
+
+    // Whether that is what the box for the duration shows for the default, which the user may have
+    // typed only a part of.
+    static bool IsDefault(string length) =>
+        length.StartsWith("d", StringComparison.OrdinalIgnoreCase);
+
+    void OnSetDefault(object sender, RoutedEventArgs e) {
+        Change(editor.SetDefaultLength, returnsToText: true);
+    }
+
+    void OnAudition(object sender, RoutedEventArgs e) {
+        editor.ForgetTried();
+        playProblem = null;
+        ShowControls();
+        recipeBox.Focus();
     }
 
     // Adds a pad for each sound of foley that the recipe has, but for "unfinished", after those
@@ -517,16 +639,21 @@ public class SynthWindow: Window {
         bool isChanged = editor.IsChanged(SynthEditor.Instrument);
         nextText.Text = next?.ShortTitle ?? "No instrument";
         nextPanel.Classes.Set("changed", isChanged);
-        dropNextButton.IsVisible = isChanged;
+        dropNextButton.IsVisible = isChanged || editor.CanChooseDefaultInstrument;
+        insertInstrumentButton.IsEnabled = isChanged;
         string here = SynthKind.Find(editor.CursorInstrument)?.ShortTitle ?? "no instrument";
         ToolTip.SetTip(nextPanel, next is null
             ? "No instrument plays where the cursor is. Choose the one for the next note." :
             !isChanged ? next.About :
             $"{next.About}\n\nThe next note that you add will have this instrument, and so will " +
             $"those after it. Until then, the recipe stays as it is, with {here} at the cursor.");
-        ToolTip.SetTip(dropNextButton, $"Go back to what the recipe has at the cursor: {here}");
+        string back = isChanged ? $"Go back to what the recipe has at the cursor: {here}"
+            : "Go back to the default instrument: " +
+              SynthKind.Find(editor.DefaultInstrument)?.ShortTitle;
+        ToolTip.SetTip(dropNextButton, back);
+        AutomationProperties.SetName(dropNextButton, back);
         // The next key is for the note that glides, and not for another instrument.
-        instrumentRows.IsEnabled = !editor.IsGliding;
+        instrumentRows.IsEnabled = settingsPanel.IsEnabled = !editor.IsGliding;
     }
 
     // Adds a button for each instrument that the recipe has, but for "unfinished", after those that
@@ -561,7 +688,17 @@ public class SynthWindow: Window {
     }
 
     void OnDropNext(object sender, RoutedEventArgs e) {
-        Change(() => editor.DropNext(SynthEditor.Instrument), returnsToText: true);
+        Change(() => {
+            if(editor.CanChooseDefaultInstrument) {
+                editor.ChooseDefaultInstrument();
+            } else {
+                editor.DropNext(SynthEditor.Instrument);
+            }
+        }, returnsToText: true);
+    }
+
+    void OnInsertInstrument(object sender, RoutedEventArgs e) {
+        Change(editor.InsertInstrument, returnsToText: true);
     }
 
     // Returns the button with the menu of a family of instruments.
@@ -601,29 +738,14 @@ public class SynthWindow: Window {
         return button;
     }
 
-    // Has the boxes for the tempo and the durations offer ticks or note lengths. What is in them is
-    // only replaced when that changes, as it would mean something else.
-    void ShowTicks() {
-        if(hasTicks == editor.HasTicks) return;
-        hasTicks = editor.HasTicks;
-        lengthBox.ItemsSource = durationBox.ItemsSource =
-            hasTicks ? Choices.Ticks : Choices.NoteLengths;
-        tempoBox.Text = hasTicks ? "60" : "120";
-        durationBox.Text = hasTicks ? SynthTune.DefaultTicks : SynthTune.DefaultLength;
-        ToolTip.SetTip(tempoBox, hasTicks
-            ? "How many ticks there are in a minute. At 60, a tick is a second." : noteTips.Tempo);
-        ToolTip.SetTip(durationBox, hasTicks
-            ? "How many ticks each one takes that doesn't have a duration of its own, such as 4 or " +
-              "0.5" : noteTips.Duration);
-    }
-
     // Returns the keys that are down where the sound has got to or, if it isn't started, those of
     // the note at the cursor.
     IReadOnlyList<int> FindLitKeys() {
         if(isStarted && playingTune is not null) {
             return playingTune.FindKeys(PlayingTime, editor.Hits);
         }
-        return editor.FindKeys(chordButton.IsChecked == true).Union(pressedKeys).ToList();
+        IEnumerable<int> chord = chordButton.IsChecked == true ? editor.ChordKeys : [];
+        return editor.FindKeys(false).Union(chord).Union(pressedKeys).ToList();
     }
 
     // How many seconds of the notes have gone by where the sound has got to.
@@ -671,6 +793,8 @@ public class SynthWindow: Window {
 
     void ShareHeightSoon() {
         Dispatcher.UIThread.Post(() => {
+            UpdateLayout();
+            PlaceHelp();
             UpdateLayout();
             ShareHeight();
         }, DispatcherPriority.Loaded);
@@ -738,9 +862,26 @@ public class SynthWindow: Window {
     }
 
     // Adds a setting whose name and box are called "name" in the XAML.
-    void AddSetting(string name, string word, string insertTip, string rampTip = null) {
-        var setting = new Setting(name, word, this.FindControl<RadioButton>($"{name}Choice"),
-                                  this.FindControl<ComboBox>($"{name}Box"), insertTip, rampTip);
+    void AddSetting(string name, string word, string help, string insertTip, string rampTip = null,
+                    string ownHelp = null) {
+        var button = this.FindControl<RadioButton>($"{name}Choice");
+        string title = (string)button.Content;
+        var value = new TextBlock {
+            HorizontalAlignment = HorizontalAlignment.Right,
+            TextTrimming        = TextTrimming.CharacterEllipsis,
+        };
+        var frame = new Border { Classes = { "next" }, Child = value };
+        TextSizes.SetWidth(frame, double.Parse((string)button.Tag, CultureInfo.InvariantCulture));
+        button.Content = new StackPanel {
+            Orientation = Orientation.Horizontal,
+            Spacing     = 4,
+            Children    = {
+                new TextBlock { Text = title, VerticalAlignment = VerticalAlignment.Center }, frame,
+            },
+        };
+        var setting = new Setting(name, word, title, button,
+                                  this.FindControl<ComboBox>($"{name}Box"), frame, value, help,
+                                  ownHelp ?? help, insertTip, rampTip);
         settings.Add(setting);
         (RadioButton choice, ComboBox box) = (setting.Choice, setting.Box);
         choice.IsCheckedChanged += (_, _) => {
@@ -765,8 +906,18 @@ public class SynthWindow: Window {
             shown[next].Choice.Focus(NavigationMethod.Directional);
         }, RoutingStrategies.Tunnel);
         box.PropertyChanged += (_, e) => {
-            if(!isShowing && e.Property == ComboBox.TextProperty) ShowSettings();
+            if(isShowing || e.Property != ComboBox.TextProperty) return;
+            string value = (box.Text ?? "").Trim();
+            // What can't be used isn't chosen, but stays in the box while the user is typing.
+            if(editor.CanInsert(word, value, ChosenSound)) {
+                editor.ChooseNext(word, value, ChosenSound);
+            } else {
+                editor.DropNext(word, ChosenSound);
+            }
+            playProblem = null;
+            ShowControls();
         };
+        box.LostFocus += (_, _) => ShowSettings();
         box.AddHandler(KeyDownEvent, (_, e) => {
             if(e.Key != Key.Enter || box.IsDropDownOpen) return;
             e.Handled = true;
@@ -791,33 +942,21 @@ public class SynthWindow: Window {
         _                       => "Notes",
     };
 
-    // Whether the sound that is chosen has that setting. Foley and weather can't be mixed with
-    // instruments, and don't sound like a machine anyway.
-    bool HasSetting(Setting setting) {
-        bool hasForce = editor.Kind is SynthKind kind && SynthRecipe.HasForce(kind.Name);
-        return setting.Word switch {
-            SynthEditor.Force                                             => hasForce,
-            SynthEditor.Uneven or SynthEditor.Voice                       => foleyPanel.IsVisible,
-            SynthEditor.Meter or SynthEditor.Rubato or SynthEditor.Accent => !hasForce,
-            _                                                             => true,
-        };
-    }
-
     void ChooseSetting(Setting setting) {
         lastSettings[SettingsGroup] = setting.Name;
         windowSettings?.WriteLastSetting(SettingsGroup, setting.Name);
         ShowSettings();
     }
 
-    // Shows the settings that the sound has, and the line for the one that is chosen, with what can
-    // be done with it. A ramp is for everything.
+    // Shows the settings that the sound has with the values that the next note gets, and the line
+    // for the one that is chosen, with what can be done with it. A ramp is for everything.
     void ShowSettings() {
         bool wasShowing = isShowing;
         isShowing = true;
-        foreach(Setting setting in settings) setting.Choice.IsVisible = HasSetting(setting);
+        foreach(Setting setting in settings) {
+            setting.Choice.IsVisible = editor.HasSetting(setting.Word);
+        }
         Setting force = FindSetting(SynthEditor.Force);
-        // Weather has nothing after it.
-        force.Choice.Classes.Set("last", !foleyPanel.IsVisible);
         chosen = settings.Find(setting => setting.Choice.IsVisible &&
                      setting.Name == lastSettings.GetValueOrDefault(SettingsGroup)) ??
                  (force.Choice.IsVisible ? force : FindSetting(SynthEditor.Tempo));
@@ -826,6 +965,17 @@ public class SynthWindow: Window {
                 setting == chosen;
         }
         ShowSounds();
+        foreach(Setting setting in settings.Where(own => own.Choice.IsVisible)) ShowValue(setting);
+        bool isChanged = editor.IsChanged(chosen.Word, ChosenSound);
+        nextValuePanel.Classes.Set("changed", isChanged);
+        // It keeps its room, or what comes after it would move.
+        dropValueButton.Opacity = isChanged ? 1 : 0;
+        dropValueButton.IsHitTestVisible = isChanged;
+        string what = chosen.Title.TrimEnd('%', ' ').ToLowerInvariant();
+        string here = $"Go back to the {what} at the cursor";
+        ToolTip.SetTip(dropValueButton, here);
+        AutomationProperties.SetName(dropValueButton, here);
+        ShowHelp();
         HelpLink.SetTopic(settingLine, HelpLink.GetTopic(chosen.Choice));
         insertButton.IsEnabled = editor.CanInsert(chosen.Word, ChosenValue, ChosenSound);
         ToolTip.SetTip(insertButton, chosen.InsertTip);
@@ -835,6 +985,61 @@ public class SynthWindow: Window {
         ToolTip.SetTip(rampButton, chosen.RampTip);
         AutomationProperties.SetName(rampButton, $"Start {chosen.Title.TrimEnd('%', ' ')} Ramp");
         isShowing = wasShowing;
+    }
+
+    // Shows the value of the setting beside its name and in its box, and whether the recipe has it.
+    void ShowValue(Setting setting) {
+        string sound = SoundOf(setting), value = editor.NextValue(setting.Word, sound);
+        bool isChanged = editor.IsChanged(setting.Word, sound);
+        bool isNone = value == "0" &&
+                      setting.Word is (SynthEditor.Rubato or SynthEditor.Accent);
+        setting.Value.Text = isNone ? "none" : value;
+        setting.Frame.Classes.Set("changed", isChanged);
+        ToolTip.SetTip(setting.Choice, !isChanged ? $"{setting.Title}: {setting.Value.Text}" :
+            $"{setting.Title}: {setting.Value.Text}\n\nThe next note that you add will have " +
+            "this, and so will those after it. Until then, the recipe stays as it is.");
+        AutomationProperties.SetName(setting.Choice, $"{setting.Title}, {setting.Value.Text}" +
+                                                     (isChanged ? ", not in the recipe yet" : ""));
+        string typed = (setting.Box.Text ?? "").Trim();
+        // The user may not have finished typing it, or have emptied it to follow the others.
+        if(typed == value || setting.Box.IsKeyboardFocusWithin &&
+           (typed == "" || !editor.CanInsert(setting.Word, typed, sound))) {
+            return;
+        }
+        setting.Box.SetCurrentValue(ComboBox.TextProperty, value);
+    }
+
+    // Says what the setting is, or why the value that is chosen can't be used yet.
+    void ShowHelp() {
+        string sound = ChosenSound;
+        if(chosen.Word == SynthEditor.Tempo) {
+            ToolTip.SetTip(tempoBox, editor.HasTicks
+                ? "How many ticks there are in a minute. At 60, a tick is a second." : tempoTip);
+        }
+        string wait = editor.DescribeWait(chosen.Word, sound);
+        valueHelp.Text = wait is not null ? $"This waits for another place. {wait}" :
+            chosen.Word == SynthEditor.Tempo
+                ? (editor.HasTicks ? "Ticks in a minute. At 60, a tick is a second."
+                                   : "Quarter notes in a minute. 60 is slow, and 160 fast.") +
+                  " Choose a value, or type your own."
+                : sound is null ? chosen.Help : chosen.OwnHelp;
+        ToolTip.SetTip(valueHelp, wait is not null ? valueHelp.Text
+            : $"{ToolTip.GetTip(chosen.Box)}\n\nYou can choose a value from the list, or type " +
+              "any other. The next note that you add gets it.");
+    }
+
+    // Puts the explanation of the setting beside its line if there is room, or else under it. That
+    // depends only on the width of the window and the kind of sound, so that nothing moves.
+    void PlaceHelp() {
+        settingLine.Measure(Size.Infinity);
+        double room = scroller.Bounds.Width - settingLine.DesiredSize.Width;
+        bool isBeside = room >= LeastHelpWidth * TextSizes.Growth;
+        DockPanel.SetDock(settingLine, isBeside ? Dock.Left : Dock.Top);
+        valueHelpPanel.Margin = isBeside ? new Thickness(12, 0, 0, 0) : new Thickness(0, 2, 0, 0);
+    }
+
+    void OnDropValue(object sender, RoutedEventArgs e) {
+        Change(() => editor.DropNext(chosen.Word, ChosenSound), returnsToText: true);
     }
 
     // Brings the list of the sounds that a setting can be for up to date with the recipe. One that
@@ -858,8 +1063,9 @@ public class SynthWindow: Window {
     string ChosenValue => (chosen.Box.Text ?? "").Trim();
 
     // The sound that the setting is for, or null if it is for everything.
-    string ChosenSound => forPanel.IsVisible && chosen.CanBeOwn && chosenFor != Everything
-        ? chosenFor : null;
+    string ChosenSound => SoundOf(chosen);
+    string SoundOf(Setting setting) =>
+        forPanel.IsVisible && setting.CanBeOwn && chosenFor != Everything ? chosenFor : null;
 
     void OnInsertSetting(object sender, RoutedEventArgs e) {
         Change(() => editor.InsertSetting(chosen.Word, ChosenValue, ChosenSound),
@@ -876,6 +1082,10 @@ public class SynthWindow: Window {
 
     void OnGlide(object sender, RoutedEventArgs e) {
         Change(editor.SwitchGlide, returnsToText: true);
+    }
+
+    void OnInsertScope(object sender, RoutedEventArgs e) {
+        Change(editor.InsertScope, returnsToText: true);
     }
 
     void OnInsertRepeat(object sender, RoutedEventArgs e) {
@@ -907,6 +1117,7 @@ public class SynthWindow: Window {
 
     void OnChord(object sender, RoutedEventArgs e) {
         isChordTyped = false;
+        editor.EndChord();
         ShowControls();
         recipeBox.Focus();
     }
@@ -919,10 +1130,38 @@ public class SynthWindow: Window {
         piano.GoUp();
     }
 
+    // Is for a key or a pad, whose note sounds for as long as that is held.
+    void HoldKey(int key, bool isShiftDown) {
+        isKeyDown = true;
+        PressKey(key, isShiftDown);
+        isKeyDown = false;
+    }
+
+    // Lets the note end, and the key go dark along with it.
+    void LetKeyGo() {
+        if(heldNote is null) return;
+        double time = heldTime.Elapsed.TotalSeconds;
+        heldNote.Release(time);
+        DropHeld();
+        double left = time < HeldNote.ClickSeconds ? Math.Max(ShortestPress, heldSeconds) - time
+                                                   : 0;
+        pressTimer.Interval = TimeSpan.FromSeconds(Math.Max(0.01, left));
+        pressTimer.Start();
+    }
+
+    void DropHeld() {
+        cancelHeld?.Cancel();
+        (heldNote, cancelHeld) = (null, null);
+    }
+
     // Changes the recipe as the key does, and plays what its note is now, with the rest of its
-    // chord.
+    // chord. For an audition, it only plays it.
     void PressKey(int key, bool isShiftDown) {
         bool isChord = isShiftDown || chordButton.IsChecked == true, isHeard = false;
+        if(auditionBox.IsChecked == true) {
+            Audition(key, isChord);
+            return;
+        }
         Change(() => isHeard = editor.Press(key, isChord), returnsToText: true);
         StopSound();
         if(!isHeard || !PlayNote(true)) return;
@@ -930,7 +1169,31 @@ public class SynthWindow: Window {
         ShowControls();
     }
 
+    // Plays the key with everything that is chosen, and changes nothing. If it can't be heard, the
+    // line above the recipe says why.
+    void Audition(int key, bool isChord) {
+        StopSound();
+        recipeBox.Focus();
+        SynthRecipe note = editor.TryKey(key, isChord, out string recipe, out bool isSilent);
+        if(note is null) {
+            playProblem = "This can't be played with the duration and the settings that are " +
+                          "chosen.";
+        } else if(isSilent) {
+            playProblem = "The volume is 0 here, so nothing can be heard. Choose another volume " +
+                          "to hear it.";
+        } else {
+            PlayNote(note, recipe);
+        }
+        pressedKeys = isChord && !editor.IsGliding ? editor.ChordKeys : [key];
+        ShowControls();
+        if(note is null || isSilent) {
+            pressTimer.Interval = TimeSpan.FromSeconds(ShortestPress);
+            pressTimer.Start();
+        }
+    }
+
     void ReleaseKeys() {
+        DropHeld();
         pressTimer.Stop();
         pressedKeys = [];
         notePlayer = null;
@@ -1005,14 +1268,59 @@ public class SynthWindow: Window {
     bool PlayNote(bool isBefore) {
         if(editor.Preview(isBefore, out string recipe) is not SynthRecipe note) return false;
         StopSound();
-        double seconds = note.Seconds / FindTempo(recipe);
+        PlayNote(note, recipe);
+        return true;
+    }
+
+    // Plays "recipe", which is "note", a single one.
+    void PlayNote(SynthRecipe note, string recipe) {
+        double tempo = FindTempo(recipe), seconds = note.Seconds / tempo;
+        if(isKeyDown && SynthEditor.Lengthen(recipe, 1) is not null) {
+            HoldNote(note, recipe, tempo);
+            return;
+        }
         // A hit isn't held, so it is heard until it has died away.
         PlayFor(recipe, note.Hits is not null ? double.PositiveInfinity : seconds);
         notePlayer = note.Name;
         pressTimer.Interval = TimeSpan.FromSeconds(Math.Max(ShortestPress, seconds));
         pressTimer.Start();
         LightPlayers();
-        return true;
+    }
+
+    // Plays it until LetKeyGo. While the key is held, longer ones are made in the background, each
+    // while the one before it sounds.
+    async void HoldNote(SynthRecipe note, string recipe, double tempo) {
+        heldSeconds = note.Seconds / tempo;
+        // Weather goes on for a while after its duration, and is heard until it has died away.
+        var held = new HeldNote(note.Hits is not null ? double.PositiveInfinity : heldSeconds);
+        var cancel = new CancellationTokenSource();
+        (heldNote, cancelHeld) = (held, cancel);
+        heldTime.Restart();
+        notePlayer = note.Name;
+        LightPlayers();
+        int number = playNumber;
+        double seconds = Math.Max(ShortestHeld, heldSeconds * 2);
+        Task<(byte[], string)> next = LoadLonger(seconds);
+        (byte[] audio, string problem) = await LoadAsync(recipe, isLooping: false);
+        if(number != playNumber) return;
+        if(problem is not null) {
+            StopSound();
+            ShowPlayProblem(problem);
+            return;
+        }
+        held.Add(audio, heldSeconds);
+        ControlSound(() => player.PlayHeld(held));
+        while(true) {
+            (audio, _) = await next;
+            if(audio is null || cancel.IsCancellationRequested) return;
+            held.Add(audio, seconds);
+            seconds *= 3;
+            if(seconds > LongestHeld) return;
+            next = LoadLonger(seconds);
+        }
+
+        Task<(byte[], string)> LoadLonger(double length) => LoadAsync(
+            SynthEditor.Lengthen(recipe, length * tempo), isLooping: false, cancel.Token);
     }
 
     async void PlayFor(string recipe, double seconds) {

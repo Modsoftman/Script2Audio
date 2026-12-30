@@ -61,8 +61,16 @@
           <DockPanel>
             <TextBlock Text="Recipe" Classes="note" Foreground="{DynamicResource MutedBrush}" />
             <TextBlock x:Name="Status" Classes="note" Margin="24,0,0,0"
-                       TextTrimming="CharacterEllipsis"
-                       Foreground="{DynamicResource MutedBrush}" />
+                       TextTrimming="CharacterEllipsis">
+              <TextBlock.Styles>
+                <Style Selector="TextBlock">
+                  <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+                </Style>
+                <Style Selector="TextBlock.mistake">
+                  <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                </Style>
+              </TextBlock.Styles>
+            </TextBlock>
           </DockPanel>
           <Panel>
             <TextBox x:Name="RecipeBox" TextWrapping="Wrap" Height="186" AcceptsReturn="True"
@@ -89,16 +97,32 @@
         </StackPanel>
 
         <StackPanel x:Name="NotesPanel">
+          <StackPanel.Styles>
+            <!-- What is chosen for the next note but isn't in the recipe yet stands out. -->
+            <Style Selector="Border.next">
+              <Setter Property="BorderThickness" Value="1" />
+              <Setter Property="BorderBrush" Value="Transparent" />
+              <Setter Property="Background" Value="Transparent" />
+              <Setter Property="CornerRadius" Value="4" />
+            </Style>
+            <Style Selector="Border.next.changed">
+              <Setter Property="BorderBrush" Value="{DynamicResource AmberBrush}" />
+              <Setter Property="Background" Value="{DynamicResource BalloonBrush}" />
+            </Style>
+          </StackPanel.Styles>
           <WrapPanel Margin="0,0,0,4">
-            <StackPanel Classes="field" m:TextSizes.Width="110" m:HelpLink.Topic="MUSIC_NOTATION.md#durations">
+            <StackPanel Classes="field" m:TextSizes.Width="140" m:HelpLink.Topic="MUSIC_NOTATION.md#durations">
               <TextBlock Text="Note duration" />
-              <ComboBox x:Name="LengthBox" IsEditable="True" ItemsSource="{x:Static m:Choices.NoteLengths}"
-                        ToolTip.Tip="How long the next note that you add is. If the cursor is in a note, this changes that one, and no others." />
+              <ComboBox x:Name="LengthBox" IsEditable="True" />
             </StackPanel>
+            <Button x:Name="SetDefaultButton" Content="Set as default" VerticalAlignment="Bottom"
+                    m:HelpLink.Topic="MUSIC_NOTATION.md#durations"
+                    Margin="0,0,16,6" Click="OnSetDefault"
+                    ToolTip.Tip="Makes this the default from the cursor on, for all the notes that don't say their own duration" />
             <ToggleButton x:Name="ChordButton" Content="Chord" VerticalAlignment="Bottom"
                           m:HelpLink.Topic="MUSIC_NOTATION.md#notes-chords-and-rests"
                           Margin="0,0,8,6" IsCheckedChanged="OnChord"
-                          ToolTip.Tip="Have each key or drum add to the note before the cursor, or take it out. Holding Shift does this too, and so does typing a + after a note." />
+                          ToolTip.Tip="Has the keys or drums that you click make one new chord, and a second click take one out again. For another chord, turn this off and on, or move the cursor. Holding Shift does this too, until you let go. To add to a note that is there already, type a + after it." />
             <Button x:Name="TieButton" Content="Tie" VerticalAlignment="Bottom" Margin="0,0,8,6"
                     m:HelpLink.Topic="MUSIC_NOTATION.md#ties"
                     Click="OnTie"
@@ -110,14 +134,18 @@
             <Button Content="Rest" VerticalAlignment="Bottom" Margin="0,0,8,6"
                     m:HelpLink.Topic="MUSIC_NOTATION.md#notes-chords-and-rests"
                     Click="OnInsertRest" ToolTip.Tip="Adds a silence of that length. For one in ticks, which are beats of the tempo, type T:4, or T:1..4 for one that varies." />
-            <Button Content="Parallel" VerticalAlignment="Bottom" Margin="0,0,8,6"
-                    m:HelpLink.Topic="MUSIC_NOTATION.md#parts-that-are-played-together"
-                    Click="OnInsertParallel"
-                    ToolTip.Tip="Adds { | }, for parts that are played together, such as a tune and its bass. If notes are selected, they become the first part." />
+            <Button Content="Scope" VerticalAlignment="Bottom" Margin="0,0,8,6"
+                    m:HelpLink.Topic="MUSIC_NOTATION.md#settings-in-braces"
+                    Click="OnInsertScope"
+                    ToolTip.Tip="Adds { }. An instrument, a volume or any other setting in it is only for the notes in there, and what was set before goes on after it. If notes are selected, they go in it." />
             <Button Content="Repeat" VerticalAlignment="Bottom" Margin="0,0,8,6"
                     m:HelpLink.Topic="MUSIC_NOTATION.md#repeats"
                     Click="OnInsertRepeat"
                     ToolTip.Tip="Adds 2{ }, for notes that are played twice. Change the 2 to play them more often. With 2?{ }, a force or a rest with .. in it is picked anew each time. If notes are selected, they go in it." />
+            <Button Content="Parallel" VerticalAlignment="Bottom" Margin="0,0,8,6"
+                    m:HelpLink.Topic="MUSIC_NOTATION.md#parts-that-are-played-together"
+                    Click="OnInsertParallel"
+                    ToolTip.Tip="Adds { | }, for parts that are played together, such as a tune and its bass. If notes are selected, they become the first part." />
             <Button x:Name="DeleteButton" Content="Delete Note" VerticalAlignment="Bottom"
                     Margin="0,0,0,6" Click="OnDeleteNote"
                     ToolTip.Tip="Takes out the note that the cursor is in, or the last one before it" />
@@ -131,18 +159,6 @@
                 <Setter Property="VerticalAlignment" Value="Center" />
                 <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
               </Style>
-              <!-- What is chosen but isn't in the recipe yet stands out. -->
-              <Style Selector="Border.next">
-                <Setter Property="BorderThickness" Value="1" />
-                <Setter Property="BorderBrush" Value="Transparent" />
-                <Setter Property="Background" Value="Transparent" />
-                <Setter Property="CornerRadius" Value="4" />
-                <Setter Property="Padding" Value="7,0,3,0" />
-              </Style>
-              <Style Selector="Border.next.changed">
-                <Setter Property="BorderBrush" Value="{DynamicResource AmberBrush}" />
-                <Setter Property="Background" Value="{DynamicResource BalloonBrush}" />
-              </Style>
               <Style Selector="Button.player">
                 <Setter Property="Margin" Value="0,0,6,0" />
               </Style>
@@ -151,25 +167,28 @@
                 <Setter Property="Foreground" Value="{DynamicResource OnAmberBrush}" />
               </Style>
             </StackPanel.Styles>
-            <WrapPanel x:Name="InstrumentMenus" ItemSpacing="6" LineSpacing="6">
+            <WrapPanel x:Name="InstrumentMenus" ItemSpacing="4" LineSpacing="6">
               <StackPanel Orientation="Horizontal">
-                <TextBlock Classes="label" Text="Instrument" m:TextSizes.Width="92" />
-                <Border x:Name="NextPanel" Classes="next" m:TextSizes.Width="168"
+                <TextBlock Classes="label" Text="Instrument" m:TextSizes.Width="86" />
+                <Border x:Name="NextPanel" Classes="next" Padding="7,0,3,0" m:TextSizes.Width="156"
                         m:TextSizes.Height="32">
                   <DockPanel>
                     <Button x:Name="DropNextButton" DockPanel.Dock="Right" Classes="reset"
                             Content="↺" Focusable="False" VerticalAlignment="Center"
-                            AutomationProperties.Name="Go back to the instrument at the cursor"
                             Click="OnDropNext" />
                     <TextBlock x:Name="NextText" FontWeight="Bold" VerticalAlignment="Center"
                                FontSize="{DynamicResource TextSize}"
                                TextTrimming="CharacterEllipsis" />
                   </DockPanel>
                 </Border>
+                <Button x:Name="InsertInstrumentButton" Content="Insert" Margin="6,0,0,0"
+                        VerticalAlignment="Center" Click="OnInsertInstrument"
+                        AutomationProperties.Name="Insert the instrument"
+                        ToolTip.Tip="Has the instrument that you have chosen play from the cursor on, without adding a note. It is for all the notes after it, up to the next i= or the end of the { }." />
               </StackPanel>
             </WrapPanel>
             <DockPanel>
-              <TextBlock Classes="label" Text="In this recipe" m:TextSizes.Width="92" />
+              <TextBlock Classes="label" Text="In this recipe" m:TextSizes.Width="94" />
               <ScrollViewer x:Name="PlayersScroller" m:TextSizes.Height="34"
                             HorizontalScrollBarVisibility="Auto"
                             VerticalScrollBarVisibility="Disabled">
@@ -177,20 +196,37 @@
               </ScrollViewer>
             </DockPanel>
           </StackPanel>
-          <!-- It is the same for keys and pads, so that nothing moves as they take turns. -->
-          <TextBlock x:Name="KeysHelp" TextWrapping="Wrap" Classes="note" Margin="0,0,0,6"
-                     Foreground="{DynamicResource MutedBrush}"
-                     Text="Click below to add at the cursor, or to change what is selected. With Chord on, or Shift held, it joins the chord there, or leaves it. Click a note in the recipe to hear it." />
           <!-- SynthWindow puts a menu for each category of foley in the first. -->
           <StackPanel x:Name="FoleyPanel" m:HelpLink.Topic="MUSIC_NOTATION.md#foley">
-            <TextBlock TextWrapping="Wrap" Classes="note" Margin="0,0,0,6"
-                       Foreground="{DynamicResource MutedBrush}"
-                       Text="Choose a sound from a menu to add it where the cursor is, or click its pad once the recipe has it. Click a sound in the recipe to hear it, or select it and choose another to change it. With Chord on, or Shift held, it is heard together with the one at the cursor, or is taken out of there." />
-            <WrapPanel x:Name="FoleyMenus" ItemSpacing="6" LineSpacing="6" />
-            <StackPanel Classes="field" Margin="0,6,0,0">
-              <TextBlock Text="In this recipe" />
-            </StackPanel>
+            <!-- These take turns too. -->
+            <Panel>
+              <TextBlock x:Name="FoleyHelp" TextWrapping="Wrap" Classes="note" Margin="0,0,0,6"
+                         Foreground="{DynamicResource MutedBrush}"
+                         Text="Choose a sound from a menu to add it where the cursor is, or click its pad once the recipe has it. Click a sound in the recipe to hear it, or select it and choose another to change it. With Chord on, or Shift held, those that you choose are heard together." />
+              <TextBlock x:Name="FoleyAuditionHelp" TextWrapping="Wrap" Classes="note"
+                         Margin="0,0,0,6" Foreground="{DynamicResource MutedBrush}"
+                         Text="Choose a sound from a menu, or click its pad, to hear it with the duration and the settings that you see here. Nothing is added to the recipe." />
+            </Panel>
+            <WrapPanel x:Name="FoleyMenus" ItemSpacing="6" LineSpacing="6" Margin="0,0,0,2" />
           </StackPanel>
+          <DockPanel m:HelpLink.Topic="synthesize-a-sound">
+            <CheckBox x:Name="AuditionBox" Content="Audition" DockPanel.Dock="Right"
+                      VerticalAlignment="Bottom" Margin="24,0,0,6"
+                      IsCheckedChanged="OnAudition"
+                      ToolTip.Tip="Has the keys and the pads only play, with the instrument, the duration and all the settings that you see here, also those that aren't in the recipe yet. Nothing is added or changed." />
+            <!-- Each has its room all the time, so that nothing moves as they take turns. They are the
+                 same for keys and pads. -->
+            <Panel VerticalAlignment="Center">
+              <TextBlock x:Name="KeysHelp" TextWrapping="Wrap" Classes="note" Margin="0,0,0,6"
+                         Foreground="{DynamicResource MutedBrush}"
+                         Text="Click below to add at the cursor, or to change what is selected. With Chord on, or Shift held, all that you click makes one chord. Click a note to hear it." />
+              <TextBlock x:Name="AuditionHelp" TextWrapping="Wrap" Classes="note" Margin="0,0,0,6"
+                         Foreground="{DynamicResource MutedBrush}"
+                         Text="Click below to hear it with the instrument, the duration and the settings that you see here. Nothing is added to the recipe." />
+              <TextBlock x:Name="PadsLabel" Text="In this recipe" Classes="note"
+                         VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}" />
+            </Panel>
+          </DockPanel>
           <!-- For music, the pads and the piano take turns, in a room that only the width of the
                window changes. -->
           <Panel x:Name="KeysPanel" Height="116">
@@ -207,96 +243,123 @@
                       AutomationProperties.Name="Higher notes" ToolTip.Tip="Higher notes" />
               <m:PianoKeys x:Name="Piano" LitBrush="{DynamicResource AmberBrush}" />
             </DockPanel>
+            <!-- In place of the piano, which then only keeps its room. -->
+            <Border x:Name="NoInstrument" BorderBrush="{DynamicResource MutedBrush}"
+                    BorderThickness="1" CornerRadius="4" Padding="16,8">
+              <TextBlock Text="Choose an instrument first" FontWeight="Bold" TextWrapping="Wrap"
+                         TextAlignment="Center" HorizontalAlignment="Center"
+                         VerticalAlignment="Center" />
+            </Border>
           </Panel>
-          <!-- All the settings share one line: the names choose which it is for. Those that every kind
-               of sound has come first, so that they are always in the same place. SynthWindow shows
-               the others that this kind has. -->
-          <WrapPanel ItemSpacing="8" LineSpacing="4" Margin="0,16,0,8">
+          <!-- All the settings share one line: the names, which show their values, choose which it is
+               for. Those that every kind of sound has come first, so that they are always in the
+               same place. SynthWindow shows the others that this kind has, and puts the value beside
+               each name, in a room as wide as the Tag says. -->
+          <StackPanel x:Name="SettingsPanel" Margin="0,12,0,0">
+          <WrapPanel ItemSpacing="24" LineSpacing="6" Margin="0,0,0,6">
             <WrapPanel.Styles>
               <Style Selector="RadioButton">
                 <Setter Property="Theme" Value="{StaticResource {x:Type ToggleButton}}" />
                 <Setter Property="GroupName" Value="Setting" />
+                <Setter Property="Padding" Value="9,2,5,2" />
+              </Style>
+              <Style Selector="RadioButton Border.next">
+                <Setter Property="Padding" Value="4,1" />
+              </Style>
+              <Style Selector="RadioButton Border.next.changed TextBlock">
+                <Setter Property="FontWeight" Value="Bold" />
+                <Setter Property="Foreground" Value="{DynamicResource BrownBrush}" />
               </Style>
             </WrapPanel.Styles>
-            <StackPanel Orientation="Horizontal">
-              <RadioButton x:Name="VolumeChoice" Classes="segment first" Content="Volume %"
-                           m:HelpLink.Topic="MUSIC_NOTATION.md#settings" />
-              <RadioButton x:Name="TempoChoice" Classes="segment" Content="Tempo"
-                           m:HelpLink.Topic="MUSIC_NOTATION.md#settings" />
-              <RadioButton x:Name="PanChoice" Classes="segment" Content="Pan"
-                           m:HelpLink.Topic="MUSIC_NOTATION.md#settings" />
-              <RadioButton x:Name="DurationChoice" Classes="segment last" Content="Duration"
-                           m:HelpLink.Topic="MUSIC_NOTATION.md#durations" />
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <RadioButton x:Name="VolumeChoice" Classes="segment first last" Content="Volume %"
+                           Tag="36" m:HelpLink.Topic="MUSIC_NOTATION.md#settings" />
+              <RadioButton x:Name="TempoChoice" Classes="segment first last" Content="Tempo"
+                           Tag="36" m:HelpLink.Topic="MUSIC_NOTATION.md#settings" />
+              <RadioButton x:Name="PanChoice" Classes="segment first last" Content="Pan"
+                           Tag="42" m:HelpLink.Topic="MUSIC_NOTATION.md#settings" />
             </StackPanel>
-            <StackPanel Orientation="Horizontal">
-              <RadioButton x:Name="MeterChoice" Classes="segment first" Content="Time signature"
-                           m:HelpLink.Topic="MUSIC_NOTATION.md#time-signatures" />
-              <RadioButton x:Name="RubatoChoice" Classes="segment" Content="Rubato"
-                           m:HelpLink.Topic="MUSIC_NOTATION.md#rubato" />
-              <RadioButton x:Name="AccentChoice" Classes="segment last" Content="Accents"
-                           m:HelpLink.Topic="MUSIC_NOTATION.md#accents" />
-              <RadioButton x:Name="ForceChoice" Classes="segment first" Content="Force"
-                           m:HelpLink.Topic="MUSIC_NOTATION.md#foley" />
-              <RadioButton x:Name="UnevenChoice" Classes="segment" Content="Uneven %"
-                           m:HelpLink.Topic="MUSIC_NOTATION.md#foley" />
-              <RadioButton x:Name="VoiceChoice" Classes="segment last" Content="Semitone voice shift"
-                           m:HelpLink.Topic="MUSIC_NOTATION.md#voices" />
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <RadioButton x:Name="MeterChoice" Classes="segment first last" Content="Time signature"
+                           Tag="44" m:HelpLink.Topic="MUSIC_NOTATION.md#time-signatures" />
+              <RadioButton x:Name="RubatoChoice" Classes="segment first last" Content="Rubato"
+                           Tag="52" m:HelpLink.Topic="MUSIC_NOTATION.md#rubato" />
+              <RadioButton x:Name="AccentChoice" Classes="segment first last" Content="Accents"
+                           Tag="64" m:HelpLink.Topic="MUSIC_NOTATION.md#accents" />
+              <RadioButton x:Name="ForceChoice" Classes="segment first last" Content="Force"
+                           Tag="64" m:HelpLink.Topic="MUSIC_NOTATION.md#foley" />
+              <RadioButton x:Name="UnevenChoice" Classes="segment first last" Content="Uneven %"
+                           Tag="32" m:HelpLink.Topic="MUSIC_NOTATION.md#foley" />
+              <RadioButton x:Name="VoiceChoice" Classes="segment first last" Content="Semitone voice shift"
+                           Tag="48" m:HelpLink.Topic="MUSIC_NOTATION.md#voices" />
             </StackPanel>
           </WrapPanel>
-          <StackPanel x:Name="SettingLine" Orientation="Horizontal" Spacing="8">
-            <!-- One box for each, of which only one is shown, so that each keeps its value. -->
-            <Panel m:TextSizes.Width="120" VerticalAlignment="Center">
-              <ComboBox x:Name="VolumeBox" IsEditable="True" Text="100"
-                        HorizontalAlignment="Stretch" AutomationProperties.Name="Volume %"
-                        ItemsSource="{x:Static m:Choices.NoteVolumes}"
-                        ToolTip.Tip="0 to 100. After Start Ramp and some notes, this is where the ramp ends." />
-              <ComboBox x:Name="TempoBox" IsEditable="True" Text="120"
-                        HorizontalAlignment="Stretch" AutomationProperties.Name="Tempo"
-                        ItemsSource="{x:Static m:Choices.NoteTempos}"
-                        ToolTip.Tip="How many quarter notes there are in a minute" />
-              <ComboBox x:Name="PanBox" IsEditable="True" Text="0"
-                        HorizontalAlignment="Stretch" AutomationProperties.Name="Pan"
-                        ItemsSource="{x:Static m:Choices.NotePans}"
-                        ToolTip.Tip="Where the notes are heard: -100 is the left, 0 the middle and 100 the right" />
-              <ComboBox x:Name="DurationBox" IsEditable="True" Text="4"
-                        HorizontalAlignment="Stretch" AutomationProperties.Name="Duration"
-                        ItemsSource="{x:Static m:Choices.NoteLengths}"
-                        ToolTip.Tip="How long the notes are that don't have a duration of their own: 1 is a whole note, 2 a half, 4 a quarter, 8 an eighth and so on. A dot makes one half as long again, and three with a t take as long as two without." />
-              <ComboBox x:Name="MeterBox" IsEditable="True" Text="4/4"
-                        HorizontalAlignment="Stretch" AutomationProperties.Name="Time signature"
-                        ItemsSource="{x:Static m:Choices.Meters}"
-                        ToolTip.Tip="How many beats there are in a bar, and which note each is: 3/4 is three quarter notes. It changes nothing by itself, but says where the bars are, for the rubato and the accents." />
-              <ComboBox x:Name="RubatoBox" IsEditable="True" Text="60/4"
-                        HorizontalAlignment="Stretch" AutomationProperties.Name="Rubato"
-                        ItemsSource="{x:Static m:Choices.Rubatos}"
-                        ToolTip.Tip="Has the beat give way in phrases, as a player's does: each moves on in its middle and slows down at its end. The first number is how much, from 0 to 200, where 100 is already a lot, and the second how many bars there are in a phrase. 0 is as steady as a machine." />
-              <ComboBox x:Name="AccentBox" IsEditable="True" Text="50"
-                        HorizontalAlignment="Stretch" AutomationProperties.Name="Accents"
-                        ItemsSource="{x:Static m:Choices.Accents}"
-                        ToolTip.Tip="How much softer the notes are that aren't stressed, from 0 to 100. The first beat of each bar is stressed, or the beats that you say: 50/2,4 is for the second and the fourth, and 50/&amp; for halfway between the beats." />
-              <ComboBox x:Name="ForceBox" IsEditable="True" Text="70"
-                        HorizontalAlignment="Stretch" AutomationProperties.Name="Force"
-                        ItemsSource="{x:Static m:Choices.Forces}"
-                        ToolTip.Tip="How hard they are hit, or how strong the weather is, from 0 to 100. More force is louder, and also sounds different. With 20..90, each one gets a force of its own, from 20 to 90, and with 50?, one that is mostly near 50. A repeat has the same ones each time, unless it has a ?, as in 4?{ }." />
-              <ComboBox x:Name="UnevenBox" IsEditable="True" Text="10"
-                        HorizontalAlignment="Stretch" AutomationProperties.Name="Uneven %"
-                        ItemsSource="{x:Static m:Choices.Unevenness}"
-                        ToolTip.Tip="How early or late a hit can be, as a percentage of its duration, from 0 to 50. 0 is as exact as a machine." />
-              <ComboBox x:Name="VoiceBox" IsEditable="True" Text="0"
-                        HorizontalAlignment="Stretch" AutomationProperties.Name="Semitone voice shift"
-                        ItemsSource="{x:Static m:Choices.Voices}"
-                        ToolTip.Tip="How many semitones higher the voices are, or lower if it is negative. Each voice has its own limits. With -1..1, each one gets its own, from -1 to 1, and with 0?, one that is mostly near 0. Whatever has no voice stays as it is." />
-            </Panel>
-            <StackPanel x:Name="ForPanel" Orientation="Horizontal" Spacing="8"
-                        m:HelpLink.Topic="MUSIC_NOTATION.md#settings-for-single-sounds">
-              <TextBlock Text="For" VerticalAlignment="Center" />
-              <ComboBox x:Name="ForBox" m:TextSizes.Width="170" VerticalAlignment="Center"
-                        SelectionChanged="OnChooseFor" AutomationProperties.Name="For"
-                        ToolTip.Tip="What the volume, the pan, the force and the voice that you insert are for: everything, or only one of the sounds in the recipe. That sound then ignores what the others have. With a volume or a force such as 50%, it has half of theirs, and follows their ramps. Leave the value empty to have it follow the others again. A ramp is always for everything." />
+          <!-- What the setting is goes to the right of the line, or under it in a narrow window. -->
+          <DockPanel>
+            <StackPanel x:Name="SettingLine" Orientation="Horizontal" Spacing="8">
+              <Border x:Name="NextValuePanel" Classes="next" Padding="0,0,2,0">
+                <StackPanel Orientation="Horizontal" Spacing="2">
+                  <!-- One box for each, of which only one is shown. -->
+                  <Panel m:TextSizes.Width="120" VerticalAlignment="Center">
+                    <ComboBox x:Name="VolumeBox" IsEditable="True"
+                              HorizontalAlignment="Stretch" AutomationProperties.Name="Volume %"
+                              ItemsSource="{x:Static m:Choices.NoteVolumes}"
+                              ToolTip.Tip="How loud the notes are, from 0 to 100, where they start. After Start Ramp and some notes, this is where the ramp ends." />
+                    <ComboBox x:Name="TempoBox" IsEditable="True"
+                              HorizontalAlignment="Stretch" AutomationProperties.Name="Tempo"
+                              ItemsSource="{x:Static m:Choices.NoteTempos}"
+                              ToolTip.Tip="How many quarter notes there are in a minute" />
+                    <ComboBox x:Name="PanBox" IsEditable="True"
+                              HorizontalAlignment="Stretch" AutomationProperties.Name="Pan"
+                              ItemsSource="{x:Static m:Choices.NotePans}"
+                              ToolTip.Tip="Where the notes are heard: -100 is the left, 0 the middle and 100 the right" />
+                    <ComboBox x:Name="MeterBox" IsEditable="True"
+                              HorizontalAlignment="Stretch" AutomationProperties.Name="Time signature"
+                              ItemsSource="{x:Static m:Choices.Meters}"
+                              ToolTip.Tip="How many beats there are in a bar, and which note each is: 3/4 is three quarter notes. It changes nothing by itself, but says where the bars are, for the rubato and the accents." />
+                    <ComboBox x:Name="RubatoBox" IsEditable="True"
+                              HorizontalAlignment="Stretch" AutomationProperties.Name="Rubato"
+                              ItemsSource="{x:Static m:Choices.Rubatos}"
+                              ToolTip.Tip="Has the beat give way in phrases, as a player's does: each moves on in its middle and slows down at its end. The first number is how much, from 0 to 200, where 100 is already a lot, and the second how many bars there are in a phrase. 0 is as steady as a machine." />
+                    <ComboBox x:Name="AccentBox" IsEditable="True"
+                              HorizontalAlignment="Stretch" AutomationProperties.Name="Accents"
+                              ItemsSource="{x:Static m:Choices.Accents}"
+                              ToolTip.Tip="How much softer the notes are that aren't stressed, from 0 to 100. The first beat of each bar is stressed, or the beats that you say: 50/2,4 is for the second and the fourth, and 50/&amp; for halfway between the beats." />
+                    <ComboBox x:Name="ForceBox" IsEditable="True"
+                              HorizontalAlignment="Stretch" AutomationProperties.Name="Force"
+                              ItemsSource="{x:Static m:Choices.Forces}"
+                              ToolTip.Tip="How hard they are hit, or how strong the weather is, from 0 to 100. More force is louder, and also sounds different. With 20..90, each one gets a force of its own, from 20 to 90, and with 50?, one that is mostly near 50. A repeat has the same ones each time, unless it has a ?, as in 4?{ }." />
+                    <ComboBox x:Name="UnevenBox" IsEditable="True"
+                              HorizontalAlignment="Stretch" AutomationProperties.Name="Uneven %"
+                              ItemsSource="{x:Static m:Choices.Unevenness}"
+                              ToolTip.Tip="How early or late a hit can be, as a percentage of its duration, from 0 to 50. 0 is as exact as a machine." />
+                    <ComboBox x:Name="VoiceBox" IsEditable="True"
+                              HorizontalAlignment="Stretch" AutomationProperties.Name="Semitone voice shift"
+                              ItemsSource="{x:Static m:Choices.Voices}"
+                              ToolTip.Tip="How many semitones higher the voices are, or lower if it is negative. Each voice has its own limits. With -1..1, each one gets its own, from -1 to 1, and with 0?, one that is mostly near 0. Whatever has no voice stays as it is." />
+                  </Panel>
+                  <Button x:Name="DropValueButton" Classes="reset" Content="↺" Focusable="False"
+                          VerticalAlignment="Center" Click="OnDropValue" />
+                </StackPanel>
+              </Border>
+              <StackPanel x:Name="ForPanel" Orientation="Horizontal" Spacing="8"
+                          m:HelpLink.Topic="MUSIC_NOTATION.md#settings-for-single-sounds">
+                <TextBlock Text="For" VerticalAlignment="Center" />
+                <ComboBox x:Name="ForBox" m:TextSizes.Width="140" VerticalAlignment="Center"
+                          SelectionChanged="OnChooseFor" AutomationProperties.Name="For"
+                          ToolTip.Tip="What the volume, the pan, the force and the voice are for: everything, or only one of the sounds in the recipe. That sound then ignores what the others have. With a volume or a force such as 50%, it has half of theirs, and follows their ramps. Leave the value empty to have it follow the others again. A ramp is always for everything." />
+              </StackPanel>
+              <Button x:Name="InsertButton" Content="Insert" Click="OnInsertSetting" />
+              <Button x:Name="RampButton" Content="Start Ramp" Click="OnStartRamp"
+                      m:HelpLink.Topic="MUSIC_NOTATION.md#ramps" />
             </StackPanel>
-            <Button x:Name="InsertButton" Content="Insert" Click="OnInsertSetting" />
-            <Button x:Name="RampButton" Content="Start Ramp" Click="OnStartRamp"
-                    m:HelpLink.Topic="MUSIC_NOTATION.md#ramps" />
+            <!-- It always has room for two lines, so that nothing moves. -->
+            <Panel x:Name="ValueHelpPanel" m:TextSizes.Height="38">
+              <TextBlock x:Name="ValueHelp" Classes="note" VerticalAlignment="Center"
+                         TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                         Foreground="{DynamicResource MutedBrush}" />
+            </Panel>
+          </DockPanel>
           </StackPanel>
         </StackPanel>
       </StackPanel>

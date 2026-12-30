@@ -41,6 +41,9 @@ public class DrumPads: Control {
     // Raised when a pad is pressed, with whether Shift was held.
     public event Action<int, bool> Pressed;
 
+    // Raised when the pointer is let go after that, which can be more than once.
+    public event Action Released;
+
     public IBrush LitBrush {
         get => GetValue(LitBrushProperty);
         set => SetValue(LitBrushProperty, value);
@@ -142,5 +145,16 @@ public class DrumPads: Control {
             Pressed?.Invoke(DrumAt(place), e.KeyModifiers.HasFlag(KeyModifiers.Shift));
             return;
         }
+    }
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e) {
+        base.OnPointerReleased(e);
+        if(e.InitialPressMouseButton == MouseButton.Left) Released?.Invoke();
+    }
+
+    // The pointer can also be taken away, as when another window comes to the front.
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e) {
+        base.OnPointerCaptureLost(e);
+        Released?.Invoke();
     }
 }

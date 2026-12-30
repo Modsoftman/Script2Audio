@@ -60,6 +60,8 @@ public sealed class GuiTests: IDisposable {
             Playing = audio;
         }
 
+        public override void PlayHeld(HeldNote note) {}
+
         public override void Pause() {}
 
         public override void Resume() {}

@@ -94,6 +94,8 @@ public sealed class Screenshots: IDisposable {
         public override void Play(byte[] audio, bool loop = false, double? seconds = null,
                                   double rampStart = 0, double rampEnd = 0) { }
 
+        public override void PlayHeld(HeldNote note) { }
+
         public override void Pause() { }
 
         public override void Resume() { }
@@ -444,6 +446,10 @@ public sealed class Screenshots: IDisposable {
                       "  | i=flute v=80 E5:2 G5:2 }";
         recipe.CaretIndex = recipe.Text.IndexOf(" G3):2");
         Settle();
+        // One that isn't in the recipe yet.
+        ((RadioButton)Named(dialog, "PanChoice")).IsChecked = true;
+        ((ComboBox)Named(dialog, "PanBox")).Text = "-40";
+        Settle();
         Take(dialog, "synthesize", Place(dialog, Named(dialog, "KindBox"), Side.Right),
              Place(dialog, Named(dialog, "DefaultBox"), Side.Right),
              Place(dialog, recipe, Side.Corner),
@@ -451,9 +457,10 @@ public sealed class Screenshots: IDisposable {
              Place(dialog, Named(dialog, "ChordButton"), Side.Above),
              Place(dialog, Named(dialog, "TieButton"), Side.Above),
              Place(dialog, dialog, Labeled("Rest", Side.Above)),
-             Place(dialog, Named(dialog, "NextPanel"), Side.Corner),
+             Place(dialog, Named(dialog, "NextPanel"), Side.Above),
              Place(dialog, ((Panel)Named(dialog, "PlayersPanel")).Children[^1], Side.Right),
              Place(dialog, Named(dialog, "Piano"), Side.Corner),
+             Place(dialog, Named(dialog, "AuditionBox"), Side.Left),
              Place(dialog, Named(dialog, "VolumeChoice"), Side.Above),
              Place(dialog, dialog, LoopButton),
              Place(dialog, Named(dialog, "UseButton"), Side.Above));

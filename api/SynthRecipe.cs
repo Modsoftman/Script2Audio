@@ -37,6 +37,9 @@ public class SynthRecipe {
     // What a recipe starts with in place of an instrument if it has none until an i=.
     public const string MusicName = "music";
 
+    // What comes after i= to go back to the instrument that it starts with.
+    public const string DefaultName = "default";
+
     // The instrument that has drums to hit in place of notes.
     public const string DrumsName = "drums";
 

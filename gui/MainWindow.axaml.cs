@@ -5312,8 +5312,7 @@ public class MainWindow: Window {
 
     void OnAppendCue(object sender, RoutedEventArgs e) => InsertCue(IndexAfterCurrent());
 
-    void OnAppendSynthesized(object sender, RoutedEventArgs e) => AppendSynthesized();
-
+    // These have the names that the kinds of sounds have in SynthWindow.
     void OnAppendFoley(object sender, RoutedEventArgs e) {
         AppendSynthesized(SynthRecipe.FoleyName);
     }
@@ -5322,9 +5321,17 @@ public class MainWindow: Window {
         AppendSynthesized(SynthRecipe.WeatherName);
     }
 
+    void OnAppendSimple(object sender, RoutedEventArgs e) {
+        AppendSynthesized(SynthKind.Simple[0].Kinds[0].Name);
+    }
+
+    void OnAppendMusic(object sender, RoutedEventArgs e) {
+        AppendSynthesized(SynthRecipe.MusicName);
+    }
+
     // Adds a cue with a sound that the user makes for it, unless they cancel. "name" is the one of
-    // the sound that is chosen to begin with, if any.
-    async void AppendSynthesized(string name = null) {
+    // the sound that is chosen to begin with.
+    async void AppendSynthesized(string name) {
         int index = IndexAfterCurrent();
         if(await SynthesizeAsync(new SoundEntry(), name) is not string recipe) return;
         history.Do(() => {
