@@ -152,10 +152,13 @@ public record SynthKind(string Name, string Title, string About) {
     // Notes for any instruments, and a recipe that starts without a default one.
     public static SynthKind Music { get; } = new(SynthRecipe.MusicName, "Music",
         "Notes for one instrument, or for several together. The default instrument plays them, " +
-        "until another one is inserted.");
+        "until another one is chosen.");
 
     public static IReadOnlyList<SynthKind> All { get; } =
         [..Single, ..Simple.Concat(Families).SelectMany(group => group.Kinds), Music];
+
+    // Returns the one with this name in recipes, or null if there is none.
+    public static SynthKind Find(string name) => All.FirstOrDefault(kind => kind.Name == name);
 
     // What the list of sounds has in place of the simple effects, and explains them.
     public const string SimpleTitle = "Simple effects (wind, telephone)",
@@ -168,6 +171,9 @@ public record SynthKind(string Name, string Title, string About) {
     public const string NoDefaultTitle = "No default",
         NoDefaultAbout = "The recipe says which instrument plays, with an i= in front of the " +
                          "first note, as in i=piano C4.";
+
+    // The title without the explanation in it, for where there is less room.
+    public string ShortTitle => Title.Split(" (")[0];
 
     public bool IsSimple => Simple.Any(group => group.Kinds.Contains(this));
     public bool HasTune => SynthRecipe.HasTune(Name);
@@ -247,6 +253,10 @@ public class SynthEditor {
 
     // The length of the notes to add, or null for the one that is in effect where they go.
     string nextLength;
+
+    // What was chosen for the notes to come and isn't in the recipe yet, as it is written there, by
+    // its setting. It stays while the cursor moves, also where the recipe has the same anyway.
+    readonly Dictionary<string, string> chosen = [];
 
     public string Text { get; private set; } = "";
 
@@ -355,6 +365,7 @@ public class SynthEditor {
         }
         // The same number would be another length.
         if(SynthRecipe.HasTicks(kind.Name) != HasTicks) nextLength = null;
+        chosen.Clear();
         Write(remembered.GetValueOrDefault(kind, kind.Name + (kind.HasNotes ? ", " : "")));
     }
 
@@ -452,10 +463,15 @@ public class SynthEditor {
     // part of it. If "sound" isn't null, this is about what only that has.
     //
     string FindSetting(int place, string what, string sound = null) {
+        return Follow(what, sound).TakeWhile(at => at.Token.End <= place).LastOrDefault().Word;
+    }
+
+    // Returns every word after the name, with what FindSetting returns straight after it.
+    IEnumerable<(SynthToken Token, string Word)> Follow(string what, string sound = null) {
         string current = null;
         // What it is in front of each { that is still open.
         var outer = new Stack<string>();
-        foreach(SynthToken token in Tokens.TakeWhile(token => token.End <= place)) {
+        foreach(SynthToken token in Tokens) {
             if(token.IsOpen) {
                 outer.Push(current);
             } else if(token.Text == SynthTune.Next && outer.Count > 0) {
@@ -467,8 +483,8 @@ public class SynthEditor {
                                     : SetsOwn(token, what, sound)) {
                 current = token.Text;
             }
+            yield return (token, current);
         }
-        return current;
     }
 
     // Whether "setting" can change little by little.
@@ -489,14 +505,36 @@ public class SynthEditor {
         : Notes.SelectMany(note => note.Tones).Where(SynthRecipe.Foley.Contains).Distinct()
                .ToList();
 
-    // The sound of foley that the user may still be typing, as its name ends at the cursor and is
-    // how another one starts, or null if there is none.
+    // The instruments that the recipe has, in the order that they come. The default one is only
+    // there if it has a note.
+    public IReadOnlyList<string> Instruments {
+        get {
+            if(Kind is not { IsMusic: true } kind) return [];
+            string first = kind == SynthKind.Music ? null : kind.Name;
+            return Follow(Instrument).Select(at => {
+                string player = at.Word is null
+                    ? first : SynthRecipe.FindInstrument(at.Word[Instrument.Length..]);
+                // Whatever is still being typed isn't a note yet.
+                return Sets(at.Token, Instrument) || at.Token.IsEvent &&
+                       ReadKeys(ReadNote(at.Token), SynthRecipe.FindHits(player)).Count > 0
+                    ? player : null;
+            }).Where(player => player is not null).Distinct().ToList();
+        }
+    }
+
+    // The sound of foley or the instrument that the user may still be typing, as its name ends at
+    // the cursor and is how another one starts, or null if there is none.
     public string UnfinishedSound {
         get {
-            string word = Regex.Match(Text[..SelectionEnd], @"\w+$").Value;
-            return SynthRecipe.Foley.Contains(word) && SynthRecipe.Foley.Any(
-                name => name != word && name.StartsWith(word, StringComparison.Ordinal))
-                    ? word : null;
+            string before = Text[..SelectionEnd];
+            bool isFoley = Kind?.Name == SynthRecipe.FoleyName;
+            string name = !before.Contains(',') ? before.Trim()
+                        : isFoley ? Regex.Match(before, @"\w+$").Value
+                        : Regex.Match(before, $@"(?<={Instrument})\S+$").Value.Replace('-', ' ');
+            IReadOnlyList<string> names = isFoley ? SynthRecipe.Foley : SynthRecipe.Instruments;
+            return names.Contains(name) && names.Any(
+                other => other != name && other.StartsWith(name, StringComparison.Ordinal))
+                    ? name : null;
         }
     }
 
@@ -525,11 +563,9 @@ public class SynthEditor {
         }
         // The force is only for foley and weather, and the unevenness for foley. Which beats there
         // are depends on where this goes.
-        // Every instrument can rest.
         (string name, string note) = setting switch {
             Force or Uneven        => (SynthRecipe.FoleyName, SynthRecipe.Foley[0]),
             Duration when HasTicks => (SynthRecipe.FoleyName, SynthRecipe.Foley[0]),
-            Instrument             => ("harp", SynthTune.Rest),
             _                      => ("harp", "C4"),
         };
         string before = setting == Accent ? "m=32/4 " : "";
@@ -648,7 +684,9 @@ public class SynthEditor {
     // The notes
 
     // While one is being typed, it can have anything in it.
-    List<Note> Notes => Tokens.Where(token => token.IsEvent).Select(token => {
+    List<Note> Notes => Tokens.Where(token => token.IsEvent).Select(ReadNote).ToList();
+
+    static Note ReadNote(SynthToken token) {
         string text = token.Text;
         bool isTied = text.EndsWith(SynthTune.Tie);
         if(isTied) text = text[..^SynthTune.Tie.Length];
@@ -659,7 +697,14 @@ public class SynthEditor {
             : [name];
         return new Note(token.Start, token.End, tones, colon < 0 ? "" : text[(colon + 1)..],
                         isTied);
-    }).ToList();
+    }
+
+    // Returns the keys of a note that is for one of "hits", or for a piano if that is null.
+    static List<int> ReadKeys(Note note, IReadOnlyList<string> hits) {
+        return note.Tones.SelectMany(tone => tone.Split(SynthTune.Glide))
+                         .Select(tone => SynthRecipe.ReadKey(tone, hits))
+                         .Where(key => key is not null).Select(key => key.Value).ToList();
+    }
 
     static string WriteNote(IReadOnlyList<string> tones, string length, bool isTied) {
         string name = tones.Count == 1 ? tones[0] : $"({string.Join(' ', tones)})";
@@ -693,23 +738,30 @@ public class SynthEditor {
     public bool CanTie => Target is { IsRest: false } note && HitsOf(note) is null;
     public bool CanGlide => CanTie && Target.Tones.Count == 1;
 
-    // The names that there are in place of notes where the cursor is, or null if there are notes.
-    public IReadOnlyList<string> Hits => FindHits(CursorPlace);
+    // Whether the next key is what the note at the cursor glides to.
+    public bool IsGliding => SelectionStart == SelectionEnd && Selected is [{ IsOpenGlide: true }];
+
+    // The name of the instrument that plays where the cursor is, or null if none does, and of the
+    // one that the next key or pad is for. That is another one if the user has chosen it, but a
+    // glide goes on with its own.
+    public string CursorInstrument => InstrumentAt(CursorPlace);
+    public string NextInstrument =>
+        !IsGliding && Kind is { IsMusic: true } && chosen.TryGetValue(Instrument, out string next)
+            ? SynthRecipe.FindInstrument(next) : CursorInstrument;
+
+    // The names that there are in place of notes for that one, or null if there are notes.
+    public IReadOnlyList<string> Hits => SynthRecipe.FindHits(NextInstrument);
     int CursorPlace => Selected is [Note first, ..] ? first.Start : FindEnd();
 
-    // What the instrument where the cursor is can play, if it has notes, and what all of those that
-    // have notes can, put together.
-    public SynthRange Range => SynthRecipe.FindRange(InstrumentAt(CursorPlace));
+    // What that instrument can play, if it has notes, and what all of those that have notes can,
+    // put together.
+    public SynthRange Range => SynthRecipe.FindRange(NextInstrument);
     public SynthRange WidestRange => Tokens.Where(token => Sets(token, Instrument))
         .Select(token => SynthRecipe.FindInstrument(token.Text[Instrument.Length..]))
-        .Append(Kind?.Name).Select(SynthRecipe.FindRange).Aggregate((a, b) => a.Join(b));
+        .Append(Kind?.Name).Append(NextInstrument)
+        .Select(SynthRecipe.FindRange).Aggregate((a, b) => a.Join(b));
 
-    // Whether another instrument is set anywhere.
-    public bool IsMixed => Tokens.Exists(token => Sets(token, Instrument));
-
-    IReadOnlyList<string> HitsOf(Note note) => FindHits(note.Start);
-
-    IReadOnlyList<string> FindHits(int place) => SynthRecipe.FindHits(InstrumentAt(place));
+    IReadOnlyList<string> HitsOf(Note note) => SynthRecipe.FindHits(InstrumentAt(note.Start));
 
     // Returns the name of the instrument that plays a note at "place", or null if there is none, as
     // before the first i= of "music,". Foley and weather can't change to another.
@@ -719,6 +771,83 @@ public class SynthEditor {
         return SynthRecipe.FindInstrument(setting?[Instrument.Length..] ?? "") ??
                (kind.Name == SynthRecipe.MusicName ? null : kind.Name);
     }
+
+
+    // What is chosen for the notes to come
+
+    // Returns the value of "setting" at "place", as it is written in the recipe, or null if it has
+    // none.
+    string ValueAt(string setting, int place) => setting == Instrument
+        ? WriteInstrument(InstrumentAt(place)) : FindSetting(place, setting)?[setting.Length..];
+
+    static string WriteInstrument(string name) => name?.Replace(' ', '-');
+
+
+    // CHOOSE NEXT
+    // Has the next note that is added get this value of the setting, which writes nothing until
+    // then. The one that the recipe has at the cursor goes back to following that.
+    //
+    public void ChooseNext(string setting, string value) {
+        if(value == ValueAt(setting, CursorPlace)) {
+            chosen.Remove(setting);
+        } else {
+            chosen[setting] = value;
+        }
+    }
+
+    public void ChooseNextInstrument(string name) {
+        ChooseNext(Instrument, WriteInstrument(name));
+    }
+
+    // Goes back to what the recipe has at the cursor.
+    public void DropNext(string setting) => chosen.Remove(setting);
+
+    // Whether another value than the one at the cursor is chosen for the next note.
+    public bool IsChanged(string setting) {
+        return !IsGliding && chosen.TryGetValue(setting, out string value) &&
+               value != ValueAt(setting, CursorPlace);
+    }
+
+
+    // WRITE CHOSEN
+    // Writes whatever was chosen and isn't so at "place" anyway, where a note is about to go, and
+    // returns where that is then. What was set there without a note after it gives way.
+    //
+    int WriteChosen(int place) {
+        if(Kind is not { IsMusic: true }) return place;
+        foreach((string setting, string value) in chosen) {
+            if(value == ValueAt(setting, place)) continue;
+            if(setting == Instrument) place = CutTie(place);
+            string word = setting + value;
+            SynthToken old = FindControls(place).Before.FindLast(token => Sets(token, setting));
+            (int start, int end) = old is null ? (place, place) : (old.Start, old.End);
+            if(old is null) word = (char.IsWhiteSpace(Text[place - 1]) ? "" : " ") + word + " ";
+            Replace(start, end, word);
+            place += word.Length - (end - start);
+        }
+        chosen.Clear();
+        return place;
+    }
+
+    // Unties the last note before "place", as another instrument can't go on with it. Returns where
+    // "place" is then.
+    int CutTie(int place) {
+        SynthToken last = Tokens.LastOrDefault(token => token.End <= place &&
+            (token.IsEvent || token.Text == SynthTune.Next));
+        if(last?.Text.EndsWith(SynthTune.Tie) != true) return place;
+        Replace(last.End - SynthTune.Tie.Length, last.End, "");
+        return place - SynthTune.Tie.Length;
+    }
+
+    // Is for after a note was added in front of "place" with another instrument, which then plays
+    // the notes after it too. If it can't, as a harp can't play drums, they stay with "player".
+    void KeepInstrument(string player, int place) {
+        if(player is null || player == InstrumentAt(place) || Mistake is null) return;
+        (string text, int start, int end) = (Text, SelectionStart, SelectionEnd);
+        InsertWord(place, Instrument + WriteInstrument(player));
+        Set(Mistake is null ? Text : text, start, end);
+    }
+
 
     // Which note the cursor touches, counting from 0, or null if it is in none, to tell whether it
     // has moved to another.
@@ -782,11 +911,13 @@ public class SynthEditor {
     public IReadOnlyList<int> FindKeys(bool isChord) {
         Note note = isChord ? Target : Selected.FirstOrDefault();
         IReadOnlyList<string> hits = Hits;
-        if(note is null || HitsOf(note) != hits) return [];
-        return note.Tones.SelectMany(tone => tone.Split(SynthTune.Glide))
-                         .Select(tone => SynthRecipe.ReadKey(tone, hits))
-                         .Where(key => key is not null).Select(key => key.Value).ToList();
+        if(note is null || HitsOf(note) != hits || isChord && !CanJoin(note)) return [];
+        return ReadKeys(note, hits);
     }
+
+    // Whether the instrument that the next key is for is the one of this note, so that the key can
+    // be added to it.
+    bool CanJoin(Note note) => InstrumentAt(note.Start) == NextInstrument;
 
 
     // LENGTH
@@ -843,15 +974,29 @@ public class SynthEditor {
     // Is for a click on "key" of the piano, or on that pad. If "isChord" is true, it adds the
     // tone to the note before the cursor, or takes it out of there. Otherwise it changes the notes
     // that are selected to that one or, if none are, adds it at the cursor. After SwitchGlide, it
-    // is what the note glides to. Returns whether there is a note to hear, which there isn't if its
-    // only tone was taken out, or it is a glide, which can't be in a chord.
+    // is what the note glides to. If another instrument was chosen, it goes in front of the note,
+    // and is then for those after it too. Returns whether there is a note to hear, which there
+    // isn't if its only tone was taken out, or it is a glide, which can't be in a chord.
     //
     public bool Press(int key, bool isChord) {
         IReadOnlyList<string> hits = Hits;
         string name = SynthRecipe.NameKey(key, hits);
-        // After an i=, the last note can be for something else.
-        if(isChord && Target is Note last && HitsOf(last) != hits) isChord = false;
-        if(SelectionStart == SelectionEnd && Selected is [{ IsOpenGlide: true } open]) {
+        string player = CursorInstrument;
+        // A chord has only one instrument, so another one starts a new note. Between ( and ), there
+        // may be nothing yet.
+        if(isChord && Target is Note last && !CanJoin(last)) {
+            if(last.Tones.Count > 0) {
+                isChord = false;
+                // StartChord may have made it one that would now stay with a single note.
+                if(IsInChord && last.Tones.Count == 1) {
+                    Replace(last.Start, last.End, WriteNote(last.Tones, last.Length, last.IsTied));
+                }
+            } else {
+                WriteChosen(last.Start);
+            }
+        }
+        if(IsGliding) {
+            Note open = Selected[0];
             string glide = WriteNote([open.Tones[0] + name], open.Length, open.IsTied);
             Replace(open.Start, open.End, glide);
             Set(Text, open.Start + glide.Length, open.Start + glide.Length);
@@ -871,7 +1016,11 @@ public class SynthEditor {
             Replace(target.Start, target.End, chord);
             int end = target.Start + chord.Length;
             if(isDone) Set(Text, end, end);
-        } else if(SelectionStart < SelectionEnd && Selected is [Note first, ..] selected) {
+            KeepInstrument(player, end);
+        } else if(SelectionStart < SelectionEnd && Selected.Count > 0) {
+            WriteChosen(Selected[0].Start);
+            List<Note> selected = Selected;
+            Note first = selected[0];
             // A rest in ticks has a length of its own, which only means the same without notes.
             string length = !first.IsWait ? first.Length
                           : HasTicks ? ShortenLength(LengthOf(first), [name], first.Start) : "";
@@ -879,8 +1028,10 @@ public class SynthEditor {
             Replace(first.Start, selected[^1].End, note);
             // It stays selected, to try another key.
             Set(Text, first.Start, first.Start + note.Length);
+            KeepInstrument(player, SelectionEnd);
         } else {
             Insert(name);
+            KeepInstrument(player, SelectionEnd);
         }
         return true;
     }
@@ -954,12 +1105,14 @@ public class SynthEditor {
     // INSERT
     // Adds "tone" after the word that the cursor is in, or else at the cursor, and moves the cursor
     // past it, to where the next one goes. At the end of the text, that is after a blank, so that
-    // the length can be changed for the next one.
+    // the length can be changed for the next one. What was chosen for the next note goes in front
+    // of it, but waits for that if this is a rest.
     //
     void Insert(string tone) {
         string length = IsAtOtherLength ? nextLength : Length;
         FinishName();
         int place = FindEnd();
+        if(tone is not (SynthTune.Rest or SynthTune.Wait)) place = WriteChosen(place);
         length ??= DefaultLengthAt(place);
         string blank = char.IsWhiteSpace(Text[place - 1]) ? "" : " ";
         string shortest = ShortenLength(length, [tone], place);

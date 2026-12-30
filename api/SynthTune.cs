@@ -202,6 +202,16 @@ public class SynthTune {
     }
 
 
+    // FIND INSTRUMENTS
+    // Returns the names of the instruments that play "time" seconds into it. Notes that follow each
+    // other leave no gap.
+    //
+    public IReadOnlyList<string> FindInstruments(double time) {
+        return Notes.Where(note => time >= note.Start && time < note.Start + note.Seconds)
+                    .Select(note => note.Instrument).Distinct().ToList();
+    }
+
+
     // FIND WORDS
     // Returns the notes, the chords and the rests in the text that this has got to, "time" seconds
     // into it, from the first in the text to the last. Parts that are played together each have

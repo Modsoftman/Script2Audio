@@ -1,6 +1,6 @@
 # Design: a clearer, steadier window
 
-The user has agreed to this design. Steps 1 to 11 are built, and steps 12 to 14, about [music](#music), are still to come. [Building it](#building-it) says what turned out differently. It reviews the whole GUI, not only the things that were noticed, and suggests one layout that fixes most of them together.
+The user has agreed to this design. Steps 1 to 12 are built, and steps 13 and 14, about [music](#music), are still to come. [Building it](#building-it) says what turned out differently. It reviews the whole GUI, not only the things that were noticed, and suggests one layout that fixes most of them together.
 
 The pictures under **The design** are mock-ups, drawn by `ux/mockups.html`. To change one, edit that, and run `python docs/design/ux/render.py`. The two pictures under **What is wrong** are of the app as it is.
 
@@ -272,7 +272,7 @@ Each step is useful by itself, and can be released by itself. They are built one
 | 9 | Problems in the status line, folding sections, menus, keys and right-click | Medium | | Yes |
 | 10 | The notation: `music,` and `{ }` without a number | Small | | Yes |
 | 11 | The list of sounds: Music with its default instrument, and the signals and machines in Simple effects. **Proceed** in Generate Speech becomes **Generate** | Medium | 10 | Yes |
-| 12 | The instruments: a menu for each family, and those in the recipe, in place of Instrument in the line | Medium | 11 | |
+| 12 | The instruments: a menu for each family, and those in the recipe, in place of Instrument in the line | Medium | 11 | Yes |
 | 13 | The settings: one duration, the values at the cursor, adding what was changed with the next note, Try without adding, and the short explanations. Also for foley and weather | Large | 12 | |
 | 14 | The guides for agents, the examples, and all the pictures of Synthesize | Small | 13 | |
 
@@ -370,7 +370,18 @@ How step 11 differs from the mock-ups:
 - **Each kind of sound gets back all of its text,** so Music has its default instrument again after a look at Foley. If the name in front of the comma has a mistake in it, what comes after it is kept too.
 - **The families** are in `SynthKind.Families`, for the menus of step 12.
 
-What to look out for in steps 12 to 14:
+How step 12 differs from the mock-up:
+
+- **What is chosen but not in the recipe yet** has an amber frame around its name, with ↺ in it, which goes back to the one at the cursor. `SynthEditor.ChooseNext` is made for the other settings of step 13 too.
+- **The notes after a new one** get its instrument too. Only if they can't be played by it, as when a harp is put in the middle of drums, they get an `i=` with their own.
+- **An `i=` without a note after it** is replaced, and not followed by another.
+- **In a chord,** another instrument starts a new note. **A tie** in front of the new note is taken away. **A rest** leaves what is chosen for the next note. While **a glide** waits for its second key, the instruments are dimmed.
+- **The buttons in the recipe** are as wide as their names and in one row, which scrolls to the side.
+- **The piano and the drums** have the same height, which only the size of the window changes. The piano with all 88 keys is a little lower, with room under it.
+- **Tie and Glide** stay in their places for the drums, but are dimmed.
+- **The help above the piano** is one shorter text, the same for keys and pads.
+
+What to look out for in steps 13 and 14:
 
 - **Nobody relies on old recipes yet,** the user said, so they may change if there is a reason. What is left to chance is picked by the number of each word, not counting an `i=`. `music, i=piano D3` has to sound exactly like `piano, D3`.
 - **Nothing is written by itself.** Opening a recipe, moving the cursor or trying a key never changes it.

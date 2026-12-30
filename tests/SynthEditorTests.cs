@@ -32,6 +32,31 @@ public class SynthEditorTests {
         });
     }
 
+    // Whatever is chosen for the next note is written along with it, and only where it is needed.
+    [Theory]
+    [InlineData("music, ^", "piano", false, "D3", "music, i=piano D3 ^")]
+    [InlineData("harp, 2{ i=cello C3 } ^", "harp", false, "D3", "harp, 2{ i=cello C3 } D3 ^")]
+    [InlineData("harp, 2{ i=cello C3 } ^", "cello", false, "D3",
+                "harp, 2{ i=cello C3 } i=cello D3 ^")]
+    [InlineData("harp, { i=cello C3 | ^ } C4", "choir ooh", false, "D3",
+                "harp, { i=cello C3 | i=choir-ooh D3^ } C4")]
+    [InlineData("harp, C4 i=flute ^", "cello", false, "D3", "harp, C4 i=cello D3 ^")]
+    [InlineData("harp, C4 ^D4^ E4", "cello", false, "D3", "harp, C4 i=cello ^D3^ E4")]
+    [InlineData("harp, C4~^", "cello", false, "D3", "harp, C4 i=cello D3 ^")]
+    [InlineData("harp, (C4 ^E4)", "cello", true, "D3", "harp, (C4 E4) i=cello D3 ^")]
+    [InlineData("harp, C4/^", "cello", false, "D4", "harp, C4/D4^")]
+    // A harp can't play what comes after it.
+    [InlineData("drums, kick ^snare", "harp", false, "C4", "drums, kick i=harp C4^ i=drums snare")]
+    public void ANewNoteGetsTheInstrumentThatIsChosen(string marked, string instrument,
+                                                      bool isChord, string key, string expected) {
+        SynthEditor editor = Open(marked);
+        editor.ChooseNextInstrument(instrument);
+        Assert.Equal(marked, Show(editor));
+        editor.Press(SynthRecipe.ReadKey(key, editor.Hits).Value, isChord);
+        Assert.Equal(expected, Show(editor));
+        Assert.Null(editor.Mistake);
+    }
+
     [Fact]
     public void TheRecipeKeepsItsLinesButNoBlankOnes() {
         var editor = new SynthEditor();

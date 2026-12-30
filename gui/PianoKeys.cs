@@ -116,6 +116,12 @@ public class PianoKeys: Control {
     // How wide all of the keys are, as a part of how high they are.
     public double Shape => All * WhiteShape;
 
+    // What Shape is with the keys that most instruments have.
+    public static double UsualShape { get; } = ShapeOf(SynthRecipe.FindRange(null));
+
+    static double ShapeOf(SynthRange range) =>
+        (CountWhite(range.Highest) - CountWhite(range.Lowest) + 1) * WhiteShape;
+
 
     // SET RANGE
     // Has it show the keys of "all", and dulls those that aren't in "own", which can't be pressed.

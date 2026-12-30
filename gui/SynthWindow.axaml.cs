@@ -19,6 +19,7 @@ using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -30,11 +31,14 @@ public class SynthWindow: Window {
     const double ShortestPress = 0.25, NoteFade = 0.08;
 
     // The least heights of the piano and of the recipe, which a sound without notes always has, and
-    // how high the drums are when there is no piano to take turns with, all but the first for text
-    // of the normal size. Two rows of foley are a little lower, as it has menus too, which
-    // are this wide for text of the normal size.
+    // how high the pads of the weather are, all but the first for text of the normal size. Two rows
+    // of foley are a little lower, as it has menus too, which are this wide for text of the normal
+    // size.
     const double LeastPianoHeight = 150, LeastRecipeHeight = 128, PadsHeight = 116,
                  FoleyPadsHeight = 76, MenuWidth = 136;
+
+    // How far a step of the wheel goes along the instruments, in pixels.
+    const double WheelStep = 60;
 
     // In the list of what a setting is for.
     const string Everything = "Everything";
@@ -59,10 +63,11 @@ public class SynthWindow: Window {
     readonly ComboBox kindBox, defaultBox, lengthBox, tempoBox, durationBox, forBox;
     readonly TextBox recipeBox, wordsBox;
     readonly TextBlock aboutText, status, morseText;
-    readonly Control wordsPanel, notesPanel, pianoPanel, keysHelp, padsHelp, forPanel,
-                     foleyPanel, settingLine, instrumentPanel;
+    readonly Control wordsPanel, notesPanel, pianoPanel, keysPanel, keysHelp, forPanel,
+                     foleyPanel, settingLine, defaultPanel, instrumentRows, nextPanel;
+    readonly TextBlock nextText;
     readonly Button useButton, deleteButton, tieButton, insertButton, rampButton, glideButton,
-                    downButton, upButton;
+                    downButton, upButton, dropNextButton;
     readonly ToggleButton chordButton;
 
     // All of them, in the order that they are shown, the one that the line is for, and the names of
@@ -86,6 +91,13 @@ public class SynthWindow: Window {
     // The sounds of foley that have a pad, as places in SynthRecipe.Foley. None goes away while the
     // dialog is open, or the others would move.
     readonly List<int> foleyPads = [];
+
+    // Has a button for each instrument that the recipe has or had, with its name as the Tag, which
+    // don't go away either.
+    readonly Panel playersPanel;
+
+    // The instrument of the note that is played by itself, or null.
+    string notePlayer;
 
     // The simple effect that is chosen, or was last. Only one of them can be in a recipe.
     readonly Panel simplePanel;
@@ -148,7 +160,7 @@ public class SynthWindow: Window {
         AvaloniaXamlLoader.Load(this);
         kindBox = this.FindControl<ComboBox>("KindBox");
         defaultBox = this.FindControl<ComboBox>("DefaultBox");
-        instrumentPanel = this.FindControl<Control>("InstrumentPanel");
+        defaultPanel = this.FindControl<Control>("DefaultPanel");
         lengthBox = this.FindControl<ComboBox>("LengthBox");
         tempoBox = this.FindControl<ComboBox>("TempoBox");
         durationBox = this.FindControl<ComboBox>("DurationBox");
@@ -175,7 +187,12 @@ public class SynthWindow: Window {
         keysHelp = this.FindControl<Control>("KeysHelp");
         pads = this.FindControl<DrumPads>("Pads");
         padsScroller = this.FindControl<ScrollViewer>("PadsScroller");
-        padsHelp = this.FindControl<Control>("PadsHelp");
+        keysPanel = this.FindControl<Control>("KeysPanel");
+        instrumentRows = this.FindControl<Control>("InstrumentRows");
+        nextPanel = this.FindControl<Control>("NextPanel");
+        nextText = this.FindControl<TextBlock>("NextText");
+        dropNextButton = this.FindControl<Button>("DropNextButton");
+        playersPanel = this.FindControl<Panel>("PlayersPanel");
         foleyPanel = this.FindControl<Control>("FoleyPanel");
         simplePanel = this.FindControl<Panel>("SimplePanel");
         forPanel = this.FindControl<Control>("ForPanel");
@@ -209,6 +226,18 @@ public class SynthWindow: Window {
         }
         var menus = this.FindControl<Panel>("FoleyMenus");
         foreach(FoleyCategory category in FoleyCategory.All) menus.Children.Add(MakeMenu(category));
+        var families = this.FindControl<Panel>("InstrumentMenus");
+        foreach((string heading, IReadOnlyList<SynthKind> kinds) in SynthKind.Families) {
+            families.Children.Add(MakeMenu(heading, kinds));
+        }
+        // There is only one row, so the wheel goes along it.
+        var playersScroller = this.FindControl<ScrollViewer>("PlayersScroller");
+        playersScroller.AddHandler(PointerWheelChangedEvent, (_, e) => {
+            if(playersScroller.Extent.Width <= playersScroller.Viewport.Width) return;
+            e.Handled = true;
+            double step = (e.Delta.Y != 0 ? e.Delta.Y : e.Delta.X) * WheelStep;
+            playersScroller.Offset = new Vector(playersScroller.Offset.X - step, 0);
+        }, RoutingStrategies.Tunnel);
         if(SynthRecipe.IsRecipe(sound.Path)) {
             string recipe = SynthRecipe.Unwrap(sound.Path);
             editor.Set(recipe, recipe.Length, recipe.Length);
@@ -240,7 +269,10 @@ public class SynthWindow: Window {
             if(isMove && editor.Place != place) PlayNote(false);
         }, RoutingStrategies.Bubble, handledEventsToo: true);
         recipeBox.AddHandler(TextInputEvent, TypeInRecipe, RoutingStrategies.Tunnel);
-        recipeBox.LostFocus += (_, _) => ShowFoleyPads();
+        recipeBox.LostFocus += (_, _) => {
+            ShowFoleyPads();
+            ShowPlayers();
+        };
         pressTimer.Tick += (_, _) => {
             ReleaseKeys();
             ShowControls();
@@ -268,8 +300,6 @@ public class SynthWindow: Window {
                    "Has the sound move little by little from the cursor on. Add some notes, and " +
                    "then insert the pan to end at.");
         AddSetting("Duration", SynthEditor.Duration, FromHere);
-        AddSetting("Instrument", SynthEditor.Instrument, $"{FromHere}. In a part between {{ and " +
-                   "}, it is only for that part.");
         AddSetting("Meter", SynthEditor.Meter, "Puts this where the cursor is. The first bar " +
                    "starts there, so notes that lead into it go in front.");
         AddSetting("Rubato", SynthEditor.Rubato,
@@ -299,10 +329,6 @@ public class SynthWindow: Window {
         aboutText.PropertyChanged += (_, e) => {
             // Another sound has other things around the recipe, which have to be laid out first.
             if(e.Property == TextBlock.TextProperty) ShareHeightSoon();
-        };
-        // So does another instrument in the same recipe.
-        pads.PropertyChanged += (_, e) => {
-            if(e.Property == IsVisibleProperty) ShareHeightSoon();
         };
         if(player is not null) player.Finished += StopSound;
         Closed += (_, _) => {
@@ -387,8 +413,8 @@ public class SynthWindow: Window {
 
     // Shows the default instrument, which only music has.
     void ShowDefault(SynthKind kind) {
-        instrumentPanel.IsVisible = kind is { IsMusic: true };
-        if(!instrumentPanel.IsVisible) return;
+        defaultPanel.IsVisible = kind is { IsMusic: true };
+        if(!defaultPanel.IsVisible) return;
         SelectItem(defaultBox, own => own == kind);
         bool hasNone = kind == SynthKind.Music;
         defaultBox.FontStyle = hasNone ? FontStyle.Italic : FontStyle.Normal;
@@ -420,23 +446,27 @@ public class SynthWindow: Window {
             choice.IsChecked = choice.Tag as SynthKind == simple;
         }
         aboutText.Text = simplePanel.IsVisible ? SynthKind.SimpleAbout :
-                         instrumentPanel.IsVisible ? SynthKind.Music.About : kind?.About ??
+                         defaultPanel.IsVisible ? SynthKind.Music.About : kind?.About ??
                          "These sounds need no file. The app makes them itself, for free.";
         notesPanel.IsVisible = kind is { HasTune: true };
         // With notes, there is too much under it for that to have a line of its own.
         aboutText.IsVisible = !notesPanel.IsVisible;
         ToolTip.SetTip(kindBox, notesPanel.IsVisible ? aboutText.Text : null);
         wordsPanel.IsVisible = kind is { HasTune: false, HasNotes: true };
-        // They are for the instrument where the cursor is, which can be another one.
+        // They are for the instrument that is chosen, which can be another one.
         pads.IsVisible = padsScroller.IsVisible = editor.Hits is not null;
         foleyPanel.IsVisible = kind?.Name == SynthRecipe.FoleyName;
-        padsHelp.IsVisible = pads.IsVisible && !foleyPanel.IsVisible;
+        keysHelp.IsVisible = !foleyPanel.IsVisible;
         if(pads.IsVisible) pads.Names = editor.Hits;
         ShowFoleyPads(unfinished);
         forPanel.IsVisible = foleyPanel.IsVisible;
         ShowTopics(kind);
-        pianoPanel.IsVisible = keysHelp.IsVisible = tieButton.IsVisible = glideButton.IsVisible =
-            !pads.IsVisible;
+        pianoPanel.IsVisible = !pads.IsVisible;
+        // They stay where they are for the drums, which can't have them.
+        tieButton.IsVisible = glideButton.IsVisible = instrumentRows.IsVisible =
+            defaultPanel.IsVisible;
+        ShowInstrument();
+        ShowPlayers(unfinished);
         // All that any of its instruments can play stay there, so that nothing moves as the cursor
         // goes from one to another.
         double shape = piano.Shape;
@@ -481,8 +511,75 @@ public class SynthWindow: Window {
         FitPads();
     }
 
+    // Shows which instrument the next key is for, and whether the recipe has that there.
+    void ShowInstrument() {
+        SynthKind next = SynthKind.Find(editor.NextInstrument);
+        bool isChanged = editor.IsChanged(SynthEditor.Instrument);
+        nextText.Text = next?.ShortTitle ?? "No instrument";
+        nextPanel.Classes.Set("changed", isChanged);
+        dropNextButton.IsVisible = isChanged;
+        string here = SynthKind.Find(editor.CursorInstrument)?.ShortTitle ?? "no instrument";
+        ToolTip.SetTip(nextPanel, next is null
+            ? "No instrument plays where the cursor is. Choose the one for the next note." :
+            !isChanged ? next.About :
+            $"{next.About}\n\nThe next note that you add will have this instrument, and so will " +
+            $"those after it. Until then, the recipe stays as it is, with {here} at the cursor.");
+        ToolTip.SetTip(dropNextButton, $"Go back to what the recipe has at the cursor: {here}");
+        // The next key is for the note that glides, and not for another instrument.
+        instrumentRows.IsEnabled = !editor.IsGliding;
+    }
+
+    // Adds a button for each instrument that the recipe has, but for "unfinished", after those that
+    // are there already.
+    void ShowPlayers(string unfinished = null) {
+        IEnumerable<string> old = playersPanel.Children.Select(button => (string)button.Tag);
+        foreach(string name in editor.Instruments.Where(name => name != unfinished).Except(old)
+                                     .ToList()) {
+            SynthKind kind = SynthKind.Find(name);
+            var button = new Button {
+                Classes = { "player" }, Content = kind.ShortTitle, Tag = name,
+            };
+            ToolTip.SetTip(button, kind.About);
+            button.Click += (_, _) => ChooseInstrument(name);
+            playersPanel.Children.Add(button);
+        }
+        LightPlayers();
+    }
+
+    // Lights up the instruments that are playing now.
+    void LightPlayers() {
+        IReadOnlyList<string> lit = isStarted
+            ? playingTune?.FindInstruments(PlayingTime) ?? [] : [notePlayer];
+        foreach(Control button in playersPanel.Children) {
+            button.Classes.Set("lit", lit.Contains((string)button.Tag));
+        }
+    }
+
+    // Has the next key be for this instrument. The recipe stays as it is until then.
+    void ChooseInstrument(string name) {
+        Change(() => editor.ChooseNextInstrument(name), returnsToText: true);
+    }
+
+    void OnDropNext(object sender, RoutedEventArgs e) {
+        Change(() => editor.DropNext(SynthEditor.Instrument), returnsToText: true);
+    }
+
+    // Returns the button with the menu of a family of instruments.
+    DropDownButton MakeMenu(string family, IReadOnlyList<SynthKind> kinds) {
+        var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
+        foreach(SynthKind kind in kinds) {
+            var item = new MenuItem { Header = kind.Title };
+            ToolTip.SetTip(item, kind.About);
+            item.Click += (_, _) => ChooseInstrument(kind.Name);
+            menu.Items.Add(item);
+        }
+        return new DropDownButton {
+            Content = family, Flyout = menu, VerticalAlignment = VerticalAlignment.Center,
+        };
+    }
+
     // More than two rows of pads scroll.
-    void FitPads() => pads.Height = pads.FitRows(padsScroller.Height);
+    void FitPads() => pads.Height = pads.FitRows(keysPanel.Height);
 
     // Returns the button with the menu of a category, whose sounds work as their pads do.
     DropDownButton MakeMenu(FoleyCategory category) {
@@ -537,6 +634,7 @@ public class SynthWindow: Window {
     void ShowKeys() {
         IReadOnlyList<int> keys = FindLitKeys();
         if(!(pads.IsVisible ? pads.Lit : piano.Lit).SequenceEqual(keys)) LightKeys(keys);
+        LightPlayers();
         marks.Light(isStarted && playingTune is not null ? playingTune.FindWords(PlayingTime) : []);
     }
 
@@ -580,26 +678,27 @@ public class SynthWindow: Window {
 
     // Makes the piano as wide as the window, if there is room for how high that is, and has the
     // recipe take the height that is left. The arrows are only there if the window is too narrow
-    // for all of the keys at their smallest. Drums that take turns with a piano, as the cursor goes
-    // from one part to another, are as high as that, so that nothing else moves. Once the user has
-    // given the recipe a height, it keeps that.
+    // for all of the keys at their smallest. All instruments have as much height, whether they have
+    // pads, the usual keys or more of them, so that nothing else moves when another one is chosen.
+    // Once the user has given the recipe a height, it keeps that.
     void ShareHeight() {
-        bool hasPiano = notesPanel.IsVisible && pianoPanel.IsVisible;
-        bool hasPads = notesPanel.IsVisible && pads.IsVisible;
-        Control keys = hasPads ? padsScroller : piano;
+        bool isMusic = instrumentRows.IsVisible;
         double leastRecipe = LeastRecipeHeight * TextSizes.Growth;
         double others = ((Control)scroller.Content).DesiredSize.Height - recipeBox.Height -
-                        (hasPiano || hasPads ? keys.Height : 0);
+                        (notesPanel.IsVisible ? keysPanel.Height : 0);
         // Everything is laid out in whole pixels, so a fraction more would already have to scroll.
         double room = Math.Floor(scroller.Bounds.Height - others) - 1;
         double width = scroller.Bounds.Width;
-        if(hasPiano || hasPads) {
-            keys.Height = hasPads && !editor.IsMixed
-                ? (foleyPanel.IsVisible ? FoleyPadsHeight : PadsHeight) * TextSizes.Growth
-                : Math.Max(LeastPianoHeight, Math.Min(width / piano.Shape, room - leastRecipe));
+        if(notesPanel.IsVisible) {
+            keysPanel.Height = isMusic
+                ? Math.Max(LeastPianoHeight,
+                           Math.Min(width / PianoKeys.UsualShape, room - leastRecipe))
+                : (foleyPanel.IsVisible ? FoleyPadsHeight : PadsHeight) * TextSizes.Growth;
+            piano.Height = Math.Clamp(width / piano.Shape, LeastPianoHeight,
+                                      Math.Max(LeastPianoHeight, keysPanel.Height));
             FitPads();
             downButton.IsVisible = upButton.IsVisible = width < LeastPianoHeight * piano.Shape;
-            room -= keys.Height;
+            room -= keysPanel.Height;
         }
         if(recipeHandle.IsChosen) return;
         recipeBox.Height = notesPanel.IsVisible ? Math.Max(leastRecipe, room) : leastRecipe;
@@ -699,8 +798,7 @@ public class SynthWindow: Window {
         return setting.Word switch {
             SynthEditor.Force                                             => hasForce,
             SynthEditor.Uneven or SynthEditor.Voice                       => foleyPanel.IsVisible,
-            SynthEditor.Instrument or SynthEditor.Meter or
-                SynthEditor.Rubato or SynthEditor.Accent                  => !hasForce,
+            SynthEditor.Meter or SynthEditor.Rubato or SynthEditor.Accent => !hasForce,
             _                                                             => true,
         };
     }
@@ -827,16 +925,16 @@ public class SynthWindow: Window {
         bool isChord = isShiftDown || chordButton.IsChecked == true, isHeard = false;
         Change(() => isHeard = editor.Press(key, isChord), returnsToText: true);
         StopSound();
-        if(!isHeard || PlayNote(true) is not double seconds) return;
+        if(!isHeard || !PlayNote(true)) return;
         pressedKeys = editor.FindKeys(true);
-        pressTimer.Interval = TimeSpan.FromSeconds(Math.Max(ShortestPress, seconds));
-        pressTimer.Start();
         ShowControls();
     }
 
     void ReleaseKeys() {
         pressTimer.Stop();
         pressedKeys = [];
+        notePlayer = null;
+        LightPlayers();
     }
 
 
@@ -903,15 +1001,18 @@ public class SynthWindow: Window {
     }
 
     // Plays the note that the cursor touches or, if "isBefore" is true, that or the last one before
-    // it, for as long as it is held. Returns how many seconds that is, or null if there is nothing
-    // to play.
-    double? PlayNote(bool isBefore) {
-        if(editor.Preview(isBefore, out string recipe) is not SynthRecipe note) return null;
+    // it, for as long as it is held, and lights up its instrument. Returns whether there is one.
+    bool PlayNote(bool isBefore) {
+        if(editor.Preview(isBefore, out string recipe) is not SynthRecipe note) return false;
         StopSound();
         double seconds = note.Seconds / FindTempo(recipe);
         // A hit isn't held, so it is heard until it has died away.
         PlayFor(recipe, note.Hits is not null ? double.PositiveInfinity : seconds);
-        return seconds;
+        notePlayer = note.Name;
+        pressTimer.Interval = TimeSpan.FromSeconds(Math.Max(ShortestPress, seconds));
+        pressTimer.Start();
+        LightPlayers();
+        return true;
     }
 
     async void PlayFor(string recipe, double seconds) {

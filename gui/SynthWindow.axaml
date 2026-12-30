@@ -27,7 +27,7 @@
             <ComboBox x:Name="KindBox" m:TextSizes.Width="280" HorizontalAlignment="Left"
                       PlaceholderText="Choose a sound" SelectionChanged="OnChooseKind" />
           </StackPanel>
-          <StackPanel x:Name="InstrumentPanel" Classes="field">
+          <StackPanel x:Name="DefaultPanel" Classes="field">
             <TextBlock Text="Default instrument" />
             <ComboBox x:Name="DefaultBox" m:TextSizes.Width="280" HorizontalAlignment="Left"
                       MaxDropDownHeight="600"
@@ -122,12 +122,65 @@
                     Margin="0,0,0,6" Click="OnDeleteNote"
                     ToolTip.Tip="Takes out the note that the cursor is in, or the last one before it" />
           </WrapPanel>
+          <!-- SynthWindow puts a menu for each family of instruments in the first row, and a button
+               for each instrument that the recipe has in the second. -->
+          <StackPanel x:Name="InstrumentRows" Spacing="6" Margin="0,2,0,8"
+                      m:HelpLink.Topic="MUSIC_NOTATION.md#several-instruments">
+            <StackPanel.Styles>
+              <Style Selector="StackPanel TextBlock.label">
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+              </Style>
+              <!-- What is chosen but isn't in the recipe yet stands out. -->
+              <Style Selector="Border.next">
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="BorderBrush" Value="Transparent" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="CornerRadius" Value="4" />
+                <Setter Property="Padding" Value="7,0,3,0" />
+              </Style>
+              <Style Selector="Border.next.changed">
+                <Setter Property="BorderBrush" Value="{DynamicResource AmberBrush}" />
+                <Setter Property="Background" Value="{DynamicResource BalloonBrush}" />
+              </Style>
+              <Style Selector="Button.player">
+                <Setter Property="Margin" Value="0,0,6,0" />
+              </Style>
+              <Style Selector="Button.player.lit /template/ ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource AmberBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource OnAmberBrush}" />
+              </Style>
+            </StackPanel.Styles>
+            <WrapPanel x:Name="InstrumentMenus" ItemSpacing="6" LineSpacing="6">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Classes="label" Text="Instrument" m:TextSizes.Width="92" />
+                <Border x:Name="NextPanel" Classes="next" m:TextSizes.Width="168"
+                        m:TextSizes.Height="32">
+                  <DockPanel>
+                    <Button x:Name="DropNextButton" DockPanel.Dock="Right" Classes="reset"
+                            Content="↺" Focusable="False" VerticalAlignment="Center"
+                            AutomationProperties.Name="Go back to the instrument at the cursor"
+                            Click="OnDropNext" />
+                    <TextBlock x:Name="NextText" FontWeight="Bold" VerticalAlignment="Center"
+                               FontSize="{DynamicResource TextSize}"
+                               TextTrimming="CharacterEllipsis" />
+                  </DockPanel>
+                </Border>
+              </StackPanel>
+            </WrapPanel>
+            <DockPanel>
+              <TextBlock Classes="label" Text="In this recipe" m:TextSizes.Width="92" />
+              <ScrollViewer x:Name="PlayersScroller" m:TextSizes.Height="34"
+                            HorizontalScrollBarVisibility="Auto"
+                            VerticalScrollBarVisibility="Disabled">
+                <StackPanel x:Name="PlayersPanel" Orientation="Horizontal" />
+              </ScrollViewer>
+            </DockPanel>
+          </StackPanel>
+          <!-- It is the same for keys and pads, so that nothing moves as they take turns. -->
           <TextBlock x:Name="KeysHelp" TextWrapping="Wrap" Classes="note" Margin="0,0,0,6"
                      Foreground="{DynamicResource MutedBrush}"
-                     Text="Click a key to add a note where the cursor is. Click a note in the recipe to hear it, or select it and click a key to change it. With Chord on, or Shift held, a key adds to the note at the cursor, or takes it out of there." />
-          <TextBlock x:Name="PadsHelp" TextWrapping="Wrap" Classes="note" Margin="0,0,0,6"
-                     Foreground="{DynamicResource MutedBrush}"
-                     Text="Click a pad to add its hit where the cursor is. Click a hit in the recipe to hear it, or select it and click another pad to change it. With Chord on, or Shift held, a pad is hit together with the one at the cursor, or is taken out of there." />
+                     Text="Click below to add at the cursor, or to change what is selected. With Chord on, or Shift held, it joins the chord there, or leaves it. Click a note in the recipe to hear it." />
           <!-- SynthWindow puts a menu for each category of foley in the first. -->
           <StackPanel x:Name="FoleyPanel" m:HelpLink.Topic="MUSIC_NOTATION.md#foley">
             <TextBlock TextWrapping="Wrap" Classes="note" Margin="0,0,0,6"
@@ -138,18 +191,23 @@
               <TextBlock Text="In this recipe" />
             </StackPanel>
           </StackPanel>
-          <ScrollViewer x:Name="PadsScroller" Height="116">
-            <m:DrumPads x:Name="Pads" LitBrush="{DynamicResource AmberBrush}" />
-          </ScrollViewer>
-          <DockPanel x:Name="PianoPanel" HorizontalAlignment="Left">
-            <Button x:Name="DownButton" Content="‹" VerticalAlignment="Stretch"
-                    VerticalContentAlignment="Center" Margin="0,0,4,0" Click="OnGoDown"
-                    AutomationProperties.Name="Lower notes" ToolTip.Tip="Lower notes" />
-            <Button x:Name="UpButton" DockPanel.Dock="Right" Content="›" VerticalAlignment="Stretch"
-                    VerticalContentAlignment="Center" Margin="4,0,0,0" Click="OnGoUp"
-                    AutomationProperties.Name="Higher notes" ToolTip.Tip="Higher notes" />
-            <m:PianoKeys x:Name="Piano" LitBrush="{DynamicResource AmberBrush}" />
-          </DockPanel>
+          <!-- For music, the pads and the piano take turns, in a room that only the width of the
+               window changes. -->
+          <Panel x:Name="KeysPanel" Height="116">
+            <ScrollViewer x:Name="PadsScroller">
+              <m:DrumPads x:Name="Pads" LitBrush="{DynamicResource AmberBrush}" />
+            </ScrollViewer>
+            <DockPanel x:Name="PianoPanel" HorizontalAlignment="Left" VerticalAlignment="Top">
+              <Button x:Name="DownButton" Content="‹" VerticalAlignment="Stretch"
+                      VerticalContentAlignment="Center" Margin="0,0,4,0" Click="OnGoDown"
+                      AutomationProperties.Name="Lower notes" ToolTip.Tip="Lower notes" />
+              <Button x:Name="UpButton" DockPanel.Dock="Right" Content="›"
+                      VerticalAlignment="Stretch" VerticalContentAlignment="Center"
+                      Margin="4,0,0,0" Click="OnGoUp"
+                      AutomationProperties.Name="Higher notes" ToolTip.Tip="Higher notes" />
+              <m:PianoKeys x:Name="Piano" LitBrush="{DynamicResource AmberBrush}" />
+            </DockPanel>
+          </Panel>
           <!-- All the settings share one line: the names choose which it is for. Those that every kind
                of sound has come first, so that they are always in the same place. SynthWindow shows
                the others that this kind has. -->
@@ -171,9 +229,7 @@
                            m:HelpLink.Topic="MUSIC_NOTATION.md#durations" />
             </StackPanel>
             <StackPanel Orientation="Horizontal">
-              <RadioButton x:Name="InstrumentChoice" Classes="segment first" Content="Instrument"
-                           m:HelpLink.Topic="MUSIC_NOTATION.md#several-instruments" />
-              <RadioButton x:Name="MeterChoice" Classes="segment" Content="Time signature"
+              <RadioButton x:Name="MeterChoice" Classes="segment first" Content="Time signature"
                            m:HelpLink.Topic="MUSIC_NOTATION.md#time-signatures" />
               <RadioButton x:Name="RubatoChoice" Classes="segment" Content="Rubato"
                            m:HelpLink.Topic="MUSIC_NOTATION.md#rubato" />
@@ -206,10 +262,6 @@
                         HorizontalAlignment="Stretch" AutomationProperties.Name="Duration"
                         ItemsSource="{x:Static m:Choices.NoteLengths}"
                         ToolTip.Tip="How long the notes are that don't have a duration of their own: 1 is a whole note, 2 a half, 4 a quarter, 8 an eighth and so on. A dot makes one half as long again, and three with a t take as long as two without." />
-              <ComboBox x:Name="InstrumentBox" IsEditable="True" Text="drums"
-                        HorizontalAlignment="Stretch" AutomationProperties.Name="Instrument"
-                        ItemsSource="{x:Static m:Choices.NoteInstruments}"
-                        ToolTip.Tip="Another instrument to go on with. To have both at once, press Parallel, and put this at the start of a part." />
               <ComboBox x:Name="MeterBox" IsEditable="True" Text="4/4"
                         HorizontalAlignment="Stretch" AutomationProperties.Name="Time signature"
                         ItemsSource="{x:Static m:Choices.Meters}"

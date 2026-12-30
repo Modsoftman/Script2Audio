@@ -433,15 +433,16 @@ public sealed class Screenshots: IDisposable {
         dialog.Close();
     }
 
-    // The harp, with a tune over a bass note that repeats. This leaves the sound as it was.
+    // A harp, a cello and a flute that play together. This leaves the sound as it was.
     void TakeSynthesize(MainWindow window) {
         Enter(window, window.Document.Sounds[1]);
         Click(Named(window, "SynthesizeButton"));
         SynthWindow dialog = window.OwnedWindows.OfType<SynthWindow>().Single();
         var recipe = (TextBox)Named(dialog, "RecipeBox");
         recipe.Text = "harp, t=100 d=8\n  { 2{ C3 G3 C4 G3 }\n" +
-                      "  | v=60 v~ (C4 E4 G4):2~ G4/C5:2 v=100 }";
-        recipe.CaretIndex = recipe.Text.IndexOf(" G4):2");
+                      "  | i=cello v=60 v~ (C3 E3 G3):2~ G3/C4:2 v=100\n" +
+                      "  | i=flute v=80 E5:2 G5:2 }";
+        recipe.CaretIndex = recipe.Text.IndexOf(" G3):2");
         Settle();
         Take(dialog, "synthesize", Place(dialog, Named(dialog, "KindBox"), Side.Right),
              Place(dialog, Named(dialog, "DefaultBox"), Side.Right),
@@ -450,10 +451,17 @@ public sealed class Screenshots: IDisposable {
              Place(dialog, Named(dialog, "ChordButton"), Side.Above),
              Place(dialog, Named(dialog, "TieButton"), Side.Above),
              Place(dialog, dialog, Labeled("Rest", Side.Above)),
-             Place(dialog, Named(dialog, "Piano"), Side.Above),
+             Place(dialog, Named(dialog, "NextPanel"), Side.Corner),
+             Place(dialog, ((Panel)Named(dialog, "PlayersPanel")).Children[^1], Side.Right),
+             Place(dialog, Named(dialog, "Piano"), Side.Corner),
              Place(dialog, Named(dialog, "VolumeChoice"), Side.Above),
              Place(dialog, dialog, LoopButton),
              Place(dialog, Named(dialog, "UseButton"), Side.Above));
+        // Another dialog doesn't have the buttons of those instruments.
+        dialog.Close();
+        Click(Named(window, "SynthesizeButton"));
+        dialog = window.OwnedWindows.OfType<SynthWindow>().Single();
+        recipe = (TextBox)Named(dialog, "RecipeBox");
         recipe.Text = "drums, t=112 d=8\n  4{ (kick hat) hat (snare hat) hat " +
                       "(kick hat) kick (snare hat) open }";
         recipe.CaretIndex = recipe.Text.IndexOf(" hat) hat (kick");
