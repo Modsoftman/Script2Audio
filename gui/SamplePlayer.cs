@@ -11,10 +11,12 @@ using NAudio.Wave;
 // GUI's thread.
 public class SamplePlayer {
     // The sample, laid out when it is first needed, with how many channels and samples a second to
-    // play it with, and what plays it. There is no player after Rewind during a pause.
+    // play it with, and what plays it. There is no player after it goes somewhere else during a
+    // pause, and "start" is where Resume then starts it, in seconds.
     Lazy<SoundQueue> queue;
     int channels, rate;
     QueuePlayer queuePlayer;
+    double start;
 
     // Looks for the end of the sample.
     DispatcherTimer timer;
@@ -25,8 +27,9 @@ public class SamplePlayer {
     // Raised when a sample comes to its end by itself, after it has been cleared away.
     public event Action Finished;
 
-    // How many seconds of the sample have been played since its start, or null if there is none.
-    public virtual double? Position => queue is null ? null : queuePlayer?.Position ?? 0;
+    // How many seconds after its start the sample has got to, with every repeat of a loop, or null
+    // if there is none.
+    public virtual double? Position => queue is null ? null : queuePlayer?.Position ?? start;
 
     // Starts playing "audio", the contents of an MP3 file or a WAV with 16-bit samples, in place of
     // anything that is playing. If "loop" is true it has to be a WAV, and repeats, for "seconds" in
@@ -75,7 +78,7 @@ public class SamplePlayer {
     // Goes on from where Pause held the sample. Throws an IOException if it can't.
     public virtual void Resume() {
         if(queuePlayer is null) {
-            queuePlayer = new QueuePlayer(queue, channels, rate);
+            queuePlayer = new QueuePlayer(queue, channels, rate, start);
         } else {
             queuePlayer.Resume();
         }
@@ -84,11 +87,35 @@ public class SamplePlayer {
 
     // Goes back to the start of the sample, which has been started. If it is paused, it stays so.
     // Throws an IOException if it can't.
-    public virtual void Rewind() {
+    public virtual void Rewind() => GoTo(0);
+
+    // Goes that many seconds on in the sample, which has been started, or back if it is negative,
+    // but not past its start. If it is paused, it stays so. Past its end, it is as if it had been
+    // played to there. Throws an IOException if it can't.
+    public virtual void Skip(double seconds) {
+        double place = Math.Max(0, Position.Value + seconds);
+        long? length;
+        try {
+            // This only waits if it was started a moment ago.
+            length = queue.Value.Length;
+        } catch(Exception ex) {
+            // Whatever is wrong with the file, the GUI has to say so.
+            throw new IOException(ex.Message, ex);
+        }
+        if(place * rate >= length) {
+            End();
+        } else {
+            GoTo(place);
+        }
+    }
+
+    // Goes to a place in the sample, in seconds after its start.
+    void GoTo(double place) {
         bool isPlaying = timer.IsEnabled;
         queuePlayer?.Dispose();
         queuePlayer = null;
-        if(isPlaying) queuePlayer = new QueuePlayer(queue, channels, rate);
+        start = place;
+        if(isPlaying) queuePlayer = new QueuePlayer(queue, channels, rate, start);
     }
 
     // Stops the sample, if one is playing or paused.

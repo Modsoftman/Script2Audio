@@ -104,6 +104,33 @@ public class SoundQueue {
     }
 
 
+    // PIECES FROM
+    // Returns what is left to play from "place" on, which is in samples of each channel with every
+    // repeat counted, exactly as it would be heard after playing up to there. Ramp still goes by
+    // the place from the start. There is nothing left if "place" is after the end.
+    //
+    public IEnumerable<SoundPiece> PiecesFrom(long place) {
+        foreach(SoundPiece piece in pieces) {
+            long length = piece.Samples.Length / Format.BlockAlign, passed = place / length;
+            if(piece.Times <= passed) {
+                place -= length * piece.Times.Value;
+                continue;
+            }
+            int part = (int)(place % length) * Format.BlockAlign;
+            place = 0;
+            if(part > 0) {
+                yield return new SoundPiece(piece.Samples[part..]);
+                passed++;
+            }
+            if(piece.Times is null) {
+                yield return piece;
+            } else if(piece.Times > passed) {
+                yield return piece with { Times = (int)(piece.Times - passed) };
+            }
+        }
+    }
+
+
     // CUT
     // Returns the first "length" samples of each channel, repeating the sound if it is shorter than
     // that. The end that is faded is where the sound stops, which can be before some silence.

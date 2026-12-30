@@ -135,10 +135,15 @@ public static class Choices {
         takesMoods => takesMoods ? null : "A cloned voice reads out whatever is in square " +
                                           "brackets, so it can't have a mood.");
 
-    // How high the box for the path of a sound is. A recipe can be long, and its notes light up in
-    // it as they are played, but one that is still to be found has none.
-    public static readonly IValueConverter SourceHeight = new FuncValueConverter<string, double>(
-        path => SoundSampler.IsFile(path ?? "") || SoundSampler.IsTbd(path) ? 96 : 220);
+    // Which height the box for the path of a sound has, for SizeHandle. A recipe can be long, and
+    // its notes light up in it as they are played, but one that is still to be found has none.
+    public static readonly IValueConverter SourceBox = new FuncValueConverter<string, string>(
+        path => SoundSampler.IsFile(path ?? "") || SoundSampler.IsTbd(path) ? "File" : "Recipe");
+
+    // The same for a field of the metadata, from whether it is the description. No other has a
+    // handle.
+    public static readonly IValueConverter ValueBox = new FuncValueConverter<bool, string>(
+        isDescription => isDescription ? "Description" : null);
 
     // The margin of something in the navigation pane that is this deep.
     public static readonly IValueConverter Indent = new FuncValueConverter<int, Thickness>(

@@ -20,7 +20,7 @@ Everything that script2audio does, in brief. [Help](help/HELP.md) says how to us
 - Chapters and sections that number themselves, with numbers and titles that a dialog can say
 - A navigation pane that lists them, takes you to each one, and follows along as the script plays
 - Make all the text larger or smaller: the script, the menus, the buttons, the settings and every window
-- The window opens as you left it, with the same size, place and panel, and the larger dialogs keep their sizes too
+- The window opens as you left it, with the same size, place and panel, and the larger dialogs and the boxes for long text keep their sizes too
 - Go back to where you were in the script, and forward again, or choose from the places where you were last
 - Comments, for notes and for turning off part of a script, which are never spoken and cost nothing; Ctrl+/ comments out an entry and back
 
@@ -69,6 +69,7 @@ Everything that script2audio does, in brief. [Help](help/HELP.md) says how to us
 ## Listening
 
 - Play from any line, or repeat one, and see how far the script has got and how long it is
+- Go back line by line, or skip back or forward 5 seconds, in the whole script or in a single line or sound
 - See what playing a line will cost before you press Play, or that it is free
 - Edit while the script plays, and hear the change almost at once
 - Colored bars show what is ready and what needs new speech

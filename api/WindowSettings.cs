@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // What the main window looked like when it was last used, with where it was, whether it showed the
-// blank lines and how large its text was, the sizes of the larger dialogs, and whether the splash
-// screen comes first.
+// blank lines and how large its text was, the sizes of the larger dialogs and of the boxes for long
+// text, and whether the splash screen comes first.
 
 using System;
 using System.Collections.Generic;
@@ -93,16 +93,18 @@ public class WindowSettings {
                  Size = "TextSize", PanelWidth = "PanelWidth";
 
     // The narrowest that the panel on the right can be, and how wide it is at first. These, what is
-    // remembered of it and the sizes of the dialogs are for text of the default size.
+    // remembered of it and the sizes of the dialogs and the boxes are for text of the default size.
     public const int MinPanelWidth = 200, DefaultPanelWidth = 330;
 
-    readonly string path, placePath, panelPath, dialogsPath, viewPath, textPath, welcomePath;
+    readonly string path, placePath, panelPath, dialogsPath, boxesPath, viewPath, textPath,
+                    welcomePath;
 
     public WindowSettings(string settingsFolder) {
         path = Path.Combine(settingsFolder, "window.txt");
         placePath = Path.Combine(settingsFolder, "place.txt");
         panelPath = Path.Combine(settingsFolder, "panel.txt");
         dialogsPath = Path.Combine(settingsFolder, "dialogs.txt");
+        boxesPath = Path.Combine(settingsFolder, "boxes.txt");
         viewPath = Path.Combine(settingsFolder, "view.txt");
         textPath = Path.Combine(settingsFolder, "text.txt");
         welcomePath = Path.Combine(settingsFolder, "welcome.txt");
@@ -212,6 +214,29 @@ public class WindowSettings {
             .Where(size => size.Name != dialog)
             .Append((dialog, $"{width}x{height}"))
             .Select(size => (size.Item1, (object)size.Item2)).ToArray());
+    }
+
+
+    // READ BOX HEIGHTS
+    // Returns the heights that the user gave the boxes for long text, by the kind of box.
+    //
+    public Dictionary<string, int> ReadBoxHeights() {
+        var heights = new Dictionary<string, int>();
+        foreach((string kind, string value) in SettingsFile.Read(boxesPath)) {
+            if(int.TryParse(value, out int height) && height > 0) heights[kind] = height;
+        }
+        return heights;
+    }
+
+
+    // WRITE BOX HEIGHT
+    // Keeps those of the other kinds. Does nothing if the file can't be written.
+    //
+    public void WriteBoxHeight(string kind, int height) {
+        Dictionary<string, int> heights = ReadBoxHeights();
+        heights[kind] = height;
+        SettingsFile.Write(boxesPath,
+                           heights.Select(box => (box.Key, (object)box.Value)).ToArray());
     }
 
 

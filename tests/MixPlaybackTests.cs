@@ -430,6 +430,49 @@ public sealed class MixPlaybackTests: IDisposable {
         Assert.Equal(playback.Mix.StartOf(Entries[5]), player.Position);
     }
 
+    // Each quick press of the button goes further back, and never gets stuck at something that the
+    // script goes straight on from, or that is over before the next press.
+    [Fact]
+    public void GoesBackFurtherWithEachPress() {
+        ScriptEntry Back(double time) {
+            player.Position = time;
+            ScriptEntry entry = playback.FindBack([.. Entries], Entries[4]);
+            playback.GoTo(entry);
+            return entry;
+        }
+        double StartOf(int i) => playback.Mix.StartOf(Entries[i]);
+
+        // The cues at 1 and 3 take no time.
+        Speak(Entries[5], frames: 80);
+        Settle();
+        PlayFrom(Entries[5]);
+        Assert.Equal(Entries[5], Back(StartOf(5) + 1.1));
+        Assert.Equal(Entries[4], Back(StartOf(5) + 0.1));
+        Assert.Equal(Entries[2], Back(StartOf(4) + 0.1));
+        Assert.Equal(Entries[0], Back(StartOf(2) + 0.1));
+        Assert.Equal(Entries[0], Back(StartOf(0) + 0.1));
+        Assert.Equal(0, player.Position);
+
+        // The next entry has started by the second press, as this one is so short.
+        Entries[2].Text = "Tom: Hm.";
+        Speak(Entries[2], frames: 8);
+        Settle();
+        playback.GoTo(Entries[4]);
+        Assert.Equal(Entries[2], Back(StartOf(4) + 0.1));
+        Assert.Equal(Entries[0], Back(StartOf(2) + 0.9));
+
+        // While it is paused, every entry can be gone to.
+        playback.GoTo(Entries[5]);
+        At(StartOf(5) + 1.1);
+        playback.Pause();
+        ScriptEntry place = Entries[5];
+        foreach(int i in new[] { 5, 4, 3, 2, 1, 0, 0 }) {
+            place = playback.FindBack([.. Entries], place);
+            Assert.Equal(Entries[i], place);
+            playback.GoTo(place);
+        }
+    }
+
     [Fact]
     public void GoesOnFromWhereItWasPausedOrFromAnotherEntry() {
         PlayFrom(Entries[4]);

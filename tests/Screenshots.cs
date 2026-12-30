@@ -262,7 +262,8 @@ public sealed class Screenshots: IDisposable {
         // The numbers of the upper row are above it, and those of the lower row below.
         Rect bar = AreaOf(window, Named(window, "Transport"));
         string[] parts = ["MixTime", "LoopButton", "RewindToStartButton", "RewindButton",
-                          "PlayMixButton", "ForwardButton", "ForwardToEndButton"];
+                          "SkipBackMixButton", "PlayMixButton", "SkipOnMixButton", "ForwardButton",
+                          "ForwardToEndButton"];
         Save(window, "transport", bar, new Thickness(0, Margin),
              parts.Select((name, i) => new Callout(new Point(
                  AreaOf(window, Named(window, name)).Center.X,
@@ -909,7 +910,8 @@ public sealed class Screenshots: IDisposable {
     // Saves what there is in the panel on the right, with numbers on "parts" of it.
     void TakePanel(MainWindow window, string name, params Part[] parts) {
         Control panel = Named(window, "EntryPanel");
-        Save(window, name, PanelArea(window), default,
+        // The grip of the divider sticks out over its left edge.
+        Save(window, name, PanelArea(window).Deflate(new Thickness(2, 0, 0, 0)), default,
              parts.Select(part => Place(window, panel, part)).ToArray());
     }
 

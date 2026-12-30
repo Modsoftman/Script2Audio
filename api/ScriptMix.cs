@@ -118,6 +118,18 @@ public class ScriptMix {
     }
 
 
+    // ENTRY AT
+    // Returns the entry that the script has got to at "time", in seconds: the last that has started
+    // by then. This passes over entries that aren't in the mix. Returns null if there is none.
+    //
+    public ScriptEntry EntryAt(double time) {
+        for(int i = entries.Count - 1; i >= 0; i--) {
+            if(parts[i].Start <= time && IsReady(entries[i])) return entries[i];
+        }
+        return null;
+    }
+
+
     // SOUNDS AT
     // Returns the cues whose sounds can be heard at "time", in seconds from the start of the mix,
     // or up to "length" seconds after it.

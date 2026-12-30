@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
-// The Rewind, Play or Pause, and Loop buttons for one thing. The window that they are in does the
-// work, and says what to show.
+// The Rewind, Play or Pause, and Loop buttons for one thing, and those that skip in it. The window
+// that they are in does the work, and says what to show.
 
 using System;
 using Avalonia;
@@ -11,6 +11,9 @@ using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 
 public class PlayButtons: UserControl {
+    // How far the buttons that skip go, here and for the whole script. Their labels say it too.
+    public const double SkipSeconds = 5;
+
     // Whether it can be heard now, which turns Play into Pause.
     public static readonly StyledProperty<bool> IsPlayingProperty =
         AvaloniaProperty.Register<PlayButtons, bool>(nameof(IsPlaying));
@@ -35,6 +38,13 @@ public class PlayButtons: UserControl {
     public static readonly StyledProperty<bool> IsOnlyPlayProperty =
         AvaloniaProperty.Register<PlayButtons, bool>(nameof(IsOnlyPlay));
 
+    // Whether there are buttons to skip forward and back, and whether something has been started
+    // that they can skip in.
+    public static readonly StyledProperty<bool> HasSkipsProperty =
+        AvaloniaProperty.Register<PlayButtons, bool>(nameof(HasSkips));
+    public static readonly StyledProperty<bool> CanSkipProperty =
+        AvaloniaProperty.Register<PlayButtons, bool>(nameof(CanSkip));
+
     public static readonly StyledProperty<string> PlayTextProperty =
         AvaloniaProperty.Register<PlayButtons, string>(nameof(PlayText), "▶ Play");
 
@@ -43,6 +53,10 @@ public class PlayButtons: UserControl {
 
     // Raised when Play, Pause or Stop is clicked, and when Rewind is.
     public event EventHandler<RoutedEventArgs> PlayClick, RewindClick;
+
+    // Raised when one of the buttons that skip is clicked, with how many seconds to go on, which is
+    // negative to go back.
+    public event EventHandler<double> SkipClick;
 
     public PlayButtons() {
         AvaloniaXamlLoader.Load(this);
@@ -78,6 +92,16 @@ public class PlayButtons: UserControl {
         set => SetValue(IsOnlyPlayProperty, value);
     }
 
+    public bool HasSkips {
+        get => GetValue(HasSkipsProperty);
+        set => SetValue(HasSkipsProperty, value);
+    }
+
+    public bool CanSkip {
+        get => GetValue(CanSkipProperty);
+        set => SetValue(CanSkipProperty, value);
+    }
+
     public string PlayText {
         get => GetValue(PlayTextProperty);
         set => SetValue(PlayTextProperty, value);
@@ -91,4 +115,8 @@ public class PlayButtons: UserControl {
     void OnPlay(object sender, RoutedEventArgs e) => PlayClick?.Invoke(this, e);
 
     void OnRewind(object sender, RoutedEventArgs e) => RewindClick?.Invoke(this, e);
+
+    void OnSkipBack(object sender, RoutedEventArgs e) => SkipClick?.Invoke(this, -SkipSeconds);
+
+    void OnSkipOn(object sender, RoutedEventArgs e) => SkipClick?.Invoke(this, SkipSeconds);
 }

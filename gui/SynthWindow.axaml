@@ -11,6 +11,7 @@
     <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto,*" Margin="0,16,0,0">
       <m:HelpButton />
       <m:PlayButtons x:Name="PlayButtons" Grid.Column="1" PlayClick="OnPlay" RewindClick="OnRewind"
+                     HasSkips="True" SkipClick="OnSkip"
                      CanCancel="True" PlayTip="Hear the sound, or pause it" />
       <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
         <Button x:Name="UseButton" Content="Use This Sound" IsDefault="True" Click="OnUse" />
@@ -57,6 +58,7 @@
                            LitBrush="{DynamicResource AmberBrush}"
                            MistakeBrush="{DynamicResource DangerBrush}" />
           </Panel>
+          <m:SizeHandle x:Name="RecipeHandle" Box="{Binding #RecipeBox}" Kind="Synthesize" />
         </StackPanel>
         <DockPanel Margin="0,2,0,10">
           <Button x:Name="ExampleButton" DockPanel.Dock="Right" Content="Insert Example"

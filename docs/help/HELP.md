@@ -245,7 +245,9 @@ The title bar then shows how many minutes you have used in this session and this
 8. **The controls for the whole script.** See [Play the whole script](#play-the-whole-script).
 9. **Messages** about what has just happened.
 
-If there are mistakes in the script, a list of [problems](#fix-problems) appears above the messages. Drag the bar between the script and the panel to resize them.
+If there are mistakes in the script, a list of [problems](#fix-problems) appears above the messages.
+
+To resize the panel or the [navigation pane](#the-navigation-pane), drag the grip in the middle of the line between it and the script. The grip has diagonal lines, and lights up under the pointer. Double-click it for the normal width.
 
 The first time, the window takes most of the screen. After that, it opens with the size and place that it had, maximized or not, and the panel is as wide as you left it. The windows of **Synthesize**, **Trim & Level**, **Voices** and **History** keep the size that you give them too. If the screen that the window was on isn't there any more, it goes back to how it was the first time.
 
@@ -258,13 +260,13 @@ The panel shows the entry that you are in. Its top has the same things for every
 1. **Add a bookmark,** or [name or remove it](#bookmarks). The ribbon is filled if there is one.
 2. **Move** the entry up or down.
 3. **Delete** the entry. **Edit > Undo** brings it back.
-4. **Play** this entry by itself, or pause it. The button on its left goes back to the start, and the one on its right repeats it until you turn that off. If **Play** is dimmed, hold the pointer over it to see why.
+4. **Play** this entry by itself, or pause it. The buttons around it, from left to right, go back to its start, skip back or forward 5 seconds, and repeat it until you turn that off. You can skip in it once it has been started, also while it is paused. Skipping never leaves the entry: past its end, it stops, or starts again if it repeats. If **Play** is dimmed, hold the pointer over it to see why.
 5. **What playing it costs:** **♪ Free** if its speech has been generated already, or else about how many minutes of your TaskAGI plan that will use. Sounds are always free.
 6. **Take:** which [performance](#try-another-take) of the dialog to use, and how many there are. Choosing one is free, and plays it once.
 7. **New take** generates [another one](#try-another-take), which uses your minutes.
 8. **Delete take** [deletes the one that is chosen](#delete-a-take).
 
-What an entry can't have now is dimmed, and what its kind never has isn't there. Only dialogs have takes, for example, and a pause or a heading has nothing to play. In a narrow panel, the takes are on two lines, and the name of each setting is above its box.
+What an entry can't have now is dimmed, and what its kind never has isn't there. Only dialogs have takes, for example, and a pause or a heading has nothing to play. In a narrow panel, the takes and the buttons for playing are on two lines, and the name of each setting is above its box.
 
 The settings of a character, a dialog or a sound are in groups. At the right of each group's name is what a change costs:
 
@@ -272,6 +274,8 @@ The settings of a character, a dialog or a sound are in groups. At the right of 
 - **Mix** and **Timing** are what the app does with the audio afterwards. They are free to change as often as you like.
 
 An empty box shows in gray italics what applies, such as the character's own speed. That isn't set in this entry, and it goes away as soon as you type. **↺** is there if the entry has a setting of its own. It takes that out of the script again, and **Edit > Undo** brings it back.
+
+A box for long text, such as the **Source** of a sound or a **Description**, has a handle with diagonal lines under it. Drag that to make the box higher or lower, or double-click it to fit the box to its text. The app remembers the height for the next time, one for sounds from files and another for recipes.
 
 ### Get help where you are
 
@@ -526,7 +530,7 @@ The navigation pane lists the title, the chapters, the sections and the [bookmar
 
 1. **This button** shows or hides the pane.
 2. **The list.** Click anything in it to go there. It is selected and scrolled to the top, or to the middle if it is a bookmark, but the cursor isn't put in its text until you click there. If the script is playing, the audio goes there too, and the title takes it back to the start of the script. The highlight shows the part of the script that is at the top of the window, or, while the script plays, the part that is playing.
-3. **This bar** makes the pane wider or narrower when you drag it.
+3. **The grip on this line** makes the pane wider or narrower when you drag it. Double-click it for the normal width.
 
 The app remembers whether the pane was open, and how wide it was.
 
@@ -604,7 +608,7 @@ Choose **Append > Metadata**. That starts a **Metadata** section under the title
 
 - **Fill in a field,** and its line is added to the script, at its usual place. Clear it, or press **↺**, and the line is taken out again. **Edit > Undo** brings it back.
 - **For the Cover,** press **Browse…** to choose a JPEG or PNG picture.
-- **The Description** has several lines in the panel, but it is a single line in the file. So Enter does nothing there, and if you paste several lines, they become one.
+- **The Description** has several lines in the panel, and a handle to make its box higher or lower, but it is a single line in the file. So Enter does nothing there, and if you paste several lines, they become one.
 - **You can type in the script too,** as in `Author: Jane Doe`. **Append > Metadata** adds a line each time, with a list of the fields that the section doesn't have yet. Choose one, or type the start of its name and press Enter, and then type the value after the colon. Press Enter at the end of the line to start another. The form has an amber line around the field of the line that you are in.
 - **Anything else in the section,** such as [comments](#comments), stays as it is. If a field is there twice, the form has the line that you are in, or else the first.
 
@@ -807,7 +811,7 @@ Press **Synthesize…** in the panel of a sound, and choose one from the list. U
 ![The dialog that synthesizes a sound](screenshots/synthesize.png)
 
 1. **Sound.** If you change from one instrument to another, the new one gets the same notes, unless it has its own from before. Each sound keeps what you gave it until you close the dialog, so you can go back to it.
-2. **Recipe.** What goes in the script. The controls below only change this text, and always agree with it, and **Ctrl+Z** undoes what they did too. Click a note to hear it, or go from one to the next with the arrow keys. Under it is how long the sound takes, or what is wrong with it, and the part to blame is marked in red.
+2. **Recipe.** What goes in the script. The controls below only change this text, and always agree with it, and **Ctrl+Z** undoes what they did too. Click a note to hear it, or go from one to the next with the arrow keys. Under it is how long the sound takes, or what is wrong with it, and the part to blame is marked in red. Drag the handle under the box to make it higher or lower, or double-click it to fit the box to the recipe.
 3. **Insert Example** shows what the notes look like. It asks before it replaces yours.
 4. **Instrument, Tempo, Time signature, Rubato, Accents, Duration, Volume** and **Pan** do nothing until you press **Insert**, which puts them where the cursor is, for all the notes after it. Pan is where the notes are heard, from -100, the left, to 100, the right. For a change that comes little by little, press **Start … Ramp**, add some notes, and then insert the tempo, volume or pan to end at.
    - **Instrument** goes on with another instrument, or with drums, so that one sound can have a whole band. To have two at once, press **Parallel**, and insert the instrument at the start of the second part. It is then only for that part. The piano or the drums under the recipe are for the instrument where the cursor is. If one is too loud, insert a lower volume in its part. Foley and weather can't be mixed with instruments.
@@ -818,7 +822,7 @@ Press **Synthesize…** in the panel of a sound, and choose one from the list. U
 7. **Chord** has each key add to the note at the cursor, or take it out. Holding **Shift** does the same, and so does typing a `+` after a note.
 8. **Tie** holds the note at the cursor on into the next one. **Glide** has it slide to the next key that you click. Both undo it if you press them again.
 9. **Rest** adds a silence, as long as the note duration. For one in [ticks](../MUSIC_NOTATION.md#ticks), which are beats of the tempo, type `T:4`. **Parallel** adds `{ | }`, for parts that are played together, and **Repeat** adds `2{ }`, for notes that are played twice, or as often as the number says. If notes are selected, these go around them.
-10. **Play** or repeat the sound as it is now. The piano shows the keys as they are played, and the recipe lights up the notes and rests that it has got to, and scrolls along with them. It can take a few seconds to make. When the whole script plays, its sounds are made beforehand, so there is no delay.
+10. **Play** or repeat the sound as it is now, go back to its start, or skip back or forward 5 seconds in it. The piano shows the keys as they are played, and the recipe lights up the notes and rests that it has got to, and scrolls along with them. It can take a few seconds to make. When the whole script plays, its sounds are made beforehand, so there is no delay.
 11. **Use This Sound** puts it in the script.
 
 The **Drum machine** has ten drums and cymbals in place of the piano. They work like the keys: click one to add it, or turn on **Chord** to hit several together. Select a bar and press **Repeat** to make a beat of it. To have drums along with a tune, choose the instrument of the tune as the sound, and insert `drums` as the **Instrument** of a parallel part.
@@ -975,10 +979,16 @@ A line in **Voices**, **Sounds** or **Pronunciations** can have a yellow bar too
 1. **The time** that the audio has got to, or where it would start, and how long the whole script is. The length is only there once all the speech has been [generated](#generate-the-whole-script).
 2. **Repeat** this entry until you turn this off.
 3. Go to the **start of the script**.
-4. Go to the **start of this entry**.
-5. **Play** the script from the entry that you are in, or **pause** it.
-6. Go to the **next entry**.
-7. Go to the **last entry**.
+4. **Go back:** to the start of this entry, or to the one before if this has only just started. So each quick press goes one further back.
+5. **Skip back** 5 seconds.
+6. **Play** the script from the entry that you are in, or **pause** it.
+7. **Skip forward** 5 seconds.
+8. Go to the **next entry**.
+9. Go to the **last entry**.
+
+"Only just started" is the first second of an entry. You also have a second after each press to go further back, even if an entry is so short that the next one has started by then. While the script plays, going back passes over anything that takes no time, such as a sound that starts under the next dialog.
+
+Skipping goes through the time of the script, also into other entries. If the audio is paused, it stays paused, and **Play script** goes on from there. Skipping passes over dialogs that have no speech yet, and never uses your minutes.
 
 While it plays, the script shows where it has got to:
 

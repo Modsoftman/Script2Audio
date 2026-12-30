@@ -174,6 +174,8 @@
     <!-- Plays the dialog in the panel. -->
     <DataTemplate x:Key="SpeechButtons" DataType="m:ScriptEntry">
       <m:PlayButtons PlayClick="OnPlaySample" RewindClick="OnRewindSample"
+                     HasSkips="True" SkipClick="OnSkipSample"
+                     CanSkip="{Binding $parent[m:MainWindow].IsSampleStarted}"
                      IsPlaying="{Binding $parent[m:MainWindow].IsSamplePlaying}"
                      IsBusy="{Binding $parent[m:MainWindow].IsGenerating}"
                      IsLooping="{Binding $parent[m:MainWindow].IsSampleLooping}"
@@ -183,6 +185,8 @@
     <!-- Plays a sound, or what a sound cue plays. -->
     <DataTemplate x:Key="SoundButtons" DataType="m:Editable">
       <m:PlayButtons PlayClick="OnPlaySample" RewindClick="OnRewindSample"
+                     HasSkips="True" SkipClick="OnSkipSample"
+                     CanSkip="{Binding $parent[m:MainWindow].IsSampleStarted}"
                      IsPlaying="{Binding $parent[m:MainWindow].IsSamplePlaying}"
                      IsBusy="{Binding $parent[m:MainWindow].IsReadingSound}" CanCancel="True"
                      IsLooping="{Binding $parent[m:MainWindow].IsSampleLooping}"
@@ -362,12 +366,10 @@
     <Style Selector="ContentControl#EntryPanel TextBox.here">
       <Setter Property="BorderBrush" Value="{DynamicResource AmberBrush}" />
     </Style>
-    <!-- The value of a Description. It has the same height for any text, so that the buttons under
-         it stay where they are while it is typed. -->
+    <!-- The value of a Description. Its height is that of its handle, for any text, so that the
+         buttons under it stay where they are while it is typed. -->
     <Style Selector="ContentControl#EntryPanel TextBox.long">
       <Setter Property="TextWrapping" Value="Wrap" />
-      <Setter Property="MinLines" Value="8" />
-      <Setter Property="MaxLines" Value="8" />
       <Setter Property="VerticalContentAlignment" Value="Top" />
     </Style>
     <Style Selector="TextBox#TitleBox">
@@ -826,7 +828,7 @@
 
     <!-- The first two columns are the navigation pane and what resizes it. They have no width while
          it is closed, which MainWindow.ShowNavigation sees to. -->
-    <Grid x:Name="Columns" ColumnDefinitions="0,0,*,5,330" RowDefinitions="*,Auto">
+    <Grid x:Name="Columns" ColumnDefinitions="0,0,*,7,330" RowDefinitions="*,Auto">
       <DockPanel x:Name="Navigation" Grid.Column="0" Grid.RowSpan="2" IsVisible="False"
                  m:HelpLink.Topic="the-navigation-pane"
                  Background="{DynamicResource PanelBrush}">
@@ -863,7 +865,8 @@
         </ListBox>
       </DockPanel>
       <GridSplitter x:Name="NavigationSplitter" Grid.Column="1" Grid.RowSpan="2" IsVisible="False"
-                    ResizeDirection="Columns" Background="{DynamicResource RuleBrush}" />
+                    ResizeDirection="Columns" AutomationProperties.Name="Width of the navigation pane"
+                    ToolTip.Tip="Drag this to resize the navigation pane. Double-click it for the normal width." />
 
       <ScrollViewer x:Name="ScriptScroller" Grid.Column="2" Grid.RowSpan="2"
                     m:HelpLink.Topic="write-the-script">
@@ -1024,8 +1027,9 @@
         </Border>
       </Popup>
 
-      <GridSplitter Grid.Column="3" Grid.RowSpan="2" ResizeDirection="Columns"
-                    Background="{DynamicResource RuleBrush}" />
+      <GridSplitter x:Name="PanelSplitter" Grid.Column="3" Grid.RowSpan="2"
+                    ResizeDirection="Columns" AutomationProperties.Name="Width of the panel"
+                    ToolTip.Tip="Drag this to resize the panel. Double-click it for the normal width." />
 
       <!-- The panel for the current entry. Its top and the play strip never scroll, and only the
            settings under them do. MainWindow.ShowInPanel sets the content. -->
@@ -1077,12 +1081,13 @@
           <ContentControl x:Name="PlayStrip" HorizontalContentAlignment="Stretch">
             <ContentControl.DataTemplates>
               <DataTemplate DataType="m:SoundEntry">
-                <DockPanel>
-                  <ContentControl DockPanel.Dock="Left" Content="{Binding}"
+                <m:PlayRow>
+                  <ContentControl Content="{Binding}"
                                   ContentTemplate="{StaticResource SoundButtons}" />
                   <ContentControl Content="{Binding}" ContentTemplate="{StaticResource PlayCost}"
-                                  HorizontalContentAlignment="Stretch" Margin="8,0,0,0" />
-                </DockPanel>
+                                  HorizontalContentAlignment="Stretch"
+                                  m:PlayRow.GoesBelow="True" m:PlayRow.Room="70" />
+                </m:PlayRow>
               </DataTemplate>
               <DataTemplate DataType="m:PronunciationEntry">
                 <DockPanel>
@@ -1094,16 +1099,17 @@
               </DataTemplate>
               <DataTemplate DataType="m:ScriptEntry">
                 <StackPanel Spacing="6">
-                  <DockPanel>
-                    <Panel DockPanel.Dock="Left">
+                  <m:PlayRow>
+                    <Panel>
                       <ContentControl Content="{Binding}" IsVisible="{Binding IsDialog}"
                                       ContentTemplate="{StaticResource SpeechButtons}" />
                       <ContentControl Content="{Binding}" IsVisible="{Binding !IsDialog}"
                                       ContentTemplate="{StaticResource SoundButtons}" />
                     </Panel>
                     <ContentControl Content="{Binding}" ContentTemplate="{StaticResource PlayCost}"
-                                    HorizontalContentAlignment="Stretch" Margin="8,0,0,0" />
-                  </DockPanel>
+                                    HorizontalContentAlignment="Stretch"
+                                    m:PlayRow.GoesBelow="True" m:PlayRow.Room="70" />
+                  </m:PlayRow>
                   <!-- Everything here is always there, dimmed if it can't be used. The open list must
                        not cover the buttons, which TakesRow sees to. -->
                   <m:TakesRow x:Name="TakeField" IsVisible="{Binding IsDialog}"
@@ -1373,14 +1379,15 @@
                   <Panel>
                     <TextBox x:Name="SourceBox" Text="{Binding Path}" TextWrapping="Wrap"
                              m:HelpLink.HasRecipe="True" AutomationProperties.Name="Source"
-                             m:TextSizes.Height="{Binding Path, Converter={x:Static m:Choices.SourceHeight}}"
                              ScrollViewer.VerticalScrollBarVisibility="Auto"
                              ToolTip.Tip="Where the sound comes from: an MP3, Ogg Vorbis, FLAC or WAV file, relative to the script's folder, one that the app makes itself, such as [bell, C4 E4], or [tbd], which is silent until you find a sound" />
                     <m:RecipeMarks Box="{Binding #SourceBox}" IsHitTestVisible="False"
                                    LitBrush="{DynamicResource AmberBrush}" />
                   </Panel>
+                  <m:SizeHandle Box="{Binding #SourceBox}"
+                                Kind="{Binding Path, Converter={x:Static m:Choices.SourceBox}}" />
                   <!-- All of these are about where the sound comes from. -->
-                  <WrapPanel Margin="0,6,0,0" ItemSpacing="4" LineSpacing="4">
+                  <WrapPanel ItemSpacing="4" LineSpacing="4">
                     <Button Classes="changes" Content="Browse…" Click="OnBrowse"
                             ToolTip.Tip="Choose the file of a sound" />
                     <Button x:Name="SynthesizeButton" Classes="changes" Content="Synthesize…"
@@ -1463,7 +1470,10 @@
                                     Margin="4,0,0,0" Click="OnBrowseCover"
                                     IsVisible="{Binding IsCover}"
                                     ToolTip.Tip="Choose the picture" />
-                            <TextBox Text="{Binding Value}"
+                            <m:SizeHandle DockPanel.Dock="Bottom" Box="{Binding #ValueBox}"
+                                          Kind="{Binding IsDescription, Converter={x:Static m:Choices.ValueBox}}"
+                                          IsVisible="{Binding IsDescription}" />
+                            <TextBox x:Name="ValueBox" Text="{Binding Value}"
                                      Classes.long="{Binding IsDescription}"
                                      Classes.here="{Binding IsCurrent}"
                                      PastingFromClipboard="OnPasteValue"
@@ -1698,13 +1708,13 @@
                                 <TextBox x:Name="InlineSourceBox" Text="{Binding Sound.Path}"
                                          m:HelpLink.HasRecipe="True" AutomationProperties.Name="Sound"
                                          TextWrapping="Wrap"
-                                         m:TextSizes.Height="{Binding Sound.Path, Converter={x:Static m:Choices.SourceHeight}}"
                                          ScrollViewer.VerticalScrollBarVisibility="Auto"
                                          ToolTip.Tip="What to synthesize, such as [bell, C4 E4]. A file has to be listed in Sounds." />
                                 <m:RecipeMarks Box="{Binding #InlineSourceBox}" IsHitTestVisible="False"
                                                LitBrush="{DynamicResource AmberBrush}" />
                               </Panel>
-                              <WrapPanel Margin="0,6,0,8" ItemSpacing="4" LineSpacing="4">
+                              <m:SizeHandle Box="{Binding #InlineSourceBox}" Kind="CueRecipe" />
+                              <WrapPanel Margin="0,0,0,8" ItemSpacing="4" LineSpacing="4">
                                 <Button Classes="changes" Content="Synthesize…" Click="OnSynthesize"
                                         ToolTip.Tip="Change the sound, with a piano or drums for the notes" />
                                 <Button Classes="changes" Content="Move to Sounds" Click="OnNameSound"
@@ -1922,17 +1932,22 @@
                        TextTrimming="CharacterEllipsis"
                        Foreground="{DynamicResource MutedBrush}" />
           </DockPanel>
-          <WrapPanel ItemSpacing="3" LineSpacing="4">
+          <m:PlayRow>
             <Button x:Name="RewindToStartButton" Classes="skip" Click="OnRewindToStart"
+                    m:PlayRow.GoesBelow="True"
                     AutomationProperties.Name="Go to the start of the script"
                     ToolTip.Tip="Go to the start of the script">
               <Path Data="M0,0 H2 V10 H0 Z M4,0 H6 V10 H4 Z M15,0 V10 L7,5 Z" />
             </Button>
             <Button x:Name="RewindButton" Classes="skip" Click="OnRewind"
-                    AutomationProperties.Name="Go to the start of this part"
-                    ToolTip.Tip="Go to the start of this part">
+                    AutomationProperties.Name="Go back one part"
+                    ToolTip.Tip="Go to the start of this part, or of the one before if this has only just started. Each press goes further back.">
               <Path Data="{StaticResource RewindIcon}" />
             </Button>
+            <Button x:Name="SkipBackMixButton" Classes="skip note" Content="−5 s" Click="OnSkipBack"
+                    m:PlayRow.GoesBelow="True" IsEnabled="{Binding $parent[m:MainWindow].HasMix}"
+                    ToolTip.ShowOnDisabled="True" AutomationProperties.Name="Skip back 5 seconds"
+                    ToolTip.Tip="Go back 5 seconds in the script" />
             <Button x:Name="PlayMixButton" Click="OnPlayMix" ToolTip.ShowOnDisabled="True"
                     Classes.busy="{Binding $parent[m:MainWindow].IsMixBusy}"
                     Classes.cancels="{Binding $parent[m:MainWindow].IsMixPlaying}"
@@ -1947,17 +1962,22 @@
                 <Arc Classes="spinner" />
               </Panel>
             </Button>
+            <Button x:Name="SkipOnMixButton" Classes="skip note" Content="+5 s" Click="OnSkipOn"
+                    m:PlayRow.GoesBelow="True" IsEnabled="{Binding $parent[m:MainWindow].HasMix}"
+                    ToolTip.ShowOnDisabled="True" AutomationProperties.Name="Skip forward 5 seconds"
+                    ToolTip.Tip="Go forward 5 seconds in the script" />
             <Button x:Name="ForwardButton" Classes="skip" Click="OnForward"
                     AutomationProperties.Name="Go to the next part"
                     ToolTip.Tip="Go to the start of the next part">
               <Path Data="M0,0 V10 L8,5 Z M9,0 H11 V10 H9 Z" />
             </Button>
             <Button x:Name="ForwardToEndButton" Classes="skip" Click="OnForwardToEnd"
+                    m:PlayRow.GoesBelow="True"
                     AutomationProperties.Name="Go to the last part"
                     ToolTip.Tip="Go to the start of the last part">
               <Path Data="M0,0 V10 L8,5 Z M9,0 H11 V10 H9 Z M13,0 H15 V10 H13 Z" />
             </Button>
-          </WrapPanel>
+          </m:PlayRow>
         </StackPanel>
       </Border>
     </Grid>

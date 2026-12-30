@@ -56,6 +56,7 @@ public class SynthWindow: Window {
     readonly List<Action> settingButtons = [];
     readonly PianoKeys piano;
     readonly ScrollViewer scroller;
+    readonly SizeHandle recipeHandle;
     readonly DrumPads pads;
     readonly RecipeMarks marks;
     readonly PlayButtons playButtons;
@@ -140,6 +141,7 @@ public class SynthWindow: Window {
         piano = this.FindControl<PianoKeys>("Piano");
         piano.Height = LeastPianoHeight;
         scroller = this.FindControl<ScrollViewer>("Scroller");
+        recipeHandle = this.FindControl<SizeHandle>("RecipeHandle");
         pianoPanel = this.FindControl<Control>("PianoPanel");
         keysHelp = this.FindControl<Control>("KeysHelp");
         pads = this.FindControl<DrumPads>("Pads");
@@ -452,7 +454,8 @@ public class SynthWindow: Window {
     // Makes the piano as wide as the window, if there is room for how high that is, and has the
     // recipe take the height that is left. The arrows are only there if the window is too narrow
     // for all of the keys at their smallest. Drums that take turns with a piano, as the cursor goes
-    // from one part to another, are as high as that, so that nothing else moves.
+    // from one part to another, are as high as that, so that nothing else moves. Once the user has
+    // given the recipe a height, it keeps that.
     void ShareHeight() {
         bool hasPiano = notesPanel.IsVisible && pianoPanel.IsVisible;
         bool hasPads = notesPanel.IsVisible && pads.IsVisible;
@@ -469,6 +472,7 @@ public class SynthWindow: Window {
             downButton.IsVisible = upButton.IsVisible = width < LeastPianoHeight * piano.Shape;
             room -= keys.Height;
         }
+        if(recipeHandle.IsChosen) return;
         recipeBox.Height = notesPanel.IsVisible ? Math.Max(leastRecipe, room)
                                                 : PlainRecipeHeight * TextSizes.Growth;
     }
@@ -665,7 +669,7 @@ public class SynthWindow: Window {
         }
         ControlSound(() => {
             Play(audio, isLooping);
-            isStarted = playButtons.IsPlaying = true;
+            isStarted = playButtons.CanSkip = playButtons.IsPlaying = true;
             playingTune = editor.ReadTune();
             playingTempo = FindTempo(recipe);
             // Without a repeat, the player goes on for a moment after the end, with silence, which
@@ -737,6 +741,10 @@ public class SynthWindow: Window {
         if(isStarted) ControlSound(player.Rewind);
     }
 
+    void OnSkip(object sender, double seconds) {
+        if(isStarted) ControlSound(() => player.Skip(seconds));
+    }
+
     // Returns a sound like the one in the script, but with this recipe and no trims.
     SoundEntry MakeSound(string recipe) => new() {
         Name   = sound.Name,
@@ -798,7 +806,7 @@ public class SynthWindow: Window {
         bool wasStarted = isStarted;
         playNumber++;
         player?.Stop();
-        isStarted = playButtons.IsPlaying = playButtons.IsBusy = false;
+        isStarted = playButtons.CanSkip = playButtons.IsPlaying = playButtons.IsBusy = false;
         playingTune = null;
         keysTimer.Stop();
         playProblem = null;

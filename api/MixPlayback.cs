@@ -57,7 +57,15 @@ public enum PlaybackState { Stopped, Playing, Paused }
 // What the transport buttons control. Something has to call Update often while it is playing.
 //
 public class MixPlayback {
+    // How far into an entry it has to be for FindBack to go to the start of that, and not to the
+    // one before, in seconds. This is also how long after going back another press goes further
+    // back, whatever has started since, so that there is as much time for that in a short entry.
+    public const double BackSeconds = 1;
+
     readonly IMixPlayer player;
+
+    // Where FindBack last went, until it plays from somewhere else.
+    ScriptEntry wentBackTo;
 
     // Where Pause was called, which is in Entry, or null if Entry is to be played from its start.
     double? pausedAt;
@@ -140,7 +148,9 @@ public class MixPlayback {
         if(Mix is null) return false;
         ScriptEntry next = Mix.FindNext(chosen ?? Entry);
         if(next is null) return false;
-        if(next == Entry && pausedAt is double time && Mix.IsReady(next)) {
+        // After skipping to the very end, there is nothing to go on with.
+        if(next == Entry && pausedAt is double time && Mix.IsReady(next) &&
+           time < Mix.Layout.Seconds) {
             PlayFrom(next, time);
         } else {
             Reach(next);
@@ -164,6 +174,7 @@ public class MixPlayback {
     //
     void PlayFrom(ScriptEntry entry, double position) {
         player.Play(Mix.Layout, position);
+        if(entry != wentBackTo) wentBackTo = null;
         pausedAt = null;
         IsWaiting = false;
         (State, Entry) = (PlaybackState.Playing, entry);
@@ -207,6 +218,76 @@ public class MixPlayback {
     }
 
 
+    // FIND BACK
+    // Returns the entry to go back to from where it is, for GoTo: the start of the one that it is
+    // in, or the one before if it has only just started, so that each press goes further back.
+    // "parts" are the entries to go through, and "chosen" is the one that the writer is in, which
+    // counts unless it is playing. While it plays, this passes over anything that it would go
+    // straight on from, such as a sound under what follows, or it would never get past that.
+    // Throws if it is playing and can't go on.
+    //
+    public ScriptEntry FindBack(IReadOnlyList<ScriptEntry> parts, ScriptEntry chosen) {
+        List<ScriptEntry> before = [..parts];
+        ScriptEntry entry = chosen;
+        if(State != PlaybackState.Playing) {
+            bool isInside = entry == Entry && pausedAt is double paused &&
+                            IsWellInto(entry, paused);
+            int place = before.IndexOf(entry);
+            return isInside ? entry : before[Math.Max(0, place - 1)];
+        }
+
+        entry = Entry;
+        if(!IsWaiting) {
+            double time = player.Position;
+            // It can have gone into another entry since the last time.
+            if(!IsLooping) entry = Mix.Follow(Entry, time).Entry;
+            double since = Mix.IsReady(wentBackTo) ? time - Mix.StartOf(wentBackTo) : -1;
+            if(since is >= 0 and <= BackSeconds) {
+                entry = wentBackTo;
+            } else if(IsWellInto(entry, time)) {
+                return wentBackTo = entry;
+            }
+        }
+        int last = before.IndexOf(entry) - 1;
+        while(last >= 0 && !CanStayAt(before[last])) last--;
+        return wentBackTo = last >= 0 ? before[last] : entry;
+    }
+
+    bool IsWellInto(ScriptEntry entry, double time) {
+        if(!Mix.IsReady(entry)) return false;
+        return time - Mix.StartOf(entry) > BackSeconds;
+    }
+
+    // Whether it would be in the entry, and not in a later one, after going there.
+    bool CanStayAt(ScriptEntry entry) {
+        return Mix.StateOf(entry) is not null && !Mix.TakesNoTime(entry) &&
+               Mix.Follow(entry, Mix.StartOf(entry)).Entry == entry;
+    }
+
+
+    // SKIP
+    // Goes that many seconds on in the mix, or back if it is negative, into whichever entry is
+    // there. If it isn't playing, it goes on from wherever Play would have, and stays paused. That
+    // is what "chosen" is for, as in Play. It goes no further than the start and the end of the
+    // mix, and never waits for anything that isn't in that. Throws if the player can't play.
+    //
+    public void Skip(double seconds, ScriptEntry chosen) {
+        bool isPlaying = State == PlaybackState.Playing;
+        ScriptEntry from = isPlaying ? Entry : Mix?.FindNext(chosen ?? Entry);
+        if(from is null) return;
+        double time = !isPlaying ? FindPause(chosen) ?? Mix.StartOf(from)
+                    : IsWaiting ? Mix.StartOf(from) : player.Position;
+        time = Math.Clamp(time + seconds, 0, Mix.Layout.Seconds);
+        if(Mix.EntryAt(time) is not ScriptEntry entry) return;
+        if(isPlaying) {
+            PlayFrom(entry, time);
+            return;
+        }
+        (State, Entry, pausedAt) = (PlaybackState.Paused, entry, time);
+        FindSounds(time);
+    }
+
+
     // SET LOOPING
     // This can be set at any time. Throws if it is playing and can't go on.
     //
@@ -238,6 +319,7 @@ public class MixPlayback {
         player.Close();
         pausedAt = null;
         IsWaiting = false;
+        wentBackTo = null;
         (State, Entry, Sounds) = (PlaybackState.Stopped, null, []);
     }
 

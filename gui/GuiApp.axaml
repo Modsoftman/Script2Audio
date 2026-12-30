@@ -21,6 +21,11 @@
           <SolidColorBrush x:Key="TransportBrush" Color="#EFE8DA" />
           <SolidColorBrush x:Key="TransportButtonBrush" Color="#FBF8F2" />
           <SolidColorBrush x:Key="RuleBrush" Color="#E3DBCC" />
+          <SolidColorBrush x:Key="GripBrush" Color="#E3DBCC" />
+          <SolidColorBrush x:Key="GripLineBrush" Color="#BDB3A2" />
+          <SolidColorBrush x:Key="GripLitBrush" Color="#E3CFA4" />
+          <SolidColorBrush x:Key="GripLitLineBrush" Color="#B8893E" />
+          <SolidColorBrush x:Key="GripLightBrush" Color="#FFFDF4" />
           <SolidColorBrush x:Key="OnAmberBrush" Color="#FBF8F2" />
           <SolidColorBrush x:Key="MutedBrush" Color="#6B6152" />
           <SolidColorBrush x:Key="LoudnessBrush" Color="#1F63B5" />
@@ -109,6 +114,11 @@
           <SolidColorBrush x:Key="TransportBrush" Color="#2A251F" />
           <SolidColorBrush x:Key="TransportButtonBrush" Color="#3A3229" />
           <SolidColorBrush x:Key="RuleBrush" Color="#3A332A" />
+          <SolidColorBrush x:Key="GripBrush" Color="#3E372E" />
+          <SolidColorBrush x:Key="GripLineBrush" Color="#5E5549" />
+          <SolidColorBrush x:Key="GripLitBrush" Color="#6B5631" />
+          <SolidColorBrush x:Key="GripLitLineBrush" Color="#C99A4E" />
+          <SolidColorBrush x:Key="GripLightBrush" Color="#FFE9BC" />
           <SolidColorBrush x:Key="OnAmberBrush" Color="#1E1B17" />
           <SolidColorBrush x:Key="MutedBrush" Color="#AFA38F" />
           <SolidColorBrush x:Key="LoudnessBrush" Color="#7DB4F5" />
@@ -205,8 +215,46 @@
     <Style Selector="Menu">
       <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
     </Style>
+    <!-- What resizes the navigation pane and the panel. It can only be dragged by the grip in its
+         middle, and a little around that, but not on its left, where there is a scroll bar. Under
+         the pointer the grip lights up, with a glow that fades out along the line. -->
     <Style Selector="GridSplitter">
-      <Setter Property="Background" Value="{DynamicResource RuleBrush}" />
+      <Setter Property="Background" Value="{x:Null}" />
+      <Setter Property="Margin" Value="0,0,-3,0" />
+      <Setter Property="ZIndex" Value="1" />
+      <Setter Property="ClipToBounds" Value="False" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Panel>
+            <Border Width="7" HorizontalAlignment="Left" IsHitTestVisible="False"
+                    Background="{DynamicResource RuleBrush}" />
+            <Border Height="61" VerticalAlignment="Center" Background="Transparent" />
+            <m:Grip IsUpright="True" GlowDepth="7" Margin="-1,0,0,0" HorizontalAlignment="Left" />
+          </Panel>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <!-- What shows that a line or a handle can be dragged. It lights up along with that. -->
+    <Style Selector="m|Grip">
+      <Setter Property="Fill" Value="{DynamicResource GripBrush}" />
+      <Setter Property="Line" Value="{DynamicResource GripLineBrush}" />
+      <Setter Property="Light" Value="{DynamicResource GripLightBrush}" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+    <Style Selector="GridSplitter:pointerover /template/ m|Grip, GridSplitter:pressed /template/ m|Grip, m|SizeHandle:pointerover m|Grip, m|SizeHandle:pressed m|Grip">
+      <Setter Property="Fill" Value="{DynamicResource GripLitBrush}" />
+      <Setter Property="Line" Value="{DynamicResource GripLitLineBrush}" />
+      <Setter Property="Glow" Value="{DynamicResource AmberBrush}" />
+    </Style>
+    <Style Selector="GridSplitter:pressed /template/ m|Grip, m|SizeHandle:pressed m|Grip">
+      <Setter Property="IsHeld" Value="True" />
+    </Style>
+
+    <!-- The handle under a box for long text. -->
+    <Style Selector="m|SizeHandle">
+      <Setter Property="Height" Value="17" />
+      <Setter Property="Cursor" Value="SizeNorthSouth" />
+      <Setter Property="ToolTip.Tip" Value="Drag this to resize the box. Double-click it to fit the box to its text." />
     </Style>
 
     <!-- The buttons have an outline, and one that deletes is red. -->

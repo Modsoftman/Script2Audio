@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
-// Plays the pieces of a sound one after another, without gaps or clicks, from its start.
+// Plays the pieces of a sound one after another, without gaps or clicks, from any place in it.
 
 using System;
 using System.IO;
@@ -14,9 +14,14 @@ public sealed class QueuePlayer: IDisposable {
     readonly Lazy<SoundQueue> queue;
     readonly AudioOutput output;
     readonly int channels, rate;
+
+    // Where it started, and how long it fades in there, as the middle of a sound would click. Both
+    // are in samples of each channel.
+    readonly long start;
+    readonly int fade;
     bool isPaused, isFinished, isClosing;
 
-    // How many samples of each channel the output has been given.
+    // How far into the sound the output has been given it.
     long place;
 
     // Whether the device has been closed.
@@ -25,13 +30,16 @@ public sealed class QueuePlayer: IDisposable {
     // What went wrong in the other thread, to throw in the GUI's.
     Exception problem;
 
-    // Starts playing on a device with this many channels and "rate" samples a second of each. That
-    // has to be the sound's own rate, and at least as many channels as it has. Throws an
-    // IOException if there is no device to play it.
-    public QueuePlayer(Lazy<SoundQueue> queue, int channels, int rate) {
+    // Starts playing "from" that many seconds after the start of the sound, with every repeat, on a
+    // device with this many channels and "rate" samples a second of each. That has to be the
+    // sound's own rate, and at least as many channels as it has. Throws an IOException if there is
+    // no device to play it.
+    public QueuePlayer(Lazy<SoundQueue> queue, int channels, int rate, double from = 0) {
         this.queue = queue;
         this.channels = channels;
         this.rate = rate;
+        place = start = (long)Math.Round(from * rate);
+        fade = start > 0 ? rate / 200 : 0;
         output = new AudioOutput(channels, rate);
         new Thread(Run) { IsBackground = true, Name = "Sample player" }.Start();
     }
@@ -47,10 +55,10 @@ public sealed class QueuePlayer: IDisposable {
         }
     }
 
-    // How many seconds have been played, with every repeat.
+    // How many seconds after its start it has got to, with every repeat.
     public double Position {
         get {
-            lock(locker) return (double)output.Played / rate;
+            lock(locker) return (double)(start + output.Played) / rate;
         }
     }
 
@@ -93,7 +101,7 @@ public sealed class QueuePlayer: IDisposable {
             try {
                 if(failure is not null) throw new IOException(failure.Message, failure);
                 if(!isPaused && !isClosing) output.Resume();
-                foreach(SoundPiece piece in sound.Pieces) Add(piece, sound);
+                foreach(SoundPiece piece in sound.PiecesFrom(start)) Add(piece, sound);
                 if(!isClosing) output.Finish();
                 isFinished = true;
             } catch(IOException ex) {
@@ -130,6 +138,10 @@ public sealed class QueuePlayer: IDisposable {
                     for(int i = 0; i < frames * channels; i++) {
                         samples[i] *= ramp.At(place + i / channels) ?? 1;
                     }
+                }
+                for(long i = place - start; i < Math.Min(fade, place - start + frames); i++) {
+                    int at = (int)(i - (place - start)) * channels;
+                    for(int j = 0; j < channels; j++) samples[at + j] *= (float)i / fade;
                 }
                 output.Add(samples.AsSpan(0, frames * channels));
                 place += frames;

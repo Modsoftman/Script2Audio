@@ -1,6 +1,6 @@
 # Design: a clearer, steadier window
 
-The user has agreed to this design. Two details are left [to decide](#to-decide), each in the step that builds it. [Building it](#building-it) says how far it has got. It reviews the whole GUI, not only the things that were noticed, and suggests one layout that fixes most of them together.
+The user has agreed to this design. One detail is left [to decide](#to-decide), in the step that builds it. [Building it](#building-it) says how far it has got. It reviews the whole GUI, not only the things that were noticed, and suggests one layout that fixes most of them together.
 
 The pictures under **The design** are mock-ups, drawn by `ux/mockups.html`. To change one, edit that, and run `python docs/design/ux/render.py`. The two pictures under **What is wrong** are of the app as it is.
 
@@ -111,11 +111,11 @@ Each of these can be checked, for this work and for whatever is added later:
 
 When the app is first opened, the window takes most of the screen: 90% of its width and height, but no more than 1400 by 1000. After that, it opens as it was left, maximized or not. If that screen isn't there any more, it goes back to the first size.
 
-The dividers beside the navigation pane and the panel both have a short bar in the middle, in a muted brown, quieter than the amber handles of the text boxes. While the pointer is over a divider, all of it turns amber, as it can be dragged anywhere. The area that can be grabbed is about 9 pixels wide, and the line stays as thin as now. A double-click gives the pane or the panel its normal width again. The mock-ups don't show this yet.
+The dividers beside the navigation pane and the panel both have a raised grip in their middle, long, with its corners cut off and diagonal grooves across it, in nearly the color of what is around it, so that it can be found but doesn't stand out. The handles of the text boxes have the same one, lying down. Only the grip can be dragged, and a little around it. Under the pointer it turns a pale amber, with a glow that fades out along the line, or on both sides of a handle under a text box. The line is 7 pixels wide, the grip sticks out by one on each side, and the area that can be grabbed is 10 by 61. A double-click on the grip gives the pane or the panel its normal width again.
 
 ### Going back and skipping
 
-- **⏮ goes back step by step.** More than one second into an entry, it goes to the start of that entry. In the first second, or if the audio is paused at the start, it goes to the entry before. So each quick press goes one further back. For an entry of less than two seconds, half its length counts in place of the second, so that its start can still be reached.
+- **⏮ goes back step by step.** More than one second into an entry, it goes to the start of that entry. In the first second, or if the audio is paused at the start, it goes to the entry before. So each quick press goes one further back. There is a second for the next press after each one, however short the entry is, even if the next one has started by then.
 - **While the script plays, it passes over what takes no time,** such as a sound that starts under the next dialog. Otherwise it would go to that sound, the script would be in the next dialog again at once, and the next press would go back to the same sound for ever. The arrow keys pass over these already.
 - **−5 s and +5 s** skip through the audio, beside both Play buttons. For the whole script, they go through its time, and into the next or the last entry if that is where 5 seconds end up. For a single entry, they stay in it: back stops at its start, and forward past its end ends it, or starts it again if it repeats. If it is paused, it stays paused.
 - **Synthesize has them too,** as its sounds can be long. Trim doesn't need them, as it has the waveform.
@@ -241,7 +241,7 @@ Each step is useful by itself, and can be released by itself. They are built one
 | 3 | The panel's frame: the icons at the top, naming a bookmark, the play strip with the takes, and the controls for the whole script without Generate | Medium | | Yes |
 | 4 | The settings in groups, in one column, for characters, dialogs and sounds | Medium | | Yes |
 | 5 | The cue's Action, and the metadata form | Medium | | Yes |
-| 6 | The handles, also on the dividers, going back step by step, and skipping by 5 seconds | Medium | The time for ⏮, by trying it | |
+| 6 | The handles, also on the dividers, going back step by step, and skipping by 5 seconds | Medium | The time for ⏮, by trying it | Yes |
 | 7 | Foley and weather: first in the list, in the Append menu, and the menus for the categories | Medium | The categories of Foley Experimental | |
 | 8 | The rest of Synthesize: the order of its parts, and one line for the settings | Medium | | |
 | 9 | Problems in the status line, folding sections, menus, keys and right-click | Medium | | |
@@ -284,9 +284,18 @@ How step 5 differs from the mock-ups:
 - **Description** still has eight lines, until step 6.
 - **A pronunciation** has its language before **Match case**, and its first field is called **Word**, as **Word or phrase** doesn't fit beside it.
 
+How step 6 differs from the mock-ups:
+
+- **In a narrow panel,** below about 300 pixels, what a dialog costs goes on a line under its buttons. In the controls for the whole script, ⏮, Play script and ⏭ stay on the first line, and −5 s and +5 s are on a second, between the buttons that go to the start and the end. Below about 225 pixels, −5 s and +5 s of a single entry go on a second line too. All of this depends only on the width.
+- **A raised grip with diagonal grooves** marks the handles and the dividers, and is no wider than it has to be. They were plain bars, amber under the boxes, which looked like warnings and like a scroll bar. Only the one under the pointer is amber now, and a pale one. The whole line of a divider lit up at first, which was too much, and it could be dragged anywhere along it.
+- **⏮ gives a full second for the next press,** also in a short entry. Half the length of an entry was tried for those of less than two seconds, and was too little time to press again.
+- **−5 s and +5 s for the whole script** also work before it has been played, from where Play script would start. They pass over dialogs that have no speech.
+- **After skipping to the very end** while paused, Play script starts the last entry again.
+- **The grip of a divider** can be grabbed a little to the right of the line, and not to its left, where the scroll bars are.
+- **The recipe of Synthesize** takes the room that is left, as before, until its handle is dragged. Then it keeps its height, and the piano stays as it is.
+
 What to look out for:
 
-- **Skipping** is easy for the whole script, as `MixPlayer` can start at any time. `SamplePlayer`, which plays single entries, can only go back to the start, so `SoundQueue` has to learn to start partway through, also in a loop and in a ramp.
 - **The tutorial** points at the panel, the takes and the controls for the whole script, so its stops have to find them in their new places.
 - **The help** has numbered screenshots of every panel, whose numbers and lists change with steps 3 to 5, 7 and 8. `docs/FEATURES.md` has lines about the text size and the remembered window, which the website still needs.
 - **Foley Experimental:** its pack has to be made again for the categories, and `foleyx/CLAUDE.md` has to say that a new sound needs one. A sound without a category goes in one called Other. The names stay out of the code, the help and the screenshots.
@@ -296,7 +305,6 @@ What to look out for:
 
 | Step | Question | What is known |
 |---|---|---|
-| 6 | Is one second right for ⏮? | It starts as one second, and is adjusted when you try it. Music players use about three, but many dialogs are shorter than that |
 | 7 | Which categories does Foley Experimental have? | They are for you to choose. Those of the public foley are decided |
 
 ## Decided
@@ -304,7 +312,7 @@ What to look out for:
 - **There is one text size for everything,** not one for the script and another for the rest.
 - **The controls for the whole script stay at the bottom right.** You often go between Play and the panel with the mouse. The first draft had them along the bottom of the window.
 - **Generate is only in the menu,** as you rarely use it. The status line still says how much speech is missing.
-- **⏮ goes further back with each press,** and 5 seconds can be skipped either way.
+- **⏮ goes further back with each press,** if that comes within one second, and 5 seconds can be skipped either way. Music players use about three seconds, but many dialogs are shorter than that.
 - **Append keeps its name.** What it adds goes after the entry that you are in, and Insert would suggest before it.
 - **The sample dialog of a character is out of the way,** and Play for a sound is at the top.
 - **Foley and weather come first,** and foley has menus by category.
@@ -315,4 +323,4 @@ What to look out for:
 - **Folded sections are remembered for each script,** on this computer and not in the file.
 - **There is an Audio menu,** for what is about speech and is now in File and Help.
 - **F5 and Shift+F5** play the entry and the script.
-- **The dividers have handles that can always be seen,** not only under the pointer, since they would have to be found first.
+- **The dividers have grips that can always be seen,** not only under the pointer, since they would have to be found first.

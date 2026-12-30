@@ -94,6 +94,9 @@ public class MainWindow: Window {
     // Pause button, and whether it is to be repeated.
     public static readonly StyledProperty<bool> IsSamplePlayingProperty =
         AvaloniaProperty.Register<MainWindow, bool>(nameof(IsSamplePlaying));
+    // Whether that has been started, which stays so while it is paused.
+    public static readonly StyledProperty<bool> IsSampleStartedProperty =
+        AvaloniaProperty.Register<MainWindow, bool>(nameof(IsSampleStarted));
     public static readonly StyledProperty<bool> IsSampleLoopingProperty =
         AvaloniaProperty.Register<MainWindow, bool>(nameof(IsSampleLooping));
 
@@ -431,9 +434,8 @@ public class MainWindow: Window {
     int playNumber;
 
     // What was last started with the panel's buttons, as ReadSample gave it, until it stops, or
-    // null. Once there is audio it has started, though it can be paused.
+    // null.
     object playingSample;
-    bool isSampleStarted;
 
     // The voice whose sample is playing, or is being downloaded, as the character has it, or null.
     string playingVoice;
@@ -566,6 +568,11 @@ public class MainWindow: Window {
         }
         columns = this.FindControl<Grid>("Columns");
         ShowPanelWidth();
+        this.FindControl<GridSplitter>("NavigationSplitter").AddHandler(
+            PointerPressedEvent, OnDividerPressed, RoutingStrategies.Tunnel);
+        this.FindControl<GridSplitter>("PanelSplitter").AddHandler(
+            PointerPressedEvent, OnDividerPressed, RoutingStrategies.Tunnel);
+        SizeHandle.SetHeights(this, new BoxHeights(null));
         navigationHint = this.FindControl<TextBlock>("NavigationHint");
         outlineList = this.FindControl<ListBox>("OutlineList");
         outlineList.ItemsSource = navigation;
@@ -762,10 +769,11 @@ public class MainWindow: Window {
     // Remembers the scripts for File > Open Recent, or null to list none.
     public RecentFiles RecentFiles { get; set; }
 
-    // Remembers the size and place of the window, the sizes of the larger dialogs, the panel and
-    // the navigation pane, the size of the text, and whether to show the blank lines and the splash
-    // screen. With null, each is as it is the first time whenever the window opens, but the window
-    // itself has the size in the XAML. This has to be set before the window opens.
+    // Remembers the size and place of the window, the sizes of the larger dialogs, the panel, the
+    // navigation pane and the boxes for long text, the size of the text, and whether to show the
+    // blank lines and the splash screen. With null, each is as it is the first time whenever the
+    // window opens, but the window itself has the size in the XAML. This has to be set before the
+    // window opens.
     public WindowSettings WindowSettings {
         get => windowSettings;
         set {
@@ -776,6 +784,7 @@ public class MainWindow: Window {
             textSize = value?.ReadTextSize() ?? TextSize.Default;
             TextSizes.Show(textSize);
             windowSettings = value;
+            SizeHandle.SetHeights(this, new BoxHeights(value));
             if(value is null) return;
             panelWidth = value.ReadPanelWidth();
             // The window can be smaller than when the panel got its width, on another screen.
@@ -902,6 +911,11 @@ public class MainWindow: Window {
     public bool IsSamplePlaying {
         get => GetValue(IsSamplePlayingProperty);
         private set => SetValue(IsSamplePlayingProperty, value);
+    }
+
+    public bool IsSampleStarted {
+        get => GetValue(IsSampleStartedProperty);
+        private set => SetValue(IsSampleStartedProperty, value);
     }
 
     public bool IsVoicePlaying {
@@ -3129,7 +3143,7 @@ public class MainWindow: Window {
         pane.MinWidth = IsNavigationOpen ? NavigationPane.MinWidth : 0;
         pane.MaxWidth = NavigationPane.MaxWidth;
         pane.Width = new GridLength(IsNavigationOpen ? navigationWidth : 0);
-        columns.ColumnDefinitions[1].Width = new GridLength(IsNavigationOpen ? 5 : 0);
+        columns.ColumnDefinitions[1].Width = new GridLength(IsNavigationOpen ? 7 : 0);
         KeepNavigation();
         FollowOutline();
     }
@@ -3145,6 +3159,20 @@ public class MainWindow: Window {
                                                    room - others));
         PanelColumn.MinWidth = least;
         PanelColumn.Width = new GridLength(shownPanelWidth);
+    }
+
+    // A double-click on one of the two dividers gives the pane or the panel its normal width. The
+    // divider doesn't see that press, or it would start to drag from the old width.
+    void OnDividerPressed(object sender, PointerPressedEventArgs e) {
+        if(e.ClickCount != 2 || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        e.Handled = true;
+        if(((Control)sender).Name == "NavigationSplitter") {
+            navigationWidth = new NavigationPane().Width;
+            columns.ColumnDefinitions[0].Width = new GridLength(navigationWidth);
+        } else {
+            panelWidth = WindowSettings.DefaultPanelWidth;
+            ShowPanelWidth(ClientSize.Width);
+        }
     }
 
     // Notes how wide the user has made the panel, if they have since it was last given a width.
@@ -3746,7 +3774,7 @@ public class MainWindow: Window {
         if(sample is not null && SoundSampler.IsFile(sample.Path) && !files.Exists(sample.Path)) {
             problem = $"There is no file '{sample.Path}'.";
         }
-        CanPlaySound = problem is null || isSampleStarted;
+        CanPlaySound = problem is null || IsSampleStarted;
         PlaySoundTip = CanPlaySound ? "Hear this with the settings below, or pause it"
                                     : $"This can't be played. {problem}";
     }
@@ -5276,7 +5304,7 @@ public class MainWindow: Window {
             return;
         }
         // These are only stopped, as there is hardly anything in them to go on from.
-        if(isSampleStarted && current is PronunciationEntry or VoiceEntry) {
+        if(IsSampleStarted && current is PronunciationEntry or VoiceEntry) {
             StopPlaying();
             return;
         }
@@ -5286,9 +5314,9 @@ public class MainWindow: Window {
            current is not ScriptEntry { Cue: not null }) {
             return;
         }
-        if(isSampleStarted) {
+        if(IsSampleStarted) {
             ControlSample(IsSamplePlaying ? player.Pause : player.Resume);
-            IsSamplePlaying = isSampleStarted && !IsSamplePlaying;
+            IsSamplePlaying = IsSampleStarted && !IsSamplePlaying;
             return;
         }
         StopPlaying();
@@ -5298,7 +5326,11 @@ public class MainWindow: Window {
     }
 
     void OnRewindSample(object sender, RoutedEventArgs e) {
-        if(isSampleStarted) ControlSample(player.Rewind);
+        if(IsSampleStarted) ControlSample(player.Rewind);
+    }
+
+    void OnSkipSample(object sender, double seconds) {
+        if(IsSampleStarted) ControlSample(() => player.Skip(seconds));
     }
 
     // Does something of the player's to what is playing.
@@ -5317,7 +5349,7 @@ public class MainWindow: Window {
         player.IsLooping = IsSampleLooping && !isOnce; // the dialogs have their own
         player.Play(audio, loop, seconds, rampStart, rampEnd);
         status.Text = "";
-        isSampleStarted = IsSamplePlaying = true;
+        IsSampleStarted = IsSamplePlaying = true;
     }
 
     // Plays the dialog in the panel, or the sample dialog as the character there would say it, or
@@ -5425,7 +5457,7 @@ public class MainWindow: Window {
         player?.Stop();
         playingSample = null;
         playingVoice = null;
-        isSampleStarted = IsSamplePlaying = IsVoicePlaying = false;
+        IsSampleStarted = IsSamplePlaying = IsVoicePlaying = false;
         IsGenerating = IsReadingSound = IsLoadingVoice = false;
         playingRecipe = default;
         notesTimer.Stop();
@@ -5859,6 +5891,7 @@ public class MainWindow: Window {
         PauseMix(goToEntry: false);
         SoundEntry sound = current as SoundEntry ?? ((ScriptEntry)current).Cue.Sound;
         var window = new SynthWindow(sound, Document, sounds, player);
+        SizeHandle.SetHeights(window, SizeHandle.GetHeights(this));
         DialogSizes.Remember(window, WindowSettings);
         if(!await window.ShowDialog<bool>(this)) return;
         history.Do(() => {
@@ -5969,7 +6002,24 @@ public class MainWindow: Window {
     void OnRewindToStart(object sender, RoutedEventArgs e) => SkipTo(parts => parts[0]);
 
     void OnRewind(object sender, RoutedEventArgs e) {
-        SkipTo(parts => parts[Math.Max(0, parts.IndexOf(PlaceInScript))]);
+        List<ScriptEntry> parts = PartsOfScript;
+        if(parts.Count == 0) return;
+        ScriptEntry entry = null;
+        ControlMix(() => entry = playback.FindBack(parts, PlaceInScript));
+        if(entry is not null) SkipTo(_ => entry);
+    }
+
+    void OnSkipBack(object sender, RoutedEventArgs e) => SkipSeconds(-PlayButtons.SkipSeconds);
+
+    void OnSkipOn(object sender, RoutedEventArgs e) => SkipSeconds(PlayButtons.SkipSeconds);
+
+    // Goes through the time of the script, also into other entries, and selects the one that it
+    // gets to. It stays paused if it isn't playing, and Play then goes on from there.
+    void SkipSeconds(double seconds) {
+        StopPlaying();
+        ControlMix(() => playback.Skip(seconds, PlaceInScript));
+        if(!IsMixPlaying) GoToPlaying();
+        ShowMixBusy();
     }
 
     void OnForward(object sender, RoutedEventArgs e) {
@@ -6153,7 +6203,7 @@ public class MainWindow: Window {
         var words = new List<(TextBox, SynthToken)>();
         var used = new Dictionary<(string, int), SynthTune>();
         IReadOnlyList<SynthToken> inPanel = [];
-        if(isSampleStarted) {
+        if(IsSampleStarted) {
             if(playingRecipe.Run is SoundRun run) {
                 Add(playingRecipe.Entry, run, run.PlaceAt(player.Position ?? 0));
             }

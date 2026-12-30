@@ -4,12 +4,18 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:m="using:"
              x:Class="PlayButtons">
-  <StackPanel Orientation="Horizontal" Spacing="3">
+  <m:PlayRow>
     <Button x:Name="RewindSampleButton" Classes="skip" Click="OnRewind"
             IsVisible="{Binding !$parent[m:PlayButtons].IsOnlyPlay}"
             AutomationProperties.Name="Go to the start of this" ToolTip.Tip="Go to the start of this">
       <Path Data="{StaticResource RewindIcon}" />
     </Button>
+    <Button x:Name="SkipBackButton" Classes="skip note" Content="−5 s" Click="OnSkipBack"
+            m:PlayRow.GoesBelow="True"
+            IsVisible="{Binding $parent[m:PlayButtons].HasSkips}"
+            IsEnabled="{Binding $parent[m:PlayButtons].CanSkip}" ToolTip.ShowOnDisabled="True"
+            AutomationProperties.Name="Skip back 5 seconds"
+            ToolTip.Tip="Go back 5 seconds, but not past the start of this" />
     <!-- The texts are on top of each other, so that the button stays the same size. -->
     <Button x:Name="PlayButton" Click="OnPlay"
             AutomationProperties.Name="Play or pause"
@@ -29,6 +35,12 @@
         <Arc Classes="spinner" />
       </Panel>
     </Button>
+    <Button x:Name="SkipOnButton" Classes="skip note" Content="+5 s" Click="OnSkipOn"
+            m:PlayRow.GoesBelow="True"
+            IsVisible="{Binding $parent[m:PlayButtons].HasSkips}"
+            IsEnabled="{Binding $parent[m:PlayButtons].CanSkip}" ToolTip.ShowOnDisabled="True"
+            AutomationProperties.Name="Skip forward 5 seconds"
+            ToolTip.Tip="Go forward 5 seconds, or to the end of this if there is less left" />
     <ToggleButton x:Name="LoopSampleButton" Classes="skip"
                   IsVisible="{Binding !$parent[m:PlayButtons].IsOnlyPlay}"
                   IsChecked="{Binding $parent[m:PlayButtons].IsLooping, Mode=TwoWay}"
@@ -36,5 +48,5 @@
                   ToolTip.Tip="Play this again and again, until this is turned off">
       <Path Data="{StaticResource LoopIcon}" />
     </ToggleButton>
-  </StackPanel>
+  </m:PlayRow>
 </UserControl>

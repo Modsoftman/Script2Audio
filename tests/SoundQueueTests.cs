@@ -4,6 +4,7 @@
 // in it starts, stops or jumps suddenly enough to click.
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -93,6 +94,31 @@ public class SoundQueueTests {
     public void AVeryShortSoundStillPlays() {
         Assert.Single(Play(new SoundQueue(Wav(1), loop: false, seconds: null)));
         Assert.Empty(new SoundQueue(Wav(0), loop: true, seconds: 1).Pieces);
+    }
+
+    // Going to a place in a sound, in any of its repeats, has to give what would have been heard
+    // there, or skipping would jump to other audio, or play a loop for too long.
+    [Theory]
+    [InlineData(false, null)]
+    [InlineData(true, 0.15)]
+    [InlineData(true, 1.234)]
+    [InlineData(true, null)]
+    public void GoesOnFromAnyPlaceAsIfPlayedToThere(bool loop, double? seconds) {
+        byte[] wav = Tones.Wav(37, 0.1, channels: 2);
+        var queue = new SoundQueue(wav, loop, seconds);
+        const int few = 7; // repeats of an endless loop
+        byte[] all = Join(queue.Pieces);
+        for(int place = 0; place <= all.Length / 4; place += 97) {
+            byte[] rest = Join(queue.PiecesFrom(place));
+            int length = Math.Min(rest.Length, all.Length - place * 4);
+            Assert.True(all.AsSpan(place * 4, length).SequenceEqual(rest.AsSpan(0, length)));
+            if(queue.Length is not null) Assert.Equal(all.Length - place * 4, rest.Length);
+        }
+        Assert.Equal(queue.Length is null, queue.PiecesFrom(all.Length / 4 + 1).Any());
+
+        static byte[] Join(IEnumerable<SoundPiece> pieces) => pieces.SelectMany(
+            piece => Enumerable.Repeat(piece.Samples, piece.Times ?? few)).SelectMany(s => s)
+            .ToArray();
     }
 
     // An endless loop has no end to fall to silence at.

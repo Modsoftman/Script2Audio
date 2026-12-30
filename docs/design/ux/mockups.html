@@ -2,7 +2,7 @@
 <!-- The mock-ups of ../ux.md. render.py makes a PNG of each figure. Open this in a browser to see them all. -->
 <html lang="en"><head><meta charset="utf-8"><title>script2audio UX mock-ups</title>
 <style>
-  :root { --paper:#FBF8F2; --panel:#F4EFE5; --strip:#EFE8DA; --rule:#E3DBCC; --muted:#6B6152; --brown:#5E4720;
+  :root { --grip-up:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 53'><linearGradient id='g' x2='1' y2='0'><stop stop-color='%23EBE5DA'/><stop offset='.5' stop-color='%23E3DBCC'/><stop offset='1' stop-color='%23D0C9BB'/></linearGradient><polygon points='0.5,7.5 0.5,44.5 3,51.5 6,51.5 8.5,44.5 8.5,7.5 6,0.5 3,0.5' transform='translate(1 1)' opacity='.1'/><polygon points='0.5,7.5 0.5,44.5 3,51.5 6,51.5 8.5,44.5 8.5,7.5 6,0.5 3,0.5' fill='url(%23g)' stroke='%23BDB3A2'/><path d='M7,10 L2,15 M7,14 L2,19 M7,18 L2,23 M7,22 L2,27 M7,26 L2,31 M7,30 L2,35 M7,34 L2,39 M7,38 L2,43' stroke='%23BDB3A2'/></svg>"); --grip:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 53 10'><linearGradient id='g' x2='0' y2='1'><stop stop-color='%23EBE5DA'/><stop offset='.5' stop-color='%23E3DBCC'/><stop offset='1' stop-color='%23D0C9BB'/></linearGradient><polygon points='7.5,0.5 44.5,0.5 51.5,3 51.5,6 44.5,8.5 7.5,8.5 0.5,6 0.5,3' transform='translate(1 1)' opacity='.1'/><polygon points='7.5,0.5 44.5,0.5 51.5,3 51.5,6 44.5,8.5 7.5,8.5 0.5,6 0.5,3' fill='url(%23g)' stroke='%23BDB3A2'/><path d='M10,7 L15,2 M14,7 L19,2 M18,7 L23,2 M22,7 L27,2 M26,7 L31,2 M30,7 L35,2 M34,7 L39,2 M38,7 L43,2' stroke='%23BDB3A2'/></svg>"); --paper:#FBF8F2; --panel:#F4EFE5; --strip:#EFE8DA; --rule:#E3DBCC; --muted:#6B6152; --brown:#5E4720;
           --amber:#B8893E; --chip:#EADFC9; --btn:#ECE3D1; --line:#C9B896; --field:#DCD2C0; --red:#A8412D; --blue:#0078D4; }
   * { box-sizing:border-box; }
   body { margin:0; background:#fff; font-family:"Segoe UI",sans-serif; color:#1b1b1b; }
@@ -14,8 +14,11 @@
   .menu { background:var(--panel); border-bottom:1px solid var(--rule); display:flex; align-items:center; font-size:.875em; }
   .menu span { padding:.5em .65em; } .menu .on { background:var(--chip); padding:.65em .8em; }
   .cols { flex:1; display:flex; min-height:0; }
-  .nav { background:var(--panel); border-right:5px solid var(--rule); padding:.6em 0; font-size:.875em; }
+  .nav { background:var(--panel); border-right:7px solid var(--rule); padding:.6em 0; font-size:.875em; }
   .nav div { padding:.28em .8em; } .nav .sel { background:var(--chip); } .nav .sub { padding-left:2em; }
+  .nav, .panel:not(.solo) { position:relative; }
+  .nav::after, .panel:not(.solo)::before { content:""; position:absolute; top:calc(50% - 26px); width:10px; height:53px; background:var(--grip-up); }
+  .nav::after { right:-9px; } .panel:not(.solo)::before { left:-8px; }
   .script { flex:1; overflow:hidden; min-width:0; }
   .script h1 { font:400 1.6em Georgia; margin:0; padding:.35em .7em; border-bottom:1px solid #ccc; }
   .script h2 { font:400 1.2em Georgia; margin:0; padding:.55em .8em .3em; border-top:1px solid #ccc; display:flex; gap:.5em; align-items:center; }
@@ -25,7 +28,7 @@
   .ln.e { padding-top:.6em; padding-bottom:.6em; border-bottom:1px solid #ccc; }
   .ln.cur { background:#E0E0DC; } .ln .ph { color:#a39a8b; } .ln i { font-style:normal; color:#1F63B5; font-size:.875em; }
   .add { padding:.3em 1em .8em 1.15em; }
-  .panel { background:var(--panel); border-left:5px solid var(--rule); display:flex; flex-direction:column; flex:none; }
+  .panel { background:var(--panel); border-left:7px solid var(--rule); display:flex; flex-direction:column; flex:none; }
   .panel.solo { border:1px solid #cfc5b2; }
   .phead { display:flex; align-items:center; gap:.2em; padding:.55em .8em .45em; }
   .phead b { font:400 1.15em Georgia; flex:1; }
@@ -54,8 +57,7 @@
   .in.d, .box.d { color:#8d8475; } .in.no { background:transparent; border-color:var(--rule); color:#c3b9a8; } .in.no::after { border-color:#c9bfae; }
   .u { font-size:.8125em; color:var(--muted); margin-left:.5em; } .undo { margin-left:auto; color:var(--brown); font-size:.9em; }
   .box { white-space:pre-wrap; line-height:1.32; padding:.2em .4em; }
-  .grip { height:.7em; display:flex; justify-content:center; align-items:center; cursor:ns-resize; } .grip::before { content:""; width:2.6em; height:.22em; border-radius:2px; background:var(--line); }
-  .grip.hot::before { background:var(--amber); }
+  .grip { height:17px; padding-top:1px; box-sizing:border-box; display:flex; justify-content:center; align-items:flex-start; cursor:ns-resize; } .grip::before { content:""; width:53px; height:10px; background:var(--grip); }
   .chips { display:flex; flex-wrap:wrap; gap:.25em; margin:.1em 0 .45em; } .chips span { font-size:.75em; background:var(--chip); color:var(--brown); border-radius:1em; padding:.12em .75em; } .chips .on { background:var(--amber); color:#fff; }
   .seg { display:inline-flex; border:1px solid var(--line); border-radius:3px; overflow:hidden; font-size:.875em; } .seg span { padding:.28em .7em; background:var(--btn); color:var(--brown); border-right:1px solid var(--line); } .seg span:last-child { border:0; } .seg .on { background:var(--amber); color:#fff; }
   .c { display:inline-flex; align-items:center; gap:.45em; font-size:.9em; } .c::before { content:""; width:1.05em; height:1.05em; border:1px solid #777; border-radius:3px; background:#fff; } .c.on::before { content:"✓"; background:var(--amber); border-color:var(--amber); color:#fff; font-size:.95em; line-height:1.05em; text-align:center; }
@@ -117,7 +119,7 @@ const sound = () => head('Sound', { nomark: 1 }) + `<div class="strip">${play('0
   { f=65 rain:24
   | f=30..60 6?{ wind:4 }
   | f=15..95 3?{ T:2..4 thunder } }
-]</div><div class="grip hot"></div>
+]</div><div class="grip"></div>
    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:.3em">${btn('Browse…')}${btn('Synthesize…')}${btn('Regenerate')}</div>` +
   mix({ Volume: '60' }) + group('Trim', 'the file isn’t changed', row('Start', '0', 'seconds', { c: 't' }) + row('End', '0', 'seconds', { c: 't' }) + `<div class="f" style="margin-top:.4em"><label></label>${btn('Trim &amp; Level…')}</div>`) + `</div>`;
 const cue = stop => head('Sound cue') + `<div class="strip">${play(stop ? '' : '0:00 of 0:24', { no: stop })}</div><div class="body">
@@ -142,7 +144,7 @@ const settings = (names, on, value, unit, o = {}) => `<div class="g" style="marg
 const synthFrame = (kind, about, length, recipe, tools, keys, set) => `<div class="win" style="padding:16px;gap:10px">
   <div class="r"><label class="note" style="width:4em">Sound</label><span class="in" style="width:17em">${kind}</span><span class="note" style="margin-left:1em">${about}</span></div>
   <div><div class="r"><span class="note">Recipe</span><span class="say">${length}</span></div>
-  <div class="box" style="height:9em;margin-top:.2em">${recipe}</div><div class="grip hot"></div></div>
+  <div class="box" style="height:9em;margin-top:.2em">${recipe}</div><div class="grip"></div></div>
   <div class="r" style="gap:.4em">${tools}<span style="margin-left:auto"></span>${btn('Insert example')}</div>${keys}${set}<div style="flex:1"></div>
   <div class="r"><span class="ic q" style="margin:0">?</span><span style="margin:auto" class="r">${playing()}</span>${btn('Use This Sound','main')}&nbsp;${btn('Cancel')}</div></div>`;
 const sep = '<span class="sep"></span>';

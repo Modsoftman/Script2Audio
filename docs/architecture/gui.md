@@ -16,6 +16,9 @@ Read this before you change anything in `gui`. The dialogs that belong to one ar
 | `gui/DialogSizes.cs` | Makes the dialogs larger with the text, keeps them on the screen, and remembers the sizes of the larger ones |
 | `gui/TextSizes.cs` | The size of all the text, and of what grows with it |
 | `gui/TakesRow.cs` | The row with the takes in the play strip |
+| `gui/PlayRow.cs` | The buttons that play something, on one line or two |
+| `gui/Grip.cs` | The raised grip in the middle of the dividers and the handles, with its glow |
+| `gui/SizeHandle.cs` | The handle under a box for long text, and the heights that it remembers |
 | `gui/SettingRow.cs` | One setting in the panel, with its label, unit and ↺ |
 | `gui/VoiceLine.cs` | The name of a character's voice in the panel, with its two buttons, level with each other by the middle of their letters |
 | `gui/BlankRows.cs` | The blank lines in one place, while they are shown |
@@ -48,7 +51,7 @@ It is too long to read whole, so search for one of these methods and read around
 | Adding, deleting and moving entries | `InsertEntry`, `OnDeleteEntry`, `MoveCurrent` |
 | Voices, and playing samples | `OnChangeVoice`, `OnChooseAction`, `PlaySpeechAsync`, `PlaySoundAsync` |
 | Chapters in files, importing and exporting | `LinkToFileAsync`, `MoveToFileAsync`, `ImportScriptAsync` |
-| Playing the script | `UpdateMix`, `OnPlayMix`, `SkipTo`, `FollowMix`, `ShowMixTime`, `ShowMixBusy`, `ShowNotes` |
+| Playing the script | `UpdateMix`, `OnPlayMix`, `SkipTo`, `SkipSeconds`, `FollowMix`, `ShowMixTime`, `ShowMixBusy`, `ShowNotes` |
 | Help, the key and updates | `ShowHelpAsync`, `UseKey`, `CheckForUpdatesQuietlyAsync` |
 
 A change goes like this: a control or a method changes the `ScriptDocument`, its `Changed` event has `RefreshSoon` call `Refresh`, once for however many things changed together. `Refresh` has `history` record the change, `ScriptDocumentChecker` look for mistakes and `LiveMix` bring the mix up to date, and shows it all. So a new feature mostly changes the document, and leaves the rest to `Refresh`.
@@ -86,11 +89,24 @@ A change goes like this: a control or a method changes the `ScriptDocument`, its
 - `PlaceKeeper` puts the main window back before it opens, and notes its size and place whenever they change, but only while it is neither maximized nor minimized. Windows says that a window has another size before it says that it was maximized, so `PlaceKeeper` looks a moment later. A place is in the pixels of the screen and a size is scaled, so `WindowPlace` needs the `ScreenArea` of a screen, with its scaling, to compare the two. Try a change on two screens with different scalings, as the tests have only one.
 - `DialogSizes` sees to every dialog by itself as it opens: the size in the XAML is for text of the default size, and grows with the text up to the size of the screen. One that is as high as its contents needs those in a `ScrollViewer` of the class `dialog`, with the buttons in a row of their own under it, so that they stay in sight when it has to scroll. The buttons come last in the XAML, or Tab would go to them first.
 - A new dialog that is worth resizing needs `DialogSizes.Remember` before it is shown. The size is remembered under the name of its class, for text of the default size, and only if the user changed it, so that another size in the XAML still reaches everyone else.
+- A box for long text needs a `SizeHandle` under it, with a `Kind`, which is the name that its height is remembered under. The handle gives the box its height through `TextSizes.Height`, so the box has none of its own in the XAML. A click without dragging remembers nothing, so that another height in `SizeHandle.Normal` still reaches everyone else. In `SynthWindow`, `ShareHeight` gives the recipe whatever is left until the user has dragged its handle, and the piano never depends on that height, or it would change while the handle is dragged.
+- The dividers beside the navigation pane and the panel can only be dragged by their grip, and a few pixels around it. That area is 10 pixels wide, but the line only 7, which is how wide their columns are. Nothing else in the template may be hit by the pointer, so a `GridSplitter` has no background, and neither has a `SizeHandle`, which is as wide as its box for its glow.
+
+## The grips
+
+The user chose how these look and move by trying them, so a change to the graphic design should keep them unless they ask for something else:
+
+- **At rest** they nearly have the color of what is around them. They were plain bars at first, amber or brown, which looked like warnings and like a scroll bar, and then raised ones that stood out too much. They have to look raised, with cut corners and diagonal grooves. They must stay slim, and all be the same size.
+- **Under the pointer** the grip turns a pale amber, with a glow that fades out along the line. A whole divider that turned amber was too much.
+- **While one is held,** bands of light run from its middle through the grooves and out along the glow, which pulses. This is an Easter egg that the user is fond of. Never remove it as decoration, and never mention it in the help, `FEATURES.md`, the release notes or on the website. It asks for frames only while the grip is held.
+
+`Grip` has the sizes and the timing as constants, and draws everything. Its colors are the `Grip…Brush` resources of the light and the dark theme in `GuiApp.axaml`, and `AmberBrush` for the glow. The styles there say when each applies.
 
 ## Nothing moves under the pointer
 
 - Nothing that can be clicked in the panel moves because of what was clicked. What can't be used is dimmed in its place, not hidden, and text that varies has a fixed space.
 - `PanelFrame` is the whole panel. Its top (`PanelTop`) and the play strip (`PlayStrip`) are outside the `ScrollViewer`, so they never scroll. `ShowPanelTop` says what the top has for each kind of entry, and whether there is a strip. The strip has templates of its own, by the kind of entry, and never changes height for one entry at one width. A cue that stops a sound keeps it, with **Play** dimmed, or the settings would move when its action is changed. `EntryPanel` has only the settings, so code about the whole panel, such as for the focus, has to use `panelFrame`.
+- `PlayRow` puts some of the buttons for playing on a second line in a narrow panel. That may depend only on widths that never change, so text that varies beside them, as the cost does, needs a `PlayRow.Room` that fits the longest.
 - The open list of takes must never cover **New take** or **Delete take**, where the second click of a double-click would pay for a take or delete one. So `TakesRow` puts them beside the list, or above it in a narrow panel, and decides that only by widths that don't depend on what the dialog has. **Delete take** deletes paid speech without asking, so keep it so.
 - The description of a voice is shown in full, and always has room for three lines, so that a short one moves nothing when the voices arrive. An empty mood says that a cloned voice can't have one.
 - `ShowPanelTop` sets `IsEnabled` in code, which a style can't override, so it looks at `IsReadOnly` itself.

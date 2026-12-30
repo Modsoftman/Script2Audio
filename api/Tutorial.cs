@@ -61,9 +61,9 @@ public class Tutorial {
                 "look like a heading.")),
         new(null,
             Stop(TutorialPart.Transport,
-                "These play the script from wherever you are, and go to the part before or " +
-                "after. The balloons are hidden while the script plays, and come back as " +
-                "soon as you pause it. Try Play script now."),
+                "These play the script from wherever you are, go to the part before or " +
+                "after, and skip 5 seconds. The balloons are hidden while the script " +
+                "plays, and come back as soon as you pause it. Try Play script now."),
             Stop(TutorialPart.Navigation,
                 "This opens the navigation pane, with the chapters, sections and " +
                 "bookmarks. While the script plays, click there or in the script, or use " +
