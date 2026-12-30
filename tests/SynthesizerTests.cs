@@ -192,6 +192,17 @@ public class SynthesizerTests {
         Assert.NotEqual(samples, Load(second));
     }
 
+    // Whether an instrument is the default or comes after "music," must not change anything, not
+    // even the rests that are left to chance.
+    [Theory]
+    [InlineData("music, i=harp C4 T:0..2 i=piano v=60 (E4 G4) T:0..2 C5",
+                "harp, C4 T:0..2 i=piano v=60 (E4 G4) T:0..2 C5")]
+    [InlineData("music, seed=5 { i=harp C4 T:0..2 E4 | i=drums kick T:0..2 hat }",
+                "harp, seed=5 { C4 T:0..2 E4 | i=drums kick T:0..2 hat }")]
+    public void MusicSoundsLikeItsFirstInstrument(string music, string expected) {
+        Assert.Equal(Load($"[{expected}]"), Load($"[{music}]"));
+    }
+
     // Without a ?, what was picked is repeated exactly, and scripts rely on both.
     [Fact]
     public void OnlyARepeatWithAQuestionMarkPicksAnewEachTime() {

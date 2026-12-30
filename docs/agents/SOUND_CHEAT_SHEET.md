@@ -20,6 +20,7 @@ Write `name: [instrument, settings notes]; volume=60` under `Sounds`, or `{[inst
 - **`drums`** has names in place of notes: `kick` `snare` `hat` `open` `clap` `high` `mid` `low` `ride` `crash`.
 - **Sounds without notes:** `[heartbeat]` `[monitor]` `[phone]` `[ringing]` `[wind]` `[surf]` `[static]` `[drone]`. Morse code has words: `[morse, SOS]`.
 - **Repeats:** `4{ … }` plays exactly the same four times. `4?{ … }` picks what is left to chance anew each time.
+- **Settings for some notes only:** `C4 { v=50 d=8 D4 E4 } F4`. After the `}`, everything is as before.
 - **Parts:** `{ … | … }` plays them together. `i=drums` or `i=music-box` goes on with another instrument.
 - **Ties and glides:** `C4~ C4` is one long note, and `C4/G4:2` slides.
 - **Left to chance:** `T:1..4` is a rest of 1 to 4 ticks, and `f=35..60` a force that differs. `s=0?` has each voice differ a little.
@@ -66,7 +67,7 @@ storm: [weather, t=60
 
 The app reports all of those, but not these:
 
-- **Settings hold until they change,** even after a repeat ends. Those of a part end with it.
+- **Settings hold until they change,** or until the `}` of the braces that they are in, also each time in a repeat.
 - **Parts can have different lengths,** so add up the beats in each. If one is too short, nothing says so.
 - **What is left to chance can last longer than you expect.** Give the rain under it some time to spare.
 

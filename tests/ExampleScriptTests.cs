@@ -110,12 +110,14 @@ public sealed class ExampleScriptTests: IDisposable {
     }
 
     // It has every sound that can be synthesized, and the examples of the notation in the help.
+    // Step 14 of docs/design/ux.md adds one with "music,".
     [Fact]
     public void TheSynthesizedSoundsHaveNoMistakes() {
         CheckResult result = ScriptParser.Parse(File.ReadAllBytes(
             Path.Combine(AppContext.BaseDirectory, "synthesized_sounds.s2a")), folder);
         Assert.Empty(result.Problems);
-        Assert.Empty(SynthRecipe.Names.Except([SynthRecipe.TbdName]).Except(
+        string[] missing = [SynthRecipe.TbdName, SynthRecipe.MusicName];
+        Assert.Empty(SynthRecipe.Names.Except(missing).Except(
             result.Script.Blocks.OfType<Cue>().Select(
                 cue => SynthRecipe.Parse(cue.Sound.Path).Name)));
     }

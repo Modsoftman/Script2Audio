@@ -15,9 +15,10 @@ using System.Text.RegularExpressions;
 // SYNTH TUNE READER
 // Reads one tune. This is the only thing that decides what is wrong with the notes of a recipe. Its
 // methods return a sentence that says what that is, or null if nothing is. "instrument" is the name
-// of the one that plays, up to the first i=. In them, "hits" are the names that the instrument has
-// in place of notes, of drums, foley or the weather, which can't be tied or glide, or null if it
-// has notes. "seed" changes what is left to chance, unless it is null.
+// of the one that plays, up to the first i=, or SynthRecipe.MusicName if none does until then. In
+// them, "hits" are the names that the instrument has in place of notes, of drums, foley or the
+// weather, which can't be tied or glide, or null if it has notes. "seed" changes what is left to
+// chance, unless it is null.
 //
 class SynthTuneReader(string instrument, int? seed) {
     const int DefaultTempo = 120, MostLevel = 100;
@@ -142,8 +143,9 @@ class SynthTuneReader(string instrument, int? seed) {
     }
 
     // ITEM
-    // A word of the notation or, if "Parts" isn't null, everything from a { to its }. What repeats
-    // isn't one of these, but is written out. "Number" is the place of its word in the text, and
+    // A word of the notation or, if "Parts" isn't null, everything from a { to its }, with a | in
+    // it. What repeats isn't one of these, but is written out, each time with its { and } around it
+    // if anything is set in it. "Number" is the place of its word in the text, and
     // "Copy" tells the copies apart that repeats with a ? make, or is 0. What is left to chance
     // comes only from those, so the copies of any other repeat are all the same.
     //
@@ -174,6 +176,8 @@ class SynthTuneReader(string instrument, int? seed) {
 
         // What started the ramp, if there is one.
         public SynthToken Ramp;
+
+        public Level Copy() => (Level)MemberwiseClone();
     }
 
     // SHIFTS
@@ -195,10 +199,11 @@ class SynthTuneReader(string instrument, int? seed) {
 
     // STATE
     // What is in effect where a part has been read up to. Each part starts with a copy of what is
-    // in effect around it, and whatever it changes is only for itself.
+    // in effect around it, and whatever it changes is only for itself. So is what is set each time
+    // that something repeats.
     //
     class State {
-        // The name of the one that plays.
+        // The name of the one that plays, or null if none has been set.
         public string Instrument;
         public IReadOnlyList<string> Hits => SynthRecipe.FindHits(Instrument);
 
@@ -246,6 +251,28 @@ class SynthTuneReader(string instrument, int? seed) {
         public List<(int Key, int Note)> Held = [];
 
         public double Seconds => Clock.SecondsAt(Place);
+
+        // The first letters of what has been set since the last { of something that repeats, or
+        // since the start of the part.
+        public HashSet<char> Changed = [];
+
+
+        // ENTER
+        // Is for the { of something that repeats. Returns what is in effect, for Leave. As in
+        // parts, a ramp that is going on can't be ended in there.
+        //
+        public State Enter() {
+            var around = (State)MemberwiseClone();
+            (around.Volume, around.Pan) = (Volume.Copy(), Pan.Copy());
+            (around.Force, around.Shift) = (Force.Copy(), Shift.Copy());
+            foreach(Level level in new[] { Volume, Pan, Force, Shift }) {
+                level.IsFixed |= level.IsRamping;
+            }
+            IsTempoFixed |= IsTempoRamping;
+            Owns = new(Owns);
+            Changed = [];
+            return around;
+        }
     }
 
     readonly List<SynthNote> notes = [];
@@ -293,7 +320,7 @@ class SynthTuneReader(string instrument, int? seed) {
     // mistake is.
     //
     public SynthTune Read(string text, int from, out string mistake, out SynthToken mistaken) {
-        var state = new State { Instrument = instrument };
+        var state = new State { Instrument = IsMusic ? null : instrument };
         if(HasTicks) state.Clock = new SynthClock(Fraction.Zero, 0, DefaultTicks);
         volume.Spans.Add([]);
         pan.Spans.Add([]);
@@ -340,19 +367,19 @@ class SynthTuneReader(string instrument, int? seed) {
         foreach(SynthToken token in tokens) {
             blamed = token;
             // What is for single sounds doesn't count, so that adding it doesn't change anything
-            // that others leave to chance.
-            if(!token.IsOwn) number++;
+            // that others leave to chance. Nor does an instrument, so that "music, i=piano" is the
+            // same as "piano,".
+            if(!token.IsOwn && !(token.IsControl && token.Text[0] == 'i')) number++;
             switch(token.Text) {
                 case SynthTune.Open when last is not null && IsCount(last.Text):
                     return $"There can't be a blank between '{last.Text}' and the {{, as in " +
                            "4{ C4 E4 }.";
                 case [.., '{']:
-                    if(token.IsRepeat && !Positive.IsMatch(CountOf(token.Text))) {
+                    if(token.Text != SynthTune.Open && !Positive.IsMatch(CountOf(token.Text))) {
                         return $"The count in '{token.Text}' must be a whole number above 0, as " +
                                "in 4{ C4 E4 }, or 4?{ C4 E4 }.";
                     }
                     var group = new Item(token, [[]]);
-                    if(!token.IsRepeat) items.Add(group);
                     outer.Push((items, group));
                     items = group.Parts[0];
                     break;
@@ -370,12 +397,10 @@ class SynthTuneReader(string instrument, int? seed) {
                     if(outer.Count == 0) return "There is a } without a { in front of it.";
                     (items, Item closed) = outer.Pop();
                     blamed = closed.Token;
-                    if(closed.Token.IsRepeat) {
-                        if(Repeat(closed, items) is string mistake) return mistake;
-                    } else if(closed.Parts.Count < 2) {
-                        return "There must be a | between the { and the }, with notes on both " +
-                               "sides, as in { C3:1 | E4 G4 }, or a count right in front of the " +
-                               "{, as in 4{ C4 E4 }.";
+                    if(closed.Parts.Count > 1) {
+                        items.Add(closed);
+                    } else if(Repeat(closed, items) is string mistake) {
+                        return mistake;
                     }
                     break;
                 case not null when token.Text.StartsWith(SynthRecipe.SeedStart):
@@ -399,8 +424,11 @@ class SynthTuneReader(string instrument, int? seed) {
         return items.Exists(item => item.Parts is not null || item.Token.IsEvent);
     }
 
-    // Returns the count of a repeat such as 4{ or 4?{.
-    static string CountOf(string text) => text[..^(IsVaried(text) ? 2 : 1)];
+    // Returns the count of a repeat such as 4{ or 4?{, which is 1 for a { without any.
+    static string CountOf(string text) {
+        return text == SynthTune.Open ? "1" : text[..^(IsVaried(text) ? 2 : 1)];
+    }
+
     static bool IsVaried(string text) => text.EndsWith("?{");
 
     // Whether it would be a count if a { came right after it.
@@ -409,10 +437,15 @@ class SynthTuneReader(string instrument, int? seed) {
                                : text.All(char.IsAsciiDigit);
     }
 
-    // Adds what is in "group" to "items", as many times as the count in front of its { says.
+    // Adds what is in "group" to "items", as many times as the count in front of its { says. If
+    // anything is set in it, each time is between a { and a }, where ReadPart starts and ends that.
     static string Repeat(Item group, List<Item> items) {
         List<Item> part = group.Parts[0];
         if(!HasNotes(part)) return $"There are no notes between '{group.Text}' and its }}.";
+        if(part.Exists(item => item.Token.IsControl)) {
+            part = [new Item(group.Token), ..part,
+                    new Item(new SynthToken(0, 0, SynthTune.Close))];
+        }
         if(!TryReadNumber(CountOf(group.Text), out long count) ||
            count > (MostItems - items.Count) / part.Count) {
             return DescribeTooLong();
@@ -442,13 +475,25 @@ class SynthTuneReader(string instrument, int? seed) {
             return isInside ? "There are no notes in one of the parts between { and }."
                  : IsFoley ? "There is nothing to hit, such as woodstep T woodstep."
                  : IsWeather ? "There is no weather, such as rain:4 thunder."
+                 : IsMusic ? "There are no notes, such as i=piano C4 E4 G4."
                  : state.Hits is not null ? "There are no drums, such as kick hat snare hat."
                                           : "There are no notes, such as C4 E4 G4.";
         }
+        // What was in effect before each { of something that repeats.
+        var around = new Stack<State>();
         for(int i = 0; i < items.Count; i++) {
             Item item = items[i];
+            if(IsEnter(item)) {
+                around.Push(state.Enter());
+                continue;
+            }
+            if(IsLeave(item)) {
+                if(Leave(state, around.Pop()) is string wrong) return wrong;
+                continue;
+            }
             blamed = item.Token;
             if(++itemCount > MostItems) return DescribeTooLong();
+            if(item.Token is { IsControl: true, IsOwn: false }) state.Changed.Add(item.Text[0]);
             chance = Reseed(Mix(Mix(state.Copy, item.Copy), (ulong)item.Number), seed);
             string mistake =
                 item.Parts is not null           ? ReadParts(item, state) :
@@ -465,17 +510,71 @@ class SynthTuneReader(string instrument, int? seed) {
                DescribeOpenRamp(force, state.Force) ?? DescribeOpenRamp(shift, state.Shift);
     }
 
+    // Whether it is the start or the end of one time that something repeats.
+    static bool IsEnter(Item item) => item.Parts is null && item.Token.IsOpen;
+    static bool IsLeave(Item item) => item.Parts is null && item.Token.Text == SynthTune.Close;
+
+
+    // LEAVE
+    // Is for the } of something that repeats. Everything that was set in there is again as it was
+    // "around" it, just as if it were set to that here. A tie goes on.
+    //
+    string Leave(State state, State around) {
+        string mistake = LeaveLevel(volume, state.Volume, around.Volume) ??
+                         LeaveLevel(pan, state.Pan, around.Pan) ??
+                         LeaveLevel(force, state.Force, around.Force) ??
+                         LeaveLevel(shift, state.Shift, around.Shift);
+        if(mistake is not null) return mistake;
+        if(state.Tied is not null && state.Instrument != around.Instrument) {
+            blamed = state.Tied;
+            return $"'{state.Tied.Text}' can't be tied to a note of another instrument, which " +
+                   "plays again after the }.";
+        }
+        if(state.Changed.Contains('t')) {
+            state.Clock = new SynthClock(state.Place, state.Seconds, around.Clock.Tempo,
+                                         Rubato: state.Clock.Rubato);
+        }
+        if(state.Changed.Contains('m')) StartMeter(state, around.Meter.Beats, around.Meter.Unit);
+        if(state.Changed.Contains('r')) {
+            state.PhraseBars = around.PhraseBars;
+            StartPhrase(state, around.Clock.Rubato.Amount);
+        }
+        (state.Instrument, state.Length) = (around.Instrument, around.Length);
+        (state.Accent, state.Uneven, state.Owns) = (around.Accent, around.Uneven, around.Owns);
+        (state.Forces, state.Shifts) = (around.Forces, around.Shifts);
+        (state.IsTempoFixed, state.Changed) = (around.IsTempoFixed, around.Changed);
+        return null;
+
+        string LeaveLevel(Scale scale, Level level, Level before) {
+            if(!before.IsRamping &&
+               DescribeOpenRamp(scale, level, " before the }") is string open) {
+                return open;
+            }
+            if(state.Changed.Contains(scale.Ramp[0])) {
+                AddSpan(scale, level, state.Seconds, level.Value);
+                level.Value = before.Value;
+            }
+            level.IsFixed = before.IsFixed;
+            return null;
+        }
+    }
+
+
+    // Whether there is no instrument until an i=.
+    bool IsMusic => instrument == SynthRecipe.MusicName;
+
     // These can't be mixed with anything else, so this is for all of the tune.
     bool IsFoley => instrument == SynthRecipe.FoleyName;
     bool IsWeather => instrument == SynthRecipe.WeatherName;
     bool HasForce => SynthRecipe.HasForce(instrument);
     bool HasTicks => SynthRecipe.HasTicks(instrument);
 
-    string DescribeOpenRamp(Scale scale, Level level) {
+    // "where" is where it has to end, if that isn't anywhere after it.
+    string DescribeOpenRamp(Scale scale, Level level, string where = "") {
         if(!level.IsRamping) return null;
         blamed = level.Ramp;
-        return $"The {scale.What} ramp that starts at the last {scale.Ramp} needs an end, such " +
-               $"as {scale.Example}.";
+        return $"The {scale.What} ramp that starts at the last {scale.Ramp} needs an end{where}, " +
+               $"such as {scale.Example}.";
     }
 
 
@@ -1112,13 +1211,18 @@ class SynthTuneReader(string instrument, int? seed) {
             return $"With '{text}', there is no beat {state.Accent.LastBeat} for the accents to " +
                    "be on. Put another a= in front of it.";
         }
+        StartMeter(state, (int)beats,
+                   int.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture));
+        return null;
+    }
+
+    // Starts a bar of this time signature here, and a phrase if there is rubato.
+    void StartMeter(State state, int beats, int unit) {
         bars = bars is null ? 0
                             : bars + Math.Ceiling(state.Meter.BarsTo(state.Place).ToDouble());
-        int unit = int.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture);
-        state.Meter = new Meter(state.Place, (int)beats, unit);
+        state.Meter = new Meter(state.Place, beats, unit);
         // By itself, a time signature mustn't change anything, however little.
         if(state.Clock.Rubato.Amount > 0) StartPhrase(state, state.Clock.Rubato.Amount);
-        return null;
     }
 
 
@@ -1190,9 +1294,10 @@ class SynthTuneReader(string instrument, int? seed) {
     string StartTempoRamp(List<Item> items, int index, State state) {
         const string ramp = SynthTune.TempoRamp;
         if(state.IsTempoFixed) return DescribeFixed(ramp, "tempo");
-        int end = items.FindIndex(index + 1, item => item.Token.IsControl && item.Text[0] == 't');
+        int end = FindTempo(items, index + 1);
         if(end < 0) {
-            return $"The tempo ramp that starts at the last {ramp} needs an end, such as t=90.";
+            return $"The tempo ramp that starts at the last {ramp} needs an end, such as t=90. " +
+                   "If it starts between { and }, it has to end there too.";
         }
         if(items[end].Text == ramp) {
             blamed = items[end].Token;
@@ -1222,6 +1327,20 @@ class SynthTuneReader(string instrument, int? seed) {
     }
 
 
+    // Returns the index of the next tempo from "index" on, or -1 if there is none. One that is set
+    // in something that repeats is only for that, so it doesn't count from outside.
+    static int FindTempo(List<Item> items, int index) {
+        int depth = 0;
+        for(; index < items.Count && depth >= 0; index++) {
+            Item item = items[index];
+            if(IsEnter(item)) depth++;
+            if(IsLeave(item)) depth--;
+            if(depth == 0 && item.Token.IsControl && item.Text[0] == 't') return index;
+        }
+        return -1;
+    }
+
+
     // Returns the first rest whose length is left to chance, or null if there is none. ReadPart
     // reports it if there are too many { to look in.
     static SynthToken FindChanceRest(List<Item> items) {
@@ -1241,7 +1360,17 @@ class SynthTuneReader(string instrument, int? seed) {
     bool Measure(List<Item> items, Fraction length, out Fraction beats) {
         beats = Fraction.Zero;
         if(!RuntimeHelpers.TryEnsureSufficientExecutionStack()) return false;
+        // The length of the notes in front of each { of something that repeats.
+        var around = new Stack<Fraction>();
         foreach(Item item in items) {
+            if(IsEnter(item)) {
+                around.Push(length);
+                continue;
+            }
+            if(IsLeave(item)) {
+                length = around.Pop();
+                continue;
+            }
             if(++itemCount > MostItems) return false;
             if(item.Parts is not null) {
                 Fraction longest = Fraction.Zero;
@@ -1441,6 +1570,9 @@ class SynthTuneReader(string instrument, int? seed) {
         if(!match.Success) return DescribeUnknown(text, state.Instrument);
         string name = match.Groups[1].Value;
         bool isTied = match.Groups[3].Length > 0;
+        if(state.Instrument is null && name is not (SynthTune.Rest or SynthTune.Wait)) {
+            return DescribeMissing(name, text);
+        }
 
         bool isWait = name == SynthTune.Wait, isRest = isWait || name == SynthTune.Rest;
         if(isRest && !isWait && HasTicks) {
@@ -1629,6 +1761,17 @@ class SynthTuneReader(string instrument, int? seed) {
             : $"'{tone}' is too {(key < range.Lowest ? "low" : "high")} for {player}, which " +
               $"plays notes from {range}. The piano has the most notes, from " +
               $"{SynthRecipe.FindRange(SynthRecipe.PianoName)}.";
+    }
+
+    // Returns what is wrong with a note or a chord where there is no instrument.
+    string DescribeMissing(string name, string text) {
+        string wrong = name.Split([' ', '(', ')', '/', '\t', '\n', '\r'],
+                                  StringSplitOptions.RemoveEmptyEntries)
+                           .FirstOrDefault(tone => SynthRecipe.ReadKey(tone) is null);
+        return wrong is not null ? DescribeUnknown(wrong, null)
+            : $"'{text}' has no instrument to play it. Put one in front of it, as in " +
+              $"i={SynthRecipe.PianoName} {text}, or in place of '{SynthRecipe.MusicName}', as " +
+              $"in [{SynthRecipe.PianoName}, {text}].";
     }
 
     string DescribeUnknown(string text, string player) {

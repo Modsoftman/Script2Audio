@@ -383,6 +383,8 @@ public class SynthWindow: Window {
         kindBox.SelectedItem = kindBox.Items.OfType<ComboBoxItem>().FirstOrDefault(
             item => item.Tag is SynthKind own &&
                     (own == kind || own.IsSimple && kind is { IsSimple: true }));
+        // One that isn't in the list is named here.
+        kindBox.PlaceholderText = kind?.Title ?? "Choose a sound";
         simplePanel.IsVisible = kind is { IsSimple: true };
         if(simplePanel.IsVisible) simple = kind;
         foreach(RadioButton choice in simplePanel.Children.Cast<RadioButton>()) {
@@ -390,11 +392,11 @@ public class SynthWindow: Window {
         }
         aboutText.Text = simplePanel.IsVisible ? SynthKind.SimpleAbout : kind?.About ??
                          "These sounds need no file. The app makes them itself, for free.";
-        notesPanel.IsVisible = kind is { IsInstrument: true };
+        notesPanel.IsVisible = kind is { HasTune: true };
         // With notes, there is too much under it for that to have a line of its own.
         aboutText.IsVisible = !notesPanel.IsVisible;
         ToolTip.SetTip(kindBox, notesPanel.IsVisible ? aboutText.Text : null);
-        wordsPanel.IsVisible = kind is { IsInstrument: false, HasNotes: true };
+        wordsPanel.IsVisible = kind is { HasTune: false, HasNotes: true };
         // They are for the instrument where the cursor is, which can be another one.
         pads.IsVisible = padsScroller.IsVisible = editor.Hits is not null;
         foleyPanel.IsVisible = kind?.Name == SynthRecipe.FoleyName;
@@ -756,7 +758,7 @@ public class SynthWindow: Window {
     // on, and a ) or a space after the chord turns it off again, unless the button was used to turn
     // it on.
     void TypeInRecipe(object sender, TextInputEventArgs e) {
-        if(editor.Kind is not { IsInstrument: true }) return;
+        if(editor.Kind is not { HasTune: true }) return;
         if(e.Text == ")") {
             Change(() => e.Handled = editor.CloseChord());
             if(isChordTyped) chordButton.IsChecked = false;

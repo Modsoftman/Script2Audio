@@ -91,10 +91,13 @@ public class SynthTuneTests {
         Assert.Equal(plain.Forces[0], own.Forces[0]);
     }
 
-    // A repeat is the same as writing it out, whatever is in it or around it.
+    // A repeat is the same as writing it out, and whatever is set in braces ends with them. If it
+    // went on, everything after them would be wrong.
     [Theory]
     [InlineData("2{ C4 3{ E4 G4 } C5 }", "C4 E4 G4 E4 G4 E4 G4 C5 C4 E4 G4 E4 G4 E4 G4 C5")]
-    [InlineData("2{ p=9 C4 p~ D4 } p=-9", "p=9 C4 p~ D4 p=9 C4 p~ D4 p=-9")]
+    [InlineData("{ v=50 C4~ } 2{ C4 { d=8 p=9 D4 } E4 t=90 } v~ 2{ d=2 F4 } v=20 A4",
+                "v=50 C4~ v=100 C4 d=8 p=9 D4 d=4 p=0 E4 t=90 t=120 " +
+                "C4 d=8 p=9 D4 d=4 p=0 E4 t=90 t=120 v~ F4:2 F4:2 v=20 A4")]
     public void RepeatsAreWrittenOut(string text, string expanded) {
         (SynthTune tune, SynthTune expected) = (Read(text), Read(expanded));
         Assert.Equal(expected.Seconds, tune.Seconds);

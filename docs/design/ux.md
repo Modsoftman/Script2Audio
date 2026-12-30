@@ -1,6 +1,6 @@
 # Design: a clearer, steadier window
 
-The user has agreed to this design. Steps 1 to 9 are built, and steps 10 to 14, about [music](#music), are still to come. [Building it](#building-it) says what turned out differently. It reviews the whole GUI, not only the things that were noticed, and suggests one layout that fixes most of them together.
+The user has agreed to this design. Steps 1 to 10 are built, and steps 11 to 14, about [music](#music), are still to come. [Building it](#building-it) says what turned out differently. It reviews the whole GUI, not only the things that were noticed, and suggests one layout that fixes most of them together.
 
 The pictures under **The design** are mock-ups, drawn by `ux/mockups.html`. To change one, edit that, and run `python docs/design/ux/render.py`. The two pictures under **What is wrong** are of the app as it is.
 
@@ -216,7 +216,8 @@ The user asked for this once steps 8 and 9 were built. Steps 10 to 14 are about 
 - **There is only one duration,** the **Note duration** above the piano. It is what a key plays, with **Try without adding** or without it, and what the next note gets. The first choice is **Default (8)**, with whatever the default is at the cursor. A note that is added with it doesn't say its duration, as in `C4`, and changes along with the default. Any other choice is written in the note, as in `C4:8`, even if it is the same as the default, so that the note keeps it. With the cursor in a note, the box shows which of the two that one has, and choosing Default takes its own duration out. **Set as default** adds the `d=` that **Duration** in the line did, for the notes from the cursor on that don't say their own, and the box then says Default. It is dimmed on Default, and when it would change nothing. So Duration leaves the line, for foley and weather too, where it is in ticks.
 - **Each setting has a short explanation** beside **Start Ramp**, with its range, and all of it in the tooltip. It ends by saying that a value can be typed too.
 - **Foley and weather** work in the same way: the values at the cursor, what was changed is added with the next sound, **Try without adding**, and the explanations. With **For**, the values are those of the sound that it names.
-- **`{ }` without a number** plays once, like `1{ }`. With a `|` in it, it is still parts that are played together.
+- **`{ }` without a number** plays once. With a `|` in it, it is still parts that are played together.
+- **Whatever is set in any `{ }` is only for that,** each time in a repeat too. After the `}`, everything is as it was before the `{`.
 
 Older versions of the app can't read a recipe with `music,` or with a plain `{ }`.
 
@@ -269,7 +270,7 @@ Each step is useful by itself, and can be released by itself. They are built one
 | 7 | Foley and weather: first in the list, in the Append menu, and the menus for the categories. The order of the parts of Synthesize | Medium | | Yes |
 | 8 | The rest of Synthesize: its settings share one line | Small | | Yes |
 | 9 | Problems in the status line, folding sections, menus, keys and right-click | Medium | | Yes |
-| 10 | The notation: `music,` and `{ }` without a number | Small | | |
+| 10 | The notation: `music,` and `{ }` without a number | Small | | Yes |
 | 11 | The list of sounds: Music with its default instrument, and the signals and machines in Simple effects. **Proceed** in Generate Speech becomes **Generate** | Medium | 10 | |
 | 12 | The instruments: a menu for each family, and those in the recipe, in place of Instrument in the line | Medium | 11 | |
 | 13 | The settings: one duration, the values at the cursor, adding what was changed with the next note, Try without adding, and the short explanations. Also for foley and weather | Large | 12 | |
@@ -352,10 +353,18 @@ How step 9 differs from the mock-ups:
 - **The list of problems** is as high as the problems in it, up to five, and scrolls if there are more. It has a handle, and the height that is dragged is remembered. A double-click makes it fit again.
 - **The list slides up and down,** and a triangle folds it, as an ✕ looked as if it dismissed the problems.
 
+What step 10 decided, and left for later:
+
+- **A rest needs no instrument,** so `music, R` is right, and silent. A `music,` with nothing after it is a mistake, as for any instrument.
+- **All braces are a scope,** also those of a repeat, whose settings used to go on after it. The user decided this when they tried the step. A ramp has to end in the braces that it starts in, but a tie can cross the ends of a repeat, as it isn't a setting.
+- **An `i=` isn't counted when what is left to chance is picked,** so no change of the default instrument changes the rests.
+- **Music isn't in the list of sounds yet.** Until step 11, the box only shows its name for a recipe that starts with `music,`. Its `SynthKind` is there already.
+- **A key that is pressed where there is no instrument** adds its note, without a sound, and the line above the recipe says what is missing.
+- **The example of synthesized sounds** has no `music,` yet. Once step 14 adds one, take the exception out of `TheSynthesizedSoundsHaveNoMistakes`.
+
 What to look out for in steps 10 to 14:
 
-- **Old recipes keep their sound.** What is left to chance is picked by the number of each word, so those numbers can't change. `music, i=piano D3` has to sound exactly like `piano, D3`.
-- **The reader and the dialog have to agree** on whether a plain `{` repeats or has parts, because what is set in a repeat goes on after it, and what is set in a part doesn't.
+- **Nobody relies on old recipes yet,** the user said, so they may change if there is a reason. What is left to chance is picked by the number of each word, not counting an `i=`. `music, i=piano D3` has to sound exactly like `piano, D3`.
 - **Nothing is written by itself.** Opening a recipe, moving the cursor or trying a key never changes it.
 - **In a ramp,** the value at the cursor is the one that it has reached there. It counts as changed only if the user changes it, so a note that is added in a ramp doesn't end it.
 - **A note at the start of a ramp from silence** can't be heard. When a key is tried at volume 0, the status should say so.

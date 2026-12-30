@@ -132,8 +132,13 @@ public record SynthKind(string Name, string Title, string About) {
         ]),
     ];
 
+    // Notes that have no instrument until an i=. It isn't in the list yet.
+    static readonly SynthKind music = new(SynthRecipe.MusicName, "Music",
+        "Notes without a default instrument. Each is played by the last i= in front of it, as in " +
+        "i=piano C4.");
+
     public static IReadOnlyList<SynthKind> All { get; } =
-        [.. Groups.SelectMany(group => group.Kinds)];
+        [.. Groups.SelectMany(group => group.Kinds), music];
 
     // What the list has in place of those for which IsSimple is true, and explains them.
     public const string SimpleTitle = "Simple effects (wind, surf)",
@@ -142,10 +147,10 @@ public record SynthKind(string Name, string Title, string About) {
                       "how strong it is, choose Foley, or Weather, which has a wind of its own.";
 
     public bool IsSimple => Name is "wind" or "surf" or "static" or "drone";
-    public bool IsInstrument => SynthRecipe.Instruments.Contains(Name);
+    public bool HasTune => SynthRecipe.HasTune(Name);
 
     // Whether notes or words come after its name.
-    public bool HasNotes => IsInstrument || Name == "morse";
+    public bool HasNotes => HasTune || Name == "morse";
 
     // The names that it has in place of notes, or null if it has notes.
     public IReadOnlyList<string> Hits => SynthRecipe.FindHits(Name);
@@ -268,7 +273,7 @@ public class SynthEditor {
         int semicolon = Text.IndexOf(';');
         if(semicolon >= 0) return (semicolon, semicolon + 1);
         if(Kind is not SynthKind kind) return FindText(0, Text.Split(',')[0].Length);
-        if(kind.IsInstrument) {
+        if(kind.HasTune) {
             SynthTune.TryParse(Text, SettingsStart, kind.Name, out _, out SynthToken token);
             return token is null ? null : (token.Start, token.End);
         }
@@ -291,10 +296,10 @@ public class SynthEditor {
 
     // READ TUNE
     // Returns the notes, whose words are where they are in the text, or null if it has a mistake or
-    // isn't for an instrument.
+    // isn't for one that plays any.
     //
     public SynthTune ReadTune() {
-        return Kind is { IsInstrument: true } kind
+        return Kind is { HasTune: true } kind
             ? SynthTune.TryParse(Text, SettingsStart, kind.Name, out _, out _) : null;
     }
 
@@ -313,7 +318,7 @@ public class SynthEditor {
         string settings = remembered.GetValueOrDefault(kind, "");
         // The same number would be another length.
         if(SynthRecipe.HasTicks(kind.Name) != HasTicks) nextLength = null;
-        bool takesOver = settings == "" && kind.IsInstrument && Kind is { IsInstrument: true } &&
+        bool takesOver = settings == "" && kind.HasTune && Kind is { HasTune: true } &&
                          kind.Hits == Kind.Hits;
         if(takesOver) settings = Settings;
         Write(kind.Name + (kind.HasNotes ? $", {settings}" : ""));
@@ -398,20 +403,20 @@ public class SynthEditor {
 
     // FIND SETTING
     // Returns the last word before "place" that says what "what" is there, which can be the start
-    // of a ramp, or null if there is none. What is set in a part between { and } is only for that
-    // part, unless it is one that repeats. If "sound" isn't null, this is about what only that has.
+    // of a ramp, or null if there is none. What is set between { and } is only for that, or for one
+    // part of it. If "sound" isn't null, this is about what only that has.
     //
     string FindSetting(int place, string what, string sound = null) {
         string current = null;
-        var outer = new Stack<(string Setting, bool IsRepeat)>();
+        // What it is in front of each { that is still open.
+        var outer = new Stack<string>();
         foreach(SynthToken token in Tokens.TakeWhile(token => token.End <= place)) {
             if(token.IsOpen) {
-                outer.Push((current, token.IsRepeat));
+                outer.Push(current);
             } else if(token.Text == SynthTune.Next && outer.Count > 0) {
-                current = outer.Peek().Setting;
+                current = outer.Peek();
             } else if(token.Text == SynthTune.Close && outer.Count > 0) {
-                (string setting, bool isRepeat) = outer.Pop();
-                if(!isRepeat) current = setting;
+                current = outer.Pop();
             } else if(sound is null ? token is { IsControl: true, IsOwn: false } &&
                                       token.Text[0] == what[0]
                                     : SetsOwn(token, what, sound)) {
@@ -661,12 +666,13 @@ public class SynthEditor {
 
     IReadOnlyList<string> FindHits(int place) => SynthRecipe.FindHits(InstrumentAt(place));
 
-    // Returns the name of the instrument that plays a note at "place", or null if the text isn't for
-    // one. Foley and weather can't change to another.
+    // Returns the name of the instrument that plays a note at "place", or null if there is none, as
+    // before the first i= of "music,". Foley and weather can't change to another.
     string InstrumentAt(int place) {
-        if(Kind is not { IsInstrument: true } kind) return null;
+        if(Kind is not { HasTune: true } kind) return null;
         string setting = SynthRecipe.HasForce(kind.Name) ? null : FindSetting(place, Instrument);
-        return SynthRecipe.FindInstrument(setting?[Instrument.Length..] ?? "") ?? kind.Name;
+        return SynthRecipe.FindInstrument(setting?[Instrument.Length..] ?? "") ??
+               (kind.Name == SynthRecipe.MusicName ? null : kind.Name);
     }
 
     // Which note the cursor touches, counting from 0, or null if it is in none, to tell whether it
@@ -679,13 +685,15 @@ public class SynthEditor {
     // Returns the recipe of a single note, to hear it by itself for as long as it is held: the one
     // that the cursor touches or, if "isBefore" is true and there is none, the last one before it.
     // It is at full volume, or one at the start of a ramp would be silent. Returns null if there is
-    // no such note, or it is a rest or has a mistake.
+    // no such note, or it is a rest, has no instrument or has a mistake.
     //
     public SynthRecipe Preview(bool isBefore, out string text) {
         text = null;
         Note note = isBefore ? Target : Selected.FirstOrDefault();
-        if(note is null or { IsRest: true } || Kind is not { IsInstrument: true } kind) return null;
-        string tempo = FindSetting(note.Start, Tempo), start = $"{InstrumentAt(note.Start)}, ";
+        if(note is null or { IsRest: true } || InstrumentAt(note.Start) is not string player) {
+            return null;
+        }
+        string tempo = FindSetting(note.Start, Tempo), start = $"{player}, ";
         // Where it is heard, unless it is moving.
         if(FindSetting(note.Start, Pan) is string pan && pan != SynthTune.PanRamp) {
             start += pan + " ";
@@ -709,7 +717,7 @@ public class SynthEditor {
             tempo = null;
             SynthRecipe atMinute =
                 SynthRecipe.TryParse(SynthRecipe.Wrap($"{start}{Tempo}60 {name}"), out _);
-            SynthTune tune = SynthTune.TryParse(Text[NotesStart..], out _, kind.Name);
+            SynthTune tune = SynthTune.TryParse(Text[NotesStart..], out _, Kind.Name);
             if(atMinute is not null && tune is not null) {
                 double ratio = atMinute.Seconds / tune.Lengths[note.Start - NotesStart];
                 tempo = Tempo + Math.Max(1, (long)Math.Round(60 * ratio));

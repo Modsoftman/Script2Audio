@@ -24,7 +24,7 @@
         <StackPanel Classes="field">
           <TextBlock Text="Sound" />
           <ComboBox x:Name="KindBox" m:TextSizes.Width="280" HorizontalAlignment="Left"
-                    MaxDropDownHeight="600" PlaceholderText="Choose a sound"
+                    MaxDropDownHeight="600"
                     SelectionChanged="OnChooseKind">
             <ComboBox.Styles>
               <Style Selector="ComboBoxItem">

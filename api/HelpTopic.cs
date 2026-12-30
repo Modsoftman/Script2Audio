@@ -62,6 +62,7 @@ public record HelpTopic(string Document, string Heading) {
     //
     public static HelpTopic ForInstrument(string name) {
         if(name == SynthRecipe.TbdName) return Parse("add-a-sound-before-you-have-its-file");
+        if(name == SynthRecipe.MusicName) return new HelpTopic(Notation, "several-instruments");
         if(!SynthRecipe.Names.Contains(name)) {
             return new HelpTopic(Instruments, "the-instruments-at-a-glance");
         }
@@ -83,7 +84,7 @@ public record HelpTopic(string Document, string Heading) {
     public static HelpTopic ForRecipe(string text, int place) {
         int comma = text.IndexOf(',');
         string name = Regex.Replace(text.Split(',')[0].Trim(), @"\s+", " ").ToLowerInvariant();
-        if(comma < 0 || place <= comma || !SynthRecipe.Instruments.Contains(name)) {
+        if(comma < 0 || place <= comma || !SynthRecipe.HasTune(name)) {
             return text[..Math.Min(place, text.Length)].Contains(SynthRecipe.SeedStart)
                 ? new HelpTopic(Notation, "other-choices-with-a-seed") : ForInstrument(name);
         }

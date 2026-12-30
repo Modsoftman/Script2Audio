@@ -203,6 +203,7 @@ theme: [music box, t=90
 | `[cello, notes]` | A real cello, warm and close to a voice, from C2 to A5. Notes that are tied are played with one stroke of the bow. |
 | `[double bass, notes]` | A real double bass, bowed, deep and heavy, from E1 to G4. Notes that are tied are played with one stroke of the bow. |
 | `[timpani, notes]` | Real kettledrums, for a big moment or a roll, from C2 to C4. |
+| `[music, notes]` | No sound of its own, but any of the instruments above and `drums`, each named with `i=` in front of its notes, as in `[music, i=piano C4 E4]`. [No default instrument](MUSIC_NOTATION.md#no-default-instrument) says more. |
 | `[drums, notes]` | A drum machine. Its notes are the [names of drums](MUSIC_NOTATION.md#drums), such as `kick` and `snare`. |
 | `[foley, notes]` | Footsteps on wood or stone, slaps, knocks, a door that opens or shuts, or a man who says eww or yuck, as hard, as fast and as uneven as you say, from recordings. It has [`woodstep`, `stonestep`, `slap`, `dooropen`, `doorshut`, `knock`, `eww` and `yuck`](MUSIC_NOTATION.md#foley) in place of notes. |
 | `[weather, notes]` | Rain, wind and thunder, alone or together, from a drizzle to a storm. It has [`rain`, `wind` and `thunder`](MUSIC_NOTATION.md#weather) in place of notes. |

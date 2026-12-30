@@ -26,6 +26,7 @@ This page describes the notes. The instruments, and the other sounds that can be
 | `C4~ C4` | A tie: the next note goes on from this one, and isn't struck again |
 | `C4/G4:2` | A glide from one note to another, through every pitch in between |
 | `4{ C4 E4 }` | Notes that repeat, here four times |
+| `{ v=50 C4 E4 }` | [Settings that are only for some notes](#settings-in-braces) |
 | `4?{ slap T:0.5..2 }` | The same, but what is [left to chance](#left-to-chance) is picked anew each time |
 | `{ C3:1 \| E4 G4 }` | Parts that are played together |
 | `kick` `(snare hat):8` | For `drums` only: [a drum](#drums) in place of a note |
@@ -41,6 +42,7 @@ This page describes the notes. The instruments, and the other sounds that can be
 | `f=50/slap` `v=50%/slap` | For `foley` only: a force or a volume [for one sound](#settings-for-single-sounds), here `slap`. `s=` and `p=` can have this too. |
 | `seed=42` | [Other choices](#other-choices-with-a-seed) for everything that is random. It can only be the first thing after the comma. |
 | `i=drums` `i=music-box` | [Another instrument](#several-instruments) from here on |
+| `music, i=piano C4` | [No default instrument](#no-default-instrument), so each note needs an `i=` in front of it |
 | `t=90` | The tempo, in quarter notes a minute. It starts at 120, or for `foley` and `weather` at 60. |
 | `m=3/4` | The [time signature](#time-signatures). It starts at 4/4, and only matters for rubato and accents. |
 | `r=60/4` | [Rubato](#rubato), here of 60 in phrases of 4 bars. It starts at 0, which is none. |
@@ -324,7 +326,7 @@ mostly far thunder: [weather, t=60 f=25?10?60 5?{ thunder T:2..4..12?2?50 }]
 
 ## Settings
 
-`i=`, `t=`, `m=`, `r=`, `a=`, `d=`, `v=` and `p=`, `f=` for [foley](#foley) and [weather](#weather), and `u=` and `s=` for foley, hold from where they are until they change. They take no time themselves.
+`i=`, `t=`, `m=`, `r=`, `a=`, `d=`, `v=` and `p=`, `f=` for [foley](#foley) and [weather](#weather), and `u=` and `s=` for foley, hold from where they are until they change, or until the end of the [braces](#settings-in-braces) that they are in. They take no time themselves.
 
 - **The tempo** is any whole number above 0. The [tempo of the sound](SCRIPT_FORMAT.md#tempo) in the script multiplies it.
 - **The volume** says how loud it sounds, so 50 is about half as loud. It changes everything that is heard at the time, along with the notes that still ring. The highest one in a sound sets how loud all of it is, except for foley and weather, where the force does: at 100, that is as loud as it can be, and a sound that never goes above 50 is about half as loud. So leave the loudest part at 100, and turn the others down. On the piano, notes at a lower volume are also mellower, as with a softer touch. To make the whole sound louder or quieter, use its `volume` in the script, after the `]`, which can go above 100.
@@ -377,6 +379,23 @@ oompah: [guitar, t=120
 - **Each part can have its own,** unlike the time signature and the rubato.
 - **Drums can have accents too.** Foley and weather have their [force](#foley) instead.
 
+### Settings in braces
+
+Whatever is set between a `{` and its `}` is only for what is in there. After the `}`, everything is as it was before the `{`:
+
+```text
+answer: [harp, C4 E4 { i=flute v=60 d=8 G4 A4 G4 E4 } C4:2]
+```
+
+The last note is a harp again, at full volume.
+
+- **This is so for all braces:** those that are played once, as here, [repeats](#repeats), each time that they are played, and each of the [parts that are played together](#parts-that-are-played-together).
+- **A ramp has to end in the braces that it starts in,** and one that goes on around them can't be ended in there.
+- **A tie can go on past the `}`** of braces without a `|`, unless another instrument plays after it.
+- **The volume is for all that is heard at the time,** so when it goes back after a `}`, notes from in there that still ring get louder or softer too. Parts that are played together each have a volume of their own.
+- **After a time signature or a rubato in braces,** the one from before starts again with a new bar or phrase.
+- **Version 1.7.2 of the app and older ones** report braces with neither a number nor a `|` as a mistake, and there, settings in a repeat went on after it.
+
 ### Ramps
 
 `v~` has the volume change evenly from there to the next `v=`, `t~` the tempo to the next `t=`, `p~` the pan to the next `p=`, `f~` the [force](#foley) to the next `f=`, and `s~` the pitch of [voices](#voices) to the next `s=`:
@@ -390,20 +409,21 @@ passing by: [pad, p=-100 v=0
 ```
 
 - **It goes on through notes that are held,** and doesn't only change from one to the next.
-- **It needs an end,** with at least one note or rest before that.
+- **It needs an end,** with at least one note or rest before that, and in the same braces.
 - **Ramps of the volume, the tempo, the pan, the force and the voices can overlap,** but not two of the same.
 - **The volume, the pan, the force and the voices change evenly in time, and the tempo from beat to beat.**
 
 ## Repeats
 
-A number right in front of a `{`, without a blank, plays what is in the braces that many times. It is the same as writing it out:
+A number right in front of a `{`, without a blank, plays what is in the braces that many times:
 
 ```text
 arpeggio: [harp, t=140 d=8 4{ C4 E4 G4 C5 } C5:1]
 ```
 
-- **Settings carry on,** from one time to the next and after the last. `3{ C4 d=8 D4 } E4` has only one quarter note, the first.
-- **Ties and ramps can cross its ends,** wherever they could if it were written out: `v=0 v~ 4{ C4 E4 } v=100` is one crescendo, and `4{ v=0 v~ C4:2 v=100 }` is four.
+- **Each time starts with the settings from in front of the braces,** and so does what comes after them, as [in all braces](#settings-in-braces). In `3{ C4 d=8 D4 } E4`, all the C4s and the E4 are quarter notes.
+- **A ramp can go on around it:** `v=0 v~ 4{ C4 E4 } v=100` is one crescendo, and `4{ v=0 v~ C4:2 v=100 }` is four.
+- **A tie can cross its ends,** wherever it could if the notes were written out.
 - **Repeats can be in each other.** Parts that repeat need braces of their own: `4{ { C3:1 | C4 E4 G4 C5 } }`.
 
 ## Parts that are played together
@@ -458,6 +478,22 @@ band: [piano, t=112 d=8 m=4/4 r=30/4
 - **The tempo, the time signature and the rubato** go in front of the `{`, once for all of them.
 - **A note can't be tied to one of another instrument.**
 - **Foley and weather can't be mixed in.** Play either and the music as two sounds, the first of them [`under`](SCRIPT_FORMAT.md#several-sounds-at-once) the script.
+
+### No default instrument
+
+With `music` in front of the comma, there is no instrument to start with, and each one is named where it starts:
+
+```text
+duet: [music, t=100
+  { i=piano C3:1 G2:1
+  | i=flute C5 E5 G5 E5 D5:2 R:2 }
+]
+```
+
+- **Every note needs an `i=` that applies to it,** by the same rules as for any other setting. `[music, D3]` is a mistake, and so is a note after the `}` above, as an `i=` in braces is only for what is in there. Write `[music, i=piano D3]` or `[piano, D3]`, which sound exactly the same.
+- **Rests need none,** as nothing plays them.
+- **An `i=` that names the instrument that plays anyway** isn't needed, but isn't a mistake either, as in `[cello, i=cello D3]`.
+- **Version 1.7.2 of the app and older ones** report `music` as a mistake.
 
 ## Limits
 

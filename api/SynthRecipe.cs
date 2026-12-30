@@ -34,6 +34,9 @@ public class SynthRecipe {
                         CelloName = "cello", BassName = "double bass",
                         TimpaniName = "timpani", TrumpetName = "trumpet";
 
+    // What a recipe starts with in place of an instrument if it has none until an i=.
+    public const string MusicName = "music";
+
     // The instrument that has drums to hit in place of notes.
     public const string DrumsName = "drums";
 
@@ -70,7 +73,9 @@ public class SynthRecipe {
         "monitor", "ringing", "phone", "wind", "surf", "static", "drone", "heartbeat", TbdName,
     ];
 
-    public static IReadOnlyList<string> Names { get; } = [..Instruments, MorseName, ..Plain];
+    // What a recipe can start with.
+    public static IReadOnlyList<string> Names { get; } =
+        [MusicName, ..Instruments, MorseName, ..Plain];
 
     // The range that nearly all of the instruments sound good in, C2 to C7, that of a whole piano,
     // A0 to C8, which only that has, and those of the recordings of the violin, G3 to E7, the viola,
@@ -133,8 +138,6 @@ public class SynthRecipe {
     public IReadOnlyList<(int Start, int Length)> Signals { get; private set; } = [];
     public int Dots { get; private set; }
 
-    public bool IsInstrument => Instruments.Contains(Name);
-
     // The names that it has in place of notes, or null if it has notes.
     public IReadOnlyList<string> Hits => FindHits(Name);
 
@@ -149,6 +152,12 @@ public class SynthRecipe {
     SynthRecipe(string name) {
         Name = name;
     }
+
+
+    // HAS TUNE
+    // Returns whether notes, or hits in place of them, come after the name.
+    //
+    public static bool HasTune(string name) => name == MusicName || Instruments.Contains(name);
 
 
     // FIND HITS
@@ -386,7 +395,7 @@ public class SynthRecipe {
         }
         (int? seed, int end) = FindSeed(rest ?? "", 0, name);
         var recipe = new SynthRecipe(name) { Seed = seed };
-        if(recipe.IsInstrument) {
+        if(HasTune(name)) {
             recipe.Tune = SynthTune.TryParse(rest ?? "", out mistake, name);
             mistake ??= DescribeLength(recipe.Seconds);
             return mistake is null ? recipe : null;
@@ -420,7 +429,7 @@ public class SynthRecipe {
         int comma = text.IndexOf(',', open, close - open);
         if(comma < 0) return null;
         string name = TidyName(text[(open + 1)..comma]);
-        return Instruments.Contains(name)
+        return HasTune(name)
             ? SynthTune.TryParse(text[..close], comma + 1, name, out _, out _) : null;
     }
 

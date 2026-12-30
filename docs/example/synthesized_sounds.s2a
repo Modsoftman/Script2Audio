@@ -112,10 +112,11 @@ Script
 
 {pause 1}
 
-// A chord on the guitar is strummed. v= is set in front of each, as some strums are softer.
+// A chord on the guitar is strummed. v= is set in front of each, as some strums are softer. What is
+// set between { and } is only for that, so each time starts with the usual volume and duration.
 {[guitar, t=104 2{
-  v=100 (G2 B2 D3 G3 B3 G4) v=75 d=8 2{ (D3 G3 B3 G4) }
-  v=100 (C3 E3 G3 C4 E4):4 v=75 2{ (G3 C4 E4) } v=100 d=4
+  (G2 B2 D3 G3 B3 G4) v=75 d=8 2{ (D3 G3 B3 G4) }
+  v=100 (C3 E3 G3 C4 E4):4 v=75 2{ (G3 C4 E4) }
 } (G2 B2 D3 G3 B3 G4):2]; #mark Guitar, strummed}
 
 {pause 1}
