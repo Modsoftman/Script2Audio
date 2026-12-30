@@ -1,6 +1,6 @@
 # Design: a clearer, steadier window
 
-The user has agreed to this design. One detail is left [to decide](#to-decide), in the step that builds it. [Building it](#building-it) says how far it has got. It reviews the whole GUI, not only the things that were noticed, and suggests one layout that fixes most of them together.
+The user has agreed to this design. One detail may change [in step 8](#to-decide). [Building it](#building-it) says how far it has got. It reviews the whole GUI, not only the things that were noticed, and suggests one layout that fixes most of them together.
 
 The pictures under **The design** are mock-ups, drawn by `ux/mockups.html`. To change one, edit that, and run `python docs/design/ux/render.py`. The two pictures under **What is wrong** are of the app as it is.
 
@@ -242,8 +242,8 @@ Each step is useful by itself, and can be released by itself. They are built one
 | 4 | The settings in groups, in one column, for characters, dialogs and sounds | Medium | | Yes |
 | 5 | The cue's Action, and the metadata form | Medium | | Yes |
 | 6 | The handles, also on the dividers, going back step by step, and skipping by 5 seconds | Medium | The time for ⏮, by trying it | Yes |
-| 7 | Foley and weather: first in the list, in the Append menu, and the menus for the categories | Medium | The categories of Foley Experimental | |
-| 8 | The rest of Synthesize: the order of its parts, and one line for the settings | Medium | | |
+| 7 | Foley and weather: first in the list, in the Append menu, and the menus for the categories. The order of the parts of Synthesize | Medium | | Yes |
+| 8 | The rest of Synthesize: whether its settings share one line | Small | Whether the settings share one line | |
 | 9 | Problems in the status line, folding sections, menus, keys and right-click | Medium | | |
 
 How step 1 differs from the rest of this document, until later steps change it:
@@ -294,18 +294,31 @@ How step 6 differs from the mock-ups:
 - **The grip of a divider** can be grabbed a little to the right of the line, and not to its left, where the scroll bars are.
 - **The recipe of Synthesize** takes the room that is left, as before, until its handle is dragged. Then it keeps its height, and the piano stays as it is.
 
+How step 7 differs from the mock-ups:
+
+- **The order of the parts** came with this step: the recipe, the buttons for notes, the menus or the piano, the pads, and the settings last. **Note duration** has its label above it.
+- **All the settings can be seen,** each in a thin box with its buttons. For foley, those that are always for everything come first, then **For** on a line of its own, and under it what it is for: the volume, the pan, the force and the voice shift. The user wants to keep it like this at least until step 8.
+- **The voice** is called **Semitone voice shift**, and all the ramps have a button called **Start Ramp**.
+- **How long the sound is, or what is wrong with it,** is straight after the label of the recipe, and not at the right. It always has one line.
+- **Insert example** is gone, along with the examples.
+- **Wind, surf, radio static and the drone** share one line in the list, **Simple effects**, with a radio button for each. Wind was in the list twice before, by itself and in Weather.
+- **The menus** are all as wide as each other, but narrower than the pads, so that they fit on one line, also with Foley Experimental. In a narrow window they wrap.
+- **The pads** are a little lower than those of the drums, and there are always two rows of places. More of them don't scroll into sight by themselves, as that would move the others.
+- **The description of a sound** is the tooltip of the list, and not beside it. Only the sounds without notes show it, as they have room for it.
+- **The window** opens 40 pixels higher than before.
+
 What to look out for:
 
 - **The tutorial** points at the panel, the takes and the controls for the whole script, so its stops have to find them in their new places.
 - **The help** has numbered screenshots of every panel, whose numbers and lists change with steps 3 to 5, 7 and 8. `docs/FEATURES.md` has lines about the text size and the remembered window, which the website still needs.
-- **Foley Experimental:** its pack has to be made again for the categories, and `foleyx/CLAUDE.md` has to say that a new sound needs one. A sound without a category goes in one called Other. The names stay out of the code, the help and the screenshots.
+- **Foley Experimental:** its categories are in its pack, and `foleyx/CLAUDE.md` says that a new sound needs one. A sound without a category goes in one called Other. The names stay out of the code, the help and the screenshots.
 - **Read-only:** the new buttons and menu items need the class `changes`, and the new keys have to check `IsReadOnly`.
 
 ## To decide
 
 | Step | Question | What is known |
 |---|---|---|
-| 7 | Which categories does Foley Experimental have? | They are for you to choose. Those of the public foley are decided |
+| 8 | Do the settings of Synthesize share one line, as in the mock-ups? | Step 7 has all of them in sight, in groups, and you want to keep that for now. You may look at it again in this step |
 
 ## Decided
 
@@ -318,8 +331,7 @@ What to look out for:
 - **Foley and weather come first,** and foley has menus by category.
 - **Bookmark, Move and Delete are icons with tooltips,** without words, which would need a row of their own.
 - **The metadata is one form.** It is the only panel that isn't about a single line.
-- **The public foley has the categories Steps, Doors, Hits and Voices.**
-- **The settings of Synthesize share one line,** which takes away most of the buttons.
+- **The public foley has the categories Steps, Doors, Hits and Voices.** Those of Foley Experimental are decided too, and are only in its pack.
 - **Folded sections are remembered for each script,** on this computer and not in the file.
 - **There is an Audio menu,** for what is about speech and is now in File and Help.
 - **F5 and Shift+F5** play the entry and the script.

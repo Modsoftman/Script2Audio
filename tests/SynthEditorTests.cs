@@ -22,14 +22,12 @@ public class SynthEditorTests {
     }
 
     [Fact]
-    public void EverySoundIsListedAndItsExampleIsGood() {
+    public void EverySoundIsListed() {
         Assert.Equal(SynthRecipe.Names.Order(), SynthKind.All.Select(kind => kind.Name).Order());
         Assert.All(SynthKind.All, kind => {
             var editor = new SynthEditor();
             editor.Choose(kind);
             Assert.Equal(kind, editor.Kind);
-            editor.InsertExample();
-            Assert.Null(editor.Mistake);
         });
     }
 

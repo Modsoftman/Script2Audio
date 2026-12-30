@@ -4866,19 +4866,38 @@ public class MainWindow: Window {
 
     void OnAppendCue(object sender, RoutedEventArgs e) => InsertCue(IndexAfterCurrent());
 
-    // Adds a cue with a sound that the user makes for it, unless they cancel.
-    async void OnAppendSynthesized(object sender, RoutedEventArgs e) {
-        StopPlaying();
-        PauseMix(goToEntry: false);
+    void OnAppendSynthesized(object sender, RoutedEventArgs e) => AppendSynthesized();
+
+    void OnAppendFoley(object sender, RoutedEventArgs e) {
+        AppendSynthesized(SynthRecipe.FoleyName);
+    }
+
+    void OnAppendWeather(object sender, RoutedEventArgs e) {
+        AppendSynthesized(SynthRecipe.WeatherName);
+    }
+
+    // Adds a cue with a sound that the user makes for it, unless they cancel. "name" is the one of
+    // the sound that is chosen to begin with, if any.
+    async void AppendSynthesized(string name = null) {
         int index = IndexAfterCurrent();
-        var window = new SynthWindow(new SoundEntry(), Document, sounds, player);
-        DialogSizes.Remember(window, WindowSettings);
-        if(!await window.ShowDialog<bool>(this)) return;
+        if(await SynthesizeAsync(new SoundEntry(), name) is not string recipe) return;
         history.Do(() => {
             var entry = new ScriptEntry(Document, $"{{{SoundSampler.Tbd}}}");
-            entry.Cue.Sound.Path = window.Recipe;
+            entry.Cue.Sound.Path = recipe;
             InsertEntry(index, entry);
         });
+    }
+
+    // Opens the dialog that makes a recipe for "sound", which it doesn't change. Returns the
+    // recipe, or null if the user cancels.
+    async Task<string> SynthesizeAsync(SoundEntry sound, string name = null) {
+        StopPlaying();
+        PauseMix(goToEntry: false);
+        var window = new SynthWindow(sound, Document, sounds, player);
+        if(name is not null) window.Choose(name);
+        SizeHandle.SetHeights(window, SizeHandle.GetHeights(this));
+        DialogSizes.Remember(window, WindowSettings);
+        return await window.ShowDialog<bool>(this) ? window.Recipe : null;
     }
 
     void OnAppendPause(object sender, RoutedEventArgs e) => InsertPause(IndexAfterCurrent());
@@ -5887,19 +5906,14 @@ public class MainWindow: Window {
 
     // Opens the dialog for a sound that needs no file.
     async void OnSynthesize(object sender, RoutedEventArgs e) {
-        StopPlaying();
-        PauseMix(goToEntry: false);
         SoundEntry sound = current as SoundEntry ?? ((ScriptEntry)current).Cue.Sound;
-        var window = new SynthWindow(sound, Document, sounds, player);
-        SizeHandle.SetHeights(window, SizeHandle.GetHeights(this));
-        DialogSizes.Remember(window, WindowSettings);
-        if(!await window.ShowDialog<bool>(this)) return;
+        if(await SynthesizeAsync(sound) is not string recipe) return;
         history.Do(() => {
             // The trims were for the file that it had.
             if(SoundSampler.IsFile(sound.Path) || SoundSampler.IsTbd(sound.Path)) {
                 sound.TrimStart = sound.TrimEnd = "";
             }
-            sound.Path = window.Recipe;
+            sound.Path = recipe;
         });
     }
 

@@ -444,13 +444,12 @@ public sealed class Screenshots: IDisposable {
         Settle();
         Take(dialog, "synthesize", Place(dialog, Named(dialog, "KindBox"), Side.Right),
              Place(dialog, recipe, Side.Corner),
-             Place(dialog, Named(dialog, "ExampleButton"), Side.Above),
-             Place(dialog, Named(dialog, "InstrumentButton"), Side.Above),
-             Place(dialog, Named(dialog, "Piano"), Side.Above),
              Place(dialog, Named(dialog, "LengthBox"), Side.Corner),
              Place(dialog, Named(dialog, "ChordButton"), Side.Above),
              Place(dialog, Named(dialog, "TieButton"), Side.Above),
              Place(dialog, dialog, Labeled("Rest", Side.Above)),
+             Place(dialog, Named(dialog, "Piano"), Side.Above),
+             Place(dialog, Named(dialog, "InstrumentButton"), Side.Above),
              Place(dialog, dialog, LoopButton),
              Place(dialog, Named(dialog, "UseButton"), Side.Above));
         recipe.Text = "drums, t=112 d=8\n  4{ (kick hat) hat (snare hat) hat " +
@@ -459,7 +458,7 @@ public sealed class Screenshots: IDisposable {
         Settle();
         Take(dialog, "synthesize-drums");
         recipe.Text = "foley, u=6 t=90 f=50%/knock f=30 t~ f~\n  12{ woodstep } 3{ knock }\n" +
-                      "  t=170 f=90 woodstep";
+                      "  t=170 f=90 woodstep doorshut";
         recipe.CaretIndex = recipe.Text.IndexOf(" }");
         Settle();
         Take(dialog, "synthesize-foley");

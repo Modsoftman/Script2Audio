@@ -464,6 +464,17 @@
       <Setter Property="HorizontalAlignment" Value="Stretch" />
     </Style>
 
+    <!-- The thin box around a setting and its buttons, in the dialog that synthesizes a sound. -->
+    <Style Selector="Border.setting">
+      <Setter Property="BorderBrush" Value="{DynamicResource FieldBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="Padding" Value="8,4,8,8" />
+    </Style>
+    <Style Selector="Border.setting > StackPanel.field">
+      <Setter Property="Margin" Value="0" />
+    </Style>
+
     <!-- One setting on a line, and the heading of a group of them, which has what a change costs at
          its right. -->
     <Style Selector="m|SettingRow">

@@ -21,10 +21,11 @@ using System.Security.Cryptography;
 // hit with its name, what FindSqueezed returns for it, the two numbers that FindLevel does,
 // and 1 if IsRounded is true for it.
 // VoicesFile has one for each hit with a voice, with what FindVoice returns for it.
+// CategoriesFile has one for each of Categories: its name, a colon and the names of its hits.
 //
 public static class FoleyExperimental {
     public const string KeyFile = "foleyx.txt", LevelsFile = "levels.txt",
-                        VoicesFile = "voices.txt";
+                        VoicesFile = "voices.txt", CategoriesFile = "categories.txt";
 
     const string Pack = "foley/experimental.bin";
     const int SaltSize = 16, NonceSize = 12, TagSize = 16, KeySize = 32, Rounds = 100_000;
@@ -32,6 +33,11 @@ public static class FoleyExperimental {
     static readonly Dictionary<string, List<byte[]>> recordings = [];
     static readonly Dictionary<string, double[]> levels = [];
     static readonly Dictionary<string, (double Least, double Most)> voices = [];
+
+    static readonly List<FoleyCategory> categories = [];
+
+    // In the order of the file. They can leave out some of the hits.
+    internal static IReadOnlyList<FoleyCategory> Categories => categories;
 
     // Where the key is, along with what else the app keeps for the user.
     public static string DefaultFolder => Path.Combine(
@@ -64,6 +70,10 @@ public static class FoleyExperimental {
                 }
                 continue;
             }
+            if(entry.Name == CategoriesFile) {
+                categories.AddRange(ReadCategories(file));
+                continue;
+            }
             string name = entry.Name[..entry.Name.LastIndexOf('-')];
             var recording = new byte[entry.Length];
             file.ReadExactly(recording);
@@ -84,6 +94,15 @@ public static class FoleyExperimental {
             if(words.Length == 0) continue;
             yield return (words[0], Array.ConvertAll(
                 words[1..], word => double.Parse(word, CultureInfo.InvariantCulture)));
+        }
+    }
+
+    static IEnumerable<FoleyCategory> ReadCategories(Stream file) {
+        using var reader = new StreamReader(file);
+        while(reader.ReadLine() is string line) {
+            if(line.Split(':') is not [string name, string hits]) continue;
+            yield return new FoleyCategory(
+                name.Trim(), hits.Split(' ', StringSplitOptions.RemoveEmptyEntries));
         }
     }
 

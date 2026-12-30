@@ -704,6 +704,10 @@
             <Separator />
             <MenuItem Header="_Dialog" Click="OnAppendDialog" />
             <MenuItem Header="_Sound Cue" Click="OnAppendCue" />
+            <MenuItem Header="_Foley…" Click="OnAppendFoley"
+                      m:HelpLink.Topic="use-a-synthesized-sound-only-once" />
+            <MenuItem Header="_Weather…" Click="OnAppendWeather"
+                      m:HelpLink.Topic="use-a-synthesized-sound-only-once" />
             <MenuItem Header="S_ynthesized Sound…" Click="OnAppendSynthesized"
                       m:HelpLink.Topic="use-a-synthesized-sound-only-once" />
             <MenuItem Header="_Pause" Click="OnAppendPause" />
