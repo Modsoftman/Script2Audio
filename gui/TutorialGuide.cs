@@ -206,6 +206,7 @@ public class TutorialGuide {
             TutorialPart.Panel      => window.FindControl<DockPanel>("PanelFrame"),
             TutorialPart.Transport  => window.FindControl<Border>("Transport"),
             TutorialPart.Navigation => window.FindControl<Control>("NavigationButton"),
+            TutorialPart.AudioMenu  => window.FindControl<MenuItem>("AudioMenu"),
             TutorialPart.HelpMenu   => window.FindControl<MenuItem>("HelpMenu"),
             _                       => window.FindControl<MenuItem>("FileMenu"),
         };

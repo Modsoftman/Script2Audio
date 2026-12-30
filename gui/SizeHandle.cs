@@ -26,6 +26,11 @@ public class BoxHeights(WindowSettings settings) {
         heights[kind] = height;
         settings?.WriteBoxHeight(kind, height);
     }
+
+    public void Forget(string kind) {
+        // A height of 0 is left out when they are read.
+        if(heights.Remove(kind)) settings?.WriteBoxHeight(kind, 0);
+    }
 }
 
 public class SizeHandle: Border {
@@ -55,18 +60,19 @@ public class SizeHandle: Border {
     bool isResized;
 
     public SizeHandle() {
-        // It can only be dragged by the grip, and a little around that. The glow is as wide as the
-        // box.
-        Child = new Panel {
-            Children = {
-                new Border { Width = 61, Background = Brushes.Transparent },
-                new Grip {
-                    GlowDepth = 3, Margin = new Thickness(0, 1, 0, 0),
-                    VerticalAlignment = VerticalAlignment.Top,
-                },
-            },
-        };
+        Child = MakeGrip();
     }
+
+    // It can only be dragged by the grip, and a little around that. The glow is as wide as the box.
+    public static Control MakeGrip() => new Panel {
+        Children = {
+            new Border { Width = 61, Background = Brushes.Transparent },
+            new Grip {
+                GlowDepth = 3, Margin = new Thickness(0, 1, 0, 0),
+                VerticalAlignment = VerticalAlignment.Top,
+            },
+        },
+    };
 
     // The box that is over it.
     public TextBox Box {

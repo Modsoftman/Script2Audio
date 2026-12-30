@@ -28,7 +28,7 @@ public class ApiKey {
 
     // What to tell the user when there is no key.
     public const string Missing =
-        "No TaskAGI key was found. Choose Set TaskAGI Key in the Help menu of the GUI, or run " +
+        "No TaskAGI key was found. Choose Set TaskAGI Key in the Audio menu of the GUI, or run " +
         "script2audio --set-key.";
 
     readonly string fromEnvironment, savedPath, localPath;

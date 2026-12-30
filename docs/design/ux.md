@@ -1,6 +1,6 @@
 # Design: a clearer, steadier window
 
-The user has agreed to this design. One detail may change [in step 8](#to-decide). [Building it](#building-it) says how far it has got. It reviews the whole GUI, not only the things that were noticed, and suggests one layout that fixes most of them together.
+The user has agreed to this design, and all of its steps are built, but for the button in Generate Speech, which is still called Proceed. [Building it](#building-it) says what turned out differently. It reviews the whole GUI, not only the things that were noticed, and suggests one layout that fixes most of them together.
 
 The pictures under **The design** are mock-ups, drawn by `ux/mockups.html`. To change one, edit that, and run `python docs/design/ux/render.py`. The two pictures under **What is wrong** are of the app as it is.
 
@@ -243,8 +243,8 @@ Each step is useful by itself, and can be released by itself. They are built one
 | 5 | The cue's Action, and the metadata form | Medium | | Yes |
 | 6 | The handles, also on the dividers, going back step by step, and skipping by 5 seconds | Medium | The time for ⏮, by trying it | Yes |
 | 7 | Foley and weather: first in the list, in the Append menu, and the menus for the categories. The order of the parts of Synthesize | Medium | | Yes |
-| 8 | The rest of Synthesize: whether its settings share one line | Small | Whether the settings share one line | |
-| 9 | Problems in the status line, folding sections, menus, keys and right-click | Medium | | |
+| 8 | The rest of Synthesize: its settings share one line | Small | | Yes |
+| 9 | Problems in the status line, folding sections, menus, keys and right-click | Medium | | Yes |
 
 **Between steps 7 and 8,** the user asked for one more thing: a sound whose recipe is hidden stays so when its comment or its name is clicked or typed in. Both can be changed in place, and only the **+** opens it, or Find for a match in the recipe.
 
@@ -299,7 +299,7 @@ How step 6 differs from the mock-ups:
 How step 7 differs from the mock-ups:
 
 - **The order of the parts** came with this step: the recipe, the buttons for notes, the menus or the piano, the pads, and the settings last. **Note duration** has its label above it.
-- **All the settings can be seen,** each in a thin box with its buttons. For foley, those that are always for everything come first, then **For** on a line of its own, and under it what it is for: the volume, the pan, the force and the voice shift. The user wants to keep it like this at least until step 8.
+- **All the settings could be seen,** each in a thin box with its buttons, until step 8 had them share one line.
 - **The voice** is called **Semitone voice shift**, and all the ramps have a button called **Start Ramp**.
 - **How long the sound is, or what is wrong with it,** is straight after the label of the recipe, and not at the right. It always has one line.
 - **Insert example** is gone, along with the examples.
@@ -309,6 +309,20 @@ How step 7 differs from the mock-ups:
 - **The description of a sound** is the tooltip of the list, and not beside it. Only the sounds without notes show it, as they have room for it.
 - **The window** opens 40 pixels higher than before.
 
+How step 8 differs from the mock-ups:
+
+- **The settings that every sound has** come first, so they are always in the same place: volume, tempo, pan and duration. After them, in a group of their own, are those for music, or for foley and weather.
+- **The setting that was used last** is remembered apart for music, for foley and for weather. Before there is one, it is the tempo, or the force.
+- **Each setting keeps its value** while another one is shown, and Enter in its box inserts it.
+- **Instrument** is in the row too, but only for now: the user likes the line, and wants the instruments to get buttons of their own above it, as foley has.
+
+How step 9 differs from the mock-ups:
+
+- **The number of problems** is a red block in the status line. With its first color, it was too easy to miss.
+- **The heading of a folded section** has a red bar and the number of problems if there are any in it, so that folding never hides them without a trace.
+- **The list of problems** is as high as the problems in it, up to five, and scrolls if there are more. It has a handle, and the height that is dragged is remembered. A double-click makes it fit again.
+- **The list slides up and down,** and a triangle folds it, as an ✕ looked as if it dismissed the problems.
+
 What to look out for:
 
 - **The tutorial** points at the panel, the takes and the controls for the whole script, so its stops have to find them in their new places.
@@ -316,14 +330,9 @@ What to look out for:
 - **Foley Experimental:** its categories are in its pack, and `foleyx/CLAUDE.md` says that a new sound needs one. A sound without a category goes in one called Other. The names stay out of the code, the help and the screenshots.
 - **Read-only:** the new buttons and menu items need the class `changes`, and the new keys have to check `IsReadOnly`.
 
-## To decide
-
-| Step | Question | What is known |
-|---|---|---|
-| 8 | Do the settings of Synthesize share one line, as in the mock-ups? | Step 7 has all of them in sight, in groups, and you want to keep that for now. You may look at it again in this step |
-
 ## Decided
 
+- **The settings of Synthesize share one line,** and aren't all in sight in boxes, as they were in step 7. The instruments will leave it.
 - **There is one text size for everything,** not one for the script and another for the rest.
 - **The controls for the whole script stay at the bottom right.** You often go between Play and the panel with the mouse. The first draft had them along the bottom of the window.
 - **Generate is only in the menu,** as you rarely use it. The status line still says how much speech is missing.

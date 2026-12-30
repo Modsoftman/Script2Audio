@@ -166,6 +166,10 @@ public class MainWindow: Window {
     public static readonly StyledProperty<bool> IsShowingBlanksProperty =
         AvaloniaProperty.Register<MainWindow, bool>(nameof(IsShowingBlanks));
 
+    // Whether the list of problems is there.
+    public static readonly StyledProperty<bool> AreProblemsOpenProperty =
+        AvaloniaProperty.Register<MainWindow, bool>(nameof(AreProblemsOpen));
+
     // Whether an example is open, which can't be changed.
     public static readonly StyledProperty<bool> IsReadOnlyProperty =
         AvaloniaProperty.Register<MainWindow, bool>(nameof(IsReadOnly));
@@ -188,6 +192,9 @@ public class MainWindow: Window {
 
     // How much of a step or a checkpoint's name fits in the menu. The history shows it all.
     const int LongestMenuText = 45;
+
+    // How much of the status line can be about what is left to generate.
+    const double MostMissingWidth = 0.4;
 
     // How long to look for the scripts in File > Open Recent, in case a network drive is gone.
     static readonly TimeSpan RecentSearchLimit = TimeSpan.FromSeconds(1);
@@ -220,7 +227,9 @@ public class MainWindow: Window {
         Patterns = ["*.jpg", "*.jpeg", "*.png"],
     };
 
-    readonly TextBlock status;
+    // The status line, with what is left to generate, and how many problems there are.
+    readonly TextBlock status, missingText, problemsText;
+    readonly Button problemsButton;
     readonly ProgressBar openingBar;
     readonly TextBlock mixTime;
 
@@ -232,7 +241,6 @@ public class MainWindow: Window {
     OutlineItem menuItem;
 
     readonly ScrollViewer scroller;
-    readonly Expander problemsPanel;
     readonly ItemsControl problemsList, optionsList, metadataList, voiceOptionsList, voicesList,
                           soundOptionsList, soundsList, pronunciationsList, entriesList;
     // The whole panel, what is at the top of it, and the settings of the current entry.
@@ -348,6 +356,23 @@ public class MainWindow: Window {
     // The sounds whose recipes are hidden, which all those of several lines are when a script opens.
     // One that is written after that is shown until the user hides it.
     readonly HashSet<SoundEntry> folded = [];
+
+    // What each section of the file has under its heading, the triangle that folds it and how many
+    // entries it says that it has then, by the section's name, and the sections that are folded.
+    readonly Dictionary<string, (Control Content, Button Fold, TextBlock Count)> sections = [];
+    readonly HashSet<string> foldedSections = [];
+
+    // What had the focus before a triangle was pressed.
+    IInputElement focusedBeforeFold;
+
+    // The menu of an entry.
+    readonly MenuFlyout entryMenu;
+
+    // The key that plays something and is still held down, which repeats it, or None.
+    Key heldPlayKey;
+
+    // Whether ShowMissing is about to run.
+    bool isMissingDue;
 
     // Where the synthesized sounds are kept, the recipes of the script as it is on disk, and the
     // work of keeping them, one after another.
@@ -505,7 +530,9 @@ public class MainWindow: Window {
         status = this.FindControl<TextBlock>("Status");
         openingBar = this.FindControl<ProgressBar>("OpeningBar");
         scroller = this.FindControl<ScrollViewer>("ScriptScroller");
-        problemsPanel = this.FindControl<Expander>("ProblemsPanel");
+        missingText = this.FindControl<TextBlock>("MissingText");
+        problemsText = this.FindControl<TextBlock>("ProblemsText");
+        problemsButton = this.FindControl<Button>("ProblemsButton");
         problemsList = this.FindControl<ItemsControl>("ProblemsList");
         optionsList = this.FindControl<ItemsControl>("OptionsList");
         metadataList = this.FindControl<ItemsControl>("MetadataList");
@@ -535,6 +562,8 @@ public class MainWindow: Window {
             this[!!IsNavigationOpenProperty];
         this.FindControl<MenuItem>("BlanksItem")[!!MenuItem.IsCheckedProperty] =
             this[!!IsShowingBlanksProperty];
+        this.FindControl<MenuItem>("ProblemsItem")[!!MenuItem.IsCheckedProperty] =
+            this[!!AreProblemsOpenProperty];
         sectionBlanks = new() {
             [""]               = this.FindControl<BlankRows>("TitleBlanks"),
             ["Metadata"]       = this.FindControl<BlankRows>("MetadataBlanks"),
@@ -552,6 +581,12 @@ public class MainWindow: Window {
                 }
             };
             box.LostFocus += (_, _) => FinishHeading(section);
+            var fold = this.FindControl<Button>($"{section}Fold");
+            sections[section] = (this.FindControl<Control>($"{section}Content"), fold,
+                                 this.FindControl<TextBlock>($"{section}Count"));
+            fold.AddHandler(PointerPressedEvent, (_, _) => {
+                focusedBeforeFold = FocusManager.GetFocusedElement();
+            }, RoutingStrategies.Tunnel);
         }
         columns = this.FindControl<Grid>("Columns");
         ShowPanelWidth();
@@ -598,18 +633,26 @@ public class MainWindow: Window {
         // This is on what is in the window, and not on the window, because the menu has to see the
         // key first. Letting go of Alt would otherwise open it.
         ((Control)Content).AddHandler(KeyDownEvent, OnTrailKeyDown, RoutingStrategies.Tunnel);
+        AddHandler(KeyUpEvent, (_, e) => {
+            if(e.Key == heldPlayKey) heldPlayKey = Key.None;
+        }, RoutingStrategies.Tunnel);
         AddHandler(TextInputEvent, OnAnyTextInput, RoutingStrategies.Tunnel);
         ((Control)scroller.Content).AddHandler(KeyDownEvent, OnBlankKeyDown,
                                                RoutingStrategies.Tunnel);
         ((Control)scroller.Content).AddHandler(TextInputEvent, OnBlankTextInput,
                                                RoutingStrategies.Tunnel);
+        entryMenu = (MenuFlyout)this.FindResource("EntryMenu");
+        entryMenu.Opening += (_, _) => ShowEntryCommands(entryMenu.Items);
+        entryMenu.Closed += (_, _) => ForgetMenuPause();
         foreach(ItemsControl list in PageLists) {
+            list.AddHandler(ContextRequestedEvent, OnEntryMenuRequested, RoutingStrategies.Tunnel);
             list.AddHandler(KeyDownEvent, OnEntryKeyDown, RoutingStrategies.Tunnel);
             list.AddHandler(KeyDownEvent, OnRowKeyDown, RoutingStrategies.Tunnel);
             list.ContainerPrepared += (_, e) => {
                 // A row has the focus when its entry is selected without the cursor in its text.
                 // Tab goes past it, to the text.
                 e.Container.Focusable = true;
+                e.Container.ContextFlyout = entryMenu;
                 KeyboardNavigation.SetIsTabStop(e.Container, false);
                 MarkCurrent(list, e.Container);
                 MarkReadiness(list, e.Container);
@@ -655,7 +698,19 @@ public class MainWindow: Window {
         };
         scroller.SizeChanged += (_, e) => KeepCurrentInView(e.PreviousSize.Height);
         // A popup is a window of its own, which would stay in front of other apps.
-        Deactivated += (_, _) => completionPopup.IsOpen = false;
+        Deactivated += (_, _) => {
+            completionPopup.IsOpen = false;
+            // Another window gets it when the key is let go.
+            heldPlayKey = Key.None;
+        };
+        this.FindControl<Border>("StatusBar").SizeChanged += (_, e) => {
+            missingText.MaxWidth = e.NewSize.Width * MostMissingWidth;
+        };
+        status.PropertyChanged += (_, e) => {
+            if(e.Property == TextBlock.TextProperty) ToolTip.SetTip(status, status.Text);
+        };
+        // It only says what can't be read in the line.
+        status.AddHandler(ToolTip.ToolTipOpeningEvent, (_, e) => e.Cancel = !IsStatusCut);
         OpenPage = page => Launcher.LaunchFileInfoAsync(new FileInfo(page));
         OpenLink = url => Launcher.LaunchUriAsync(new Uri(url));
         StartSetup = StartProcess;
@@ -757,10 +812,10 @@ public class MainWindow: Window {
     public RecentFiles RecentFiles { get; set; }
 
     // Remembers the size and place of the window, the sizes of the larger dialogs, the panel, the
-    // navigation pane and the boxes for long text, the size of the text, and whether to show the
-    // blank lines and the splash screen. With null, each is as it is the first time whenever the
-    // window opens, but the window itself has the size in the XAML. This has to be set before the
-    // window opens.
+    // navigation pane and the boxes for long text, the size of the text, the sections of each script
+    // that are folded, and whether to show the blank lines and the splash screen. With null, each
+    // is as it is the first time whenever the window opens, but the window itself has the size in
+    // the XAML. This has to be set before the window opens.
     public WindowSettings WindowSettings {
         get => windowSettings;
         set {
@@ -928,6 +983,11 @@ public class MainWindow: Window {
     public bool IsShowingBlanks {
         get => GetValue(IsShowingBlanksProperty);
         set => SetValue(IsShowingBlanksProperty, value);
+    }
+
+    public bool AreProblemsOpen {
+        get => GetValue(AreProblemsOpenProperty);
+        set => SetValue(AreProblemsOpenProperty, value);
     }
 
     public bool IsNavigationOpen {
@@ -1168,6 +1228,8 @@ public class MainWindow: Window {
     // Remembers that the document has just been saved as it is. "isSame" is whether that was over
     // the script as it was before, and not as another one.
     void FinishSaving(string message, bool isSame) {
+        // It has another path now.
+        if(!isSame) KeepFolding();
         IReadOnlyList<string> before = savedRecipes;
         savedRecipes = FindRecipes(Document);
         // A script that was saved as another one still uses its sounds.
@@ -1317,6 +1379,14 @@ public class MainWindow: Window {
         folded.Clear();
         // Long recipes would push the script far down the page.
         folded.UnionWith(document.Sounds.Where(sound => sound.Folded is not null));
+        if(!isReload) {
+            AreProblemsOpen = false;
+            foldedSections.Clear();
+            if(!isReadOnly && newPath is not null) {
+                foldedSections.UnionWith((WindowSettings?.ReadFoldedSections(newPath) ?? [])
+                    .Where(sections.ContainsKey));
+            }
+        }
         ShowHistory();
         historyWindow?.Follow(history);
 
@@ -1324,6 +1394,7 @@ public class MainWindow: Window {
         blanks = null;
         ShowBlanks();
         DataContext = document;
+        ShowFolding();
         document.Changed += RefreshSoon;
         ShowRows(message);
         Refresh();
@@ -1580,8 +1651,9 @@ public class MainWindow: Window {
 
         WatchFiles();
         problems = ScriptDocumentChecker.Check(Document, Folder, files);
-        problemsPanel.IsVisible = problems.Count > 0;
-        problemsPanel.Header = problems.Count == 1 ? "1 problem" : $"{problems.Count} problems";
+        problemsButton.IsVisible = problems.Count > 0;
+        problemsText.Text = CountProblems(problems.Count);
+        this.FindControl<Control>("NoProblems").IsVisible = problems.Count == 0;
         if(problemsList.ItemsSource is not IEnumerable<DocumentProblem> shown ||
            !shown.SequenceEqual(problems)) {
             problemsList.ItemsSource = problems;
@@ -1592,6 +1664,7 @@ public class MainWindow: Window {
         ShowCanLinkToFile();
         ShowGenerated();
         ShowOutline();
+        ShowFolding();
         ShowPanelTop();
         ShowMatchCount();
         pronunciationMarks.Update();
@@ -1759,7 +1832,7 @@ public class MainWindow: Window {
         FinishEntries();
         Refresh();
         if(problems.Count > 0) {
-            problemsPanel.IsExpanded = true;
+            AreProblemsOpen = true;
             await MessageWindow.ShowAsync(this,
                 "The audio can't be made until the problems at the bottom of the window are put " +
                 "right.", "OK");
@@ -1885,7 +1958,7 @@ public class MainWindow: Window {
         List<string> lines = [$"Exported {exported}"];
         if(plan is not null) lines.Add(plan.Describe());
         if(outside is not null) lines.Add(outside);
-        status.Text = string.Join("\n", lines);
+        status.Text = string.Join(". ", lines);
         // The user has to see that it isn't what they asked for.
         if(outside is not null || plan is { Target: not null, IsReached: false }) {
             await MessageWindow.ShowAsync(this, string.Join("\n\n", lines), "OK");
@@ -2088,6 +2161,9 @@ public class MainWindow: Window {
                 Run(() => IsNavigationOpen = !IsNavigationOpen),
             (KeyModifiers.Alt, Key.Left)                       => Run(GoBack),
             (KeyModifiers.Alt, Key.Right)                      => Run(GoForward),
+            (KeyModifiers.Alt, Key.Up)                         => Run(() => MoveByKey(-1)),
+            (KeyModifiers.Alt, Key.Down)                       => Run(() => MoveByKey(1)),
+            (KeyModifiers.None or KeyModifiers.Shift, Key.F5)  => Run(() => PlayByKey(e)),
             _ when IsCommentKey(e)                             => Run(ToggleComment),
             _                                                  => null,
         };
@@ -2099,6 +2175,26 @@ public class MainWindow: Window {
             action();
             return Task.CompletedTask;
         };
+    }
+
+    // Does what one of the two Play buttons does. A key that is held down is sent again and again,
+    // which would pause what it has just started.
+    void PlayByKey(KeyEventArgs e) {
+        if(heldPlayKey == e.Key) return;
+        heldPlayKey = e.Key;
+        if(e.KeyModifiers == KeyModifiers.Shift) {
+            PlayMix();
+        } else {
+            _ = PlayEntryAsync();
+        }
+    }
+
+    void MoveByKey(int distance) {
+        if(IsReadOnly) {
+            status.Text = ReadOnlyNote;
+        } else {
+            MoveCurrent(distance);
+        }
     }
 
     async void OnNew(object sender, RoutedEventArgs e) => await NewAsync();
@@ -2219,11 +2315,52 @@ public class MainWindow: Window {
 
     void OnMenuClosed(object sender, RoutedEventArgs e) => ForgetMenuPause();
 
-    void OnEditMenuOpened(object sender, RoutedEventArgs e) {
-        var item = this.FindControl<MenuItem>("CommentItem");
-        item.Header = current?.IsComment == true ? "Unco_mment" : "Co_mment Out";
-        // Avalonia writes Key.OemQuestion by its name, so the shortcut is written once the item
-        // has its parts.
+    void OnEditMenuOpened(object sender, RoutedEventArgs e) => ShowEntryCommands(sender, e);
+
+    void OnAudioMenuOpened(object sender, RoutedEventArgs e) => ShowEntryCommands(sender, e);
+
+    void ShowEntryCommands(object sender, RoutedEventArgs e) {
+        // The submenu's own opening comes here too.
+        if(e.Source == sender) ShowEntryCommands(((MenuItem)sender).Items);
+    }
+
+    // Says in a menu what its commands for the current entry do now, and dims those that can't do
+    // anything.
+    void ShowEntryCommands(IEnumerable<object> items) {
+        bool isEntry = current is not null && Document.ListOf(current).Contains(current);
+        foreach(MenuItem item in items.OfType<MenuItem>()) {
+            bool? canDo = item.Tag switch {
+                "Cut"          => !IsReadOnly && lastTextBox?.CanCut == true,
+                "Copy"         => lastTextBox?.CanCopy == true,
+                "Paste"        => !IsReadOnly && lastTextBox?.CanPaste == true,
+                "PlayEntry"    => CanPlayEntry,
+                "PlayScript"   => HasMix,
+                "PlayFromHere" => HasMix && current is ScriptEntry,
+                "NewTake"      => CanMakeTake,
+                "Append"       => !IsReadOnly,
+                "Bookmark"     => !IsReadOnly && current is ScriptEntry { CanMark: true },
+                "Comment"      => !IsReadOnly && isEntry,
+                "MoveUp"       => CanMoveCurrent(-1),
+                "MoveDown"     => CanMoveCurrent(1),
+                "Delete"       => CanDeleteCurrent,
+                _              => null,
+            };
+            if(canDo is bool can) item.IsEnabled = can;
+            if(item.Tag is "PlayEntry") {
+                item.Header = IsSamplePlaying ? "Pause _Entry" : "Play _Entry";
+            } else if(item.Tag is "PlayScript") {
+                // Opening the menu pauses it, but only once one of its items has the focus.
+                item.Header = IsMixPlaying || isPausedByMenu ? "Pause _Script" : "Play _Script";
+            } else if(item.Tag is "Comment") {
+                item.Header = current?.IsComment == true ? "Unco_mment" : "Co_mment Out";
+                ShowCommentKey(item);
+            }
+        }
+    }
+
+    // Shows the shortcut of the item, once that has its parts. Avalonia writes Key.OemQuestion by
+    // its name.
+    static void ShowCommentKey(MenuItem item) {
         item.InputGesture ??= new KeyGesture(Key.OemQuestion, KeyModifiers.Control);
         Dispatcher.UIThread.Post(() => {
             string name = item.InputGesture.ToString("p", null);
@@ -2231,6 +2368,45 @@ public class MainWindow: Window {
                 if(text.Text == name) text.Text = CommentKey;
             }
         }, DispatcherPriority.Loaded);
+    }
+
+    // Goes to the entry that its menu is about to open for, as a click there does, but leaves what
+    // is selected in its text. Nothing scrolls, as the pointer is there.
+    void OnEntryMenuRequested(object sender, ContextRequestedEventArgs e) {
+        var source = e.Source as Visual;
+        Control row = source?.GetSelfAndVisualAncestors().OfType<Control>().FirstOrDefault(IsRow);
+        if(row is null || source is BlankRows) {
+            e.Handled = true;
+            return;
+        }
+        completionPopup.IsOpen = false;
+        TextBox box = source.FindAncestorOfType<TextBox>(includeSelf: true);
+        if(IsEntryBox(box) && !IsTutorial) {
+            if(!box.IsFocused) box.Focus();
+        } else if(row.DataContext != current) {
+            row.Focus();
+        }
+    }
+
+    // These are once the menu has given the focus back, or that would pause what they start.
+    void OnMenuPlayEntry(object sender, RoutedEventArgs e) {
+        Dispatcher.UIThread.Post(() => _ = PlayEntryAsync(), DispatcherPriority.Background);
+    }
+
+    void OnMenuPlayScript(object sender, RoutedEventArgs e) {
+        // Then it was playing until the menu was opened, and this is Pause.
+        if(isPausedByMenu) return;
+        Dispatcher.UIThread.Post(PlayMix, DispatcherPriority.Background);
+    }
+
+    void OnMenuPlayFromHere(object sender, RoutedEventArgs e) {
+        Dispatcher.UIThread.Post(() => {
+            if(!IsMixPlaying) PlayMix();
+        }, DispatcherPriority.Background);
+    }
+
+    void OnMenuBookmark(object sender, RoutedEventArgs e) {
+        Dispatcher.UIThread.Post(() => OnBookmark(sender, e), DispatcherPriority.Background);
     }
 
     // The shortcut of Edit > Comment Out, as the menu shows it.
@@ -2732,7 +2908,8 @@ public class MainWindow: Window {
     // then goes to where they last were.
     bool IsAway {
         get {
-            Control row = current is not null ? RowOf(current)
+            Control row = IsInFolded(current) ? null
+                : current is not null ? RowOf(current)
                 : selectedHeading == TitleRow ? TitleRow : null;
             return row?.TranslatePoint(default, scroller) is not Point top ||
                    top.Y + row.Bounds.Height <= 0 || top.Y >= scroller.Viewport.Height;
@@ -2792,13 +2969,29 @@ public class MainWindow: Window {
     // OnKeyDown handles them when nothing in the window has the focus.
     void OnTrailKeyDown(object sender, KeyEventArgs e) {
         if(!IsEnabled || e.KeyModifiers != KeyModifiers.Alt) return;
-        if(e.Key is not (Key.Left or Key.Right)) return;
-        e.Handled = true;
-        if(e.Key == Key.Left) {
+        switch(e.Key) {
+        case Key.Left:
             GoBack();
-        } else {
+            break;
+        case Key.Right:
             GoForward();
+            break;
+        // These open a list of values in the panel, and are nothing to do with the script in the bar
+        // for finding and in the navigation pane.
+        case Key.Up or Key.Down when IsInFindBar(e) || e.Source is Visual source &&
+            (source.FindAncestorOfType<ComboBox>(includeSelf: true) is not null ||
+             outlineList.IsVisualAncestorOf(source)):
+            return;
+        case Key.Up:
+            MoveByKey(-1);
+            break;
+        case Key.Down:
+            MoveByKey(1);
+            break;
+        default:
+            return;
         }
+        e.Handled = true;
     }
 
     void OnGoBack(object sender, RoutedEventArgs e) => AfterMenu(GoBack);
@@ -2861,38 +3054,44 @@ public class MainWindow: Window {
 
     void OnShowTitle(object sender, RoutedEventArgs e) => ChooseInMenu(navigation[0]);
 
-    void OnShowMetadata(object sender, RoutedEventArgs e) {
-        ShowSection("MetadataSection", () => SelectEntry(Document.Metadata.FirstOrDefault()));
-    }
+    void OnShowMetadata(object sender, RoutedEventArgs e) => ShowSection("Metadata");
 
-    void OnShowVoices(object sender, RoutedEventArgs e) {
-        ShowSection("VoicesSection", () => SelectEntry(
-            (TextEntry)Document.Voices.FirstOrDefault() ?? Document.VoiceOptions));
-    }
+    void OnShowVoices(object sender, RoutedEventArgs e) => ShowSection("Voices");
 
-    void OnShowSounds(object sender, RoutedEventArgs e) {
-        ShowSection("SoundsSection", () => SelectEntry(
-            (TextEntry)Document.Sounds.FirstOrDefault() ?? Document.SoundOptions));
-    }
+    void OnShowSounds(object sender, RoutedEventArgs e) => ShowSection("Sounds");
 
-    void OnShowPronunciations(object sender, RoutedEventArgs e) {
-        ShowSection("PronunciationsSection",
-                    () => SelectEntry(Document.Pronunciations.FirstOrDefault()));
-    }
+    void OnShowPronunciations(object sender, RoutedEventArgs e) => ShowSection("Pronunciations");
 
-    void OnShowScript(object sender, RoutedEventArgs e) {
-        GrowRowsFrom(0);
-        ShowSection("ScriptSection", () => ScriptHeading.Focus());
-    }
+    void OnShowScript(object sender, RoutedEventArgs e) => ShowSection("Script");
 
     Border TitleRow => (Border)this.FindControl<TextBox>("TitleBox").Parent;
 
-    // Scrolls to the section, and calls "select" to select something in it. That is once closing
-    // the menu has given the focus back.
-    void ShowSection(string name, Action select) {
-        Dispatcher.UIThread.Post(select, DispatcherPriority.Background);
-        ScrollToTop(() => this.FindControl<Border>(name));
+    // Opens the section, scrolls to it and selects the first thing in it, or the heading of the
+    // script. That is once closing the menu has given the focus back.
+    void ShowSection(string section) {
+        OpenSection(section);
+        if(section == "Script") GrowRowsFrom(0);
+        Dispatcher.UIThread.Post(() => {
+            TextEntry first = section switch {
+                "Metadata"       => Document.Metadata.FirstOrDefault(),
+                "Voices"         => (TextEntry)Document.Voices.FirstOrDefault() ??
+                                    Document.VoiceOptions,
+                "Sounds"         => (TextEntry)Document.Sounds.FirstOrDefault() ??
+                                    Document.SoundOptions,
+                "Pronunciations" => Document.Pronunciations.FirstOrDefault(),
+                _                => null,
+            };
+            if(first is null) {
+                ScriptHeading.Focus();
+            } else {
+                SelectEntry(first);
+            }
+        }, DispatcherPriority.Background);
+        ScrollToTop(() => SectionOf(section),
+                    navigation.FirstOrDefault(item => item.Section == section));
     }
+
+    Border SectionOf(string section) => this.FindControl<Border>($"{section}Section");
 
     void GoToItem(OutlineItem item) {
         if(item.IsTitle) {
@@ -2901,6 +3100,7 @@ public class MainWindow: Window {
         }
         int index = Document.Entries.IndexOf(item.Entry);
         if(index < 0) return;
+        OpenSection("Script");
         GrowRowsFrom(index);
         ScrollToTop(() => entriesList.ContainerFromItem(item.Entry), item);
     }
@@ -2945,7 +3145,8 @@ public class MainWindow: Window {
     // being that far down the window, wherever it is now, unless the window is too small for that
     // now.
     void ShowRow(Control row, double? oldTop = null) {
-        if(row is null || IsScrollBarHeld) return;
+        // A row in a section that is folded has nowhere to scroll to.
+        if(row is null || !row.IsEffectivelyVisible || IsScrollBarHeld) return;
         scroller.UpdateLayout();
         if(row.TranslatePoint(default, (Visual)scroller.Content) is not Point place) return;
         double height = scroller.Viewport.Height, quarter = height / 4;
@@ -3081,8 +3282,15 @@ public class MainWindow: Window {
 
         // Only what is different is changed, so that the pane stays where it is scrolled to.
         string title = Document.CleanTitle;
-        List<OutlineItem> items = [new OutlineItem(null, title == "" ? "Title" : title, 0),
-                                   .. outline];
+        List<OutlineItem> items = [new OutlineItem(null, title == "" ? "Title" : title, 0)];
+        foreach((string section, bool isThere) in new[] {
+            ("Metadata", showMetadataItem.IsVisible), ("Voices", true),
+            ("Sounds", showSoundsItem.IsVisible),
+            ("Pronunciations", showPronunciationsItem.IsVisible), ("Script", true),
+        }) {
+            if(isThere) items.Add(new OutlineItem(null, section, 0) { Section = section });
+        }
+        items.AddRange(outline.Select(item => item with { Depth = item.Depth + 1 }));
         for(int i = 0; i < items.Count; i++) {
             if(i == navigation.Count) {
                 navigation.Add(items[i]);
@@ -3216,6 +3424,10 @@ public class MainWindow: Window {
     // its text. If the script is playing, the audio goes there too. The title is then the first
     // entry of the script, as selecting the title itself would pause it.
     void ChooseItem(OutlineItem item) {
+        if(item.Section is not null) {
+            ShowSection(item.Section);
+            return;
+        }
         if(IsMixPlaying && item.IsTitle) {
             ScriptEntry first = PartsOfScript[0];
             SkipTo(_ => first);
@@ -3245,7 +3457,9 @@ public class MainWindow: Window {
     void FollowOutline() {
         if(!IsNavigationOpen || navigation.Count == 0) return;
         if(scroller.Offset != chosenOffset) chosenItem = null;
-        int index = chosenItem is null ? -1 : navigation.IndexOf(chosenItem);
+        // The menu has them less indented.
+        int index = chosenItem is null ? -1 : navigation.ToList().FindIndex(
+            item => (item.Entry, item.Section) == (chosenItem.Entry, chosenItem.Section));
         if(index < 0) {
             int playing = IsMixPlaying ? Document.Entries.IndexOf(playback.Entry) : -1;
             // They are in order, so this halves how many are left each time. The title is first,
@@ -3254,9 +3468,9 @@ public class MainWindow: Window {
             int after = navigation.Count;
             while(after - index > 1) {
                 int middle = (index + after) / 2;
-                ScriptEntry entry = navigation[middle].Entry;
-                bool isPast = playing >= 0 ? Document.Entries.IndexOf(entry) <= playing
-                                           : IsAtTop(entry);
+                bool isPast = playing >= 0
+                    ? Document.Entries.IndexOf(navigation[middle].Entry) <= playing
+                    : IsAtTop(navigation[middle]);
                 (index, after) = isPast ? (middle, after) : (index, middle);
             }
         }
@@ -3265,13 +3479,18 @@ public class MainWindow: Window {
         outlineList.ScrollIntoView(index);
     }
 
-    // Returns whether the entry is at the top of what is on the screen, or above it. One that has
-    // no row yet is further down.
-    bool IsAtTop(ScriptEntry entry) {
+    // Whether that is where the script is scrolled to, or above it.
+    bool IsAtTop(OutlineItem item) =>
+        item.Section is null ? IsAtTop(item.Entry) : IsAtTop(SectionOf(item.Section));
+
+    // One that has no row yet is further down, and one that is hidden isn't anywhere.
+    bool IsAtTop(ScriptEntry entry) =>
+        !IsSectionFolded("Script") && IsAtTop(entriesList.ContainerFromItem(entry));
+
+    bool IsAtTop(Control part) {
         const double slack = 2;
-        Point? place = entriesList.ContainerFromItem(entry)
-                                  ?.TranslatePoint(default, (Visual)scroller.Content);
-        return place?.Y <= scroller.Offset.Y + slack;
+        return part?.TranslatePoint(default, (Visual)scroller.Content)?.Y <=
+               scroller.Offset.Y + slack;
     }
 
 
@@ -3463,19 +3682,20 @@ public class MainWindow: Window {
         }) {
             control.IsVisible = canMove;
         }
-        IList list = canMove ? Document.ListOf(current) : null;
-        int index = list?.IndexOf(current) ?? -1;
-        moveUpButton.IsEnabled = !IsReadOnly && index > 0;
-        moveDownButton.IsEnabled = !IsReadOnly && index >= 0 && index < list.Count - 1;
-        deleteButton.IsEnabled = !IsReadOnly && index >= 0;
+        moveUpButton.IsEnabled = CanMoveCurrent(-1);
+        moveDownButton.IsEnabled = CanMoveCurrent(1);
+        deleteButton.IsEnabled = CanDeleteCurrent;
 
-        bool canPlay = !isComment && current is SoundEntry or PronunciationEntry or
-            ScriptEntry { IsDialog: true } or ScriptEntry { Cue: { IsPause: false } };
-        this.FindControl<Border>("PlayStripBorder").IsVisible = canPlay;
+        this.FindControl<Border>("PlayStripBorder").IsVisible = HasPlayStrip;
         // It keeps its controls, whatever is typed, until this is another entry.
-        object shown = canPlay ? current : null;
+        object shown = HasPlayStrip ? current : null;
         if(playStrip.Content != shown) playStrip.Content = shown;
     }
+
+    // Whether the current entry is something to hear.
+    bool HasPlayStrip => current is { IsComment: false } and
+        (SoundEntry or PronunciationEntry or ScriptEntry { IsDialog: true } or
+         ScriptEntry { Cue: { IsPause: false } });
 
     Border ScriptHeading => this.FindControl<Border>("ScriptSection");
 
@@ -3891,6 +4111,117 @@ public class MainWindow: Window {
         NoteSpotSoon();
     }
 
+
+    // Folding the sections
+
+    bool IsSectionFolded(string section) => foldedSections.Contains(section);
+
+    // Whether the entry, which can be null, is in a section that is folded.
+    bool IsInFolded(TextEntry entry) {
+        return entry is not null && IsSectionFolded(BlankLines.SectionOf(entry));
+    }
+
+    // Shows what is under the heading, for whatever has to be seen or changed there.
+    void OpenSection(string section) {
+        if(IsSectionFolded(section)) FoldSections([section], false);
+    }
+
+    void OnFoldSection(object sender, RoutedEventArgs e) {
+        var section = (string)((Control)sender).Tag;
+        IInputElement before = focusedBeforeFold;
+        focusedBeforeFold = null;
+        FoldSections([section], !IsSectionFolded(section));
+        // A click leaves the cursor where it was, if that can still be seen.
+        if(before is Control { IsEffectivelyVisible: true } control) control.Focus();
+    }
+
+    void OnViewMenuOpened(object sender, RoutedEventArgs e) {
+        if(e.Source != sender) return;
+        this.FindControl<MenuItem>("FoldAllItem").Header =
+            AreAllFolded ? "Un_fold All Sections" : "_Fold All Sections";
+    }
+
+    bool AreAllFolded => sections.Keys.All(
+        section => IsSectionFolded(section) || !SectionOf(section).IsVisible);
+
+    // This is once the menu has given the focus back.
+    void OnFoldAll(object sender, RoutedEventArgs e) => Dispatcher.UIThread.Post(
+        () => FoldSections(sections.Keys, !AreAllFolded), DispatcherPriority.Background);
+
+    // Leaves only the headings of the sections, or shows what is under them again. This is only
+    // about the window, so it isn't a change to the script.
+    void FoldSections(IReadOnlyCollection<string> which, bool isFolded) {
+        if(isFolded) {
+            LeaveSections(which);
+            foldedSections.UnionWith(which);
+        } else {
+            foldedSections.ExceptWith(which);
+        }
+        ShowFolding();
+        KeepFolding();
+    }
+
+    // Takes the user out of the sections, so that nothing can be typed, pasted, replaced or deleted
+    // in them once they are out of sight.
+    void LeaveSections(IReadOnlyCollection<string> which) {
+        bool IsIn(TextEntry entry) =>
+            entry is not null && which.Contains(BlankLines.SectionOf(entry));
+        if(match is not null && IsIn(match.Entry)) ForgetMatch();
+        foreach(string section in which) {
+            if(sections[section].Content.IsKeyboardFocusWithin) sections[section].Fold.Focus();
+        }
+        if(IsIn(lastTextBox?.DataContext as TextEntry)) lastTextBox = null;
+        if(IsIn(current) || lastBlank is not null &&
+                            which.Contains(BlankLines.SectionOf(GapOf(lastBlank)))) {
+            ShowInPanel(null);
+        }
+    }
+
+    static string CountProblems(int count) => count == 1 ? "1 problem" : $"{count:N0} problems";
+
+    // Shows which sections are folded, with how many entries and mistakes those have. Comments
+    // aren't counted.
+    void ShowFolding() {
+        foreach((string section, (Control content, Button fold, TextBlock count)) in sections) {
+            bool isFolded = IsSectionFolded(section);
+            content.IsVisible = !isFolded;
+            fold.Classes.Set("shut", isFolded);
+            int mistakes = !isFolded ? 0 : problems.Count(
+                problem => problem.Item is TextEntry entry &&
+                           BlankLines.SectionOf(entry) == section);
+            string hidden = mistakes == 0 ? "" : CountProblems(mistakes);
+            this.FindControl<TextBlock>($"{section}Mistakes").Text = hidden;
+            this.FindControl<Border>($"{section}Bar").IsVisible = mistakes > 0;
+            string name = isFolded ? "Show" : "Fold";
+            AutomationProperties.SetName(
+                fold, $"{name} {section}{(mistakes == 0 ? "" : $", {hidden}")}");
+            ToolTip.SetTip(fold, isFolded ? "Show what is in this section"
+                                          : "Fold this section, so that only its heading is left");
+            count.Text = isFolded ? CountEntries(section) : "";
+        }
+    }
+
+    string CountEntries(string section) {
+        (IEnumerable<TextEntry> entries, string one, string many) = section switch {
+            "Metadata"       => (Document.Metadata, "field", "fields"),
+            "Voices"         => (Document.Voices, "character", "characters"),
+            "Sounds"         => (Document.Sounds, "sound", "sounds"),
+            "Pronunciations" => ((IEnumerable<TextEntry>)Document.Pronunciations,
+                                 "pronunciation", "pronunciations"),
+            _                => (Document.Entries, "entry", "entries"),
+        };
+        int count = entries.Count(entry => !entry.IsComment && entry.Text.Trim() != "");
+        return string.Create(CultureInfo.InvariantCulture,
+                             $"{count:N0} {(count == 1 ? one : many)}");
+    }
+
+    // Remembers it for the script on this computer. An example always opens with everything shown.
+    void KeepFolding() {
+        if(path is null || IsReadOnly) return;
+        WindowSettings?.WriteFoldedSections(Path.GetFullPath(path), foldedSections);
+    }
+
+
     // Shows where the limiter steps in, once that has been found.
     void MarkLimits() {
         if(!IsVisible) return;
@@ -4279,7 +4610,7 @@ public class MainWindow: Window {
         }
         var box = (TextBox)e.Source;
         var entry = (TextEntry)box.DataContext;
-        List<TextEntry> page = Document.Page;
+        List<TextEntry> page = Document.Page.Where(other => !IsInFolded(other)).ToList();
         int index = page.IndexOf(entry), length = box.Text?.Length ?? 0;
         bool hasSelection = box.SelectionStart != box.SelectionEnd;
         bool atStart = box.CaretIndex == 0 && !hasSelection;
@@ -4357,13 +4688,15 @@ public class MainWindow: Window {
         // While it plays, the audio would pause at anything that isn't in the script, and go
         // straight on from what takes no time, so that Up would never get past that.
         List<TextEntry> page = IsMixPlaying ? [.. PartsOfScript]
-                                            : Document.Page.Where(IsShown).ToList();
+                                            : Document.Page.Where(
+                                                  part => IsShown(part) && !IsInFolded(part))
+                                                      .ToList();
         int step = e.Key == Key.Up ? -1 : 1;
         int index = page.IndexOf(current ?? playback.Entry) + step;
         if(!IsMixPlaying) {
             // The title comes before everything, and the heading of the script just before its first
             // entry.
-            int first = page.Count - Document.Entries.Count;
+            int first = page.Count - (IsSectionFolded("Script") ? 0 : Document.Entries.Count);
             Border heading = null;
             if(selectedHeading == ScriptHeading) {
                 index = step < 0 ? first - 1 : first;
@@ -4465,7 +4798,12 @@ public class MainWindow: Window {
         var item = (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true);
         if(item?.DataContext is not ScriptCompletion chosen) return;
         e.Handled = true;
-        Complete(chosen);
+        // A right-click is for the menu of the entry that the list happens to be over.
+        if(e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) {
+            Complete(chosen);
+        } else {
+            completionPopup.IsOpen = false;
+        }
     }
 
     // Makes the block that the list is for into what was chosen, and puts the cursor where the rest
@@ -4673,9 +5011,9 @@ public class MainWindow: Window {
     }
 
     // Returns how far down the window the text of the entry is, without its blank lines, or null if
-    // it has no row.
+    // it has no row, or is in a section that is folded.
     double? TopOf(TextEntry entry) {
-        return entry is null ? null
+        return entry is null || IsInFolded(entry) ? null
             : RowOf(entry)?.GetVisualDescendants().OfType<Border>().FirstOrDefault()
                           ?.TranslatePoint(default, scroller)?.Y;
     }
@@ -4688,6 +5026,7 @@ public class MainWindow: Window {
     // Puts the cursor in one of the blank lines of that place. This is at once, and not later as
     // GoToEntry does it, so that what is typed next gets there.
     void GoToBlank(BlankGap gap, int index) {
+        OpenSection(BlankLines.SectionOf(gap));
         ShowBlanks();
         if(gap.Below is ScriptEntry entry) GrowRowsFrom(Document.Entries.IndexOf(entry));
         UpdateLayout();
@@ -4707,7 +5046,9 @@ public class MainWindow: Window {
     bool MoveFrom(Predicate<(BlankGap Gap, TextEntry Entry, string Heading)> isHere, int step) {
         List<(BlankGap Gap, TextEntry Entry, string Heading)> stops = blanks.ListStops().FindAll(
             stop => stop.Heading is not null ? headings[stop.Heading].Box.IsEffectivelyVisible
-                : stop.Entry is null || IsShown(stop.Entry));
+                : !IsSectionFolded(stop.Entry is null ? BlankLines.SectionOf(stop.Gap)
+                                                      : BlankLines.SectionOf(stop.Entry)) &&
+                  (stop.Entry is null || IsShown(stop.Entry)));
         int index = stops.FindIndex(isHere) + step;
         if(index < 0 || index >= stops.Count) return false;
         (BlankGap gap, TextEntry entry, string heading) = stops[index];
@@ -4726,6 +5067,8 @@ public class MainWindow: Window {
     // Adds or takes away blank lines in one place, as one step to undo. Returns false if they have
     // to stay.
     bool ChangeBlanks(BlankGap gap, int change) {
+        // Nothing changes out of sight.
+        OpenSection(BlankLines.SectionOf(gap));
         history.Amend(blanks.Settle);
         int count = blanks.CountAt(gap) + change;
         if(count < blanks.LeastAt(gap)) return false;
@@ -4996,7 +5339,7 @@ public class MainWindow: Window {
     async Task<string> SynthesizeAsync(SoundEntry sound, string name = null) {
         StopPlaying();
         PauseMix(goToEntry: false);
-        var window = new SynthWindow(sound, Document, sounds, player);
+        var window = new SynthWindow(sound, Document, sounds, player, WindowSettings);
         if(name is not null) window.Choose(name);
         SizeHandle.SetHeights(window, SizeHandle.GetHeights(this));
         DialogSizes.Remember(window, WindowSettings);
@@ -5127,17 +5470,20 @@ public class MainWindow: Window {
     // once its box has been made. The "selected" characters before that are selected. If
     // "canFocus" is false, the focus stays where it is. If "hasCursor" is false, the row gets the
     // focus and not the box, so the cursor doesn't show and nothing can be typed. A recipe that is
-    // hidden stays so, and the cursor goes to the nearest place in the comment or the name. "top"
-    // is how far down the window to put it, or null for wherever suits it.
+    // hidden stays so, and the cursor goes to the nearest place in the comment or the name. A
+    // section that is folded is opened. "top" is how far down the window to put it, or null for
+    // wherever suits it.
     void GoToEntry(TextEntry entry, int position, int selected = 0, bool canFocus = true,
                    bool hasCursor = true, double? top = null) {
+        // Someone who has folded the script while it plays wants it to stay so.
+        if(!isFollowing && IsInFolded(entry)) OpenSection(BlankLines.SectionOf(entry));
         ShowInPanel(entry);
         currentPosition = position;
         // While a long script opens, its row may not be there yet, nor those after it.
         if(entry is ScriptEntry part) GrowRowsFrom(Document.Entries.IndexOf(part));
         Dispatcher.UIThread.Post(() => {
             // The user, or playback, may have gone somewhere else since.
-            if(entry != current) return;
+            if(entry != current || IsInFolded(entry)) return;
             // A new row has no box before this, and it can still be to come.
             UpdateLayout();
             Control container = RowOf(entry);
@@ -5157,12 +5503,12 @@ public class MainWindow: Window {
     }
 
     // Scrolls to the current entry if all of it could be seen while the script was "oldHeight"
-    // high, as the list of problems takes some of that when it appears. That is just after a sound
-    // is added, which has no file yet.
+    // high, as the list of problems takes some of that, a little at a time, when it is opened.
     void KeepCurrentInView(double oldHeight) {
-        Control row = current is null ? null : RowOf(current);
+        Control row = current is null || IsInFolded(current) ? null : RowOf(current);
         if(row?.TranslatePoint(default, scroller) is not Point top || top.Y < 0) return;
-        double bottom = top.Y + row.Bounds.Height;
+        // The line under it doesn't have to be there.
+        double bottom = top.Y + row.Bounds.Height - 2;
         if(bottom <= oldHeight && bottom > scroller.Bounds.Height) {
             Dispatcher.UIThread.Post(() => ShowRow(row), DispatcherPriority.Loaded);
         }
@@ -5246,7 +5592,11 @@ public class MainWindow: Window {
         }
     }
 
+    bool CanDeleteCurrent => !IsReadOnly && current is not (null or OptionsEntry) &&
+                             Document.ListOf(current).Contains(current);
+
     async void OnDeleteEntry(object sender, RoutedEventArgs e) {
+        if(!CanDeleteCurrent) return;
         if(current is SoundEntry sound && Document.IsUsed(sound)) {
             await DeleteSoundAsync(sound);
             return;
@@ -5260,7 +5610,6 @@ public class MainWindow: Window {
         }
         IList list = Document.ListOf(current);
         int index = list.IndexOf(current);
-        if(index < 0) return;
         IReadOnlyList<TextEntry> entries = [current];
         string what = "an entry", later = "";
         if(current is ScriptEntry { HasFile: true } heading) {
@@ -5295,16 +5644,33 @@ public class MainWindow: Window {
 
     void OnMoveDown(object sender, RoutedEventArgs e) => MoveCurrent(1);
 
+    // Whether the current entry can go that far up, if it is negative, or down. It stays in its
+    // section.
+    bool CanMoveCurrent(int distance) {
+        if(!CanDeleteCurrent) return false;
+        IList list = Document.ListOf(current);
+        int to = list.IndexOf(current) + distance;
+        return to >= 0 && to < list.Count;
+    }
+
+    // Someone who is typing in it goes on with that.
     void MoveCurrent(int distance) {
+        if(!CanMoveCurrent(distance)) return;
+        PauseMix(goToEntry: false);
         TextEntry entry = current;
+        bool hasCursor = lastTextBox is { IsFocused: true } && IsEntryBox(lastTextBox) &&
+                         lastTextBox.DataContext == entry;
+        int position = FindCursor();
+        // Leaving the text can change the script, which has to be before this step. The row is made
+        // again, so its box can't keep the focus.
+        if(hasCursor) RowOf(entry).Focus();
         IList list = Document.ListOf(entry);
-        int from = list.IndexOf(entry), to = from + distance, position = currentPosition;
-        if(from < 0 || to < 0 || to >= list.Count) return;
+        int from = list.IndexOf(entry);
         history.Do(() => {
             list.RemoveAt(from);
-            list.Insert(to, entry);
+            list.Insert(from + distance, entry);
         }, moved: entry);
-        GoToEntry(entry, position, hasCursor: false);
+        GoToEntry(entry, position, hasCursor: hasCursor);
     }
 
 
@@ -5419,7 +5785,29 @@ public class MainWindow: Window {
 
     // Plays what is in the panel, or pauses it, and then goes on with it. If it is a sound that is
     // still being read, it stops waiting for that.
-    async void OnPlaySample(object sender, RoutedEventArgs e) {
+    async void OnPlaySample(object sender, RoutedEventArgs e) => await PlayCurrentAsync();
+
+    // Whether the Play button above the settings would do something.
+    bool CanPlayEntry => HasPlayStrip &&
+        (current is ScriptEntry { IsDialog: true } ? !IsReadOnly || HasSpeech(current)
+         : CanPlaySound && !(IsReadOnly && current is PronunciationEntry));
+
+    // Does what that button does. The words to try a character with aren't in the script, and only
+    // their own button plays them.
+    async Task PlayEntryAsync() {
+        // Clicking the button would have left the text, which lists the names that are new in it.
+        FillIn();
+        ShowPlayable();
+        if(CanPlayEntry) {
+            await PlayCurrentAsync();
+        } else {
+            status.Text = HasPlayStrip
+                ? "This can't be played. Play in the panel says why, if you point at it."
+                : "There is nothing to play here. Go to a dialog, a sound or a cue first.";
+        }
+    }
+
+    async Task PlayCurrentAsync() {
         if(IsGenerating) return;
         if(IsReadingSound) {
             StopPlaying();
@@ -6077,6 +6465,25 @@ public class MainWindow: Window {
         ScriptMix mix = live.Update(Document, problems, Folder, files, current as ScriptEntry);
         ControlMix(() => playback.Load(mix));
         if(wasPlaying && playback.State == PlaybackState.Paused) ShowGap();
+        ShowMissingSoon();
+    }
+
+    // Shows in the status line how much speech Generate would make, after what the user does in the
+    // meantime. An example never makes any.
+    void ShowMissingSoon() {
+        if(isMissingDue) return;
+        isMissingDue = true;
+        Dispatcher.UIThread.Post(() => {
+            isMissingDue = false;
+            if(!IsVisible) return;
+            (int count, double minutes) = IsReadOnly ? (0, 0) : sampler.FindMissing(
+                Document.Entries.Where(entry => live.StateOf(entry) == MixState.NoSpeech));
+            missingText.Text = count == 0 ? "" : string.Create(CultureInfo.InvariantCulture,
+                $"{count:N0} {(count == 1 ? "dialog needs" : "dialogs need")} speech, " +
+                $"{(minutes < 0.01 ? "less than 0.01" : $"about {minutes:0.00}")} min");
+            ToolTip.SetTip(missingText, count == 0 ? null
+                : $"{missingText.Text}. Audio > Generate Speech… makes all of it.");
+        }, DispatcherPriority.Background);
     }
 
     // Does that once, however often this is called before then. It can be called on any thread. What
@@ -6092,13 +6499,16 @@ public class MainWindow: Window {
     }
 
     // Plays it from the entry that the user has gone to, or pauses it.
-    void OnPlayMix(object sender, RoutedEventArgs e) {
+    void OnPlayMix(object sender, RoutedEventArgs e) => PlayMix();
+
+    void PlayMix() {
         if(IsMixPlaying) {
             PauseMix(goToEntry: true);
             return;
         }
         // The mouse can't press it then, but the keyboard can.
-        if(IsMixBusy) return;
+        if(IsMixBusy || !HasMix) return;
+        OpenSection("Script");
         StopPlaying();
         shownEntry = null; // so that this goes there, even if it is where it was paused
         ControlMix(() => {
@@ -6376,7 +6786,13 @@ public class MainWindow: Window {
     }
 
 
-    // The rest
+    // The status line and the problems
+
+    // Whether some of the message can't be read in the line.
+    bool IsStatusCut => status.Text?.Contains('\n') == true ||
+                        status.TextLayout.TextLines.Any(line => line.HasCollapsed);
+
+    void OnToggleProblems(object sender, RoutedEventArgs e) => AreProblemsOpen = !AreProblemsOpen;
 
     void OnGoToProblem(object sender, RoutedEventArgs e) {
         if(((DocumentProblem)((Control)sender).DataContext).Item is TextEntry entry) {
@@ -6385,6 +6801,9 @@ public class MainWindow: Window {
             this.FindControl<TextBox>("TitleBox").Focus();
         }
     }
+
+
+    // The rest
 
     // F1 is up to HelpLink.
     async void OnHelp(object sender, RoutedEventArgs e) {

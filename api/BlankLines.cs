@@ -105,7 +105,7 @@ public class BlankLines {
     // SECTION OF
     // Returns the name of the section that the entry, or the place, is in.
     //
-    static string SectionOf(TextEntry entry) => entry switch {
+    public static string SectionOf(TextEntry entry) => entry switch {
         VoiceOptionsEntry or VoiceEntry => "Voices",
         SoundOptionsEntry or SoundEntry => "Sounds",
         OptionsEntry                    => "",

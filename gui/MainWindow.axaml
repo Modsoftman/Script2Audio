@@ -10,6 +10,46 @@
         x:DataType="m:ScriptDocument"
         Width="1060" Height="740" MinWidth="620" MinHeight="320">
   <Window.Resources>
+    <!-- The menu of an entry, in the script and in the lists. MainWindow.ShowEntryCommands says what
+         each does, and dims what can't be done. The title and the fields of the panel have only the
+         usual one for text. -->
+    <MenuFlyout x:Key="EntryMenu">
+      <MenuItem Tag="Cut" Header="Cu_t" InputGesture="Ctrl+X" Click="OnCut" />
+      <MenuItem Tag="Copy" Header="_Copy" InputGesture="Ctrl+C" Click="OnCopy" />
+      <MenuItem Tag="Paste" Header="_Paste" InputGesture="Ctrl+V" Click="OnPaste" />
+      <Separator />
+      <MenuItem Tag="PlayEntry" Header="Play _Entry" InputGesture="F5" Click="OnMenuPlayEntry" />
+      <MenuItem Tag="PlayFromHere" Header="Play _Script from Here" Click="OnMenuPlayFromHere" />
+      <Separator />
+      <MenuItem Tag="Append" Header="_Append">
+        <MenuItem Header="_Metadata" Click="OnAddMetadata" m:HelpLink.Topic="metadata" />
+        <MenuItem Header="_Character" Click="OnAddVoice" />
+        <MenuItem Header="S_ound" Click="OnAddSound" />
+        <MenuItem Header="P_ronunciation" Click="OnAppendPronunciation"
+                  m:HelpLink.Topic="pronunciations" />
+        <Separator />
+        <MenuItem Header="_Dialog" Click="OnAppendDialog" />
+        <MenuItem Header="_Sound Cue" Click="OnAppendCue" />
+        <MenuItem Header="_Foley…" Click="OnAppendFoley"
+                  m:HelpLink.Topic="use-a-synthesized-sound-only-once" />
+        <MenuItem Header="_Weather…" Click="OnAppendWeather"
+                  m:HelpLink.Topic="use-a-synthesized-sound-only-once" />
+        <MenuItem Header="S_ynthesized Sound…" Click="OnAppendSynthesized"
+                  m:HelpLink.Topic="use-a-synthesized-sound-only-once" />
+        <MenuItem Header="_Pause" Click="OnAppendPause" />
+        <Separator />
+        <MenuItem Header="C_hapter" Click="OnAppendChapter"
+                  m:HelpLink.Topic="chapters-and-sections" />
+        <MenuItem Header="S_ection" Click="OnAppendSection"
+                  m:HelpLink.Topic="chapters-and-sections" />
+      </MenuItem>
+      <MenuItem Tag="Bookmark" Header="_Bookmark…" Click="OnMenuBookmark" />
+      <MenuItem Tag="Comment" Header="Co_mment Out" Click="OnToggleComment" />
+      <MenuItem Tag="MoveUp" Header="Mo_ve Up" InputGesture="Alt+Up" Click="OnMoveUp" />
+      <MenuItem Tag="MoveDown" Header="Move Do_wn" InputGesture="Alt+Down" Click="OnMoveDown" />
+      <MenuItem Tag="Delete" Header="De_lete Entry" Click="OnDeleteEntry" />
+    </MenuFlyout>
+
     <!-- One entry on the left. NewLine is what Enter types, and has to be what TextEntry.Text
          uses. -->
     <DataTemplate x:Key="EntryText" DataType="m:TextEntry">
@@ -216,6 +256,9 @@
     <!-- The history of the whole document takes the place of what each box can undo. -->
     <Style Selector="TextBox">
       <Setter Property="IsUndoEnabled" Value="False" />
+    </Style>
+    <Style Selector="TextBox.line, TextBox.part">
+      <Setter Property="ContextFlyout" Value="{StaticResource EntryMenu}" />
     </Style>
 
     <!-- The play strip, and the bar at the foot of the panel. They are close to the usual fill of a
@@ -493,6 +536,44 @@
       <Setter Property="Background" Value="{DynamicResource ChipBrush}" />
     </Style>
 
+    <!-- The buttons of the status line and of the list that it opens, which are no higher than text. -->
+    <Style Selector="Button.status">
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Padding" Value="8,2" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="VerticalAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+
+    <!-- How many problems there are, which has to be noticed. -->
+    <Style Selector="Button.status.mistakes">
+      <Setter Property="Background" Value="{DynamicResource MistakeBrush}" />
+      <Setter Property="Foreground" Value="White" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Padding" Value="12,2" />
+    </Style>
+    <Style Selector="Button.status.mistakes:pointerover /template/ ContentPresenter,
+                     Button.status.mistakes:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource MistakeLitBrush}" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+
+    <!-- The triangle of what slides up and down: it points where the list will go. -->
+    <Style Selector="Path.slide">
+      <Setter Property="Data" Value="M0,0 M9,9 M0,2 H9 L4.5,7.5 Z" />
+      <Setter Property="Stretch" Value="Uniform" />
+      <Setter Property="m:TextSizes.Width" Value="9" />
+      <Setter Property="m:TextSizes.Height" Value="9" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+      <Setter Property="RenderTransform" Value="rotate(180deg)" />
+    </Style>
+    <Style Selector="Path.slide.open">
+      <Setter Property="RenderTransform" Value="none" />
+    </Style>
+
     <!-- What is in the navigation pane. -->
     <Style Selector="ListBox#OutlineList ListBoxItem">
       <Setter Property="FontSize" Value="{DynamicResource OutlineTextSize}" />
@@ -531,6 +612,50 @@
       <Setter Property="MinHeight" Value="0" />
       <Setter Property="Padding" Value="18,12,14,6" />
       <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <!-- The triangle beside the heading of a section, in the margin, so that the heading stays level
+         with the text under it. MainWindow.ShowFolding turns it. -->
+    <Style Selector="Button.section">
+      <Setter Property="Width" Value="18" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Padding" Value="0,6,0,0" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="VerticalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="(m:HelpLink.Topic)" Value="fold-the-sections" />
+      <Setter Property="ContentTemplate">
+        <DataTemplate>
+          <Path Classes="fold" Data="M0,0 M9,9 M0,2 H9 L4.5,7.5 Z" Stretch="Uniform"
+                m:TextSizes.Width="9" m:TextSizes.Height="9"
+                RenderTransformOrigin="50%,50%" Fill="{DynamicResource BrownBrush}" />
+        </DataTemplate>
+      </Setter>
+      <Setter Property="Content" Value="" />
+    </Style>
+    <Style Selector="Button.section.shut Path.fold">
+      <Setter Property="RenderTransform" Value="rotate(-90deg)" />
+    </Style>
+    <!-- How many entries a folded section has. -->
+    <Style Selector="TextBlock.count">
+      <Setter Property="Margin" Value="12,0,0,8" />
+      <Setter Property="VerticalAlignment" Value="Bottom" />
+      <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+    </Style>
+    <!-- What is wrong with what a folded section hides, with the red bar that an entry would have. -->
+    <Style Selector="TextBlock.count.mistakes">
+      <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Border.hidden.mistakes">
+      <Setter Property="Width" Value="4" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+      <Setter Property="IsVisible" Value="False" />
+      <Setter Property="Background" Value="#D93A3A" />
     </Style>
     <Style Selector="Border.rule">
       <Setter Property="Height" Value="1" />
@@ -591,8 +716,8 @@
   <Panel>
   <DockPanel>
 
-    <!-- MainWindow.OnKeyDown handles the shortcuts of the File and Help menus, and of undo, redo,
-         the history, find and replace. The text boxes have their own for the rest of the Edit
+    <!-- MainWindow.OnKeyDown handles the shortcuts of the File, Audio and Help menus, and of undo,
+         redo, the history, find, replace and moving an entry. The text boxes have their own for the rest of the Edit
          menu. An InputGesture is only shown. -->
     <Border DockPanel.Dock="Top" BorderThickness="0,0,0,1"
             BorderBrush="{DynamicResource RuleBrush}">
@@ -601,7 +726,7 @@
         <ToggleButton x:Name="NavigationButton" DockPanel.Dock="Left" Focusable="False"
                       IsChecked="{Binding $parent[m:MainWindow].IsNavigationOpen, Mode=TwoWay}"
                       AutomationProperties.Name="Navigation pane"
-                      ToolTip.Tip="Show or hide the navigation pane, which lists the chapters, sections and bookmarks (Ctrl+Shift+O)">
+                      ToolTip.Tip="Show or hide the navigation pane, which lists the parts of the script and the bookmarks (Ctrl+Shift+O)">
           <Path Data="M0,0 H14 V1.6 H0 Z M0,4.7 H14 V6.3 H0 Z M0,9.4 H14 V11 H0 Z"
                 Stretch="Uniform" Height="{DynamicResource RibbonSize}" VerticalAlignment="Center"
                 Fill="{DynamicResource BrownBrush}" />
@@ -625,9 +750,6 @@
                       m:HelpLink.Topic="save-a-copy-with-all-its-files"
                       Header="Save As _Directory…" Click="OnSaveAsDirectory" />
             <Separator />
-            <MenuItem x:Name="GenerateItem" Classes="changes" Header="_Generate Speech…" InputGesture="Ctrl+G"
-                      m:HelpLink.Topic="generate-the-whole-script"
-                      Click="OnGenerate" />
             <MenuItem Header="_Export Audio…" InputGesture="Ctrl+E" Click="OnExport"
                       m:HelpLink.Topic="export-the-audio" />
             <!-- MainWindow.ShowOutline dims this if there are no chapters. -->
@@ -638,14 +760,9 @@
                       m:HelpLink.Topic="export-a-track-for-each-character-and-sound"
                       Click="OnExportTracks" />
             <Separator />
-            <MenuItem Classes="changes" Header="_Delete Takes…" Click="OnDeleteTakes"
-                      m:HelpLink.Topic="delete-takes-of-the-whole-script" />
-            <MenuItem Classes="changes" Header="De_lete ALL Takes…" Click="OnDeleteAllTakes"
-                      m:HelpLink.Topic="delete-the-takes-of-all-scripts" />
-            <Separator />
             <MenuItem Header="E_xit" InputGesture="Alt+F4" Click="OnExit" />
           </MenuItem>
-          <MenuItem Header="_Edit" SubmenuOpened="OnEditMenuOpened">
+          <MenuItem x:Name="EditMenu" Header="_Edit" SubmenuOpened="OnEditMenuOpened">
             <!-- MainWindow.ShowHistory adds what each of these would do. -->
             <MenuItem x:Name="UndoItem" Header="_Undo" InputGesture="Ctrl+Z" Click="OnUndo"
                       m:HelpLink.Topic="undo-and-the-history" />
@@ -675,18 +792,28 @@
             <Separator />
             <!-- MainWindow.OnEditMenuOpened says which this does, and gives its shortcut, which
                  InputGesture can't write. -->
-            <MenuItem x:Name="CommentItem" Classes="changes" Header="Co_mment Out"
-                      m:HelpLink.Topic="comments"
+            <MenuItem Tag="Comment" Header="Co_mment Out" m:HelpLink.Topic="comments"
                       Click="OnToggleComment" />
-            <Separator />
+            <MenuItem Tag="MoveUp" Header="Mo_ve Up" InputGesture="Alt+Up" Click="OnMoveUp"
+                      m:HelpLink.Topic="play-move-or-delete-an-entry" />
+            <MenuItem Tag="MoveDown" Header="Move Do_wn" InputGesture="Alt+Down" Click="OnMoveDown"
+                      m:HelpLink.Topic="play-move-or-delete-an-entry" />
+            <MenuItem Tag="Delete" Header="De_lete Entry" Click="OnDeleteEntry"
+                      m:HelpLink.Topic="play-move-or-delete-an-entry" />
             <MenuItem x:Name="RestoreItem" Header="Restore _Deleted Entry" IsEnabled="False"
                       Click="OnRestoreEntry" />
           </MenuItem>
-          <MenuItem Header="_View">
+          <MenuItem Header="_View" SubmenuOpened="OnViewMenuOpened">
             <MenuItem x:Name="NavigationItem" Header="_Navigation Pane" ToggleType="CheckBox"
                       m:HelpLink.Topic="the-navigation-pane" InputGesture="Ctrl+Shift+O" />
             <MenuItem x:Name="BlanksItem" Header="_Blank Lines" ToggleType="CheckBox"
                       m:HelpLink.Topic="blank-lines" />
+            <MenuItem x:Name="ProblemsItem" Header="_Problems" ToggleType="CheckBox"
+                      m:HelpLink.Topic="fix-problems" />
+            <Separator />
+            <!-- MainWindow.OnViewMenuOpened says which this does. -->
+            <MenuItem x:Name="FoldAllItem" Header="_Fold All Sections" Click="OnFoldAll"
+                      m:HelpLink.Topic="fold-the-sections" />
             <Separator />
             <MenuItem Header="_Larger Text" InputGesture="Ctrl+OemPlus" Click="OnLargerText"
                       m:HelpLink.Topic="the-size-of-the-text" />
@@ -717,6 +844,27 @@
                       m:HelpLink.Topic="chapters-and-sections" />
             <MenuItem Header="S_ection" Click="OnAppendSection"
                       m:HelpLink.Topic="chapters-and-sections" />
+          </MenuItem>
+          <!-- MainWindow.ShowEntryCommands says what the first three do, and dims what can't be done. -->
+          <MenuItem x:Name="AudioMenu" Header="A_udio" SubmenuOpened="OnAudioMenuOpened">
+            <MenuItem Tag="PlayEntry" Header="_Play Entry" InputGesture="F5" Click="OnMenuPlayEntry"
+                      m:HelpLink.Topic="play-move-or-delete-an-entry" />
+            <MenuItem Tag="PlayScript" Header="Play _Script" InputGesture="Shift+F5"
+                      Click="OnMenuPlayScript" m:HelpLink.Topic="play-the-whole-script" />
+            <Separator />
+            <MenuItem Tag="NewTake" Header="_New Take" Click="OnNewTake"
+                      m:HelpLink.Topic="try-another-take" />
+            <MenuItem x:Name="GenerateItem" Classes="changes" Header="_Generate Speech…"
+                      InputGesture="Ctrl+G" m:HelpLink.Topic="generate-the-whole-script"
+                      Click="OnGenerate" />
+            <Separator />
+            <MenuItem Classes="changes" Header="_Delete Takes…" Click="OnDeleteTakes"
+                      m:HelpLink.Topic="delete-takes-of-the-whole-script" />
+            <MenuItem Classes="changes" Header="De_lete ALL Takes…" Click="OnDeleteAllTakes"
+                      m:HelpLink.Topic="delete-the-takes-of-all-scripts" />
+            <Separator />
+            <MenuItem Header="Set TaskAGI _Key…" Click="OnSetKey"
+                      m:HelpLink.Topic="set-your-taskagi-key" />
           </MenuItem>
           <!-- These go to a place and select it. MainWindow.ShowOutline lists the chapters, sections and bookmarks
                after the last separator. -->
@@ -749,9 +897,6 @@
             <!-- MainWindow.OnHelpMenuOpened lists the examples that are installed. -->
             <MenuItem x:Name="ExamplesItem" Header="E_xamples" IsEnabled="False"
                       m:HelpLink.Topic="look-at-the-examples" />
-            <Separator />
-            <MenuItem Header="Set TaskAGI _Key…" Click="OnSetKey"
-                      m:HelpLink.Topic="set-your-taskagi-key" />
             <Separator />
             <MenuItem Header="Check for _Updates…" Click="OnCheckForUpdates"
                       m:HelpLink.Topic="update-script2audio" />
@@ -802,34 +947,76 @@
     <m:FindBar x:Name="FindBar" DockPanel.Dock="Top" IsVisible="False"
                m:HelpLink.Topic="find-and-replace" />
 
-    <Border DockPanel.Dock="Bottom" Background="{DynamicResource PanelBrush}"
+    <!-- The status line. It always has one line, so that nothing in it takes height from the script. All
+         of a longer message is in its tooltip. -->
+    <Border x:Name="StatusBar" DockPanel.Dock="Bottom" Background="{DynamicResource PanelBrush}"
             BorderThickness="0,1,0,0" BorderBrush="{DynamicResource RuleBrush}">
       <DockPanel>
+        <Button x:Name="ProblemsButton" DockPanel.Dock="Right" Classes="note status mistakes"
+                IsVisible="False" Click="OnToggleProblems" m:HelpLink.Topic="fix-problems"
+                ToolTip.Tip="Show or hide the list of what is wrong with the script">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <Path Data="M6,0.5 L11.5,10.5 H0.5 Z M6,4 V7 M6,8.6 V9" Stretch="Uniform"
+                  Height="{DynamicResource RibbonSize}" VerticalAlignment="Center"
+                  Stroke="White" StrokeThickness="1.3" StrokeJoin="Round" />
+            <TextBlock x:Name="ProblemsText" />
+            <Path Classes="slide" Classes.open="{Binding $parent[m:MainWindow].AreProblemsOpen}"
+                  Fill="White" />
+          </StackPanel>
+        </Button>
+        <TextBlock x:Name="MissingText" DockPanel.Dock="Right" Classes="note" Margin="12,4,8,4"
+                   TextTrimming="CharacterEllipsis" Foreground="{DynamicResource MutedBrush}"
+                   m:HelpLink.Topic="generate-the-whole-script" />
         <!-- How much of a long script has been shown, while it opens. -->
         <ProgressBar x:Name="OpeningBar" DockPanel.Dock="Right" IsVisible="False" Maximum="1"
                      Width="160" Margin="12,0" VerticalAlignment="Center"
                      AutomationProperties.Name="Opening the script" />
-        <TextBlock x:Name="Status" Margin="12,4" Classes="note" TextWrapping="Wrap"
+        <TextBlock x:Name="Status" Margin="12,4" Classes="note" MaxLines="1"
+                   TextTrimming="CharacterEllipsis" Background="Transparent"
                    Foreground="{DynamicResource MutedBrush}" />
       </DockPanel>
     </Border>
 
-    <Expander x:Name="ProblemsPanel" DockPanel.Dock="Bottom" Margin="12,4,12,0"
-              m:HelpLink.Topic="fix-problems"
-              HorizontalAlignment="Stretch">
-      <ScrollViewer m:TextSizes.MaxHeight="130">
-        <ItemsControl x:Name="ProblemsList">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate DataType="m:DocumentProblem">
-              <Button Background="Transparent" BorderThickness="0" HorizontalAlignment="Stretch"
-                      HorizontalContentAlignment="Left" Click="OnGoToProblem">
-                <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+    <!-- What is wrong with the script. Only the user opens it, or whatever can't be done until it is put
+         right. It then stays open. ListHandle gives it its height. -->
+    <m:SlidePanel x:Name="ProblemsSlide" DockPanel.Dock="Bottom"
+                  IsOpen="{Binding $parent[m:MainWindow].AreProblemsOpen}">
+      <Border x:Name="ProblemsPanel" Background="{DynamicResource PanelBrush}"
+              BorderThickness="0,1,0,0" BorderBrush="{DynamicResource RuleBrush}" Padding="12,4,8,4"
+              m:HelpLink.Topic="fix-problems">
+        <DockPanel>
+          <Panel DockPanel.Dock="Top">
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Classes="note status" Click="OnToggleProblems"
+                      AutomationProperties.Name="Fold the list of problems" ToolTip.Tip="Fold this list">
+                <Path Classes="slide open" Fill="{DynamicResource BrownBrush}" />
               </Button>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </ScrollViewer>
-    </Expander>
+              <TextBlock Text="Problems" Classes="note" VerticalAlignment="Center"
+                         Foreground="{DynamicResource MutedBrush}" />
+            </DockPanel>
+            <m:ListHandle x:Name="ProblemsHandle" Box="{Binding #ProblemsBox}"
+                          List="{Binding #ProblemsList}" Kind="Problems" Margin="0,-4,0,0"
+                          VerticalAlignment="Top"
+                          ToolTip.Tip="Drag this to resize the list. Double-click it to fit the list to the problems, up to five." />
+          </Panel>
+          <Panel x:Name="ProblemsBox">
+            <TextBlock x:Name="NoProblems" Text="There are no problems." Classes="note" Margin="8,6" />
+            <ScrollViewer>
+              <ItemsControl x:Name="ProblemsList">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="m:DocumentProblem">
+                    <Button Background="Transparent" BorderThickness="0" HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Left" Click="OnGoToProblem">
+                      <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </Panel>
+        </DockPanel>
+      </Border>
+    </m:SlidePanel>
 
     <!-- The first two columns are the navigation pane and what resizes it. They have no width while
          it is closed, which MainWindow.ShowNavigation sees to. -->
@@ -845,7 +1032,7 @@
              scrolled to, or has been played to. -->
         <ListBox x:Name="OutlineList" Background="Transparent" Margin="0,8,0,0"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                 AutomationProperties.Name="Chapters, sections and bookmarks">
+                 AutomationProperties.Name="Parts of the script">
           <!-- This is only for a bookmark. -->
           <ListBox.ContextMenu>
             <ContextMenu Opening="OnOutlineMenuOpening" Closed="OnOutlineMenuClosed">
@@ -901,34 +1088,50 @@
                   m:HelpLink.Topic="metadata">
             <StackPanel>
               <Panel>
-                <TextBlock x:Name="MetadataLabel" Classes="section" />
-                <TextBox x:Name="MetadataHeading" Classes="page section" AutomationProperties.Name="Metadata heading" />
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock x:Name="MetadataLabel" Classes="section" />
+                  <TextBox x:Name="MetadataHeading" Classes="page section" AutomationProperties.Name="Metadata heading" />
+                  <TextBlock x:Name="MetadataCount" Classes="note count" />
+                  <TextBlock x:Name="MetadataMistakes" Classes="note count mistakes" />
+                </StackPanel>
+                <Button x:Name="MetadataFold" Classes="section" Tag="Metadata" Click="OnFoldSection" />
+                <Border x:Name="MetadataBar" Classes="hidden mistakes" />
               </Panel>
-              <Border Classes="rule" />
-              <ItemsControl x:Name="MetadataList" Classes="lines" ItemsSource="{Binding Metadata}"
-                            ItemTemplate="{StaticResource EntryText}" />
-              <m:BlankRows x:Name="MetadataBlanks" />
-              <Button Classes="note changes" Content="Add metadata" Margin="18,6,0,12"
-                      Click="OnAddMetadata" />
+              <StackPanel x:Name="MetadataContent">
+                <Border Classes="rule" />
+                <ItemsControl x:Name="MetadataList" Classes="lines" ItemsSource="{Binding Metadata}"
+                              ItemTemplate="{StaticResource EntryText}" />
+                <m:BlankRows x:Name="MetadataBlanks" />
+                <Button Classes="note changes" Content="Add metadata" Margin="18,6,0,12"
+                        Click="OnAddMetadata" />
+              </StackPanel>
             </StackPanel>
           </Border>
 
           <Border x:Name="VoicesSection" m:HelpLink.Topic="characters-and-voices" Classes="entry">
             <StackPanel>
               <Panel>
-                <TextBlock x:Name="VoicesLabel" Classes="section" />
-                <TextBox x:Name="VoicesHeading" Classes="page section" AutomationProperties.Name="Voices heading" />
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock x:Name="VoicesLabel" Classes="section" />
+                  <TextBox x:Name="VoicesHeading" Classes="page section" AutomationProperties.Name="Voices heading" />
+                  <TextBlock x:Name="VoicesCount" Classes="note count" />
+                  <TextBlock x:Name="VoicesMistakes" Classes="note count mistakes" />
+                </StackPanel>
+                <Button x:Name="VoicesFold" Classes="section" Tag="Voices" Click="OnFoldSection" />
+                <Border x:Name="VoicesBar" Classes="hidden mistakes" />
               </Panel>
-              <Border Classes="rule" />
-              <!-- This is here even if it is empty, as for the options under the title. -->
-              <ItemsControl x:Name="VoiceOptionsList" Classes="lines options"
-                            ItemsSource="{Binding VoiceOptionsList}"
-                            ItemTemplate="{StaticResource EntryText}" />
-              <ItemsControl x:Name="VoicesList" Classes="lines" ItemsSource="{Binding Voices}"
-                            ItemTemplate="{StaticResource EntryText}" />
-              <m:BlankRows x:Name="VoicesBlanks" />
-              <Button Classes="note changes" Content="Add character" Margin="18,6,0,12"
-                      Click="OnAddVoice" />
+              <StackPanel x:Name="VoicesContent">
+                <Border Classes="rule" />
+                <!-- This is here even if it is empty, as for the options under the title. -->
+                <ItemsControl x:Name="VoiceOptionsList" Classes="lines options"
+                              ItemsSource="{Binding VoiceOptionsList}"
+                              ItemTemplate="{StaticResource EntryText}" />
+                <ItemsControl x:Name="VoicesList" Classes="lines" ItemsSource="{Binding Voices}"
+                              ItemTemplate="{StaticResource EntryText}" />
+                <m:BlankRows x:Name="VoicesBlanks" />
+                <Button Classes="note changes" Content="Add character" Margin="18,6,0,12"
+                        Click="OnAddVoice" />
+              </StackPanel>
             </StackPanel>
           </Border>
 
@@ -936,19 +1139,27 @@
           <Border x:Name="SoundsSection" m:HelpLink.Topic="sounds" Classes="entry">
             <StackPanel>
               <Panel>
-                <TextBlock x:Name="SoundsLabel" Classes="section" />
-                <TextBox x:Name="SoundsHeading" Classes="page section" AutomationProperties.Name="Sounds heading" />
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock x:Name="SoundsLabel" Classes="section" />
+                  <TextBox x:Name="SoundsHeading" Classes="page section" AutomationProperties.Name="Sounds heading" />
+                  <TextBlock x:Name="SoundsCount" Classes="note count" />
+                  <TextBlock x:Name="SoundsMistakes" Classes="note count mistakes" />
+                </StackPanel>
+                <Button x:Name="SoundsFold" Classes="section" Tag="Sounds" Click="OnFoldSection" />
+                <Border x:Name="SoundsBar" Classes="hidden mistakes" />
               </Panel>
-              <Border Classes="rule" />
-              <!-- This is here even if it is empty, as for the options under the title. -->
-              <ItemsControl x:Name="SoundOptionsList" Classes="lines options"
-                            ItemsSource="{Binding SoundOptionsList}"
-                            ItemTemplate="{StaticResource EntryText}" />
-              <ItemsControl x:Name="SoundsList" Classes="lines" ItemsSource="{Binding Sounds}"
-                            ItemTemplate="{StaticResource SoundText}" />
-              <m:BlankRows x:Name="SoundsBlanks" />
-              <Button Classes="note changes" Content="Add sound" Margin="18,6,0,12"
-                      Click="OnAddSound" />
+              <StackPanel x:Name="SoundsContent">
+                <Border Classes="rule" />
+                <!-- This is here even if it is empty, as for the options under the title. -->
+                <ItemsControl x:Name="SoundOptionsList" Classes="lines options"
+                              ItemsSource="{Binding SoundOptionsList}"
+                              ItemTemplate="{StaticResource EntryText}" />
+                <ItemsControl x:Name="SoundsList" Classes="lines" ItemsSource="{Binding Sounds}"
+                              ItemTemplate="{StaticResource SoundText}" />
+                <m:BlankRows x:Name="SoundsBlanks" />
+                <Button Classes="note changes" Content="Add sound" Margin="18,6,0,12"
+                        Click="OnAddSound" />
+              </StackPanel>
             </StackPanel>
           </Border>
 
@@ -956,16 +1167,24 @@
           <Border x:Name="PronunciationsSection" m:HelpLink.Topic="pronunciations" Classes="entry">
             <StackPanel>
               <Panel>
-                <TextBlock x:Name="PronunciationsLabel" Classes="section" />
-                <TextBox x:Name="PronunciationsHeading" Classes="page section" AutomationProperties.Name="Pronunciations heading" />
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock x:Name="PronunciationsLabel" Classes="section" />
+                  <TextBox x:Name="PronunciationsHeading" Classes="page section" AutomationProperties.Name="Pronunciations heading" />
+                  <TextBlock x:Name="PronunciationsCount" Classes="note count" />
+                  <TextBlock x:Name="PronunciationsMistakes" Classes="note count mistakes" />
+                </StackPanel>
+                <Button x:Name="PronunciationsFold" Classes="section" Tag="Pronunciations" Click="OnFoldSection" />
+                <Border x:Name="PronunciationsBar" Classes="hidden mistakes" />
               </Panel>
-              <Border Classes="rule" />
-              <ItemsControl x:Name="PronunciationsList" Classes="lines"
-                            ItemsSource="{Binding Pronunciations}"
-                            ItemTemplate="{StaticResource EntryText}" />
-              <m:BlankRows x:Name="PronunciationsBlanks" />
-              <Button Classes="note changes" Content="Add pronunciation"
-                      Margin="18,6,0,12" Click="OnAddPronunciation" />
+              <StackPanel x:Name="PronunciationsContent">
+                <Border Classes="rule" />
+                <ItemsControl x:Name="PronunciationsList" Classes="lines"
+                              ItemsSource="{Binding Pronunciations}"
+                              ItemTemplate="{StaticResource EntryText}" />
+                <m:BlankRows x:Name="PronunciationsBlanks" />
+                <Button Classes="note changes" Content="Add pronunciation"
+                        Margin="18,6,0,12" Click="OnAddPronunciation" />
+              </StackPanel>
             </StackPanel>
           </Border>
 
@@ -974,20 +1193,28 @@
           <Border x:Name="ScriptSection" Classes="entry heading" Focusable="True"
                   KeyboardNavigation.IsTabStop="False" AutomationProperties.Name="Script">
             <Panel>
-              <TextBlock x:Name="ScriptLabel" Classes="section" />
-              <TextBox x:Name="ScriptHeading" Classes="page section" AutomationProperties.Name="Script heading" />
+              <StackPanel Orientation="Horizontal">
+                <TextBlock x:Name="ScriptLabel" Classes="section" />
+                <TextBox x:Name="ScriptHeading" Classes="page section" AutomationProperties.Name="Script heading" />
+                <TextBlock x:Name="ScriptCount" Classes="note count" />
+                <TextBlock x:Name="ScriptMistakes" Classes="note count mistakes" />
+              </StackPanel>
+              <Button x:Name="ScriptFold" Classes="section" Tag="Script" Click="OnFoldSection" />
+              <Border x:Name="ScriptBar" Classes="hidden mistakes" />
             </Panel>
           </Border>
-          <!-- MainWindow.ShowRows gives it the entries, a few at a time. -->
-          <ItemsControl x:Name="EntriesList" ItemTemplate="{StaticResource EntryText}" />
-          <m:BlankRows x:Name="ScriptBlanks" />
-          <WrapPanel ItemSpacing="8" LineSpacing="8" Margin="18,12">
-            <Button Classes="note changes" Content="Add dialog" Click="OnAddDialog" />
-            <Button Classes="note changes" Content="Add sound cue" Click="OnAddCue" />
-            <Button Classes="note changes" Content="Add pause" Click="OnAddPause" />
-            <Button Classes="note changes" Content="Add chapter" Click="OnAddChapter" />
-            <Button Classes="note changes" Content="Add section" Click="OnAddSection" />
-          </WrapPanel>
+          <StackPanel x:Name="ScriptContent">
+            <!-- MainWindow.ShowRows gives it the entries, a few at a time. -->
+            <ItemsControl x:Name="EntriesList" ItemTemplate="{StaticResource EntryText}" />
+            <m:BlankRows x:Name="ScriptBlanks" />
+            <WrapPanel ItemSpacing="8" LineSpacing="8" Margin="18,12">
+              <Button Classes="note changes" Content="Add dialog" Click="OnAddDialog" />
+              <Button Classes="note changes" Content="Add sound cue" Click="OnAddCue" />
+              <Button Classes="note changes" Content="Add pause" Click="OnAddPause" />
+              <Button Classes="note changes" Content="Add chapter" Click="OnAddChapter" />
+              <Button Classes="note changes" Content="Add section" Click="OnAddSection" />
+            </WrapPanel>
+          </StackPanel>
         </StackPanel>
         <!-- The comments that are part of an entry. -->
         <m:CommentShades x:Name="CommentShades" Brush="{DynamicResource PaperBrush}"

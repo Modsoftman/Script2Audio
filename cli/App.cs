@@ -73,7 +73,7 @@ public static class App {
           --test-key     Check that TaskAGI can be reached and accepts your key. This uses none
                          of your quota.
 
-        The key is shared with the GUI, so you can also set it there, in the Help menu. If the
+        The key is shared with the GUI, so you can also set it there, in the Audio menu. If the
         environment variable HYPERVOICE_KEY is set, it is used instead.
 
         Speech is kept once it is generated, here or by Play in the GUI, so only what is new or

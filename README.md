@@ -49,7 +49,7 @@ script2audio gathers no information about you or your computer. It has no analyt
 
 - **Windows.** The setup is only for Windows, and so are LAME, which encodes the MP3s, and the encoder for M4Bs, which is part of Windows. Ogg Vorbis files, FLACs and WAVs don't need it.
 - **The [.NET 10 SDK](https://dotnet.microsoft.com/download),** only to build it yourself.
-- **A TaskAGI account and its key,** to generate speech. You can write and edit scripts without one. If you don't have an account yet, the author would appreciate it if you signed up with [the author's affiliate link](https://taskagi.net/go/modsoftman). TaskAGI then pays the author a share of what you pay in your first year, which helps keep script2audio going. Then choose **Help > Set TaskAGI Key** in the app, and paste your key there, or run `script2audio --set-key`.
+- **A TaskAGI account and its key,** to generate speech. You can write and edit scripts without one. If you don't have an account yet, the author would appreciate it if you signed up with [the author's affiliate link](https://taskagi.net/go/modsoftman). TaskAGI then pays the author a share of what you pay in your first year, which helps keep script2audio going. Then choose **Audio > Set TaskAGI Key** in the app, and paste your key there, or run `script2audio --set-key`.
 
 ## Build and run
 

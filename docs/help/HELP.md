@@ -212,7 +212,7 @@ script2audio doesn't speak the words itself. TaskAGI HyperVoice, an online AI se
 
 ![The Set TaskAGI Key window](screenshots/key.png)
 
-Choose **Help > Set TaskAGI Key**.
+Choose **Audio > Set TaskAGI Key**.
 
 1. Paste your key here. It is saved on this computer, for you only. **Save** checks a new key with TaskAGI first, which needs an internet connection but uses none of your minutes. If the key doesn't work, or can't be checked, the window says why and nothing is saved.
 2. If you don't have a TaskAGI account, this signs you up for TaskAGI HyperVoice with the author's affiliate link. The line under it says where to find your key once you have one.
@@ -227,7 +227,7 @@ The title bar then shows how many minutes you have used in this session and this
 3. Press Enter twice, and type a name, a colon and some words, such as `Mara: Who's there?`
 4. Click somewhere else. Anyone new is added to **Voices**, with a voice that suits their name.
 5. Click a dialog, and press **Play** in the panel to hear it.
-6. Choose **File > Generate Speech**. The app says what it will cost. Press **Proceed**.
+6. Choose **Audio > Generate Speech**. The app says what it will cost. Press **Proceed**.
 7. Press **Play script**, at the bottom right, to hear the whole script.
 8. Choose **File > Export Audio** to save it as a file.
 
@@ -243,9 +243,9 @@ The title bar then shows how many minutes you have used in this session and this
 6. **The script itself.** The note (♪) means that the speech of a dialog has been generated. An orange wave with a flat top, here or in the lists above, means that something is [too loud](#find-what-is-too-loud). A blue ribbon is a [bookmark](#bookmarks). A dotted line is under each word that has a pronunciation.
 7. **[The panel](#the-panel),** with the settings of the entry that you are in. Click any entry to see its settings.
 8. **The controls for the whole script.** See [Play the whole script](#play-the-whole-script).
-9. **Messages** about what has just happened.
+9. **The status line.** On its left are messages about what has just happened. If one is too long for the line, hold the pointer over it to read all of it. On its right is how many dialogs still need speech, with about how many minutes that takes, and how many [problems](#fix-problems) the script has. Each is only there if there are any.
 
-If there are mistakes in the script, a list of [problems](#fix-problems) appears above the messages.
+The triangle beside a heading [folds that section](#fold-the-sections).
 
 To resize the panel or the [navigation pane](#the-navigation-pane), drag the grip in the middle of the line between it and the script. The grip has diagonal lines, and lights up under the pointer. Double-click it for the normal width.
 
@@ -286,6 +286,16 @@ Press **F1** anywhere, and this help opens in your browser at the part about wha
 - **In a menu,** it is about the item that is highlighted, or else about that menu, if there is something about it.
 
 If there is nothing in particular, it opens at the start. Dialogs also have a **?** in the bottom left corner, which opens the help about the whole dialog. The one at the top right of the panel is about the kind of entry that the panel shows, such as a character, a sound, a cue or a pause, and the one above the [controls for the whole script](#play-the-whole-script) is about those. A short question or message has none, but F1 works there too.
+
+### Fold the sections
+
+Press the triangle to the left of **Metadata**, **Voices**, **Sounds**, **Pronunciations** or **Script** to leave only its heading, with how many entries it has. If there are mistakes in what is hidden, the heading has a red bar and says how many [problems](#fix-problems) there are. Press it again to show them. **View > Fold All Sections** does it for all of them at once, and then becomes **Unfold All Sections**.
+
+![Two folded sections, with how many entries each has](screenshots/folded.png)
+
+Folding only changes what you see. What is hidden is still played, checked, exported and saved, and **Replace All** changes it too. The app remembers what is folded in each script on this computer, but never puts it in the file.
+
+A section opens by itself when you go to something in it, such as a problem, a bookmark or a match of a search, or with **Back** or **Undo**. **Play script** opens **Script**, but if you fold it while the script plays, it stays folded. The arrow keys pass over what is folded.
 
 ### Compare how loud things are
 
@@ -342,12 +352,23 @@ An entry can also be **selected** without the cursor in it, to look at its setti
 | Add or remove a bookmark | Click at the far right of the entry, where the pointer turns into a hand, or use the ribbon at the top of the panel. See [Bookmarks](#bookmarks). |
 | Go to a chapter, a section or a bookmark | Use the [navigation pane](#the-navigation-pane) or the **Navigate** menu |
 | Go back to where you were | Press Alt+Left. See [Go back to where you were](#go-back-to-where-you-were). |
-| Move or delete an entry | Use the arrows and the bin at the top of [the panel](#the-panel) |
+| Play, move or delete an entry | [Right-click it](#play-move-or-delete-an-entry), or use the top of [the panel](#the-panel) |
 | Comment out an entry, or uncomment it | Press Ctrl+/, or choose **Edit > Comment Out** or **Edit > Uncomment**. See [Comments](#comments). |
 
 ![The list of what a new entry can start with](screenshots/completions.png)
 
 A character that the script uses can't be deleted. Delete what uses it first, or change that to use another. A sound that the script uses [can be deleted along with its cues](#delete-a-sound).
+
+### Play, move or delete an entry
+
+Right-click an entry for what you can do with it: cut, copy and paste text, play it or the script from there, append something after it, bookmark it, comment it out, move it or delete it. The right-click also goes to the entry, and keeps any text that you have selected in it.
+
+![The menu of an entry](screenshots/entry-menu.png)
+
+The same is in the menus, and most of it has a key:
+
+- **Play Entry** (F5) does what **Play** at the top of [the panel](#the-panel) does, so it uses your minutes if the dialog has no speech yet. Holding the key down plays it only once. **Play Script** (Shift+F5) plays the whole script from that entry, and never uses any. Both pause what is playing already, and are in the **Audio** menu.
+- **Move Up** (Alt+Up) and **Move Down** (Alt+Down) stay within the section, such as **Sounds**. In a box of the panel with a list of values, those keys open the list instead. They are in the **Edit** menu, with **Delete Entry**.
 
 ### Blank lines
 
@@ -525,12 +546,12 @@ The menu item is dimmed until you have saved the script once, as it has no name 
 
 ### The navigation pane
 
-The navigation pane lists the title, the chapters, the sections and the [bookmarks](#bookmarks), in the order of the script. To show or hide it, press the button with three lines to the left of the menus, choose **View > Navigation Pane**, or press Ctrl+Shift+O.
+The navigation pane lists the title, **Metadata**, **Voices**, **Sounds**, **Pronunciations** and **Script**, and under that its chapters, its sections and the [bookmarks](#bookmarks), in the order of the script. To show or hide it, press the button with three lines to the left of the menus, choose **View > Navigation Pane**, or press Ctrl+Shift+O.
 
 ![The navigation pane, beside the script](screenshots/navigation.png)
 
 1. **This button** shows or hides the pane.
-2. **The list.** Click anything in it to go there. It is selected and scrolled to the top, or to the middle if it is a bookmark, but the cursor isn't put in its text until you click there. If the script is playing, the audio goes there too, and the title takes it back to the start of the script. The highlight shows the part of the script that is at the top of the window, or, while the script plays, the part that is playing.
+2. **The list.** Click anything in it to go there. It is selected and scrolled to the top, or to the middle if it is a bookmark, but the cursor isn't put in its text until you click there. If it is in a [folded section](#fold-the-sections), that opens. If the script is playing, the audio goes there too, and the title takes it back to the start of the script. The highlight shows the part of the script that is at the top of the window, or, while the script plays, the part that is playing.
 3. **The grip on this line** makes the pane wider or narrower when you drag it. Double-click it for the normal width.
 
 The app remembers whether the pane was open, and how wide it was.
@@ -730,7 +751,7 @@ Choose the take in the panel, and press **Delete take**, at the far end of the s
 
 #### Delete takes of the whole script
 
-Choose **File > Delete Takes** to see how many takes there are for the dialogs of the script, how much room they use, and about how many minutes it would take to generate them again. This counts them in two parts: the **used** ones, which the dialogs have chosen, and the **unused** ones.
+Choose **Audio > Delete Takes** to see how many takes there are for the dialogs of the script, how much room they use, and about how many minutes it would take to generate them again. This counts them in two parts: the **used** ones, which the dialogs have chosen, and the **unused** ones.
 
 ![The dialog for deleting takes](screenshots/delete-takes.png)
 
@@ -744,7 +765,7 @@ Choose **File > Delete Takes** to see how many takes there are for the dialogs o
 
 #### Delete the takes of all scripts
 
-Choose **File > Delete ALL Takes** to delete every take that is kept on this computer, for all the scripts there have ever been, and not only the one that is open. This includes speech from before you changed a dialog. The app first says how many takes there are, how much room they use, and very roughly how many minutes it would take to generate them again, which it can only guess from the length of the audio.
+Choose **Audio > Delete ALL Takes** to delete every take that is kept on this computer, for all the scripts there have ever been, and not only the one that is open. This includes speech from before you changed a dialog. The app first says how many takes there are, how much room they use, and very roughly how many minutes it would take to generate them again, which it can only guess from the length of the audio.
 
 **Keep the takes of the script that is open** is ticked to begin with, so only the other scripts lose their speech. It keeps the unused takes too, but only of what the dialogs say now, and not of any that have a mistake in them. It isn't there if the script has no takes or synthesized sounds that are kept.
 
@@ -818,7 +839,7 @@ Press **Synthesize…** in the panel of a sound, and choose one from the list. T
 5. **Tie** holds the note at the cursor on into the next one. **Glide** has it slide to the next key that you click. Both undo it if you press them again.
 6. **Rest** adds a silence, as long as the note duration. For one in [ticks](../MUSIC_NOTATION.md#ticks), which are beats of the tempo, type `T:4`. **Parallel** adds `{ | }`, for parts that are played together, and **Repeat** adds `2{ }`, for notes that are played twice, or as often as the number says. If notes are selected, these go around them.
 7. **The piano.** A key adds a note at the cursor. If a note is selected, the key changes it. It grows with the window. If that is too narrow for all of the keys, arrows beside them go to lower and higher notes. The piano as an instrument has all 88 keys, the violin, the viola, the cello, the double bass, the trumpet and the timpani those of their [own ranges](../INSTRUMENTS.md#the-instruments-at-a-glance), and the other instruments the 61 in the middle. When a sound has several instruments, the keys that the instrument at the cursor can't play are gray.
-8. **Instrument, Tempo, Time signature, Rubato, Accents, Duration, Volume** and **Pan** do nothing until you press **Insert**, which puts them where the cursor is, for all the notes after it. Pan is where the notes are heard, from -100, the left, to 100, the right. Each has a box around it with its buttons. For a change that comes little by little, press **Start Ramp**, add some notes, and then insert the tempo, volume or pan to end at.
+8. **The settings.** Choose one in the row of names, and type its value in the box under them, or choose one from its list. It does nothing until you press **Insert**, or **Enter** in the box, which puts it where the cursor is, for all the notes after it. **Pan** is where the notes are heard, from -100, the left, to 100, the right. For a change that comes little by little, press **Start Ramp**, add some notes, and then insert the volume, tempo or pan to end at. The button is dimmed for the settings that can't change like that. The dialog opens with the setting that you used last.
    - **Instrument** goes on with another instrument, or with drums, so that one sound can have a whole band. To have two at once, press **Parallel**, and insert the instrument at the start of the second part. It is then only for that part. The piano or the drums under the recipe are for the instrument where the cursor is. If one is too loud, insert a lower volume in its part. Foley and weather can't be mixed with instruments.
    - **Rubato** and **Accents** keep music from sounding like a machine. With rubato, the beat moves on in the middle of each phrase and slows down at its end. In 60/4, 60 is how much, up to 200, where 100 is already a lot, and 4 how many bars there are in a phrase. With accents, some beats are stronger than the others. In 50, or 50/2,4, the number is how much, up to 100, and after the / you can say which beats. Without that, they are the usual ones, such as the first of each bar. & is halfway to the next beat, so 50/& stresses the offbeats.
    - **Time signature** says where the bars are for both of those, and changes nothing by itself. The first bar starts where you insert it. Once there is one, the line above the recipe also says how many bars there are, which shows whether a duration is wrong. The time signature and the rubato can't go in one of several parallel parts, but go in front of them.
@@ -831,7 +852,7 @@ The **Drum machine** has ten drums and cymbals in place of the piano. They work 
 
 **Foley** is real recordings, changed a little each time, so no two are the same: footsteps on wood and on stone, slaps, knocks on a door, a door that opens and shuts, and a man who says eww or yuck. They are in menus: **Steps**, **Doors**, **Hits** and **Voices**. Choose one, and it is added where the cursor is. Under **In this recipe**, each sound that the recipe has gets a pad, which adds it again with one click. The pads work like those of the drums, and light up as the sounds are played. They all stay where they are until you close the dialog, even if you take a sound out of the recipe. If there are more than ten, scroll to see the rest.
 
-Foley has three more settings, which also go where the cursor is when you press **Insert**. **Force** is how hard they are, from 0 to 100: a harder one is louder and brighter, so a door goes from shut with care to slammed. **Start Ramp** beside it has them get harder or softer little by little, up to the next force. **Uneven %** is how early or late each can be, so that they don't sound like a machine. **Semitone voice shift** is how many semitones higher the [voices](../MUSIC_NOTATION.md#voices) are, or lower if it is negative, so that the same man can be somebody else, and its **Start Ramp** has them go up or down little by little. Nothing else is changed by it. **For** says what the settings under it are for, which are the volume, the pan, the force and the voice shift: **Everything**, or a single sound of the recipe, such as only the knocks. That sound then ignores what the others have. With a volume or a force such as `50%`, it has half of theirs, and follows their ramps. To have it follow the others in everything again, insert the setting with nothing in its box. [Settings for single sounds](../MUSIC_NOTATION.md#settings-for-single-sounds) has the details. Durations aren't those of notes here, but [ticks](../MUSIC_NOTATION.md#ticks), and can have decimals. The tempo is how many ticks there are in a minute, so with a duration of 1, it is how many steps or slaps. At 60, a tick is a second. In a script, the name for these is `foley`.
+Foley has three more settings in the row of names, in place of those that are only for music. They go where the cursor is too when you press **Insert**. **Force** is how hard they are, from 0 to 100: a harder one is louder and brighter, so a door goes from shut with care to slammed. **Start Ramp** has them get harder or softer little by little, up to the next force. **Uneven %** is how early or late each can be, so that they don't sound like a machine. **Semitone voice shift** is how many semitones higher the [voices](../MUSIC_NOTATION.md#voices) are, or lower if it is negative, so that the same man can be somebody else, and **Start Ramp** has them go up or down little by little. Nothing else is changed by it. **For**, beside the value, says what the volume, the pan, the force or the voice shift is for: **Everything**, or a single sound of the recipe, such as only the knocks. It is dimmed for the other settings, which are always for everything. That sound then ignores what the others have. With a volume or a force such as `50%`, it has half of theirs, and follows their ramps. To have it follow the others in everything again, insert the setting with nothing in its box. [Settings for single sounds](../MUSIC_NOTATION.md#settings-for-single-sounds) has the details. Durations aren't those of notes here, but [ticks](../MUSIC_NOTATION.md#ticks), and can have decimals. The tempo is how many ticks there are in a minute, so with a duration of 1, it is how many steps or slaps. At 60, a tick is a second. In a script, the name for these is `foley`.
 
 ![Foley, with a menu for each kind of sound, and a pad for each one in the recipe](screenshots/synthesize-foley.png)
 
@@ -955,13 +976,15 @@ Choose **Append > Pause** for a silence after the entry that you are in, and set
 
 ## Generate the whole script
 
-Choose **File > Generate Speech**, or press Ctrl+G. The app works out which dialogs have no speech yet, and about how many minutes they will use. Nothing is sent until you press **Proceed**.
+Choose **Audio > Generate Speech**, or press Ctrl+G. The app works out which dialogs have no speech yet, and about how many minutes they will use. Nothing is sent until you press **Proceed**.
 
 ![The window that says what generating will cost](screenshots/generate.png)
 
 - If nothing new has to be spoken, it says so.
 - If you cancel, or something goes wrong, the speech that has already been generated is kept. Trying again costs less.
 - Nothing else uses your minutes without asking, except **New take**, and playing a single dialog, a pronunciation or the line of a character that has no speech yet. The panel shows [what that will cost](#the-panel). Playing the whole script never does.
+
+The status line at the bottom of the window says how many dialogs still need speech, and about how many minutes that takes.
 
 ### What the colors mean
 
@@ -1143,16 +1166,16 @@ If something goes wrong in the app itself, it says so, and then closes. The mess
 
 ## Fix problems
 
-The app checks the script as you edit it, and lists what is wrong at the bottom of the window. Click a problem to go to it.
+The app checks the script as you edit it, and counts the problems in red at the right of the status line. Click that, or choose **View > Problems**, to unfold the list, and again to fold it. The triangle at the right of the list folds it too. Click a problem to go to it. The list is as high as it needs to be for up to five problems, and scrolls if there are more. To make it higher or lower, drag the grip in the middle of its top edge. The app remembers that height for the next time that you open the list, and double-clicking the grip goes back to fitting the problems. The list never opens by itself while you type, only when you try to generate or export and a mistake is in the way.
 
-![The list of problems](screenshots/problems.png)
+![The list of problems, over the status line that counts them](screenshots/problems.png)
 
 | Problem | What to do |
 |---|---|
 | The audio can't be generated or exported | Fix everything in the list first. The entries with mistakes have red bars. |
 | The script can't be saved | Some mistakes would make the file read back as something else. The message says which ones to fix. |
 | A sound file isn't found | Click the sound, and find the file with **Browse…** |
-| No TaskAGI key was found | Choose [**Help > Set TaskAGI Key**](#set-your-taskagi-key) |
+| No TaskAGI key was found | Choose [**Audio > Set TaskAGI Key**](#set-your-taskagi-key) |
 | There may not be enough minutes | Wait until they reset, or generate the script in parts. What you have generated is kept. |
 | `[#mark]` is a bookmark, not a mood | Only the first square brackets of a dialog can have a [bookmark](#bookmarks). Delete it, and press the ribbon at the top of the panel instead. |
 | `[##]` or another reference has nothing to refer to | It is for a [chapter or a section](#refer-to-a-heading-in-a-dialog) that the dialog is in, so there has to be one above it. A new chapter starts without a section. |
@@ -1177,6 +1200,8 @@ If something doesn't work as this help says, or you have a suggestion, [open an 
 | Ctrl+O | Open a script |
 | Ctrl+S | Save |
 | Ctrl+Shift+S | Save as |
+| F5 | Play the entry that you are in, or pause it |
+| Shift+F5 | Play the script from the entry that you are in, or pause it |
 | Ctrl+G | Generate the speech |
 | Ctrl+E | Export the audio |
 | Ctrl+Shift+E | Export a track for each character and sound |
@@ -1187,6 +1212,7 @@ If something doesn't work as this help says, or you have a suggestion, [open an 
 | Ctrl+R | Replace |
 | F3 and Shift+F3 | Go to the next match, or the one before |
 | Alt+Left and Alt+Right | Go back to where you were, or forward again |
+| Alt+Up and Alt+Down | Move the entry up or down |
 | Ctrl+Shift+O | Show or hide the navigation pane |
 | Ctrl+`+` and Ctrl+`-` | Make [the text](#the-size-of-the-text) larger or smaller |
 | Ctrl+0 | Put the text back to its normal size |

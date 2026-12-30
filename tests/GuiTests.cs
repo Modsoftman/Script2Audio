@@ -258,7 +258,7 @@ public sealed class GuiTests: IDisposable {
             return owner.OwnedWindows.OfType<T>().Single();
         }
         DeleteTakesWindow OpenFromMenu() {
-            window.FindControl<MenuItem>("FileMenu").Items.OfType<MenuItem>()
+            window.FindControl<MenuItem>("AudioMenu").Items.OfType<MenuItem>()
                   .Single(item => item.Header as string == "_Delete Takes…")
                   .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             return Open<DeleteTakesWindow>(window);
@@ -308,7 +308,7 @@ public sealed class GuiTests: IDisposable {
         ScriptEntry entry = window.Document.Entries[0];
         string Status() => window.FindControl<TextBlock>("Status").Text;
         void Choose() {
-            window.FindControl<MenuItem>("FileMenu").Items.OfType<MenuItem>()
+            window.FindControl<MenuItem>("AudioMenu").Items.OfType<MenuItem>()
                   .Single(item => item.Header as string == "De_lete ALL Takes…")
                   .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             Dispatcher.UIThread.RunJobs();
@@ -829,7 +829,7 @@ public sealed class GuiTests: IDisposable {
 
         Generate(window);
         Assert.True(await window.ExportFileAsync(AudioPath, Mp3));
-        Assert.StartsWith($"Exported {AudioPath}\nThe ", TextOf(window, "Status"));
+        Assert.StartsWith($"Exported {AudioPath}. The ", TextOf(window, "Status"));
         Assert.Equal(4 * 0.024, Tones.Length(Tones.Decode(File.ReadAllBytes(AudioPath)).Samples),
                      0.01);
 

@@ -11,13 +11,15 @@ Everything that script2audio does, in brief. [Help](help/HELP.md) says how to us
 - Suggestions for characters, sounds, and pauses as you type
 - New characters are added for you, with a voice that suits their name
 - Open a recent script again from the File menu
-- Mistakes are listed as you write, and a click takes you to each one
+- Mistakes are counted as you write, in a list that you open when you want it, and a click takes you to each one
 - Find and replace, in the whole file, only the script, or only the words that are spoken
 - Chapters, sections, and bookmarks with names, to find your way around a long script
 - Chapters can be in files of their own, to work on one at a time or share the work, and still be edited and played as one script
 - Export a chapter as a script of its own, or import another script as chapters, with its characters, sounds, and pronunciations merged into yours
 - Save a copy of a script in a folder of its own, with its chapters, sounds, cover, and speech, to give to someone else or use on another computer
 - Chapters and sections that number themselves, with numbers and titles that a dialog can say
+- Fold any section of the script, such as the voices or the sounds, to its heading
+- Right-click a line to play, move, comment out or delete it, or use the keyboard
 - A navigation pane that lists them, takes you to each one, and follows along as the script plays
 - Make all the text larger or smaller: the script, the menus, the buttons, the settings and every window
 - The window opens as you left it, with the same size, place and panel, and the larger dialogs and the boxes for long text keep their sizes too
@@ -77,7 +79,7 @@ Everything that script2audio does, in brief. [Help](help/HELP.md) says how to us
 ## Saving your minutes
 
 - Speech is kept, so the same line is never paid for twice
-- See about how many minutes a script will use before you generate it
+- See about how many minutes a script will use before you generate it, and at any time how much of it still needs speech
 - See the minutes you have used and have left in the title bar
 
 ## Exporting

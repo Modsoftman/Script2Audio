@@ -137,6 +137,7 @@ public sealed class Screenshots: IDisposable {
             TakeVoices(window);
             TakeBars(window);
             TakeHistory(window);
+            TakeFolded(window);
             TakeProblems(window);
             TakeKey(window);
             TakeUpdate(window);
@@ -449,7 +450,7 @@ public sealed class Screenshots: IDisposable {
              Place(dialog, Named(dialog, "TieButton"), Side.Above),
              Place(dialog, dialog, Labeled("Rest", Side.Above)),
              Place(dialog, Named(dialog, "Piano"), Side.Above),
-             Place(dialog, Named(dialog, "InstrumentButton"), Side.Above),
+             Place(dialog, Named(dialog, "VolumeChoice"), Side.Above),
              Place(dialog, dialog, LoopButton),
              Place(dialog, Named(dialog, "UseButton"), Side.Above));
         recipe.Text = "drums, t=112 d=8\n  4{ (kick hat) hat (snare hat) hat " +
@@ -636,14 +637,52 @@ public sealed class Screenshots: IDisposable {
         history.Close();
     }
 
+    // The headings of the sections with two of them folded, and the menu of an entry. This leaves
+    // the window as it was.
+    void TakeFolded(MainWindow window) {
+        string[] folded = ["Voices", "Sounds"];
+        foreach(string section in folded) Click(Named(window, $"{section}Fold"));
+        window.FindControl<ScrollViewer>("ScriptScroller").Offset = default;
+        Settle();
+        Rect first = AreaOf(window, Named(window, "VoicesSection"));
+        Save(window, "folded", first.Union(AreaOf(window, Named(window, "PronunciationsSection"))),
+             default);
+        foreach(string section in folded) Click(Named(window, $"{section}Fold"));
+
+        ScriptEntry entry = window.Document.Entries[3];
+        Enter(window, entry);
+        var menu = (MenuFlyout)window.FindResource("EntryMenu");
+        menu.ShowAt(window.RowOf(entry), showAtPointer: false);
+        Settle();
+        Rect row = AreaOf(window, window.RowOf(entry));
+        Rect items = menu.Items.OfType<MenuItem>().Select(item => AreaOf(window, item))
+                         .Aggregate((all, item) => all.Union(item));
+        Rect area = row.Union(items).Inflate(8).Intersect(new Rect(window.ClientSize));
+        Save(window, "entry-menu", area, default);
+        menu.Hide();
+        Settle();
+    }
+
+    // Waits until the list of problems has slid up or down.
+    static void SettleSlide(MainWindow window) {
+        var slide = window.FindControl<SlidePanel>("ProblemsSlide");
+        for(int i = 0; i < 1000 && !slide.IsStill; i++) {
+            Thread.Sleep(5);
+            Settle();
+        }
+        Assert.True(slide.IsStill);
+        Settle();
+    }
+
     void TakeProblems(MainWindow window) {
         window.Document.Sounds[1].Path = "sounds/knocking.wav";
         window.Document.Entries[3].Speed = "3";
         Settle();
-        var panel = window.FindControl<Expander>("ProblemsPanel");
-        panel.IsExpanded = true;
-        Settle();
-        Save(window, "problems", AreaOf(window, panel), default);
+        window.AreProblemsOpen = true;
+        SettleSlide(window);
+        Rect list = AreaOf(window, Named(window, "ProblemsPanel"));
+        Rect bar = AreaOf(window, Named(window, "StatusBar"));
+        Save(window, "problems", list.Union(bar), default);
     }
 
     void TakeKey(MainWindow window) {
@@ -743,7 +782,8 @@ public sealed class Screenshots: IDisposable {
         // This puts right the problems that were made for their screenshot.
         document.Sounds[1].Path = "sounds/knock.wav";
         document.Entries[3].Speed = "";
-        window.FindControl<Expander>("ProblemsPanel").IsExpanded = false;
+        window.AreProblemsOpen = false;
+        SettleSlide(window);
         document.Entries.Insert(1, new ScriptEntry(document, ""));
         // A popup is a window of its own, which isn't drawn with this one unless it is put in it.
         var popup = window.FindControl<Popup>("CompletionPopup");

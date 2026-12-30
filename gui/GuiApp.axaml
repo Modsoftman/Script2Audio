@@ -44,6 +44,9 @@
           <SolidColorBrush x:Key="ButtonHoverBrush" Color="#E0D2B6" />
           <SolidColorBrush x:Key="ButtonPressedBrush" Color="#D6C5A3" />
           <SolidColorBrush x:Key="DangerBrush" Color="#A3402D" />
+          <!-- These have white text on them. -->
+          <SolidColorBrush x:Key="MistakeBrush" Color="#C42B1C" />
+          <SolidColorBrush x:Key="MistakeLitBrush" Color="#A3231A" />
           <!-- Fluent's own, for the controls. A button that can be used is filled, with a darker
                outline, and one that can't is only outlined, with faint text. -->
           <SolidColorBrush x:Key="ButtonBackground" Color="#ECE3D1" />
@@ -137,6 +140,9 @@
           <SolidColorBrush x:Key="ButtonHoverBrush" Color="#463C30" />
           <SolidColorBrush x:Key="ButtonPressedBrush" Color="#52463A" />
           <SolidColorBrush x:Key="DangerBrush" Color="#E08A74" />
+          <!-- These have white text on them. -->
+          <SolidColorBrush x:Key="MistakeBrush" Color="#C42B1C" />
+          <SolidColorBrush x:Key="MistakeLitBrush" Color="#A3231A" />
           <!-- Fluent's own, for the controls. A button that can be used is filled, with a darker
                outline, and one that can't is only outlined, with faint text. -->
           <SolidColorBrush x:Key="ButtonBackground" Color="#3A3229" />
@@ -320,6 +326,9 @@
     <Style Selector="RadioButton.segment.last">
       <Setter Property="CornerRadius" Value="0,4,4,0" />
     </Style>
+    <Style Selector="RadioButton.segment.first.last">
+      <Setter Property="CornerRadius" Value="4" />
+    </Style>
 
     <!-- The Edit menu needs the selection after the box has lost the focus to the menu.
          MainWindow clears it when another box is used. -->
@@ -462,17 +471,6 @@
     </Style>
     <Style Selector="StackPanel.field > ComboBox">
       <Setter Property="HorizontalAlignment" Value="Stretch" />
-    </Style>
-
-    <!-- The thin box around a setting and its buttons, in the dialog that synthesizes a sound. -->
-    <Style Selector="Border.setting">
-      <Setter Property="BorderBrush" Value="{DynamicResource FieldBorderBrush}" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="5" />
-      <Setter Property="Padding" Value="8,4,8,8" />
-    </Style>
-    <Style Selector="Border.setting > StackPanel.field">
-      <Setter Property="Margin" Value="0" />
     </Style>
 
     <!-- One setting on a line, and the heading of a group of them, which has what a change costs at

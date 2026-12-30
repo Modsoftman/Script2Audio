@@ -14,7 +14,7 @@ using System.Linq;
 // the bar and the setting for the take are those of the tip's entry.
 //
 public enum TutorialPart { Text, Loudness, Bar, Panel, Takes, Transport, Navigation,
-                           FileMenu, HelpMenu }
+                           AudioMenu, FileMenu, HelpMenu }
 
 
 // TUTORIAL TIP
@@ -462,10 +462,12 @@ public class Tutorial {
                 "your own, you can change the settings here or in the text on the left, and " +
                 "the other always follows.")),
         new(null,
-            Stop(TutorialPart.FileMenu,
+            Stop(TutorialPart.AudioMenu,
                 "In a script of your own, this menu generates the speech, which uses the " +
-                "minutes of your TaskAGI account, and exports the audio as one file, a " +
-                "file for each chapter, or a track for each voice and sound."),
+                "minutes of your TaskAGI account. Your key for that is set here too."),
+            Stop(TutorialPart.FileMenu,
+                "This menu exports the audio as one file, a file for each chapter, or a " +
+                "track for each voice and sound."),
             Stop(TutorialPart.HelpMenu,
                 "Help > Examples opens the scripts that come with the app, this one " +
                 "included. They are read-only, but you can look at every setting, play them, " +

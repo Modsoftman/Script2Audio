@@ -89,13 +89,17 @@ public class EditableList<T>: ObservableCollection<T> where T: Editable {
 // OUTLINE ITEM
 // Something to find the way around the script by: the heading of a chapter or a section, or an
 // entry that has a bookmark. "Name" is what to call it in a list, and "Depth" how far to indent it
-// there, from 0. The navigation pane has one for the title too, whose "Entry" is null.
+// there, from 0. The navigation pane has one for the title too, and for each section of the file,
+// whose "Entry" is null.
 //
 public record OutlineItem(ScriptEntry Entry, string Name, int Depth) {
     // What the heading starts, or None for a bookmark or the title.
     public DivisionLevel Level { get; } = Entry?.Level ?? DivisionLevel.None;
 
-    public bool IsTitle => Entry is null;
+    // The name of the section that this is the heading of, or null if it is something else.
+    public string Section { get; init; }
+
+    public bool IsTitle => Entry is null && Section is null;
     public bool IsChapter => Level == DivisionLevel.Chapter;
     public bool IsBookmark => Entry is not null && Level == DivisionLevel.None;
 }

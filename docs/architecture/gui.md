@@ -19,6 +19,8 @@ Read this before you change anything in `gui`. The dialogs that belong to one ar
 | `gui/PlayRow.cs` | The buttons that play something, on one line or two |
 | `gui/Grip.cs` | The raised grip in the middle of the dividers and the handles, with its glow |
 | `gui/SizeHandle.cs` | The handle under a box for long text, and the heights that it remembers |
+| `gui/ListHandle.cs` | The handle over the list of problems, whose height is remembered with those of the boxes |
+| `gui/SlidePanel.cs` | Slides the list of problems up and down |
 | `gui/SettingRow.cs` | One setting in the panel, with its label, unit and ↺ |
 | `gui/VoiceLine.cs` | The name of a character's voice in the panel, with its two buttons, level with each other by the middle of their letters |
 | `gui/FoldedBox.cs` | The comment or the name of a sound whose recipe is hidden |
@@ -41,7 +43,7 @@ It is too long to read whole, so search for one of these methods and read around
 | After every change | `Refresh` |
 | Starting, the example and the tutorial | `StartAsync`, `OpenTutorialAsync` |
 | Generating and exporting | `GenerateAsync`, `ExportFileAsync`, `ExportChaptersToAsync`, `ExportTracksToAsync` |
-| Keys and menus | `OnKeyDown`, `OnFileMenuOpened`, `OnEditMenuOpened` |
+| Keys and menus | `OnKeyDown`, `OnTrailKeyDown`, `ShowEntryCommands`, `OnEntryMenuRequested` |
 | Find and replace | `OpenFind`, `GoToMatch`, `ReplaceAll` |
 | Undo, history and checkpoints | `MakeStep`, `GoToCheckpoint`, `ShowHistory` |
 | Back, forward and navigation | `NoteSpot`, `Pass`, `GoToPlace`, `ShowOutline`, `ChooseItem`, `FollowOutline`, `ShowBookmark` |
@@ -49,10 +51,12 @@ It is too long to read whole, so search for one of these methods and read around
 | Takes and the marks beside the entries | `ShowTakes`, `ChooseTake`, `OnNewTake`, `ShowPlayCost`, `MarkReadiness`, `MarkLimit`, `MarkLoudness` |
 | Typing: splitting, joining and the list that completes a name | `OnEntryKeyDown`, `SplitEntry`, `JoinEntries`, `ShowCompletions` |
 | The blank lines | `ShowBlanks`, `OnBlankKeyDown`, `GoToBlank`, `StartEntry`, `MakeBlank` |
-| Adding, deleting and moving entries | `InsertEntry`, `OnDeleteEntry`, `MoveCurrent` |
-| Voices, and playing samples | `OnChangeVoice`, `OnChooseAction`, `PlaySpeechAsync`, `PlaySoundAsync` |
+| Adding, deleting and moving entries | `InsertEntry`, `OnDeleteEntry`, `CanMoveCurrent`, `MoveCurrent` |
+| Voices, and playing samples | `OnChangeVoice`, `OnChooseAction`, `PlayEntryAsync`, `PlaySpeechAsync`, `PlaySoundAsync` |
 | Chapters in files, importing and exporting | `LinkToFileAsync`, `MoveToFileAsync`, `ImportScriptAsync` |
-| Playing the script | `UpdateMix`, `OnPlayMix`, `SkipTo`, `SkipSeconds`, `FollowMix`, `ShowMixTime`, `ShowMixBusy`, `ShowNotes` |
+| Playing the script | `UpdateMix`, `ShowMissingSoon`, `PlayMix`, `SkipTo`, `SkipSeconds`, `FollowMix`, `ShowMixTime`, `ShowMixBusy`, `ShowNotes` |
+| Folding the sections | `FoldSections`, `OpenSection`, `LeaveSections`, `ShowFolding` |
+| The status line and the problems | `IsStatusCut`, `OnGoToProblem` |
 | Help, the key and updates | `ShowHelpAsync`, `UseKey`, `CheckForUpdatesQuietlyAsync` |
 
 A change goes like this: a control or a method changes the `ScriptDocument`, its `Changed` event has `RefreshSoon` call `Refresh`, once for however many things changed together. `Refresh` has `history` record the change, `ScriptDocumentChecker` look for mistakes and `LiveMix` bring the mix up to date, and shows it all. So a new feature mostly changes the document, and leaves the rest to `Refresh`.
@@ -73,6 +77,25 @@ A change goes like this: a control or a method changes the `ScriptDocument`, its
 - Positions, such as those of the cursor in the history and of a match, are always in the whole text of the entry. The name's box starts further on in that, so go through `BoxAt`, `StartOf`, `CaretOf` and `RangeIn`, and never use the `CaretIndex` of a box for an entry as it is.
 - What is typed in a `FoldedBox` isn't bound to the entry. `ChangeFolded` first has `FoldedSound` make it fit, which replaces only the comment or the name, and refuses anything after which the text from the colon on would be read differently. Keep it so, as the user can't see what would be lost. Keys in and around the marks of a comment go through `CommentTyping`, as in any other box.
 - The rows of Sounds have a template of their own, `SoundText`, so that the thousands of rows that a script can have don't each make a button. A change to `EntryText` can be needed there too.
+
+## Sections that are folded
+
+- `foldedSections` has them, by the names that `BlankLines.SectionOf` gives. It is only about the window, like `folded`, so it is never in the document, the file or the history. `WindowSettings` remembers it by the path of the script, but not for an example, which always opens with everything shown.
+- The rows of a folded section are still there, but hidden, and their positions are stale. So whatever measures or scrolls to a row has to ask `IsInFolded` first, and whatever goes to something has to call `OpenSection`, as `GoToEntry` does. That leaves the section alone while playback moves the selection, for someone who has folded the script while it plays. What only passes, such as the arrow keys, skips the section.
+- `ShowFolding` puts the red bar and the number of problems on the heading of a folded section, so that a mistake is never hidden without a trace.
+- Nothing hidden may have the cursor, or typing and pasting would change what the user can't see. `LeaveSections` takes away the focus, `lastTextBox`, the match and the current entry before a section is folded.
+
+## Playing, moving and deleting from a menu or a key
+
+- The same commands are in Edit, Audio and the menu of an entry, `EntryMenu`. `ShowEntryCommands` finds them by their `Tag`, and says what they are called and whether they are dimmed. The keys need the same checks, as `CanPlayEntry` and `CanMoveCurrent` do, because a key works even where a menu item is dimmed.
+- **F5** may pay for speech exactly when Play above the settings would, and no more. A key that is held down is sent again and again, so `PlayByKey` ignores it until it is let go, and `PlayCurrentAsync` does nothing while speech is generated.
+- A menu takes the focus, which pauses the script, and gives it back once it has closed. So what a menu item starts or opens is posted at `Background`, or that would pause or close it again.
+- `EntryMenu` has to be the `ContextFlyout` of the text box itself, not only of the row, or the box would lose its selection when the menu opens, and Cut and Copy would have nothing.
+
+## The status line
+
+- It always has one line, and the list of problems never opens by itself while the user types, so that neither takes height from the script. All of a longer message is in the tooltip, so a message has to make sense from its start. Once it is open, `ListHandle` makes it as high as the problems in it, up to five, or as high as the user last dragged it, which they asked for. Only `FinishScriptAsync` opens the list, when mistakes are in the way of what the user asked for.
+- `ShowMissingSoon` counts what still needs speech after every change to the mix. It asks only about entries without speech, and never generates any.
 
 ## Blank lines
 

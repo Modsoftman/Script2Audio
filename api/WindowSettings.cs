@@ -2,7 +2,8 @@
 //
 // What the main window looked like when it was last used, with where it was, whether it showed the
 // blank lines and how large its text was, the sizes of the larger dialogs and of the boxes for long
-// text, and whether the splash screen comes first.
+// text, which settings were used last to synthesize a sound, which sections of each script are
+// folded, and whether the splash screen comes first.
 
 using System;
 using System.Collections.Generic;
@@ -96,8 +97,11 @@ public class WindowSettings {
     // remembered of it and the sizes of the dialogs and the boxes are for text of the default size.
     public const int MinPanelWidth = 200, DefaultPanelWidth = 330;
 
-    readonly string path, placePath, panelPath, dialogsPath, boxesPath, viewPath, textPath,
-                    welcomePath;
+    // How many scripts to remember the folded sections of.
+    const int FoldedLimit = 200;
+
+    readonly string path, placePath, panelPath, dialogsPath, boxesPath, synthPath, sectionsPath,
+                    viewPath, textPath, welcomePath;
 
     public WindowSettings(string settingsFolder) {
         path = Path.Combine(settingsFolder, "window.txt");
@@ -105,6 +109,8 @@ public class WindowSettings {
         panelPath = Path.Combine(settingsFolder, "panel.txt");
         dialogsPath = Path.Combine(settingsFolder, "dialogs.txt");
         boxesPath = Path.Combine(settingsFolder, "boxes.txt");
+        synthPath = Path.Combine(settingsFolder, "synthesize.txt");
+        sectionsPath = Path.Combine(settingsFolder, "sections.txt");
         viewPath = Path.Combine(settingsFolder, "view.txt");
         textPath = Path.Combine(settingsFolder, "text.txt");
         welcomePath = Path.Combine(settingsFolder, "welcome.txt");
@@ -237,6 +243,55 @@ public class WindowSettings {
         heights[kind] = height;
         SettingsFile.Write(boxesPath,
                            heights.Select(box => (box.Key, (object)box.Value)).ToArray());
+    }
+
+
+    // READ LAST SETTINGS
+    // Returns the names of the settings that were used last in the dialog that synthesizes a sound,
+    // by the group of sounds that they were for. They can be ones that it doesn't have any more.
+    //
+    public Dictionary<string, string> ReadLastSettings() {
+        var settings = new Dictionary<string, string>();
+        foreach((string group, string setting) in SettingsFile.Read(synthPath)) {
+            settings[group] = setting;
+        }
+        return settings;
+    }
+
+
+    // WRITE LAST SETTING
+    // Keeps those of the other groups. Does nothing if the file can't be written.
+    //
+    public void WriteLastSetting(string group, string setting) {
+        Dictionary<string, string> settings = ReadLastSettings();
+        settings[group] = setting;
+        SettingsFile.Write(synthPath,
+                           settings.Select(last => (last.Key, (object)last.Value)).ToArray());
+    }
+
+
+    // READ FOLDED SECTIONS
+    // Returns the names of the sections that were folded in the script with that full path. They
+    // can be ones that there aren't.
+    //
+    public IReadOnlyList<string> ReadFoldedSections(string script) {
+        string names = SettingsFile.Read(sectionsPath)
+            .FirstOrDefault(folded => ChapterLinks.IsSameFile(folded.Value, script)).Name;
+        return names?.Split(',') ?? [];
+    }
+
+
+    // WRITE FOLDED SECTIONS
+    // Keeps those of the other scripts, except for the ones that were folded longest ago if there
+    // are very many. Does nothing if the file can't be written.
+    //
+    public void WriteFoldedSections(string script, IReadOnlyCollection<string> sections) {
+        // The names come first, as a path can have an equals sign in it.
+        IEnumerable<(string Name, string Value)> all = SettingsFile.Read(sectionsPath)
+            .Where(folded => !ChapterLinks.IsSameFile(folded.Value, script));
+        if(sections.Count > 0) all = all.Prepend((string.Join(',', sections), script));
+        SettingsFile.Write(sectionsPath, all.Take(FoldedLimit)
+            .Select(folded => (folded.Name, (object)folded.Value)).ToArray());
     }
 
 

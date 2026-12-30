@@ -22,6 +22,7 @@ using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 public class SynthWindow: Window {
     // How many seconds a key that is clicked stays lit at least, and how long a note that is played
@@ -38,6 +39,17 @@ public class SynthWindow: Window {
     // In the list of what a setting is for.
     const string Everything = "Everything";
 
+    // One of the settings that are inserted at the cursor. "Name" is what it is remembered as,
+    // "Word" is one of those of SynthEditor, and "RampTip" is null if it can't have a ramp.
+    sealed record Setting(string Name, string Word, RadioButton Choice, ComboBox Box,
+                          string InsertTip, string RampTip) {
+        public string Title => (string)Choice.Content;
+
+        // Whether it can be for a single sound of foley.
+        public bool CanBeOwn => Word is SynthEditor.Volume or SynthEditor.Pan or
+                                        SynthEditor.Force or SynthEditor.Voice;
+    }
+
     readonly SynthEditor editor = new();
     readonly SoundEntry sound;
     readonly ScriptDocument document;
@@ -47,16 +59,23 @@ public class SynthWindow: Window {
     readonly ComboBox kindBox, lengthBox, tempoBox, durationBox, forBox;
     readonly TextBox recipeBox, wordsBox;
     readonly TextBlock aboutText, status, morseText;
-    readonly Control wordsPanel, notesPanel, pianoPanel, keysHelp, padsHelp, forcePanel,
-                     unevenPanel, forPanel, voicePanel, foleyPanel, instrumentPanel, meterPanel,
-                     rubatoPanel, accentPanel;
-    readonly Button useButton, deleteButton, tieButton, tempoRampButton,
-                    volumeRampButton, panRampButton, forceRampButton, voiceRampButton, glideButton,
+    readonly Control wordsPanel, notesPanel, pianoPanel, keysHelp, padsHelp, forPanel,
+                     foleyPanel, settingLine;
+    readonly Button useButton, deleteButton, tieButton, insertButton, rampButton, glideButton,
                     downButton, upButton;
     readonly ToggleButton chordButton;
 
-    // Each brings the Insert button of a setting that can be for a single sound up to date.
-    readonly List<Action> settingButtons = [];
+    // All of them, in the order that they are shown, the one that the line is for, and the names of
+    // those that were used last, by SettingsGroup. "windowSettings" remembers these, and can be
+    // null.
+    readonly List<Setting> settings = [];
+    Setting chosen;
+    readonly Dictionary<string, string> lastSettings;
+    readonly WindowSettings windowSettings;
+
+    // What the user has chosen for the settings that can be for a single sound.
+    string chosenFor = Everything;
+
     readonly PianoKeys piano;
     readonly ScrollViewer scroller, padsScroller;
     readonly SizeHandle recipeHandle;
@@ -116,13 +135,16 @@ public class SynthWindow: Window {
     }
 
     // Starts with the recipe of "sound", if it has one. "document" is the script that it is in,
-    // "sounds" makes the audio, and "player" plays it.
+    // "sounds" makes the audio, and "player" plays it. "windowSettings" remembers which setting was
+    // used last, and can be null.
     public SynthWindow(SoundEntry sound, ScriptDocument document, SoundCache sounds,
-                       SamplePlayer player) {
+                       SamplePlayer player, WindowSettings windowSettings = null) {
         this.sound = sound;
         this.document = document;
         this.sounds = sounds;
         this.player = player;
+        this.windowSettings = windowSettings;
+        lastSettings = windowSettings?.ReadLastSettings() ?? [];
         AvaloniaXamlLoader.Load(this);
         kindBox = this.FindControl<ComboBox>("KindBox");
         lengthBox = this.FindControl<ComboBox>("LengthBox");
@@ -139,11 +161,6 @@ public class SynthWindow: Window {
         useButton = this.FindControl<Button>("UseButton");
         deleteButton = this.FindControl<Button>("DeleteButton");
         tieButton = this.FindControl<Button>("TieButton");
-        tempoRampButton = this.FindControl<Button>("TempoRampButton");
-        volumeRampButton = this.FindControl<Button>("VolumeRampButton");
-        panRampButton = this.FindControl<Button>("PanRampButton");
-        forceRampButton = this.FindControl<Button>("ForceRampButton");
-        voiceRampButton = this.FindControl<Button>("VoiceRampButton");
         glideButton = this.FindControl<Button>("GlideButton");
         downButton = this.FindControl<Button>("DownButton");
         upButton = this.FindControl<Button>("UpButton");
@@ -159,15 +176,11 @@ public class SynthWindow: Window {
         padsHelp = this.FindControl<Control>("PadsHelp");
         foleyPanel = this.FindControl<Control>("FoleyPanel");
         simplePanel = this.FindControl<Panel>("SimplePanel");
-        forcePanel = this.FindControl<Control>("ForcePanel");
-        unevenPanel = this.FindControl<Control>("UnevenPanel");
-        voicePanel = this.FindControl<Control>("VoicePanel");
         forPanel = this.FindControl<Control>("ForPanel");
         forBox = this.FindControl<ComboBox>("ForBox");
-        instrumentPanel = this.FindControl<Control>("InstrumentPanel");
-        meterPanel = this.FindControl<Control>("MeterPanel");
-        rubatoPanel = this.FindControl<Control>("RubatoPanel");
-        accentPanel = this.FindControl<Control>("AccentPanel");
+        settingLine = this.FindControl<Control>("SettingLine");
+        insertButton = this.FindControl<Button>("InsertButton");
+        rampButton = this.FindControl<Button>("RampButton");
         playButtons = this.FindControl<PlayButtons>("PlayButtons");
         marks = this.FindControl<RecipeMarks>("Marks");
 
@@ -239,17 +252,31 @@ public class SynthWindow: Window {
                 Change(() => editor.Length = lengthBox.Text ?? "");
             }
         };
-        ConnectSetting(SynthEditor.Instrument, "InstrumentBox", "InstrumentButton");
-        ConnectSetting(SynthEditor.Tempo, "TempoBox", "TempoButton");
-        ConnectSetting(SynthEditor.Meter, "MeterBox", "MeterButton");
-        ConnectSetting(SynthEditor.Rubato, "RubatoBox", "RubatoButton");
-        ConnectSetting(SynthEditor.Accent, "AccentBox", "AccentButton");
-        ConnectSetting(SynthEditor.Duration, "DurationBox", "DurationButton");
-        ConnectSetting(SynthEditor.Volume, "VolumeBox", "VolumeButton");
-        ConnectSetting(SynthEditor.Pan, "PanBox", "PanButton");
-        ConnectSetting(SynthEditor.Force, "ForceBox", "ForceButton");
-        ConnectSetting(SynthEditor.Uneven, "UnevenBox", "UnevenButton");
-        ConnectSetting(SynthEditor.Voice, "VoiceBox", "VoiceButton");
+        const string FromHere = "Puts this where the cursor is, for everything after it";
+        AddSetting("Volume", SynthEditor.Volume, FromHere,
+                   "Has the volume change little by little from the cursor on. Add some notes, " +
+                   "and then insert the volume to end at.");
+        AddSetting("Tempo", SynthEditor.Tempo, FromHere,
+                   "Has the tempo change little by little from the cursor on. Add some notes, " +
+                   "and then insert the tempo to end at.");
+        AddSetting("Pan", SynthEditor.Pan, FromHere,
+                   "Has the sound move little by little from the cursor on. Add some notes, and " +
+                   "then insert the pan to end at.");
+        AddSetting("Duration", SynthEditor.Duration, FromHere);
+        AddSetting("Instrument", SynthEditor.Instrument, $"{FromHere}. In a part between {{ and " +
+                   "}, it is only for that part.");
+        AddSetting("Meter", SynthEditor.Meter, "Puts this where the cursor is. The first bar " +
+                   "starts there, so notes that lead into it go in front.");
+        AddSetting("Rubato", SynthEditor.Rubato,
+                   "Puts this where the cursor is. The first phrase starts there.");
+        AddSetting("Accent", SynthEditor.Accent, FromHere);
+        AddSetting("Force", SynthEditor.Force, FromHere,
+                   "Has the force change little by little from the cursor on. Add some, and then " +
+                   "insert the force to end at.");
+        AddSetting("Uneven", SynthEditor.Uneven, FromHere);
+        AddSetting("Voice", SynthEditor.Voice, FromHere,
+                   "Has the voices go up or down little by little from the cursor on. Add some, " +
+                   "and then insert the value to end at.");
         playButtons.PropertyChanged += (_, e) => {
             // A sound that repeats is made differently, so that its last notes ring over the start.
             if(e.Property != PlayButtons.IsLoopingProperty) return;
@@ -338,10 +365,12 @@ public class SynthWindow: Window {
     void ShowTopics(SynthKind kind) {
         HelpTopic about = HelpTopic.ForInstrument(kind?.Name);
         HelpLink.SetTopic(kindBox, $"{about.Document}#{about.Heading}");
-        HelpLink.SetTopic(forcePanel, "MUSIC_NOTATION.md#" +
+        HelpLink.SetTopic(FindSetting(SynthEditor.Force).Choice, "MUSIC_NOTATION.md#" +
             (kind?.Name == SynthRecipe.WeatherName ? "weather" : "foley"));
         bool hasTicks = kind is not null && SynthRecipe.HasTicks(kind.Name);
-        foreach(Control box in new[] { durationBox, lengthBox }) {
+        foreach(Control box in new Control[] {
+            FindSetting(SynthEditor.Duration).Choice, lengthBox,
+        }) {
             HelpLink.SetTopic(box, "MUSIC_NOTATION.md#" + (hasTicks ? "ticks" : "durations"));
         }
     }
@@ -372,14 +401,8 @@ public class SynthWindow: Window {
         padsHelp.IsVisible = pads.IsVisible && !foleyPanel.IsVisible;
         if(pads.IsVisible) pads.Names = editor.Hits;
         ShowFoleyPads(unfinished);
-        forcePanel.IsVisible = kind is not null && SynthRecipe.HasForce(kind.Name);
-        unevenPanel.IsVisible = kind?.Name == SynthRecipe.FoleyName;
-        voicePanel.IsVisible = forPanel.IsVisible = unevenPanel.IsVisible;
-        ShowSounds();
+        forPanel.IsVisible = foleyPanel.IsVisible;
         ShowTopics(kind);
-        // Foley and weather can't be mixed with instruments, and don't sound like a machine anyway.
-        instrumentPanel.IsVisible = meterPanel.IsVisible = rubatoPanel.IsVisible =
-            accentPanel.IsVisible = !forcePanel.IsVisible;
         pianoPanel.IsVisible = keysHelp.IsVisible = tieButton.IsVisible = glideButton.IsVisible =
             !pads.IsVisible;
         // All that any of its instruments can play stay there, so that nothing moves as the cursor
@@ -394,7 +417,6 @@ public class SynthWindow: Window {
         morseText.Text = SynthRecipe.WriteMorse(wordsPanel.IsVisible ? editor.Words : "");
         deleteButton.IsEnabled = editor.HasTarget;
         tieButton.IsEnabled = editor.CanTie;
-        tempoRampButton.IsEnabled = editor.CanStartRamp(SynthEditor.Tempo);
         ShowSettings();
         glideButton.IsEnabled = editor.CanGlide;
         LightKeys(FindLitKeys());
@@ -580,81 +602,142 @@ public class SynthWindow: Window {
         Change(editor.DeleteNote, returnsToText: true);
     }
 
-    // Has the button put the setting in the recipe, with what is in the box, which does nothing
-    // until then. Enter in the box does the same.
-    // Brings the list of the sounds that a setting can be for up to date with the recipe.
-    void ShowSounds() {
-        List<string> choices = [Everything, ..editor.Sounds];
-        if(forBox.ItemsSource is IEnumerable<string> old && old.SequenceEqual(choices)) return;
-        object chosen = forBox.SelectedItem;
-        forBox.ItemsSource = choices;
-        forBox.SelectedItem = chosen is string sound && choices.Contains(sound) ? sound
-                                                                                : Everything;
-    }
-
-    // Shows which settings and ramps can be inserted for what is chosen. A ramp is for everything.
-    void ShowSettings() {
-        bool isForAll = ChosenSound is null;
-        volumeRampButton.IsEnabled = isForAll && editor.CanStartRamp(SynthEditor.Volume);
-        panRampButton.IsEnabled = isForAll && editor.CanStartRamp(SynthEditor.Pan);
-        forceRampButton.IsEnabled = isForAll && editor.CanStartRamp(SynthEditor.Force);
-        voiceRampButton.IsEnabled = isForAll && editor.CanStartRamp(SynthEditor.Voice);
-        foreach(Action show in settingButtons) show();
-    }
-
-    void OnChooseFor(object sender, SelectionChangedEventArgs e) {
-        if(!isShowing) ShowSettings();
-    }
-
-    // The sound that the settings are for, or null if they are for everything.
-    string ChosenSound => forPanel.IsVisible && forBox.SelectedItem is string sound &&
-                          sound != Everything ? sound : null;
-
-    void ConnectSetting(string setting, string boxName, string buttonName) {
-        var box = this.FindControl<ComboBox>(boxName);
-        var button = this.FindControl<Button>(buttonName);
-        bool canBeOwn = setting is SynthEditor.Volume or SynthEditor.Pan or SynthEditor.Force or
-                                   SynthEditor.Voice;
-        string Value() => (box.Text ?? "").Trim();
-        string Sound() => canBeOwn ? ChosenSound : null;
-        void ShowButton() => button.IsEnabled = editor.CanInsert(setting, Value(), Sound());
-        void Insert() {
-            Change(() => editor.InsertSetting(setting, Value(), Sound()), returnsToText: true);
-        }
-        if(canBeOwn) settingButtons.Add(ShowButton);
-        button.Click += (_, _) => Insert();
+    // Adds a setting whose name and box are called "name" in the XAML.
+    void AddSetting(string name, string word, string insertTip, string rampTip = null) {
+        var setting = new Setting(name, word, this.FindControl<RadioButton>($"{name}Choice"),
+                                  this.FindControl<ComboBox>($"{name}Box"), insertTip, rampTip);
+        settings.Add(setting);
+        (RadioButton choice, ComboBox box) = (setting.Choice, setting.Box);
+        choice.IsCheckedChanged += (_, _) => {
+            if(!isShowing && choice.IsChecked == true) ChooseSetting(setting);
+        };
+        // After a click, the value can be typed at once.
+        choice.AddHandler(PointerReleasedEvent, (_, _) => {
+            if(chosen == setting && choice.IsPointerOver) FocusValue(box);
+        }, RoutingStrategies.Bubble, handledEventsToo: true);
+        // Tab stops only at the chosen one, and the arrows go to the others.
+        choice.AddHandler(KeyDownEvent, (_, e) => {
+            int step = e.Key switch {
+                Key.Left or Key.Up    => -1,
+                Key.Right or Key.Down => 1,
+                _                     => 0,
+            };
+            if(step == 0 || e.KeyModifiers != KeyModifiers.None) return;
+            e.Handled = true;
+            List<Setting> shown = settings.Where(other => other.Choice.IsVisible).ToList();
+            int next = (shown.IndexOf(setting) + step + shown.Count) % shown.Count;
+            shown[next].Choice.IsChecked = true;
+            shown[next].Choice.Focus(NavigationMethod.Directional);
+        }, RoutingStrategies.Tunnel);
         box.PropertyChanged += (_, e) => {
-            if(e.Property == ComboBox.TextProperty) ShowButton();
+            if(!isShowing && e.Property == ComboBox.TextProperty) ShowSettings();
         };
         box.AddHandler(KeyDownEvent, (_, e) => {
             if(e.Key != Key.Enter || box.IsDropDownOpen) return;
             e.Handled = true;
-            if(button.IsEnabled) Insert();
+            if(insertButton.IsEnabled) OnInsertSetting(this, null);
         }, RoutingStrategies.Tunnel);
+    }
+
+    Setting FindSetting(string word) => settings.First(setting => setting.Word == word);
+
+    void FocusValue(ComboBox box) {
+        // The first time, the box in it has yet to be made.
+        UpdateLayout();
+        TextBox text = box.GetVisualDescendants().OfType<TextBox>().FirstOrDefault();
+        text?.Focus();
+        text?.SelectAll();
+    }
+
+    // The kinds of sounds that each have a setting of their own that was used last.
+    string SettingsGroup => editor.Kind?.Name switch {
+        SynthRecipe.FoleyName   => "Foley",
+        SynthRecipe.WeatherName => "Weather",
+        _                       => "Notes",
+    };
+
+    // Whether the sound that is chosen has that setting. Foley and weather can't be mixed with
+    // instruments, and don't sound like a machine anyway.
+    bool HasSetting(Setting setting) {
+        bool hasForce = editor.Kind is SynthKind kind && SynthRecipe.HasForce(kind.Name);
+        return setting.Word switch {
+            SynthEditor.Force                                             => hasForce,
+            SynthEditor.Uneven or SynthEditor.Voice                       => foleyPanel.IsVisible,
+            SynthEditor.Instrument or SynthEditor.Meter or
+                SynthEditor.Rubato or SynthEditor.Accent                  => !hasForce,
+            _                                                             => true,
+        };
+    }
+
+    void ChooseSetting(Setting setting) {
+        lastSettings[SettingsGroup] = setting.Name;
+        windowSettings?.WriteLastSetting(SettingsGroup, setting.Name);
+        ShowSettings();
+    }
+
+    // Shows the settings that the sound has, and the line for the one that is chosen, with what can
+    // be done with it. A ramp is for everything.
+    void ShowSettings() {
+        bool wasShowing = isShowing;
+        isShowing = true;
+        foreach(Setting setting in settings) setting.Choice.IsVisible = HasSetting(setting);
+        Setting force = FindSetting(SynthEditor.Force);
+        // Weather has nothing after it.
+        force.Choice.Classes.Set("last", !foleyPanel.IsVisible);
+        chosen = settings.Find(setting => setting.Choice.IsVisible &&
+                     setting.Name == lastSettings.GetValueOrDefault(SettingsGroup)) ??
+                 (force.Choice.IsVisible ? force : FindSetting(SynthEditor.Tempo));
+        foreach(Setting setting in settings) {
+            setting.Choice.IsChecked = setting.Choice.IsTabStop = setting.Box.IsVisible =
+                setting == chosen;
+        }
+        ShowSounds();
+        HelpLink.SetTopic(settingLine, HelpLink.GetTopic(chosen.Choice));
+        insertButton.IsEnabled = editor.CanInsert(chosen.Word, ChosenValue, ChosenSound);
+        ToolTip.SetTip(insertButton, chosen.InsertTip);
+        AutomationProperties.SetName(insertButton, $"Insert {chosen.Title}");
+        rampButton.IsEnabled = chosen.RampTip is not null && ChosenSound is null &&
+                               editor.CanStartRamp(chosen.Word);
+        ToolTip.SetTip(rampButton, chosen.RampTip);
+        AutomationProperties.SetName(rampButton, $"Start {chosen.Title.TrimEnd('%', ' ')} Ramp");
+        isShowing = wasShowing;
+    }
+
+    // Brings the list of the sounds that a setting can be for up to date with the recipe. One that
+    // is always for everything says so, and what the user has chosen comes back with the others.
+    void ShowSounds() {
+        List<string> choices = [Everything, ..editor.Sounds];
+        if(!choices.Contains(chosenFor)) chosenFor = Everything;
+        if(forBox.ItemsSource is not IEnumerable<string> old || !old.SequenceEqual(choices)) {
+            forBox.ItemsSource = choices;
+        }
+        forBox.SelectedItem = chosen.CanBeOwn ? chosenFor : Everything;
+        forBox.IsEnabled = chosen.CanBeOwn;
+    }
+
+    void OnChooseFor(object sender, SelectionChangedEventArgs e) {
+        if(isShowing) return;
+        chosenFor = forBox.SelectedItem as string ?? Everything;
+        ShowSettings();
+    }
+
+    string ChosenValue => (chosen.Box.Text ?? "").Trim();
+
+    // The sound that the setting is for, or null if it is for everything.
+    string ChosenSound => forPanel.IsVisible && chosen.CanBeOwn && chosenFor != Everything
+        ? chosenFor : null;
+
+    void OnInsertSetting(object sender, RoutedEventArgs e) {
+        Change(() => editor.InsertSetting(chosen.Word, ChosenValue, ChosenSound),
+               returnsToText: true);
+    }
+
+    void OnStartRamp(object sender, RoutedEventArgs e) {
+        Change(() => editor.StartRamp(chosen.Word), returnsToText: true);
     }
 
     void OnTie(object sender, RoutedEventArgs e) {
         Change(editor.SwitchTie, returnsToText: true);
-    }
-
-    void OnStartTempoRamp(object sender, RoutedEventArgs e) {
-        Change(() => editor.StartRamp(SynthEditor.Tempo), returnsToText: true);
-    }
-
-    void OnStartVolumeRamp(object sender, RoutedEventArgs e) {
-        Change(() => editor.StartRamp(SynthEditor.Volume), returnsToText: true);
-    }
-
-    void OnStartPanRamp(object sender, RoutedEventArgs e) {
-        Change(() => editor.StartRamp(SynthEditor.Pan), returnsToText: true);
-    }
-
-    void OnStartForceRamp(object sender, RoutedEventArgs e) {
-        Change(() => editor.StartRamp(SynthEditor.Force), returnsToText: true);
-    }
-
-    void OnStartVoiceRamp(object sender, RoutedEventArgs e) {
-        Change(() => editor.StartRamp(SynthEditor.Voice), returnsToText: true);
     }
 
     void OnGlide(object sender, RoutedEventArgs e) {
