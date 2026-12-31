@@ -71,7 +71,7 @@ There are two ways to make speech faster or slower:
 |---|---|---|
 | What it does | Asks the voice to speak faster or slower | Makes the finished recording faster or slower, at the same pitch |
 | Range | 0.5 to 1.5 | 0.5 to 2 |
-| Changing it | Generates the speech again, which uses your minutes | Is free, and you hear it at once |
+| Changing it | Generates the speech again, which uses your minutes | Is free, but long audio takes [a moment to prepare](#before-you-change-a-tempo) |
 | Where it goes | A character or a dialog | The whole script, all the voices, a character, a dialog, all the sounds or a sound |
 
 For the tempo of the whole script, click the line under its title. Type it there, as in `[tempo=1.1]`, or set it in the panel. It is for everything: the speech, the sounds and the timing. At 2, a delay, a pause, a ramp or a timed loop lasts half as many seconds as it says, so everything keeps its place.
@@ -82,7 +82,18 @@ Tempos multiply, so if the script is at 1.1 and a character at 1.2, the characte
 
 To change only the timing, set the tempo of the script to 2, say, and those of the voices and the sounds to 0.5. Speech and sounds are then as they were, and only the delays, pauses, ramps and timed loops are shorter.
 
-Try the tempo first if speech that you like is only a little slow. It keeps the performance that you heard.
+#### Before you change a tempo
+
+A tempo changes audio that is already finished, which has a price:
+
+- **It sounds less natural,** the more so the further it is from 1. Everything is squeezed or stretched, also what wouldn't change if it were really played faster: the attack of a note, the crash of a cymbal, the thud of a knock.
+- **It takes time.** The app has to prepare the audio again after each change, and each time that you open the script. That can be a few seconds for a long sound. A tempo for the whole script, or for all the sounds, does this to every sound in it.
+
+What to do instead depends on what it is:
+
+- **For a sound that the app [synthesizes](#synthesize-a-sound), change `t=` in its recipe,** such as `t=120` in place of `t=100`. That is generally better: the notes, steps or knocks come faster, but each of them sounds as it should. The sound has to be made again once, but music is then kept for the next time. `t=` makes no difference to a sound that has no beat, such as a single door or thunder.
+- **For speech, use the tempo.** The speed is no substitute, because TaskAGI performs the words again, and that can be a very different performance. The tempo keeps the one that you like. To make only the speech faster, set it in the line under **Voices**, and not in the one under the title.
+- **For a sound in a file,** the tempo is the only way.
 
 **How the tempo works.** Playing a recording faster would squeeze its sound waves, which raises the pitch. Instead, script2audio cuts the audio into overlapping pieces, a few hundredths of a second long, and puts them closer together or further apart, each fading into the next. So there are fewer or more waves, but each keeps its shape. Each piece is taken from close to its place, wherever its waves best carry on from the piece before, so that the joins are hard to hear. This method is called WSOLA, for waveform similarity overlap-add. Werner Verhelst and Marc Roelands published it in "An overlap-add technique based on waveform similarity (WSOLA) for high quality time-scale modification of speech", Proc. IEEE ICASSP-93, vol. 2, pp. 554–557, 1993.
 

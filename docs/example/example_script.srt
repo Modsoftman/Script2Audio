@@ -1,140 +1,140 @@
 1
-00:00:08,643 --> 00:00:11,363
+00:00:08,760 --> 00:00:11,480
 The Keeper of Gull Rock
 
 2
-00:00:12,783 --> 00:00:16,633
+00:00:12,933 --> 00:00:16,783
 Chapter 1: An Unexpected Knock
 
 3
-00:00:23,882 --> 00:00:28,222
+00:00:21,603 --> 00:00:25,943
 Nobody had visited the lighthouse
 at Gull Rock since October.
 
 4
-00:00:28,352 --> 00:00:34,712
+00:00:26,073 --> 00:00:32,433
 So when the knocking came, a little after
 midnight, Caoimhe took it for the wind.
 
 5
-00:00:35,865 --> 00:00:38,525
+00:00:33,671 --> 00:00:36,331
 Caoimhe: The wind doesn't
 usually knock three times.
 
 6
-00:00:40,158 --> 00:00:40,919
+00:00:38,054 --> 00:00:38,765
 Who's there?
 
 7
-00:00:40,919 --> 00:00:43,599
+00:00:38,765 --> 00:00:41,445
 Old Tom: It's Tom! Tom Brennan!
 
 8
-00:00:43,859 --> 00:00:46,729
+00:00:41,705 --> 00:00:44,575
 Let me in before I drown standing up!
 
 9
-00:00:46,919 --> 00:00:49,659
+00:00:44,765 --> 00:00:47,505
 Caoimhe turned off the radio
 
 10
-00:00:49,849 --> 00:00:51,859
+00:00:47,695 --> 00:00:49,705
 and walked towards the door.
 
 11
-00:00:55,772 --> 00:00:57,902
+00:00:53,667 --> 00:00:55,797
 She lifted the bar off the door,
 
 12
-00:00:58,272 --> 00:01:00,872
+00:00:56,167 --> 00:00:58,767
 opened it, and stepped back.
 
 13
-00:01:05,390 --> 00:01:09,840
+00:01:03,484 --> 00:01:07,934
 The storm came in first,
 and the old man came in after it.
 
 14
-00:01:10,510 --> 00:01:13,380
+00:01:08,604 --> 00:01:11,474
 Caoimhe pushed the door shut behind him.
 
 15
-00:01:15,563 --> 00:01:18,673
+00:01:13,774 --> 00:01:16,884
 Chapter 2: Old Tom
 
 16
-00:01:19,743 --> 00:01:21,523
+00:01:17,904 --> 00:01:19,684
 Old Tom: That's better.
 
 17
-00:01:21,633 --> 00:01:23,763
+00:01:19,794 --> 00:01:21,924
 You've let the fire go down, I see.
 
 18
-00:01:23,938 --> 00:01:26,998
+00:01:22,099 --> 00:01:25,159
 Caoimhe: Tom.
 They buried you in the spring.
 
 19
-00:01:28,455 --> 00:01:31,055
+00:01:26,649 --> 00:01:29,249
 Old Tom: Did they? Well.
 
 20
-00:01:31,305 --> 00:01:34,095
+00:01:29,499 --> 00:01:32,289
 I'll tell you one thing:
 
 21
-00:01:34,855 --> 00:01:36,495
+00:01:33,049 --> 00:01:34,689
 it didn't take.
 
 22
-00:01:38,301 --> 00:01:40,805
+00:01:36,329 --> 00:01:38,866
 French Operator: Gull Rock, ici Port
 Élise. Répondez, s'il vous plaît!
 
 23
-00:01:40,805 --> 00:01:44,285
+00:01:38,866 --> 00:01:42,346
 Radio Operator: Gull Rock,
 this is Port Élise. Are you receiving?
 
 24
-00:01:44,525 --> 00:01:45,755
+00:01:42,586 --> 00:01:43,816
 Your light has gone out.
 
 25
-00:01:45,776 --> 00:01:49,116
+00:01:43,837 --> 00:01:47,177
 Caoimhe: Port Élise,
 this is Gull Rock. Say that again?
 
 26
-00:01:49,348 --> 00:01:51,308
+00:01:47,409 --> 00:01:49,369
 Radio Operator: Repeat, your light is out.
 
 27
-00:01:52,192 --> 00:01:55,472
+00:01:50,420 --> 00:01:53,700
 Caoimhe: I lit it myself an hour ago.
 
 28
-00:01:56,019 --> 00:01:58,339
+00:01:54,230 --> 00:01:56,550
 Old Tom: An hour, was it?
 
 29
-00:01:58,499 --> 00:02:00,729
+00:01:56,710 --> 00:01:58,940
 Look again, Caoimhe.
 
 30
-00:02:00,944 --> 00:02:03,374
+00:01:59,155 --> 00:02:01,585
 And somebody
 
 31
-00:02:04,027 --> 00:02:06,597
+00:02:02,205 --> 00:02:04,775
 knocked on the door again.
 
 32
-00:02:08,344 --> 00:02:13,984
+00:02:06,555 --> 00:02:12,195
 Old Tom: Now, who could that possibly be?
 
 33
-00:02:19,662 --> 00:02:20,842
+00:02:17,940 --> 00:02:19,120
 The End
 

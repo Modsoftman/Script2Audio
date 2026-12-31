@@ -68,11 +68,8 @@ public class Tutorial {
                 "This opens the navigation pane, with the chapters, sections and " +
                 "bookmarks. While the script plays, click there or in the script, or use " +
                 "the up and down arrow keys, to move the playhead.")),
-        new("[tempo=1.2; volume=45]",
-            Stop("tempo=1.2",
-                "Makes the whole script a fifth faster, at the same pitch: the speech, the " +
-                "sounds and the timing."),
-            Tip("volume=45",
+        new("[volume=45]",
+            Tip("[volume=45]",
                 "How loud the whole script is, as a percentage. Every other volume is " +
                 "multiplied by this one.")),
         new("Metadata",
@@ -91,9 +88,12 @@ public class Tutorial {
             Stop("Voices",
                 "The Voices section has one line for each character, with the TaskAGI " +
                 "voice that speaks for them.")),
-        new("[volume=150]",
-            Tip("[volume=150]",
-                "An option for all the voices. They sound half as loud again, so that they " +
+        new("[tempo=1.2; volume=150]",
+            Stop("tempo=1.2",
+                "An option for all the voices, which makes them a fifth faster, at the same " +
+                "pitch. It doesn't change the sounds or the pauses."),
+            Tip("volume=150",
+                "This is for all the voices too. They sound half as loud again, so that they " +
                 "stand out from the sounds.")),
         new("Narrator: Rupert; speed=0.95; pitch=-2; volume=125 [calm and unhurried, like a " +
             "bedtime story]",
@@ -161,7 +161,7 @@ public class Tutorial {
         new("[volume=112]",
             Tip("[volume=112]",
                 "An option for all the sounds. It multiplies the volume of each of them.")),
-        new("fanfare: [organ, t=100\n",
+        new("fanfare: [organ, t=120\n",
             Stop("fanfare",
                 "The music that opens the play, which the app makes itself from a recipe of " +
                 "notes. Click the + to see it. Recipes can get very complicated, but you " +
@@ -190,12 +190,12 @@ public class Tutorial {
             Tip("volume=100",
                 "How loud this sound is, wherever it is cued. A cue's own volume " +
                 "multiplies this one.")),
-        new("knock: [foley, t=150 u=6 f=60 3{ knock }]; effect=room",
-            Tip("[foley, t=150 u=6 f=60 3{ knock }]",
+        new("knock: [foley, t=180 u=6 f=60 3{ knock }]; effect=room",
+            Tip("[foley, t=180 u=6 f=60 3{ knock }]",
                 "Three knocks on a door, from real recordings. t is how many there would be " +
                 "in a minute, u how uneven they are, and f how hard.")),
-        new("pounding: [foley, t=230 u=7 f=95 6{ knock }]; effect=room",
-            Tip("[foley, t=230 u=7 f=95 6{ knock }]",
+        new("pounding: [foley, t=276 u=7 f=95 6{ knock }]; effect=room",
+            Tip("[foley, t=276 u=7 f=95 6{ knock }]",
                 "Six knocks, faster and much harder: a more insistent visitor.")),
         new("pounding again: sounds/knocking.mp3; effect=room; volume=110",
             Stop("sounds/knocking.mp3",
@@ -222,37 +222,36 @@ public class Tutorial {
                 "A sound cue: the sound's name in braces."),
             Stop("under",
                 "The script carries on over the sound, instead of waiting for it to end.")),
-        new("{pause 7.8}",
-            Stop("{pause 7.8}",
-                "7.8 seconds of silence. Sounds that are already playing carry on through " +
-                "it, so only the music is heard. The script's tempo of 1.2 makes it six and " +
-                "a half seconds.")),
-        new("{storm; under; loop; volume=60; ramp-start=4}",
+        new("{pause 6.5}",
+            Stop("{pause 6.5}",
+                "6.5 seconds of silence. Sounds that are already playing carry on through " +
+                "it, so only the music is heard.")),
+        new("{storm; under; loop; volume=60; ramp-start=3}",
             Tip("loop",
                 "Repeats the sound until it is stopped, or the script ends."),
             Tip("volume=60",
                 "60% of the storm's own volume, for this cue only."),
-            Stop("ramp-start=4",
-                "The storm fades in from silence, over four seconds.")),
-        new("{fanfare; stop; under; ramp-start=6}",
-            Tip("{fanfare; stop; under; ramp-start=6}",
-                "The music fades out over six seconds, behind the title.")),
-        new("Narrator: [pan=-20; volume=150; pause=2] [#title]",
+            Stop("ramp-start=3",
+                "The storm fades in from silence, over three seconds.")),
+        new("{fanfare; stop; under; ramp-start=5}",
+            Tip("{fanfare; stop; under; ramp-start=5}",
+                "The music fades out over five seconds, behind the title.")),
+        new("Narrator: [pan=-20; volume=150; pause=1.7] [#title]",
             Tip("pan=-20",
                 "A little to the left, for this dialog only. The next one is as far to the " +
                 "right."),
             Stop("[#title]",
                 "Says the title of the script, without the # in front of it.")),
-        new("Narrator: [pan=20; volume=150; pause=3] [##title]",
+        new("Narrator: [pan=20; volume=150] [##title]",
             Tip("[##title]",
                 "Says the title of the chapter, with its number: Chapter 1: An Unexpected " +
                 "Knock.")),
-        new("{radio swing; under; loop; pan=-50; ramp-start=3}",
-            Tip("{radio swing; under; loop; pan=-50; ramp-start=3}",
+        new("{radio swing; under; loop; pan=-50; ramp-start=2.5}",
+            Tip("{radio swing; under; loop; pan=-50; ramp-start=2.5}",
                 "The music on Caoimhe's radio fades in on the left, over its static and the " +
                 "storm. Any number of sounds can play at once.")),
-        new("{radio swing; under; loop; volume=75; pan=-50; ramp-start=1.5}",
-            Tip("{radio swing; under; loop; volume=75; pan=-50; ramp-start=1.5}",
+        new("{radio swing; under; loop; volume=75; pan=-50; ramp-start=1}",
+            Tip("{radio swing; under; loop; volume=75; pan=-50; ramp-start=1}",
                 "The music carries on without a break, but goes down behind the words.")),
         new("Narrator: [tempo=1.1] Nobody had visited the lighthouse at Gull Rock since " +
             "October. So when the knocking came, a little after midnight, Caoimhe took it " +
@@ -261,8 +260,8 @@ public class Tutorial {
                 "A dialog: the character's name, then the words to speak. TaskAGI makes " +
                 "one recording of each dialog."),
             Tip("[tempo=1.1]",
-                "A tenth faster, for this dialog only. It multiplies the tempo of the " +
-                "whole script."),
+                "A tenth faster, for this dialog only. It multiplies the tempo of all " +
+                "the voices."),
             Stop(TutorialPart.Bar,
                 "A yellow bar means that this can be heard as it is now. In a script of " +
                 "your own, red means that it has a mistake, or has changed and needs new " +
@@ -310,14 +309,14 @@ public class Tutorial {
         new("{radio swing; stop}",
             Tip("{radio swing; stop}",
                 "Stops the music at once, as she turns off the radio.")),
-        new("{[foley, t=90 v=66 f=10 p=-50 p~ 6{woodstep} p=50]; volume=150; effect=room}",
-            Stop("{[foley, t=90 v=66 f=10 p=-50 p~ 6{woodstep} p=50]; volume=150; effect=room}",
+        new("{[foley, t=108 v=66 f=10 p=-50 p~ 6{woodstep} p=50]; volume=150; effect=room}",
+            Stop("{[foley, t=108 v=66 f=10 p=-50 p~ 6{woodstep} p=50]; volume=150; effect=room}",
                 "Six soft footsteps, from the left to the door on the right. A sound that is " +
                 "used only once can be in its cue, without a name in the Sounds section.")),
         new("{door opens; pan=50}",
             Tip("{door opens; pan=50}",
                 "Plays the door once, and the script goes on when it ends.")),
-        new("{storm; under; loop; volume=150; pan=30; effect=none; ramp-start=1; ramp-end=2}",
+        new("{storm; under; loop; volume=150; pan=30; effect=none; ramp-start=1; ramp-end=1.5}",
             Stop("{storm; under; loop; volume=150;",
                 "The storm is already looping, so it carries on without a break, and gets " +
                 "much louder: the door is open."),
@@ -329,35 +328,35 @@ public class Tutorial {
                 "along with its volume and its pan, and goes on from the same moment."),
             Tip("ramp-start=1",
                 "Takes a second to rise from 60 to 150."),
-            Tip("ramp-end=2",
-                "Starts to change two seconds before the storm's next cue, as Caoimhe " +
+            Tip("ramp-end=1.5",
+                "Starts to change a second and a half before the storm's next cue, as Caoimhe " +
                 "pushes the door shut.")),
         new("Narrator: [volume=150] The storm came in first, and the old man came in " +
             "after it. Caoimhe pushed the door shut behind him.",
             Tip("[volume=150]",
                 "The narrator speaks up to be heard over the open door.")),
-        new("{storm; under; loop; volume=60; ramp-start=1; ramp-end=2}",
+        new("{storm; under; loop; volume=60; ramp-start=1; ramp-end=1.5}",
             Tip("{storm; under; loop; volume=60; ramp-start=1;",
                 "The storm falls to 60 again. The end ramp of the cue before and the start " +
                 "ramp of this one join into a single smooth change."),
-            Tip("ramp-end=2",
-                "Starts to change two seconds before the next cue, in the silence after " +
+            Tip("ramp-end=1.5",
+                "Starts to change a second and a half before the next cue, in the silence after " +
                 "Caoimhe speaks.")),
         new("## Chapter #: Old Tom",
             Tip("## Chapter #: Old Tom",
                 "The second chapter, which numbers itself as Chapter 2.")),
-        new("Narrator: [volume=150; delay=1.5] [##title]",
+        new("Narrator: [volume=150; delay=1.2] [##title]",
             Tip("[##title]",
                 "Says Chapter 2: Old Tom.")),
-        new("Old Tom: [sigh; pan=-50; delay=1.5] That's better. You've let the fire go down, I " +
+        new("Old Tom: [sigh; pan=-50; delay=1.2] That's better. You've let the fire go down, I " +
             "see.",
             Tip("sigh",
                 "One of TaskAGI's own mood tags. A sigh before he speaks."),
-            Tip("delay=1.5",
+            Tip("delay=1.2",
                 "Extra silence before he speaks.")),
-        new("Caoimhe: [flat disbelief; pan=-50; pause=2; take=2] Tom. They buried you in " +
+        new("Caoimhe: [flat disbelief; pan=-50; pause=1.7; take=2] Tom. They buried you in " +
             "the spring.",
-            Tip("pause=2",
+            Tip("pause=1.7",
                 "A long silence after she speaks, for the news to sink in."),
             Stop("take=2",
                 "TaskAGI performs the same words differently each time, so you can have " +
@@ -371,9 +370,9 @@ public class Tutorial {
             Tip("{storm; loop=0; volume=130}",
                 "A gust of wind. A loop of no length only sets the volume, so the storm " +
                 "swells to 130 at this moment.")),
-        new("{storm; under; loop; volume=60; ramp-start=3}",
-            Tip("{storm; under; loop; volume=60; ramp-start=3}",
-                "Then the gust dies down over three seconds, behind Tom's reply.")),
+        new("{storm; under; loop; volume=60; ramp-start=2.5}",
+            Tip("{storm; under; loop; volume=60; ramp-start=2.5}",
+                "Then the gust dies down over two and a half seconds, behind Tom's reply.")),
         new("Old Tom: [slowly, with quiet amusement; pan=-50; volume=150] Did they? Well.\n" +
             "I'll tell you one thing: it didn't take.",
             Tip("I'll tell you one thing: it didn't take.",
@@ -386,9 +385,9 @@ public class Tutorial {
         new("{[morse, Gull Rock]; under; volume=50}",
             Tip("[morse, Gull Rock]",
                 "Another sound that the app makes: the name of the lighthouse in Morse code.")),
-        new("{static; loop=2; ramp-end=1}",
-            Tip("loop=2",
-                "Two seconds of static, repeating the sound as needed. The script waits " +
+        new("{static; loop=1.5; ramp-end=1}",
+            Tip("loop=1.5",
+                "A second and a half of static, repeating the sound as needed. The script waits " +
                 "for it."),
             Tip("ramp-end=1",
                 "For the last second, it falls to the volume of the next cue.")),
@@ -403,11 +402,11 @@ public class Tutorial {
             Tip("Gull Rock, ici Port Élise. Répondez, s'il vous plaît!",
                 "A dialog in another language. The script is UTF-8, so accented letters " +
                 "are fine anywhere.")),
-        new("Radio Operator: [fearful; volume=75; delay=-0.4] Gull Rock, this is Port Élise. " +
+        new("Radio Operator: [fearful; volume=75; delay=-0.3] Gull Rock, this is Port Élise. " +
             "Are you receiving?\nYour light has gone out.",
             Tip("fearful",
                 "Another of TaskAGI's mood tags."),
-            Tip("delay=-0.4",
+            Tip("delay=-0.3",
                 "Cuts in over the end of the French call.")),
         new("Caoimhe: [brisk and professional; tempo=0.7] Port Élise, this is Gull Rock. [a " +
             "little worried] Say that again?",
@@ -429,7 +428,7 @@ public class Tutorial {
                 "A TaskAGI tag that makes the voice whisper."),
             Tip("speed=0.8",
                 "Slowly, for this dialog only.")),
-        new("Old Tom: [laugh; pan=-50; delay=0.5] An hour, was it? [gently, almost kindly] " +
+        new("Old Tom: [laugh; pan=-50; delay=0.4] An hour, was it? [gently, almost kindly] " +
             "Look again, Caoimhe.",
             Tip("laugh",
                 "Another tag. He laughs before he speaks."),
@@ -438,20 +437,20 @@ public class Tutorial {
         new("{pounding again; under; loop; volume=115; pan=50}",
             Tip("{pounding again; under; loop; volume=115; pan=50}",
                 "Repeats the pounding under the words, until it is stopped.")),
-        new("{pounding again; stop; under; ramp-start=6}",
+        new("{pounding again; stop; under; ramp-start=5}",
             Tip("Now fade out the two sounds,",
                 "A comment, between /* and */: a note that is never spoken and costs " +
                 "nothing. One that is a single line starts with // instead."),
             Tip("under",
                 "The script doesn't wait for the pounding to fade, so the storm starts to " +
                 "fade at the same time."),
-            Tip("ramp-start=6",
-                "The pounding fades out over six seconds.")),
+            Tip("ramp-start=5",
+                "The pounding fades out over five seconds.")),
         new("{closing; under}",
             Tip("{closing; under}",
                 "The closing music starts while the other sounds fade, and plays to its end " +
                 "behind the last words.")),
-        new("Narrator: [tempo=0.85; volume=200; delay=2; pause=1] The End",
+        new("Narrator: [tempo=0.85; volume=200; delay=1.7; pause=0.8] The End",
             Tip("tempo=0.85",
                 "Slower than usual, for the last words."),
             Tip("The End",
