@@ -65,7 +65,7 @@
                  this background. -->
             <Panel Margin="{TemplateBinding Padding}" Background="Transparent"
                    VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
-              <TextBlock x:Name="PART_Placeholder" Text="{TemplateBinding PlaceholderText}" Opacity="0.75"
+              <TextBlock x:Name="PART_Placeholder" Text="{TemplateBinding PlaceholderText}" Opacity="0.75" FontStyle="Italic"
                          Foreground="{TemplateBinding PlaceholderForeground}"
                          TextWrapping="{TemplateBinding TextWrapping}"
                          IsVisible="{Binding Text, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
@@ -355,6 +355,13 @@
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="Margin" Value="0,0,0,-1" />
     </Style>
+    <Style Selector="ItemsControl#EntriesList Border.entry">
+      <Setter Property="BorderBrush" Value="{DynamicResource SeparatorBrush}" />
+    </Style>
+    <!-- Blank lines between two entries with a yellow bar have it too. -->
+    <Style Selector="ContentPresenter.joined m|BlankRows">
+      <Setter Property="ReadyBar" Value="{DynamicResource ReadyBrush}" />
+    </Style>
     <Style Selector="ItemsControl#EntriesList ContentPresenter.ready Border.bar">
       <Setter Property="Background" Value="{DynamicResource PreparingBrush}" />
       <Setter Property="ToolTip.Tip" Value="This is being prepared" />
@@ -372,7 +379,7 @@
          speech as well. Nothing with a mistake can be heard. -->
     <Style Selector="ItemsControl ContentPresenter.mixed Border.bar">
       <Setter Property="Background" Value="{DynamicResource ReadyBrush}" />
-      <Setter Property="ToolTip.Tip" Value="This will be heard as it is now" />
+      <Setter Property="ToolTip.Tip" Value="This part will be heard as it is now" />
     </Style>
     <Style Selector="ItemsControl ContentPresenter.mistake Border.bar">
       <Setter Property="Background" Value="{DynamicResource WrongBrush}" />
@@ -446,7 +453,7 @@
     </Style>
     <!-- An empty field says what applies, which has to be easy to read, but must never look like a value
          that is set. -->
-    <Style Selector="ContentControl#EntryPanel TextBox:empty, ContentControl#EntryPanel ComboBox /template/ TextBox:empty">
+    <Style Selector="ContentControl#EntryPanel TextBox:empty, TextBox#BookmarkNameBox:empty, ContentControl#EntryPanel ComboBox /template/ TextBox:empty">
       <Setter Property="FontStyle" Value="Italic" />
     </Style>
     <!-- The field of the metadata line that the cursor is in, in the script. -->
@@ -549,7 +556,7 @@
     </Style>
     <Style Selector="m|LineText.numbered">
       <Setter Property="TextElement.FontSize" Value="{DynamicResource TextSize}" />
-      <Setter Property="Margin" Value="{DynamicResource EntryPadding}" />
+      <Setter Property="Margin" Value="{DynamicResource HeadingPadding}" />
     </Style>
     <Style Selector="ContentPresenter.numbered TextBox.line:not(:focus)">
       <Setter Property="Foreground" Value="Transparent" />
@@ -561,6 +568,11 @@
     </Style>
     <Style Selector="ContentPresenter.cue Panel.bookmark, ContentPresenter.cue m|Later.rare">
       <Setter Property="Margin" Value="0,-6,0,0" />
+    </Style>
+
+    <!-- There is more room above a heading, which sets what follows apart. -->
+    <Style Selector="ContentPresenter.chapter TextBox.line, ContentPresenter.section TextBox.line">
+      <Setter Property="Padding" Value="{DynamicResource HeadingPadding}" />
     </Style>
 
     <!-- This leaves room for the name of the file. -->
@@ -590,18 +602,22 @@
       <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
 
-    <!-- How many problems there are, which has to be noticed. -->
+    <!-- How many problems there are, which has to be noticed. The bar at its left is that of the
+         open list. -->
     <Style Selector="Button.status.mistakes">
-      <Setter Property="Background" Value="{DynamicResource MistakeBrush}" />
-      <Setter Property="Foreground" Value="White" />
+      <Setter Property="Background" Value="{DynamicResource ProblemBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource ProblemTextBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource ProblemEdgeBrush}" />
+      <Setter Property="BorderThickness" Value="4,0,0,0" />
       <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="CornerRadius" Value="0" />
       <Setter Property="Padding" Value="12,2" />
     </Style>
     <Style Selector="Button.status.mistakes:pointerover /template/ ContentPresenter,
                      Button.status.mistakes:pressed /template/ ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource MistakeLitBrush}" />
-      <Setter Property="Foreground" Value="White" />
+      <Setter Property="Background" Value="{DynamicResource ProblemHoverBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource ProblemTextBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource ProblemEdgeBrush}" />
     </Style>
 
     <!-- The triangle of what slides up and down: it points where the list will go. -->
@@ -621,8 +637,27 @@
     <!-- What is in the navigation pane. -->
     <Style Selector="ListBox#OutlineList ListBoxItem">
       <Setter Property="FontSize" Value="{DynamicResource OutlineTextSize}" />
-      <Setter Property="Padding" Value="12,4,8,4" />
+      <Setter Property="Padding" Value="9,4,8,4" />
+      <Setter Property="BorderThickness" Value="3,0,0,0" />
       <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <!-- Where the script is, with a bar at its left. The name of a bookmark keeps its color. -->
+    <Style Selector="ListBox#OutlineList ListBoxItem:selected">
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="ListBox#OutlineList ListBoxItem:selected TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="Path.part">
+      <Setter Property="Width" Value="{DynamicResource OutlineIconSize}" />
+      <Setter Property="Height" Value="{DynamicResource OutlineIconSize}" />
+      <Setter Property="Margin" Value="0,0,9,0" />
+      <Setter Property="Stretch" Value="Uniform" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Stroke" Value="{DynamicResource QuietBrush}" />
+      <Setter Property="StrokeThickness" Value="1.4" />
+      <Setter Property="StrokeLineCap" Value="Round" />
+      <Setter Property="StrokeJoin" Value="Round" />
     </Style>
     <Style Selector="TextBlock.title">
       <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}" />
@@ -632,7 +667,7 @@
       <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}" />
       <Setter Property="FontSize" Value="{DynamicResource TextSize}" />
     </Style>
-    <Style Selector="TextBlock.bookmark">
+    <Style Selector="ListBox#OutlineList TextBlock.bookmark">
       <Setter Property="Foreground" Value="{DynamicResource QuietBrush}" />
       <Setter Property="FontSize" Value="{DynamicResource OutlineBookmarkTextSize}" />
     </Style>
@@ -641,7 +676,7 @@
          empty one is for, as it is only a blank line. -->
     <Style Selector="m|BlankRows">
       <Setter Property="RowHeight" Value="{DynamicResource BlankRowHeight}" />
-      <Setter Property="Rule" Value="{DynamicResource RuleBrush}" />
+      <Setter Property="Rule" Value="{DynamicResource SeparatorBrush}" />
       <Setter Property="Bar" Value="{DynamicResource QuietBrush}" />
       <Setter Property="CursorBrush" Value="{DynamicResource InkBrush}" />
     </Style>
@@ -700,7 +735,7 @@
     </Style>
     <Style Selector="Border.rule">
       <Setter Property="Height" Value="1" />
-      <Setter Property="Background" Value="{DynamicResource RuleBrush}" />
+      <Setter Property="Background" Value="{DynamicResource SeparatorBrush}" />
       <Setter Property="IsVisible" Value="False" />
     </Style>
     <Style Selector=":is(Window).blanks Border.rule">
@@ -708,6 +743,10 @@
     </Style>
     <Style Selector=":is(Window).blanks ItemsControl.lines Border.entry">
       <Setter Property="BorderThickness" Value="0,0,0,1" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SeparatorBrush}" />
+    </Style>
+    <Style Selector=":is(Window).blanks ItemsControl.lines Border.bar">
+      <Setter Property="Margin" Value="0,0,0,-1" />
     </Style>
     <Style Selector=":is(Window).blanks ItemsControl.options">
       <Setter Property="Margin" Value="0" />
@@ -1010,10 +1049,10 @@
           <StackPanel Orientation="Horizontal" Spacing="6">
             <Path Data="M6,0.5 L11.5,10.5 H0.5 Z M6,4 V7 M6,8.6 V9" Stretch="Uniform"
                   Height="{DynamicResource RibbonSize}" VerticalAlignment="Center"
-                  Stroke="White" StrokeThickness="1.3" StrokeJoin="Round" />
+                  Stroke="{DynamicResource ProblemTextBrush}" StrokeThickness="1.3" StrokeJoin="Round" />
             <TextBlock x:Name="ProblemsText" />
             <Path Classes="slide" Classes.open="{Binding $parent[m:MainWindow].AreProblemsOpen}"
-                  Fill="White" />
+                  Fill="{DynamicResource ProblemTextBrush}" />
           </StackPanel>
         </Button>
         <TextBlock x:Name="MissingText" DockPanel.Dock="Right" Classes="note" Margin="12,4,8,4"
@@ -1034,9 +1073,12 @@
     <m:SlidePanel x:Name="ProblemsSlide" DockPanel.Dock="Bottom"
                   IsOpen="{Binding $parent[m:MainWindow].AreProblemsOpen}">
       <Border x:Name="ProblemsPanel" Background="{DynamicResource PanelBrush}"
-              BorderThickness="0,1,0,0" BorderBrush="{DynamicResource RuleBrush}" Padding="12,4,8,4"
+              BorderThickness="0,1,0,0" BorderBrush="{DynamicResource RuleBrush}"
               m:HelpLink.Topic="fix-problems">
-        <DockPanel>
+        <Panel>
+        <!-- The red bar runs down the whole list, however high that is. -->
+        <Border Width="4" HorizontalAlignment="Left" Background="{DynamicResource ProblemEdgeBrush}" />
+        <DockPanel Margin="12,4,8,4">
           <Panel DockPanel.Dock="Top">
             <DockPanel>
               <Button DockPanel.Dock="Right" Classes="note status" Click="OnToggleProblems"
@@ -1067,6 +1109,7 @@
             </ScrollViewer>
           </Panel>
         </DockPanel>
+        </Panel>
       </Border>
     </m:SlidePanel>
 
@@ -1099,6 +1142,10 @@
                       Stretch="Uniform" Height="{DynamicResource RibbonSize}"
                       VerticalAlignment="Center" Fill="{DynamicResource AccentBrush}"
                       IsVisible="{Binding IsBookmark}" AutomationProperties.Name="Bookmark" />
+                <!-- This has no name, as it only repeats that of its line. -->
+                <Path DockPanel.Dock="Left" Classes="part"
+                      Data="{Binding Section, Converter={x:Static m:Choices.SectionIcon}}"
+                      IsVisible="{Binding Section, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"
                            ToolTip.Tip="{Binding Name}" Classes.title="{Binding IsTitle}"
                            Classes.chapter="{Binding IsChapter}"
@@ -1119,7 +1166,7 @@
           <!-- This can be selected without the cursor in the title, as an entry can. -->
           <Border Classes="entry heading" Focusable="True" KeyboardNavigation.IsTabStop="False"
                   AutomationProperties.Name="Title">
-            <TextBox x:Name="TitleBox" Classes="page" Text="{Binding Title}" Margin="4,0,0,0"
+            <TextBox x:Name="TitleBox" Classes="page prompt" Text="{Binding Title}" Margin="4,0,0,0"
                      FontFamily="{DynamicResource HeadingFont}" FontSize="{DynamicResource TitleTextSize}" />
           </Border>
 
@@ -1273,6 +1320,10 @@
                          IsHitTestVisible="False" />
         <!-- The notes that are being played. -->
         <m:NoteLights x:Name="NoteLights" Brush="{DynamicResource AmberBrush}"
+                      IsHitTestVisible="False" />
+        <!-- What Find has found. -->
+        <m:MatchMarks x:Name="MatchMarks" Fill="{DynamicResource MatchBrush}"
+                      Edge="{DynamicResource SelectionBrush}" Current="{DynamicResource AccentBrush}"
                       IsHitTestVisible="False" />
         <!-- The words that have a pronunciation. -->
         <m:TipMarks x:Name="PronunciationMarks" Brush="{DynamicResource QuietBrush}"

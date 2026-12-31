@@ -52,42 +52,50 @@ public class CommentShades: Control {
     // Returns where the comments that are part of an entry are on this control, on screen, with a
     // rectangle for each line.
     public IEnumerable<Rect> FindLines() {
+        foreach(Control row in FindRows(scroller, lists)) {
+            if(row.DataContext is not TextEntry { IsComment: false } entry ||
+               entry.AttachedComments.Count == 0) {
+                continue;
+            }
+            // The text can be changed a moment before the box shows it. While a recipe is hidden,
+            // so is this box, and that of the comment is dim already.
+            TextBox box = row.GetVisualDescendants().OfType<TextBox>().FirstOrDefault();
+            if(box?.Text != entry.Text || !box.IsVisible) continue;
+            TextPresenter text =
+                box.GetVisualDescendants().OfType<TextPresenter>().FirstOrDefault();
+            if(text is null) continue;
+            foreach((int start, int length) in ScriptComments.FindRanges(entry.Text)) {
+                if(length == 0) continue;
+                foreach(Rect line in TipMarks.FindLines(text, text.TextLayout, start, length,
+                                                        this)) {
+                    yield return line;
+                }
+            }
+        }
+    }
+
+    // Returns the rows of the lists that are on screen.
+    public static IEnumerable<Control> FindRows(ScrollViewer scroller,
+                                                IReadOnlyList<ItemsControl> lists) {
         foreach(ItemsControl list in lists) {
             int count = list.ItemCount;
-            for(int i = FindFirstRow(list, count); i < count; i++) {
+            for(int i = FindFirstRow(scroller, list, count); i < count; i++) {
                 Control row = list.ContainerFromIndex(i);
                 if(row is null) continue;
-                if(TopOf(row) > scroller.Viewport.Height) break;
-                if(row.DataContext is not TextEntry { IsComment: false } entry ||
-                   entry.AttachedComments.Count == 0) {
-                    continue;
-                }
-                // The text can be changed a moment before the box shows it. While a recipe is
-                // hidden, so is this box, and that of the comment is dim already.
-                TextBox box = row.GetVisualDescendants().OfType<TextBox>().FirstOrDefault();
-                if(box?.Text != entry.Text || !box.IsVisible) continue;
-                TextPresenter text =
-                    box.GetVisualDescendants().OfType<TextPresenter>().FirstOrDefault();
-                if(text is null) continue;
-                foreach((int start, int length) in ScriptComments.FindRanges(entry.Text)) {
-                    if(length == 0) continue;
-                    foreach(Rect line in TipMarks.FindLines(text, text.TextLayout, start, length,
-                                                            this)) {
-                        yield return line;
-                    }
-                }
+                if(TopOf(scroller, row) > scroller.Viewport.Height) break;
+                yield return row;
             }
         }
     }
 
     // Returns the index of the first of the "count" rows that can be seen, or "count" if there is
     // none. They are in order from the top of the page down.
-    int FindFirstRow(ItemsControl list, int count) {
+    static int FindFirstRow(ScrollViewer scroller, ItemsControl list, int count) {
         int first = 0, end = count;
         while(first < end) {
             int middle = (first + end) / 2;
             Control row = list.ContainerFromIndex(middle);
-            if(row is not null && TopOf(row) + row.Bounds.Height < 0) {
+            if(row is not null && TopOf(scroller, row) + row.Bounds.Height < 0) {
                 first = middle + 1;
             } else {
                 end = middle;
@@ -97,7 +105,8 @@ public class CommentShades: Control {
     }
 
     // Returns how far the top of the row is below the top of what can be seen of the page.
-    double TopOf(Control row) => row.TranslatePoint(default, scroller)?.Y ?? 0;
+    static double TopOf(ScrollViewer scroller, Control row) =>
+        row.TranslatePoint(default, scroller)?.Y ?? 0;
 }
 
 

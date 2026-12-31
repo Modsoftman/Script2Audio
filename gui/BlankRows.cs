@@ -25,6 +25,10 @@ public class BlankRows: Control {
     public static readonly StyledProperty<IBrush> CursorBrushProperty =
         AvaloniaProperty.Register<BlankRows, IBrush>(nameof(CursorBrush));
 
+    // The color of the bar at the side of all the lines, or null if they have none.
+    public static readonly StyledProperty<IBrush> ReadyBarProperty =
+        AvaloniaProperty.Register<BlankRows, IBrush>(nameof(ReadyBar));
+
     public static readonly StyledProperty<double> RowHeightProperty =
         AvaloniaProperty.Register<BlankRows, double>(nameof(RowHeight), 22);
 
@@ -41,7 +45,7 @@ public class BlankRows: Control {
         CursorProperty.OverrideDefaultValue<BlankRows>(new Cursor(StandardCursorType.Ibeam));
         AffectsMeasure<BlankRows>(CountProperty, RowHeightProperty);
         AffectsRender<BlankRows>(CountProperty, RowHeightProperty, RuleProperty, BarProperty,
-                                 CursorBrushProperty);
+                                 CursorBrushProperty, ReadyBarProperty);
     }
 
     public BlankRows() {
@@ -62,6 +66,11 @@ public class BlankRows: Control {
     public IBrush Rule { get => GetValue(RuleProperty); set => SetValue(RuleProperty, value); }
 
     public IBrush Bar { get => GetValue(BarProperty); set => SetValue(BarProperty, value); }
+
+    public IBrush ReadyBar {
+        get => GetValue(ReadyBarProperty);
+        set => SetValue(ReadyBarProperty, value);
+    }
 
     public IBrush CursorBrush {
         get => GetValue(CursorBrushProperty);
@@ -87,6 +96,9 @@ public class BlankRows: Control {
         context.DrawRectangle(Brushes.Transparent, null, new Rect(Bounds.Size));
         for(int i = 1; i <= Count; i++) {
             context.DrawRectangle(Rule, null, new Rect(0, i * RowHeight - 1, Bounds.Width, 1));
+        }
+        if(ReadyBar is not null) {
+            context.DrawRectangle(ReadyBar, null, new Rect(0, 0, BarWidth, Bounds.Height));
         }
         if(!IsFocused || Count == 0) return;
         context.DrawRectangle(Bar, null, Line.WithWidth(BarWidth));

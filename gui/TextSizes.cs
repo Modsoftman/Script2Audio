@@ -109,6 +109,7 @@ public class TextSizes {
             ["OutlineTitleTextSize"]    = Of(18),
             ["OutlineTextSize"]         = Of(15),
             ["OutlineBookmarkTextSize"] = Of(14),
+            ["OutlineIconSize"]         = Of(17),
             ["BalloonLineHeight"]       = Of(20),
             ["BlankRowHeight"]          = Of(23),
             // How high the icons are, and how wide the round buttons.
@@ -136,7 +137,8 @@ public class TextSizes {
             ["BookmarkMargin"]  = new Thickness(Of(6) - 3.5, 15, 0, 0),
             ["EntryPadding"]    = new Thickness(14, 10, Of(58), 10),
             ["CuePadding"]      = new Thickness(14, 4, Of(58), 4),
-            ["LinkedPadding"]   = new Thickness(14, 10, Of(58), Of(24)),
+            ["HeadingPadding"]  = new Thickness(14, 16, Of(58), 10),
+            ["LinkedPadding"]   = new Thickness(14, 16, Of(58), Of(24)),
             ["FileMargin"]      = new Thickness(14, 0, Of(58), 6),
             ["LinePadding"]     = new Thickness(14, 4, Of(86), 4),
             ["FoldedMargin"]    = new Thickness(14, 0, Of(86), 0),

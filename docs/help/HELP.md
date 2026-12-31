@@ -433,7 +433,7 @@ A character or a sound that the script uses can't be commented out, as the scrip
 
 ### Find and replace
 
-Press Ctrl+F, or choose **Edit > Find…**, to open a bar above the script, and type what to find. If some text is selected in the script, that is what it finds. The first match is selected as you type, and the bar says how many there are.
+Press Ctrl+F, or choose **Edit > Find…**, to open a bar above the script, and type what to find. If some text is selected in the script, that is what it finds. All the matches are colored as you type, the first is selected and has a line around it, and the bar says how many there are.
 
 - **Enter** or **F3** goes to the next match, and **Shift+Enter** or **Shift+F3** to the one before. After the last, it goes on from the top.
 - **Escape** closes the bar and puts the cursor at the match. F3 still works then.
@@ -1116,6 +1116,8 @@ The bar on the left of each entry shows whether it can be heard:
 3. **Red:** changed since its speech was generated, so it needs new speech. Red also marks a [mistake](#fix-problems). Point at the bar to see which it is.
 4. **No bar:** its speech has never been generated.
 
+Headings and comments on their own are silent, so they have a yellow bar if what is above and below them does. A passage that is ready then has one bar without a gap.
+
 A line in **Voices**, **Sounds** or **Pronunciations** can have a yellow bar too, once everything that uses it is ready, or a red one for a mistake. The line that you are in can also have a bar that only shows that you are there.
 
 ### Play the whole script
@@ -1285,7 +1287,7 @@ If something goes wrong in the app itself, it says so, and then closes. The mess
 
 ## Fix problems
 
-The app checks the script as you edit it, and counts the problems in red at the right of the status line. Click that, or choose **View > Problems**, to unfold the list, and again to fold it. The triangle at the right of the list folds it too. Click a problem to go to it. The list is as high as it needs to be for up to five problems, and scrolls if there are more. To make it higher or lower, drag the grip in the middle of its top edge. The app remembers that height for the next time that you open the list, and double-clicking the grip goes back to fitting the problems. The list never opens by itself while you type, only when you try to generate or export and a mistake is in the way.
+The app checks the script as you edit it, and counts the problems in a red box at the right of the status line. Click that, or choose **View > Problems**, to unfold the list, and again to fold it. The triangle at the right of the list folds it too. Click a problem to go to it. The list is as high as it needs to be for up to five problems, and scrolls if there are more. To make it higher or lower, drag the grip in the middle of its top edge. The app remembers that height for the next time that you open the list, and double-clicking the grip goes back to fitting the problems. The list never opens by itself while you type, only when you try to generate or export and a mistake is in the way.
 
 ![The list of problems, over the status line that counts them](screenshots/problems.png)
 

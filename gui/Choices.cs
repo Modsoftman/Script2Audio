@@ -7,6 +7,7 @@ using System;
 using System.Linq;
 using Avalonia;
 using Avalonia.Data.Converters;
+using Avalonia.Media;
 
 public static class Choices {
     const string NotForClones = "not for a cloned voice";
@@ -148,6 +149,22 @@ public static class Choices {
     // handle.
     public static readonly IValueConverter ValueBox = new FuncValueConverter<bool, string>(
         isDescription => isDescription ? "Description" : null);
+
+    // The icon of one of the parts of the page in the navigation pane, by its name, or null. The
+    // first two points of each are the corners of its square, so that they are all to the same
+    // scale.
+    public static readonly IValueConverter SectionIcon =
+        new FuncValueConverter<string, Geometry>(section => section switch {
+            "Metadata"       => Icon("M4,3 H20 V21 H4 Z M8,8 H16 M8,12 H16 M8,16 H12"),
+            "Voices"         => Icon("M8,11 A4,4 0 1 0 8,3 A4,4 0 1 0 8,11 M2,21 V19 " +
+                                     "A6,5 0 0 1 14,19 V21 M16,4 Q23,8 16,11 M17,14 Q23,15 22,21"),
+            "Sounds"         => Icon("M2,10 V14 M7,6 V18 M12,2 V22 M17,7 V17 M22,10 V14"),
+            "Pronunciations" => Icon("M3,16 V4 H21 V17 H12 L6,21 V17 H3 Z M7,10 H17"),
+            "Script"         => Icon("M4,4 H20 M4,9 H16 M4,14 H20 M4,19 H13"),
+            _                => null,
+        });
+
+    static Geometry Icon(string lines) => Geometry.Parse("M0,0 M24,24 " + lines);
 
     // The margin of something in the navigation pane that is this deep.
     public static readonly IValueConverter Indent = new FuncValueConverter<int, Thickness>(

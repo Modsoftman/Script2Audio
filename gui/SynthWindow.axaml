@@ -25,7 +25,7 @@
           <StackPanel Classes="field">
             <TextBlock Text="Sound" />
             <ComboBox x:Name="KindBox" m:TextSizes.Width="280" HorizontalAlignment="Left"
-                      PlaceholderText="Choose a sound" SelectionChanged="OnChooseKind" />
+                      Classes="prompt" PlaceholderText="Choose a sound" SelectionChanged="OnChooseKind" />
           </StackPanel>
           <StackPanel x:Name="DefaultPanel" Classes="field">
             <TextBlock Text="Default instrument" />

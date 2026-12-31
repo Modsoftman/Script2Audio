@@ -28,7 +28,7 @@ Read this before you change anything in `gui`. The dialogs that belong to one ar
 | `gui/Later.cs` | A part of a row that is only made once it is needed |
 | `gui/LineText.cs` | The text of an entry of the script, with a font and a color for each part of it |
 | `gui/BlankRows.cs` | The blank lines in one place, while they are shown |
-| `gui/CommentShades.cs`, `gui/NoteLights.cs`, `gui/PronunciationMarks.cs`, `gui/TipMarks.cs` | What is drawn over the text |
+| `gui/CommentShades.cs`, `gui/NoteLights.cs`, `gui/PronunciationMarks.cs`, `gui/TipMarks.cs`, `gui/MatchMarks.cs` | What is drawn over the text |
 | `api/Tutorial.cs`, `gui/TutorialGuide.cs`, `gui/Balloon` | The tutorial |
 | `gui/HistoryWindow`, `gui/AddCheckpointWindow`, `gui/DeleteCheckpointWindow` | The history |
 | `gui/PlayButtons`, `gui/Choices.cs`, `gui/MessageWindow.cs` | Parts that are shared: the buttons to play something, the suggested values, and a message box |
@@ -77,6 +77,11 @@ A change goes like this: a control or a method changes the `ScriptDocument`, its
 - Whatever changes how the text of an entry looks has to end in `InvalidateTextLayout`, as a change of its text, size or theme does. The line height is that of the whole entry, so that nothing moves as its parts change.
 - Whatever scrolls the script to an entry does it with `MainWindow.ShowRow`, which leaves room for the entries around it, and not with `BringIntoView`, which would put it at the very edge. Only headings go to the top, with `ScrollToTop`.
 
+## The bars and the lines between entries
+
+- The yellow bar never has a gap within a passage that is ready, so that a glance down the edge shows how far that goes. `LiveMix.FindReadyRuns` says which entries have it: headings and comments are silent, so they have it if whatever is on both sides of them does. `BlankRows` have it between two such entries. The bar covers the line under its entry with a margin of -1.
+- The line under an entry starts after the bar, whether there is one or not. `SeparatorBrush` sees to that, as a gradient whose first 4 pixels are transparent, so that it needs no control of its own. If the bar gets another width, change that too.
+
 ## Recipes that are hidden
 
 - `MainWindow.folded` has the sounds whose recipes are hidden, which all those of several lines are when a script opens. It is only about the window, so it isn't in the document, the file or the history. The box with all of the text is still in the row, but hidden. The comment and the name have a `FoldedBox` each in its place.
@@ -115,6 +120,7 @@ A change goes like this: a control or a method changes the `ScriptDocument`, its
 - All the colors are in `GuiApp.axaml`, once for the light theme and once for the dark one, with one brush for each job. Use the one for the job, such as `QuietBrush` for text that matters less, and don't write a color in a window. The piano, the pads and the waveform have their own.
 - Nothing may take the accent color of Windows, or a gray or a blue of the Fluent theme. The accent is set in its palettes for that, and the keys that its controls use refer to our brushes. A new kind of control may need more of them, so look at it in both themes, also under the mouse, pressed, disabled and with the keyboard in it. Some of its states can only be changed with a style, as for the frame of a `ComboBox` that has the keyboard.
 - Text that can be read needs a contrast of 4.5 on every background that it can have, among them those of an entry that is selected, playing or sounding. Only what is disabled, or shows what applies in an empty field, may have less. To dim text, use `QuietBrush` or `DimBrush`. `Opacity` is for something that is dimmed as a whole, such as a button that is busy or a step that was undone.
+- The text in an empty field is always italic, so that it never looks like something that was typed. If it says what to type or choose, as in Find, the field has the class `prompt`, which also makes it dim. If it says what applies, as in the panel, it stays in `QuietBrush` to be easy to read, and a `ComboBox` outside the panel has the class `applies`.
 - Teal is for audio and for the keyboard, copper or amber for what is current or set, honey for a choice that is on, and red only for deleting and for mistakes.
 
 ## The size of the text
@@ -180,7 +186,7 @@ The user chose how these look and move by trying them, so a change to the graphi
 
 ## Find and replace
 
-- `ScriptSearch` is find and replace. It searches `TextEntry.Text`, so that a `SearchMatch` is in the same place in the entry's text box. `SearchScope.Dialog` leaves out names and everything in square brackets. In a dialog, a blank also matches a new line, so a match can be longer than the text to find. `ReplaceAll` works out every new text first, and changes the script before the lists, because a character's new name goes into the script by itself, and could otherwise be replaced twice. `FindBar` only says what the user wants, and `MainWindow` shows the match, selected in its box while the focus stays in the bar.
+- `ScriptSearch` is find and replace. It searches `TextEntry.Text`, so that a `SearchMatch` is in the same place in the entry's text box. `SearchScope.Dialog` leaves out names and everything in square brackets. In a dialog, a blank also matches a new line, so a match can be longer than the text to find. `ReplaceAll` works out every new text first, and changes the script before the lists, because a character's new name goes into the script by itself, and could otherwise be replaced twice. `FindBar` only says what the user wants, and `MainWindow` shows the match, selected in its box while the focus stays in the bar. `MatchMarks` colors all the others that are on screen, from one control over the page. It draws the color solid and the layout of the text on top of it again, as a color over the letters would make them hard to read. Where the cursor is, the color has to let that show through. A match in a heading is marked in the text with the number, which can be longer.
 
 ## Back, forward and recent places
 

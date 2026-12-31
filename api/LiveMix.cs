@@ -176,6 +176,41 @@ public sealed class LiveMix: IDisposable {
     }
 
 
+    // FIND READY RUNS
+    // Returns the entries of the script that are ready, and also the headings and comments among
+    // them, which are silent: those with nothing but such entries on either side, or on one side at
+    // the start and the end of the script. Each has whether the entry just before it is one too.
+    //
+    public Dictionary<ScriptEntry, bool> FindReadyRuns(IReadOnlyList<ScriptEntry> entries) {
+        var ready = new HashSet<ScriptEntry>();
+        var silent = new List<ScriptEntry>();
+        // Whether the last entry that isn't silent is ready, or null before the first.
+        bool? last = null;
+        foreach(ScriptEntry entry in entries) {
+            if(entry.IsDivision || entry.IsComment) {
+                silent.Add(entry);
+                continue;
+            }
+            bool isReady = IsReady(entry);
+            if(isReady) {
+                ready.Add(entry);
+                if(last != false) ready.UnionWith(silent);
+            }
+            silent.Clear();
+            last = isReady;
+        }
+        if(last == true) ready.UnionWith(silent);
+
+        var runs = new Dictionary<ScriptEntry, bool>();
+        ScriptEntry before = null;
+        foreach(ScriptEntry entry in entries) {
+            if(ready.Contains(entry)) runs[entry] = before is not null && ready.Contains(before);
+            before = entry;
+        }
+        return runs;
+    }
+
+
     // FIND PRONUNCIATIONS
     // Returns the pronunciations that something uses, and whether all of that is ready.
     //

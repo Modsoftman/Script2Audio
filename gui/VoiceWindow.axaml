@@ -28,7 +28,7 @@
       </StackPanel>
       <StackPanel Grid.Column="4" Classes="field">
         <TextBlock Text="Search" />
-        <TextBox x:Name="SearchBox" PlaceholderText="Words in the tags or description" />
+        <TextBox x:Name="SearchBox" Classes="prompt" PlaceholderText="Words in the tags or description" />
       </StackPanel>
       <Button Grid.Column="5" Content="Clear" Click="OnClearFilters" VerticalAlignment="Bottom"
               Margin="0,0,0,6" ToolTip.Tip="Go back to all the English voices" />

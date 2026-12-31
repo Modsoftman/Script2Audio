@@ -418,6 +418,10 @@ public class MainWindow: Window {
     // Runs the tour of the tutorial, and does nothing for any other script.
     readonly TutorialGuide guide;
     readonly PronunciationMarks pronunciationMarks;
+    readonly MatchMarks matchMarks;
+
+    // The entries of the script that have a yellow bar, and whether the one before does too.
+    Dictionary<ScriptEntry, bool> readyRuns = new();
 
     // Makes the copy of changes that haven't been saved, a while after the first that isn't in it.
     readonly DispatcherTimer recoveryTimer;
@@ -718,6 +722,16 @@ public class MainWindow: Window {
         StartSetup = StartProcess;
         guide = new TutorialGuide(this);
         pronunciationMarks = new PronunciationMarks(this, () => Document);
+        matchMarks = this.FindControl<MatchMarks>("MatchMarks");
+        matchMarks.FindRows = () =>
+            CommentShades.FindRows(scroller, PageLists)
+                         .Select(row => (row.DataContext as TextEntry, row))
+                         .Prepend((null, TitleRow));
+        matchMarks.FindBox = (entry, position) => {
+            TextBox box = entry is null ? this.FindControl<TextBox>("TitleBox")
+                                        : BoxAt(entry, position);
+            return (box, box is null ? 0 : StartOf(box));
+        };
         this.FindControl<CommentShades>("CommentShades").Attach(scroller, PageLists);
         guide.Finished += EndTutorial;
         ShowNewDocument();
@@ -2548,6 +2562,7 @@ public class MainWindow: Window {
         bool hadFocus = findBar.IsKeyboardFocusWithin;
         SearchMatch last = match;
         findBar.IsVisible = false;
+        matchMarks.Show(null, null);
         if(!hadFocus) return;
         if(last is not null) {
             GoToMatch(last);
@@ -2662,6 +2677,7 @@ public class MainWindow: Window {
             ForgetMatch();
             return;
         }
+        matchMarks.Show(matches, match);
         findBar.ShowCount(match is null ? 0 : matches.IndexOf(match) + 1, matches.Count);
     }
 
@@ -3739,6 +3755,7 @@ public class MainWindow: Window {
     // their speech generated or need it again. A change to a character or sound can change this for every
     // entry that uses it.
     void ShowGenerated() {
+        readyRuns = live.FindReadyRuns(Document.Entries);
         foreach(ItemsControl list in PageLists) {
             foreach(Control container in list.GetRealizedContainers()) {
                 MarkReadiness(list, container);
@@ -4049,9 +4066,10 @@ public class MainWindow: Window {
         // Some mistakes are only found when the file of a sound is read.
         container.Classes.Set("mistake", readiness == Readiness.Mistake ||
             entry is ScriptEntry block && live.StateOf(block) == MixState.Mistake);
-        // A heading has nothing to hear.
-        container.Classes.Set("mixed", live.IsReady(entry) &&
-                                       entry is not ScriptEntry { IsDivision: true });
+        bool isJoined = false;
+        container.Classes.Set("mixed", entry is ScriptEntry line
+            ? readyRuns.TryGetValue(line, out isJoined) : live.IsReady(entry));
+        container.Classes.Set("joined", isJoined);
         if(entry is VoiceEntry or SoundEntry) MarkLoudness(container, entry);
         if(entry is SoundEntry sound) MarkFolding(container, sound);
         MarkLimit(container, entry);

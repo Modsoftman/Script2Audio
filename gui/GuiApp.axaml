@@ -39,6 +39,12 @@
           <!-- Lines and ordinary borders, and the borders of what the pointer is on. -->
           <SolidColorBrush x:Key="RuleBrush" Color="#DFD6C7" />
           <SolidColorBrush x:Key="EdgeBrush" Color="#B8AC99" />
+          <!-- The line under an entry, which is the main color made faint. It starts after the bar, so
+               that nothing crosses that. -->
+          <LinearGradientBrush x:Key="SeparatorBrush" StartPoint="0,0" EndPoint="4,0">
+            <GradientStop Offset="1" Color="#00302A26" />
+            <GradientStop Offset="1" Color="#29302A26" />
+          </LinearGradientBrush>
           <!-- Fields and buttons, a button that is pressed, and a pill that isn't chosen. -->
           <SolidColorBrush x:Key="FieldBrush" Color="#FFFDF9" />
           <SolidColorBrush x:Key="PressedBrush" Color="#EFD6C0" />
@@ -46,6 +52,8 @@
           <!-- The entry or the row that is selected, and text that is selected. -->
           <SolidColorBrush x:Key="WashBrush" Color="#F6E5D5" />
           <SolidColorBrush x:Key="SelectionBrush" Color="#BDDED8" />
+          <!-- What Find has found: a paler tint of that, on which all text can be read. -->
+          <SolidColorBrush x:Key="MatchBrush" Color="#D7EAE4" />
           <!-- A choice that is made, in honey or bronze, and a paler tint of it with the same border. -->
           <SolidColorBrush x:Key="HoneyBrush" Color="#F0DFBB" />
           <SolidColorBrush x:Key="HoneyHoverBrush" Color="#E9D4A8" />
@@ -78,9 +86,12 @@
           <SolidColorBrush x:Key="GripLitBrush" Color="#E3CFA4" />
           <SolidColorBrush x:Key="GripLitLineBrush" Color="#B8893E" />
           <SolidColorBrush x:Key="GripLightBrush" Color="#FFFDF4" />
-          <!-- These have white text on them. -->
-          <SolidColorBrush x:Key="MistakeBrush" Color="#C42B1C" />
-          <SolidColorBrush x:Key="MistakeLitBrush" Color="#A3231A" />
+          <!-- How many problems there are, under the pointer too, and the bar at the left of that and
+               of their list. -->
+          <SolidColorBrush x:Key="ProblemBrush" Color="#F4D4CB" />
+          <SolidColorBrush x:Key="ProblemHoverBrush" Color="#EBC3B8" />
+          <SolidColorBrush x:Key="ProblemTextBrush" Color="#8B3029" />
+          <SolidColorBrush x:Key="ProblemEdgeBrush" Color="#B04B41" />
           <!-- Fluent's own, for the controls, where its palette below isn't enough. A button that can be
                used is filled, and one that can't is only outlined, with faint text. -->
           <StaticResource x:Key="ButtonBackground" ResourceKey="FieldBrush" />
@@ -164,11 +175,16 @@
           <SolidColorBrush x:Key="DangerBrush" Color="#FF9991" />
           <SolidColorBrush x:Key="RuleBrush" Color="#493F37" />
           <SolidColorBrush x:Key="EdgeBrush" Color="#776B5D" />
+          <LinearGradientBrush x:Key="SeparatorBrush" StartPoint="0,0" EndPoint="4,0">
+            <GradientStop Offset="1" Color="#00F4E8D9" />
+            <GradientStop Offset="1" Color="#33F4E8D9" />
+          </LinearGradientBrush>
           <SolidColorBrush x:Key="FieldBrush" Color="#322B26" />
           <SolidColorBrush x:Key="PressedBrush" Color="#5E4232" />
           <SolidColorBrush x:Key="ChipBrush" Color="#2C2825" />
           <SolidColorBrush x:Key="WashBrush" Color="#503729" />
           <SolidColorBrush x:Key="SelectionBrush" Color="#305C56" />
+          <SolidColorBrush x:Key="MatchBrush" Color="#2D4A45" />
           <SolidColorBrush x:Key="HoneyBrush" Color="#55462E" />
           <SolidColorBrush x:Key="HoneyHoverBrush" Color="#645338" />
           <SolidColorBrush x:Key="HoneyTextBrush" Color="#FFE6B3" />
@@ -196,8 +212,10 @@
           <SolidColorBrush x:Key="GripLitBrush" Color="#6B5631" />
           <SolidColorBrush x:Key="GripLitLineBrush" Color="#C99A4E" />
           <SolidColorBrush x:Key="GripLightBrush" Color="#FFE9BC" />
-          <SolidColorBrush x:Key="MistakeBrush" Color="#C42B1C" />
-          <SolidColorBrush x:Key="MistakeLitBrush" Color="#A3231A" />
+          <SolidColorBrush x:Key="ProblemBrush" Color="#633639" />
+          <SolidColorBrush x:Key="ProblemHoverBrush" Color="#734145" />
+          <SolidColorBrush x:Key="ProblemTextBrush" Color="#FFDFD9" />
+          <SolidColorBrush x:Key="ProblemEdgeBrush" Color="#ED8B80" />
           <StaticResource x:Key="ButtonBackground" ResourceKey="FieldBrush" />
           <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="WashBrush" />
           <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="PressedBrush" />
@@ -461,6 +479,22 @@
       <Setter Property="SelectionForegroundBrush" Value="{DynamicResource InkBrush}" />
     </Style>
 
+    <!-- A box that says what to type in it while it is empty, which must not look like text that is
+         there. It stays as dim under the pointer and with the cursor in it. -->
+    <Style Selector="TextBox.prompt:empty">
+      <Setter Property="FontStyle" Value="Italic" />
+    </Style>
+    <Style Selector="TextBox.prompt:empty /template/ TextBlock#PART_Placeholder">
+      <Setter Property="Foreground" Value="{DynamicResource DimBrush}" />
+    </Style>
+    <Style Selector="ComboBox.prompt /template/ TextBlock#PlaceholderTextBlock">
+      <Setter Property="FontStyle" Value="Italic" />
+      <Setter Property="Foreground" Value="{DynamicResource DimBrush}" />
+    </Style>
+    <!-- One that says what applies while it is empty, which has to be easy to read. -->
+    <Style Selector="ComboBox.applies /template/ TextBox:empty">
+      <Setter Property="FontStyle" Value="Italic" />
+    </Style>
     <Style Selector="TextBox:disabled">
       <Setter Property="PlaceholderForeground" Value="{DynamicResource DimBrush}" />
     </Style>

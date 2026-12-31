@@ -436,7 +436,7 @@ Each step is built in a new session, one at a time, because nearly all of them c
 |---|---|---|---|---|
 | 1 | The lines of the script, styled while they are edited: the prototype, with its [measurements and checks](#performance-requirements-for-implementation). If it is too slow or breaks editing, stop here and decide again | Large | | Yes |
 | 2 | The shared colors, type, corners, buttons and fields in both themes, for every window, with the two strengths of Play and the colors of the grips. The marks no longer follow the accent color of Windows | Medium | 1 | Yes |
-| 3 | The main window around the script: navigation, the bars and the ribbon, the separators, the problems, and Find and Replace | Medium | 2 | |
+| 3 | The main window around the script: navigation, the bars and the ribbon, the separators, the problems, and Find and Replace | Medium | 2 | Yes |
 | 4 | The panels: compact rows, the pairs, the values that are set, and each kind of entry | Large | 2 | |
 | 5 | The styled text of the lists above the script, and of recipes there, in the panel and in Synthesize | Medium | 1, 2 | |
 | 6 | The rest of Synthesize, and Tap Rhythm | Medium | 2, 5 | |
@@ -456,7 +456,7 @@ What to look out for:
 
 A subclass of `TextPresenter` works, and keeps layout and editing as they were. In five runs of each build, the freeze was 2.58 s before and 2.59 s after, and all rows were there after 3.74 s and 3.76 s, with 15 controls in an ordinary row. These things were settled while building it:
 
-- **Cues** have a padding of 4 above and below, as in the mock-up. Headings and comments keep the app's 10, where the mock-up has other numbers.
+- **Cues** have a padding of 4 above and below, as in the mock-up. Headings and comments kept the app's 10 until step 3.
 - **References to headings,** such as `[##title]`, look like directions, as in the mock-up.
 - **The names in the lists above the script** wait for step 5, although their rows use the new control already.
 - **A theme can be chosen** in the View menu, which the user asked for on seeing this.
@@ -471,7 +471,19 @@ All the colors are in `GuiApp.axaml`, with the rules for them in [the GUI archit
 - **The main button of a dialog** has only the accent outline, and ordinary lettering, where the mock-ups color that too.
 - **Teal** is also for loudness figures, links, progress, check boxes and selected text. The mark of the limiter stays amber.
 - **The bar of the line that you are in,** in the lists above the script, is a quiet brown, as copper looked like the red of a mistake.
-- **The text of fields** stays at 16 until step 4, and the problem count keeps its red until step 3.
+- **The text of fields** stays at 16 until step 4, and the problem count kept its red until step 3.
+
+### Step 3, the main window around the script
+
+These things were settled while building it:
+
+- **The yellow bar** had a gap at every heading and comment, as those are silent. Now they have it if what is on both sides does, and so do the blank lines while they are shown.
+- **The icons in the navigation pane** are in the secondary color, and stay so on the current line. What is current has the accent color and the bar at its left, whether it is a chapter or another line, but isn't bold, as its name would then be cut off sooner.
+- **The chapters** keep the app's indent, where the mock-up has them level with the title.
+- **Find and Replace** has the search and the options on one line where there is room, and on two in a narrow window, as in the mock-up.
+- **All the matches** on screen are marked, where the app only had the current one. Their tint is paler than that of selected text, as cues and directions couldn't be read well on that.
+- **Headings** have more room above them, 16 and not 10, as in the mock-up. Comments keep the app's spacing, which the user chose from pictures of both.
+- **The text in empty fields** is italic in every window, and dimmer too if it only says what to type or choose, such as **Replace with**. Later steps have to do the same for new fields, as in [the GUI architecture notes](../architecture/gui.md#colors).
 
 ## Still to review
 
