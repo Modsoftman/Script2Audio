@@ -138,7 +138,7 @@ These are the final colours visible in the mock-up. Earlier alternatives remain 
 
 The preview uses a 1360 × 800 window with 252 for navigation, 344 for the panel and 7 for each divider. The readiness and Problems bars are 4 wide. The two side panes remain resizable in the app.
 
-At normal size the preview uses Georgia at 16 with 24 line spacing for speech, 15 italic for directions and 22 for chapter and section headings. It uses Segoe UI at 15 for cues and field values, 14 for most controls and 13 for secondary labels. Panel rows are 30 high with 26-high controls and a corner radius of 5. These are browser measurements for comparison. Keep the app's text scaling and use native Avalonia styles and resources where possible.
+At normal size the preview uses Georgia at 16 with 24 line spacing for speech, 15 italic for directions, and 22 for chapter and section headings, where the app has [19 for sections](#decided-before-building). It uses Segoe UI at 15 for cues and field values, 14 for most controls and 13 for secondary labels. Panel rows are 30 high with 26-high controls and a corner radius of 5. These are browser measurements for comparison. Keep the app's text scaling and use native Avalonia styles and resources where possible.
 
 ## Editable script and recipe text
 
@@ -148,7 +148,7 @@ At normal size the preview uses Georgia at 16 with 24 line spacing for speech, 1
 
 ### Script, definitions and sounds
 
-- **[Script](editing.html#1)** uses Georgia at 16 with 24 line spacing for dialog. Set the speaker and colon in bold copper or amber and the bracketed directions in muted Georgia italic at 15. Use Segoe UI at 15 in the sound cue colour for braces and cues. Keep consecutive cues compact. Use Georgia at 26 for the title and 22 for chapters and sections. Quieten the heading marks.
+- **[Script](editing.html#1)** uses Georgia at 16 with 24 line spacing for dialog. Set the speaker and colon in bold copper or amber and the bracketed directions in muted Georgia italic at 15. Use Segoe UI at 15 in the sound cue colour for braces and cues. Keep consecutive cues compact. Use Georgia at 26 for the title, 22 for chapters and 19 for sections. Quieten the heading marks.
 - **[Definitions](editing.html#2)** use the interface face. Emphasise field and character names through the colon. Keep values easy to read and quieten settings. Preserve the dotted underline and hover explanation for [pronunciations in dialog](editing.html#1-2).
 - **[Sounds](editing.html#3)** use the same name treatment and recipe colours. Keep the existing **+** and **−** controls. Editing the name or comment of a folded sound must leave its hidden recipe intact. Keep standalone comments muted and italic and preserve shading within entries.
 
@@ -164,7 +164,7 @@ Clicking a note still auditions it. **Only [Fill In](editing.html#4-3) frames no
 
 ### Performance requirements for implementation
 
-The visual design is agreed. The Avalonia implementation still needs a measured prototype. Read [AGENTS.md](../../AGENTS.md), [conventions](../conventions.md) and [Rows and scrolling](../architecture/gui.md#rows-and-scrolling) before changing code. Prototype **only script line styling first**, measure it and review the result before extending it to recipes or the rest of the redesign.
+The visual design is agreed. [The prototype of the script lines](#step-1-the-lines-of-the-script) met these requirements, which also hold for the text in step 5. Read [AGENTS.md](../../AGENTS.md), [conventions](../conventions.md) and [Rows and scrolling](../architecture/gui.md#rows-and-scrolling) before changing code. Prototype **only script line styling first**, measure it and review the result before extending it to recipes or the rest of the redesign.
 
 Rows are created on the window thread without virtualisation. A jump near the end during opening waits for preceding rows. Earlier profiling found most of the cost in creating, styling and attaching controls. Commit `1fc5550` reduced an ordinary row from 38 controls to 15 and the observed freeze from 6.9 seconds to about 2.7.
 
@@ -407,6 +407,59 @@ For the current script, warn that identical dialogs in other scripts lose their 
 
 **[19 · Find and Replace](dialogs.html#19)** shows the editor bar with sample text. Keep the match count and previous, next and close buttons on the search row. Put scope, case and whole-word options together, then the replacement field and both replacement actions. Highlight all matches in the selection tint and outline the current one in the accent colour.
 
+## Decided before building
+
+The design was compared with the app before building it, and the user decided these:
+
+- **The problem count** is the rose block of the mock-up, with the red bar at its left edge, which draws the eye. When the list is open, the same red bar runs down its left margin and ties the two together.
+- **Headings in the script** are 22 for chapters and 19 for sections, so that a section looks smaller than a chapter. The mock-ups have 22 for both.
+- **The words in the dialogs** were rewritten in nearly all of the mock-ups. Use your judgement for each dialog, and ask the user if in doubt. Never lose an explanation that somebody needs, such as the hint in Export to add a Metadata section.
+- **The navigation pane** gets the icons of the mock-up for Metadata, Voices, Sounds, Pronunciations and Script, which tell these five from the chapters.
+- **The accent color** is for every value in the panel that has ↺, typed or chosen, and for no other value. So Character, Sound and Take have ordinary text, unlike in the panel gallery.
+
+These were chosen without asking the user, so point them out when they can be seen in the app:
+
+- **The digits in directions** are lining figures (`lnum`). Georgia's usual ones go above and below the line, so `volume=150` and `delay=1.2` are hard to read, and its 1 looks like a small capital I.
+- **Three shades in Daylight** are a little darker, as they have a contrast of less than 4.5 to 1 on the selected entry: secondary text `#746455`, sound cues `#80613F` and audio marks `#326F7C`.
+- **Text that is selected** has the main text color, whatever its style, as the others have only 3.5 to 4.6 to 1 on the teal.
+- **The blue and the red bar,** which the table of colors leaves out, keep their colors. The entry that is playing gets a tint of sea glass in place of green, and a sound that can be heard one of honey.
+- **Check boxes and radio buttons** are teal when they are on, as in all the mock-ups.
+- **Fields for numbers** keep the arrow that opens their list, which the panel gallery leaves out.
+- **The themes** follow Windows, as now. Their names, Daylight and Walnut, are only for this document.
+- **The first sizes** of the window and the panes stay as they are.
+
+## Building it
+
+Each step is built in a new session, one at a time, because nearly all of them change the same files. A step is done once the user has tried it in the app, in both themes. Then mark it here, and change whatever in this document turned out differently, in the same commit.
+
+| Step | What | Size | Needs | Done |
+|---|---|---|---|---|
+| 1 | The lines of the script, styled while they are edited: the prototype, with its [measurements and checks](#performance-requirements-for-implementation). If it is too slow or breaks editing, stop here and decide again | Large | | Yes |
+| 2 | The shared colors, type, corners, buttons and fields in both themes, for every window, with the two strengths of Play and the colors of the grips. The marks no longer follow the accent color of Windows | Medium | 1 | |
+| 3 | The main window around the script: navigation, the bars and the ribbon, the separators, the problems, and Find and Replace | Medium | 2 | |
+| 4 | The panels: compact rows, the pairs, the values that are set, and each kind of entry | Large | 2 | |
+| 5 | The styled text of the lists above the script, and of recipes there, in the panel and in Synthesize | Medium | 1, 2 | |
+| 6 | The rest of Synthesize, and Tap Rhythm | Medium | 2, 5 | |
+| 7 | Voices, and Trim & Level | Medium | 2 | |
+| 8 | Generate Speech, Export, Multi-Track Export and their progress | Medium | 2 | |
+| 9 | The other dialogs, with Welcome, About and the tutorial's balloon | Medium | 2 | |
+| 10 | The screenshots and the text of the help, and a last look at everything with small windows and large text | Small | All | |
+
+What to look out for:
+
+- **Nothing drawn over the text may shift:** the shades of comments, the marks of pronunciations, the lights of notes and the matches of Find all ask the `TextPresenter` where the text is.
+- **From step 2 on,** the windows that aren't done yet have the new colors in their old layout, so each step can be released.
+- **Read-only:** whatever is new and changes something needs the class `changes`, as in [the GUI architecture notes](../architecture/gui.md#the-examples-and-the-tutorial).
+- **Foley Experimental** stays out of the pictures and the help.
+
+### Step 1, the lines of the script
+
+A subclass of `TextPresenter` works, and keeps layout and editing as they were. In five runs of each build, the freeze was 2.58 s before and 2.59 s after, and all rows were there after 3.74 s and 3.76 s, with 15 controls in an ordinary row. These things were settled while building it:
+
+- **Cues** have a padding of 4 above and below, as in the mock-up. Headings and comments keep the app's 10, where the mock-up has other numbers.
+- **References to headings,** such as `[##title]`, look like directions, as in the mock-up.
+- **The names in the lists above the script** wait for step 5, although their rows use the new control already.
+
 ## Still to review
 
-Verify the [line-styling prototype](#performance-requirements-for-implementation) in Avalonia. Check font fallback, contrast, keyboard focus, disabled and playing states, smaller windows and larger text. Preserve the existing editing and playback behaviour.
+Try the lines of the script with a real input method, and on a screen with display scaling. Check font fallback, contrast, keyboard focus, disabled and playing states, smaller windows and larger text. Preserve the existing editing and playback behaviour.

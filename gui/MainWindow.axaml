@@ -69,7 +69,7 @@
                          Foreground="{TemplateBinding PlaceholderForeground}"
                          TextWrapping="{TemplateBinding TextWrapping}"
                          IsVisible="{Binding Text, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
-              <TextPresenter x:Name="PART_TextPresenter"
+              <m:LineText x:Name="PART_TextPresenter"
                              Text="{TemplateBinding Text, Mode=TwoWay}"
                              CaretIndex="{TemplateBinding CaretIndex}"
                              CaretBrush="{TemplateBinding CaretBrush}"
@@ -120,7 +120,7 @@
                        has the cursor. Clicks go through to the box. Anything else has no number, and
                        this would make its row taller. -->
                   <m:Later Classes="numbered">
-                    <TextBlock Classes="numbered" IsHitTestVisible="False" TextWrapping="Wrap"
+                    <m:LineText Classes="numbered" IsHitTestVisible="False" TextWrapping="Wrap"
                                IsVisible="{Binding #EntryBox.IsFocused, Converter={x:Static BoolConverters.Not}}"
                                Text="{Binding $parent[ContentPresenter].(m:MainWindow.NumberedText)}" />
                   </m:Later>
@@ -473,6 +473,9 @@
       <Setter Property="PlaceholderText" Value="Name: [directions] Words to speak, or { for a sound or pause" />
       <!-- This leaves room for the marks. -->
       <Setter Property="Padding" Value="{DynamicResource EntryPadding}" />
+      <Setter Property="SelectionBrush" Value="{DynamicResource SelectionBrush}" />
+      <!-- LineText uses the main color for this whatever it is, but only once there is one. -->
+      <Setter Property="SelectionForegroundBrush" Value="{DynamicResource InkBrush}" />
     </Style>
 
     <!-- A comment that stands alone is never heard, so it is dimmed, and has none of the marks
@@ -551,30 +554,20 @@
     <Style Selector="ContentPresenter.numbered m|Later.numbered, ContentPresenter.linked m|Later.file">
       <Setter Property="IsVisible" Value="True" />
     </Style>
-    <Style Selector="TextBlock.numbered">
+    <Style Selector="m|LineText.numbered">
+      <Setter Property="TextElement.FontSize" Value="{DynamicResource TextSize}" />
       <Setter Property="Margin" Value="{DynamicResource EntryPadding}" />
     </Style>
     <Style Selector="ContentPresenter.numbered TextBox.line:not(:focus)">
       <Setter Property="Foreground" Value="Transparent" />
     </Style>
 
-    <Style Selector="ContentPresenter.chapter TextBlock.numbered">
-      <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}" />
-      <Setter Property="FontSize" Value="{DynamicResource ChapterTextSize}" />
+    <!-- Cues are closer together than dialogs, and their marks as much further up. -->
+    <Style Selector="ContentPresenter.cue TextBox.line">
+      <Setter Property="Padding" Value="{DynamicResource CuePadding}" />
     </Style>
-    <Style Selector="ContentPresenter.section TextBlock.numbered">
-      <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}" />
-      <Setter Property="FontSize" Value="{DynamicResource SectionTextSize}" />
-    </Style>
-
-    <!-- The headings of chapters and sections look like those of the page. -->
-    <Style Selector="ContentPresenter.chapter TextBox.line">
-      <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}" />
-      <Setter Property="FontSize" Value="{DynamicResource ChapterTextSize}" />
-    </Style>
-    <Style Selector="ContentPresenter.section TextBox.line">
-      <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}" />
-      <Setter Property="FontSize" Value="{DynamicResource SectionTextSize}" />
+    <Style Selector="ContentPresenter.cue Panel.bookmark, ContentPresenter.cue m|Later.rare">
+      <Setter Property="Margin" Value="0,-6,0,0" />
     </Style>
 
     <!-- This leaves room for the name of the file. -->

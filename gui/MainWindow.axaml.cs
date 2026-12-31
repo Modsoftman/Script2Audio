@@ -3332,6 +3332,7 @@ public class MainWindow: Window {
         container.Classes.Set("canBookmark", entry?.CanMark == true);
         container.Classes.Set("chapter", entry?.Level == DivisionLevel.Chapter);
         container.Classes.Set("section", entry?.Level == DivisionLevel.Section);
+        container.Classes.Set("cue", entry is { Cue: not null, IsComment: false });
         // The number is over the box, where it would hide a match.
         bool isNumbered = entry?.IsDivision == true && entry.Title.Contains('#') &&
                           titles.ContainsKey(entry) && match?.Entry != entry;

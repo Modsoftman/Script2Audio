@@ -1375,6 +1375,7 @@ public class ScriptEntry: SpeechEntry {
     DivisionLevel level;
     SoundCue cue;
     ChapterFile file;
+    LineLook look;
 
 
     // CONSTRUCTOR
@@ -1384,6 +1385,7 @@ public class ScriptEntry: SpeechEntry {
     public ScriptEntry(ScriptDocument document, string text) {
         this.document = document;
         PropertyChanged += (_, e) => {
+            if(e.PropertyName is nameof(Text) or nameof(Speaker)) look = null;
             if(e.PropertyName != nameof(Text)) return;
             Raise(nameof(IsDialog));
             Raise(nameof(IsDivision));
@@ -1396,6 +1398,9 @@ public class ScriptEntry: SpeechEntry {
         };
         Text = text;
     }
+
+    // Which parts of Text are what, which is only worked out again once it has changed.
+    public LineLook Look => look ??= LineLook.Read(this, Text);
 
     // The document that the names are looked up in.
     internal ScriptDocument Document => document;

@@ -214,7 +214,7 @@ public class TutorialGuide {
         if(tip.Part != TutorialPart.Text) return [PlaceOf(part, on)];
 
         // A heading may be covered by the same one with its number, and is only marked as a whole.
-        if(FindIn<TextBlock>(row, "numbered") is { IsVisible: true } numbered) {
+        if(FindIn<LineText>(row, "numbered") is { IsVisible: true } numbered) {
             return TipMarks.FindLines(numbered, numbered.TextLayout, 0, numbered.Text.Length, on);
         }
         if(part is TextBlock heading) {

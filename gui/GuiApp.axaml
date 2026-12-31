@@ -17,6 +17,12 @@
       <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
           <SolidColorBrush x:Key="PaperBrush" Color="#FBF8F2" />
+          <!-- The text of the script, and what is selected in it. -->
+          <SolidColorBrush x:Key="InkBrush" Color="#302A26" />
+          <SolidColorBrush x:Key="QuietBrush" Color="#746455" />
+          <SolidColorBrush x:Key="SpeakerBrush" Color="#974523" />
+          <SolidColorBrush x:Key="CueBrush" Color="#80613F" />
+          <SolidColorBrush x:Key="SelectionBrush" Color="#BDDED8" />
           <SolidColorBrush x:Key="PanelBrush" Color="#F4EFE5" />
           <SolidColorBrush x:Key="TransportBrush" Color="#EFE8DA" />
           <SolidColorBrush x:Key="TransportButtonBrush" Color="#FBF8F2" />
@@ -113,6 +119,12 @@
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
           <SolidColorBrush x:Key="PaperBrush" Color="#1E1B17" />
+          <!-- The text of the script, and what is selected in it. -->
+          <SolidColorBrush x:Key="InkBrush" Color="#F4E8D9" />
+          <SolidColorBrush x:Key="QuietBrush" Color="#C2AFA0" />
+          <SolidColorBrush x:Key="SpeakerBrush" Color="#FFB47E" />
+          <SolidColorBrush x:Key="CueBrush" Color="#D4B48E" />
+          <SolidColorBrush x:Key="SelectionBrush" Color="#305C56" />
           <SolidColorBrush x:Key="PanelBrush" Color="#24201B" />
           <SolidColorBrush x:Key="TransportBrush" Color="#2A251F" />
           <SolidColorBrush x:Key="TransportButtonBrush" Color="#3A3229" />

@@ -18,6 +18,7 @@ Read this before you change how a script is read, checked, written or edited. [S
 | `MetadataForm.cs` | The metadata as a form with every field, for the panel |
 | `Pronouncer.cs` | Which words are said differently |
 | `DivisionCounter.cs` | The numbers of the headings |
+| `LineLook.cs` | Which part of an entry is the name, the directions and so on, for its look in the GUI |
 | `ScriptCompletion.cs` | What the list offers as a block is typed |
 
 `BookMetadata` is in [export.md](export.md), `InlineSound` and `SynthRecipe` are in [sounds.md](sounds.md), and `ChapterLinks` and `ScriptSource` are in [files.md](files.md).

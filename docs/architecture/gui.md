@@ -26,6 +26,7 @@ Read this before you change anything in `gui`. The dialogs that belong to one ar
 | `gui/VoiceLine.cs` | The name of a character's voice in the panel, with its two buttons, level with each other by the middle of their letters |
 | `gui/FoldedBox.cs` | The comment or the name of a sound whose recipe is hidden |
 | `gui/Later.cs` | A part of a row that is only made once it is needed |
+| `gui/LineText.cs` | The text of an entry of the script, with a font and a color for each part of it |
 | `gui/BlankRows.cs` | The blank lines in one place, while they are shown |
 | `gui/CommentShades.cs`, `gui/NoteLights.cs`, `gui/PronunciationMarks.cs`, `gui/TipMarks.cs` | What is drawn over the text |
 | `api/Tutorial.cs`, `gui/TutorialGuide.cs`, `gui/Balloon` | The tutorial |
@@ -72,6 +73,8 @@ A change goes like this: a control or a method changes the `ScriptDocument`, its
 
 - Only the window's thread can make rows, and each takes some milliseconds, so `MainWindow.ShowRows` fills the window when a script opens and adds the rest in short slices. `RowList` is the entries that have a row so far, and follows every change to `ScriptDocument.Entries`. So an entry may not have a row yet, and whatever needs one has to call `RowList.GrowTo` first, as `GoToEntry` does.
 - A row has to have as few controls as possible, as a jump to the end of a long script that is still opening waits for all of them. So what few rows show, such as the mark of the limiter, is in a `Later`, which makes it once a style has the `Later` itself visible, and the text box has the theme `LineBox` instead of its usual 22 controls. That has no `ScrollViewer`, and its panel needs a background, or a click beside the text wouldn't move the cursor.
+- The look of the script's text is in the layout that each box has anyway, which `LineText` makes in place of a `TextPresenter`, so it costs no controls and next to no time. `LineLook` in `api` says which part is what. Sizes and line heights of the script are in `LineStyles` and not in the XAML, so that a heading and the same one with its number over it can't differ. A `TextPresenter` keeps its constraint and its cache of shapes to itself, so `LineText` keeps its own of both, which has to stay in step with Avalonia's: compare them after an update of Avalonia, where `TextRunCache` is still marked as unstable. The brush for selected text has to be set, or Avalonia doesn't have the layout made again when the selection changes.
+- Whatever changes how the text of an entry looks has to end in `InvalidateTextLayout`, as a change of its text, size or theme does. The line height is that of the whole entry, so that nothing moves as its parts change.
 - Whatever scrolls the script to an entry does it with `MainWindow.ShowRow`, which leaves room for the entries around it, and not with `BringIntoView`, which would put it at the very edge. Only headings go to the top, with `ScrollToTop`.
 
 ## Recipes that are hidden
