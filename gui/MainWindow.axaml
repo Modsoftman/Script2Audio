@@ -52,8 +52,44 @@
       <MenuItem Tag="Delete" Header="De_lete Entry" Click="OnDeleteEntry" />
     </MenuFlyout>
 
-    <!-- One entry on the left. NewLine is what Enter types, and has to be what TextEntry.Text
-         uses. -->
+    <!-- A box in a row. The usual one is made of 22 controls, most of which a row never uses, such as
+         scroll bars, and they took most of the time that it took to open a long script. -->
+    <ControlTheme x:Key="LineBox" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border x:Name="PART_BorderElement" Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}"
+                  MinWidth="{TemplateBinding MinWidth}" MinHeight="{TemplateBinding MinHeight}">
+            <!-- The box ignores a click on a border, which one beside the text would be on without
+                 this background. -->
+            <Panel Margin="{TemplateBinding Padding}" Background="Transparent"
+                   VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
+              <TextBlock x:Name="PART_Placeholder" Text="{TemplateBinding PlaceholderText}" Opacity="0.5"
+                         Foreground="{TemplateBinding PlaceholderForeground}"
+                         TextWrapping="{TemplateBinding TextWrapping}"
+                         IsVisible="{Binding Text, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+              <TextPresenter x:Name="PART_TextPresenter"
+                             Text="{TemplateBinding Text, Mode=TwoWay}"
+                             CaretIndex="{TemplateBinding CaretIndex}"
+                             CaretBrush="{TemplateBinding CaretBrush}"
+                             CaretBlinkInterval="{TemplateBinding CaretBlinkInterval}"
+                             SelectionStart="{TemplateBinding SelectionStart}"
+                             SelectionEnd="{TemplateBinding SelectionEnd}"
+                             SelectionBrush="{TemplateBinding SelectionBrush}"
+                             SelectionForegroundBrush="{TemplateBinding SelectionForegroundBrush}"
+                             TextAlignment="{TemplateBinding TextAlignment}"
+                             TextWrapping="{TemplateBinding TextWrapping}"
+                             LineHeight="{TemplateBinding LineHeight}"
+                             LetterSpacing="{TemplateBinding LetterSpacing}" />
+            </Panel>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+
+    <!-- One entry on the left. What few rows show is made Later. NewLine is what Enter types, and has
+         to be what TextEntry.Text uses. -->
     <DataTemplate x:Key="EntryText" DataType="m:TextEntry">
       <StackPanel>
         <m:BlankRows Count="{Binding $parent[ContentPresenter].(m:MainWindow.BlankCount)}" />
@@ -61,54 +97,63 @@
           <DockPanel>
             <Border Classes="bar" DockPanel.Dock="Left" />
             <Panel>
-              <TextBox x:Name="EntryBox" Classes="page line" Text="{Binding Text}" AcceptsReturn="True" NewLine="&#10;"
-                       TextWrapping="Wrap" />
-              <!-- A heading with its number, over the box, which shows the sign for it only while it
-                   has the cursor. Clicks go through to the box. Anything else has no number, and
-                   this would make its row taller. -->
-              <TextBlock Classes="numbered" IsHitTestVisible="False" TextWrapping="Wrap"
-                         Text="{Binding $parent[ContentPresenter].(m:MainWindow.NumberedText)}">
-                <TextBlock.IsVisible>
-                  <MultiBinding Converter="{x:Static BoolConverters.And}">
-                    <Binding ElementName="EntryBox" Path="!IsFocused" />
-                    <Binding Path="$parent[ContentPresenter].(m:MainWindow.NumberedText)"
-                             Converter="{x:Static ObjectConverters.IsNotNull}" />
-                  </MultiBinding>
-                </TextBlock.IsVisible>
-              </TextBlock>
-              <!-- The file that a chapter is in, under its heading. -->
-              <TextBlock Classes="note file" IsHitTestVisible="False" VerticalAlignment="Bottom"
-                         Margin="{DynamicResource FileMargin}" TextTrimming="CharacterEllipsis"
-                         Foreground="{DynamicResource MutedBrush}"
-                         Text="{Binding $parent[ContentPresenter].(m:MainWindow.FileText)}"
-                         IsVisible="{Binding $parent[ContentPresenter].(m:MainWindow.FileText), Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <TextBox x:Name="EntryBox" Theme="{StaticResource LineBox}" Classes="page line"
+                       Text="{Binding Text}" AcceptsReturn="True" NewLine="&#10;" TextWrapping="Wrap" />
               <!-- The margin of an entry of the script, which adds or removes its bookmark. The
                    transparent background is for clicks. -->
               <Panel Classes="bookmark" Width="{DynamicResource BookmarkWidth}" HorizontalAlignment="Right"
                      Background="Transparent" Cursor="Hand">
-                <Path Data="M0,0 H7 V11 L3.5,8 L0,11 Z" HorizontalAlignment="Left"
-                      VerticalAlignment="Top" Margin="{DynamicResource BookmarkMargin}"
-                      Fill="{DynamicResource SystemAccentColor}"
-                      AutomationProperties.Name="Bookmark" />
+                <m:Later Classes="ribbon">
+                  <Path Data="M0,0 H7 V11 L3.5,8 L0,11 Z" HorizontalAlignment="Left"
+                        VerticalAlignment="Top" Margin="{DynamicResource BookmarkMargin}"
+                        Fill="{DynamicResource SystemAccentColor}"
+                        AutomationProperties.Name="Bookmark" />
+                </m:Later>
               </Panel>
               <TextBlock Classes="mark" Text="♪" HorizontalAlignment="Right" VerticalAlignment="Top"
                          AutomationProperties.Name="Audio generated"
                          ToolTip.Tip="The audio of this has been generated. Playing it, or generating the whole script, won't use your TaskAGI quota for it again." />
-              <!-- A wave with its top cut off by the limiter. The transparent background is for the
-                   tooltip, which would otherwise only show over the shapes themselves. -->
-              <Panel Classes="limit" Width="16" Height="14" Background="Transparent"
-                     HorizontalAlignment="Right" VerticalAlignment="Top"
-                     AutomationProperties.Name="The limiter turns this down"
-                     ToolTip.Tip="{Binding $parent[ContentPresenter].(m:MainWindow.LimitTip)}">
-                <Path Data="M1.5,2 H14.5" StrokeThickness="1.6" StrokeLineCap="Round"
-                      Stroke="{DynamicResource LimitBrush}" />
-                <Path Data="M1,13.2 C4,13.2 3.6,4.6 5.4,4.6 H10.6 C12.4,4.6 12,13.2 15,13.2 Z"
-                      Fill="{DynamicResource LimitBrush}" />
-              </Panel>
-              <TextBlock Classes="now" HorizontalAlignment="Right" VerticalAlignment="Top" />
-              <TextBlock Classes="loudness" HorizontalAlignment="Right" VerticalAlignment="Top"
-                         Text="{Binding $parent[ContentPresenter].(m:MainWindow.LoudnessText)}"
-                         ToolTip.Tip="{Binding $parent[ContentPresenter].(m:MainWindow.LoudnessTip)}" />
+              <!-- Hardly any row has any of these, and one Later is quicker to make than five. -->
+              <m:Later Classes="rare">
+                <Panel>
+                  <!-- A heading with its number, over the box, which shows the sign for it only while it
+                       has the cursor. Clicks go through to the box. Anything else has no number, and
+                       this would make its row taller. -->
+                  <m:Later Classes="numbered">
+                    <TextBlock Classes="numbered" IsHitTestVisible="False" TextWrapping="Wrap"
+                               IsVisible="{Binding #EntryBox.IsFocused, Converter={x:Static BoolConverters.Not}}"
+                               Text="{Binding $parent[ContentPresenter].(m:MainWindow.NumberedText)}" />
+                  </m:Later>
+                  <!-- The file that a chapter is in, under its heading. -->
+                  <m:Later Classes="file">
+                    <TextBlock Classes="note file" IsHitTestVisible="False" VerticalAlignment="Bottom"
+                               Margin="{DynamicResource FileMargin}" TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource MutedBrush}"
+                               Text="{Binding $parent[ContentPresenter].(m:MainWindow.FileText)}" />
+                  </m:Later>
+                  <!-- A wave with its top cut off by the limiter. The transparent background is for the
+                       tooltip, which would otherwise only show over the shapes themselves. -->
+                  <m:Later Classes="limit">
+                    <Panel Classes="limit" Width="16" Height="14" Background="Transparent"
+                           HorizontalAlignment="Right" VerticalAlignment="Top"
+                           AutomationProperties.Name="The limiter turns this down"
+                           ToolTip.Tip="{Binding $parent[ContentPresenter].(m:MainWindow.LimitTip)}">
+                      <Path Data="M1.5,2 H14.5" StrokeThickness="1.6" StrokeLineCap="Round"
+                            Stroke="{DynamicResource LimitBrush}" />
+                      <Path Data="M1,13.2 C4,13.2 3.6,4.6 5.4,4.6 H10.6 C12.4,4.6 12,13.2 15,13.2 Z"
+                            Fill="{DynamicResource LimitBrush}" />
+                    </Panel>
+                  </m:Later>
+                  <m:Later Classes="now">
+                    <TextBlock Classes="now" HorizontalAlignment="Right" VerticalAlignment="Top" />
+                  </m:Later>
+                  <m:Later Classes="loudness">
+                    <TextBlock Classes="loudness" HorizontalAlignment="Right" VerticalAlignment="Top"
+                               Text="{Binding $parent[ContentPresenter].(m:MainWindow.LoudnessText)}"
+                               ToolTip.Tip="{Binding $parent[ContentPresenter].(m:MainWindow.LoudnessTip)}" />
+                  </m:Later>
+                </Panel>
+              </m:Later>
             </Panel>
           </DockPanel>
         </Border>
@@ -155,18 +200,22 @@
                 <Path Data="M0.5,0.5 H9.5 V9.5 H0.5 Z M2.5,5 H7.5"
                       Stroke="{DynamicResource MutedBrush}" StrokeThickness="1" />
               </Button>
-              <Panel Classes="limit" Width="16" Height="14" Background="Transparent"
-                     HorizontalAlignment="Right" VerticalAlignment="Top"
-                     AutomationProperties.Name="The limiter turns this down"
-                     ToolTip.Tip="{Binding $parent[ContentPresenter].(m:MainWindow.LimitTip)}">
-                <Path Data="M1.5,2 H14.5" StrokeThickness="1.6" StrokeLineCap="Round"
-                      Stroke="{DynamicResource LimitBrush}" />
-                <Path Data="M1,13.2 C4,13.2 3.6,4.6 5.4,4.6 H10.6 C12.4,4.6 12,13.2 15,13.2 Z"
-                      Fill="{DynamicResource LimitBrush}" />
-              </Panel>
-              <TextBlock Classes="loudness" HorizontalAlignment="Right" VerticalAlignment="Top"
-                         Text="{Binding $parent[ContentPresenter].(m:MainWindow.LoudnessText)}"
-                         ToolTip.Tip="{Binding $parent[ContentPresenter].(m:MainWindow.LoudnessTip)}" />
+              <m:Later Classes="limit">
+                <Panel Classes="limit" Width="16" Height="14" Background="Transparent"
+                       HorizontalAlignment="Right" VerticalAlignment="Top"
+                       AutomationProperties.Name="The limiter turns this down"
+                       ToolTip.Tip="{Binding $parent[ContentPresenter].(m:MainWindow.LimitTip)}">
+                  <Path Data="M1.5,2 H14.5" StrokeThickness="1.6" StrokeLineCap="Round"
+                        Stroke="{DynamicResource LimitBrush}" />
+                  <Path Data="M1,13.2 C4,13.2 3.6,4.6 5.4,4.6 H10.6 C12.4,4.6 12,13.2 15,13.2 Z"
+                        Fill="{DynamicResource LimitBrush}" />
+                </Panel>
+              </m:Later>
+              <m:Later Classes="loudness">
+                <TextBlock Classes="loudness" HorizontalAlignment="Right" VerticalAlignment="Top"
+                           Text="{Binding $parent[ContentPresenter].(m:MainWindow.LoudnessText)}"
+                           ToolTip.Tip="{Binding $parent[ContentPresenter].(m:MainWindow.LoudnessTip)}" />
+              </m:Later>
             </Panel>
           </DockPanel>
         </Border>
@@ -338,14 +387,13 @@
 
     <!-- Where the audio of the whole script has got to, and the sounds that can be heard there. The
          marks take the place of the one for generated speech. -->
-    <Style Selector="TextBlock.now">
-      <Setter Property="IsVisible" Value="False" />
+    <Style Selector="ContentPresenter.sounding m|Later.now, ContentPresenter.playing m|Later.now">
+      <Setter Property="IsVisible" Value="True" />
     </Style>
     <Style Selector="ContentPresenter.sounding Border.entry">
       <Setter Property="Background" Value="#38E3A008" />
     </Style>
     <Style Selector="ContentPresenter.sounding TextBlock.now">
-      <Setter Property="IsVisible" Value="True" />
       <Setter Property="Text" Value="♫" />
       <Setter Property="AutomationProperties.Name" Value="This sound is playing" />
       <Setter Property="ToolTip.Tip" Value="This sound is playing" />
@@ -354,7 +402,6 @@
       <Setter Property="Background" Value="#482DA44E" />
     </Style>
     <Style Selector="ContentPresenter.playing TextBlock.now">
-      <Setter Property="IsVisible" Value="True" />
       <Setter Property="Text" Value="▶" />
       <Setter Property="AutomationProperties.Name" Value="The audio has got to here" />
       <Setter Property="ToolTip.Tip" Value="The audio has got to here" />
@@ -481,10 +528,10 @@
 
     <!-- Where a click adds a bookmark. Only the cursor shows it until there is one, which has a
          ribbon beside the note or whatever takes its place. -->
-    <Style Selector="Panel.bookmark, Panel.bookmark Path">
+    <Style Selector="Panel.bookmark">
       <Setter Property="IsVisible" Value="False" />
     </Style>
-    <Style Selector="ContentPresenter.canBookmark Panel.bookmark, ContentPresenter.bookmarked Panel.bookmark Path">
+    <Style Selector="ContentPresenter.canBookmark Panel.bookmark, ContentPresenter.bookmarked m|Later.ribbon">
       <Setter Property="IsVisible" Value="True" />
     </Style>
     <Style Selector="ContentPresenter.bookmarked Panel.bookmark">
@@ -494,7 +541,16 @@
       <Setter Property="Cursor" Value="Hand" />
     </Style>
 
+    <!-- What has the marks that few rows have, and those in it. -->
+    <Style Selector="ContentPresenter.numbered m|Later.rare, ContentPresenter.linked m|Later.rare, ContentPresenter.limited m|Later.rare,
+                     ContentPresenter.sounding m|Later.rare, ContentPresenter.playing m|Later.rare, ItemsControl.lines m|Later.rare">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+
     <!-- The number of a heading takes the place of its text, in the same place. -->
+    <Style Selector="ContentPresenter.numbered m|Later.numbered, ContentPresenter.linked m|Later.file">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
     <Style Selector="TextBlock.numbered">
       <Setter Property="Margin" Value="{DynamicResource EntryPadding}" />
     </Style>

@@ -416,23 +416,21 @@
 
     <!-- A mark beside that one or the loudness, only there if the limiter turns the entry down. -->
     <Style Selector="Panel.limit">
-      <Setter Property="IsVisible" Value="False" />
       <Setter Property="Margin" Value="{DynamicResource LimitMargin}" />
     </Style>
     <Style Selector="ItemsControl.lines Panel.limit">
       <Setter Property="Margin" Value="{DynamicResource LineLimitMargin}" />
     </Style>
-    <Style Selector="ContentPresenter.limited Panel.limit">
+    <Style Selector="ContentPresenter.limited m|Later.limit">
       <Setter Property="IsVisible" Value="True" />
     </Style>
 
     <!-- How loud a voice or sound is. It is fainter if some of its dialogs have no speech. -->
     <Style Selector="TextBlock.loudness">
-      <Setter Property="IsVisible" Value="False" />
       <Setter Property="Margin" Value="{DynamicResource LoudnessMargin}" />
       <Setter Property="Foreground" Value="{DynamicResource LoudnessBrush}" />
     </Style>
-    <Style Selector="ItemsControl.lines TextBlock.loudness">
+    <Style Selector="ItemsControl.lines m|Later.loudness">
       <Setter Property="IsVisible" Value="True" />
     </Style>
     <Style Selector="ContentPresenter.partial TextBlock.loudness">

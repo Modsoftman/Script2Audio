@@ -25,6 +25,7 @@ Read this before you change anything in `gui`. The dialogs that belong to one ar
 | `gui/SettingRow.cs` | One setting in the panel, with its label, unit and ↺ |
 | `gui/VoiceLine.cs` | The name of a character's voice in the panel, with its two buttons, level with each other by the middle of their letters |
 | `gui/FoldedBox.cs` | The comment or the name of a sound whose recipe is hidden |
+| `gui/Later.cs` | A part of a row that is only made once it is needed |
 | `gui/BlankRows.cs` | The blank lines in one place, while they are shown |
 | `gui/CommentShades.cs`, `gui/NoteLights.cs`, `gui/PronunciationMarks.cs`, `gui/TipMarks.cs` | What is drawn over the text |
 | `api/Tutorial.cs`, `gui/TutorialGuide.cs`, `gui/Balloon` | The tutorial |
@@ -70,6 +71,7 @@ A change goes like this: a control or a method changes the `ScriptDocument`, its
 ## Rows and scrolling
 
 - Only the window's thread can make rows, and each takes some milliseconds, so `MainWindow.ShowRows` fills the window when a script opens and adds the rest in short slices. `RowList` is the entries that have a row so far, and follows every change to `ScriptDocument.Entries`. So an entry may not have a row yet, and whatever needs one has to call `RowList.GrowTo` first, as `GoToEntry` does.
+- A row has to have as few controls as possible, as a jump to the end of a long script that is still opening waits for all of them. So what few rows show, such as the mark of the limiter, is in a `Later`, which makes it once a style has the `Later` itself visible, and the text box has the theme `LineBox` instead of its usual 22 controls. That has no `ScrollViewer`, and its panel needs a background, or a click beside the text wouldn't move the cursor.
 - Whatever scrolls the script to an entry does it with `MainWindow.ShowRow`, which leaves room for the entries around it, and not with `BringIntoView`, which would put it at the very edge. Only headings go to the top, with `ScrollToTop`.
 
 ## Recipes that are hidden
