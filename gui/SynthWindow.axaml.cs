@@ -39,11 +39,11 @@ public class SynthWindow: Window {
     const double ShortestSustained = 1;
 
     // The least heights of the piano and of the recipe, which a sound without notes always has, and
-    // how high the pads of the weather are, all but the first for text of the normal size. Two rows
-    // of foley are a little lower, as it has menus too, which are this wide for text of the normal
-    // size.
-    const double LeastPianoHeight = 150, LeastRecipeHeight = 128, PadsHeight = 116,
-                 FoleyPadsHeight = 76, MenuWidth = 136;
+    // how wide the menus of foley are, all but the first for text of the normal size.
+    const double LeastPianoHeight = 150, LeastRecipeHeight = 128, MenuWidth = 136;
+
+    // How far everything is from the left and the right of the window.
+    const double Side = 16;
 
     // How far a step of the wheel goes along the instruments, in pixels.
     const double WheelStep = 60;
@@ -80,7 +80,8 @@ public class SynthWindow: Window {
     readonly Control wordsPanel, notesPanel, pianoPanel, noInstrument, keysPanel,
                      keysHelp, auditionHelp,
                      foleyHelp, foleyAuditionHelp, padsLabel, forPanel, foleyPanel, settingsPanel,
-                     settingLine, defaultPanel, instrumentRows, nextPanel, nextValuePanel,
+                     settingLine, defaultPanel, rhythmTools, toolsLine,
+                     instrumentRows, nextPanel, nextValuePanel,
                      valueHelpPanel;
     readonly TextBlock nextText;
     readonly Button useButton, deleteButton, tieButton, insertButton, rampButton, glideButton,
@@ -264,6 +265,8 @@ public class SynthWindow: Window {
         padsScroller = this.FindControl<ScrollViewer>("PadsScroller");
         keysPanel = this.FindControl<Control>("KeysPanel");
         instrumentRows = this.FindControl<Control>("InstrumentRows");
+        rhythmTools = this.FindControl<Control>("RhythmTools");
+        toolsLine = this.FindControl<Control>("ToolsLine");
         nextPanel = this.FindControl<Control>("NextPanel");
         nextText = this.FindControl<TextBlock>("NextText");
         dropNextButton = this.FindControl<Button>("DropNextButton");
@@ -295,8 +298,9 @@ public class SynthWindow: Window {
         }
         foreach((string heading, IReadOnlyList<SynthKind> kinds) in SynthKind.Simple) {
             simplePanel.Children.Add(new TextBlock {
-                Text   = heading,
-                Margin = new Thickness(0, simplePanel.Children.Count == 0 ? 0 : 10, 0, 0),
+                Text    = heading,
+                Classes = { "caption" },
+                Margin  = new Thickness(0, simplePanel.Children.Count == 0 ? 0 : 10, 0, 2),
             });
             foreach(SynthKind kind in kinds) simplePanel.Children.Add(MakeChoice(kind));
         }
@@ -626,6 +630,7 @@ public class SynthWindow: Window {
         // They stay where they are for the drums, which can't have them.
         tieButton.IsVisible = glideButton.IsVisible = instrumentRows.IsVisible =
             defaultPanel.IsVisible;
+        toolsLine.IsVisible = instrumentRows.IsVisible || foleyPanel.IsVisible;
         ShowInstrument();
         ShowPlayers(unfinished);
         // All that any of its instruments can play stay there, so that nothing moves as the cursor
@@ -889,6 +894,8 @@ public class SynthWindow: Window {
         upButton.IsEnabled = piano.CanGoUp;
     }
 
+    double RoomAcross => scroller.Bounds.Width - 2 * Side;
+
     void ShareHeightSoon() {
         Dispatcher.UIThread.Post(() => {
             UpdateLayout();
@@ -900,22 +907,20 @@ public class SynthWindow: Window {
 
     // Makes the piano as wide as the window, if there is room for how high that is, and has the
     // recipe take the height that is left. The arrows are only there if the window is too narrow
-    // for all of the keys at their smallest. All instruments have as much height, whether they have
-    // pads, the usual keys or more of them, so that nothing else moves when another one is chosen.
+    // for all of the keys at their smallest. Everything has as much height, whether it has pads,
+    // the usual keys or more of them, so that nothing else moves when another instrument is chosen,
+    // and the pads of foley and weather are as large as those of the drums.
     // Once the user has given the recipe a height, it keeps that.
     void ShareHeight() {
-        bool isMusic = instrumentRows.IsVisible;
         double leastRecipe = LeastRecipeHeight * TextSizes.Growth;
         double others = ((Control)scroller.Content).DesiredSize.Height - recipeBox.Height -
                         (notesPanel.IsVisible ? keysPanel.Height : 0);
         // Everything is laid out in whole pixels, so a fraction more would already have to scroll.
         double room = Math.Floor(scroller.Bounds.Height - others) - 1;
-        double width = scroller.Bounds.Width;
+        double width = RoomAcross;
         if(notesPanel.IsVisible) {
-            keysPanel.Height = isMusic
-                ? Math.Max(LeastPianoHeight,
-                           Math.Min(width / PianoKeys.UsualShape, room - leastRecipe))
-                : (foleyPanel.IsVisible ? FoleyPadsHeight : PadsHeight) * TextSizes.Growth;
+            keysPanel.Height = Math.Max(
+                LeastPianoHeight, Math.Min(width / PianoKeys.UsualShape, room - leastRecipe));
             piano.Height = Math.Clamp(width / piano.Shape, LeastPianoHeight,
                                       Math.Max(LeastPianoHeight, keysPanel.Height));
             FitPads();
@@ -1000,7 +1005,7 @@ public class SynthWindow: Window {
 
     void ShowFill() {
         NotesToFill fill = editor.Fill;
-        tapButton.IsVisible = fillButton.IsVisible = defaultPanel.IsVisible;
+        rhythmTools.IsVisible = defaultPanel.IsVisible;
         tapButton.IsEnabled = editor.CanInsertRhythm;
         fillButton.IsEnabled = editor.CanFill;
         // It keeps its room, so that nothing moves when it starts.
@@ -1025,6 +1030,7 @@ public class SynthWindow: Window {
         string title = (string)button.Content;
         var value = new TextBlock {
             HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment   = VerticalAlignment.Center,
             TextTrimming        = TextTrimming.CharacterEllipsis,
         };
         var frame = new Border { Classes = { "next" }, Child = value };
@@ -1033,7 +1039,14 @@ public class SynthWindow: Window {
             Orientation = Orientation.Horizontal,
             Spacing     = 4,
             Children    = {
-                new TextBlock { Text = title, VerticalAlignment = VerticalAlignment.Center }, frame,
+                new Panel {
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Children          = {
+                        new TextBlock { Text = title, Classes = { "light" } },
+                        new TextBlock { Text = title, Classes = { "heavy" } },
+                    },
+                },
+                frame,
             },
         };
         var setting = new Setting(name, word, title, button,
@@ -1189,7 +1202,7 @@ public class SynthWindow: Window {
     // depends only on the width of the window and the kind of sound, so that nothing moves.
     void PlaceHelp() {
         settingLine.Measure(Size.Infinity);
-        double room = scroller.Bounds.Width - settingLine.DesiredSize.Width;
+        double room = RoomAcross - settingLine.DesiredSize.Width;
         bool isBeside = room >= LeastHelpWidth * TextSizes.Growth;
         DockPanel.SetDock(settingLine, isBeside ? Dock.Left : Dock.Top);
         valueHelpPanel.Margin = isBeside ? new Thickness(12, 0, 0, 0) : new Thickness(0, 2, 0, 0);

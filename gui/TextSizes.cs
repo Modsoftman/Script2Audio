@@ -98,6 +98,8 @@ public class TextSizes {
             ["ChapterTextSize"]     = Of(21),
             ["PageHeadingTextSize"] = Of(19),
             ["SectionTextSize"]     = Of(18),
+            // The number of the beat while the metronome counts in.
+            ["CountTextSize"]       = Of(64),
             // Fluent's own, for the menus, the buttons and all other text, and for tooltips.
             ["ControlContentThemeFontSize"] = Of(14),
             ["ToolTipContentThemeFontSize"] = Of(12),

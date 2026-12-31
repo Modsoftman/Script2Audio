@@ -439,7 +439,7 @@ Each step is built in a new session, one at a time, because nearly all of them c
 | 3 | The main window around the script: navigation, the bars and the ribbon, the separators, the problems, and Find and Replace | Medium | 2 | Yes |
 | 4 | The panels: compact rows, the pairs, the values that are set, and each kind of entry | Large | 2 | Yes |
 | 5 | The styled text of the lists above the script, and of recipes there, in the panel and in Synthesize | Medium | 1, 2 | Yes |
-| 6 | The rest of Synthesize, and Tap Rhythm | Medium | 2, 5 | |
+| 6 | The rest of Synthesize, and Tap Rhythm | Medium | 2, 5 | Yes |
 | 7 | Voices, and Trim & Level | Medium | 2 | |
 | 8 | Generate Speech, Export, Multi-Track Export and their progress | Medium | 2 | |
 | 9 | The other dialogs, with Welcome, About and the tutorial's balloon | Medium | 2 | |
@@ -511,6 +511,20 @@ These things were settled while building it:
 - **Comments inside an entry** are muted in the text itself, upright and in the font of the entry, in place of a shade over it, which was a pale box while the entry was selected.
 - **The amber of a note that is played** is a little fainter, with the letters drawn on top of it, as they had a contrast of only 3.1 to 3.8. The red tint of a mistake is about half as strong, with the same underline, as muted settings couldn't be read through it.
 - **The source of a sound in the panel** keeps its size and line height.
+
+### Step 6, Synthesize and Tap Rhythm
+
+The top and the strip with the buttons are the classes `header` and `footer`, and the headings `caption`, for the dialogs of the later steps too. These things were settled while building it:
+
+- **The piano** keeps the shape of real keys over the whole width, so it is 179 high in a window of the first size, where the mock-up has 154. The recipe is about a line shorter for it than it was.
+- **The pads of foley and weather** are as large as those of the drums, which takes height from the recipe.
+- **Tie and Glide** stay hidden for foley and weather, where the mock-up dims them, and the chosen instrument isn't marked among those of the recipe, as their color only means that they play.
+- **The simple effects** keep their descriptions, which the mock-up leaves out.
+- **While a rhythm is played,** only what is heard is amber, and the selected note keeps its outline. A drum that is selected has a copper frame, as amber was too faint in Daylight.
+- **Strong beats** stay honey while a rhythm is tapped. The beats go on in a second row if there are too many, as with 12/8 in double time, where the app cut them off.
+- **Stop** has ordinary lettering, where the mock-up has red, and check boxes stay teal.
+- **The smallest window of Tap Rhythm** is 560 high and not 520, so that the notes fit.
+- **The red line** is hard to see in Walnut where it crosses the block that is lit, as the two colors are nearly as light.
 
 ## Still to review
 

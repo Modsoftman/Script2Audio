@@ -15,27 +15,31 @@ using Avalonia.Input;
 using Avalonia.Media;
 
 public class DrumPads: Control {
-    // What a lit pad is filled with.
+    // What the pads are filled with, their outlines and names, and a lit pad and its name.
+    public static readonly StyledProperty<IBrush> PadBrushProperty =
+        AvaloniaProperty.Register<DrumPads, IBrush>(nameof(PadBrush));
+    public static readonly StyledProperty<IBrush> EdgeBrushProperty =
+        AvaloniaProperty.Register<DrumPads, IBrush>(nameof(EdgeBrush));
+    public static readonly StyledProperty<IBrush> InkBrushProperty =
+        AvaloniaProperty.Register<DrumPads, IBrush>(nameof(InkBrush));
     public static readonly StyledProperty<IBrush> LitBrushProperty =
-        AvaloniaProperty.Register<DrumPads, IBrush>(nameof(LitBrush), Brushes.Orange);
+        AvaloniaProperty.Register<DrumPads, IBrush>(nameof(LitBrush));
+    public static readonly StyledProperty<IBrush> LitInkBrushProperty =
+        AvaloniaProperty.Register<DrumPads, IBrush>(nameof(LitInkBrush));
 
     const int Columns = 5, LeastRows = 2;
     const double Gap = 6;
 
-    static readonly IBrush Skin = new SolidColorBrush(Color.Parse("#FFFDF8"));
-    static readonly IBrush Ink = new SolidColorBrush(Color.Parse("#3A2F22"));
-    static readonly Pen Edge = new(new SolidColorBrush(Color.Parse("#A89878")));
-
-    // Goes around the places that are still free.
-    static readonly Pen FreeEdge =
-        new(new SolidColorBrush(Color.Parse("#60A89878")), dashStyle: new DashStyle([3, 3], 0));
+    readonly PenCase pens = new();
 
     IReadOnlyList<int> lit = [];
     IReadOnlyList<string> names = SynthRecipe.Drums;
     IReadOnlyList<int> shown;
 
     static DrumPads() {
-        AffectsRender<DrumPads>(LitBrushProperty, TextElement.FontSizeProperty);
+        AffectsRender<DrumPads>(PadBrushProperty, EdgeBrushProperty, InkBrushProperty,
+                                LitBrushProperty, LitInkBrushProperty,
+                                TextElement.FontSizeProperty);
     }
 
     // Raised when a pad is pressed, with whether Shift was held.
@@ -44,9 +48,29 @@ public class DrumPads: Control {
     // Raised when the pointer is let go after that, which can be more than once.
     public event Action Released;
 
+    public IBrush PadBrush {
+        get => GetValue(PadBrushProperty);
+        set => SetValue(PadBrushProperty, value);
+    }
+
+    public IBrush EdgeBrush {
+        get => GetValue(EdgeBrushProperty);
+        set => SetValue(EdgeBrushProperty, value);
+    }
+
+    public IBrush InkBrush {
+        get => GetValue(InkBrushProperty);
+        set => SetValue(InkBrushProperty, value);
+    }
+
     public IBrush LitBrush {
         get => GetValue(LitBrushProperty);
         set => SetValue(LitBrushProperty, value);
+    }
+
+    public IBrush LitInkBrush {
+        get => GetValue(LitInkBrushProperty);
+        set => SetValue(LitInkBrushProperty, value);
     }
 
     // What the pads are for, one of the lists of SynthRecipe.
@@ -118,20 +142,24 @@ public class DrumPads: Control {
     }
 
     public override void Render(DrawingContext context) {
+        Pen edge = pens.Get(EdgeBrush, 1);
         for(int place = 0; place < Count; place++) {
             int drum = DrumAt(place);
+            bool isLit = lit.Contains(drum);
             Rect area = AreaOf(place);
-            context.DrawRectangle(lit.Contains(drum) ? LitBrush : Skin, Edge, area.Deflate(0.5), 6);
+            context.DrawRectangle(isLit ? LitBrush : PadBrush, edge, area.Deflate(0.5), 5, 5);
             var title = new FormattedText(
                 TitleOf(names[drum]), CultureInfo.InvariantCulture,
                 FlowDirection.LeftToRight, Typeface.Default,
-                GetValue(TextElement.FontSizeProperty), Ink);
+                GetValue(TextElement.FontSizeProperty), isLit ? LitInkBrush : InkBrush);
             context.DrawText(title, new Point(area.Center.X - title.Width / 2,
                                               area.Center.Y - title.Height / 2));
         }
         if(shown is null) return;
+        // Dashes go around the places that are still free.
+        Pen free = pens.Get(EdgeBrush, 1, isDashed: true);
         for(int place = Count; place < Rows * Columns; place++) {
-            context.DrawRectangle(null, FreeEdge, AreaOf(place).Deflate(0.5), 6);
+            context.DrawRectangle(null, free, AreaOf(place).Deflate(0.5), 5, 5);
         }
     }
 

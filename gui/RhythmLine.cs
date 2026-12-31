@@ -15,14 +15,27 @@ using Avalonia.Input;
 using Avalonia.Media;
 
 public class RhythmLine: Control {
-    public static readonly StyledProperty<IBrush> NoteBrushProperty =
-        AvaloniaProperty.Register<RhythmLine, IBrush>(nameof(NoteBrush), Brushes.Orange);
+    // What the blocks are filled with and their edges, one that is selected or played, the notes,
+    // what matters less, the label of what is selected or played, the beats and the bars, the steps
+    // between them, and what is tapped now.
+    public static readonly StyledProperty<IBrush> BlockBrushProperty =
+        AvaloniaProperty.Register<RhythmLine, IBrush>(nameof(BlockBrush));
+    public static readonly StyledProperty<IBrush> BlockEdgeBrushProperty =
+        AvaloniaProperty.Register<RhythmLine, IBrush>(nameof(BlockEdgeBrush));
+    public static readonly StyledProperty<IBrush> LitBrushProperty =
+        AvaloniaProperty.Register<RhythmLine, IBrush>(nameof(LitBrush));
     public static readonly StyledProperty<IBrush> InkBrushProperty =
-        AvaloniaProperty.Register<RhythmLine, IBrush>(nameof(InkBrush), Brushes.Black);
+        AvaloniaProperty.Register<RhythmLine, IBrush>(nameof(InkBrush));
+    public static readonly StyledProperty<IBrush> QuietBrushProperty =
+        AvaloniaProperty.Register<RhythmLine, IBrush>(nameof(QuietBrush));
+    public static readonly StyledProperty<IBrush> ChosenBrushProperty =
+        AvaloniaProperty.Register<RhythmLine, IBrush>(nameof(ChosenBrush));
     public static readonly StyledProperty<IBrush> LineBrushProperty =
-        AvaloniaProperty.Register<RhythmLine, IBrush>(nameof(LineBrush), Brushes.Gray);
-    public static readonly StyledProperty<IBrush> NowBrushProperty =
-        AvaloniaProperty.Register<RhythmLine, IBrush>(nameof(NowBrush), Brushes.Red);
+        AvaloniaProperty.Register<RhythmLine, IBrush>(nameof(LineBrush));
+    public static readonly StyledProperty<IBrush> StepBrushProperty =
+        AvaloniaProperty.Register<RhythmLine, IBrush>(nameof(StepBrush));
+    public static readonly StyledProperty<IBrush> LiveBrushProperty =
+        AvaloniaProperty.Register<RhythmLine, IBrush>(nameof(LiveBrush));
 
     // How wide a quarter note is, how far the start is from the left, and how close to the end of a
     // block the pointer has to be to move that. All grow with the text.
@@ -36,6 +49,10 @@ public class RhythmLine: Control {
     const double BlockBottom = 0.68, BlockPart = 0.3, LeastBlock = 20;
 
     const double LabelPart = 13.0 / 14;
+
+    static readonly Typeface Heavy = new(FontFamily.Default, weight: FontWeight.SemiBold);
+
+    readonly PenCase pens = new();
 
     Rhythm rhythm = new([]);
     RhythmGrid grid = RhythmGrid.Plain(new Fraction(1, 2));
@@ -54,8 +71,10 @@ public class RhythmLine: Control {
     const double Tremble = 4;
 
     static RhythmLine() {
-        AffectsRender<RhythmLine>(NoteBrushProperty, InkBrushProperty, LineBrushProperty,
-                                  NowBrushProperty, IsFocusedProperty,
+        AffectsRender<RhythmLine>(BlockBrushProperty, BlockEdgeBrushProperty, LitBrushProperty,
+                                  InkBrushProperty, QuietBrushProperty, ChosenBrushProperty,
+                                  LineBrushProperty, StepBrushProperty, LiveBrushProperty,
+                                  IsFocusedProperty,
                                   TextElement.FontSizeProperty);
         FocusableProperty.OverrideDefaultValue<RhythmLine>(true);
     }
@@ -78,9 +97,19 @@ public class RhythmLine: Control {
     public bool IsTapping { get; set; }
     public event Action Pressed, Released;
 
-    public IBrush NoteBrush {
-        get => GetValue(NoteBrushProperty);
-        set => SetValue(NoteBrushProperty, value);
+    public IBrush BlockBrush {
+        get => GetValue(BlockBrushProperty);
+        set => SetValue(BlockBrushProperty, value);
+    }
+
+    public IBrush BlockEdgeBrush {
+        get => GetValue(BlockEdgeBrushProperty);
+        set => SetValue(BlockEdgeBrushProperty, value);
+    }
+
+    public IBrush LitBrush {
+        get => GetValue(LitBrushProperty);
+        set => SetValue(LitBrushProperty, value);
     }
 
     public IBrush InkBrush {
@@ -88,14 +117,29 @@ public class RhythmLine: Control {
         set => SetValue(InkBrushProperty, value);
     }
 
+    public IBrush QuietBrush {
+        get => GetValue(QuietBrushProperty);
+        set => SetValue(QuietBrushProperty, value);
+    }
+
+    public IBrush ChosenBrush {
+        get => GetValue(ChosenBrushProperty);
+        set => SetValue(ChosenBrushProperty, value);
+    }
+
     public IBrush LineBrush {
         get => GetValue(LineBrushProperty);
         set => SetValue(LineBrushProperty, value);
     }
 
-    public IBrush NowBrush {
-        get => GetValue(NowBrushProperty);
-        set => SetValue(NowBrushProperty, value);
+    public IBrush StepBrush {
+        get => GetValue(StepBrushProperty);
+        set => SetValue(StepBrushProperty, value);
+    }
+
+    public IBrush LiveBrush {
+        get => GetValue(LiveBrushProperty);
+        set => SetValue(LiveBrushProperty, value);
     }
 
     // The note that is selected, or -1.
@@ -110,6 +154,9 @@ public class RhythmLine: Control {
     }
 
     public bool IsDragging => drag is not null;
+
+    // Where the time is while the rhythm is played back, or null.
+    double? PlayedAt => IsTapping ? null : now;
 
     // How wide a quarter note is now.
     static double Scale => QuarterWidth * TextSizes.Growth;
@@ -159,16 +206,16 @@ public class RhythmLine: Control {
         // Without a background, it wouldn't get the pointer between the blocks.
         context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));
         DrawGrid(context, bottom);
-        context.DrawLine(new Pen(LineBrush, 1.5), new Point(0, staff),
+        context.DrawLine(pens.Get(LineBrush, 1.5), new Point(0, staff),
                          new Point(Bounds.Width, staff));
         // A key that is down doesn't have a length yet. For a drum, that means nothing.
         int held = heldUntil is null || rhythm.AreDrums ? -1 : rhythm.Notes.Count - 1;
         List<WrittenNote> written = WrittenNote.Write(rhythm, grid.Bar);
         if(held >= 0) written.RemoveAll(sign => sign.Note == held);
-        var notes = new RhythmStaff(context, InkBrush, staff, tip, FindX);
+        var notes = new RhythmStaff(context, pens, InkBrush, QuietBrush, staff, tip, FindX);
         notes.Draw(written, grid.Bar.ToDouble(), BeamLength);
         if(held >= 0) {
-            notes.DrawHeld(rhythm.Notes[held].Start.ToDouble(), heldUntil.Value, NowBrush);
+            notes.DrawHeld(rhythm.Notes[held].Start.ToDouble(), heldUntil.Value, LiveBrush);
         }
         Fraction place = Fraction.Zero;
         int note = 0;
@@ -176,6 +223,8 @@ public class RhythmLine: Control {
             double left = FindX(place.ToDouble()), right = left + part.Length.ToDouble() * Scale;
             place += part.Length;
             int own = part.IsRest ? -1 : note++;
+            bool isPlayed = PlayedAt is double at && at >= (left - Side) / Scale &&
+                            at < place.ToDouble();
             if(own >= 0 && own == held) continue;
             if(own >= 0 && rhythm.AreDrums) {
                 if(own == selected) DrawFrame(context, left, staff, tip);
@@ -184,9 +233,11 @@ public class RhythmLine: Control {
                 if(heldUntil is not null && own == rhythm.Notes.Count - 1) continue;
             } else if(own >= 0) {
                 DrawNote(context, new Rect(left + 1, top, Math.Max(2, right - left - 2),
-                                           bottom - top), own == selected);
+                                           bottom - top), own == selected, isPlayed);
             }
-            DrawLabel(context, part, left, right, bottom);
+            // While it is played, only what is heard stands out.
+            bool isChosen = PlayedAt is null ? own >= 0 && own == selected : isPlayed;
+            DrawLabel(context, part, left, right, bottom, isChosen);
         }
         // Over drums, there is room for the 3 of triplets.
         double arrowTip = rhythm.AreDrums ? tip - RhythmStaff.ThreeRoom * size : top - 1;
@@ -198,7 +249,7 @@ public class RhythmLine: Control {
             if(!isHeld && !rhythm.AreDrums) DrawArrow(context, FindX(taps[i].End), bottom + 1, 1);
         }
         if(now is double time) {
-            context.DrawLine(new Pen(NowBrush, 2), new Point(FindX(time), 0),
+            context.DrawLine(pens.Get(LiveBrush, 2), new Point(FindX(time), 0),
                              new Point(FindX(time), bottom + 4));
         }
     }
@@ -231,7 +282,7 @@ public class RhythmLine: Control {
     // and -1 for over it.
     void DrawArrow(DrawingContext context, double x, double tip, int side) {
         double length = ArrowLength * TextSizes.Growth, half = length / 3;
-        var pen = new Pen(InkBrush, 1.5);
+        Pen pen = pens.Get(InkBrush, 1.5);
         context.DrawLine(pen, new Point(x, tip), new Point(x, tip + side * length));
         context.DrawLine(pen, new Point(x, tip), new Point(x - half, tip + side * half));
         context.DrawLine(pen, new Point(x, tip), new Point(x + half, tip + side * half));
@@ -240,11 +291,10 @@ public class RhythmLine: Control {
     void DrawGrid(DrawingContext context, double bottom) {
         double bar = grid.Bar.ToDouble(), step = grid.Step.ToDouble();
         double end = FindPlace(Bounds.Width);
-        Pen strong = new(LineBrush, 2), beatPen = new(LineBrush, 1);
+        Pen strong = pens.Get(LineBrush, 2), beatPen = pens.Get(LineBrush, 1);
+        Pen faint = pens.Get(StepBrush, 1);
         for(double start = 0; start < end; start += bar) {
-            using(context.PushOpacity(0.35)) {
-                for(double at = step; at < bar - 1e-9; at += step) Draw(start + at, beatPen, 0.2);
-            }
+            for(double at = step; at < bar - 1e-9; at += step) Draw(start + at, faint, 0.2);
             foreach(double beat in beats) Draw(start + beat, beatPen, 0.1);
             Draw(start, strong, 0);
         }
@@ -256,11 +306,14 @@ public class RhythmLine: Control {
         }
     }
 
-    // The selected one has a thick frame, so that it doesn't depend on a color.
-    void DrawNote(DrawingContext context, Rect area, bool isSelected) {
-        context.DrawRectangle(NoteBrush, null, area, 3, 3);
+    // The selected one has a thick frame, so that it doesn't depend on a color. While the rhythm is
+    // played, only the one that is heard is lit.
+    void DrawNote(DrawingContext context, Rect area, bool isSelected, bool isPlayed) {
+        bool isLit = PlayedAt is null ? isSelected : isPlayed;
+        context.DrawRectangle(isLit ? LitBrush : BlockBrush, pens.Get(BlockEdgeBrush, 1),
+                              area.Deflate(0.5), 3, 3);
         if(!isSelected) return;
-        context.DrawRectangle(null, new Pen(InkBrush, IsFocused ? 3 : 2), area.Deflate(1), 3, 3);
+        context.DrawRectangle(null, pens.Get(InkBrush, IsFocused ? 3 : 2), area.Deflate(1), 3, 3);
     }
 
     // Shows that a drum is selected.
@@ -268,22 +321,21 @@ public class RhythmLine: Control {
         double width = RhythmStaff.HeadWidth * TextSizes.Growth + 4;
         double height = RhythmStaff.HeadHeight * TextSizes.Growth + 8;
         var area = new Rect(x - width, tip - 4, 2 * width, staff + height - tip);
-        context.DrawRectangle(null, new Pen(NoteBrush, IsFocused ? 3 : 2), area, 4, 4);
+        context.DrawRectangle(null, pens.Get(ChosenBrush, IsFocused ? 3 : 2), area, 4, 4);
     }
 
     // The label of one that is too narrow for it is left out.
     void DrawLabel(DrawingContext context, RhythmPart part, double left, double right,
-                   double bottom) {
+                   double bottom, bool isChosen) {
         string length = Rhythm.WriteLength(part.Length);
         var label = new FormattedText(
             part.IsRest ? $"R:{length}" : length, CultureInfo.InvariantCulture,
-            FlowDirection.LeftToRight, Typeface.Default,
-            GetValue(TextElement.FontSizeProperty) * LabelPart, InkBrush);
+            FlowDirection.LeftToRight, isChosen ? Heavy : Typeface.Default,
+            GetValue(TextElement.FontSizeProperty) * LabelPart,
+            isChosen ? ChosenBrush : part.IsRest ? QuietBrush : InkBrush);
         if(label.Width > right - left + 6) return;
-        using(context.PushOpacity(part.IsRest ? 0.7 : 1)) {
-            context.DrawText(label, new Point((left + right - label.Width) / 2,
-                                              bottom + 4 + ArrowLength * TextSizes.Growth));
-        }
+        context.DrawText(label, new Point((left + right - label.Width) / 2,
+                                          bottom + 4 + ArrowLength * TextSizes.Growth));
     }
 
 

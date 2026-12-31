@@ -65,6 +65,19 @@
           <SolidColorBrush x:Key="OnAmberBrush" Color="#31200F" />
           <SolidColorBrush x:Key="PlayingBrush" Color="#DCEDE7" />
           <SolidColorBrush x:Key="SoundingBrush" Color="#F7E8C4" />
+          <!-- The keys of the piano, their outlines and names, and those that the instrument can't play. -->
+          <SolidColorBrush x:Key="WhiteKeyBrush" Color="#FFFDF7" />
+          <SolidColorBrush x:Key="BlackKeyBrush" Color="#352E29" />
+          <SolidColorBrush x:Key="DullWhiteKeyBrush" Color="#DAD3C6" />
+          <SolidColorBrush x:Key="DullBlackKeyBrush" Color="#8B847B" />
+          <SolidColorBrush x:Key="KeyEdgeBrush" Color="#B8AC99" />
+          <SolidColorBrush x:Key="KeyTextBrush" Color="#42372D" />
+          <!-- A rhythm: the blocks of its notes, a beat of the metronome that isn't strong, and what is
+               tapped now, with the line that shows where the time has got to. -->
+          <SolidColorBrush x:Key="BlockBrush" Color="#EFD09A" />
+          <SolidColorBrush x:Key="BlockEdgeBrush" Color="#D9AF67" />
+          <SolidColorBrush x:Key="BeatBrush" Color="#EEE4D2" />
+          <SolidColorBrush x:Key="LiveBrush" Color="#C34836" />
           <!-- Play of a single thing, and Play of the whole script and in the dialogs. -->
           <SolidColorBrush x:Key="PlayBrush" Color="#D6EAE3" />
           <SolidColorBrush x:Key="PlayHoverBrush" Color="#C6E0D7" />
@@ -194,6 +207,16 @@
           <SolidColorBrush x:Key="OnAmberBrush" Color="#31200F" />
           <SolidColorBrush x:Key="PlayingBrush" Color="#263F38" />
           <SolidColorBrush x:Key="SoundingBrush" Color="#4A3D22" />
+          <SolidColorBrush x:Key="WhiteKeyBrush" Color="#D7CBB9" />
+          <SolidColorBrush x:Key="BlackKeyBrush" Color="#231E1B" />
+          <SolidColorBrush x:Key="DullWhiteKeyBrush" Color="#A59989" />
+          <SolidColorBrush x:Key="DullBlackKeyBrush" Color="#675E54" />
+          <SolidColorBrush x:Key="KeyEdgeBrush" Color="#776B5D" />
+          <SolidColorBrush x:Key="KeyTextBrush" Color="#42372D" />
+          <SolidColorBrush x:Key="BlockBrush" Color="#8A6238" />
+          <SolidColorBrush x:Key="BlockEdgeBrush" Color="#B78449" />
+          <SolidColorBrush x:Key="BeatBrush" Color="#40352D" />
+          <SolidColorBrush x:Key="LiveBrush" Color="#FF9486" />
           <SolidColorBrush x:Key="PlayBrush" Color="#233E37" />
           <SolidColorBrush x:Key="PlayHoverBrush" Color="#2C4C44" />
           <SolidColorBrush x:Key="PlayPressedBrush" Color="#1D352F" />
@@ -423,6 +446,55 @@
     <Style Selector="ScrollViewer.dialog">
       <Setter Property="Margin" Value="0,0,-18,0" />
       <Setter Property="Padding" Value="0,0,18,0" />
+    </Style>
+
+    <!-- In a dialog that goes up to the edges of its window: what is above the part to work in, and the
+         strip with the buttons, which never scrolls. -->
+    <Style Selector="Border.header">
+      <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource RuleBrush}" />
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+    </Style>
+    <Style Selector="Border.footer">
+      <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource RuleBrush}" />
+      <Setter Property="BorderThickness" Value="0,1,0,0" />
+      <Setter Property="Padding" Value="16,0" />
+      <Setter Property="m:TextSizes.Height" Value="58" />
+    </Style>
+    <!-- The heading of a part of a dialog. -->
+    <Style Selector="TextBlock.caption">
+      <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}" />
+      <Setter Property="FontSize" Value="{DynamicResource PageHeadingTextSize}" />
+    </Style>
+
+    <!-- What the piano, the pads and a rhythm are drawn with. -->
+    <Style Selector="m|PianoKeys">
+      <Setter Property="WhiteBrush" Value="{DynamicResource WhiteKeyBrush}" />
+      <Setter Property="BlackBrush" Value="{DynamicResource BlackKeyBrush}" />
+      <Setter Property="DullWhiteBrush" Value="{DynamicResource DullWhiteKeyBrush}" />
+      <Setter Property="DullBlackBrush" Value="{DynamicResource DullBlackKeyBrush}" />
+      <Setter Property="EdgeBrush" Value="{DynamicResource KeyEdgeBrush}" />
+      <Setter Property="InkBrush" Value="{DynamicResource KeyTextBrush}" />
+      <Setter Property="LitBrush" Value="{DynamicResource AmberBrush}" />
+    </Style>
+    <Style Selector="m|DrumPads">
+      <Setter Property="PadBrush" Value="{DynamicResource FieldBrush}" />
+      <Setter Property="EdgeBrush" Value="{DynamicResource RuleBrush}" />
+      <Setter Property="InkBrush" Value="{DynamicResource InkBrush}" />
+      <Setter Property="LitBrush" Value="{DynamicResource AmberBrush}" />
+      <Setter Property="LitInkBrush" Value="{DynamicResource OnAmberBrush}" />
+    </Style>
+    <Style Selector="m|RhythmLine">
+      <Setter Property="BlockBrush" Value="{DynamicResource BlockBrush}" />
+      <Setter Property="BlockEdgeBrush" Value="{DynamicResource BlockEdgeBrush}" />
+      <Setter Property="LitBrush" Value="{DynamicResource AmberBrush}" />
+      <Setter Property="InkBrush" Value="{DynamicResource InkBrush}" />
+      <Setter Property="QuietBrush" Value="{DynamicResource QuietBrush}" />
+      <Setter Property="ChosenBrush" Value="{DynamicResource AccentBrush}" />
+      <Setter Property="LineBrush" Value="{DynamicResource EdgeBrush}" />
+      <Setter Property="StepBrush" Value="{DynamicResource RuleBrush}" />
+      <Setter Property="LiveBrush" Value="{DynamicResource LiveBrush}" />
     </Style>
 
     <!-- The ? of a dialog, which is round. -->

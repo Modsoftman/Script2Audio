@@ -27,9 +27,22 @@ public class PianoKeys: Control {
     static readonly StyledProperty<double> LeftProperty =
         AvaloniaProperty.Register<PianoKeys, double>("Left", Octave * 3);
 
-    // What a lit key is filled with.
+    // What the keys are filled with, those that the instrument can't play, their outlines and their
+    // names, and a lit key.
+    public static readonly StyledProperty<IBrush> WhiteBrushProperty =
+        AvaloniaProperty.Register<PianoKeys, IBrush>(nameof(WhiteBrush));
+    public static readonly StyledProperty<IBrush> BlackBrushProperty =
+        AvaloniaProperty.Register<PianoKeys, IBrush>(nameof(BlackBrush));
+    public static readonly StyledProperty<IBrush> DullWhiteBrushProperty =
+        AvaloniaProperty.Register<PianoKeys, IBrush>(nameof(DullWhiteBrush));
+    public static readonly StyledProperty<IBrush> DullBlackBrushProperty =
+        AvaloniaProperty.Register<PianoKeys, IBrush>(nameof(DullBlackBrush));
+    public static readonly StyledProperty<IBrush> EdgeBrushProperty =
+        AvaloniaProperty.Register<PianoKeys, IBrush>(nameof(EdgeBrush));
+    public static readonly StyledProperty<IBrush> InkBrushProperty =
+        AvaloniaProperty.Register<PianoKeys, IBrush>(nameof(InkBrush));
     public static readonly StyledProperty<IBrush> LitBrushProperty =
-        AvaloniaProperty.Register<PianoKeys, IBrush>(nameof(LitBrush), Brushes.Orange);
+        AvaloniaProperty.Register<PianoKeys, IBrush>(nameof(LitBrush));
 
     // How many white keys an octave has, and how many keys.
     const int Octave = 7, OctaveKeys = 12;
@@ -51,12 +64,7 @@ public class PianoKeys: Control {
     // The keys of an octave that are white.
     static readonly int[] White = [0, 2, 4, 5, 7, 9, 11];
 
-    static readonly IBrush Ivory = new SolidColorBrush(Color.Parse("#FFFDF8"));
-    static readonly IBrush Ebony = new SolidColorBrush(Color.Parse("#3A2F22"));
-    // For those that the instrument can't play.
-    static readonly IBrush DullIvory = new SolidColorBrush(Color.Parse("#D3CEC4"));
-    static readonly IBrush DullEbony = new SolidColorBrush(Color.Parse("#9C9488"));
-    static readonly Pen Edge = new(new SolidColorBrush(Color.Parse("#A89878")));
+    readonly PenCase pens = new();
 
     IReadOnlyList<int> lit = [];
 
@@ -64,7 +72,9 @@ public class PianoKeys: Control {
     SynthRange range = SynthRecipe.FindRange(null), playable = SynthRecipe.FindRange(null);
 
     static PianoKeys() {
-        AffectsRender<PianoKeys>(LeftProperty, LitBrushProperty);
+        AffectsRender<PianoKeys>(LeftProperty, WhiteBrushProperty, BlackBrushProperty,
+                                 DullWhiteBrushProperty, DullBlackBrushProperty,
+                                 EdgeBrushProperty, InkBrushProperty, LitBrushProperty);
     }
 
     public PianoKeys() {
@@ -87,6 +97,36 @@ public class PianoKeys: Control {
     public int First {
         get => GetValue(FirstProperty);
         set => SetValue(FirstProperty, value);
+    }
+
+    public IBrush WhiteBrush {
+        get => GetValue(WhiteBrushProperty);
+        set => SetValue(WhiteBrushProperty, value);
+    }
+
+    public IBrush BlackBrush {
+        get => GetValue(BlackBrushProperty);
+        set => SetValue(BlackBrushProperty, value);
+    }
+
+    public IBrush DullWhiteBrush {
+        get => GetValue(DullWhiteBrushProperty);
+        set => SetValue(DullWhiteBrushProperty, value);
+    }
+
+    public IBrush DullBlackBrush {
+        get => GetValue(DullBlackBrushProperty);
+        set => SetValue(DullBlackBrushProperty, value);
+    }
+
+    public IBrush EdgeBrush {
+        get => GetValue(EdgeBrushProperty);
+        set => SetValue(EdgeBrushProperty, value);
+    }
+
+    public IBrush InkBrush {
+        get => GetValue(InkBrushProperty);
+        set => SetValue(InkBrushProperty, value);
     }
 
     public IBrush LitBrush {
@@ -203,17 +243,18 @@ public class PianoKeys: Control {
     }
 
     public override void Render(DrawingContext context) {
+        Pen edge = pens.Get(EdgeBrush, 1);
         foreach((int key, bool isWhite, Rect area) in FindKeys()) {
             bool isDull = !playable.Contains(key);
             IBrush brush = lit.Contains(key) ? LitBrush
-                         : isWhite           ? (isDull ? DullIvory : Ivory)
-                                             : (isDull ? DullEbony : Ebony);
-            context.DrawRectangle(brush, Edge, area.Deflate(0.5), 2);
+                         : isWhite           ? (isDull ? DullWhiteBrush : WhiteBrush)
+                                             : (isDull ? DullBlackBrush : BlackBrush);
+            context.DrawRectangle(brush, edge, area.Deflate(0.5), 2);
             if(!isWhite || key % OctaveKeys != 0) continue;
             var label = new FormattedText(
                 SynthRecipe.NameKey(key), CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
                 Typeface.Default,
-                GetValue(TextElement.FontSizeProperty) * LabelPart, Ebony);
+                GetValue(TextElement.FontSizeProperty) * LabelPart, InkBrush);
             context.DrawText(label, new Point(area.Center.X - label.Width / 2,
                                               area.Bottom - label.Height - LabelGap));
         }

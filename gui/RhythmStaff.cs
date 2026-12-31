@@ -10,10 +10,11 @@ using System.Linq;
 using Avalonia;
 using Avalonia.Media;
 
-// "y" is how far down the staff line is, and "tip" where the stems end. "findX" returns how far
-// from the left a place is.
-public class RhythmStaff(DrawingContext context, IBrush ink, double y, double tip,
-                         Func<double, double> findX) {
+// "pens" keeps the pens from one time to the next, and "quiet" is for the rests. "y" is how far
+// down the staff line is, and "tip" where the stems end. "findX" returns how far from the left a
+// place is.
+public class RhythmStaff(DrawingContext context, PenCase pens, IBrush ink, IBrush quiet, double y,
+                         double tip, Func<double, double> findX) {
     // Half the width and the height of the head of a note, how long its stem is, how thick a beam
     // is, how far it is from one to the next, and the size of the 3 of triplets.
     public const double HeadWidth = 6.5, HeadHeight = 4.5, StemLength = 40;
@@ -26,7 +27,7 @@ public class RhythmStaff(DrawingContext context, IBrush ink, double y, double ti
     const double RestAfter = 13;
 
     readonly double size = TextSizes.Growth;
-    readonly Pen pen = new(ink, 1.5 * TextSizes.Growth);
+    readonly Pen pen = pens.Get(ink, 1.5 * TextSizes.Growth);
 
 
     // DRAW
@@ -66,7 +67,7 @@ public class RhythmStaff(DrawingContext context, IBrush ink, double y, double ti
     // Draws a note whose key is still down, as a dot with a tail up to where the time is.
     public void DrawHeld(double start, double end, IBrush brush) {
         double left = findX(start), right = Math.Max(left, findX(end));
-        context.DrawLine(new Pen(brush, 5 * size, lineCap: PenLineCap.Round), new Point(left, y),
+        context.DrawLine(pens.Get(brush, 5 * size, isRound: true), new Point(left, y),
                          new Point(right, y));
         context.DrawEllipse(brush, null, new Point(left, y), HeadWidth * size, HeadWidth * size);
     }
@@ -82,13 +83,13 @@ public class RhythmStaff(DrawingContext context, IBrush ink, double y, double ti
             context.DrawEllipse(sign.IsHollow ? null : ink, pen, new Point(x, y), width - 1,
                                 height - 0.5);
         }
-        if(sign.HasDot) DrawDot(x + width + 5 * size);
+        if(sign.HasDot) DrawDot(x + width + 5 * size, ink);
         if(!sign.HasStem) return;
         context.DrawLine(pen, new Point(FindStem(note), y - 1), new Point(FindStem(note), tip));
     }
 
-    void DrawDot(double x) => context.DrawEllipse(
-        ink, null, new Point(x, y - HeadHeight * size), 1.8 * size, 1.8 * size);
+    void DrawDot(double x, IBrush brush) => context.DrawEllipse(
+        brush, null, new Point(x, y - HeadHeight * size), 1.8 * size, 1.8 * size);
 
     double FindStem(WrittenNote note) => findX(note.Start.ToDouble()) + HeadWidth * size - 1;
 
@@ -101,11 +102,11 @@ public class RhythmStaff(DrawingContext context, IBrush ink, double y, double ti
     void DrawRest(WrittenNote rest) {
         NoteSign sign = rest.Sign;
         double x = FindRest(rest);
-        if(sign.HasDot) DrawDot(x + 11 * size);
+        if(sign.HasDot) DrawDot(x + 11 * size, quiet);
         if(sign.IsHollow) {
             // A whole one hangs from the line, and a half one lies on it.
             double height = 5 * size, half = 6.5 * size;
-            context.FillRectangle(ink, new Rect(x - half, sign.HasStem ? y - height : y, 2 * half,
+            context.FillRectangle(quiet, new Rect(x - half, sign.HasStem ? y - height : y, 2 * half,
                                                 height));
             return;
         }
@@ -128,14 +129,13 @@ public class RhythmStaff(DrawingContext context, IBrush ink, double y, double ti
                     path.BeginFigure(At(right - 7.5, down + 1), false);
                     path.QuadraticBezierTo(At(right - 3, down + 4.5), At(right, down));
                     path.EndFigure(false);
-                    context.DrawEllipse(ink, null, At(right - 7, down + 0.5), 2.2 * size,
+                    context.DrawEllipse(quiet, null, At(right - 7, down + 0.5), 2.2 * size,
                                         2.2 * size);
                 }
             }
         }
         double thick = sign.Flags == 0 ? 2.4 : 1.6;
-        context.DrawGeometry(null, new Pen(ink, thick * size, lineCap: PenLineCap.Round,
-                                           lineJoin: PenLineJoin.Round), shape);
+        context.DrawGeometry(null, pens.Get(quiet, thick * size, isRound: true), shape);
 
         Point At(double right, double down) => new(x + right * size, y + down * size);
     }
@@ -161,7 +161,7 @@ public class RhythmStaff(DrawingContext context, IBrush ink, double y, double ti
         if(first == last) {
             for(int flag = 0; flag < written[first].Sign.Flags; flag++) {
                 double x = FindStem(written[first]), down = tip + flag * gap;
-                context.DrawLine(new Pen(ink, 2.2 * size), new Point(x, down),
+                context.DrawLine(pens.Get(ink, 2.2 * size), new Point(x, down),
                                  new Point(x + 1.2 * stub, down + 2 * gap));
             }
             return;
@@ -206,7 +206,7 @@ public class RhythmStaff(DrawingContext context, IBrush ink, double y, double ti
             context.DrawText(three, new Point(middle - three.Width / 2, top));
             if(first < last && !beams.Contains((first, last))) {
                 double line = tip - three.Height / 2, room = three.Width / 2 + 3 * size;
-                var thin = new Pen(ink, size);
+                Pen thin = pens.Get(ink, size);
                 (left, right) = (left - 4 * size, right + 4 * size);
                 context.DrawLine(thin, new Point(left, line), new Point(middle - room, line));
                 context.DrawLine(thin, new Point(middle + room, line), new Point(right, line));
