@@ -246,14 +246,15 @@ public class ClipAudio {
     //
     ClipLoudness Measure() {
         if(wav is null) {
-            ReadOnlySpan<short> spoken = MemoryMarshal.Cast<byte, short>(Pieces[0].Samples);
+            ReadOnlySpan<short> spoken = MemoryMarshal.Cast<byte, short>(Pieces[0].Samples.Span);
             var speech = new LoudnessMeter(Echoes is null ? Channels : 2);
             if(Echoes is null) {
                 speech.Add(spoken);
                 return speech.Measure();
             }
             // With some effects, part of the voice itself is along with the echoes.
-            ReadOnlySpan<short> echoes = MemoryMarshal.Cast<byte, short>(Echoes.Pieces[0].Samples);
+            ReadOnlySpan<short> echoes =
+                MemoryMarshal.Cast<byte, short>(Echoes.Pieces[0].Samples.Span);
             var both = new float[Length * 2];
             for(int i = 0; i < both.Length; i++) {
                 float voice = spoken[i / 2 * Channels + i % 2 * (Channels - 1)];
@@ -390,7 +391,7 @@ record MixClip {
         Panning settled = isPanned ? Panning.Find(Pan, Channels) : default;
         foreach(SoundPiece piece in pieces) {
             if(first >= last) return;
-            ReadOnlySpan<short> samples = MemoryMarshal.Cast<byte, short>(piece.Samples);
+            ReadOnlySpan<short> samples = MemoryMarshal.Cast<byte, short>(piece.Samples.Span);
             int length = samples.Length / Channels;
             long pieceEnd = piece.Times is int times ? pieceStart + (long)length * times
                                                      : long.MaxValue;

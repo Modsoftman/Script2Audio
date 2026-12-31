@@ -375,7 +375,7 @@ public static class SoundSampler {
                                     double pan = 0, string effect = null) {
         ClipAudio clip = ClipAudio.LoadSpeech(speech, tempo, pitch);
         var format = new WaveFormat(MixLayout.Rate, 16, clip.Channels);
-        var sound = new DecodedSound(clip.Pieces[0].Samples, format,
+        var sound = new DecodedSound(clip.Pieces[0].Samples.ToArray(), format,
                                      MixLayout.ToSeconds(clip.Length), default);
         return LoadToPlay(sound, new SoundSample(null, volume, Loop: false, Seconds: null) {
             Pan    = pan,

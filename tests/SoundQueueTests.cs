@@ -28,7 +28,7 @@ public class SoundQueueTests {
     static short[] Play(SoundQueue queue) {
         short[] all = queue.Pieces
             .SelectMany(piece => Enumerable.Repeat(piece.Samples, piece.Times.Value))
-            .SelectMany(samples => MemoryMarshal.Cast<byte, short>(samples.AsSpan()).ToArray())
+            .SelectMany(samples => MemoryMarshal.Cast<byte, short>(samples.Span).ToArray())
             .ToArray();
         short[] left = all.Where((_, i) => i % 2 == 0).ToArray();
         Assert.Equal(left, all.Where((_, i) => i % 2 == 1));
@@ -85,9 +85,9 @@ public class SoundQueueTests {
     [InlineData(1e300)]
     public void ALoopCanBeEndless(double? seconds) {
         var queue = new SoundQueue(Wav(100), loop: true, seconds);
-        Assert.Equal([1, null], queue.Pieces.Select(piece => piece.Times));
-        Assert.Equal(0, queue.Pieces[0].Samples[1]);
-        Assert.NotEqual(0, queue.Pieces[1].Samples[1]);
+        Assert.Equal([1, 1, null], queue.Pieces.Select(piece => piece.Times));
+        Assert.Equal(0, queue.Pieces[0].Samples.Span[1]);
+        Assert.NotEqual(0, queue.Pieces[^1].Samples.Span[1]);
     }
 
     [Fact]
@@ -117,8 +117,8 @@ public class SoundQueueTests {
         Assert.Equal(queue.Length is null, queue.PiecesFrom(all.Length / 4 + 1).Any());
 
         static byte[] Join(IEnumerable<SoundPiece> pieces) => pieces.SelectMany(
-            piece => Enumerable.Repeat(piece.Samples, piece.Times ?? few)).SelectMany(s => s)
-            .ToArray();
+            piece => Enumerable.Repeat(piece.Samples, piece.Times ?? few))
+            .SelectMany(samples => samples.ToArray()).ToArray();
     }
 
     // An endless loop has no end to fall to silence at.

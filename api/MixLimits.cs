@@ -87,7 +87,7 @@ class MixLimits {
 
     // How far from silence each step of the samples of a SoundPiece goes. They are the same ones
     // after most changes to a script.
-    static readonly ConditionalWeakTable<byte[], float[]> piecePeaks = new();
+    static readonly ConditionalWeakTable<SoundPiece, float[]> piecePeaks = new();
 
     readonly MixLayout layout;
     readonly IReadOnlyList<LimitTarget> targets;
@@ -314,7 +314,7 @@ class MixLimits {
             int length = piece.Samples.Length / sizeof(short) / clip.Channels;
             if(length == 0) continue;
             float[] peaks = piecePeaks.GetValue(
-                piece.Samples, samples => FindPeaks(samples, MixLayout.Step * clip.Channels));
+                piece, it => FindPeaks(it.Samples.Span, MixLayout.Step * clip.Channels));
             long pieceEnd = piece.Times is int times ? pieceStart + (long)length * times
                                                      : long.MaxValue;
             long end = Math.Min(clip.End, pieceEnd);
@@ -339,7 +339,7 @@ class MixLimits {
     // FIND PEAKS
     // Returns how far from silence each "size" of the 16-bit samples go.
     //
-    static float[] FindPeaks(byte[] bytes, int size) {
+    static float[] FindPeaks(ReadOnlySpan<byte> bytes, int size) {
         ReadOnlySpan<short> samples = MemoryMarshal.Cast<byte, short>(bytes);
         var peaks = new float[(samples.Length + size - 1) / size];
         for(int i = 0; i < peaks.Length; i++) {

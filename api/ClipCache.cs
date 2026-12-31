@@ -24,7 +24,13 @@ public record ClipSource(object Key, Func<ClipAudio> Load);
 //
 public sealed class ClipCache: IDisposable {
     // Decoding keeps a processor busy, and the rest of the app needs some too.
-    static readonly int DefaultWorkers = Math.Clamp(Environment.ProcessorCount / 2, 1, 16);
+    static readonly int DefaultWorkers = Math.Clamp(Environment.ProcessorCount / 2, 1, 4);
+
+    // How many of the first things that are wanted are urgent, as the user would soon hear them if
+    // they pressed Play. These don't wait for what is being decoded already, which can take
+    // seconds. But even they are only done two at a time, and with little else, as many slow each
+    // other down, above all just after the app has started.
+    const int MostUrgent = 3, UrgentWorkers = 2, MostBesideUrgent = 1;
 
     static readonly TimeSpan DefaultGap = TimeSpan.FromMilliseconds(250);
 
@@ -38,6 +44,9 @@ public sealed class ClipCache: IDisposable {
     List<ClipSource> waiting = new();
     readonly HashSet<object> working = new();
     HashSet<object> wanted = new();
+
+    // The keys of what is urgent and hasn't been decoded yet.
+    HashSet<object> urgent = new();
     bool isDisposed;
 
     // Raises Decoded for what was decoded too soon after the last time.
@@ -82,9 +91,10 @@ public sealed class ClipCache: IDisposable {
             foreach(object key in clips.Keys.Where(key => !wanted.Contains(key)).ToList()) {
                 clips.Remove(key);
             }
-            waiting = sources.Where(source => !clips.ContainsKey(source.Key) &&
-                                              !working.Contains(source.Key))
-                             .DistinctBy(source => source.Key).ToList();
+            List<ClipSource> missing = sources.Where(source => !clips.ContainsKey(source.Key))
+                                              .DistinctBy(source => source.Key).ToList();
+            urgent = missing.Take(MostUrgent).Select(source => source.Key).ToHashSet();
+            waiting = missing.Where(source => !working.Contains(source.Key)).ToList();
             StartWorkers();
         }
     }
@@ -112,8 +122,14 @@ public sealed class ClipCache: IDisposable {
     // This must be called with the lock held.
     //
     void StartWorkers() {
-        while(waiting.Count > 0 && working.Count < mostWorkers) {
+        while(waiting.Count > 0) {
+            // What is urgent is always at the start of those that are waiting.
             ClipSource source = waiting[0];
+            int others = working.Count(key => !urgent.Contains(key));
+            bool canStart = urgent.Contains(source.Key)
+                ? working.Count - others < Math.Min(UrgentWorkers, mostWorkers)
+                : working.Count < mostWorkers && (urgent.Count == 0 || others < MostBesideUrgent);
+            if(!canStart) break;
             waiting.RemoveAt(0);
             working.Add(source.Key);
             BackgroundWork.Run(() => Decode(source));
@@ -136,9 +152,11 @@ public sealed class ClipCache: IDisposable {
             working.Remove(source.Key);
             if(isDisposed) return;
             if(wanted.Contains(source.Key)) clips[source.Key] = audio;
+            bool wasUrgent = urgent.Remove(source.Key);
             StartWorkers();
             TimeSpan left = gap - sinceRaised.Elapsed;
-            if(working.Count == 0 || !sinceRaised.IsRunning || left <= TimeSpan.Zero) {
+            if(working.Count == 0 || !sinceRaised.IsRunning || left <= TimeSpan.Zero ||
+               wasUrgent) {
                 Raise();
             } else if(!isRaiseDue) {
                 isRaiseDue = true;

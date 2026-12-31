@@ -24,6 +24,10 @@ public sealed class LiveMix: IDisposable {
     // if that isn't enough.
     const double TooClose = 5;
 
+    // How many blocks from where the user is on are prepared before the loops that are already
+    // running there.
+    const int Near = 10;
+
     // How long to wait before looking for what is limited, as the user may still be typing.
     static readonly TimeSpan LimitDelay = TimeSpan.FromMilliseconds(250);
 
@@ -58,6 +62,9 @@ public sealed class LiveMix: IDisposable {
 
     // The document that all of this is about.
     ScriptDocument document;
+
+    // Has what the last Update found decoded in the order for an entry, or null if there is none.
+    Action<ScriptEntry> prepareFrom;
 
     // What to play, or null if nothing has been laid out yet. This is of the script as it was
     // before the last change while something in that is still being decoded.
@@ -202,7 +209,8 @@ public sealed class LiveMix: IDisposable {
     // UPDATE
     // Brings the mix up to date with the document. "problems" are the mistakes that are in it, and
     // "folder" is where its script is, or null. What has to be decoded is done from "place" to the
-    // end of the script, and then from its start; "place" can be null. Returns Mix.
+    // end of the script, along with the loops that are running there, and then from its start;
+    // "place" can be null. Returns Mix.
     //
     public ScriptMix Update(ScriptDocument document, IReadOnlyList<DocumentProblem> problems,
                             string folder, FileStates files, ScriptEntry place = null) {
@@ -213,6 +221,7 @@ public sealed class LiveMix: IDisposable {
         }
         this.document = document;
         latest = null;
+        prepareFrom = null;
         pronunciations = null;
         List<ScriptEntry> entries = document.Entries
             .Where(entry => ScriptDocumentFile.WriteEntry(entry) != "").ToList();
@@ -234,12 +243,19 @@ public sealed class LiveMix: IDisposable {
             }
             return true;
         });
-        int first = Math.Max(0, read.IndexOf(place));
         List<(SoundEntry Sound, double Volume, ClipSource Source)> sounds =
             FindSounds(sources, folder, files);
-        clips.Want(sources.Skip(first).Concat(sources.Take(first))
-                          .Concat(sounds.Select(sound => sound.Source))
-                          .Where(source => source is not null).ToList());
+        HashSet<ScriptEntry> known = read.ToHashSet();
+        prepareFrom = from => {
+            // The user can be in one that isn't among them, such as a blank one.
+            int at = document.Entries.IndexOf(from);
+            int first = document.Entries.Take(at).Count(known.Contains);
+            clips.Want(sources.Skip(first).Take(Near).Concat(FindRunning(script, sources, first))
+                              .Concat(sources.Skip(first + Near)).Concat(sources.Take(first))
+                              .Concat(sounds.Select(sound => sound.Source))
+                              .Where(source => source is not null).ToList());
+        };
+        prepareFrom(place);
         CompareLoudness(entries, read, script, sources, sounds);
 
         var audio = new Dictionary<Block, ClipAudio>(ReferenceEqualityComparer.Instance);
@@ -270,6 +286,30 @@ public sealed class LiveMix: IDisposable {
         }
         if(!IsPreparing) before = null;
         return Mix = mix;
+    }
+
+
+    // PREPARE FROM
+    // Has what isn't ready yet decoded from "place" on, as Update does, but at once and without
+    // laying out the script. This is for when the user goes somewhere else.
+    //
+    public void PrepareFrom(ScriptEntry place) {
+        if(IsPreparing) prepareFrom?.Invoke(place);
+    }
+
+
+    // FIND RUNNING
+    // Returns how to get the audio of the loops that were started before the block at "place" and
+    // haven't been stopped by then, as they are heard there too.
+    //
+    static IEnumerable<ClipSource> FindRunning(Script script, ClipSource[] sources, int place) {
+        var running = new Dictionary<Sound, ClipSource>();
+        for(int i = 0; i < place; i++) {
+            if(script.Blocks[i] is not Cue { Sound: not null } cue) continue;
+            running.Remove(cue.Sound);
+            if(!cue.Stop && cue.Loop) running[cue.Sound] = sources[i];
+        }
+        return running.Values;
     }
 
 

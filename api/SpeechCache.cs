@@ -45,6 +45,9 @@ public class SpeechCache {
     HashSet<string> known;
     DateTime knownTime;
 
+    // How many files Add copies at a time.
+    const int MostCopied = 8;
+
     // A change so soon after another might not give the folder another time.
     static readonly TimeSpan Settling = TimeSpan.FromSeconds(2);
 
@@ -479,24 +482,31 @@ public class SpeechCache {
     // FileName, such as what comes with the example script. Speech that is kept already stays,
     // because it may be a performance that the user has paid for. What can't be read or kept is
     // left out, and has to be generated like any other. Unlike the rest, this can run in the
-    // background.
+    // background. It takes several files at a time, as the user waits for this to see the script.
     //
     public void Add(string source) {
+        List<FileInfo> files;
         try {
             if(!Directory.Exists(source)) return;
-            foreach(FileInfo file in new DirectoryInfo(source).EnumerateFiles("*.mp3")) {
-                // Anything else would only take up room, as nothing would ever look for it.
-                if(!IsKeptName(file.Name)) continue;
+            files = new DirectoryInfo(source).EnumerateFiles("*.mp3").ToList();
+        } catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+            return; // it has to be generated
+        }
+        var options = new ParallelOptions { MaxDegreeOfParallelism = MostCopied };
+        Parallel.ForEach(files, options, file => {
+            // Anything else would only take up room, as nothing would ever look for it.
+            if(!IsKeptName(file.Name)) return;
+            try {
                 var kept = new FileInfo(Path.Combine(folder, file.Name.ToLowerInvariant()));
                 // This is what usually happens, each time that a script is opened, so it is quick.
-                if(kept.Exists && kept.Length == file.Length) continue;
+                if(kept.Exists && kept.Length == file.Length) return;
                 if(Read(kept.FullName) is null && Read(file.FullName) is byte[] speech) {
                     TryWrite(kept.FullName, speech);
                 }
+            } catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+                // This one has to be generated.
             }
-        } catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
-            // The rest has to be generated.
-        }
+        });
     }
 
 

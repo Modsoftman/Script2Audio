@@ -37,11 +37,12 @@ if (-not $SkipTests) {
         --blame-hang --blame-hang-timeout 3m --blame-hang-dump-type none
 }
 
-# Both go in one folder, as they share the API and the runtime.
+# Both go in one folder, as they share the API and the runtime. ReadyToRun compiles them here, or each
+# start of the app would do that while the user waits. It halves the time until a script is shown.
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 foreach ($project in 'gui', 'cli') {
     Invoke-Checked dotnet publish (Join-Path $root $project) -c Release -r win-x64 `
-        --self-contained -p:SatelliteResourceLanguages=en -o $app
+        --self-contained -p:SatelliteResourceLanguages=en -p:PublishReadyToRun=true -o $app
 }
 
 # The graphics packages bring debug files that are over 100 MB, and only of use in a native debugger.

@@ -53,7 +53,7 @@ public static class SpeechDivider {
         foreach(List<TimedWord> part in words.SkipLast(1).Where(part => part.Count > 0)) {
             part[^1].IsBeforeDivision = true;
         }
-        SpeechTimer.SetTimes(all, MemoryMarshal.Cast<byte, short>(audio.Pieces[0].Samples),
+        SpeechTimer.SetTimes(all, MemoryMarshal.Cast<byte, short>(audio.Pieces[0].Samples.Span),
                              audio.Channels, MixLayout.Rate);
         List<Mp3Frame> frames = ReadFrames(plain);
 

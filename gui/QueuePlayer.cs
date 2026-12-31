@@ -127,7 +127,7 @@ public sealed class QueuePlayer: IDisposable {
                     Monitor.Wait(locker, TimeSpan.FromMilliseconds(20));
                 }
                 if(isClosing) return;
-                ReadOnlySpan<short> source = MemoryMarshal.Cast<byte, short>(piece.Samples);
+                ReadOnlySpan<short> source = MemoryMarshal.Cast<byte, short>(piece.Samples.Span);
                 int frames = Math.Min(size, length - start);
                 for(int i = 0; i < frames * channels; i++) {
                     // One channel is heard on both sides.

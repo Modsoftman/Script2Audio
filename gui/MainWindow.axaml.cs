@@ -848,6 +848,9 @@ public class MainWindow: Window {
     static string DocumentsFolder => Path.Combine(AppContext.BaseDirectory, "docs");
     static string ExampleFolder => Path.Combine(DocumentsFolder, "example");
 
+    // Ends once WelcomeAsync has kept the speech of the examples, if it does.
+    Task keepingExamples = Task.CompletedTask;
+
     // How it was last exported from this window, or null if it hasn't been.
     ExportOptions exportOptions;
     TrackOptions trackOptions;
@@ -1085,6 +1088,7 @@ public class MainWindow: Window {
             await Task.Run(() => speeches.Add(speech));
             // An example's speech is kept with the user's own, so that it plays without a key.
             if(kind != OpenAs.Script) {
+                await keepingExamples;
                 await Task.Run(() => speeches.Add(ExampleScript.SpeechIn(ExampleFolder)));
             }
             (ScriptDocument document, ScriptFiles opened) = ScriptFiles.Open(newPath);
@@ -1397,6 +1401,10 @@ public class MainWindow: Window {
         DataContext = document;
         ShowFolding();
         document.Changed += RefreshSoon;
+        // The rows take a while, and what is heard first can be prepared during that, so that Play
+        // is ready almost as soon as the script can be seen.
+        problems = ScriptDocumentChecker.Check(document, Folder, files);
+        UpdateMix();
         ShowRows(message);
         Refresh();
         KeepChanges();
@@ -1768,6 +1776,9 @@ public class MainWindow: Window {
             if(window.IsUnwanted) WindowSettings?.HideWelcome();
         };
         Task<bool> answering = window.ShowDialog<bool>(this);
+        // The first time, this takes a moment, which the user would otherwise wait for once they
+        // open an example.
+        keepingExamples = Task.Run(() => speeches.Add(ExampleScript.SpeechIn(ExampleFolder)));
         await CheckForUpdatesQuietlyAsync(window);
         window.IsReady = true;
         if(await answering) await OpenTutorialAsync();
@@ -3553,6 +3564,9 @@ public class MainWindow: Window {
             Dispatcher.UIThread.Post(() => FinishLine(last, text));
         }
         current = entry;
+        // What comes after this is prepared first. Showing it can take a while, above all if its
+        // row isn't there yet.
+        if(entry is ScriptEntry place) live.PrepareFrom(place);
         ShowPlayable();
         originalText = entry?.Text ?? "";
         currentText = entry?.Text ?? "";
@@ -3579,8 +3593,6 @@ public class MainWindow: Window {
         if(entry is not null && !isFollowing) MoveMix(entry);
         ShowMixBusy(); // Play starts from here now
         NoteSpotSoon();
-        // What comes after this is prepared first. The focus is still moving now.
-        if(entry is ScriptEntry && live.IsPreparing) UpdateMixSoon();
     }
 
     // Returns what the panel shows for the entry: its settings, or what a comment has instead. A

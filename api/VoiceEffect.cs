@@ -6,6 +6,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 
 
 // VOICE EFFECT
@@ -153,14 +154,18 @@ public static class VoiceEffect {
         int count = samples.Length / channels;
         int leadIn = isLoop ? (int)(LeadInSeconds * rate) : 0;
         var changed = new float[samples.Length];
-        for(int channel = 0; channel < channels; channel++) {
+        // Long music takes a second, which the user can be waiting for, so the channels are done
+        // side by side. Another thread can't use a span.
+        short[] all = samples.ToArray();
+        var options = new ParallelOptions { TaskScheduler = TaskScheduler.Current };
+        Parallel.For(0, channels, options, channel => {
             var chain = new Chain(recipe, drive, rate);
             for(int i = -leadIn; i < count; i++) {
                 int from = i >= 0 ? i : (i % count + count) % count;
-                double sample = chain.Add(samples[from * channels + channel]);
+                double sample = chain.Add(all[from * channels + channel]);
                 if(i >= 0) changed[i * channels + channel] = (float)sample;
             }
-        }
+        });
         if(recipe.IsFar) AddGusts(changed, channels, rate, isLoop);
         double gain = recipe.Drive is null && !recipe.IsWarm && !recipe.IsFar
             ? 1 : FindGain(samples, changed, channels, drive, ToGain(-recipe.Quieter));
