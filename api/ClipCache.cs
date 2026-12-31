@@ -116,7 +116,7 @@ public sealed class ClipCache: IDisposable {
             ClipSource source = waiting[0];
             waiting.RemoveAt(0);
             working.Add(source.Key);
-            Task.Run(() => Decode(source));
+            BackgroundWork.Run(() => Decode(source));
         }
     }
 

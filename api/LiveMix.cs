@@ -476,7 +476,7 @@ public sealed class LiveMix: IDisposable {
         searched = wanted;
         var cancel = new CancellationTokenSource();
         lock(locker) search = cancel;
-        Task.Run(() => SearchAsync(wanted, cancel.Token));
+        BackgroundWork.Run(() => SearchAsync(wanted, cancel.Token));
     }
 
 

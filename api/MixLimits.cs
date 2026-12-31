@@ -54,8 +54,9 @@ class MixLimits {
     // How many steps to go through at a time, which is a minute. The parts are done side by side,
     // on half of the processors, as the rest of the app needs some too.
     const int PartSteps = 60 * Limiter.StepsPerSecond;
-    static readonly ParallelOptions Workers = new() {
+    static ParallelOptions Workers => new() {
         MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount / 2, 1, 16),
+        TaskScheduler          = TaskScheduler.Current,
     };
 
     // A clip of the mix that is playing, and the part of the step that it is heard in, with its

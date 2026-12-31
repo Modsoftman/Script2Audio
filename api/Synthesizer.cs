@@ -325,7 +325,8 @@ static partial class Synthesizer {
 
     // MAKE SEVERAL
     // Returns what "make" returns for each of the items, in their order. It works on several of
-    // them at a time, on up to half of the processors. Throws if "cancel" is cancelled.
+    // them at a time, on up to half of the processors, and in the background if that is where it
+    // was called. Throws if "cancel" is cancelled.
     //
     static TResult[] MakeSeveral<T, TResult>(IReadOnlyList<T> items, Func<T, TResult> make,
                                              CancellationToken cancel) {
@@ -333,6 +334,7 @@ static partial class Synthesizer {
         var options = new ParallelOptions {
             MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 2),
             CancellationToken      = cancel,
+            TaskScheduler          = TaskScheduler.Current,
         };
         Parallel.For(0, items.Count, options, i => results[i] = make(items[i]));
         return results;
