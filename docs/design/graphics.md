@@ -437,7 +437,7 @@ Each step is built in a new session, one at a time, because nearly all of them c
 | 1 | The lines of the script, styled while they are edited: the prototype, with its [measurements and checks](#performance-requirements-for-implementation). If it is too slow or breaks editing, stop here and decide again | Large | | Yes |
 | 2 | The shared colors, type, corners, buttons and fields in both themes, for every window, with the two strengths of Play and the colors of the grips. The marks no longer follow the accent color of Windows | Medium | 1 | Yes |
 | 3 | The main window around the script: navigation, the bars and the ribbon, the separators, the problems, and Find and Replace | Medium | 2 | Yes |
-| 4 | The panels: compact rows, the pairs, the values that are set, and each kind of entry | Large | 2 | |
+| 4 | The panels: compact rows, the pairs, the values that are set, and each kind of entry | Large | 2 | Yes |
 | 5 | The styled text of the lists above the script, and of recipes there, in the panel and in Synthesize | Medium | 1, 2 | |
 | 6 | The rest of Synthesize, and Tap Rhythm | Medium | 2, 5 | |
 | 7 | Voices, and Trim & Level | Medium | 2 | |
@@ -484,6 +484,21 @@ These things were settled while building it:
 - **All the matches** on screen are marked, where the app only had the current one. Their tint is paler than that of selected text, as cues and directions couldn't be read well on that.
 - **Headings** have more room above them, 16 and not 10, as in the mock-up. Comments keep the app's spacing, which the user chose from pictures of both.
 - **The text in empty fields** is italic in every window, and dimmer too if it only says what to type or choose, such as **Replace with**. Later steps have to do the same for new fields, as in [the GUI architecture notes](../architecture/gui.md#colors).
+
+### Step 4, the panels
+
+These things were settled while building it:
+
+- **Values that are set** have the accent color, but aren't bold, and ↺ has that color too.
+- **Language and Effect** are at most as wide as the fields for numbers can get, so that their longest values fit, and **Vocal sound** is as wide as its text, where the mock-up has them reach the right edge.
+- **The pairs** go under each other in a panel narrower than 300, as it can be as narrow as 200. Room for ↺ is always kept, where the mock-up makes some fields shorter once they are set.
+- **The three actions of a cue** go under their label in a panel of 300, and get a little smaller in one of 200, where the app cut them off.
+- **The boxes for long text** keep the heights that they had, which are more than in the mock-up.
+- **The sample of a voice** stays right after its name, where the mock-up has it at the right.
+- **The metadata** has the same height at the top with and without a cover, so that nothing under it moves. The picture is read in the background, and left out if it is missing or broken.
+- **A cloned voice** has a line that says that it reads moods aloud, in place of a description.
+- **The lists in an example** are dimmed less, as the accent color couldn't be read well on them.
+- **Tab** goes to a field before the button beside it.
 
 ## Still to review
 

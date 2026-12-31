@@ -651,11 +651,19 @@
     <Style Selector="m|SettingRow">
       <Setter Property="Margin" Value="0,0,0,4" />
     </Style>
-    <Style Selector="TextBlock.label, TextBlock.unit, Border.group TextBlock.name">
+    <Style Selector="TextBlock.label, TextBlock.unit">
       <Setter Property="FontSize" Value="{DynamicResource NoteTextSize}" />
     </Style>
     <Style Selector="TextBlock.unit">
       <Setter Property="Foreground" Value="{DynamicResource QuietBrush}" />
+    </Style>
+    <!-- The unit beside the label of a setting that is one of a pair. -->
+    <Style Selector="TextBlock.unit.small">
+      <Setter Property="FontSize" Value="{DynamicResource ToolTipContentThemeFontSize}" />
+    </Style>
+    <!-- A setting that the script has, and not only what applies without it. -->
+    <Style Selector="m|SettingRow.set TextBox:not(:disabled), m|SettingRow.set ComboBox:not(:disabled)">
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
     </Style>
     <Style Selector="m|SettingRow:disabled > TextBlock.label, m|SettingRow:disabled > TextBlock.unit">
       <Setter Property="Foreground" Value="{DynamicResource DimBrush}" />
@@ -664,12 +672,17 @@
       <Setter Property="BorderThickness" Value="0,0,0,1" />
       <Setter Property="BorderBrush" Value="{DynamicResource RuleBrush}" />
       <Setter Property="Padding" Value="0,0,0,2" />
-      <Setter Property="Margin" Value="0,8,0,5" />
+      <Setter Property="Margin" Value="0,8,0,4" />
+    </Style>
+    <Style Selector="Border.group:nth-child(1)">
+      <Setter Property="Margin" Value="0,0,0,4" />
     </Style>
     <Style Selector="Border.group TextBlock.name">
+      <Setter Property="FontSize" Value="{DynamicResource FieldTextSize}" />
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
     <Style Selector="Border.group TextBlock.unit">
+      <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="HorizontalAlignment" Value="Right" />
       <Setter Property="Margin" Value="8,0,0,0" />
       <Setter Property="TextTrimming" Value="CharacterEllipsis" />
@@ -686,6 +699,10 @@
       <Setter Property="MinHeight" Value="0" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="Button.reset:pointerover /template/ ContentPresenter, Button.reset:pressed /template/ ContentPresenter">
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
     </Style>
     <!-- This says why the mood is dimmed, wherever the pointer is on it. -->
     <Style Selector="StackPanel.mood">

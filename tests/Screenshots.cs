@@ -303,8 +303,8 @@ public sealed class Screenshots: IDisposable {
                   new Part(control => control is ComboBox && control.Parent is { Name: "LoopRow" },
                            Side.Corner),
                   Row("Volume"), Row("Tempo"), Row("Pitch"), Row("Pan"), Row("Effect"),
-                  Row("Delay, seconds"), Row("Pause, seconds"), Row("Start ramp, seconds"),
-                  Row("End ramp, seconds"));
+                  Row("Delay"), Row("Pause"), Row("Start ramp"),
+                  Row("End ramp"));
         TakeMetadata(window);
     }
 

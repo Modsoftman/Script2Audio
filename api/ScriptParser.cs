@@ -1206,7 +1206,7 @@ public static class ScriptParser {
     // have in front of it, as in "# The Visitor". A title can start with one that has no space
     // after it, which is part of it.
     //
-    internal static string CleanTitle(string line) {
+    public static string CleanTitle(string line) {
         line = line.Trim();
         bool hasSign = line == "#" || line.StartsWith('#') && char.IsWhiteSpace(line[1]);
         return hasSign ? line[1..].Trim() : line;

@@ -135,6 +135,25 @@ public static class Choices {
     public static readonly IValueConverter EmptyDefaultMood = new FuncValueConverter<bool, string>(
         takesMoods => takesMoods ? "none" : NotForClones);
 
+    // What the panel says about a voice. TaskAGI has nothing about the user's own clones, so for
+    // those it is what is special about them.
+    public static readonly IValueConverter VoiceDescription =
+        new FuncValueConverter<VoiceChoice, string>(voice =>
+            voice is { Type: VoiceChoice.CloneType } && string.IsNullOrWhiteSpace(voice.Description)
+                ? "A cloned voice reads moods aloud, so it can't have one."
+                : voice?.Description);
+
+    // The title of the script without the # that it can start with.
+    public static readonly IValueConverter CleanTitle =
+        new FuncValueConverter<string, string>(title => ScriptParser.CleanTitle(title ?? ""));
+
+    // What a # in the title of a heading does, from whether it is a chapter or a section.
+    public static readonly IValueConverter HeadingHint =
+        new FuncValueConverter<DivisionLevel?, string>(level => level == DivisionLevel.Section
+            ? "A # in the title becomes the section's number. The heading isn't spoken, and only " +
+              "helps you find your way within a chapter."
+            : "A # in the title becomes the chapter's number. The heading isn't spoken.");
+
     // Why the mood is dimmed, or null if it isn't.
     public static readonly IValueConverter CloneTip = new FuncValueConverter<bool, string>(
         takesMoods => takesMoods ? null : "A cloned voice reads out whatever is in square " +

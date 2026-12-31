@@ -224,7 +224,7 @@
 
     <!-- A button for each of the moods that every voice has. -->
     <DataTemplate x:Key="MoodButtons" DataType="m:SpeechEntry">
-      <ItemsControl ItemsSource="{x:Static m:ScriptParser.LastingTags}" Margin="0,2,0,6"
+      <ItemsControl ItemsSource="{x:Static m:ScriptParser.LastingTags}" Margin="0,1,0,6"
                     m:HelpLink.Topic="SCRIPT_FORMAT.md#moods">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
@@ -295,11 +295,13 @@
 
     <!-- Options that aren't in the format. It is only there when there are some. -->
     <DataTemplate x:Key="UnrecognizedField" DataType="m:TextEntry">
-      <StackPanel Classes="field"
-                  IsVisible="{Binding Unrecognized, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-        <TextBlock Text="Not recognized" />
-        <TextBox Text="{Binding Unrecognized}" />
-      </StackPanel>
+      <Border Classes="unknown"
+              IsVisible="{Binding Unrecognized, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+        <StackPanel Spacing="4">
+          <TextBlock Classes="label" Text="Not recognized" />
+          <TextBox Text="{Binding Unrecognized}" AutomationProperties.Name="Not recognized" />
+        </StackPanel>
+      </Border>
     </DataTemplate>
   </Window.Resources>
 
@@ -441,15 +443,92 @@
       <Setter Property="Margin" Value="0,0,0,4" />
     </Style>
     <Style Selector="StackPanel.checks CheckBox">
-      <Setter Property="Margin" Value="0,4" />
+      <Setter Property="Margin" Value="0,2" />
     </Style>
-    <!-- Two settings of a cue that belong together, beside each other if there is room. -->
-    <Style Selector="WrapPanel.cue">
-      <Setter Property="ItemSpacing" Value="6" />
-    </Style>
-    <Style Selector="WrapPanel.cue > m|SettingRow">
+    <!-- Two settings that belong together, beside each other if there is room. -->
+    <Style Selector="m|PairRow > m|SettingRow">
       <Setter Property="IsStacked" Value="True" />
-      <Setter Property="(m:TextSizes.Width)" Value="135" />
+      <Setter Property="Margin" Value="0,0,0,6" />
+    </Style>
+    <!-- The rows of the panel are 30 high, with 4 of that between them. -->
+    <Style Selector="ContentControl#EntryPanel TextBox, ContentControl#EntryPanel ComboBox, ContentControl#PlayStrip ComboBox, TextBox#BookmarkNameBox">
+      <Setter Property="FontSize" Value="{DynamicResource FieldTextSize}" />
+      <Setter Property="MinHeight" Value="{DynamicResource FieldHeight}" />
+    </Style>
+    <Style Selector="ContentControl#EntryPanel TextBox">
+      <Setter Property="Padding" Value="6,2" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="ContentControl#EntryPanel TextBox.long, ContentControl#EntryPanel TextBox.source">
+      <Setter Property="Padding" Value="6,4" />
+      <Setter Property="VerticalContentAlignment" Value="Top" />
+    </Style>
+    <Style Selector="ContentControl#EntryPanel Button:not(.reset), ContentControl#EntryPanel DropDownButton">
+      <Setter Property="MinHeight" Value="{DynamicResource FieldHeight}" />
+      <Setter Property="Padding" Value="8,2" />
+    </Style>
+    <Style Selector="Border.strip Button.play">
+      <Setter Property="MinHeight" Value="{DynamicResource FieldHeight}" />
+      <Setter Property="Padding" Value="6,2" />
+    </Style>
+    <Style Selector="Border.strip :is(Button).skip">
+      <Setter Property="Padding" Value="4,3" />
+    </Style>
+    <Style Selector="ContentControl#EntryPanel m|PlayButtons.sample Button">
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Padding" Value="6,0,6,1" />
+    </Style>
+    <Style Selector="ContentControl#EntryPanel RadioButton.segment">
+      <Setter Property="MinHeight" Value="{DynamicResource FieldHeight}" />
+      <Setter Property="Padding" Value="8,2" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+    </Style>
+    <!-- An explanation that is always there. -->
+    <Style Selector="TextBlock.hint">
+      <Setter Property="FontSize" Value="{DynamicResource NoteTextSize}" />
+      <Setter Property="Foreground" Value="{DynamicResource QuietBrush}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Margin" Value="0,4,0,8" />
+    </Style>
+    <Style Selector="TextBlock.label.strong">
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <!-- What TaskAGI says about a voice. -->
+    <Style Selector="Border.voice">
+      <Setter Property="Background" Value="{DynamicResource PaperBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource EdgeBrush}" />
+      <Setter Property="BorderThickness" Value="3,0,0,0" />
+      <Setter Property="Padding" Value="9,5" />
+      <Setter Property="Margin" Value="0,2,0,10" />
+    </Style>
+    <Style Selector="TextBlock.described">
+      <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}" />
+      <Setter Property="FontSize" Value="{DynamicResource FieldTextSize}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <!-- The buttons under the source of a sound, which share the width, and those for the file of a
+         chapter, which are a list. -->
+    <Style Selector="m|ButtonRow > Button">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="FontSize" Value="{DynamicResource NoteTextSize}" />
+    </Style>
+    <Style Selector="Button.file">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+      <Setter Property="Margin" Value="0,0,0,5" />
+    </Style>
+    <!-- Settings that aren't in the format, with the colors of the problems. -->
+    <Style Selector="Border.unknown">
+      <Setter Property="Background" Value="{DynamicResource ProblemBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource ProblemEdgeBrush}" />
+      <Setter Property="BorderThickness" Value="3,0,0,0" />
+      <Setter Property="Padding" Value="9,6,9,9" />
+      <Setter Property="Margin" Value="0,8,0,0" />
+    </Style>
+    <Style Selector="Border.unknown TextBlock.label">
+      <Setter Property="Foreground" Value="{DynamicResource ProblemTextBrush}" />
     </Style>
     <!-- An empty field says what applies, which has to be easy to read, but must never look like a value
          that is set. -->
@@ -781,7 +860,7 @@
     <Style Selector=":is(Window).readonly ContentControl#EntryPanel ComboBox, :is(Window).readonly ContentControl#PlayStrip ComboBox">
       <Setter Property="IsHitTestVisible" Value="False" />
       <Setter Property="Focusable" Value="False" />
-      <Setter Property="Opacity" Value="0.75" />
+      <Setter Property="Opacity" Value="0.9" />
     </Style>
     <Style Selector=":is(Window).readonly ContentControl#EntryPanel ComboBox /template/ TextBox">
       <Setter Property="IsReadOnly" Value="True" />
@@ -1411,7 +1490,7 @@
 
         <!-- Plays the current entry. For each kind of entry, it always has the same height, and Play
              is always in the same place. -->
-        <Border x:Name="PlayStripBorder" DockPanel.Dock="Top" Classes="strip" Padding="14,8,18,8"
+        <Border x:Name="PlayStripBorder" DockPanel.Dock="Top" Classes="strip" Padding="14,6,18,6"
                 BorderThickness="0,1,0,1">
           <ContentControl x:Name="PlayStrip" HorizontalContentAlignment="Stretch">
             <ContentControl.ContentTemplate>
@@ -1432,7 +1511,7 @@
                 </DockPanel>
               </DataTemplate>
               <DataTemplate DataType="m:ScriptEntry">
-                <StackPanel Spacing="6">
+                <StackPanel Spacing="5">
                   <m:PlayRow>
                     <Panel>
                       <m:KeptPanels IsVisible="{Binding IsDialog}"
@@ -1490,9 +1569,8 @@
         </Border>
 
       <ScrollViewer x:Name="SettingsScroller">
-        <Panel Margin="14,12,18,12">
-          <TextBlock x:Name="PanelHint" TextWrapping="Wrap"
-                     Foreground="{DynamicResource QuietBrush}"
+        <Panel Margin="14,8,18,12">
+          <TextBlock x:Name="PanelHint" Classes="hint"
                      Text="Click a voice, a sound or any part of the script to see its settings." />
           <ContentControl x:Name="EntryPanel" IsVisible="False"
                           HorizontalContentAlignment="Stretch">
@@ -1502,7 +1580,7 @@
               <!-- An entry of any section that is only a comment, which has no settings. -->
               <DataTemplate DataType="m:CommentPanel">
                 <StackPanel>
-                  <TextBlock TextWrapping="Wrap" Margin="0,0,0,12"
+                  <TextBlock Classes="hint"
                              Text="This is a comment. It isn't spoken or sent to TaskAGI, and nothing in it is heard." />
                   <Button x:Name="UncommentButton" Classes="changes" Content="Uncomment"
                           HorizontalAlignment="Left" Click="OnToggleComment"
@@ -1530,6 +1608,7 @@
                                 Value="{Binding Pitch}" Choices="{x:Static m:Choices.Pitches}"
                                 Empty="0"
                                 Tip="-12 to 12. Makes all the voices this many semitones higher, or lower if it is negative. It is added to the pitches of the characters and the dialogs." />
+                  <TextBlock Classes="hint" Text="These are for all the voices, on top of the settings that each has." />
                   <m:KeptPanels Template="{StaticResource UnrecognizedField}" />
                 </StackPanel>
               </DataTemplate>
@@ -1553,6 +1632,7 @@
                                 Value="{Binding Pitch}" Choices="{x:Static m:Choices.Pitches}"
                                 Empty="0"
                                 Tip="-12 to 12. Plays every sound this many semitones higher, or lower if it is negative. It is added to the pitches of the sounds and the cues." />
+                  <TextBlock Classes="hint" Text="These are for all the sounds, on top of the settings that each has." />
                   <m:KeptPanels Template="{StaticResource UnrecognizedField}" />
                 </StackPanel>
               </DataTemplate>
@@ -1572,6 +1652,7 @@
                                 Value="{Binding Tempo}" Choices="{x:Static m:Choices.Tempos}"
                                 Empty="1"
                                 Tip="0.5 to 2. Makes the whole script this many times faster: the speech and the sounds, at the same pitch, and the delays, pauses and timed loops. It multiplies all the other tempos." />
+                  <TextBlock Classes="hint" Text="These are for the whole script, on top of all the other settings." />
                   <m:KeptPanels Template="{StaticResource UnrecognizedField}" />
                 </StackPanel>
               </DataTemplate>
@@ -1584,7 +1665,7 @@
                   <m:SettingRow Label="Voice" m:HelpLink.Topic="choose-a-voice">
                     <m:VoiceLine>
                       <TextBlock x:Name="VoiceName" Text="{Binding Voice}"
-                                 FontSize="{DynamicResource SectionTextSize}" FontWeight="SemiBold"
+                                 FontSize="{DynamicResource TextSize}" FontWeight="SemiBold"
                                  TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Voice}" />
                       <m:PlayButtons x:Name="VoiceSampleButtons" Classes="sample"
                                      IsOnlyPlay="True" CanCancel="True"
@@ -1598,15 +1679,17 @@
                   </m:SettingRow>
                   <!-- What TaskAGI says about the voice. The description has at least three lines,
                        so that nothing moves when it arrives, unless it is very long. -->
-                  <StackPanel Margin="0,0,0,6">
-                    <TextBlock x:Name="VoiceSummary" Classes="unit" TextWrapping="Wrap"
-                               Text="{Binding $parent[m:MainWindow].CurrentVoice.TypeAndSummary, FallbackValue=' '}" />
-                    <Panel>
-                      <TextBlock Classes="unit" Text=" &#10; &#10; " />
-                      <TextBlock x:Name="VoiceDescription" Classes="unit" TextWrapping="Wrap"
-                                 Text="{Binding $parent[m:MainWindow].CurrentVoice.Description, FallbackValue=''}" />
-                    </Panel>
-                  </StackPanel>
+                  <Border Classes="voice">
+                    <StackPanel Spacing="2">
+                      <TextBlock x:Name="VoiceSummary" Classes="unit" TextWrapping="Wrap"
+                                 Text="{Binding $parent[m:MainWindow].CurrentVoice.TypeAndSummary, FallbackValue=' '}" />
+                      <Panel>
+                        <TextBlock Classes="described" Text=" &#10; &#10; " />
+                        <TextBlock x:Name="VoiceDescription" Classes="described"
+                                   Text="{Binding $parent[m:MainWindow].CurrentVoice, Converter={x:Static m:Choices.VoiceDescription}}" />
+                      </Panel>
+                    </StackPanel>
+                  </Border>
                   <Border Classes="group">
                     <DockPanel>
                       <TextBlock DockPanel.Dock="Left" Classes="name" Text="Speech" />
@@ -1663,22 +1746,22 @@
                                 Choices="{x:Static m:VoiceEffect.Names}" Empty="none"
                                 Tip="What the voice is heard through, such as a telephone, a radio, a loudspeaker or a closed door, or the room, hall or cathedral that it is in. Choose distant for somebody who shouts from far away, and thoughts for a thought." />
                   <StackPanel m:HelpLink.Topic="characters-and-voices">
-                    <Border Classes="group">
+                    <Border Classes="group" Margin="0,8,0,4">
                       <DockPanel>
                         <TextBlock DockPanel.Dock="Left" Classes="name" Text="Try a line" />
                         <m:KeptPanels Template="{StaticResource PlayCost}" />
                       </DockPanel>
                     </Border>
-                    <DockPanel>
-                      <m:PlayButtons x:Name="TryButtons" DockPanel.Dock="Right" Margin="4,0,0,0"
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBox x:Name="SampleBox" IsUndoEnabled="True"
+                               Text="{Binding $parent[m:MainWindow].SampleDialog, Mode=TwoWay}"
+                               ToolTip.Tip="Words to try the voice with. They aren't saved in the script." />
+                      <m:PlayButtons x:Name="TryButtons" Grid.Column="1" Margin="4,0,0,0"
                                      IsOnlyPlay="True" PlayClick="OnPlaySample"
                                      IsPlaying="{Binding $parent[m:MainWindow].IsSamplePlaying}"
                                      IsBusy="{Binding $parent[m:MainWindow].IsGenerating}"
                                      PlayTip="Hear the character say this with the settings above, or stop it. It uses your TaskAGI quota the first time, and again only if you change the words, voice, mood, speed or language." />
-                      <TextBox x:Name="SampleBox" IsUndoEnabled="True"
-                               Text="{Binding $parent[m:MainWindow].SampleDialog, Mode=TwoWay}"
-                               ToolTip.Tip="Words to try the voice with. They aren't saved in the script." />
-                    </DockPanel>
+                    </Grid>
                   </StackPanel>
                   <m:KeptPanels Template="{StaticResource UnrecognizedField}" />
                 </StackPanel>
@@ -1693,10 +1776,10 @@
                   <DockPanel Margin="0,2,0,3">
                     <TextBlock x:Name="SourceKind" DockPanel.Dock="Right" Classes="unit"
                                Text="{Binding Path, Converter={x:Static m:Choices.SourceKind}}" />
-                    <TextBlock Classes="label" Text="Source" />
+                    <TextBlock Classes="label strong" Text="Source" />
                   </DockPanel>
                   <Panel>
-                    <TextBox x:Name="SourceBox" Text="{Binding Path}" TextWrapping="Wrap"
+                    <TextBox x:Name="SourceBox" Classes="source" Text="{Binding Path}" TextWrapping="Wrap"
                              m:HelpLink.HasRecipe="True" AutomationProperties.Name="Source"
                              ScrollViewer.VerticalScrollBarVisibility="Auto"
                              ToolTip.Tip="Where the sound comes from: an MP3, Ogg Vorbis, FLAC or WAV file, relative to the script's folder, one that the app makes itself, such as [bell, C4 E4], or [tbd], which is silent until you find a sound" />
@@ -1706,7 +1789,7 @@
                   <m:SizeHandle Box="{Binding #SourceBox}"
                                 Kind="{Binding Path, Converter={x:Static m:Choices.SourceBox}}" />
                   <!-- All of these are about where the sound comes from. -->
-                  <WrapPanel ItemSpacing="4" LineSpacing="4">
+                  <m:ButtonRow>
                     <Button Classes="changes" Content="Browse…" Click="OnBrowse"
                             ToolTip.Tip="Choose the file of a sound" />
                     <Button x:Name="SynthesizeButton" Classes="changes" Content="Synthesize…"
@@ -1723,7 +1806,7 @@
                         </MultiBinding>
                       </Button.IsEnabled>
                     </Button>
-                  </WrapPanel>
+                  </m:ButtonRow>
                   <Border Classes="group">
                     <DockPanel>
                       <TextBlock DockPanel.Dock="Left" Classes="name" Text="Mix" />
@@ -1754,19 +1837,20 @@
                       <TextBlock Classes="unit" Text="the file isn’t changed" />
                     </DockPanel>
                   </Border>
-                  <m:SettingRow x:Name="TrimStartRow" Label="Start" Unit="seconds"
-                                m:HelpLink.Topic="trim-and-level-a-sound"
-                                Value="{Binding TrimStart}" Empty="0"
-                                Tip="How much to leave out at the start of the file, in seconds of the file itself. The tempo doesn't change it." />
-                  <m:SettingRow x:Name="TrimEndRow" Label="End" Unit="seconds"
-                                m:HelpLink.Topic="trim-and-level-a-sound" Value="{Binding TrimEnd}"
-                                Empty="0"
-                                Tip="How much to leave out at the end of the file, in seconds of the file itself. The tempo doesn't change it." />
-                  <m:SettingRow>
-                    <Button x:Name="TrimButton" Classes="changes" Content="Trim &amp; Level…"
-                            m:HelpLink.Topic="trim-and-level-a-sound" Click="OnTrim"
-                            ToolTip.Tip="See the waveform of the sound, drag its ends to leave out the start or the end, and set its volume" />
-                  </m:SettingRow>
+                  <m:PairRow>
+                    <m:SettingRow x:Name="TrimStartRow" Label="Start" Unit="seconds"
+                                  m:HelpLink.Topic="trim-and-level-a-sound"
+                                  Value="{Binding TrimStart}" Empty="0"
+                                  Tip="How much to leave out at the start of the file, in seconds of the file itself. The tempo doesn't change it." />
+                    <m:SettingRow x:Name="TrimEndRow" Label="End" Unit="seconds"
+                                  m:HelpLink.Topic="trim-and-level-a-sound"
+                                  Value="{Binding TrimEnd}" Empty="0"
+                                  Tip="How much to leave out at the end of the file, in seconds of the file itself. The tempo doesn't change it." />
+                  </m:PairRow>
+                  <Button x:Name="TrimButton" Classes="changes" Content="Trim &amp; Level…"
+                          m:HelpLink.Topic="trim-and-level-a-sound" Margin="0,2,0,4"
+                          HorizontalAlignment="Left" Click="OnTrim"
+                          ToolTip.Tip="See the waveform of the sound, drag its ends to leave out the start or the end, and set its volume" />
                   <m:KeptPanels Template="{StaticResource UnrecognizedField}" />
                 </StackPanel>
               </DataTemplate>
@@ -1775,29 +1859,40 @@
                    nothing here. -->
               <DataTemplate DataType="m:MetadataForm">
                 <StackPanel m:HelpLink.Topic="metadata">
-                  <TextBlock Classes="note" TextWrapping="Wrap" Margin="0,0,0,8"
-                             Foreground="{DynamicResource QuietBrush}"
-                             Text="The exported files are tagged with it. It doesn't change the audio." />
+                  <Border BorderThickness="0,0,0,1" BorderBrush="{DynamicResource RuleBrush}"
+                          Padding="0,2,0,10" Margin="0,0,0,8">
+                    <m:CoverHeader Path="{Binding Cover.Value}">
+                      <StackPanel>
+                        <TextBlock Classes="title" TextWrapping="Wrap" MaxLines="2"
+                                   TextTrimming="CharacterEllipsis"
+                                   Text="{Binding $parent[Window].((m:ScriptDocument)DataContext).Title, Converter={x:Static m:Choices.CleanTitle}}"
+                                   IsVisible="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        <TextBlock Classes="hint" Margin="0"
+                                   Text="Tags for the exported files. They don't change the audio." />
+                      </StackPanel>
+                    </m:CoverHeader>
+                  </Border>
                   <ItemsControl ItemsSource="{Binding Fields}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate DataType="m:MetadataField">
                         <m:SettingRow Label="{Binding Name}" Value="{Binding Value}" CanReset="True"
                                       IsTall="{Binding IsDescription}">
-                          <DockPanel>
-                            <Button DockPanel.Dock="Right" Classes="changes" Content="Browse…"
-                                    Margin="4,0,0,0" Click="OnBrowseCover"
-                                    IsVisible="{Binding IsCover}"
-                                    ToolTip.Tip="Choose the picture" />
-                            <m:SizeHandle DockPanel.Dock="Bottom" Box="{Binding #ValueBox}"
-                                          Kind="{Binding IsDescription, Converter={x:Static m:Choices.ValueBox}}"
-                                          IsVisible="{Binding IsDescription}" />
+                          <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
                             <TextBox x:Name="ValueBox" Text="{Binding Value}"
                                      Classes.long="{Binding IsDescription}"
                                      Classes.here="{Binding IsCurrent}"
+                                     PlaceholderText="none"
                                      PastingFromClipboard="OnPasteValue"
                                      AutomationProperties.Name="{Binding Name}"
                                      ToolTip.Tip="{Binding Name, Converter={x:Static m:Choices.MetadataTip}}" />
-                          </DockPanel>
+                            <Button Grid.Column="1" Classes="changes" Content="Browse…"
+                                    Margin="4,0,0,0" Click="OnBrowseCover"
+                                    IsVisible="{Binding IsCover}"
+                                    ToolTip.Tip="Choose the picture" />
+                            <m:SizeHandle Grid.Row="1" Box="{Binding #ValueBox}"
+                                          Kind="{Binding IsDescription, Converter={x:Static m:Choices.ValueBox}}"
+                                          IsVisible="{Binding IsDescription}" />
+                          </Grid>
                         </m:SettingRow>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
@@ -1819,8 +1914,20 @@
                   <m:SettingRow Label="Language" Value="{Binding Language}"
                                 Choices="{x:Static m:ScriptParser.Languages}" Empty="any"
                                 Tip="Only for dialogs that have this language, or whose character has it. If this is empty, it is for all of them." />
-                  <CheckBox Content="Match case" IsChecked="{Binding MatchCase}"
-                            ToolTip.Tip="Only change the word where its capitals are the same, as for US and not us" />
+                  <m:SettingRow>
+                    <CheckBox Content="Match case" IsChecked="{Binding MatchCase}"
+                              ToolTip.Tip="Only change the word where its capitals are the same, as for US and not us" />
+                  </m:SettingRow>
+                  <TextBlock Classes="hint"
+                             Text="Only whole words are changed. The dialogs stay as they are written." />
+                  <Border Classes="group">
+                    <DockPanel>
+                      <TextBlock DockPanel.Dock="Left" Classes="name" Text="Speech" />
+                      <TextBlock Classes="unit" Text="a change uses minutes" />
+                    </DockPanel>
+                  </Border>
+                  <TextBlock Classes="hint"
+                             Text="Dialogs that have this word need new speech after a change." />
                   <m:KeptPanels Template="{StaticResource UnrecognizedField}" />
                 </StackPanel>
               </DataTemplate>
@@ -1835,9 +1942,7 @@
                       </DockPanel>
                     </Border>
                     <m:SettingRow Label="Character">
-                      <DockPanel>
-                        <Button DockPanel.Dock="Right" Content="Edit" Margin="4,0,0,0"
-                                ToolTip.Tip="Go to this character's voice" Click="OnEditSpeaker" />
+                      <Grid ColumnDefinitions="*,Auto">
                         <ComboBox HorizontalAlignment="Stretch"
                             ItemsSource="{Binding $parent[Window].((m:ScriptDocument)DataContext).Voices}"
                             SelectedItem="{Binding Speaker}"
@@ -1849,7 +1954,9 @@
                             </DataTemplate>
                           </ComboBox.ItemTemplate>
                         </ComboBox>
-                      </DockPanel>
+                        <Button Grid.Column="1" Content="Edit" Margin="4,0,0,0"
+                                ToolTip.Tip="Go to this character's voice" Click="OnEditSpeaker" />
+                      </Grid>
                     </m:SettingRow>
                     <!-- What is empty shows the character's own in gray, which then applies. The tempo
                          and the volume multiply the character's, and the pitch is added to it, so
@@ -1926,14 +2033,16 @@
                         <TextBlock Classes="unit" Text="free to change" />
                       </DockPanel>
                     </Border>
-                    <m:SettingRow Label="Delay before" Unit="seconds"
-                                  m:HelpLink.Topic="SCRIPT_FORMAT.md#interruptions"
-                                  Value="{Binding Delay}" Choices="{x:Static m:Choices.Delays}"
-                                  Empty="0"
-                                  Tip="Extra silence before the dialog. A negative number starts it early, to interrupt." />
-                    <m:SettingRow Label="Pause after" Unit="seconds" Value="{Binding Pause}"
-                                  Choices="{x:Static m:Choices.Pauses}" Empty="natural"
-                                  Tip="Silence after the dialog, in place of its natural pause" />
+                    <m:PairRow>
+                      <m:SettingRow Label="Delay before" Unit="seconds"
+                                    m:HelpLink.Topic="SCRIPT_FORMAT.md#interruptions"
+                                    Value="{Binding Delay}" Choices="{x:Static m:Choices.Delays}"
+                                    Empty="0"
+                                    Tip="Extra silence before the dialog. A negative number starts it early, to interrupt." />
+                      <m:SettingRow Label="Pause after" Unit="seconds" Value="{Binding Pause}"
+                                    Choices="{x:Static m:Choices.Pauses}" Empty="natural"
+                                    Tip="Silence after the dialog, in place of its natural pause" />
+                    </m:PairRow>
                     <m:KeptPanels Template="{StaticResource UnrecognizedField}" />
                   </StackPanel>
 
@@ -1943,61 +2052,69 @@
                                AutomationProperties.Name="Title"
                                ToolTip.Tip="What the navigation pane, the Navigate menu and the chapters of an export call it. A # in it becomes its number. It isn't spoken." />
                     </m:SettingRow>
-                    <StackPanel Orientation="Horizontal" Spacing="16">
-                      <RadioButton Content="Chapter" GroupName="Level" Click="OnChooseLevel"
-                                   Tag="{x:Static m:DivisionLevel.Chapter}"
-                                   IsChecked="{Binding Level, Mode=OneWay, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static m:DivisionLevel.Chapter}}"
-                                   ToolTip.Tip="A main part of the script, which an export can have a mark or a file for" />
-                      <RadioButton Content="Section" GroupName="Level" Click="OnChooseLevel"
-                                   Tag="{x:Static m:DivisionLevel.Section}"
-                                   IsChecked="{Binding Level, Mode=OneWay, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static m:DivisionLevel.Section}}"
-                                   ToolTip.ShowOnDisabled="True"
-                                   ToolTip.Tip="Part of a chapter. It is only for getting around the script. A chapter in a file of its own can't be one, unless you bring it back into the script first.">
-                        <RadioButton.IsEnabled>
-                          <MultiBinding Converter="{x:Static BoolConverters.And}">
-                            <Binding Path="!HasFile" />
-                            <Binding Path="!$parent[m:MainWindow].IsReadOnly" />
-                          </MultiBinding>
-                        </RadioButton.IsEnabled>
-                      </RadioButton>
-                    </StackPanel>
-                    <m:SettingRow Label="File" Margin="0,8,0,0" IsVisible="{Binding HasFile}">
+                    <m:SettingRow>
+                      <Grid ColumnDefinitions="*,*">
+                        <RadioButton Classes="note segment first" Content="Chapter"
+                                     Theme="{StaticResource {x:Type ToggleButton}}"
+                                     GroupName="Level" Click="OnChooseLevel"
+                                     Tag="{x:Static m:DivisionLevel.Chapter}"
+                                     IsChecked="{Binding Level, Mode=OneWay, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static m:DivisionLevel.Chapter}}"
+                                     ToolTip.Tip="A main part of the script, which an export can have a mark or a file for" />
+                        <RadioButton Grid.Column="1" Classes="note segment last" Content="Section"
+                                     Theme="{StaticResource {x:Type ToggleButton}}"
+                                     GroupName="Level" Click="OnChooseLevel"
+                                     Tag="{x:Static m:DivisionLevel.Section}"
+                                     IsChecked="{Binding Level, Mode=OneWay, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static m:DivisionLevel.Section}}"
+                                     ToolTip.ShowOnDisabled="True"
+                                     ToolTip.Tip="Part of a chapter. It is only for getting around the script. A chapter in a file of its own can't be one, unless you bring it back into the script first.">
+                          <RadioButton.IsEnabled>
+                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                              <Binding Path="!HasFile" />
+                              <Binding Path="!$parent[m:MainWindow].IsReadOnly" />
+                            </MultiBinding>
+                          </RadioButton.IsEnabled>
+                        </RadioButton>
+                      </Grid>
+                    </m:SettingRow>
+                    <TextBlock Classes="hint"
+                               Text="{Binding Level, Converter={x:Static m:Choices.HeadingHint}}" />
+                    <m:SettingRow Label="File" IsVisible="{Binding HasFile}">
                       <TextBlock x:Name="ChapterFileName" Text="{Binding File.Path, FallbackValue=''}"
                                  FontWeight="SemiBold" TextWrapping="Wrap" />
                     </m:SettingRow>
-                    <Button x:Name="MoveToFileButton" Classes="changes" Content="Move to File…"
+                    <Button x:Name="MoveToFileButton" Classes="file changes" Content="Move to File…"
                             m:HelpLink.Topic="keep-a-chapter-in-its-own-file"
-                            Margin="0,12,0,0" Click="OnMoveToFile"
+                            Click="OnMoveToFile"
                             IsVisible="{Binding CanMoveToFile}"
                             ToolTip.Tip="Keep this chapter in a file of its own, which the script links to. It stays part of the script, and changes nothing that is heard." />
-                    <Button x:Name="LinkToFileButton" Classes="changes"
+                    <Button x:Name="LinkToFileButton" Classes="file changes"
                             m:HelpLink.Topic="keep-a-chapter-in-its-own-file"
-                            Content="Link to Existing File…" Margin="0,4,0,0" Click="OnLinkToFile"
+                            Content="Link to Existing File…" Click="OnLinkToFile"
                             IsVisible="{Binding CanMoveToFile}"
                             IsEnabled="{Binding $parent[m:MainWindow].CanLinkToFile}"
                             ToolTip.ShowOnDisabled="True"
                             ToolTip.Tip="Put a chapter that is already in a file here, with its own title. This chapter has to be empty, without comments either." />
-                    <Button x:Name="ImportScriptButton" Classes="changes"
+                    <Button x:Name="ImportScriptButton" Classes="file changes"
                             m:HelpLink.Topic="copy-a-chapter-to-or-from-another-script"
-                            Content="Import from Script File…" Margin="0,4,0,0"
+                            Content="Import from Script File…"
                             Click="OnImportScript" IsVisible="{Binding CanMoveToFile}"
                             IsEnabled="{Binding $parent[m:MainWindow].CanLinkToFile}"
                             ToolTip.ShowOnDisabled="True"
                             ToolTip.Tip="Put a copy of another script here, with its chapters, characters, sounds and pronunciations. The other script stays as it is. This chapter has to be empty, without comments either." />
-                    <Button x:Name="BringBackButton" Classes="changes"
+                    <Button x:Name="BringBackButton" Classes="file changes"
                             m:HelpLink.Topic="keep-a-chapter-in-its-own-file"
-                            Content="Bring Back into Script" Margin="0,4,0,0" Click="OnBringBack"
+                            Content="Bring Back into Script" Click="OnBringBack"
                             IsVisible="{Binding HasFile}"
                             ToolTip.Tip="Keep this chapter in the script's own file again. The chapter's file stays where it is, but isn't used." />
-                    <Button x:Name="ExportToScriptButton" Classes="changes"
+                    <Button x:Name="ExportToScriptButton" Classes="file changes"
                             m:HelpLink.Topic="copy-a-chapter-to-or-from-another-script"
-                            Content="Export to Script File…" Margin="0,4,0,0"
+                            Content="Export to Script File…"
                             Click="OnExportToScript"
                             IsVisible="{Binding IsWholeChapter}"
                             ToolTip.Tip="Make a script of its own from a copy of this chapter, with the characters, sounds and pronunciations that it uses. Loops that are already playing where it starts are cued above its heading. This script stays as it is." />
-                    <Button x:Name="LoadChapterButton" Classes="changes" Content="Load Chapter"
+                    <Button x:Name="LoadChapterButton" Classes="file changes" Content="Load Chapter"
                             m:HelpLink.Topic="keep-a-chapter-in-its-own-file"
-                            Margin="0,12,0,0" Click="OnLoadChapter"
+                            Click="OnLoadChapter"
                             IsVisible="{Binding UnfollowedLink, Converter={x:Static ObjectConverters.IsNotNull}}"
                             ToolTip.Tip="Put the chapter that is in this file here" />
                   </StackPanel>
@@ -2017,9 +2134,13 @@
                                          PlaceholderText="none"
                                          ToolTip.Tip="It doesn't need one. It is only for later cues to stop this sound, wait for it or carry on its loop, while it plays." />
                               </m:SettingRow>
-                              <TextBlock Classes="label" Text="Sound" Margin="0,2,0,3" />
+                              <DockPanel Margin="0,2,0,3">
+                                <TextBlock DockPanel.Dock="Right" Classes="unit"
+                                           Text="{Binding Sound.Path, Converter={x:Static m:Choices.SourceKind}}" />
+                                <TextBlock Classes="label strong" Text="Sound" />
+                              </DockPanel>
                               <Panel>
-                                <TextBox x:Name="InlineSourceBox" Text="{Binding Sound.Path}"
+                                <TextBox x:Name="InlineSourceBox" Classes="source" Text="{Binding Sound.Path}"
                                          m:HelpLink.HasRecipe="True" AutomationProperties.Name="Sound"
                                          TextWrapping="Wrap"
                                          ScrollViewer.VerticalScrollBarVisibility="Auto"
@@ -2028,7 +2149,7 @@
                                                LitBrush="{DynamicResource AmberBrush}" />
                               </Panel>
                               <m:SizeHandle Box="{Binding #InlineSourceBox}" Kind="CueRecipe" />
-                              <WrapPanel Margin="0,0,0,8" ItemSpacing="4" LineSpacing="4">
+                              <m:ButtonRow Margin="0,0,0,6">
                                 <Button Classes="changes" Content="Synthesize…" Click="OnSynthesize"
                                         ToolTip.Tip="Change the sound, with a piano or drums for the notes" />
                                 <Button Classes="changes" Content="Move to Sounds" Click="OnNameSound"
@@ -2044,12 +2165,10 @@
                                     </MultiBinding>
                                   </Button.IsEnabled>
                                 </Button>
-                              </WrapPanel>
+                              </m:ButtonRow>
                             </StackPanel>
                             <m:SettingRow Label="Sound" IsVisible="{Binding !IsInline}">
-                              <DockPanel>
-                                <Button DockPanel.Dock="Right" Content="Edit" Margin="4,0,0,0"
-                                        ToolTip.Tip="Go to this sound" Click="OnEditSound" />
+                              <Grid ColumnDefinitions="*,Auto">
                                 <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Sound"
                                     ItemsSource="{Binding $parent[Window].((m:ScriptDocument)DataContext).Sounds}"
                                     SelectedItem="{Binding Sound}"
@@ -2060,14 +2179,17 @@
                                     </DataTemplate>
                                   </ComboBox.ItemTemplate>
                                 </ComboBox>
-                              </DockPanel>
+                                <Button Grid.Column="1" Content="Edit" Margin="4,0,0,0"
+                                        ToolTip.Tip="Go to this sound" Click="OnEditSound" />
+                              </Grid>
                             </m:SettingRow>
                             <!-- What the action can't have is dimmed in its place. Usable decides, and
                                  leaves on whatever the cue has anyway, to take it out. It is for the
                                  panels around these buttons and boxes, as the style that turns them off
                                  in an example can't change what is bound. -->
-                            <m:SettingRow Label="Action">
-                              <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                            <m:SettingRow Label="Action" IsWhole="True">
+                              <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left">
+                              <StackPanel Orientation="Horizontal">
                                 <RadioButton Classes="note segment first" Content="Play"
                                              Theme="{StaticResource {x:Type ToggleButton}}"
                                              GroupName="Action" Click="OnChooseAction"
@@ -2091,6 +2213,7 @@
                                                ToolTip.Tip="Hold the script until the sound has ended, which was started under it. It can't be one that loops until it is stopped." />
                                 </Panel>
                               </StackPanel>
+                              </Viewbox>
                             </m:SettingRow>
                             <StackPanel Classes="checks">
                               <Panel IsEnabled="{Binding Usable.Under}">
@@ -2151,36 +2274,38 @@
                             </Border>
                             <!-- These two are beside each other, and so are those after them, or under
                                  each other in a narrow panel. Nothing else is beside them. -->
-                            <WrapPanel Classes="cue">
-                              <m:SettingRow Label="Delay, seconds" m:HelpLink.Topic="SCRIPT_FORMAT.md#delays-and-pauses-of-sounds"
+                            <m:PairRow>
+                              <m:SettingRow Label="Delay" Unit="seconds" m:HelpLink.Topic="SCRIPT_FORMAT.md#delays-and-pauses-of-sounds"
                                             IsEnabled="{Binding Usable.Delay}"
                                             Value="{Binding Delay}" Choices="{x:Static m:Choices.Delays}"
                                             Empty="0"
                                             Tip="How long after this cue the sound starts. A negative number starts it early, over the end of what comes before. If it plays under the script, the script doesn't wait for the delay." />
-                              <m:SettingRow Label="Pause, seconds" m:HelpLink.Topic="SCRIPT_FORMAT.md#delays-and-pauses-of-sounds"
+                              <m:SettingRow Label="Pause" Unit="seconds" m:HelpLink.Topic="SCRIPT_FORMAT.md#delays-and-pauses-of-sounds"
                                             IsEnabled="{Binding Usable.Pause}"
                                             Value="{Binding Pause}" Choices="{x:Static m:Choices.Pauses}"
                                             Empty="0"
                                             Tip="Silence after the sound, before the script goes on. A sound that plays under the script can't have one." />
-                            </WrapPanel>
-                            <WrapPanel Classes="cue">
-                              <m:SettingRow Label="Start ramp, seconds" m:HelpLink.Topic="SCRIPT_FORMAT.md#ramps"
+                            </m:PairRow>
+                            <m:PairRow>
+                              <m:SettingRow Label="Start ramp" Unit="seconds" m:HelpLink.Topic="SCRIPT_FORMAT.md#ramps"
                                             IsEnabled="{Binding Usable.RampStart}"
                                             Value="{Binding RampStart}" Choices="{x:Static m:Choices.Ramps}"
                                             Empty="none"
                                             Tip="How long the sound takes to get to this volume, or to silence if the cue stops it. It comes from silence, or from the volume of its loop that is already playing." />
-                              <m:SettingRow Label="End ramp, seconds" m:HelpLink.Topic="SCRIPT_FORMAT.md#ramps"
+                              <m:SettingRow Label="End ramp" Unit="seconds" m:HelpLink.Topic="SCRIPT_FORMAT.md#ramps"
                                             IsEnabled="{Binding Usable.RampEnd}"
                                             Value="{Binding RampEnd}" Choices="{x:Static m:Choices.Ramps}"
                                             Empty="none"
                                             Tip="How long before the sound ends it starts to fall to silence, or to the volume of the same loop if another cue carries it on" />
-                            </WrapPanel>
+                            </m:PairRow>
                           </StackPanel>
-                          <StackPanel Classes="field"
-                                      IsVisible="{Binding Unrecognized, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                            <TextBlock Text="Not recognized" />
-                            <TextBox Text="{Binding Unrecognized}" />
-                          </StackPanel>
+                          <Border Classes="unknown"
+                                  IsVisible="{Binding Unrecognized, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                            <StackPanel Spacing="4">
+                              <TextBlock Classes="label" Text="Not recognized" />
+                              <TextBox Text="{Binding Unrecognized}" AutomationProperties.Name="Not recognized" />
+                            </StackPanel>
+                          </Border>
                         </StackPanel>
                       </DataTemplate>
                   </m:KeptPanels>
@@ -2227,7 +2352,7 @@
 
       <!-- Plays the audio of the whole script. As in PlayButtons, the texts of the Play button are on
            top of each other. -->
-      <Border x:Name="Transport" Classes="strip" Grid.Column="4" Grid.Row="1" Padding="14,8,18,10"
+      <Border x:Name="Transport" Classes="strip" Grid.Column="4" Grid.Row="1" Padding="14,6,18,8"
               m:HelpLink.Topic="play-the-whole-script" BorderThickness="0,1,0,0">
         <StackPanel Spacing="6">
           <DockPanel>

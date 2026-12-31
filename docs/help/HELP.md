@@ -284,7 +284,7 @@ The settings of a character, a dialog or a sound are in groups. At the right of 
 - **Speech** is what TaskAGI is sent. After a change, the speech has to be generated again, which uses minutes.
 - **Mix** and **Timing** are what the app does with the audio afterwards. They are free to change as often as you like.
 
-An empty box shows in dimmer italics what applies, such as the character's own speed. That isn't set in this entry, and it goes away as soon as you type. **↺** is there if the entry has a setting of its own. It takes that out of the script again, and **Edit > Undo** brings it back.
+A setting that the entry has itself is in copper, or in orange with the dark theme. An empty box shows in dimmer italics what applies, such as the character's own speed. That isn't set in this entry, and it goes away as soon as you type. **↺** is there if the entry has a setting of its own. It takes that out of the script again, and **Edit > Undo** brings it back.
 
 A box for long text, such as the **Source** of a sound or a **Description**, has a handle with diagonal lines under it. Drag that to make the box higher or lower, or double-click it to fit the box to its text. The app remembers the height for the next time, one for sounds from files and another for recipes.
 
@@ -644,7 +644,7 @@ Choose **Append > Metadata**. That starts a **Metadata** section under the title
 ![The panel for the metadata, with a box for every field](screenshots/metadata.png)
 
 - **Fill in a field,** and its line is added to the script, at its usual place. Clear it, or press **↺**, and the line is taken out again. **Edit > Undo** brings it back.
-- **For the Cover,** press **Browse…** to choose a JPEG or PNG picture.
+- **For the Cover,** press **Browse…** to choose a JPEG or PNG picture. A small one of it is at the top of the form, beside the title.
 - **The Description** has several lines in the panel, and a handle to make its box higher or lower, but it is a single line in the file. So Enter does nothing there, and if you paste several lines, they become one.
 - **You can type in the script too,** as in `Author: Jane Doe`. **Append > Metadata** adds a line each time, with a list of the fields that the section doesn't have yet. Choose one, or type the start of its name and press Enter, and then type the value after the colon. Press Enter at the end of the line to start another. The form has a golden line around the field of the line that you are in.
 - **Anything else in the section,** such as [comments](#comments), stays as it is. If a field is there twice, the form has the line that you are in, or else the first.

@@ -104,6 +104,9 @@ public class TextSizes {
             ["ToolTipMaxWidth"]             = Of(320),
             ["MenuBarItemPadding"]          = new Thickness(Of(5), 2),
             ["MenuBarHeight"]               = Math.Max(32, Of(32)),
+            // What is typed in the panel, and how high its fields and buttons are.
+            ["FieldTextSize"]           = Of(15),
+            ["FieldHeight"]             = Of(26),
             // The labels of the fields, and explanations.
             ["NoteTextSize"]            = Of(13),
             ["OutlineTitleTextSize"]    = Of(18),

@@ -14,16 +14,16 @@ using Avalonia.Layout;
 
 public class SettingRow: Panel {
     // For text of the default size. The label, the unit and ↺ always have as much room, and the
-    // field gets the rest, up to a limit. One without a unit has that room too, as the names of
-    // effects are long. If too little is left, the label goes above the field. That only depends on
-    // the width of the panel, so that every row does the same.
+    // field gets the rest, up to a limit. One without a unit has that room too, up to the same limit,
+    // as the names of effects are long. If too little is left, the label goes above the field. That
+    // only depends on the width of the panel, so that every row does the same.
     const double LabelWidth = 90, UnitWidth = 67, ResetWidth = 22, LeastField = 84,
-                 MostField = 136, InlineField = 136, LabelGap = 2;
+                 MostField = 136, InlineField = 136, LabelGap = 2, UnitGap = 5;
 
     public static readonly StyledProperty<string> LabelProperty =
         AvaloniaProperty.Register<SettingRow, string>(nameof(Label));
 
-    // What comes after the field, or null.
+    // What comes after the field, or after the label if that is above it for good, or null.
     public static readonly StyledProperty<string> UnitProperty =
         AvaloniaProperty.Register<SettingRow, string>(nameof(Unit));
 
@@ -39,13 +39,17 @@ public class SettingRow: Panel {
     public static readonly StyledProperty<string> TipProperty =
         AvaloniaProperty.Register<SettingRow, string>(nameof(Tip));
 
-    // Whether the label is always above the field, with ↺ at the end of its line. This is for rows
-    // that go side by side, and they can't have a unit.
+    // Whether the label is always above the field, with the unit beside it. This is for the two
+    // rows of a PairRow.
     public static readonly StyledProperty<bool> IsStackedProperty =
         AvaloniaProperty.Register<SettingRow, bool>(nameof(IsStacked));
 
     // Whether it has no label and is only as wide as it needs, to go after something on a line.
     public bool IsInline { get; set; }
+
+    // Whether its field must not be cut off, as one with a few buttons would be. The label then
+    // goes above it in a panel that is a little wider than for the others.
+    public bool IsWhole { get; set; }
 
     // Whether the entry can't do without it, so that there is no ↺.
     public bool IsRequired { get; set; }
@@ -65,11 +69,15 @@ public class SettingRow: Panel {
 
     readonly TextBlock label = new() { Classes = { "label" } };
     TextBlock unit;
+
+    // How wide the field would like to be, if IsWhole.
+    double natural;
     Button reset;
 
     // The field, which is the only child that is given in the XAML. If there is none, the row makes
     // a field for Value, with a unit and ↺. One that is given gets all the room, but for ↺.
     Control field;
+    bool isGiven;
 
     public string Label {
         get => GetValue(LabelProperty);
@@ -118,7 +126,8 @@ public class SettingRow: Panel {
         label[!TextBlock.TextProperty] = this[!LabelProperty];
         field = Children.SingleOrDefault();
         Children.Insert(0, label);
-        if(field is not null) {
+        isGiven = field is not null;
+        if(isGiven) {
             ShowReset();
             return;
         }
@@ -138,16 +147,21 @@ public class SettingRow: Panel {
         CanReset = true;
         field[!ToolTip.TipProperty] = this[!TipProperty];
         AutomationProperties.SetName(field, Unit is null ? Label : $"{Label}, {Unit}");
-        unit = new TextBlock { Classes = { "unit" }, Text = Unit };
-        Children.AddRange([field, unit]);
+        Children.Add(field);
+        if(Unit is not null) {
+            unit = new TextBlock { Classes = { "unit" }, Text = Unit };
+            unit.Classes.Set("small", IsStacked);
+            Children.Add(unit);
+        }
         ShowReset();
     }
 
-    // Most settings are empty, and a button takes time to make, so there is none until it is
-    // needed.
+    // A setting that the script has is in the accent color, along with ↺. Most are empty, and a
+    // button takes time to make, so there is none until it is needed.
     void ShowReset() {
-        bool isSet = !string.IsNullOrWhiteSpace(Value);
-        if(reset is null && isSet && CanReset && !IsRequired && field is not null) {
+        bool isSet = CanReset && !IsRequired && !string.IsNullOrWhiteSpace(Value);
+        Classes.Set("set", isSet);
+        if(reset is null && isSet && field is not null) {
             // Clicking it leaves the cursor where it is.
             reset = new Button {
                 Classes = { "reset", "changes" }, Content = "↺", Focusable = false,
@@ -164,6 +178,10 @@ public class SettingRow: Panel {
     protected override Size MeasureOverride(Size available) {
         foreach(Control child in Children) {
             if(child != field) child.Measure(Size.Infinity);
+        }
+        if(IsWhole) {
+            field.Measure(Size.Infinity);
+            natural = field.DesiredSize.Width;
         }
         (Rect at, _) = Place(available.Width);
         field.Measure(new Size(at.Width, double.PositiveInfinity));
@@ -182,11 +200,14 @@ public class SettingRow: Panel {
         Arrange(label, 0, isAbove ? 0 : (line - label.DesiredSize.Height) / 2);
         field.Arrange(at.WithHeight(final.Height - at.Y));
         double middle = at.Y + (final.Height - at.Y) / 2;
-        if(unit is not null) {
+        if(unit is not null && IsStacked) {
+            // They stand on the same line.
+            Arrange(unit, label.DesiredSize.Width + UnitGap,
+                    label.TextLayout.Baseline - unit.TextLayout.Baseline);
+        } else if(unit is not null) {
             Arrange(unit, at.Right + 6 * TextSizes.Growth, middle - unit.DesiredSize.Height / 2);
         }
         if(reset is null) return final;
-        if(IsStacked) middle = label.DesiredSize.Height / 2;
         if(IsTall) middle = at.Y + line / 2;
         Arrange(reset, final.Width - reset.DesiredSize.Width,
                 middle - reset.DesiredSize.Height / 2);
@@ -202,18 +223,22 @@ public class SettingRow: Panel {
     // Returns where the field goes in a row of that width, and how high the row is.
     (Rect Field, double Height) Place(double width) {
         double growth = TextSizes.Growth;
-        double left = LabelWidth * growth, after = (UnitWidth + ResetWidth) * growth;
-        bool isAbove = IsStacked || width - left - after < LeastField * growth;
+        // On whole pixels, or the field could end on the next one, which would cut off its border.
+        double left = Math.Round(LabelWidth * growth), resetRoom = Math.Round(ResetWidth * growth),
+               after = Math.Round(UnitWidth * growth) + resetRoom;
+        bool isAbove = IsStacked || width - left - after < LeastField * growth ||
+                       IsWhole && natural > width - left;
         double top = 0;
         if(isAbove) {
             left = 0;
             top = string.IsNullOrEmpty(Label) ? 0 : label.DesiredSize.Height + LabelGap;
         }
         double room = Math.Max(0, width - left);
-        if(CanReset && !IsStacked) {
-            room = Math.Max(0, room - (Unit is null ? ResetWidth * growth : after));
-            // One that is given can have long text in it.
-            if(unit is not null) room = Math.Min(room, MostField * growth);
+        if(CanReset && (IsStacked || isGiven)) {
+            room = Math.Max(0, room - resetRoom);
+        } else if(CanReset) {
+            room = Math.Min(Math.Max(0, room - (Unit is null ? resetRoom : after)),
+                            Math.Round(MostField * growth));
         }
         if(IsInline) {
             left = top = 0;

@@ -89,6 +89,7 @@ public class MetadataForm {
     }
 
     public IReadOnlyList<MetadataField> Fields { get; }
+    public MetadataField Cover => Fields.First(one => one.IsCover);
 
 
     // FIND
