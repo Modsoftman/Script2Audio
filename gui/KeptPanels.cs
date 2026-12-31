@@ -73,3 +73,8 @@ public class KeptPanels: Panel {
         shown = null;
     }
 }
+
+
+// COMMENT PANEL
+// What the panel shows for "Entry", which is only a comment, in place of its settings.
+public record CommentPanel(TextEntry Entry);

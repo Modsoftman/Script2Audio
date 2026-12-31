@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Marks words in the text box of a recipe: the notes that are being played, those that still have
-// to be filled in, and what is wrong. It is a control of its own over the box, as that has only one
-// color for all of its text.
+// to be filled in, and what is wrong. It is a control of its own over the box, so that nothing has
+// to be laid out again for it.
 
 using System;
 using System.Collections.Generic;
@@ -25,8 +25,9 @@ public class RecipeMarks: Control {
         AffectsRender<RecipeMarks>(LitBrushProperty, MistakeBrushProperty);
     }
 
-    // How much of the text the color over it covers.
-    const double LitCover = 0.45, MistakeCover = 0.3;
+    // How much of what is there the colors cover. With more of either, some of the text could no
+    // longer be read well in one of the themes.
+    const double LitCover = 0.35, MistakeCover = 0.16;
 
     IReadOnlyList<SynthToken> lit = [];
     IReadOnlyList<(int Start, int End)> frames = [];
@@ -135,6 +136,15 @@ public class RecipeMarks: Control {
     public static void Light(DrawingContext context, IBrush brush, TextBox box, SynthToken word,
                              Visual on, IPen edge = null) {
         IReadOnlyList<Rect> lines = Mark(context, brush, LitCover, box, word.Start, word.End, on);
+        // The same letters again, as the color covers them.
+        if(FindText(box) is TextPresenter text && text.TransformToVisual(on) is Matrix matrix) {
+            foreach(Rect line in lines) {
+                using(context.PushClip(line))
+                using(context.PushTransform(matrix)) {
+                    text.TextLayout.Draw(context, default);
+                }
+            }
+        }
         if(edge is null) return;
         foreach(Rect line in lines) context.DrawRectangle(null, edge, Widen(line), 3, 3);
     }
@@ -157,9 +167,12 @@ public class RecipeMarks: Control {
         return Box?.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
     }
 
+    static TextPresenter FindText(TextBox box) =>
+        box.GetVisualDescendants().OfType<TextPresenter>().FirstOrDefault();
+
     // Returns where on "on" the text from "start" up to "end" is, with a rectangle for each line.
     static IReadOnlyList<Rect> FindLines(TextBox box, int start, int end, Visual on) {
-        TextPresenter text = box.GetVisualDescendants().OfType<TextPresenter>().FirstOrDefault();
+        TextPresenter text = FindText(box);
         // The text can be changed a moment before the box shows it.
         if(text is null || text.Text != box.Text || end > (box.Text ?? "").Length) return [];
         return TipMarks.FindLines(text, text.TextLayout, start, end - start, on);

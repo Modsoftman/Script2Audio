@@ -24,7 +24,7 @@ public class FoldedBox: TextBox {
     }
 
     // Whether this is for the name, and not the comment.
-    public bool IsName { get; set; }
+    public bool IsName => LineText.GetKind(this) == LineKind.Name;
 
     // Where its text starts in that of the entry.
     public int Start => IsName ? (DataContext as SoundEntry)?.Folded?.NameStart ?? 0 : 0;

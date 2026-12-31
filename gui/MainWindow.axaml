@@ -172,25 +172,27 @@
           <DockPanel>
             <Border Classes="bar" DockPanel.Dock="Left" />
             <Panel>
-              <TextBox Classes="page line" Text="{Binding Text}" AcceptsReturn="True" NewLine="&#10;"
-                       TextWrapping="Wrap" />
+              <TextBox Theme="{StaticResource LineBox}" Classes="page line" Text="{Binding Text}"
+                       AcceptsReturn="True" NewLine="&#10;" TextWrapping="Wrap" />
               <!-- The transparent background is for clicks. -->
               <StackPanel Classes="folded" Background="Transparent">
-                <m:FoldedBox Classes="page part" Shown="{Binding Folded.Comment}" Opacity="0.55"
+                <m:FoldedBox Classes="page part" Theme="{StaticResource LineBox}"
+                             m:LineText.Kind="Remark" Shown="{Binding Folded.Comment}"
                              AcceptsReturn="True" NewLine="&#10;" TextWrapping="Wrap"
                              HorizontalAlignment="Left" AutomationProperties.Name="Comment" />
                 <WrapPanel>
-                  <m:FoldedBox Classes="page part" IsName="True" Shown="{Binding Folded.Name}"
+                  <m:FoldedBox Classes="page part" Theme="{StaticResource LineBox}"
+                               m:LineText.Kind="Name" Shown="{Binding Folded.Name}"
                                AcceptsReturn="True" NewLine="&#10;" TextWrapping="Wrap"
                                AutomationProperties.Name="Name" />
-                  <TextBlock FontSize="{DynamicResource TextSize}" Text=": […" />
+                  <TextBlock Classes="ellipsis"><Run Classes="colon" Text=":" /><Run Text=" […" /></TextBlock>
                   <Button Classes="fold" Focusable="False" Click="OnToggleFold"
                           AutomationProperties.Name="Show the recipe"
                           ToolTip.Tip="Show the lines of this recipe. Or click the sound to see them in the panel.">
                     <Path Data="M0.5,0.5 H9.5 V9.5 H0.5 Z M2.5,5 H7.5 M5,2.5 V7.5"
                           Stroke="{DynamicResource QuietBrush}" StrokeThickness="1" />
                   </Button>
-                  <TextBlock FontSize="{DynamicResource TextSize}" Text="…]" />
+                  <TextBlock Classes="ellipsis" Text="…]" />
                 </WrapPanel>
               </StackPanel>
               <Button Classes="fold hide" Focusable="False" Click="OnToggleFold"
@@ -557,12 +559,8 @@
       <Setter Property="Padding" Value="{DynamicResource EntryPadding}" />
     </Style>
 
-    <!-- A comment that stands alone is never heard, so it is dimmed, and has none of the marks
-         of what is. Its bar can still show a mistake. -->
-    <Style Selector="ContentPresenter.comment TextBox.line">
-      <Setter Property="FontStyle" Value="Italic" />
-      <Setter Property="Foreground" Value="{DynamicResource QuietBrush}" />
-    </Style>
+    <!-- A comment that stands alone is never heard, so it has none of the marks of what is. Its bar
+         can still show a mistake. -->
     <Style Selector="ContentPresenter.comment TextBlock.mark, ContentPresenter.comment TextBlock.loudness, ContentPresenter.comment Panel.limit, ContentPresenter.comment TextBlock.now">
       <Setter Property="IsVisible" Value="False" />
     </Style>
@@ -578,6 +576,16 @@
     <Style Selector="ContentPresenter.folded StackPanel.folded">
       <Setter Property="IsVisible" Value="True" />
       <Setter Property="Margin" Value="0,4" />
+    </Style>
+    <!-- It looks as LineText has the same text in the box. -->
+    <Style Selector="TextBlock.ellipsis">
+      <Setter Property="FontSize" Value="{DynamicResource FieldTextSize}" />
+      <Setter Property="LineHeight" Value="{DynamicResource LineTextHeight}" />
+      <Setter Property="Foreground" Value="{DynamicResource QuietBrush}" />
+    </Style>
+    <Style Selector="Run.colon">
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
     </Style>
     <!-- Only as large as its text, so that a click beside that selects the row. -->
     <Style Selector="TextBox.part">
@@ -1394,9 +1402,6 @@
             </WrapPanel>
           </StackPanel>
         </StackPanel>
-        <!-- The comments that are part of an entry. -->
-        <m:CommentShades x:Name="CommentShades" Brush="{DynamicResource PaperBrush}"
-                         IsHitTestVisible="False" />
         <!-- The notes that are being played. -->
         <m:NoteLights x:Name="NoteLights" Brush="{DynamicResource AmberBrush}"
                       IsHitTestVisible="False" />

@@ -543,6 +543,58 @@
       <Setter Property="RenderTransform" Value="{DynamicResource FoldShift}" />
     </Style>
 
+    <!-- The source of a sound, and a recipe in its dialog. This is the usual box, but for what it never
+         has and for LineText, which shows the parts of the recipe. -->
+    <Style Selector="TextBox.source">
+      <Setter Property="m:LineText.Kind" Value="Source" />
+    </Style>
+    <Style Selector="TextBox.recipe">
+      <Setter Property="m:LineText.Kind" Value="Recipe" />
+      <Setter Property="LineHeight" Value="{DynamicResource RecipeLineHeight}" />
+    </Style>
+    <Style Selector="TextBox.source, TextBox.recipe">
+      <Setter Property="Template">
+        <ControlTemplate TargetType="TextBox">
+          <Panel>
+            <Border x:Name="PART_BorderElement" Background="{TemplateBinding Background}"
+                    BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}"
+                    CornerRadius="{TemplateBinding CornerRadius}"
+                    MinWidth="{TemplateBinding MinWidth}" MinHeight="{TemplateBinding MinHeight}" />
+            <Border Margin="{TemplateBinding BorderThickness}">
+              <ScrollViewer x:Name="PART_ScrollViewer" Margin="{TemplateBinding Padding}"
+                            HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
+                            VerticalScrollBarVisibility="{TemplateBinding (ScrollViewer.VerticalScrollBarVisibility)}"
+                            IsScrollChainingEnabled="{TemplateBinding (ScrollViewer.IsScrollChainingEnabled)}"
+                            AllowAutoHide="{TemplateBinding (ScrollViewer.AllowAutoHide)}"
+                            BringIntoViewOnFocusChange="{TemplateBinding (ScrollViewer.BringIntoViewOnFocusChange)}">
+                <ScrollViewer.Styles>
+                  <Style Selector="ScrollContentPresenter#PART_ContentPresenter">
+                    <Setter Property="Cursor" Value="IBeam" />
+                  </Style>
+                </ScrollViewer.Styles>
+                <m:LineText x:Name="PART_TextPresenter"
+                            Text="{TemplateBinding Text, Mode=TwoWay}"
+                            CaretIndex="{TemplateBinding CaretIndex}"
+                            CaretBrush="{TemplateBinding CaretBrush}"
+                            CaretBlinkInterval="{TemplateBinding CaretBlinkInterval}"
+                            SelectionStart="{TemplateBinding SelectionStart}"
+                            SelectionEnd="{TemplateBinding SelectionEnd}"
+                            SelectionBrush="{TemplateBinding SelectionBrush}"
+                            SelectionForegroundBrush="{TemplateBinding SelectionForegroundBrush}"
+                            TextAlignment="{TemplateBinding TextAlignment}"
+                            TextWrapping="{TemplateBinding TextWrapping}"
+                            LineHeight="{TemplateBinding LineHeight}"
+                            LetterSpacing="{TemplateBinding LetterSpacing}"
+                            HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+              </ScrollViewer>
+            </Border>
+          </Panel>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+
     <!-- Text that is edited in place: it looks like text on a page, rather than a box. -->
     <Style Selector="TextBox.page">
       <Setter Property="Padding" Value="14,10" />

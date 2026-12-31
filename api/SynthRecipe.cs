@@ -428,7 +428,7 @@ public class SynthRecipe {
     }
 
 
-    static string TidyName(string name) {
+    internal static string TidyName(string name) {
         return Regex.Replace(name.Trim(), @"\s+", " ").ToLowerInvariant();
     }
 

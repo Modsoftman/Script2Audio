@@ -438,7 +438,7 @@ Each step is built in a new session, one at a time, because nearly all of them c
 | 2 | The shared colors, type, corners, buttons and fields in both themes, for every window, with the two strengths of Play and the colors of the grips. The marks no longer follow the accent color of Windows | Medium | 1 | Yes |
 | 3 | The main window around the script: navigation, the bars and the ribbon, the separators, the problems, and Find and Replace | Medium | 2 | Yes |
 | 4 | The panels: compact rows, the pairs, the values that are set, and each kind of entry | Large | 2 | Yes |
-| 5 | The styled text of the lists above the script, and of recipes there, in the panel and in Synthesize | Medium | 1, 2 | |
+| 5 | The styled text of the lists above the script, and of recipes there, in the panel and in Synthesize | Medium | 1, 2 | Yes |
 | 6 | The rest of Synthesize, and Tap Rhythm | Medium | 2, 5 | |
 | 7 | Voices, and Trim & Level | Medium | 2 | |
 | 8 | Generate Speech, Export, Multi-Track Export and their progress | Medium | 2 | |
@@ -499,6 +499,18 @@ These things were settled while building it:
 - **A cloned voice** has a line that says that it reads moods aloud, in place of a description.
 - **The lists in an example** are dimmed less, as the accent color couldn't be read well on them.
 - **Tab** goes to a field before the button beside it.
+
+### Step 5, the text of the lists and of recipes
+
+`LineText` shows all of these too, so a row still has 15 controls, and a long script opens as fast as before. These things were settled while building it:
+
+- **The lists above the script** have text of 15 with a line height of 22, as in the mock-up. They keep the app's padding of 4, where the mock-up has 6.
+- **Settings** are muted from the first semicolon on, with the semicolon, and so are the brackets of moods and options once they are closed. The value of a field of the metadata is never muted, as it has no settings.
+- **What a recipe starts with** has the accent color whether it is an instrument or another sound, such as `static`, `morse` or `tbd`, and so has `i=trumpet` as a whole. A name that isn't known yet is plain, but the notes after it keep their look.
+- **Cues with a recipe of their own** keep the one color of cues, as in the mock-up, so that they stay behind the story. Their recipe has its colors in the panel.
+- **Comments inside an entry** are muted in the text itself, upright and in the font of the entry, in place of a shade over it, which was a pale box while the entry was selected.
+- **The amber of a note that is played** is a little fainter, with the letters drawn on top of it, as they had a contrast of only 3.1 to 3.8. The red tint of a mistake is about half as strong, with the same underline, as muted settings couldn't be read through it.
+- **The source of a sound in the panel** keeps its size and line height.
 
 ## Still to review
 

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
-// The text of an entry in its box. In the script, the character's name, the directions, the words,
-// the cues and the headings each have their own font and color, also while they are typed. They are
-// all in the one layout that the box has anyway, so that a row needs no more controls for them.
+// The text of an entry in its box, and of a recipe in one. The name, the directions, the settings,
+// the words, the instruments and so on each have their own font and color, also while they are
+// typed. They are all in the one layout that the box has anyway, so that a row needs no more
+// controls for them.
 
 using System;
 using System.Collections.Generic;
@@ -15,12 +16,24 @@ using Avalonia.Styling;
 using Avalonia.Utilities;
 
 
+// What a LineText shows: an entry, or only the source of a sound, a recipe without its brackets, or
+// the name or the comment of a sound whose recipe is hidden.
+public enum LineKind { Entry, Source, Recipe, Name, Remark }
+
+
 // LINE TEXT
-// Does everything as a TextPresenter does, but for the layout of an entry of the script. That needs
-// the space there is for the text and the cache of its shapes, which a TextPresenter keeps to
-// itself, so this keeps its own of both, in the same way.
+// Does everything as a TextPresenter does, but for the layout, whose parts have their own look.
+// That needs the space there is for the text and the cache of its shapes, which a TextPresenter
+// keeps to itself, so this keeps its own of both, in the same way.
 //
 public class LineText: TextPresenter {
+    // This is set on the box, which this is a part of.
+    public static readonly AttachedProperty<LineKind> KindProperty =
+        AvaloniaProperty.RegisterAttached<LineText, Control, LineKind>("Kind", inherits: true);
+
+    static readonly LineLook NameLook = new(LineStyle.Name, []),
+                             RemarkLook = new(LineStyle.Remark, []);
+
     readonly TextRunCache shapes = new();
     Size constraint;
 
@@ -28,10 +41,32 @@ public class LineText: TextPresenter {
     LineLook shapedLook;
     LineStyles shapedStyles;
 
+    // What was read last, for a text that isn't an entry's own.
+    (string Text, LineKind Kind, object Entry, LineLook Look) read;
+
+    public static LineKind GetKind(Control control) => control.GetValue(KindProperty);
+    public static void SetKind(Control control, LineKind value) =>
+        control.SetValue(KindProperty, value);
+
+    LineLook ReadLook(string text) {
+        LineKind kind = GetKind(this);
+        var entry = DataContext as TextEntry;
+        if(kind == LineKind.Entry && text == entry?.Text) return entry.Look;
+        if(read.Look is null || read.Text != text || read.Kind != kind || read.Entry != entry) {
+            read = (text, kind, entry, kind switch {
+                LineKind.Source => LineLook.ReadSource(text),
+                LineKind.Recipe => LineLook.ReadRecipe(text),
+                LineKind.Name   => NameLook,
+                LineKind.Remark => RemarkLook,
+                _               => entry is null ? null : LineLook.Read(entry, text),
+            });
+        }
+        return read.Look;
+    }
+
     protected override TextLayout CreateTextLayout() {
-        if(DataContext is not ScriptEntry entry) return base.CreateTextLayout();
         string text = Text ?? "";
-        LineLook look = text == entry.Text ? entry.Look : LineLook.Read(entry, text);
+        if(ReadLook(text) is not LineLook look) return base.CreateTextLayout();
         LineStyles styles = LineStyles.Of(this);
         if(look != shapedLook || styles != shapedStyles) shapes.Invalidate();
         (shapedLook, shapedStyles) = (look, styles);
@@ -51,10 +86,12 @@ public class LineText: TextPresenter {
         }
         TextRunProperties PropertiesOf(LineStyle style, bool isMarked) {
             if(isMarked && composed != "") {
-                return styles.Make(style, brush ?? styles.Get(style, false).ForegroundBrush,
+                return styles.Make(style, look.Style,
+                                   brush ?? styles.Get(style, look.Style, false).ForegroundBrush,
                                    TextDecorations.Underline);
             }
-            return isPlain ? styles.Make(style, brush) : styles.Get(style, isMarked);
+            return isPlain ? styles.Make(style, look.Style, brush)
+                           : styles.Get(style, look.Style, isMarked);
         }
         // Where the text at that position is once the composed text is there.
         int Shift(int position) =>
@@ -109,88 +146,116 @@ public class LineText: TextPresenter {
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change) {
         base.OnPropertyChanged(change);
-        if(change.Property == ThemeVariantScope.ActualThemeVariantProperty) InvalidateTextLayout();
+        if(change.Property == ThemeVariantScope.ActualThemeVariantProperty ||
+           change.Property == KindProperty) {
+            InvalidateTextLayout();
+        }
     }
 }
 
 
 // LINE STYLES
-// The font, the size and the color of each part of an entry of the script, in one theme and for one
-// text size. All the rows share them.
+// The font, the size and the color of each part of a line, in one theme and for one text size. All
+// the rows share them, and so do the boxes for recipes, where everything has the size of the box.
 //
 class LineStyles {
     static readonly FontFeatureCollection LiningDigits = [FontFeature.Parse("lnum")];
+    static readonly LineStyle[] All = Enum.GetValues<LineStyle>();
 
-    // The last ones that were asked for, which every row uses until the theme or the size changes.
-    static LineStyles last;
+    // The last ones that were asked for: those of the rows, of the panel and of a dialog over
+    // them. They are the same until the theme or the size changes.
+    const int MostKept = 4;
+    static readonly List<LineStyles> kept = [];
 
     // What they are for. They keep the fonts that they have found, which end with the application,
     // as each of the tests does.
     readonly Application app;
     readonly ThemeVariant theme;
-    readonly double textSize;
+    readonly double textSize, boxLineHeight;
+    readonly bool isBox;
     readonly FontFamily serif;
-    readonly TextRunProperties[] normal, selected;
+    readonly IBrush[] brushes;
 
-    LineStyles(Control control, ThemeVariant theme, double textSize) {
+    // By the style of the part and then that of the whole.
+    readonly TextRunProperties[,] normal = new TextRunProperties[All.Length, All.Length],
+                                  selected = new TextRunProperties[All.Length, All.Length];
+
+    LineStyles(Control control, ThemeVariant theme, double textSize, bool isBox,
+               double boxLineHeight) {
         (app, this.theme, this.textSize) = (Application.Current, theme, textSize);
-        serif = (FontFamily)Find("HeadingFont");
-        LineStyle[] all = Enum.GetValues<LineStyle>();
-        normal = Array.ConvertAll(all, style => Make(style, (IBrush)Find(style switch {
-            LineStyle.Speaker                         => "AccentBrush",
-            LineStyle.Cue                             => "CueBrush",
+        (this.isBox, this.boxLineHeight) = (isBox, boxLineHeight);
+        serif = (FontFamily)control.FindResource(theme, "HeadingFont");
+        brushes = Array.ConvertAll(All, style => (IBrush)control.FindResource(theme, style switch {
+            LineStyle.Speaker or LineStyle.Name or
+            LineStyle.Instrument                       => "AccentBrush",
+            LineStyle.Cue                              => "CueBrush",
             LineStyle.Directions or LineStyle.Signs or
-            LineStyle.Comment                         => "QuietBrush",
-            _                                         => "InkBrush",
-        })));
-        // Only the main color can be read well on that of the selection.
-        selected = Array.ConvertAll(all, style => Make(style, (IBrush)Find("InkBrush")));
-
-        object Find(string key) => control.FindResource(theme, key);
+            LineStyle.Settings or LineStyle.Comment or
+            LineStyle.Remark                           => "QuietBrush",
+            _                                          => "InkBrush",
+        }));
     }
 
-    // The size of the text of "control" is the one that the user chose.
+    // In a row, the size of the text of "control" is the one that the user chose.
     public static LineStyles Of(TextPresenter control) {
         ThemeVariant theme = control.ActualThemeVariant;
-        double size = control.FontSize;
-        if(last?.app != Application.Current || last.theme != theme || last.textSize != size) {
-            last = new LineStyles(control, theme, size);
-        }
-        return last;
+        double size = control.FontSize, lineHeight = control.LineHeight;
+        bool isBox = LineText.GetKind(control) is LineKind.Source or LineKind.Recipe;
+        if(kept.Count > 0 && kept[0].app != Application.Current) kept.Clear();
+        LineStyles found = kept.Find(
+            styles => styles.theme == theme && styles.textSize == size && styles.isBox == isBox &&
+                      (!isBox || styles.boxLineHeight.Equals(lineHeight)));
+        if(found is not null) return found;
+        if(kept.Count == MostKept) kept.RemoveAt(0);
+        kept.Add(new LineStyles(control, theme, size, isBox, lineHeight));
+        return kept[^1];
     }
 
-    public TextRunProperties Get(LineStyle style, bool isSelected) =>
-        (isSelected ? selected : normal)[(int)style];
+    public TextRunProperties Get(LineStyle style, LineStyle whole, bool isSelected) {
+        // Only the main color can be read well on that of the selection.
+        return (isSelected ? selected : normal)[(int)style, (int)whole] ??=
+            Make(style, whole, brushes[(int)(isSelected ? LineStyle.Words : style)]);
+    }
 
     // Returns the style with another color.
-    public TextRunProperties Make(LineStyle style, IBrush brush,
+    public TextRunProperties Make(LineStyle style, LineStyle whole, IBrush brush,
                                   TextDecorationCollection decorations = null) {
-        bool isSans = style is LineStyle.Cue or LineStyle.Comment;
+        // A comment that is part of something else is as large as that, or lines would move while
+        // one is typed.
+        if(style == LineStyle.Remark) {
+            style = whole == LineStyle.Remark ? LineStyle.Definition : whole;
+        }
+        bool isSerif = style is LineStyle.Words or LineStyle.Speaker or LineStyle.Directions or
+                                LineStyle.Chapter or LineStyle.Section or LineStyle.Signs;
         var typeface = new Typeface(
-            isSans ? FontFamily.Default : serif,
+            isSerif ? serif : FontFamily.Default,
             style is LineStyle.Directions or LineStyle.Comment ? FontStyle.Italic
                                                                : FontStyle.Normal,
-            style == LineStyle.Speaker ? FontWeight.Bold : FontWeight.Normal);
+            style switch {
+                LineStyle.Speaker or LineStyle.Name => FontWeight.Bold,
+                LineStyle.Instrument                => FontWeight.SemiBold,
+                _                                   => FontWeight.Normal,
+            });
         // The usual digits of Georgia go above and below the line, which makes settings hard to
         // read.
         return new GenericTextRunProperties(
-            typeface, SizeOf(style), decorations, brush,
+            typeface, isBox ? textSize : SizeOf(style), decorations, brush,
             fontFeatures: style == LineStyle.Directions ? LiningDigits : null);
     }
 
     // The signs of a heading are as large as the rest of it.
     double SizeOf(LineStyle style) => Scale(style switch {
-        LineStyle.Directions or LineStyle.Cue or LineStyle.Comment => 15,
-        LineStyle.Chapter                                          => 22,
-        LineStyle.Section                                          => 19,
-        _                                                          => 16,
+        LineStyle.Words or LineStyle.Speaker or LineStyle.Signs => 16,
+        LineStyle.Chapter                                       => 22,
+        LineStyle.Section                                       => 19,
+        _                                                       => 15,
     });
 
     // "style" is that of the whole entry, so that a line is as high whatever is in it.
-    public double LineHeightOf(LineStyle style) => Scale(style switch {
-        LineStyle.Cue or LineStyle.Comment => 22,
-        LineStyle.Chapter                  => 28,
-        _                                  => 24,
+    public double LineHeightOf(LineStyle style) => isBox ? boxLineHeight : Scale(style switch {
+        LineStyle.Words or LineStyle.Section => 24,
+        LineStyle.Chapter                    => 28,
+        _                                    => 22,
     });
 
     double Scale(double normal) => Math.Round(normal * textSize / TextSize.Default);

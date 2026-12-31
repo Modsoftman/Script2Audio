@@ -107,6 +107,9 @@ public class TextSizes {
             // What is typed in the panel, and how high its fields and buttons are.
             ["FieldTextSize"]           = Of(15),
             ["FieldHeight"]             = Of(26),
+            // The lines of the lists above the script, and of a recipe in its dialog.
+            ["LineTextHeight"]          = Of(22),
+            ["RecipeLineHeight"]        = Of(24),
             // The labels of the fields, and explanations.
             ["NoteTextSize"]            = Of(13),
             ["OutlineTitleTextSize"]    = Of(18),

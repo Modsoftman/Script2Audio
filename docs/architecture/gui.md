@@ -29,9 +29,10 @@ Read this before you change anything in `gui`. The dialogs that belong to one ar
 | `gui/VoiceLine.cs` | The name of a character's voice in the panel, with its two buttons, level with each other by the middle of their letters |
 | `gui/FoldedBox.cs` | The comment or the name of a sound whose recipe is hidden |
 | `gui/Later.cs` | A part of a row that is only made once it is needed |
-| `gui/LineText.cs` | The text of an entry of the script, with a font and a color for each part of it |
+| `gui/LineText.cs` | The text of an entry or a recipe, with a font and a color for each part of it |
 | `gui/BlankRows.cs` | The blank lines in one place, while they are shown |
-| `gui/CommentShades.cs`, `gui/NoteLights.cs`, `gui/PronunciationMarks.cs`, `gui/TipMarks.cs`, `gui/MatchMarks.cs` | What is drawn over the text |
+| `gui/PageRows.cs` | Finds the rows that are on screen |
+| `gui/NoteLights.cs`, `gui/PronunciationMarks.cs`, `gui/TipMarks.cs`, `gui/MatchMarks.cs` | What is drawn over the text |
 | `api/Tutorial.cs`, `gui/TutorialGuide.cs`, `gui/Balloon` | The tutorial |
 | `gui/HistoryWindow`, `gui/AddCheckpointWindow`, `gui/DeleteCheckpointWindow` | The history |
 | `gui/PlayButtons`, `gui/Choices.cs`, `gui/MessageWindow.cs` | Parts that are shared: the buttons to play something, the suggested values, and a message box |
@@ -76,7 +77,8 @@ A change goes like this: a control or a method changes the `ScriptDocument`, its
 
 - Only the window's thread can make rows, and each takes some milliseconds, so `MainWindow.ShowRows` fills the window when a script opens and adds the rest in short slices. `RowList` is the entries that have a row so far, and follows every change to `ScriptDocument.Entries`. So an entry may not have a row yet, and whatever needs one has to call `RowList.GrowTo` first, as `GoToEntry` does.
 - A row has to have as few controls as possible, as a jump to the end of a long script that is still opening waits for all of them. So what few rows show, such as the mark of the limiter, is in a `Later`, which makes it once a style has the `Later` itself visible, and the text box has the theme `LineBox` instead of its usual 22 controls. That has no `ScrollViewer`, and its panel needs a background, or a click beside the text wouldn't move the cursor.
-- The look of the script's text is in the layout that each box has anyway, which `LineText` makes in place of a `TextPresenter`, so it costs no controls and next to no time. `LineLook` in `api` says which part is what. Sizes and line heights of the script are in `LineStyles` and not in the XAML, so that a heading and the same one with its number over it can't differ. A `TextPresenter` keeps its constraint and its cache of shapes to itself, so `LineText` keeps its own of both, which has to stay in step with Avalonia's: compare them after an update of Avalonia, where `TextRunCache` is still marked as unstable. The brush for selected text has to be set, or Avalonia doesn't have the layout made again when the selection changes.
+- The look of the text of an entry, and of a recipe in the panel and in **Synthesize…**, is in the layout that each box has anyway, which `LineText` makes in place of a `TextPresenter`, so it costs no controls and next to no time. `LineLook` in `api` says which part is what, and `LineText.Kind`, set on the box, what kind of text it is. The theme `LineBox` has a `LineText` for the rows, and the style of `TextBox.source` and `TextBox.recipe` in `GuiApp.axaml` for the others. A box without either has the usual presenter, and so only one color. Sizes and line heights of the script are in `LineStyles` and not in the XAML, so that a heading and the same one with its number over it can't differ. A `TextPresenter` keeps its constraint and its cache of shapes to itself, so `LineText` keeps its own of both, which has to stay in step with Avalonia's: compare them after an update of Avalonia, where `TextRunCache` is still marked as unstable. The brush for selected text has to be set, or Avalonia doesn't have the layout made again when the selection changes.
+- A comment that is part of an entry is dimmed in the same layout, in the font of the entry, so that no line changes its width or height as the `//` is typed. It used to be a shade over the box, which showed on every background but the usual one.
 - Whatever changes how the text of an entry looks has to end in `InvalidateTextLayout`, as a change of its text, size or theme does. The line height is that of the whole entry, so that nothing moves as its parts change.
 - Whatever scrolls the script to an entry does it with `MainWindow.ShowRow`, which leaves room for the entries around it, and not with `BringIntoView`, which would put it at the very edge. Only headings go to the top, with `ScrollToTop`.
 
@@ -87,7 +89,7 @@ A change goes like this: a control or a method changes the `ScriptDocument`, its
 
 ## Recipes that are hidden
 
-- `MainWindow.folded` has the sounds whose recipes are hidden, which all those of several lines are when a script opens. It is only about the window, so it isn't in the document, the file or the history. The box with all of the text is still in the row, but hidden. The comment and the name have a `FoldedBox` each in its place.
+- `MainWindow.folded` has the sounds whose recipes are hidden, which all those of several lines are when a script opens. It is only about the window, so it isn't in the document, the file or the history. The box with all of the text is still in the row, but hidden. The comment and the name have a `FoldedBox` each in its place. All of that has to look as it does in the whole text, and be in the same place, so that only the recipe comes and goes.
 - The user never wants one to open by itself. Only the **+** does it, Find for a match that is in what is hidden, and joining the next line to the end of a recipe. `GoToEntry` never does: it puts the cursor at the nearest place in the comment or the name. Undo and Back, for which that would be wrong, ask `IsHidden` and select the row instead, and the panel then shows the recipe. The tutorial opens like any script, and `TutorialGuide.Start` then shows `Tutorial.ShownRecipe`, and a tip about a hidden part shows that.
 - Positions, such as those of the cursor in the history and of a match, are always in the whole text of the entry. The name's box starts further on in that, so go through `BoxAt`, `StartOf`, `CaretOf` and `RangeIn`, and never use the `CaretIndex` of a box for an entry as it is.
 - What is typed in a `FoldedBox` isn't bound to the entry. `ChangeFolded` first has `FoldedSound` make it fit, which replaces only the comment or the name, and refuses anything after which the text from the colon on would be read differently. Keep it so, as the user can't see what would be lost. Keys in and around the marks of a comment go through `CommentTyping`, as in any other box.
@@ -183,6 +185,7 @@ The user chose how these look and move by trying them, so a change to the graphi
 
 ## Notes that light up
 
+- What lights up a note or marks a mistake covers the text, so only as much of it as `RecipeMarks` says, or the settings can't be read in one of the themes. The letters of a note are drawn again on top of its light.
 - `MainWindow.ShowNotes` lights up the notes that can be heard, with `NoteLights` for the whole page and a `RecipeMarks` over the box in the panel. A recipe in a cue lights up whatever plays it, even a later cue that carries on its loop. One in Sounds only lights up when it is played there, and never for a cue. While an edited recipe is prepared, the old one is still heard, so nothing lights up unless `SynthRecipe.AreSame` says that the recipe on the page is the one that is playing.
 
 ## Undo and redo

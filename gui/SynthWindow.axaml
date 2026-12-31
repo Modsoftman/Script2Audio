@@ -73,7 +73,7 @@
             </TextBlock>
           </DockPanel>
           <Panel>
-            <TextBox x:Name="RecipeBox" TextWrapping="Wrap" Height="186" AcceptsReturn="True"
+            <TextBox x:Name="RecipeBox" Classes="recipe" TextWrapping="Wrap" Height="186" AcceptsReturn="True"
                      m:HelpLink.HasRecipe="True"
                      NewLine="&#10;" ScrollViewer.VerticalScrollBarVisibility="Auto"
                      ToolTip.Tip="What goes in the script, in square brackets. It can have several lines. Change it here or with the controls below, which always agree with it." />

@@ -724,15 +724,14 @@ public class MainWindow: Window {
         pronunciationMarks = new PronunciationMarks(this, () => Document);
         matchMarks = this.FindControl<MatchMarks>("MatchMarks");
         matchMarks.FindRows = () =>
-            CommentShades.FindRows(scroller, PageLists)
-                         .Select(row => (row.DataContext as TextEntry, row))
-                         .Prepend((null, TitleRow));
+            PageRows.FindShown(scroller, PageLists)
+                    .Select(row => (row.DataContext as TextEntry, row))
+                    .Prepend((null, TitleRow));
         matchMarks.FindBox = (entry, position) => {
             TextBox box = entry is null ? this.FindControl<TextBox>("TitleBox")
                                         : BoxAt(entry, position);
             return (box, box is null ? 0 : StartOf(box));
         };
-        this.FindControl<CommentShades>("CommentShades").Attach(scroller, PageLists);
         guide.Finished += EndTutorial;
         ShowNewDocument();
         // This gets the voices ready for when they are wanted. If it fails, it is only then that
