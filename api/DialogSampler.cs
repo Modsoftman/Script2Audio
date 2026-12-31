@@ -172,8 +172,8 @@ public class DialogSampler {
     // The same words said in the same way only count once, as they are only paid for once.
     //
     public (int Count, double Minutes) FindMissing(IEnumerable<ScriptEntry> entries) {
-        IReadOnlyList<Dialog> missing = speeches.FindMissing(
-            entries.Select(ReadAgain).Where(dialog => dialog is not null).ToList());
+        IReadOnlyList<Dialog> missing = speeches.LookQuickly(() => speeches.FindMissing(
+            entries.Select(ReadAgain).Where(dialog => dialog is not null).ToList()));
         return (missing.Count,
                 UsageMeter.EstimateMinutes(missing.Sum(dialog => dialog.RequestLength)));
     }

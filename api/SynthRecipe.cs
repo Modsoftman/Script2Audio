@@ -110,6 +110,11 @@ public class SynthRecipe {
     // The most that Reseed picks, so that recipes stay short. Any that is typed can be longer.
     const int MostPicked = 9999;
 
+    // What TryParse found for the recipes that it read last, with room for that many characters.
+    // Nothing changes a recipe once it has been read, so everyone can have the same one.
+    static readonly RecentValues<string, (SynthRecipe Recipe, string Mistake)> known =
+        new(200_000);
+
     // Those with nothing random. The words of Morse code can also look like a seed.
     static readonly string[] Unvaried = ["monitor", "ringing", "heartbeat", MorseName, TbdName];
 
@@ -370,14 +375,20 @@ public class SynthRecipe {
 
     // TRY PARSE
     // Does the same, but returns null if there is a mistake, and sets "mistake" to a sentence that
-    // says what it is, or to null if there is none. The GUI asks this after every letter that is
-    // typed.
+    // says what it is, or to null if there is none. The GUI asks this several times about every
+    // recipe of the script after every letter that is typed, and reading music takes a while, so
+    // what was read lately is remembered. It can be used from any thread.
     //
     public static SynthRecipe TryParse(string path, out string mistake) {
-        SynthRecipe recipe = Read(path.Trim(), out mistake);
-        // It can quote something that goes over the end of a line.
-        if(mistake is not null) mistake = Regex.Replace(mistake, @"\s+", " ");
-        return recipe;
+        path = path.Trim();
+        if(!known.TryGet(path, out (SynthRecipe Recipe, string Mistake) found)) {
+            found.Recipe = Read(path, out mistake);
+            // It can quote something that goes over the end of a line.
+            if(mistake is not null) found.Mistake = Regex.Replace(mistake, @"\s+", " ");
+            known.Add(path, found, path.Length);
+        }
+        mistake = found.Mistake;
+        return found.Recipe;
     }
 
     static SynthRecipe Read(string path, out string mistake) {

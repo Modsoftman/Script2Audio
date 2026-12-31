@@ -1671,7 +1671,11 @@ public static class ScriptParser {
     // more would have it generated, and paid for, again. Other kinds of space, such as those that
     // don't break, are left as they are, because they are there on purpose.
     //
-    static string CollapseBlanks(string text) => Regex.Replace(text, @"[ \t]+", " ");
+    static string CollapseBlanks(string text) {
+        // Nearly every dialog is like this, and looking is much quicker.
+        if(!text.Contains("  ") && !text.Contains('\t')) return text;
+        return Regex.Replace(text, @"[ \t]+", " ");
+    }
 
 
     // JOIN AROUND

@@ -64,6 +64,7 @@ A change goes like this: a control or a method changes the `ScriptDocument`, its
 
 ## After every letter
 
+- Typing should take about as long in a long script as in a short one. So `Refresh` may go through every entry, but not do anything slow for each, such as looking at the disk, or go through them all again for each. `RecentValues` is for remembering what hardly ever changes.
 - `MainWindow.Refresh` runs after every letter that is typed, so what it calls neither throws for a mistake that the user is still typing, which is why `SoundSampler` has `TryRead`, nor looks at the disk each time. It asks `FileStates` about the files of sounds, which remembers them until the window is activated again or a change is seen in the folder of one that is there. A GUI test that writes a sound file after the window has opened does it with `WriteSound`, which comes back to the window as the user would.
 
 ## Rows and scrolling

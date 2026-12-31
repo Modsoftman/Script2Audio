@@ -33,8 +33,20 @@ public class SpeechCache {
     // How many times the speech in a file has become another take's, by the file's name.
     readonly Dictionary<string, int> changes = new();
 
-    // The names of the files in the folder during LookOnce, and otherwise null.
+    // What FileName returned lately, with room for that many characters.
+    static readonly RecentValues<(string, string, double?, string, int), string> fileNames =
+        new(1_000_000);
+
+    // The names of the files in the folder during LookOnce and LookQuickly, and otherwise null.
     HashSet<string> listing;
+
+    // The names that were in the folder when LookQuickly last went through it, and when the folder
+    // had last changed then. Another program can change it too.
+    HashSet<string> known;
+    DateTime knownTime;
+
+    // A change so soon after another might not give the folder another time.
+    static readonly TimeSpan Settling = TimeSpan.FromSeconds(2);
 
     // Where the front ends keep speech, so that they share it.
     public static string DefaultFolder => Path.Combine(
@@ -85,13 +97,17 @@ public class SpeechCache {
     // one for each take that there could be. Throws if the folder can't be read.
     //
     public T LookOnce<T>(Func<T> work) {
-        listing = !Directory.Exists(folder) ? new HashSet<string>()
-            : Directory.EnumerateFiles(folder).Select(Path.GetFileName).ToHashSet();
+        listing = ListFolder();
         try {
             return work();
         } finally {
             listing = null;
         }
+    }
+
+    HashSet<string> ListFolder() {
+        return !Directory.Exists(folder) ? new HashSet<string>()
+            : Directory.EnumerateFiles(folder).Select(Path.GetFileName).ToHashSet();
     }
 
 
@@ -101,8 +117,40 @@ public class SpeechCache {
     // LookOnce.
     //
     public IReadOnlyList<int> FindTakes(Dialog dialog) {
-        return Enumerable.Range(1, ScriptParser.MaxTake)
-                         .Where(take => Contains(dialog with { Take = take })).ToList();
+        return LookQuickly(
+            () => Enumerable.Range(1, ScriptParser.MaxTake)
+                            .Where(take => Contains(dialog with { Take = take })).ToList());
+    }
+
+
+    // LOOK QUICKLY
+    // Does "work", which only asks what is kept, about many dialogs, and changes nothing. It looks
+    // at the folder once, and only goes through it if it has changed since the last time, as
+    // the GUI asks about the whole script after every letter that is typed. Never throws for the
+    // folder.
+    //
+    public T LookQuickly<T>(Func<T> work) {
+        if(listing is not null) return work();
+        listing = FindKnown();
+        try {
+            return work();
+        } finally {
+            listing = null;
+        }
+    }
+
+    // Returns the names of what is in the folder, or null if it can't be read.
+    HashSet<string> FindKnown() {
+        try {
+            DateTime changed = Directory.GetLastWriteTimeUtc(folder);
+            if(known is null || changed != knownTime) {
+                known = ListFolder();
+                knownTime = DateTime.UtcNow - changed > Settling ? changed : default;
+            }
+            return known;
+        } catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+            return known = null;
+        }
     }
 
 
@@ -542,11 +590,16 @@ public class SpeechCache {
     // for then is still found.
     //
     public static string FileName(Dialog dialog) {
+        string text = dialog.RequestText;
+        var parts = (text, dialog.Character.Voice, dialog.Speed, dialog.Language, dialog.Take);
+        if(fileNames.TryGet(parts, out string known)) return known;
         var key = new List<object> {
-            dialog.RequestText, dialog.Character.Voice, dialog.Speed, dialog.Language,
+            text, dialog.Character.Voice, dialog.Speed, dialog.Language,
         };
         if(dialog.Take > 1) key.Add(dialog.Take);
         byte[] request = JsonSerializer.SerializeToUtf8Bytes(key);
-        return Convert.ToHexStringLower(SHA256.HashData(request)) + ".mp3";
+        string name = Convert.ToHexStringLower(SHA256.HashData(request)) + ".mp3";
+        fileNames.Add(parts, name, text.Length + name.Length);
+        return name;
     }
 }

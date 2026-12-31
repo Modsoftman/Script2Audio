@@ -22,6 +22,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
@@ -3728,7 +3729,10 @@ public class MainWindow: Window {
                 MarkReadiness(list, container);
             }
         }
-        foreach(Control container in entriesList.GetRealizedContainers()) MarkGenerated(container);
+        speeches.LookQuickly(() => {
+            foreach(Control row in entriesList.GetRealizedContainers()) MarkGenerated(row);
+            return true;
+        });
         IsGenerated = HasSpeech(current);
         ShowPlayable();
         ShowTakesSoon();
@@ -6707,9 +6711,10 @@ public class MainWindow: Window {
 
     // Whether the user is holding the scroll bar of the script with the mouse. Nothing else may
     // scroll it then, so that they can look around while the audio plays. It scrolls again when the
-    // audio gets to the next entry after that.
+    // audio gets to the next entry after that. Its bars are in its template. Looking through all
+    // the rows for them takes milliseconds.
     bool IsScrollBarHeld => scroller
-        .GetVisualDescendants().OfType<ScrollBar>().SelectMany(bar => bar.GetVisualDescendants())
+        .GetTemplateDescendants().OfType<ScrollBar>().SelectMany(bar => bar.GetVisualDescendants())
         .Any(part => part is Thumb thumb && thumb.Classes.Contains(":pressed") ||
                      part is Button { IsPressed: true });
 

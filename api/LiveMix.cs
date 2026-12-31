@@ -228,9 +228,12 @@ public sealed class LiveMix: IDisposable {
 
         // Nothing here waits for the disk, apart from looking for speech that isn't there yet.
         var sources = new ClipSource[read.Count];
-        for(int i = 0; i < read.Count; i++) {
-            (states[read[i]], sources[i]) = Find(script.Blocks[i], folder, files);
-        }
+        speeches.LookQuickly(() => {
+            for(int i = 0; i < read.Count; i++) {
+                (states[read[i]], sources[i]) = Find(script.Blocks[i], folder, files);
+            }
+            return true;
+        });
         int first = Math.Max(0, read.IndexOf(place));
         List<(SoundEntry Sound, double Volume, ClipSource Source)> sounds =
             FindSounds(sources, folder, files);
@@ -287,7 +290,16 @@ public sealed class LiveMix: IDisposable {
                 ScriptDocumentFile.WriteSome(document, included.Contains);
             CheckResult result = ScriptParser.Parse(file);
             TextEntry FindEntry(int line) {
-                return lines.LastOrDefault(pair => pair.Key <= line).Value;
+                (int first, int end) = (0, lines.Count);
+                while(first < end) {
+                    int middle = (first + end) / 2;
+                    if(lines.Keys[middle] <= line) {
+                        first = middle + 1;
+                    } else {
+                        end = middle;
+                    }
+                }
+                return first == 0 ? null : lines.Values[first - 1];
             }
             if(result.Script is Script script) {
                 List<ScriptEntry> read =
