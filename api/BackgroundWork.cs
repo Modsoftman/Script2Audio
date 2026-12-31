@@ -23,7 +23,11 @@ public sealed class BackgroundWork: TaskScheduler {
 
     readonly BlockingCollection<Task> waiting = new();
 
-    public override int MaximumConcurrencyLevel => Environment.ProcessorCount;
+    // More than this makes a big computer hotter and hardly anything ready sooner.
+    const int MostThreads = 8;
+
+    public override int MaximumConcurrencyLevel =>
+        Math.Min(Environment.ProcessorCount, MostThreads);
 
 
     // CONSTRUCTOR
