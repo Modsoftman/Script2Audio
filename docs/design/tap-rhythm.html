@@ -1,0 +1,321 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Tap a Rhythm · Daylight and Walnut</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#252629;color:#eee;font:14px 'Segoe UI',sans-serif}
+header,nav,.row,.seg,.foot,.buttons,#wrap{display:flex;align-items:center}
+header{justify-content:center;gap:18px;padding:11px;flex-wrap:wrap}
+header strong{font:18px Georgia}nav{background:#18191b;border-radius:8px;padding:3px;gap:2px}
+button,input,select,textarea{font:inherit;color:inherit}
+button,select,input[type=checkbox]{cursor:pointer}
+header button{background:none;border:none;padding:7px 13px;border-radius:5px}
+header .active{background:#f5efe4;color:#26211e}
+header small,#tip{color:#cfcac3}#tip{text-align:center;padding:10px;font-size:13px}
+#wrap{justify-content:center;gap:12px}
+article{position:relative;overflow:hidden}
+main{width:860px;height:590px;transform-origin:top left;display:flex;flex-direction:column;position:absolute;
+--paper:#fffcf6;--side:#f5efe4;--ink:#302a26;--muted:#786858;--line:#dfd6c7;--accent:#974523;--wash:#f6e5d5;--field:#fffdf9;--note:#367785;--danger:#af392c;--play:#acd6cc;--edge:#579889;--playtext:#123f39;--white:#fffdf7;--black:#352e29;--stroke:#b8ac99;--amber:#ecc077;--grip:#e3dbcc;--groove:#bdb3a2;--selected:#f0dfbb;--seltext:#503e21;--rim:#b99a62;
+background:var(--paper);color:var(--ink);color-scheme:light}
+.w{--paper:#26211e;--side:#1d1917;--ink:#f4e8d9;--muted:#c2afa0;--line:#493f37;--accent:#ffb47e;--wash:#503729;--field:#322b26;--note:#95d3c6;--danger:#ff9991;--play:#555d5a;--edge:#818e89;--playtext:#fff;--white:#d7cbb9;--black:#231e1b;--stroke:#776b5d;--amber:#ecae55;--grip:#55493e;--groove:#917e6b;--selected:#55462e;--seltext:#ffe6b3;--rim:#ac8d56;color-scheme:dark}
+
+main{--block:#efd09a;--blockedge:#d9af67;--rail:#d9b779;--quiet:#eee4d2;--down:#c34836}
+main.w{--block:#8a6238;--blockedge:#b78449;--rail:#937448;--quiet:#40352d;--down:#ff9486}
+.top{background:var(--side);padding:13px 16px 10px;border-bottom:1px solid var(--line)}
+.row{gap:18px}.row+.row{margin-top:9px;gap:14px}
+label{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.field{color:var(--muted);font-size:13px}
+main button,select,input:not([type=checkbox]),textarea{border-radius:5px;border:1px solid var(--line);background:var(--field);color:var(--ink);height:29px;padding:0 9px}
+select{font-size:15px;width:100%;padding:0 6px}
+.field>div{margin-top:4px;display:flex;align-items:center;gap:7px}
+input[type=checkbox]{appearance:none;margin:0;width:18px;height:18px;border:1px solid var(--stroke);border-radius:5px;background:var(--field)}
+input:checked{background:var(--selected);border-color:var(--rim)}
+input:checked:after{content:"";display:block;transform:rotate(45deg);width:4px;height:9px;border:solid var(--seltext);border-width:0 2px 2px 0;margin:1px 5px}
+input[type=number]{width:48px;padding:0 6px}
+input::-webkit-inner-spin-button{appearance:none}
+main button.reset{color:var(--accent);background:transparent;padding:0 3px;border:0;font-size:18px}
+.seg button{border-radius:0;margin-right:-1px;padding:0 10px}
+.seg button:first-child{border-radius:5px 0 0 5px}.seg button:last-child{border-radius:0 5px 5px 0}
+main .active{background:var(--selected);border-color:var(--rim);color:var(--seltext);z-index:1;font-weight:600}
+.delay,.beatrow{display:flex;gap:6px;align-items:center}
+.beatrow{margin-top:10px;min-height:27px}.beats{display:flex;gap:4px}
+.beats button{padding:0;min-width:29px;height:26px;border-radius:20px;background:var(--quiet);border-color:transparent;font-size:13px}
+.beats .active{background:var(--selected);border-color:var(--rim);color:var(--seltext)}
+.beats .now{box-shadow:inset 0 0 0 2px var(--ink)}
+.beats.many{gap:2px}.beats.many button{min-width:26px}
+main button:hover:enabled{border-color:var(--accent);filter:brightness(.95)}
+main :disabled{opacity:.46;cursor:default}
+:focus-visible{outline:2px solid var(--note);outline-offset:1px}
+.status{text-wrap:pretty;height:51px;padding:0 16px;display:flex;align-items:center;line-height:19px;color:var(--muted)}
+.status.error{color:var(--danger)}
+.line{position:relative;margin:0 16px;flex:1;border:1px solid var(--line);border-radius:6px;background:var(--field);overflow:hidden}
+.line:focus-within{border-color:var(--rim)}
+.track{overflow-x:auto;overflow-y:hidden;scrollbar-color:var(--grip) var(--side);scrollbar-width:thin;outline:0;touch-action:none;height:100%;position:absolute;inset:0;user-select:none}
+svg{display:block;overflow:hidden}
+svg text{font:13px 'Segoe UI',sans-serif;fill:var(--ink)}
+svg .block{fill:var(--block);stroke:var(--blockedge)}
+svg .chosen{fill:var(--amber);stroke:var(--ink);stroke-width:2.5}
+svg .note:hover .block,svg .playing .block{fill:var(--amber);stroke:var(--ink);stroke-width:2}
+svg .playing text{fill:var(--accent);font-weight:bold}
+.count{position:absolute;inset:0;pointer-events:none;display:grid;place-items:center;font:64px Georgia;color:var(--accent)}
+.dur{margin:11px 16px 13px}.dur label{font:19px Georgia;gap:17px;margin-bottom:6px}
+.length{font:13px 'Segoe UI';color:var(--muted)}
+textarea,.mirror{display:block;height:59px;width:100%;resize:none;font:16px/22px 'Segoe UI';padding:7px 10px;border-radius:5px}
+.mirror{background:var(--field);border:1px solid var(--line);overflow:auto;white-space:pre-wrap}
+mark{color:#30251c;background:var(--amber);border-radius:3px;padding:1px 0}
+.foot{display:grid;grid-template-columns:1fr auto 1fr;background:var(--side);border-top:1px solid var(--line);height:60px;padding:0 16px}
+.buttons{gap:8px}.buttons:last-child{justify-self:end}
+.foot button{height:31px;padding:0 12px}
+.foot .help{height:28px;width:28px;border-radius:50%;padding:0}
+.start{width:103px}.dot{color:var(--accent)}
+.play{background:var(--play);border-color:var(--edge);color:var(--playtext);width:116px}
+.use{color:var(--accent);border-color:var(--accent)}
+.stop{color:var(--danger);background:var(--wash);border-color:var(--danger)}
+[hidden]{display:none!important}
+</style>
+<header><strong>Tap a Rhythm</strong><nav id="themes"><button>Daylight</button><button>Walnut</button><button>Side by side</button></nav><nav id="views"><button>Notes</button><button>Drums</button></nav><button id="restore">↺ Reset example</button><small>Silent design preview</small></header>
+<div id="wrap"></div><div id="tip">Try Play Back, drag a note, edit Durations or choose Do Over to tap a new rhythm. Esc stops.</div>
+<script>
+const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)],each=(s,f)=>all(s).forEach(f)
+const wrap=$('#wrap'),tip=$('#tip'),intro=tip.textContent
+let theme=2,drums=false,mode='',bpm=120,grid=.5,meter='4/4',feel=1,bars=0,tick=true,strong=[0],parts=[],sel=0,historyList=[],invalid=false
+let held=new Set(),origin,begin,press,frame,last=0,beating=-1,index=-1
+const round=n=>Math.round(n*1e5)/1e5, snap=n=>round(Math.round(n/grid)*grid), unit=()=>60000/bpm
+const bar=()=>4*+meter.split('/')[0]/+meter.split('/')[1]
+const nbeats=()=>{let n=+meter.split('/')[0];return feel===0?(n%3===0&&n>3?n/3:Math.ceil(n/2)):feel===2?n*2:n}
+const sum=(p=parts)=>round(p.reduce((s,v)=>s+Math.abs(v),0))
+const at=i=>sum(parts.slice(0,i))
+const token=x=>{let d=Math.abs(x),s='';for(let a of [1,2,4,8,16,32,64]){if(Math.abs(d-4/a)<.0001)s=''+a;if(Math.abs(d-6/a)<.0001)s=a+'.'}return (x<0?'R:':'')+(s||(Math.abs(d-1/3)<.0001?'8t':'4*'+round(d)))}
+const text=()=>parts.map(token).join(' ')
+function field(name,id,items,w){return '<div class="field" style="width:'+w+'px">'+name+'<div><select aria-label="'+name+'" data-id="'+id+'">'+items.map(x=>'<option>'+x+'</option>').join('')+'</select></div></div>'}
+function build(w){
+return '<article><main class="'+(w?'w':'')+'"><div class="top"><div class="row">'+field('Time signature','meter',['4/4','3/4','2/4','2/2','6/8','9/8','12/8','5/4','7/8'],110)+field('Bars','bars',['As I tap','1','2','4','8'],120)+field('Round to','grid',['1/4','1/8','1/16','1/8 triplets'],140)+
+`<div class="field">Tapping tempo<div><input type="number" style="width:100px;font-size:15px" min="20" max="400" aria-label="Tapping tempo" data-id="tempo" value="120"><button class="reset" title="Use the recipe tempo">↺</button>120 in the recipe</div></div></div>
+<div class="row"><label><input type="checkbox" data-id="ticks" checked>Metronome</label><div class="seg"><button>Half time</button><button>Normal</button><button>Double time</button></div><label><input type="checkbox" data-id="hear">Hear my taps</label>
+<div class="delay">Delay ↓ <input type="number" data-id="down" aria-label="Key down delay" value="0"> ↑ <input type="number" data-id="up" aria-label="Key up delay" value="0"> ms <button class="cal">Calibrate</button></div></div>
+<div class="beatrow">Beats <div class="beats"></div></div></div>
+<div class="status"></div>
+<div class="line"><div tabindex="0" class="track" aria-label="Rhythm"></div><div class="count"></div></div>
+<div class="dur"><label>Durations <span class="length"></span></label><textarea spellcheck="false" aria-label="Durations"></textarea><div class="mirror" hidden></div></div>
+<div class="foot"><div><button class="help">?</button></div><div class="buttons"><button class="start"></button><button class="play">▶ Play Back</button></div><div class="buttons"><button class="use">Use This Rhythm</button><button class="cancel">Cancel</button></div></div></main></article>`
+}
+wrap.innerHTML=build(false)+build(true);each('[data-id=grid]',s=>s.selectedIndex=1)
+function fit(){
+ const s=Math.min(1.45,(innerWidth-(theme===2?12:0))/(theme===2?1720:860),(innerHeight-$('header').offsetHeight-tip.offsetHeight-3)/590)
+ each('article',(a,i)=>{a.hidden=theme!==2&&theme!==i;a.style.cssText='width:'+860*s+'px;height:'+590*s+'px';a.firstChild.style.transform='scale('+s+')'})
+ each('#themes button',(b,i)=>b.classList.toggle('active',i===theme))
+}
+function status(msg){
+ const info=drums?'Click on the line to add a hit. Drag a note to move it, or select it and press Delete to take it out.':'Drag the end of a note, or the note itself. Click in a rest to add one, double-click a note to divide it, and press Delete to make a rest of it.'
+ each('.status',e=>{e.classList.toggle('error',invalid);e.textContent=msg||(invalid?'Check the durations. Try 4, 8, R:4 or 4.':mode==='tap'?'Start when you are ready. Hold each key for as long as its note. Esc stops.':parts.length?info:'Press Start, then tap the rhythm on any keys. You can also draw it on the line or type durations.')})
+}
+function controls(){
+ const tapping=mode==='tap'
+ each('.top button,.top input,.top select,textarea,.use,.cancel,.help',e=>e.disabled=tapping)
+ each('.seg',g=>[...g.children].forEach((b,i)=>{b.classList.toggle('active',i===feel);b.disabled=tapping||!tick}))
+ each('.beats',g=>{g.classList.toggle('many',nbeats()>17);g.innerHTML=Array.from({length:nbeats()},(_,i)=>'<button '+(tapping||!tick?'disabled':'')+' class="'+(strong.includes(i)?'active':'')+'">'+(i+1)+'</button>').join('')})
+ each('.reset',b=>b.disabled=tapping||bpm===120)
+ each('.start',b=>{b.innerHTML=tapping?'■ Stop':'<span class="dot">●</span> '+(parts.length?'Do Over':'Start');b.classList.toggle('stop',tapping);b.disabled=mode==='play'})
+ each('.play',b=>{b.textContent=mode==='play'?'■ Stop':'▶ Play Back';b.disabled=tapping||!parts.length||invalid})
+ each('.use',b=>b.disabled=!!mode||!parts.length||invalid)
+ each('textarea',e=>e.hidden=mode==='play')
+ each('.mirror',e=>e.hidden=mode!=='play')
+ status()
+}
+const X=q=>14+72*q
+function draw(typing=false){
+ let total=sum(),width=Math.max(826,X(total+Math.min(2,bar()))+14),s='',pos=0
+ const path=(d,c='var(--ink)',w=1.6)=>'<path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="'+w+'"/>'
+ for(let j=0;j<width/72;j+=1/3===grid?1/3:Math.min(grid,.5)){
+ let x=X(j),a=Math.abs(j/bar()-Math.round(j/bar()))<.0001,b=Math.abs(j-Math.round(j))<.0001
+ s+=path('M'+x+' '+(a?0:b?22:49)+'V169',a?'var(--stroke)':b?'var(--grip)':'var(--line)',a?1.8:1)
+ }
+ s+=path('M0 67H'+width,'var(--stroke)',1)
+ let beamed=false
+ parts.forEach((d,i)=>{
+ let x=X(pos),w=72*Math.abs(d),rest=d<0,on=sel===i,short=d>0&&d<=.5,beam=short&&!beamed&&parts[i+1]===d&&round((pos+d)%bar())!==0
+ s+='<g class="note '+(index===i?'playing':'')+'" data-i="'+i+'">'
+ if(rest)s+=path('M'+(x+7)+' 54l6 7-6 6 6 7q-11-5-4 7','var(--muted)',2.5)
+ else{
+ const y=drums?107:67
+ s+='<ellipse cx="'+x+'" cy="'+y+'" rx="5.5" ry="4" transform="rotate(-19 '+x+' '+y+')" fill="'+(d>=2?'var(--field)':'var(--ink)')+'" stroke="var(--ink)" stroke-width="1.5"/>'
+ if(d<4)s+=path('M'+(x+5)+' '+y+'v-40')
+ if(beam)s+=path('M'+(x+4)+' '+(y-39)+'h'+(w+2),'var(--ink)',4)
+ if(short&&!beamed&&!beam)s+=path('M'+(x+5)+' '+(y-40)+'q11 9 8 18','var(--ink)',2.5)
+ if(d<=.25)s+=path('M'+(x+5)+' '+(y-31)+'h'+(beam?w:7),'var(--ink)',3)
+ if(token(d).endsWith('.'))s+='<circle cx="'+(x+12)+'" cy="'+(y-5)+'" r="2" fill="var(--ink)"/>'
+ beamed=beam
+ if(!drums)s+='<rect class="block '+(on?'chosen':'')+'" x="'+(x+2)+'" y="92" width="'+Math.max(3,w-4)+'" height="67" rx="4"/>'
+ else if(on)s+='<circle cx="'+x+'" cy="107" r="11" stroke="var(--accent)" stroke-width="2" fill="none"/>'
+ }
+ s+='<text x="'+(x+w/2)+'" y="192" text-anchor="middle" style="'+(on?'font-weight:600;fill:var(--accent)':rest?'fill:var(--muted)':'')+'">'+token(d)+'</text><rect x="'+x+'" y="14" width="'+w+'" height="192" fill="transparent" style="cursor:'+(rest?'crosshair':'grab')+'"/>'
+ if(!rest&&!drums)s+='<rect x="'+(x+w-8)+'" y="88" width="8" height="78" fill="transparent" style="cursor:ew-resize"/>'
+ s+='</g>';pos+=Math.abs(d)
+ })
+ s+='<g class="live"></g>'
+ each('.track',t=>t.innerHTML='<svg width="'+width+'" height="100%" viewBox="0 0 '+width+' 224" preserveAspectRatio="none">'+s+'</svg>')
+ const bars=round(total/bar())
+ each('.length',e=>e.textContent=total?Number(bars.toFixed(2))+(bars===1?' bar':' bars'):'')
+ each('textarea',e=>{if(!typing||document.activeElement!==e)e.value=typing?document.activeElement.value:text()})
+}
+function backup(){historyList.push(parts.slice());if(historyList.length>60)historyList.shift()}
+function reset(){
+ stop();historyList=[];invalid=false;sel=4;parts=drums?[1,.5,.5,1,1,1.5,.5,2]:[1,.5,.5,-1,1,1.5,.5,2]
+ each('#views button',(b,i)=>b.classList.toggle('active',i===Number(drums)))
+ each('.track',t=>t.scrollLeft=0);tip.textContent=intro;controls();draw();fit()
+}
+function stop(){
+ cancelAnimationFrame(frame);mode='';index=beating=-1;held.clear();press=begin=null
+ each('.count',e=>e.textContent='');controls();draw()
+}
+function markBeat(q){
+ let n=nbeats(),i=Math.floor(q*n/bar())%n
+ if(i===beating)return
+ beating=i
+ each('.beats',g=>[...g.children].forEach((b,j)=>b.classList.toggle('now',i===j&&tick)))
+}
+function scrollToQ(q){
+ each('.track',t=>{if(X(q)-t.scrollLeft>790||X(q)<t.scrollLeft)t.scrollLeft=Math.max(0,X(q)-100)})
+}
+function run(){
+ const now=performance.now(),q=(now-origin)/unit()
+ markBeat(q)
+ if(mode==='play'){
+ if(q>=sum())return stop()
+ let i=0;while(i<parts.length&&at(i+1)<=q)i++
+ if(i!==index){index=i;draw();each('.mirror',e=>e.innerHTML=parts.map((d,j)=>j===i?'<mark>'+token(d)+'</mark>':token(d)).join(' '))}
+ scrollToQ(q)
+ each('.live',e=>e.innerHTML='<path d="M'+X(q)+' 0v215" stroke="var(--down)" stroke-width="2"/>')
+ }else if(mode==='tap'){
+ const counting=tick&&q<2*bar()
+ each('.count',e=>e.textContent=counting?beating+1:'')
+ if(begin!==null){
+ let elapsed=(now-begin)/unit()
+ if(bars&&elapsed>=bars*bar()||!held.size&&elapsed-last>=2*bar())return finish()
+ if(press!==null){
+ let x=X(press),end=X(elapsed)
+ each('.live',e=>{if(+e.parentNode.getAttribute('width')<end+6){e.parentNode.setAttribute('width',end+300);e.parentNode.setAttribute('viewBox','0 0 '+(end+300)+' 224')}
+ e.innerHTML='<path d="M'+x+' 67H'+end+'" stroke="var(--down)" stroke-width="4"/><circle cx="'+end+'" cy="67" r="6" fill="var(--down)"/>'})
+ scrollToQ(elapsed)
+ }
+ }
+ }
+ frame=requestAnimationFrame(run)
+}
+function start(action){
+ document.activeElement.blur()
+ if(mode){if(mode==='tap')finish();else stop();return}
+ if(action==='tap'){backup();parts=[];sel=-1;invalid=false;begin=press=null;last=0}
+ mode=action;origin=performance.now();each('.track',t=>t.scrollLeft=0);controls();draw();run()
+}
+function down(key){
+ if(mode!=='tap'||tick&&(performance.now()-origin)/unit()<2*bar())return
+ if(begin===null)begin=performance.now()
+ if(!held.size)press=Math.max(0,(performance.now()-begin-Number($('[data-id=down]').value))/unit())
+ held.add(key)
+}
+function up(key){
+ if(!held.delete(key)||held.size||press===null)return
+ last=(performance.now()-begin)/unit()
+ let pos=Math.max(sum(),snap(press)),gap=round(pos-sum())
+ if(gap>0){if(drums&&parts.length)parts[parts.length-1]+=gap;else parts.push(-gap)}
+ let end=Math.max(pos+grid,snap(last-Number($('[data-id=up]').value)/unit()))
+ if(bars)end=Math.min(bars*bar(),end)
+ if(end>pos)parts.push(round(end-pos))
+ press=null;draw()
+}
+function finish(){
+ for(const k of held)up(k)
+ if(parts.length&&bars&&sum()<bars*bar())parts.push(-round(bars*bar()-sum()))
+ if(!parts.length&&historyList.length)parts=historyList.pop()
+ stop()
+}
+function edit(i,start,len,old=parts){
+ const from=sum(old.slice(0,i)),to=from+Math.abs(old[i])
+ const lo=from+(old[i-1]<0?old[i-1]:0),hi=old[i+1]<0?to-old[i+1]:i===old.length-1?Infinity:to
+ const left=old.slice(0,i-(old[i-1]<0?1:0)),right=old.slice(i+1+(old[i+1]<0?1:0))
+ start=Math.max(lo,Math.min(start,hi-len));len=Math.min(len,hi-start)
+ if(start-lo>.0001)left.push(-round(start-lo))
+ sel=left.length;left.push(round(len))
+ if(hi!==Infinity&&hi-start-len>.0001)left.push(-round(hi-start-len))
+ parts=left.concat(right);draw()
+}
+function point(e,t){return Math.max(0,(e.clientX-t.getBoundingClientRect().left)*860/t.closest('main').getBoundingClientRect().width/72+(t.scrollLeft-14)/72)}
+each('.track',t=>{
+ t.onpointerdown=e=>{
+ if(mode==='play'||invalid)return
+ t.focus();t.setPointerCapture(e.pointerId)
+ if(mode==='tap'){down('mouse');return}
+ const p=point(e,t),g=e.target.closest('[data-i]'),i=g?+g.dataset.i:parts.findIndex((_,i)=>at(i+1)>p)
+ if(i===-1){backup();let gap=round(snap(p)-sum());if(gap>0)parts.push(-gap);parts.push(grid);sel=parts.length-1;draw();controls();return}
+ const a=at(i),len=Math.abs(parts[i])
+ if(parts[i]<0){backup();const x=Math.max(0,Math.min(len-grid,snap(p-a))),d=Math.min(grid,len)
+ parts.splice(i,1,...[-x,d,-round(len-x-d)].filter(z=>Math.abs(z)>.0001));sel=x?i+1:i;draw();return}
+ sel=i;draw()
+ const old=parts.slice(),edge=p>a+len-.13&&!drums
+ let moved=false
+ t.onpointermove=ev=>{
+ if(!t.hasPointerCapture(ev.pointerId)||mode)return
+ let delta=snap(point(ev,t)-p)
+ if(!delta&&!moved)return
+ if(!moved)backup();moved=true
+ if(drums&&i>0){parts=old.slice();delta=Math.max(grid-old[i-1],Math.min(len-grid,delta));parts[i-1]+=delta;parts[i]-=delta;draw()}
+ else if(!drums)edit(i,edge?a:a+delta,edge?Math.max(grid,Math.min(len+delta,old[i+1]>0?len:old[i+1]<0?len-old[i+1]:100)):len,old)
+ }
+ }
+ t.onlostpointercapture=()=>{t.onpointermove=null;up('mouse')}
+ t.ondblclick=()=>{if(mode||parts[sel]<grid*2)return;backup();const d=parts[sel],l=snap(d/2);parts.splice(sel,1,l,round(d-l));draw()}
+})
+$('#themes').onclick=e=>{if(e.target.tagName==='BUTTON'){theme=[...e.currentTarget.children].indexOf(e.target);fit()}}
+$('#views').onclick=e=>{if(e.target.tagName==='BUTTON'){drums=!![...e.currentTarget.children].indexOf(e.target);reset()}}
+$('#restore').onclick=()=>{bpm=120;grid=.5;meter='4/4';bars=0;feel=1;tick=true;strong=[0];each('select',s=>s.selectedIndex=s.dataset.id==='grid'?1:0);each('input',x=>{x.value=x.dataset.id==='tempo'?120:0;x.checked=x.dataset.id==='ticks'});reset()}
+wrap.onclick=e=>{
+ const b=e.target.closest('button');if(!b||b.disabled)return
+ const pos=[...b.parentNode.children].indexOf(b),c=b.classList
+ if(c.contains('play'))start('play')
+ else if(c.contains('start'))start('tap')
+ else if(c.contains('reset')){bpm=120;each('[data-id=tempo]',x=>x.value=bpm);controls()}
+ else if(b.closest('.seg')){feel=pos;strong=[0];controls()}
+ else if(b.closest('.beats')){strong=strong.includes(pos)?strong.filter(n=>n!==pos):strong.concat(pos);controls()}
+ else{tip.textContent=c.contains('help')?intro:'Silent visual preview only. Calibration and changes to a recipe are unavailable.';fit()}
+}
+wrap.onchange=e=>{
+ const b=e.target,k=b.dataset.id;if(!k)return
+ if(mode==='play')stop()
+ if(k==='tempo'){bpm=Math.min(400,Math.max(20,+b.value||120));b.value=bpm}
+ if(k==='meter'){meter=b.value;feel=['6/8','9/8','12/8'].includes(meter)?0:1;strong=[0]}
+ if(k==='grid')grid=[1,.5,.25,1/3][b.selectedIndex]
+ if(k==='bars')bars=+b.value||0
+ if(k==='ticks')tick=b.checked
+ each('[data-id='+k+']',x=>{x.checked=b.checked;x.value=b.value})
+ controls();if(!invalid)draw()
+}
+wrap.oninput=e=>{
+ if(e.target.tagName!=='TEXTAREA')return
+ let str=e.target.value.trim()
+ const seq=str?str.split(/\s+/).map(x=>{
+ const m=/^(R:)?(1|2|4|8|16|32|64)(\.|t)?(?:\*(\d+(?:\.\d+)?))?$/i.exec(x)
+ return m?(m[1]?-1:1)*4/+m[2]*(m[3]==='.'?1.5:m[3]?2/3:1)*Number(m[4]||1):NaN
+ }):[]
+ invalid=seq.some(x=>!x||Math.abs(x)>64)||sum(seq)>128
+ if(!invalid){backup();parts=seq;sel=-1;draw(true)}
+ else each('textarea',x=>{if(x!==e.target)x.value=e.target.value})
+ controls()
+}
+onkeydown=e=>{
+ if(mode==='tap'){
+ if(e.key==='Escape'){finish();e.preventDefault();return}
+ if(!e.repeat)down(e.code)
+ e.preventDefault();return
+ }
+ if(e.key==='Escape'&&mode){stop();return}
+ if(mode||e.target.matches('input,textarea,select'))return
+ if(e.ctrlKey&&e.key.toLowerCase()==='z'&&historyList.length){parts=historyList.pop();sel=-1;invalid=false;draw();controls();e.preventDefault();return}
+ if(e.key==='Delete'&&parts[sel]>0){backup();if(drums)parts.splice(sel,1);else parts[sel]*=-1;sel=-1;draw();controls()}
+ if(e.key.startsWith('Arrow')&&e.target.matches('.track')){
+ e.preventDefault();const d=e.key==='ArrowLeft'?-1:1
+ if(e.shiftKey&&parts[sel]>0&&!drums){backup();let len=parts[sel];if(d===1&&parts[sel+1]>0)return;edit(sel,at(sel),Math.max(grid,len+d*grid))}
+ else{let i=sel+d;while(parts[i]<0)i+=d;if(parts[i]){sel=i;draw();scrollToQ(at(i))}}
+ }}
+onkeyup=e=>up(e.code)
+window.onblur=()=>{if(mode==='tap')finish()}
+onresize=fit
+reset()
+</script></html>

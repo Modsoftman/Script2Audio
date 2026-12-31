@@ -1,0 +1,347 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Script and recipe · Daylight and Walnut</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#252629;color:#eee;font:14px 'Segoe UI',sans-serif}
+button,select{font:inherit;color:inherit;cursor:pointer}
+header,nav,.stage,.row,footer,.heading,.stageLine,.usage,.stat,.panelTop{display:flex;align-items:center}
+header{justify-content:center;gap:16px;padding:13px;flex-wrap:wrap}
+header strong{font:19px Georgia}nav{background:#18191b;border-radius:8px;padding:3px;gap:2px}
+header button,select{background:none;border:none;padding:7px 13px;border-radius:5px}
+header button:hover,select{background:#393a3c}
+header .on,header .on:hover{background:#f5efe4;color:#26211e}
+select{color-scheme:dark}header label{color:#dad5d0;display:flex;gap:9px;align-items:center}
+.stage{justify-content:center;gap:16px;align-items:start;padding:14px 8px}
+article{position:relative;overflow:hidden;border-radius:7px;box-shadow:0 6px 15px #0002}
+main{width:560px;transform-origin:top left;position:absolute;display:flex;flex-direction:column;
+--paper:#fffcf6;--side:#f5efe4;--ink:#302a26;--muted:#786858;--line:#dfd6c7;--accent:#974523;--wash:#f6e5d5;--field:#fffdf9;--note:#367785;--danger:#af392c;--play:#acd6cc;--edge:#579889;--playtext:#123f39;--white:#fffdf7;--black:#352e29;--stroke:#b8ac99;--amber:#ecc077;--grip:#e3dbcc;--groove:#bdb3a2;--selected:#f0dfbb;--seltext:#503e21;--rim:#b99a62;
+background:var(--paper);color:var(--ink);color-scheme:light}
+.w{--paper:#26211e;--side:#1d1917;--ink:#f4e8d9;--muted:#c2afa0;--line:#493f37;--accent:#ffb47e;--wash:#503729;--field:#322b26;--note:#95d3c6;--danger:#ff9991;--play:#555d5a;--edge:#818e89;--playtext:#fff;--white:#d7cbb9;--black:#231e1b;--stroke:#776b5d;--amber:#ecae55;--grip:#55493e;--groove:#917e6b;--selected:#55462e;--seltext:#ffe6b3;--rim:#ac8d56;color-scheme:dark}
+
+main{--rose:#f4d4cb;--red:#b04b41;--warn:#8b3029;--meter:#34786b;font-variant-numeric:tabular-nums}
+main.w{--rose:#633639;--red:#ed8b80;--warn:#ffdfd9;--meter:#95d3c6}body{background:#242528;font:14px/1.4 'Segoe UI',sans-serif}
+header{gap:15px;padding:12px;background:#1e1f21}
+header button,header select{padding:7px 11px}
+#pages{display:flex;align-items:center;flex-wrap:wrap;gap:7px;justify-content:center;padding:12px 8px 0}
+#pages button{font-size:14px;display:flex;gap:9px;align-items:center;background:none;padding:6px 12px;border-radius:5px;border:1px solid transparent;color:#e5e2db}
+#pages button:hover{background:#38393b}#pages .chosen{background:#49433c;border-color:#675c4d;color:#ffddb6}
+#pages select{font-size:13px}#pages span{height:24px;border-left:1px solid #ffffff29;margin:0 6px}
+#pages button b{font-weight:400;color:#afa79c;font-size:12px}
+.stage{justify-content:center;display:flex;gap:16px;padding:14px 14px 10px}
+article{flex:1;max-width:830px;min-width:0;overflow:hidden;border-radius:7px}
+main{position:relative;width:100%;height:clamp(480px,calc(100dvh - 181px),940px);--z:1;--cue:#846441;--hilite:#bdded8;--lit:#f5d893;--error:#f7dbd4;--caret:#824125;--ready:#f5c400}
+main.w{--cue:#d4b48e;--hilite:#305c56;--lit:#715022;--error:#643431;--caret:#ffca9c;--ready:#f1c341}
+.top,.bottom,.recipeTools,.legend,.set,.group{display:flex;align-items:center;gap:9px}
+.top,.bottom{background:var(--side);padding:10px 17px;flex:none;flex-wrap:wrap}
+.top{border-bottom:1px solid var(--line);min-height:53px}
+.bottom{border-top:1px solid var(--line);min-height:45px}
+.sp{flex:1}.title{font:19px Georgia}
+small,.info{font-size:13px;color:var(--muted)}
+main button{background:var(--field);border:1px solid var(--line);color:var(--ink);padding:4px 10px;border-radius:5px;display:inline-flex;gap:5px;align-items:center;justify-content:center;min-height:27px;font-size:13px;white-space:nowrap}
+main button:hover{border-color:var(--accent)}main .play{background:var(--play);color:var(--playtext);border-color:var(--edge);font-size:14px;min-width:100px}
+main button.pressed{background:var(--selected);color:var(--seltext);border-color:var(--rim)}
+main svg{width:16px;height:16px;flex:none}
+.scroll{overflow:auto;min-height:0;flex:1;scrollbar-width:thin;scrollbar-color:var(--stroke) transparent;scroll-padding:24px;overscroll-behavior:contain}
+.paper{padding:0 0 25px}
+.line{border-left:4px solid transparent;display:flex;padding:6px 16px 6px 19px;align-items:flex-start;gap:8px;position:relative}
+.line.ready{border-color:var(--ready)}.line.missing{border-color:var(--red)}.line.prep{border-color:#4896ce}
+.line.selected{background:var(--wash)}.line.sounding{background:color-mix(in srgb,var(--amber) 24%,var(--paper))}
+.paper{--separator:color-mix(in srgb,var(--ink) 16%,transparent)}.w .paper{--separator:color-mix(in srgb,var(--ink) 20%,transparent)}
+.scriptRows .line,.blanks .paper>:is(.line,.blank,.section){box-shadow:inset 0 -1px var(--separator)}
+.blank{height:calc(22px * var(--z));display:none;border-left:4px solid transparent}
+.blanks .blank{display:block}.blanks .section{border-top:0}
+.scriptRows .ready+.blank:has(+.ready){border-color:var(--ready)}
+#blankSwitch{display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;padding:4px 8px}
+#blankSwitch input{accent-color:#edc79e;width:15px;height:15px;margin:0}
+.line.division{padding:16px 16px 10px 19px}
+.line:first-child{border-top:none}
+.line.cue{padding-block:4px}
+.line.comment{padding-block:7px 2px}
+.line.def,.line.sound{padding-block:6px}
+.line .flag{width:34px;flex:none;color:var(--note);padding-top:calc(12px * var(--z) - 8px);display:grid;grid-template-columns:16px 16px;gap:2px;align-items:center;justify-items:center}
+.flag>svg,.flag:before{grid-area:1/2}
+.flag .bookmark{grid-area:1/1;display:flex;color:var(--accent)}
+.flag .bookmark svg{width:calc(7px * var(--z));height:calc(11px * var(--z))}
+[contenteditable]{outline:none;cursor:text;caret-color:var(--caret);white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;min-height:1.5em;flex:1;tab-size:4}
+[contenteditable]::selection,[contenteditable] *::selection{color:var(--ink);background:var(--hilite)}
+[contenteditable]:focus{outline:none}
+.edit{font:calc(16px * var(--z))/1.5 Georgia,serif}
+.division .edit{font:calc(22px * var(--z))/1.25 Georgia}
+.def .edit,.sound .edit,.cue .edit,.comment .edit{font:calc(15px * var(--z))/1.5 'Segoe UI',sans-serif}
+.comment .edit,.dim,.hash{color:var(--muted)}
+.comment .edit{font-style:italic}
+.cue .edit{color:var(--cue)}
+.name{color:var(--accent);font-weight:700}
+.direction{font:italic calc(15px * var(--z))/1.6 Georgia;color:var(--muted)}
+.pron{text-decoration:underline dotted var(--note);text-underline-offset:3px;text-decoration-thickness:1.5px}
+.action{color:var(--accent);font-weight:600}
+.section{display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);padding:15px 18px 7px 23px;font:calc(19px * var(--z)) Georgia}
+.section:first-child{border-top:0}
+.section small{font:13px 'Segoe UI'}
+.fold{position:absolute;left:3px;top:10px}
+main .fold,main .plus{font:16px 'Segoe UI';width:17px;height:17px;min-height:17px;padding:0;line-height:14px;border-radius:4px;color:var(--muted)}
+main .plus{margin:0 3px;vertical-align:middle}
+.folded{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px;flex:1;min-width:0;font:calc(15px * var(--z))/1.5 'Segoe UI'}
+.folded .edit{flex:0 1 auto;min-width:24px}
+#hint{color:#c5c1bc;font-size:13px;text-align:center;margin:0 auto;padding:0 13px 11px}
+.legend{font-size:13px;color:var(--muted);gap:14px;flex-wrap:wrap}
+.legend span{display:flex;align-items:center;gap:6px}.legend i{width:10px;height:10px;border-radius:2px;display:inline-block}
+.badge{font-size:13px;color:var(--warn);background:var(--rose);border-left:4px solid var(--red);padding:5px 9px}
+.workspace{flex:1;min-height:0;display:flex;flex-direction:column;padding:16px 18px 0}
+.recipeTools{margin-bottom:10px;flex-wrap:wrap}
+.recipe{background:var(--field);border:1px solid var(--stroke);border-radius:5px;padding:12px 14px;min-height:108px;flex:none;max-height:68%;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--stroke) transparent;font:calc(16px * var(--z))/1.5 'Segoe UI';scroll-padding:16px}
+.recipe:focus{border-color:var(--edge);box-shadow:0 0 0 1px var(--edge)}
+.token{cursor:text;border-radius:3px}
+.token.cursor{outline:1.5px solid var(--rim);outline-offset:1px;background:var(--selected);color:var(--seltext)}
+.token.lit{background:var(--lit);box-shadow:0 0 0 2px var(--lit);color:var(--ink)}
+.token.bad{background:var(--error);border-bottom:2px solid var(--red);color:var(--warn)}
+.token.gap{outline:1px solid var(--note)}.token.gap.cursor{outline:2px solid var(--note)}
+.controls{margin-top:6px;border-top:1px solid var(--line);padding:12px 0;display:flex;gap:5px;flex-wrap:wrap}
+.status{padding:10px 0;min-height:46px}
+.plain .selected .edit span:not(.bad,.lit,.cursor,.pron),.plain.focused .recipe span:not(.bad,.lit,.cursor){font:inherit;color:inherit}
+.plain .selected .edit{color:var(--ink)}
+.knob{height:16px;display:flex;position:relative;justify-content:center;align-items:center;flex:none}
+.knob svg{width:53px;height:10px;pointer-events:none;color:var(--groove)}
+.hand{display:grid;place-items:center;cursor:ns-resize;touch-action:none;width:61px;height:16px;position:relative;z-index:1}
+.hand:hover,.hand:active{--grip:#e3cfa4;--groove:#b8893e}
+.knob:has(.hand:hover):before,.knob:has(.hand:active):before{position:absolute;content:'';inset:5px 0;background:var(--amber);mask:linear-gradient(90deg,transparent,#0007,transparent)}
+.knob:has(.hand:active):before{background:repeating-radial-gradient(circle,#fff 0,var(--amber) 16px,var(--amber) 44px);animation:glow .629s linear infinite}
+@keyframes glow{to{background-position:44px 0}}
+main button:focus-visible,header :focus-visible,#pages :focus-visible{outline:2px solid var(--note,#95d3c6);outline-offset:2px}
+[hidden]{display:none!important}
+@media(max-width:850px){.stage{display:grid;grid-template-columns:minmax(0,1fr)}header{gap:7px}main{height:680px}}
+::highlight(mirror){background-color:#bdded8;color:#302a26}
+.w ::highlight(mirror){background-color:#305c56;color:#f4e8d9}
+main .recipeTools button{font-size:19px;line-height:1;padding:2px 9px}
+main .recipeTools .title{font-size:20px}
+main .token.gap{outline-color:var(--note)}
+@media(max-height:660px){.workspace{overflow:auto}.recipe{min-height:135px}}
+
+.current main{--paper:#fbf8f2;--side:#f4efe5;--muted:#6b6152;--ink:#242321;--line:#e3dbcc;--wash:#eae7e2;--note:#0067c0;--ready:#ffd600;--field:white;--hilite:#90c8f6;--caret:var(--ink)}
+.current main.w{--paper:#1e1b17;--side:#24201b;--muted:#afa38f;--ink:#f8f8f8;--line:#3a332a;--wash:#322f2a;--note:#77bbf4;--field:#2a251f;--hilite:#244e76}
+.current .line:not(.division) .edit,.current .folded{font:calc(16px * var(--z))/1.4 'Segoe UI',sans-serif;color:var(--ink)}
+.current .line.comment .edit{font-style:italic;color:var(--muted)}
+.current .line .edit span:not(.pron),.current .recipe span:not(.bad,.lit,.cursor){font:inherit;color:inherit}
+.current .line{padding:10px 30px 10px 14px}
+.current .line.def,.current .line.sound,.current .line.comment{padding-block:4px}
+.current .line.division{border-top:0}
+.current .division .edit{font-size:calc(21px * var(--z))}
+.current .division.sub .edit{font-size:calc(18px * var(--z))}
+.line.titlebox .edit{font-size:calc(26px * var(--z))}
+.current .recipe{line-height:1.4}.current .recipeTools .title{font:13px 'Segoe UI';color:var(--muted)}
+.current .line.missing{border-color:#d93a3a}.current .line.prep{border-color:#2f7de1}
+.line.sounding{background:#482da44e}.line.sounding .flag:before{content:'▶';font-size:12px}.line.sounding .flag>svg{display:none}
+.token.gap{outline-color:var(--rim)!important}.token.gap.cursor{background:transparent;color:inherit;outline:2.5px solid var(--rim)}
+.status{padding:0;min-height:0;min-width:0}
+.workspace{background:var(--side);padding:16px 18px 18px}
+.recipe{max-height:calc(100% - 94px);flex-shrink:1}
+main:has(.recipe){height:clamp(365px,calc(100dvh - 210px),625px)}
+.previewCaption{display:flex;align-items:center;padding:7px 12px;gap:8px;color:#dad7d2;font-size:13px;background:#343538;min-height:44px}
+.previewCaption button{background:#45474a;border:1px solid #626365;display:flex;align-items:center;gap:5px;padding:4px 10px;color:white;font-size:13px;border-radius:5px}
+.previewCaption svg{width:13px;height:13px}
+main{height:clamp(460px,calc(100dvh - 232px),885px)}
+#hint{line-height:1.42}
+</style>
+<header><strong>Editing</strong><nav><button>Daylight</button><button>Walnut</button><button>Side by side</button></nav>
+<label>Text style<select id="style"><option>Proposed · styled</option><option>Proposed · plain while editing</option><option>Current app (approx.)</option></select></label><label>Text<select id="size"><option value="1">Normal</option><option value="1.25">Large</option><option value="1.5">Larger</option></select></label><button id="reset">↺ Reset</button></header>
+<div id="pages"><button data-page="0"><b>01</b> Script</button><button data-page="1"><b>02</b> Definitions</button><button data-page="2"><b>03</b> Sounds</button><button data-page="3"><b>04</b> Synthesize · Recipe</button><span></span><select id="example" aria-label="Example"></select><label id="blankSwitch"><input type="checkbox" id="blanks">Show Blanks</label></div>
+<div class="stage"><article><main></main></article><article><main class="w"></main></article></div>
+<div id="hint"></div>
+<script>
+const paths={menu:'M3 5h18M3 12h18M3 19h18',up:'M12 21V3m-8 8 8-8 8 8',down:'M12 3v18m-8-8 8 8 8-8',trash:'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 5 2l-2 2v1m0 3v.2',v:'M5 9l7 7 7-7',reset:'M4 10a8 8 0 1 1 1 7M4 4v6h6',loop:'M3 10V6h17l-3-3m3 3-3 3M21 14v4H4l3 3m-3-3 3-3',play:'M6 3l14 9-14 9z',prev:'M4 4v16M19 4 7 12l12 8z',next:'M20 4v16M5 4l12 8-12 8z',start:'M2 4v16M6 4v16M21 4 9 12l12 8z',end:'M22 4v16M18 4v16M3 4l12 8-12 8z',note:'M10 16V3l8 2v4l-8-2M10 16a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0',Metadata:'M4 3h16v18H4zM8 8h8M8 12h8M8 16h4',Voices:'M8 11a4 4 0 1 0 0-8 4 4 0 1 0 0 8M2 21v-2a6 5 0 0 1 12 0v2M16 4q7 4 0 7M17 14q6 1 5 7',Sounds:'M2 10v4m5-8v12m5-16v20m5-15v10m5-7v4',Pronunciations:'M3 16V4h18v13H9l-6 4zM7 10h10',Script:'M4 4h16M4 9h12M4 14h16M4 19h9'}
+function ribbon(){return '<svg class="ribbon" viewBox="0 0 7 11" fill="currentColor"><path d="M0,0 H7 V11 L3.5,8 L0,11 Z"/></svg>'}
+function icon(k){return '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="'+('play prev next start end note'.split(' ').includes(k)?'currentColor':'none')+'"><path d="'+paths[k]+'"/></svg>'}
+const src=["# The Keeper of Gull Rock","[volume=45]","","","METADATA","Author: Claude Code Opus 5.5","Narrator: The script2audio cast","Cover: art/cover.jpg","Year: 2026","Genre: Audiobook","Description: A tale of mysterious events in a lighthouse","Publisher: Modsoftman","","","VOICES","[tempo=1.2; volume=150]","Narrator: Rupert; speed=0.95; pitch=-2; volume=125 [calm and unhurried, like a bedtime story]","Caoimhe: Nadia; effect=room [wry and a little tired]","Old Tom: Victor; speed=0.9; tempo=0.8; pitch=-2; effect=room; language=en","French Operator: Hélène; effect=radio; volume=80; language=fr [urgent, through static]","Radio Operator: Amina; speed=1.1; tempo=1.05; effect=radio; volume=87","","","SOUNDS","[volume=112]","","// The opening of an old radio play.","// The last chord is held for the title to be","// spoken over, while a cue fades it out.","fanfare: [organ, t=120","  { v=75 d=8t","    3{ (C3 C4 Eb4 G4) } (Ab2 C4 Eb4 Ab4 C5):2.","    3{ (F2 C4 F4 Ab4) } (B2 F4 Ab4 B4 D5):2.","    3{ (G2 D4 G4 B4) } (F#2 F#4 A4 C5 Eb5):2.","    3{ (G2 G4 B4 D5) } (C2 G3 C4 Eb4 G4 C5):1*4","  | i=trumpet v=100 d=8t","    3{ G4 } C5:2. 3{ Ab4 } D5:2. 3{ B4 } Eb5:2. 3{ D5 } G5:1 R:1*3","  | i=trombone v=80 d=8t","    3{ C3 } Ab2:2. 3{ F3 } B2:2. 3{ G3 } F#2:2. 3{ G2 } C3:1 R:1*3","  | i=timpani v=90 d=8t","    3{ C3 } Ab2:2. 3{ F2 } B2:2. 3{ G2 } F#2:2. 3{ G2 }","    v=90 v~ 64{ C2:16 } v=30","  | i=drums v=70 R:4 crash:2. R:4 crash:2. R:4 crash:2. R:4 v=100 (kick crash):2. }","]; volume=95","","// The same theme to close: a low chord swells","// under \"The End\", and then the opening motif","// comes back and ends in a major key.","closing: [organ, t=120","  { d=8t v=25 v~ (C2 G2 C3 Eb3 G3):1. v=75","    3{ (F2 C4 F4 Ab4) } (Ab2 C4 Eb4 Ab4 C5):2.","    3{ (G2 D4 G4 B4) } (G2 F4 G4 B4 D5):2.","    3{ (G2 G4 B4 D5) } (C2 G3 C4 E4 G4 C5):1.","  | i=strings v=20 v~ (C3 G3 C4 Eb4):1. v=70","    (F3 C4 F4 Ab4):1 (G3 D4 F4 B4):1 (G3 B3 D4 G4):4 (C3 G3 E4 C5):1.","  | i=trumpet v=100 d=8t R:1.","    3{ Ab4 } C5:2. 3{ B4 } D5:2. 3{ D5 } E5:1.","  | i=trombone v=80 d=8t R:1.","    3{ F3 } Ab2:2. 3{ G3 } G2:2. 3{ G2 } C3:1.","  | i=timpani d=8t v=10 v~ 24{ C2:16 } v=90","    3{ F2 } Ab2:2. 3{ G2 } G2:2. 3{ G2 } v=60 v~ 20{ C2:16 } v=100 C2:4","  | i=drums v=70 R:1. R:4 crash:2. R:4 crash:2. R:4 v=100 (kick crash):1. }","]; volume=95","","// Rain, wind and far thunder, for as long","// as the story. The close thunder has cues","// of its own, so that it comes when needed.","storm: [weather, t=60","  { f=65 28{ rain:4 }","  | f=35..70 28?{ wind:4 }","  | f=15..50 9?{ T:5..12 thunder } }","]; effect=through-door; volume=100","","lightning: [weather, f=95 thunder]","knock: [foley, t=180 u=6 f=60 3{ knock }]; effect=room","pounding: [foley, t=276 u=7 f=95 6{ knock }]; effect=room","pounding again: sounds/knocking.mp3; effect=room; volume=110","door opens: [foley, f=75 dooropen]; effect=room; volume=170","door slams: [foley, f=90 doorshut]; effect=room","","Tom comes in: [foley, t=90 u=10 f=75 p=50 p~ 2?{ stonestep } p=40 stonestep]; effect=room; volume=187","","Tom sits down: [foley, t=96 u=10 f=45 p=40 p~ 6{ woodstep } p=-50]; effect=room; volume=147","static: [static]; volume=107","","// A big band on Caoimhe's old radio, in a","// gentle swing that loops without a gap.","radio swing: [clarinet, t=108 a=0","  { v=100 d=4 2{","      R (C4 F4 A4):4t (F4 A4 C5):8t (F4 A4 D5):4t (F4 A4 C5):8t (C4 F4 A4)","      (F#4 A4 C5):2. R","      R (D4 G4 Bb4):4t (F4 Bb4 D5):8t (Bb4 D5 F5):4t (F4 Bb4 D5):8t (D4 G4 Bb4)","      (E4 Bb4 D5) (E4 G4 C5):2 R }","    R (C4 F4 A4):4t (F4 A4 C5):8t (F4 A4 D5):4t (A4 D5 F5):8t (F4 A4 D5)","    (A4 C5 Eb5):2. R","    (F4 Bb4 D5) (F4 Bb4 D5):4t (Bb4 D5 F5):8t (F4 Bb4 Db5):2","    (F4 A4 C5):2 R:2","    (G4 C5 E5):4t (E4 A4 C5):8t (C4 G4 A4) (A3 C4 F#4) (C4 F#4 A4)","    (D4 G4 Bb4):4t (F4 Bb4 D5):8t (F4 Bb4 D5) (E4 Bb4 C5) (Bb3 E4 G4)","    (A3 C4 F4):2. R","    R:1","  | i=piano v=62 d=4","    F2 A2 C3 A2 D3 C3 A2 F#2 G2 Bb2 D3 Bb2 C3 Bb2 G2 E2","    F2 C3 A2 F2 D3 A2 F#2 D2 G2 D3 Bb2 G2 C3 G2 E2 C2","    F2 A2 C3 D3 Eb3 C3 A2 F2 Bb2 D3 Db3 Bb2 C3 A2 F2 C3","    A2 C3 D3 F#2 G2 Bb2 C3 E2 F2 A2 D3 F#2 G2 D3 C3 E2","  | i=guitar v=40 d=8","    2{ 4{ (A3 D4) R } 4{ (F#3 C4) R } 4{ (F3 Bb3) R } 4{ (E3 Bb3) R } }","    4{ (A3 D4) R } 4{ (Eb3 A3) R } 2{ (G3 D4) R } 2{ (G3 Db4) R } 4{ (A3 D4) R }","    2{ (G3 C4) R } 2{ (F#3 C4) R } 2{ (F3 Bb3) R } 2{ (E3 Bb3) R }","    2{ (A3 D4) R } 2{ (F#3 C4) R } 2{ (F3 Bb3) R } 2{ (E3 Bb3) R }","  | i=drums v=28 d=4","    16{ ride (ride hat):4t ride:8t ride (ride hat):4t ride:8t }","  | i=trombone v=62 d=4","    R:1*3 R:2. (Bb3 E4):8t R:4t","    R:1*3 R:2. (Bb3 E4):8t R:4t","    R:1 R:2. (A3 Eb4):8t R:4t R:1 R:2 (A3 C4):4t (A3 D4):8t (A3 C4)","    R:1*2 R:4 (A3 C4):2. (Bb3 D4):2 (Bb3 E4):2 }","]; effect=radio; volume=35","","// The hiss and crackle behind the music","radio static: [static]; volume=25","","","PRONUNCIATIONS","Caoimhe: Keeva","","","SCRIPT","## Chapter #: An Unexpected Knock","{fanfare; under}","{pause 6.5}","","// The lightning strikes on the last chord","{lightning; under; volume=90}","{storm; under; loop; volume=60; ramp-start=3}","{pause 1.5}","","// The music fades out behind the title","{fanfare; stop; under; ramp-start=5}","{pause 0.7}","","Narrator: [pan=-20; volume=150; pause=1.7] [#title]","","Narrator: [pan=20; volume=150] [##title]","","// Caoimhe's radio plays by itself for a moment, and then goes down behind the words","{radio static; under; loop; volume=150; pan=-50; ramp-start=1.5}","{radio swing; under; loop; pan=-50; ramp-start=2.5}","{pause 5}","{radio static; under; loop; volume=125; pan=-50; ramp-start=1}","{radio swing; under; loop; volume=75; pan=-50; ramp-start=1}","","Narrator: [tempo=1.1] Nobody had visited the lighthouse at Gull Rock since October. So when the knocking came, a little after midnight, Caoimhe took it for the wind.","{knock; volume=115; pan=50}","","Caoimhe: [pan=-50] The wind doesn't usually knock three times.","","{pounding; volume=115; pan=50}","","Caoimhe: [calling out, cautious; pan=-50; pause=0] Who's there?","","Old Tom: [hoarse, shouting over the wind; speed=1.1; tempo=0.9; pan=50; effect=through-door; volume=115; delay=-0.3] It's Tom! Tom Brennan! Let me in before I drown standing up!","","Narrator: Caoimhe turned off the radio","{radio swing; stop}","{radio static; stop}","Narrator: and walked towards the door.","{[foley, t=108 v=66 f=10 p=-50 p~ 6{woodstep} p=50]; volume=150; effect=room}","{pause 0.5}","","Narrator: [tempo=1.1] She lifted the bar off the door, opened it, and stepped back.","{door opens; pan=50}","{storm; under; loop; volume=150; pan=30; effect=none; ramp-start=1; ramp-end=1.5}","{lightning; under; volume=140}","{pause 1.7}","{Tom comes in}","","// The volume goes up so he can be heard over the storm","Narrator: [volume=150] The storm came in first, and the old man came in after it. Caoimhe pushed the door shut behind him.","{storm; under; loop; volume=60; ramp-start=1; ramp-end=1.5}","{door slams; volume=150; pan=50}","","## Chapter #: Old Tom","Narrator: [volume=150; delay=1.2] [##title]","{Tom sits down; under}","Old Tom: [sigh; pan=-50; delay=1.2] That's better. You've let the fire go down, I see.","","Caoimhe: [flat disbelief; pan=-50; pause=1.7; take=2] Tom. They buried you in the spring.","","{lightning; under; volume=100}","{storm; loop=0; volume=130}","{storm; under; loop; volume=60; ramp-start=2.5}","","Old Tom: [slowly, with quiet amusement; pan=-50; volume=150] Did they? Well.","I'll tell you one thing: it didn't take.","","### Section #: Radio Call","{[morse, Gull Rock]; under; volume=50}","{static; loop=1.5; ramp-end=1}","{static; under; loop; volume=40}","French Operator: [volume=75; pause=0; #mark French lady] Gull Rock, ici Port Élise. Répondez, s'il vous plaît!","","Radio Operator: [fearful; volume=75; delay=-0.3] Gull Rock, this is Port Élise. Are you receiving?","Your light has gone out.","","Caoimhe: [brisk and professional; tempo=0.7] Port Élise, this is Gull Rock. [a little worried] Say that again?","","Radio Operator: [fearful] Repeat, your light is out.","{static; stop; ramp-start=1}","","### Section #: The Surprise","Caoimhe: [whispering; speed=0.8] I lit it myself an hour ago.","","Old Tom: [laugh; pan=-50; delay=0.4] An hour, was it? [gently, almost kindly] Look again, Caoimhe.","","Narrator: And somebody","{[weather, v=100 f=100 thunder]; under}","{pounding again; under; loop; volume=115; pan=50}","Narrator: [delay=0.8] knocked on the door again.","{pause 1.7}",""]
+const $=x=>document.querySelector(x),all=x=>[...document.querySelectorAll(x)],panes=all('main')
+const esc=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const examples=[['Chapter 2','Radio call','Pronunciation','Readiness states'],['Title & metadata','Voices','Pronunciations'],['Folded recipes','Expanded recipe'],['Music','Weather','Foley','Fill In','Mistake']]
+let page=0,ex=0,theme=2,rows=[],active=0,timer=0,lit=-1,pos=0,historyMap={},sizing=0
+const row=(type,text,extra={})=>({type,text,original:text,...extra})
+const line=n=>src[n-1],block=(a,b)=>src.slice(a-1,b).join('\n')
+function loadRows(){
+if(page===0){
+let range=ex===1?[198,210]:ex===2?[212,222]:[184,210],r=[]
+for(let n=range[0];n<=range[1];n++){
+let t=line(n)
+if(!t)continue
+if(!t.startsWith('#')&&!t.startsWith('{')&&!t.startsWith('//')&&!/^[^:]{1,20}:/.test(t)&&r.length){let last=r.at(-1);last.text+='\n'+t;last.original=last.text;continue}
+let type=t.startsWith('#')?'division':t.startsWith('{')?'cue':t.startsWith('//')?'comment':'speech'
+r.push(row(type,t,{blanks:!line(n-1)&&n>range[0]?1:0,number:t.startsWith('###')?(n===198?'1':'2'):'2',status:ex===3?({187:'prep',189:'missing',192:'prep',193:'none'}[n]||'ready'):'ready'}))}
+return r}
+if(page===1){
+let groups=[['Script',1,2],['Metadata',6,12],['Voices',16,21],['Pronunciations',126,126]]
+return groups.slice([0,2,3][ex]).flatMap(([name,a,b])=>[row('section',name,{blanks:a>1?2:0}),...src.slice(a-1,b).map(t=>row(t.startsWith('#')?'division':'def',t,{status:name==='Voices'||name==='Pronunciations'?'ready':'none'}))])}
+if(page===2)return [row('section','Sounds'),row('def',line(25)),row('comment',block(27,29),{blanks:1}),row('sound',block(30,44),{canFold:true,folded:ex===0}),row('sound',block(68,72),{blanks:1,canFold:true,folded:true}),...[74,75,76,77,78,79,81,83,84].map(n=>row('sound',line(n),{blanks:line(n-1)?0:1}))]
+let music=block(30,44).split('fanfare: ')[1].split('];')[0]+']'
+return [row('recipe',[music,block(68,72).slice(7).split('];')[0]+']',line(81).split(': ')[1].split('];')[0]+']','[bell, t=88\n  C4:4  C4:4  C4:2\n  C4:4  C4:4  C4:2\n]','[organ, t=120\n  C4:4  H4:4  G4:2\n  D4:4  F4:4  A4:2\n]'][ex])]}
+
+const span=(c,t)=>'<span class="'+c+'">'+esc(t)+'</span>'
+function paint(t,rx,style){let start=0,out=''
+for(let m of t.matchAll(rx)){out+=esc(t.slice(start,m.index))+style(m[0],m.index);start=m.index+m[0].length}
+return out+esc(t.slice(start))}
+function recipe(t,framed=false){
+let n=0
+return paint(t,/\/\/[^\n]*|\([^\)\n]*\)(?::[^\s\]}]+)?|[\w-]+=[^,\s}\]]+|[A-Za-z][\w#~.-]*(?::[^\s\]}]+)?|[{}\[\]|,]|\d+\??(?=\{)/g,(w,i)=>{
+if(w.startsWith('//'))return span('dim',w)
+if(/^(i=|organ$|foley$|weather$|bell$|morse$|static$|harp$|piano$)/i.test(w))return span('action',w)
+if(w.includes('=')||/^[{}\[\]|,\d]|~$/.test(w))return span('dim',w)
+if(!framed)return esc(w)
+let cls='token'+(ex===3&&n>=filled?' gap':'')+(/^H\d/.test(w)?' bad':'')
+return '<span class="'+cls+'" data-n="'+(n++)+'" data-i="'+i+'">'+esc(w)+'</span>'})}
+function markup(r,focus){
+let t=r.text
+if(r.folded)return span('name',t.split(':')[0])
+if(r.type==='recipe')return recipe(t,true)
+if(r.type==='division')return paint(t,/^#+|#/g,(w,i)=>i===0?span('hash',w):esc(focus?'#':r.number||'#'))
+if(r.type==='comment')return esc(t)
+if(r.type==='sound'){let a=t.indexOf(':');return (a>=0?span('name',t.slice(0,a+1)):'')+recipe(t.slice(a+1))}
+if(r.type==='speech')return paint(t,/^[^\n:]{1,50}:|\[[^\]\n]*\]|\/\/[^\n]*|\bCaoimhe\b/g,w=>w.startsWith('//')?span('dim',w):w.endsWith(':')?span('name',w):w==='Caoimhe'?'<span class="pron" title="Caoimhe → Keeva">Caoimhe</span>':span('direction',w))
+if(r.type==='cue')return paint(t,/\/\/[^\n]*|[{}\[\]]|;|\w[\w-]*=[^;\]}]+/g,w=>span('dim',w))
+return paint(t,/^[^:\n]{1,30}:|\[[^\]\n]*\]|\/\/[^\n]*|[\w-]+=[^;\s]+/g,w=>span(w.endsWith(':')?'name':'dim',w))}
+const edit=(r,i)=>'<div data-id="'+i+'" class="'+(r.type==='recipe'?'recipe':'edit')+'" contenteditable="plaintext-only" role="textbox" aria-label="'+r.type+' '+(i+1)+'" spellcheck="false" autocomplete="off">'+markup(r,false)+'</div>'
+function button(t,a,c=''){return '<button data-act="'+a+'" class="'+c+'">'+t+'</button>'}
+function state(r){if(r.type==='speech'&&r.text!==r.original)return 'missing'
+return r.status||'ready'}
+function renderRow(r,i){
+if(r.type==='section')return '<div class="section">'+icon(r.text)+esc(r.text)+'</div>'
+let flag=(r.text.includes('#mark')?'<span class="bookmark">'+ribbon()+'</span>':'')+(r.type==='speech'?icon('note'):'')
+let text=edit(r,i)
+if(r.canFold)text=r.folded?'<div class="folded">'+text+': […'+button('+','fold'+i,'plus')+'…]</div>':button('−','fold'+i,'fold')+text
+return '<div class="line '+r.type+(r.type==='division'?(page===1?' titlebox':r.text.startsWith('###')?' sub':''):'')+' '+state(r)+(i===active?' selected':'')+'" data-line="'+i+'">'+text+(page===0?'<div class="flag">'+flag+'</div>':'')+'</div>'}
+const grow='<div class="sp"></div>'
+const grip='<div class="knob"><div class="hand" title="Drag to resize · Double-click to fit"><svg viewBox="0 0 53 10" stroke="currentColor"><path fill="var(--grip)" d="M.5 3.5L7.5 .5H44.5L51.5 3.5V5.5L44.5 8.5H7.5L.5 5.5Z"/><path stroke="#fff6" d="M2 3.5L8 1H44"/><path d="'+Array.from({length:8},(_,i)=>'M'+(9.5+4*i)+' 7l5-5').join('')+'"/></svg></div></div>'
+function sheet(){
+if(page!==3)return '<div class="scroll"><div class="paper '+(page===0?'scriptRows':'')+'">'+rows.map((r,i)=>'<div class="blank" aria-hidden="true"></div>'.repeat(i?r.blanks||0:0)+renderRow(r,i)).join('')+'</div></div>'
+return '<div class="workspace"><div class="recipeTools"><span class="title">Recipe</span>'+grow+'<div class="status"></div></div>'+edit(rows[0],0)+grip+(ex===3?'<div class="controls">'+['C4','D4','E4','F4','G4','A4','B4'].map(x=>button(x,'fill'+x)).join('')+button('Done','done')+'</div>':'')+'</div>'}
+function caption(){
+panes.forEach((m,i)=>{
+let strip=m.parentElement.querySelector('.previewCaption')
+if(!strip){strip=document.createElement('div');strip.className='previewCaption';m.before(strip)}
+let themeName=document.body.classList.contains('current')?['Light · approximation','Dark · approximation'][i]:['Daylight','Walnut'][i]
+strip.innerHTML=themeName+' &nbsp; / &nbsp; '+['Script excerpt','Main window','Sounds list','Synthesize excerpt'][page]+grow+([0,3].includes(page)?button(icon('play')+'Preview playback','play'):'')
+})}
+let filled=0,token=0,cache={},undo=[],redo=[]
+function show(){
+caption();let html=sheet()
+panes.forEach(m=>{m.innerHTML=html;m.classList.toggle('focused',page===3);if(page===3)m.querySelector('.recipe').style.height=(sizing||Math.max(206,m.clientHeight-120))+'px'})
+all('.edit,.recipe').forEach(box=>{
+box.onfocus=()=>activate(box)
+box.oninput=e=>{if(!e.isComposing)update(box)}
+box.oncompositionend=()=>update(box)
+box.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();if(!rows[+box.dataset.id].folded)document.execCommand('insertText',false,'\n');return}if((e.ctrlKey||e.metaKey)&&['z','y'].includes(e.key.toLowerCase())){e.preventDefault();revert(e.shiftKey||e.key.toLowerCase()==='y')}}
+})
+all('.line').forEach(e=>e.onpointerdown=ev=>{if(ev.target===e)e.querySelector('.edit')?.focus()})
+all('.scroll,.recipe').forEach(a=>a.onscroll=()=>{all('.scroll,.recipe').forEach(b=>{if(b!==a&&b.clientHeight&&Math.abs(a.scrollTop-b.scrollTop)>1)b.scrollTop=a.scrollTop})})
+status();if(page===3)frame()
+}
+function status(){
+if(page===3){
+all('.status').forEach(b=>{let bad=b.closest('main').querySelector('.bad')
+b.innerHTML=bad?'<span style="color:var(--danger)">Unknown note “'+esc(bad.textContent)+'”</span>':ex===3?'<small>Fill In &nbsp; · &nbsp; '+filled+' of 6 notes filled</small>':'<small>≈ '+['10.0','28.0','2.5','6.0','4.0'][ex]+' s</small>'})
+return}
+let stateLabel={ready:'Ready',missing:'Needs speech',prep:'Preparing',none:'No audio'}
+all('.line').forEach(e=>{let i=+e.dataset.line;e.classList.toggle('selected',i===active);e.classList.remove('ready','missing','prep','none');e.classList.add(state(rows[i]));e.title=stateLabel[state(rows[i])]})
+}
+function activate(box){
+let prev=active;active=+box.dataset.id
+if(prev!==active){[prev,active].forEach(i=>{if(rows[i]?.type==='division')all('[data-id="'+i+'"]').forEach(e=>e.innerHTML=markup(rows[i],active===i))})}
+status()}
+function caretAt(box){let sel=getSelection();if(!sel.rangeCount||!box.contains(sel.focusNode))return 0
+let range=document.createRange();range.selectNodeContents(box);range.setEnd(sel.focusNode,sel.focusOffset);return range.toString().length}
+function caret(box,n){
+let w=document.createTreeWalker(box,NodeFilter.SHOW_TEXT),node
+while(node=w.nextNode()){if(n<=node.length){getSelection().collapse(node,n);return}n-=node.length}
+getSelection().collapse(box,box.childNodes.length)}
+function change(i,t,box,at,record=true){
+let r=rows[i]
+if(record&&r.text!==t){undo.push([i,r.text]);redo=[]}
+r.text=t;active=i
+all('[data-id="'+i+'"]').forEach(e=>{let y=e.scrollTop;e.innerHTML=markup(r,true);e.scrollTop=y})
+if(box)caret(box,at)
+status()}
+function update(box){
+if(timer)stop()
+let i=+box.dataset.id,r=rows[i],at=caretAt(box),t=box.textContent.replace(/\u00a0/g,' ')
+if(r.folded)t=t.replace(/[:\n]/g,'')+r.text.slice(r.text.indexOf(':'))
+change(i,t,box,at)
+if(page===3)frame()}
+function revert(forward){let u=forward?redo:undo,d=forward?undo:redo;if(!u.length)return
+let [i,t]=u.pop();d.push([i,rows[i].text])
+let a=panes.find(m=>!m.parentElement.hidden).querySelector('[data-id="'+i+'"]');a.focus();change(i,t,a,t.length,false)}
+function frame(follow=false){
+let a=panes[0].querySelectorAll('.token')
+token=Math.max(0,Math.min(token,a.length-1))
+all('.token').forEach(t=>{t.classList.toggle('cursor',ex===3&&t.classList.contains('gap')&&+t.dataset.n===token);t.classList.toggle('lit',+t.dataset.n===lit)})
+if(follow)all('.recipe').forEach(e=>{let t=e.querySelector(lit<0?'.cursor':'.lit');if(t&&e.clientHeight){let offset=t.getBoundingClientRect().top-e.getBoundingClientRect().top;if(offset<4||offset>e.clientHeight-28)e.scrollTop+=offset-e.clientHeight*.35}})
+}
+function mirror(){
+if(!CSS.highlights)return
+CSS.highlights.delete('mirror')
+const sel=getSelection()
+if(!sel.rangeCount||sel.isCollapsed)return
+let r=sel.getRangeAt(0),host=(r.startContainer.parentElement?.closest('[data-id]')||document.activeElement)
+if(!host?.dataset?.id||!host.contains(r.endContainer))return
+let peer=all('[data-id="'+host.dataset.id+'"]').find(a=>a!==host)
+if(!peer)return
+let offsets=r.cloneRange();offsets.selectNodeContents(host);offsets.setEnd(r.startContainer,r.startOffset)
+let start=offsets.toString().length,end=start+r.toString().length
+let cp=document.createRange(),w=document.createTreeWalker(peer,NodeFilter.SHOW_TEXT),n,base=0
+while(n=w.nextNode()){
+if(start>=base&&start<=base+n.length)cp.setStart(n,start-base)
+if(end<=base+n.length){cp.setEnd(n,end-base);CSS.highlights.set('mirror',new Highlight(cp));return}
+base+=n.length}}
+document.onselectionchange=()=>{
+mirror()
+let el=document.activeElement
+if(page!==3||!el.matches('.recipe'))return
+let n=caretAt(el),ts=[...el.querySelectorAll('.token')]
+let t=ts.find(a=>+a.dataset.i+a.textContent.length>=n)||ts.at(-1)
+if(t){token=+t.dataset.n;frame()}}
+
+function stop(){clearInterval(timer);timer=0;lit=-1;all('.sounding').forEach(e=>e.classList.remove('sounding'));all('[data-act=play]').forEach(b=>b.innerHTML=icon('play')+'Preview playback');if(page===3)frame()}
+function play(){
+if(timer){stop();return}
+all('[data-act=play]').forEach(b=>b.textContent='Ⅱ Pause')
+let i=page===3?0:active
+function step(){
+if(page===3){let n=panes[0].querySelectorAll('.token').length;if(i>=n)return stop();lit=i++;frame(true)}
+else{if(i>=rows.length)return stop();all('.sounding').forEach(e=>e.classList.remove('sounding'));all('[data-line="'+i+'"]').forEach(e=>{e.classList.add('sounding');let sc=e.closest('.scroll');if(e.offsetTop>sc.scrollTop+sc.clientHeight-25||e.offsetTop<sc.scrollTop)sc.scrollTop=e.offsetTop-sc.clientHeight*.5});i++}}
+timer=setInterval(step,page===3?630:1500);step()}
+function action(a){
+if(a==='play')return play()
+if(a==='done'){filled=6;change(0,rows[0].text);frame();return}
+if(a.startsWith('fill')){
+let t=panes[0].querySelector('.gap');if(!t)return
+let start=+t.dataset.i,prev=rows[0].text
+filled++;change(0,prev.slice(0,start)+a.slice(4)+prev.slice(start+2));token=filled;frame(true);return}
+let sc=panes.find(m=>m.offsetWidth).querySelector('.scroll'),y=sc.scrollTop
+if(a==='expand'||a==='foldall')rows.forEach(r=>{if(r.canFold)r.folded=a!=='expand'})
+else{let i=+a.slice(4);rows[i].folded=!rows[i].folded;active=i}
+show();all('.scroll').forEach(e=>e.scrollTop=y)}
+function view(n,x=0,reset=false){
+stop();page=n;ex=x;$('#blankSwitch').hidden=n===3;lit=-1;filled=0;undo=[];redo=[];token=0
+let key=n+'-'+x
+if(reset||!cache[key])cache[key]=loadRows()
+rows=cache[key]
+active=n===0?[4,4,2,4][x]:n===1?[4,2,1][x]:n===2?3:0
+$('#example').innerHTML=examples[n].map((t,i)=>'<option '+(i===x?'selected':'')+'>'+t+'</option>').join('')
+all('[data-page]').forEach(b=>b.classList.toggle('chosen',+b.dataset.page===n))
+$('#hint').textContent=['Click a line to edit it. Select text or try a different active-entry style. Playback and readiness are simulated.','Edit a field, voice or pronunciation in either theme. These examples stay in this preview.','Use + and − to fold recipes. Try renaming a folded sound, then expand it again.','Only the recipe area of Synthesize is shown. Playback is silent and approximate. Note frames appear only in Fill In.'][n]
+show()}
+function look(i){theme=i;panes.forEach((m,k)=>m.parentElement.hidden=i!==2&&k!==i)
+all('nav button').forEach((b,k)=>b.classList.toggle('on',k===i))}
+document.onclick=e=>{let b=e.target.closest('button');if(!b)return
+if(b.dataset.page!==undefined)view(+b.dataset.page)
+if(b.dataset.act)action(b.dataset.act)}
+$('#style').onchange=e=>{stop();document.body.classList.toggle('plain',e.target.selectedIndex===1);document.body.classList.toggle('current',e.target.selectedIndex===2);caption()}
+$('#size').onchange=e=>panes.forEach(m=>m.style.setProperty('--z',e.target.value))
+$('#example').onchange=e=>view(page,e.target.selectedIndex)
+$('#reset').onclick=()=>{sizing=0;view(page,ex,true)}
+all('nav button').forEach((b,i)=>b.onclick=()=>look(i))
+document.onpointerdown=e=>{let g=e.target.closest('.hand');if(!g)return
+let y=e.clientY,h=g.parentElement.previousElementSibling.offsetHeight
+g.setPointerCapture(e.pointerId);g.onpointermove=ev=>{sizing=Math.max(108,h+ev.clientY-y);all('.recipe').forEach(r=>r.style.height=sizing+'px')};g.onlostpointercapture=()=>g.onpointermove=null}
+document.ondblclick=e=>{if(e.target.closest('.hand')){let r=e.target.closest('main').querySelector('.recipe');r.style.height='108px';sizing=r.scrollHeight+2;all('.recipe').forEach(a=>a.style.height=sizing+'px')}}
+function route(){let [n,x]=location.hash.slice(1).split('-');look(2);let i=examples[+n-1]?+n-1:0;view(i,examples[i][+x]?+x:0)}
+$('#blanks').onchange=e=>document.body.classList.toggle('blanks',e.target.checked)
+onhashchange=route;route()
+</script></html>
+

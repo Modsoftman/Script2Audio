@@ -1,0 +1,241 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Synthesize · Daylight and Walnut</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#252629;color:#eee;font:14px 'Segoe UI',sans-serif}
+header,nav,.row,.stack,.foot,.tools,.settings,.group{display:flex;align-items:center;gap:7px}
+header{padding:10px 16px;justify-content:center;flex-wrap:wrap;gap:16px}
+header strong{font:18px Georgia}nav{gap:3px;background:#17181a;border-radius:8px;padding:3px}
+button,select,input{font:inherit;color:inherit}button,select{cursor:pointer}
+header button{background:none;border:0;border-radius:5px;padding:6px 12px;color:#ddd}
+header .on{background:#f5efe4;color:#26211e}header small{font-size:12px;color:#ccc}
+#stage{display:flex;gap:12px;align-items:center;justify-content:center}
+.frame{position:relative;overflow:hidden}
+main{width:1040px;height:776px;transform-origin:top left;display:flex;flex-direction:column;position:absolute;
+--paper:#fffcf6;--side:#f5efe4;--ink:#302a26;--muted:#786858;--line:#dfd6c7;--accent:#974523;--wash:#f6e5d5;--field:#fffdf9;--note:#367785;--danger:#af392c;--play:#acd6cc;--edge:#579889;--playtext:#123f39;--white:#fffdf7;--black:#352e29;--stroke:#b8ac99;--amber:#ecc077;--grip:#e3dbcc;--groove:#bdb3a2;--selected:#f0dfbb;--seltext:#503e21;--rim:#b99a62;
+background:var(--paper);color:var(--ink);color-scheme:light}
+.w{--paper:#26211e;--side:#1d1917;--ink:#f4e8d9;--muted:#c2afa0;--line:#493f37;--accent:#ffb47e;--wash:#503729;--field:#322b26;--note:#95d3c6;--danger:#ff9991;--play:#555d5a;--edge:#818e89;--playtext:#fff;--white:#d7cbb9;--black:#231e1b;--stroke:#776b5d;--amber:#ecae55;--grip:#55493e;--groove:#917e6b;--selected:#55462e;--seltext:#ffe6b3;--rim:#ac8d56;color-scheme:dark}
+main button,select,input[type=text]{height:29px;background:var(--field);border:1px solid var(--line);border-radius:5px;padding:0 10px;white-space:nowrap}
+main button:not(:disabled):hover,select:hover{border-color:var(--accent);background:var(--wash);color:var(--ink)}
+main :focus-visible{outline:2px solid var(--note);outline-offset:1px}
+main button:disabled{opacity:.49;cursor:default}
+main button.active{background:var(--wash);color:var(--accent);border-color:var(--accent)}
+main button.delete{color:var(--danger)}
+.stack{align-items:stretch;flex-direction:column;gap:5px}
+label,.muted,.hint{color:var(--muted);font-size:13px}
+label select{display:block;width:280px;margin-top:4px;font-size:16px;color:var(--ink)}
+.upper{padding:14px 17px 0;background:var(--side);border-bottom:1px solid var(--line)}
+.upper>.row{gap:22px}
+.caption{margin:10px 0 6px;display:flex;align-items:center;gap:20px}
+h2{font:19px Georgia;margin:0}
+.recipe{background:var(--field);border:1px solid var(--line);border-radius:5px;padding:9px 13px;white-space:pre-wrap;overflow:auto;font:16px/24px 'Segoe UI',sans-serif;font-variant-numeric:tabular-nums}
+.recipe b{font-weight:600;color:var(--accent)}
+.recipe span{color:var(--muted)}
+.recipe mark{background:var(--wash);color:var(--ink);border-radius:3px;box-shadow:0 0 0 1px var(--accent)}
+.recipe mark.lit{background:var(--amber);color:#31200f}
+.handle{height:18px;display:grid;place-items:center}
+.grip{position:relative;width:55px;height:13px;cursor:ns-resize;touch-action:none;user-select:none}
+.grip svg{position:relative;top:2px;fill:var(--grip);stroke:var(--groove);filter:drop-shadow(0 1px 1px #0002)}
+.grip:hover svg{fill:#e3cfa4;stroke:#b8893e}
+.grip:hover:before{content:'';position:absolute;inset:3px -160px;background:linear-gradient(90deg,transparent,#d79e4788,transparent);pointer-events:none}
+.grip:active:before{animation:glow .7s infinite alternate}
+@keyframes glow{to{filter:brightness(1.6)}}
+.scroll{overflow:auto;min-height:0;flex:1;scrollbar-color:var(--grip) transparent}
+.content{padding:12px 17px 0}
+.tools{align-items:end;gap:6px}
+.tools label select{width:121px}
+.tools button{padding:0 10px}
+.group{gap:5px}.group+.group{border-left:1px solid var(--line);padding-left:10px;margin-left:4px}
+.instruments{margin-top:13px;padding-top:11px;border-top:1px solid var(--line)}
+.instruments .row{gap:5px}
+.instruments button{padding:0 8px}
+.instruments .muted{width:91px}
+.current{font-size:16px;font-weight:600;min-width:110px;display:flex;align-items:center;justify-content:space-between}
+main button.reset{background:none;color:var(--accent);font-size:17px;border:none;padding:0 5px}
+.instruments select{padding:0 4px;max-width:123px}
+.help{justify-content:space-between;margin:8px 0;min-height:36px;gap:20px}
+.hint{line-height:18px}
+.check{display:flex;align-items:center;gap:6px;color:var(--ink);white-space:nowrap;font-size:14px}
+input[type=checkbox],input[type=radio]{width:16px;height:16px;accent-color:var(--accent);margin:0}
+.keys{height:165px;position:relative;display:flex;border:1px solid var(--stroke);border-radius:4px;overflow:hidden;background:var(--stroke);gap:1px}
+.keys button{flex:1;border:0;padding:0;height:100%;background:var(--white);border-radius:0 0 2px 2px;color:#42372d;font-size:11px;display:flex;align-items:end;justify-content:center;padding-bottom:5px}
+.keys button.black{position:absolute;width:1.68%;height:62%;background:var(--black);border-bottom:3px solid #100b08;box-shadow:0 1px 2px #0006;transform:translateX(-50%)}
+.keys button:disabled{opacity:.48}
+.keys button.lit,.keys button:not(:disabled):hover,.pads button.lit{background:var(--amber);color:#37210f}
+.keys button.lit{box-shadow:inset 0 -4px #a96a21}
+.pads{height:165px;display:grid;gap:7px;grid-template-columns:repeat(5,1fr);grid-template-rows:1fr 1fr}
+.pads button{height:auto;font-size:16px}
+.settings{gap:7px;margin:13px 0 8px}
+.settings button{height:34px;padding:0 7px 0 11px;display:flex;align-items:center;gap:12px}
+.settings button:nth-child(4){margin-left:13px}
+.settings b{font-weight:500;padding:2px 6px;border-radius:3px}
+.settings button.pick{background:var(--selected);color:var(--seltext);border-color:var(--rim);font-weight:600}
+.settings .pending b{background:var(--field);color:var(--seltext);outline:1px solid var(--rim);font-weight:600}
+.edit{height:39px;gap:8px}.edit .hint{margin-left:6px;flex:1}
+.value{padding:3px;border:1px solid transparent;border-radius:6px;display:flex}
+.value.changed{background:var(--selected);border-color:var(--rim)}.value.changed .reset{color:var(--seltext)}
+.value select{width:118px}
+.foot{height:58px;padding:0 17px;flex:none;background:var(--side);border-top:1px solid var(--line);display:grid;grid-template-columns:1fr auto 1fr}
+.foot .row{gap:5px}
+.foot .row:last-child{justify-self:end;gap:9px}
+.foot .helpbtn{width:28px;height:28px;border-radius:50%;padding:0}
+.foot .play{background:var(--play);color:var(--playtext);border-color:var(--edge);width:88px}
+.foot .use{border-color:var(--accent);color:var(--accent)}
+.foot .row button{height:31px}
+.simple h2{margin:13px 0 8px}.simple .check{margin:8px 0}
+.simple input[type=text]{width:445px;display:block;margin:6px 0 12px;font-size:16px}
+#tip{font-size:13px;text-align:center;padding:10px;color:#c9c7c4}
+@media(max-width:800px){header{gap:6px;padding:6px}header small,#tip{display:none}}
+.instruments .row:first-child select{field-sizing:content;max-width:none;padding:0 3px}
+.instruments .row:first-child{gap:4px}
+.instruments .row .muted{flex:0 0 88px}
+.current{min-width:137px;font-size:15px}
+.content{padding-bottom:12px}
+.keys,.pads{height:154px}
+.tools .group button{padding:0 9px}
+.dots{font-size:19px;letter-spacing:2px;white-space:pre-wrap}.dots.lit{color:var(--accent)}.current{white-space:nowrap}</style>
+<header><strong>Synthesize</strong><nav id="themes"><button>Daylight</button><button>Walnut</button><button>Side by side</button></nav><nav id="modes"><button>Music</button><button>Drums</button><button>Foley</button><button>Weather</button><button>Simple effects</button></nav><small>Silent design preview</small></header>
+<div id="stage"></div><div id="tip">Try a key or pad, choose a setting, drag the recipe grip or press Play to preview the highlights.</div>
+<script>
+const examples=[
+['Music','Harp','2.4 seconds, and then it fades',`<b>harp,</b> <span>t=100 d=8</span>
+  { 2{ C3 G3 C4 G3 }
+  | <b>i=cello</b> <span>v=60 v~</span> <mark>(C3 E3 G3):2~</mark> G3/C4:2 <span>v=100</span>
+  | <b>i=flute</b> <span>v=80</span> E5:2 G5:2 }`],
+['Music','Drum machine','8.6 seconds',`<b>drums,</b> <span>t=112 d=8</span>
+  4{ (kick hat) hat <mark>(snare hat)</mark> hat (kick hat) kick (snare hat) open }`],
+['Foley','','7.5 seconds, and then it fades',`<b>foley,</b> <span>u=6 t=90 f=50%/knock f=30 t~ f~</span>
+  12{ <mark>woodstep</mark> } 3{ knock }
+  <span>t=170 f=90</span> woodstep doorshut`],
+['Weather','','24 seconds, and then it fades',`<b>weather,</b> <span>t=60</span>
+  { <span>f=65</span> rain:24
+  | <span>f=30..60</span> 6?{ wind:4 }
+  | <span>f=15..95</span> 3?{ T:2..4 <mark>thunder</mark> } }`],
+['Simple effects','','','<b>morse,</b> SOS']]
+const pads=[[],['Kick','Snare','Closed hat','Open hat','Clap','High tom','Middle tom','Low tom','Ride cymbal','Crash cymbal'],['Step on wood','Knock','Door shuts'],['Rain','Wind','Thunder']]
+const settings=['Volume %','Tempo','Pan','Time signature','Rubato','Accents','Force','Uneven %','Semitone voice shift']
+const values=[['80','100','0','4/4','none','none'],['100','112','0','4/4','none','none'],['100','90','0','','','','30','6','0'],['100','60','0','','','','15..95']]
+const choices=['0 25 50 75 80 100 125 150','60 80 90 100 112 120 140','-100 -75 -50 -40 -25 0 25 50 75 100','2/4 3/4 4/4 6/8','none 5 10 20','none 5 10 20','0 15 30 50 65 80 100 15..95','0 3 6 10 15','-6 -3 0 3 6']
+const hints=['Choose the volume as a percentage.','Set the tempo in beats per minute.','Stereo pan: -100 is full left, 0 the middle, 100 full right. Choose a value, or type your own.','Choose how many beats make up a bar.','Vary the timing of the notes.','Emphasise the beats of the bar.','Choose how strong the sound is, from 0 to 100.','Vary how early or late each sound can be.','Raise or lower the voice in semitones.']
+let duration='',target='Everything',defaultInst='',mode=0,theme=2,setting=2,changed={2:'-40'},instrument='Cello',height=0,lit=[],chord=false,audition=false,playing=false,loop=false,timer,fx='Morse code',words='SOS'
+const stage=document.querySelector('#stage'),tip=document.querySelector('#tip'),themes=document.querySelector('#themes'),modes=document.querySelector('#modes')
+const btn=(label,action='',cls='',disabled=false)=>'<button class="'+cls+'" '+(disabled?'disabled ':'')+'data-act="'+action+'">'+label+'</button>'
+function combo(items,value,action='',label=action){return '<select aria-label="'+label+'" data-select="'+action+'">'+items.map(x=>'<option '+(value===x?'selected':'')+'>'+x+'</option>').join('')+'</select>'}
+function menu(name,items){return combo([name,...items],name,'instrument',name)}
+function keyboard(){
+ let white='',black=''
+ for(let i=0;i<36;i++){
+ const note='CDEFGAB'[i%7],name=note+(2+Math.floor(i/7))
+ white+='<button title="'+name+'" data-key="'+name+'" aria-label="'+name+'" '+(instrument==='Cello'&&i>=27?'disabled':'')+'>'+(note==='C'?name:'')+'</button>'
+ if(i<35&&!['E','B'].includes(note))black+='<button class="black" style="left:'+((i+1)*100/36)+'%" title="'+note+'#'+name[1]+'" aria-label="'+note+' sharp" data-key="'+note+'#'+name[1]+'" '+(instrument==='Cello'&&i>=26?'disabled':'')+'></button>'
+ }
+ return '<div class="keys">'+white+black+'</div>'
+}
+const groups=[['Keyboards','Grand piano','Church organ'],['Plucked','Harp','Guitar'],['Bowed','Violin','Viola','Cello','Double bass'],['Woodwinds','Flute','Clarinet','Oboe','Bassoon'],['Brass','Trumpet','French horn','Trombone','Tuba'],['Percussion','Drum machine','Marimba','Timpani'],['Voices and pads','Choir','Strings']]
+const effects=['Wind','Surf','Radio static','Drone','Old telephone','Ringing, heard in the phone','Heart monitor','Heartbeat','Morse code']
+function escapeText(s){return s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')}
+function morse(){
+ const letters='.- -... -.-. -.. . ..-. --. .... .. .--- -.- .-.. -- .- -. --- .--. --.- .-. ... - ..- ...- .-- -..- -.-- --.. ----- .---- ..--- ...-- ....- ..... -.... --... ---.. ----.'.split(' ')
+ return [...words.toUpperCase()].map(c=>letters['ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'.indexOf(c)]||' / ').join('  ').replaceAll('.','·').replaceAll('-','−')
+}
+function simple(){
+ return '<div class="simple">'+effects.map((x,i)=>(i===0?'<h2>In the background</h2>':i===4?'<h2>Signals and machines</h2>':'')+'<label class="check"><input type="radio" data-select="fx" value="'+x+'" '+(fx===x?'checked':'')+'>'+x+'</label>').join('')+(fx==='Morse code'?'<div style="margin-left:24px"><label>Words<input type="text" maxlength="60" value="'+escapeText(words).replaceAll('"','&quot;')+'"></label><div class="dots">'+morse()+'</div></div>':'')+'</div>'
+}
+function grip(){
+ return '<div class="handle"><div class="grip" title="Drag to resize the recipe. Double-click to reset."><svg width="54" height="10" viewBox="0 0 54 10"><path d="M1 3.5L8 .5H46L53 3.5V6.5L46 9.5H8L1 6.5Z"/><path d="'+Array.from({length:9},(_,i)=>'M'+(8+i*4)+' 8l6-6').join('')+'"/></svg></div></div>'
+}
+function tools(){
+ const music=mode<2,foley=mode===2
+ const group=xs=>'<div class="group">'+xs.map(x=>btn(x,x,x==='Chord'&&chord?'active':x==='Delete Note'?'delete':'',['Glide','Fill In'].includes(x)||mode!==0&&x==='Tie')).join('')+'</div>'
+ let out='<div class="tools"><label>Note duration'+combo(music?['1','2','4','8','16','32']:['0.5','1','2','4','8'],duration||['2','8','1','1'][mode],'duration')+'</label>'+btn('Set as default')+group(['Chord','Tie','Glide','Rest'])+(music?group(['Tap Rhythm…','Fill In']):'')+group(['Scope','Repeat','Parallel','Delete Note'])+'</div>'
+ if(music)out+='<div class="stack instruments"><div class="row"><span class="muted">Instrument</span><div class="current">'+instrument+btn('↺','resetInst','reset')+'</div>'+btn('Insert','','',true)+groups.map(([s,...items])=>menu(s,items)).join('')+'</div><div class="row"><span class="muted">In this recipe</span>'+(mode?['Drum machine']:['Harp','Cello','Flute']).map(x=>btn(x,'inst',instrument===x?'active':'')).join('')+'</div></div>'
+ if(foley)out+='<div class="stack instruments"><span class="hint">Choose a sound from a menu to add it where the cursor is, or click its pad once the recipe has it. Click a sound in the recipe to hear it, or select it and choose another to change it. With Chord on, or Shift held, those that you choose are heard together.</span><div class="row">'+[['Steps','Step on wood','Step on stone'],['Doors','Knock','Door opens','Door shuts'],['Hits','Slap'],['Voices','Eww','Yuck']].map(([s,...items])=>combo([s,...items],s,'foley')).join('')+'</div></div>'
+ out+='<div class="row help"><div class="hint">'+(foley?'In this recipe':audition?'Click below to hear it with the instrument, the duration and the settings that you see here. Nothing is added to the recipe.':'Click below to add at the cursor, or to change what is selected. With Chord on, or Shift held, all that you click makes one chord. Click a note to hear it.')+'</div><label class="check"><input type="checkbox" data-select="audition" '+(audition?'checked':'')+'>Audition (Shift to sustain)</label></div>'
+ out+=mode?'<div class="pads">'+pads[mode].map(x=>'<button data-key="'+x+'">'+x+'</button>').join('')+'</div>':keyboard()
+ const ids=music?[0,1,2,3,4,5]:foley?[0,1,2,6,7,8]:[0,1,2,6]
+ const val=i=>changed[i]??values[mode][i]
+ out+='<div class="settings">'+ids.map(i=>btn(settings[i]+'<b>'+val(i)+'</b>','set'+i,(setting===i?'pick ':'')+(i in changed?'pending':''))).join('')+'</div>'
+ return out+'<div class="row edit"><div class="value '+(setting in changed?'changed':'')+'">'+combo(choices[setting].split(' '),val(setting),'value')+btn('↺','reset','reset',!(setting in changed))+'</div>'+(music?'':'For '+combo(['Everything',...pads[mode]],target,'target'))+btn('Insert')+btn('Start Ramp','','',[3,4,5,7].includes(setting))+'<div class="hint">'+hints[setting]+'</div></div>'
+}
+function render(){
+ const [kind,def,time,text]=examples[mode],music=mode<2
+ const recipe=mode===4?['wind','surf','static','drone','phone','ringing','monitor','heartbeat','morse, '+escapeText(words)][effects.indexOf(fx)]:text
+ const h=height||[154,154,184,270,100][mode]
+ let html='<div class="scroll"><div class="upper"><div class="row"><label>Sound'+combo(['Foley','Weather','Simple effects','Music'],kind,'sound')+'</label>'+(music?'<label>Default instrument'+combo(['No default',...groups.flatMap(a=>a.slice(1))],defaultInst||def,'default')+'</label>':'')+'</div>'
+ if(mode===4)html+='<p>One sound with nothing to set, except for the words of Morse code. Those in the background are made to be looped, and so is any other that says so. For several sounds together, or to say when each one comes and how strong it is, choose Foley, or Weather, which has a wind of its own.</p>'
+ html+='<div class="caption"><h2>Recipe</h2><span class="muted">'+time+'</span></div><div class="recipe" style="height:'+h+'px">'+recipe+'</div>'+grip()+'</div><div class="content">'+(mode===4?simple():tools())+'</div></div>'
+ html+='<div class="foot">'+btn('?','','helpbtn')+'<div class="row">'+btn('❙◀','rewind')+btn('−5 s','back','',mode===0)+btn(playing?'■  Stop':'▶  Play','play','play')+btn('+5 s','forward','',mode===0)+btn('⇄','loop',loop?'active':'')+'</div><div class="row">'+btn('Use This Sound','','use')+btn('Cancel')+'</div></div>'
+ const scroll=stage.querySelector('.scroll')?.scrollTop||0
+ stage.innerHTML=(theme===2?['','w']:[theme?'w':'']).map(c=>'<div class="frame"><main class="'+c+'">'+html+'</main></div>').join('')
+ for(const [n,i] of [[themes,theme],[modes,mode]])Array.from(n.children).forEach((b,j)=>b.classList.toggle('on',j===i))
+ stage.querySelectorAll('.scroll').forEach(x=>x.scrollTop=scroll)
+ if(!height&&mode!==4)stage.querySelectorAll('.scroll').forEach(x=>{
+ const r=x.querySelector('.recipe');r.style.height=Math.max(92,r.offsetHeight+x.clientHeight-x.querySelector('.upper').offsetHeight-x.querySelector('.content').offsetHeight-1)+'px'
+ })
+ fit();light()
+}
+function fit(){
+ const count=theme===2?2:1
+ const scale=Math.min((innerWidth-12*(count-1))/1040/count,(innerHeight-document.querySelector('header').offsetHeight-tip.offsetHeight-2)/776,1.35)
+ stage.querySelectorAll('.frame').forEach(f=>{f.style.width=1040*scale+'px';f.style.height=776*scale+'px';f.firstChild.style.transform='scale('+scale+')'})
+}
+function light(){
+ stage.querySelectorAll('[data-key]').forEach(b=>b.classList.toggle('lit',lit.includes(b.dataset.key)))
+ stage.querySelectorAll('mark,.dots').forEach(x=>x.classList.toggle('lit',playing))
+}
+function stop(){playing=false;clearTimeout(timer)}
+function change(i){
+ stop();duration='';target='Everything';defaultInst='';mode=i;setting=i===0?2:i===1?0:6;changed=i===0?{2:'-40'}:{};height=0;instrument=i?'Drum machine':'Cello';chord=audition=false
+ lit=[['C3','E3','G3'],['Snare','Closed hat'],['Step on wood'],['Thunder'],[]][mode]
+ render();stage.querySelectorAll('.scroll').forEach(x=>x.scrollTop=0)
+}
+themes.onclick=e=>{if(e.target.tagName==='BUTTON'){theme=[...themes.children].indexOf(e.target);render()}}
+modes.onclick=e=>{if(e.target.tagName==='BUTTON')change([...modes.children].indexOf(e.target))}
+function pick(x){
+ if(x==='Drum machine')change(1)
+ else{if(mode===1)change(0);instrument=x;render()}
+}
+stage.onchange=e=>{
+ const s=e.target.dataset.select,v=e.target.value
+ if(s==='sound')change(['Music','Drums','Foley','Weather','Simple effects'].indexOf(v))
+ else if(s==='instrument'||s==='default'){pick(v);if(s==='default'){defaultInst=v;render()}}
+ else if(s==='value'){if(v===values[mode][setting])delete changed[setting];else changed[setting]=v;render()}
+ else if(s==='audition'){audition=e.target.checked;render()}
+ else if(s==='fx'){fx=v;render()}
+ else if(s==='foley'){lit=[v];light()}
+ else if(s){if(s==='duration')duration=v;if(s==='target')target=v;stage.querySelectorAll('[data-select='+s+']').forEach(x=>x.value=v)}
+}
+stage.oninput=e=>{
+ if(e.target.type==='text'){
+ words=e.target.value
+ stage.querySelectorAll('input[type=text]').forEach(x=>x.value=words)
+ stage.querySelectorAll('.dots').forEach(x=>x.textContent=morse())
+ stage.querySelectorAll('.recipe').forEach(x=>x.textContent='morse, '+words)
+ }}
+stage.onclick=e=>{
+ const b=e.target.closest('button');if(!b)return
+ const a=b.dataset.act,k=b.dataset.key
+ if(k){lit=chord||e.shiftKey?(lit.includes(k)?lit.filter(x=>x!==k):lit.concat(k)):[k];light();return}
+ if(a==='play'){
+ if(playing)stop()
+ else{playing=true;if(!loop)timer=setTimeout(()=>{stop();render()},2400)}
+ }
+ else if(a==='rewind')stop()
+ else if(a==='loop')loop=!loop
+ else if(a==='Chord')chord=!chord
+ else if(a==='inst')instrument=b.textContent
+ else if(a==='resetInst')instrument=defaultInst||examples[mode][1]
+ else if(a==='reset')delete changed[setting]
+ else if(a?.startsWith('set'))setting=Number(a.slice(3))
+ else{tip.textContent='Visual preview only. Editing, audio and saving are unavailable.';return}
+ render()
+}
+stage.onpointerdown=e=>{
+ const g=e.target.closest('.grip');if(!g)return
+ g.setPointerCapture(e.pointerId)
+ const y=e.clientY,r=g.closest('main').querySelector('.recipe'),s=r.getBoundingClientRect().height/r.offsetHeight,h=r.offsetHeight
+ g.onpointermove=ev=>{if(!g.hasPointerCapture(ev.pointerId))return;height=Math.max(60,Math.min(380,h+(ev.clientY-y)/s));stage.querySelectorAll('.recipe').forEach(x=>x.style.height=height+'px')}
+}
+stage.ondblclick=e=>{if(e.target.closest('.grip')){height=0;render()}}
+onresize=fit
+onkeydown=e=>{if(e.target.matches('input,select'))return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){theme=theme===0?1:0;render()}}
+change(Number(location.hash.slice(1))||0)
+</script></html>
