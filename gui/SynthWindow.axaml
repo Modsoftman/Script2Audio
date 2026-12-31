@@ -134,6 +134,13 @@
             <Button Content="Rest" VerticalAlignment="Bottom" Margin="0,0,8,6"
                     m:HelpLink.Topic="MUSIC_NOTATION.md#notes-chords-and-rests"
                     Click="OnInsertRest" ToolTip.Tip="Adds a silence of that length. For one in ticks, which are beats of the tempo, type T:4, or T:1..4 for one that varies." />
+            <Button x:Name="TapButton" Content="Tap Rhythm…" VerticalAlignment="Bottom"
+                    Margin="0,0,8,6" m:HelpLink.Topic="tap-a-rhythm" Click="OnTapRhythm"
+                    ToolTip.Tip="Opens a dialog where you tap a rhythm on any keys, to a metronome. It goes in the recipe as notes with those durations, and you fill in their pitches afterwards. If notes are selected, it takes their place." />
+            <Button x:Name="FillButton" Content="Fill In" VerticalAlignment="Bottom" Margin="0,0,8,6"
+                    m:HelpLink.Topic="fill-in-the-notes-of-a-rhythm" ToolTip.ShowOnDisabled="True"
+                    Click="OnFill"
+                    ToolTip.Tip="Puts another tune on the rhythm of the notes that are selected: each key that you click goes in the next one, which keeps its duration. Select some notes first." />
             <Button Content="Scope" VerticalAlignment="Bottom" Margin="0,0,8,6"
                     m:HelpLink.Topic="MUSIC_NOTATION.md#settings-in-braces"
                     Click="OnInsertScope"
@@ -225,6 +232,19 @@
                          Text="Click below to hear it with the instrument, the duration and the settings that you see here. Nothing is added to the recipe." />
               <TextBlock x:Name="PadsLabel" Text="In this recipe" Classes="note"
                          VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}" />
+              <WrapPanel x:Name="FillPanel" ItemSpacing="8" LineSpacing="4" Margin="0,0,0,6"
+                         m:HelpLink.Topic="fill-in-the-notes-of-a-rhythm">
+                <TextBlock x:Name="FillText" FontWeight="Bold" VerticalAlignment="Center" />
+                <Button x:Name="BackButton" Content="◀ Back" Click="OnFillBack"
+                        ToolTip.Tip="Goes to the note before this one, to change it. The left arrow key does this too." />
+                <Button x:Name="SkipButton" Content="Skip ▶" Click="OnFillSkip"
+                        ToolTip.Tip="Goes to the next note, and leaves this one as it is. The right arrow key does this too." />
+                <Button Content="Done" Click="OnFillDone"
+                        ToolTip.Tip="Leaves the rest of the notes as they are. Esc does this too." />
+                <TextBlock Text="Click a key for the note in the thick frame. For a chord, hold Shift."
+                           Classes="note" VerticalAlignment="Center"
+                           Foreground="{DynamicResource MutedBrush}" />
+              </WrapPanel>
             </Panel>
           </DockPanel>
           <!-- For music, the pads and the piano take turns, in a room that only the width of the

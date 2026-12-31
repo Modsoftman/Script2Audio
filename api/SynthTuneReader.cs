@@ -386,6 +386,16 @@ class SynthTuneReader(string instrument, int? seed) {
         return ReadControl(new SynthToken(0, 0, word), probed.Fork());
     }
 
+    // FIND BAR
+    // Returns the time signature and the accents at the place that Probe was about, once "words"
+    // have set something there too.
+    //
+    public (Meter Meter, SynthAccent Accent) FindBar(IEnumerable<string> words) {
+        State state = probed.Fork();
+        foreach(string word in words) ReadControl(new SynthToken(0, 0, word), state);
+        return (state.Meter, state.Accent);
+    }
+
     // Returns what is in effect at the start.
     State Start() {
         var state = new State { Instrument = IsMusic ? null : instrument };
@@ -1561,8 +1571,13 @@ class SynthTuneReader(string instrument, int? seed) {
     // ticks, which are as long as those.
     //
     string ReadLength(string length, string text, out Fraction beats) {
+        return HasTicks ? ReadTicks(length, text, false, out beats)
+                        : ReadNoteLength(length, text, out beats);
+    }
+
+    // The same for a length that isn't in ticks.
+    public static string ReadNoteLength(string length, string text, out Fraction beats) {
         beats = Fraction.Zero;
-        if(HasTicks) return ReadTicks(length, text, false, out beats);
         if(MixedLength.IsMatch(length)) {
             return $"The length in '{text}' can have dots, a t or a fraction, but only one of " +
                    "them.";

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
-// Marks words in the text box of a recipe: the notes that are being played, and what is wrong. It
-// is a control of its own over the box, as that has only one color for all of its text.
+// Marks words in the text box of a recipe: the notes that are being played, those that still have
+// to be filled in, and what is wrong. It is a control of its own over the box, as that has only one
+// color for all of its text.
 
 using System;
 using System.Collections.Generic;
@@ -28,6 +29,8 @@ public class RecipeMarks: Control {
     const double LitCover = 0.45, MistakeCover = 0.3;
 
     IReadOnlyList<SynthToken> lit = [];
+    IReadOnlyList<(int Start, int End)> frames = [];
+    (int Start, int End)? current;
     (int Start, int End)? mistake;
 
     // The box whose text it marks, which has to be in the same place as this. It is only set once.
@@ -58,13 +61,21 @@ public class RecipeMarks: Control {
         }
     }
 
+    // Puts a frame around each of these parts of the text, and a thick one around "current", which
+    // can be one of them. If that is null, there is none.
+    public void Frame(IReadOnlyList<(int Start, int End)> parts, (int Start, int End)? current) {
+        if(parts.SequenceEqual(frames) && current == this.current) return;
+        (frames, this.current) = (parts, current);
+        InvalidateVisual();
+    }
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change) {
         base.OnPropertyChanged(change);
         if(change.Property != BoxProperty || Box is not TextBox box) return;
         box.AddHandler(ScrollViewer.ScrollChangedEvent, (_, _) => InvalidateVisual(),
                        handledEventsToo: true);
         box.LayoutUpdated += (_, _) => {
-            if(mistake is not null || lit.Count > 0) InvalidateVisual();
+            if(mistake is not null || lit.Count > 0 || current is not null) InvalidateVisual();
         };
     }
 
@@ -93,12 +104,23 @@ public class RecipeMarks: Control {
         // What is scrolled out of the box is above or below it.
         using(context.PushClip(new Rect(scroller.Bounds.Size).TransformToAABB(matrix))) {
             foreach(SynthToken word in lit) Light(context, LitBrush, Box, word, this);
+            foreach((int Start, int End) part in frames) {
+                if(part != current) DrawFrame(context, part, 1);
+            }
+            if(current is (int, int) own) DrawFrame(context, own, 2.5);
             if(mistake is not (int start, int end)) return;
             var pen = new Pen(MistakeBrush, 2);
             foreach(Rect line in Mark(context, MistakeBrush, MistakeCover, Box, start, end,
                                      this)) {
                 context.DrawLine(pen, line.BottomLeft, line.BottomRight);
             }
+        }
+    }
+
+    void DrawFrame(DrawingContext context, (int Start, int End) part, double thickness) {
+        var pen = new Pen(LitBrush, thickness);
+        foreach(Rect line in FindLines(Box, part.Start, part.End, this)) {
+            context.DrawRectangle(null, pen, line.Inflate(new Thickness(1, 0)), 3, 3);
         }
     }
 

@@ -87,6 +87,9 @@ public readonly record struct Meter(Fraction Start, int Beats, int Unit) {
 
     public double QuartersPerBar => 4.0 * Beats / Unit;
 
+    // Whether its beats go in threes, as in 6/8.
+    public bool IsInThrees => Unit >= 8 && Beats > 3 && Beats % 3 == 0;
+
     // Returns how many bars there are up to the place.
     public Fraction BarsTo(Fraction place) {
         Fraction quarters = place - Start;
@@ -128,16 +131,20 @@ public record SynthAccent(double Amount, IReadOnlyList<(int Beat, bool IsOff)> B
         return 1 - Amount * (1 - Softest) * (1 - StressOf(meter.FindBeat(place), meter));
     }
 
-    double StressOf((int Beat, bool IsOff)? found, Meter meter) {
+    // Returns how much a place on a beat, or halfway to the next, is stressed, from 0 to 1. For any
+    // other, "found" is null.
+    public double StressOf((int Beat, bool IsOff)? found, Meter meter) {
         if(found is not (int beat, bool isOff)) return 0;
-        if(Beats is not null) {
-            return Beats.Contains((beat, isOff)) || Beats.Contains((0, isOff)) ? 1 : 0;
-        }
+        if(Beats is null) return FindUsual((beat, isOff), meter);
+        return Beats.Contains((beat, isOff)) || Beats.Contains((0, isOff)) ? 1 : 0;
+    }
+
+    // Returns the same for the beats that the time signature suggests.
+    public static double FindUsual((int Beat, bool IsOff) found, Meter meter) {
+        (int beat, bool isOff) = found;
         if(isOff) return 0;
         if(beat == 1) return 1;
-        // In 6/8 and the like, the beats go in threes.
-        bool isInThrees = meter.Unit >= 8 && meter.Beats > 3 && meter.Beats % 3 == 0;
-        return isInThrees && beat % 3 == 1 || meter.Beats == 4 && beat == 3 ? 0.5 : 0;
+        return meter.IsInThrees && beat % 3 == 1 || meter.Beats == 4 && beat == 3 ? 0.5 : 0;
     }
 }
 

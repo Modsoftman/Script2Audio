@@ -88,6 +88,8 @@ public sealed class Screenshots: IDisposable {
 
     // Makes no sound, but can be paused like the real one, so that its buttons look the same.
     sealed class SilentPlayer: SamplePlayer {
+        public override TapClock OpenTaps() => new();
+
         // This is the middle of a knock.
         public override double? Position => 0.9;
 
@@ -464,6 +466,18 @@ public sealed class Screenshots: IDisposable {
              Place(dialog, Named(dialog, "VolumeChoice"), Side.Above),
              Place(dialog, dialog, LoopButton),
              Place(dialog, Named(dialog, "UseButton"), Side.Above));
+        recipe.Text = "piano, m=4/4 ";
+        recipe.CaretIndex = recipe.Text.Length;
+        Settle();
+        Click(Named(dialog, "TapButton"));
+        TapWindow tapping = dialog.OwnedWindows.OfType<TapWindow>().Single();
+        ((TextBox)Named(tapping, "LengthsBox")).Text = "4 8 8 R:4 4 4. 8 2";
+        var line = (RhythmLine)Named(tapping, "Line");
+        line.Focus();
+        line.Selected = 3;
+        Settle();
+        Take(tapping, "tap-rhythm");
+        tapping.Close();
         // Another dialog doesn't have the buttons of those instruments.
         dialog.Close();
         Click(Named(window, "SynthesizeButton"));

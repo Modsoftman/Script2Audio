@@ -838,7 +838,7 @@ Press **Synthesize…** in the panel of a sound, and choose a kind of sound from
 4. **Note duration,** for the next note, or for the one that the cursor is in. **Default (8)** is whatever the default is there, and writes nothing in the note, so it changes along with the default. A number, which you can also type, is written in the note, as in `C4:8`, and stays, even if it is the same as the default. To take a note's own duration out, choose **Default** for it. **Set as default** makes the number that you have chosen the default from the cursor on, with a `d=`, for all the notes that don't say their own. It is dimmed when it would change nothing.
 5. **Chord** has the keys that you click make one new chord. The first starts it, the others join it, and a second click on one takes it out again. The note before it stays as it is. If notes are selected when you turn **Chord** on, they become one chord, with the duration of the first, and you can add and take out keys in the same way. Turn **Chord** off when the chord is done. To start another, turn it off and on again, or move the cursor. Holding **Shift** is quicker: the chord is done when you let go. To add to a note or a chord that is there already, type a `+` after it, or put the cursor between the `( )`, and click with **Chord** on.
 6. **Tie** holds the note at the cursor on into the next one. **Glide** has it slide to the next key that you click. Both undo it if you press them again.
-7. **Rest** adds a silence, as long as the note duration. For one in [ticks](../MUSIC_NOTATION.md#ticks), which are beats of the tempo, type `T:4`. **Scope** adds `{ }`, and an instrument or a [setting in it](../MUSIC_NOTATION.md#settings-in-braces) is only for the notes in there. **Repeat** adds `2{ }`, for notes that are played twice, or as often as the number says, and **Parallel** adds `{ | }`, for parts that are played together. If notes are selected, these go around them.
+7. **Rest** adds a silence, as long as the note duration. For one in [ticks](../MUSIC_NOTATION.md#ticks), which are beats of the tempo, type `T:4`. **Tap Rhythm…** lets you [tap a rhythm on the keyboard](#tap-a-rhythm) first, and choose its notes afterwards. **Fill In** puts [another tune on the rhythm](#fill-in-the-notes-of-a-rhythm) of the notes that are selected. **Scope** adds `{ }`, and an instrument or a [setting in it](../MUSIC_NOTATION.md#settings-in-braces) is only for the notes in there. **Repeat** adds `2{ }`, for notes that are played twice, or as often as the number says, and **Parallel** adds `{ | }`, for parts that are played together. If notes are selected, these go around them.
 8. **Instrument.** The name in bold is the instrument that the piano plays, and that the next note is for. It is the one at the cursor, and follows it. Hold the pointer over it to read what it is like. To choose another, open the menu of its family. That writes nothing yet: the name gets a frame, and the next note that you add takes the instrument with it. To go back to the one at the cursor, press ↺. If that isn't the default instrument, ↺ is there too without a frame, and chooses the default one, which the recipe then gets as `i=default`. **Insert** has the instrument in the frame play from the cursor on at once, without adding a note, as when you want another one for notes that are there already.
 9. **In this recipe** has a button for each instrument that the recipe has, to choose it again with one click. They light up while they play. They all stay where they are until you close the dialog, even if you take an instrument out of the recipe. If there are more than fit, turn the wheel of the mouse over them to see the rest.
 10. **The piano.** A key adds a note at the cursor. If a note is selected, the key changes it. A click plays the note for its duration, and if you hold the key, it sounds until you let go, for up to about a minute. The note in the recipe has the duration that you chose either way. An instrument that dies away by itself, such as the harp, does so here too. It grows with the window. If that is too narrow for all of the keys, arrows beside them go to lower and higher notes. The piano as an instrument has all 88 keys, the violin, the viola, the cello, the double bass, the trumpet and the timpani those of their [own ranges](../INSTRUMENTS.md#the-instruments-at-a-glance), and the other instruments the 61 in the middle. When a sound has several instruments, the keys that the chosen one can't play are gray.
@@ -869,6 +869,60 @@ In a ramp, the notes that you add follow it. If you choose another value there, 
 **Hold Shift during an audition** to use it as the sustain pedal of a piano. Every note that you click then goes on after you let go of its key, and sounds together with the next ones, so you can build up a chord or let a tune ring, also with several instruments. Its keys stay lit. If you click a wrong key, click it again to take that note out. When you let go of **Shift**, all the notes end, but for one whose key you are still holding. You can also press **Shift** after a note has started, to catch it. An instrument that dies away by itself, such as the harp, still does, and drums and most other hits always ring out by themselves. **Chord** makes no difference while you hold **Shift**.
 
 **To keep what you hear,** turn **Audition** off while you still hold **Shift**. The notes that it holds go in the recipe where the cursor is, as one chord or a single note, with the duration and the settings that you see. Notes of several instruments become parts that are played together. Drums aren't added, as they can't be held.
+
+#### Tap a rhythm
+
+If you know how a tune goes, but not how long each note is, tap it. In **Synthesize…**, put the cursor where the rhythm goes, or select the notes that it replaces, and press **Tap Rhythm…**. This is for music, drums included, and not for foley or weather.
+
+![A rhythm that was tapped, with one note selected](screenshots/tap-rhythm.png)
+
+1. **Press Start.** The metronome counts two bars, and then goes on until you begin. Take your time: bars that go by before your first note aren't part of the rhythm.
+2. **Tap on any keys,** except **Esc**, and hold each for as long as its note lasts. Where no key is down, there is a rest. Use one finger or several. You can also tap with the mouse, on the line where the notes appear. A red dot with a tail grows for as long as a key is down, and becomes a note when you let it go.
+3. **Press Esc to stop.** Two bars without a tap after your last note end it too. If you chose a number under **Bars**, it ends by itself, and is filled up with a rest. Nothing that you press in the next half second counts.
+4. **Press Play Back** to hear it. The duration that is played lights up. **Do Over**, where **Start** was, taps it again, and **Ctrl+Z** brings the last one back.
+5. **Press Use This Rhythm.** It goes in the recipe, where all of its notes have the same pitch, and you [fill in the right ones](#fill-in-the-notes-of-a-rhythm) at your own pace.
+
+**Cancel** changes nothing in the recipe. The rhythm is still there when you press **Tap Rhythm…** again, until you close **Synthesize…**.
+
+**To tap it well:**
+
+- **Tapping tempo** is only for this dialog. If the tune is fast, choose a slower one here: the recipe still plays at its own. **↺** goes back to that.
+- **Round to** is the shortest note that there can be. If the result isn't what you meant, choose another one, and your taps are rounded again. The small arrows show what you really did: down where you pressed a key, and up where you let it go. Drums only have the first. They stay when you change the rhythm by hand.
+- **Half time** ticks only on the main beats of a bar, such as two in 4/4 or 6/8, and **Double time** also between the beats, such as four times in 2/4. Neither changes the tempo. 6/8, 9/8 and 12/8 start in half time.
+- **Beats** says which ticks are strong. Click one to change it. This is only for the metronome, and changes nothing in the recipe.
+- **Hear my taps** plays a tone while you hold a key. It comes a little late, as any sound from a computer does, so leave it off if that puts you off the beat. You hear the metronome and **Play Back** either way.
+- **Time signature** goes in the recipe too if you change it, and a new bar then starts at the rhythm. Here, the rhythm always starts with a bar, also if the cursor is in the middle of one.
+- **Without the metronome,** there is no count-in. Your first tap is the start, and it follows you if you are a little faster or slower than the tempo.
+- **The notes are written as in sheet music,** on one line, so that you can see at once whether the rhythm is right. A curve joins two that are one long note, such as one that goes on into the next bar. The bars under them show how long each is held.
+- **Drums** have no such bars, as nobody can hear how long a drum is held. So there are no rests between them either: the duration of each only says how long it is until the next.
+- **Calibrate** if your notes always come out late, although you tap on the beat. Headphones and speakers can play the ticks later than the app knows, above all those with Bluetooth. You hear tick, tock, tick, tock: press any key on each tick, and let it go on each tock, for four bars. That sets the two numbers beside **Delay**, in milliseconds: **↓** for pressing and **↑** for letting go. From then on, your taps count as that much earlier. You can also type the numbers. The app remembers them, so calibrate again when you change your headphones or speakers.
+- **Shift** counts as a key, but pressing it five times in a row has Windows ask about Sticky Keys.
+
+**To change it before you use it,** drag on the line, in steps of **Round to**. Nothing else moves:
+
+- **Drag the end of a note** to make it longer or shorter, or the note itself to move it.
+- **Click in a rest,** or after the end, to add a note.
+- **Double-click a note** to divide it in two.
+- **Click a note and press Delete** to make a rest of it.
+- **For drums,** click on the line to add a hit, drag a note to move it, and click one and press **Delete** to take it out.
+- **With the keyboard,** the left and right arrows select a note, with **Shift** they change its end, and with **Ctrl** they move it.
+
+Or type in **Durations**, which has the same rhythm as text: `4` is a quarter note, `8` an eighth, `4.` a dotted one and `R:4` a rest, [as in a recipe](../MUSIC_NOTATION.md#durations). What you type moves everything after it. You can make a whole rhythm in either way, without tapping. Once you have changed it, **Round to** no longer rounds your taps, as that would undo your changes. **Ctrl+Z** and **Ctrl+Y** undo and redo all of it.
+
+#### Fill in the notes of a rhythm
+
+You can [tap a rhythm](#tap-a-rhythm) or write it first, with any notes, and choose the right ones afterwards. Or put another tune on a rhythm that you have already. Select the notes, and press **Fill In**. Each gets a frame, and the thick one is around the note that is next:
+
+- **Click a key,** and that note gets its pitch. It keeps its duration, and the frame goes to the next note.
+- **For a chord,** hold **Shift** while you click its keys. When you let go, the next note is up. **Chord** does the same until you turn it off.
+- **Rest** makes a rest of the note, which is as long. Rests that are there already are passed over.
+- **Back** and **Skip,** or the left and right arrow keys, go to another note, to change it again or to leave it for later. You can also click a note. Those that you skip come after the last one.
+- **Audition** only plays, as always, so that you can look for the right key first.
+- **Ctrl+Z** takes back the last key, and that note is next again.
+
+When no frame is left, you go on adding notes as before. **Done** or **Esc** ends it earlier, and leaves the rest of the notes as they are. The frames aren't part of the recipe. If you close the dialog before you are done, select the notes that are left the next time, and press **Fill In** again.
+
+A tie between two notes stays, so click the same key for both if the note is to go on, or another one to change its pitch without striking it again.
 
 #### Several instruments in one sound
 

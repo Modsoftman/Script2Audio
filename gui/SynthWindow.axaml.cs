@@ -87,6 +87,9 @@ public class SynthWindow: Window {
                     downButton, upButton, insertInstrumentButton, dropNextButton,
                     dropValueButton, setDefaultButton;
     readonly ToggleButton chordButton;
+    readonly Button tapButton, fillButton, backButton, skipButton;
+    readonly Control fillPanel;
+    readonly TextBlock fillText;
     readonly CheckBox auditionBox;
 
     // All of them, in the order that they are shown, the one that the line is for, and the names of
@@ -190,6 +193,9 @@ public class SynthWindow: Window {
     CancellationTokenSource cancelPrepared;
     readonly DispatcherTimer prepareTimer = new() { Interval = TimeSpan.FromSeconds(0.5) };
 
+    // The rhythm that was made in the dialog for that and not used yet, or null.
+    RhythmDraft tapped;
+
     // Goes up whenever a sound starts or stops, so that audio that is still being made can tell
     // that it isn't wanted any more.
     int playNumber;
@@ -230,6 +236,12 @@ public class SynthWindow: Window {
         downButton = this.FindControl<Button>("DownButton");
         upButton = this.FindControl<Button>("UpButton");
         chordButton = this.FindControl<ToggleButton>("ChordButton");
+        tapButton = this.FindControl<Button>("TapButton");
+        fillButton = this.FindControl<Button>("FillButton");
+        backButton = this.FindControl<Button>("BackButton");
+        skipButton = this.FindControl<Button>("SkipButton");
+        fillPanel = this.FindControl<Control>("FillPanel");
+        fillText = this.FindControl<TextBlock>("FillText");
         piano = this.FindControl<PianoKeys>("Piano");
         piano.Height = LeastPianoHeight;
         scroller = this.FindControl<ScrollViewer>("Scroller");
@@ -323,15 +335,35 @@ public class SynthWindow: Window {
         // The box itself handles these first. Every click on a note plays it, but a key only does
         // when it moves the cursor to another one.
         recipeBox.AddHandler(PointerPressedEvent, (_, e) => {
-            if(e.GetCurrentPoint(recipeBox).Properties.IsLeftButtonPressed) PlayNote();
+            if(!e.GetCurrentPoint(recipeBox).Properties.IsLeftButtonPressed) return;
+            editor.FollowCursor();
+            PlayNote();
+            ShowControls();
         }, RoutingStrategies.Bubble, handledEventsToo: true);
         int? place = null;
-        recipeBox.AddHandler(KeyDownEvent, (_, _) => place = editor.Place,
-                             RoutingStrategies.Tunnel);
+        recipeBox.AddHandler(KeyDownEvent, (_, e) => {
+            place = editor.Place;
+            // While notes are filled in, the arrows go from one to the next.
+            if(editor.Fill is null || e.KeyModifiers != KeyModifiers.None ||
+               e.Key is not (Key.Left or Key.Right)) {
+                return;
+            }
+            e.Handled = true;
+            GoToNote(e.Key == Key.Left ? editor.GoBack : editor.Skip);
+        }, RoutingStrategies.Tunnel);
         recipeBox.AddHandler(KeyDownEvent, (_, e) => {
             bool isMove = e.Key is Key.Left or Key.Right or Key.Up or Key.Down or Key.Home or
                                    Key.End && !e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+            if(e.Handled && editor.Fill is not null && e.Key is Key.Left or Key.Right &&
+               e.KeyModifiers == KeyModifiers.None) {
+                return;
+            }
             if(isMove && editor.Place != place) PlayNote();
+            // An undo brings back the note that was filled in last, for another key.
+            if(editor.Fill is not null && e.Key is Key.Z or Key.Y &&
+               (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0) {
+                Change(editor.SelectCurrent);
+            }
         }, RoutingStrategies.Bubble, handledEventsToo: true);
         recipeBox.AddHandler(TextInputEvent, TypeInRecipe, RoutingStrategies.Tunnel);
         recipeBox.LostFocus += (_, _) => {
@@ -341,7 +373,7 @@ public class SynthWindow: Window {
         // With Shift, a chord is finished once that is let go.
         AddHandler(KeyUpEvent, (_, e) => {
             if(e.Key is Key.LeftShift or Key.RightShift && chordButton.IsChecked != true) {
-                editor.EndChord();
+                FinishChord();
             }
         }, RoutingStrategies.Bubble, handledEventsToo: true);
         AddHandler(KeyDownEvent, (_, e) => {
@@ -462,6 +494,11 @@ public class SynthWindow: Window {
             e.Handled = true;
             ShareHeightSoon();
         }
+        // This comes before Cancel, which Esc would press.
+        if(e.Key == Key.Escape && !e.Handled && editor.Fill is not null) {
+            e.Handled = true;
+            OnFillDone(this, null);
+        }
         base.OnKeyDown(e);
     }
 
@@ -573,8 +610,11 @@ public class SynthWindow: Window {
         bool isAudition = auditionBox.IsChecked == true;
         // Without an instrument, there are no keys to explain.
         bool hasKeys = editor.NextInstrument is not null;
-        keysHelp.Opacity = foleyHelp.Opacity = hasKeys && !isAudition ? 1 : 0;
-        auditionHelp.Opacity = foleyAuditionHelp.Opacity = hasKeys && isAudition ? 1 : 0;
+        bool isFilling = editor.Fill is not null;
+        keysHelp.Opacity = foleyHelp.Opacity = hasKeys && !isAudition && !isFilling ? 1 : 0;
+        auditionHelp.Opacity = foleyAuditionHelp.Opacity =
+            hasKeys && isAudition && !isFilling ? 1 : 0;
+        ShowFill();
         if(pads.IsVisible) pads.Names = editor.Hits;
         ShowFoleyPads(unfinished);
         forPanel.IsVisible = foleyPanel.IsVisible;
@@ -600,7 +640,7 @@ public class SynthWindow: Window {
         deleteButton.IsEnabled = editor.HasTarget;
         tieButton.IsEnabled = editor.CanTie;
         ShowSettings();
-        glideButton.IsEnabled = editor.CanGlide;
+        glideButton.IsEnabled = editor.CanGlide && editor.Fill is null;
         LightKeys(FindLitKeys());
 
         string mistake = editor.Mistake;
@@ -675,6 +715,7 @@ public class SynthWindow: Window {
         if(held.Count == 0) return;
         Change(() => editor.PressAll(held), returnsToText: true);
         PlayAdded();
+        if(editor.Fill is not null && !FinishChord()) GoToNote(editor.SelectCurrent, false);
     }
 
     // Adds a pad for each sound of foley that the recipe has, but for "unfinished", after those
@@ -799,7 +840,9 @@ public class SynthWindow: Window {
             return playingTune.FindKeys(PlayingTime, editor.Hits);
         }
         IEnumerable<int> chord = chordButton.IsChecked == true ? editor.ChordKeys : [];
-        return editor.FindKeys(false).Union(chord).Union(pressedKeys)
+        // What a note has that is still to be filled in means nothing.
+        IReadOnlyList<int> own = editor.IsCurrentLeft ? [] : editor.FindKeys(false);
+        return own.Union(chord).Union(pressedKeys)
             .Union(strikes.SelectMany(strike => strike.Keys)).ToList();
     }
 
@@ -910,6 +953,65 @@ public class SynthWindow: Window {
 
     void OnInsertRest(object sender, RoutedEventArgs e) {
         Change(editor.InsertRest, returnsToText: true);
+    }
+
+    // Opens the dialog for tapping a rhythm, writes the rhythm in the recipe, and starts to fill it
+    // in. One that the user cancels is there again the next time.
+    async void OnTapRhythm(object sender, RoutedEventArgs e) {
+        StopSound();
+        bool areDrums = editor.FindRhythmPlace().AreDrums;
+        if(tapped?.Rhythm.AreDrums != areDrums) tapped = new RhythmDraft(areDrums);
+        var window = new TapWindow(editor, tapped, FindTempo(Recipe), player, windowSettings);
+        DialogSizes.Remember(window, windowSettings);
+        if(!await window.ShowDialog<bool>(this)) return;
+        tapped = null;
+        Change(() => editor.InsertRhythm(window.Rhythm, window.Meter),
+               returnsToText: true);
+    }
+
+
+    // Filling in the notes of a rhythm
+
+    void OnFill(object sender, RoutedEventArgs e) => GoToNote(editor.StartFill);
+
+    void OnFillBack(object sender, RoutedEventArgs e) => GoToNote(editor.GoBack);
+
+    void OnFillSkip(object sender, RoutedEventArgs e) => GoToNote(editor.Skip);
+
+    void OnFillDone(object sender, RoutedEventArgs e) => GoToNote(editor.StopFill, false);
+
+    // Goes to another note with "go", which changes nothing in the recipe, and plays it if it is
+    // filled in, unless "isPlayed" is false. What sounds already goes on then.
+    void GoToNote(Action go, bool isPlayed = true) {
+        go();
+        ShowText();
+        ShowControls();
+        recipeBox.Focus();
+        if(isPlayed && editor.Fill is not null && !editor.IsCurrentLeft) PlayNote();
+    }
+
+    // Has the next key start another chord, and go in the next note if notes are filled in. Returns
+    // whether it goes there.
+    bool FinishChord() {
+        if(!editor.FinishChord()) return false;
+        GoToNote(() => { }, isPlayed: false);
+        return true;
+    }
+
+    void ShowFill() {
+        NotesToFill fill = editor.Fill;
+        tapButton.IsVisible = fillButton.IsVisible = defaultPanel.IsVisible;
+        tapButton.IsEnabled = editor.CanInsertRhythm;
+        fillButton.IsEnabled = editor.CanFill;
+        // It keeps its room, so that nothing moves when it starts.
+        fillPanel.IsVisible = defaultPanel.IsVisible;
+        fillPanel.Opacity = fill is null ? 0 : 1;
+        fillPanel.IsEnabled = fillPanel.IsHitTestVisible = fill is not null;
+        marks.Frame(editor.NotesLeft, editor.CurrentPlace);
+        if(fill is null) return;
+        fillText.Text = $"Note {fill.Number} of {fill.All.Count}";
+        backButton.IsEnabled = editor.CanGoBack;
+        skipButton.IsEnabled = editor.CanSkip;
     }
 
     void OnDeleteNote(object sender, RoutedEventArgs e) {
@@ -1177,8 +1279,10 @@ public class SynthWindow: Window {
     void OnChord(object sender, RoutedEventArgs e) {
         bool isOn = chordButton.IsChecked == true;
         isChordTyped = isChordTyped && isOn;
+        if(!isOn) FinishChord();
         editor.EndChord();
-        if(isOn && !isChordTyped && auditionBox.IsChecked != true) {
+        // The first key takes the place of what a note has that is still to be filled in.
+        if(isOn && !isChordTyped && auditionBox.IsChecked != true && !editor.IsCurrentLeft) {
             bool isJoined = false;
             Change(() => isJoined = editor.JoinChord());
             if(isJoined) PlayAdded();
@@ -1269,6 +1373,7 @@ public class SynthWindow: Window {
         Change(() => isHeard = editor.Press(key, isChord), returnsToText: true);
         StopSound();
         if(isHeard) PlayAdded();
+        if(isHeard && !isChord && editor.Fill is not null) GoToNote(editor.GoOn, isPlayed: false);
     }
 
     // Plays the note that was just added, with the rest of its chord.

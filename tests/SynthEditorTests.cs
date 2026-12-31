@@ -95,4 +95,33 @@ public class SynthEditorTests {
         editor.Press(SynthRecipe.ReadKey("G4").Value, isChord: false);
         Assert.Equal("harp, C4\nG4^ E4", Show(editor));
     }
+
+    // Whatever goes in the notes of a rhythm, they keep their durations, and undo, which gives the
+    // text of before, also brings back which of them are left.
+    [Fact]
+    public void FillingInKeepsTheRhythm() {
+        SynthEditor editor = Open("piano, ^C4 C4:8 R:8 C4:2~ C4^ C4");
+        editor.StartFill();
+        Press("E4", false);
+        Press("F4", true);
+        Press("A4", true);
+        // Taking out all of a chord leaves the note there, for another key.
+        Press("F4", true);
+        Press("A4", true);
+        Press("G4", true);
+        Assert.True(editor.FinishChord());
+        string before = editor.Text;
+        Press("B4", false);
+        editor.Set(before, 0, 0);
+        editor.SelectCurrent();
+        Press("D4", false);
+        editor.InsertRest();
+        Assert.Equal("piano, E4 G4:8 R:8 D4:2 R^ C4", Show(editor));
+        Assert.Null(editor.Fill);
+
+        void Press(string key, bool isChord) {
+            bool isHeard = editor.Press(SynthRecipe.ReadKey(key, null).Value, isChord);
+            if(isHeard && !isChord) editor.GoOn();
+        }
+    }
 }

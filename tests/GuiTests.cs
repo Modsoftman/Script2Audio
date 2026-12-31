@@ -53,6 +53,8 @@ public sealed class GuiTests: IDisposable {
 
     // Remembers what it was asked to play, instead of making a sound.
     sealed class SilentPlayer: SamplePlayer {
+        public override TapClock OpenTaps() => new();
+
         public byte[] Playing { get; private set; }
 
         public override void Play(byte[] audio, bool loop = false, double? seconds = null,
@@ -1264,5 +1266,33 @@ public sealed class GuiTests: IDisposable {
 
     static string Text(MainWindow window) {
         return System.Text.Encoding.UTF8.GetString(ScriptDocumentFile.Write(window.Document));
+    }
+
+    // While a rhythm is tapped, every key is a tap. One that closed the dialog would lose it.
+    [Fact]
+    public async Task NoKeyLosesARhythmThatIsTapped() {
+        await Session.Dispatch<bool>(() => {
+            var editor = new SynthEditor();
+            editor.Set("piano, ", 7, 7);
+            var window = new TapWindow(editor, new RhythmDraft(false), 1, null, null);
+            bool isClosed = false;
+            window.Closed += (_, _) => isClosed = true;
+            window.Show();
+            window.FindControl<CheckBox>("TicksBox").IsChecked = false;
+            window.FindControl<Button>("StartButton").RaiseEvent(
+                new RoutedEventArgs(Button.ClickEvent));
+            PhysicalKey[] keys = [PhysicalKey.Enter, PhysicalKey.Space, PhysicalKey.F1,
+                                  PhysicalKey.Tab, PhysicalKey.Escape];
+            // The first Esc ends it, and the others come too late to do anything.
+            foreach(PhysicalKey key in keys.Concat(keys).Append(PhysicalKey.Escape)) {
+                window.KeyPressQwerty(key, RawInputModifiers.None);
+                window.KeyReleaseQwerty(key, RawInputModifiers.None);
+            }
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(isClosed);
+            Assert.NotEmpty(window.Rhythm.Notes);
+            window.Close();
+            return Task.FromResult(true);
+        }, default);
     }
 }

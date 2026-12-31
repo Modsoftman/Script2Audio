@@ -56,6 +56,12 @@ public static class Choices {
     public static readonly string[] Meters =
         ["4/4", "3/4", "2/4", "2/2", "6/8", "9/8", "12/8", "5/4", "7/8"];
 
+    // How many bars of a rhythm are tapped. The first goes on until the user stops.
+    public static readonly string[] TapBars = ["As I tap", "1", "2", "4", "8"];
+
+    // The steps that a tapped rhythm is rounded to.
+    public static readonly string[] TapSteps = ["1/4", "1/8", "1/16", "1/8 triplets"];
+
     // How much, and which beats, if they aren't the usual ones.
     public static readonly string[] Accents =
         ["0", "25", "50", "75", "100", "50/1", "50/2,4", "50/&"];

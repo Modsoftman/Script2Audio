@@ -248,7 +248,8 @@ public class WindowSettings {
 
     // READ LAST SETTINGS
     // Returns the names of the settings that were used last in the dialog that synthesizes a sound,
-    // by the group of sounds that they were for. They can be ones that it doesn't have any more.
+    // by the group of sounds that they were for. They can be ones that it doesn't have any more. The
+    // dialog for tapping a rhythm has groups of its own there.
     //
     public Dictionary<string, string> ReadLastSettings() {
         var settings = new Dictionary<string, string>();

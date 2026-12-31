@@ -43,6 +43,8 @@ public class HelpLink {
 
     static async void OnKeyDown(TopLevel sender, KeyEventArgs e) {
         if(e.Handled || e.Key != Key.F1 || e.KeyModifiers != KeyModifiers.None) return;
+        // While a rhythm is tapped, it is a key like any other.
+        if(sender is TapWindow { TakesKeys: true }) return;
         e.Handled = true;
         await ShowAsync(e.Source as StyledElement ?? sender);
     }

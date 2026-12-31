@@ -226,7 +226,7 @@ public record FoleyCategory(string Name, IReadOnlyList<string> Sounds) {
 // SYNTH EDITOR
 // Has the text of a recipe, which can still have mistakes in it, and what is selected in it.
 //
-public class SynthEditor {
+public partial class SynthEditor {
     // What starts each setting that holds from where it is on.
     public const string Tempo = "t=", Duration = "d=", Volume = "v=", Pan = "p=",
                         Force = "f=", Uneven = "u=", Meter = "m=", Rubato = "r=",
@@ -289,7 +289,11 @@ public class SynthEditor {
     //
     public void Set(string text, int start, int end) {
         bool isChanged = text != Text;
-        Text = text;
+        if(isChanged) {
+            NotesToFill next = fill is null && fills.Count == 0 ? null : FollowText(text);
+            Text = text;
+            if(fill is not null || next is not null) Fill = next;
+        }
         SelectionStart = Math.Clamp(Math.Min(start, end), 0, text.Length);
         SelectionEnd = Math.Clamp(Math.Max(start, end), 0, text.Length);
         if(Kind is not SynthKind kind) return;
@@ -417,7 +421,10 @@ public class SynthEditor {
                                  : place;
         }
         (int first, int last) = (Move(SelectionStart), Move(SelectionEnd));
+        (NotesToFill before, string old) = (fill, Text[start..end]);
         Set(Text[..start] + text + Text[end..], first, last);
+        // Set can only guess which of several notes that are the same has changed.
+        if(before is not null) Fill = FollowReplace(before, start, old, text);
     }
 
 
@@ -1321,8 +1328,14 @@ public class SynthEditor {
     // front of a new note, and are then for those after it too. Returns whether there is a note to
     // hear, which there isn't if its only tone was taken out, or it is a glide, which can't be in a
     // chord. Without an instrument to play it, it adds nothing.
+    // While notes are filled in, it goes in the current one instead.
     //
     public bool Press(int key, bool isChord) {
+        if(!isChord) FinishChord();
+        return fill is null ? PressHere(key, isChord) : PressInFill(key, isChord);
+    }
+
+    bool PressHere(int key, bool isChord) {
         if(NextInstrument is null) return false;
         if(!isChord || !IsMakingChord) EndChord();
         ForgetTried();
@@ -1335,27 +1348,35 @@ public class SynthEditor {
         return isHeard;
     }
 
-    bool PressNote(int key, bool isChord) {
+    bool PressNote(int key, bool isChord) =>
+        WriteWaiting(waiting => PressKey(key, isChord, waiting));
+
+
+    // WRITE WAITING
+    // Writes something with "write", which is given what was chosen that has to wait. That is
+    // nothing at first, and returns what that returns.
+    //
+    bool WriteWaiting(Func<IReadOnlyCollection<(string, string)>, bool> write) {
         (string text, int start, int end, string length) =
             (Text, SelectionStart, SelectionEnd, nextLength);
         var before = new Dictionary<(string Setting, string Sound), string>(chosen);
-        bool isHeard = Press([]);
+        bool isHeard = Try([]);
         if(Mistake is null) return isHeard;
         // One of the settings may be wrong for what comes later, as a bar that is too short for
         // its accents. It waits then.
         List<(string, string)> written = before.Keys.Except(chosen.Keys)
             .Where(own => own.Setting != Instrument).ToList();
         foreach((string, string) own in written) {
-            isHeard = Press([own]);
+            isHeard = Try([own]);
             if(Mistake is null) return isHeard;
         }
         // It is about something else.
-        return written.Count == 0 ? isHeard : Press([]);
+        return written.Count == 0 ? isHeard : Try([]);
 
-        bool Press(IReadOnlyCollection<(string, string)> waiting) {
+        bool Try(IReadOnlyCollection<(string, string)> waiting) {
             Set(text, start, end);
             (nextLength, chosen) = (length, new(before));
-            return PressKey(key, isChord, waiting);
+            return write(waiting);
         }
     }
 
@@ -1428,31 +1449,37 @@ public class SynthEditor {
         string player = NextInstrument;
         var wanted = new Dictionary<(string Setting, string Sound), string>(chosen);
         if(notes.Count == 1) {
-            PressTogether(notes[0].Player, notes[0].Keys);
+            PressTogether(notes[0].Player, notes[0].Keys, Press);
             // The user can have chosen another one after playing these.
             if(notes[0].Player != player) ChooseNextInstrument(player);
             return;
         }
-        if(SelectionStart < SelectionEnd) DeleteNote();
+        string length = nextLength;
+        if(fill is not null) {
+            // They have to be as long as the note that they replace.
+            SelectCurrent();
+            nextLength = Length;
+        }
+        if(SelectionStart < SelectionEnd && Target is Note old) DeleteWord(old.Start, old.End);
         FinishName();
         InsertParts(notes.Count);
         foreach((string own, IReadOnlyList<int> keys) in notes) {
             chosen = new(wanted);
-            PressTogether(own, keys);
+            PressTogether(own, keys, PressHere);
             EndChord();
             // Past the | after this part, or the } after the last.
             int end = Text.IndexOfAny([SynthTune.Next[0], SynthTune.Close[0]], SelectionEnd) + 1;
             if(Text[end - 1] == SynthTune.Next[0]) end++;
             Set(Text, end, end);
         }
-        chosen = wanted;
+        (chosen, nextLength) = (wanted, length);
     }
 
-    void PressTogether(string player, IReadOnlyList<int> keys) {
+    void PressTogether(string player, IReadOnlyList<int> keys, Func<int, bool, bool> press) {
         if(player != NextInstrument) ChooseNextInstrument(player);
         // Only one key can end a glide, and a key that a chord has already would be taken out.
         if(IsGliding) keys = [keys[^1]];
-        foreach(int key in keys.Except(ChordKeys).ToList()) Press(key, isChord: true);
+        foreach(int key in keys.Except(ChordKeys).ToList()) press(key, true);
     }
 
     // Where the tones of the chord that the cursor is in start, if the user hasn't typed its ) yet,
@@ -1558,7 +1585,14 @@ public class SynthEditor {
         Set(Text, note.Start + tone.Length, note.Start + tone.Length);
     }
 
-    public void InsertRest() => Insert(HasTicks ? SynthTune.Wait : SynthTune.Rest, []);
+    // Adds a rest at the cursor or, while notes are filled in, makes one of the current note.
+    public void InsertRest() {
+        if(fill is null) {
+            Insert(HasTicks ? SynthTune.Wait : SynthTune.Rest, []);
+        } else {
+            RestInFill();
+        }
+    }
 
 
     // INSERT
@@ -1589,7 +1623,12 @@ public class SynthEditor {
     }
 
     // Takes out the note that the cursor touches, or the last one before it.
+    // While notes are filled in, it is the current one.
     public void DeleteNote() {
-        if(Target is Note note) DeleteWord(note.Start, note.End);
+        if(fill is not null) {
+            DeleteInFill();
+        } else if(Target is Note note) {
+            DeleteWord(note.Start, note.End);
+        }
     }
 }

@@ -72,6 +72,10 @@ public class SamplePlayer {
         timer.Start();
     }
 
+    // Opens a device for the ticks and the taps of a rhythm, for whoever calls this to dispose of.
+    // Throws an IOException if there is none.
+    public virtual TapClock OpenTaps() => new TapPlayer();
+
     // Plays notes until all of them have ended, in place of anything that is playing. Others can be
     // added to them until then. Finished isn't raised for them. Throws an IOException if they can't
     // be played.

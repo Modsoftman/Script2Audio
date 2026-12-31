@@ -1,0 +1,176 @@
+<!-- The dialog for tapping a rhythm on the keys, to a metronome, and for changing it before it goes
+     in a recipe. While a rhythm is tapped, everything but Stop is dimmed, and nothing moves. -->
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:m="using:"
+        x:Class="TapWindow"
+        m:HelpLink.Topic="tap-a-rhythm"
+        Title="Tap a Rhythm"
+        Width="860" Height="590" MinWidth="680" MinHeight="520"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+  <Window.Styles>
+    <Style Selector="m|RhythmLine">
+      <Setter Property="NoteBrush" Value="{DynamicResource AmberBrush}" />
+      <Setter Property="InkBrush" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+      <Setter Property="LineBrush" Value="{DynamicResource GripLineBrush}" />
+      <Setter Property="NowBrush" Value="{DynamicResource DangerBrush}" />
+    </Style>
+    <Style Selector="Border.line">
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="BorderBrush" Value="{DynamicResource FieldBorderBrush}" />
+      <Setter Property="Background" Value="{DynamicResource FieldBrush}" />
+    </Style>
+    <Style Selector="Border.line:focus-within">
+      <Setter Property="BorderBrush" Value="{DynamicResource AmberBrush}" />
+    </Style>
+    <Style Selector="RadioButton.segment">
+      <Setter Property="Theme" Value="{StaticResource {x:Type ToggleButton}}" />
+    </Style>
+    <!-- The frame shows the beat that is being heard. -->
+    <Style Selector="ToggleButton.beat">
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="ToggleButton.beat.now /template/ ContentPresenter">
+      <Setter Property="BorderBrush"
+              Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+    </Style>
+    <Style Selector="TextBlock.quiet">
+      <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+    </Style>
+    <Style Selector="TextBlock.mistake">
+      <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+    </Style>
+  </Window.Styles>
+
+  <DockPanel Margin="16">
+    <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto,*" Margin="0,16,0,0">
+      <m:HelpButton x:Name="HelpButton" />
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+        <Button x:Name="StartButton" Click="OnStart" m:TextSizes.MinWidth="96"
+                HorizontalContentAlignment="Center"
+                ToolTip.Tip="Counts you in with the metronome, and then takes every key but Esc as a tap. Esc stops." />
+        <Button x:Name="PlayButton" Click="OnPlay" m:TextSizes.MinWidth="110"
+                HorizontalContentAlignment="Center"
+                ToolTip.Tip="Plays the rhythm at the tapping tempo, along with the metronome if that is on" />
+      </StackPanel>
+      <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button x:Name="UseButton" Content="Use This Rhythm" IsDefault="True" Click="OnUse"
+                ToolTip.Tip="Writes the rhythm in the recipe at the cursor, or in place of the notes that are selected. Then you fill in its notes, one key at a time." />
+        <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" Click="OnCancel"
+                ToolTip.Tip="Closes this without changing the recipe. The rhythm is still here if you open it again before you close Synthesize." />
+      </StackPanel>
+    </Grid>
+
+    <ScrollViewer DockPanel.Dock="Top" MaxHeight="260">
+      <StackPanel x:Name="Controls" Spacing="6">
+        <WrapPanel ItemSpacing="20" LineSpacing="6">
+          <StackPanel Classes="field">
+            <TextBlock Text="Time signature" />
+            <ComboBox x:Name="MeterBox" m:TextSizes.Width="110" SelectionChanged="OnChooseMeter"
+                      AutomationProperties.Name="Time signature" ToolTip.ShowOnDisabled="True" />
+          </StackPanel>
+          <StackPanel Classes="field">
+            <TextBlock Text="Bars" />
+            <ComboBox x:Name="BarsBox" m:TextSizes.Width="120"
+                      ItemsSource="{x:Static m:Choices.TapBars}" AutomationProperties.Name="Bars"
+                      ToolTip.Tip="How long to tap the next time. A number of bars is always filled to its end, with a rest if need be. Otherwise it goes on until you press Esc, or for two bars without a tap." />
+          </StackPanel>
+          <StackPanel Classes="field">
+            <TextBlock Text="Round to" />
+            <ComboBox x:Name="StepBox" m:TextSizes.Width="140" SelectionChanged="OnChooseStep"
+                      ItemsSource="{x:Static m:Choices.TapSteps}"
+                      AutomationProperties.Name="Round to"
+                      ToolTip.Tip="The shortest note there can be. Another choice rounds what you tapped again. It is also the step in which the mouse changes notes." />
+          </StackPanel>
+          <StackPanel Classes="field">
+            <TextBlock Text="Tapping tempo" />
+            <StackPanel Orientation="Horizontal" Spacing="4">
+              <ComboBox x:Name="TempoBox" m:TextSizes.Width="100" IsEditable="True"
+                        ItemsSource="{x:Static m:Choices.NoteTempos}"
+                        AutomationProperties.Name="Tapping tempo"
+                        ToolTip.Tip="Quarter notes in a minute, only for this dialog. The recipe keeps its own tempo, so you can tap a fast rhythm slowly." />
+              <Button x:Name="TempoButton" Classes="reset" Content="↺" Click="OnResetTempo"
+                      VerticalAlignment="Center" AutomationProperties.Name="Use the recipe's tempo"
+                      ToolTip.Tip="Goes back to the tempo at which you hear the recipe" />
+              <TextBlock x:Name="TempoText" Classes="note quiet" VerticalAlignment="Center" />
+            </StackPanel>
+          </StackPanel>
+        </WrapPanel>
+        <WrapPanel ItemSpacing="16" LineSpacing="4">
+          <CheckBox x:Name="TicksBox" Content="Metronome" IsCheckedChanged="OnChooseTicks"
+                    ToolTip.Tip="Without it, there is no count-in, and your first tap is the start" />
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <RadioButton x:Name="HalfChoice" Classes="segment first" Content="Half time"
+                         GroupName="Feel" IsCheckedChanged="OnChooseFeel"
+                         ToolTip.Tip="Ticks only on the main beats of a bar, such as two in 4/4 or 6/8. The tempo stays the same." />
+            <RadioButton x:Name="NormalChoice" Classes="segment" Content="Normal"
+                         GroupName="Feel" IsCheckedChanged="OnChooseFeel"
+                         ToolTip.Tip="Ticks on every beat of the time signature" />
+            <RadioButton x:Name="DoubleChoice" Classes="segment last" Content="Double time"
+                         GroupName="Feel" IsCheckedChanged="OnChooseFeel"
+                         ToolTip.Tip="Ticks halfway between the beats too, such as four times in 2/4. The tempo stays the same." />
+          </StackPanel>
+          <CheckBox x:Name="TonesBox" Content="Hear my taps"
+                    ToolTip.Tip="Plays a tone while you hold a key. It can come a little late, which may put you off. You hear the metronome and Play Back either way." />
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <TextBlock Text="Delay" VerticalAlignment="Center" />
+            <TextBlock Text="↓" VerticalAlignment="Center" />
+            <TextBox x:Name="DownBox" m:TextSizes.Width="52"
+                     AutomationProperties.Name="Delay when a key is pressed, in milliseconds"
+                     ToolTip.Tip="How many milliseconds late you press the keys. Wireless headphones and speakers play the ticks late, so you tap late too. Your taps then count as that much earlier." />
+            <TextBlock Text="↑" VerticalAlignment="Center" />
+            <TextBox x:Name="UpBox" m:TextSizes.Width="52"
+                     AutomationProperties.Name="Delay when a key is let go, in milliseconds"
+                     ToolTip.Tip="How many milliseconds late you let go of the keys" />
+            <TextBlock Text="ms" VerticalAlignment="Center" />
+            <Button x:Name="CalibrateButton" Content="Calibrate" Click="OnCalibrate"
+                    ToolTip.Tip="Finds the delays for you: press a key on each tick, and let it go on each tock, for four bars. The rhythm that you have stays as it is." />
+          </StackPanel>
+        </WrapPanel>
+        <WrapPanel ItemSpacing="16" LineSpacing="4">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="Beats" VerticalAlignment="Center" />
+            <WrapPanel x:Name="BeatsPanel" ItemSpacing="4" LineSpacing="4" />
+          </StackPanel>
+        </WrapPanel>
+      </StackPanel>
+    </ScrollViewer>
+
+    <StackPanel DockPanel.Dock="Bottom" Classes="field" Margin="0,8,0,0">
+      <DockPanel>
+        <TextBlock Text="Durations" Classes="note quiet" />
+        <TextBlock x:Name="LengthText" Classes="note quiet" Margin="24,0,0,0" />
+      </DockPanel>
+      <Panel>
+        <TextBox x:Name="LengthsBox" TextWrapping="Wrap" m:TextSizes.Height="62"
+                 ScrollViewer.VerticalScrollBarVisibility="Auto"
+                 m:HelpLink.Topic="MUSIC_NOTATION.md#durations"
+                 AutomationProperties.Name="Durations"
+                 ToolTip.Tip="The same rhythm as text: 4 is a quarter note, 8 an eighth, 4. a dotted one and R:4 a rest. What you type here moves everything after it." />
+        <m:RecipeMarks x:Name="Marks" Box="{Binding #LengthsBox}" IsHitTestVisible="False"
+                       LitBrush="{DynamicResource AmberBrush}"
+                       MistakeBrush="{DynamicResource DangerBrush}" />
+      </Panel>
+    </StackPanel>
+
+    <!-- It always has room for two lines, so that nothing moves. -->
+    <Panel DockPanel.Dock="Top" m:TextSizes.Height="42" Margin="0,6,0,4">
+      <TextBlock x:Name="Status" TextWrapping="Wrap" MaxLines="2" VerticalAlignment="Center"
+                 TextTrimming="CharacterEllipsis" />
+    </Panel>
+
+    <Border Classes="line">
+      <Panel>
+        <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Auto"
+                      VerticalScrollBarVisibility="Disabled" AllowAutoHide="False"
+                      BringIntoViewOnFocusChange="False">
+          <m:RhythmLine x:Name="Line" MinHeight="90" />
+        </ScrollViewer>
+        <TextBlock x:Name="CountText" FontSize="72" FontWeight="Bold" IsHitTestVisible="False"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+      </Panel>
+    </Border>
+  </DockPanel>
+</Window>
