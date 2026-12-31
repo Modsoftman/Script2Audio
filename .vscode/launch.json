@@ -22,6 +22,18 @@
             "cwd": "${workspaceFolder}"
         },
         {
+            // Optimized, to judge the speed. Without justMyCode off, the debugger warns about that.
+            "name": "GUI: no document (release)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build release GUI",
+            "program": "${workspaceFolder}/gui/bin/Release/net10.0/script2audio-gui.dll",
+            "args": [],
+            "cwd": "${workspaceFolder}",
+            "justMyCode": false,
+            "suppressJITOptimizations": false
+        },
+        {
             "name": "GUI: splash screen",
             "type": "coreclr",
             "request": "launch",

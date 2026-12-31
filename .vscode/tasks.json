@@ -10,6 +10,14 @@
             "problemMatcher": "$msCompile"
         },
         {
+            "label": "build release GUI",
+            "type": "process",
+            "command": "dotnet",
+            "args": ["build", "${workspaceFolder}/gui", "-c", "Release"],
+            "group": "build",
+            "problemMatcher": "$msCompile"
+        },
+        {
             "label": "test",
             "type": "process",
             "command": "dotnet",
