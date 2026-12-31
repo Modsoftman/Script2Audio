@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // What the main window looked like when it was last used, with where it was, whether it showed the
-// blank lines and how large its text was, the sizes of the larger dialogs and of the boxes for long
+// blank lines, how large its text was and whether it was light or dark, the sizes of the larger dialogs and of the boxes for long
 // text, which settings were used last to synthesize a sound, which sections of each script are
 // folded, and whether the splash screen comes first.
 
@@ -86,12 +86,18 @@ public static class TextSize {
 }
 
 
+// APP THEME
+// Whether the app is light or dark. System is whichever Windows is, also when that changes.
+//
+public enum AppTheme { System, Light, Dark }
+
+
 // WINDOW SETTINGS
 // Remembers those, each in a file next to the saved TaskAGI key.
 //
 public class WindowSettings {
     const string ShowsWelcome = "ShowsWelcome", ShowsBlankLines = "ShowsBlankLines",
-                 Size = "TextSize", PanelWidth = "PanelWidth";
+                 Size = "TextSize", PanelWidth = "PanelWidth", Theme = "Theme";
 
     // The narrowest that the panel on the right can be, and how wide it is at first. These, what is
     // remembered of it and the sizes of the dialogs and the boxes are for text of the default size.
@@ -101,7 +107,7 @@ public class WindowSettings {
     const int FoldedLimit = 200;
 
     readonly string path, placePath, panelPath, dialogsPath, boxesPath, synthPath, sectionsPath,
-                    viewPath, textPath, welcomePath;
+                    viewPath, textPath, themePath, welcomePath;
 
     public WindowSettings(string settingsFolder) {
         path = Path.Combine(settingsFolder, "window.txt");
@@ -113,6 +119,7 @@ public class WindowSettings {
         sectionsPath = Path.Combine(settingsFolder, "sections.txt");
         viewPath = Path.Combine(settingsFolder, "view.txt");
         textPath = Path.Combine(settingsFolder, "text.txt");
+        themePath = Path.Combine(settingsFolder, "theme.txt");
         welcomePath = Path.Combine(settingsFolder, "welcome.txt");
     }
 
@@ -327,6 +334,22 @@ public class WindowSettings {
     // Does nothing if the file can't be written.
     //
     public void WriteTextSize(int size) => SettingsFile.Write(textPath, (Size, size));
+
+
+    // READ THEME
+    // Returns the theme that the user chose, or System if there is none.
+    //
+    public AppTheme ReadTheme() {
+        List<(string, string)> settings = SettingsFile.Read(themePath);
+        return Enum.GetValues<AppTheme>()
+                   .FirstOrDefault(theme => settings.Contains((Theme, theme.ToString())));
+    }
+
+
+    // WRITE THEME
+    // Does nothing if the file can't be written.
+    //
+    public void WriteTheme(AppTheme theme) => SettingsFile.Write(themePath, (Theme, theme));
 
 
     // READ SHOWS WELCOME

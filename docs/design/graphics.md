@@ -425,7 +425,7 @@ These were chosen without asking the user, so point them out when they can be se
 - **The blue and the red bar,** which the table of colors leaves out, keep their colors. The entry that is playing gets a tint of sea glass in place of green, and a sound that can be heard one of honey.
 - **Check boxes and radio buttons** are teal when they are on, as in all the mock-ups.
 - **Fields for numbers** keep the arrow that opens their list, which the panel gallery leaves out.
-- **The themes** follow Windows, as now. Their names, Daylight and Walnut, are only for this document.
+- **The themes** follow Windows, unless the user chooses one in **View > Theme**, where they are Light and Dark. Their names, Daylight and Walnut, are only for this document.
 - **The first sizes** of the window and the panes stay as they are.
 
 ## Building it
@@ -459,6 +459,7 @@ A subclass of `TextPresenter` works, and keeps layout and editing as they were. 
 - **Cues** have a padding of 4 above and below, as in the mock-up. Headings and comments keep the app's 10, where the mock-up has other numbers.
 - **References to headings,** such as `[##title]`, look like directions, as in the mock-up.
 - **The names in the lists above the script** wait for step 5, although their rows use the new control already.
+- **A theme can be chosen** in the View menu, which the user asked for on seeing this.
 
 ## Still to review
 

@@ -28,6 +28,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform.Storage;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
@@ -813,10 +814,10 @@ public class MainWindow: Window {
     public RecentFiles RecentFiles { get; set; }
 
     // Remembers the size and place of the window, the sizes of the larger dialogs, the panel, the
-    // navigation pane and the boxes for long text, the size of the text, the sections of each script
-    // that are folded, and whether to show the blank lines and the splash screen. With null, each
-    // is as it is the first time whenever the window opens, but the window itself has the size in
-    // the XAML. This has to be set before the window opens.
+    // navigation pane and the boxes for long text, the size of the text, the theme, the sections of
+    // each script that are folded, and whether to show the blank lines and the splash screen. With
+    // null, each is as it is the first time whenever the window opens, but the window itself has the
+    // size in the XAML. This has to be set before the window opens.
     public WindowSettings WindowSettings {
         get => windowSettings;
         set {
@@ -826,6 +827,7 @@ public class MainWindow: Window {
             IsShowingBlanks = value?.ReadShowsBlankLines() == true;
             textSize = value?.ReadTextSize() ?? TextSize.Default;
             TextSizes.Show(textSize);
+            ShowTheme(value?.ReadTheme() ?? AppTheme.System);
             windowSettings = value;
             SizeHandle.SetHeights(this, new BoxHeights(value));
             if(value is null) return;
@@ -5001,6 +5003,24 @@ public class MainWindow: Window {
         if(TextSizes.SizeAfter(e, textSize) is not int size) return false;
         SetTextSize(size);
         return true;
+    }
+
+    void OnChooseTheme(object sender, RoutedEventArgs e) {
+        var theme = (AppTheme)((MenuItem)sender).Tag;
+        ShowTheme(theme);
+        WindowSettings?.WriteTheme(theme);
+    }
+
+    // Changes every window, and which theme has the mark in the menu.
+    void ShowTheme(AppTheme theme) {
+        Application.Current.RequestedThemeVariant = theme switch {
+            AppTheme.Light => ThemeVariant.Light,
+            AppTheme.Dark  => ThemeVariant.Dark,
+            _              => ThemeVariant.Default,
+        };
+        foreach(MenuItem item in this.FindControl<MenuItem>("ThemeMenu").Items.OfType<MenuItem>()) {
+            item.IsChecked = (AppTheme)item.Tag == theme;
+        }
     }
 
     // Lines wrap in other places then, so this keeps the current entry where it is, or the first

@@ -872,6 +872,15 @@
                       m:HelpLink.Topic="the-size-of-the-text" />
             <MenuItem Header="Reset Text Si_ze" InputGesture="Ctrl+D0" Click="OnResetTextSize"
                       m:HelpLink.Topic="the-size-of-the-text" />
+            <Separator />
+            <MenuItem x:Name="ThemeMenu" Header="_Theme" m:HelpLink.Topic="light-or-dark">
+              <MenuItem Tag="{x:Static m:AppTheme.System}" Header="_System Default" ToggleType="Radio"
+                        IsChecked="True" Click="OnChooseTheme" />
+              <MenuItem Tag="{x:Static m:AppTheme.Light}" Header="_Light" ToggleType="Radio"
+                        Click="OnChooseTheme" />
+              <MenuItem Tag="{x:Static m:AppTheme.Dark}" Header="_Dark" ToggleType="Radio"
+                        Click="OnChooseTheme" />
+            </MenuItem>
           </MenuItem>
           <MenuItem Classes="changes" Header="_Append" m:HelpLink.Topic="write-the-script">
             <MenuItem x:Name="AddMetadataItem" Header="_Metadata" Click="OnAddMetadata"

@@ -406,6 +406,10 @@ To make everything larger or smaller, choose **View > Larger Text** or **View > 
 
 This is for the script, the menus, the buttons, the panel, [the navigation pane](#the-navigation-pane) and all the other windows. With larger text, the panel and the windows get larger too, so that as much fits in them as before. If a window would get higher than your screen, it scrolls, and its buttons stay in sight. The keys also work while you [synthesize a sound](#synthesize-a-sound). It changes nothing in the script or its audio, and the app remembers it.
 
+### Light or dark
+
+The app is light or dark as Windows is, and changes along with it. To have it always light or always dark, choose **View > Theme > Light** or **Dark**. **System Default** makes it follow Windows again. This is for all the windows, and the app remembers it.
+
 ### Comments
 
 A comment is a note for yourself, or a part of the script that is turned off for now. It is never spoken, sent to TaskAGI or heard, so it uses none of your minutes. Comments can go in every section, and between the title and **Voices**.
