@@ -10,7 +10,7 @@
   <DockPanel Margin="16">
     <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto,*" Margin="0,16,0,0">
       <m:HelpButton />
-      <m:PlayButtons x:Name="PlayButtons" Grid.Column="1" PlayClick="OnPlay" RewindClick="OnRewind"
+      <m:PlayButtons x:Name="PlayButtons" Classes="whole" Grid.Column="1" PlayClick="OnPlay" RewindClick="OnRewind"
                      HasSkips="True" SkipClick="OnSkip"
                      CanCancel="True" PlayTip="Hear the sound, or pause it" />
       <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
@@ -47,7 +47,7 @@
                 </Style>
                 <!-- Otherwise they would be dimmed, like anything else that is disabled. -->
                 <Style Selector="ComboBoxItem:disabled /template/ ContentPresenter">
-                  <Setter Property="Foreground" Value="{DynamicResource BrownBrush}" />
+                  <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
                   <Setter Property="Background" Value="{DynamicResource ChipBrush}" />
                 </Style>
               </ComboBox.Styles>
@@ -59,12 +59,12 @@
         <StackPanel Classes="field">
           <!-- What is wrong with it, or how long it is, always has one line, so that nothing moves. -->
           <DockPanel>
-            <TextBlock Text="Recipe" Classes="note" Foreground="{DynamicResource MutedBrush}" />
+            <TextBlock Text="Recipe" Classes="note" Foreground="{DynamicResource QuietBrush}" />
             <TextBlock x:Name="Status" Classes="note" Margin="24,0,0,0"
                        TextTrimming="CharacterEllipsis">
               <TextBlock.Styles>
                 <Style Selector="TextBlock">
-                  <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+                  <Setter Property="Foreground" Value="{DynamicResource QuietBrush}" />
                 </Style>
                 <Style Selector="TextBlock.mistake">
                   <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
@@ -103,11 +103,11 @@
               <Setter Property="BorderThickness" Value="1" />
               <Setter Property="BorderBrush" Value="Transparent" />
               <Setter Property="Background" Value="Transparent" />
-              <Setter Property="CornerRadius" Value="4" />
+              <Setter Property="CornerRadius" Value="5" />
             </Style>
             <Style Selector="Border.next.changed">
-              <Setter Property="BorderBrush" Value="{DynamicResource AmberBrush}" />
-              <Setter Property="Background" Value="{DynamicResource BalloonBrush}" />
+              <Setter Property="BorderBrush" Value="{DynamicResource HoneyBorderBrush}" />
+              <Setter Property="Background" Value="{DynamicResource HoneyTintBrush}" />
             </Style>
           </StackPanel.Styles>
           <WrapPanel Margin="0,0,0,4">
@@ -164,7 +164,7 @@
             <StackPanel.Styles>
               <Style Selector="StackPanel TextBlock.label">
                 <Setter Property="VerticalAlignment" Value="Center" />
-                <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource QuietBrush}" />
               </Style>
               <Style Selector="Button.player">
                 <Setter Property="Margin" Value="0,0,6,0" />
@@ -208,10 +208,10 @@
             <!-- These take turns too. -->
             <Panel>
               <TextBlock x:Name="FoleyHelp" TextWrapping="Wrap" Classes="note" Margin="0,0,0,6"
-                         Foreground="{DynamicResource MutedBrush}"
+                         Foreground="{DynamicResource QuietBrush}"
                          Text="Choose a sound from a menu to add it where the cursor is, or click its pad once the recipe has it. Click a sound in the recipe to hear it, or select it and choose another to change it. With Chord on, or Shift held, those that you choose are heard together." />
               <TextBlock x:Name="FoleyAuditionHelp" TextWrapping="Wrap" Classes="note"
-                         Margin="0,0,0,6" Foreground="{DynamicResource MutedBrush}"
+                         Margin="0,0,0,6" Foreground="{DynamicResource QuietBrush}"
                          Text="Choose a sound from a menu, or click its pad, to hear it with the duration and the settings that you see here. Nothing is added to the recipe." />
             </Panel>
             <WrapPanel x:Name="FoleyMenus" ItemSpacing="6" LineSpacing="6" Margin="0,0,0,12" />
@@ -225,13 +225,13 @@
                  same for keys and pads. -->
             <Panel VerticalAlignment="Center">
               <TextBlock x:Name="KeysHelp" TextWrapping="Wrap" Classes="note" Margin="0,0,0,6"
-                         Foreground="{DynamicResource MutedBrush}"
+                         Foreground="{DynamicResource QuietBrush}"
                          Text="Click below to add at the cursor, or to change what is selected. With Chord on, or Shift held, all that you click makes one chord. Click a note to hear it." />
               <TextBlock x:Name="AuditionHelp" TextWrapping="Wrap" Classes="note" Margin="0,0,0,6"
-                         Foreground="{DynamicResource MutedBrush}"
+                         Foreground="{DynamicResource QuietBrush}"
                          Text="Click below to hear it with the instrument, the duration and the settings that you see here. Nothing is added to the recipe." />
               <TextBlock x:Name="PadsLabel" Text="In this recipe" Classes="note"
-                         VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}" />
+                         VerticalAlignment="Center" Foreground="{DynamicResource QuietBrush}" />
               <WrapPanel x:Name="FillPanel" ItemSpacing="8" LineSpacing="4" Margin="0,0,0,6"
                          m:HelpLink.Topic="fill-in-the-notes-of-a-rhythm">
                 <TextBlock x:Name="FillText" FontWeight="Bold" VerticalAlignment="Center" />
@@ -243,7 +243,7 @@
                         ToolTip.Tip="Leaves the rest of the notes as they are. Esc does this too." />
                 <TextBlock Text="Click a key for the note in the thick frame. For a chord, hold Shift."
                            Classes="note" VerticalAlignment="Center"
-                           Foreground="{DynamicResource MutedBrush}" />
+                           Foreground="{DynamicResource QuietBrush}" />
               </WrapPanel>
             </Panel>
           </DockPanel>
@@ -264,8 +264,8 @@
               <m:PianoKeys x:Name="Piano" LitBrush="{DynamicResource AmberBrush}" />
             </DockPanel>
             <!-- In place of the piano, which then only keeps its room. -->
-            <Border x:Name="NoInstrument" BorderBrush="{DynamicResource MutedBrush}"
-                    BorderThickness="1" CornerRadius="4" Padding="16,8">
+            <Border x:Name="NoInstrument" BorderBrush="{DynamicResource QuietBrush}"
+                    BorderThickness="1" CornerRadius="5" Padding="16,8">
               <TextBlock Text="Choose an instrument first" FontWeight="Bold" TextWrapping="Wrap"
                          TextAlignment="Center" HorizontalAlignment="Center"
                          VerticalAlignment="Center" />
@@ -288,7 +288,7 @@
               </Style>
               <Style Selector="RadioButton Border.next.changed TextBlock">
                 <Setter Property="FontWeight" Value="Bold" />
-                <Setter Property="Foreground" Value="{DynamicResource BrownBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource HoneyTextBrush}" />
               </Style>
             </WrapPanel.Styles>
             <StackPanel Orientation="Horizontal" Spacing="6">
@@ -377,7 +377,7 @@
             <Panel x:Name="ValueHelpPanel" m:TextSizes.Height="38">
               <TextBlock x:Name="ValueHelp" Classes="note" VerticalAlignment="Center"
                          TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
-                         Foreground="{DynamicResource MutedBrush}" />
+                         Foreground="{DynamicResource QuietBrush}" />
             </Panel>
           </DockPanel>
           </StackPanel>

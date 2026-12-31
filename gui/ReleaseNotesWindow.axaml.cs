@@ -68,7 +68,7 @@ public class ReleaseNotesWindow: Window {
             releaseList.Children.Add(new Border {
                 Height     = 1,
                 Margin     = new Thickness(0, 10),
-                Background = new SolidColorBrush(Color.FromArgb(0x40, 0x80, 0x80, 0x80)),
+                [!Border.BackgroundProperty] = new DynamicResourceExtension("RuleBrush"),
             });
         }
         string heading = $"script2audio {release.Version.ToString(3)}";
@@ -82,7 +82,7 @@ public class ReleaseNotesWindow: Window {
         if(release.Date is DateTime date) {
             releaseList.Children.Add(new TextBlock {
                 Text    = date.ToLocalTime().ToString("D", CultureInfo.CurrentCulture),
-                Opacity = 0.75,
+                [!TextBlock.ForegroundProperty] = new DynamicResourceExtension("QuietBrush"),
                 [!TextBlock.FontSizeProperty] = new DynamicResourceExtension("NoteTextSize"),
             });
         }

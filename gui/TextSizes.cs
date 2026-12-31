@@ -127,6 +127,8 @@ public class TextSizes {
             ["FoldShift"]       = foldShift.Build(),
             ["MarkIconShift"]   = iconShift.Build(),
             ["MarkMargin"]      = new Thickness(0, 10, Of(12), 0),
+            // What is playing has a wider sign, which has to cover the note and not touch the ribbon.
+            ["NowMargin"]       = new Thickness(0, 10, Of(6), 0),
             ["LoudnessMargin"]  = new Thickness(0, 5, Of(18), 0),
             ["LimitMargin"]     = new Thickness(0, 13, Of(42) - 8, 0),
             ["LineLimitMargin"] = new Thickness(0, 8, Of(70) - 8, 0),

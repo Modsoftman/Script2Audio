@@ -114,18 +114,18 @@ Preserve the existing [grips and their effects](../architecture/gui.md#the-grips
 
 ## Shared colours and main window measurements
 
-These are the final colours visible in the mock-up. Earlier alternatives remain in its style sheet. Use this table when translating the design to Avalonia.
+These are the final colours visible in the mock-up, but for three that [step 2](#step-2-the-shared-colors) made darker. Earlier alternatives remain in its style sheet. Use this table when translating the design to Avalonia.
 
 | Use | Daylight | Walnut |
 |---|---|---|
 | Script background | `#FFFCF6` | `#26211E` |
 | Navigation, panel and status | `#F5EFE4` | `#1D1917` |
 | Main text | `#302A26` | `#F4E8D9` |
-| Secondary text | `#786858` | `#C2AFA0` |
+| Secondary text | `#746455` | `#C2AFA0` |
 | Speaker, current chapter and overrides | `#974523` | `#FFB47E` |
 | Selected background | `#F6E5D5` | `#503729` |
-| Sound cues | `#846441` | `#D4B48E` |
-| Audio marks | `#367785` | `#95D3C6` |
+| Sound cues | `#80613F` | `#D4B48E` |
+| Audio marks | `#326F7C` | `#95D3C6` |
 | Ready bar | `#F5C400` | `#F1C341` |
 | Fields and ordinary buttons | `#FFFDF9` | `#322B26` |
 | Rules and ordinary borders | `#DFD6C7` | `#493F37` |
@@ -435,7 +435,7 @@ Each step is built in a new session, one at a time, because nearly all of them c
 | Step | What | Size | Needs | Done |
 |---|---|---|---|---|
 | 1 | The lines of the script, styled while they are edited: the prototype, with its [measurements and checks](#performance-requirements-for-implementation). If it is too slow or breaks editing, stop here and decide again | Large | | Yes |
-| 2 | The shared colors, type, corners, buttons and fields in both themes, for every window, with the two strengths of Play and the colors of the grips. The marks no longer follow the accent color of Windows | Medium | 1 | |
+| 2 | The shared colors, type, corners, buttons and fields in both themes, for every window, with the two strengths of Play and the colors of the grips. The marks no longer follow the accent color of Windows | Medium | 1 | Yes |
 | 3 | The main window around the script: navigation, the bars and the ribbon, the separators, the problems, and Find and Replace | Medium | 2 | |
 | 4 | The panels: compact rows, the pairs, the values that are set, and each kind of entry | Large | 2 | |
 | 5 | The styled text of the lists above the script, and of recipes there, in the panel and in Synthesize | Medium | 1, 2 | |
@@ -460,6 +460,18 @@ A subclass of `TextPresenter` works, and keeps layout and editing as they were. 
 - **References to headings,** such as `[##title]`, look like directions, as in the mock-up.
 - **The names in the lists above the script** wait for step 5, although their rows use the new control already.
 - **A theme can be chosen** in the View menu, which the user asked for on seeing this.
+
+### Step 2, the shared colors
+
+All the colors are in `GuiApp.axaml`, with the rules for them in [the GUI architecture notes](../architecture/gui.md#colors). These things were settled while building it:
+
+- **Three colors of the light theme are a little darker** than in the mock-ups, so that secondary text, cues and audio marks have a contrast of 4.5 on every background of an entry.
+- **States:** what is under the mouse has the tint of the selected entry, and what is pressed a stronger one. Rows of lists have a faint neutral shade instead. What is disabled has only an outline and dim text. The keyboard focus is teal.
+- **Playing** has a sea glass tint and **sounding** a honey one. The play arrow covers the place of the note, and neither touches the ribbon.
+- **The main button of a dialog** has only the accent outline, and ordinary lettering, where the mock-ups color that too.
+- **Teal** is also for loudness figures, links, progress, check boxes and selected text. The mark of the limiter stays amber.
+- **The bar of the line that you are in,** in the lists above the script, is a quiet brown, as copper looked like the red of a mistake.
+- **The text of fields** stays at 16 until step 4, and the problem count keeps its red until step 3.
 
 ## Still to review
 

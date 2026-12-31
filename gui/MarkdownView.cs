@@ -11,6 +11,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Layout;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Markdig;
 using Markdig.Syntax;
@@ -24,9 +25,11 @@ public class MarkdownView: StackPanel {
     static readonly MarkdownPipeline Pipeline =
         new MarkdownPipelineBuilder().UseAutoLinks().Build();
 
-    // A grey that shows on both a light and a dark background, behind code.
-    static readonly IBrush CodeBackground =
-        new SolidColorBrush(Color.FromArgb(0x28, 0x80, 0x80, 0x80));
+    // What is behind code.
+    static readonly DynamicResourceExtension CodeBrush = new("ChipBrush");
+
+    // Lines, and the bar beside a quote.
+    static readonly DynamicResourceExtension RuleBrush = new("RuleBrush");
 
     static readonly FontFamily CodeFont = new("Consolas, Cascadia Mono, monospace");
 
@@ -84,26 +87,26 @@ public class MarkdownView: StackPanel {
             var quoted = new StackPanel { Spacing = Spacing, Opacity = 0.8 };
             AddBlocks(quoted.Children, quote);
             return new Border {
-                BorderBrush     = CodeBackground,
                 BorderThickness = new Thickness(3, 0, 0, 0),
                 Padding         = new Thickness(Indent - 3, 0, 0, 0),
                 Child           = quoted,
+                [!Border.BorderBrushProperty] = RuleBrush,
             };
         case CodeBlock code:
             return new Border {
-                Background   = CodeBackground,
-                CornerRadius = new CornerRadius(4),
+                CornerRadius = new CornerRadius(5),
                 Padding      = new Thickness(8, 6),
                 Child        = new SelectableTextBlock {
                     Text         = code.Lines.ToString().TrimEnd(),
                     FontFamily   = CodeFont,
                     TextWrapping = TextWrapping.Wrap,
                 },
+                [!Border.BackgroundProperty] = CodeBrush,
             };
         case HtmlBlock:
             return null;
         case ThematicBreakBlock:
-            return new Border { Height = 1, Background = CodeBackground };
+            return new Border { Height = 1, [!Border.BackgroundProperty] = RuleBrush };
         case LeafBlock leaf:
             return leaf.Inline is not null ? MakeText(leaf.Inline)
                 : new SelectableTextBlock {
@@ -180,7 +183,9 @@ public class MarkdownView: StackPanel {
             AddInlines(span.Inlines, emphasis);
             return span;
         case CodeInline code:
-            return new Run(code.Content) { FontFamily = CodeFont, Background = CodeBackground };
+            return new Run(code.Content) {
+                FontFamily = CodeFont, [!TextElement.BackgroundProperty] = CodeBrush,
+            };
         case LinkInline { IsImage: true } image:
             return MakeSpan(image);
         case LinkInline link:

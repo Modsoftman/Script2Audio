@@ -11,18 +11,18 @@
   <Window.Styles>
     <Style Selector="m|RhythmLine">
       <Setter Property="NoteBrush" Value="{DynamicResource AmberBrush}" />
-      <Setter Property="InkBrush" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+      <Setter Property="InkBrush" Value="{DynamicResource InkBrush}" />
       <Setter Property="LineBrush" Value="{DynamicResource GripLineBrush}" />
       <Setter Property="NowBrush" Value="{DynamicResource DangerBrush}" />
     </Style>
     <Style Selector="Border.line">
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="4" />
-      <Setter Property="BorderBrush" Value="{DynamicResource FieldBorderBrush}" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="BorderBrush" Value="{DynamicResource RuleBrush}" />
       <Setter Property="Background" Value="{DynamicResource FieldBrush}" />
     </Style>
     <Style Selector="Border.line:focus-within">
-      <Setter Property="BorderBrush" Value="{DynamicResource AmberBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AudioBrush}" />
     </Style>
     <Style Selector="RadioButton.segment">
       <Setter Property="Theme" Value="{StaticResource {x:Type ToggleButton}}" />
@@ -34,10 +34,10 @@
     </Style>
     <Style Selector="ToggleButton.beat.now /template/ ContentPresenter">
       <Setter Property="BorderBrush"
-              Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+              Value="{DynamicResource InkBrush}" />
     </Style>
     <Style Selector="TextBlock.quiet">
-      <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource QuietBrush}" />
     </Style>
     <Style Selector="TextBlock.mistake">
       <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
@@ -51,7 +51,7 @@
         <Button x:Name="StartButton" Click="OnStart" m:TextSizes.MinWidth="96"
                 HorizontalContentAlignment="Center"
                 ToolTip.Tip="Counts you in with the metronome, and then takes every key but Esc as a tap. Esc stops." />
-        <Button x:Name="PlayButton" Click="OnPlay" m:TextSizes.MinWidth="110"
+        <Button x:Name="PlayButton" Classes="play whole" Click="OnPlay" m:TextSizes.MinWidth="110"
                 HorizontalContentAlignment="Center"
                 ToolTip.Tip="Plays the rhythm at the tapping tempo, along with the metronome if that is on" />
       </StackPanel>

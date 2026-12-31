@@ -248,10 +248,10 @@ The title bar then shows how many minutes you have used in this session and this
 
 1. **The menus.** Anything that has a keyboard shortcut shows it there. They are all [listed below](#keyboard-shortcuts). The button with three lines beside them shows the [navigation pane](#the-navigation-pane).
 2. **The title** of the script, and under it a line for options that apply to all of it, the volume and the [tempo](#speed-and-tempo). If the script has [metadata](#metadata), it is under that.
-3. **Voices:** a line for each character. The blue figure is [how loud they are](#compare-how-loud-things-are). The line above them is for options of all the voices: the volume, the tempo and the [pitch](#pitch).
+3. **Voices:** a line for each character. The figure at its end is [how loud they are](#compare-how-loud-things-are). The line above them is for options of all the voices: the volume, the tempo and the [pitch](#pitch).
 4. **Sounds:** a line for each audio file, with the same figure. The line above them is for the same options of all the sounds.
 5. **Pronunciations:** a line for each word that is [said another way](#pronunciations).
-6. **The script itself.** The note (♪) means that the speech of a dialog has been generated. An orange wave with a flat top, here or in the lists above, means that something is [too loud](#find-what-is-too-loud). A blue ribbon is a [bookmark](#bookmarks). A dotted line is under each word that has a pronunciation.
+6. **The script itself.** The note (♪) means that the speech of a dialog has been generated. An orange wave with a flat top, here or in the lists above, means that something is [too loud](#find-what-is-too-loud). A ribbon is a [bookmark](#bookmarks). A dotted line is under each word that has a pronunciation.
 7. **[The panel](#the-panel),** with the settings of the entry that you are in. Click any entry to see its settings.
 8. **The controls for the whole script.** See [Play the whole script](#play-the-whole-script).
 9. **The status line.** On its left are messages about what has just happened. If one is too long for the line, hold the pointer over it to read all of it. On its right is how many dialogs still need speech, with about how many minutes that takes, and how many [problems](#fix-problems) the script has. Each is only there if there are any.
@@ -284,7 +284,7 @@ The settings of a character, a dialog or a sound are in groups. At the right of 
 - **Speech** is what TaskAGI is sent. After a change, the speech has to be generated again, which uses minutes.
 - **Mix** and **Timing** are what the app does with the audio afterwards. They are free to change as often as you like.
 
-An empty box shows in gray italics what applies, such as the character's own speed. That isn't set in this entry, and it goes away as soon as you type. **↺** is there if the entry has a setting of its own. It takes that out of the script again, and **Edit > Undo** brings it back.
+An empty box shows in dimmer italics what applies, such as the character's own speed. That isn't set in this entry, and it goes away as soon as you type. **↺** is there if the entry has a setting of its own. It takes that out of the script again, and **Edit > Undo** brings it back.
 
 A box for long text, such as the **Source** of a sound or a **Description**, has a handle with diagonal lines under it. Drag that to make the box higher or lower, or double-click it to fit the box to its text. The app remembers the height for the next time, one for sounds from files and another for recipes.
 
@@ -310,7 +310,7 @@ A section opens by itself when you go to something in it, such as a problem, a b
 
 ### Compare how loud things are
 
-The blue figure at the end of each line in **Voices** and **Sounds** is how loud it sounds, compared with the character who speaks the most, who is always at 100%. Anything else at 100% is as loud as they are, and at 50% about half as loud. If one character is hard to hear next to the others, or a sound drowns them, the figures show it, and by how much.
+The figure at the end of each line in **Voices** and **Sounds** is how loud it sounds, compared with the character who speaks the most, who is always at 100%. Anything else at 100% is as loud as they are, and at 50% about half as loud. If one character is hard to hear next to the others, or a sound drowns them, the figures show it, and by how much.
 
 - **It counts the volume on that line,** and those for all the voices or all the sounds, but not those of single dialogs and cues. Change the volume, and the figure follows. The character who speaks the most stays at 100%, so a change to their volume moves all the other figures instead.
 - **Voices aren't equally loud to begin with.** TaskAGI makes some quieter than others, and a whisper much quieter than a shout, so a character's figure depends on their moods too. Hold the mouse over the figure to see how far their dialogs go from quiet to loud.
@@ -579,7 +579,7 @@ Give an entry of the script a bookmark to find it again quickly. Any of these do
 - Press the ribbon at the top of [the panel](#the-panel). A small box opens, where you can type a name for the bookmark. Press Enter, or click somewhere else, to close it, with or without a name.
 - Type `#mark` as the last option, as in `Mara: [sad; #mark] Who's there?`, `Mara: [#mark] Hello.` or `{storm; #mark}`.
 
-The entry then has a blue ribbon on its right. Click there again to remove the bookmark.
+The entry then has a ribbon on its right. Click there again to remove the bookmark.
 
 ![The box for the name of a bookmark, over the panel](screenshots/bookmark.png)
 
@@ -646,7 +646,7 @@ Choose **Append > Metadata**. That starts a **Metadata** section under the title
 - **Fill in a field,** and its line is added to the script, at its usual place. Clear it, or press **↺**, and the line is taken out again. **Edit > Undo** brings it back.
 - **For the Cover,** press **Browse…** to choose a JPEG or PNG picture.
 - **The Description** has several lines in the panel, and a handle to make its box higher or lower, but it is a single line in the file. So Enter does nothing there, and if you paste several lines, they become one.
-- **You can type in the script too,** as in `Author: Jane Doe`. **Append > Metadata** adds a line each time, with a list of the fields that the section doesn't have yet. Choose one, or type the start of its name and press Enter, and then type the value after the colon. Press Enter at the end of the line to start another. The form has an amber line around the field of the line that you are in.
+- **You can type in the script too,** as in `Author: Jane Doe`. **Append > Metadata** adds a line each time, with a list of the fields that the section doesn't have yet. Choose one, or type the start of its name and press Enter, and then type the value after the colon. Press Enter at the end of the line to start another. The form has a golden line around the field of the line that you are in.
 - **Anything else in the section,** such as [comments](#comments), stays as it is. If a field is there twice, the form has the line that you are in, or else the first.
 
 | Field | What to type |
@@ -705,13 +705,13 @@ Click a dialog to see its directions, which say how it is spoken. The buttons ab
 1. **Character.** **Edit** goes to the settings of the character.
 2. **Mood.** Press a button, or describe it in your own words, such as `slowly, with quiet menace`. If this is empty, the character's default mood applies. Type `none` for no mood at all. It is dimmed for a character with a cloned voice, who would read it out.
 3. **Vocal sound** puts a laugh, a sigh or [another sound](#add-a-laugh-or-a-sigh) among the words, where the cursor is.
-4. **Speed.** If this is empty, the character's own applies, which is in gray.
-5. **Language.** If this is empty, the character's own applies, which is in gray. This is for someone who says a line in another language. How well a voice does that depends on the voice, so listen to it.
+4. **Speed.** If this is empty, the character's own applies, which is in dimmer italics.
+5. **Language.** If this is empty, the character's own applies, which is in dimmer italics. This is for someone who says a line in another language. How well a voice does that depends on the voice, so listen to it.
 6. **Volume,** as a percentage of the character's own.
 7. **Tempo,** which [multiplies the character's own](#speed-and-tempo).
 8. **Pitch,** which is [added to the character's own](#pitch).
-9. **Pan,** from [the left to the right](#pan), instead of the character's own, which is in gray.
-10. **Effect:** [what the voice is heard through](#effects), instead of the character's own, which is in gray.
+9. **Pan,** from [the left to the right](#pan), instead of the character's own, which is in dimmer italics.
+10. **Effect:** [what the voice is heard through](#effects), instead of the character's own, which is in dimmer italics.
 11. **Delay before:** extra silence before the dialog. A negative number starts it early, to [interrupt](../SCRIPT_FORMAT.md#interruptions) whoever is speaking.
 12. **Pause after:** the length of the silence after the dialog. If this is empty, there is a short, natural pause.
 

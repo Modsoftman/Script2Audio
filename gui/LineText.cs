@@ -137,7 +137,7 @@ class LineStyles {
         serif = (FontFamily)Find("HeadingFont");
         LineStyle[] all = Enum.GetValues<LineStyle>();
         normal = Array.ConvertAll(all, style => Make(style, (IBrush)Find(style switch {
-            LineStyle.Speaker                         => "SpeakerBrush",
+            LineStyle.Speaker                         => "AccentBrush",
             LineStyle.Cue                             => "CueBrush",
             LineStyle.Directions or LineStyle.Signs or
             LineStyle.Comment                         => "QuietBrush",

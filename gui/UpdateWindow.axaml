@@ -13,8 +13,8 @@
         <TextBlock x:Name="CurrentText" TextWrapping="Wrap" />
         <TextBlock Text="What's new:" Margin="0,8,0,0" />
         <!-- The notes are Markdown, which MarkdownView shows formatted. -->
-        <Border BorderBrush="{DynamicResource TextControlBorderBrush}" BorderThickness="1"
-                CornerRadius="4">
+        <Border BorderBrush="{DynamicResource RuleBrush}" BorderThickness="1"
+                CornerRadius="5">
           <ScrollViewer m:TextSizes.Height="240" Focusable="True" HorizontalScrollBarVisibility="Disabled"
                         AutomationProperties.Name="Release notes">
             <m:MarkdownView x:Name="NotesView" Margin="10,8" />

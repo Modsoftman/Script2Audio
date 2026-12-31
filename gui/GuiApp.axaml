@@ -10,221 +10,289 @@
       <StreamGeometry x:Key="RewindIcon">M0,0 H2 V10 H0 Z M11,0 V10 L3,5 Z</StreamGeometry>
       <StreamGeometry x:Key="LoopIcon">M0,5.5 V2 H9.5 V0 L13.5,2.9 L9.5,5.8 V3.7 H1.7 V5.5 Z M13.5,6.5 V10 H4 V12 L0,9.1 L4,6.2 V8.3 H11.8 V6.5 Z</StreamGeometry>
 
-      <!-- The "manuscript" look: warm paper, brown ink and one amber accent, in place of
-           Fluent's greys and blue. The accent of the system is left alone, as it also colours
-           the text of the script, which keeps the look it had. -->
+      <!-- The colors of docs/design/graphics.md, Daylight and Walnut: a brush for each job, which is
+           what the windows use. Nothing depends on the accent color of Windows. -->
       <FontFamily x:Key="HeadingFont">Georgia, Cambria, serif</FontFamily>
+      <CornerRadius x:Key="ControlCornerRadius">5</CornerRadius>
+      <!-- The gray text of an empty field has a color of its own. -->
+      <x:Double x:Key="TextControlPlaceholderOpacity">1</x:Double>
+      <!-- The bar of an entry whose audio is being prepared, and of one that is wrong or out of date. -->
+      <SolidColorBrush x:Key="PreparingBrush" Color="#2F7DE1" />
+      <SolidColorBrush x:Key="WrongBrush" Color="#D93A3A" />
       <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
-          <SolidColorBrush x:Key="PaperBrush" Color="#FBF8F2" />
-          <!-- The text of the script, and what is selected in it. -->
+          <!-- What is behind everything: the script and the body of a dialog, the panel, the menu bar and
+               the like, and the bars in the panel that play something. -->
+          <SolidColorBrush x:Key="PaperBrush" Color="#FFFCF6" />
+          <SolidColorBrush x:Key="PanelBrush" Color="#F5EFE4" />
+          <SolidColorBrush x:Key="StripBrush" Color="#EDE7DC" />
+          <!-- Text, and what is dimmed because it can't be used. -->
           <SolidColorBrush x:Key="InkBrush" Color="#302A26" />
           <SolidColorBrush x:Key="QuietBrush" Color="#746455" />
-          <SolidColorBrush x:Key="SpeakerBrush" Color="#974523" />
+          <SolidColorBrush x:Key="DimBrush" Color="#8F8374" />
+          <!-- Names, bookmarks, the title of the panel and the outline of the main button. -->
+          <SolidColorBrush x:Key="AccentBrush" Color="#974523" />
+          <!-- Sound cues, the marks of audio, and trouble or what deletes something. -->
           <SolidColorBrush x:Key="CueBrush" Color="#80613F" />
+          <SolidColorBrush x:Key="AudioBrush" Color="#326F7C" />
+          <SolidColorBrush x:Key="DangerBrush" Color="#AF392C" />
+          <!-- Lines and ordinary borders, and the borders of what the pointer is on. -->
+          <SolidColorBrush x:Key="RuleBrush" Color="#DFD6C7" />
+          <SolidColorBrush x:Key="EdgeBrush" Color="#B8AC99" />
+          <!-- Fields and buttons, a button that is pressed, and a pill that isn't chosen. -->
+          <SolidColorBrush x:Key="FieldBrush" Color="#FFFDF9" />
+          <SolidColorBrush x:Key="PressedBrush" Color="#EFD6C0" />
+          <SolidColorBrush x:Key="ChipBrush" Color="#E7E1D7" />
+          <!-- The entry or the row that is selected, and text that is selected. -->
+          <SolidColorBrush x:Key="WashBrush" Color="#F6E5D5" />
           <SolidColorBrush x:Key="SelectionBrush" Color="#BDDED8" />
-          <SolidColorBrush x:Key="PanelBrush" Color="#F4EFE5" />
-          <SolidColorBrush x:Key="TransportBrush" Color="#EFE8DA" />
-          <SolidColorBrush x:Key="TransportButtonBrush" Color="#FBF8F2" />
-          <SolidColorBrush x:Key="RuleBrush" Color="#E3DBCC" />
+          <!-- A choice that is made, in honey or bronze, and a paler tint of it with the same border. -->
+          <SolidColorBrush x:Key="HoneyBrush" Color="#F0DFBB" />
+          <SolidColorBrush x:Key="HoneyHoverBrush" Color="#E9D4A8" />
+          <SolidColorBrush x:Key="HoneyTextBrush" Color="#503E21" />
+          <SolidColorBrush x:Key="HoneyBorderBrush" Color="#B99A62" />
+          <SolidColorBrush x:Key="HoneyTintBrush" Color="#F8EEDA" />
+          <!-- What is being heard: keys, pads and notes, the text on them, and entries. -->
+          <SolidColorBrush x:Key="AmberBrush" Color="#ECC077" />
+          <SolidColorBrush x:Key="OnAmberBrush" Color="#31200F" />
+          <SolidColorBrush x:Key="PlayingBrush" Color="#DCEDE7" />
+          <SolidColorBrush x:Key="SoundingBrush" Color="#F7E8C4" />
+          <!-- Play of a single thing, and Play of the whole script and in the dialogs. -->
+          <SolidColorBrush x:Key="PlayBrush" Color="#D6EAE3" />
+          <SolidColorBrush x:Key="PlayHoverBrush" Color="#C6E0D7" />
+          <SolidColorBrush x:Key="PlayPressedBrush" Color="#B5D4C9" />
+          <SolidColorBrush x:Key="PlayBorderBrush" Color="#9BB8A8" />
+          <SolidColorBrush x:Key="PlayTextBrush" Color="#203531" />
+          <SolidColorBrush x:Key="PlayIconBrush" Color="#246965" />
+          <SolidColorBrush x:Key="PlayScriptBrush" Color="#ACD6CC" />
+          <SolidColorBrush x:Key="PlayScriptHoverBrush" Color="#9BCBBF" />
+          <SolidColorBrush x:Key="PlayScriptPressedBrush" Color="#8ABFB2" />
+          <SolidColorBrush x:Key="PlayScriptBorderBrush" Color="#579889" />
+          <SolidColorBrush x:Key="PlayScriptTextBrush" Color="#123F39" />
+          <!-- The bar of an entry that is ready, and the mark of the limiter. -->
+          <SolidColorBrush x:Key="ReadyBrush" Color="#F5C400" />
+          <SolidColorBrush x:Key="LimitBrush" Color="#B86E00" />
+          <!-- The grips, at rest and lit up. -->
           <SolidColorBrush x:Key="GripBrush" Color="#E3DBCC" />
           <SolidColorBrush x:Key="GripLineBrush" Color="#BDB3A2" />
           <SolidColorBrush x:Key="GripLitBrush" Color="#E3CFA4" />
           <SolidColorBrush x:Key="GripLitLineBrush" Color="#B8893E" />
           <SolidColorBrush x:Key="GripLightBrush" Color="#FFFDF4" />
-          <SolidColorBrush x:Key="OnAmberBrush" Color="#FBF8F2" />
-          <SolidColorBrush x:Key="MutedBrush" Color="#6B6152" />
-          <SolidColorBrush x:Key="LoudnessBrush" Color="#1F63B5" />
-          <SolidColorBrush x:Key="LimitBrush" Color="#B86E00" />
-          <SolidColorBrush x:Key="BrownBrush" Color="#5E4720" />
-          <SolidColorBrush x:Key="SampleBrush" Color="#4F8A4B" />
-          <SolidColorBrush x:Key="SampleHoverBrush" Color="#437A40" />
-          <SolidColorBrush x:Key="SampleTextBrush" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="AmberBrush" Color="#B8893E" />
-          <SolidColorBrush x:Key="AmberHoverBrush" Color="#A67A33" />
-          <SolidColorBrush x:Key="ChipBrush" Color="#EADFC9" />
-          <SolidColorBrush x:Key="ChipHoverBrush" Color="#E0D2B6" />
-          <SolidColorBrush x:Key="FieldBrush" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="BalloonBrush" Color="#FFF9E3" />
-          <SolidColorBrush x:Key="FieldBorderBrush" Color="#DCD2C0" />
-          <SolidColorBrush x:Key="ButtonHoverBrush" Color="#E0D2B6" />
-          <SolidColorBrush x:Key="ButtonPressedBrush" Color="#D6C5A3" />
-          <SolidColorBrush x:Key="DangerBrush" Color="#A3402D" />
           <!-- These have white text on them. -->
           <SolidColorBrush x:Key="MistakeBrush" Color="#C42B1C" />
           <SolidColorBrush x:Key="MistakeLitBrush" Color="#A3231A" />
-          <!-- Fluent's own, for the controls. A button that can be used is filled, with a darker
-               outline, and one that can't is only outlined, with faint text. -->
-          <SolidColorBrush x:Key="ButtonBackground" Color="#ECE3D1" />
-          <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#E0D2B6" />
-          <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#D6C5A3" />
-          <SolidColorBrush x:Key="ButtonForeground" Color="#5E4720" />
-          <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#5E4720" />
-          <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#5E4720" />
-          <SolidColorBrush x:Key="ButtonBorderBrush" Color="#C9B896" />
-          <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#C9B896" />
-          <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#C9B896" />
+          <!-- Fluent's own, for the controls, where its palette below isn't enough. A button that can be
+               used is filled, and one that can't is only outlined, with faint text. -->
+          <StaticResource x:Key="ButtonBackground" ResourceKey="FieldBrush" />
+          <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="WashBrush" />
+          <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="PressedBrush" />
           <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="Transparent" />
-          <SolidColorBrush x:Key="ButtonForegroundDisabled" Color="#B3A894" />
-          <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="#E3DBCC" />
-          <SolidColorBrush x:Key="ToggleButtonBackground" Color="#ECE3D1" />
-          <SolidColorBrush x:Key="ToggleButtonBackgroundPointerOver" Color="#E0D2B6" />
-          <SolidColorBrush x:Key="ToggleButtonBackgroundPressed" Color="#D6C5A3" />
-          <SolidColorBrush x:Key="ToggleButtonForeground" Color="#5E4720" />
-          <SolidColorBrush x:Key="ToggleButtonForegroundPointerOver" Color="#5E4720" />
-          <SolidColorBrush x:Key="ToggleButtonForegroundPressed" Color="#5E4720" />
-          <SolidColorBrush x:Key="ToggleButtonBorderBrush" Color="#C9B896" />
-          <SolidColorBrush x:Key="ToggleButtonBorderBrushPointerOver" Color="#C9B896" />
-          <SolidColorBrush x:Key="ToggleButtonBorderBrushPressed" Color="#C9B896" />
+          <StaticResource x:Key="ButtonBorderBrush" ResourceKey="RuleBrush" />
+          <StaticResource x:Key="ButtonBorderBrushPointerOver" ResourceKey="EdgeBrush" />
+          <StaticResource x:Key="ButtonBorderBrushPressed" ResourceKey="EdgeBrush" />
+          <StaticResource x:Key="ButtonBorderBrushDisabled" ResourceKey="RuleBrush" />
+          <StaticResource x:Key="ToggleButtonBackground" ResourceKey="FieldBrush" />
+          <StaticResource x:Key="ToggleButtonBackgroundPointerOver" ResourceKey="WashBrush" />
+          <StaticResource x:Key="ToggleButtonBackgroundPressed" ResourceKey="PressedBrush" />
           <SolidColorBrush x:Key="ToggleButtonBackgroundDisabled" Color="Transparent" />
-          <SolidColorBrush x:Key="ToggleButtonForegroundDisabled" Color="#B3A894" />
-          <SolidColorBrush x:Key="ToggleButtonBorderBrushDisabled" Color="#E3DBCC" />
-          <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="#B8893E" />
-          <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="#A67A33" />
-          <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="#A67A33" />
-          <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="#FBF8F2" />
-          <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="#FBF8F2" />
-          <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="#FBF8F2" />
-          <SolidColorBrush x:Key="ToggleButtonBorderBrushChecked" Color="#B8893E" />
-          <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPointerOver" Color="#A67A33" />
-          <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPressed" Color="#A67A33" />
-          <SolidColorBrush x:Key="TextControlBackground" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="TextControlBorderBrush" Color="#DCD2C0" />
-          <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#B8893E" />
-          <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#B8893E" />
-          <SolidColorBrush x:Key="ComboBoxBackground" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#DCD2C0" />
-          <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#B8893E" />
-          <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="#B8893E" />
+          <StaticResource x:Key="ToggleButtonBorderBrush" ResourceKey="RuleBrush" />
+          <StaticResource x:Key="ToggleButtonBorderBrushPointerOver" ResourceKey="EdgeBrush" />
+          <StaticResource x:Key="ToggleButtonBorderBrushPressed" ResourceKey="EdgeBrush" />
+          <StaticResource x:Key="ToggleButtonBorderBrushDisabled" ResourceKey="RuleBrush" />
+          <StaticResource x:Key="ToggleButtonBackgroundChecked" ResourceKey="HoneyBrush" />
+          <StaticResource x:Key="ToggleButtonForegroundChecked" ResourceKey="HoneyTextBrush" />
+          <StaticResource x:Key="ToggleButtonBorderBrushChecked" ResourceKey="HoneyBorderBrush" />
+          <StaticResource x:Key="ToggleButtonBackgroundCheckedPointerOver" ResourceKey="HoneyHoverBrush" />
+          <StaticResource x:Key="ToggleButtonForegroundCheckedPointerOver" ResourceKey="HoneyTextBrush" />
+          <StaticResource x:Key="ToggleButtonBorderBrushCheckedPointerOver" ResourceKey="HoneyBorderBrush" />
+          <StaticResource x:Key="ToggleButtonBackgroundCheckedPressed" ResourceKey="HoneyHoverBrush" />
+          <StaticResource x:Key="ToggleButtonForegroundCheckedPressed" ResourceKey="HoneyTextBrush" />
+          <StaticResource x:Key="ToggleButtonBorderBrushCheckedPressed" ResourceKey="HoneyBorderBrush" />
+          <StaticResource x:Key="ToggleButtonBackgroundCheckedDisabled" ResourceKey="ChipBrush" />
+          <StaticResource x:Key="ToggleButtonForegroundCheckedDisabled" ResourceKey="QuietBrush" />
+          <StaticResource x:Key="ToggleButtonBorderBrushCheckedDisabled" ResourceKey="EdgeBrush" />
+          <StaticResource x:Key="TextControlBackground" ResourceKey="FieldBrush" />
+          <StaticResource x:Key="TextControlBackgroundPointerOver" ResourceKey="FieldBrush" />
+          <StaticResource x:Key="TextControlBackgroundFocused" ResourceKey="FieldBrush" />
           <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="Transparent" />
-          <SolidColorBrush x:Key="TextControlForegroundDisabled" Color="#B3A894" />
-          <SolidColorBrush x:Key="TextControlPlaceholderForegroundDisabled" Color="#B3A894" />
-          <SolidColorBrush x:Key="TextControlBorderBrushDisabled" Color="#E3DBCC" />
+          <StaticResource x:Key="TextControlBorderBrush" ResourceKey="RuleBrush" />
+          <StaticResource x:Key="TextControlBorderBrushPointerOver" ResourceKey="EdgeBrush" />
+          <StaticResource x:Key="TextControlBorderBrushFocused" ResourceKey="AudioBrush" />
+          <StaticResource x:Key="TextControlBorderBrushDisabled" ResourceKey="RuleBrush" />
+          <StaticResource x:Key="TextControlSelectionHighlightColor" ResourceKey="SelectionBrush" />
+          <StaticResource x:Key="TextControlPlaceholderForeground" ResourceKey="QuietBrush" />
+          <StaticResource x:Key="TextControlPlaceholderForegroundPointerOver" ResourceKey="QuietBrush" />
+          <StaticResource x:Key="TextControlPlaceholderForegroundFocused" ResourceKey="QuietBrush" />
+          <StaticResource x:Key="ComboBoxBackground" ResourceKey="FieldBrush" />
+          <StaticResource x:Key="ComboBoxBackgroundPointerOver" ResourceKey="FieldBrush" />
+          <StaticResource x:Key="ComboBoxBackgroundPressed" ResourceKey="FieldBrush" />
           <SolidColorBrush x:Key="ComboBoxBackgroundDisabled" Color="Transparent" />
-          <SolidColorBrush x:Key="ComboBoxForegroundDisabled" Color="#B3A894" />
-          <SolidColorBrush x:Key="ComboBoxBorderBrushDisabled" Color="#E3DBCC" />
-          <SolidColorBrush x:Key="ComboBoxDropDownGlyphForegroundDisabled" Color="#B3A894" />
-          <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#B8893E" />
-          <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="#A67A33" />
-          <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPressed" Color="#A67A33" />
-          <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeChecked" Color="#B8893E" />
-          <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPointerOver"
-                           Color="#A67A33" />
-          <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="#FBF8F2" />
-          <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="#FBF8F2" />
+          <StaticResource x:Key="ComboBoxBorderBrush" ResourceKey="RuleBrush" />
+          <StaticResource x:Key="ComboBoxBorderBrushPointerOver" ResourceKey="EdgeBrush" />
+          <StaticResource x:Key="ComboBoxBorderBrushPressed" ResourceKey="EdgeBrush" />
+          <StaticResource x:Key="ComboBoxBorderBrushDisabled" ResourceKey="RuleBrush" />
+          <StaticResource x:Key="ComboBoxPlaceHolderForeground" ResourceKey="QuietBrush" />
+          <StaticResource x:Key="ComboBoxPlaceHolderForegroundFocusedPressed" ResourceKey="QuietBrush" />
+          <StaticResource x:Key="ComboBoxBackgroundUnfocused" ResourceKey="FieldBrush" />
+          <StaticResource x:Key="ComboBoxItemBackgroundSelected" ResourceKey="WashBrush" />
+          <StaticResource x:Key="ComboBoxItemBackgroundSelectedPointerOver" ResourceKey="WashBrush" />
+          <StaticResource x:Key="ComboBoxItemBackgroundSelectedPressed" ResourceKey="PressedBrush" />
+          <StaticResource x:Key="SystemControlHighlightListAccentLowBrush" ResourceKey="WashBrush" />
+          <StaticResource x:Key="SystemControlHighlightListAccentMediumBrush" ResourceKey="WashBrush" />
+          <StaticResource x:Key="SystemControlHighlightListAccentHighBrush" ResourceKey="PressedBrush" />
+          <StaticResource x:Key="ComboBoxDropDownBorderBrush" ResourceKey="EdgeBrush" />
+          <StaticResource x:Key="MenuFlyoutPresenterBorderBrush" ResourceKey="EdgeBrush" />
+          <StaticResource x:Key="FlyoutBorderThemeBrush" ResourceKey="EdgeBrush" />
+          <StaticResource x:Key="ToolTipBorderBrush" ResourceKey="EdgeBrush" />
+          <StaticResource x:Key="HyperlinkButtonForegroundVisited" ResourceKey="AudioBrush" />
+          <StaticResource x:Key="HyperlinkButtonForegroundVisitedPointerOver" ResourceKey="AudioBrush" />
+          <StaticResource x:Key="HyperlinkButtonForegroundVisitedPressed" ResourceKey="AudioBrush" />
+          <StaticResource x:Key="SystemControlFocusVisualPrimaryBrush" ResourceKey="AudioBrush" />
+          <StaticResource x:Key="SystemControlFocusVisualSecondaryBrush" ResourceKey="PaperBrush" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
-          <SolidColorBrush x:Key="PaperBrush" Color="#1E1B17" />
-          <!-- The text of the script, and what is selected in it. -->
+          <!-- The same, one for one. -->
+          <SolidColorBrush x:Key="PaperBrush" Color="#26211E" />
+          <SolidColorBrush x:Key="PanelBrush" Color="#1D1917" />
+          <SolidColorBrush x:Key="StripBrush" Color="#26211F" />
           <SolidColorBrush x:Key="InkBrush" Color="#F4E8D9" />
           <SolidColorBrush x:Key="QuietBrush" Color="#C2AFA0" />
-          <SolidColorBrush x:Key="SpeakerBrush" Color="#FFB47E" />
+          <SolidColorBrush x:Key="DimBrush" Color="#8A7C6D" />
+          <SolidColorBrush x:Key="AccentBrush" Color="#FFB47E" />
           <SolidColorBrush x:Key="CueBrush" Color="#D4B48E" />
+          <SolidColorBrush x:Key="AudioBrush" Color="#95D3C6" />
+          <SolidColorBrush x:Key="DangerBrush" Color="#FF9991" />
+          <SolidColorBrush x:Key="RuleBrush" Color="#493F37" />
+          <SolidColorBrush x:Key="EdgeBrush" Color="#776B5D" />
+          <SolidColorBrush x:Key="FieldBrush" Color="#322B26" />
+          <SolidColorBrush x:Key="PressedBrush" Color="#5E4232" />
+          <SolidColorBrush x:Key="ChipBrush" Color="#2C2825" />
+          <SolidColorBrush x:Key="WashBrush" Color="#503729" />
           <SolidColorBrush x:Key="SelectionBrush" Color="#305C56" />
-          <SolidColorBrush x:Key="PanelBrush" Color="#24201B" />
-          <SolidColorBrush x:Key="TransportBrush" Color="#2A251F" />
-          <SolidColorBrush x:Key="TransportButtonBrush" Color="#3A3229" />
-          <SolidColorBrush x:Key="RuleBrush" Color="#3A332A" />
-          <SolidColorBrush x:Key="GripBrush" Color="#3E372E" />
-          <SolidColorBrush x:Key="GripLineBrush" Color="#5E5549" />
+          <SolidColorBrush x:Key="HoneyBrush" Color="#55462E" />
+          <SolidColorBrush x:Key="HoneyHoverBrush" Color="#645338" />
+          <SolidColorBrush x:Key="HoneyTextBrush" Color="#FFE6B3" />
+          <SolidColorBrush x:Key="HoneyBorderBrush" Color="#AC8D56" />
+          <SolidColorBrush x:Key="HoneyTintBrush" Color="#3D3326" />
+          <SolidColorBrush x:Key="AmberBrush" Color="#ECAE55" />
+          <SolidColorBrush x:Key="OnAmberBrush" Color="#31200F" />
+          <SolidColorBrush x:Key="PlayingBrush" Color="#263F38" />
+          <SolidColorBrush x:Key="SoundingBrush" Color="#4A3D22" />
+          <SolidColorBrush x:Key="PlayBrush" Color="#233E37" />
+          <SolidColorBrush x:Key="PlayHoverBrush" Color="#2C4C44" />
+          <SolidColorBrush x:Key="PlayPressedBrush" Color="#1D352F" />
+          <SolidColorBrush x:Key="PlayBorderBrush" Color="#416E62" />
+          <SolidColorBrush x:Key="PlayTextBrush" Color="#F2FAF7" />
+          <SolidColorBrush x:Key="PlayIconBrush" Color="#F2FAF7" />
+          <SolidColorBrush x:Key="PlayScriptBrush" Color="#555D5A" />
+          <SolidColorBrush x:Key="PlayScriptHoverBrush" Color="#626B68" />
+          <SolidColorBrush x:Key="PlayScriptPressedBrush" Color="#4A5250" />
+          <SolidColorBrush x:Key="PlayScriptBorderBrush" Color="#818E89" />
+          <SolidColorBrush x:Key="PlayScriptTextBrush" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="ReadyBrush" Color="#F1C341" />
+          <SolidColorBrush x:Key="LimitBrush" Color="#F2A93B" />
+          <SolidColorBrush x:Key="GripBrush" Color="#55493E" />
+          <SolidColorBrush x:Key="GripLineBrush" Color="#7E756D" />
           <SolidColorBrush x:Key="GripLitBrush" Color="#6B5631" />
           <SolidColorBrush x:Key="GripLitLineBrush" Color="#C99A4E" />
           <SolidColorBrush x:Key="GripLightBrush" Color="#FFE9BC" />
-          <SolidColorBrush x:Key="OnAmberBrush" Color="#1E1B17" />
-          <SolidColorBrush x:Key="MutedBrush" Color="#AFA38F" />
-          <SolidColorBrush x:Key="LoudnessBrush" Color="#7DB4F5" />
-          <SolidColorBrush x:Key="LimitBrush" Color="#F2A93B" />
-          <SolidColorBrush x:Key="BrownBrush" Color="#D9C7A3" />
-          <SolidColorBrush x:Key="SampleBrush" Color="#4B8347" />
-          <SolidColorBrush x:Key="SampleHoverBrush" Color="#579453" />
-          <SolidColorBrush x:Key="SampleTextBrush" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="AmberBrush" Color="#C99A4E" />
-          <SolidColorBrush x:Key="AmberHoverBrush" Color="#D7AA5E" />
-          <SolidColorBrush x:Key="ChipBrush" Color="#3A3229" />
-          <SolidColorBrush x:Key="ChipHoverBrush" Color="#463C30" />
-          <SolidColorBrush x:Key="FieldBrush" Color="#2A251F" />
-          <SolidColorBrush x:Key="BalloonBrush" Color="#40372B" />
-          <SolidColorBrush x:Key="FieldBorderBrush" Color="#4A4236" />
-          <SolidColorBrush x:Key="ButtonHoverBrush" Color="#463C30" />
-          <SolidColorBrush x:Key="ButtonPressedBrush" Color="#52463A" />
-          <SolidColorBrush x:Key="DangerBrush" Color="#E08A74" />
-          <!-- These have white text on them. -->
           <SolidColorBrush x:Key="MistakeBrush" Color="#C42B1C" />
           <SolidColorBrush x:Key="MistakeLitBrush" Color="#A3231A" />
-          <!-- Fluent's own, for the controls. A button that can be used is filled, with a darker
-               outline, and one that can't is only outlined, with faint text. -->
-          <SolidColorBrush x:Key="ButtonBackground" Color="#3A3229" />
-          <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#463C30" />
-          <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#52463A" />
-          <SolidColorBrush x:Key="ButtonForeground" Color="#D9C7A3" />
-          <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#D9C7A3" />
-          <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#D9C7A3" />
-          <SolidColorBrush x:Key="ButtonBorderBrush" Color="#5C5040" />
-          <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#5C5040" />
-          <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#5C5040" />
+          <StaticResource x:Key="ButtonBackground" ResourceKey="FieldBrush" />
+          <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="WashBrush" />
+          <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="PressedBrush" />
           <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="Transparent" />
-          <SolidColorBrush x:Key="ButtonForegroundDisabled" Color="#6E6456" />
-          <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="#3A332A" />
-          <SolidColorBrush x:Key="ToggleButtonBackground" Color="#3A3229" />
-          <SolidColorBrush x:Key="ToggleButtonBackgroundPointerOver" Color="#463C30" />
-          <SolidColorBrush x:Key="ToggleButtonBackgroundPressed" Color="#52463A" />
-          <SolidColorBrush x:Key="ToggleButtonForeground" Color="#D9C7A3" />
-          <SolidColorBrush x:Key="ToggleButtonForegroundPointerOver" Color="#D9C7A3" />
-          <SolidColorBrush x:Key="ToggleButtonForegroundPressed" Color="#D9C7A3" />
-          <SolidColorBrush x:Key="ToggleButtonBorderBrush" Color="#5C5040" />
-          <SolidColorBrush x:Key="ToggleButtonBorderBrushPointerOver" Color="#5C5040" />
-          <SolidColorBrush x:Key="ToggleButtonBorderBrushPressed" Color="#5C5040" />
+          <StaticResource x:Key="ButtonBorderBrush" ResourceKey="RuleBrush" />
+          <StaticResource x:Key="ButtonBorderBrushPointerOver" ResourceKey="EdgeBrush" />
+          <StaticResource x:Key="ButtonBorderBrushPressed" ResourceKey="EdgeBrush" />
+          <StaticResource x:Key="ButtonBorderBrushDisabled" ResourceKey="RuleBrush" />
+          <StaticResource x:Key="ToggleButtonBackground" ResourceKey="FieldBrush" />
+          <StaticResource x:Key="ToggleButtonBackgroundPointerOver" ResourceKey="WashBrush" />
+          <StaticResource x:Key="ToggleButtonBackgroundPressed" ResourceKey="PressedBrush" />
           <SolidColorBrush x:Key="ToggleButtonBackgroundDisabled" Color="Transparent" />
-          <SolidColorBrush x:Key="ToggleButtonForegroundDisabled" Color="#6E6456" />
-          <SolidColorBrush x:Key="ToggleButtonBorderBrushDisabled" Color="#3A332A" />
-          <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="#C99A4E" />
-          <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="#D7AA5E" />
-          <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="#D7AA5E" />
-          <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="#1E1B17" />
-          <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="#1E1B17" />
-          <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="#1E1B17" />
-          <SolidColorBrush x:Key="ToggleButtonBorderBrushChecked" Color="#C99A4E" />
-          <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPointerOver" Color="#D7AA5E" />
-          <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPressed" Color="#D7AA5E" />
-          <SolidColorBrush x:Key="TextControlBackground" Color="#2A251F" />
-          <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#2A251F" />
-          <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#2A251F" />
-          <SolidColorBrush x:Key="TextControlBorderBrush" Color="#4A4236" />
-          <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#C99A4E" />
-          <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#C99A4E" />
-          <SolidColorBrush x:Key="ComboBoxBackground" Color="#2A251F" />
-          <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#2A251F" />
-          <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#2A251F" />
-          <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#4A4236" />
-          <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#C99A4E" />
-          <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="#C99A4E" />
+          <StaticResource x:Key="ToggleButtonBorderBrush" ResourceKey="RuleBrush" />
+          <StaticResource x:Key="ToggleButtonBorderBrushPointerOver" ResourceKey="EdgeBrush" />
+          <StaticResource x:Key="ToggleButtonBorderBrushPressed" ResourceKey="EdgeBrush" />
+          <StaticResource x:Key="ToggleButtonBorderBrushDisabled" ResourceKey="RuleBrush" />
+          <StaticResource x:Key="ToggleButtonBackgroundChecked" ResourceKey="HoneyBrush" />
+          <StaticResource x:Key="ToggleButtonForegroundChecked" ResourceKey="HoneyTextBrush" />
+          <StaticResource x:Key="ToggleButtonBorderBrushChecked" ResourceKey="HoneyBorderBrush" />
+          <StaticResource x:Key="ToggleButtonBackgroundCheckedPointerOver" ResourceKey="HoneyHoverBrush" />
+          <StaticResource x:Key="ToggleButtonForegroundCheckedPointerOver" ResourceKey="HoneyTextBrush" />
+          <StaticResource x:Key="ToggleButtonBorderBrushCheckedPointerOver" ResourceKey="HoneyBorderBrush" />
+          <StaticResource x:Key="ToggleButtonBackgroundCheckedPressed" ResourceKey="HoneyHoverBrush" />
+          <StaticResource x:Key="ToggleButtonForegroundCheckedPressed" ResourceKey="HoneyTextBrush" />
+          <StaticResource x:Key="ToggleButtonBorderBrushCheckedPressed" ResourceKey="HoneyBorderBrush" />
+          <StaticResource x:Key="ToggleButtonBackgroundCheckedDisabled" ResourceKey="ChipBrush" />
+          <StaticResource x:Key="ToggleButtonForegroundCheckedDisabled" ResourceKey="QuietBrush" />
+          <StaticResource x:Key="ToggleButtonBorderBrushCheckedDisabled" ResourceKey="EdgeBrush" />
+          <StaticResource x:Key="TextControlBackground" ResourceKey="FieldBrush" />
+          <StaticResource x:Key="TextControlBackgroundPointerOver" ResourceKey="FieldBrush" />
+          <StaticResource x:Key="TextControlBackgroundFocused" ResourceKey="FieldBrush" />
           <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="Transparent" />
-          <SolidColorBrush x:Key="TextControlForegroundDisabled" Color="#6E6456" />
-          <SolidColorBrush x:Key="TextControlPlaceholderForegroundDisabled" Color="#6E6456" />
-          <SolidColorBrush x:Key="TextControlBorderBrushDisabled" Color="#3A332A" />
+          <StaticResource x:Key="TextControlBorderBrush" ResourceKey="RuleBrush" />
+          <StaticResource x:Key="TextControlBorderBrushPointerOver" ResourceKey="EdgeBrush" />
+          <StaticResource x:Key="TextControlBorderBrushFocused" ResourceKey="AudioBrush" />
+          <StaticResource x:Key="TextControlBorderBrushDisabled" ResourceKey="RuleBrush" />
+          <StaticResource x:Key="TextControlSelectionHighlightColor" ResourceKey="SelectionBrush" />
+          <StaticResource x:Key="TextControlPlaceholderForeground" ResourceKey="QuietBrush" />
+          <StaticResource x:Key="TextControlPlaceholderForegroundPointerOver" ResourceKey="QuietBrush" />
+          <StaticResource x:Key="TextControlPlaceholderForegroundFocused" ResourceKey="QuietBrush" />
+          <StaticResource x:Key="ComboBoxBackground" ResourceKey="FieldBrush" />
+          <StaticResource x:Key="ComboBoxBackgroundPointerOver" ResourceKey="FieldBrush" />
+          <StaticResource x:Key="ComboBoxBackgroundPressed" ResourceKey="FieldBrush" />
           <SolidColorBrush x:Key="ComboBoxBackgroundDisabled" Color="Transparent" />
-          <SolidColorBrush x:Key="ComboBoxForegroundDisabled" Color="#6E6456" />
-          <SolidColorBrush x:Key="ComboBoxBorderBrushDisabled" Color="#3A332A" />
-          <SolidColorBrush x:Key="ComboBoxDropDownGlyphForegroundDisabled" Color="#6E6456" />
-          <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#C99A4E" />
-          <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="#D7AA5E" />
-          <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPressed" Color="#D7AA5E" />
-          <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeChecked" Color="#C99A4E" />
-          <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPointerOver"
-                           Color="#D7AA5E" />
-          <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="#1E1B17" />
-          <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="#1E1B17" />
+          <StaticResource x:Key="ComboBoxBorderBrush" ResourceKey="RuleBrush" />
+          <StaticResource x:Key="ComboBoxBorderBrushPointerOver" ResourceKey="EdgeBrush" />
+          <StaticResource x:Key="ComboBoxBorderBrushPressed" ResourceKey="EdgeBrush" />
+          <StaticResource x:Key="ComboBoxBorderBrushDisabled" ResourceKey="RuleBrush" />
+          <StaticResource x:Key="ComboBoxPlaceHolderForeground" ResourceKey="QuietBrush" />
+          <StaticResource x:Key="ComboBoxPlaceHolderForegroundFocusedPressed" ResourceKey="QuietBrush" />
+          <StaticResource x:Key="ComboBoxBackgroundUnfocused" ResourceKey="FieldBrush" />
+          <StaticResource x:Key="ComboBoxItemBackgroundSelected" ResourceKey="WashBrush" />
+          <StaticResource x:Key="ComboBoxItemBackgroundSelectedPointerOver" ResourceKey="WashBrush" />
+          <StaticResource x:Key="ComboBoxItemBackgroundSelectedPressed" ResourceKey="PressedBrush" />
+          <StaticResource x:Key="SystemControlHighlightListAccentLowBrush" ResourceKey="WashBrush" />
+          <StaticResource x:Key="SystemControlHighlightListAccentMediumBrush" ResourceKey="WashBrush" />
+          <StaticResource x:Key="SystemControlHighlightListAccentHighBrush" ResourceKey="PressedBrush" />
+          <StaticResource x:Key="ComboBoxDropDownBorderBrush" ResourceKey="EdgeBrush" />
+          <StaticResource x:Key="MenuFlyoutPresenterBorderBrush" ResourceKey="EdgeBrush" />
+          <StaticResource x:Key="FlyoutBorderThemeBrush" ResourceKey="EdgeBrush" />
+          <StaticResource x:Key="ToolTipBorderBrush" ResourceKey="EdgeBrush" />
+          <StaticResource x:Key="HyperlinkButtonForegroundVisited" ResourceKey="AudioBrush" />
+          <StaticResource x:Key="HyperlinkButtonForegroundVisitedPointerOver" ResourceKey="AudioBrush" />
+          <StaticResource x:Key="HyperlinkButtonForegroundVisitedPressed" ResourceKey="AudioBrush" />
+          <StaticResource x:Key="SystemControlFocusVisualPrimaryBrush" ResourceKey="AudioBrush" />
+          <StaticResource x:Key="SystemControlFocusVisualSecondaryBrush" ResourceKey="PaperBrush" />
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
     </ResourceDictionary>
   </Application.Resources>
 
   <Application.Styles>
-    <FluentTheme DensityStyle="Compact" />
+    <!-- The same colors, for everything that Fluent draws by itself. -->
+    <FluentTheme DensityStyle="Compact">
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Light" Accent="#326F7C" RegionColor="#FFFCF6" ErrorText="#AF392C"
+                               AltHigh="#FFFCF6" AltMediumHigh="#CCFFFCF6" AltMedium="#99FFFCF6"
+                               AltMediumLow="#66FFFCF6" AltLow="#33FFFCF6"
+                               BaseHigh="#302A26" BaseMediumHigh="#CC302A26" BaseMedium="#746455"
+                               BaseMediumLow="#8F8374" BaseLow="#33302A26"
+                               ChromeWhite="#FFFDF9" ChromeAltLow="#302A26" ChromeGray="#746455"
+                               ChromeHigh="#DFD6C7" ChromeMedium="#EDE7DC" ChromeMediumLow="#FFFDF9"
+                               ChromeLow="#F5EFE4" ChromeDisabledHigh="#DFD6C7" ChromeDisabledLow="#8F8374"
+                               ListLow="#14302A26" ListMedium="#26302A26" />
+        <ColorPaletteResources x:Key="Dark" Accent="#95D3C6" RegionColor="#26211E" ErrorText="#FF9991"
+                               AltHigh="#26211E" AltMediumHigh="#CC26211E" AltMedium="#9926211E"
+                               AltMediumLow="#6626211E" AltLow="#3326211E"
+                               BaseHigh="#F4E8D9" BaseMediumHigh="#CCF4E8D9" BaseMedium="#C2AFA0"
+                               BaseMediumLow="#8A7C6D" BaseLow="#33F4E8D9"
+                               ChromeWhite="#26211E" ChromeAltLow="#F4E8D9" ChromeGray="#C2AFA0"
+                               ChromeHigh="#776B5D" ChromeMedium="#26211F" ChromeMediumLow="#322B26"
+                               ChromeLow="#1D1917" ChromeDisabledHigh="#493F37" ChromeDisabledLow="#8A7C6D"
+                               ListLow="#14F4E8D9" ListMedium="#26F4E8D9" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
 
     <Style Selector="Window">
       <Setter Property="Icon" Value="/logo.ico" />
@@ -232,6 +300,9 @@
     </Style>
     <Style Selector="Menu">
       <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
+    </Style>
+    <Style Selector="MenuItem Separator, ContextMenu Separator, MenuFlyoutPresenter Separator">
+      <Setter Property="Background" Value="{DynamicResource RuleBrush}" />
     </Style>
     <!-- What resizes the navigation pane and the panel. It can only be dragged by the grip in its
          middle, and a little around that, but not on its left, where there is a scroll bar. Under
@@ -262,7 +333,7 @@
     <Style Selector="GridSplitter:pointerover /template/ m|Grip, GridSplitter:pressed /template/ m|Grip, m|SizeHandle:pointerover m|Grip, m|SizeHandle:pressed m|Grip">
       <Setter Property="Fill" Value="{DynamicResource GripLitBrush}" />
       <Setter Property="Line" Value="{DynamicResource GripLitLineBrush}" />
-      <Setter Property="Glow" Value="{DynamicResource AmberBrush}" />
+      <Setter Property="Glow" Value="{DynamicResource GripLitLineBrush}" />
     </Style>
     <Style Selector="GridSplitter:pressed /template/ m|Grip, m|SizeHandle:pressed m|Grip">
       <Setter Property="IsHeld" Value="True" />
@@ -279,8 +350,54 @@
     <Style Selector="Button.danger">
       <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
     </Style>
-    <Style Selector="Button.danger:pointerover /template/ ContentPresenter">
+    <Style Selector="Button.danger:pointerover /template/ ContentPresenter, Button.danger:pressed /template/ ContentPresenter">
       <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+    </Style>
+
+    <!-- The main button of a dialog, which Enter presses, has a fine outline. -->
+    <Style Selector="Button[IsDefault=True]">
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="Button[IsDefault=True]:pointerover /template/ ContentPresenter, Button[IsDefault=True]:pressed /template/ ContentPresenter">
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    </Style>
+
+    <!-- Play, which is quieter for a single thing than for the whole script and in the dialogs. -->
+    <Style Selector="Button.play">
+      <Setter Property="Background" Value="{DynamicResource PlayBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PlayBorderBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource PlayTextBrush}" />
+    </Style>
+    <Style Selector="Button.play:not(:disabled) Run.icon">
+      <Setter Property="Foreground" Value="{DynamicResource PlayIconBrush}" />
+    </Style>
+    <Style Selector="Button.play:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource PlayHoverBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PlayBorderBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource PlayTextBrush}" />
+    </Style>
+    <Style Selector="Button.play:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource PlayPressedBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PlayBorderBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource PlayTextBrush}" />
+    </Style>
+    <Style Selector="Button.play.whole, m|PlayButtons.whole Button.play">
+      <Setter Property="Background" Value="{DynamicResource PlayScriptBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PlayScriptBorderBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource PlayScriptTextBrush}" />
+    </Style>
+    <Style Selector="m|PlayButtons.whole Button.play:not(:disabled) Run.icon">
+      <Setter Property="Foreground" Value="{DynamicResource PlayScriptTextBrush}" />
+    </Style>
+    <Style Selector="Button.play.whole:pointerover /template/ ContentPresenter, m|PlayButtons.whole Button.play:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource PlayScriptHoverBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PlayScriptBorderBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource PlayScriptTextBrush}" />
+    </Style>
+    <Style Selector="Button.play.whole:pressed /template/ ContentPresenter, m|PlayButtons.whole Button.play:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource PlayScriptPressedBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PlayScriptBorderBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource PlayScriptTextBrush}" />
     </Style>
 
     <!-- What a dialog has above its buttons. It scrolls if the dialog would get higher than the
@@ -311,18 +428,12 @@
       <Setter Property="VerticalAlignment" Value="Top" />
     </Style>
 
-    <!-- A choice among several, such as a mood: a pill, filled in amber when it is chosen. -->
+    <!-- A choice among several, such as a mood: a pill, in honey when it is chosen. -->
     <Style Selector="ToggleButton.chip">
       <Setter Property="CornerRadius" Value="100" />
       <Setter Property="Padding" Value="10,2" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Background" Value="{DynamicResource ChipBrush}" />
-    </Style>
-    <Style Selector="ToggleButton.chip:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource ChipHoverBrush}" />
-    </Style>
-    <Style Selector="ToggleButton.chip:checked /template/ ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource AmberBrush}" />
     </Style>
 
     <!-- One of a few choices in a row that touch, of which one is always chosen. -->
@@ -332,26 +443,40 @@
       <Setter Property="BorderThickness" Value="0,1,1,1" />
     </Style>
     <Style Selector="RadioButton.segment.first">
-      <Setter Property="CornerRadius" Value="4,0,0,4" />
+      <Setter Property="CornerRadius" Value="5,0,0,5" />
       <Setter Property="BorderThickness" Value="1" />
     </Style>
     <Style Selector="RadioButton.segment.last">
-      <Setter Property="CornerRadius" Value="0,4,4,0" />
+      <Setter Property="CornerRadius" Value="0,5,5,0" />
     </Style>
     <Style Selector="RadioButton.segment.first.last">
-      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="CornerRadius" Value="5" />
     </Style>
 
     <!-- The Edit menu needs the selection after the box has lost the focus to the menu.
          MainWindow clears it when another box is used. -->
     <Style Selector="TextBox">
       <Setter Property="ClearSelectionOnLostFocus" Value="False" />
+      <!-- LineText uses the main color for what is selected whatever it is, but only once there is one. -->
+      <Setter Property="SelectionForegroundBrush" Value="{DynamicResource InkBrush}" />
+    </Style>
+
+    <Style Selector="TextBox:disabled">
+      <Setter Property="PlaceholderForeground" Value="{DynamicResource DimBrush}" />
+    </Style>
+    <Style Selector="ComboBox:disabled">
+      <Setter Property="PlaceholderForeground" Value="{DynamicResource DimBrush}" />
     </Style>
 
     <!-- What the user types has the size that they chose. TextSizes sets it, and that of everything
          else in proportion. -->
     <Style Selector="TextBox, ComboBox">
       <Setter Property="FontSize" Value="{DynamicResource TextSize}" />
+    </Style>
+    <!-- What shows that the keyboard is in it, as thick as around a TextBox. -->
+    <Style Selector="ComboBox:focus-visible /template/ Border#HighlightBackground">
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AudioBrush}" />
     </Style>
     <!-- The text starts where it does in a TextBox, so that longer values fit in the panel. -->
     <Style Selector="ComboBox">
@@ -373,6 +498,9 @@
     <Style Selector="TextBlock.mark, TextBlock.now">
       <Setter Property="FontSize" Value="{DynamicResource MarkTextSize}" />
       <Setter Property="Margin" Value="{DynamicResource MarkMargin}" />
+    </Style>
+    <Style Selector="TextBlock.now">
+      <Setter Property="Margin" Value="{DynamicResource NowMargin}" />
     </Style>
     <Style Selector="Panel.limit, Panel.bookmark Path">
       <Setter Property="RenderTransform" Value="{DynamicResource MarkIconShift}" />
@@ -404,23 +532,23 @@
     <!-- One entry, with a line under it, and a bar at the side of the one that the
          panel is about. MainWindow uses the bar for something else in the script. -->
     <Style Selector="Border.entry">
-      <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource RuleBrush}" />
       <Setter Property="BorderThickness" Value="0,0,0,1" />
     </Style>
     <Style Selector="Border.bar">
       <Setter Property="Width" Value="4" />
     </Style>
     <Style Selector="ContentPresenter.current Border.bar">
-      <Setter Property="Background" Value="{DynamicResource SystemAccentColor}" />
+      <Setter Property="Background" Value="{DynamicResource QuietBrush}" />
     </Style>
     <Style Selector="ContentPresenter.current Border.entry">
-      <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundListLowBrush}" />
+      <Setter Property="Background" Value="{DynamicResource WashBrush}" />
     </Style>
 
     <!-- A mark in the corner of an entry, only there if its speech has been generated. -->
     <Style Selector="TextBlock.mark">
       <Setter Property="IsVisible" Value="False" />
-      <Setter Property="Foreground" Value="{DynamicResource SystemAccentColor}" />
+      <Setter Property="Foreground" Value="{DynamicResource AudioBrush}" />
     </Style>
     <Style Selector="ContentPresenter.generated TextBlock.mark">
       <Setter Property="IsVisible" Value="True" />
@@ -440,7 +568,7 @@
     <!-- How loud a voice or sound is. It is fainter if some of its dialogs have no speech. -->
     <Style Selector="TextBlock.loudness">
       <Setter Property="Margin" Value="{DynamicResource LoudnessMargin}" />
-      <Setter Property="Foreground" Value="{DynamicResource LoudnessBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource AudioBrush}" />
     </Style>
     <Style Selector="ItemsControl.lines m|Later.loudness">
       <Setter Property="IsVisible" Value="True" />
@@ -466,7 +594,8 @@
     <!-- A heading in the panel. -->
     <Style Selector="TextBlock.heading">
       <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}" />
-      <Setter Property="FontSize" Value="{DynamicResource SectionTextSize}" />
+      <Setter Property="FontSize" Value="{DynamicResource ChapterTextSize}" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
       <Setter Property="Margin" Value="0,0,0,8" />
     </Style>
 
@@ -477,7 +606,7 @@
     </Style>
     <Style Selector="StackPanel.field > TextBlock">
       <Setter Property="FontSize" Value="{DynamicResource NoteTextSize}" />
-      <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource QuietBrush}" />
     </Style>
     <Style Selector="StackPanel.field > ComboBox">
       <Setter Property="HorizontalAlignment" Value="Stretch" />
@@ -491,14 +620,11 @@
     <Style Selector="TextBlock.label, TextBlock.unit, Border.group TextBlock.name">
       <Setter Property="FontSize" Value="{DynamicResource NoteTextSize}" />
     </Style>
-    <Style Selector="TextBlock.label, Border.group TextBlock.name">
-      <Setter Property="Foreground" Value="{DynamicResource BrownBrush}" />
-    </Style>
     <Style Selector="TextBlock.unit">
-      <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource QuietBrush}" />
     </Style>
     <Style Selector="m|SettingRow:disabled > TextBlock.label, m|SettingRow:disabled > TextBlock.unit">
-      <Setter Property="Opacity" Value="0.5" />
+      <Setter Property="Foreground" Value="{DynamicResource DimBrush}" />
     </Style>
     <Style Selector="Border.group">
       <Setter Property="BorderThickness" Value="0,0,0,1" />
@@ -514,20 +640,11 @@
       <Setter Property="Margin" Value="8,0,0,0" />
       <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
-    <!-- Hears a voice for free, which is another kind of thing than what the other buttons do. It
-         is beside the name of the voice, so not much higher than that. -->
+    <!-- Hears a voice for free. It is beside the name of the voice, so not much higher than that. -->
     <Style Selector="m|PlayButtons.sample Button">
       <Setter Property="MinHeight" Value="0" />
       <Setter Property="FontSize" Value="{DynamicResource ToolTipContentThemeFontSize}" />
       <Setter Property="Padding" Value="6,0,6,1" />
-      <Setter Property="Background" Value="{DynamicResource SampleBrush}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource SampleBrush}" />
-      <Setter Property="Foreground" Value="{DynamicResource SampleTextBrush}" />
-    </Style>
-    <Style Selector="m|PlayButtons.sample Button:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource SampleHoverBrush}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource SampleHoverBrush}" />
-      <Setter Property="Foreground" Value="{DynamicResource SampleTextBrush}" />
     </Style>
     <Style Selector="Button.reset">
       <Setter Property="FontSize" Value="{DynamicResource TextSize}" />
@@ -580,7 +697,7 @@
       <Setter Property="Height" Value="{DynamicResource SpinnerSize}" />
       <Setter Property="SweepAngle" Value="270" />
       <Setter Property="StrokeThickness" Value="2" />
-      <Setter Property="Stroke" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+      <Setter Property="Stroke" Value="{Binding $self.(TextElement.Foreground)}" />
     </Style>
     <Style Selector="Button.busy Arc.spinner">
       <Setter Property="IsVisible" Value="True" />

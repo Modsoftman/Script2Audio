@@ -7,8 +7,8 @@
     <!-- The outline, which Balloon.PointAt draws. Its tail is outside the control. It is on a
          canvas so that it takes no room, or the balloon would grow each time it was drawn. -->
     <Canvas>
-      <Path x:Name="Shape" Fill="{DynamicResource BalloonBrush}" StrokeThickness="2"
-            Stroke="{DynamicResource AmberBrush}" StrokeJoin="Round"
+      <Path x:Name="Shape" Fill="{DynamicResource HoneyTintBrush}" StrokeThickness="2"
+            Stroke="{DynamicResource HoneyBorderBrush}" StrokeJoin="Round"
             Effect="drop-shadow(0 3 8 #50000000)" />
     </Canvas>
     <StackPanel Margin="16,12,16,12" Spacing="10">
@@ -21,7 +21,7 @@
       </DockPanel>
       <DockPanel>
         <TextBlock x:Name="CountText" DockPanel.Dock="Left" Classes="note"
-                   VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}" />
+                   VerticalAlignment="Center" Foreground="{DynamicResource QuietBrush}" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6">
           <Button x:Name="PreviousButton" Content="◀ Prev"
                   AutomationProperties.Name="Previous stop of the tour" />

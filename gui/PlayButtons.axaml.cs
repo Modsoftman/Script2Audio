@@ -46,7 +46,7 @@ public class PlayButtons: UserControl {
         AvaloniaProperty.Register<PlayButtons, bool>(nameof(CanSkip));
 
     public static readonly StyledProperty<string> PlayTextProperty =
-        AvaloniaProperty.Register<PlayButtons, string>(nameof(PlayText), "▶ Play");
+        AvaloniaProperty.Register<PlayButtons, string>(nameof(PlayText), "Play");
 
     public static readonly StyledProperty<string> PlayTipProperty =
         AvaloniaProperty.Register<PlayButtons, string>(nameof(PlayTip), "Play this, or pause it");

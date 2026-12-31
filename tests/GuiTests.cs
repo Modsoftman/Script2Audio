@@ -664,7 +664,7 @@ public sealed class GuiTests: IDisposable {
             .Select(bar => ((ISolidColorBrush)bar.Background)?.Color.ToString()).ToArray();
     }
 
-    const string RedBar = "#ffd93a3a", YellowBar = "#ffffd600";
+    const string RedBar = "#ffd93a3a", YellowBar = "#fff5c400";
 
     // Gives the script's sounds files and Tom a voice that TaskAGI has, and opens the dialog that
     // generates the audio. If there is nothing to ask, that may have closed already, and then this

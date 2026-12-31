@@ -44,7 +44,7 @@
           <CheckBox x:Name="CaseBox" Content="Match case" />
           <CheckBox x:Name="WordsBox" Content="Whole words" />
           <TextBlock x:Name="CountText" m:TextSizes.MinWidth="80" Classes="note" VerticalAlignment="Center"
-                     Foreground="{DynamicResource MutedBrush}" />
+                     Foreground="{DynamicResource QuietBrush}" />
         </WrapPanel>
         <WrapPanel x:Name="ReplaceRow" ItemSpacing="8" LineSpacing="4">
           <TextBox x:Name="ReplaceBox" m:TextSizes.Width="220" PlaceholderText="Replace with"

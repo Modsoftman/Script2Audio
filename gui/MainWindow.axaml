@@ -65,7 +65,7 @@
                  this background. -->
             <Panel Margin="{TemplateBinding Padding}" Background="Transparent"
                    VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
-              <TextBlock x:Name="PART_Placeholder" Text="{TemplateBinding PlaceholderText}" Opacity="0.5"
+              <TextBlock x:Name="PART_Placeholder" Text="{TemplateBinding PlaceholderText}" Opacity="0.75"
                          Foreground="{TemplateBinding PlaceholderForeground}"
                          TextWrapping="{TemplateBinding TextWrapping}"
                          IsVisible="{Binding Text, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
@@ -106,7 +106,7 @@
                 <m:Later Classes="ribbon">
                   <Path Data="M0,0 H7 V11 L3.5,8 L0,11 Z" HorizontalAlignment="Left"
                         VerticalAlignment="Top" Margin="{DynamicResource BookmarkMargin}"
-                        Fill="{DynamicResource SystemAccentColor}"
+                        Fill="{DynamicResource AccentBrush}"
                         AutomationProperties.Name="Bookmark" />
                 </m:Later>
               </Panel>
@@ -128,7 +128,7 @@
                   <m:Later Classes="file">
                     <TextBlock Classes="note file" IsHitTestVisible="False" VerticalAlignment="Bottom"
                                Margin="{DynamicResource FileMargin}" TextTrimming="CharacterEllipsis"
-                               Foreground="{DynamicResource MutedBrush}"
+                               Foreground="{DynamicResource QuietBrush}"
                                Text="{Binding $parent[ContentPresenter].(m:MainWindow.FileText)}" />
                   </m:Later>
                   <!-- A wave with its top cut off by the limiter. The transparent background is for the
@@ -188,7 +188,7 @@
                           AutomationProperties.Name="Show the recipe"
                           ToolTip.Tip="Show the lines of this recipe. Or click the sound to see them in the panel.">
                     <Path Data="M0.5,0.5 H9.5 V9.5 H0.5 Z M2.5,5 H7.5 M5,2.5 V7.5"
-                          Stroke="{DynamicResource MutedBrush}" StrokeThickness="1" />
+                          Stroke="{DynamicResource QuietBrush}" StrokeThickness="1" />
                   </Button>
                   <TextBlock FontSize="{DynamicResource TextSize}" Text="…]" />
                 </WrapPanel>
@@ -198,7 +198,7 @@
                       AutomationProperties.Name="Hide the recipe"
                       ToolTip.Tip="Hide the lines of this recipe. Click the sound to see them in the panel.">
                 <Path Data="M0.5,0.5 H9.5 V9.5 H0.5 Z M2.5,5 H7.5"
-                      Stroke="{DynamicResource MutedBrush}" StrokeThickness="1" />
+                      Stroke="{DynamicResource QuietBrush}" StrokeThickness="1" />
               </Button>
               <m:Later Classes="limit">
                 <Panel Classes="limit" Width="16" Height="14" Background="Transparent"
@@ -253,10 +253,10 @@
                  m:HelpLink.Topic="speech-is-only-paid-for-once"
                  ToolTip.Tip="{Binding $parent[m:MainWindow].PlayCostTip}">
         <TextBlock DockPanel.Dock="Left" Classes="note" Text="♪" Margin="0,0,4,0"
-                   Foreground="{DynamicResource SystemAccentColor}"
+                   Foreground="{DynamicResource AudioBrush}"
                    IsVisible="{Binding $parent[m:MainWindow].IsPlayFree}" />
         <TextBlock x:Name="PlayCostText" Classes="note" TextTrimming="CharacterEllipsis"
-                   Foreground="{DynamicResource MutedBrush}"
+                   Foreground="{DynamicResource QuietBrush}"
                    Text="{Binding $parent[m:MainWindow].PlayCost}" />
       </DockPanel>
     </DataTemplate>
@@ -312,16 +312,10 @@
       <Setter Property="ContextFlyout" Value="{StaticResource EntryMenu}" />
     </Style>
 
-    <!-- The play strip, and the bar at the foot of the panel. They are close to the usual fill of a
-         button, so their buttons are filled with something lighter, to stand out from them as they do
-         elsewhere. Hovering, pressing, being checked and being disabled still look as they do
-         everywhere else. -->
+    <!-- The play strip, and the bar at the foot of the panel. -->
     <Style Selector="Border.strip">
-      <Setter Property="Background" Value="{DynamicResource TransportBrush}" />
+      <Setter Property="Background" Value="{DynamicResource StripBrush}" />
       <Setter Property="BorderBrush" Value="{DynamicResource RuleBrush}" />
-    </Style>
-    <Style Selector="Border.strip :is(Button)">
-      <Setter Property="Background" Value="{DynamicResource TransportButtonBrush}" />
     </Style>
 
     <!-- What can be done with the entry, at the top of the panel: only an icon each. -->
@@ -346,7 +340,7 @@
     <Style Selector="Border.divider">
       <Setter Property="Width" Value="1" />
       <Setter Property="Margin" Value="3,4" />
-      <Setter Property="Background" Value="{DynamicResource ButtonBorderBrush}" />
+      <Setter Property="Background" Value="{DynamicResource RuleBrush}" />
     </Style>
 
     <!-- The bar is yellow if the entry can be heard as it is now. It isn't green, which some people
@@ -362,26 +356,26 @@
       <Setter Property="Margin" Value="0,0,0,-1" />
     </Style>
     <Style Selector="ItemsControl#EntriesList ContentPresenter.ready Border.bar">
-      <Setter Property="Background" Value="#2F7DE1" />
+      <Setter Property="Background" Value="{DynamicResource PreparingBrush}" />
       <Setter Property="ToolTip.Tip" Value="This is being prepared" />
     </Style>
     <Style Selector="ItemsControl#EntriesList ContentPresenter.generated Border.bar">
-      <Setter Property="Background" Value="#2F7DE1" />
+      <Setter Property="Background" Value="{DynamicResource PreparingBrush}" />
       <Setter Property="ToolTip.Tip" Value="This is being prepared" />
     </Style>
     <Style Selector="ItemsControl#EntriesList ContentPresenter.outofdate Border.bar">
-      <Setter Property="Background" Value="#D93A3A" />
+      <Setter Property="Background" Value="{DynamicResource WrongBrush}" />
       <Setter Property="ToolTip.Tip" Value="This has changed since its audio was generated, so it needs to be generated again" />
     </Style>
 
     <!-- These are for the lists of voices and sounds too. They come last because a dialog can have
          speech as well. Nothing with a mistake can be heard. -->
     <Style Selector="ItemsControl ContentPresenter.mixed Border.bar">
-      <Setter Property="Background" Value="#FFD600" />
+      <Setter Property="Background" Value="{DynamicResource ReadyBrush}" />
       <Setter Property="ToolTip.Tip" Value="This will be heard as it is now" />
     </Style>
     <Style Selector="ItemsControl ContentPresenter.mistake Border.bar">
-      <Setter Property="Background" Value="#D93A3A" />
+      <Setter Property="Background" Value="{DynamicResource WrongBrush}" />
       <Setter Property="ToolTip.Tip" Value="This has a mistake, or uses a voice or sound that has one. The problems at the bottom of the window say what it is." />
     </Style>
 
@@ -391,7 +385,7 @@
       <Setter Property="IsVisible" Value="True" />
     </Style>
     <Style Selector="ContentPresenter.sounding Border.entry">
-      <Setter Property="Background" Value="#38E3A008" />
+      <Setter Property="Background" Value="{DynamicResource SoundingBrush}" />
     </Style>
     <Style Selector="ContentPresenter.sounding TextBlock.now">
       <Setter Property="Text" Value="♫" />
@@ -399,7 +393,7 @@
       <Setter Property="ToolTip.Tip" Value="This sound is playing" />
     </Style>
     <Style Selector="ContentPresenter.playing Border.entry">
-      <Setter Property="Background" Value="#482DA44E" />
+      <Setter Property="Background" Value="{DynamicResource PlayingBrush}" />
     </Style>
     <Style Selector="ContentPresenter.playing TextBlock.now">
       <Setter Property="Text" Value="▶" />
@@ -414,7 +408,7 @@
       <Setter Property="Background" Value="Transparent" />
     </Style>
     <Style Selector="Border.heading.current">
-      <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundListLowBrush}" />
+      <Setter Property="Background" Value="{DynamicResource WashBrush}" />
     </Style>
 
     <Style Selector="ItemsControl.options">
@@ -450,12 +444,14 @@
       <Setter Property="IsStacked" Value="True" />
       <Setter Property="(m:TextSizes.Width)" Value="135" />
     </Style>
+    <!-- An empty field says what applies, which has to be easy to read, but must never look like a value
+         that is set. -->
     <Style Selector="ContentControl#EntryPanel TextBox:empty, ContentControl#EntryPanel ComboBox /template/ TextBox:empty">
       <Setter Property="FontStyle" Value="Italic" />
     </Style>
     <!-- The field of the metadata line that the cursor is in, in the script. -->
     <Style Selector="ContentControl#EntryPanel TextBox.here">
-      <Setter Property="BorderBrush" Value="{DynamicResource AmberBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource HoneyBorderBrush}" />
     </Style>
     <!-- The value of a Description. Its height is that of its handle, for any text, so that the
          buttons under it stay where they are while it is typed. -->
@@ -473,16 +469,13 @@
       <Setter Property="PlaceholderText" Value="Name: [directions] Words to speak, or { for a sound or pause" />
       <!-- This leaves room for the marks. -->
       <Setter Property="Padding" Value="{DynamicResource EntryPadding}" />
-      <Setter Property="SelectionBrush" Value="{DynamicResource SelectionBrush}" />
-      <!-- LineText uses the main color for this whatever it is, but only once there is one. -->
-      <Setter Property="SelectionForegroundBrush" Value="{DynamicResource InkBrush}" />
     </Style>
 
     <!-- A comment that stands alone is never heard, so it is dimmed, and has none of the marks
          of what is. Its bar can still show a mistake. -->
     <Style Selector="ContentPresenter.comment TextBox.line">
       <Setter Property="FontStyle" Value="Italic" />
-      <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource QuietBrush}" />
     </Style>
     <Style Selector="ContentPresenter.comment TextBlock.mark, ContentPresenter.comment TextBlock.loudness, ContentPresenter.comment Panel.limit, ContentPresenter.comment TextBlock.now">
       <Setter Property="IsVisible" Value="False" />
@@ -631,9 +624,6 @@
       <Setter Property="Padding" Value="12,4,8,4" />
       <Setter Property="Cursor" Value="Hand" />
     </Style>
-    <Style Selector="ListBox#OutlineList ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource ChipBrush}" />
-    </Style>
     <Style Selector="TextBlock.title">
       <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}" />
       <Setter Property="FontSize" Value="{DynamicResource OutlineTitleTextSize}" />
@@ -643,7 +633,7 @@
       <Setter Property="FontSize" Value="{DynamicResource TextSize}" />
     </Style>
     <Style Selector="TextBlock.bookmark">
-      <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource QuietBrush}" />
       <Setter Property="FontSize" Value="{DynamicResource OutlineBookmarkTextSize}" />
     </Style>
 
@@ -651,9 +641,9 @@
          empty one is for, as it is only a blank line. -->
     <Style Selector="m|BlankRows">
       <Setter Property="RowHeight" Value="{DynamicResource BlankRowHeight}" />
-      <Setter Property="Rule" Value="{DynamicResource SystemControlForegroundBaseLowBrush}" />
-      <Setter Property="Bar" Value="{DynamicResource SystemAccentColor}" />
-      <Setter Property="CursorBrush" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+      <Setter Property="Rule" Value="{DynamicResource RuleBrush}" />
+      <Setter Property="Bar" Value="{DynamicResource QuietBrush}" />
+      <Setter Property="CursorBrush" Value="{DynamicResource InkBrush}" />
     </Style>
     <!-- Then the capitals of the headings can be changed. MainWindow.ShowHeadings shows these in place
          of the labels, which they look like. -->
@@ -682,7 +672,7 @@
         <DataTemplate>
           <Path Classes="fold" Data="M0,0 M9,9 M0,2 H9 L4.5,7.5 Z" Stretch="Uniform"
                 m:TextSizes.Width="9" m:TextSizes.Height="9"
-                RenderTransformOrigin="50%,50%" Fill="{DynamicResource BrownBrush}" />
+                RenderTransformOrigin="50%,50%" Fill="{DynamicResource QuietBrush}" />
         </DataTemplate>
       </Setter>
       <Setter Property="Content" Value="" />
@@ -694,7 +684,7 @@
     <Style Selector="TextBlock.count">
       <Setter Property="Margin" Value="12,0,0,8" />
       <Setter Property="VerticalAlignment" Value="Bottom" />
-      <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource QuietBrush}" />
     </Style>
     <!-- What is wrong with what a folded section hides, with the red bar that an entry would have. -->
     <Style Selector="TextBlock.count.mistakes">
@@ -706,11 +696,11 @@
       <Setter Property="HorizontalAlignment" Value="Left" />
       <Setter Property="IsHitTestVisible" Value="False" />
       <Setter Property="IsVisible" Value="False" />
-      <Setter Property="Background" Value="#D93A3A" />
+      <Setter Property="Background" Value="{DynamicResource WrongBrush}" />
     </Style>
     <Style Selector="Border.rule">
       <Setter Property="Height" Value="1" />
-      <Setter Property="Background" Value="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+      <Setter Property="Background" Value="{DynamicResource RuleBrush}" />
       <Setter Property="IsVisible" Value="False" />
     </Style>
     <Style Selector=":is(Window).blanks Border.rule">
@@ -780,7 +770,7 @@
                       ToolTip.Tip="Show or hide the navigation pane, which lists the parts of the script and the bookmarks (Ctrl+Shift+O)">
           <Path Data="M0,0 H14 V1.6 H0 Z M0,4.7 H14 V6.3 H0 Z M0,9.4 H14 V11 H0 Z"
                 Stretch="Uniform" Height="{DynamicResource RibbonSize}" VerticalAlignment="Center"
-                Fill="{DynamicResource BrownBrush}" />
+                Fill="{DynamicResource InkBrush}" />
         </ToggleButton>
         <Menu Closed="OnMenuClosed">
           <MenuItem x:Name="FileMenu" Header="_File" SubmenuOpened="OnFileMenuOpened">
@@ -1027,7 +1017,7 @@
           </StackPanel>
         </Button>
         <TextBlock x:Name="MissingText" DockPanel.Dock="Right" Classes="note" Margin="12,4,8,4"
-                   TextTrimming="CharacterEllipsis" Foreground="{DynamicResource MutedBrush}"
+                   TextTrimming="CharacterEllipsis" Foreground="{DynamicResource QuietBrush}"
                    m:HelpLink.Topic="generate-the-whole-script" />
         <!-- How much of a long script has been shown, while it opens. -->
         <ProgressBar x:Name="OpeningBar" DockPanel.Dock="Right" IsVisible="False" Maximum="1"
@@ -1035,7 +1025,7 @@
                      AutomationProperties.Name="Opening the script" />
         <TextBlock x:Name="Status" Margin="12,4" Classes="note" MaxLines="1"
                    TextTrimming="CharacterEllipsis" Background="Transparent"
-                   Foreground="{DynamicResource MutedBrush}" />
+                   Foreground="{DynamicResource QuietBrush}" />
       </DockPanel>
     </Border>
 
@@ -1051,10 +1041,10 @@
             <DockPanel>
               <Button DockPanel.Dock="Right" Classes="note status" Click="OnToggleProblems"
                       AutomationProperties.Name="Fold the list of problems" ToolTip.Tip="Fold this list">
-                <Path Classes="slide open" Fill="{DynamicResource BrownBrush}" />
+                <Path Classes="slide open" Fill="{DynamicResource QuietBrush}" />
               </Button>
               <TextBlock Text="Problems" Classes="note" VerticalAlignment="Center"
-                         Foreground="{DynamicResource MutedBrush}" />
+                         Foreground="{DynamicResource QuietBrush}" />
             </DockPanel>
             <m:ListHandle x:Name="ProblemsHandle" Box="{Binding #ProblemsBox}"
                           List="{Binding #ProblemsList}" Kind="Problems" Margin="0,-4,0,0"
@@ -1088,7 +1078,7 @@
                  Background="{DynamicResource PanelBrush}">
         <TextBlock x:Name="NavigationHint" DockPanel.Dock="Bottom" Margin="12,8,12,12"
                    Classes="note" TextWrapping="Wrap"
-                   Foreground="{DynamicResource MutedBrush}"
+                   Foreground="{DynamicResource QuietBrush}"
                    Text="Divide the script up with Append &gt; Chapter and Append &gt; Section, or type a line such as ## The Storm or ### Midnight." />
         <!-- MainWindow.ShowOutline fills this. What is selected is only where the script is
              scrolled to, or has been played to. -->
@@ -1107,7 +1097,7 @@
               <DockPanel Margin="{Binding Depth, Converter={x:Static m:Choices.Indent}}">
                 <Path DockPanel.Dock="Left" Data="M0,0 H7 V11 L3.5,8 L0,11 Z" Margin="0,0,7,0"
                       Stretch="Uniform" Height="{DynamicResource RibbonSize}"
-                      VerticalAlignment="Center" Fill="{DynamicResource SystemAccentColor}"
+                      VerticalAlignment="Center" Fill="{DynamicResource AccentBrush}"
                       IsVisible="{Binding IsBookmark}" AutomationProperties.Name="Bookmark" />
                 <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"
                            ToolTip.Tip="{Binding Name}" Classes.title="{Binding IsTitle}"
@@ -1285,10 +1275,10 @@
         <m:NoteLights x:Name="NoteLights" Brush="{DynamicResource AmberBrush}"
                       IsHitTestVisible="False" />
         <!-- The words that have a pronunciation. -->
-        <m:TipMarks x:Name="PronunciationMarks" Brush="{DynamicResource BrownBrush}"
+        <m:TipMarks x:Name="PronunciationMarks" Brush="{DynamicResource QuietBrush}"
                     IsHitTestVisible="False" />
         <!-- What the tutorial explains. -->
-        <m:TipMarks x:Name="TutorialMarks" Brush="{DynamicResource AmberBrush}"
+        <m:TipMarks x:Name="TutorialMarks" Brush="{DynamicResource HoneyBorderBrush}"
                     IsHitTestVisible="False" IsVisible="{Binding $parent[m:MainWindow].IsTutorial}" />
         </Panel>
       </ScrollViewer>
@@ -1298,9 +1288,9 @@
            typing carries on in the box, which handles the keys for it. -->
       <Popup x:Name="CompletionPopup" Grid.Column="2" Placement="BottomEdgeAlignedLeft"
              HorizontalOffset="18" IsLightDismissEnabled="False">
-        <Border Background="{DynamicResource SystemControlBackgroundAltHighBrush}"
-                BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
-                BorderThickness="1" CornerRadius="4" Padding="2">
+        <Border Background="{DynamicResource FieldBrush}"
+                BorderBrush="{DynamicResource EdgeBrush}"
+                BorderThickness="1" CornerRadius="5" Padding="2">
           <ListBox x:Name="CompletionList" Focusable="False" MinWidth="220" m:TextSizes.MaxHeight="260">
             <ListBox.Styles>
               <Style Selector="ListBoxItem">
@@ -1312,7 +1302,7 @@
               <DataTemplate DataType="m:ScriptCompletion">
                 <DockPanel>
                   <TextBlock DockPanel.Dock="Right" Text="{Binding Kind}" Classes="note"
-                             Opacity="0.6" Margin="16,0,0,0" VerticalAlignment="Center" />
+                             Foreground="{DynamicResource QuietBrush}" Margin="16,0,0,0" VerticalAlignment="Center" />
                   <TextBlock Text="{Binding Name}" />
                 </DockPanel>
               </DataTemplate>
@@ -1338,8 +1328,8 @@
                 <Panel>
                   <Path Data="M0,0 H8 V12 L4,8.5 L0,12 Z" />
                   <Path x:Name="BookmarkFill" Data="M0,0 H8 V12 L4,8.5 L0,12 Z"
-                        Stroke="{DynamicResource SystemAccentColor}"
-                        Fill="{DynamicResource SystemAccentColor}" />
+                        Stroke="{DynamicResource AccentBrush}"
+                        Fill="{DynamicResource AccentBrush}" />
                 </Panel>
               </Button>
               <Border x:Name="BookmarkDivider" Classes="divider" />
@@ -1408,7 +1398,7 @@
                               m:HelpLink.Topic="try-another-take">
                     <StackPanel Orientation="Horizontal" Spacing="5">
                       <TextBlock Text="Take" Classes="note" VerticalAlignment="Center"
-                                 Foreground="{DynamicResource MutedBrush}" />
+                                 Foreground="{DynamicResource QuietBrush}" />
                       <!-- The gray text is for a take in the script that can't be read. -->
                       <ComboBox x:Name="DialogTake" m:TextSizes.Width="58"
                                 MaxDropDownHeight="260"
@@ -1417,10 +1407,15 @@
                                 IsEnabled="{Binding $parent[m:MainWindow].HasTakes}"
                                 PlaceholderText="{Binding Take}"
                                 AutomationProperties.Name="Take"
-                                ToolTip.Tip="Go to another take of this dialog that has been generated, and hear it. It uses none of your minutes. The script uses the one that is chosen." />
+                                ToolTip.Tip="Go to another take of this dialog that has been generated, and hear it. It uses none of your minutes. The script uses the one that is chosen.">
+                        <ComboBox.Resources>
+                          <!-- The frame would be wider than the box, and its edges cut off. -->
+                          <x:Double x:Key="ComboBoxThemeMinWidth">0</x:Double>
+                        </ComboBox.Resources>
+                      </ComboBox>
                       <TextBlock x:Name="TakesText" Classes="note" VerticalAlignment="Center"
                                  m:TextSizes.MinWidth="32"
-                                 Foreground="{DynamicResource MutedBrush}"
+                                 Foreground="{DynamicResource QuietBrush}"
                                  Text="{Binding $parent[m:MainWindow].TakesNote}" />
                     </StackPanel>
                     <Button x:Name="NewTakeButton" Classes="note changes" Content="New take"
@@ -1444,26 +1439,9 @@
         </Border>
 
       <ScrollViewer x:Name="SettingsScroller">
-        <!-- An empty field says what applies, which has to be easy to read, but must never look like
-             a value that is set. The style for EntryPanel makes it italic too. -->
-        <ScrollViewer.Resources>
-          <ResourceDictionary>
-            <x:Double x:Key="TextControlPlaceholderOpacity">1</x:Double>
-            <ResourceDictionary.ThemeDictionaries>
-              <ResourceDictionary x:Key="Light">
-                  <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#A0968A" />
-                  <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#A0968A" />
-              </ResourceDictionary>
-              <ResourceDictionary x:Key="Dark">
-                  <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#85796A" />
-                  <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#85796A" />
-              </ResourceDictionary>
-            </ResourceDictionary.ThemeDictionaries>
-          </ResourceDictionary>
-        </ScrollViewer.Resources>
         <Panel Margin="14,12,18,12">
           <TextBlock x:Name="PanelHint" TextWrapping="Wrap"
-                     Foreground="{DynamicResource MutedBrush}"
+                     Foreground="{DynamicResource QuietBrush}"
                      Text="Click a voice, a sound or any part of the script to see its settings." />
           <ContentControl x:Name="EntryPanel" IsVisible="False"
                           HorizontalContentAlignment="Stretch">
@@ -1559,7 +1537,7 @@
                                  TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Voice}" />
                       <m:PlayButtons x:Name="VoiceSampleButtons" Classes="sample"
                                      IsOnlyPlay="True" CanCancel="True"
-                                     PlayText="▶ sample" PlayClick="OnPlayVoice"
+                                     PlayText="sample" PlayClick="OnPlayVoice"
                                      IsPlaying="{Binding $parent[m:MainWindow].IsVoicePlaying}"
                                      IsBusy="{Binding $parent[m:MainWindow].IsLoadingVoice}"
                                      PlayTip="Hear TaskAGI's sample of this voice, or stop it. It uses none of your minutes." />
@@ -1747,7 +1725,7 @@
               <DataTemplate DataType="m:MetadataForm">
                 <StackPanel m:HelpLink.Topic="metadata">
                   <TextBlock Classes="note" TextWrapping="Wrap" Margin="0,0,0,8"
-                             Foreground="{DynamicResource MutedBrush}"
+                             Foreground="{DynamicResource QuietBrush}"
                              Text="The exported files are tagged with it. It doesn't change the audio." />
                   <ItemsControl ItemsSource="{Binding Fields}">
                     <ItemsControl.ItemTemplate>
@@ -2171,14 +2149,14 @@
       <Popup x:Name="BookmarkPopup" Grid.Column="4" IsLightDismissEnabled="True"
              ShouldUseOverlayLayer="True" Closed="OnBookmarkClosed">
         <Border x:Name="BookmarkFlyout" x:DataType="m:ScriptEntry" m:TextSizes.Width="290"
-                Padding="12" Margin="6,0,6,8" CornerRadius="6" BorderThickness="1"
+                Padding="12" Margin="6,0,6,8" CornerRadius="5" BorderThickness="1"
                 m:HelpLink.Topic="bookmarks" BoxShadow="0 3 10 0 #40000000"
                 Background="{DynamicResource PaperBrush}"
-                BorderBrush="{DynamicResource ButtonBorderBrush}">
+                BorderBrush="{DynamicResource EdgeBrush}">
           <StackPanel Spacing="10">
             <DockPanel>
               <TextBlock DockPanel.Dock="Left" Text="Name" Classes="note" Margin="0,0,12,0"
-                         VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}" />
+                         VerticalAlignment="Center" Foreground="{DynamicResource QuietBrush}" />
               <TextBox x:Name="BookmarkNameBox" Text="{Binding BookmarkName}"
                        PlaceholderText="{Binding Summary, Mode=OneWay}"
                        KeyDown="OnBookmarkNameKeyDown"
@@ -2190,7 +2168,7 @@
                       Content="Remove bookmark" Click="OnRemoveNamedBookmark" />
               <TextBlock Text="Enter closes this" Classes="note" VerticalAlignment="Center"
                          TextTrimming="CharacterEllipsis"
-                         Foreground="{DynamicResource MutedBrush}" />
+                         Foreground="{DynamicResource QuietBrush}" />
             </DockPanel>
           </StackPanel>
         </Border>
@@ -2212,11 +2190,11 @@
                   ToolTip.Tip="Help about these controls. F1 is about where the cursor is." />
             </StackPanel>
             <TextBlock x:Name="MixTime" DockPanel.Dock="Right" Classes="note" Margin="8,0,10,0"
-                       VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}"
+                       VerticalAlignment="Center" Foreground="{DynamicResource QuietBrush}"
                        ToolTip.Tip="Where the audio is, or where Play script would start, and how long the script is. The length is only known once all the speech has been generated." />
             <TextBlock Text="Whole script" Classes="note" VerticalAlignment="Center"
                        TextTrimming="CharacterEllipsis"
-                       Foreground="{DynamicResource MutedBrush}" />
+                       Foreground="{DynamicResource QuietBrush}" />
           </DockPanel>
           <m:PlayRow>
             <Button x:Name="RewindToStartButton" Classes="skip" Click="OnRewindToStart"
@@ -2234,7 +2212,7 @@
                     m:PlayRow.GoesBelow="True" IsEnabled="{Binding $parent[m:MainWindow].HasMix}"
                     ToolTip.ShowOnDisabled="True" AutomationProperties.Name="Skip back 5 seconds"
                     ToolTip.Tip="Go back 5 seconds in the script" />
-            <Button x:Name="PlayMixButton" Click="OnPlayMix" ToolTip.ShowOnDisabled="True"
+            <Button x:Name="PlayMixButton" Classes="play whole" Click="OnPlayMix" ToolTip.ShowOnDisabled="True"
                     Classes.busy="{Binding $parent[m:MainWindow].IsMixBusy}"
                     Classes.cancels="{Binding $parent[m:MainWindow].IsMixPlaying}"
                     IsEnabled="{Binding $parent[m:MainWindow].HasMix}"
@@ -2273,8 +2251,8 @@
        it is about. TutorialGuide moves them. It isn't a popup, which would stay in front of other
        apps. -->
   <Canvas x:Name="TutorialLayer" ClipToBounds="True">
-    <Border x:Name="TutorialOutline" IsVisible="False" IsHitTestVisible="False" CornerRadius="4"
-            BorderThickness="2" BorderBrush="{DynamicResource AmberBrush}" />
+    <Border x:Name="TutorialOutline" IsVisible="False" IsHitTestVisible="False" CornerRadius="5"
+            BorderThickness="2" BorderBrush="{DynamicResource HoneyBorderBrush}" />
     <m:Balloon x:Name="TutorialBalloon" IsVisible="False" />
   </Canvas>
   </Panel>

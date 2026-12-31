@@ -9,18 +9,18 @@
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
   <Window.Styles>
     <Style Selector="m|WaveformView">
-      <Setter Property="Fill" Value="{DynamicResource SystemAccentColor}" />
+      <Setter Property="Fill" Value="{DynamicResource AudioBrush}" />
       <Setter Property="OverFill" Value="#F08080" />
-      <Setter Property="CeilingBrush" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+      <Setter Property="CeilingBrush" Value="{DynamicResource InkBrush}" />
     </Style>
     <!-- What is trimmed is still there, but faint. -->
     <Style Selector="m|TrimBar > Border.cut">
-      <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundAltHighBrush}" />
+      <Setter Property="Background" Value="{DynamicResource PaperBrush}" />
       <Setter Property="Opacity" Value="0.75" />
     </Style>
     <!-- The loudest that audio can be, above and below. -->
     <Style Selector="m|TrimBar > Border.guide">
-      <Setter Property="Background" Value="{DynamicResource SystemControlForegroundBaseMediumLowBrush}" />
+      <Setter Property="Background" Value="{DynamicResource EdgeBrush}" />
     </Style>
     <!-- Where the sound has got to. -->
     <Style Selector="m|TrimBar > Border.now">
@@ -30,13 +30,13 @@
       <Setter Property="Cursor" Value="SizeWestEast" />
     </Style>
     <Style Selector="m|TrimBar > Border.grip Border.line">
-      <Setter Property="Background" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+      <Setter Property="Background" Value="{DynamicResource InkBrush}" />
     </Style>
     <Style Selector="m|TrimBar > Border.grip Path">
-      <Setter Property="Fill" Value="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+      <Setter Property="Fill" Value="{DynamicResource QuietBrush}" />
     </Style>
     <Style Selector="m|TrimBar > Border.grip:focus Path">
-      <Setter Property="Fill" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+      <Setter Property="Fill" Value="{DynamicResource InkBrush}" />
     </Style>
   </Window.Styles>
 
@@ -52,7 +52,7 @@
                 AutomationProperties.Name="Zoom in"
                 ToolTip.Tip="Zoom in, to place the handles more exactly. The mouse wheel does this too." />
       </StackPanel>
-      <m:PlayButtons x:Name="PlayButtons" Grid.Column="1" IsEnabled="False"
+      <m:PlayButtons x:Name="PlayButtons" Classes="whole" Grid.Column="1" IsEnabled="False"
                      PlayClick="OnPlay" RewindClick="OnRewind" CanCancel="True"
                      PlayTip="Hear what is between the handles, or pause it" />
       <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
@@ -85,7 +85,7 @@
       </ScrollViewer>
       <!-- This can be on top of the waveform, if the sound can't be played. -->
       <TextBlock x:Name="Status" Text="Reading the sound…" TextWrapping="Wrap" Padding="8"
-                 Background="{DynamicResource SystemControlBackgroundAltHighBrush}"
+                 Background="{DynamicResource PaperBrush}"
                  IsVisible="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                  HorizontalAlignment="Center" VerticalAlignment="Center" />
     </Panel>

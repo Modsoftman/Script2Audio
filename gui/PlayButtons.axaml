@@ -17,15 +17,15 @@
             AutomationProperties.Name="Skip back 5 seconds"
             ToolTip.Tip="Go back 5 seconds, but not past the start of this" />
     <!-- The texts are on top of each other, so that the button stays the same size. -->
-    <Button x:Name="PlayButton" Click="OnPlay"
+    <Button x:Name="PlayButton" Classes="play" Click="OnPlay"
             AutomationProperties.Name="Play or pause"
             Classes.busy="{Binding $parent[m:PlayButtons].IsBusy}"
             Classes.cancels="{Binding $parent[m:PlayButtons].CanCancel}"
             IsEnabled="{Binding $parent[m:PlayButtons].CanPlay}" ToolTip.ShowOnDisabled="True"
             ToolTip.Tip="{Binding $parent[m:PlayButtons].PlayTip}">
       <Panel>
-        <TextBlock Text="{Binding $parent[m:PlayButtons].PlayText}" HorizontalAlignment="Center"
-                   Classes.hidden="{Binding $parent[m:PlayButtons].IsPlaying}" />
+        <TextBlock HorizontalAlignment="Center"
+                   Classes.hidden="{Binding $parent[m:PlayButtons].IsPlaying}"><Run Classes="icon" Text="▶" /><Run Text=" " /><Run Text="{Binding $parent[m:PlayButtons].PlayText}" /></TextBlock>
         <TextBlock Text="■ Stop" HorizontalAlignment="Center"
                    IsVisible="{Binding $parent[m:PlayButtons].IsOnlyPlay}"
                    Classes.hidden="{Binding !$parent[m:PlayButtons].IsPlaying}" />

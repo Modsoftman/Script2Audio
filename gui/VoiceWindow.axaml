@@ -47,7 +47,7 @@
 
     <Grid ColumnDefinitions="1.5*,*" ColumnSpacing="16">
       <DockPanel>
-        <TextBlock x:Name="CountText" DockPanel.Dock="Top" Classes="note" Opacity="0.7"
+        <TextBlock x:Name="CountText" DockPanel.Dock="Top" Classes="note" Foreground="{DynamicResource QuietBrush}"
                    Margin="0,0,0,4" />
         <ListBox x:Name="VoicesList" Focusable="True"
                  SelectionChanged="OnSelect" DoubleTapped="OnDoubleTapped">
@@ -56,12 +56,12 @@
               <StackPanel>
                 <DockPanel>
                   <TextBlock DockPanel.Dock="Right" Text="{Binding Type}" Classes="note"
-                             Opacity="0.7" VerticalAlignment="Center" />
+                             Foreground="{DynamicResource QuietBrush}" VerticalAlignment="Center" />
                   <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
                 </DockPanel>
                 <TextBlock Text="{Binding Summary}" Classes="note"
                            IsVisible="{Binding Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                <TextBlock Text="{Binding Description}" Classes="note" Opacity="0.7"
+                <TextBlock Text="{Binding Description}" Classes="note" Foreground="{DynamicResource QuietBrush}"
                            TextWrapping="Wrap"
                            IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
               </StackPanel>
@@ -72,7 +72,7 @@
 
       <!-- The content is the VoiceChoice that is selected. -->
       <Panel Grid.Column="1">
-        <TextBlock x:Name="DetailsHint" Opacity="0.7" TextWrapping="Wrap"
+        <TextBlock x:Name="DetailsHint" Foreground="{DynamicResource QuietBrush}" TextWrapping="Wrap"
                    Text="Select a voice to hear it and see its details." />
         <ScrollViewer>
           <ContentControl x:Name="Details" IsVisible="False"
@@ -82,7 +82,7 @@
                 <StackPanel Spacing="12">
                   <TextBlock Text="{Binding Name}" FontSize="{DynamicResource TitleTextSize}" FontWeight="SemiBold"
                              TextWrapping="Wrap" />
-                  <m:PlayButtons PlayClick="OnPlay" RewindClick="OnRewind"
+                  <m:PlayButtons Classes="whole" PlayClick="OnPlay" RewindClick="OnRewind"
                                  IsPlaying="{Binding $parent[m:VoiceWindow].IsSamplePlaying}"
                                  IsBusy="{Binding $parent[m:VoiceWindow].IsSampleLoading}"
                                  IsLooping="{Binding $parent[m:VoiceWindow].IsSampleLooping}"
