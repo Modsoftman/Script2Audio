@@ -55,6 +55,9 @@ public class SoundCache {
     // The samples of a stereo sound of 20 minutes are about 200 MB.
     const long DefaultBytes = 400_000_000;
 
+    // The same for what GetToPlay returns.
+    const long MostPreparedBytes = 200_000_000;
+
     // How long a recipe has to take before it is worth a file. Music takes seconds, and reading it
     // about a tenth of one. Nearly all of the short sounds take less than this.
     static readonly TimeSpan Slow = TimeSpan.FromSeconds(0.25);
@@ -63,12 +66,17 @@ public class SoundCache {
     // needed. A recipe has no time or size, but is other audio if it loops.
     record Entry(string Path, bool Loop, DateTime Changed, long Size, Lazy<DecodedSound> Sound);
 
+    // What GetToPlay made of a sound. This goes by the very object that Get returned, which is
+    // another one once a file has changed or a recipe was forgotten, so it is never out of date.
+    record Prepared(DecodedSound Sound, SoundSample Sample, byte[] Audio);
+
     readonly object locker = new();
     readonly long mostBytes;
     readonly SynthStore store;
 
     // The one that was used last is at the end.
     readonly List<Entry> entries = new();
+    readonly List<Prepared> prepared = new();
 
     // When Forget was last called for each recipe.
     readonly Dictionary<string, DateTime> forgotten = new();
@@ -124,6 +132,39 @@ public class SoundCache {
         } finally {
             RemoveOldest();
         }
+    }
+
+
+    // GET TO PLAY
+    // Returns what SoundSampler.LoadToPlay makes of the sound that the sample plays, which nobody
+    // may change. Another tempo takes a long sound up to a second, and several in a debug build, so
+    // the last ones are kept too, for going back and forth between sounds. Throws as Get and
+    // LoadToPlay do.
+    //
+    public byte[] GetToPlay(SoundSample sample) {
+        DecodedSound sound = Get(sample.Path, sample.Loop);
+        // These are up to the player.
+        SoundSample heard = sample with { Seconds = null, RampStart = 0, RampEnd = 0 };
+        lock(locker) {
+            if(Find() is Prepared kept) {
+                prepared.Remove(kept);
+                prepared.Add(kept);
+                return kept.Audio;
+            }
+        }
+        byte[] audio = SoundSampler.LoadToPlay(sound, sample);
+        lock(locker) {
+            // Another thread can have made it in the meantime.
+            if(Find() is Prepared other) return other.Audio;
+            prepared.Add(new Prepared(sound, heard, audio));
+            while(prepared.Count > 1 && prepared.Sum(p => (long)p.Audio.Length) >
+                                        MostPreparedBytes) {
+                prepared.RemoveAt(0);
+            }
+        }
+        return audio;
+
+        Prepared Find() => prepared.Find(p => p.Sound == sound && p.Sample == heard);
     }
 
 
@@ -184,11 +225,14 @@ public class SoundCache {
 
 
     // REMOVE OLDEST
-    // Forgets the sounds that were used longest ago, as far as there isn't room for them.
+    // Forgets the sounds that were used longest ago, as far as there isn't room for them, and what
+    // was made of any that are gone, which would keep them in memory.
     //
     void RemoveOldest() {
         lock(locker) {
             while(entries.Count > 1 && entries.Sum(Measure) > mostBytes) entries.RemoveAt(0);
+            prepared.RemoveAll(p => !entries.Exists(
+                e => e.Sound.IsValueCreated && e.Sound.Value == p.Sound));
         }
 
         static long Measure(Entry entry) {

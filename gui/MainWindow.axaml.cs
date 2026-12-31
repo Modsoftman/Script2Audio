@@ -3557,9 +3557,9 @@ public class MainWindow: Window {
         currentText = entry?.Text ?? "";
         currentPosition = currentText.Length;
 
-        // Going through null makes new controls, so that none of them can carry anything over
-        // from the last entry. The form for the metadata is the same for all of its lines, though,
-        // and the cursor can be in it.
+        // Going through null has KeptPanels clear the controls, so that none of them can carry
+        // anything over from the last entry. The form for the metadata is the same for all of its
+        // lines, though, and the cursor can be in it.
         bool isInForm = MetadataForm is not null && entry is MetadataEntry { IsComment: false };
         if(!isInForm) entryPanel.Content = null;
         playStrip.Content = null;
@@ -4390,7 +4390,8 @@ public class MainWindow: Window {
     // that before it was listed.
     void SelectInPanel() {
         foreach(ComboBox list in entryPanel.GetVisualDescendants().OfType<ComboBox>()) {
-            if(list.IsEditable) continue;
+            // Those of the other kinds of entry are kept, but aren't about anything.
+            if(list.IsEditable || list.DataContext is null) continue;
             list.SetCurrentValue(ComboBox.SelectedItemProperty,
                                  list.DataContext is SoundCue cue
                                      ? cue.Sound
@@ -5931,7 +5932,7 @@ public class MainWindow: Window {
     // PlaySoundAsync would catch it.
     (byte[] Audio, string Problem) LoadSound(SoundSample sample) {
         try {
-            return (SoundSampler.LoadToPlay(sounds.Get(sample.Path, sample.Loop), sample), null);
+            return (sounds.GetToPlay(sample), null);
         } catch(Exception ex) when(IsFileError(ex)) {
             return (null, ex.Message);
         }
@@ -6753,8 +6754,8 @@ public class MainWindow: Window {
         noteLights.Light(words);
         if(inPanel.Count == 0 && !isPanelLit) return;
         isPanelLit = inPanel.Count > 0;
-        RecipeMarks marks =
-            entryPanel.GetVisualDescendants().OfType<RecipeMarks>().FirstOrDefault();
+        RecipeMarks marks = entryPanel.GetVisualDescendants().OfType<RecipeMarks>()
+                                      .FirstOrDefault(marks => marks.DataContext is not null);
         // Someone who is typing in the box needs it to stay where it is.
         marks?.Light(inPanel, scrolls: !marks.Box.IsFocused);
 

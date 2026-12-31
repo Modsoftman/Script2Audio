@@ -69,6 +69,12 @@ public class RecipeMarks: Control {
         InvalidateVisual();
     }
 
+    // The box can get the recipe of another entry.
+    protected override void OnDataContextChanged(EventArgs e) {
+        base.OnDataContextChanged(e);
+        Light([]);
+    }
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change) {
         base.OnPropertyChanged(change);
         if(change.Property != BoxProperty || Box is not TextBox box) return;

@@ -1315,36 +1315,34 @@
         <Border x:Name="PlayStripBorder" DockPanel.Dock="Top" Classes="strip" Padding="14,8,18,8"
                 BorderThickness="0,1,0,1">
           <ContentControl x:Name="PlayStrip" HorizontalContentAlignment="Stretch">
-            <ContentControl.DataTemplates>
+            <ContentControl.ContentTemplate>
+              <DataTemplate>
+              <m:KeptPanels>
               <DataTemplate DataType="m:SoundEntry">
                 <m:PlayRow>
-                  <ContentControl Content="{Binding}"
-                                  ContentTemplate="{StaticResource SoundButtons}" />
-                  <ContentControl Content="{Binding}" ContentTemplate="{StaticResource PlayCost}"
-                                  HorizontalContentAlignment="Stretch"
-                                  m:PlayRow.GoesBelow="True" m:PlayRow.Room="70" />
+                  <m:KeptPanels Template="{StaticResource SoundButtons}" />
+                  <m:KeptPanels m:PlayRow.GoesBelow="True" m:PlayRow.Room="70"
+                                Template="{StaticResource PlayCost}" />
                 </m:PlayRow>
               </DataTemplate>
               <DataTemplate DataType="m:PronunciationEntry">
                 <DockPanel>
-                  <ContentControl DockPanel.Dock="Left" Content="{Binding}"
-                                  ContentTemplate="{StaticResource PronunciationButtons}" />
-                  <ContentControl Content="{Binding}" ContentTemplate="{StaticResource PlayCost}"
-                                  HorizontalContentAlignment="Stretch" Margin="8,0,0,0" />
+                  <m:KeptPanels DockPanel.Dock="Left"
+                                Template="{StaticResource PronunciationButtons}" />
+                  <m:KeptPanels Margin="8,0,0,0" Template="{StaticResource PlayCost}" />
                 </DockPanel>
               </DataTemplate>
               <DataTemplate DataType="m:ScriptEntry">
                 <StackPanel Spacing="6">
                   <m:PlayRow>
                     <Panel>
-                      <ContentControl Content="{Binding}" IsVisible="{Binding IsDialog}"
-                                      ContentTemplate="{StaticResource SpeechButtons}" />
-                      <ContentControl Content="{Binding}" IsVisible="{Binding !IsDialog}"
-                                      ContentTemplate="{StaticResource SoundButtons}" />
+                      <m:KeptPanels IsVisible="{Binding IsDialog}"
+                                    Template="{StaticResource SpeechButtons}" />
+                      <m:KeptPanels IsVisible="{Binding !IsDialog}"
+                                    Template="{StaticResource SoundButtons}" />
                     </Panel>
-                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource PlayCost}"
-                                    HorizontalContentAlignment="Stretch"
-                                    m:PlayRow.GoesBelow="True" m:PlayRow.Room="70" />
+                    <m:KeptPanels m:PlayRow.GoesBelow="True" m:PlayRow.Room="70"
+                                  Template="{StaticResource PlayCost}" />
                   </m:PlayRow>
                   <!-- Everything here is always there, dimmed if it can't be used. The open list must
                        not cover the buttons, which TakesRow sees to. -->
@@ -1381,7 +1379,9 @@
                   </m:TakesRow>
                 </StackPanel>
               </DataTemplate>
-            </ContentControl.DataTemplates>
+              </m:KeptPanels>
+              </DataTemplate>
+            </ContentControl.ContentTemplate>
           </ContentControl>
         </Border>
 
@@ -1409,7 +1409,9 @@
                      Text="Click a voice, a sound or any part of the script to see its settings." />
           <ContentControl x:Name="EntryPanel" IsVisible="False"
                           HorizontalContentAlignment="Stretch">
-            <ContentControl.DataTemplates>
+            <ContentControl.ContentTemplate>
+              <DataTemplate>
+              <m:KeptPanels>
               <!-- An entry of any section that is only a comment, which has no settings. -->
               <DataTemplate DataType="m:CommentPanel">
                 <StackPanel>
@@ -1441,8 +1443,7 @@
                                 Value="{Binding Pitch}" Choices="{x:Static m:Choices.Pitches}"
                                 Empty="0"
                                 Tip="-12 to 12. Makes all the voices this many semitones higher, or lower if it is negative. It is added to the pitches of the characters and the dialogs." />
-                  <ContentControl Content="{Binding}"
-                                  ContentTemplate="{StaticResource UnrecognizedField}" />
+                  <m:KeptPanels Template="{StaticResource UnrecognizedField}" />
                 </StackPanel>
               </DataTemplate>
               <DataTemplate DataType="m:SoundOptionsEntry">
@@ -1465,8 +1466,7 @@
                                 Value="{Binding Pitch}" Choices="{x:Static m:Choices.Pitches}"
                                 Empty="0"
                                 Tip="-12 to 12. Plays every sound this many semitones higher, or lower if it is negative. It is added to the pitches of the sounds and the cues." />
-                  <ContentControl Content="{Binding}"
-                                  ContentTemplate="{StaticResource UnrecognizedField}" />
+                  <m:KeptPanels Template="{StaticResource UnrecognizedField}" />
                 </StackPanel>
               </DataTemplate>
               <DataTemplate DataType="m:OptionsEntry">
@@ -1485,8 +1485,7 @@
                                 Value="{Binding Tempo}" Choices="{x:Static m:Choices.Tempos}"
                                 Empty="1"
                                 Tip="0.5 to 2. Makes the whole script this many times faster: the speech and the sounds, at the same pitch, and the delays, pauses and timed loops. It multiplies all the other tempos." />
-                  <ContentControl Content="{Binding}"
-                                  ContentTemplate="{StaticResource UnrecognizedField}" />
+                  <m:KeptPanels Template="{StaticResource UnrecognizedField}" />
                 </StackPanel>
               </DataTemplate>
               <DataTemplate DataType="m:VoiceEntry">
@@ -1543,8 +1542,7 @@
                                PlaceholderText="{Binding TakesMoods, Converter={x:Static m:Choices.EmptyDefaultMood}}"
                                ToolTip.Tip="For any dialog that doesn't start with a mood of its own. Choose one below, or use your own words." />
                     </m:SettingRow>
-                    <ContentControl Content="{Binding}"
-                                    ContentTemplate="{StaticResource MoodButtons}" />
+                    <m:KeptPanels Template="{StaticResource MoodButtons}" />
                   </StackPanel>
                   <m:SettingRow Label="Speed" Unit="times" m:HelpLink.Topic="speed-and-tempo"
                                 Value="{Binding Speed}" Choices="{x:Static m:Choices.Speeds}"
@@ -1581,8 +1579,7 @@
                     <Border Classes="group">
                       <DockPanel>
                         <TextBlock DockPanel.Dock="Left" Classes="name" Text="Try a line" />
-                        <ContentControl Content="{Binding}" HorizontalContentAlignment="Stretch"
-                                        ContentTemplate="{StaticResource PlayCost}" />
+                        <m:KeptPanels Template="{StaticResource PlayCost}" />
                       </DockPanel>
                     </Border>
                     <DockPanel>
@@ -1596,8 +1593,7 @@
                                ToolTip.Tip="Words to try the voice with. They aren't saved in the script." />
                     </DockPanel>
                   </StackPanel>
-                  <ContentControl Content="{Binding}"
-                                  ContentTemplate="{StaticResource UnrecognizedField}" />
+                  <m:KeptPanels Template="{StaticResource UnrecognizedField}" />
                 </StackPanel>
               </DataTemplate>
 
@@ -1684,8 +1680,7 @@
                             m:HelpLink.Topic="trim-and-level-a-sound" Click="OnTrim"
                             ToolTip.Tip="See the waveform of the sound, drag its ends to leave out the start or the end, and set its volume" />
                   </m:SettingRow>
-                  <ContentControl Content="{Binding}"
-                                  ContentTemplate="{StaticResource UnrecognizedField}" />
+                  <m:KeptPanels Template="{StaticResource UnrecognizedField}" />
                 </StackPanel>
               </DataTemplate>
 
@@ -1739,8 +1734,7 @@
                                 Tip="Only for dialogs that have this language, or whose character has it. If this is empty, it is for all of them." />
                   <CheckBox Content="Match case" IsChecked="{Binding MatchCase}"
                             ToolTip.Tip="Only change the word where its capitals are the same, as for US and not us" />
-                  <ContentControl Content="{Binding}"
-                                  ContentTemplate="{StaticResource UnrecognizedField}" />
+                  <m:KeptPanels Template="{StaticResource UnrecognizedField}" />
                 </StackPanel>
               </DataTemplate>
 
@@ -1794,8 +1788,7 @@
                           </TextBox.PlaceholderText>
                         </TextBox>
                       </m:SettingRow>
-                      <ContentControl Content="{Binding}"
-                                      ContentTemplate="{StaticResource MoodButtons}" />
+                      <m:KeptPanels Template="{StaticResource MoodButtons}" />
                     </StackPanel>
                     <m:SettingRow Label="Vocal sound" m:HelpLink.Topic="add-a-laugh-or-a-sigh">
                       <DropDownButton x:Name="InsertSoundButton" Content="Insert laugh, sigh…"
@@ -1854,8 +1847,7 @@
                     <m:SettingRow Label="Pause after" Unit="seconds" Value="{Binding Pause}"
                                   Choices="{x:Static m:Choices.Pauses}" Empty="natural"
                                   Tip="Silence after the dialog, in place of its natural pause" />
-                    <ContentControl Content="{Binding}"
-                                    ContentTemplate="{StaticResource UnrecognizedField}" />
+                    <m:KeptPanels Template="{StaticResource UnrecognizedField}" />
                   </StackPanel>
 
                   <StackPanel IsVisible="{Binding IsDivision}">
@@ -1923,8 +1915,7 @@
                             ToolTip.Tip="Put the chapter that is in this file here" />
                   </StackPanel>
 
-                  <ContentControl Content="{Binding Cue}" HorizontalContentAlignment="Stretch">
-                    <ContentControl.ContentTemplate>
+                  <m:KeptPanels DataContext="{Binding Cue}">
                       <DataTemplate DataType="m:SoundCue">
                         <StackPanel>
                           <m:SettingRow x:Name="PauseRow" Label="Length" Unit="seconds" IsRequired="True"
@@ -2105,11 +2096,12 @@
                           </StackPanel>
                         </StackPanel>
                       </DataTemplate>
-                    </ContentControl.ContentTemplate>
-                  </ContentControl>
+                  </m:KeptPanels>
                 </StackPanel>
               </DataTemplate>
-            </ContentControl.DataTemplates>
+              </m:KeptPanels>
+              </DataTemplate>
+            </ContentControl.ContentTemplate>
           </ContentControl>
         </Panel>
       </ScrollViewer>

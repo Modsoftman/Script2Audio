@@ -21,6 +21,7 @@ Read this before you change anything in `gui`. The dialogs that belong to one ar
 | `gui/SizeHandle.cs` | The handle under a box for long text, and the heights that it remembers |
 | `gui/ListHandle.cs` | The handle over the list of problems, whose height is remembered with those of the boxes |
 | `gui/SlidePanel.cs` | Slides the list of problems up and down |
+| `gui/KeptPanels.cs` | Makes the panel of each kind of entry once, and fills it in for the next |
 | `gui/SettingRow.cs` | One setting in the panel, with its label, unit and ↺ |
 | `gui/VoiceLine.cs` | The name of a character's voice in the panel, with its two buttons, level with each other by the middle of their letters |
 | `gui/FoldedBox.cs` | The comment or the name of a sound whose recipe is hidden |
@@ -146,7 +147,15 @@ The user chose how these look and move by trying them, so a change to the graphi
 - `Empty` is the gray text, which has to be what applies while the field is empty. In a dialog, that is the character's own for what is used instead of it, and what changes nothing for the volume, the tempo and the pitch, which are combined with the character's. It is light and italic, so that it never looks like a value that is set. It shows whenever the field is empty, also while the cursor is in it.
 - What the action of a cue can't have is dimmed in its place. `SoundCue.Usable` decides that. The `IsEnabled` that is bound to it is that of a `Panel` around each button and check box, as the style that turns them off in an example can't change one that is bound. `OnChooseAction` says in the status line what was taken out or came back.
 - The metadata is the only panel that isn't about a single entry. Its content is a `MetadataForm`, which `ShowInPanel` keeps from one line to the next, because the cursor can be in it. The box that has the cursor makes its line the current one, and the current entry of a field without a line isn't in the document, so Move and Delete are dimmed then. `FollowMetadata` brings the form up to date after every change, and `StayInMetadata` keeps the user in it after undo.
-- Every setting that can be left out has ↺, in every panel. It raises `SettingRow.ResetEvent`, and `MainWindow.OnResetSetting` empties the setting in a step of its own, or it would be undone along with what was typed there just before. The button is only made once a row has a value, because every move to another entry makes the whole panel again.
+- Every setting that can be left out has ↺, in every panel. It raises `SettingRow.ResetEvent`, and `MainWindow.OnResetSetting` empties the setting in a step of its own, or it would be undone along with what was typed there just before. The button is only made once a row has a value, so that a panel is quicker to make.
+
+## The panels are kept
+
+- Making the panel of an entry takes several times as long as filling it in, so `KeptPanels` makes each kind once, for the panel and for the play strip, and keeps it for the next entry of that kind. For a template inside those, use another `KeptPanels`, not a `ContentControl`, which would make its controls again each time.
+- Every change of entry has to go through null, as in `ShowInPanel`. `KeptPanels` then takes the `DataContext` away from the panel that it hides. So it doesn't follow that entry any more, can't change it, and starts out empty for the next one.
+- If the cursor is in a panel, that panel is thrown away, so that what is typed next can't go into another entry.
+- Whatever a control in a panel remembers by itself, and not from its entry, is still there for the next one, such as how far it is scrolled. `KeptPanels` resets that for lists and what scrolls. A new control that remembers anything else has to forget it when its `DataContext` changes, as `RecipeMarks` does.
+- Code that looks for a control in the panel can also find those of the hidden panels, which have no `DataContext`.
 
 ## Notes that light up
 
