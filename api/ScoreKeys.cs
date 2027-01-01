@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
-// Suggests keys for stretches of a score where the writer hasn't given one.
+// Suggests missing keys and the form of a written or suggested minor key.
 
 using System;
 using System.Collections.Generic;
@@ -36,20 +36,19 @@ static class ScoreKeys {
 
         // Name the form only when both the sixth and the seventh are heard, and agree
         // throughout this stretch. The three forms have the same written signature.
-        public KeySignature Describe(IEnumerable<Bar> bars) {
-            if(!minor) return Signature;
+        public string MinorForm(IEnumerable<Bar> bars) {
+            if(!minor) return null;
             var notes = bars.SelectMany(bar => bar.Pitches)
                             .Select(pitch => (pitch + 12 - tonic) % 12).ToHashSet();
-            if(notes.Overlaps([1, 4, 6])) return Signature;
-            string form = (notes.Contains(8), notes.Contains(9),
-                           notes.Contains(10), notes.Contains(11)) switch {
-                (true, false, true, false)                    => " nat.",
-                (true, false, false, true)                    => " harm.",
-                (false, true, false, true)                    => " mel.",
-                (true, true, true, true) when IsMelodic(bars) => " mel.",
-                _                                             => "",
+            if(notes.Overlaps([1, 4, 6])) return null;
+            return (notes.Contains(8), notes.Contains(9),
+                    notes.Contains(10), notes.Contains(11)) switch {
+                (true, false, true, false)                    => "nat.",
+                (true, false, false, true)                    => "harm.",
+                (false, true, false, true)                    => "mel.",
+                (true, true, true, true) when IsMelodic(bars) => "mel.",
+                _                                             => null,
             };
-            return Signature with { Name = Signature.Name + form };
         }
 
 
@@ -101,7 +100,7 @@ static class ScoreKeys {
 
     // Give long notes and the first beat more say, but each bar the same weight. A busy
     // accompaniment or a single long chord mustn't decide the key of a whole passage.
-    internal class Bar(double start) {
+    internal class Bar(double start, bool writtenKey) {
         public double Start => start;
         public int Bass => bass % 12;
         public readonly HashSet<int> Pitches = [];
@@ -118,10 +117,11 @@ static class ScoreKeys {
             if(time <= last + 1e-9) Line = null;
             Line?.Add(tone.Key);
             last = time;
+            Pitches.Add(tone.Key % 12);
+            if(writtenKey) return;
             first = Math.Min(first, time);
             if(time == first) bass = Math.Min(bass, tone.Key);
             double weight = beats * (time == Start ? 1.5 : 1);
-            Pitches.Add(tone.Key % 12);
             weights[tone.Key % 12] += weight;
             total += weight;
             for(int i = 0; i < choices.Length; i++) fits[i] += weight * choices[i].Fit(tone);
@@ -138,6 +138,10 @@ static class ScoreKeys {
             }
             return fit / total + (choices[choice].IsTonic(bass) ? weight : 0);
         }
+    }
+
+    public static string MinorForm(KeySignature signature, IEnumerable<Bar> bars) {
+        return choices.First(choice => choice.Signature == signature).MinorForm(bars);
     }
 
 
@@ -196,8 +200,10 @@ static class ScoreKeys {
         if(current >= 0) yield return Describe(bars.Count);
 
         ScoreKey Describe(int end) {
-            KeySignature key = choices[current].Describe(bars.Skip(since).Take(end - since));
-            return new ScoreKey(bars[since].Start, key, null, true);
+            Candidate key = choices[current];
+            return new ScoreKey(bars[since].Start, key.Signature, null, true) {
+                MinorForm = key.MinorForm(bars.Skip(since).Take(end - since)),
+            };
         }
     }
 }

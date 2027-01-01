@@ -152,8 +152,8 @@ Script
 ### Cello
 
 // Notes that are tied are played with one stroke. This is The Swan by Saint-Saens.
-{[cello, k=G t=76 v=62 G4:4.~ F#4:4.~ B3:4. E4:4.~ D4:4.~ G3:4. A3:4.~ B3:8~ C4:2. v=45 v~ E3:4.~
-  F#3:8~ G3:8~ A3:8 v=78 B3:8~ C4:8~ D4:8~ E4:8 F#4:8~ G4:8 B4:1 v=60 B4:4 R:4]; #mark Cello}
+{[cello, m=6/4 k=G t=76 v=62 G4~ F#4~ B3 E4~ D4~ G3 A3:2~ A3:8~ B3:8~ C4:2 R v=45 v~ E3:2~
+  F#3:8~ G3:8~ A3:8 v=78 B3:8~ C4:8~ D4:8~ E4:8 F#4:8~ B4:1]; #mark Cello}
 
 {pause 1}
 
@@ -943,10 +943,10 @@ Script
 
 // Very soft and gentle. This copy is in C; the song itself is in E flat. ped=bar is the
 // rocking waltz pedal.
-{[piano, k=C t=72 m=3/4 r=30/4 a=40 ped=bar
+{[piano, k=C t=72 m=3/4 r=30/4 ped=bar
   { h=r v=40 R:2 d=8 E4 E4 G4:4. E4 E4:4 G4:2 E4 G4 C5:4 B4:4. A4 A4:4 G4:4 D4 E4 F4:4 D4:4
       D4 E4 F4:2 D4 F4 B4 A4 G4:4 B4:4 C5:2.
-  | h=l v=22 R:2. 3{ C3 (E3 G3) (E3 G3) } G2 (D3 F3) (D3 F3) 3{ G2 (F3 B3) (F3 B3) }
+  | a=100 h=l v=22 R:2. 3{ C3 (E3 G3) (E3 G3) } G2 (D3 F3) (D3 F3) 3{ G2 (F3 B3) (F3 B3) }
       (C3 G3 E4):2. }]; #mark Brahms, Lullaby}
 
 {pause 1}
@@ -1199,7 +1199,7 @@ Script
 {pause 1}
 
 // The tune and what goes with it are parts, a little to the right and to the left.
-{[music box, t=84
+{[music box, t=84 m=3/4
   { v=90 d=4 p=15 2{ G4:4. A4:8 G4 E4:2. } D5:2 D5 B4:2. C5:2 C5 G4:2. 2{ A4:2 A4 C5:4. B4:8 A4
     G4:4. A4:8 G4 E4:2. } D5:2 D5 F5:4. D5:8 B4 C5:2. E5:2. C5:4. G4:8 E4 G4:4. F4:8 D4 C4:2.~
     C4:2.

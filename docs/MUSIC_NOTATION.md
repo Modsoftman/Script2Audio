@@ -342,7 +342,7 @@ mostly far thunder: [weather, t=60 f=25?10?60 5?{ thunder T:2..4..12?2?50 }]
 
 - **Major** takes a capital letter, a sharp or flat if needed, and an optional `+`. Both `k=Ab` and `k=Ab+` give four flats.
 - **Minor** takes a `-` at the end. `k=Ab-` gives seven flats. Keys with up to seven sharps or flats are available. `k=C` or `k=A-` clears them.
-- **The name above the signature** uses the musical signs, as in A♭- and F♯. It leaves out the optional `+`. Without a `k=` there is no name.
+- **The name above the signature** uses the musical signs, as in A♭- and F♯. It leaves out the optional `+`. With **Infer keys** on, the score can suggest a missing key. It can also show the form of a minor key in brackets, as in `k=A- [harm.]` for harmonic A minor. Leave the brackets out of the recipe.
 - **All parts share the key.** Put it before a group of parallel parts. You can change it without starting a new bar. A key inside a repeat lasts only to the closing brace.
 - **The piano in Synthesize** writes new notes with flats in flat keys. Notes you have already written keep their spelling. Changing the key leaves the sound alone.
 

@@ -45,7 +45,10 @@ public record ScoreBar(int Staff, double Start, int Number, Meter Meter, bool Is
 }
 
 public record ScoreKey(double Start, KeySignature Signature, SynthToken Token,
-                       bool Inferred = false);
+                       bool Inferred = false) {
+    // The form is a suggestion even when the key itself comes from the recipe.
+    public string MinorForm { get; init; }
+}
 
 public record ScoreSetting(int Staff, double Start, double End, string Text, bool Below,
                            SynthToken Token, char Ramp, bool Opens) {

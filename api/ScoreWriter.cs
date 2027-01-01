@@ -59,8 +59,8 @@ class ScoreWriter {
 
 
     // WRITE KEYS
-    // A key change belongs even on staves that are silent here. Only consider suggestions
-    // between explicit keys, before dividing hands or hiding any staves.
+    // A key change belongs even on staves that are silent here. Consider all parts together
+    // before dividing hands or hiding staves. For a written minor key only the form is open.
     //
     void WriteKeys(List<Piece> pieces, bool infer) {
         var bars = new Dictionary<int, ScoreKeys.Bar>();
@@ -72,9 +72,11 @@ class ScoreWriter {
                 signature = word.Signature;
                 Keys.Add(new ScoreKey(piece.Start, signature, word.SetBy('k')));
             }
-            if(!infer || signature.Name is not null || word.IsFree || piece.Number <= 0) continue;
+            if(!infer || word.IsFree || piece.Number <= 0) continue;
+            if(signature.Name is not null && !signature.Name.EndsWith('-')) continue;
             if(!bars.TryGetValue(piece.Number, out ScoreKeys.Bar bar)) {
-                bars.Add(piece.Number, bar = new ScoreKeys.Bar(piece.Start));
+                bar = new ScoreKeys.Bar(piece.Start, writtenKey: signature.Name is not null);
+                bars.Add(piece.Number, bar);
             }
             if(word.Instrument == "drums") continue;
             foreach(SynthTone tone in piece.Heads) {
@@ -85,7 +87,13 @@ class ScoreWriter {
 
         void Finish() {
             if(bars.Count == 0) return;
-            foreach(ScoreKey key in ScoreKeys.Suggest(bars.Values.OrderBy(b => b.Start).ToList())) {
+            var passage = bars.Values.OrderBy(b => b.Start).ToList();
+            if(signature.Name is not null) {
+                Keys[^1] = Keys[^1] with { MinorForm = ScoreKeys.MinorForm(signature, passage) };
+                bars.Clear();
+                return;
+            }
+            foreach(ScoreKey key in ScoreKeys.Suggest(passage)) {
                 if(Keys.Count > 0 && Keys[^1].Start == key.Start) Keys.RemoveAt(Keys.Count - 1);
                 // A pickup doesn't count as evidence for a key, but it is played in
                 // the opening key. Leave later changes and written keys where they are.

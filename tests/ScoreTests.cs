@@ -40,6 +40,21 @@ public class ScoreTests {
         Assert.Single(new Score(tune).Keys);
     }
 
+    [Fact]
+    public void MinorFormsFollowTheNotesBetweenKeyChanges() {
+        const string text = "[flute, m=4/4 4{ A4 C5 E5 A4 A4 F5 G5 A4 } " +
+                            "k=A- E5 F5 G#5 A5 { k=D- A4 B4 C#5 D5 } A4 C5 E5 A5]";
+        SynthTune tune = SynthRecipe.ReadTune(text);
+        var written = new Score(tune);
+        var inferred = new Score(tune, inferKeys: true);
+        string[] Labels(Score score) => new ScoreLayout(score, new HashSet<int>()).Keys
+            .Select(key => key.Label).ToArray();
+
+        Assert.Equal(["k=A-", "k=D-", "k=A-"], Labels(written));
+        Assert.Equal(["A- [nat.]", "k=A- [harm.]", "k=D- [mel.]", "k=A-"], Labels(inferred));
+        Assert.Equal(written.Keys, inferred.Keys.Skip(1).Select(k => k with { MinorForm = null }));
+    }
+
     // F4 must sound natural even where the staff says F sharp. A change of key in
     // braces also has to end there, without changing even the length of a random wait.
     [Fact]

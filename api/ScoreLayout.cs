@@ -43,7 +43,8 @@ public record PlacedKey(double X, ScoreKey Key, int Cancel, int Skip) {
     int Naturals => Math.Abs(Cancel) - Skip;
     int Signs => Math.Abs(Key.Signature.Fifths);
     public string Label => Key.Signature.Name is null ? "" :
-        (Key.Inferred ? "" : "k=") + Key.Signature.Name;
+        (Key.Inferred ? "" : "k=") + Key.Signature.Name +
+        (Key.MinorForm is null ? "" : $" [{Key.MinorForm}]");
     double LabelWidth => 0.8 * Label.Length + 0.6;
     public double Gap => Naturals > 0 && Signs > 0 ? 0.6 : 0;
     public double HeaderWidth => Math.Max(LabelWidth, Math.Max(2, Signs) * ScoreLayout.KeySpacing);
