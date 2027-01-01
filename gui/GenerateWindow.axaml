@@ -8,38 +8,122 @@
         x:DataType="x:String"
         Title="Generate Speech" Width="560" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
-  <Grid RowDefinitions="*,Auto" Margin="20">
-    <ScrollViewer Classes="dialog">
-      <StackPanel Spacing="16">
-        <TextBlock x:Name="Summary" TextWrapping="Wrap" />
+  <Window.Styles>
+    <!-- The minutes: what generating will use, and what is left. -->
+    <Style Selector="TextBlock.figure">
+      <Setter Property="FontSize" Value="{DynamicResource PageHeadingTextSize}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.figure Run.unit">
+      <Setter Property="FontSize" Value="{DynamicResource ControlContentThemeFontSize}" />
+      <Setter Property="FontWeight" Value="Normal" />
+    </Style>
+    <Style Selector="TextBlock.figure.cost">
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="TextBlock.figure.short">
+      <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+    </Style>
+    <!-- The start of the line of the script that a problem is about. -->
+    <Style Selector="TextBlock.excerpt">
+      <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}" />
+      <Setter Property="FontSize" Value="{DynamicResource FieldTextSize}" />
+      <Setter Property="FontStyle" Value="Italic" />
+      <Setter Property="FontFeatures" Value="lnum" />
+      <Setter Property="Foreground" Value="{DynamicResource QuietBrush}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+  </Window.Styles>
 
-        <!-- Mistakes, or else warnings. -->
-        <ScrollViewer x:Name="ProblemsPanel" m:TextSizes.MaxHeight="220" IsVisible="False">
-          <ItemsControl x:Name="ProblemsList">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate DataType="x:String">
-                <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,0,12,8" />
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </ScrollViewer>
-
-        <StackPanel x:Name="ProgressPanel" Spacing="6" IsVisible="False">
+  <Grid RowDefinitions="*,Auto">
+    <ScrollViewer>
+      <StackPanel Margin="20,19,20,18" Spacing="15">
+        <StackPanel Spacing="8">
           <DockPanel>
-            <TextBlock x:Name="PercentText" DockPanel.Dock="Right" Margin="8,0,0,0" />
+            <TextBlock x:Name="CharactersText" Classes="aside" DockPanel.Dock="Right"
+                       Margin="12,0,0,0" VerticalAlignment="Center" />
+            <TextBlock x:Name="Summary" Classes="headline" />
+          </DockPanel>
+          <TextBlock x:Name="DetailText" TextWrapping="Wrap"
+                     IsVisible="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        </StackPanel>
+
+        <Border x:Name="CostPanel" IsVisible="False" BorderThickness="0,1,0,0"
+                BorderBrush="{DynamicResource RuleBrush}" Padding="0,13,0,0">
+          <Grid ColumnDefinitions="*,*">
+            <StackPanel Spacing="4">
+              <TextBlock Classes="aside" Text="Estimated TaskAGI usage" />
+              <TextBlock Classes="figure cost"><Run x:Name="CostText" /><Run Classes="unit" Text=" minutes" /></TextBlock>
+            </StackPanel>
+            <Border x:Name="LeftPanel" Grid.Column="1" BorderThickness="1,0,0,0"
+                    BorderBrush="{DynamicResource RuleBrush}" Padding="22,0,0,0">
+              <StackPanel Spacing="4">
+                <TextBlock Classes="aside" Text="Remaining this month" />
+                <TextBlock x:Name="LeftFigure" Classes="figure"><Run x:Name="LeftText" /><Run Classes="unit" Text=" minutes" /></TextBlock>
+              </StackPanel>
+            </Border>
+          </Grid>
+        </Border>
+
+        <Border x:Name="ShortPanel" Classes="warning" IsVisible="False">
+          <DockPanel>
+            <Path Classes="sign" />
+            <TextBlock Classes="what" Text="You may not have enough minutes left." />
+          </DockPanel>
+        </Border>
+
+        <!-- Mistakes, or else warnings, or what went wrong. -->
+        <Border x:Name="ProblemsPanel" Classes="warning" IsVisible="False">
+          <StackPanel Spacing="6">
+            <DockPanel>
+              <Path Classes="sign" />
+              <TextBlock x:Name="ProblemsHeading" Classes="what" />
+            </DockPanel>
+            <ScrollViewer m:TextSizes.MaxHeight="220">
+              <ItemsControl x:Name="ProblemsList">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Spacing="10" Margin="0,0,12,0" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="m:ShownProblem">
+                    <StackPanel Spacing="2">
+                      <TextBlock Classes="excerpt" Text="{Binding Excerpt}"
+                                 IsVisible="{Binding Excerpt, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                      <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+            <TextBlock x:Name="KeptText" TextWrapping="Wrap"
+                       IsVisible="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </StackPanel>
+        </Border>
+
+        <StackPanel x:Name="ProgressPanel" Spacing="8" IsVisible="False">
+          <DockPanel>
+            <TextBlock x:Name="PercentText" Classes="meter" DockPanel.Dock="Right" Margin="10,0,0,0" />
             <TextBlock x:Name="StageText" TextTrimming="CharacterEllipsis" />
           </DockPanel>
-          <ProgressBar x:Name="Bar" Minimum="0" Maximum="1" />
+          <ProgressBar x:Name="Bar" Classes="meter" Maximum="1"
+                       AutomationProperties.Name="Generating the speech" />
         </StackPanel>
       </StackPanel>
     </ScrollViewer>
-    <Panel Grid.Row="1" Margin="0,16,0,0">
-      <m:HelpButton />
-      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-        <Button x:Name="GenerateButton" Content="Generate" IsDefault="True" IsEnabled="False"
-                Click="OnGenerate" />
-        <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" Click="OnCancel" />
-      </StackPanel>
-    </Panel>
+
+    <Border Grid.Row="1" Classes="footer">
+      <Panel>
+        <m:HelpButton />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"
+                    Spacing="8">
+          <!-- It is as wide for Try Again. -->
+          <Button x:Name="GenerateButton" Content="Generate" IsDefault="True" IsEnabled="False"
+                  m:TextSizes.MinWidth="94" HorizontalContentAlignment="Center" Click="OnGenerate" />
+          <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" Click="OnCancel" />
+        </StackPanel>
+      </Panel>
+    </Border>
   </Grid>
 </Window>

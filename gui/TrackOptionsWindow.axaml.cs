@@ -17,7 +17,7 @@ public class TrackOptionsWindow: Window {
     readonly LiveMix live;
     readonly ComboBox formatBox;
     readonly CheckBox avoidBox;
-    readonly TextBlock formatText, avoidText, limitText, sizeText;
+    readonly TextBlock formatText, avoidText, limitText, sizeText, filesText;
     readonly Button exportButton;
     readonly CancellationTokenSource closing = new();
 
@@ -38,6 +38,7 @@ public class TrackOptionsWindow: Window {
         avoidText = this.FindControl<TextBlock>("AvoidText");
         limitText = this.FindControl<TextBlock>("LimitText");
         sizeText = this.FindControl<TextBlock>("SizeText");
+        filesText = this.FindControl<TextBlock>("FilesText");
         exportButton = this.FindControl<Button>("ExportButton");
 
         formatBox.ItemsSource =
@@ -97,12 +98,11 @@ public class TrackOptionsWindow: Window {
               "the limiter. The script itself isn't changed."
             : "The tracks will be turned down wherever the limiter does that in the mix, so " +
               "together they sound just like it.";
-        sizeText.Text = layout is null
-            ? "Working out the size…"
+        sizeText.Text = layout is null ? "Working out the size…"
+            : "About " + ExportOptionsWindow.DescribeSize(TrackMixer.EstimateSize(layout, options));
+        filesText.Text = layout is null ? ""
             : $"{layout.Tracks.Count} {(layout.Tracks.Count == 1 ? "track" : "tracks")}, each " +
-              $"{ExportOptionsWindow.DescribeLength(layout.Seconds)} long, about " +
-              ExportOptionsWindow.DescribeSize(TrackMixer.EstimateSize(layout, options)) +
-              " together";
+              ExportOptionsWindow.DescribeLength(layout.Seconds);
     }
 
     static string Percent(double volume) {

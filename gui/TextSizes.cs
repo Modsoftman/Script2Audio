@@ -99,6 +99,7 @@ public class TextSizes {
             ["VoiceNameTextSize"]   = Of(28),
             ["ReadingTextSize"]     = Of(17),
             ["ReadingLineHeight"]   = Of(25),
+            ["HeadlineTextSize"]    = Of(22),
             ["ChapterTextSize"]     = Of(21),
             ["PageHeadingTextSize"] = Of(19),
             ["SectionTextSize"]     = Of(18),

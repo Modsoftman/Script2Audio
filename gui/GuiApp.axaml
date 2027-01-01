@@ -107,6 +107,8 @@
           <SolidColorBrush x:Key="ProblemEdgeBrush" Color="#B04B41" />
           <!-- A warning that isn't urgent, with the text and the edge of the problems. -->
           <SolidColorBrush x:Key="WarningBrush" Color="#F9E6DE" />
+          <!-- How much of a long job is done. -->
+          <SolidColorBrush x:Key="MeterBrush" Color="#34786B" />
           <!-- What is known about the voice that is selected, beside the list. -->
           <SolidColorBrush x:Key="DetailsBrush" Color="#F8F3E9" />
           <!-- The waveform of a sound, what the limiter takes away from it, the dotted lines where that
@@ -254,6 +256,7 @@
           <SolidColorBrush x:Key="ProblemTextBrush" Color="#FFDFD9" />
           <SolidColorBrush x:Key="ProblemEdgeBrush" Color="#ED8B80" />
           <SolidColorBrush x:Key="WarningBrush" Color="#482D2D" />
+          <SolidColorBrush x:Key="MeterBrush" Color="#95D3C6" />
           <SolidColorBrush x:Key="DetailsBrush" Color="#201B19" />
           <SolidColorBrush x:Key="WaveBrush" Color="#88C8B6" />
           <SolidColorBrush x:Key="OverBrush" Color="#EF9385" />
@@ -489,6 +492,73 @@
     <Style Selector="TextBlock.caption">
       <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}" />
       <Setter Property="FontSize" Value="{DynamicResource PageHeadingTextSize}" />
+    </Style>
+
+    <!-- What a dialog is about, in large letters at its top. -->
+    <Style Selector="TextBlock.headline">
+      <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}" />
+      <Setter Property="FontSize" Value="{DynamicResource HeadlineTextSize}" />
+      <Setter Property="FontFeatures" Value="lnum" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <!-- A smaller text that matters less. -->
+    <Style Selector="TextBlock.aside">
+      <Setter Property="FontSize" Value="{DynamicResource NoteTextSize}" />
+      <Setter Property="Foreground" Value="{DynamicResource QuietBrush}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <!-- A line between two parts of a dialog. -->
+    <Style Selector="Border.partline">
+      <Setter Property="Height" Value="1" />
+      <Setter Property="Background" Value="{DynamicResource RuleBrush}" />
+    </Style>
+
+    <!-- Something that the user has to see: on rose with a red edge, or on honey if it doesn't keep them
+         from going on. It can have a heading with a sign in it. -->
+    <Style Selector="Border.warning">
+      <Setter Property="Background" Value="{DynamicResource WarningBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource ProblemEdgeBrush}" />
+      <Setter Property="BorderThickness" Value="4,0,0,0" />
+      <Setter Property="CornerRadius" Value="0,4,4,0" />
+      <Setter Property="Padding" Value="10,7" />
+    </Style>
+    <Style Selector="Border.warning.mild">
+      <Setter Property="Background" Value="{DynamicResource HoneyTintBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource HoneyBorderBrush}" />
+    </Style>
+    <Style Selector="Border.warning TextBlock.what">
+      <Setter Property="Foreground" Value="{DynamicResource ProblemTextBrush}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="Border.warning.mild TextBlock.what">
+      <Setter Property="Foreground" Value="{DynamicResource HoneyTextBrush}" />
+    </Style>
+    <Style Selector="Border.warning Path.sign">
+      <Setter Property="Data" Value="M6,0.5 L11.5,10.5 H0.5 Z M6,4 V7 M6,8.6 V9" />
+      <Setter Property="Stretch" Value="Uniform" />
+      <Setter Property="Height" Value="{DynamicResource PanelIconSize}" />
+      <Setter Property="Margin" Value="0,3,8,0" />
+      <Setter Property="VerticalAlignment" Value="Top" />
+      <Setter Property="Stroke" Value="{DynamicResource ProblemTextBrush}" />
+      <Setter Property="StrokeThickness" Value="1.5" />
+      <Setter Property="StrokeJoin" Value="Round" />
+    </Style>
+    <Style Selector="Border.warning.mild Path.sign">
+      <Setter Property="Stroke" Value="{DynamicResource HoneyTextBrush}" />
+    </Style>
+
+    <!-- How much of a long job is done, as a bar and in percent. -->
+    <Style Selector="ProgressBar.meter">
+      <Setter Property="Height" Value="7" />
+      <Setter Property="MinHeight" Value="7" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Background" Value="{DynamicResource RuleBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource MeterBrush}" />
+    </Style>
+    <Style Selector="TextBlock.meter">
+      <Setter Property="Foreground" Value="{DynamicResource MeterBrush}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
 
     <!-- What the piano, the pads and a rhythm are drawn with. -->

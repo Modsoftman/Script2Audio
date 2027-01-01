@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
-// The top of the metadata in the panel: a small picture of the cover, and beside it the text that
-// is given in the XAML. The picture is read in the background. If it isn't there or can't be read,
-// there is only the text, as the problems say what is wrong with it. The height is the same either
-// way, so that a change of the cover never moves the fields under it.
+// The top of the metadata in the panel, and of the dialog for exporting: a small picture of the
+// cover, and beside it the text that is given in the XAML. The picture is read in the background.
+// If it isn't there or can't be read, there is only the text, as the problems say what is wrong
+// with it. The height is the same either way, so that a change of the cover never moves the fields
+// under it.
 
 using System;
 using System.IO;
@@ -16,8 +17,8 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 
 public class CoverHeader: Panel {
-    // For text of the default size.
-    const double Side = 54, Gap = 12;
+    // For text of the default size, like Side.
+    const double Gap = 12;
 
     // How many pixels wide it is kept, which is enough for large text on a screen that is scaled.
     const int KeptWidth = 160;
@@ -25,6 +26,10 @@ public class CoverHeader: Panel {
     // The cover as the script has it. It is null while the panel shows something else.
     public static readonly StyledProperty<string> PathProperty =
         AvaloniaProperty.Register<CoverHeader, string>(nameof(Path));
+
+    // How large the picture is.
+    public static readonly StyledProperty<double> SideProperty =
+        AvaloniaProperty.Register<CoverHeader, double>(nameof(Side), 54);
 
     readonly Border picture = new() { CornerRadius = new CornerRadius(4), IsVisible = false };
 
@@ -48,6 +53,14 @@ public class CoverHeader: Panel {
         set => SetValue(PathProperty, value);
     }
 
+    public double Side {
+        get => GetValue(SideProperty);
+        set => SetValue(SideProperty, value);
+    }
+
+    // What the path is relative to, for a window other than the main one. Set it before the path.
+    public string Folder { get; set; }
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change) {
         base.OnPropertyChanged(change);
         if(change.Property != PathProperty || Path is null) return;
@@ -62,7 +75,7 @@ public class CoverHeader: Panel {
     // Returns the whole path, or null if there is none.
     string FindFile() {
         if(string.IsNullOrWhiteSpace(Path)) return null;
-        string folder = (TopLevel.GetTopLevel(this) as MainWindow)?.Folder;
+        string folder = Folder ?? (TopLevel.GetTopLevel(this) as MainWindow)?.Folder;
         if(folder is null && !System.IO.Path.IsPathRooted(Path)) return null;
         return System.IO.Path.Combine(folder ?? "", Path.Trim());
     }

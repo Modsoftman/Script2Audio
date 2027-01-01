@@ -1171,7 +1171,9 @@ Choose **File > Export Audio** to save the whole script as one file, as it is no
 5. **[Chapter marks](#chapter-marks).**
 6. **[Subtitles](#subtitles),** in a file beside the audio.
 7. **[Tags](#tags):** what the file is tagged with.
-8. **How long the audio is, and about how big the file will be.**
+8. **About how big the file will be,** and whether there are subtitles with it.
+
+At the top are the cover and the title of the script, how long the audio is and how many chapters it has.
 
 Press **Export…** to choose where to save it. The app remembers the options for the next time. Making the file of a long script can take from a few seconds to a few minutes. The app shows how much is done and about how long is left, and you can cancel it. If there was already a file with that name, it stays as it was until the new one is finished.
 
@@ -1253,7 +1255,7 @@ Choose **File > Multi-Track Export** to mix the script in another app, such as A
     - **If this is on,** the tracks are made as if the script had the lower volume that it says, at which nothing has to be turned down. So they are quieter than the mix, but nothing in them rises and falls because of another track, which is the best start for mixing them yourself. The script keeps its volume. To hear it that way in the app, type the lower volume under the title.
     - **If it is off,** each track is turned down where it is in the mix. Together, they sound just like it. But if you then take a loud sound out, the others still dip where it was.
     - **If nothing in the script is limited,** it makes no difference.
-3. **How many tracks there are, how long they are, and about how big they will be.** A character or a sound that is never heard has no track.
+3. **About how big the tracks will be together,** how many there are, and how long each is. A character or a sound that is never heard has no track.
 
 Press **Export…** to choose where to put the tracks. They go in a folder there with the name of the script, such as `visitor-Tracks`, and are called `Voice-Mara.flac` and `Sound-storm.flac`, for example. Blanks and punctuation in a name become underscores, as in `Voice-Old_Tom.flac`, so that the files are easy to use on any system. The app asks before it replaces any, but it doesn't delete the track of a character or sound that you have since renamed or taken out, so look out for old ones.
 

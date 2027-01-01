@@ -84,6 +84,13 @@ public record LoudnessPlan(LoudnessTarget               Target,
                string.Create(CultureInfo.InvariantCulture, $"{levels.Peak:0.0} dBFS");
     }
 
+    // The same as a list, for where there is little room.
+    public static string ListLevels(MixLevels levels) {
+        return $"{DescribeLevel(levels.Lufs, LoudnessUnit.Lufs)}  ·  " +
+               $"{DescribeLevel(levels.Rms, LoudnessUnit.Rms)}  ·  " +
+               string.Create(CultureInfo.InvariantCulture, $"{levels.Peak:0.0} dBFS peak");
+    }
+
     public static string DescribeTarget(LoudnessTarget target) {
         return $"{target.Name}: {Number(target.Level)} {NameOf(target.Unit)}";
     }

@@ -8,6 +8,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Threading;
@@ -15,9 +16,12 @@ using Avalonia.Threading;
 public class ExportWindow: Window {
     readonly LiveMix live;
     readonly Action<MixLayout, Action<double>, CancellationToken> write;
-    readonly ProgressBar bar = new() { Maximum = 1 };
+    readonly ProgressBar bar = new() { Maximum = 1, Classes = { "meter" } };
     readonly ProgressEstimate estimate = new();
-    readonly TextBlock progress = new();
+    readonly TextBlock percentText = new() {
+        Classes = { "meter" }, Margin = new Thickness(10, 0, 0, 0),
+    };
+    readonly TextBlock timeLeft = new() { Classes = { "aside" } };
     readonly CancellationTokenSource closing = new();
 
     // Calls "write" with the mix of "live", what to call with how much is done, from 0 to 1, and
@@ -34,21 +38,45 @@ public class ExportWindow: Window {
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         CanResize = false;
         ShowInTaskbar = false;
+        ShowEstimate(estimate.Percent, estimate.TimeLeft);
+        Content = MakeContent(title);
+        Opened += async (_, _) => await ExportAsync();
+        // This is also how Cancel stops it.
+        Closed += (_, _) => closing.Cancel();
+    }
+
+    Control MakeContent(string title) {
         var cancel = new Button {
             Content             = "Cancel",
             IsCancel            = true,
             HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment   = VerticalAlignment.Center,
         };
         cancel.Click += (_, _) => Close();
-        progress.Text = estimate.Text;
-        Content = new StackPanel {
-            Margin   = new Thickness(20),
-            Spacing  = 16,
-            Children = { new TextBlock { Text = "Making the audio…" }, bar, progress, cancel },
+        DockPanel.SetDock(percentText, Dock.Right);
+        AutomationProperties.SetName(bar, title);
+        var done = new StackPanel {
+            Margin   = new Thickness(20, 18),
+            Spacing  = 10,
+            Children = {
+                new TextBlock { Text = "Making the audio…", Classes = { "headline" } },
+                new DockPanel { Children = { percentText, new TextBlock { Text = title } } },
+                bar,
+                timeLeft,
+            },
         };
-        Opened += async (_, _) => await ExportAsync();
-        // This is also how Cancel stops it.
-        Closed += (_, _) => closing.Cancel();
+        var footer = new Border { Classes = { "footer" }, Child = cancel };
+        Grid.SetRow(footer, 1);
+        return new Grid {
+            RowDefinitions = new RowDefinitions("*,Auto"),
+            Children       = { new ScrollViewer { Content = done }, footer },
+        };
+    }
+
+    void ShowEstimate(string percent, string left) {
+        percentText.Text = percent;
+        // A blank keeps the room for it.
+        timeLeft.Text = left == "" ? " " : left;
     }
 
     async Task ExportAsync() {
@@ -74,8 +102,8 @@ public class ExportWindow: Window {
         int shown = 0;
         void OnProgress(double done) {
             if(estimate.Report(done)) {
-                string text = estimate.Text;
-                Dispatcher.UIThread.Post(() => progress.Text = text);
+                (string percent, string left) = (estimate.Percent, estimate.TimeLeft);
+                Dispatcher.UIThread.Post(() => ShowEstimate(percent, left));
             }
             int part = (int)(done * 200);
             if(part == shown) return;

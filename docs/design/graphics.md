@@ -441,7 +441,7 @@ Each step is built in a new session, one at a time, because nearly all of them c
 | 5 | The styled text of the lists above the script, and of recipes there, in the panel and in Synthesize | Medium | 1, 2 | Yes |
 | 6 | The rest of Synthesize, and Tap Rhythm | Medium | 2, 5 | Yes |
 | 7 | Voices, and Trim & Level | Medium | 2 | Yes |
-| 8 | Generate Speech, Export, Multi-Track Export and their progress | Medium | 2 | |
+| 8 | Generate Speech, Export, Multi-Track Export and their progress | Medium | 2 | Yes |
 | 9 | The other dialogs, with Welcome, About and the tutorial's balloon | Medium | 2 | |
 | 10 | The screenshots and the text of the help, and a last look at everything with small windows and large text | Small | All | |
 
@@ -537,6 +537,19 @@ The list of voices makes only the rows that can be seen, as before, and is as qu
 - **The handles** keep their size of 13 by 20, where the mock-up has 14 by 22, and the one that is used is on top of the other.
 - **The times that are kept** have lining figures, as the directions in the script do.
 - **The red edge of the warning** is 4 wide, like that of the problems, where the mock-up has 3. Its room is kept for the longest text at any width.
+
+### Step 8, Generate Speech and the exports
+
+What these dialogs share, such as the rose and honey boxes and the progress bar, has classes in `GuiApp.axaml`, listed in [the GUI architecture notes](../architecture/gui.md#the-size-and-place-of-windows). These things were settled while building it:
+
+- **The remaining minutes** stay as they were when the window opened, as before. The mock-up has a lower balance after an interruption, which would be new, and is for the user to decide.
+- **After an interruption,** the window says what went wrong, at which dialog, and how many dialogs were generated and kept. If there were none, it says nothing about that.
+- **Enter** counts once until it is let go. Held down after a failure, it used to try again with every repeat of the key.
+- **The height of Generate Speech** changes when the progress takes the place of the warnings, as in the mock-up.
+- **The notes under Format and Loudness** have one line, so that a choice moves nothing. Only FLAC and WAV do, as they hide Quality and have two lines.
+- **The words** are mostly those of the app, such as in Multi-Track Export, where the mock-ups leave things out. The hint to add a Metadata section stays.
+- **The levels** have an ordinary `-`, as it is typed, where the mock-up has a minus sign.
+- **Without a cover,** or with one that can't be read, the title starts at the left edge, and the height stays the same.
 
 ## Still to review
 

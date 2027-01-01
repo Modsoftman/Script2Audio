@@ -14,6 +14,7 @@ using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -699,7 +700,8 @@ public sealed class GuiTests: IDisposable {
 
     static string[] ProblemsOf(GenerateWindow dialog) {
         return Find<ItemsControl>(dialog, list => list.Name == "ProblemsList")
-            .SelectMany(list => list.Items.Cast<string>()).ToArray();
+            .SelectMany(list => list.Items.Cast<ShownProblem>())
+            .Select(problem => $"{problem.Excerpt}\n{problem.Message}").ToArray();
     }
 
     string[] SpeechRequests => server.Requests.Where(request => request.Method == "POST")
@@ -728,9 +730,11 @@ public sealed class GuiTests: IDisposable {
     public Task GeneratesTheWholeScript() => Run(window => {
         GenerateWindow dialog = OpenGenerate(window);
         // The moods count too, so this is "[sad] Who's there? Hello?" and "Me."
-        Assert.Equal("2 dialogs must be generated, with 28 characters. That will use about 0.04 " +
-                     "minutes of your TaskAGI quota. You have 282.75 minutes left this month.",
-                     TextOf(dialog, "Summary"));
+        Assert.Equal("2 dialogs need speech", TextOf(dialog, "Summary"));
+        Assert.Equal("28 characters", TextOf(dialog, "CharactersText"));
+        INameScope names = dialog.FindNameScope();
+        Assert.Equal("0.04", names.Find<Run>("CostText").Text);
+        Assert.Equal("282.75", names.Find<Run>("LeftText").Text);
         Assert.Equal(["door: door.mp3\n'door' is never used in the script."], ProblemsOf(dialog));
         Assert.Empty(SpeechRequests);
 
@@ -752,8 +756,8 @@ public sealed class GuiTests: IDisposable {
         window.Document.Entries[2].Words = "Only me.";
         Assert.Equal(RedBar, Bars(window)[2]);
         dialog = OpenGenerate(window);
-        Assert.StartsWith("1 dialog must be generated, with 8 characters.",
-                          TextOf(dialog, "Summary"));
+        Assert.Equal("1 dialog needs speech", TextOf(dialog, "Summary"));
+        Assert.Equal("8 characters", TextOf(dialog, "CharactersText"));
         Click(ButtonOf(dialog, "GenerateButton"));
         WaitFor(() => !dialog.IsVisible);
         Assert.Equal(3, SpeechRequests.Length);

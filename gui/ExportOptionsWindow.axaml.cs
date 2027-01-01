@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // The dialog that asks what kind of file to export the audio as, or a file for each chapter, and
-// says how big that will be and how loud the script is. It closes with the ExportOptions, or null if
-// the user cancels.
+// says how long the script is, how loud, and how big the files will be. It closes with the
+// ExportOptions, or null if the user cancels.
 
 using System;
 using System.Collections.Generic;
@@ -17,7 +17,8 @@ using Avalonia.Markup.Xaml;
 public class ExportOptionsWindow: Window {
     readonly LiveMix live;
     readonly ComboBox formatBox, channelsBox, qualityBox, loudnessBox, unnamedBox;
-    readonly TextBlock formatText, sizeText, marksText, loudnessText, levelsText, tagsText;
+    readonly TextBlock formatText, factsText, sizeText, filesText, marksText, loudnessText,
+                       levelsText, tagsText;
     readonly TextBox levelBox;
     readonly Button exportButton;
     readonly Control qualityPanel;
@@ -42,15 +43,17 @@ public class ExportOptionsWindow: Window {
     readonly CancellationTokenSource closing = new();
 
     // The XAML loader needs a constructor without parameters.
-    public ExportOptionsWindow(): this(null, ExportOptions.Default) {
+    public ExportOptionsWindow(): this(null, ExportOptions.Default, "") {
     }
 
-    // Asks how to export the mix of "live", which can be null, and suggests "options".
-    // "hasChapters" is whether the script has any chapters. If "isByChapter", each of them gets a
-    // file of its own. "metadata" is what the files are tagged with, apart from the title, and
-    // "characters" is the names of those in the script.
-    public ExportOptionsWindow(LiveMix live, ExportOptions options, bool hasChapters = false,
-                               bool isByChapter = false, BookMetadata metadata = null,
+    // Asks how to export the mix of "live", which can be null, and suggests "options". "title" is
+    // that of the script, and "hasChapters" whether it has any chapters. If "isByChapter", each of
+    // them gets a file of its own. "metadata" is what the files are tagged with, apart from the
+    // title. The path of its cover is relative to "folder", which can be null. "characters" is the
+    // names of those in the script.
+    public ExportOptionsWindow(LiveMix live, ExportOptions options, string title,
+                               bool hasChapters = false, bool isByChapter = false,
+                               BookMetadata metadata = null, string folder = null,
                                IEnumerable<string> characters = null) {
         this.live = live;
         this.hasChapters = hasChapters;
@@ -63,6 +66,8 @@ public class ExportOptionsWindow: Window {
         channelsBox = this.FindControl<ComboBox>("ChannelsBox");
         qualityBox = this.FindControl<ComboBox>("QualityBox");
         formatText = this.FindControl<TextBlock>("FormatText");
+        factsText = this.FindControl<TextBlock>("FactsText");
+        filesText = this.FindControl<TextBlock>("FilesText");
         sizeText = this.FindControl<TextBlock>("SizeText");
         qualityPanel = this.FindControl<Control>("QualityPanel");
         marksBox = this.FindControl<CheckBox>("MarksBox");
@@ -75,6 +80,10 @@ public class ExportOptionsWindow: Window {
         exportButton = this.FindControl<Button>("ExportButton");
         subtitlesBox = this.FindControl<CheckBox>("SubtitlesBox");
         namesBox = this.FindControl<CheckBox>("NamesBox");
+        this.FindControl<TextBlock>("ScriptTitle").Text = title;
+        var header = this.FindControl<CoverHeader>("Header");
+        header.Folder = folder;
+        header.Path = this.metadata.Cover;
         this.FindControl<Control>("MarksPanel").IsVisible = !isByChapter;
         if(isByChapter) {
             Title = "Export Chapters";
@@ -178,12 +187,13 @@ public class ExportOptionsWindow: Window {
         this.FindControl<Control>("LevelPanel").IsVisible = isCustom;
         bool isWrong = isCustom && LoudnessTarget.ReadCustom(levelBox.Text) is null;
         exportButton.IsEnabled = !isWrong;
+        loudnessText.Classes.Set("wrong", isWrong);
         loudnessText.Text = options.Loudness switch {
             LoudnessChoice.Off       => "As loud as when you play it.",
             LoudnessChoice.Podcast   => "What Apple Podcasts asks for, and right for most others.",
             LoudnessChoice.YouTube   => "YouTube turns down anything louder, so more gains nothing.",
-            LoudnessChoice.Audiobook => "The average level and the peaks that ACX asks for. It has " +
-                                        "other rules too.",
+            LoudnessChoice.Audiobook => "The level and the peaks that ACX asks for, among other " +
+                                        "rules.",
             _ => isWrong ? "Type a number from -30 to -10."
                          : "From -30 to -10. The closer it is to -10, the louder.",
         };
@@ -197,7 +207,7 @@ public class ExportOptionsWindow: Window {
         }
         levelsText.Text = now is null ? "Measuring how loud the script is…"
             : now.IsSilent ? "The script is silent."
-            : $"The script is at {LoudnessPlan.DescribeLevels(now)}.";
+            : $"Now at {LoudnessPlan.ListLevels(now)}";
     }
 
     void ShowChoice() {
@@ -208,10 +218,8 @@ public class ExportOptionsWindow: Window {
                                                  or AudioFormat.Ogg;
         formatText.Text = options.Format switch {
             AudioFormat.Mp3 => "Plays almost everywhere.",
-            AudioFormat.M4b => "One file for a whole audiobook, for audiobook players such as " +
-                               "BookPlayer.",
-            AudioFormat.Ogg => "About as small as an MP3, but some players, such as Apple's, may " +
-                               "not play it.",
+            AudioFormat.M4b => "A whole audiobook in one file, for apps such as BookPlayer.",
+            AudioFormat.Ogg => "As small as an MP3, but Apple's players may not play it.",
             _               => DescribeLossless(options.Format),
         };
         isShowing = true;
@@ -220,16 +228,40 @@ public class ExportOptionsWindow: Window {
         isShowing = false;
         marksText.Text = !hasChapters ? "This script has no chapters."
             : !options.CanHaveMarks   ? "A WAV can't have them."
-            : "Let players that know chapters show them and go from one to another.";
+            : "Let listeners go from chapter to chapter in players that can.";
         this.FindControl<Control>("NamesPanel").IsVisible = options.Subtitles;
         this.FindControl<Control>("UnnamedPanel").IsVisible = options.SpeakerNames &&
                                                               characters.Count > 0;
         tagsText.Text = DescribeTags(options.Format, metadata, isByChapter);
 
-        // A mix that isn't complete would give the wrong length.
-        sizeText.Text = live?.IsComplete == true ? DescribeFiles(options, live.Mix.Layout)
-                                                 : "Working out the size…";
+        // One that isn't complete would give the wrong length.
+        MixLayout layout = live?.IsComplete == true ? live.Mix.Layout : null;
+        ShowFiles(options, layout);
+        factsText.Text = layout is null ? "Working out the length…" : DescribeScript(layout);
     }
+
+    // Shows how big the files will be, and how many. "layout" is null until that is known.
+    void ShowFiles(ExportOptions options, MixLayout layout) {
+        sizeText.Text = layout is null ? "Working out the size…"
+                                       : $"About {DescribeSize(options.EstimateSize(layout))}";
+        if(!isByChapter) {
+            filesText.Text = "1 audio file" + (options.Subtitles ? " + subtitles" : "");
+        } else if(layout is not null) {
+            int count = layout.Chapters.Count;
+            filesText.Text = Count(count, "audio file") +
+                             (options.Subtitles ? $" + {Count(count, "subtitle file")}" : "");
+        }
+    }
+
+    string DescribeScript(MixLayout layout) {
+        // What comes before the first chapter isn't one.
+        int chapters = layout.Chapters.Count(chapter => chapter.Number > 0);
+        return DescribeLength(layout.Seconds) +
+               (chapters == 0 ? "" : $"  ·  {Count(chapters, "chapter")}") +
+               (isByChapter ? "  ·  Separate files" : "  ·  Single file");
+    }
+
+    static string Count(int number, string noun) => $"{number} {noun}{(number == 1 ? "" : "s")}";
 
     // Says what files of "format" are tagged with, when the script has "metadata", and if
     // "isByChapter", what else is in their folder.
@@ -238,29 +270,20 @@ public class ExportOptionsWindow: Window {
             : metadata.Cover is null ? " The folder also has a playlist."
             : " The folder also has the cover and a playlist.";
         if(format == AudioFormat.Wav) return "A WAV can't have tags." + folder;
-        List<string> parts = ["the title"];
+        List<string> parts = ["Title"];
         parts.AddRange(BookMetadata.Fields.Where(field => metadata.Get(field) is not null)
-                                          .Select(field => "the " + field.ToLowerInvariant()));
-        string list = parts.Count == 1 ? parts[0]
+                                          .Select(field => field.ToLowerInvariant()));
+        string list = parts.Count == 1 ? "Only the title"
             : string.Join(", ", parts.SkipLast(1)) + " and " + parts[^1];
-        string start = isByChapter ? $"Tracks of an audiobook, tagged with {list}."
-                                   : $"Tagged with {list}.";
         string hint = parts.Count > 1 ? ""
             : " Add a Metadata section to the script for the author, the cover and more.";
-        return start + hint + folder;
-    }
-
-    string DescribeFiles(ExportOptions options, MixLayout layout) {
-        int count = layout.Chapters.Count;
-        string files = !isByChapter ? "" : count == 1 ? "1 file, " : $"{count} files, together ";
-        return $"{files}{DescribeLength(layout.Seconds)} long, about " +
-               DescribeSize(options.EstimateSize(layout));
+        return $"{(isByChapter ? "Tracks of an audiobook. " : "")}{list}.{hint}{folder}";
     }
 
     // Says what a format that loses nothing is good for.
     public static string DescribeLossless(AudioFormat format) {
         return format == AudioFormat.Flac
-            ? "Loses nothing, like a WAV, but is much smaller. Most audio editors can open it."
+            ? "Loses nothing, like a WAV, but smaller. Most audio editors can open it."
             : "Not compressed, so it is large, but any audio or video editor can open it.";
     }
 

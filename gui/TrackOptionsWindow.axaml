@@ -4,34 +4,41 @@
         xmlns:m="using:"
         x:Class="TrackOptionsWindow"
         m:HelpLink.Topic="export-a-track-for-each-character-and-sound"
-        Title="Multi-Track Export" Width="460" SizeToContent="Height" CanResize="False"
+        Title="Multi-Track Export" Width="470" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
-  <Grid RowDefinitions="*,Auto" Margin="20">
-    <ScrollViewer Classes="dialog">
-      <StackPanel Spacing="14">
-        <TextBlock TextWrapping="Wrap"
+  <Grid RowDefinitions="*,Auto">
+    <ScrollViewer>
+      <StackPanel Margin="20,17,20,18">
+        <TextBlock Classes="headline" Text="Multi-Track Export" />
+        <TextBlock TextWrapping="Wrap" Margin="0,8,0,12"
                    Text="Makes a file for each character and each sound, to mix in another app." />
-        <StackPanel Spacing="4">
-          <TextBlock Text="Format" />
-          <ComboBox x:Name="FormatBox" HorizontalAlignment="Stretch"
+        <DockPanel HorizontalSpacing="14">
+          <TextBlock Text="Format" VerticalAlignment="Center" />
+          <ComboBox x:Name="FormatBox" HorizontalAlignment="Stretch" m:TextSizes.Height="31"
                     AutomationProperties.Name="Format" />
-          <TextBlock x:Name="FormatText" Classes="note" TextWrapping="Wrap" />
-        </StackPanel>
-        <StackPanel Spacing="4">
-          <CheckBox x:Name="AvoidBox">
-            <TextBlock x:Name="AvoidText" TextWrapping="Wrap" />
-          </CheckBox>
-          <TextBlock x:Name="LimitText" Classes="note" TextWrapping="Wrap" />
-        </StackPanel>
-        <TextBlock x:Name="SizeText" />
+        </DockPanel>
+        <TextBlock x:Name="FormatText" Classes="aside" Margin="0,5,0,0" />
+        <Border Classes="partline" Margin="0,14,0,10" />
+        <CheckBox x:Name="AvoidBox">
+          <TextBlock x:Name="AvoidText" TextWrapping="Wrap" />
+        </CheckBox>
+        <TextBlock x:Name="LimitText" Classes="aside" Margin="24,3,0,0" />
       </StackPanel>
     </ScrollViewer>
-    <Panel Grid.Row="1" Margin="0,14,0,0">
-      <m:HelpButton />
-      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-        <Button x:Name="ExportButton" Content="Export…" IsDefault="True" Click="OnExport" />
-        <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" Click="OnCancel" />
-      </StackPanel>
-    </Panel>
+
+    <Border Grid.Row="1" Classes="footer">
+      <DockPanel HorizontalSpacing="10">
+        <m:HelpButton />
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
+                    Spacing="8">
+          <Button x:Name="ExportButton" Content="Export…" IsDefault="True" Click="OnExport" />
+          <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" Click="OnCancel" />
+        </StackPanel>
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock x:Name="SizeText" FontWeight="SemiBold" />
+          <TextBlock x:Name="FilesText" Classes="aside" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
   </Grid>
 </Window>

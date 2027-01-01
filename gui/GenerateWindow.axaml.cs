@@ -13,8 +13,14 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
+
+// Something that is wrong, with the start of the line of the script that it is about, or an empty
+// text if it isn't about one.
+public record ShownProblem(string Excerpt, string Message);
 
 public class GenerateWindow: Window {
     readonly byte[] file;
@@ -22,8 +28,10 @@ public class GenerateWindow: Window {
     readonly ScriptConverter converter;
     readonly SpeechCache speeches;
     readonly double? minutesRemaining;
-    readonly TextBlock summary, percentText, stageText;
-    readonly Control problemsPanel, progressPanel;
+    readonly TextBlock summary, charactersText, detailText, leftFigure, problemsHeading, keptText,
+                       percentText, stageText;
+    readonly Run costText, leftText;
+    readonly Control costPanel, leftPanel, shortPanel, problemsPanel, progressPanel;
     readonly ItemsControl problemsList;
     readonly ProgressBar bar;
     readonly Button generateButton;
@@ -34,6 +42,9 @@ public class GenerateWindow: Window {
 
     // What to say in the main window.
     string result;
+
+    // Whether Enter has been down since it was last let go.
+    bool isEnterHeld;
 
     // The XAML loader needs a constructor without parameters.
     public GenerateWindow(): this([], null, null, null, null) {
@@ -53,6 +64,16 @@ public class GenerateWindow: Window {
 
         AvaloniaXamlLoader.Load(this);
         summary = this.FindControl<TextBlock>("Summary");
+        charactersText = this.FindControl<TextBlock>("CharactersText");
+        detailText = this.FindControl<TextBlock>("DetailText");
+        leftFigure = this.FindControl<TextBlock>("LeftFigure");
+        costText = this.FindNameScope().Find<Run>("CostText");
+        leftText = this.FindNameScope().Find<Run>("LeftText");
+        costPanel = this.FindControl<Control>("CostPanel");
+        leftPanel = this.FindControl<Control>("LeftPanel");
+        shortPanel = this.FindControl<Control>("ShortPanel");
+        problemsHeading = this.FindControl<TextBlock>("ProblemsHeading");
+        keptText = this.FindControl<TextBlock>("KeptText");
         percentText = this.FindControl<TextBlock>("PercentText");
         stageText = this.FindControl<TextBlock>("StageText");
         problemsPanel = this.FindControl<Control>("ProblemsPanel");
@@ -61,6 +82,16 @@ public class GenerateWindow: Window {
         bar = this.FindControl<ProgressBar>("Bar");
         generateButton = this.FindControl<Button>("GenerateButton");
 
+        // A key that is held down is sent again and again. After a failure, each would try again, and
+        // that could be paid for.
+        AddHandler(KeyDownEvent, (_, e) => {
+            if(e.Key != Key.Enter) return;
+            e.Handled = isEnterHeld;
+            isEnterHeld = true;
+        }, RoutingStrategies.Tunnel);
+        AddHandler(KeyUpEvent, (_, e) => {
+            if(e.Key == Key.Enter) isEnterHeld = false;
+        }, RoutingStrategies.Tunnel, handledEventsToo: true);
         Opened += async (_, _) => await CheckAsync();
         // This is also how Cancel stops whatever is being done.
         Closed += (_, _) => closing.Cancel();
@@ -73,9 +104,9 @@ public class GenerateWindow: Window {
         try {
             CheckResult check = await converter.CheckAsync(file, folder, closing.Token);
             script = check.Script;
-            ShowProblems(check.Problems);
+            ShowFound(check.Problems);
             if(script is null) {
-                summary.Text = "The speech can't be generated until these are put right:";
+                summary.Text = "Fix these problems before generating speech";
                 return;
             }
             ShowCost();
@@ -86,51 +117,66 @@ public class GenerateWindow: Window {
             generateButton.IsEnabled = true;
             generateButton.Focus();
         } catch(TaskAgiException ex) {
-            summary.Text = $"The script couldn't be checked. {ex.Message}";
+            summary.Text = "The script couldn't be checked";
+            ShowProblems(ex.Message, []);
         } catch(OperationCanceledException) {
             // The dialog was closed.
         }
     }
 
     // Shows the errors, or the warnings if there are none.
-    void ShowProblems(IReadOnlyList<Problem> problems) {
-        List<string> shown = problems
+    void ShowFound(IReadOnlyList<Problem> problems) {
+        List<ShownProblem> shown = problems
             .Where(problem => problem.Severity == Severity.Error || script is not null)
             .Select(problem => Describe(problem.Line, problem.Message)).ToList();
-        problemsList.ItemsSource = shown;
-        problemsPanel.IsVisible = shown.Count > 0;
+        string heading = shown.Count == 0 ? ""
+            : Count(shown.Count, script is null ? "problem" : "warning");
+        ShowProblems(heading, shown, isMild: script is not null);
     }
 
-    // Returns the message after the start of that line of the script, because the GUI doesn't show
-    // the numbers.
-    string Describe(int line, string message) {
+    // Shows nothing at all if the heading is empty. "kept" is what to say under them about the
+    // speech that is there already, if anything.
+    void ShowProblems(string heading, IReadOnlyList<ShownProblem> problems, bool isMild = false,
+                      string kept = "") {
+        problemsHeading.Text = heading;
+        problemsList.ItemsSource = problems;
+        keptText.Text = kept;
+        problemsPanel.Classes.Set("mild", isMild);
+        problemsPanel.IsVisible = heading != "";
+    }
+
+    // Shows the start of that line of the script, because the GUI doesn't show the numbers.
+    ShownProblem Describe(int line, string message) {
         const int longest = 60;
         string text = Encoding.UTF8.GetString(file).Split('\n').ElementAtOrDefault(line - 1) ?? "";
         text = text.Trim();
         if(text.Length > longest) text = text[..longest].TrimEnd() + "…";
-        return text == "" ? message : $"{text}\n{message}";
+        return new ShownProblem(text, message);
     }
 
-    // Says how much of the script has no speech, and about how much of the plan that will use.
+    // Shows how much of the script has no speech, and about how much of the plan that will use.
     void ShowCost() {
         IReadOnlyList<Dialog> missing = speeches.FindMissing(script.Dialogs);
-        if(missing.Count == 0) {
-            summary.Text = "All the speech has been generated already, so this won't use any of " +
-                           "your TaskAGI quota.";
-            return;
-        }
         int characters = missing.Sum(dialog => dialog.RequestLength);
+        bool isMissing = missing.Count > 0;
+        costPanel.IsVisible = isMissing;
+        summary.Text = isMissing
+            ? $"{Count(missing.Count, "dialog")} {(missing.Count == 1 ? "needs" : "need")} speech"
+            : "All the speech has been generated already";
+        charactersText.Text = isMissing ? Count(characters, "character") : "";
+        detailText.Text = isMissing ? "" : "This won't use any of your TaskAGI quota.";
+
         double minutes = UsageMeter.EstimateMinutes(characters);
-        string text = string.Create(CultureInfo.InvariantCulture,
-            $"{Count(missing.Count, "dialog")} must be generated, with " +
-            $"{Count(characters, "character")}. That will use about {minutes:0.00} minutes of " +
-            $"your TaskAGI quota.");
-        if(minutesRemaining is double left) {
-            text += string.Create(CultureInfo.InvariantCulture,
-                $" You have {left:0.00} minutes left this month" +
-                $"{(minutes > left ? ", which may not be enough" : "")}.");
-        }
-        summary.Text = text;
+        bool isShort = isMissing && minutes > minutesRemaining;
+        costText.Text = Minutes(minutes);
+        leftPanel.IsVisible = minutesRemaining is not null;
+        if(minutesRemaining is double left) leftText.Text = Minutes(left);
+        leftFigure.Classes.Set("short", isShort);
+        shortPanel.IsVisible = isShort;
+    }
+
+    static string Minutes(double minutes) {
+        return minutes.ToString("0.00", CultureInfo.InvariantCulture);
     }
 
     static string Count(int number, string noun) {
@@ -142,7 +188,9 @@ public class GenerateWindow: Window {
 
     async Task ProceedAsync() {
         SetWorking(true);
-        ShowProblems([]);
+        ShowProblems("", []);
+        shortPanel.IsVisible = false;
+        int before = speeches.FindMissing(script.Dialogs).Count;
         result = "Generating the speech was cancelled. Any that was generated is kept.";
         try {
             await converter.GenerateAsync(script, ShowProgress, closing.Token);
@@ -156,10 +204,13 @@ public class GenerateWindow: Window {
             result = null;
             SetWorking(false);
             ShowCost();
-            problemsList.ItemsSource = new[] {
-                ex is ScriptException failure ? Describe(failure.Line, failure.Reason) : ex.Message,
-            };
-            problemsPanel.IsVisible = true;
+            int made = before - speeches.FindMissing(script.Dialogs).Count;
+            ShowProblems("Generating the speech was interrupted",
+                [ex is ScriptException failure ? Describe(failure.Line, failure.Reason)
+                                               : new ShownProblem("", ex.Message)],
+                kept: made == 0 ? ""
+                    : $"The speech of {Count(made, "dialog")} was generated and is kept. Trying " +
+                      "again only generates the rest.");
             generateButton.Content = "Try Again";
         }
     }

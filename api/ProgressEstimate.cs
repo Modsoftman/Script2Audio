@@ -10,18 +10,20 @@ using System;
 // but only on one at a time.
 //
 public class ProgressEstimate {
-    // The time left isn't shown until this long after the start, as it is only a wild guess before.
+    // The time left isn't known until this long after the start, as it is only a wild guess before.
     static readonly TimeSpan Settling = TimeSpan.FromSeconds(2);
 
-    // The text doesn't change more often than this.
+    // Neither text changes more often than this.
     static readonly TimeSpan Pause = TimeSpan.FromSeconds(0.25);
 
     readonly TimeProvider clock;
     long? start;
     TimeSpan described;
 
-    // How much is done, such as "42% done. About 3 minutes left."
-    public string Text { get; private set; } = "0% done";
+    // How much is done, such as "42%", and how long the rest takes, such as "About 3 minutes left",
+    // which is empty while that isn't known.
+    public string Percent { get; private set; } = "0%";
+    public string TimeLeft { get; private set; } = "";
 
 
     // CONSTRUCTOR
@@ -34,19 +36,19 @@ public class ProgressEstimate {
 
     // REPORT
     // "done" is how much of the work is done, from 0 to 1. The first report starts the clock.
-    // Returns whether Text has changed.
+    // Returns whether either text has changed.
     //
     public bool Report(double done) {
         start ??= clock.GetTimestamp();
         TimeSpan elapsed = clock.GetElapsedTime(start.Value);
         if(done < 1 && elapsed - described < Pause) return false;
         described = elapsed;
-        string text = $"{(int)(done * 100)}% done";
+        string percent = $"{(int)(done * 100)}%", left = "";
         if(elapsed >= Settling && done is > 0 and < 1) {
-            text += $". About {DescribeTime(elapsed.TotalSeconds * (1 - done) / done)} left.";
+            left = $"About {DescribeTime(elapsed.TotalSeconds * (1 - done) / done)} left";
         }
-        if(text == Text) return false;
-        Text = text;
+        if(percent == Percent && left == TimeLeft) return false;
+        (Percent, TimeLeft) = (percent, left);
         return true;
     }
 

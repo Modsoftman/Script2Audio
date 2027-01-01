@@ -61,13 +61,6 @@
       <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
-    <Style Selector="Border.warning">
-      <Setter Property="Background" Value="{DynamicResource WarningBrush}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource ProblemEdgeBrush}" />
-      <Setter Property="BorderThickness" Value="4,0,0,0" />
-      <Setter Property="CornerRadius" Value="0,4,4,0" />
-      <Setter Property="Padding" Value="10,7" />
-    </Style>
     <Style Selector="Border.warning > TextBlock">
       <Setter Property="Foreground" Value="{DynamicResource ProblemTextBrush}" />
       <Setter Property="TextWrapping" Value="Wrap" />

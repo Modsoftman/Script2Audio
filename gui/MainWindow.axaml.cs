@@ -1895,8 +1895,9 @@ public class MainWindow: Window {
         suggested = suggested with {
             Unnamed = Subtitles.SuggestUnnamed(Document, suggested.Unnamed),
         };
-        var window = new ExportOptionsWindow(live, suggested, Document.HasChapters, isByChapter,
-                                             Document.FindBookMetadata(Folder),
+        var window = new ExportOptionsWindow(live, suggested, FindTitle(), Document.HasChapters,
+                                             isByChapter, Document.FindBookMetadata(Folder),
+                                             Folder,
                                              Document.Voices.Select(v => v.Name.Trim()));
         ExportOptions options = await window.ShowDialog<ExportOptions>(this);
         if(options is null) return null;
@@ -1960,12 +1961,16 @@ public class MainWindow: Window {
         return await ReportExportAsync(problem, audioPath + subtitles, plan);
     }
 
+    // Returns the title of the script, or the name of its file if it has none.
+    string FindTitle() {
+        if(Document.CleanTitle != "") return Document.CleanTitle;
+        return path is null ? "Untitled" : Path.GetFileNameWithoutExtension(path);
+    }
+
     // Returns what to tag the files with: the title and the metadata that has no mistakes. Throws
     // if the cover can't be read.
     FileTags MakeTags() {
-        string title = Document.CleanTitle;
-        if(title == "") title = path is null ? "Untitled" : Path.GetFileNameWithoutExtension(path);
-        return FileTags.Create(title, Document.FindBookMetadata(Folder), Folder);
+        return FileTags.Create(FindTitle(), Document.FindBookMetadata(Folder), Folder);
     }
 
     // Says that "exported" was made, or why not, if "problem" isn't empty. It is null if the user
