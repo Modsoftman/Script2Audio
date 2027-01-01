@@ -306,9 +306,9 @@ public partial class MainWindow: Window {
     Dictionary<ScriptEntry, string> titles = [];
     readonly ObservableCollection<OutlineItem> navigation = new();
 
-    // What the user last went to with either of them, or null if the script has been scrolled
-    // since, and where that scrolled to. It can't get to the top if it is near the end.
-    OutlineItem chosenItem;
+    // What the user last chose in the outline or the script, until the script scrolls again.
+    // It can't get to the top if it is near the end.
+    (ScriptEntry Entry, string Section)? chosenItem;
     Vector chosenOffset;
 
     // The blank lines, or null while they aren't shown, the controls that have those at the end of
@@ -2508,8 +2508,10 @@ public partial class MainWindow: Window {
         // The panel changes to suit what the entry is now.
         ShowInPanel(null);
         status.Text = uncommenting ? "Uncommented."
+            : ScriptComments.IsLineComment(entry.Text)
+            ? "Commented out with // because a line ends in */. Wrap All Comments can change it."
             : "Commented out. It isn't spoken or sent to TaskAGI. Ctrl+/ uncomments it.";
-        GoToEntry(became[0], 0, hasCursor: false);
+        GoToEntry(became[0], became[0].ContentStart, hasCursor: false);
     }
 
     // This is once whatever was chosen in the menu has been told.
@@ -3206,7 +3208,8 @@ public partial class MainWindow: Window {
             if(found?.TranslatePoint(default, (Visual)scroller.Content) is Point place) {
                 double above = item?.IsBookmark == true ? SpaceInMiddle(found) : 0;
                 scroller.Offset = scroller.Offset.WithY(Math.Max(0, place.Y - above));
-                (chosenItem, chosenOffset) = (item, scroller.Offset);
+                chosenItem = item is null ? null : (item.Entry, item.Section);
+                chosenOffset = scroller.Offset;
                 FollowOutline();
                 NoteSpotSoon();
             }
@@ -3522,7 +3525,7 @@ public partial class MainWindow: Window {
         } else if(item.IsTitle) {
             TitleRow.Focus();
         } else {
-            SelectEntry(item.Entry);
+            GoToEntry(item.Entry, item.Entry.ContentStart, hasCursor: false);
         }
         GoToItem(item);
     }
@@ -3534,14 +3537,24 @@ public partial class MainWindow: Window {
         ChooseItem(item);
     }
 
-    // Selects the part of the script in the navigation pane that is being played, or is at the top
-    // of the window if nothing is.
-    void FollowOutline() {
+    // Choosing a bookmarked entry or heading in the script is like choosing it in the pane.
+    // Once the script scrolls again, follow playback or the top of the page.
+    void FollowOutline(ScriptEntry selected = null) {
+        if(selected is not null && !IsMixPlaying) {
+            chosenItem = selected.IsMarked || selected.IsDivision ? (selected, null) : null;
+            chosenOffset = scroller.Offset;
+        }
         if(!IsNavigationOpen || navigation.Count == 0) return;
         if(scroller.Offset != chosenOffset) chosenItem = null;
-        // The menu has them less indented.
-        int index = chosenItem is null ? -1 : navigation.ToList().FindIndex(
-            item => (item.Entry, item.Section) == (chosenItem.Entry, chosenItem.Section));
+        int index = -1;
+        if(chosenItem is { } chosen) {
+            for(int i = 0; i < navigation.Count; i++) {
+                if((navigation[i].Entry, navigation[i].Section) != chosen) continue;
+                index = i;
+                break;
+            }
+        }
+        bool reveal = selected is not null && index >= 0;
         if(index < 0) {
             int playing = IsMixPlaying ? Document.Entries.IndexOf(playback.Entry) : -1;
             // They are in order, so this halves how many are left each time. The title is first,
@@ -3556,7 +3569,7 @@ public partial class MainWindow: Window {
                 (index, after) = isPast ? (middle, after) : (index, middle);
             }
         }
-        if(outlineList.SelectedIndex == index) return;
+        if(outlineList.SelectedIndex == index && !reveal) return;
         outlineList.SelectedIndex = index;
         outlineList.ScrollIntoView(index);
     }
@@ -3626,6 +3639,7 @@ public partial class MainWindow: Window {
         if(entry != current) NoteMove(Here, entry is null ? null : new HistoryPlace(entry, 0));
         selectedHeading?.Classes.Set("current", false);
         selectedHeading = null;
+        if(position is null && !isFollowing && entry is ScriptEntry block) FollowOutline(block);
         if(entry == current) return;
         StopPlaying();
         // This notes whether "entry" has speech, before it can be changed.
@@ -4512,7 +4526,6 @@ public partial class MainWindow: Window {
         if(!IsEntryBox(e.Source)) return;
         var box = (TextBox)e.Source;
         var entry = (TextEntry)box.DataContext;
-        if(entry == current) ShowPanelKind();
         if(box is FoldedBox part) {
             ChangeFolded(part);
         } else if(box.IsFocused) {
@@ -4528,6 +4541,8 @@ public partial class MainWindow: Window {
             currentText = entry.Text;
             box.CaretIndex = currentPosition;
         }
+        // Rewrapping a comment above a cue can put the old position inside the comment.
+        if(entry == current) ShowPanelKind();
     }
 
     // Returns where a position in the text "before" is in "after", which differs from it in one
@@ -5706,6 +5721,7 @@ public partial class MainWindow: Window {
             TextBox box = BoxAt(entry, position);
             if(box is null) return;
             ShowRow(container, top);
+            if(!canFocus && entry is ScriptEntry block) FollowOutline(block);
             box.ClearSelection();
             (int start, int end) = RangeIn(box, position - selected, position);
             box.CaretIndex = end;
@@ -6899,7 +6915,7 @@ public partial class MainWindow: Window {
         StopPlaying();
         // GoToEntry only moves the audio if it is playing and this is another entry.
         if(entry == current || !IsMixPlaying) ControlMix(() => playback.GoTo(entry));
-        GoToEntry(entry, 0, hasCursor: false);
+        GoToEntry(entry, entry.ContentStart, hasCursor: false);
     }
 
     // Pauses the audio, if it is playing. If "goToEntry" is true, the entry that it had got to is

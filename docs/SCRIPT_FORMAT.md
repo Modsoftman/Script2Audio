@@ -963,6 +963,8 @@ The house was quiet.
 Mara: Who's there? */
 ```
 
+**Use `//` for notes that can wrap and `/* … */` for text whose line breaks matter.** In the editor, **Edit > Wrap All Comments** reflows consecutive `//` lines to fit the script, even inside a recipe or when the text looks like script. A line with just `//` keeps a paragraph break. The command leaves `/* … */` blocks exactly as written, including any `//` lines inside them. Use a block to turn off part of a script that you want to bring back later.
+
 A line that starts with `//` is a comment, after any spaces. It can be anywhere after the title, which is always line 1, even if it starts with `//`.
 
 - **Only the start of a line makes a comment.** Elsewhere, `//` is part of the text, so `Mara: // hello` is spoken, and a web address in a dialog is read out.
@@ -976,6 +978,8 @@ A comment of many lines starts a line with `/*` and ends one with `*/`, which ca
 - **It can touch an entry,** just as a `//` comment can, and then belongs to it. Nothing else can be on the lines with its `/*` and `*/`.
 - **It ends at the first line that ends with `*/`,** so one can't be put inside another.
 - **`/*` or `*/` anywhere else in a dialog is a mistake,** as it would be read out loud. Elsewhere, as in the path of a sound or in the title, they are only text.
+
+**Ctrl+/** in the editor puts `/*` and `*/` on lines of their own around an entry. If a line already ends in `*/`, it would close the block early, so the editor uses `//` on each line instead. Those lines can be rewrapped. Press Ctrl+/ again to uncomment the entry.
 
 What is commented out isn't there at all:
 

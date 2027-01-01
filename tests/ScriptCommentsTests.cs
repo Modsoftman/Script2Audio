@@ -549,7 +549,7 @@ public class ScriptCommentsTests {
 
         history.Do(() => document.ToggleComment(entry));
         Assert.True(entry.IsComment);
-        Assert.All(entry.Text.Split('\n'), line => Assert.StartsWith("// ", line));
+        document.WrapComments((_, line) => line.Length <= 10);
         string commented = Write(document);
         Assert.Equal(commented, Write(Read(commented)));
         Assert.True(ScriptParser.Parse(ScriptDocumentFile.Write(document)).Script is not null);
@@ -693,7 +693,8 @@ public class ScriptCommentsTests {
         ScriptDocument document = Read(script);
         TextEntry entry = inline ? document.Entries.Single() : document.Sounds.Single();
         Assert.Equal(oldRecipe, entry.SourceText);
-        Assert.Equal((0, 0), document.WrapComments((_, _) => true));
+        Assert.Equal(1, document.WrapComments((_, line) => line.Length <= 10));
+        Assert.Contains("  // Wait\n  // here.", entry.SourceText);
         entry.SourceText = newRecipe;
         Assert.Equal(newRecipe, entry.SourceText);
         string saved = Write(document);
@@ -704,11 +705,12 @@ public class ScriptCommentsTests {
     }
 
     [Fact]
-    public void BulkWrapReflowsBothEndsOfASoundAndLeavesItsRecipeAlone() {
-        const string recipe = "door: [weather, t=60\n  rain:4\n  // Wait for the wind.\n  wind:4]";
+    public void BulkWrapReflowsBothEndsOfASoundAndLeavesBlockCommentsAlone() {
+        const string recipe =
+            "door: [weather, t=60\n  rain:4\n  /* Wait for the wind. */\n  wind:4]";
         const string above = "// Timing: Leave a moment after the first line.";
         const string below = "// Playback: Keep the sound under the conversation.";
-        const string disabled = "// Old door: sounds/door.wav\n// A version to keep.";
+        const string disabled = "/*\nOld door: sounds/door.wav\n// A version to keep.\n*/";
         string script = Header.Replace("door: door.mp3", $"{above}\n{recipe}\n{below}") +
                         "{door}\n";
         script = script.Replace("\n\nScript", $"\n\n{disabled}\nbackup: backup.wav\n\nScript");
@@ -716,7 +718,7 @@ public class ScriptCommentsTests {
         SoundEntry sound = document.Entries.Single().Cue.Sound;
         string path = sound.Path;
 
-        Assert.Equal((2, 1), document.WrapComments((_, line) => line.Length <= 28));
+        Assert.Equal(2, document.WrapComments((_, line) => line.Length <= 28));
         string wrapped = Write(document);
         Assert.Contains("// Timing: Leave a moment\n// after the first line.", wrapped);
         Assert.Contains("// Playback: Keep the sound\n// under the conversation.", wrapped);
@@ -728,17 +730,15 @@ public class ScriptCommentsTests {
     }
 
     [Fact]
-    public void BulkWrapKeepsDisabledScriptAndDeliberateLayoutIntact() {
-        const string prose = "// The door opens slowly.\n// A shadow crosses the floor.\n";
-        const string disabled = "// Stop here.\n// {door}\n// Mara: Wait for me.\n";
-        const string columns = "//   Name   Time\n//   Door   Later\n";
-        const string notes = "// C4 E4 G4 C5\n";
-        const string continuation = "Mara: A long line.\n// Skip these words for now.\nCarry on.\n";
-        string script = Header + prose + "\n" + disabled + "\n" + columns + "\n" + notes +
-                        "\n" + continuation;
+    public void WrappingScriptInLineCommentsKeepsItSilentAndPreservesParagraphs() {
+        const string notes = "// Stop here.\n// {door}\n//\n// Mara: Wait for me.";
+        string script = Header + "Mara: A long line.\n" + notes + "\nCarry on.\n";
         ScriptDocument document = Read(script);
-        Assert.Equal((1, 4), document.WrapComments((_, line) => line.Length <= 72));
-        const string wrapped = "// The door opens slowly. A shadow crosses the floor.\n";
-        Assert.Equal(script.Replace(prose, wrapped), Write(document));
+        Assert.Equal(1, document.WrapComments((_, line) => line.Length <= 20));
+        string saved = Write(document);
+        const string wrapped = "// Stop here. {door}\n//\n// Mara: Wait for\n// me.";
+        Assert.Equal(script.Replace(notes, wrapped), saved);
+        Assert.Equal(Parse(script).Script.Blocks.Select(WithoutLines),
+                     Parse(saved).Script.Blocks.Select(WithoutLines));
     }
 }

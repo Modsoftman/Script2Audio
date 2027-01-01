@@ -193,6 +193,37 @@ public sealed class GuiTests: IDisposable {
         return box;
     }
 
+    [Fact]
+    public Task WrapAllCommentsFollowsTheScriptWidthEachTime() => Run(window => {
+        const string note =
+            "// C4 is a quarter note, and C5:2. a dotted half. t= is the tempo, in quarter notes.";
+        const string cue = "{[harp, t=160 C4 E4 G4 C5:2.]; #mark Harp}";
+        ScriptEntry entry = window.Document.Entries[1];
+        entry.Text = note + "\n" + cue;
+        Dispatcher.UIThread.RunJobs();
+        ClickMenu(window, "Harp");
+
+        string Wrap(int panelWidth) {
+            window.FindControl<Grid>("Columns").ColumnDefinitions[4].Width =
+                new GridLength(panelWidth);
+            Dispatcher.UIThread.RunJobs();
+            ClickMenu(window, "Wrap All Comments");
+            Assert.Equal(cue, entry.Content);
+            Assert.Same(entry, window.FindControl<ContentControl>("EntryPanel").Content);
+            return Assert.Single(CommentText.Find(entry.Text)).Read(entry);
+        }
+        string narrow = Wrap(800);
+        Assert.Contains("\n", narrow);
+        Assert.Equal(note, narrow.Replace("\n// ", " "));
+        string wide = Wrap(300);
+        Assert.Equal(note, wide.Replace("\n// ", " "));
+        Assert.True(wide.Count(c => c == '\n') < narrow.Count(c => c == '\n'), narrow);
+        Assert.Equal(narrow, Wrap(800));
+        PressControl(window, PhysicalKey.Z);
+        Assert.Equal(wide + "\n" + cue, entry.Text);
+        return Task.CompletedTask;
+    });
+
     // What is unfinished in the panel never changes the script, and never replaces another comment
     // or what was typed in the script since.
     [Fact]

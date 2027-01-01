@@ -257,12 +257,13 @@ public static class ScriptComments {
 
 
     // COMMENT OUT
-    // Returns the whole text of an entry with // in front of every line that isn't blank, including
-    // those that are comments already, so that Uncomment gives it back as it was. A blank line in a
-    // /* */ gets one too, or it would divide the entry.
+    // Use a block so Wrap All Comments leaves the entry alone. The marks go on their own lines
+    // so Uncomment keeps the indentation. If a line would close the block early, use // on each
+    // line instead, even on a blank line inside a comment, or it would divide the entry.
     //
     public static string CommentOut(string text) {
         string[] lines = text.Split('\n');
+        if(!lines.Any(line => EndsBlock(line, false))) return $"{BlockStart}\n{text}\n{BlockEnd}";
         bool[] marks = Mark(lines, Find(lines, 0, isEntry: true));
         return string.Join('\n', lines.Select(
             (line, i) => line.Trim() != "" ? LineStart + " " + line : marks[i] ? LineStart : line));

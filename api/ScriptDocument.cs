@@ -439,29 +439,17 @@ public class ScriptDocument: Editable {
 
 
     // WRAP COMMENTS
-    // Moves the line breaks of every // comment to where "fits" says that a whole line is full,
-    // except in recipes. Returns how many comments changed, and how many were left alone because
-    // they look like script that is turned off, or depend on their layout.
+    // Moves the line breaks of every run of // comments to fit the script. Returns how many
+    // runs changed. Work backwards so the positions of earlier comments stay right.
     //
-    public (int Changed, int Skipped) WrapComments(Func<TextEntry, string, bool> fits) {
-        int changed = 0, skipped = 0;
+    public int WrapComments(Func<TextEntry, string, bool> fits) {
+        int changed = 0;
         foreach(TextEntry entry in Page) {
             if(entry.AttachedComments.Count == 0) continue;
             string text = entry.Text;
-            string content = ScriptComments.Mask(text);
-            var recipe = RecipeSource.Find(entry);
-            bool isSoundNote = entry is SoundEntry && !entry.IsComment;
             foreach(CommentText comment in CommentText.Find(text).AsEnumerable().Reverse()) {
-                if(comment.IsBlock || recipe is (int start, int end) &&
-                   comment.Start > start && comment.End <= end) continue;
-                string original = text[comment.Start..comment.End];
-                // Disabled script inside an entry can be indistinguishable from prose.
-                bool isInside = !content.AsSpan(0, comment.Start).Trim().IsEmpty &&
-                                !content.AsSpan(comment.End).Trim().IsEmpty;
-                if(isInside || !CommentText.CanWrapAutomatically(original, this, isSoundNote)) {
-                    skipped++;
-                    continue;
-                }
+                if(comment.IsBlock) continue;
+                string original = comment.Read(entry);
                 string wrapped = CommentText.Rewrap(original, line => fits(entry, line));
                 if(wrapped == original) continue;
                 text = text[..comment.Start] + wrapped + text[comment.End..];
@@ -469,7 +457,7 @@ public class ScriptDocument: Editable {
             }
             entry.Text = text;
         }
-        return (changed, skipped);
+        return changed;
     }
 
 
@@ -780,10 +768,10 @@ public class ScriptDocument: Editable {
 
 
     // TOGGLE COMMENT
-    // Makes the entry a comment, with // in front of each of its lines, or, if it is only a comment
-    // already, takes one level of comments off it. A /* */ that had blank lines in it becomes
-    // entries of its own, as the format divides it, without names that it didn't have. Returns the
-    // entries that it became, in order, which start with the same one.
+    // Makes the entry a comment or, if it is only a comment already, takes one level of comments
+    // off it. A /* */ that had blank lines in it becomes entries of its own, as the format
+    // divides it, without names that it didn't have. Returns the entries that it became, in
+    // order, which start with the same one.
     //
     public IReadOnlyList<TextEntry> ToggleComment(TextEntry entry) {
         if(!entry.IsComment) {
@@ -1209,6 +1197,10 @@ public abstract class TextEntry: Editable {
 
     // Text without its comments, which is all that the settings are read from.
     public string Content => content;
+
+    // Where the entry itself starts in Text, after any comments above it.
+    public int ContentStart => IsComment ? 0 :
+        comments.TakeWhile(line => line.Before == 0).Sum(line => line.Text.Length + 1);
 
     // Which parts of Text are what, which is only worked out again once it has changed.
     public LineLook Look => look ??= LineLook.Read(this, Text);

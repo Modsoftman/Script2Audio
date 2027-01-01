@@ -20,13 +20,13 @@ Everything that script2audio does, in brief. [Help](help/HELP.md) says how to us
 - Chapters and sections that number themselves, with numbers and titles that a dialog can say
 - Fold any section of the script, such as the voices or the sounds, to its heading
 - Right-click a line to play, move, comment out or delete it, or use the keyboard
-- A navigation pane that lists them, takes you to each one, and follows along as the script plays
+- A navigation pane that takes you to chapters, sections and bookmarks, highlights the one you select in the script, and follows playback
 - Make all the text larger or smaller: the script, the menus, the buttons, the settings and every window
 - Light and dark themes, which follow Windows unless you choose one
 - Turn the tooltips off once you know your way around
 - The window opens as you left it, with the same size, place and panel, and the larger dialogs and the boxes for long text keep their sizes too
 - Go back to where you were in the script, and forward again, or choose from the places where you were last
-- Silent comments for notes and disabled script, with a resizable editor, controls for the gaps on both sides, and wrapping for standalone or attached notes. Ctrl+/ comments out an entry or brings it back
+- Silent comments for notes and disabled script, with a resizable editor, controls for the gaps on both sides, and wrapping for all `//` notes. `/* … */` blocks keep their layout. Ctrl+/ comments out an entry or brings it back
 
 ## Voices and acting
 

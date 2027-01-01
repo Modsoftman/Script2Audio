@@ -40,7 +40,7 @@ public partial class MainWindow {
     }
 
     void FollowCommentAt(TextEntry entry, int position) {
-        if(entry != current || entry is null || CommentEditor?.Editor.IsFocused == true) return;
+        if(entry != current || entry is null) return;
         if(CommentForPanel(entry, position) is CommentText range) {
             if(SelectedComment is not { } shown || shown.Entry != entry ||
                shown.Comment.Start != range.Start || shown.Comment.IsBlock != range.IsBlock) {
@@ -177,23 +177,21 @@ public partial class MainWindow {
     }
 
     bool HasLineComments() => Document.Page.Any(entry =>
-        CommentText.Find(entry.Text).Exists(comment => !comment.IsBlock &&
-                                                       !entry.IsRecipeComment(comment)));
+        CommentText.Find(entry.Text).Exists(comment => !comment.IsBlock));
 
     void OnWrapComments(object sender, RoutedEventArgs e) {
         if(IsReadOnly || !HasLineComments()) return;
         UpdateLayout();
         CommentPanel panel = CurrentComment();
         int index = panel is null ? -1 : CommentText.Find(panel.Entry.Text).IndexOf(panel.Comment);
-        int changed = 0, skipped = 0;
+        int changed = 0;
         var measures = Document.Page.Where(entry => entry.AttachedComments.Count > 0)
             .ToDictionary(entry => entry, entry => MeasureComment(entry));
-        history.Do(() => (changed, skipped) = Document.WrapComments(
-                       (entry, line) => measures[entry](line)),
+        history.Do(() => changed = Document.WrapComments((entry, line) => measures[entry](line)),
                    description: "Wrap all comments");
         if(index >= 0) panel.Comment = CommentText.Find(panel.Entry.Text)[index];
         RefreshCommentEditor(resetText: true);
-        status.Text = $"Comments wrapped: {changed}. Skipped for script or layout: {skipped}.";
+        status.Text = $"Comments wrapped: {changed}.";
     }
 
     Func<string, bool> MeasureComment(TextEntry entry, TextBox panelBox = null) {

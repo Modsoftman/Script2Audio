@@ -419,13 +419,15 @@ Those that tell you something that you can't see anywhere else are always there:
 
 A comment is a note for yourself, or a part of the script that is turned off for now. It is never spoken, sent to TaskAGI or heard, so it uses none of your minutes. Comments can go in every section, and between the title and **Voices**.
 
+**Use `//` for notes that can wrap.** To turn off part of a script or keep a layout, put it in `/* … */`. The wrap commands leave the whole block alone, including any `//` lines inside it.
+
 - **Type `//` at the start of a line** to make that line a comment. Elsewhere in a line, `//` is part of the text.
 - **Type `/*` at the start of a line** for a comment that can have several lines, even blank ones. The app adds the `*/` that ends it, and moves anything after the cursor to the line below. Press Enter for another line of the comment. When you are done, type `*/`, which takes the place of the one that is there, or go past it with the arrow keys.
 - **To add a comment above a character or a sound that the script uses,** type `//` or `/*` in front of its name. The comment gets a line of its own, and the name moves down to the next.
 - **Press Enter in a `//` line** to start another line with `// `. A line containing just `//` makes a paragraph break. Press Backspace just after the prefix on an empty comment line to remove it. Press Enter on the resulting plain line to continue outside the comment.
 - **Press Enter inside a `/* */` comment** to start a line without added indentation. Press Enter after `*/` to write what the comment is about, which is then attached to it, or to go to it if it is there already. Press Enter twice to leave the comment in a row of its own.
 - **Press Ctrl+Enter in either kind of comment** to go straight to what follows it without changing the comment's text or layout.
-- **With the caret in an entry's text, press Ctrl+/, or choose Edit > Comment Out,** to turn the entry off. It puts `//` in front of each of its lines, even those that are comments already. Select the resulting comment and press Ctrl+/ again, or choose **Uncomment**, to restore the text. **Uncomment** is available on standalone comments. Uncommenting a `/* */` block makes entries from the text inside it. One **Undo** puts back either.
+- **With the caret in an entry's text, press Ctrl+/, or choose Edit > Comment Out,** to turn the entry off. It puts `/*` above the entry and `*/` below it. If a line already ends in `*/`, it would close the block early. In that case the editor puts `//` on each line and warns you that **Wrap All Comments** can change the layout. Select the resulting comment and press Ctrl+/ again, or choose **Uncomment**, to restore the text. **Uncomment** is available on standalone comments. Uncommenting a `/* */` block makes entries from the text inside it. One **Undo** puts back either.
 
 ![A standalone comment with its editor open, and a comment attached to a dialog](screenshots/comments.png)
 
@@ -433,13 +435,15 @@ A comment is a note for yourself, or a part of the script that is turned off for
 2. **An attached comment** touches an entry above or below it, or sits between its lines. Moving the entry carries the comment with it. Select the comment to edit, move or delete it on its own. When you move it, it is attached to the entry that it is then beside, while a comment in a row of its own stays in one.
 3. **The panel follows the caret** and shows one run of `//` lines or one `/* */` block at a time. Edit the markers, indentation and line breaks as written. A complete edit reaches the script as you type. While the text in the box is incomplete, the script keeps the last valid edit. What is incomplete is dropped if you go to another comment, or change this one in the script.
 
-Comments between lines of a recipe stay with the recipe. Edit them with the recipe in the script or in the panel's source box. They are shown or hidden with the rest of the recipe, and **Wrap All Comments** skips them.
+Comments between lines of a recipe stay with the recipe. Edit them with the recipe in the script or in the panel's source box. They are shown or hidden with the rest of the recipe.
 
 Drag the grip under the comment box to resize it. Double-click the grip to fit the box to the comment. The app remembers the height for the next comment.
 
 **Gap above** and **Gap below** show how many blank lines separate the comment from the next row on each side. Use **+**, **−**, or type a count and press Enter. Zero closes the gap. Two runs of `//` lines then become one comment, while neighboring block comments keep separate editors. **Undo** restores the previous gap and both comments if they merged. The controls also work with blank lines hidden.
 
-**Rewrap** rewrites the current `//` comment to fit the script, the panel, or a character count. It counts the indentation and prefix in the width and keeps bare `//` lines as paragraph breaks. The app remembers which width you chose. **Edit > Wrap All Comments** uses the script width throughout the document, including for prose attached above or below a sound. It skips block comments, comments inside recipes, and any `//` comment that looks like disabled script or deliberate layout. The status line reports how many comments it changed and skipped. Each wrap command is one step to undo.
+**Rewrap** rewrites the current `//` comment to fit the script, the panel, or a character count. It counts the indentation and prefix in the width and keeps bare `//` lines as paragraph breaks. The app remembers which width you chose.
+
+**Edit > Wrap All Comments** fits every run of `//` lines to the script width, including comments between lines of a dialog or recipe. It treats script, notes and columns of text alike. The status line says how many comments changed. One **Undo** reverses the whole command.
 
 A character or a sound that the script uses can't be commented out, as the script would lose it. A heading that is commented out isn't numbered, and isn't in the [navigation pane](#the-navigation-pane) or the **Navigate** menu. [Find and replace](#find-and-replace) looks in comments too, unless it is set to **Dialog only**.
 
@@ -578,8 +582,10 @@ The navigation pane lists the title, **Metadata**, **Voices**, **Sounds**, **Pro
 ![The navigation pane, beside the script](screenshots/navigation.png)
 
 1. **This button** shows or hides the pane.
-2. **The list.** Click anything in it to go there. It is selected and scrolled to the top, or to the middle if it is a bookmark, but the cursor isn't put in its text until you click there. If it is in a [folded section](#fold-the-sections), that opens. If the script is playing, the audio goes there too, and the title takes it back to the start of the script. The highlight shows the part of the script that is at the top of the window, or, while the script plays, the part that is playing.
+2. **The list.** Click anything in it to go there. It is selected and scrolled to the top, or to the middle if it is a bookmark, but the cursor isn't put in its text until you click there. A bookmark selects the entry itself, even if a comment is attached above it. If it is in a [folded section](#fold-the-sections), that opens. If the script is playing, the audio goes there too, and the title takes it back to the start of the script.
 3. **The grip on this line** makes the pane wider or narrower when you drag it. Double-click it for the normal width.
+
+When you select a chapter heading, section heading or bookmarked entry in the script, the pane scrolls to it and highlights it. As you scroll the script, the highlight follows the top of the window. During playback it follows the audio.
 
 The app remembers whether the pane was open, and how wide it was.
 
