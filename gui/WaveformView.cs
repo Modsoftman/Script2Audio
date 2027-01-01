@@ -29,6 +29,14 @@ public class WaveformView: Control {
     public static readonly StyledProperty<IBrush> CeilingBrushProperty =
         AvaloniaProperty.Register<WaveformView, IBrush>(nameof(CeilingBrush));
 
+    // The dots and the gaps of the dotted lines.
+    const int Dot = 2, Gap = 3;
+
+    static readonly DashStyle Dots = new([Dot, Gap], 0);
+
+    // For the dotted lines. It is kept, rather than made each time that this is drawn.
+    Pen ceilingPen;
+
     // The part of this that can be seen. When it is zoomed in, the rest can be very wide.
     Rect visible;
 
@@ -74,6 +82,11 @@ public class WaveformView: Control {
         set => SetValue(CeilingBrushProperty, value);
     }
 
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change) {
+        if(change.Property == CeilingBrushProperty) ceilingPen = new Pen(CeilingBrush, 1, Dots);
+        base.OnPropertyChanged(change);
+    }
+
     // The top and bottom are as loud as audio can be. Anything louder is cut off there.
     double FindY(double sample) => (1 - Math.Clamp(sample, -1, 1)) * Bounds.Height / 2;
 
@@ -91,12 +104,10 @@ public class WaveformView: Control {
             }
 
             // The dots have to stay where they are as this is scrolled.
-            const int dot = 2, gap = 3;
-            var pen = new Pen(CeilingBrush, 1, new DashStyle([dot, gap], 0));
-            double left = Math.Floor(area.Left / (dot + gap)) * (dot + gap);
+            double left = Math.Floor(area.Left / (Dot + Gap)) * (Dot + Gap);
             foreach(double ceiling in new[] { Limiter.Ceiling, -Limiter.Ceiling }) {
                 double y = Math.Floor(FindY(ceiling)) + 0.5;
-                context.DrawLine(pen, new Point(left, y), new Point(area.Right, y));
+                context.DrawLine(ceilingPen, new Point(left, y), new Point(area.Right, y));
             }
         }
     }

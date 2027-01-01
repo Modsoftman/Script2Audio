@@ -105,6 +105,20 @@
           <SolidColorBrush x:Key="ProblemHoverBrush" Color="#EBC3B8" />
           <SolidColorBrush x:Key="ProblemTextBrush" Color="#8B3029" />
           <SolidColorBrush x:Key="ProblemEdgeBrush" Color="#B04B41" />
+          <!-- A warning that isn't urgent, with the text and the edge of the problems. -->
+          <SolidColorBrush x:Key="WarningBrush" Color="#F9E6DE" />
+          <!-- What is known about the voice that is selected, beside the list. -->
+          <SolidColorBrush x:Key="DetailsBrush" Color="#F8F3E9" />
+          <!-- The waveform of a sound, what the limiter takes away from it, the dotted lines where that
+               starts, what covers the ends that are trimmed, the handles, also under the pointer or
+               with the keyboard in them, and where the sound has got to. -->
+          <SolidColorBrush x:Key="WaveBrush" Color="#357F76" />
+          <SolidColorBrush x:Key="OverBrush" Color="#D76856" />
+          <SolidColorBrush x:Key="GuideBrush" Color="#978979" />
+          <SolidColorBrush x:Key="CutBrush" Color="#F3ECDF" />
+          <SolidColorBrush x:Key="HandleBrush" Color="#99542C" />
+          <SolidColorBrush x:Key="HandleLitBrush" Color="#302A26" />
+          <SolidColorBrush x:Key="PositionBrush" Color="#CB581E" />
           <!-- Fluent's own, for the controls, where its palette below isn't enough. A button that can be
                used is filled, and one that can't is only outlined, with faint text. -->
           <StaticResource x:Key="ButtonBackground" ResourceKey="FieldBrush" />
@@ -239,6 +253,15 @@
           <SolidColorBrush x:Key="ProblemHoverBrush" Color="#734145" />
           <SolidColorBrush x:Key="ProblemTextBrush" Color="#FFDFD9" />
           <SolidColorBrush x:Key="ProblemEdgeBrush" Color="#ED8B80" />
+          <SolidColorBrush x:Key="WarningBrush" Color="#482D2D" />
+          <SolidColorBrush x:Key="DetailsBrush" Color="#201B19" />
+          <SolidColorBrush x:Key="WaveBrush" Color="#88C8B6" />
+          <SolidColorBrush x:Key="OverBrush" Color="#EF9385" />
+          <SolidColorBrush x:Key="GuideBrush" Color="#9E8F80" />
+          <SolidColorBrush x:Key="CutBrush" Color="#201B18" />
+          <SolidColorBrush x:Key="HandleBrush" Color="#F0B47D" />
+          <SolidColorBrush x:Key="HandleLitBrush" Color="#F4E8D9" />
+          <SolidColorBrush x:Key="PositionBrush" Color="#FFBB55" />
           <StaticResource x:Key="ButtonBackground" ResourceKey="FieldBrush" />
           <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="WashBrush" />
           <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="PressedBrush" />

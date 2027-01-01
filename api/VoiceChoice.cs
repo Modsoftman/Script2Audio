@@ -19,7 +19,8 @@ public record VoiceDetail(string Label, string Value);
 // A voice that scripts can use. Voice is what a script calls it, which for a clone isn't its
 // Name. Type is "Clone" for one of the user's own voices, and otherwise whether TaskAGI calls it
 // directable, in a word. That only describes it, as every voice follows directions. Gender, Age
-// and Language are null if they aren't known, as is Sample, the address of a recording.
+// and Language are null if they aren't known, as is Sample, the address of a recording. Details
+// has whatever is known but the tags and the description, which are shown in ways of their own.
 //
 public record VoiceChoice(string                     Voice,
                           string                     Name,
@@ -114,8 +115,7 @@ public record VoiceChoice(string                     Voice,
                   ("Gender", voice.Gender),
                   ("Age", voice.Age),
                   ("Language", language),
-                  ("Category", voice.Category),
-                  ("Tags", string.Join(", ", voice.Tags ?? []))));
+                  ("Category", voice.Category)));
     }
 
 

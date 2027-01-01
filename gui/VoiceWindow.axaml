@@ -7,105 +7,182 @@
         m:HelpLink.Topic="choose-a-voice"
         Width="1000" Height="700" MinWidth="820" MinHeight="420"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
-  <DockPanel Margin="16">
+  <Window.Styles>
+    <!-- A voice in the list, with a bar at the left of the one that is selected. -->
+    <Style Selector="ListBox#VoicesList ListBoxItem">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="BorderThickness" Value="4,0,0,0" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox#VoicesList ListBoxItem:selected">
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="Border.voice">
+      <Setter Property="Padding" Value="14,7,18,8" />
+      <Setter Property="BorderBrush" Value="{DynamicResource RuleBrush}" />
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+    </Style>
+    <Style Selector="Run.name">
+      <Setter Property="FontSize" Value="{DynamicResource TextSize}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.type">
+      <Setter Property="Foreground" Value="{DynamicResource QuietBrush}" />
+      <Setter Property="Margin" Value="12,0,0,0" />
+    </Style>
+    <Style Selector="ListBoxItem:selected Run.name, ListBoxItem:selected TextBlock.type">
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <!-- The details, with their labels in a column. -->
+    <Style Selector="TextBlock.about">
+      <Setter Property="Foreground" Value="{DynamicResource QuietBrush}" />
+      <Setter Property="m:TextSizes.Width" Value="88" />
+    </Style>
+    <Style Selector="Border.tag">
+      <Setter Property="Background" Value="{DynamicResource ChipBrush}" />
+      <Setter Property="CornerRadius" Value="14" />
+      <Setter Property="Padding" Value="10,2" />
+    </Style>
+  </Window.Styles>
+
+  <Grid RowDefinitions="Auto,*,Auto">
     <!-- VoiceWindow fills the lists from the voices. -->
-    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,*,*,*,1.6*,Auto" Margin="0,0,0,6">
-      <StackPanel Classes="field">
-        <TextBlock Text="Type" />
-        <ComboBox x:Name="TypeFilter" SelectionChanged="OnFilter" />
-      </StackPanel>
-      <StackPanel Grid.Column="1" Classes="field">
-        <TextBlock Text="Gender" />
-        <ComboBox x:Name="GenderFilter" SelectionChanged="OnFilter" />
-      </StackPanel>
-      <StackPanel Grid.Column="2" Classes="field">
-        <TextBlock Text="Age" />
-        <ComboBox x:Name="AgeFilter" SelectionChanged="OnFilter" />
-      </StackPanel>
-      <StackPanel Grid.Column="3" Classes="field">
-        <TextBlock Text="Language" />
-        <ComboBox x:Name="LanguageFilter" SelectionChanged="OnFilter" />
-      </StackPanel>
-      <StackPanel Grid.Column="4" Classes="field">
-        <TextBlock Text="Search" />
-        <TextBox x:Name="SearchBox" Classes="prompt" PlaceholderText="Words in the tags or description" />
-      </StackPanel>
-      <Button Grid.Column="5" Content="Clear" Click="OnClearFilters" VerticalAlignment="Bottom"
-              Margin="0,0,0,6" ToolTip.Tip="Go back to all the English voices" />
-    </Grid>
+    <Border Classes="header" Padding="16,12,8,8">
+      <Grid ColumnDefinitions="*,*,*,1.1*,1.65*,Auto">
+        <StackPanel Classes="field">
+          <TextBlock Text="Type" />
+          <ComboBox x:Name="TypeFilter" SelectionChanged="OnFilter" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Classes="field">
+          <TextBlock Text="Gender" />
+          <ComboBox x:Name="GenderFilter" SelectionChanged="OnFilter" />
+        </StackPanel>
+        <StackPanel Grid.Column="2" Classes="field">
+          <TextBlock Text="Age" />
+          <ComboBox x:Name="AgeFilter" SelectionChanged="OnFilter" />
+        </StackPanel>
+        <StackPanel Grid.Column="3" Classes="field">
+          <TextBlock Text="Language" />
+          <ComboBox x:Name="LanguageFilter" SelectionChanged="OnFilter" />
+        </StackPanel>
+        <StackPanel Grid.Column="4" Classes="field">
+          <TextBlock Text="Search" />
+          <TextBox x:Name="SearchBox" Classes="prompt" PlaceholderText="Words in the tags or description" />
+        </StackPanel>
+        <Button Grid.Column="5" Content="Clear" Click="OnClearFilters" VerticalAlignment="Bottom"
+                Margin="0,0,8,6" ToolTip.Tip="Go back to all the English voices" />
+      </Grid>
+    </Border>
 
-    <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
-      <m:HelpButton DockPanel.Dock="Left" Margin="0,0,12,0" />
-      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
-        <Button x:Name="ChooseButton" Content="Use This Voice" IsDefault="True" IsEnabled="False"
-                Click="OnChoose" />
-        <Button Content="Cancel" IsCancel="True" Click="OnCancel" />
-      </StackPanel>
-      <TextBlock x:Name="Status" TextWrapping="Wrap" VerticalAlignment="Center"
-                 Margin="0,0,16,0" />
-    </DockPanel>
-
-    <Grid ColumnDefinitions="1.5*,*" ColumnSpacing="16">
+    <Grid Grid.Row="1" ColumnDefinitions="1.5*,*">
       <DockPanel>
-        <TextBlock x:Name="CountText" DockPanel.Dock="Top" Classes="note" Foreground="{DynamicResource QuietBrush}"
-                   Margin="0,0,0,4" />
-        <ListBox x:Name="VoicesList" Focusable="True"
+        <Border DockPanel.Dock="Top" BorderThickness="0,0,0,1" Padding="18,9,18,8"
+                BorderBrush="{DynamicResource RuleBrush}">
+          <TextBlock x:Name="CountText" Classes="note" Foreground="{DynamicResource QuietBrush}" />
+        </Border>
+        <ListBox x:Name="VoicesList" Focusable="True" Background="Transparent"
                  SelectionChanged="OnSelect" DoubleTapped="OnDoubleTapped">
           <ListBox.ItemTemplate>
             <DataTemplate DataType="m:VoiceChoice">
-              <StackPanel>
-                <DockPanel>
-                  <TextBlock DockPanel.Dock="Right" Text="{Binding Type}" Classes="note"
-                             Foreground="{DynamicResource QuietBrush}" VerticalAlignment="Center" />
-                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                </DockPanel>
-                <TextBlock Text="{Binding Summary}" Classes="note"
-                           IsVisible="{Binding Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                <TextBlock Text="{Binding Description}" Classes="note" Foreground="{DynamicResource QuietBrush}"
-                           TextWrapping="Wrap"
-                           IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-              </StackPanel>
+              <Border Classes="voice">
+                <StackPanel Spacing="2">
+                  <DockPanel>
+                    <!-- The character that can't be seen has the size of the name, which puts the type on
+                         the same line as that. -->
+                    <TextBlock DockPanel.Dock="Right" Classes="note type"><Run Classes="name" Text="&#x200B;" /><Run Text="{Binding Type}" /></TextBlock>
+                    <TextBlock Classes="note" TextWrapping="Wrap"><Run Classes="name" Text="{Binding Name}" /><Run Text="&#x2003;" /><Run Text="{Binding Summary}" Foreground="{DynamicResource QuietBrush}" /></TextBlock>
+                  </DockPanel>
+                  <TextBlock Text="{Binding Description}" TextWrapping="Wrap"
+                             IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                </StackPanel>
+              </Border>
             </DataTemplate>
           </ListBox.ItemTemplate>
         </ListBox>
       </DockPanel>
 
       <!-- The content is the VoiceChoice that is selected. -->
-      <Panel Grid.Column="1">
-        <TextBlock x:Name="DetailsHint" Foreground="{DynamicResource QuietBrush}" TextWrapping="Wrap"
-                   Text="Select a voice to hear it and see its details." />
-        <ScrollViewer>
-          <ContentControl x:Name="Details" IsVisible="False"
-                          HorizontalContentAlignment="Stretch">
-            <ContentControl.ContentTemplate>
-              <DataTemplate DataType="m:VoiceChoice">
-                <StackPanel Spacing="12">
-                  <TextBlock Text="{Binding Name}" FontSize="{DynamicResource TitleTextSize}" FontWeight="SemiBold"
-                             TextWrapping="Wrap" />
-                  <m:PlayButtons Classes="whole" PlayClick="OnPlay" RewindClick="OnRewind"
-                                 IsPlaying="{Binding $parent[m:VoiceWindow].IsSamplePlaying}"
-                                 IsBusy="{Binding $parent[m:VoiceWindow].IsSampleLoading}"
-                                 IsLooping="{Binding $parent[m:VoiceWindow].IsSampleLooping}"
-                                 IsEnabled="{Binding Sample, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                 PlayTip="Hear a sample of this voice, or pause it" />
-                  <TextBlock Text="{Binding Description}" TextWrapping="Wrap"
-                             IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                  <ItemsControl ItemsSource="{Binding Details}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate DataType="m:VoiceDetail">
-                        <StackPanel Classes="field">
-                          <TextBlock Text="{Binding Label}" />
-                          <SelectableTextBlock Text="{Binding Value}" TextWrapping="Wrap" />
-                        </StackPanel>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                </StackPanel>
-              </DataTemplate>
-            </ContentControl.ContentTemplate>
-          </ContentControl>
-        </ScrollViewer>
-      </Panel>
+      <Border Grid.Column="1" Background="{DynamicResource DetailsBrush}"
+              BorderBrush="{DynamicResource RuleBrush}" BorderThickness="1,0,0,0">
+        <Panel>
+          <TextBlock x:Name="DetailsHint" Foreground="{DynamicResource QuietBrush}" TextWrapping="Wrap"
+                     Margin="23,21" Text="Select a voice to hear it and see its details." />
+          <ScrollViewer>
+            <ContentControl x:Name="Details" IsVisible="False" Margin="23,18,23,21"
+                            HorizontalContentAlignment="Stretch">
+              <ContentControl.ContentTemplate>
+                <DataTemplate DataType="m:VoiceChoice">
+                  <StackPanel>
+                    <TextBlock Text="{Binding Name}" FontFamily="{DynamicResource HeadingFont}"
+                               FontSize="{DynamicResource VoiceNameTextSize}" TextWrapping="Wrap" />
+                    <m:PlayButtons Classes="whole" Margin="0,14,0,0" PlayClick="OnPlay" RewindClick="OnRewind"
+                                   IsPlaying="{Binding $parent[m:VoiceWindow].IsSamplePlaying}"
+                                   IsBusy="{Binding $parent[m:VoiceWindow].IsSampleLoading}"
+                                   IsLooping="{Binding $parent[m:VoiceWindow].IsSampleLooping}"
+                                   IsEnabled="{Binding Sample, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                   PlayTip="Hear a sample of this voice, or pause it" />
+                    <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Margin="0,18,0,0"
+                               FontFamily="{DynamicResource HeadingFont}" FontSize="{DynamicResource ReadingTextSize}"
+                               LineHeight="{DynamicResource ReadingLineHeight}" FontFeatures="lnum"
+                               IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <Border Height="1" Background="{DynamicResource RuleBrush}" Margin="0,18" />
+                    <ItemsControl ItemsSource="{Binding Details}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <StackPanel Spacing="12" />
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="m:VoiceDetail">
+                          <DockPanel>
+                            <TextBlock Text="{Binding Label}" Classes="about" />
+                            <SelectableTextBlock Text="{Binding Value}" TextWrapping="Wrap" />
+                          </DockPanel>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <DockPanel Margin="0,12,0,0" IsVisible="{Binding Tags.Count}">
+                      <TextBlock Text="Tags" Classes="about" Margin="0,2,0,0" />
+                      <ItemsControl ItemsSource="{Binding Tags}">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate>
+                            <WrapPanel ItemSpacing="5" LineSpacing="5" />
+                          </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="x:String">
+                            <Border Classes="tag">
+                              <!-- There can be many, so Tab goes past them. -->
+                              <SelectableTextBlock Text="{Binding}" Classes="note" TextWrapping="Wrap"
+                                                   KeyboardNavigation.IsTabStop="False" />
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </DockPanel>
+                  </StackPanel>
+                </DataTemplate>
+              </ContentControl.ContentTemplate>
+            </ContentControl>
+          </ScrollViewer>
+        </Panel>
+      </Border>
     </Grid>
-  </DockPanel>
+
+    <Border Grid.Row="2" Classes="footer">
+      <DockPanel>
+        <m:HelpButton DockPanel.Dock="Left" Margin="0,0,12,0" />
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Spacing="8">
+          <Button x:Name="ChooseButton" Content="Use This Voice" IsDefault="True" IsEnabled="False"
+                  Click="OnChoose" />
+          <Button Content="Cancel" IsCancel="True" Click="OnCancel" />
+        </StackPanel>
+        <!-- The strip has room for three lines. -->
+        <TextBlock x:Name="Status" Classes="note" Foreground="{DynamicResource QuietBrush}"
+                   TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"
+                   VerticalAlignment="Center" Margin="0,0,16,0"
+                   ToolTip.Tip="{Binding $self.Text}" />
+      </DockPanel>
+    </Border>
+  </Grid>
 </Window>

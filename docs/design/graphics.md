@@ -440,7 +440,7 @@ Each step is built in a new session, one at a time, because nearly all of them c
 | 4 | The panels: compact rows, the pairs, the values that are set, and each kind of entry | Large | 2 | Yes |
 | 5 | The styled text of the lists above the script, and of recipes there, in the panel and in Synthesize | Medium | 1, 2 | Yes |
 | 6 | The rest of Synthesize, and Tap Rhythm | Medium | 2, 5 | Yes |
-| 7 | Voices, and Trim & Level | Medium | 2 | |
+| 7 | Voices, and Trim & Level | Medium | 2 | Yes |
 | 8 | Generate Speech, Export, Multi-Track Export and their progress | Medium | 2 | |
 | 9 | The other dialogs, with Welcome, About and the tutorial's balloon | Medium | 2 | |
 | 10 | The screenshots and the text of the help, and a last look at everything with small windows and large text | Small | All | |
@@ -525,6 +525,18 @@ The top and the strip with the buttons are the classes `header` and `footer`, an
 - **Stop** has ordinary lettering, where the mock-up has red, and check boxes stay teal.
 - **The smallest window of Tap Rhythm** is 560 high and not 520, so that the notes fit.
 - **The red line** is hard to see in Walnut where it crosses the block that is lit, as the two colors are nearly as light.
+
+### Step 7, Voices and Trim & Level
+
+The list of voices makes only the rows that can be seen, as before, and is as quick. These things were settled while building it:
+
+- **The filters** had the numbers already. Language is a little wider than the others, so that its number fits in the smallest window.
+- **Without results,** the list is empty under **0 of 376 voices**, where the mock-up has a sentence too.
+- **The messages at the bottom of Voices** have room for three lines. A longer one is cut off, and its tooltip has all of it.
+- **Tab** goes past the tags, as there can be many. In Trim & Level it goes from the handles to the volume and then to the buttons.
+- **The handles** keep their size of 13 by 20, where the mock-up has 14 by 22, and the one that is used is on top of the other.
+- **The times that are kept** have lining figures, as the directions in the script do.
+- **The red edge of the warning** is 4 wide, like that of the problems, where the mock-up has 3. Its room is kept for the longest text at any width.
 
 ## Still to review
 

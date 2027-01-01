@@ -29,15 +29,21 @@ public class TrimBar: Panel {
     public static readonly StyledProperty<double?> PlayPositionProperty =
         AvaloniaProperty.Register<TrimBar, double?>(nameof(PlayPosition));
 
-    // The size of a handle, which is a square with a triangle under it that points at the line. The
+    // The size of a handle, which is a tab with two grooves and a point under it at the line. The
     // grip is as wide all the way down, so that the line is easy to catch.
     const double GripWidth = 13, HandleHeight = 20;
+
+    static readonly Geometry
+        Tab = Geometry.Parse("M2,0 H11 Q13,0 13,2 V13 L6.5,20 L0,13 V2 Q0,0 2,0 Z"),
+        Grooves = Geometry.Parse("M4.5,4 V11 M8.5,4 V11");
 
     const double PlayLineWidth = 2;
 
     // Trims are set in steps of this many seconds, and at least one step of the sound is kept.
     const double Step = 0.01;
 
+    // What the waveform is on.
+    readonly Border field = MakePart("field");
     readonly WaveformView view = new();
 
     // These cover what is trimmed.
@@ -63,7 +69,7 @@ public class TrimBar: Panel {
         startGrip.Focusable = endGrip.Focusable = true;
         AutomationProperties.SetName(startGrip, "Trim start");
         AutomationProperties.SetName(endGrip, "Trim end");
-        Children.AddRange([view, startCut, endCut, topGuide, bottomGuide, playLine,
+        Children.AddRange([field, view, startCut, endCut, topGuide, bottomGuide, playLine,
                            startGrip, endGrip]);
         playLine.IsVisible = IsEnabled = false;
     }
@@ -130,12 +136,12 @@ public class TrimBar: Panel {
         line.Width = 1;
         line.HorizontalAlignment = HorizontalAlignment.Center;
         line.Margin = new Thickness(0, HandleHeight, 0, 0);
-        var handle = new Path {
-            Data              = Geometry.Parse("M0,0 H13 V13 L6.5,20 L0,13 Z"),
-            VerticalAlignment = VerticalAlignment.Top,
-        };
+        var tab = new Path { Data = Tab, VerticalAlignment = VerticalAlignment.Top };
+        var grooves = new Path { Data = Grooves, VerticalAlignment = VerticalAlignment.Top };
+        tab.Classes.Add("tab");
+        grooves.Classes.Add("grooves");
         grip.Background = Brushes.Transparent;
-        grip.Child = new Panel { Children = { line, handle } };
+        grip.Child = new Panel { Children = { line, tab, grooves } };
         return grip;
     }
 
@@ -165,6 +171,7 @@ public class TrimBar: Panel {
             left = StartSeconds / length * width;
             right = width - EndSeconds / length * width;
         }
+        field.Arrange(new Rect(margin, HandleHeight, width, height));
         view.Arrange(new Rect(margin, HandleHeight, width, height));
         startCut.Arrange(new Rect(margin, HandleHeight, left, height));
         endCut.Arrange(new Rect(margin + right, HandleHeight, width - right, height));

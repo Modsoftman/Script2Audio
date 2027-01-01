@@ -10,6 +10,7 @@ using System.IO;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
@@ -28,7 +29,9 @@ public class TrimWindow: Window {
     readonly SamplePlayer player;
     readonly TrimBar bar;
     readonly ScrollViewer scroller;
-    readonly TextBlock status, startText, keptText, endText, limitText;
+    readonly TextBlock status, keptText;
+    readonly Run startText, endText, highestText;
+    readonly Border warning;
     readonly Button zoomOutButton, zoomInButton;
     readonly PlayButtons playButtons;
     readonly ComboBox volumeBox;
@@ -67,10 +70,11 @@ public class TrimWindow: Window {
         bar = this.FindControl<TrimBar>("TrimBar");
         scroller = this.FindControl<ScrollViewer>("Scroller");
         status = this.FindControl<TextBlock>("Status");
-        startText = this.FindControl<TextBlock>("StartText");
+        startText = this.FindNameScope().Find<Run>("StartText");
         keptText = this.FindControl<TextBlock>("KeptText");
-        endText = this.FindControl<TextBlock>("EndText");
-        limitText = this.FindControl<TextBlock>("LimitText");
+        endText = this.FindNameScope().Find<Run>("EndText");
+        warning = this.FindControl<Border>("Warning");
+        highestText = this.FindNameScope().Find<Run>("HighestText");
         zoomOutButton = this.FindControl<Button>("ZoomOutButton");
         zoomInButton = this.FindControl<Button>("ZoomInButton");
         playButtons = this.FindControl<PlayButtons>("PlayButtons");
@@ -148,9 +152,9 @@ public class TrimWindow: Window {
     void ShowTrims() {
         if(bar.Waveform is not Waveform waveform) return;
         double kept = Math.Max(0, waveform.Seconds - bar.StartSeconds - bar.EndSeconds);
-        startText.Text = Invariant($"Trim start: {bar.StartSeconds:0.00}s");
+        startText.Text = Invariant($"{bar.StartSeconds:0.00}s");
         keptText.Text = Invariant($"{kept:0.00}s of {waveform.Seconds:0.00}s is kept");
-        endText.Text = Invariant($"Trim end: {bar.EndSeconds:0.00}s");
+        endText.Text = Invariant($"{bar.EndSeconds:0.00}s");
         ShowLimit();
 
         static string Invariant(FormattableString text) {
@@ -171,9 +175,8 @@ public class TrimWindow: Window {
     void ShowLimit() {
         float lowest = bar.Limiting?.Lowest ?? 1;
         double highest = Loudness.ToVolume(bar.Level * lowest) / sharedVolume * 100;
-        limitText.Text = lowest == 1 ? "" :
-            "Too loud: the limiter is turning down the loudest parts. To avoid that, use a " +
-            $"volume of {Math.Floor(highest)}% or less.";
+        warning.IsVisible = lowest != 1;
+        highestText.Text = $"{Math.Floor(highest)}% or less.";
     }
 
 

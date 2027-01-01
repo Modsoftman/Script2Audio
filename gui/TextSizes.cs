@@ -95,6 +95,10 @@ public class TextSizes {
             // What the user types, and the headings of the script.
             ["TextSize"]            = (double)size,
             ["TitleTextSize"]       = Of(26),
+            // The name of a voice in its dialog, and what is read there at leisure.
+            ["VoiceNameTextSize"]   = Of(28),
+            ["ReadingTextSize"]     = Of(17),
+            ["ReadingLineHeight"]   = Of(25),
             ["ChapterTextSize"]     = Of(21),
             ["PageHeadingTextSize"] = Of(19),
             ["SectionTextSize"]     = Of(18),
