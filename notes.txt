@@ -1,0 +1,3 @@
+- Wrap comments to script doesn't work (testing on synth example) - that's a regression from a previously working state. Put in a good test for that. Squash the script, Wrap all comments, make the script wide, do it again, squash the script, wrap again. (sort of thing)
+- For a bookmark on a cue. Select the cue when jumping to it, not the above attached comment.
+- when selecting cues, highlight and go to any associated Nav pane entry.

@@ -1,0 +1,2 @@
+- add ! for staccato notes
+- glissando on piano
