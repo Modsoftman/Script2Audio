@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
-// What can be seen and typed of a sound while the lines of its recipe are hidden: the comment above
-// it, and its name. Whatever is typed or pasted there, the recipe and everything after the name
-// stay exactly as they are.
+// What can be seen and typed of a sound while its recipe is hidden: its name and the comments
+// above and below it.
 
 using System;
 using System.Collections.Generic;
@@ -10,10 +9,11 @@ using System.Linq;
 
 
 // FOLDED SOUND
-// The comment is null if there is none. Otherwise it is all of the entry's text before the line
-// with the name. "NameStart" is where the name starts in that text. The name goes on to the colon.
+// The comments above and below are null where there are none. The name goes on to the colon.
+// "BelowStart" is one past the end if there is no comment below.
 //
-public record FoldedSound(string Comment, string Name, int NameStart) {
+public record FoldedSound(string Comment, string Name, int NameStart,
+                          string Below,   int BelowStart) {
     public int NameEnd => NameStart + Name.Length;
 
 
@@ -30,7 +30,18 @@ public record FoldedSound(string Comment, string Name, int NameStart) {
         int colon = line.IndexOf(':'), indent = line.Length - line.TrimStart().Length;
         if(colon < 0) return null;
         string comment = marks.Take(index).Any(mark => mark) ? sound.Text[..(start - 1)] : null;
-        return new FoldedSound(comment, line[indent..colon], start + indent);
+        int last = lines.Length - 1;
+        while(last > index && (marks[last] || lines[last].Trim() == "")) last--;
+        int below = Array.FindIndex(marks, last + 1, mark => mark);
+        int belowStart = below < 0 ? sound.Text.Length + 1 :
+                         lines.Take(below).Sum(part => part.Length + 1);
+        if(below >= 0 && !sound.Path.Contains(']') &&
+           RecipeSource.Find(sound) is (_, int end) && belowStart < end) {
+            below = -1;
+            belowStart = sound.Text.Length + 1;
+        }
+        return new FoldedSound(comment, line[indent..colon], start + indent,
+                               below < 0 ? null : sound.Text[belowStart..], belowStart);
     }
 
 
@@ -41,7 +52,8 @@ public record FoldedSound(string Comment, string Name, int NameStart) {
     public bool Shows(int start, int length) {
         int end = start + length;
         return Comment is not null && end <= Comment.Length ||
-               start >= NameStart && end <= NameEnd + 1;
+               start >= NameStart && end <= NameEnd + 1 ||
+               Below is not null && start >= BelowStart && end <= BelowStart + Below.Length;
     }
 
 
@@ -94,7 +106,11 @@ public record FoldedSound(string Comment, string Name, int NameStart) {
     // Returns the whole text of the sound, which this is from, with another comment that FitComment
     // returned, or without one if that is empty.
     //
-    public string ReplaceComment(SoundEntry sound, string comment) {
+    public string ReplaceComment(SoundEntry sound, string comment, bool below = false) {
+        if(below) {
+            string recipe = sound.Text[..(BelowStart - 1)];
+            return Check(sound, comment == "" ? recipe : recipe + "\n" + comment);
+        }
         string rest = Comment is null ? sound.Text : sound.Text[(Comment.Length + 1)..];
         return Check(sound, comment == "" ? rest : comment + "\n" + rest);
     }
@@ -108,11 +124,12 @@ public record FoldedSound(string Comment, string Name, int NameStart) {
         return Check(sound, sound.Text[..NameStart] + name + sound.Text[NameEnd..]);
     }
 
-    // Returns the text, or null if it isn't the same from the colon on, however it is read.
+    // Returns the text, or null if its hidden recipe would be read differently.
     string Check(SoundEntry sound, string text) {
         var changed = new SoundEntry { Text = text };
-        return changed.Folded is FoldedSound now && text[now.NameEnd..] == sound.Text[NameEnd..]
-            ? text : null;
+        return changed.Folded is FoldedSound now &&
+               text.AsSpan(now.NameEnd, now.BelowStart - 1 - now.NameEnd).SequenceEqual(
+                   sound.Text.AsSpan(NameEnd, BelowStart - 1 - NameEnd)) ? text : null;
     }
 
     static (string Text, int Position) JoinLineEndings(string text, int position) {

@@ -389,7 +389,7 @@ The blank lines of a file mean nothing, apart from the one between two dialogs, 
 Each blank line then has a row of its own, and there is a thin rule under everything. Click a blank line, or go to it with the arrow keys. Then:
 
 - **Press Enter** to add another.
-- **Press Backspace or Delete** to take it away. The last one between two dialogs has to stay, or they would be read as one.
+- **Press Backspace or Delete** to take it away. Removing the last blank beside a comment closes the gap, just as the controls in the [comment panel](#comments) do. The last blank between two dialogs has to stay, or they would be read as one.
 - **Type something** to start a new entry there, of whatever kind the section has. The blank lines above and below it stay. The first line under the title is for the options of the whole script, and under **Voices** or **Sounds** a `[` there starts those of the section.
 - **Press Tab** for the list of what the line can start with, in any section. It doesn't open by itself in a blank line.
 
@@ -422,17 +422,24 @@ A comment is a note for yourself, or a part of the script that is turned off for
 - **Type `//` at the start of a line** to make that line a comment. Elsewhere in a line, `//` is part of the text.
 - **Type `/*` at the start of a line** for a comment that can have several lines, even blank ones. The app adds the `*/` that ends it, and moves anything after the cursor to the line below. Press Enter for another line of the comment. When you are done, type `*/`, which takes the place of the one that is there, or go past it with the arrow keys.
 - **To add a comment above a character or a sound that the script uses,** type `//` or `/*` in front of its name. The comment gets a line of its own, and the name moves down to the next.
-- **After the `*/`,** press Enter to write what the comment is about, which is then attached to it, or to go to it if it is there already. Press Enter twice to leave the comment in a row of its own. Backspace goes back into the comment, and takes it away once it is empty.
-- **Press Enter in a `//` comment** to go on with it on another line, which starts with `//` too.
-- **Press Backspace straight after that** to write what the comment is about instead, such as a dialog or a sound cue, which is then attached to the comment. If that is under the comment already, Backspace takes the empty line away. To leave the comment in a row of its own, press Enter again after the Backspace.
-- **To attach a comment that is in a row of its own to the entry under it,** press Backspace at the start of that entry, or Delete at the end of the comment. To separate them again, press Enter at the start of the entry's first line under the comment.
-- **Press Ctrl+/, or choose Edit > Comment Out,** to turn the entry that you are in off, or that is selected. It puts `//` in front of each of its lines, even those that are comments already. Press it again, or choose **Edit > Uncomment**, to take one `//` off each line, and the entry is back as it was. Uncommenting a comment in `/*` and `*/` takes those away, and what was inside becomes entries of its own. One **Undo** puts back either.
+- **Press Enter in a `//` line** to start another line with `// `. A line containing just `//` makes a paragraph break. Press Backspace just after the prefix on an empty comment line to remove it. Press Enter on the resulting plain line to continue outside the comment.
+- **Press Enter inside a `/* */` comment** to start a line without added indentation. Press Enter after `*/` to write what the comment is about, which is then attached to it, or to go to it if it is there already. Press Enter twice to leave the comment in a row of its own.
+- **Press Ctrl+Enter in either kind of comment** to go straight to what follows it without changing the comment's text or layout.
+- **With the caret in an entry's text, press Ctrl+/, or choose Edit > Comment Out,** to turn the entry off. It puts `//` in front of each of its lines, even those that are comments already. Select the resulting comment and press Ctrl+/ again, or choose **Uncomment**, to restore the text. **Uncomment** is available on standalone comments. Uncommenting a `/* */` block makes entries from the text inside it. One **Undo** puts back either.
 
-![A comment by itself, and one that is part of a dialog](screenshots/comments.png)
+![A standalone comment with its editor open, and a comment attached to a dialog](screenshots/comments.png)
 
 1. **A comment with a blank line before and after it** has a row of its own, in dim slanting letters.
-2. **A comment that touches an entry,** above it, below it or between the lines of a dialog, is part of that entry. It is in the same box, dimmed, and goes with the entry when it is moved, cut, copied or deleted. The entry keeps all its settings in the panel, and its speech, as the comment changes nothing that is sent.
-3. **The panel of a comment by itself** only has an **Uncomment** button.
+2. **An attached comment** touches an entry above or below it, or sits between its lines. Moving the entry carries the comment with it. Select the comment to edit, move or delete it on its own. When you move it, it is attached to the entry that it is then beside, while a comment in a row of its own stays in one.
+3. **The panel follows the caret** and shows one run of `//` lines or one `/* */` block at a time. Edit the markers, indentation and line breaks as written. A complete edit reaches the script as you type. While the text in the box is incomplete, the script keeps the last valid edit. What is incomplete is dropped if you go to another comment, or change this one in the script.
+
+Comments between lines of a recipe stay with the recipe. Edit them with the recipe in the script or in the panel's source box. They are shown or hidden with the rest of the recipe, and **Wrap All Comments** skips them.
+
+Drag the grip under the comment box to resize it. Double-click the grip to fit the box to the comment. The app remembers the height for the next comment.
+
+**Gap above** and **Gap below** show how many blank lines separate the comment from the next row on each side. Use **+**, **−**, or type a count and press Enter. Zero closes the gap. Two runs of `//` lines then become one comment, while neighboring block comments keep separate editors. **Undo** restores the previous gap and both comments if they merged. The controls also work with blank lines hidden.
+
+**Rewrap** rewrites the current `//` comment to fit the script, the panel, or a character count. It counts the indentation and prefix in the width and keeps bare `//` lines as paragraph breaks. The app remembers which width you chose. **Edit > Wrap All Comments** uses the script width throughout the document, including for prose attached above or below a sound. It skips block comments, comments inside recipes, and any `//` comment that looks like disabled script or deliberate layout. The status line reports how many comments it changed and skipped. Each wrap command is one step to undo.
 
 A character or a sound that the script uses can't be commented out, as the script would lose it. A heading that is commented out isn't numbered, and isn't in the [navigation pane](#the-navigation-pane) or the **Navigate** menu. [Find and replace](#find-and-replace) looks in comments too, unless it is set to **Dialog only**.
 
@@ -990,9 +997,9 @@ These are single sounds that need no notes and have nothing to set. Under **Synt
 
 ### Show or hide a long recipe
 
-If the recipe of a sound in **Sounds** goes over several lines, those are hidden when you open a script, so that only the name of the sound is left, with the comment above it if it has one. Click the small **+** in its brackets to show the lines, and the **−** to the left of them to hide them again. The tour of the [tutorial](#open-the-example-tutorial) starts by showing the recipe of the storm, which it explains.
+If a recipe in **Sounds** spans several lines, it opens folded. The sound's name and any comments attached above or below the recipe stay visible. Click the small **+** in its brackets to show the recipe, including its internal comments, and the **−** to its left to fold it again. The [tutorial](#open-the-example-tutorial) starts by showing the recipe for the storm.
 
-To change the comment or the name of such a sound, click it and type. The rest of the recipe stays hidden and exactly as it is, whatever you type or paste: a line in the comment gets a `//` if it has none, and a name can't have a colon. If you delete the whole comment, you can type another in its place until you go somewhere else. The arrow keys go from the comment to the name and on to the next sound. If you press **Enter** while the sound is selected, the cursor goes to its comment, or to its name if it has none.
+Click a visible comment or the sound's name to edit it while the recipe is folded. A line in a comment gets a `//` if it has none, and a name can't have a colon. If you delete the whole comment, you can type another in its place until you go somewhere else. The arrow keys go through the comment above, the name and the comment below in order.
 
 To see and change all of the sound in the panel while its recipe stays hidden, click beside the text instead. Only the **+** shows the lines in the script, or [Find](#find-and-replace) if what it finds is in them. Showing or hiding them changes nothing in the script.
 
@@ -1121,7 +1128,7 @@ The bar on the left of each entry shows whether it can be heard:
 3. **Red:** changed since its speech was generated, so it needs new speech. Red also marks a [mistake](#fix-problems). Point at the bar to see which it is.
 4. **No bar:** its speech has never been generated.
 
-Headings and comments on their own are silent, so they have a yellow bar if what is above and below them does. A passage that is ready then has one bar without a gap.
+Comments in the script have a yellow bar because they need no audio. Headings follow the readiness of the audio around them. The bar runs through both comments and blank lines in a playable passage, and stops at an entry that still needs audio or has a mistake.
 
 A line in **Voices**, **Sounds** or **Pronunciations** can have a yellow bar too, once everything that uses it is ready, or a red one for a mistake. The line that you are in can also have a bar that only shows that you are there.
 
@@ -1340,14 +1347,15 @@ If something doesn't work as this help says, or you have a suggestion, [open an 
 | Ctrl+R | Replace |
 | F3 and Shift+F3 | Go to the next match, or the one before |
 | Alt+Left and Alt+Right | Go back to where you were, or forward again |
-| Alt+Up and Alt+Down | Move the entry up or down |
+| Alt+Up and Alt+Down | Move the selected entry or comment up or down |
 | Ctrl+Shift+O | Show or hide the navigation pane |
 | Ctrl+`+` and Ctrl+`-` | Make [the text](#the-size-of-the-text) larger or smaller |
 | Ctrl+0 | Put the text back to its normal size |
 | Ctrl+/ | Comment out the entry, or uncomment it. On a keyboard where `/` needs Shift, Ctrl+Shift and that key does it too. |
+| Ctrl+Enter | Continue after the comment at the caret |
 | Ctrl+X, Ctrl+C, Ctrl+V | Cut, copy and paste |
 | Ctrl+A | Select all the text of the entry |
-| Up and down arrows | Go to the entry before or after, when the cursor isn't in the text of one |
+| Up and down arrows | Go to the preceding or following entry or comment when the caret is outside the text |
 | Enter | Put the cursor in the entry that is selected |
 
 ## The command line

@@ -25,9 +25,18 @@ public class FoldedBox: TextBox {
 
     // Whether this is for the name, and not the comment.
     public bool IsName => LineText.GetKind(this) == LineKind.Name;
+    public bool IsBelow { get; set; }
 
     // Where its text starts in that of the entry.
-    public int Start => IsName ? (DataContext as SoundEntry)?.Folded?.NameStart ?? 0 : 0;
+    public int Start {
+        get {
+            FoldedSound folded = (DataContext as SoundEntry)?.Folded;
+            if(folded is null) return 0;
+            if(IsName) return folded.NameStart;
+            if(IsBelow) return folded.Below is null ? folded.BelowStart - 1 : folded.BelowStart;
+            return 0;
+        }
+    }
 
     // Changes the script to what was typed, with "change", and the text here to "text", which is
     // what that became.

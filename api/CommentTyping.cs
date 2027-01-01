@@ -78,22 +78,20 @@ public static class CommentTyping {
     public static (string Text, int Position)? Enter(TextEntry entry, int position) {
         string[] lines = entry.Text.Split('\n');
         (int index, int column) = FindLine(lines, position);
-        if(FindSpan(lines, index) is not CommentSpan span ||
-           column < StartOfText(lines, span, index)) {
-            return null;
-        }
+        if(FindSpan(lines, index) is not CommentSpan span) return null;
+        int lineStart = position - column;
         string line = lines[index];
         if(!span.IsBlock) {
             int marker = AfterMarker(line);
-            bool hasBlank = marker == line.Length || char.IsWhiteSpace(line[marker]);
-            string start = line[..marker] + (hasBlank ? " " : "");
+            if(column < marker) column = marker;
+            string start = line[..marker] + " ";
             string before = line[..column].TrimEnd();
             lines[index] = before + "\n" + start + line[column..].Trim();
             return (string.Join('\n', lines),
-                    position - column + before.Length + 1 + start.Length);
+                    lineStart + before.Length + 1 + start.Length);
         }
 
-        int lineStart = position - column;
+        column = int.Max(column, StartOfText(lines, span, index));
         if(span.IsClosed && index == span.Last) {
             int end = line.LastIndexOf(ScriptComments.BlockEnd);
             if(column >= end + ScriptComments.BlockEnd.Length) {
@@ -140,13 +138,13 @@ public static class CommentTyping {
         string rest = line[AfterMarker(line)..].TrimStart();
         if(column != line.Length - rest.Length) return null;
         bool isUnderOne = index > 0 && FindSpan(lines, index - 1) is not null;
-        if(rest == "" && (HasLineUnder(lines, index) || isUnderOne && entry is OptionsEntry)) {
+        if(rest == "" && (HasLineUnder(lines, index) || entry is OptionsEntry)) {
             return WithoutLine();
         }
         // Without a name, the rest of a dialog is only what was under the line with it.
         bool saysNothing = entry.IsComment ||
                            entry is ScriptEntry { IsDialog: true, Speaker: null };
-        if(!isUnderOne || entry is OptionsEntry || rest != "" && !saysNothing) return null;
+        if(entry is OptionsEntry || rest != "" && (!isUnderOne || !saysNothing)) return null;
         lines[index] = rest;
         return (string.Join('\n', lines), position - column);
     }
@@ -179,7 +177,7 @@ public static class CommentTyping {
     // nothing on the line but what is typed there now. That stays in the entry, so that the
     // comment is attached to it.
     //
-    internal static bool IsUnderComment(TextEntry entry, int position) {
+    public static bool IsUnderComment(TextEntry entry, int position) {
         string[] lines = entry.Text.Split('\n');
         int index = FindLine(lines, position).Index;
         return index > 0 && index == lines.Length - 1 &&

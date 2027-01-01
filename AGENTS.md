@@ -50,7 +50,7 @@ The rules for each area are in the pages beside it. **Before you change a file, 
 
 | Before you change | Read |
 |---|---|
-| `Script.cs`, `ScriptParser`, `ScriptDocument*`, `ScriptComments`, `CommentTyping`, `FoldedSound`, `ScriptBlocks`, `Spacing`, `BlankLines`, `ScriptCompletion`, `Pronouncer`, `DivisionCounter`, or anything in the script format | [script.md](docs/architecture/script.md) |
+| `Script.cs`, `ScriptParser`, `ScriptDocument*`, `ScriptComments`, `CommentTyping`, `CommentText`, `RecipeSource`, `FoldedSound`, `ScriptBlocks`, `Spacing`, `BlankLines`, `ScriptCompletion`, `Pronouncer`, `DivisionCounter`, or anything in the script format | [script.md](docs/architecture/script.md) |
 | `ChapterLinks`, `ScriptSource`, `ScriptFiles`, `ScriptAssets`, `ChapterExporter`, `ScriptImporter`, `FileStates`, `RecoveryStore`, `Crash*`, `SettingsFile`, `RecentFiles`, or anything that opens, saves or deletes a user's file | [files.md](docs/architecture/files.md) |
 | `TaskAgiClient`, `SpeechCache`, `ScriptConverter`, `DialogSampler`, `Speech*`, `Take*`, `ScriptTakes`, `Voice*`, `Mp3*`, `ApiKey`, `UsageMeter`, or anything that generates speech | [speech.md](docs/architecture/speech.md) |
 | `SoundSampler`, `SoundCache`, `Synth*`, `InlineSound`, `Foley*`, `FlacDecoder`, `Waveform`, `api/foley`, `SynthWindow`, `TrimWindow` | [sounds.md](docs/architecture/sounds.md) |

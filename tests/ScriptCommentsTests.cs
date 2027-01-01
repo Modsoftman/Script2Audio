@@ -424,7 +424,7 @@ public class ScriptCommentsTests {
     // The | is the cursor. What is null does what the key always does.
     [Theory]
     [InlineData("Enter", "// a|\ndoor: x.mp3", "// a\n// |\ndoor: x.mp3")]
-    [InlineData("Enter", "//a |b\ndoor: x.mp3", "//a\n//|b\ndoor: x.mp3")]
+    [InlineData("Enter", "//a |b\ndoor: x.mp3", "//a\n// |b\ndoor: x.mp3")]
     [InlineData("Enter", "door: x.mp3\n// a|", "door: x.mp3\n// a\n// |")]
     [InlineData("Enter", "// a\n|door: x.mp3", null)]
     [InlineData("Enter", "/* a| */\ndoor: x.mp3", "/* a\n| */\ndoor: x.mp3")]
@@ -586,5 +586,159 @@ public class ScriptCommentsTests {
         Assert.Equal(SpeechCache.FileName(DialogSampler.ReadDialog(without.Entries[0])),
                      SpeechCache.FileName(dialog));
         Assert.Empty(DialogSampler.ReadDialog(Read(Header + "// Hi").Entries[0])?.Text ?? "");
+    }
+
+    [Fact]
+    public void ACommentEditKeepsItsLayoutAndTheUsedSound() {
+        const string note = "  /*  \n   | Hold until the cue. |  \n\t\n   */ ";
+        string script = Header.Replace("door: door.mp3", note + "\ndoor: door.mp3") + "{door}\n";
+        ScriptDocument document = Read(script);
+        SoundEntry sound = document.Sounds.Single();
+        var comment = Assert.Single(CommentText.Find(sound.Text));
+        Assert.Equal(note, comment.Read(sound));
+        Assert.Equal(script, Write(document));
+
+        Assert.False(comment.Replace(sound, "/* Incomplete"));
+        Assert.False(comment.Replace(sound, "// A note\nbell: bell.mp3"));
+        Assert.Equal(script, Write(document));
+        Assert.True(comment.Replace(sound, "  // Wait for the cue.  \n  //"));
+        Assert.Same(sound, document.Entries.Single().Cue.Sound);
+        Assert.Equal("door: door.mp3", sound.Content);
+        Assert.Equal(Write(document), Write(Read(Write(document))));
+    }
+
+    [Fact]
+    public void ClosingAndOpeningACommentGapKeepsTheUsedSoundAndOtherGaps() {
+        const string note = "// Close to the door.";
+        string script = Header.Replace("door: door.mp3", note + "\n\n\n\ndoor: door.mp3") +
+                        "{door}\n";
+        ScriptDocument document = Read(script);
+        SoundEntry sound = document.Sounds.Single(entry => !entry.IsComment);
+        TextEntry standalone = document.Page.Single(entry => entry.IsComment);
+        var lines = new BlankLines(document);
+        var history = new ScriptHistory(document, "Start");
+        CommentText comment = Assert.Single(CommentText.Find(standalone.Text));
+
+        history.Do(() => lines.SetAround(standalone, comment, above: false, 0));
+        Assert.Same(sound, document.Entries.Single().Cue.Sound);
+        Assert.Equal(note + "\ndoor: door.mp3", sound.Text);
+        Assert.Equal(script.Replace(note + "\n\n\n\n", note + "\n"), Write(document));
+        history.GoTo(history.Index - 1);
+        Assert.Equal(script, Write(document));
+        history.GoTo(history.Index + 1);
+        lines.Renew();
+
+        comment = Assert.Single(CommentText.Find(sound.Text));
+        history.Do(() => lines.SetAround(sound, comment, above: false, 3));
+        Assert.Same(sound, document.Entries.Single().Cue.Sound);
+        Assert.Equal(script, Write(document));
+    }
+
+    [Fact]
+    public void ACommentTouchingTwoCuesBelongsToTheLowerCue() {
+        const string note = "  // Leave a beat.";
+        const string firstCue = "{door}";
+        const string secondCue = "{door; delay=1}";
+        string script = Header + firstCue + "\n\n" + note + "\n\n" + secondCue + "\n";
+        ScriptDocument document = Read(script);
+        ScriptEntry first = document.Entries[0], second = document.Entries[2];
+        ScriptEntry standalone = document.Entries[1];
+        var gaps = new BlankLines(document);
+
+        var comment = Assert.Single(CommentText.Find(standalone.Text));
+        Assert.Equal((first, firstCue.Length + 1), gaps.SetAround(standalone, comment, true, 0));
+        Assert.Equal(Header + firstCue + "\n" + note + "\n\n" + secondCue + "\n",
+                     Write(document));
+
+        comment = Assert.Single(CommentText.Find(first.Text));
+        Assert.Equal((second, 0), gaps.SetAround(first, comment, false, 0));
+        Assert.Equal(firstCue, first.Text);
+        Assert.Equal(note + "\n" + secondCue, second.Text);
+        Assert.Equal(document.Entries.Select(entry => entry.Text),
+                     Read(Write(document)).Entries.Select(entry => entry.Text));
+    }
+
+    [Fact]
+    public void MovingACommentKeepsTheUsedSoundAndWhatStandsAlone() {
+        const string note = "// Close to the door.";
+        ScriptDocument document = Read(Header.Replace(
+            "door: door.mp3", "// Alone.\n\n" + note + "\ndoor: door.mp3") + "{door}\n");
+        SoundEntry sound = document.Entries.Single().Cue.Sound;
+        TextEntry Move(TextEntry entry, int direction) {
+            CommentText comment = Assert.Single(CommentText.Find(entry.Text));
+            TextEntry moved = new BlankLines(document).MoveComment(entry, comment, direction).Entry;
+            Assert.Same(sound, document.Entries.Single().Cue.Sound);
+            Assert.Equal("door: door.mp3", sound.Content);
+            Assert.Equal(document.Page.Where(row => row.Text != "").Select(row => row.Text),
+                         Read(Write(document)).Page.Where(row => row.Text != "")
+                                              .Select(row => row.Text));
+            return moved;
+        }
+        Assert.Same(sound, Move(sound, 1));
+        Assert.Equal("door: door.mp3\n" + note, sound.Text);
+        TextEntry alone = Move(document.Page.First(row => row.IsComment), 1);
+        Assert.Equal("// Alone.", alone.Text);
+        Assert.Equal("door: door.mp3\n" + note, sound.Text);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ARecipeCommentEditKeepsTheSoundAndSurvivesSaving(bool inline) {
+        const string oldRecipe = "[weather, t=60\n  rain:4\n  // Wait here.\n  wind:4]";
+        const string newRecipe =
+            "[weather, t=60\n  rain:4\n  /* Hold\n     for the wind. */\n  wind:4]";
+        string script = inline ? Header + "{" + oldRecipe + "; under}\n"
+            : Header.Replace("door.mp3", oldRecipe) + "{door}\n";
+        ScriptDocument document = Read(script);
+        TextEntry entry = inline ? document.Entries.Single() : document.Sounds.Single();
+        Assert.Equal(oldRecipe, entry.SourceText);
+        Assert.Equal((0, 0), document.WrapComments((_, _) => true));
+        entry.SourceText = newRecipe;
+        Assert.Equal(newRecipe, entry.SourceText);
+        string saved = Write(document);
+        Assert.Equal(script.Replace(oldRecipe, newRecipe), saved);
+        Assert.Equal(saved, Write(Read(saved)));
+        Assert.Equal(Parse(script).Script.Blocks.Select(WithoutLines),
+                     Parse(saved).Script.Blocks.Select(WithoutLines));
+    }
+
+    [Fact]
+    public void BulkWrapReflowsBothEndsOfASoundAndLeavesItsRecipeAlone() {
+        const string recipe = "door: [weather, t=60\n  rain:4\n  // Wait for the wind.\n  wind:4]";
+        const string above = "// Timing: Leave a moment after the first line.";
+        const string below = "// Playback: Keep the sound under the conversation.";
+        const string disabled = "// Old door: sounds/door.wav\n// A version to keep.";
+        string script = Header.Replace("door: door.mp3", $"{above}\n{recipe}\n{below}") +
+                        "{door}\n";
+        script = script.Replace("\n\nScript", $"\n\n{disabled}\nbackup: backup.wav\n\nScript");
+        ScriptDocument document = Read(script);
+        SoundEntry sound = document.Entries.Single().Cue.Sound;
+        string path = sound.Path;
+
+        Assert.Equal((2, 1), document.WrapComments((_, line) => line.Length <= 28));
+        string wrapped = Write(document);
+        Assert.Contains("// Timing: Leave a moment\n// after the first line.", wrapped);
+        Assert.Contains("// Playback: Keep the sound\n// under the conversation.", wrapped);
+        Assert.Contains(recipe, wrapped);
+        Assert.Contains(disabled, wrapped);
+        Assert.Same(sound, document.Entries.Single().Cue.Sound);
+        Assert.Equal(path, sound.Path);
+        Assert.Equal(wrapped, Write(Read(wrapped)));
+    }
+
+    [Fact]
+    public void BulkWrapKeepsDisabledScriptAndDeliberateLayoutIntact() {
+        const string prose = "// The door opens slowly.\n// A shadow crosses the floor.\n";
+        const string disabled = "// Stop here.\n// {door}\n// Mara: Wait for me.\n";
+        const string columns = "//   Name   Time\n//   Door   Later\n";
+        const string notes = "// C4 E4 G4 C5\n";
+        const string continuation = "Mara: A long line.\n// Skip these words for now.\nCarry on.\n";
+        string script = Header + prose + "\n" + disabled + "\n" + columns + "\n" + notes +
+                        "\n" + continuation;
+        ScriptDocument document = Read(script);
+        Assert.Equal((1, 4), document.WrapComments((_, line) => line.Length <= 72));
+        const string wrapped = "// The door opens slowly. A shadow crosses the floor.\n";
+        Assert.Equal(script.Replace(prose, wrapped), Write(document));
     }
 }

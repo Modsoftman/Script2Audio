@@ -66,7 +66,8 @@ public static class ScriptDocumentFile {
         };
         bool hasTitle = !ScriptParser.IsAnyHeading(lines[0]);
         if(hasTitle) document.Title = lines[0];
-        List<string> indented = ScriptParser.DecodeLines(file, problems, keepsIndents: true);
+        List<string> indented = ScriptParser.DecodeLines(file, problems, keepsIndents: true,
+                                                        keepsTrailingSpaces: true);
         var reader = new Reader(document, lines, indented, hasTitle ? 1 : 0);
         reader.Read();
         addBlocks ??= (document, blocks) => {
@@ -140,7 +141,8 @@ public static class ScriptDocumentFile {
             return lines.Where((_, i) => i != 1 || !chapter.HasBackLink).ToList();
         }
         var reader = new Reader(document, WithoutLink(chapter.Lines), WithoutLink(
-            ScriptParser.DecodeLines(chapter.Bytes, new List<Problem>(), keepsIndents: true)));
+            ScriptParser.DecodeLines(chapter.Bytes, new List<Problem>(), keepsIndents: true,
+                                     keepsTrailingSpaces: true)));
         reader.Read();
 
         ILookup<bool, string> comments =
@@ -266,8 +268,7 @@ public static class ScriptDocumentFile {
             }
         }
 
-        // "indented" is the same lines with the blanks in front of them, which only matter where a
-        // sound goes over several lines.
+        // "indented" keeps all spaces for comments, and the leading ones for recipes.
         public Reader(ScriptDocument document, List<string> lines, List<string> indented,
                       int start) {
             this.document = document;
@@ -354,7 +355,7 @@ public static class ScriptDocumentFile {
                 int i = paragraph[k];
                 if(isComment[i]) {
                     if(pending.Count == 0) pendingStart = i;
-                    pending.Add(lines[i]);
+                    pending.Add(indented[i]);
                 } else if(!isChapter && ScriptParser.IsAnyHeading(lines[i]) &&
                           (!IsScript || pending.Count == k)) {
                     EndComments();
@@ -375,8 +376,9 @@ public static class ScriptDocumentFile {
                     // Only a sound can go over several lines, which can have comments among them.
                     int last = !ScriptParser.IsHeading(section, "Sounds") ? i
                         : SynthRecipe.FindLast(lines, isComment, i, isEntry: false);
-                    ReadListLine(string.Join('\n', indented[(i + 1)..(last + 1)]
-                                                       .Prepend(lines[i])), i, last);
+                    IEnumerable<string> recipe = Enumerable.Range(i + 1, last - i).Select(
+                        j => isComment[j] ? indented[j] : indented[j].TrimEnd());
+                    ReadListLine(string.Join('\n', recipe.Prepend(lines[i])), i, last);
                     k += last - i;
                 }
             }
@@ -522,7 +524,9 @@ public static class ScriptDocumentFile {
                 bool isInline = content.Count > 1 && InlineSound.Find(
                     string.Join('\n', content.Select(j => lines[j]))) is not null;
                 IEnumerable<string> block = Enumerable.Range(start, i - start + 1).Select(
-                    j => isInline && j > content[0] && j <= content[^1] ? indented[j] : lines[j]);
+                    j => isComment[j] ? indented[j] :
+                         isInline && j > content[0] && j <= content[^1] ? indented[j].TrimEnd() :
+                         lines[j]);
                 bool isDivision = content.Count > 0 && ScriptParser.SplitDivision(
                     lines[content[0]]) is (not DivisionLevel.None, _);
                 AddBlock(string.Join('\n', block), start, i, isDivision);

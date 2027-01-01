@@ -2,7 +2,7 @@
 
 Comments should be easy to get out of, easy to move, and editable in the panel. Every comment has its own place in the caret order and its own editor. The panel gives both edges of a comment the same controls for opening and closing gaps.
 
-The user has agreed to the way out of a `//` comment, the panel following the caret, editing comments as written, wrapping `//` comments, and how comments move, join, and separate. [To confirm](#to-confirm) has the remaining questions. Nothing is built yet. It is to be built as one piece of work.
+The user has agreed to the way out of a `//` comment, the panel following the caret, editing comments as written, wrapping `//` comments, and how comments move, join, and separate. [To confirm](#to-confirm) has the remaining questions. The rest is built.
 
 The script format doesn't change, nor does anything that is heard or sent.
 

@@ -92,6 +92,20 @@ public sealed class MixPlaybackTests: IDisposable {
         Assert.Equal(ready, Ready().Select(i => Entries[i]));
         Assert.Equal(end, live.Mix.EndOf(last), 3);
         Assert.All(comments, comment => Assert.Null(live.Mix.StateOf(comment)));
+
+        // A note can be passed even when the next dialog is waiting for speech.
+        ScriptEntry next = Entries[4];
+        next.Words = "Changed.";
+        Settle();
+        var runs = live.FindReadyRuns(Entries, ScriptDocumentChecker.Check(document, folder));
+        Assert.True(runs[comments[1]]);
+        Assert.DoesNotContain(next, runs.Keys);
+        Assert.False(runs[Entries[5]]);
+
+        comments[1].Text = "/* Unclosed";
+        Settle();
+        runs = live.FindReadyRuns(Entries, ScriptDocumentChecker.Check(document, folder));
+        Assert.DoesNotContain(comments[1], runs.Keys);
     }
 
     // Does what the main window does after a change, without waiting for anything to be decoded.

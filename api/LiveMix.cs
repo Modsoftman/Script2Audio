@@ -177,17 +177,27 @@ public sealed class LiveMix: IDisposable {
 
 
     // FIND READY RUNS
-    // Returns the entries of the script that are ready, and also the headings and comments among
-    // them, which are silent: those with nothing but such entries on either side, or on one side at
-    // the start and the end of the script. Each has whether the entry just before it is one too.
+    // Returns the entries with a yellow bar, with whether the entry just before each has one too.
+    // Comments need no audio of their own. Headings follow the readiness of the audio around them.
     //
-    public Dictionary<ScriptEntry, bool> FindReadyRuns(IReadOnlyList<ScriptEntry> entries) {
+    public Dictionary<ScriptEntry, bool> FindReadyRuns(IReadOnlyList<ScriptEntry> entries,
+                                                       IReadOnlyList<DocumentProblem> problems) {
+        var mistakes = problems.Select(problem => problem.Item).OfType<ScriptEntry>().ToHashSet();
         var ready = new HashSet<ScriptEntry>();
         var silent = new List<ScriptEntry>();
         // Whether the last entry that isn't silent is ready, or null before the first.
         bool? last = null;
         foreach(ScriptEntry entry in entries) {
-            if(entry.IsDivision || entry.IsComment) {
+            if(mistakes.Contains(entry)) {
+                silent.Clear();
+                last = false;
+                continue;
+            }
+            if(entry.IsComment) {
+                ready.Add(entry);
+                continue;
+            }
+            if(entry.IsDivision) {
                 silent.Add(entry);
                 continue;
             }

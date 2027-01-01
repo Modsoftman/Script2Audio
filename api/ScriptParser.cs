@@ -170,7 +170,8 @@ public static class ScriptParser {
     // reported with its line number. Returns null if there is any.
     //
     internal static List<string> DecodeLines(byte[] file, List<Problem> problems,
-                                             bool keepsIndents = false) {
+                                             bool keepsIndents = false,
+                                             bool keepsTrailingSpaces = false) {
         var utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false,
                                     throwOnInvalidBytes: true);
         ReadOnlySpan<byte> bytes = file;
@@ -180,7 +181,8 @@ public static class ScriptParser {
         var lines = new List<string>();
         foreach(Range range in bytes.Split((byte)'\n')) {
             try {
-                string line = utf8.GetString(bytes[range]).TrimEnd();
+                string line = utf8.GetString(bytes[range]);
+                line = keepsTrailingSpaces ? line.TrimEnd('\r') : line.TrimEnd();
                 lines.Add(keepsIndents ? line : line.TrimStart());
             } catch(DecoderFallbackException) {
                 problems.Add(Error(lines.Count + 1,

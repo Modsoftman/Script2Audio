@@ -44,9 +44,7 @@ public record LineLook(LineStyle Style, IReadOnlyList<LinePart> Parts) {
         } else {
             PaintDefinition(painted, entry);
         }
-        foreach((int start, int length) in ScriptComments.FindRanges(text)) {
-            painted.Paint(start, start + length, LineStyle.Remark);
-        }
+        PaintComments(painted, text);
         return painted.Look;
     }
 
@@ -56,9 +54,16 @@ public record LineLook(LineStyle Style, IReadOnlyList<LinePart> Parts) {
     // path of a file.
     //
     public static LineLook ReadSource(string text) {
-        var painted = new Painted(text, LineStyle.Definition);
+        var painted = new Painted(ScriptComments.Mask(text), LineStyle.Definition);
         PaintSource(painted, 0);
+        PaintComments(painted, text);
         return painted.Look;
+    }
+
+    static void PaintComments(Painted painted, string text) {
+        foreach((int start, int length) in ScriptComments.FindRanges(text)) {
+            painted.Paint(start, start + length, LineStyle.Remark);
+        }
     }
 
 

@@ -697,9 +697,25 @@ public class ScriptDocumentTests {
                         problem => problem.BlocksSaving && problem.Message.Contains("heading"));
     }
 
-    // Whatever is typed or pasted in the comment or the name of a sound while its recipe is
-    // hidden, nothing after the name changes, which the user couldn't see, and the file reads back
-    // the same.
+    [Fact]
+    public void EditingBelowAFoldedRecipeKeepsTheHiddenText() {
+        const string recipe = "storm: [weather, t=60\n  rain:4\n  // Inside.\n  wind:4]";
+        var sound = new SoundEntry { Text = "// Above.\n" + recipe + "\n// Below." };
+        FoldedSound folded = sound.Folded;
+        CommentText inside = CommentText.Find(sound.Text)[1];
+        CommentText below = CommentText.Find(sound.Text)[2];
+        Assert.False(folded.Shows(inside.Start, inside.Length));
+        Assert.True(folded.Shows(below.Start, below.Length));
+        Assert.False(inside.Replace(sound, "// Changed.", folded));
+        Assert.True(below.Replace(sound, "/* Changed. */", folded));
+        Assert.Equal("// Above.\n" + recipe + "\n/* Changed. */", sound.Text);
+
+        folded = sound.Folded;
+        sound.Text = folded.ReplaceComment(sound, "", below: true);
+        Assert.Equal("// Above.\n" + recipe, sound.Text);
+    }
+
+    // Editing above a hidden recipe or in its name preserves the recipe through a round trip.
     [Theory]
     [InlineData("")]
     [InlineData("// One.\n// Two.\n")]
@@ -733,13 +749,9 @@ public class ScriptDocumentTests {
                 Assert.False(ScriptDocument.CanSplit(sound));
                 SoundEntry again = Read(Write(document)).Sounds[0];
                 Assert.Equal((sound.Path, "60"), (again.Path, again.Volume));
-                Assert.Equal(TrimLines(sound.Folded.Comment), again.Folded.Comment);
+                Assert.Equal(sound.Folded.Comment, again.Folded.Comment);
                 Assert.Equal(sound.Name, again.Name);
             }
         }
-
-        // Reading a file takes away the blanks at the ends of its lines.
-        static string TrimLines(string text) => text is null ? null
-            : string.Join('\n', text.Split('\n').Select(line => line.Trim()));
     }
 }

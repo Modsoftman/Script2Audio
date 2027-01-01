@@ -38,6 +38,7 @@ public class SizeHandle: Border {
     // window until then.
     static readonly Dictionary<string, double> Normal = new() {
         ["File"] = 96, ["Recipe"] = 220, ["CueRecipe"] = 220, ["Description"] = 180,
+        ["Comment"] = 96,
     };
 
     const int LeastLines = 2;

@@ -156,7 +156,7 @@ Many classes in `api` have a file of tests with the same name, such as `tests/Ta
 |---|---|
 | `TaskAgiClient`, `SpeechCache` and speech for single dialogs | `TaskAgiClientTests`, `DialogSamplerTests` |
 | `ScriptDocument`, `ScriptDocumentFile`, `ScriptDocumentChecker`, `ScriptCompletion`, `FoldedSound` | `ScriptDocumentTests` |
-| `CommentTyping` | `ScriptCommentsTests` |
+| `CommentTyping`, `CommentText`, `RecipeSource` | `ScriptCommentsTests` |
 | `MetadataForm` | `MetadataFormTests` |
 | `MixLayout`, `HitEndings`, `MixRenderer`, `Mixer` | `MixerTests` |
 | `SynthStore`, `SynthVersions` | `SynthStoreTests` |

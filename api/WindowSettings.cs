@@ -92,6 +92,12 @@ public static class TextSize {
 public enum AppTheme { System, Light, Dark }
 
 
+// COMMENT WRAP MODE
+// What the lines of a comment are made to fit when it is wrapped.
+//
+public enum CommentWrapMode { ScriptWidth, PanelWidth, Characters }
+
+
 // WINDOW SETTINGS
 // Remembers those, each in a file next to the saved TaskAGI key.
 //
@@ -108,7 +114,7 @@ public class WindowSettings {
     const int FoldedLimit = 200;
 
     readonly string path, placePath, panelPath, dialogsPath, boxesPath, synthPath, sectionsPath,
-                    viewPath, textPath, themePath, welcomePath, tooltipsPath;
+                    viewPath, textPath, themePath, welcomePath, tooltipsPath, commentWrapPath;
 
     public WindowSettings(string settingsFolder) {
         path = Path.Combine(settingsFolder, "window.txt");
@@ -123,9 +129,29 @@ public class WindowSettings {
         themePath = Path.Combine(settingsFolder, "theme.txt");
         welcomePath = Path.Combine(settingsFolder, "welcome.txt");
         tooltipsPath = Path.Combine(settingsFolder, "tooltips.txt");
+        commentWrapPath = Path.Combine(settingsFolder, "comment-wrap.txt");
     }
 
     public static WindowSettings Default => new WindowSettings(SettingsFile.DefaultFolder);
+
+
+    // READ COMMENT WRAP
+    // Returns what comments were last wrapped to, and the width that was last typed, which is kept
+    // while another mode is chosen.
+    //
+    public (CommentWrapMode Mode, int Characters) ReadCommentWrap() {
+        var settings = SettingsFile.Read(commentWrapPath);
+        string mode = settings.Find(pair => pair.Name == "CommentWrapMode").Value;
+        string width = settings.Find(pair => pair.Name == "CommentWrapCharacters").Value;
+        return (Enum.TryParse(mode, out CommentWrapMode chosen) && Enum.IsDefined(chosen)
+                    ? chosen : CommentWrapMode.ScriptWidth,
+                int.TryParse(width, out int count) && count > 0 ? count : 72);
+    }
+
+    public void WriteCommentWrap(CommentWrapMode mode, int characters) {
+        SettingsFile.Write(commentWrapPath,
+                           ("CommentWrapMode", mode), ("CommentWrapCharacters", characters));
+    }
 
 
     // READ

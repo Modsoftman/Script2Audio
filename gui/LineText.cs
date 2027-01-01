@@ -198,9 +198,13 @@ class LineStyles {
 
     // In a row, the size of the text of "control" is the one that the user chose.
     public static LineStyles Of(TextPresenter control) {
-        ThemeVariant theme = control.ActualThemeVariant;
-        double size = control.FontSize, lineHeight = control.LineHeight;
         bool isBox = LineText.GetKind(control) is LineKind.Source or LineKind.Recipe;
+        return Of(control, control.FontSize, isBox, control.LineHeight);
+    }
+
+    public static LineStyles Of(Control control, double size, bool isBox = false,
+                                double lineHeight = 0) {
+        ThemeVariant theme = control.ActualThemeVariant;
         if(kept.Count > 0 && kept[0].app != Application.Current) kept.Clear();
         LineStyles found = kept.Find(
             styles => styles.theme == theme && styles.textSize == size && styles.isBox == isBox &&

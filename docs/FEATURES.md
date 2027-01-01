@@ -26,7 +26,7 @@ Everything that script2audio does, in brief. [Help](help/HELP.md) says how to us
 - Turn the tooltips off once you know your way around
 - The window opens as you left it, with the same size, place and panel, and the larger dialogs and the boxes for long text keep their sizes too
 - Go back to where you were in the script, and forward again, or choose from the places where you were last
-- Comments, for notes and for turning off part of a script, which are never spoken and cost nothing; Ctrl+/ comments out an entry and back
+- Silent comments for notes and disabled script, with a resizable editor, controls for the gaps on both sides, and wrapping for standalone or attached notes. Ctrl+/ comments out an entry or brings it back
 
 ## Voices and acting
 
@@ -49,7 +49,7 @@ Everything that script2audio does, in brief. [Help](help/HELP.md) says how to us
 - Use MP3, FLAC, WAV, and Ogg Vorbis files
 - Synthesized music is kept with the script's speech, so it is ready as soon as you open the script again
 - Synthesize sounds without a file: twenty-five instruments that play any notes, such as a real grand piano with all 88 keys, a real violin, viola, cello, and double bass, a real trumpet and timpani, a harp, a guitar, a flute, a clarinet, a French horn, an organ, a choir, and strings, alone or several together with drums, written on a piano or as text, where you can try any instrument and its settings, also with a sustain pedal, before you add a note, tap a rhythm on the keyboard to a metronome and then choose its notes one by one, or put another tune on a rhythm, which light up as they play, in the script too, with time signatures, rubato, accents, glides, and stereo movement; a drum machine; foley, sorted into menus and with adjustable strength, speed, and variation, a strength and a volume for single sounds, and voices that can be made higher or lower; rain, wind, and thunder, from a drizzle to a storm; random gaps between any sounds, and random strength for foley and weather, and random pitch for the voices in foley, with control over how they vary; or Morse code, a heartbeat, telephones, wind, surf, and more
-- The long recipes of synthesized sounds are out of the way until you want to see them, and a click on one shows all of it in the panel
+- Fold long sound recipes while keeping their outside comments visible, and edit the full recipe in the panel
 - Regenerate a synthesized sound to hear another variation of it, which then stays the same
 - Write a synthesized sound right in the script where it is heard, and move it to your sounds once you want to use it again
 - Put a sound in the script before you have its file, and delete a sound along with all of its cues
@@ -76,7 +76,7 @@ Everything that script2audio does, in brief. [Help](help/HELP.md) says how to us
 - Go back line by line, or skip back or forward 5 seconds, in the whole script or in a single line or sound
 - See what playing a line will cost before you press Play, or that it is free
 - Edit while the script plays, and hear the change almost at once
-- Colored bars show what is ready and what needs new speech
+- Colored bars show what is ready and what needs new speech. The yellow bar continues through comments in playable passages
 
 ## Saving your minutes
 

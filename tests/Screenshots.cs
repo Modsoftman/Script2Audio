@@ -550,22 +550,29 @@ public sealed class Screenshots: IDisposable {
     // A comment by itself, which is selected, and one that is part of a dialog.
     void TakeComments(MainWindow window) {
         ScriptDocument document = window.Document;
-        document.Entries.Insert(0, new ScriptEntry(document, "// Act one: the storm"));
+        document.Entries.Insert(0, new ScriptEntry(document,
+            "// Act one: the storm\n// Leave a moment for the wind to build."));
         ScriptEntry mara = document.Entries.First(entry => entry.Words.Contains("there?"));
         mara.Text = "// Louder each time she says it.\n" + mara.Text;
         double height = window.Height;
-        window.Height = 880;
+        window.Height = 510;
         Enter(window, document.Entries[0]);
+        var scroller = window.FindControl<ScrollViewer>("ScriptScroller");
+        Control heading = Named(window, "ScriptSection");
+        scroller.Offset = new Vector(
+            0, heading.TranslatePoint(default, (Visual)scroller.Content).Value.Y);
+        Settle();
         Rect alone = AreaOf(window, Container(window, document.Entries[0]));
         Rect part = AreaOf(window, Container(window, mara));
         Rect panel = AreaOf(window, Named(window, "PanelFrame"));
+        Rect editor = AreaOf(window, Named(window, "CommentTextBox"));
         Rect button = AreaOf(window, Named(window, "UncommentButton"));
         var area = new Rect(alone.X, panel.Y, panel.Right - alone.X,
                             Math.Max(part.Bottom, button.Bottom + 16) - panel.Y);
         Save(window, "comments", area, default,
              new Callout(new Point(alone.Right - 60, alone.Center.Y)),
              new Callout(new Point(part.Right - 60, part.Y + 20)),
-             new Callout(new Point(button.Right + BadgeSize, button.Center.Y)));
+             new Callout(new Point(editor.Right - BadgeSize, editor.Top + 12)));
         window.Height = height;
         Settle();
     }

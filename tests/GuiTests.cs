@@ -193,6 +193,41 @@ public sealed class GuiTests: IDisposable {
         return box;
     }
 
+    // What is unfinished in the panel never changes the script, and never replaces another comment
+    // or what was typed in the script since.
+    [Fact]
+    public Task AnUnfinishedCommentInThePanelReplacesNothingElse() => Run(window => {
+        TextBox box = Enter(window, 0);
+        var entry = (ScriptEntry)box.DataContext;
+        string dialog = entry.Text;
+        entry.Text = "// First\n/* Second */\n" + dialog;
+        TextBox Editor() {
+            return Assert.Single(InPanel<TextBox>(window, b => b.Name == "CommentTextBox"));
+        }
+        void TypeInPanel(string text) {
+            Editor().Focus();
+            Editor().Text = text;
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        Enter(box, 2);
+        TypeInPanel("/* Draft");
+        Assert.Equal("// First\n/* Second */\n" + dialog, entry.Text);
+        Enter(box, "// First\n/*".Length);
+        Assert.Equal("/* Second */", Editor().Text);
+        TypeInPanel("/* Changed */");
+        Assert.Equal("// First\n/* Changed */\n" + dialog, entry.Text);
+
+        TypeInPanel("/* Draft");
+        Enter(box, "// First\n/* Changed".Length);
+        Type(window, " here");
+        Assert.Equal("/* Changed here */", Editor().Text);
+        Editor().Focus();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("// First\n/* Changed here */\n" + dialog, entry.Text);
+        return Task.CompletedTask;
+    });
+
     static void Type(MainWindow window, string text) {
         foreach(char letter in text) {
             window.KeyTextInput(letter.ToString());

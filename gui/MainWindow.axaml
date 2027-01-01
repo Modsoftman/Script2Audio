@@ -196,6 +196,10 @@
                   </Button>
                   <TextBlock Classes="ellipsis" Text="…]" />
                 </WrapPanel>
+                <m:FoldedBox Classes="page part" Theme="{StaticResource LineBox}"
+                             m:LineText.Kind="Remark" Shown="{Binding Folded.Below}" IsBelow="True"
+                             AcceptsReturn="True" NewLine="&#10;" TextWrapping="Wrap"
+                             HorizontalAlignment="Left" AutomationProperties.Name="Comment below" />
               </StackPanel>
               <Button Classes="fold hide" Focusable="False" Click="OnToggleFold"
                       HorizontalAlignment="Left" VerticalAlignment="Top"
@@ -389,6 +393,9 @@
       <Setter Property="Background" Value="{DynamicResource ReadyBrush}" />
       <Setter Property="ToolTip.Tip" Value="This part will be heard as it is now" />
     </Style>
+    <Style Selector="ItemsControl#EntriesList ContentPresenter.mixed.comment Border.bar">
+      <Setter Property="ToolTip.Tip" Value="This comment is silent and needs no audio" />
+    </Style>
     <Style Selector="ItemsControl ContentPresenter.mistake Border.bar">
       <Setter Property="Background" Value="{DynamicResource WrongBrush}" />
       <Setter Property="ToolTip.Tip" Value="This has a mistake, or uses a voice or sound that has one. The problems at the bottom of the window say what it is." />
@@ -468,6 +475,9 @@
     <Style Selector="ContentControl#EntryPanel TextBox.long, ContentControl#EntryPanel TextBox.source">
       <Setter Property="Padding" Value="6,4" />
       <Setter Property="VerticalContentAlignment" Value="Top" />
+    </Style>
+    <Style Selector=":is(DockPanel).comment-gap:disabled > TextBlock.label">
+      <Setter Property="Foreground" Value="{DynamicResource DimBrush}" />
     </Style>
     <Style Selector="ContentControl#EntryPanel Button:not(.reset), ContentControl#EntryPanel DropDownButton">
       <Setter Property="MinHeight" Value="{DynamicResource FieldHeight}" />
@@ -965,6 +975,8 @@
                  InputGesture can't write. -->
             <MenuItem Tag="Comment" Header="Co_mment Out" m:HelpLink.Topic="comments"
                       Click="OnToggleComment" />
+            <MenuItem Tag="WrapComments" Header="Wrap All Comments" m:HelpLink.Topic="comments"
+                      Click="OnWrapComments" />
             <MenuItem Tag="MoveUp" Header="Mo_ve Up" InputGesture="Alt+Up" Click="OnMoveUp"
                       m:HelpLink.Topic="play-move-or-delete-an-entry" />
             <MenuItem Tag="MoveDown" Header="Move Do_wn" InputGesture="Alt+Down" Click="OnMoveDown"
@@ -1255,8 +1267,8 @@
                     ResizeDirection="Columns" AutomationProperties.Name="Width of the navigation pane"
                     ToolTip.Tip="Drag this to resize the navigation pane. Double-click it for the normal width." />
 
-      <ScrollViewer x:Name="ScriptScroller" Grid.Column="2" Grid.RowSpan="2"
-                    m:HelpLink.Topic="write-the-script">
+      <m:ScriptScroller x:Name="ScriptScroller" Grid.Column="2" Grid.RowSpan="2"
+                        m:HelpLink.Topic="write-the-script">
         <Panel>
         <StackPanel>
           <!-- This can be selected without the cursor in the title, as an entry can. -->
@@ -1425,7 +1437,7 @@
         <m:TipMarks x:Name="TutorialMarks" Brush="{DynamicResource HoneyBorderBrush}"
                     IsHitTestVisible="False" IsVisible="{Binding $parent[m:MainWindow].IsTutorial}" />
         </Panel>
-      </ScrollViewer>
+      </m:ScriptScroller>
 
       <!-- What a new block of the script can start with, under its box as it is typed.
            MainWindow.ShowCompletions opens it. Nothing in it can take the focus, so that the
@@ -1593,13 +1605,7 @@
               <m:KeptPanels>
               <!-- An entry of any section that is only a comment, which has no settings. -->
               <DataTemplate DataType="m:CommentPanel">
-                <StackPanel>
-                  <TextBlock Classes="hint"
-                             Text="This is a comment. It isn't spoken or sent to TaskAGI, and nothing in it is heard." />
-                  <Button x:Name="UncommentButton" Classes="changes" Content="Uncomment"
-                          HorizontalAlignment="Left" Click="OnToggleComment"
-                          ToolTip.Tip="Turn this back into what it was before it was commented out (Ctrl+/)" />
-                </StackPanel>
+                <m:CommentEditor />
               </DataTemplate>
               <!-- These two are OptionsEntry too, so they have to come first. -->
               <DataTemplate DataType="m:VoiceOptionsEntry">
@@ -1794,7 +1800,8 @@
                     <TextBlock Classes="label strong" Text="Source" />
                   </DockPanel>
                   <Panel>
-                    <TextBox x:Name="SourceBox" Classes="source" Text="{Binding Path}" TextWrapping="Wrap"
+                    <TextBox x:Name="SourceBox" Classes="source" Text="{Binding SourceText}"
+                             TextWrapping="Wrap"
                              m:HelpLink.HasRecipe="True" AutomationProperties.Name="Source"
                              ScrollViewer.VerticalScrollBarVisibility="Auto"
                              ToolTip.Tip="Where the sound comes from: an MP3, Ogg Vorbis, FLAC or WAV file, relative to the script's folder, one that the app makes itself, such as [bell, C4 E4], or [tbd], which is silent until you find a sound" />
@@ -2155,7 +2162,8 @@
                                 <TextBlock Classes="label strong" Text="Sound" />
                               </DockPanel>
                               <Panel>
-                                <TextBox x:Name="InlineSourceBox" Classes="source" Text="{Binding Sound.Path}"
+                                <TextBox x:Name="InlineSourceBox" Classes="source"
+                                         Text="{ReflectionBinding $parent[ContentControl].Content.SourceText, Mode=TwoWay}"
                                          m:HelpLink.HasRecipe="True" AutomationProperties.Name="Sound"
                                          TextWrapping="Wrap"
                                          ScrollViewer.VerticalScrollBarVisibility="Auto"

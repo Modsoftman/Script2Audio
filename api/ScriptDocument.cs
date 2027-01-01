@@ -398,6 +398,81 @@ public class ScriptDocument: Editable {
     }
 
 
+    // NEW COMMENT LIKE
+    // Returns a new entry with the text, of the kind that the list with "entry" has.
+    //
+    internal TextEntry NewCommentLike(TextEntry entry, string text) {
+        TextEntry comment = entry switch {
+            VoiceOptionsEntry   => new VoiceOptionsEntry(),
+            SoundOptionsEntry   => new SoundOptionsEntry(),
+            OptionsEntry        => new OptionsEntry(),
+            MetadataEntry       => new MetadataEntry(),
+            VoiceEntry          => new VoiceEntry(),
+            SoundEntry          => new SoundEntry(),
+            PronunciationEntry  => new PronunciationEntry(),
+            _                   => new ScriptEntry(this, ""),
+        };
+        comment.Text = text;
+        return comment;
+    }
+
+    // Adds an entry with no text yet, under the other and in the same list.
+    public TextEntry AddEmptyAfter(TextEntry entry) {
+        IList list = ListOf(entry);
+        TextEntry empty = NewCommentLike(entry, "");
+        list.Insert(list.IndexOf(entry) + 1, empty);
+        return empty;
+    }
+
+    internal bool IsFixedOptions(TextEntry entry) =>
+        entry == Options || entry == VoiceOptions || entry == SoundOptions;
+
+
+    // DELETE COMMENT
+    // Takes one comment out of the entry, and the entry too if nothing else was in it.
+    //
+    public void DeleteComment(TextEntry entry, CommentText comment) {
+        string kept = comment.Without(entry);
+        if(kept == "" && !IsFixedOptions(entry)) ListOf(entry).Remove(entry);
+        else entry.Text = kept;
+    }
+
+
+    // WRAP COMMENTS
+    // Moves the line breaks of every // comment to where "fits" says that a whole line is full,
+    // except in recipes. Returns how many comments changed, and how many were left alone because
+    // they look like script that is turned off, or depend on their layout.
+    //
+    public (int Changed, int Skipped) WrapComments(Func<TextEntry, string, bool> fits) {
+        int changed = 0, skipped = 0;
+        foreach(TextEntry entry in Page) {
+            if(entry.AttachedComments.Count == 0) continue;
+            string text = entry.Text;
+            string content = ScriptComments.Mask(text);
+            var recipe = RecipeSource.Find(entry);
+            bool isSoundNote = entry is SoundEntry && !entry.IsComment;
+            foreach(CommentText comment in CommentText.Find(text).AsEnumerable().Reverse()) {
+                if(comment.IsBlock || recipe is (int start, int end) &&
+                   comment.Start > start && comment.End <= end) continue;
+                string original = text[comment.Start..comment.End];
+                // Disabled script inside an entry can be indistinguishable from prose.
+                bool isInside = !content.AsSpan(0, comment.Start).Trim().IsEmpty &&
+                                !content.AsSpan(comment.End).Trim().IsEmpty;
+                if(isInside || !CommentText.CanWrapAutomatically(original, this, isSoundNote)) {
+                    skipped++;
+                    continue;
+                }
+                string wrapped = CommentText.Rewrap(original, line => fits(entry, line));
+                if(wrapped == original) continue;
+                text = text[..comment.Start] + wrapped + text[comment.End..];
+                changed++;
+            }
+            entry.Text = text;
+        }
+        return (changed, skipped);
+    }
+
+
     // ENDS OF
     // Returns what finds the places in the entry's text where the file format would end it. A
     // comment in the script can have several lines, as a dialog can.
@@ -721,6 +796,24 @@ public class ScriptDocument: Editable {
     }
 
 
+    // UNCOMMENT
+    // Does the same for one comment of an entry that is only comments, and leaves the others in
+    // entries of their own. Does nothing to one that is part of something else.
+    //
+    public IReadOnlyList<TextEntry> Uncomment(TextEntry entry, CommentText comment) {
+        if(!entry.IsComment) return [entry];
+        var gaps = new BlankLines(this);
+        if(comment.Start > 0) {
+            (entry, _) = gaps.SetAround(entry, comment, above: true, 1);
+            comment = CommentText.Find(entry.Text)[0];
+        }
+        if(comment.End + 1 < entry.Text.Length) {
+            (entry, _) = gaps.SetAround(entry, comment, above: false, 1);
+        }
+        return ToggleComment(entry);
+    }
+
+
     // JOIN COMMENT
     // Attaches a comment that stands alone to what is next to it, or two such comments to each
     // other, on lines of their own. "first" comes just before "second". The one that isn't a
@@ -730,22 +823,29 @@ public class ScriptDocument: Editable {
     // around, and what touches a chapter in a file could be in either file.
     //
     public (TextEntry Entry, int Position)? JoinComment(TextEntry first, TextEntry second) {
-        static bool StaysApart(TextEntry entry) {
-            return entry is OptionsEntry or ScriptEntry { IsLinked: true } ||
-                   entry.Text.Trim() == "" ||
-                   ScriptComments.Find(entry.Text.Split('\n'), 0, isEntry: true)
-                                 .Any(span => !span.IsClosed);
-        }
-        if(!first.IsComment && !second.IsComment || first.GetType() != second.GetType() ||
-           StaysApart(first) || StaysApart(second)) {
-            return null;
-        }
-        string start = first.Text.TrimEnd() + "\n", joined = start + second.Text;
+        if(!CanJoinComment(first, second)) return null;
+        string start = first.Text.TrimEnd('\n') + "\n", joined = start + second.Text;
         (TextEntry kept, TextEntry gone) = first.IsComment && !second.IsComment
             ? (second, first) : (first, second);
         ListOf(gone).Remove(gone);
         kept.Text = joined;
         return (kept, start.Length);
+    }
+
+    // Whether JoinComment would.
+    internal bool CanJoinComment(TextEntry first, TextEntry second) {
+        if(first is null || second is null || !first.IsComment && !second.IsComment ||
+           global::BlankLines.SectionOf(first) != global::BlankLines.SectionOf(second)) {
+            return false;
+        }
+        bool StaysApart(TextEntry entry) {
+            return IsFixedOptions(entry) || entry is ScriptEntry { IsLinked: true } ||
+                   entry.Text.Trim() == "" ||
+                   CommentText.Find(entry.Text).Exists(comment => !comment.IsClosed);
+        }
+        return !StaysApart(first) && !StaysApart(second) &&
+               (first is not OptionsEntry && second is not OptionsEntry ||
+                first.IsComment && second.IsComment || first is OptionsEntry && first.IsComment);
     }
 
 
@@ -1099,6 +1199,7 @@ public abstract class TextEntry: Editable {
             isReading = false;
             written = WriteSettings();
             Raise(nameof(Text));
+            if(this is SoundEntry or ScriptEntry { Cue.IsInline: true }) Raise(nameof(SourceText));
             if(isComment != wasComment) Raise(nameof(IsComment));
         }
     }
@@ -1149,6 +1250,17 @@ public abstract class TextEntry: Editable {
     //
     protected void SetContent(string value) => Text = ScriptComments.Weave(value, comments);
 
+    // The recipe or the path of a sound, or of a cue with its sound in it, as it is written. Unlike
+    // Path, it has the comments that are inside the recipe.
+    public string SourceText {
+        get => RecipeSource.Read(this);
+        set => RecipeSource.Change(this, value);
+    }
+
+    public bool IsRecipeComment(CommentText comment) =>
+        RecipeSource.Find(this) is (int start, int end) &&
+        comment.Start > start && comment.End <= end;
+
     public string Unrecognized { get => unrecognized; set => SetText(ref unrecognized, value); }
 
     protected abstract void ReadSettings(string text);
@@ -1180,6 +1292,7 @@ public abstract class TextEntry: Editable {
             written = WriteSettings();
         }
         Raise(nameof(Text));
+        if(this is SoundEntry or ScriptEntry { Cue.IsInline: true }) Raise(nameof(SourceText));
     }
 }
 
