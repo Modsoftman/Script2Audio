@@ -75,27 +75,33 @@ public class Metronome {
     }
 
 
+    // How many taps it takes to find how late they are.
+    public const int FewestTaps = 6;
+
+
     // FIND DELAY
     // Returns how late the taps are, if the user pressed a key on every beat, and let it go halfway
     // to the next one. Returns null if they are too few or too uneven for that. The delay that
     // "tapped" has already doesn't count. This has to be in double time.
     //
     public TapDelay? FindDelay(TappedRhythm tapped) {
-        const int Fewest = 6;
-        if(tapped.Taps.Count < Fewest) return null;
+        if(tapped.Taps.Count < FewestTaps) return null;
         double beat = 60 / tapped.Tempo;
-        double? down = FindLateness(tapped.Taps.Select(tap => tap.Start / beat), isOff: false);
-        double? up = FindLateness(tapped.Taps.Select(tap => tap.End / beat), isOff: true);
+        double? down = FindLateness(tapped.Taps.Select(tap => tap.Start / beat), false, beat);
+        double? up = FindLateness(tapped.Taps.Select(tap => tap.End / beat), true, beat);
         return down is null || up is null ? null
                                           : new TapDelay(down.Value * beat, up.Value * beat);
     }
 
     // Returns how many quarter notes after the beats, or after what is between them, most of the
-    // places are, or null if they are too uneven.
-    double? FindLateness(IEnumerable<double> places, bool isOff) {
+    // places are, or null if they are too uneven. "beat" is how many seconds a quarter note is.
+    double? FindLateness(IEnumerable<double> places, bool isOff, double beat) {
         // Late is much more likely than early, so more than half of the way to the next one can
         // still be that.
         const double MostLate = 0.75, Even = 0.1, EvenPart = 0.75;
+        // Nobody gets more even than this by tapping faster, in seconds.
+        const double LeastEven = 0.06;
+        double even = Math.Max(Even, LeastEven / beat);
         double bar = Bar.ToDouble();
         List<double> late = places.Select(place => {
             List<double> beats = FindTicks(place - 2 * bar, place + 2 * bar)
@@ -104,7 +110,7 @@ public class Metronome {
             return place - last < MostLate * (next - last) ? place - last : place - next;
         }).Order().ToList();
         double middle = late[late.Count / 2];
-        return late.Count(own => Math.Abs(own - middle) <= Even) >= EvenPart * late.Count
+        return late.Count(own => Math.Abs(own - middle) <= even) >= EvenPart * late.Count
             ? middle : null;
     }
 

@@ -33,14 +33,14 @@ public sealed class ApiKeyTests: IDisposable {
     [Fact]
     public void SavesTheKeyForLaterRuns() {
         File.WriteAllText(Path.Combine(folder, "env.dev"), "HYPERVOICE_KEY=file");
-        Keys().Save("first", 1);
-        Keys().Save("2|b=c", 1);
+        Keys().Save("first");
+        Keys().Save("2|b=c");
         Assert.Equal("2|b=c", Keys().Find());
         Assert.Equal("2|b=c", Keys("environment").FindSaved());
         Assert.Equal("environment", Keys("environment").Find());
 
-        Keys().Save("", 1);
-        Keys().Save("", 1); // there is nothing left to remove
+        Keys().Save("");
+        Keys().Save(""); // there is nothing left to remove
         Assert.Null(Keys().FindSaved());
         Assert.Equal("file", Keys().Find());
     }
@@ -51,7 +51,7 @@ public sealed class ApiKeyTests: IDisposable {
     [InlineData("clé")]
     [InlineData("\"a\"")]
     public void RefusesWhatCantBeAKey(string key) {
-        Assert.Throws<ArgumentException>(() => Keys().Save(key, 1));
+        Assert.Throws<ArgumentException>(() => Keys().Save(key));
         Assert.False(Directory.Exists(SavedFolder));
     }
 }

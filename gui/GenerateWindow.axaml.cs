@@ -105,7 +105,8 @@ public class GenerateWindow: Window {
     }
 
     // Finds the mistakes that the main window can't, and then shows the cost. If there is none,
-    // there is nothing to ask, so this goes straight on.
+    // there is nothing to ask, so this goes straight on, which makes speech again that can't be
+    // read, and then says that all of it is there.
     async Task CheckAsync() {
         summary.Text = "Checking the script…";
         try {
@@ -118,7 +119,8 @@ public class GenerateWindow: Window {
             }
             ShowCost();
             if(speeches.FindMissing(script.Dialogs).Count == 0) {
-                await ProceedAsync();
+                await ProceedAsync(wasComplete: true);
+                if(result is not null) ShowFound(check.Problems);
                 return;
             }
             generateButton.IsEnabled = true;
@@ -200,7 +202,9 @@ public class GenerateWindow: Window {
 
     async void OnGenerate(object sender, RoutedEventArgs e) => await ProceedAsync();
 
-    async Task ProceedAsync() {
+    // "wasComplete" is whether all the speech was there already. The window then stays open to say
+    // so.
+    async Task ProceedAsync(bool wasComplete = false) {
         SetWorking(true);
         isInterrupted = false;
         ShowProblems("", []);
@@ -211,7 +215,11 @@ public class GenerateWindow: Window {
             await converter.GenerateAsync(script, ShowProgress, closing.Token);
             result = "All the speech has been generated. Play the script at the bottom right, or " +
                      "use File > Export Audio to save it.";
-            Close(result);
+            if(wasComplete) {
+                ShowComplete();
+            } else {
+                Close(result);
+            }
         } catch(OperationCanceledException) {
             // The dialog was closed.
         } catch(Exception ex) when(IsExpected(ex)) {
@@ -229,6 +237,23 @@ public class GenerateWindow: Window {
                       "again only generates the rest.");
             generateButton.Content = "Try Again";
         }
+    }
+
+    void ShowComplete() {
+        SetWorking(false);
+        bool hasDialogs = script.Dialogs.Count > 0;
+        if(!hasDialogs) result = "The script has no dialogs, so it needs no speech.";
+        summary.Text = hasDialogs ? "All the speech has been generated"
+                                  : "There is no speech to generate";
+        detailText.Text = hasDialogs
+            ? "There is nothing left to generate. Play the script at the bottom right, or use " +
+              "File > Export Audio to save it."
+            : "The script has no dialogs yet.";
+        generateButton.IsVisible = generateButton.IsEnabled = false;
+        var ok = this.FindControl<Button>("CancelButton");
+        ok.Content = "OK";
+        ok.IsDefault = true;
+        ok.Focus();
     }
 
     void SetWorking(bool isWorking) {

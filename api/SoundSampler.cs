@@ -764,8 +764,8 @@ public static class SoundSampler {
     //
     static double? ReadVolume(string text, ref string problem) {
         double? volume = ReadNumber(text);
-        if(volume is null or (>= 0 and <= 200)) return volume;
-        problem ??= "The volume must be a number from 0 to 200.";
+        if(volume is null or (>= 0 and <= ScriptParser.MaxVolume)) return volume;
+        problem ??= $"The volume must be a number from 0 to {ScriptParser.MaxVolume}.";
         return null;
     }
 

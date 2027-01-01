@@ -22,10 +22,12 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform.Storage;
 using Avalonia.Styling;
@@ -441,7 +443,6 @@ public class MainWindow: Window {
 
     // The minutes of the TaskAGI plan, for the title bar.
     UsageMeter usage = new();
-    int rolloverDay;
     Task readingUsage = Task.CompletedTask;
 
     // How many times the minutes have been asked for.
@@ -509,7 +510,6 @@ public class MainWindow: Window {
         this.http = http;
         this.apiKey = apiKey;
         client = CreateClient();
-        rolloverDay = FindRolloverDay();
         speeches = new SpeechCache(client, speechFolder);
         // Those of the examples come with the app.
         synths = new SynthStore(speechFolder, ExampleScript.SpeechIn(ExampleFolder));
@@ -533,6 +533,7 @@ public class MainWindow: Window {
         recoveryTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
         recoveryTimer.Tick += (_, _) => KeepChanges();
         AvaloniaXamlLoader.Load(this);
+        KeepTipsOffTransport();
         status = this.FindControl<TextBlock>("Status");
         openingBar = this.FindControl<ProgressBar>("OpeningBar");
         scroller = this.FindControl<ScrollViewer>("ScriptScroller");
@@ -712,6 +713,7 @@ public class MainWindow: Window {
         this.FindControl<Border>("StatusBar").SizeChanged += (_, e) => {
             missingText.MaxWidth = e.NewSize.Width * MostMissingWidth;
         };
+        ToolTip.SetServiceEnabled(status, true);
         status.PropertyChanged += (_, e) => {
             if(e.Property == TextBlock.TextProperty) ToolTip.SetTip(status, status.Text);
         };
@@ -841,6 +843,7 @@ public class MainWindow: Window {
             textSize = value?.ReadTextSize() ?? TextSize.Default;
             TextSizes.Show(textSize);
             ShowTheme(value?.ReadTheme() ?? AppTheme.System);
+            ShowTooltips(value?.ReadShowsTooltips() != false);
             windowSettings = value;
             SizeHandle.SetHeights(this, new BoxHeights(value));
             if(value is null) return;
@@ -1064,6 +1067,14 @@ public class MainWindow: Window {
         ShowDocument(document, new ScriptFiles(document), "New script");
     }
 
+    // Keeps the speech that came along with a script, in folders next to it, and returns those.
+    Task<IReadOnlyList<string>> AddSpeechBesideAsync(string script) => Task.Run(() => {
+        IReadOnlyList<string> folders =
+            SpeechCache.FindPortable(Path.GetDirectoryName(Path.GetFullPath(script)));
+        foreach(string folder in folders) speeches.Add(folder);
+        return folders;
+    });
+
     // Opens a script in place of the current one. Returns false, after telling the user why, if it
     // can't be opened. "kind" is whether it is an example, to look at and not to change.
     public async Task<bool> OpenFileAsync(string newPath, OpenAs kind = OpenAs.Script) {
@@ -1098,9 +1109,7 @@ public class MainWindow: Window {
             scroller.Opacity = 0;
             await Dispatcher.UIThread.InvokeAsync(() => {}, DispatcherPriority.Background);
             // Its takes are looked for as soon as it is shown.
-            string speech = Path.Combine(Path.GetDirectoryName(newPath),
-                                         SpeechCache.PortableFolder);
-            await Task.Run(() => speeches.Add(speech));
+            IReadOnlyList<string> beside = await AddSpeechBesideAsync(newPath);
             // An example's speech is kept with the user's own, so that it plays without a key.
             if(kind != OpenAs.Script) {
                 await keepingExamples;
@@ -1108,7 +1117,9 @@ public class MainWindow: Window {
             }
             (ScriptDocument document, ScriptFiles opened) = ScriptFiles.Open(newPath);
             IReadOnlyList<string> recipes = FindRecipes(document);
-            await Task.Run(() => synths.Add(speech, recipes));
+            await Task.Run(() => {
+                foreach(string folder in beside) synths.Add(folder, recipes);
+            });
             IReadOnlyList<VoiceEntry> chosen = VoiceDefaults.Apply(document);
             string message = "Opened " + kind switch {
                 OpenAs.Tutorial => "the example tutorial",
@@ -1296,7 +1307,7 @@ public class MainWindow: Window {
         }
 
         IReadOnlyList<string> speech = [];
-        if(folders.Speech) {
+        if(folders.Speech != "") {
             if(FindAllTakes() is not ScriptTakes takes) return false;
             // What is in the script now is about to be saved.
             IReadOnlyList<string> recipes = FindRecipes(Document);
@@ -1537,11 +1548,7 @@ public class MainWindow: Window {
         try {
             (ScriptDocument document, ScriptFiles recovered) =
                 ScriptFiles.Recover(copy.ScriptPath, File.ReadAllBytes(copy.File));
-            if(copy.ScriptPath is not null) {
-                string speech = Path.Combine(Path.GetDirectoryName(copy.ScriptPath),
-                                             SpeechCache.PortableFolder);
-                await Task.Run(() => speeches.Add(speech));
-            }
+            if(copy.ScriptPath is not null) await AddSpeechBesideAsync(copy.ScriptPath);
             ShowDocument(document, recovered, "Recovered your changes, which aren't saved yet");
             savedRecipes = []; // nobody knows which of them are in the file
         } catch(Exception ex) when(IsFileError(ex)) {
@@ -1663,7 +1670,8 @@ public class MainWindow: Window {
             : path is null ? "Untitled"
             : IsReadOnly ? $"{Path.GetFileName(path)} (read-only)" : Path.GetFileName(path);
         Title = $"{(IsModified ? "*" : "")}{name} - script2audio";
-        if(usage.Describe(DateTime.Now, rolloverDay) is string minutes) Title += $" - {minutes}";
+        string minutes = usage.Describe(DateTime.UtcNow, TimeZoneInfo.Local);
+        if(minutes is not null) Title += $" - {minutes}";
     }
 
     // Updates everything that depends on the whole document.
@@ -5038,6 +5046,19 @@ public class MainWindow: Window {
         WindowSettings?.WriteTheme(theme);
     }
 
+    void OnShowTooltips(object sender, RoutedEventArgs e) {
+        bool shows = ((MenuItem)sender).IsChecked;
+        ShowTooltips(shows);
+        WindowSettings?.WriteShowsTooltips(shows);
+    }
+
+    // Shows or hides the tooltips of every window that only explain something, and the mark in the
+    // menu with them. GuiApp.axaml says which always stay.
+    void ShowTooltips(bool shows) {
+        Application.Current.Resources["ShowsTooltips"] = shows;
+        this.FindControl<MenuItem>("TooltipsItem").IsChecked = shows;
+    }
+
     // Changes every window, and which theme has the mark in the menu.
     void ShowTheme(AppTheme theme) {
         Application.Current.RequestedThemeVariant = theme switch {
@@ -6364,6 +6385,7 @@ public class MainWindow: Window {
                     $"A script file's name must end in {ScriptParser.FileExtension}.");
             }
             importer = ScriptImporter.Open(file);
+            await AddSpeechBesideAsync(file);
         } catch(Exception ex) when(IsFileError(ex)) {
             await MessageWindow.ShowErrorAsync(this, "Couldn't import the script", file,
                                                ex.Message);
@@ -6572,6 +6594,23 @@ public class MainWindow: Window {
             UpdateMix();
             ShowGenerated();
         }, DispatcherPriority.Background);
+    }
+
+    // Has the tooltips of the buttons that play the script open above all of those. At the bottom
+    // of the screen, they would otherwise be moved over the other buttons, and take their clicks.
+    void KeepTipsOffTransport() {
+        var transport = this.FindControl<Border>("Transport");
+        foreach(Control control in transport.GetLogicalDescendants().OfType<Control>()) {
+            if(ToolTip.GetTip(control) is null) continue;
+            ToolTip.SetPlacement(control, PlacementMode.Custom);
+            ToolTip.SetCustomPopupPlacementCallback(control, place => {
+                Rect all = new Rect(transport.Bounds.Size).TransformToAABB(
+                    transport.TransformToVisual(this) ?? Matrix.Identity);
+                place.AnchorRectangle = place.AnchorRectangle.WithY(all.Y);
+                (place.Anchor, place.Gravity) = (PopupAnchor.Top, PopupGravity.Top);
+                place.Offset = new Point(0, -2);
+            });
+        }
     }
 
     // Plays it from the entry that the user has gone to, or pauses it.
@@ -6921,8 +6960,7 @@ public class MainWindow: Window {
 
     async void OnOpenExample(object sender, RoutedEventArgs e) => await OpenTutorialAsync();
 
-    // The key and the rollover day aren't part of the script, so this has nothing to do with the
-    // history.
+    // The key isn't part of the script, so this has nothing to do with the history.
     async void OnSetKey(object sender, RoutedEventArgs e) {
         PauseMix(goToEntry: false);
         string saved = null;
@@ -6933,22 +6971,17 @@ public class MainWindow: Window {
             } catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
                 // Setting another one may still work.
             }
-            window = new SetKeyWindow(saved, rolloverDay, apiKey.IsFromEnvironment,
+            window = new SetKeyWindow(saved, apiKey.IsFromEnvironment,
                                       (key, cancellation) =>
                                           ApiKey.CheckAsync(http, key, cancellation));
             if(!await window.ShowDialog<bool>(this)) return;
-            apiKey.Save(window.Key, window.RolloverDay);
+            apiKey.Save(window.Key);
         } catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
             await MessageWindow.ShowErrorAsync(this, "This couldn't be saved", null, ex.Message);
             return;
         }
-        rolloverDay = window.RolloverDay;
-        ShowTitle();
-        if(window.Key == (saved ?? "")) {
-            // The session's minutes go on being counted, as it is still the same account.
-            status.Text = "Saved the rollover day";
-            return;
-        }
+        // The session's minutes go on being counted, as it is still the same account.
+        if(window.Key == (saved ?? "")) return;
         UseKey();
         status.Text = window.Key == "" ? "Removed the saved TaskAGI key"
                                        : "Saved the TaskAGI key";
@@ -6973,14 +7006,6 @@ public class MainWindow: Window {
         } catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
             // Scripts can be edited without a key, and the list of voices says there is none.
             return null;
-        }
-    }
-
-    int FindRolloverDay() {
-        try {
-            return apiKey?.FindRolloverDay() ?? 1;
-        } catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
-            return 1;
         }
     }
 

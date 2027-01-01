@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
 // Marks phrases in the script with a dotted line under each: what the tutorial explains, with a
-// highlight over the one that the balloon is about, and the words that have a pronunciation. It is
+// frame around the one that the balloon is about, and the words that have a pronunciation. It is
 // one control over the whole page, so that the rows have nothing more to make.
 
 using System;
@@ -43,14 +43,15 @@ public class TipMarks: Control {
     public override void Render(DrawingContext context) {
         if(FindPhrases is null) return;
         var pen = new Pen(Brush, 1.5, new DashStyle([1, 2], 0));
+        // A tint would lie over the letters, and make them hard to read.
+        var frame = new Pen(Brush, 2);
         foreach((IReadOnlyList<Rect> lines, bool isCurrent) in FindPhrases()) {
             foreach(Rect line in lines) {
                 if(isCurrent) {
-                    using(context.PushOpacity(0.3)) {
-                        context.DrawRectangle(Brush, null, line.Inflate(new Thickness(2, 0)), 3, 3);
-                    }
+                    context.DrawRectangle(null, frame, line.Inflate(new Thickness(2, 0)), 3, 3);
+                } else {
+                    context.DrawLine(pen, line.BottomLeft, line.BottomRight);
                 }
-                context.DrawLine(pen, line.BottomLeft, line.BottomRight);
             }
         }
     }

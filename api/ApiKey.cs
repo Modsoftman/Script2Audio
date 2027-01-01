@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
-// Finds the TaskAGI key, and saves the one that is set in the GUI or with --set-key, along with
-// the day of the month that the account's minutes start again, its rollover day. Keys are kept in
-// files named env.dev, as a line such as HYPERVOICE_KEY=abc123. The saved one is in the user's own
-// folder for application data. There can be another in the folder that script2audio is run from,
-// which Git ignores.
+// Finds the TaskAGI key, and saves the one that is set in the GUI or with --set-key. Keys are kept
+// in files named env.dev, as a line such as HYPERVOICE_KEY=abc123. The saved one is in the user's
+// own folder for application data. There can be another in the folder that script2audio is run
+// from, which Git ignores.
 
 using System;
 using System.IO;
@@ -22,9 +21,6 @@ using System.Threading.Tasks;
 public class ApiKey {
     public const string Variable = "HYPERVOICE_KEY";
     public const string FileName = "env.dev";
-
-    const string RolloverVariable = "TASKAGI_ROLLOVER_DAY";
-    const int DefaultRolloverDay = 1;
 
     // What to tell the user when there is no key.
     public const string Missing =
@@ -73,17 +69,6 @@ public class ApiKey {
     public string FindSaved() => Read(savedPath, Variable);
 
 
-    // FIND ROLLOVER DAY
-    // Returns the day of the month, from 1 to 31, that was last saved as the one when the
-    // account's minutes start again, or 1 if none was. Throws if its file is there but can't be
-    // read.
-    //
-    public int FindRolloverDay() {
-        return int.TryParse(Read(savedPath, RolloverVariable), out int day) && day is >= 1 and <= 31
-            ? day : DefaultRolloverDay;
-    }
-
-
     // IS VALID
     // A key has to go in a header of each request, which can't have spaces or special characters in
     // it.
@@ -114,20 +99,17 @@ public class ApiKey {
 
 
     // SAVE
-    // Keeps the key and "rolloverDay", the day of the month that the account's minutes start again,
-    // for this and later runs. An empty key forgets the saved one. It doesn't find out whether the
-    // key works: CheckAsync does. Throws if either isn't valid, or the file can't be changed.
+    // Keeps the key for this and later runs. An empty one forgets the saved one. It doesn't find
+    // out whether the key works: CheckAsync does. Throws if it isn't valid, or the file can't be
+    // changed.
     //
-    public void Save(string key, int rolloverDay) {
+    public void Save(string key) {
         if(key != "" && !IsValid(key)) {
             throw new ArgumentException("That isn't a key.", nameof(key));
         }
-        ArgumentOutOfRangeException.ThrowIfLessThan(rolloverDay, 1);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(rolloverDay, 31);
 
         Directory.CreateDirectory(Path.GetDirectoryName(savedPath));
-        File.WriteAllText(savedPath, (key == "" ? "" : $"{Variable}={key}\n") +
-                                     $"{RolloverVariable}={rolloverDay}\n");
+        File.WriteAllText(savedPath, key == "" ? "" : $"{Variable}={key}\n");
         // On Windows, the folder is already only for this user.
         if(!OperatingSystem.IsWindows()) {
             File.SetUnixFileMode(savedPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);

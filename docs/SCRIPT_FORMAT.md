@@ -63,7 +63,7 @@ They can be in any order. Leave the line out if you don't need it.
 | Option | Description |
 |---|---|
 | `tempo` | 0.5 to 2. [How many times faster](#tempo) to make the whole script: the speech, the sounds, and the seconds of delays, pauses, loops and ramps. All the other tempos multiply it. |
-| `volume` | 0 to 200. [How loud](#volumes) to make the whole script, as a percentage. All the other volumes multiply it. |
+| `volume` | 0 to 400. [How loud](#volumes) to make the whole script, as a percentage. All the other volumes multiply it. |
 
 ## Metadata
 
@@ -114,7 +114,7 @@ Name: voice; speed=number; tempo=number; pitch=number; pan=number; effect=name; 
 | `pitch` | No | -12 to 12. [How many semitones higher](#pitch) to make the voice, or lower if it is negative, once the speech has been generated. 0 leaves it as it was and is the default. The pitch of all the voices is added to it. |
 | `pan` | No | -100 to 100. [How far to the left or the right](#pan) the voice is. 0 is the middle and the default. |
 | `effect` | No | [What the voice is heard through](#effects), such as `phone`, `radio`, `through-door` or `room`. `none` is the default. |
-| `volume` | No | [How loud it sounds](#volumes), as a percentage from 0 to 200. 100 leaves the voice as generated and is the default. The volumes of the script and of all the voices multiply it. |
+| `volume` | No | [How loud it sounds](#volumes), as a percentage from 0 to 400. 100 leaves the voice as generated and is the default. The volumes of the script and of all the voices multiply it. |
 | `language` | No | `en`, `fr`, `de`, `es`, `it`, `pt`, `ja`, `zh` or `ko`. If left out, TaskAGI detects it. |
 | default mood | No | Used for any dialog that doesn't start with its own. See [Directions](#directions). A clone can't have one. |
 
@@ -136,7 +136,7 @@ Mara: Nadia
 Old Tom: Victor; tempo=0.9
 ```
 
-They are `tempo`, from 0.5 to 2, `pitch`, from -12 to 12, and `volume`, from 0 to 200. All are for the speech: the [tempo](#tempo) doesn't change the sounds or the seconds, the [pitch](#pitch) doesn't change the sounds either, and the [volume](#volumes) makes all the voices louder or quieter next to the sounds. Leave the line out if you don't need it.
+They are `tempo`, from 0.5 to 2, `pitch`, from -12 to 12, and `volume`, from 0 to 400. All are for the speech: the [tempo](#tempo) doesn't change the sounds or the seconds, the [pitch](#pitch) doesn't change the sounds either, and the [volume](#volumes) makes all the voices louder or quieter next to the sounds. Leave the line out if you don't need it.
 
 ## Sounds
 
@@ -154,7 +154,7 @@ name: path to file or [what to synthesize]; tempo=number; pitch=number; pan=numb
 | `pitch` | No | -12 to 12. [How many semitones higher](#pitch) to play it, or lower if it is negative. 0 is the default. The pitch of all the sounds is added to it. |
 | `pan` | No | -100 to 100. [How far to the left or the right](#pan) it is. 0 leaves it where it is in the file and is the default. |
 | `effect` | No | [What the sound is heard through](#effects), such as `phone`, `radio`, `through-door` or `room`. `none` is the default. |
-| `volume` | No | [How loud it sounds](#volumes), as a percentage from 0 to 200. 100 plays the file as recorded and is the default. The volumes of the script, of all the sounds and of a cue [multiply it](#volumes). |
+| `volume` | No | [How loud it sounds](#volumes), as a percentage from 0 to 400. 100 plays the file as recorded and is the default. The volumes of the script, of all the sounds and of a cue [multiply it](#volumes). |
 | `trim-start` | No | How many seconds to leave out at the start of the file, whatever the tempo. 0 is the default. |
 | `trim-end` | No | How many seconds to leave out at the end of the file, whatever the tempo. 0 is the default. |
 
@@ -254,7 +254,7 @@ storm: sounds/storm.wav; volume=60
 knock: sounds/knock.wav; tempo=1.5
 ```
 
-They are `tempo`, from 0.5 to 2, `pitch`, from -12 to 12, and `volume`, from 0 to 200. The [pitch](#pitch) is added to that of each sound. The others multiply theirs, so the knock here plays 1.2 × 1.5 = 1.8 times faster, and the storm is at 70% of 60%, which is 42%. All are only for the sounds: the [tempo](#tempo) doesn't change the speech or the seconds, and the [volume](#volumes) doesn't change the speech. Leave the line out if you don't need it.
+They are `tempo`, from 0.5 to 2, `pitch`, from -12 to 12, and `volume`, from 0 to 400. The [pitch](#pitch) is added to that of each sound. The others multiply theirs, so the knock here plays 1.2 × 1.5 = 1.8 times faster, and the storm is at 70% of 60%, which is 42%. All are only for the sounds: the [tempo](#tempo) doesn't change the speech or the seconds, and the [volume](#volumes) doesn't change the speech. Leave the line out if you don't need it.
 
 ## Pronunciations
 
@@ -787,7 +787,7 @@ Mara: [sad; speed=0.9; #mark Mara gives up] Is anyone there?
 
 ### Volumes
 
-A volume says how loud something sounds, compared with how it was generated or recorded: 50 is about half as loud, and 200 about twice as loud. Each halving takes away 10 decibels, and each doubling adds 10. At 0 it is silent. Two voices or sounds at the same volume aren't always equally loud, because they may not have been to begin with. TaskAGI makes a whisper much quieter than a shout, for example.
+A volume says how loud something sounds, compared with how it was generated or recorded: 50 is about half as loud, 200 about twice and 400 about four times as loud. Each halving takes away 10 decibels, and each doubling adds 10. At 0 it is silent. Two voices or sounds at the same volume aren't always equally loud, because they may not have been to begin with. TaskAGI makes a whisper much quieter than a shout, for example.
 
 The volume of a dialog or a sound cue is a percentage of the volume that its character or sound has in `Voices` or `Sounds`. The two are multiplied:
 
@@ -800,7 +800,7 @@ The volume of a dialog or a sound cue is a percentage of the volume that its cha
 
 There can also be a volume for [the whole script](#options-for-the-whole-script), for [all the voices](#options-for-all-the-voices) and for [all the sounds](#options-for-all-the-sounds). Those that apply are multiplied in too, so with `[volume=50]` under the title and `[volume=80]` under `Sounds`, every cue is at 40% of what it would be without them.
 
-Each one can be from 0 to 200, and the result can be more than that. Changing the volume of a character or sound makes all of their dialogs or cues louder or quieter, and keeps the differences between them. So does changing the volume of a section or of the script.
+Each one can be from 0 to 400, and the result can be more than that. Changing the volume of a character or sound makes all of their dialogs or cues louder or quieter, and keeps the differences between them. So does changing the volume of a section or of the script.
 
 ### Tempo
 

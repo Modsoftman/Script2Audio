@@ -40,8 +40,7 @@ public class SaveDirectoryWindow: Window {
         Fill(soundsBox, "sounds", usual.Sounds);
         Fill(coverBox, "art", usual.Cover);
         Fill(chaptersBox, "chapters", usual.Chapters);
-        speechBox.ItemsSource = new[] { "Don't copy", SpeechCache.PortableFolder };
-        speechBox.SelectedIndex = usual.Speech ? 1 : 0;
+        Fill(speechBox, SpeechCache.PortableFolder, usual.Speech);
         ShowChoice();
         Opened += (_, _) => this.FindControl<Button>("ChooseButton").Focus();
     }
@@ -55,7 +54,7 @@ public class SaveDirectoryWindow: Window {
     }
 
     AssetFolders Folders => new AssetFolders(NameIn(soundsBox), NameIn(coverBox),
-                                             NameIn(chaptersBox), speechBox.SelectedIndex == 1);
+                                             NameIn(chaptersBox), NameIn(speechBox));
 
     static string NameIn(ComboBox box) => (box.Text ?? "").Trim();
 
@@ -78,7 +77,8 @@ public class SaveDirectoryWindow: Window {
         explanationText.IsVisible = !isThere;
         this.FindControl<Border>("DirectoryMistake").IsVisible = isThere;
         string mistake = new[] { folders.Sounds, folders.Cover, folders.Chapters }
-            .Select(AssetFolders.DescribeMistake).FirstOrDefault(m => m is not null);
+            .Select(AssetFolders.DescribeMistake).FirstOrDefault(m => m is not null) ??
+            AssetFolders.DescribeSpeechMistake(folders.Speech);
         mistakeText.Text = mistake;
         this.FindControl<Border>("NameMistake").IsVisible = mistake is not null;
         saveButton.IsEnabled = Directory is not null && !isThere && mistake is null;

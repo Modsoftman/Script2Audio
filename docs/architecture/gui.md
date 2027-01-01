@@ -121,12 +121,19 @@ A change goes like this: a control or a method changes the `ScriptDocument`, its
 - Going to a blank line, or making an entry of one, has to put the cursor there at once, and not later as `GoToEntry` does, or the next letter that is typed would start another entry.
 - An empty entry would look like a blank line that isn't in the file. So while the blank lines are shown, `SplitEntry` and `MakeBlank` make a real one of it, `FinishLine` takes away any that is left in the script, and the line for options is hidden until it has some.
 
+## Tooltips
+
+- **Help > Show Tooltips** turns off those that only explain something, by changing the resource `ShowsTooltips`, which a style in `GuiApp.axaml` gives to every window. Those that the user can't do without stay, with `ToolTip.ServiceEnabled="True"` where they are: the rest of a text that is cut off, what a mark in the script means, and why something is dimmed. So any new tooltip that has something that can be found nowhere else needs that too.
+- The tooltips of the buttons that play the script open above all of them, in `KeepTipsOffTransport`. Those buttons are at the bottom of the window, and so often of the screen, where Windows moves a tooltip up until it fits. It was then over the buttons next to its own, and took the clicks that were meant for them. `Bottom` as the placement doesn't help, as it is moved as well.
+
 ## Colors
 
 - All the colors are in `GuiApp.axaml`, once for the light theme and once for the dark one, with one brush for each job. Use the one for the job, such as `QuietBrush` for text that matters less, and don't write a color in a window. What draws by itself, such as the piano, the pads and a rhythm, has a property for each brush, which a style there sets, and gets its pens from a `PenCase`, so that it makes none while it draws. `WaveformView` keeps its one dotted pen itself, and `TrimWindow` has the styles for that and for `TrimBar`, as nothing else uses them.
 - Nothing may take the accent color of Windows, or a gray or a blue of the Fluent theme. The accent is set in its palettes for that, and the keys that its controls use refer to our brushes. A new kind of control may need more of them, so look at it in both themes, also under the mouse, pressed, disabled and with the keyboard in it. Some of its states can only be changed with a style, as for the frame of a `ComboBox` that has the keyboard.
 - Text that can be read needs a contrast of 4.5 on every background that it can have, among them those of an entry that is selected, playing or sounding. Only what is disabled, or shows what applies in an empty field, may have less. To dim text, use `QuietBrush` or `DimBrush`. `Opacity` is for something that is dimmed as a whole, such as a button that is busy or a step that was undone.
 - The text in an empty field is always italic, so that it never looks like something that was typed. If it says what to type or choose, as in Find, the field has the class `prompt`, which also makes it dim. If it says what applies, as in the panel, it stays in `QuietBrush` to be easy to read, and a `ComboBox` outside the panel has the class `applies`.
+- What has the keyboard gets a frame inside its own bounds, as Avalonia cuts off the rest. So a check box and a radio button have it around their text only, with a little padding at the end for it, or it would cross the box and the last letter.
+- What marks a part of the script must not lie over its letters. What the tutorial's balloon is about has a frame, like the buttons that it explains, and no tint.
 - Teal is for audio and for the keyboard, copper or amber for what is current or set, honey for a choice that is on, and red only for deleting and for mistakes.
 
 ## The size of the text

@@ -140,12 +140,12 @@ public sealed class AppTests: IDisposable {
         Assert.Empty(server.Requests);
     }
 
-    // As on another computer, which has none of it yet.
+    // As on another computer, which has none of it yet. The folder can have any name.
     [Fact]
     public async Task UsesTheSpeechNextToAScript() {
         WriteScript();
         Assert.Equal(0, await RunAsync(ScriptPath));
-        Directory.Move(Path.Combine(folder, "speech"), Path.Combine(folder, "genspeech"));
+        Directory.Move(Path.Combine(folder, "speech"), Path.Combine(folder, "old takes"));
         File.Delete(AudioPath);
         int count = server.Requests.Count(r => r.Method == "POST");
         Assert.Equal(0, await RunAsync(ScriptPath));
@@ -286,11 +286,10 @@ public sealed class AppTests: IDisposable {
         Assert.Equal("first", Keys.Find());
         Assert.Equal("Bearer first", Assert.Single(server.Requests).Authorization);
 
-        Keys.Save("", 16);
+        Keys.Save("");
         input = " typed \n";
         Assert.Equal(0, await RunAsync("--set-key"));
         Assert.Equal("typed", Keys.Find());
-        Assert.Equal(16, Keys.FindRolloverDay());
         Assert.DoesNotContain("environment variable", output.ToString());
 
         environmentKey = "key";
@@ -306,7 +305,7 @@ public sealed class AppTests: IDisposable {
     [InlineData(HttpStatusCode.Unauthorized, "", "new")]
     public async Task AsksBeforeReplacingAKeyThatWorks(HttpStatusCode status, string answer,
                                                        string expected) {
-        Keys.Save("old", 1);
+        Keys.Save("old");
         // The new key is checked first, and it works.
         const string Account = """{"usage":{"minutes_used":1,"remaining_minutes":2}}""";
         server.FirstReplies.Enqueue(FakeTaskAgi.Reply(HttpStatusCode.OK, Account));
@@ -325,7 +324,7 @@ public sealed class AppTests: IDisposable {
     [InlineData(HttpStatusCode.Unauthorized, "doesn't accept this key")]
     [InlineData(HttpStatusCode.Forbidden, "couldn't be checked")]
     public async Task NeverSavesAKeyThatDoesntWork(HttpStatusCode status, string message) {
-        Keys.Save("old", 1);
+        Keys.Save("old");
         server.FirstReplies.Enqueue(FakeTaskAgi.Reply(status, "{}"));
         input = "y";
         Assert.Equal(1, await RunAsync("--set-key", "bad"));

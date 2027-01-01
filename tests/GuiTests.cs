@@ -668,15 +668,14 @@ public sealed class GuiTests: IDisposable {
     const string RedBar = "#ffd93a3a", YellowBar = "#fff5c400";
 
     // Gives the script's sounds files and Tom a voice that TaskAGI has, and opens the dialog that
-    // generates the audio. If there is nothing to ask, that may have closed already, and then this
-    // returns null.
+    // generates the audio.
     GenerateWindow OpenGenerate(MainWindow window) {
         foreach(string name in new[] { "door.mp3", "bell.mp3" }) {
             WriteSound(window, name, FakeMp3.Clip(2));
         }
         window.Document.Voices[1].Voice = "Rupert";
         ClickMenu(window, "_Generate Speech…");
-        return window.OwnedWindows.OfType<GenerateWindow>().SingleOrDefault();
+        return window.OwnedWindows.OfType<GenerateWindow>().Single();
     }
 
     // Writes a sound file, as another app would, and comes back to the window, which is when it
@@ -719,10 +718,10 @@ public sealed class GuiTests: IDisposable {
     // Generates the speech of the whole script, as it is now, and waits until it can be heard.
     void Generate(MainWindow window) {
         GenerateWindow dialog = OpenGenerate(window);
-        if(dialog is not null && ButtonOf(dialog, "GenerateButton").IsEnabled) {
-            Click(ButtonOf(dialog, "GenerateButton"));
-        }
-        WaitFor(() => dialog?.IsVisible != true);
+        // The other one is there if it only says that there is nothing to generate.
+        Click(ButtonOf(dialog, ButtonOf(dialog, "GenerateButton").IsEnabled ? "GenerateButton"
+                                                                           : "CancelButton"));
+        WaitFor(() => !dialog.IsVisible);
         WaitForMix(window);
     }
 
@@ -764,11 +763,13 @@ public sealed class GuiTests: IDisposable {
         WaitForMix(window);
         Assert.Equal([YellowBar, YellowBar, YellowBar], Bars(window));
 
-        // What costs nothing is there at once, and then there is nothing to ask.
+        // What costs nothing is there at once. There is nothing to ask then, but the user is told.
         window.Document.Entries[2].Pause = "1";
         Assert.Equal([YellowBar, YellowBar, YellowBar], Bars(window));
         dialog = OpenGenerate(window);
-        WaitFor(() => dialog?.IsVisible != true);
+        WaitFor(() => TextOf(dialog, "Summary") == "All the speech has been generated");
+        Click(ButtonOf(dialog, "CancelButton"));
+        WaitFor(() => !dialog.IsVisible);
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(3, SpeechRequests.Length);
         Assert.Equal([YellowBar, YellowBar, YellowBar], Bars(window));
@@ -941,7 +942,7 @@ public sealed class GuiTests: IDisposable {
         const string message = "doesn't accept this key";
         apiKey = null;
         return Run(window => {
-            Keys.Save("old", 1);
+            Keys.Save("old");
             server.FirstReplies.Enqueue(FakeTaskAgi.Reply(HttpStatusCode.Unauthorized, "{}"));
             SetKeyWindow dialog = OpenSetKey(window);
             var box = dialog.FindControl<TextBox>("KeyBox");

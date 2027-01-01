@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
-// The dialog that sets the TaskAGI key, and the day of the month that the account's minutes start
-// again. A new key is checked with TaskAGI first, and the window stays open if it doesn't work. It
-// closes with true if the user saves them, and false if they cancel.
+// The dialog that sets the TaskAGI key. A new one is checked with TaskAGI first, and the window
+// stays open if it doesn't work. It closes with true if the user saves it, and false if they
+// cancel.
 
 using System;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
@@ -14,7 +13,6 @@ using Avalonia.Markup.Xaml;
 
 public class SetKeyWindow: Window {
     readonly TextBox keyBox;
-    readonly ComboBox dayBox;
     readonly Button saveButton;
     readonly TextBlock keyStatus, checkingText;
     readonly Border keyProblem;
@@ -23,23 +21,19 @@ public class SetKeyWindow: Window {
     readonly CancellationTokenSource closing = new();
 
     // The XAML loader needs a constructor without parameters.
-    public SetKeyWindow(): this("", 1, false, null) {
+    public SetKeyWindow(): this("", false, null) {
     }
 
-    // Starts with "saved", the key that is saved now, or null, and "rolloverDay". "isOverridden" is
-    // whether the environment variable is used instead of the key. "checkKey" throws a
-    // TaskAgiException if a key doesn't work.
+    // Starts with "saved", the key that is saved now, or null. "isOverridden" is whether the
+    // environment variable is used instead of the key. "checkKey" throws a TaskAgiException if a
+    // key doesn't work.
     public SetKeyWindow(string                                saved,
-                        int                                   rolloverDay,
                         bool                                  isOverridden,
                         Func<string, CancellationToken, Task> checkKey) {
         this.saved = saved;
         this.checkKey = checkKey;
         AvaloniaXamlLoader.Load(this);
         keyBox = this.FindControl<TextBox>("KeyBox");
-        dayBox = this.FindControl<ComboBox>("DayBox");
-        dayBox.ItemsSource = Enumerable.Range(1, 31).ToArray();
-        dayBox.SelectedItem = rolloverDay;
         saveButton = this.FindControl<Button>("SaveButton");
         keyStatus = this.FindControl<TextBlock>("KeyStatus");
         checkingText = this.FindControl<TextBlock>("CheckingText");
@@ -68,26 +62,23 @@ public class SetKeyWindow: Window {
     // take in a space or a line break.
     public string Key => (keyBox.Text ?? "").Trim();
 
-    public int RolloverDay => (int)dayBox.SelectedItem;
-
     // Says what is wrong with the key, or nothing if that is null. The room for it stays.
     void ShowProblem(string problem) {
         keyStatus.Text = problem ?? " ";
         keyProblem.Opacity = problem is null ? 0 : 1;
     }
 
-    // The key that is already saved isn't checked again, so that the day can be changed without a
-    // connection.
+    // The key that is already saved isn't checked again, as nothing changes.
     async void OnSave(object sender, RoutedEventArgs e) {
         if(Key != "" && Key != saved) {
-            keyBox.IsEnabled = dayBox.IsEnabled = saveButton.IsEnabled = false;
+            keyBox.IsEnabled = saveButton.IsEnabled = false;
             ShowProblem(null);
             checkingText.IsVisible = true;
             try {
                 await checkKey(Key, closing.Token);
             } catch(TaskAgiException ex) {
                 if(closing.IsCancellationRequested) return;
-                keyBox.IsEnabled = dayBox.IsEnabled = saveButton.IsEnabled = true;
+                keyBox.IsEnabled = saveButton.IsEnabled = true;
                 checkingText.IsVisible = false;
                 ShowProblem(ex.Message);
                 keyBox.Focus();

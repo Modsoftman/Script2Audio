@@ -9,7 +9,7 @@
   <Grid RowDefinitions="*,Auto">
     <ScrollViewer>
       <StackPanel>
-        <m:AppHeading>
+        <m:AppHeading IsLively="True">
           <TextBlock x:Name="VersionText" Classes="aside" HorizontalAlignment="Center" />
         </m:AppHeading>
         <StackPanel Margin="20,18" Spacing="8">

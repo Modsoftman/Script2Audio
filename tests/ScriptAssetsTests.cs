@@ -92,12 +92,12 @@ public sealed class ScriptAssetsTests: IDisposable {
     [Fact]
     public void CopiesTheSpeechOnlyIfAsked() {
         Write("cache/x.mp3", "new take");
-        Write("new/genspeech/x.mp3", "old take");
+        Write("new/voices/x.mp3", "old take");
         Open("", "");
         Copy(new AssetFolders(), PathOf("cache/x.mp3"));
-        Assert.Equal("old take", Read("new/genspeech/x.mp3"));
-        Copy(new AssetFolders(Speech: true), PathOf("cache/x.mp3"));
-        Assert.Equal("new take", Read("new/genspeech/x.mp3"));
+        Assert.Equal("old take", Read("new/voices/x.mp3"));
+        Copy(new AssetFolders(Speech: "voices"), PathOf("cache/x.mp3"));
+        Assert.Equal("new take", Read("new/voices/x.mp3"));
     }
 
     [Theory]

@@ -443,7 +443,7 @@ Each step is built in a new session, one at a time, because nearly all of them c
 | 7 | Voices, and Trim & Level | Medium | 2 | Yes |
 | 8 | Generate Speech, Export, Multi-Track Export and their progress | Medium | 2 | Yes |
 | 9 | The other dialogs, with Welcome, About and the tutorial's balloon | Medium | 2 | Yes |
-| 10 | The screenshots and the text of the help, and a last look at everything with small windows and large text | Small | All | |
+| 10 | The screenshots and the text of the help, and a last look at everything with small windows and large text | Small | All | Yes |
 
 What to look out for:
 
@@ -567,6 +567,25 @@ The classes that these dialogs use are in [the GUI architecture notes](../archit
 - **The cover in Welcome** is read in the background, so that the window opens without waiting for it. It opens about 20 ms later than before.
 - **The History window** opens at 446 × 520.
 
+### Step 10, the last look
+
+Every window was looked at in both themes, also small and with large text, and all the screenshots of the help were taken again in the light theme. These things changed on the way, some of them because the user asked for more while trying the app:
+
+- **The red line of Tap Rhythm** has edges in the color of what is behind it, so that it can be seen on the block that is lit, also in Walnut.
+- **Check boxes and radio buttons** have a frame around their text too when they have the keyboard focus.
+- **The part of the script that a balloon is about** has a frame.
+- **The tooltips of the buttons that play the script** open above all of them, as they could cover the ones beside their own. **Help > Show Tooltips** turns off all but those that the user can't do without, as in [the GUI architecture notes](../architecture/gui.md#tooltips).
+- **Generate Speech** stays open if there is nothing to generate, and says so.
+- **Set TaskAGI Key** has no day for the reset any more, as the minutes always reset at the start of a month in UTC.
+- **Save As Directory** takes any name for the folder of the speech.
+- **Calibrate** in Tap Rhythm is a mode with a honey frame, as in [the rhythm design](rhythm.md).
+- **The two things that step 9 left out,** a link in Welcome to the update and how long its download still takes, are still left out.
+
 ## Still to review
 
-Try the lines of the script with a real input method, and on a screen with display scaling. Check font fallback, contrast, keyboard focus, disabled and playing states, smaller windows and larger text. Preserve the existing editing and playback behaviour.
+These couldn't be checked without a person and real devices:
+
+- the lines of the script with a real input method
+- a screen with display scaling
+- fonts that are used in place of ones that are missing
+- a real failure of TaskAGI while speech is generated

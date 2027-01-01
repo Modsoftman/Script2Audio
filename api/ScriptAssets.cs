@@ -10,12 +10,12 @@ using System.Linq;
 
 
 // ASSET FOLDERS
-// Where each kind of file goes, from the folder of the script. An empty one is that folder itself.
-// "Speech" is whether the generated speech is copied too, which always goes in the same folder, as
-// that is where opening a script looks for it.
+// Where each kind of file goes, from the folder of the script. An empty one is that folder itself,
+// but for "Speech", where it means that the generated speech isn't copied. That has to be a folder
+// right next to the script, as opening one only looks for speech in those.
 //
 public sealed record AssetFolders(string Sounds = "sounds", string Cover = "",
-                                  string Chapters = "chapters", bool Speech = false) {
+                                  string Chapters = "chapters", string Speech = "") {
     // DESCRIBE MISTAKE
     // Returns what is wrong with a name that the user has typed, or null if a folder can have it.
     // Some characters that Windows allows would end a path in a script, or a link to a chapter.
@@ -32,6 +32,16 @@ public sealed record AssetFolders(string Sounds = "sounds", string Cover = "",
             }
         }
         return null;
+    }
+
+
+    // DESCRIBE SPEECH MISTAKE
+    // Does the same for the name of the one for the speech.
+    //
+    public static string DescribeSpeechMistake(string name) {
+        return DescribeMistake(name) ?? (name.AsSpan().ContainsAny('/', '\\')
+            ? $"The speech has to be in a folder right next to the script, and not in '{name}'."
+            : null);
     }
 }
 
@@ -72,7 +82,7 @@ public sealed class ScriptAssets {
         this.from = Path.GetFullPath(from);
         this.to = Path.GetFullPath(to);
         this.folders = folders;
-        this.speech = folders.Speech ? speech : [];
+        this.speech = folders.Speech != "" ? speech : [];
         foreach(SoundEntry sound in document.Sounds) {
             if(SoundSampler.IsFile(sound.Path)) Add(sound, sound.Path.Trim());
         }
@@ -147,7 +157,7 @@ public sealed class ScriptAssets {
     //
     void CopySpeech(string source) {
         if(!File.Exists(source)) return;
-        string target = Path.Combine(to, SpeechCache.PortableFolder, Path.GetFileName(source));
+        string target = Path.Combine(to, folders.Speech, Path.GetFileName(source));
         if(!File.Exists(target) || !AreSame(source, target)) Write(source, target);
     }
 

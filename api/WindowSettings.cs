@@ -97,7 +97,8 @@ public enum AppTheme { System, Light, Dark }
 //
 public class WindowSettings {
     const string ShowsWelcome = "ShowsWelcome", ShowsBlankLines = "ShowsBlankLines",
-                 Size = "TextSize", PanelWidth = "PanelWidth", Theme = "Theme";
+                 Size = "TextSize", PanelWidth = "PanelWidth", Theme = "Theme",
+                 ShowsTooltips = "ShowsTooltips";
 
     // The narrowest that the panel on the right can be, and how wide it is at first. These, what is
     // remembered of it and the sizes of the dialogs and the boxes are for text of the default size.
@@ -107,7 +108,7 @@ public class WindowSettings {
     const int FoldedLimit = 200;
 
     readonly string path, placePath, panelPath, dialogsPath, boxesPath, synthPath, sectionsPath,
-                    viewPath, textPath, themePath, welcomePath;
+                    viewPath, textPath, themePath, welcomePath, tooltipsPath;
 
     public WindowSettings(string settingsFolder) {
         path = Path.Combine(settingsFolder, "window.txt");
@@ -121,6 +122,7 @@ public class WindowSettings {
         textPath = Path.Combine(settingsFolder, "text.txt");
         themePath = Path.Combine(settingsFolder, "theme.txt");
         welcomePath = Path.Combine(settingsFolder, "welcome.txt");
+        tooltipsPath = Path.Combine(settingsFolder, "tooltips.txt");
     }
 
     public static WindowSettings Default => new WindowSettings(SettingsFile.DefaultFolder);
@@ -350,6 +352,23 @@ public class WindowSettings {
     // Does nothing if the file can't be written.
     //
     public void WriteTheme(AppTheme theme) => SettingsFile.Write(themePath, (Theme, theme));
+
+
+    // READ SHOWS TOOLTIPS
+    // Returns whether to show those that only explain something, which is until the user doesn't
+    // want them any more.
+    //
+    public bool ReadShowsTooltips() {
+        return !SettingsFile.Read(tooltipsPath).Contains((ShowsTooltips, bool.FalseString));
+    }
+
+
+    // WRITE SHOWS TOOLTIPS
+    // Does nothing if the file can't be written.
+    //
+    public void WriteShowsTooltips(bool shows) {
+        SettingsFile.Write(tooltipsPath, (ShowsTooltips, shows));
+    }
 
 
     // READ SHOWS WELCOME

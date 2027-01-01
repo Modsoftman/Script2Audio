@@ -289,8 +289,8 @@ public sealed class Screenshots: IDisposable {
         Enter(window, window.Document.Sounds[1]);
         TakePanel(window, "sound", Row("Name"),
                   new Part(control => control.Name == "SourceBox", Side.Corner),
-                  Labeled("Regenerate"), Row("Volume"), Row("Tempo"), Row("Pitch"), Row("Pan"),
-                  Row("Effect"), Row("Start"), Labeled("Trim & Level…"));
+                  Labeled("Regenerate", Side.Above), Row("Volume"), Row("Tempo"),
+                  Row("Pitch"), Row("Pan"), Row("Effect"), Row("Start"), Labeled("Trim & Level…"));
         Enter(window, window.Document.Entries[4]);
         TakePanel(window, "dialog", Row("Character"), Row("Mood"), Row("Vocal sound"),
                   Row("Speed"), Row("Language"), Row("Volume"), Row("Tempo"), Row("Pitch"),
@@ -541,7 +541,8 @@ public sealed class Screenshots: IDisposable {
         Save(window, "navigation", area, new Thickness(0, Margin, 0, 0),
              new Callout(new Point(button.Center.X, button.Y - Margin / 2)),
              new Callout(new Point(list.Center.X, area.Bottom - 60)),
-             new Callout(new Point(splitter.Center.X, area.Bottom - 60)));
+             // Over the grip, which it mustn't hide.
+             new Callout(new Point(splitter.Center.X, area.Bottom - 95)));
         window.IsNavigationOpen = false;
         Settle();
     }
@@ -658,7 +659,7 @@ public sealed class Screenshots: IDisposable {
         Click(window.FindControl<MenuItem>("UndoItem"));
         ClickMenu(window, "_History…");
         HistoryWindow history = window.OwnedWindows.OfType<HistoryWindow>().Single();
-        history.Height = 330;
+        history.Height = 470;
         Settle();
         var steps = history.FindControl<ListBox>("StepList");
         Control checkpoint =
@@ -719,13 +720,12 @@ public sealed class Screenshots: IDisposable {
     }
 
     void TakeKey(MainWindow window) {
-        var dialog = new SetKeyWindow("not-a-real-key", 1, false, null);
+        var dialog = new SetKeyWindow("not-a-real-key", false, null);
         dialog.Show(window);
         Settle();
         Take(dialog, "key",
              Place(dialog, Named(dialog, "KeyBox"), Side.Corner),
-             Place(dialog, Named(dialog, "SignUpLink"), Side.Right),
-             Place(dialog, Named(dialog, "DayBox"), Side.Right));
+             Place(dialog, Named(dialog, "SignUpLink"), Side.Right));
         dialog.Close();
     }
 

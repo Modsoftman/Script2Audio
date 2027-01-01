@@ -31,7 +31,8 @@
             <Border Classes="row">
               <DockPanel>
                 <TextBlock Classes="sign" />
-                <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding}" />
+                <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding}"
+                           ToolTip.ServiceEnabled="True" />
               </DockPanel>
             </Border>
           </DataTemplate>

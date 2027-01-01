@@ -65,8 +65,8 @@
                  this background. -->
             <Panel Margin="{TemplateBinding Padding}" Background="Transparent"
                    VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
-              <TextBlock x:Name="PART_Placeholder" Text="{TemplateBinding PlaceholderText}" Opacity="0.75" FontStyle="Italic"
-                         Foreground="{TemplateBinding PlaceholderForeground}"
+              <TextBlock x:Name="PART_Placeholder" Text="{TemplateBinding PlaceholderText}" FontStyle="Italic"
+                         Foreground="{DynamicResource DimBrush}"
                          TextWrapping="{TemplateBinding TextWrapping}"
                          IsVisible="{Binding Text, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
               <m:LineText x:Name="PART_TextPresenter"
@@ -137,6 +137,7 @@
                     <Panel Classes="limit" Width="16" Height="14" Background="Transparent"
                            HorizontalAlignment="Right" VerticalAlignment="Top"
                            AutomationProperties.Name="The limiter turns this down"
+                           ToolTip.ServiceEnabled="True"
                            ToolTip.Tip="{Binding $parent[ContentPresenter].(m:MainWindow.LimitTip)}">
                       <Path Data="M1.5,2 H14.5" StrokeThickness="1.6" StrokeLineCap="Round"
                             Stroke="{DynamicResource LimitBrush}" />
@@ -150,6 +151,7 @@
                   <m:Later Classes="loudness">
                     <TextBlock Classes="loudness" HorizontalAlignment="Right" VerticalAlignment="Top"
                                Text="{Binding $parent[ContentPresenter].(m:MainWindow.LoudnessText)}"
+                               ToolTip.ServiceEnabled="True"
                                ToolTip.Tip="{Binding $parent[ContentPresenter].(m:MainWindow.LoudnessTip)}" />
                   </m:Later>
                 </Panel>
@@ -206,7 +208,8 @@
                 <Panel Classes="limit" Width="16" Height="14" Background="Transparent"
                        HorizontalAlignment="Right" VerticalAlignment="Top"
                        AutomationProperties.Name="The limiter turns this down"
-                       ToolTip.Tip="{Binding $parent[ContentPresenter].(m:MainWindow.LimitTip)}">
+                       ToolTip.ServiceEnabled="True"
+                           ToolTip.Tip="{Binding $parent[ContentPresenter].(m:MainWindow.LimitTip)}">
                   <Path Data="M1.5,2 H14.5" StrokeThickness="1.6" StrokeLineCap="Round"
                         Stroke="{DynamicResource LimitBrush}" />
                   <Path Data="M1,13.2 C4,13.2 3.6,4.6 5.4,4.6 H10.6 C12.4,4.6 12,13.2 15,13.2 Z"
@@ -216,7 +219,8 @@
               <m:Later Classes="loudness">
                 <TextBlock Classes="loudness" HorizontalAlignment="Right" VerticalAlignment="Top"
                            Text="{Binding $parent[ContentPresenter].(m:MainWindow.LoudnessText)}"
-                           ToolTip.Tip="{Binding $parent[ContentPresenter].(m:MainWindow.LoudnessTip)}" />
+                           ToolTip.ServiceEnabled="True"
+                               ToolTip.Tip="{Binding $parent[ContentPresenter].(m:MainWindow.LoudnessTip)}" />
               </m:Later>
             </Panel>
           </DockPanel>
@@ -1076,6 +1080,10 @@
             <MenuItem x:Name="ExamplesItem" Header="E_xamples" IsEnabled="False"
                       m:HelpLink.Topic="look-at-the-examples" />
             <Separator />
+            <MenuItem x:Name="TooltipsItem" Header="Show Toolti_ps" ToggleType="CheckBox"
+                      IsChecked="True" Click="OnShowTooltips"
+                      m:HelpLink.Topic="tooltips" />
+            <Separator />
             <MenuItem Header="Check for _Updates…" Click="OnCheckForUpdates"
                       m:HelpLink.Topic="update-script2audio" />
             <MenuItem Header="_Release Notes…" Click="OnReleaseNotes"
@@ -1234,7 +1242,8 @@
                       Data="{Binding Section, Converter={x:Static m:Choices.SectionIcon}}"
                       IsVisible="{Binding Section, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"
-                           ToolTip.Tip="{Binding Name}" Classes.title="{Binding IsTitle}"
+                           ToolTip.ServiceEnabled="True" ToolTip.Tip="{Binding Name}"
+                           Classes.title="{Binding IsTitle}"
                            Classes.chapter="{Binding IsChapter}"
                            Classes.bookmark="{Binding IsBookmark}" />
               </DockPanel>
@@ -1604,7 +1613,7 @@
                   <m:SettingRow Label="Volume" Unit="%" m:HelpLink.Topic="SCRIPT_FORMAT.md#volumes"
                                 Value="{Binding Volume}" Choices="{x:Static m:Choices.Volumes}"
                                 Empty="100"
-                                Tip="0 to 200. How loud all the voices are, next to the sounds. It multiplies the volumes of the script, the characters and the dialogs." />
+                                Tip="0 to 400. How loud all the voices are, next to the sounds. It multiplies the volumes of the script, the characters and the dialogs." />
                   <m:SettingRow Label="Tempo" Unit="times" m:HelpLink.Topic="speed-and-tempo"
                                 Value="{Binding Tempo}" Choices="{x:Static m:Choices.Tempos}"
                                 Empty="1"
@@ -1628,7 +1637,7 @@
                   <m:SettingRow Label="Volume" Unit="%" m:HelpLink.Topic="SCRIPT_FORMAT.md#volumes"
                                 Value="{Binding Volume}" Choices="{x:Static m:Choices.Volumes}"
                                 Empty="100"
-                                Tip="0 to 200. How loud all the sounds are, next to the voices. It multiplies the volumes of the script, the sounds and the cues." />
+                                Tip="0 to 400. How loud all the sounds are, next to the voices. It multiplies the volumes of the script, the sounds and the cues." />
                   <m:SettingRow Label="Tempo" Unit="times" m:HelpLink.Topic="speed-and-tempo"
                                 Value="{Binding Tempo}" Choices="{x:Static m:Choices.Tempos}"
                                 Empty="1"
@@ -1652,7 +1661,7 @@
                   <m:SettingRow Label="Volume" Unit="%" m:HelpLink.Topic="SCRIPT_FORMAT.md#volumes"
                                 Value="{Binding Volume}" Choices="{x:Static m:Choices.Volumes}"
                                 Empty="100"
-                                Tip="0 to 200. How loud the whole script is. It multiplies all the other volumes." />
+                                Tip="0 to 400. How loud the whole script is. It multiplies all the other volumes." />
                   <m:SettingRow Label="Tempo" Unit="times" m:HelpLink.Topic="speed-and-tempo"
                                 Value="{Binding Tempo}" Choices="{x:Static m:Choices.Tempos}"
                                 Empty="1"
@@ -1671,7 +1680,8 @@
                     <m:VoiceLine>
                       <TextBlock x:Name="VoiceName" Text="{Binding Voice}"
                                  FontSize="{DynamicResource TextSize}" FontWeight="SemiBold"
-                                 TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Voice}" />
+                                 TextTrimming="CharacterEllipsis" ToolTip.ServiceEnabled="True"
+                                 ToolTip.Tip="{Binding Voice}" />
                       <m:PlayButtons x:Name="VoiceSampleButtons" Classes="sample"
                                      IsOnlyPlay="True" CanCancel="True"
                                      PlayText="sample" PlayClick="OnPlayVoice"
@@ -1735,7 +1745,7 @@
                   <m:SettingRow Label="Volume" Unit="%" m:HelpLink.Topic="SCRIPT_FORMAT.md#volumes"
                                 Value="{Binding Volume}" Choices="{x:Static m:Choices.Volumes}"
                                 Empty="100"
-                                Tip="0 to 200. 100 leaves the voice as it is." />
+                                Tip="0 to 400. 100 leaves the voice as it is." />
                   <m:SettingRow Label="Tempo" Unit="times" m:HelpLink.Topic="speed-and-tempo"
                                 Value="{Binding Tempo}" Choices="{x:Static m:Choices.Tempos}"
                                 Empty="1"
@@ -1821,7 +1831,7 @@
                   <m:SettingRow Label="Volume" Unit="%" m:HelpLink.Topic="SCRIPT_FORMAT.md#volumes"
                                 Value="{Binding Volume}" Choices="{x:Static m:Choices.Volumes}"
                                 Empty="100"
-                                Tip="0 to 200. 100 plays the file as recorded." />
+                                Tip="0 to 400. 100 plays the file as recorded." />
                   <m:SettingRow Label="Tempo" Unit="times" m:HelpLink.Topic="speed-and-tempo"
                                 Value="{Binding Tempo}" Choices="{x:Static m:Choices.Tempos}"
                                 Empty="1"
@@ -2015,7 +2025,7 @@
                                   m:HelpLink.Topic="SCRIPT_FORMAT.md#volumes"
                                   Value="{Binding Volume}" Choices="{x:Static m:Choices.Volumes}"
                                   Empty="100"
-                                  Tip="0 to 200. This is a percentage of the character's own volume, so 50 is half as loud as they usually are." />
+                                  Tip="0 to 400. This is a percentage of the character's own volume, so 50 is half as loud as they usually are." />
                     <m:SettingRow Label="Tempo" Unit="times" m:HelpLink.Topic="speed-and-tempo"
                                   Value="{Binding Tempo}" Choices="{x:Static m:Choices.Tempos}"
                                   Empty="1"
@@ -2226,7 +2236,7 @@
                                           ToolTip.Tip="The script continues over the sound, instead of waiting for it" />
                               </Panel>
                               <!-- How long it loops is dimmed without a loop, so that nothing moves. -->
-                              <WrapPanel ItemSpacing="8">
+                              <WrapPanel ItemSpacing="3">
                                 <Panel IsEnabled="{Binding Usable.Loop}">
                                   <CheckBox Content="Loop for" IsChecked="{Binding Loop}"
                                             ToolTip.Tip="Repeat the sound" />
@@ -2250,7 +2260,7 @@
                                           IsEnabled="{Binding Usable.Volume}"
                                           Value="{Binding Volume}" Choices="{x:Static m:Choices.Volumes}"
                                           Empty="100"
-                                          Tip="0 to 200. This is a percentage of the sound's own volume, so 50 is half as loud as it usually is." />
+                                          Tip="0 to 400. This is a percentage of the sound's own volume, so 50 is half as loud as it usually is." />
                             <m:SettingRow Label="Tempo" Unit="times" m:HelpLink.Topic="speed-and-tempo"
                                           IsEnabled="{Binding Usable.Tempo}"
                                           Value="{Binding Tempo}" Choices="{x:Static m:Choices.Tempos}"

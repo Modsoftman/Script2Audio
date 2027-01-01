@@ -227,9 +227,8 @@ Choose **Audio > Set TaskAGI Key**.
 
 1. Paste your key here. It is saved on this computer, for you only. **Save** checks a new key with TaskAGI first, which needs an internet connection but uses none of your minutes. If the key doesn't work, or can't be checked, the window says why and nothing is saved.
 2. If you don't have a TaskAGI account, this signs you up for TaskAGI HyperVoice with the author's affiliate link. The line under it says where to find your key once you have one.
-3. Choose the day of the month that your TaskAGI minutes start again. TaskAGI doesn't tell the app, so it is the 1st until you change it.
 
-The title bar then shows how many minutes you have used in this session and this month, how many are left, and when they reset. It is brought up to date after each dialog that is generated.
+The title bar then shows how many minutes you have used in this session and this month, how many are left, and when they reset. That is at midnight UTC at the start of each month, which the title bar shows in your own time, so it can be the evening of the last day. It is brought up to date after each dialog that is generated.
 
 ### Make your first audio
 
@@ -410,6 +409,12 @@ This is for the script, the menus, the buttons, the panel, [the navigation pane]
 
 The app is light or dark as Windows is, and changes along with it. To have it always light or always dark, choose **View > Theme > Light** or **Dark**. **System Default** makes it follow Windows again. This is for all the windows, and the app remembers it.
 
+### Tooltips
+
+Hold the pointer over a button or a setting to read what it does. Once you know your way around, choose **Help > Show Tooltips** to turn these off, and again to have them back. The app remembers it.
+
+Those that tell you something that you can't see anywhere else are always there: the rest of a text that is cut off, what the marks and the figures in the script say about its loudness, how a word is [pronounced](#pronunciations), and why a button is dimmed.
+
 ### Comments
 
 A comment is a note for yourself, or a part of the script that is turned off for now. It is never spoken, sent to TaskAGI or heard, so it uses none of your minutes. Comments can go in every section, and between the title and **Voices**.
@@ -547,15 +552,15 @@ Speech that you have already is used again, unless what is said changes. That ca
 - **Sounds** is the subdirectory for the file of every sound in the list, even one that isn't used. It is `sounds` unless you choose otherwise.
 - **Cover** is the one for the cover, which goes next to the script unless you choose otherwise.
 - **Chapters** is the one for the chapters that have [files of their own](#keep-a-chapter-in-its-own-file). It is `chapters` unless you choose otherwise.
-- **Generated speech** is **Don't copy** unless you choose `genspeech`, which is then a subdirectory with all the takes of the script, and the longer sounds that the app has [synthesized](#synthesized-sounds-are-kept-too) for it.
+- **Generated speech** is the one for all the takes of the script, and the longer sounds that the app has [synthesized](#synthesized-sounds-are-kept-too) for it. It is **Don't copy** until you choose `genspeech` or type a name. It needs a subdirectory of its own, so if you leave it empty, the speech isn't copied.
 
-For the first three, you can also type another name. If you leave one empty, its files go next to the script. The paths in the copy are changed to match.
+You can type another name for any of them. If you leave one of the first three empty, its files go next to the script. The paths in the copy are changed to match.
 
 If a different sound, cover or chapter with the same name is there already, it stays, and the copy gets a number, as in `storm_2.wav`. The app asks before it replaces a script. If it can't find a file, it says so at the bottom of the window, and copies the rest.
 
 You then go on with the copy, as after **Save As**. What you hadn't saved is only in the copy, and the script that it came from stays as it was.
 
-**The speech comes along.** Whenever you open a script that has a subdirectory called `genspeech` next to it, the app adds the speech in that to what is [kept on your computer](#speech-is-only-paid-for-once), so that nobody has to generate it again. What you have already is never replaced. This happens each time, so a take that you delete comes back when you next open the script, unless you delete `genspeech` too. New speech isn't added to it: save the script as a directory again for that. Synthesized sounds come along in the same way, but only those that the script still has.
+**The speech comes along.** Whenever you open or [import](#copy-a-chapter-to-or-from-another-script) a script that has a subdirectory with generated speech next to it, whatever that is called, the app adds the speech in it to what is [kept on your computer](#speech-is-only-paid-for-once), so that nobody has to generate it again. What you have already is never replaced. This happens each time, so a take that you delete comes back when you next open the script, unless you delete it from that subdirectory too. New speech isn't added to it: save the script as a directory again for that. Synthesized sounds come along in the same way, but only those that the script still has.
 
 The menu item is dimmed until you have saved the script once, as it has no name before that.
 
@@ -673,7 +678,7 @@ Click a line in **Voices** to see the character's settings. They apply to everyt
 3. **Default mood,** for dialogs that don't start with a mood of their own. Press one of the buttons, or type your own words. Press the button again to remove the mood. A character with a cloned voice can't have one, so it is dimmed for them.
 4. **Speed,** from 0.5 to 1.5. Normal speed is 1.
 5. **Language.** Leave it empty for TaskAGI to detect it.
-6. **Volume,** from 0 to 200%.
+6. **Volume,** from 0 to 400%. All volumes can be that high, but what is [too loud](#find-what-is-too-loud) is turned down again.
 7. **Tempo,** from 0.5 to 2. It makes the speech faster or slower [after it has been generated](#speed-and-tempo).
 8. **Pitch,** from -12 to 12 semitones. A negative number makes the voice [lower](#pitch).
 9. **Pan,** from -100, the left, to 100, the right. [0 is the middle](#pan).
@@ -859,7 +864,7 @@ Press **Synthesize…** in the panel of a sound, and choose a kind of sound from
 10. **The piano.** A key adds a note at the cursor. If a note is selected, the key changes it. A click plays the note for its duration, and if you hold the key, it sounds until you let go, for up to about a minute. The note in the recipe has the duration that you chose either way. An instrument that dies away by itself, such as the harp, does so here too. It grows with the window. If that is too narrow for all of the keys, arrows beside them go to lower and higher notes. The piano as an instrument has all 88 keys, the violin, the viola, the cello, the double bass, the trumpet and the timpani those of their [own ranges](../INSTRUMENTS.md#the-instruments-at-a-glance), and the other instruments the 61 in the middle. When a sound has several instruments, the keys that the chosen one can't play are dimmed.
 11. **Audition** has the keys only play, and [add nothing](#settings-that-go-with-the-next-note). **Shift** is then the sustain pedal of a piano.
 12. **The settings.** Each name shows the value that the next note gets. That is the one at the cursor, and follows it. In a ramp, it is how far that has got there. Choose a name, and then a value from the list in the box under them, or type any other. That writes nothing yet: the value gets a frame, and the next note that you add takes it along, as [below](#settings-that-go-with-the-next-note). To go back to the value at the cursor, press ↺. Beside the buttons is what the setting is, and all of it if you hold the pointer over that. **Insert**, or **Enter** in the box, puts the value where the cursor is at once, for all the notes after it. For a change that comes little by little, press **Start Ramp**, add some notes, and then insert the volume, tempo or pan to end at. It starts from the value that you see. The button is dimmed for the settings that can't change like that. The dialog opens with the setting that you used last.
-   - **Rubato** and **Accents** keep music from sounding like a machine. With rubato, the beat moves on in the middle of each phrase and slows down at its end. In 60/4, 60 is how much, up to 200, where 100 is already a lot, and 4 how many bars there are in a phrase. With accents, some beats are stronger than the others. In 50, or 50/2,4, the number is how much, up to 100, and after the / you can say which beats. Without that, they are the usual ones, such as the first of each bar. & is halfway to the next beat, so 50/& stresses the offbeats.
+   - **Rubato** and **Accents** keep music from sounding like a machine. With rubato, the beat moves on in the middle of each phrase and slows down at its end. In 60/4, 60 is how much, and 4 how many bars there are in a phrase. About 100 is as far as a real player would go, and from there up to 200 it is exaggerated on purpose. With accents, some beats are stronger than the others. In 50, or 50/2,4, the number is how much, up to 100, and after the / you can say which beats. Without that, they are the usual ones, such as the first of each bar. & is halfway to the next beat, so 50/& stresses the offbeats.
    - **Time signature** says where the bars are for both of those, and changes nothing by itself. The first bar starts where you insert it. Once there is one, the line above the recipe also says how many bars there are, which shows whether a duration is wrong. The time signature and the rubato can't go in one of several parallel parts, but go in front of them.
 13. **Play** or repeat the sound as it is now, go back to its start, or skip back or forward 5 seconds in it. The piano shows the keys as they are played, and the recipe lights up the notes and rests that it has got to, and scrolls along with them. It can take a few seconds to make. When the whole script plays, its sounds are made beforehand, so there is no delay.
 14. **Use This Sound** puts it in the script.
@@ -910,7 +915,7 @@ If you know how a tune goes, but not how long each note is, tap it. In **Synthes
 - **Without the metronome,** there is no count-in. Your first tap is the start, and it follows you if you are a little faster or slower than the tempo.
 - **The notes are written as in sheet music,** on one line, so that you can see at once whether the rhythm is right. A curve joins two that are one long note, such as one that goes on into the next bar. The bars under them show how long each is held.
 - **Drums** have no such bars, as nobody can hear how long a drum is held. So there are no rests between them either: the duration of each only says how long it is until the next.
-- **Calibrate** if your notes always come out late, although you tap on the beat. Headphones and speakers can play the ticks later than the app knows, above all those with Bluetooth. You hear tick, tock, tick, tock: press any key on each tick, and let it go on each tock, for four bars. That sets the two numbers beside **Delay**, in milliseconds: **↓** for pressing and **↑** for letting go. From then on, your taps count as that much earlier. You can also type the numbers. The app remembers them, so calibrate again when you change your headphones or speakers.
+- **Calibrate** if your notes always come out late, although you tap on the beat. Headphones and speakers can play the ticks later than the app knows, above all those with Bluetooth. You hear tick, tock, tick, tock: press any key on each tick, and let it go on each tock. The ticks are at the **Tapping tempo**, so choose one that is easy to tap to, up to 200. Once you have tapped at least six times, just stop, or go on for the whole four bars. That sets the two numbers beside **Delay**, in milliseconds: **↓** for pressing and **↑** for letting go. From then on, your taps count as that much earlier. Your taps stay on the line, where the arrows show when you really pressed and let go. **Calibrate Again** has another try, which starts from nothing and not from the delays that you have. Press **Calibrate**, which stays pressed in, or **Esc** to go back to your rhythm. You can also type the numbers. The app remembers them, so calibrate again when you change your headphones or speakers.
 - **Shift** counts as a key, but pressing it five times in a row has Windows ask about Sticky Keys.
 
 **To change it before you use it,** drag on the line, in steps of **Round to**. Nothing else moves:
@@ -1099,7 +1104,7 @@ Choose **Audio > Generate Speech**, or press Ctrl+G. The app works out which dia
 
 ![The window that says what generating will cost](screenshots/generate.png)
 
-- If nothing new has to be spoken, it says so.
+- If there is nothing left to generate, it says so, and nothing is sent.
 - If you cancel, or something goes wrong, the speech that has already been generated is kept. Trying again costs less, and after a failure the window shows how many minutes that takes and how many you have left now.
 - Nothing else uses your minutes without asking, except **New take**, and playing a single dialog, a pronunciation or the line of a character that has no speech yet. The panel shows [what that will cost](#the-panel). Playing the whole script never does.
 
@@ -1378,7 +1383,7 @@ Add `--subtitles` to make [subtitles](#subtitles) too, which are in `visitor.srt
 script2audio visitor.s2a -o visitor.mp3 --unnamed Narrator
 ```
 
-It uses the same key and the same speech as this app, so nothing is paid for twice. That includes the speech in a [`genspeech` directory](#save-a-copy-with-all-its-files) next to the script. It also uses the synthesized sounds that this app has kept. Unlike this app, it doesn't ask before it uses your minutes. Run `script2audio --help` for its options.
+It uses the same key and the same speech as this app, so nothing is paid for twice. That includes the speech in [a directory next to the script](#save-a-copy-with-all-its-files), whatever it is called. It also uses the synthesized sounds that this app has kept. Unlike this app, it doesn't ask before it uses your minutes. Run `script2audio --help` for its options.
 
 Once a day, it also looks on GitHub for a newer version. If there is one that you haven't skipped in this app, it says where to get it and carries on. It never installs it.
 

@@ -60,7 +60,7 @@ For each sound, use the first of these that fits:
 
 ## Write them
 
-In `Sounds`, `name: path or [sound]; settings`. The settings are `volume`, from 0 to 200, `tempo`, from 0.5 to 2, `pitch`, from -12 to 12, `pan`, from -100 on the left to 100 on the right, `effect`, one of those in [SCRIPT_BASICS.md](SCRIPT_BASICS.md#effects), and `trim-start` and `trim-end`, in seconds. Give each a short, plain name, and use a separate sound for each thing that the user may want to delete.
+In `Sounds`, `name: path or [sound]; settings`. The settings are `volume`, from 0 to 400, `tempo`, from 0.5 to 2, `pitch`, from -12 to 12, `pan`, from -100 on the left to 100 on the right, `effect`, one of those in [SCRIPT_BASICS.md](SCRIPT_BASICS.md#effects), and `trim-start` and `trim-end`, in seconds. Give each a short, plain name, and use a separate sound for each thing that the user may want to delete.
 
 In `Script`, a cue is a name in braces, always **on a line of its own**, never in a dialog. Blank lines around it are optional:
 

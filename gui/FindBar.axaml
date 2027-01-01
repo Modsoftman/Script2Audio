@@ -11,9 +11,6 @@
     <Style Selector="Button, ComboBox, CheckBox">
       <Setter Property="FontSize" Value="{DynamicResource NoteTextSize}" />
     </Style>
-    <Style Selector="CheckBox">
-      <Setter Property="MinHeight" Value="28" />
-    </Style>
   </UserControl.Styles>
 
   <Border Padding="12,6" Background="{DynamicResource PanelBrush}" BorderThickness="0,0,0,1"

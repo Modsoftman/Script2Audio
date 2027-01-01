@@ -58,7 +58,7 @@ Mara: [whispering; volume=80] They buried you in the spring. [sigh] Come in, the
 | `speed` | 0.5 to 1.5 | How fast the voice speaks. 1 is normal. |
 | `tempo` | 0.5 to 2 | Makes the finished speech faster or slower. 1 is normal. |
 | `pitch` | -12 to 12 | Makes it higher or lower, in semitones. Beyond 3 either way, it sounds like a cartoon or a monster. |
-| `volume` | 0 to 200 | How loud it is, as a percentage |
+| `volume` | 0 to 400 | How loud it is, as a percentage |
 | `pan` | -100 to 100 | Where it is, from the left to the right. 0 is the middle. |
 | `effect` | See [Effects](#effects) | What it is heard through, such as a telephone |
 | `language` | `en` `fr` `de` `es` `it` `pt` `ja` `zh` `ko` | Detected if you leave it out |

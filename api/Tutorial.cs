@@ -91,7 +91,8 @@ public class Tutorial {
         new("[tempo=1.2; volume=150]",
             Stop("tempo=1.2",
                 "An option for all the voices, which makes them a fifth faster, at the same " +
-                "pitch. It doesn't change the sounds or the pauses."),
+                "pitch. The pauses inside what they say get shorter too, but not those between " +
+                "one entry and the next, nor the sounds."),
             Tip("volume=150",
                 "This is for all the voices too. They sound half as loud again, so that they " +
                 "stand out from the sounds.")),
@@ -227,8 +228,9 @@ public class Tutorial {
                 "6.5 seconds of silence. Sounds that are already playing carry on through " +
                 "it, so only the music is heard.")),
         new("{storm; under; loop; volume=60; ramp-start=3}",
-            Tip("loop",
-                "Repeats the sound until it is stopped, or the script ends."),
+            Stop("loop",
+                "Repeats the sound until it is stopped, or the script ends. A minute of storm is " +
+                "enough for the whole play."),
             Tip("volume=60",
                 "60% of the storm's own volume, for this cue only."),
             Stop("ramp-start=3",
@@ -285,8 +287,10 @@ public class Tutorial {
             Stop("calling out, cautious",
                 "Directions go in square brackets after the colon. A mood for this dialog " +
                 "replaces Caoimhe's default one."),
-            Tip("pause=0",
-                "No silence after she speaks, so that Tom can cut in.")),
+            Stop("pause=0",
+                "The seconds of silence after she speaks. There are none here, so that Tom can " +
+                "come straight in. The delay=-0.3 in his own line then goes further, and has " +
+                "him start before she has finished.")),
         new("Old Tom: [hoarse, shouting over the wind; speed=1.1; tempo=0.9; pan=50; " +
             "effect=through-door; volume=115; delay=-0.3] It's Tom! Tom Brennan! Let me in before I " +
             "drown standing up!",

@@ -181,7 +181,7 @@
         <TextBlock x:Name="Status" Classes="note" Foreground="{DynamicResource QuietBrush}"
                    TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"
                    VerticalAlignment="Center" Margin="0,0,16,0"
-                   ToolTip.Tip="{Binding $self.Text}" />
+                   ToolTip.Tip="{Binding $self.Text}" ToolTip.ServiceEnabled="True" />
       </DockPanel>
     </Border>
   </Grid>

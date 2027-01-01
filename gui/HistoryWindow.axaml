@@ -28,14 +28,15 @@
             <Border Classes="row">
               <StackPanel Classes.undone="{Binding IsUndone}">
                 <TextBlock Text="{Binding Description}" TextTrimming="CharacterEllipsis"
-                           ToolTip.Tip="{Binding Description}" />
+                           ToolTip.Tip="{Binding Description}" ToolTip.ServiceEnabled="True" />
                 <ItemsControl ItemsSource="{Binding Checkpoints}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="x:String">
                       <TextBlock Classes="checkpoint" Text="{Binding StringFormat='⚑  {0}'}"
                                  Foreground="{DynamicResource AccentBrush}"
                                  FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
-                                 Margin="0,4,0,0" ToolTip.Tip="{Binding}" />
+                                 Margin="0,4,0,0" ToolTip.Tip="{Binding}"
+                                 ToolTip.ServiceEnabled="True" />
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>

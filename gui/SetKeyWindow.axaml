@@ -1,4 +1,4 @@
-<!-- The dialog that sets the TaskAGI key, and the day of the month that its minutes reset. -->
+<!-- The dialog that sets the TaskAGI key. -->
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:m="using:"
@@ -42,13 +42,6 @@
                          NavigateUri="https://taskagi.net/go/modsoftman" />
         <TextBlock x:Name="AfterSignUpText" Classes="aside"
                    Text="Once you have an account, sign in at taskagi.net, open the Studio, and create a key on its API page. Then paste it above." />
-        <Border Classes="partline" Margin="0,13,0,12" />
-        <DockPanel HorizontalSpacing="12">
-          <TextBlock Text="Usage rolls over on this day of the month:" VerticalAlignment="Center" />
-          <ComboBox x:Name="DayBox" HorizontalAlignment="Stretch"
-                    AutomationProperties.Name="Rollover day of the month" />
-        </DockPanel>
-        <TextBlock Text="In a shorter month, it is the last day." Classes="aside" Margin="0,5,0,0" />
       </StackPanel>
     </ScrollViewer>
     <Border Grid.Row="1" Classes="footer">

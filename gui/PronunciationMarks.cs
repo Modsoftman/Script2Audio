@@ -112,9 +112,11 @@ public class PronunciationMarks {
         if(tipBox is not null) {
             ToolTip.SetIsOpen(tipBox, false);
             tipBox.ClearValue(ToolTip.TipProperty);
+            tipBox.ClearValue(ToolTip.ServiceEnabledProperty);
         }
         (tipBox, tipWord) = (box, word);
         if(box is not null) {
+            ToolTip.SetServiceEnabled(box, true);
             ToolTip.SetTip(box, $"Said as “{word.Pronunciation.Replacement.Trim()}”");
         }
     }

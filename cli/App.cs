@@ -328,7 +328,7 @@ public static class App {
         bool hasKey = !string.IsNullOrWhiteSpace(apiKey);
         TaskAgiClient client = hasKey ? new TaskAgiClient(http, apiKey) : null;
         var speeches = new SpeechCache(client, speechFolder);
-        speeches.Add(Path.Combine(source.Folder, SpeechCache.PortableFolder));
+        foreach(string beside in SpeechCache.FindPortable(source.Folder)) speeches.Add(beside);
         CheckResult check = hasKey
             ? await new ScriptConverter(client, speeches).CheckAsync(source)
             : ScriptParser.Parse(source);
@@ -422,7 +422,7 @@ public static class App {
             }
         }
 
-        apiKey.Save(key, apiKey.FindRolloverDay());
+        apiKey.Save(key);
         output.WriteLine("The key works, and is saved.");
         if(apiKey.IsFromEnvironment) {
             output.WriteLine($"The environment variable {ApiKey.Variable} is set, and is used " +
@@ -488,10 +488,10 @@ public static class App {
 
         TaskAgiClient client = hasKey ? new TaskAgiClient(http, apiKey) : null;
         var speeches = new SpeechCache(client, speechFolder);
-        speeches.Add(Path.Combine(folder, SpeechCache.PortableFolder));
+        IReadOnlyList<string> portable = SpeechCache.FindPortable(folder);
+        foreach(string beside in portable) speeches.Add(beside);
         // What the GUI has kept of the synthesized sounds. This app never keeps any itself.
-        var sounds = new SoundCache(store: new SynthStore(
-            speechFolder, Path.Combine(folder, SpeechCache.PortableFolder)));
+        var sounds = new SoundCache(store: new SynthStore([speechFolder, ..portable]));
         var converter = new ScriptConverter(client, speeches);
         CheckResult check = await converter.CheckAsync(source);
         WriteProblems(check, scriptPath, error);

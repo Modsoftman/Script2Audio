@@ -1,5 +1,6 @@
 <!-- The dialog for tapping a rhythm on the keys, to a metronome, and for changing it before it goes
-     in a recipe. While a rhythm is tapped, everything but Stop is dimmed, and nothing moves. -->
+     in a recipe. While a rhythm is tapped, everything but Stop is dimmed, and nothing moves. While
+     Calibrate is pressed in, the line shows the taps for that and not the rhythm. -->
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:m="using:"
@@ -17,6 +18,21 @@
     </Style>
     <Style Selector="Border.line:focus-within">
       <Setter Property="BorderBrush" Value="{DynamicResource AudioBrush}" />
+    </Style>
+    <Style Selector="Border.line.calibrating, Border.line.calibrating:focus-within">
+      <Setter Property="BorderBrush" Value="{DynamicResource HoneyBorderBrush}" />
+    </Style>
+    <Style Selector="Border.working">
+      <Setter Property="IsVisible" Value="False" />
+      <Setter Property="Padding" Value="18,10" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="{DynamicResource HoneyBorderBrush}" />
+      <Setter Property="Background" Value="{DynamicResource HoneyBrush}" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource HoneyTextBrush}" />
+    </Style>
+    <Style Selector="Border.working.busy">
+      <Setter Property="IsVisible" Value="True" />
     </Style>
     <Style Selector="RadioButton.segment">
       <Setter Property="Theme" Value="{StaticResource {x:Type ToggleButton}}" />
@@ -50,27 +66,27 @@
   <Grid RowDefinitions="Auto,Auto,*,Auto,Auto">
     <Border Classes="header">
       <ScrollViewer m:TextSizes.MaxHeight="230">
-        <StackPanel x:Name="Controls" Spacing="6" Margin="16,12,16,10">
+        <StackPanel Spacing="6" Margin="16,12,16,10">
           <WrapPanel ItemSpacing="20" LineSpacing="6">
-            <StackPanel Classes="field">
+            <StackPanel x:Name="MeterField" Classes="field">
               <TextBlock Text="Time signature" />
               <ComboBox x:Name="MeterBox" m:TextSizes.Width="110" SelectionChanged="OnChooseMeter"
                         AutomationProperties.Name="Time signature" ToolTip.ShowOnDisabled="True" />
             </StackPanel>
-            <StackPanel Classes="field">
+            <StackPanel x:Name="BarsField" Classes="field">
               <TextBlock Text="Bars" />
               <ComboBox x:Name="BarsBox" m:TextSizes.Width="120"
                         ItemsSource="{x:Static m:Choices.TapBars}" AutomationProperties.Name="Bars"
                         ToolTip.Tip="How long to tap the next time. A number of bars is always filled to its end, with a rest if need be. Otherwise it goes on until you press Esc, or for two bars without a tap." />
             </StackPanel>
-            <StackPanel Classes="field">
+            <StackPanel x:Name="StepField" Classes="field">
               <TextBlock Text="Round to" />
               <ComboBox x:Name="StepBox" m:TextSizes.Width="140" SelectionChanged="OnChooseStep"
                         ItemsSource="{x:Static m:Choices.TapSteps}"
                         AutomationProperties.Name="Round to"
                         ToolTip.Tip="The shortest note there can be. Another choice rounds what you tapped again. It is also the step in which the mouse changes notes." />
             </StackPanel>
-            <StackPanel Classes="field">
+            <StackPanel x:Name="TempoField" Classes="field">
               <TextBlock Text="Tapping tempo" />
               <StackPanel Orientation="Horizontal" Spacing="4">
                 <ComboBox x:Name="TempoBox" m:TextSizes.Width="100" IsEditable="True"
@@ -87,7 +103,7 @@
           <WrapPanel ItemSpacing="16" LineSpacing="4">
             <CheckBox x:Name="TicksBox" Content="Metronome" IsCheckedChanged="OnChooseTicks"
                       ToolTip.Tip="Without it, there is no count-in, and your first tap is the start" />
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <StackPanel x:Name="FeelPanel" Orientation="Horizontal" VerticalAlignment="Center">
               <RadioButton x:Name="HalfChoice" Classes="segment first" Content="Half time"
                            GroupName="Feel" IsCheckedChanged="OnChooseFeel"
                            ToolTip.Tip="Ticks only on the main beats of a bar, such as two in 4/4 or 6/8. The tempo stays the same." />
@@ -101,21 +117,23 @@
             <CheckBox x:Name="TonesBox" Content="Hear my taps"
                       ToolTip.Tip="Plays a tone while you hold a key. It can come a little late, which may put you off. You hear the metronome and Play Back either way." />
             <StackPanel Orientation="Horizontal" Spacing="6">
-              <TextBlock Text="Delay" VerticalAlignment="Center" />
-              <TextBlock Text="↓" VerticalAlignment="Center" />
-              <TextBox x:Name="DownBox" m:TextSizes.Width="52"
-                       AutomationProperties.Name="Delay when a key is pressed, in milliseconds"
-                       ToolTip.Tip="How many milliseconds late you press the keys. Wireless headphones and speakers play the ticks late, so you tap late too. Your taps then count as that much earlier." />
-              <TextBlock Text="↑" VerticalAlignment="Center" />
-              <TextBox x:Name="UpBox" m:TextSizes.Width="52"
-                       AutomationProperties.Name="Delay when a key is let go, in milliseconds"
-                       ToolTip.Tip="How many milliseconds late you let go of the keys" />
-              <TextBlock Text="ms" VerticalAlignment="Center" />
-              <Button x:Name="CalibrateButton" Content="Calibrate" Click="OnCalibrate"
-                      ToolTip.Tip="Finds the delays for you: press a key on each tick, and let it go on each tock, for four bars. The rhythm that you have stays as it is." />
+              <StackPanel x:Name="DelayPanel" Orientation="Horizontal" Spacing="6">
+                <TextBlock Text="Delay" VerticalAlignment="Center" />
+                <TextBlock Text="↓" VerticalAlignment="Center" />
+                <TextBox x:Name="DownBox" m:TextSizes.Width="52"
+                         AutomationProperties.Name="Delay when a key is pressed, in milliseconds"
+                         ToolTip.Tip="How many milliseconds late you press the keys. Wireless headphones and speakers play the ticks late, so you tap late too. Your taps then count as that much earlier." />
+                <TextBlock Text="↑" VerticalAlignment="Center" />
+                <TextBox x:Name="UpBox" m:TextSizes.Width="52"
+                         AutomationProperties.Name="Delay when a key is let go, in milliseconds"
+                         ToolTip.Tip="How many milliseconds late you let go of the keys" />
+                <TextBlock Text="ms" VerticalAlignment="Center" />
+              </StackPanel>
+              <ToggleButton x:Name="CalibrateButton" Content="Calibrate" Click="OnCalibrate"
+                            ToolTip.ShowOnDisabled="True" />
             </StackPanel>
           </WrapPanel>
-          <DockPanel>
+          <DockPanel x:Name="BeatsRow">
             <!-- As high as a beat, to stay beside the first row of them. -->
             <TextBlock Text="Beats" VerticalAlignment="Top" Margin="0,4,8,0" />
             <WrapPanel x:Name="BeatsPanel" ItemSpacing="4" LineSpacing="4" />
@@ -130,7 +148,7 @@
                  TextTrimming="CharacterEllipsis" />
     </Panel>
 
-    <Border Grid.Row="2" Classes="line" Margin="16,0">
+    <Border x:Name="LineFrame" Grid.Row="2" Classes="line" Margin="16,0">
       <Panel>
         <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Auto"
                       VerticalScrollBarVisibility="Disabled" AllowAutoHide="False"
@@ -141,6 +159,13 @@
                    FontSize="{DynamicResource CountTextSize}" IsHitTestVisible="False"
                    Foreground="{DynamicResource AccentBrush}"
                    HorizontalAlignment="Center" VerticalAlignment="Center" />
+        <Border x:Name="WorkingBox" Classes="working" HorizontalAlignment="Center"
+                VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <Arc Classes="spinner" VerticalAlignment="Center" />
+            <TextBlock Text="Calibrating…" VerticalAlignment="Center" />
+          </StackPanel>
+        </Border>
       </Panel>
     </Border>
 

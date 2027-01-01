@@ -46,8 +46,9 @@
                     HorizontalAlignment="Stretch" PlaceholderText="In the directory itself"
                     AutomationProperties.Name="Subdirectory for chapters" />
           <TextBlock Grid.Row="3" Text="Generated speech" VerticalAlignment="Center" />
-          <ComboBox Grid.Row="3" Grid.Column="1" x:Name="SpeechBox" HorizontalAlignment="Stretch"
-                    AutomationProperties.Name="Generated speech" />
+          <ComboBox Grid.Row="3" Grid.Column="1" x:Name="SpeechBox" IsEditable="True" Classes="applies"
+                    HorizontalAlignment="Stretch" PlaceholderText="Don't copy"
+                    AutomationProperties.Name="Subdirectory for generated speech" />
         </Grid>
         <Border x:Name="NameMistake" Classes="warning" Margin="0,11,0,0">
           <DockPanel>
@@ -57,7 +58,7 @@
         </Border>
         <Border Classes="partline" Margin="0,14,0,11" />
         <TextBlock Classes="aside"
-                   Text="Choose a subdirectory for each, or type another name. Leave it empty to put the files next to the script. Chapters are only those in files of their own. With the speech, the script can be played on another computer without generating it again." />
+                   Text="Choose a subdirectory for each, or type another name. Leave one of the first three empty to put its files next to the script. Chapters are only those in files of their own. With the speech, the script can be played on another computer without generating it again." />
       </StackPanel>
     </ScrollViewer>
     <Border Grid.Row="1" Classes="footer">

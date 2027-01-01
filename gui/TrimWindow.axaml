@@ -96,7 +96,7 @@
         <ComboBox x:Name="VolumeBox" Classes="applies" m:TextSizes.Width="100" Margin="8,0,12,0"
                   VerticalAlignment="Center" IsEditable="True" PlaceholderText="100"
                   ItemsSource="{x:Static m:Choices.Volumes}" AutomationProperties.Name="Volume %"
-                  ToolTip.Tip="0 to 200. 100 plays the file as recorded. Anything above the dotted lines is turned down, rather than being distorted." />
+                  ToolTip.Tip="0 to 400. 100 plays the file as recorded. Anything above the dotted lines is turned down, rather than being distorted." />
         <!-- The first is never seen. It has the longest text that the other can have, and so keeps the
              room for it, whatever the width, so that nothing moves when the warning comes or goes. -->
         <Panel>

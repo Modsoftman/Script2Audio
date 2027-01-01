@@ -42,10 +42,17 @@ public class TapWindow: Window {
     const int LeastDelay = -200, MostDelay = 500;
 
     // What the user taps to for calibrating: each beat, up to halfway to the next one, in as many
-    // bars of 4/4, on a grid of sixteenths.
-    const double CalibrationTempo = 100;
+    // bars of 4/4, on a grid of sixteenths. If the ticks come faster than this, the sound can be so
+    // late that nobody can tell which of them a tap is for.
+    const double MostCalibrationTempo = 200;
     const int CalibrationBars = 4;
     static readonly Fraction CalibrationStep = new(1, 4);
+
+    // It ends before that if there are enough taps, and then none for this many beats and seconds.
+    const double EmptyBeats = 2, EmptySeconds = 2;
+
+    // How long it seems to work out the delays, so that the user notices that it does.
+    static readonly TimeSpan WorkingTime = TimeSpan.FromSeconds(2.5);
 
     const string NoMeter = "None";
 
@@ -65,16 +72,19 @@ public class TapWindow: Window {
     readonly ComboBox meterBox, barsBox, stepBox, tempoBox;
     readonly CheckBox ticksBox, tonesBox;
     readonly RadioButton halfChoice, normalChoice, doubleChoice;
-    readonly Button helpButton, startButton, playButton, useButton, cancelButton, tempoButton,
-                    calibrateButton;
+    readonly Button helpButton, startButton, playButton, useButton, cancelButton, tempoButton;
+    readonly ToggleButton calibrateButton;
     readonly TextBlock tempoText, lengthText, status, countText;
-    readonly Control controls;
+    readonly Border lineFrame, workingBox;
+
+    // The settings that are only for the rhythm, and those that are for calibrating too.
+    readonly Control[] rhythmControls, sharedControls;
     readonly WrapPanel beatsPanel;
     readonly TextBox lengthsBox, downBox, upBox;
     readonly RecipeMarks marks;
     readonly RhythmLine line;
     readonly ScrollViewer scroller;
-    readonly DispatcherTimer timer;
+    readonly DispatcherTimer timer, workingTimer;
 
     // The tempo of the recipe where the rhythm goes, as it is heard.
     readonly double heardTempo;
@@ -96,8 +106,12 @@ public class TapWindow: Window {
     // during the count-in, which is only heard. "sounding" is the key that was pressed last.
     bool isTapping;
 
-    // While the user taps on the beats to find the delays, what the metronome was before, or null.
+    // As long as Calibrate is pressed in, what the metronome was before, or else null. "trace" is
+    // what was tapped for that, or null, and "outcome" what came of it. Until the delays are worked
+    // out, that is null too.
     (Metronome Metronome, List<MetronomeBeat> Strong)? calibrating;
+    TappedRhythm trace;
+    string outcome;
     readonly List<Tap> taps = [];
     readonly Dictionary<int, int> held = [];
     int sounding;
@@ -116,9 +130,6 @@ public class TapWindow: Window {
 
     // What is wrong with the durations that are typed.
     string mistake;
-
-    // What came of calibrating, until something else is done.
-    string notice;
 
     // Whether the controls are being filled in, and not changed by the user.
     bool isShowing;
@@ -140,7 +151,7 @@ public class TapWindow: Window {
         tempoBox = this.FindControl<ComboBox>("TempoBox");
         downBox = this.FindControl<TextBox>("DownBox");
         upBox = this.FindControl<TextBox>("UpBox");
-        calibrateButton = this.FindControl<Button>("CalibrateButton");
+        calibrateButton = this.FindControl<ToggleButton>("CalibrateButton");
         ticksBox = this.FindControl<CheckBox>("TicksBox");
         tonesBox = this.FindControl<CheckBox>("TonesBox");
         halfChoice = this.FindControl<RadioButton>("HalfChoice");
@@ -156,7 +167,11 @@ public class TapWindow: Window {
         lengthText = this.FindControl<TextBlock>("LengthText");
         status = this.FindControl<TextBlock>("Status");
         countText = this.FindControl<TextBlock>("CountText");
-        controls = this.FindControl<Control>("Controls");
+        lineFrame = this.FindControl<Border>("LineFrame");
+        workingBox = this.FindControl<Border>("WorkingBox");
+        rhythmControls = FindAll("MeterField", "BarsField", "StepField", "TicksBox", "FeelPanel",
+                                 "BeatsRow");
+        sharedControls = FindAll("TempoField", "TonesBox", "DelayPanel");
         beatsPanel = this.FindControl<WrapPanel>("BeatsPanel");
         lengthsBox = this.FindControl<TextBox>("LengthsBox");
         marks = this.FindControl<RecipeMarks>("Marks");
@@ -232,16 +247,22 @@ public class TapWindow: Window {
         };
         timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
         timer.Tick += (_, _) => ShowTime();
+        workingTimer = new DispatcherTimer { Interval = WorkingTime };
+        workingTimer.Tick += (_, _) => FinishCalibrating();
         Opened += (_, _) => {
             OpenSound();
             startButton.Focus();
         };
         Closed += (_, _) => {
             timer.Stop();
+            workingTimer.Stop();
             clock.Dispose();
             RememberChoices();
         };
         ShowAll();
+
+        Control[] FindAll(params string[] names) =>
+            names.Select(name => this.FindControl<Control>(name)).ToArray();
     }
 
     // The rhythm to use, and the time signature to set in front of it, or null if it stays as it
@@ -266,9 +287,14 @@ public class TapWindow: Window {
     RhythmGrid Grid => new(Step, metronome.Bar);
 
     // The tapping tempo, or null if what is typed isn't one.
-    double? Tempo => calibrating is not null ? CalibrationTempo :
+    double? Tempo =>
         double.TryParse(tempoBox.Text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture,
                         out double tempo) && tempo is >= LeastTempo and <= MostTempo ? tempo : null;
+
+    bool CanCalibrate => Tempo <= MostCalibrationTempo;
+
+    // Whether the delays are being worked out, or seem to be.
+    bool IsWorking => trace is not null && outcome is null;
 
     // How late the taps are, or null if what is typed is no delay.
     TapDelay? Delay => ReadDelay(downBox) is double down && ReadDelay(upBox) is double up
@@ -368,7 +394,7 @@ public class TapWindow: Window {
     void RememberChoices() {
         settings?.WriteLastSetting(BarsSetting, (string)barsBox.SelectedItem);
         settings?.WriteLastSetting(StepSetting, (string)stepBox.SelectedItem);
-        settings?.WriteLastSetting(TicksSetting, HasTicks ? "on" : "off");
+        settings?.WriteLastSetting(TicksSetting, ticksBox.IsChecked == true ? "on" : "off");
         if(Delay is not null) {
             settings?.WriteLastSetting(DownSetting, downBox.Text);
             settings?.WriteLastSetting(UpSetting, upBox.Text);
@@ -397,40 +423,57 @@ public class TapWindow: Window {
         ShowLine();
 
         bool hasNotes = Rhythm.Notes.Count > 0 && mistake is null, hasTempo = Tempo is not null;
-        controls.IsEnabled = lengthsBox.IsEnabled = !isTapping;
+        bool isCalibrating = calibrating is not null, isFree = !isTapping && !isCalibrating;
+        foreach(Control control in rhythmControls) control.IsEnabled = isFree;
+        foreach(Control control in sharedControls) control.IsEnabled = !isTapping && !IsWorking;
+        lengthsBox.IsEnabled = isFree;
         helpButton.IsEnabled = cancelButton.IsEnabled = !isTapping;
-        useButton.IsEnabled = hasNotes && !isTapping;
-        playButton.IsEnabled = hasNotes && hasTempo && !isTapping;
-        startButton.IsEnabled = hasTempo && Delay is not null || isTapping;
-        startButton.Content = isTapping ? "■ Stop"
+        useButton.IsEnabled = hasNotes && isFree;
+        playButton.IsEnabled = hasNotes && hasTempo && isFree;
+        startButton.IsEnabled = isTapping || hasTempo && Delay is not null &&
+                                             (!isCalibrating || CanCalibrate);
+        startButton.Content = isTapping ? "■ Stop" : isCalibrating ? "● Calibrate Again"
                             : Rhythm.Notes.Count > 0 ? "● Do Over" : "● Start";
         playButton.Content = isPlaying ? "■ Stop" : "▶ Play Back";
+        calibrateButton.IsChecked = isCalibrating;
+        calibrateButton.IsEnabled = isCalibrating || !isTapping && CanCalibrate;
+        ToolTip.SetTip(calibrateButton, isTapping ? "Stops, and finds the delays from your taps"
+            : isCalibrating ? "Goes back to your rhythm, and keeps the delays"
+            : hasTempo && !CanCalibrate
+            ? $"The ticks are too fast for this. Set a tapping tempo up to {MostCalibrationTempo}."
+            : "Finds the delays for you: press a key on each tick, and let it go on each tock. " +
+              "The ticks are at the tapping tempo. The rhythm that you have stays as it is.");
+        lineFrame.Classes.Set("calibrating", isCalibrating);
+        workingBox.Classes.Set("busy", IsWorking);
+        // The mouse doesn't change what was tapped for calibrating.
+        line.IsTapping = isTapping || isCalibrating;
         tempoButton.IsEnabled = Tempo != heardTempo;
         AutomationProperties.SetName(line, Rhythm.Parts.Count == 0 ? "Rhythm"
                                                                    : $"Rhythm: {Rhythm.Text}");
         lengthText.Text = Rhythm.Parts.Count == 0 ? "" : metronome.DescribeLength(Rhythm.Length);
         status.Text = DescribeState();
-        status.Classes.Set("mistake", mistake is not null || !hasTempo || Delay is null ||
-                                      !isTapping && notice is null && draft.Lost > 0);
-        notice = null;
+        status.Classes.Set("mistake", !hasTempo || Delay is null ||
+                                      isFree && (mistake is not null || draft.Lost > 0));
     }
 
     string DescribeState() {
-        if(calibrating is not null) {
-            return "Calibrating: press any key on each tick, and let it go on each tock, for " +
-                   "four bars. The arrows show how late you are, in sixteenths. Esc stops.";
+        if(isTapping && calibrating is not null) {
+            return "Calibrating: press any key on each tick, and let it go on each tock. When " +
+                   "you have done that for a few bars, just stop.";
         }
         if(isTapping) {
             return "Start when you are ready: the first key that you press is the first note. " +
                    (Rhythm.AreDrums ? "" : "Hold each for as long as its note. ") + "Esc stops." +
                    (problem is null ? "" : $" {problem}");
         }
-        if(mistake is not null) return mistake;
+        if(calibrating is null && mistake is not null) return mistake;
         if(Tempo is null) {
             return $"The tapping tempo has to be a number from {LeastTempo} to {MostTempo}.";
         }
         if(Delay is null) return $"The delays have to be numbers from {LeastDelay} to {MostDelay}.";
-        if(notice is not null) return notice;
+        if(calibrating is not null) {
+            return outcome ?? "Finding out how late you pressed the keys and let them go.";
+        }
         if(problem is not null) return problem;
         if(draft.Lost > 0) {
             return (draft.Lost == 1 ? "1 tap" : $"{draft.Lost} taps") + " didn't fit before the " +
@@ -452,6 +495,11 @@ public class TapWindow: Window {
 
     void ShowLine(double? now = null) {
         IReadOnlyList<(double, double)> places = [];
+        if(trace is not null) {
+            Rhythm tapped = trace.Round(out _, out places);
+            line.Show(tapped, Grid, BeatPlaces, places);
+            return;
+        }
         draft.LastTapped?.Round(out _, out places);
         line.Show(Rhythm, Grid, BeatPlaces, places, now);
     }
@@ -505,43 +553,63 @@ public class TapWindow: Window {
     void OnStart(object sender, RoutedEventArgs e) {
         if(isTapping) {
             StopTapping();
+        } else if(calibrating is not null) {
+            // The second click of a double-click on Stop mustn't start again.
+            if(!IsQuiet) StartTapping(CalibrationBars);
         } else {
             StartTapping(int.TryParse(barsBox.SelectedItem as string, out int bars) ? bars : null);
         }
     }
 
     // Has the user press a key on each beat of a 4/4, whatever is set here, and let it go halfway
-    // to the next one, to find how late they are.
+    // to the next one, to find how late they are. The button stays pressed in after that, with the
+    // taps on the line, until the user presses it again.
     void OnCalibrate(object sender, RoutedEventArgs e) {
-        StopPlaying();
-        calibrating = (metronome, strong);
-        metronome = new Metronome(global::Meter.Common, BeatFeel.Double);
-        strong = [metronome.Beats[0]];
-        line.BeamLength = metronome.BeamLength;
-        StartTapping(CalibrationBars);
+        if(isTapping) {
+            StopTapping();
+        } else if(calibrating is not null) {
+            LeaveCalibrating();
+        } else {
+            StopPlaying();
+            calibrating = (metronome, strong);
+            metronome = new Metronome(global::Meter.Common, BeatFeel.Double);
+            strong = [metronome.Beats[0]];
+            line.BeamLength = metronome.BeamLength;
+            StartTapping(CalibrationBars);
+        }
     }
 
-    // Goes back to what the metronome was. "tapped" is what to find the delay with, or null if the
-    // user stopped before the end.
-    void EndCalibrating(TappedRhythm tapped) {
-        TapDelay? late = tapped is null ? null : metronome.FindDelay(tapped);
+    // Shows the rhythm again. If the delays weren't worked out yet, they stay what they were.
+    void LeaveCalibrating() {
+        workingTimer.Stop();
         (metronome, strong) = calibrating.Value;
         calibrating = null;
+        trace = null;
+        outcome = null;
         line.BeamLength = metronome.BeamLength;
-        if(late is null) {
-            notice = tapped is null ? "Calibrating was stopped, and the delays are what they were."
-                : "Those taps were too few or too uneven to find the delays, which are what " +
-                  "they were. Press Calibrate to try again.";
-            return;
+        scroller.Offset = default;
+        ShowAll();
+    }
+
+    // Sets the delays if the taps are good enough for that, and says what came of it.
+    void FinishCalibrating() {
+        workingTimer.Stop();
+        if(metronome.FindDelay(trace) is TapDelay late) {
+            isShowing = true;
+            downBox.Text = Write(late.Down);
+            upBox.Text = Write(late.Up);
+            isShowing = false;
+            draft.SetDelay(Delay.Value);
+            outcome = $"You pressed about {downBox.Text} ms and let go about {upBox.Text} ms " +
+                      "late, as the arrows show. Your taps now count as that much earlier. Press " +
+                      "Calibrate to go back to your rhythm.";
+        } else {
+            outcome = (trace.Taps.Count < Metronome.FewestTaps ? "Those taps were too few"
+                                                               : "Those taps were too uneven") +
+                      " to find the delays, which are what they were. Try again, or press " +
+                      "Calibrate to go back to your rhythm.";
         }
-        isShowing = true;
-        downBox.Text = Write(late.Value.Down);
-        upBox.Text = Write(late.Value.Up);
-        isShowing = false;
-        draft.SetDelay(Delay.Value);
-        notice = $"You pressed about {downBox.Text} ms and let go about {upBox.Text} ms late, " +
-                 "and your taps now count as that much earlier. Calibrate again with other " +
-                 "headphones or speakers.";
+        ShowAll();
 
         static string Write(double seconds) => Math.Clamp(Math.Round(seconds * 1000), LeastDelay,
                                                 MostDelay).ToString(CultureInfo.InvariantCulture);
@@ -558,6 +626,9 @@ public class TapWindow: Window {
     void StartTapping(int? bars) {
         if(Tempo is not double tempo) return;
         StopPlaying();
+        workingTimer.Stop();
+        trace = null;
+        outcome = null;
         taps.Clear();
         held.Clear();
         quietUntil = default;
@@ -566,7 +637,7 @@ public class TapWindow: Window {
         if(bars is int count) {
             wanted = new Fraction(metronome.Bar.Top * count, metronome.Bar.Bottom);
         }
-        isTapping = line.IsTapping = true;
+        isTapping = true;
         // Nothing that a key could press or type in has the focus.
         line.Selected = -1;
         line.Focus();
@@ -637,17 +708,28 @@ public class TapWindow: Window {
         ShowTime();
     }
 
-    // "isFull" is whether all the bars were tapped.
-    void StopTapping(bool isFull = false) {
+    // Whether there are enough taps to calibrate with, and the user doesn't go on.
+    bool HasStopped(double seconds) =>
+        taps.Count >= Metronome.FewestTaps && held.Count == 0 &&
+        seconds - taps.Max(tap => tap.End) >= Math.Max(EmptySeconds, EmptyBeats * 60 / Tempo.Value);
+
+    void StopTapping() {
         if(!isTapping) return;
         TappedRhythm tapped = Collect(TapTime);
-        isTapping = line.IsTapping = false;
+        isTapping = false;
         quietUntil = DateTime.UtcNow + Pause;
         clock.Stop();
         timer.Stop();
         held.Clear();
         if(calibrating is not null) {
-            EndCalibrating(isFull ? tapped : null);
+            if(tapped.Taps.Count == 0) {
+                LeaveCalibrating();
+            } else {
+                // What is missing to the end isn't a rest.
+                trace = tapped with { Length = null };
+                workingTimer.Start();
+                scroller.Offset = default;
+            }
         // Without a tap, the rhythm that there was stays.
         } else if(tapped.Round(out _).Notes.Count > 0) {
             draft.Tap(tapped);
@@ -677,10 +759,14 @@ public class TapWindow: Window {
         } else {
             double last = held.Values.Any(tap => tap >= 0) ? now
                 : (taps.Max(tap => tap.End) - LateBy) * Tempo.Value / 60 - start;
+            if(calibrating is not null && HasStopped(seconds)) {
+                StopTapping();
+                return;
+            }
             double end = wanted?.ToDouble() ??
                          Math.Max(0, last) + EmptyBars * metronome.Bar.ToDouble();
             if(now >= end) {
-                StopTapping(isFull: true);
+                StopTapping();
                 return;
             }
         }
@@ -806,6 +892,11 @@ public class TapWindow: Window {
         if(e.Handled) return;
         if((Owner?.Owner as MainWindow)?.ChangeTextSize(e) == true) {
             e.Handled = true;
+        } else if(calibrating is not null) {
+            // The rhythm that an undo would change can't be seen.
+            if(e.Key != Key.Escape) return;
+            e.Handled = true;
+            LeaveCalibrating();
         } else if(e.KeyModifiers == KeyModifiers.Control && e.Key is Key.Z or Key.Y &&
                   !tempoBox.IsKeyboardFocusWithin) {
             e.Handled = true;

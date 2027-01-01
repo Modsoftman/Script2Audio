@@ -31,7 +31,8 @@ public static class Choices {
          "100"];
 
     public static readonly string[] Volumes =
-        ["0", "25", "50", "75", "100", "125", "150", "175", "200"];
+        ["0", "25", "50", "75", "100", "125", "150", "175", "200", "250", "300",
+         "400"];
 
     public static readonly string[] Delays = ["-1", "-0.5", "0.5", "1", "1.5", "2", "3"];
 

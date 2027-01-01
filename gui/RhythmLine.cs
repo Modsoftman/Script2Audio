@@ -17,7 +17,7 @@ using Avalonia.Media;
 public class RhythmLine: Control {
     // What the blocks are filled with and their edges, one that is selected or played, the notes,
     // what matters less, the label of what is selected or played, the beats and the bars, the steps
-    // between them, and what is tapped now.
+    // between them, what is tapped now, and what is behind all of it.
     public static readonly StyledProperty<IBrush> BlockBrushProperty =
         AvaloniaProperty.Register<RhythmLine, IBrush>(nameof(BlockBrush));
     public static readonly StyledProperty<IBrush> BlockEdgeBrushProperty =
@@ -36,6 +36,8 @@ public class RhythmLine: Control {
         AvaloniaProperty.Register<RhythmLine, IBrush>(nameof(StepBrush));
     public static readonly StyledProperty<IBrush> LiveBrushProperty =
         AvaloniaProperty.Register<RhythmLine, IBrush>(nameof(LiveBrush));
+    public static readonly StyledProperty<IBrush> BackBrushProperty =
+        AvaloniaProperty.Register<RhythmLine, IBrush>(nameof(BackBrush));
 
     // How wide a quarter note is, how far the start is from the left, and how close to the end of a
     // block the pointer has to be to move that. All grow with the text.
@@ -74,7 +76,7 @@ public class RhythmLine: Control {
         AffectsRender<RhythmLine>(BlockBrushProperty, BlockEdgeBrushProperty, LitBrushProperty,
                                   InkBrushProperty, QuietBrushProperty, ChosenBrushProperty,
                                   LineBrushProperty, StepBrushProperty, LiveBrushProperty,
-                                  IsFocusedProperty,
+                                  BackBrushProperty, IsFocusedProperty,
                                   TextElement.FontSizeProperty);
         FocusableProperty.OverrideDefaultValue<RhythmLine>(true);
     }
@@ -140,6 +142,11 @@ public class RhythmLine: Control {
     public IBrush LiveBrush {
         get => GetValue(LiveBrushProperty);
         set => SetValue(LiveBrushProperty, value);
+    }
+
+    public IBrush BackBrush {
+        get => GetValue(BackBrushProperty);
+        set => SetValue(BackBrushProperty, value);
     }
 
     // The note that is selected, or -1.
@@ -249,8 +256,11 @@ public class RhythmLine: Control {
             if(!isHeld && !rhythm.AreDrums) DrawArrow(context, FindX(taps[i].End), bottom + 1, 1);
         }
         if(now is double time) {
-            context.DrawLine(pens.Get(LiveBrush, 2), new Point(FindX(time), 0),
-                             new Point(FindX(time), bottom + 4));
+            // The edges part it from a block that is lit, which can be nearly as light. Elsewhere,
+            // they have the color of what is behind them.
+            Point start = new(FindX(time), 0), end = new(FindX(time), bottom + 4);
+            context.DrawLine(pens.Get(BackBrush, 5), start, end);
+            context.DrawLine(pens.Get(LiveBrush, 2), start, end);
         }
     }
 

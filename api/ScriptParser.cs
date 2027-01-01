@@ -52,7 +52,7 @@ public static class ScriptParser {
 
     // The most that any one volume can be, as a percentage. They are multiplied too, and the result
     // can be more than this.
-    public const double MaxVolume = 200;
+    public const double MaxVolume = 400;
 
     // Whose tempos are multiplied, for the message when the result is out of range.
     internal const string DialogTempos = "the script, all the voices, the character and the dialog",
@@ -1481,7 +1481,7 @@ public static class ScriptParser {
                     Pause = ParseNumber(key, value, 0, double.MaxValue, line, problems),
                 };
             } else if(key == "volume" && value is not null) {
-                double volume = ParseNumber(key, value, 0, 200, line, problems);
+                double volume = ParseNumber(key, value, 0, MaxVolume, line, problems);
                 cue = cue with { Volume = sound.Volume * volume / 100 };
             } else if(key == "tempo" && value is not null) {
                 cue = cue with { Tempo = sound.Tempo * ParseTempo(value, line, problems) };

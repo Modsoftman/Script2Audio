@@ -12,6 +12,7 @@
 
       <!-- The colors of docs/design/graphics.md, Daylight and Walnut: a brush for each job, which is
            what the windows use. Nothing depends on the accent color of Windows. -->
+      <x:Boolean x:Key="ShowsTooltips">True</x:Boolean>
       <FontFamily x:Key="HeadingFont">Georgia, Cambria, serif</FontFamily>
       <CornerRadius x:Key="ControlCornerRadius">5</CornerRadius>
       <!-- The gray text of an empty field has a color of its own. -->
@@ -624,6 +625,7 @@
       <Setter Property="LineBrush" Value="{DynamicResource EdgeBrush}" />
       <Setter Property="StepBrush" Value="{DynamicResource RuleBrush}" />
       <Setter Property="LiveBrush" Value="{DynamicResource LiveBrush}" />
+      <Setter Property="BackBrush" Value="{DynamicResource FieldBrush}" />
     </Style>
 
     <!-- The ? of a dialog, which is round. -->
@@ -723,6 +725,26 @@
     </Style>
     <Style Selector="CheckBox /template/ Grid > Grid, RadioButton /template/ Grid > Grid">
       <Setter Property="RenderTransform" Value="{DynamicResource CheckShift}" />
+    </Style>
+    <!-- What shows that the keyboard is in one is around its text, with some room at the end for
+         that. Around all of it, it would cross the box and the last letter, as it can't be outside. -->
+    <Style Selector="CheckBox, RadioButton:not(.segment)">
+      <Setter Property="Padding" Value="4,0,5,0" />
+      <Setter Property="FocusAdorner">
+        <FocusAdornerTemplate>
+          <Border Margin="21,0,0,0" BorderThickness="2" CornerRadius="4"
+                  BorderBrush="{DynamicResource AudioBrush}" />
+        </FocusAdornerTemplate>
+      </Setter>
+    </Style>
+    <!-- Help > Show Tooltips turns off those that only explain something. Any that the user can't do
+         without has this set where it is: one with the rest of a text that is cut off, or with what a
+         mark in the script means. One that says why something is dimmed is always needed too. -->
+    <Style Selector=":is(Window)">
+      <Setter Property="ToolTip.ServiceEnabled" Value="{DynamicResource ShowsTooltips}" />
+    </Style>
+    <Style Selector=":is(Button):disabled, ComboBox:disabled">
+      <Setter Property="ToolTip.ServiceEnabled" Value="True" />
     </Style>
     <Style Selector="ToolTip">
       <Setter Property="MaxWidth" Value="{DynamicResource ToolTipMaxWidth}" />
@@ -1003,7 +1025,7 @@
       <Setter Property="StrokeThickness" Value="2" />
       <Setter Property="Stroke" Value="{Binding $self.(TextElement.Foreground)}" />
     </Style>
-    <Style Selector="Button.busy Arc.spinner">
+    <Style Selector="Button.busy Arc.spinner, Border.busy Arc.spinner">
       <Setter Property="IsVisible" Value="True" />
       <Style.Animations>
         <Animation Duration="0:0:1" IterationCount="INFINITE">

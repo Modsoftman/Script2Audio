@@ -432,7 +432,9 @@ public class SynthWindow: Window {
                    "Puts this where the cursor is. The first bar starts there, so notes that " +
                    "lead into it go in front.");
         AddSetting("Rubato", SynthEditor.Rubato,
-                   "How much the beat gives way, from 0 to 200, and the bars in a phrase." + Type,
+                   "How much the beat gives way, and the bars in a phrase. The first goes from 0 " +
+                   "to 200, but 100 is about as far as a real player would go. More is a " +
+                   "deliberate exaggeration." + Type,
                    "Puts this where the cursor is. The first phrase starts there.");
         AddSetting("Accent", SynthEditor.Accent,
                    "How much softer the other beats are, from 0 to 100, and which are stressed." +
@@ -655,6 +657,7 @@ public class SynthWindow: Window {
         status.Text = editor.Text.Trim() == "" ? "" : playProblem ?? mistake ??
                       DescribeLength(SynthRecipe.Parse(Recipe));
         ToolTip.SetTip(status, status.Text == "" ? null : status.Text);
+        ToolTip.SetServiceEnabled(status, true);
         // A recipe that has no notes yet is only unfinished.
         status.Classes.Set("mistake", (playProblem is not null || marks.Mistake is not null) &&
                                       status.Text != "");

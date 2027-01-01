@@ -21,7 +21,8 @@ using System.Threading.Tasks;
 // used from one thread at a time.
 //
 public class SpeechCache {
-    // The folder next to a script that can have a copy of its speech, for another computer.
+    // What the folder next to a script with a copy of its speech, for another computer, is called
+    // unless the user chooses another name.
     public const string PortableFolder = "genspeech";
 
     readonly string folder;
@@ -507,6 +508,30 @@ public class SpeechCache {
                 // This one has to be generated.
             }
         });
+    }
+
+
+    // FIND PORTABLE
+    // Returns the full paths of the folders in "scriptFolder" that have speech or synthesized
+    // sounds, for Add. They can have any name, as the files in them have names that nothing else
+    // has. One that can't be read is left out.
+    //
+    public static IReadOnlyList<string> FindPortable(string scriptFolder) {
+        try {
+            return Directory.EnumerateDirectories(scriptFolder).Where(HasKept).Order().ToList();
+        } catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+            return [];
+        }
+
+        static bool HasKept(string folder) {
+            try {
+                return Directory.EnumerateFiles(folder).Any(
+                    file => IsKeptName(file) && Path.GetExtension(file).ToLowerInvariant()
+                                                    is ".mp3" or ".flac");
+            } catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+                return false;
+            }
+        }
     }
 
 

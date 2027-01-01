@@ -67,35 +67,30 @@ public class UsageMeter {
 
 
     // DESCRIBE
-    // Returns the minutes used and left, and when they reset, as text. "rolloverDay" is the day of
-    // the month that they do. Returns null if there has been no report yet.
+    // Returns the minutes used and left, and when they reset, as text. "now" is in UTC, and "zone"
+    // is the time zone that the user is in. Returns null if there has been no report yet.
     //
-    public string Describe(DateTime today, int rolloverDay) {
+    public string Describe(DateTime now, TimeZoneInfo zone) {
         if(latest is null) return null;
-        DateTime reset = NextReset(today, rolloverDay);
-        int days = (reset - today.Date).Days;
+        DateTime reset = TimeZoneInfo.ConvertTimeFromUtc(NextReset(now), zone);
+        int days = (reset.Date - TimeZoneInfo.ConvertTimeFromUtc(now, zone).Date).Days;
+        // West of Greenwich, that is in the evening of the last day of the month.
+        string when = days == 0
+            ? "today at " + reset.ToString("t", CultureInfo.CurrentCulture)
+            : $"in {(days == 1 ? "1 day" : $"{days} days")} on " +
+              reset.ToString("MMM d, yyyy", CultureInfo.InvariantCulture);
         return $"{Minutes(sessionMinutes)} min used this session, " +
                $"{Minutes(latest.MinutesUsed)} this month, " +
-               $"{Minutes(latest.MinutesRemaining)} left, " +
-               $"resets in {(days == 1 ? "1 day" : $"{days} days")} on " +
-               reset.ToString("MMM d, yyyy", CultureInfo.InvariantCulture);
+               $"{Minutes(latest.MinutesRemaining)} left, resets {when}";
     }
 
 
     // NEXT RESET
-    // Returns the first day after "today" that the minutes reset. "rolloverDay" is the day of the
-    // month that they do. In a month that is too short to have it, that is the last day. TaskAGI
-    // doesn't report this, so the user sets it.
+    // Returns when the minutes next reset after "now", both in UTC. That is when a month starts
+    // there. TaskAGI doesn't report it: docs/TASKAGI_API.md says how it is known.
     //
-    public static DateTime NextReset(DateTime today, int rolloverDay) {
-        var month = new DateTime(today.Year, today.Month, 1);
-        DateTime reset = InMonth(month);
-        return reset > today.Date ? reset : InMonth(month.AddMonths(1));
-
-        DateTime InMonth(DateTime first) {
-            int length = DateTime.DaysInMonth(first.Year, first.Month);
-            return first.AddDays(Math.Min(rolloverDay, length) - 1);
-        }
+    static DateTime NextReset(DateTime now) {
+        return new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(1);
     }
 
 

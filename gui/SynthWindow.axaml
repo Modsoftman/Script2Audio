@@ -384,7 +384,7 @@
                       <ComboBox x:Name="RubatoBox" IsEditable="True"
                                 HorizontalAlignment="Stretch" AutomationProperties.Name="Rubato"
                                 ItemsSource="{x:Static m:Choices.Rubatos}"
-                                ToolTip.Tip="Has the beat give way in phrases, as a player's does: each moves on in its middle and slows down at its end. The first number is how much, from 0 to 200, where 100 is already a lot, and the second how many bars there are in a phrase. 0 is as steady as a machine." />
+                                ToolTip.Tip="Has the beat give way in phrases, as a player's does: each moves on in its middle and slows down at its end. The first number is how much, from 0 to 200, where 100 is about as far as a real player would go and more is a deliberate exaggeration, and the second how many bars there are in a phrase. 0 is as steady as a machine." />
                       <ComboBox x:Name="AccentBox" IsEditable="True"
                                 HorizontalAlignment="Stretch" AutomationProperties.Name="Accents"
                                 ItemsSource="{x:Static m:Choices.Accents}"
