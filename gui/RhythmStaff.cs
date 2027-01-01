@@ -83,7 +83,7 @@ public class RhythmStaff(DrawingContext context, PenCase pens, IBrush ink, IBrus
             context.DrawEllipse(sign.IsHollow ? null : ink, pen, new Point(x, y), width - 1,
                                 height - 0.5);
         }
-        if(sign.HasDot) DrawDot(x + width + 5 * size, ink);
+        if(sign.Dots > 0) DrawDot(x + width + 5 * size, ink);
         if(!sign.HasStem) return;
         context.DrawLine(pen, new Point(FindStem(note), y - 1), new Point(FindStem(note), tip));
     }
@@ -102,7 +102,7 @@ public class RhythmStaff(DrawingContext context, PenCase pens, IBrush ink, IBrus
     void DrawRest(WrittenNote rest) {
         NoteSign sign = rest.Sign;
         double x = FindRest(rest);
-        if(sign.HasDot) DrawDot(x + 11 * size, quiet);
+        if(sign.Dots > 0) DrawDot(x + 11 * size, quiet);
         if(sign.IsHollow) {
             // A whole one hangs from the line, and a half one lies on it.
             double height = 5 * size, half = 6.5 * size;
@@ -192,10 +192,10 @@ public class RhythmStaff(DrawingContext context, PenCase pens, IBrush ink, IBrus
     // one beam that joins exactly them.
     void DrawThrees(IReadOnlyList<WrittenNote> written, List<(int First, int Last)> beams) {
         for(int first = 0; first < written.Count; first++) {
-            if(!written[first].Sign.IsTriplet) continue;
+            if(written[first].Sign.Tuplet != 3) continue;
             int last = first;
             while(!written[last].End.Bottom.IsOne && last + 1 < written.Count &&
-                  written[last + 1].Sign.IsTriplet) {
+                  written[last + 1].Sign.Tuplet == 3) {
                 last++;
             }
             var three = new FormattedText("3", CultureInfo.InvariantCulture,

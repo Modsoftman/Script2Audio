@@ -342,6 +342,8 @@
                              Tag="36" m:HelpLink.Topic="MUSIC_NOTATION.md#settings" />
                 <RadioButton x:Name="PanChoice" Classes="segment first last" Content="Pan"
                              Tag="42" m:HelpLink.Topic="MUSIC_NOTATION.md#settings" />
+                <RadioButton x:Name="KeyChoice" Classes="segment first last" Content="Key"
+                             Tag="38" m:HelpLink.Topic="MUSIC_NOTATION.md#key-signatures" />
               </StackPanel>
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <RadioButton x:Name="MeterChoice" Classes="segment first last" Content="Time signature"
@@ -356,6 +358,13 @@
                              Tag="32" m:HelpLink.Topic="MUSIC_NOTATION.md#foley" />
                 <RadioButton x:Name="VoiceChoice" Classes="segment first last" Content="Semitone voice shift"
                              Tag="48" m:HelpLink.Topic="MUSIC_NOTATION.md#voices" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6"
+                          IsVisible="{Binding #DefaultPanel.IsVisible}">
+                <RadioButton x:Name="HandChoice" Classes="segment first last" Content="Hand"
+                             Tag="44" m:HelpLink.Topic="MUSIC_NOTATION.md#hands-and-sustain-pedal" />
+                <RadioButton x:Name="PedalChoice" Classes="segment first last" Content="Pedal"
+                             Tag="64" m:HelpLink.Topic="MUSIC_NOTATION.md#hands-and-sustain-pedal" />
               </StackPanel>
             </WrapPanel>
             <!-- What the setting is goes to the right of the line, or under it in a narrow window. -->
@@ -377,6 +386,10 @@
                                 HorizontalAlignment="Stretch" AutomationProperties.Name="Pan"
                                 ItemsSource="{x:Static m:Choices.NotePans}"
                                 ToolTip.Tip="Where the notes are heard: -100 is the left, 0 the middle and 100 the right" />
+                      <ComboBox x:Name="KeyBox" IsEditable="True"
+                                HorizontalAlignment="Stretch" AutomationProperties.Name="Key signature"
+                                ItemsSource="{x:Static m:Choices.Keys}"
+                                ToolTip.Tip="The key signature on the score. Notes keep their pitches." />
                       <ComboBox x:Name="MeterBox" IsEditable="True"
                                 HorizontalAlignment="Stretch" AutomationProperties.Name="Time signature"
                                 ItemsSource="{x:Static m:Choices.Meters}"
@@ -389,6 +402,14 @@
                                 HorizontalAlignment="Stretch" AutomationProperties.Name="Accents"
                                 ItemsSource="{x:Static m:Choices.Accents}"
                                 ToolTip.Tip="How much softer the notes are that aren't stressed, from 0 to 100. The first beat of each bar is stressed, or the beats that you say: 50/2,4 is for the second and the fourth, and 50/&amp; for halfway between the beats." />
+                      <ComboBox x:Name="HandBox" IsEditable="True"
+                                HorizontalAlignment="Stretch" AutomationProperties.Name="Hand"
+                                ItemsSource="{x:Static m:Choices.Hands}"
+                                ToolTip.Tip="Choose the hand for the notes on the score. The pitches stay the same." />
+                      <ComboBox x:Name="PedalBox" IsEditable="True"
+                                HorizontalAlignment="Stretch" AutomationProperties.Name="Sustain pedal"
+                                ItemsSource="{x:Static m:Choices.Pedals}"
+                                ToolTip.Tip="The sustain pedal lets piano notes ring after their keys come up." />
                       <ComboBox x:Name="ForceBox" IsEditable="True"
                                 HorizontalAlignment="Stretch" AutomationProperties.Name="Force"
                                 ItemsSource="{x:Static m:Choices.Forces}"
@@ -431,9 +452,14 @@
     </ScrollViewer>
 
     <Border Grid.Row="1" Classes="footer">
-      <Grid ColumnDefinitions="*,Auto,*">
-        <m:HelpButton />
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <m:HelpButton />
+          <Button x:Name="ScoreButton" Content="Score…" Click="OnScore"
+                  m:HelpLink.Topic="read-a-score" ToolTip.ShowOnDisabled="True" />
+        </StackPanel>
         <m:PlayButtons x:Name="PlayButtons" Classes="whole" Grid.Column="1"
+                       HorizontalAlignment="Center"
                        VerticalAlignment="Center" PlayClick="OnPlay" RewindClick="OnRewind"
                        HasSkips="True" SkipClick="OnSkip"
                        CanCancel="True" PlayTip="Hear the sound, or pause it" />

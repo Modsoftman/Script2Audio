@@ -106,8 +106,10 @@ public record HelpTopic(string Document, string Heading) {
         bool isChance = text.Contains("..") && (token.IsControl || text.StartsWith("T:"));
         if(text.Contains('?')) return "mostly-near-a-middle";
         if(token.IsControl) {
-            return text[..2] switch {
-                _ when text[1] == '~' => "ramps",
+            if(text[1] == '~') return "ramps";
+            return text[..(text.IndexOf('=') + 1)] switch {
+                SynthEditor.Key        => "key-signatures",
+                SynthEditor.Hand or SynthEditor.Pedal => "hands-and-sustain-pedal",
                 SynthEditor.Meter      => "time-signatures",
                 SynthEditor.Rubato     => "rubato",
                 SynthEditor.Accent     => "accents",

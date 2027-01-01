@@ -94,7 +94,7 @@ public sealed class Screenshots: IDisposable {
         public override double? Position => 0.9;
 
         public override void Play(byte[] audio, bool loop = false, double? seconds = null,
-                                  double rampStart = 0, double rampEnd = 0) { }
+                                  double rampStart = 0, double rampEnd = 0, double from = 0) { }
 
         public override void PlayHeld(HeldNotes notes) { }
 
@@ -289,7 +289,7 @@ public sealed class Screenshots: IDisposable {
         Enter(window, window.Document.Sounds[1]);
         TakePanel(window, "sound", Row("Name"),
                   new Part(control => control.Name == "SourceBox", Side.Corner),
-                  Labeled("Regenerate", Side.Above), Row("Volume"), Row("Tempo"),
+                  Labeled("Score…", Side.Above), Row("Volume"), Row("Tempo"),
                   Row("Pitch"), Row("Pan"), Row("Effect"), Row("Start"), Labeled("Trim & Level…"));
         Enter(window, window.Document.Entries[4]);
         TakePanel(window, "dialog", Row("Character"), Row("Mood"), Row("Vocal sound"),
@@ -443,9 +443,9 @@ public sealed class Screenshots: IDisposable {
         Click(Named(window, "SynthesizeButton"));
         SynthWindow dialog = window.OwnedWindows.OfType<SynthWindow>().Single();
         var recipe = (TextBox)Named(dialog, "RecipeBox");
-        recipe.Text = "harp, t=100 d=8\n  { 2{ C3 G3 C4 G3 }\n" +
-                      "  | i=cello v=60 v~ (C3 E3 G3):2~ G3/C4:2 v=100\n" +
-                      "  | i=flute v=80 E5:2 G5:2 }";
+        recipe.Text = "harp, k=C- t=100 d=8\n  { 2{ C3 G3 C4 G3 }\n" +
+                      "  | i=cello v=60 v~ (C3 Eb3 G3):2~ G3/C4:2 v=100\n" +
+                      "  | i=flute v=80 Eb5:2 G5:2 }";
         recipe.CaretIndex = recipe.Text.IndexOf(" G3):2");
         Settle();
         // One that isn't in the recipe yet.
@@ -466,6 +466,16 @@ public sealed class Screenshots: IDisposable {
              Place(dialog, Named(dialog, "VolumeChoice"), Side.Above),
              Place(dialog, dialog, LoopButton),
              Place(dialog, Named(dialog, "UseButton"), Side.Above));
+        Click(Named(dialog, "ScoreButton"));
+        ScoreWindow score = window.MusicScore;
+        score.Width = 800;
+        score.Height = 610;
+        var view = score.FindControl<ScoreView>("Music");
+        view.ShowTime(0.9, true, false);
+        score.FindControl<PlayButtons>("Transport").IsPlaying = true;
+        Settle();
+        Take(score, "score");
+        score.Close();
         recipe.Text = "piano, m=4/4 ";
         recipe.CaretIndex = recipe.Text.Length;
         Settle();

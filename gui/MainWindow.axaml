@@ -993,6 +993,7 @@
                       m:HelpLink.Topic="blank-lines" />
             <MenuItem x:Name="ProblemsItem" Header="_Problems" ToggleType="CheckBox"
                       m:HelpLink.Topic="fix-problems" />
+            <MenuItem Header="S_core…" Click="OnScore" m:HelpLink.Topic="read-a-score" />
             <Separator />
             <!-- MainWindow.OnViewMenuOpened says which this does. -->
             <MenuItem x:Name="FoldAllItem" Header="_Fold All Sections" Click="OnFoldAll"
@@ -1817,6 +1818,10 @@
                     <Button x:Name="SynthesizeButton" Classes="changes" Content="Synthesize…"
                             m:HelpLink.Topic="synthesize-a-sound" Click="OnSynthesize"
                             ToolTip.Tip="Make a sound that needs no file, such as notes on a harp, a bell or the wind" />
+                    <Button Content="Score…" Click="OnScore" m:HelpLink.Topic="read-a-score"
+                            IsEnabled="{Binding Path, Converter={x:Static m:Choices.HasScore}}"
+                            ToolTip.ShowOnDisabled="True" ToolTip.ServiceEnabled="True"
+                            ToolTip.Tip="{Binding Path, Converter={x:Static m:Choices.ScoreTip}}" />
                     <Button x:Name="RegenerateButton" Classes="changes" Content="Regenerate"
                             m:HelpLink.Topic="regenerate-a-synthesized-sound"
                             Click="OnRegenerate" ToolTip.ShowOnDisabled="True"
@@ -2175,6 +2180,10 @@
                               <m:ButtonRow Margin="0,0,0,6">
                                 <Button Classes="changes" Content="Synthesize…" Click="OnSynthesize"
                                         ToolTip.Tip="Change the sound, with a piano or drums for the notes" />
+                                <Button Content="Score…" Click="OnScore" m:HelpLink.Topic="read-a-score"
+                                        IsEnabled="{Binding Sound.Path, Converter={x:Static m:Choices.HasScore}}"
+                                        ToolTip.ShowOnDisabled="True" ToolTip.ServiceEnabled="True"
+                                        ToolTip.Tip="{Binding Sound.Path, Converter={x:Static m:Choices.ScoreTip}}" />
                                 <Button Classes="changes" Content="Move to Sounds" Click="OnNameSound"
                                         ToolTip.Tip="List this sound in Sounds, so that any cue can play it" />
                                 <Button Classes="changes" Content="Regenerate" Click="OnRegenerate"
@@ -2206,6 +2215,11 @@
                                         ToolTip.Tip="Go to this sound" Click="OnEditSound" />
                               </Grid>
                             </m:SettingRow>
+                            <Button Content="Score…" Click="OnScore" m:HelpLink.Topic="read-a-score"
+                                    IsVisible="{Binding !IsInline}" HorizontalAlignment="Right"
+                                    IsEnabled="{Binding Sound.Path, Converter={x:Static m:Choices.HasScore}}"
+                                    ToolTip.ShowOnDisabled="True" ToolTip.ServiceEnabled="True"
+                                    ToolTip.Tip="{Binding Sound.Path, Converter={x:Static m:Choices.ScoreTip}}" />
                             <!-- What the action can't have is dimmed in its place. Usable decides, and
                                  leaves on whatever the cue has anyway, to take it out. It is for the
                                  panels around these buttons and boxes, as the style that turns them off

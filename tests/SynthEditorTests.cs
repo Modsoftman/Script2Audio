@@ -72,6 +72,7 @@ public class SynthEditorTests {
     [InlineData("harp, C4 v~ D4 v=100 ^E4", "v=20", "F4", "harp, C4 v~ D4 v=100 v=20 F4^ E4")]
     [InlineData("harp, v~ 2{ D4 ^} v=0", "v=20 p=30", "F4", "harp, v~ 2{ D4 p=30 F4^ } v=0")]
     [InlineData("harp, { D4 | ^}", "m=3/4 a=30", "F4", "harp, { D4 | a=30 F4^ }")]
+    [InlineData("piano, ^", "k=Ab-", "B3", "piano, k=Ab- Cb4 ^")]
     [InlineData("harp, D4 ^ a=50/2,4 D4", "m=2/4", "F4", "harp, D4 F4^ a=50/2,4 D4")]
     public void ANewNoteGetsTheSettingsThatAreChosen(string marked, string settings, string key,
                                                      string expected) {

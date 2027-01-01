@@ -55,6 +55,9 @@ public readonly record struct SynthRange(int Lowest, int Highest) {
 public record SynthNote(double Start, double Seconds, int ChordSize, int Volume, int Pan,
                         int Force, double Stray, double Strength,
                         string Instrument, IReadOnlyList<SynthPitch> Pitches) {
+    // How long the key was down, if the piano pedal kept it sounding longer.
+    public double? WrittenSeconds { get; init; }
+
     // How many semitones higher a voice is than in its recording. Its "Pitches" say only which hit
     // it is, so this can't be in those. It is 0 for everything without a voice.
     public double Shift { get; init; }
@@ -81,9 +84,12 @@ public record SynthToken(int Start, int End, string Text) {
     // Whether it sets something, and takes no time.
     public bool IsControl => Text is SynthTune.TempoRamp or SynthTune.VolumeRamp or
                                      SynthTune.PanRamp or SynthTune.ForceRamp or
-                                     SynthTune.ShiftRamp or
+                                     SynthTune.ShiftRamp or ['p', 'e', 'd', '=', ..] or
                                      ['t' or 'm' or 'r' or 'a' or 'd' or 'v' or 'p' or 'f' or
-                                      's' or 'u' or 'i', '=', ..];
+                                      's' or 'u' or 'i' or 'k' or 'h', '=', ..];
+
+    // The pedal and pan start with the same letter. Only the pedal has a longer name.
+    public char Setting => Text is ['p', 'e', 'd', '=', ..] ? 'P' : Text.FirstOrDefault();
 
     // Whether what it sets is only for the sounds that come after a /, as in f=50/slap.
     public bool IsOwn => Text is ['f' or 'v' or 's' or 'p', '=', ..] &&
@@ -104,11 +110,83 @@ public record SynthToken(int Start, int End, string Text) {
 }
 
 
+// SYNTH TONE
+// A pitch as written, its key, and the index in SynthTune.Notes of the strike that plays it.
+// Tied pitches share a strike. "Glide" is the written target of a glide, or null.
+//
+public record SynthTone(string Name, int Key, int Note, string Glide, int EndKey);
+
+
+// SYNTH PART
+// Part "Index" (from 0) of several that start together. Each time the braces are played has its
+// own "Group". "EndToken" is the | or } where more could be written. "End" is when this part
+// ends in seconds, and "GroupEnd" when all its companions have ended too.
+//
+public class SynthPart(int group, int index, SynthToken open, SynthToken endToken,
+                       double start, Fraction place) {
+    public int Group { get; } = group;
+    public int Index { get; } = index;
+    public SynthToken Open { get; } = open;
+    public SynthToken EndToken { get; } = endToken;
+    public double Start { get; } = start;
+    public double End { get; internal set; }
+    public double GroupEnd { get; internal set; }
+    public Fraction Place { get; } = place;
+    public Fraction EndPlace { get; internal set; }
+}
+
+
+// SYNTH REPEAT
+// "Time" of "Count", from 1. An inner repeat has a separate "Group" each time the outer one
+// plays, but always the same opening "Token".
+//
+public record SynthRepeat(SynthToken Token, int Count, int Time, bool IsVaried, int Group);
+
+
+// SYNTH RAMP
+// The two words of a ramp, when they take effect in seconds, and the values at its ends.
+//
+public record SynthRamp(SynthToken Token, SynthToken Target, double Start, double End,
+                        double From, double To, IReadOnlyList<SynthPart> Parts);
+
+
+// SYNTH PEDAL
+// One instruction for the piano pedal, or the closing brace that restores a previous setting.
+// A change lifts the pedal and puts it down again at "Time", in seconds.
+//
+public record SynthPedal(SynthToken Token, string Value, double Time,
+                         IReadOnlyList<SynthPart> Parts);
+
+
 // SYNTH WORD
 // When a note, a chord or a rest, "Token", is played, from "Start" to "End", in seconds. What
-// repeats has one of these for each time.
+// repeats has one of these for each time. Music also keeps its notation. "Place" and "Length"
+// are in quarter notes on this word's own clock, and "Bar" is 0 for a pickup. The parts and
+// repeats start with the outermost. "Settings" has the words in effect by SynthToken.Setting,
+// leaving out defaults.
 //
-public record SynthWord(SynthToken Token, double Start, double End);
+public record SynthWord(SynthToken Token, double Start, double End) {
+    public Fraction Place { get; internal init; }
+    public Fraction Length { get; internal init; }
+    public Meter Meter { get; internal init; }
+    public KeySignature Signature { get; internal init; }
+    public SynthClock Clock { get; internal init; }
+    public int Bar { get; internal init; }
+    public string Instrument { get; internal init; }
+    public bool IsFree { get; internal init; }
+    public bool IsWait { get; internal init; }
+    public bool IsPicked { get; internal init; }
+    public bool IsTied { get; internal init; }
+    public IReadOnlyList<SynthTone> Tones { get; internal init; } = [];
+    public IReadOnlyList<SynthPart> Parts { get; internal init; } = [];
+    public IReadOnlyList<SynthRepeat> Repeats { get; internal init; } = [];
+    public IReadOnlyDictionary<char, SynthToken> Settings { get; internal init; }
+    internal IReadOnlyDictionary<char, SynthToken> Restored { get; init; }
+
+    // The word to select for a setting, including a closing brace that brought it back.
+    public SynthToken SetBy(char setting) =>
+        Restored?.GetValueOrDefault(setting) ?? Settings?.GetValueOrDefault(setting);
+}
 
 
 // SYNTH TUNE
@@ -125,6 +203,8 @@ public class SynthTune {
     public const char For = '/', Percent = '%';
     // The second one is in ticks.
     public const string DefaultLength = "4", DefaultTicks = "1";
+    public static readonly IReadOnlyList<string> Hands = ["auto", "l", "r"];
+    public static readonly IReadOnlyList<string> PedalValues = ["off", "on", "change", "bar"];
 
     // How many seconds before the end of a note its key comes up, and the most of the note that
     // this can be. Without it, a key that is struck again would just seem to be held.
@@ -159,7 +239,10 @@ public class SynthTune {
     // Whether it says that something is to be picked at random, as in T:1..4 or f=50?.
     public bool HasChance { get; internal init; }
 
-    readonly IReadOnlyList<SynthWord> words;
+    public IReadOnlyList<SynthWord> Words { get; }
+    public IReadOnlyList<SynthRamp> Ramps { get; internal init; } = [];
+    public IReadOnlyList<SynthPedal> Pedals { get; internal init; } = [];
+    public int? Seed { get; internal init; }
 
 
     // CONSTRUCTOR
@@ -171,7 +254,7 @@ public class SynthTune {
                        IReadOnlyList<IReadOnlyList<SynthSpan>> forces, double seconds,
                        IReadOnlyDictionary<int, double> lengths, IReadOnlyList<SynthWord> words) {
         (Notes, Volumes, Pans, Forces) = (notes, volumes, pans, forces);
-        (Seconds, Lengths, this.words) = (seconds, lengths, words);
+        (Seconds, Lengths, Words) = (seconds, lengths, words);
     }
 
 
@@ -180,20 +263,23 @@ public class SynthTune {
     //
     internal SynthTune TakePart(string instrument) {
         return new SynthTune(Notes.Where(note => note.Instrument == instrument).ToList(), Volumes,
-                             Pans, Forces, Seconds, Lengths, words) { Bars = Bars };
+                             Pans, Forces, Seconds, Lengths, Words) { Bars = Bars, Seed = Seed };
     }
 
 
     // FIND KEYS
     // Returns the keys that are down on a piano that plays this, "time" seconds into it. A note
-    // that glides goes from key to key. If "hits" isn't null, it is one of the lists of SynthRecipe,
-    // and these are the ones of it that are hit then.
+    // that glides goes from key to key. If "hits" isn't null, it is a list from SynthRecipe,
+    // and these are the ones of it that are hit then. For a selection of staves, "notes" has
+    // the indices in Notes of the strikes that are heard.
     //
-    public IReadOnlyList<int> FindKeys(double time, IReadOnlyList<string> hits) {
-        return Notes.Where(note => {
+    public IReadOnlyList<int> FindKeys(double time, IReadOnlyList<string> hits,
+                                       IReadOnlySet<int> notes = null) {
+        return Notes.Where((note, index) => {
             if(SynthRecipe.FindHits(note.Instrument) != hits) return false;
-            double end = note.Start + note.Seconds - Math.Min(KeyUp, note.Seconds * MostKeyUp);
-            return time >= note.Start && time < end;
+            double held = note.WrittenSeconds ?? note.Seconds;
+            double end = note.Start + held - Math.Min(KeyUp, held * MostKeyUp);
+            return time >= note.Start && time < end && (notes is null || notes.Contains(index));
         }).Select(note => {
             SynthPitch pitch = note.Pitches.LastOrDefault(pitch => pitch.Start <= time,
                                                           note.Pitches[0]);
@@ -204,10 +290,11 @@ public class SynthTune {
 
     // FIND INSTRUMENTS
     // Returns the names of the instruments that play "time" seconds into it. Notes that follow each
-    // other leave no gap.
+    // other leave no gap. "notes" is as for FindKeys.
     //
-    public IReadOnlyList<string> FindInstruments(double time) {
-        return Notes.Where(note => time >= note.Start && time < note.Start + note.Seconds)
+    public IReadOnlyList<string> FindInstruments(double time, IReadOnlySet<int> notes = null) {
+        return Notes.Where((note, i) => time >= note.Start && time < note.Start + note.Seconds &&
+                                        (notes is null || notes.Contains(i)))
                     .Select(note => note.Instrument).Distinct().ToList();
     }
 
@@ -215,10 +302,12 @@ public class SynthTune {
     // FIND WORDS
     // Returns the notes, the chords and the rests in the text that this has got to, "time" seconds
     // into it, from the first in the text to the last. Parts that are played together each have
-    // one.
+    // one. With a selection of "notes" as for FindKeys, only words with at least one of
+    // those strikes count, including what is tied to it.
     //
-    public IReadOnlyList<SynthToken> FindWords(double time) {
-        return words.Where(word => time >= word.Start && time < word.End)
+    public IReadOnlyList<SynthToken> FindWords(double time, IReadOnlySet<int> notes = null) {
+        return Words.Where(word => time >= word.Start && time < word.End)
+                    .Where(word => notes is null || word.Tones.Any(t => notes.Contains(t.Note)))
                     .Select(word => word.Token).OrderBy(token => token.Start).ToList();
     }
 

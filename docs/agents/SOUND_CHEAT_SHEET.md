@@ -13,6 +13,7 @@ Write `name: [instrument, settings notes]; volume=60` under `Sounds`, or `{[inst
 | **Without a length** | A quarter note, or what `d=8` says | One tick, or what `d=2` says |
 | **Rest** | `R:2`, or `T:3` in ticks | `T:3` only |
 | **Tempo** | Starts at `t=120` | Starts at `t=60`, so a tick is a second |
+| **Key on the score** | `k=Ab` or `k=Ab+` for major, `k=Ab-` for minor. Always write every sharp and flat in the notes. | None |
 | **Strength** | `v=0` to `v=100`, the volume | `f=0` to `f=100`, the force. For `foley`, `u=5` to `u=15` makes the timing human, and `s=-6` to `s=12` the voice in `eww` and `yuck` lower or higher, in semitones. |
 
 - **Instruments:** `harp`, `piano`, `music box`, `bell`, `chime`, `pad`, `guitar`, `marimba`, `flute`, `clarinet`, `oboe`, `bassoon`, `trumpet`, `horn`, `trombone`, `tuba`, `organ`, `choir`, `choir ooh`, `strings`, `violin`, `viola`, `cello`, `double bass`, `timpani`.
@@ -22,6 +23,7 @@ Write `name: [instrument, settings notes]; volume=60` under `Sounds`, or `{[inst
 - **Repeats:** `4{ … }` plays exactly the same four times. `4?{ … }` picks what is left to chance anew each time.
 - **Settings for some notes only:** `C4 { v=50 d=8 D4 E4 } F4`. After the `}` of any braces, also of repeats and parts, everything is as before the `{`.
 - **Parts:** `{ … | … }` plays them together.
+- **Piano hands and pedal** use `h=l` for the lower staff, `h=r` for the upper or `h=auto`. Use `ped=bar` to sustain to each bar line or `ped=on`, `ped=change` and `ped=off` for manual changes. Put the pedal inside one part or before the braces for all.
 - **Several instruments:** `i=cello` or `i=music-box` goes on with another one, and `i=default` with the first again. With `music` in place of the first, there is none until an `i=`, which suits parts that each have their own.
 - **Ties and glides:** `C4~ C4` is one long note, and `C4/G4:2` slides.
 - **Left to chance:** `T:1..4` is a rest of 1 to 4 ticks, and `f=35..60` a force that differs. `s=0?` has each voice differ a little.

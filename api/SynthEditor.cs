@@ -230,7 +230,8 @@ public partial class SynthEditor {
     // What starts each setting that holds from where it is on.
     public const string Tempo = "t=", Duration = "d=", Volume = "v=", Pan = "p=",
                         Force = "f=", Uneven = "u=", Meter = "m=", Rubato = "r=",
-                        Accent = "a=", Instrument = "i=", Voice = "s=";
+                        Accent = "a=", Instrument = "i=", Voice = "s=", Key = "k=",
+                        Hand = "h=", Pedal = "ped=";
 
     // A note, a chord or a rest in the text, from the index "Start" up to "End". "Tones" are the
     // names in it, and "Length" is its own, which is empty if it isn't given. A glide has only one
@@ -266,7 +267,8 @@ public partial class SynthEditor {
     // has got depends on the tempo of what comes after it, so that waits until it has an end, and
     // the accents need the time signature.
     static readonly string[] noteSettings =
-        [Instrument, Volume, Pan, Force, Voice, Meter, Rubato, Tempo, Uneven, Accent];
+        [Instrument, Volume, Pan, Force, Voice, Key, Meter, Rubato, Tempo, Uneven, Accent,
+         Hand, Pedal];
 
     // What was chosen for the notes to come and isn't in the recipe yet, as it is written there, by
     // its setting and the only sound that it is for, or null. It stays while the cursor moves, also
@@ -506,8 +508,8 @@ public partial class SynthEditor {
                 current = outer.Peek();
             } else if(token.Text == SynthTune.Close && outer.Count > 0) {
                 current = outer.Pop();
-            } else if(sound is null ? token is { IsControl: true, IsOwn: false } &&
-                                      token.Text[0] == what[0]
+            } else if(sound is null ? Sets(token, what) || HasRamp(what) &&
+                                      token.Text == RampOf(what)
                                     : SetsOwn(token, what, sound)) {
                 current = token.Text;
             }
@@ -608,8 +610,8 @@ public partial class SynthEditor {
         return setting switch {
             Force                                => hasForce,
             Uneven or Voice                      => kind.Name == SynthRecipe.FoleyName,
-            Meter or Rubato or Accent            => !hasForce,
-            Instrument                           => kind.IsMusic,
+            Key or Meter or Rubato or Accent     => !hasForce,
+            Instrument or Hand or Pedal          => kind.IsMusic,
             _                                    => true,
         };
     }
@@ -675,7 +677,7 @@ public partial class SynthEditor {
 
     // Whether a ramp of "setting", for which HasRamp has to be true, can start where the cursor is.
     public bool CanStartRamp(string setting) {
-        return FindSetting(ControlPlace, setting) != RampOf(setting) &&
+        return HasRamp(setting) && FindSetting(ControlPlace, setting) != RampOf(setting) &&
                FindControls(ControlPlace).After.All(token => token.Text != RampOf(setting));
     }
 
@@ -878,6 +880,9 @@ public partial class SynthEditor {
         Tempo    => Write(HasTicks ? SynthTuneReader.DefaultTicks : SynthTuneReader.DefaultTempo),
         Force    => Write(SynthTuneReader.DefaultForce),
         Meter    => "4/4",
+        Key      => "C",
+        Hand     => "auto",
+        Pedal    => "off",
         Duration => HasTicks ? SynthTune.DefaultTicks : SynthTune.DefaultLength,
         _        => "0",
     };
@@ -911,7 +916,10 @@ public partial class SynthEditor {
     string ValueAt(string setting, int place) {
         if(setting == Instrument) return WriteInstrument(InstrumentAt(place));
         if(!IsInRamp(setting, place)) {
-            return FindSetting(place, setting)?[setting.Length..] ?? DefaultOf(setting);
+            string word = FindSetting(place, setting);
+            // A change releases and presses the pedal once. It can be chosen again at any note.
+            if(word == Pedal + "change") return "on";
+            return word?[setting.Length..] ?? DefaultOf(setting);
         }
         double? reached = ProbeAt(place)?.FindRamp(setting[0])?.Value;
         return reached is not double value ? DefaultOf(setting)
@@ -940,6 +948,7 @@ public partial class SynthEditor {
     // sound, "value" is empty if it follows the others, and "others" is what those have.
     bool Applies(string setting, string sound, string value, int place, string others) {
         if(setting == Instrument) return ReadInstrument(value) == InstrumentAt(place);
+        if(setting == Key) return value.TrimEnd('+') == ValueAt(Key, place).TrimEnd('+');
         if(sound is null) return AreSame(value, ValueAt(setting, place));
         string own = OwnValueAt(setting, place, sound);
         return value == "" ? own is null : AreSame(value, own ?? others);
@@ -1085,11 +1094,11 @@ public partial class SynthEditor {
         return place;
     }
 
-    // Whether a note needs the setting to sound as it was chosen. A rest has only a duration, and
-    // a place in the bar. What is for single sounds, or for voices, waits for one of those.
+    // Rests have a place on the score too, and the pedal can change during a rest.
+    // What is for single sounds, or for voices, waits for one of those.
     static bool Needs(IReadOnlyList<string> tones, string setting, string value, string sound) {
         if(tones is [SynthTune.Rest] or [SynthTune.Wait]) {
-            return setting is Tempo or Meter or Rubato;
+            return setting is Tempo or Key or Meter or Rubato or Hand or Pedal;
         }
         if(sound is not null) return tones.Contains(sound);
         return setting != Voice || tones.Any(tone => SynthRecipe.Voices.Contains(tone) &&
@@ -1122,6 +1131,9 @@ public partial class SynthEditor {
     public int? Place => Selected is [Note first, ..]
         ? Notes.FindIndex(note => note.Start == first.Start) : null;
 
+    string Spell(int key) =>
+        Hits?[key] ?? (KeySignature.Read(NextValue(Key)) ?? default).Spell(key);
+
 
     // TRY KEY
     // Returns the recipe of what the key, or the pad, would add, to hear it with the instrument,
@@ -1134,7 +1146,7 @@ public partial class SynthEditor {
     public SynthRecipe TryKey(int key, bool isChord, out string text, out bool isSilent) {
         (text, isSilent) = (null, false);
         if(NextInstrument is not string player) return null;
-        string name = SynthRecipe.NameKey(key, Hits);
+        string name = Spell(key);
         List<string> tones = [name];
         if(IsGliding) {
             tones = [Selected[0].Tones[0] + name];
@@ -1383,7 +1395,7 @@ public partial class SynthEditor {
     // Does it with what is in "waiting" left for another note.
     bool PressKey(int key, bool isChord, IReadOnlyCollection<(string, string)> waiting) {
         IReadOnlyList<string> hits = Hits;
-        string name = SynthRecipe.NameKey(key, hits);
+        string name = Spell(key);
         string player = CursorInstrument;
         if(OpenChordStart is int inside) return PressOpen(name, key, inside);
         // A chord has only one instrument, so another one starts a new note. Other settings wait

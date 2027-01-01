@@ -18,6 +18,7 @@ The setup installs the full text of each license that isn't below in the `licens
 | [SDL3-CS](https://github.com/ppy/SDL3-CS) | Connects the app to SDL | © 2024 ppy Pty Ltd | [MIT](#mit-license) |
 | [Markdig](https://github.com/xoofx/markdig) | Makes the help pages | © Alexandre Mutel | [BSD 2-Clause](#bsd-2-clause-license) |
 | [Avalonia](https://github.com/AvaloniaUI/Avalonia) | The windows | © 2013-2026 The AvaloniaUI Project | [MIT](#mit-license) |
+| [Bravura](https://github.com/steinbergmedia/bravura) | Music font for the score | © 2026 Steinberg Media Technologies GmbH | SIL Open Font License 1.1, in `licenses/Bravura.txt` |
 | [MicroCom](https://github.com/kekekeks/MicroCom) | Used by Avalonia | © 2021 Nikita Tsukanov | [MIT](#mit-license) |
 | [Tmds.DBus](https://github.com/tmds/Tmds.DBus) | Used by Avalonia | © Tom Deseyn | [MIT](#mit-license) |
 | [ANGLE](https://chromium.googlesource.com/angle/angle) | Draws the windows | © 2018 The ANGLE Project Authors | BSD 3-Clause, in `licenses` |

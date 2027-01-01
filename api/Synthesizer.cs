@@ -7,6 +7,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -44,10 +45,11 @@ static partial class Synthesizer {
 
     // STRIKE
     // Something that is heard from "Start", in seconds, with its samples, level and place. "Volume"
-    // is which of the volumes of a tune it has, and "Path" how the tune pans it, if it does.
+    // is which of the volumes of a tune it has, and "Path" how the tune pans it, if it does. A
+    // hidden one counts towards the loudness of the whole tune but isn't heard in the score.
     //
     readonly record struct Strike(double Start, double[] Samples, double Level = 1, double Pan = 0,
-                                  int Volume = 0, SynthPath Path = null);
+                                  int Volume = 0, SynthPath Path = null, bool Hidden = false);
 
     // PARTIAL
     // One of the tones that something rings with: how many times higher it is than the note, how
@@ -114,13 +116,24 @@ static partial class Synthesizer {
     // they added together, and made as loud as can be.
     //
     static short[] MakeTune(SynthRecipe recipe, bool loop, int overlap, CancellationToken cancel) {
+        List<(Take Take, Level Level)> all =
+            SynthRecipe.HasTicks(recipe.Name) || measured.TryGetValue(recipe, out _) ? null : [];
+        List<Take> takes = Instruments(recipe).Select(
+            instrument => PlayInstrument(recipe.TakePart(instrument), cancel, all: all)).ToList();
+        Take mix = Mix(recipe, takes);
+        if(all is not null) Measure(recipe, mix, all);
+        return ToSamples(mix, loop, overlap, isTune: true);
+    }
+
+    static List<string> Instruments(SynthRecipe recipe) {
         List<string> instruments =
             recipe.Tune.Notes.Select(note => note.Instrument).Distinct().ToList();
         if(instruments.Count == 0) instruments.Add(recipe.Name); // there are only rests
-        List<Take> takes = instruments.Select(
-            instrument => PlayInstrument(recipe.TakePart(instrument), cancel)).ToList();
-        if(takes.Count == 1) return ToSamples(takes[0], loop, overlap, isTune: true);
+        return instruments;
+    }
 
+    static Take Mix(SynthRecipe recipe, List<Take> takes) {
+        if(takes.Count == 1) return takes[0];
         var once = new SynthTrack(takes.Max(take => take.Once.Length));
         var repeated = new SynthTrack(takes[0].Repeated.Length);
         foreach(Take take in takes) {
@@ -136,7 +149,62 @@ static partial class Synthesizer {
             gain = Math.Min(MostBoost, Peak * Loudness.ToGain(highest) / centered);
             gain = Math.Min(gain, PannedPeak / peak);
         }
-        return ToSamples(new Take(once, repeated, gain, peak, 0), loop, overlap, isTune: true);
+        return new Take(once, repeated, gain, peak, 0);
+    }
+
+
+    // LEVELS
+    // What a score keeps of the whole, for hearing any of its staves by themselves. Each
+    // instrument has a gain of its own, and there is one more for the mix.
+    //
+    record Level(double Gain, double Peak, int Length, IReadOnlyDictionary<int, int> Ends);
+    record Levels(Level[] Parts, double Gain, int Length, int Period);
+
+    // Remember only measurements, and only while the parsed recipe is in use. Even playing
+    // the whole tune outside Score can save having to make every instrument again for a solo.
+    static readonly ConditionalWeakTable<SynthRecipe, Levels> measured = new();
+
+    static Levels Measure(SynthRecipe recipe, Take mix, List<(Take Take, Level Level)> all) {
+        var levels = new Levels(all.Select(part => part.Level).ToArray(),
+                                all.Count == 1 ? 1 : mix.Gain,
+                                FindLength(mix, isTune: true), mix.Repeated.Length);
+        measured.AddOrUpdate(recipe, levels);
+        return levels;
+    }
+
+
+    // RENDER SOME
+    // Plays only the notes at "indices" in the tune, at their usual times and levels. If the
+    // levels aren't known yet, the same strikes give both the whole and what is wanted.
+    // Throws if "cancel" is cancelled.
+    //
+    internal static short[] RenderSome(SynthRecipe recipe, IReadOnlySet<int> indices, bool loop,
+                                       int overlap, CancellationToken cancel) {
+        var wanted = new HashSet<SynthNote>(ReferenceEqualityComparer.Instance);
+        foreach(int i in indices) wanted.Add(recipe.Tune.Notes[i]);
+        List<(Take Take, Level Level)> all = measured.TryGetValue(recipe, out Levels levels)
+            ? null : [];
+        var heard = new List<Take>();
+        List<string> instruments = Instruments(recipe);
+        for(int i = 0; i < instruments.Count; i++) {
+            cancel.ThrowIfCancellationRequested();
+            SynthRecipe part = recipe.TakePart(instruments[i]);
+            if(all is null && !part.Tune.Notes.Any(wanted.Contains)) continue;
+            Take take = PlayInstrument(part, cancel, wanted, all, levels?.Parts[i]);
+            if(take.Once is not null) heard.Add(take);
+        }
+        if(all is not null) {
+            Take mix = Mix(recipe, all.Select(part => part.Take).ToList());
+            levels = Measure(recipe, mix, all);
+        }
+
+        // Keep the whole tail, even if the instrument that rings longest is hidden. Removing a
+        // note that partly cancelled another can raise the peak enough to clip.
+        var track = new SynthTrack(loop ? levels.Period : levels.Length);
+        foreach(Take take in heard) track.Add(loop ? take.Repeated : take.Once, 0, take.Gain);
+        double gain = Math.Min(levels.Gain, 1.0 / track.FindPeak());
+        if(loop) return ToSamples(track, track.Length + overlap, gain);
+        return ToSamples(track, track.Length, gain, fadeOut: Math.Min(track.Length, Rate / 20));
     }
 
     static bool IsPanned(SynthTune tune) {
@@ -155,8 +223,13 @@ static partial class Synthesizer {
 
     // PLAY INSTRUMENT
     // Returns the notes of a recipe that has only one instrument, the one that it is named for.
+    // For a score, "wanted" says which notes to hear. "all" collects the takes with every note
+    // until "level" is known, even for an instrument that is silent in the selection.
     //
-    static Take PlayInstrument(SynthRecipe recipe, CancellationToken cancel) {
+    static Take PlayInstrument(SynthRecipe recipe, CancellationToken cancel,
+                               IReadOnlySet<SynthNote> wanted = null,
+                               List<(Take Take, Level Level)> all = null,
+                               Level level = null) {
         Room room = recipe.Name switch {
             "harp"                 => new(0.5, 0.8, 0.35),
             "music box"            => new(0.35, 0.7, 0.35),
@@ -186,11 +259,13 @@ static partial class Synthesizer {
         SynthRandom random = StartRandom(recipe, 7);
         var strikes = new List<Strike>();
         bool isPanned = IsPanned(recipe.Tune);
-        if(FindWhole(recipe, random, cancel) is IEnumerable<(SynthNote Note, Strike Tone)> whole) {
+        var whole = FindWhole(recipe, random, cancel, all is null ? wanted : null);
+        if(whole is not null) {
             strikes.AddRange(whole.Select(part => part.Tone with {
                 Level  = part.Tone.Level * GainOf(part.Note),
                 Volume = part.Note.Volume,
                 Path   = PathOf(part.Note),
+                Hidden = wanted is not null && !wanted.Contains(part.Note),
             }));
             if(MakeRoomNoise(recipe) is Strike noise) strikes.Add(noise);
             return Finish();
@@ -201,7 +276,8 @@ static partial class Synthesizer {
         Dictionary<SynthNote, TimpaniHit> hits =
             recipe.Name == SynthRecipe.TimpaniName ? PlanTimpani(recipe.Tune, random) : null;
         foreach(SynthNote note in recipe.Tune.Notes) {
-            double level = 1;
+            bool hidden = wanted is not null && !wanted.Contains(note);
+            double share = 1;
             List<List<SynthPitch>> pieces = FindPieces(note);
             SynthPath path = PathOf(note);
             for(int k = 0; k < pieces.Count; k++) {
@@ -221,7 +297,7 @@ static partial class Synthesizer {
                     "music box" => PluckMusicBox(pitch, random, glide),
                     "bell"      => StrikeBell(pitch, glide),
                     "chime"     => StrikeChime(pitch, glide),
-                    "piano"     => StrikePiano(pitch, note.Seconds,
+                    "piano"     => StrikePiano(pitch, note,
                                                TouchAt(recipe.Tune, note, note.Start), glide),
                     "guitar"    => PluckGuitar(pitch, note.Seconds, FindOrder(note),
                                                note.ChordSize, random, glide),
@@ -230,8 +306,9 @@ static partial class Synthesizer {
                     _           => HoldPad(pitch, note.Seconds, from, to, random, glide),
                 };
                 // The notes of a chord share its loudness, and none are quite alike.
-                if(isFirst) level = (0.9 + 0.1 * random.Next()) / Math.Sqrt(note.ChordSize);
-                double loud = level * GainOf(note);
+                if(isFirst) share = (0.9 + 0.1 * random.Next()) / Math.Sqrt(note.ChordSize);
+                if(hidden && all is null) continue;
+                double loud = share * GainOf(note);
                 makers.Add(() => Array.ConvertAll(make(), part => part with {
                     Start   = part.Start + note.Start + from,
                     Samples = Slur(recipe.Name == "pad" ? part.Samples
@@ -240,6 +317,7 @@ static partial class Synthesizer {
                     Level   = part.Level * loud,
                     Volume  = note.Volume,
                     Path    = path,
+                    Hidden  = hidden,
                 }));
             }
         }
@@ -259,12 +337,36 @@ static partial class Synthesizer {
                               : recipe.Hits == SynthRecipe.Drums ? 2
                               : 0;
 
-        Take Finish() => MakeTake(strikes, recipe.Seconds, room, null, recipe.Tune.Volumes,
-                                  squeeze: FindSqueeze(),
-                                  hardest: recipe.Hits == SynthRecipe.Foley ? HardestSlap :
-                                           recipe.Hits == SynthRecipe.Weather ? StrongestWeather
-                                                                              : 0,
-                                  isLimited: recipe.Hits == SynthRecipe.Foley);
+        Take Finish() {
+            if(level is null) {
+                Take take = MakeTake(strikes, recipe.Seconds, room, null, recipe.Tune.Volumes,
+                                     squeeze: FindSqueeze(),
+                                     hardest: recipe.Hits == SynthRecipe.Foley ? HardestSlap :
+                                              recipe.Hits == SynthRecipe.Weather ? StrongestWeather
+                                                                                 : 0,
+                                     isLimited: recipe.Hits == SynthRecipe.Foley);
+                if(all is null) return take;
+                // The last strike of a volume decides how long its echoes can go on, even
+                // those of an earlier note that may be all that is left to hear.
+                var ends = strikes.GroupBy(strike => strike.Volume).ToDictionary(
+                    group => group.Key, group => group.Max(EndOf));
+                level = new Level(take.Gain, take.Peak, take.Once.Length, ends);
+                all.Add((take, level));
+                if(wanted is null || !strikes.Exists(strike => strike.Hidden)) return take;
+            }
+            strikes.RemoveAll(strike => strike.Hidden);
+            if(strikes.Count == 0) return default;
+            int shortest = level.Length - (int)(room.Seconds * Rate);
+            SynthTrack track = MakeTrack(strikes, 0, shortest, room);
+            track = SetVolumes(track, strikes, recipe.Tune.Volumes, room, level.Ends);
+            SynthTrack repeated = track.Fold((int)Math.Round(recipe.Seconds * Rate));
+            double squeeze = FindSqueeze();
+            if(squeeze > 0 && level.Peak > 0) {
+                track.Squeeze(squeeze, level.Peak);
+                repeated.Squeeze(squeeze, level.Peak);
+            }
+            return new Take(track, repeated, level.Gain, level.Peak, 0);
+        }
     }
 
 
@@ -276,7 +378,8 @@ static partial class Synthesizer {
     // cancelled.
     //
     static IEnumerable<(SynthNote Note, Strike Tone)> FindWhole(
-            SynthRecipe recipe, SynthRandom random, CancellationToken cancel) {
+            SynthRecipe recipe, SynthRandom random, CancellationToken cancel,
+            IReadOnlySet<SynthNote> wanted) {
         IReadOnlyList<SynthNote> notes = recipe.Tune.Notes;
         if(recipe.Hits == SynthRecipe.Drums) return notes.Zip(MakeDrums(notes, random));
         if(recipe.Hits == SynthRecipe.Foley) {
@@ -314,7 +417,8 @@ static partial class Synthesizer {
 
         var parts = notes.Select(note => (Note: note, Seed: 1 + (ulong)(random.Next() * 1e9),
                                           Level: (0.9 + 0.1 * random.Next()) /
-                                                 Math.Sqrt(note.ChordSize))).ToList();
+                                                 Math.Sqrt(note.ChordSize)))
+                         .Where(part => wanted is null || wanted.Contains(part.Note)).ToList();
         return MakeSeveral(parts, part => play(part.Note, new SynthRandom(part.Seed)).Select(
             tone => (part.Note, tone with {
                 Start = part.Note.Start + tone.Start,
@@ -927,14 +1031,19 @@ static partial class Synthesizer {
     // as those are rests.
     //
     static short[] ToSamples(Take take, bool loop, int overlap, bool isTune) {
-        (SynthTrack track, SynthTrack repeated, double gain, double peak, _) = take;
-        if(loop) return ToSamples(repeated, repeated.Length + overlap, gain);
+        if(loop) return ToSamples(take.Repeated, take.Repeated.Length + overlap, take.Gain);
+        int length = FindLength(take, isTune);
+        return ToSamples(take.Once, length, take.Gain, fadeOut: Math.Min(length, Rate / 20));
+    }
+
+    static int FindLength(Take take, bool isTune) {
+        (SynthTrack track, SynthTrack repeated, _, double peak, _) = take;
         int length = track.Length, shortest = isTune ? repeated.Length : 1;
         while(length > shortest && Math.Abs(track.Left[length - 1]) <= peak * Quiet &&
               Math.Abs(track.Right[length - 1]) <= peak * Quiet) {
             length--;
         }
-        return ToSamples(track, length, gain, fadeOut: Math.Min(length, Rate / 20));
+        return length;
     }
 
 
@@ -944,8 +1053,7 @@ static partial class Synthesizer {
     //
     static SynthTrack MakeTrack(IReadOnlyList<Strike> strikes, int first, int shortest,
                                 Room room) {
-        int end = strikes.Select(strike => PlaceOf(strike) + strike.Samples.Length - first)
-                         .DefaultIfEmpty().Max();
+        int end = strikes.Select(strike => EndOf(strike) - first).DefaultIfEmpty().Max();
         var track = new SynthTrack(Math.Max(shortest, end) + (int)(room.Seconds * Rate));
         foreach(Strike strike in strikes) {
             track.Add(strike.Samples, PlaceOf(strike) - first, strike.Level, strike.Pan,
@@ -956,6 +1064,7 @@ static partial class Synthesizer {
     }
 
     static int PlaceOf(Strike strike) => (int)Math.Round(strike.Start * Rate);
+    static int EndOf(Strike strike) => PlaceOf(strike) + strike.Samples.Length;
 
 
     // SET VOLUMES
@@ -963,7 +1072,8 @@ static partial class Synthesizer {
     // each is for its own strikes and their echoes, which then have to be made apart.
     //
     static SynthTrack SetVolumes(SynthTrack track, IReadOnlyList<Strike> strikes,
-                                 IReadOnlyList<IReadOnlyList<SynthSpan>> volumes, Room room) {
+                                 IReadOnlyList<IReadOnlyList<SynthSpan>> volumes, Room room,
+                                 IReadOnlyDictionary<int, int> ends = null) {
         if(volumes.Count == 1) {
             SetVolume(track, 0, volumes[0]);
             return track;
@@ -972,7 +1082,8 @@ static partial class Synthesizer {
         foreach(IGrouping<int, Strike> group in strikes.GroupBy(strike => strike.Volume)) {
             List<Strike> own = group.ToList();
             int first = own.Min(PlaceOf);
-            SynthTrack part = MakeTrack(own, first, 0, room);
+            int length = ends is null ? 0 : ends[group.Key] - first;
+            SynthTrack part = MakeTrack(own, first, length, room);
             SetVolume(part, first, volumes[group.Key]);
             all.Add(part, first);
         }

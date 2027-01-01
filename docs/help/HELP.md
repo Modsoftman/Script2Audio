@@ -259,7 +259,7 @@ The triangle beside a heading [folds that section](#fold-the-sections).
 
 To resize the panel or the [navigation pane](#the-navigation-pane), drag the grip in the middle of the line between it and the script. The grip has diagonal lines, and lights up under the pointer. Double-click it for the normal width.
 
-The first time, the window takes most of the screen. After that, it opens with the size and place that it had, maximized or not, and the panel is as wide as you left it. The windows of **Synthesize**, **Trim & Level**, **Voices** and **History** keep the size that you give them too. If the screen that the window was on isn't there any more, it goes back to how it was the first time.
+The first time, the window takes most of the screen. After that, it opens with the size and place that it had, maximized or not, and the panel is as wide as you left it. The windows of **Synthesize**, **Score**, **Trim & Level**, **Voices** and **History** keep the size that you give them too. If the screen that the window was on isn't there any more, it goes back to how it was the first time.
 
 ### The panel
 
@@ -840,7 +840,7 @@ Press **Add sound**, and then **Browse…** in the panel to find an MP3, Ogg Vor
 
 1. **Name.** This is what the cues call it.
 2. **Source.** Where the sound comes from: the path of a file, or a sound that the app makes, in square brackets. A path is relative to the folder of the script, so you can move the whole folder somewhere else.
-3. **Browse…** finds a file, and **Synthesize…** makes [a sound without one](#synthesize-a-sound). **Regenerate** makes a synthesized sound [again](#regenerate-a-synthesized-sound), with other choices for whatever is plainly random in it. It is dimmed for a file.
+3. **Browse…** finds a file, and **Synthesize…** makes [a sound without one](#synthesize-a-sound). **Score…** shows [the sheet music](#read-a-score) of a tune. **Regenerate** makes a synthesized sound [again](#regenerate-a-synthesized-sound), with other choices for whatever is plainly random in it. It is dimmed for a file.
 4. **Volume,** for every cue that plays this sound.
 5. **Tempo,** from 0.5 to 2, for every cue that plays this sound. The [tempos of the script and of all the sounds](#speed-and-tempo) multiply it.
 6. **Pitch,** from -12 to 12 semitones. A negative number makes the sound [lower](#pitch).
@@ -873,8 +873,38 @@ Press **Synthesize…** in the panel of a sound, and choose a kind of sound from
 12. **The settings.** Each name shows the value that the next note gets. That is the one at the cursor, and follows it. In a ramp, it is how far that has got there. Choose a name, and then a value from the list in the box under them, or type any other. That writes nothing yet: the value gets a frame, and the next note that you add takes it along, as [below](#settings-that-go-with-the-next-note). To go back to the value at the cursor, press ↺. Beside the buttons is what the setting is, and all of it if you hold the pointer over that. **Insert**, or **Enter** in the box, puts the value where the cursor is at once, for all the notes after it. For a change that comes little by little, press **Start Ramp**, add some notes, and then insert the volume, tempo or pan to end at. It starts from the value that you see. The button is dimmed for the settings that can't change like that. The dialog opens with the setting that you used last.
    - **Rubato** and **Accents** keep music from sounding like a machine. With rubato, the beat moves on in the middle of each phrase and slows down at its end. In 60/4, 60 is how much, and 4 how many bars there are in a phrase. About 100 is as far as a real player would go, and from there up to 200 it is exaggerated on purpose. With accents, some beats are stronger than the others. In 50, or 50/2,4, the number is how much, up to 100, and after the / you can say which beats. Without that, they are the usual ones, such as the first of each bar. & is halfway to the next beat, so 50/& stresses the offbeats.
    - **Time signature** says where the bars are for both of those, and changes nothing by itself. The first bar starts where you insert it. Once there is one, the line above the recipe also says how many bars there are, which shows whether a duration is wrong. The time signature and the rubato can't go in one of several parallel parts, but go in front of them.
+   - **Key** sets the [key signature](../MUSIC_NOTATION.md#key-signatures) for all parts on the score. Choose `Ab` or type `Ab+` for A flat major, or `Ab-` for A flat minor. In flat keys, the piano writes new notes with flats. The pitches stay the same. Even in G major, write `F4` for F natural and `F#4` for F sharp.
+   - **Hand** puts notes, chords and rests on the lower staff with `l` or the upper staff with `r`. Choose `auto` to let the score decide again. The pitches stay the same.
+   - **Pedal** lets piano notes ring after their keys come up. Choose `bar` to change the pedal at each bar line, or use `on`, `change` and `off` to say where to press, lift and press again, or release it. Put it in one part or before the braces for all the parts. The [piano example](../MUSIC_NOTATION.md#hands-and-sustain-pedal) shows how.
 13. **Play** or repeat the sound as it is now, go back to its start, or skip back or forward 5 seconds in it. The piano shows the keys as they are played, and the recipe lights up the notes and rests that it has got to, and scrolls along with them. It can take a few seconds to make. When the whole script plays, its sounds are made beforehand, so there is no delay.
 14. **Use This Sound** puts it in the script.
+
+#### Read a score
+
+Choose **View > Score…** to open the score or bring it to the front. You can select a sound or cue before or after opening the window. Its sheet music includes drums.
+
+You can also press **Score…** in the panel of a sound or cue, or in **Synthesize…** to see what you have so far before you press **Use This Sound**. If the button is dimmed, hold the pointer over it to see why.
+
+**Score has its own window.** Move it beside the script, put it behind the editor or bring it back from the taskbar. Select another sound or cue and the same window shows its music. Changing pieces stops the preview, clears the mark and brings back all the staves. The window stays open even on a line without music.
+
+![The harp, cello and flute of the recipe above, playing together](screenshots/score.png)
+
+**Play** follows the music along one long line. Notes in amber are sounding. Click a note to start there, or use the left and right arrows to move from note to note. The word in the recipe appears below the music. **Space** plays or pauses and **Esc** closes the score.
+
+**You can start in either window.** Play from the panel, use **F5**, play the script or press **Play** in **Synthesize…** and the score follows. You can even open it partway through. If music cues overlap, the score follows the last one in the script that's sounding. Play from the score and the notes light up in the recipe and, in **Synthesize…**, on the piano or drum pads and the instrument buttons. Use the controls where you started to pause or skip.
+
+The small name above a key signature starts with **k=** when the key comes from the recipe. **k=A♭-** means A flat minor and **k=F♯** means F sharp major. The name stays with the clef as you scroll. On a drum staff the position of a note tells you which drum or cymbal to strike, so it has no key signature. A cello can change between bass, tenor and treble clefs as the music moves higher or lower.
+
+- **Infer keys** suggests a key in gray where you haven't written one. It remembers your choice until you quit the app. The reader considers all pitched staves, even hidden ones. It gives extra weight to longer notes, the first beat and the bass, and looks for notes of the home chord. It needs at least three sounding bars and keeps the key through short detours. An opening key includes the pickup. A short or ambiguous piece can have no suggestion.
+- **A- nat.**, **A- harm.** and **A- mel.** suggest natural, harmonic and melodic A minor. If the sixth and seventh don't make the form clear, you just see **A-**. All three forms have the same key signature. The suggestions change nothing in the recipe or the sound.
+- **Turn the mouse wheel** to look ahead or back. After three seconds the music catches up with Play again. **Size** starts at **Fit**, which fits as many staves as it can in the window. Choose a larger size to see the notes better. Hold **Shift** while turning the wheel to move up or down.
+- **Staves** lets you hide parts. To hear just the trumpet, press **Hide All**, tick **Trumpet** and choose **Only what is seen** beside **Play**. You can even pick one hand of the piano. **Show All** brings every staff back. **All** plays even the parts you hid. The parts you hear keep their timing and volume. If you change what you hear while it plays, the music waits at the same place until the new sound is ready. These choices leave the script and the audio you export unchanged.
+- **Repeats** are written out. Brackets above or below the notes tell you how many times they play. Parts that repeat together can have separate brackets. Marking one note also marks the other times it plays. Settings such as `v=80` appear where they take effect.
+- **The pedal line** shows when the piano's sustain pedal is down. Each notch means to lift and press it again. Try **Gymnopédie No. 1** in **Synthesized Sounds**. The two left-hand parts share the lower staff, and the right hand comes in during bar five.
+- **Rests** in gray fill gaps. When parts share a staff, the score can leave out a rest used to delay one part while another plays. A gray 4/4 means that the recipe hasn't set a [time signature](../MUSIC_NOTATION.md#time-signatures).
+- **Free timing** shows or hides staves for notes that go off the beat, as after a random wait. Under `T:1..4` you can see how long the wait was this time, in ticks. [Regenerate](#regenerate-a-synthesized-sound) in the panel makes another choice.
+
+**Edit the recipe** in the script, the panel or **Synthesize…** and the score changes as you type. If a note is unfinished, the score waits for a valid recipe. In **Synthesize…** you see the draft. **Cancel** brings back the original and **Use This Sound** keeps the change.
 
 #### Settings that go with the next note
 
@@ -886,7 +916,7 @@ What you have chosen stays while you move the cursor, so you can take it to anot
 
 - **Where the setting can't be,** such as a time signature in one of several parallel parts, or a volume in braces that are inside a volume ramp. The note is added without it, and the line of the setting says why.
 - **A tone that you add to a chord** has the settings of the chord. So does the end of a glide, and until you click that, no setting can be changed.
-- **A rest** takes only the tempo, the time signature and the rubato.
+- **A rest** takes the tempo, key signature, time signature, rubato, hand and pedal.
 - **The voice shift,** and what is for a single sound of foley, wait for a sound that they are for.
 
 In a ramp, the notes that you add follow it. If you choose another value there, the ramp ends in front of the new note, where it has got to. If it has no end yet, it ends with the new value.
@@ -1067,7 +1097,7 @@ A cue is the name of a sound in braces, such as `{knock}`. Normally the script w
 
 ![The panel for a sound cue](screenshots/cue.png)
 
-1. **Which sound** to play. **Edit** goes to its settings.
+1. **Which sound** to play. **Edit** goes to its settings. **Score…** opens [the sheet music](#read-a-score) if it has any.
 2. **Action:** what to do with the sound. **Play** starts it. **Stop** ends one that was started earlier. To fade it out, give it a start ramp too. **Wait for its end** holds the script until one that was started earlier has finished.
 3. **Under the script:** go on with the script while the sound plays, or while it fades out.
 4. **Loop for** this many seconds, repeating the sound. If the number is empty, it repeats until another cue stops it, or the script ends. If the same sound's loop is playing or has just ended, it carries on from where that got to, and changes gradually to its new volume, unless this cue has another tempo or pitch. Then it starts from the beginning. A cue that doesn't loop always starts the sound from the beginning, at its new volume straight away.

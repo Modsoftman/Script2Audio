@@ -32,6 +32,7 @@
 
   <ItemGroup>
     <AvaloniaResource Include="logo.ico" />
+    <AvaloniaResource Include="Bravura.otf" />
   </ItemGroup>
 
   <!-- The documents that HelpPages makes the online help of. -->

@@ -9,7 +9,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
-using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -72,7 +71,10 @@ public class SynthWindow: Window {
     readonly SoundEntry sound;
     readonly ScriptDocument document;
     readonly SoundCache sounds;
+    readonly RecipeAudio audioSource;
     readonly SamplePlayer player;
+    ScoreWindow score;
+    internal event Action ScoreRequested;
 
     readonly ComboBox kindBox, defaultBox, lengthBox, tempoBox, forBox;
     readonly TextBox recipeBox, wordsBox;
@@ -110,6 +112,7 @@ public class SynthWindow: Window {
     readonly DrumPads pads;
     readonly RecipeMarks marks;
     readonly PlayButtons playButtons;
+    readonly Button scoreButton;
 
     // The sounds of foley that have a pad, as places in SynthRecipe.Foley. None goes away while the
     // dialog is open, or the others would move.
@@ -213,6 +216,7 @@ public class SynthWindow: Window {
         this.sound = sound;
         this.document = document;
         this.sounds = sounds;
+        audioSource = new RecipeAudio(sound, document, sounds);
         this.player = player;
         this.windowSettings = windowSettings;
         lastSettings = windowSettings?.ReadLastSettings() ?? [];
@@ -280,6 +284,7 @@ public class SynthWindow: Window {
         insertButton = this.FindControl<Button>("InsertButton");
         rampButton = this.FindControl<Button>("RampButton");
         playButtons = this.FindControl<PlayButtons>("PlayButtons");
+        scoreButton = this.FindControl<Button>("ScoreButton");
         marks = this.FindControl<RecipeMarks>("Marks");
 
         Title = sound.Name.Trim() == "" ? "Synthesize" : $"Synthesize: {sound.Name.Trim()}";
@@ -427,6 +432,9 @@ public class SynthWindow: Window {
                    "Stereo pan: -100 is full left, 0 the middle, 100 full right." + Type, FromHere,
                    "Has the sound move little by little from the cursor on, starting with the " +
                    "pan that you see here. Add some notes, and then insert the pan to end at.");
+        AddSetting("Key", SynthEditor.Key,
+                   "Ab or Ab+ is A flat major, Ab- is A flat minor. The key signature changes " +
+                   "how the notes are written. Their pitches stay the same.", FromHere);
         AddSetting("Meter", SynthEditor.Meter,
                    "Beats in a bar, up to 32, and which note each is: 2, 4, 8 or 16." + Type,
                    "Puts this where the cursor is. The first bar starts there, so notes that " +
@@ -439,6 +447,12 @@ public class SynthWindow: Window {
         AddSetting("Accent", SynthEditor.Accent,
                    "How much softer the other beats are, from 0 to 100, and which are stressed." +
                    Type, FromHere);
+        AddSetting("Hand", SynthEditor.Hand,
+                   "On the score, l puts notes on the lower staff for the left hand, r on the " +
+                   "upper for the right. Choose auto to let the score decide.", FromHere);
+        AddSetting("Pedal", SynthEditor.Pedal,
+                   "On holds the piano pedal down. Off lifts it. Change lifts and presses it " +
+                   "again. Bar does that at each bar line.", FromHere);
         AddSetting("Force", SynthEditor.Force,
                    "How hard or strong each is, from 0 to 100, or in a range, as in 20..90." + Type,
                    FromHere,
@@ -480,10 +494,11 @@ public class SynthWindow: Window {
             // Another sound has other things around the recipe, which have to be laid out first.
             if(e.Property == TextBlock.TextProperty) ShareHeightSoon();
         };
-        if(player is not null) player.Finished += StopSound;
+        if(player is not null) player.Finished += OnFinished;
         Closed += (_, _) => {
-            if(player is not null) player.Finished -= StopSound;
+            if(player is not null) player.Finished -= OnFinished;
             StopSound();
+            score = null;
             DropPrepared();
         };
         Opened += (_, _) => (editor.Kind is null ? (Control)kindBox : recipeBox).Focus();
@@ -654,6 +669,11 @@ public class SynthWindow: Window {
         marks.Mistake = editor.FindMistake();
         useButton.IsEnabled = mistake is null;
         playButtons.IsEnabled = mistake is null && !SoundSampler.IsTbd(Recipe);
+        string problem = mistake ?? Score.DescribeProblem(Recipe);
+        scoreButton.IsEnabled = problem is null;
+        score?.ShowRecipe(sound, document, sounds, problem is null ? Recipe : null);
+        ToolTip.SetTip(scoreButton, problem ?? "Read and play this music");
+        ToolTip.SetServiceEnabled(scoreButton, problem is not null);
         status.Text = editor.Text.Trim() == "" ? "" : playProblem ?? mistake ??
                       DescribeLength(SynthRecipe.Parse(Recipe));
         ToolTip.SetTip(status, status.Text == "" ? null : status.Text);
@@ -777,8 +797,8 @@ public class SynthWindow: Window {
 
     // Lights up the instruments that are playing now.
     void LightPlayers() {
-        IReadOnlyList<string> lit = isStarted
-            ? playingTune?.FindInstruments(PlayingTime) ?? []
+        IReadOnlyList<string> lit = isStarted || score?.PlayingTime is not null
+            ? playingTune?.FindInstruments(PlayingTime, score?.PlayingNotes) ?? []
             : [notePlayer, ..strikes.Select(strike => strike.Player)];
         foreach(Control button in playersPanel.Children) {
             button.Classes.Set("lit", lit.Contains((string)button.Tag));
@@ -844,8 +864,8 @@ public class SynthWindow: Window {
     // Returns the keys that are down where the sound has got to or, if it isn't started, those of
     // the note at the cursor.
     IReadOnlyList<int> FindLitKeys() {
-        if(isStarted && playingTune is not null) {
-            return playingTune.FindKeys(PlayingTime, editor.Hits);
+        if(playingTune is not null) {
+            return playingTune.FindKeys(PlayingTime, editor.Hits, score?.PlayingNotes);
         }
         IEnumerable<int> chord = chordButton.IsChecked == true ? editor.ChordKeys : [];
         // What a note has that is still to be filled in means nothing.
@@ -855,15 +875,26 @@ public class SynthWindow: Window {
     }
 
     // How many seconds of the notes have gone by where the sound has got to.
-    double PlayingTime => (player.Position ?? 0) % playingSeconds * playingTempo;
+    double PlayingTime =>
+        score?.PlayingTime ?? (player.Position ?? 0) % playingSeconds * playingTempo;
 
     // Brings the piano or the drums, and the notes that are lit in the recipe, up to date. The
     // piano only moves when other keys are lit, so that the user can look at the rest of it.
-    void ShowKeys() {
+    internal void ShowKeys() {
+        if(isStarted) {
+            score?.FollowPlayer(PlayingTime, playButtons.IsPlaying, playButtons.IsLooping);
+        } else if(score?.PlayingTime is not null) {
+            // The score's words include the surrounding brackets. Use the editor's
+            // positions for its own text, including any comments.
+            playingTune ??= editor.ReadTune();
+        } else {
+            playingTune = null;
+            score?.FollowPlayer(null);
+        }
         IReadOnlyList<int> keys = FindLitKeys();
         if(!(pads.IsVisible ? pads.Lit : piano.Lit).SequenceEqual(keys)) LightKeys(keys);
         LightPlayers();
-        marks.Light(isStarted && playingTune is not null ? playingTune.FindWords(PlayingTime) : []);
+        marks.Light(playingTune?.FindWords(PlayingTime, score?.PlayingNotes) ?? []);
     }
 
     void LightKeys(IReadOnlyList<int> keys) {
@@ -969,7 +1000,8 @@ public class SynthWindow: Window {
         StopSound();
         bool areDrums = editor.FindRhythmPlace().AreDrums;
         if(tapped?.Rhythm.AreDrums != areDrums) tapped = new RhythmDraft(areDrums);
-        var window = new TapWindow(editor, tapped, FindTempo(Recipe), player, windowSettings);
+        var window = new TapWindow(editor, tapped, audioSource.FindTempo(Recipe), player,
+                                   windowSettings);
         DialogSizes.Remember(window, windowSettings);
         if(!await window.ShowDialog<bool>(this)) return;
         tapped = null;
@@ -1432,6 +1464,16 @@ public class SynthWindow: Window {
     }
 
 
+    void OnScore(object sender, RoutedEventArgs e) {
+        if(scoreButton.IsEnabled) ScoreRequested?.Invoke();
+    }
+
+    internal void ShowScore(ScoreWindow window) {
+        score = window;
+        score?.ShowRecipe(sound, document, sounds, scoreButton.IsEnabled ? Recipe : null);
+        ShowKeys();
+    }
+
     // Playing it
 
     // Plays the sound from its start, or pauses it, and then goes on with it. If it is still being
@@ -1461,7 +1503,7 @@ public class SynthWindow: Window {
             Play(audio, isLooping);
             isStarted = playButtons.CanSkip = playButtons.IsPlaying = true;
             playingTune = editor.ReadTune();
-            playingTempo = FindTempo(recipe);
+            playingTempo = audioSource.FindTempo(recipe);
             // Without a repeat, the player goes on for a moment after the end, with silence, which
             // mustn't light up the first notes again.
             playingSeconds = isLooping ? SoundSampler.FindSeconds(audio)
@@ -1485,7 +1527,8 @@ public class SynthWindow: Window {
         prepareTimer.Stop();
         if(prepared is not null) return;
         cancelPrepared = new CancellationTokenSource();
-        prepared = LoadAsync(toPrepare.Recipe, toPrepare.IsLooping, cancelPrepared.Token);
+        prepared = audioSource.LoadAsync(toPrepare.Recipe, toPrepare.IsLooping,
+                                         cancelPrepared.Token);
     }
 
     void DropPrepared() {
@@ -1503,7 +1546,7 @@ public class SynthWindow: Window {
 
     // Plays "recipe", which is "note", a single one.
     void PlayNote(SynthRecipe note, string recipe) {
-        double seconds = note.Seconds / FindTempo(recipe);
+        double seconds = note.Seconds / audioSource.FindTempo(recipe);
         // A hit isn't held, so it is heard until it has died away.
         PlayFor(recipe, note.Hits is not null ? double.PositiveInfinity : seconds);
         notePlayer = note.Name;
@@ -1515,7 +1558,7 @@ public class SynthWindow: Window {
     // Plays "recipe", which is "note", for keys that were just pressed, along with the notes that
     // the pedal holds. It goes on until LetGo, if it can be held.
     async void PlayKeys(SynthRecipe note, string recipe, IReadOnlyList<int> keys) {
-        double tempo = FindTempo(recipe), seconds = note.Seconds / tempo;
+        double tempo = audioSource.FindTempo(recipe), seconds = note.Seconds / tempo;
         var strike = new Strike {
             // Weather goes on for a while after its duration, and is heard until it has died away.
             Note    = new HeldNote(note.Hits is not null ? double.PositiveInfinity : seconds),
@@ -1542,7 +1585,7 @@ public class SynthWindow: Window {
             seconds = ShortestSustained;
             recipe = SynthEditor.Lengthen(recipe, seconds * tempo);
         }
-        (byte[] audio, string problem) = await LoadAsync(recipe, isLooping: false);
+        (byte[] audio, string problem) = await audioSource.LoadAsync(recipe, isLooping: false);
         if(number != playNumber) return;
         if(problem is not null) {
             StopSound();
@@ -1563,7 +1606,7 @@ public class SynthWindow: Window {
         while(strike.Made * 3 <= LongestHeld) {
             double seconds = strike.Made == 0 ? Math.Max(ShortestHeld, strike.Seconds * 2)
                                               : strike.Made * 3;
-            (byte[] audio, _) = await LoadAsync(
+            (byte[] audio, _) = await audioSource.LoadAsync(
                 SynthEditor.Lengthen(strike.Recipe, seconds * strike.Tempo), isLooping: false,
                 cancel);
             await strike.Ready.Task;
@@ -1575,7 +1618,7 @@ public class SynthWindow: Window {
 
     async void PlayFor(string recipe, double seconds) {
         int number = playNumber;
-        (byte[] audio, string problem) = await LoadAsync(recipe, isLooping: false);
+        (byte[] audio, string problem) = await audioSource.LoadAsync(recipe, isLooping: false);
         if(number != playNumber) return;
         if(problem is not null) {
             ShowPlayProblem(problem);
@@ -1602,52 +1645,11 @@ public class SynthWindow: Window {
         if(isStarted) ControlSound(() => player.Skip(seconds));
     }
 
-    // Returns a sound like the one in the script, but with this recipe and no trims.
-    SoundEntry MakeSound(string recipe) => new() {
-        Name   = sound.Name,
-        Path   = recipe,
-        Volume = sound.Volume,
-        Tempo  = sound.Tempo,
-        Pitch  = sound.Pitch,
-        Pan    = sound.Pan,
-        Effect = sound.Effect,
-    };
-
-    // Returns how many times faster the recipe is played, because of the sound and the script.
-    double FindTempo(string recipe) {
-        return SoundSampler.TryRead(MakeSound(recipe), null, out _, document)?.Tempo ?? 1;
-    }
-
-    // Returns the audio of "recipe" with the volume, tempo, pitch, pan and effect of the sound, to
-    // be repeated if "isLooping" is true, or what is wrong with it. It is made in the background,
-    // and both are null if "cancel" is cancelled.
-    async Task<(byte[] Audio, string Problem)> LoadAsync(string recipe, bool isLooping,
-                                                         CancellationToken cancel = default) {
-        SoundSample sample = SoundSampler.TryRead(MakeSound(recipe), null, out string mistake,
-                                                  document);
-        if(sample is null) return (null, mistake);
-        sample = sample with { Loop = isLooping };
-        return await Task.Run<(byte[], string)>(() => {
-            try {
-                DecodedSound decoded = sounds.Get(sample.Path, isLooping, cancel);
-                return (SoundSampler.LoadToPlay(decoded, sample), null);
-            } catch(OperationCanceledException) {
-                return (null, null);
-            } catch(Exception ex) when(IsSoundError(ex)) {
-                return (null, ex.Message);
-            }
-        });
-    }
-
-    static bool IsSoundError(Exception ex) {
-        return ex is IOException or InvalidDataException or UnauthorizedAccessException;
-    }
-
     // Does something that uses the player.
     void ControlSound(Action action) {
         try {
             action();
-        } catch(Exception ex) when(IsSoundError(ex)) {
+        } catch(Exception ex) when(RecipeAudio.IsSoundError(ex)) {
             StopSound();
             ShowPlayProblem(ex.Message);
         }
@@ -1658,8 +1660,13 @@ public class SynthWindow: Window {
         ShowControls();
     }
 
+    void OnFinished() {
+        if(score?.PlayingTime is null) StopSound();
+    }
+
     // Stops the sound, whether it is playing, paused or still being made.
-    void StopSound() {
+    internal void StopSound() {
+        score?.Stop();
         bool wasStarted = isStarted;
         playNumber++;
         player?.Stop();

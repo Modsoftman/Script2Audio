@@ -45,7 +45,10 @@ This page describes the notes. The instruments, and the other sounds that can be
 | `i=default` | The instrument in front of the comma again |
 | `music, i=piano C4` | [No default instrument](#no-default-instrument), so each note needs an `i=` in front of it |
 | `t=90` | The tempo, in quarter notes a minute. It starts at 120, or for `foley` and `weather` at 60. |
-| `m=3/4` | The [time signature](#time-signatures). It starts at 4/4, and only matters for rubato and accents. |
+| `k=Ab` `k=Ab+` `k=Ab-` | The [key signature](#key-signatures) on the score. The first two are A flat major, the last A flat minor. |
+| `h=l` `h=r` `h=auto` | Which [hand](#hands-and-sustain-pedal) plays a part on the score |
+| `ped=on` `ped=off` `ped=change` `ped=bar` | The piano's [sustain pedal](#hands-and-sustain-pedal), for one part or several |
+| `m=3/4` | The [time signature](#time-signatures). It starts at 4/4 and sets the bar lines for the score, rubato, accents and `ped=bar`. |
 | `r=60/4` | [Rubato](#rubato), here of 60 in phrases of 4 bars. It starts at 0, which is none. |
 | `a=50` `a=50/2,4` | [Accents](#accents), on the usual beats of a bar or on the ones that you say. They start at 0, which is none. |
 | `d=8` | The duration of the notes that don't have their own. It starts at 4, or for `foley` and `weather` at 1. |
@@ -327,15 +330,49 @@ mostly far thunder: [weather, t=60 f=25?10?60 5?{ thunder T:2..4..12?2?50 }]
 
 ## Settings
 
-`i=`, `t=`, `m=`, `r=`, `a=`, `d=`, `v=` and `p=`, `f=` for [foley](#foley) and [weather](#weather), and `u=` and `s=` for foley, hold from where they are until they change, or until the end of the [braces](#settings-in-braces) that they are in. They take no time themselves.
+`i=`, `t=`, `k=`, `h=`, `ped=`, `m=`, `r=`, `a=`, `d=`, `v=` and `p=`, `f=` for [foley](#foley) and [weather](#weather), and `u=` and `s=` for foley, hold from where they are until they change, or until the end of the [braces](#settings-in-braces) that they are in. They take no time themselves.
 
 - **The tempo** is any whole number above 0. The [tempo of the sound](SCRIPT_FORMAT.md#tempo) in the script multiplies it.
 - **The volume** says how loud it sounds, so 50 is about half as loud. It changes everything that is heard at the time, along with the notes that still ring. The highest one in a sound sets how loud all of it is, except for foley and weather, where the force does: at 100, that is as loud as it can be, and a sound that never goes above 50 is about half as loud. So leave the loudest part at 100, and turn the others down. On the piano, notes at a lower volume are also mellower, as with a softer touch. To make the whole sound louder or quieter, use its `volume` in the script, after the `]`, which can go above 100.
 - **The pan** is where the notes are heard. The strength stays the same, wherever that is. A note follows the pan for as long as it is held. After that, what still rings stays where it is if the pan jumps, but goes on moving with a ramp. A mono export has both sides in one, so nothing is lost there, but notes far to one side are a little quieter.
 
+### Key signatures
+
+`k=G` puts the sharp of G major beside the clef in [Score](help/HELP.md#read-a-score). Always write the pitch you want to hear. In `[flute, k=G F#4 F4 F4 F#4]` the first F sharp needs no sign, the next F gets a natural, the next is still natural and the last gets a sharp again.
+
+- **Major** takes a capital letter, a sharp or flat if needed, and an optional `+`. Both `k=Ab` and `k=Ab+` give four flats.
+- **Minor** takes a `-` at the end. `k=Ab-` gives seven flats. Keys with up to seven sharps or flats are available. `k=C` or `k=A-` clears them.
+- **The name above the signature** uses the musical signs, as in A♭- and F♯. It leaves out the optional `+`. Without a `k=` there is no name.
+- **All parts share the key.** Put it before a group of parallel parts. You can change it without starting a new bar. A key inside a repeat lasts only to the closing brace.
+- **The piano in Synthesize** writes new notes with flats in flat keys. Notes you have already written keep their spelling. Changing the key leaves the sound alone.
+
+### Hands and sustain pedal
+
+On two staves, `h=l` puts a part on the lower staff and `h=r` on the upper. This includes rests and whole chords, even when the left hand plays above middle C. `h=auto` lets [Score](help/HELP.md#read-a-score) choose again, as it does at the start. The hand changes nothing in the sound. You can hear either hand on its own by hiding the other staff and choosing **Only what is seen**.
+
+The piano's sustain pedal lets a note ring after its key comes up. Its written length stays the same, so the next note starts on time.
+
+| Write | What happens |
+|---|---|
+| `ped=on` | Press the pedal and hold it down. |
+| `ped=off` | Lift the pedal. This is how the piano starts. |
+| `ped=change` | Lift and immediately press again to clear the previous harmony. |
+| `ped=bar` | Hold the pedal down and change it at each bar line. |
+
+Each [part](#parts-that-are-played-together) has its own pedal. Here the left hand lets each group of three notes ring together while the right hand plays separate notes.
+
+```text
+piano: [piano, m=3/4
+  { h=l ped=bar C3 G3 E4 D3 A3 F4
+  | h=r E5 R G5 F5 R A5 }
+]
+```
+
+Put `ped=bar` before the opening brace to give both hands the same pedal. The pedal lifts at the end of a part. A [tie](#ties) keeps a key down even through a change of pedal.
+
 ### Time signatures
 
-`m=3/4` says that a bar has three quarter notes. It changes nothing by itself, but tells the [rubato](#rubato) and the [accents](#accents) where the bars are.
+`m=3/4` says that a bar has three quarter notes. It tells the score, [rubato](#rubato), [accents](#accents) and [sustain pedal](#hands-and-sustain-pedal) where the bars are.
 
 - **The first number is how many beats there are in a bar,** up to 32, and the second how long each is: 2, 4, 8 or 16, as for [durations](#durations).
 - **The first bar starts at the `m=`,** so notes that lead into it go in front: `G4 m=3/4 C5 E5 G5`. Without any `m=`, the bars are of 4/4, from the start.
@@ -377,7 +414,7 @@ oompah: [guitar, t=120
 - **After a `/`, you can say which beats instead,** with commas and no blanks: `a=50/2,4` is the backbeat of rock and jazz. Beats are counted as the time signature does, so there are six in 6/8.
 - **`&` is halfway to the next beat,** so `a=50/&` stresses every offbeat, as in ska, and `a=50/1,2&,4` a rhythm of its own.
 - **Only notes that start right there are stressed.** One that is tied to a note before it isn't struck, so it can't be.
-- **Each part can have its own,** unlike the time signature and the rubato.
+- **Each part can have its own,** unlike the key signature, the time signature and the rubato.
 - **Drums can have accents too.** Foley and weather have their [force](#foley) instead.
 
 ### Settings in braces
@@ -477,7 +514,7 @@ band: [piano, t=112 d=8 m=4/4 r=30/4
 - **`i=default` goes back to the instrument in front of the comma,** as in `[harp, C4 i=cello D3 i=default E4]`, whichever that is. Version 1.7.2 of the app and older ones report it as a mistake.
 - **After `i=drums`,** the notes are the [names of drums](#drums), up to the next `i=` or the end of the part.
 - **Balance them with the volume.** At the same `v=`, each is about as loud as the others, just as if they were separate sounds. Leave the loudest at 100, and turn down the rest.
-- **The tempo, the time signature and the rubato** go in front of the `{`, once for all of them.
+- **The tempo, the key signature, the time signature and the rubato** go in front of the `{`, once for all of them.
 - **A note can't be tied to one of another instrument.**
 - **Foley and weather can't be mixed in.** Play either and the music as two sounds, the first of them [`under`](SCRIPT_FORMAT.md#several-sounds-at-once) the script.
 

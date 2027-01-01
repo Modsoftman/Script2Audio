@@ -33,15 +33,15 @@ Script
 
 ### Piano
 
-// R is a rest. A note on the piano stops when its time is up, so the tune is in parts that overlap,
-// which sounds like the pedal. A lower volume is also a softer touch. m=3/4 is the time signature,
-// and r=40/4 a little rubato: in each phrase of 4 bars, the beat moves on in the middle and slows
-// down at the end.
-{[piano, t=76 m=3/4 r=40/4
-  { v=45 5{ G2:2. D2:2. } (D2 D3):2.
-  | v=38 5{ R (B3 D4 F#4):2 R (A3 C#4 F#4):2 } R (A3 D4 F#4):2
-  | v=80 4{ R:2. } { R F#5:2 | R:2 A5 } { G5:2. | R F#5:2 | R:2 C#5 } { B4:2. | R C#5:2 | R:2 D5 }
-    A4:2. F#4:2.~ F#4:2.~ F#4:2. }
+// The first twelve bars. The left hand (h=l) plays the bass on beat one and the chord on beat
+// two. R is a rest. The right hand (h=r) waits four bars before the tune comes in. ped=bar
+// lets the notes ring together until each bar line. r=40/4 gives a little rubato in phrases
+// of four bars. A lower volume is also a softer touch.
+{[piano, t=90 m=3/4 k=D r=40/4 ped=bar
+  { h=l v=45 6{ G2:2. D2:2. }
+  | h=l v=38 6{ R (B3 D4 F#4):2 R (A3 C#4 F#4):2 }
+  | h=r 4{ R:2. } R v=65 v~ F#5 A5 G5 F#5 C#5 v=80 B4 v~ C#5 D5 A4:2.
+    v=65 F#4:2.~ F#4:2.~ F#4:2.~ F#4:2. }
 ]; #mark Piano: Gymnopédie No. 1, by Erik Satie}
 
 {pause 1}
@@ -869,8 +869,8 @@ Script
 
 ### Bach, Mozart and Beethoven
 
-// Quick sixteenth notes in both hands.
-{[piano, t=108 m=4/4 a=40 d=16
+// Quick sixteenth notes in both hands. k=C- puts the three flats of C minor on the score.
+{[piano, k=C- t=108 m=4/4 a=40 d=16
   { v=82 2{ C5 Eb4 D4 Eb4 C4 Eb4 D4 Eb4 } v=68 2{ Ab4 F4 E4 F4 C4 F4 E4 F4 } v=76
       2{ B4 F4 Eb4 F4 D4 F4 Eb4 F4 } v=80 2{ C5 G4 F4 G4 Eb4 G4 F4 G4 } v=92
       2{ Eb5 Ab4 G4 Ab4 Eb4 Ab4 G4 Ab4 } v=96 2{ D5 F#4 E4 F#4 D4 F#4 E4 F#4 } v=86

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MIT-modified
 //
-// Reads the notation for the notes of synthesized sounds, such as "t=90 d=8 C4 (E4 G4):2~". It
-// keeps nothing that only a musician would need, just what is heard and when.
+// Reads the notation for the notes of synthesized sounds, such as "t=90 d=8 C4 (E4 G4):2~",
+// keeping what is heard and, for music, how to write it in a score.
 
 using System;
 using System.Collections.Generic;
@@ -156,6 +156,8 @@ class SynthTuneReader(string instrument, int? seed) {
         public bool IsProbe => Text == "";
         public int Number { get; init; }
         public ulong Copy { get; init; }
+        public List<SynthToken> Ends { get; } = Parts is null ? null : [];
+        public IReadOnlyList<SynthRepeat> Repeats { get; init; } = [];
     }
 
     // SCALE
@@ -222,6 +224,19 @@ class SynthTuneReader(string instrument, int? seed) {
         public bool IsTempoRamping, IsTempoFixed;
 
         public Meter Meter = Meter.Common;
+        public KeySignature Signature;
+
+        // The pedal setting is inherited. Each parallel part holds only its own strikes.
+        public string Pedal = "off";
+        public readonly HashSet<int> Sustained = [];
+
+        // Only for the score. The words of a part share these until a setting changes.
+        public IReadOnlyList<SynthPart> Parts = [];
+        public IReadOnlyList<SynthRepeat> Repeats = [];
+        public Dictionary<char, SynthToken> Settings = [];
+        public Dictionary<char, SynthToken> Restored = [];
+        public int FirstBar = 1, FirstWord;
+        public bool IsFree;
 
         // How many bars there are in a phrase, if there is any rubato.
         public long PhraseBars = 1;
@@ -258,9 +273,16 @@ class SynthTuneReader(string instrument, int? seed) {
 
         public double Seconds => Clock.SecondsAt(Place);
 
-        // The first letters of what has been set since the last { of something that repeats, or
-        // since the start of the part.
+        // What has been set since the last { of something that repeats, or the start of the
+        // part, by SynthToken.Setting.
         public HashSet<char> Changed = [];
+
+        // A closing brace can be the source of a setting, even when it goes back to the
+        // default and there is no corresponding word. Earlier words keep their own sources.
+        public void Restore(IEnumerable<char> settings, SynthToken close) {
+            Restored = new(Restored);
+            foreach(char setting in settings) Restored[setting] = close;
+        }
 
 
         // ENTER
@@ -307,6 +329,14 @@ class SynthTuneReader(string instrument, int? seed) {
 
     readonly Dictionary<int, double> lengths = new();
     readonly List<SynthWord> words = [];
+
+    // Each copy of a repeat can have repeats of its own. Give these different numbers even
+    // though they have the same place in the text.
+    readonly Dictionary<(int Group, int Time, int Start), int> repeatGroups = [];
+    int partGroups;
+    readonly List<SynthRamp> scoreRamps = [];
+    readonly List<SynthPedal> pedals = [];
+    bool KeepNotation => probe is null && !HasTicks;
 
     // The word that is being read or, once there is a mistake, the one to blame for it. It is null
     // if no word is.
@@ -435,6 +465,9 @@ class SynthTuneReader(string instrument, int? seed) {
                              words) {
             HasChance = hasChance,
             Bars      = areBarsKnown ? bars + state.Meter.BarsTo(state.Place).ToDouble() : null,
+            Ramps     = scoreRamps,
+            Pedals    = pedals,
+            Seed      = seed,
         };
     }
 
@@ -458,8 +491,10 @@ class SynthTuneReader(string instrument, int? seed) {
             }
             // What is for single sounds doesn't count, so that adding it doesn't change anything
             // that others leave to chance. Nor does an instrument, so that "music, i=piano" is the
-            // same as "piano,".
-            if(!token.IsOwn && !(token.IsControl && token.Text[0] == 'i')) number++;
+            // same as "piano,". A key signature, hand or pedal must leave the picks alone too.
+            if(!token.IsOwn && !(token.IsControl && token.Setting is 'i' or 'k' or 'h' or 'P')) {
+                number++;
+            }
             switch(token.Text) {
                 case SynthTune.Open when last is not null && IsCount(last.Text):
                     return $"There can't be a blank between '{last.Text}' and the {{, as in " +
@@ -481,11 +516,13 @@ class SynthTuneReader(string instrument, int? seed) {
                                $"{around.Text} {{ C3:1 | E4 G4 }} }}.";
                     }
                     items = [];
+                    around.Ends.Add(token);
                     around.Parts.Add(items);
                     break;
                 case SynthTune.Close:
                     if(outer.Count == 0) return "There is a } without a { in front of it.";
                     (items, Item closed) = outer.Pop();
+                    closed.Ends.Add(token);
                     blamed = closed.Token;
                     if(closed.Parts.Count > 1) {
                         items.Add(closed);
@@ -535,19 +572,40 @@ class SynthTuneReader(string instrument, int? seed) {
         if(probe is not null && part.Count == 0) return null;
         if(!HasNotes(part)) return $"There are no notes between '{group.Text}' and its }}.";
         if(part.Exists(item => item.Token.IsControl || item.IsProbe)) {
-            part = [new Item(group.Token), ..part,
-                    new Item(new SynthToken(0, 0, SynthTune.Close))];
+            part = [new Item(group.Token), ..part, new Item(group.Ends[0])];
         }
         if(!TryReadNumber(CountOf(group.Text), out long count) ||
            count > (MostItems - items.Count) / part.Count) {
             return DescribeTooLong();
         }
-        for(int i = 0; i < count; i++) {
-            ulong copy = (ulong)i + 1;
-            items.AddRange(IsVaried(group.Text)
-                ? part.Select(item => item with { Copy = Mix(item.Copy, copy) }) : part);
+        bool varied = IsVaried(group.Text);
+        for(int time = 1; time <= count; time++) {
+            var repeat = KeepNotation && group.Token.IsRepeat
+                ? new SynthRepeat(group.Token, (int)count, time, varied, 0) : null;
+            foreach(Item item in part) {
+                Item copy = varied ? item with { Copy = Mix(item.Copy, (ulong)time) } : item;
+                if(repeat is not null) copy = copy with { Repeats = [repeat, ..item.Repeats] };
+                items.Add(copy);
+            }
         }
         return null;
+    }
+
+
+    // REPEATS OF
+    // The repeats around "item", starting with those around its part. Only now, when the
+    // outer repeats have been written out too, can we tell the copies of an inner one apart.
+    //
+    IReadOnlyList<SynthRepeat> RepeatsOf(Item item, State state) {
+        if(item.Repeats.Count == 0) return state.Repeats;
+        var path = new List<SynthRepeat>(state.Repeats);
+        foreach(SynthRepeat repeat in item.Repeats) {
+            SynthRepeat outer = path.LastOrDefault();
+            var key = (outer?.Group ?? 0, outer?.Time ?? 0, repeat.Token.Start);
+            repeatGroups.TryAdd(key, repeatGroups.Count + 1);
+            path.Add(repeat with { Group = repeatGroups[key] });
+        }
+        return path;
     }
 
     static string DescribeTooLong() {
@@ -580,7 +638,8 @@ class SynthTuneReader(string instrument, int? seed) {
                 continue;
             }
             if(IsLeave(item)) {
-                if(Leave(state, around.Pop()) is string wrong) return wrong;
+                if(KeepNotation) state.Restore(state.Changed, item.Token);
+                if(Leave(state, around.Pop(), item.Token) is string wrong) return wrong;
                 continue;
             }
             if(item.IsProbe) {
@@ -589,16 +648,19 @@ class SynthTuneReader(string instrument, int? seed) {
             }
             blamed = item.Token;
             if(++itemCount > MostItems) return DescribeTooLong();
-            if(item.Token is { IsControl: true, IsOwn: false }) state.Changed.Add(item.Text[0]);
+            if(item.Token is { IsControl: true, IsOwn: false }) {
+                state.Changed.Add(item.Token.Setting);
+            }
             chance = Reseed(Mix(Mix(state.Copy, item.Copy), (ulong)item.Number), seed);
             string mistake =
                 item.Parts is not null           ? ReadParts(item, state) :
                 item.Text == SynthTune.TempoRamp ? StartTempoRamp(items, i, state) :
-                item.Token.IsControl             ? ReadControl(item.Token, state)
-                                                 : ReadEvent(item.Token, state);
+                item.Token.IsControl             ? SetControl(item.Token, state)
+                                                 : ReadEvent(item, state);
             if(mistake is not null && probe is null) return mistake;
         }
         if(probe is not null) return null;
+        if(state.Sustained.Count > 0) LiftPedal(state, state.Seconds);
         if(state.Tied is not null) {
             blamed = state.Tied;
             return $"'{state.Tied.Text}' is tied to nothing. Another note has to come after its ~.";
@@ -616,7 +678,7 @@ class SynthTuneReader(string instrument, int? seed) {
     // Is for the } of something that repeats. Everything that was set in there is again as it was
     // "around" it, just as if it were set to that here. A tie goes on.
     //
-    string Leave(State state, State around) {
+    string Leave(State state, State around, SynthToken close) {
         string mistake = LeaveLevel(volume, state.Volume, around.Volume) ??
                          LeaveLevel(pan, state.Pan, around.Pan) ??
                          LeaveLevel(force, state.Force, around.Force) ??
@@ -637,9 +699,12 @@ class SynthTuneReader(string instrument, int? seed) {
             StartPhrase(state, around.Clock.Rubato.Amount);
         }
         (state.Instrument, state.Length) = (around.Instrument, around.Length);
+        state.Signature = around.Signature;
+        if(state.Pedal != around.Pedal) SetPedal(state, close, around.Pedal);
         (state.Accent, state.Uneven, state.Owns) = (around.Accent, around.Uneven, around.Owns);
         (state.Forces, state.Shifts) = (around.Forces, around.Shifts);
         (state.IsTempoFixed, state.Changed) = (around.IsTempoFixed, around.Changed);
+        state.Settings = around.Settings;
         return null;
 
         string LeaveLevel(Scale scale, Level level, Level before) {
@@ -687,6 +752,8 @@ class SynthTuneReader(string instrument, int? seed) {
             return $"'{state.Tied.Text}' is tied to a {{, and not to another note.";
         }
         var ends = new List<State>();
+        int number = ++partGroups;
+        IReadOnlyList<SynthRepeat> repeats = RepeatsOf(group, state);
         foreach(List<Item> part in group.Parts) {
             blamed = group.Token;
             var own = new State {
@@ -695,6 +762,14 @@ class SynthTuneReader(string instrument, int? seed) {
                 Place        = state.Place,
                 Length       = state.Length,
                 Meter        = state.Meter,
+                Signature    = state.Signature,
+                Pedal        = state.Pedal,
+                FirstBar     = state.FirstBar,
+                FirstWord    = words.Count,
+                IsFree       = state.IsFree,
+                Settings     = state.Settings,
+                Restored     = state.Restored,
+                Repeats      = repeats,
                 PhraseBars   = state.PhraseBars,
                 Accent       = state.Accent,
                 Volume       = EnterPart(volume, state.Volume, part, state.Seconds),
@@ -711,6 +786,11 @@ class SynthTuneReader(string instrument, int? seed) {
                 IsTempoFixed = state.IsTempoFixed || state.IsTempoRamping,
                 IsInside     = true,
             };
+            if(KeepNotation) {
+                var branch = new SynthPart(number, ends.Count, group.Token, group.Ends[ends.Count],
+                                           state.Seconds, state.Place);
+                own.Parts = [..state.Parts, branch];
+            }
             if(ReadPart(part, own, isInside: true) is string mistake) return mistake;
             LeavePart(volume, state.Volume, own.Volume);
             LeavePart(pan, state.Pan, own.Pan);
@@ -721,12 +801,34 @@ class SynthTuneReader(string instrument, int? seed) {
 
         // Where the longest part ends is exact if it has kept to the tempo around it.
         double end = ends.Max(own => own.Seconds);
+        if(KeepNotation) {
+            foreach(State own in ends) {
+                SynthPart part = own.Parts[^1];
+                part.End = own.Seconds;
+                part.EndPlace = own.Place;
+                part.GroupEnd = end;
+                if(own.IsFree && own.Seconds > end - SameTime) state.IsFree = true;
+            }
+            // A setting may have changed only inside a nested group. Its closing brace is
+            // then part of the branch too, and the outer one restores the shared setting.
+            var before = state.Restored;
+            var nested = ends.SelectMany(own => own.Restored)
+                .Where(pair => pair.Value != before.GetValueOrDefault(pair.Key))
+                .Select(pair => pair.Key);
+            state.Restore(ends.SelectMany(own => own.Changed).Concat(nested), group.Ends[^1]);
+        }
         State longest = ends.Where(own => own.Clock == state.Clock)
                             .MaxBy(own => own.Seconds);
         if(longest is not null && longest.Seconds > end - SameTime) {
+            CrossBar(state, state.Place, longest.Place);
             state.Place = longest.Place;
         } else {
             // How far into its bar and its phrase this is can't be told, so others start here.
+            if(state.Pedal == "bar" && state.Sustained.Count > 0) {
+                double line = state.Clock.SecondsAt(NextBar(state, state.Place));
+                LiftPedal(state, Math.Min(end, line));
+            }
+            if(KeepNotation) state.FirstBar = BarAt(ends.MaxBy(own => own.Seconds), true);
             state.Meter = state.Meter with { Start = state.Place };
             if(!state.IsInside) areBarsKnown = false;
             state.Clock = new SynthClock(state.Place, end, state.Clock.Tempo,
@@ -749,7 +851,7 @@ class SynthTuneReader(string instrument, int? seed) {
         };
         if(changes ||
            part.Exists(item => item.Token is { IsControl: true, IsOwn: false } &&
-                               item.Text[0] == scale.Ramp[0])) {
+                               item.Token.Setting == scale.Ramp[0])) {
             own.Index = scale.Spans.Count;
             scale.Spans.Add([]);
         }
@@ -764,6 +866,32 @@ class SynthTuneReader(string instrument, int? seed) {
 
     // The instrument, the tempo, the bars, the rubato, the accents, the length, the volume, the pan,
     // the force and how uneven it is
+
+    // SET CONTROL
+    // Remember the word only after ReadControl has accepted it. If it ends a ramp, keep the
+    // value from before the change too. A tempo ramp already knows its end when it starts.
+    //
+    string SetControl(SynthToken token, State state) {
+        if(!KeepNotation) return ReadControl(token, state);
+        char setting = token.Setting;
+        Level level = setting == 'v' ? state.Volume : setting == 'p' ? state.Pan : null;
+        bool ramp = level is { IsRamping: true };
+        double from = level?.Value ?? 0;
+        if(ReadControl(token, state) is string mistake) return mistake;
+        if(ramp) {
+            scoreRamps.Add(new SynthRamp(level.Ramp, token, level.RampStart, state.Seconds,
+                                         from, level.Value, state.Parts));
+        }
+        if(token.Text[1] == '=' || setting == 'P') {
+            state.Settings = new(state.Settings) { [setting] = token };
+            if(state.Restored.ContainsKey(setting)) {
+                state.Restored = new(state.Restored);
+                state.Restored.Remove(setting);
+            }
+        }
+        return null;
+    }
+
 
     // READ CONTROL
     // Reads a token that sets something from here on.
@@ -796,10 +924,24 @@ class SynthTuneReader(string instrument, int? seed) {
             return $"'{text}' can't be used for {instrument}. How {what} is set with f=, as in " +
                    "f=50.";
         }
+        if(token.Setting is 'h' or 'P') {
+            if(HasTicks) return $"'{text}' is only for music.";
+            if(token.Setting == 'h') {
+                return SynthTune.Hands.Contains(text[2..]) ? null
+                    : $"The hand in '{text}' must be h=l, h=r or h=auto.";
+            }
+            if(!SynthTune.PedalValues.Contains(text[4..])) {
+                return $"The piano pedal in '{text}' must be ped=on, ped=off, ped=change or " +
+                       "ped=bar.";
+            }
+            if(probe is null) SetPedal(state, token, text[4..]);
+            return null;
+        }
         return text[0] switch {
             'i' => SetInstrument(text, state),
             't' => SetTempo(text, state),
             'm' => SetMeter(text, state),
+            'k' => SetKey(text, state),
             'r' => SetRubato(text, state),
             'a' => SetAccent(text, state),
             'd' => ReadLength(text[2..], text, out state.Length),
@@ -1302,6 +1444,23 @@ class SynthTuneReader(string instrument, int? seed) {
     }
 
 
+    // SET KEY
+    // All parts share a key. It can change between beats without starting a new bar.
+    //
+    string SetKey(string text, State state) {
+        if(HasForce) return $"'{text}' is a key signature, only for music.";
+        if(state.IsInside) {
+            return $"'{text}' is for all the parts together. Put it in front of the {{.";
+        }
+        if(KeySignature.Read(text[2..]) is not KeySignature signature) {
+            return $"The key in '{text}' must have at most seven sharps or flats. Write a " +
+                   "major key as k=Ab or k=Ab+, and a minor one as k=Ab-.";
+        }
+        state.Signature = signature;
+        return null;
+    }
+
+
     // SET METER
     // Reads a time signature, such as m=3/4, and starts a bar here, and a phrase if there is
     // rubato.
@@ -1325,11 +1484,89 @@ class SynthTuneReader(string instrument, int? seed) {
 
     // Starts a bar of this time signature here, and a phrase if there is rubato.
     void StartMeter(State state, int beats, int unit) {
+        if(state.Pedal == "bar") LiftPedal(state, state.Seconds);
+        if(KeepNotation) {
+            int next = BarAt(state, true);
+            if(bars is null) {
+                // Everything in front of the first time signature is a pickup.
+                for(int i = 0; i < words.Count; i++) {
+                    words[i] = words[i] with { Bar = words[i].Bar - next + 1 };
+                }
+                next = 1;
+            }
+            state.FirstBar = next;
+            state.FirstWord = words.Count;
+            state.IsFree = false;
+        }
         bars = bars is null ? 0
                             : bars + Math.Ceiling(state.Meter.BarsTo(state.Place).ToDouble());
         state.Meter = new Meter(state.Place, beats, unit);
         // By itself, a time signature mustn't change anything, however little.
         if(state.Clock.Rubato.Amount > 0) StartPhrase(state, state.Clock.Rubato.Amount);
+    }
+
+    // A bar that is cut short counts as a whole one when "next" is true. Even a rest longer
+    // than could ever be shown must be safe to read.
+    static int BarAt(State state, bool next) {
+        Fraction bars = state.Meter.BarsTo(state.Place);
+        BigInteger count = BigInteger.DivRem(bars.Top, bars.Bottom, out BigInteger rest);
+        if(next && !rest.IsZero) count++;
+        return (int)BigInteger.Min(int.MaxValue, state.FirstBar + count);
+    }
+
+    static Fraction NextBar(State state, Fraction place) {
+        Fraction bars = state.Meter.BarsTo(place);
+        BigInteger next = bars.Top / bars.Bottom + 1;
+        return state.Meter.Start + new Fraction(next * 4 * state.Meter.Beats, state.Meter.Unit);
+    }
+
+    // A single rest or chord can go past a bar line. Use the clock in effect at the
+    // crossing, before a change of tempo or rubato can take its place.
+    void CrossBar(State state, Fraction start, Fraction end) {
+        if(state.Pedal != "bar" || state.Sustained.Count == 0) return;
+        Fraction line = NextBar(state, start);
+        if(!(end < line)) LiftPedal(state, state.Clock.SecondsAt(line));
+    }
+
+    void SetPedal(State state, SynthToken token, string value) {
+        double time = state.Seconds;
+        pedals.Add(new SynthPedal(token, value, time, state.Parts));
+        if(value is "change" or "off") LiftPedal(state, time);
+        state.Pedal = value == "change" ? "on" : value;
+    }
+
+    void LiftPedal(State state, double time) {
+        foreach(int index in state.Sustained) Sustain(index, time);
+        state.Sustained.Clear();
+    }
+
+    void Sustain(int index, double until) {
+        SynthNote note = notes[index];
+        double held = until - note.Start;
+        if(held > note.Seconds) {
+            notes[index] = note with { WrittenSeconds = note.Seconds, Seconds = held };
+        }
+    }
+
+
+    // FOLLOW PEDAL
+    // A fresh strike stops the earlier one on the same key. A tied note already has its
+    // written length through this word, so a change of pedal can't cut it short. If a key
+    // comes up right on a bar line it doesn't carry into the next bar with ped=bar.
+    //
+    void FollowPedal(State state, Fraction place, double start, IReadOnlyList<SynthTone> tones) {
+        bool piano = state.Instrument == SynthRecipe.PianoName && tones.Count > 0;
+        if(piano) {
+            state.Sustained.RemoveWhere(index => {
+                int key = ToKey(notes[index].Pitches[^1].EndFrequency);
+                if(!tones.Any(tone => tone.Key == key)) return false;
+                Sustain(index, start);
+                return true;
+            });
+        }
+        CrossBar(state, place, state.Place);
+        if(!piano || state.Pedal == "bar" && state.Meter.BarsTo(state.Place).Bottom.IsOne) return;
+        foreach(SynthTone tone in tones) state.Sustained.Add(tone.Note);
     }
 
 
@@ -1430,6 +1667,11 @@ class SynthTuneReader(string instrument, int? seed) {
             EndTempo  = tempo,
             RampBeats = steady.BeatsTo(state.Place + beats),
         };
+        if(KeepNotation) {
+            scoreRamps.Add(new SynthRamp(items[index].Token, items[end].Token, steady.Seconds,
+                                         state.Clock.SecondsAt(state.Place + beats), steady.Tempo,
+                                         tempo, state.Parts));
+        }
         state.IsTempoRamping = true;
         return null;
     }
@@ -1673,7 +1915,8 @@ class SynthTuneReader(string instrument, int? seed) {
     // READ EVENT
     // Reads a note, a chord or a rest.
     //
-    string ReadEvent(SynthToken token, State state) {
+    string ReadEvent(Item item, State state) {
+        SynthToken token = item.Token;
         string text = token.Text;
         if(IsFoley && text is ['f' or 'v' or 's' or 'p', '~', SynthTune.For, ..]) {
             return $"'{text}' can't be for single sounds. Put them in a part of their own, with " +
@@ -1696,6 +1939,7 @@ class SynthTuneReader(string instrument, int? seed) {
         }
 
         var keys = new List<int>();
+        List<string> names = KeepNotation && !isRest ? [] : null;
         if(isRest) {
             if(isTied) return $"'{text}' is a rest, which can't be tied.";
             if(state.Tied is not null) {
@@ -1708,8 +1952,8 @@ class SynthTuneReader(string instrument, int? seed) {
                   "themselves if they are repeated, as in 4{ rain:2 }."
                 : $"'{text}' can't be tied or glide, as {(IsFoley ? "it" : "a drum")} is only hit.";
         } else if((IsGlide(name)
-                      ? ReadGlide(name, text, keys, state.Instrument)
-                      : ReadKeys(name, text, keys, state.Instrument)) is string mistake) {
+                      ? ReadGlide(name, text, keys, names, state.Instrument)
+                      : ReadKeys(name, text, keys, names, state.Instrument)) is string mistake) {
             return mistake;
         }
         // The two pitches of a glide, which are the same if it isn't one.
@@ -1724,9 +1968,10 @@ class SynthTuneReader(string instrument, int? seed) {
         }
 
         Fraction beats = isWait ? Tick : state.Length;
+        bool isPicked = false;
         if(match.Groups[2].Success) {
             string length = match.Groups[2].Value;
-            bool isPicked = Chance.IsMatch(length);
+            isPicked = Chance.IsMatch(length);
             if(isPicked && !isWait) {
                 return $"The length in '{text}' can't be left to chance. Only that of a rest in " +
                        "ticks can, as in T:1..4.";
@@ -1745,10 +1990,17 @@ class SynthTuneReader(string instrument, int? seed) {
         }
         if(IsFoley && !isRest && PickShift(keys, start, state) is string wrong) return wrong;
         double strength = state.Accent.StrengthAt(state.Place, state.Meter);
+        Fraction place = state.Place;
+        int bar = KeepNotation ? BarAt(state, false) : 0;
         state.Place += beats;
         lengths.TryAdd(token.Start, state.Seconds - start);
-        words.Add(new SynthWord(token, start, state.Seconds));
-        if(isRest) return null;
+        if(isRest) {
+            if(KeepNotation && isWait && (isPicked || !beats.Bottom.IsPowerOfTwo)) {
+                StartFreeTiming(state, place);
+            }
+            AddWord([]);
+            return null;
+        }
         if(IsFoley) {
             // Nothing here is tied, so Hold adds a note for each key, in their order.
             for(int i = 0; i < keys.Count; i++) {
@@ -1761,10 +2013,58 @@ class SynthTuneReader(string instrument, int? seed) {
         }
         int first = notes.Count;
         Hold(keys, start, strength, state);
+        // Hold has matched up the new keys with the old strikes. Bend will change the key
+        // of a glide to its target, so take the names and numbers before then.
+        AddWord(names is null ? [] : keys.Select((key, i) => new SynthTone(
+            names[i], key, state.Held.First(tone => tone.Key == key).Note,
+            IsGlide(name) ? names[1] : null, isGlide ? to : key)).ToList());
         for(int i = first; IsFoley && i < notes.Count; i++) GiveOwn(i, keys[i - first], state);
         if(isGlide) Bend(state, from, to, start);
         (state.Tied, state.IsTiedGlide) = (isTied ? token : null, isGlide);
         return null;
+
+        void AddWord(IReadOnlyList<SynthTone> tones) {
+            if(!KeepNotation) {
+                words.Add(new SynthWord(token, start, state.Seconds));
+                return;
+            }
+            if(state.Pedal != "off") FollowPedal(state, place, start, tones);
+            words.Add(new SynthWord(token, start, state.Seconds) {
+                Place      = place,
+                Length     = beats,
+                Bar        = bar,
+                Meter      = state.Meter,
+                Signature  = state.Signature,
+                Clock      = state.Clock,
+                Instrument = state.Instrument,
+                IsFree     = state.IsFree,
+                IsWait     = isWait,
+                IsPicked   = isPicked,
+                IsTied     = isTied,
+                Tones      = tones,
+                Parts      = state.Parts,
+                Repeats    = RepeatsOf(item, state),
+                Settings   = state.Settings,
+                Restored   = state.Restored,
+            });
+        }
+    }
+
+
+    // START FREE TIMING
+    // A picked wait, or one that can't be written with ordinary rests, takes the part off
+    // the beat. Keep a lead-in shorter than a bar on that same staff. The other parts keep
+    // their own timing even if they started together.
+    //
+    void StartFreeTiming(State state, Fraction place) {
+        if(state.IsFree) return;
+        state.IsFree = true;
+        if(state.FirstWord >= words.Count) return;
+        Fraction before = place - words[state.FirstWord].Place;
+        if(!(before < new Fraction(4 * state.Meter.Beats, state.Meter.Unit))) return;
+        for(int i = state.FirstWord; i < words.Count; i++) {
+            if(words[i].Parts == state.Parts) words[i] = words[i] with { IsFree = true };
+        }
     }
 
 
@@ -1820,7 +2120,7 @@ class SynthTuneReader(string instrument, int? seed) {
     static bool IsGlide(string name) => name[0] != '(' && name.Contains(SynthTune.Glide);
 
     // Adds both keys of "name", a glide such as C4/G4, to "keys". The others are as for ReadKeys.
-    string ReadGlide(string name, string text, List<int> keys, string player) {
+    string ReadGlide(string name, string text, List<int> keys, List<string> names, string player) {
         string[] ends = name.Split(SynthTune.Glide);
         if(ends.Length > 2) {
             return $"'{text}' can only glide once. For more, tie another glide to it, as in " +
@@ -1833,6 +2133,7 @@ class SynthTuneReader(string instrument, int? seed) {
             if(SynthRecipe.ReadKey(end) is not int key) return DescribeUnknown(end, player);
             if(DescribeOutside(end, key, player) is string outside) return outside;
             keys.Add(key);
+            names?.Add(end);
         }
         return null;
     }
@@ -1843,7 +2144,7 @@ class SynthTuneReader(string instrument, int? seed) {
     // same are only added once. "text" is the name with what comes after it, and "player" the
     // instrument.
     //
-    string ReadKeys(string name, string text, List<int> keys, string player) {
+    string ReadKeys(string name, string text, List<int> keys, List<string> names, string player) {
         IReadOnlyList<string> hits = SynthRecipe.FindHits(player);
         bool isChord = name[0] == '(';
         string[] tones = isChord
@@ -1859,7 +2160,9 @@ class SynthTuneReader(string instrument, int? seed) {
             }
             if(SynthRecipe.ReadKey(tone, hits) is not int key) return DescribeUnknown(tone, player);
             if(hits is null && DescribeOutside(tone, key, player) is string outside) return outside;
-            if(!keys.Contains(key)) keys.Add(key);
+            if(keys.Contains(key)) continue;
+            keys.Add(key);
+            names?.Add(tone);
         }
         return isChord && tones.Length < 2
             ? $"The chord '{text}' needs at least two notes, as in " +

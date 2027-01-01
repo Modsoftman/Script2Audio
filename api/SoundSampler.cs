@@ -41,7 +41,7 @@ public record SoundSample(string Path, double Volume, bool Loop, double? Seconds
 //
 public static class SoundSampler {
     // How long the end of a loop takes to fade into its start, which hides the cut between them.
-    const double LoopFadeSeconds = 0.01;
+    internal const double LoopFadeSeconds = 0.01;
 
     // How much silence a loop of a sound that is still to be found repeats.
     const double TbdLoopSeconds = 0.1;

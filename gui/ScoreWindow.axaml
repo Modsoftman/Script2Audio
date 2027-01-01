@@ -1,0 +1,58 @@
+<!-- Sheet music of one recipe, with its own choice of what to see and hear. -->
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:m="using:" x:Class="ScoreWindow" m:HelpLink.Topic="read-a-score"
+        Width="1120" Height="650" MinWidth="740" MinHeight="390"
+        WindowStartupLocation="CenterScreen">
+  <Grid RowDefinitions="*,Auto">
+    <m:ScoreView x:Name="Music" Focusable="True" AutomationProperties.Name="Score" />
+    <TextBlock x:Name="Empty" HorizontalAlignment="Center" VerticalAlignment="Center"
+               Text="Choose a sound or cue with a music recipe to see its score." />
+    <Border Grid.Row="1" Classes="footer" m:TextSizes.Height="98">
+      <Grid RowDefinitions="Auto,Auto" RowSpacing="10" VerticalAlignment="Center">
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="16">
+          <m:PlayButtons x:Name="Transport" Classes="whole" HasSkips="True" CanCancel="True"
+                         PlayClick="OnPlay" RewindClick="OnRewind" SkipClick="OnSkip" />
+          <TextBlock Grid.Column="1" x:Name="BarText" VerticalAlignment="Center" />
+          <TextBlock Grid.Column="2" x:Name="Status" VerticalAlignment="Center"
+                     TextTrimming="CharacterEllipsis" ToolTip.ServiceEnabled="True" />
+          <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8">
+            <CheckBox x:Name="InferKeys" Content="Infer keys" Margin="0,0,8,0"
+                      ToolTip.Tip="Suggest keys in gray where the recipe has none. Uses all pitched parts and leaves the recipe and sound unchanged." />
+            <TextBlock Text="Size" VerticalAlignment="Center" />
+            <ComboBox x:Name="NoteSize" AutomationProperties.Name="Note size"
+                      m:TextSizes.Width="96" />
+          </StackPanel>
+        </Grid>
+        <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+          <m:HelpButton />
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Text="Play" VerticalAlignment="Center" />
+              <ComboBox x:Name="Scope" AutomationProperties.Name="Play which staves"
+                        m:TextSizes.Width="172" />
+            </StackPanel>
+            <Button x:Name="Staves" m:TextSizes.Width="172" HorizontalContentAlignment="Center">
+              <Button.Flyout>
+                <Flyout Placement="Top">
+                  <StackPanel Spacing="6">
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                      <Button Content="Show All" Click="OnShowAll" HorizontalAlignment="Stretch" />
+                      <Button Grid.Column="1" Content="Hide All" Click="OnHideAll"
+                              HorizontalAlignment="Stretch" />
+                    </Grid>
+                    <ScrollViewer MaxHeight="340">
+                      <StackPanel x:Name="StaffList" />
+                    </ScrollViewer>
+                  </StackPanel>
+                </Flyout>
+              </Button.Flyout>
+            </Button>
+            <CheckBox x:Name="Free" Content="Free timing" VerticalAlignment="Center" />
+          </StackPanel>
+          <Button Grid.Column="2" Content="Close" IsCancel="True" Click="OnClose" />
+        </Grid>
+      </Grid>
+    </Border>
+  </Grid>
+</Window>

@@ -9,7 +9,7 @@ What each sound that script2audio can make by itself sounds like, how it behaves
 **Struck or plucked:** harp, piano, music box, bell, chime, guitar, marimba, timpani, drums and foley.
 
 - A note is loudest as it starts, and dies away by itself. Its duration says when the next note comes, and not how long it is heard.
-- The piano is the exception: its notes die away too, but stop when their duration ends, as when a key is let go.
+- The piano's dampers stop a note when its key comes up, unless the [sustain pedal](MUSIC_NOTATION.md#hands-and-sustain-pedal) is down or the note is high enough to have no damper.
 - Notes ring on over the ones after them. That suits notes that go together, such as those of a chord. For low notes that don't, leave more time between them.
 - To keep a sound going, repeat short notes: `t=100 16{ D2:32 }` is a roll on the timpani.
 - A volume that rises over a single long note does little, as the note is dying away. Let it rise over many short ones.
@@ -63,7 +63,7 @@ Bright strings that ring into each other in a medium-sized room. Rising notes or
 
 ### piano
 
-Recordings of a real Yamaha grand piano, close by and with little echo, so that each note is distinct. It has all 88 keys, from `A0` to `C8`, so it goes lower and higher than any other instrument. It suits almost any mood, from a lonely tune to a grand ending, and a scene where somebody plays one. A note stops when its duration ends, so for what a pianist would do with the pedal, give each note a part of its own that lasts until the end of the bar, as in `{ G5:2. | R F#5:2 | R:2 C#5 }`. That suits slow, tender music, and fast music is clearer without it. The highest notes, from F6 up, ring on for two or three seconds in any case, as those of a real piano do. Quick notes are played with a lighter touch and overlap a little, as a pianist would. A lower `v=` is a softer touch, and so mellower as well as quieter: play the accompaniment at 40 to 60 and the tune at 80 to 100. Keep chords below about C3 open, such as `(C2 G2 C3)`, or they sound muddy.
+Recordings of a real Yamaha grand piano, close by and with little echo, so that each note is distinct. It has all 88 keys, from `A0` to `C8`, so it goes lower and higher than any other instrument. It suits almost any mood, from a lonely tune to a grand ending, and a scene where somebody plays one. With `m=3/4 ped=bar G5 F#5 C#5` the three notes ring together until the bar line. That suits slow, tender music, and fast music is clearer without it. The highest notes, from F6 up, ring on for two or three seconds in any case, as those of a real piano do. Quick notes are played with a lighter touch and overlap a little, as a pianist would. A lower `v=` is a softer touch, and so mellower as well as quieter: play the accompaniment at 40 to 60 and the tune at 80 to 100. Keep chords below about C3 open, such as `(C2 G2 C3)`, or they sound muddy.
 
 To hear what it can do, open [synthesized_sounds.s2a](example/synthesized_sounds.s2a) in the app, and go to **Piano pieces**.
 

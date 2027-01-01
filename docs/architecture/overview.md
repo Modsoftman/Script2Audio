@@ -166,6 +166,7 @@ Many classes in `api` have a file of tests with the same name, such as `tests/Ta
 | `ScriptChange`, `DocumentState` | `ScriptHistoryTests` |
 | `SpeechTimer` | `SubtitlesTests`, `SpeechDividerTests` |
 | `SynthRecipe`, `SynthTuneReader` and the instruments | `SynthEditorTests`, `SynthTuneTests`, `SynthesizerTests` |
+| Written music, note identities and playback of individual staves | `ScoreTests`, `ScoreAudioTests` |
 | `Rhythm`, `TappedRhythm`, `SynthEditorRhythm.cs` | `RhythmTests` |
 | `FlacDecoder`, `Waveform` | `SoundSamplerTests` |
 | The encoders, `ExportOptions`, `ChapterMixer`, `FileTags`, `LoudnessPlan` | `ExportTests`, `TagsTests`, `LoudnessTargetTests` |

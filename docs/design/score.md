@@ -2,11 +2,11 @@
 
 A window that shows the music of a recipe as sheet music, and plays it. Each instrument has its own staff, and the piano has the usual two. What repeats is written out, with a bracket over it that says so. Settings such as `v=80` are written along the staff.
 
-The first version only shows and plays. Changing the notes in the score comes later, but [Editing later](#editing-later) says how that will work, and the first version is built for it. [Decided](#decided) has what the user chose. Nothing is built yet.
+The first version only shows and plays. [Editing later](#editing-later) says how changing notes could work. [Decided](#decided) has what the user chose.
 
 ## In short
 
-1. **Score…** opens the window, from **Synthesize…** and from the panel of a sound or a cue whose recipe is music.
+1. **View > Score…** opens the window or brings it to the front, even before a piece is selected. The **Score…** buttons in **Synthesize…** and the panel of a sound or cue open the same window.
 2. **The music is one long line** that scrolls sideways, with everything that sounds together in one column.
 3. **Each instrument has a staff.** Keyboards have two. An instrument that can play several notes at once has all of its parts on those. Any other, such as the flute, gets another staff for each part that is played at the same time.
 4. **Play** lights up the notes as they are heard, and the music moves along, so that what comes next is always in sight.
@@ -24,7 +24,7 @@ The first version only shows and plays. Changing the notes in the score comes la
 
 So `f=`, `u=` and `s=` are never in a score, as the notation only has them for foley and weather. How loud music is played is `v=`.
 
-**Score…** is dimmed where there is none, and also while the recipe has a mistake, as Play is. Its tooltip says why.
+The **Score…** buttons are dimmed where there is no score or the recipe has a mistake. Their tooltips say why. The View menu command stays available.
 
 ## The window
 
@@ -39,21 +39,22 @@ So `f=`, `u=` and `s=` are never in a score, as the notation only has them for f
 │                   1                 2                                 │
 │ ◄═══════════════▓▓▓▓▓══════════════════════════════════════════════►  │
 ├───────────────────────────────────────────────────────────────────────┤
-│ [▶ Play] [⏮] [−5 s] [+5 s] [Loop]      Bar 3 of 33      Size [Fit ▾]  │
+│ [▶ Play] [⏮] [−5 s] [+5 s] [Loop]  Bar 3 of 33  [ ] Infer keys  Size  │
 │ Play [All|Only what is seen]   [Staves ▾]   [x] Free timing           │
 │ [?]                                                          [Close]  │
 └───────────────────────────────────────────────────────────────────────┘
 ```
 
-- **It is a dialog of its own,** as large as the user makes it, and its size is remembered. The box for the recipe in Synthesize is too small for a score.
+- **It has a window of its own** that remembers its size. It can go behind the script and come back from the taskbar. It follows the selected sound or cue and updates as the user types. Synthesize borrows that window for the draft until it is accepted or cancelled. Leave the window open with Play disabled while the music is incomplete.
 - **From Synthesize,** it shows the recipe as it is at that moment, with changes that aren't used yet.
 - **It is one long line,** and all the staves are there from its start to its end. The wheel of the mouse scrolls it sideways.
-- **The names of the instruments, the clefs and the time signature stay at the left** while the music scrolls under them, so that it can be read anywhere. The number of each bar is above it.
+- **The names of the instruments, the clefs and the key and time signatures stay at the left** while the music scrolls under them, so that it can be read anywhere. The number of each bar is above it.
 - **Size** is for the notes. **Fit**, which it starts with, makes them as large as the height of the window allows, within limits, so that all the staves are in sight. If they don't fit at the smallest size, or at one that the user chose, the window also scrolls up and down. The choice is remembered.
 - **The colors** are those of the theme, so the ink is light in the dark theme. Amber is only for what is being played, as elsewhere in the app.
 
 ### Playing
 
+- **The window that starts playback keeps control.** The score follows the panel, F5, Synthesize and the script. Opening or closing it leaves their playback alone. If several music cues are sounding, follow the last in script order. While Score plays, the recipe, instrument buttons and piano or drum pads follow the notes being heard.
 - **Play, Rewind, the skips and Loop** are the same buttons as in Synthesize, and it sounds the same: with the volume, tempo, pitch and effect of the sound in the script.
 - **The notes that are heard are amber,** in every staff, and have an edge as well, so that it doesn't depend on the color alone. A thin line marks the time.
 - **What comes next is always in sight.** The time stays a quarter of the way into the window, and the music moves along under it, so three quarters of the window are for what is still to come. Before that place is reached, and once the end is in sight, the line moves instead.
@@ -67,7 +68,7 @@ So `f=`, `u=` and `s=` are never in a score, as the notation only has them for f
 
 ### Hiding staves
 
-- **Staves** opens a list with a check box for each staff, by the name of its instrument, and **Show All**. The two staves of a piano are apart there, as **Piano, upper** and **Piano, lower**, so that one hand can be looked at or played by itself.
+- **Staves** opens a list with a check box for each staff, by the name of its instrument. **Show All** and **Hide All** change the whole list at once and leave it open. To see just one part, hide all and tick that part. The two staves of a piano are apart there, as **Piano, upper** and **Piano, lower**, so that one hand can be looked at or played by itself.
 - **Free timing** shows or hides all the staves for [free timing](#free-timing) at once. It is dimmed if there are none.
 - **What is hidden leaves no gap.** The other staves move together, the columns that only it needed go, and with **Fit** the rest gets larger. The list says how many are hidden, as in **Staves (2 hidden)**, so that nobody takes a part of the music for all of it.
 - **It is only for looking and listening here.** The recipe, the script and the export stay as they are, and the next time that the window opens, everything is shown.
@@ -76,7 +77,7 @@ So `f=`, `u=` and `s=` are never in a score, as the notation only has them for f
 
 - **All** plays everything, whatever is hidden. This is what it starts with.
 - **Only what is seen** leaves out the notes on hidden staves. Each note that is left sounds exactly as it does in the whole, as loud and at the same time, and where nothing is left there is silence. So it is what to use for hearing one part of the music, or all but one.
-- **A change while it plays,** of this or of the staves, goes on from the same place once the new audio is made. Until then, the old one is still heard.
+- **A change to what is heard** holds the place and shows the spinner on Play until the new audio is ready. Letting the old music go on could play a short piece to its end without ever hearing the chosen part. A change while paused waits for Play.
 - **If everything is hidden,** Play is dimmed with **Only what is seen**.
 
 ## Staves
@@ -86,20 +87,21 @@ So `f=`, `u=` and `s=` are never in a score, as the notation only has them for f
 | Instruments | Staves |
 |---|---|
 | Piano, organ, harp | Two, joined by a brace |
-| Marimba, music box, pad, strings, choir, choir ooh, bell, chime | Two if the notes need them, otherwise one |
+| Marimba, music box, pad, strings, choir, choir ooh, bell, chime | Two if the notes need them or the recipe assigns a hand, otherwise one |
 | All others | One |
 
 The organ and the harp are always written on two staves, as the piano is. A real organ has a third for the pedals, but the recipe can't say which notes those are. The second group can go from C2 to C7 here. "Need" means that on the better of the two clefs, notes in this recipe would have more than three ledger lines. All the parts count for that. So a tune for the music box has one staff, and the hymn for the choir two.
 
 ### Clefs
 
-A staff keeps its clef for the whole piece. It is the one with the fewest ledger lines among those that are usual:
+Most staves keep one clef for the whole piece. For the cello, compare the ledger lines for each bar and charge the cost of six ledger lines to change clef. Prefer bass where it reads about as well. This keeps the clef steady through short excursions.
 
 | Instruments | Clefs |
 |---|---|
 | Violin, flute, oboe, clarinet, trumpet | Treble |
 | Viola | Alto |
-| Cello, bassoon, trombone, horn | Bass or treble |
+| Cello | Bass, tenor or treble |
+| Bassoon, trombone, horn | Bass or treble |
 | Double bass | Bass with an 8 under it |
 | Tuba, timpani | Bass |
 | Guitar | Treble with an 8 under it |
@@ -128,10 +130,10 @@ It depends on whether one player can play them all:
 - **Stems go up for the higher part and down for the lower,** wherever both are on the staff. A part that is alone there has stems as usual, by where its notes are.
 - **A third part** has its stems in the direction where there is more room, and its heads are moved sideways if they would touch others.
 - **Heads that are the same** in two parts are drawn once, with both stems. If they differ, as a half and a quarter note do, or are next to each other, one is moved sideways.
-- **Rests** move up or down, out of the way of the other part. A rest that two parts have at the same time is drawn once. It then has two words of the recipe.
+- **Rests** move up or down, or to the side of a long stem so that they stay close to their staff. A rest that two parts have at the same time is drawn once. It then has two words of the recipe. Give a piano voice's opening rests to the hand that plays its first note.
 - **Which is the higher part** is decided for each pair of braces, by the average pitch, so that stems don't change direction from note to note.
 
-**On two staves,** every part is divided in the same way, whether it is alone or not. Notes that share a beam stay together, on the staff where they need fewer ledger lines, and stay on the last one if that is equal. A chord wider than an octave is divided at middle C. So no beam ever goes from one staff to the other, and the two hands of a piano piece end up where players expect them. If that leaves one staff empty in the whole recipe although there are always two parts, as in the example with high notes, the lower part gets the lower staff, with the clef that fits it.
+**On two staves,** `h=l` gives a part to the lower staff and `h=r` to the upper. This includes rests and whole chords. Each parallel part inherits the hand and can set its own. With `h=auto`, the default, notes that share a beam stay together on the staff where they need fewer ledger lines, and stay on the last one if that is equal. A chord wider than an octave is divided at middle C. If automatic placement leaves one staff empty in the whole recipe although there are always two parts, as in the example with high notes, the lower part gets the lower staff, with the clef that fits it.
 
 **Where each part has a staff,** those of one instrument are joined at the left, with its name once, and the highest is on top:
 
@@ -143,18 +145,20 @@ In both cases:
 - **What only rings on** isn't playing at the same time. Only durations count.
 - **Instruments are in the order in which they first play,** as their buttons are in Synthesize.
 
-Gymnopédie No. 1 in the examples is the hardest case there is. Its tune has parts in parts for notes that are held, so with the bass and the chords, five parts are on the two staves in some bars. It is what to look at while this is built.
+In the first twelve bars of Gymnopédie No. 1 the bass and the chords share the lower staff. The right hand rests for four bars, then plays a single melody. The pedal lets the melody notes ring together without adding voices. The last F♯ is tied across three bar lines and stays down through each change of pedal.
 
 ## Notes
 
 - **The names are as they are typed.** `Bb3` is a B flat, and `A#3` an A sharp, although they sound the same.
-- **There is no key signature,** as the notation has none. So each flat and sharp is in front of its note, holds until the end of the bar on that staff and octave, and a natural takes it back. This makes music in E flat full of flats, but always right.
+- **The key signature** goes after the clef on every pitched staff. `k=Ab` and `k=Ab+` mean A flat major, `k=Ab-` A flat minor. It changes only how notes are written. The recipe always gives each pitch in full. An accidental lasts for that staff and octave until the next bar or change of key. The piano spells new notes with flats in flat keys.
+- **The key name** appears in small type above the signature. Only keys from the recipe have the prefix `k=`, as in k=A♭- or k=F♯. A change to the relative major or minor changes the name even though the signature has the same sharps or flats.
+- **Infer keys** starts off and remembers the choice for the session. It can supply a signature and name in gray when no key has been written. Give a minor suggestion a form (nat., harm. or mel.) only if the sixth and seventh make it clear. All pitched staves count together, even hidden ones. Ignore free timing, drums and pickups as evidence. Print the opening suggestion and the first meter before the pickup. Require at least three sounding bars for a first suggestion or a change, and leave an ambiguous opening unmarked. The choice never writes into the recipe.
 - **A length that no single note has** gets several that are tied, and so does one that goes over the end of a bar. `WrittenNote` does this already for the rhythms that are tapped.
 - **Triplets and others,** such as `8t` and `8*4/5`, get a number, and a bracket if no beam joins them.
 - **Beams** join what is in one beat, or in three eighths in 6/8 and the like, as in the dialog for tapping.
 - **A tie** is a curve to the next note. To another pitch, as in `C4~ E4`, it is the same curve, which then reads as a slur, and that is what is heard.
 - **A glide** is a slanting line from its note to a small head without a stem, where it ends.
-- **Rests in the recipe** are in ink. Where a staff has no notes and no rests of its own in a bar, or a part that has a staff to itself ends early, gray ones fill it up. The gray ones aren't in the recipe, and editing has to know the difference. A part that ends early on a shared staff gets none.
+- **Rests in the recipe** are in ink. A single rest for an entire bar is a centered whole rest even in 3/4. Omit a leading rest or the rest of a silent voice when another voice on the staff already accounts for that time and sounds during it. Keep a rest in a part that explicitly assigns its hand, such as the first beat before each left-hand chord in Gymnopédie. Keep the source words and durations. Where a staff has a gap of its own, gray rests fill it up.
 
 ### Bars
 
@@ -191,11 +195,14 @@ A part can have a `t=` of its own, and then its beats and its bars aren't those 
 | `t=` | `♩ = 120`, over the top staff |
 | `t~` | A dashed line from there to the new tempo |
 | `m=` | The time signature, on every staff |
+| `k=` | The key signature, on every pitched staff |
 | `r=` `a=` | As written, `r=40/4` over the top staff, and `a=50/2,4` over its own |
 | `v=` | As written, `v=80`, over its staff |
 | `v~` | A hairpin that opens or closes, up to the new volume |
 | `p=` `p~` | As written, with an arrow for the ramp |
 | `i=` | Nothing, as the staff says it |
+| `h=` | The choice of staff shows the hand |
+| `ped=` | A pedal line with a notch at each change, including each bar line for `ped=bar`. A shared pedal goes under the lowest visible piano staff. A part's own pedal goes under its staff. |
 | `d=` | Nothing, as each note shows its length |
 | `seed=` | Beside the name of the [free timing](#free-timing), if there is any |
 
@@ -209,11 +216,12 @@ A part can have a `t=` of its own, and then its beats and its bars aren't those 
 Everything that repeats is written out, with a bracket over all of it:
 
 ```text
-┌ 4× ─1──────────┬─2──────────────┬─3──────────────┬─4──────────────┐
+┌────────────────┬────────────────┬────────────────┬────────────────┐
+ 4× 1             2                3                4
 ```
 
-- **At its start is the count,** `4×`, or `4?×` for `4?{`, where each time picks anew. A small mark is where each time starts, with its number if there is room. In `8{ (E3 B3 E4) }`, there is none.
-- **A repeat in a repeat** has its bracket under the outer one, and so there is one for each outer time.
+- **At its start is the count,** `4×`, or `4?×` for `4?{`, where each time picks anew. The ticks join one continuous line. The count and the numbers sit on the side facing the staff. Each time gets its number if there is room. In `8{ (E3 B3 E4) }`, there is none.
+- **A repeat in a repeat** has its bracket closer to the staff than the outer one, and so there is one for each outer time. Overlapping repeats in parallel parts need separate lines too, even at the same nesting depth. Reuse a line once its previous bracket has ended.
 - **It is over the staves that it is for.** If parts are in it, it is over the highest of them. Where parts share a staff, that of a lower part is under the staff.
 - **Its count stays in sight** at the left while the bracket is scrolled, as a long one often starts outside the window.
 - **`{ }` without a count** gets nothing, as it plays once.
@@ -222,6 +230,14 @@ Everything that repeats is written out, with a bracket over all of it:
 It is one bracket and not one for each time, because short repeats are common, and eight labels over eight notes can't be read.
 
 ## In the code
+
+### Boundaries between the tasks
+
+1. **Read the recipe once for its meaning.** The reader attaches the original token, the path through parts and repeats, the clock and the sounding note numbers to each occurrence. Two occurrences of a repeated word share a token, but strike different notes. A tie does the reverse. Keep both identities.
+2. **Write the music.** Choose staves and clefs using the whole piece. Split the written durations using exact fractions, then ask the clock of that word for the time at each cut. A sign has one staff and can have several heads. The first head for a sounding note decides which staff plays it, even across a tie. A rest added to fill a gap has no source word.
+3. **Lay out just the visible staves.** Keep the staff numbers, clefs, note numbers and times from the whole piece. Hiding a staff can change the spacing, never which hand a note is in. The view reports a mark to the window and accepts a time in recipe seconds. It needs no player.
+4. **Prepare audio separately.** Share the ordinary preview path with Synthesize. Pass the whole recipe and the numbers of the notes to hear to the synthesizer for a partial preview. Only Score owns that preview. A change of choice supersedes any earlier request. Save the position before stopping the old audio and resume there when the new audio is ready.
+5. **Open a read-only window.** Follow the script selection from the panel or preview a draft from Synthesize. Remember the window size and note size. Keep the mark and hidden staves local to each piece. The script, undo history, kept audio and export never depend on those choices.
 
 ```text
 recipe text ─ SynthTuneReader ─> SynthTune, with its words
@@ -237,14 +253,14 @@ recipe text ─ SynthTuneReader ─> SynthTune, with its words
 
 | What | Where |
 |---|---|
-| What the reader knows about each word and now forgets | `SynthWord`, in `api/SynthTune.cs`, extended |
-| `Score`: from the words to staves, bars and signs | `api/Score.cs`, new |
-| `ScoreLayout`: columns, stems, what has to move sideways, and where each sign is, in spaces between staff lines | `api/ScoreLayout.cs`, new |
-| `ScoreView`: draws that, and says which sign is at a point | `gui/ScoreView.cs`, new |
-| `ScoreWindow`: the dialog | `gui/ScoreWindow.axaml`, new |
-| Making the audio of a recipe with the settings of its sound, for Synthesize and this | `gui/RecipeAudio.cs`, new, taken out of `SynthWindow` (`MakeSound`, `FindTempo`, `LoadAsync`) |
+| What the reader keeps about each occurrence of a word | `SynthWord` in `api/SynthTune.cs` |
+| `Score`: from the words to staves, bars and signs | `api/Score.cs` and `api/ScoreWriter.cs` |
+| `ScoreLayout`: columns, stems, what has to move sideways, and where each sign is, in spaces between staff lines | `api/ScoreLayout.cs` |
+| `ScoreView`: draws that, and says which sign is at a point | `gui/ScoreView.cs` and `gui/ScoreView.Draw.cs` |
+| `ScoreWindow`: the detached window | `gui/ScoreWindow.axaml` and its code behind |
+| Making the audio of a recipe with the settings of its sound, for Synthesize and this | `gui/RecipeAudio.cs` and `api/ScoreAudio.cs` |
 
-### What the reader has to keep
+### What the reader keeps
 
 `SynthTune.Notes` can't be used. It has pitches in Hz and times in seconds, so whether a note was written `Bb` or `A#`, its exact length, the bars and the repeats are gone. Reading the text a second time elsewhere isn't an option either, as `SynthTuneReader` is the only thing that decides what notes mean. But it already adds a `SynthWord` for each note, chord and rest, each time that it is played, so this is where the rest goes:
 
@@ -258,7 +274,7 @@ recipe text ─ SynthTuneReader ─> SynthTune, with its words
 | Which notes of the tune it struck | Playing only what is seen |
 | Each setting in effect, with the word that set it, or none if it is the default | Settings along the staff, and editing |
 
-Besides these, the tune needs the ramps, from the word that starts each to the one that ends it, and where each part ends.
+The tune also keeps the ramps, from the word that starts each to the one that ends it, and where each part ends.
 
 - **`Repeat` writes out copies before anything is read,** so it has to put on each `Item` which time it is. It mustn't add items for that. They would change `Item.Number`, and with it what is left to chance, or count towards the most that there can be.
 - **The place isn't enough to tell when something is.** After parts with their own tempo, `ReadParts` starts a new clock at the same place, so two notes can have one place and different times. Hence columns go by seconds, where two times closer than `SameTime` are the same.
@@ -273,7 +289,7 @@ The recipe can't just be read without the hidden notes. Three things would chang
 - **What is random.** Instruments such as the harp and the guitar take their random numbers note by note, in order. So a hidden note still has to take its numbers, and only isn't made.
 - **What depends on its neighbors,** such as rolls on the timpani and slurs. So these are planned with all the notes.
 
-Hence `Synthesizer` gets the whole tune and which of its notes to leave out, and leaves them out only in the last step, where the tones are made. The gains have to be found with all the notes, so the first time takes as long as making the whole. After that, the window keeps them, and other choices only need the notes that are seen. If those reach a higher peak without the others, which cancelled a part of it, they are turned down just enough.
+Hence `Synthesizer` gets the whole tune and which of its notes to leave out. When it makes the whole piece it remembers the gains and lengths for as long as the parsed recipe is in use. Changing to a solo then needs only the notes that are seen. If the gains aren't known yet, as when the whole was loaded from a file, the first selection has to measure all the notes too. If the notes reach a higher peak without the others, which cancelled a part of it, they are turned down just enough.
 
 - **Such audio mustn't get into `SoundCache` or `SynthStore`** under the recipe, or the script would play and export only a part of the music. The window keeps it itself.
 - **A `SynthWord` has to know which notes it struck,** so that a staff can say which ones it has. A note that is tied from one staff of the piano to the other belongs to the one where it was struck.
@@ -281,10 +297,11 @@ Hence `Synthesizer` gets the whole tune and which of its notes to leave out, and
 
 ### Drawing
 
-- **The signs come from a music font.** `RhythmStaff` draws its few signs by hand, but clefs, accidentals, flags and digits are too many and too hard for that. Bravura is the best known one that follows SMuFL, the standard for such fonts. As far as I know, it has the SIL Open Font License, which allows us to include it. Before it goes in, check that license, how large the file is, and that Avalonia loads it on every system. It also needs a line in `THIRD_PARTY_NOTICES.md` and its license in `licenses`. Lines, stems, beams, curves and hairpins are drawn.
+- **The signs come from [Bravura](https://github.com/steinbergmedia/bravura).** Avalonia loads the 889,228-byte OpenType font from the GUI assembly. Its SIL Open Font License 1.1 is in `licenses/Bravura.txt`. The view draws lines, stems, beams, curves and hairpins itself.
 - **`ScoreLayout` has no Avalonia in it.** It needs how wide each sign is, which is a small table. So all of it can be tested with numbers.
 - **Only the bars in sight are drawn,** as the window is drawn anew for each step while it plays. A recipe can have up to 1,000 notes, which is little for the layout.
-- **`NoteSign` gets a number in place of `IsTriplet`,** for five in the time of four and the like, and as many dots as there are, for `2..`. `RhythmStaff` uses it too, and has to look as it does now.
+- **`NoteSign` counts dots and names the tuplet**, for lengths such as `2..` and `8*4/5`. Tapped rhythms keep their original choice of signs.
+- **There is a limit on extra signs.** A very fast tempo and a very large length multiplier can put millions of bars in a short recipe. After 4,096 extra cuts the writer keeps the remaining durations together. When a single sign can't represent a duration exactly, the original notation appears beside it. The clock, selection and audio still cover the full duration.
 
 ## Editing later
 
@@ -311,22 +328,11 @@ What the first version does for this, although it doesn't need all of it yet:
 
 What it doesn't do: show a recipe with a mistake. While notes are edited, the text often has one for a moment. The score would then keep what it last showed, dimmed, as the line in the dialog for tapping does.
 
-## Building it
+## Verification
 
-Each step is a session of its own, and can be tried or tested by itself:
+The independent tasks meet at three interfaces. `SynthTune.Words` supplies the score writer with the occurrences of each token, `Score` supplies the layout and the staff filter with the same note numbers, and `RecipeAudio` supplies the player with either the full preview or a temporary selection.
 
-1. **The reader:** what `SynthWord` has to keep. Nothing to see yet. Tests only.
-2. **One part:** `Score`, `ScoreLayout`, `ScoreView` and the font, with notes, rests, bars, ties, beams, accidentals and clefs, and a plain window for it that scrolls. Look at the flute, the violin and the cello of the examples.
-3. **Several staves:** instruments, the two staves of a keyboard, drums, and a staff for each part of the others. Look at the round for three, the hymn and the tune that goes from hand to hand.
-4. **Parts that share a staff.** This is the hardest step, so it is by itself. Look at the waltz, the ska, and then Gymnopédie.
-5. **Playing:** `RecipeAudio`, the lights, the time and how the music moves, clicks and the keyboard. Try whether one long line works, with the quickest pieces too.
-6. **Settings and repeats** along the staves.
-7. **Free timing,** on its own staves. Look at the wind chimes.
-8. **Hiding staves, and playing only what is seen.** Look at the waltz with one hand, and the ska without the drums.
-9. **The rare things:** `8va`, glides, parts with their own tempo, tuplets other than triplets.
-10. **The documents:** the help with a picture, `FEATURES.md`, `sounds.md` and the notices. The website needs the same, with the next release.
-
-Until step 9, whatever isn't done yet has to be shown in some plain way, and never left out in silence.
+For a visual pass use the flute, drums and cello, then the round for three, the waltz, the hymn, the ska and Gymnopédie. Try the wind chimes for free timing. Check both themes, following a loop in a narrow window, seeking by a repeated note and switching hands while the piano plays. Include the shortest and longest recipes when testing horizontal scrolling.
 
 What to test and keep:
 
@@ -340,7 +346,6 @@ How it looks is for a person to judge.
 ## Not in this design
 
 - Printing, PDF and MusicXML
-- Key signatures. They would need a new word such as `k=Eb`, which would also help with editing, as a key on the piano could then be written as a flat
 - Lines that go down the window, as on a page. If one long line turns out not to work, only `ScoreLayout` and `ScoreView` have to change
 - *mf*, articulation, fingering, lyrics and chord names
 - A score for foley and weather, for which a line of time would suit better than a staff

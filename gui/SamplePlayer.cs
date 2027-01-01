@@ -38,9 +38,9 @@ public class SamplePlayer {
     // anything that is playing. If "loop" is true it has to be a WAV, and repeats, for "seconds" in
     // total, or until Stop if that is null. A WAV can also rise from silence for its first
     // "rampStart" seconds, and fall to it for its last "rampEnd". Throws an IOException if it can't
-    // be played.
+    // be played. "from" is the starting position in seconds, including any loops.
     public virtual void Play(byte[] audio, bool loop = false, double? seconds = null,
-                             double rampStart = 0, double rampEnd = 0) {
+                             double rampStart = 0, double rampEnd = 0, double from = 0) {
         Stop();
         if(SoundSampler.IsWav(audio)) {
             using(var wav = new WaveFileReader(new MemoryStream(audio))) {
@@ -66,7 +66,7 @@ public class SamplePlayer {
                                      MixLayout.Rate),
                 loop: false, seconds: null));
         }
-        queuePlayer = new QueuePlayer(queue, channels, rate);
+        queuePlayer = new QueuePlayer(queue, channels, rate, from);
         timer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(30),
                                       DispatcherPriority.Normal, (_, _) => CheckForEnd());
         timer.Start();

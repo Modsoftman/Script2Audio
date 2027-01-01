@@ -207,7 +207,8 @@ The user chose how these look and move by trying them, so a change to the graphi
 ## Notes that light up
 
 - What lights up a note or marks a mistake covers the text, so only as much of it as `RecipeMarks` says, or the settings can't be read in one of the themes. The letters of a note are drawn again on top of its light.
-- `MainWindow.ShowNotes` lights up the notes that can be heard, with `NoteLights` for the whole page and a `RecipeMarks` over the box in the panel. A recipe in a cue lights up whatever plays it, even a later cue that carries on its loop. One in Sounds only lights up when it is played there, and never for a cue. While an edited recipe is prepared, the old one is still heard, so nothing lights up unless `SynthRecipe.AreSame` says that the recipe on the page is the one that is playing.
+- `MainWindow.ShowNotes` lights up the notes that can be heard, with `NoteLights` for the whole page and a `RecipeMarks` over the box in the panel. A recipe in a cue lights up whatever plays it, even a later cue that carries on its loop. One in Sounds lights up for its own preview and when Score plays it. While an edited recipe is prepared, the old one is still heard, so nothing lights up unless `SynthRecipe.AreSame` says that the recipe on the page is the one that is playing.
+- `MainWindow` keeps one detached `ScoreWindow`. Show it without an owner so it can go behind the editor, and close it explicitly with the main window. Synthesize borrows it for the draft and hands it back on either exit. During script playback follow the last audible music cue in script order, even under speech. Use `SoundRun.PlaceAt` for the same timing as the recipe lights. Opening and closing Score must leave other windows' audio alone. Cancel pending previews before another window takes the sample player.
 
 ## Undo and redo
 

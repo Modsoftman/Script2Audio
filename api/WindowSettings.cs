@@ -114,7 +114,8 @@ public class WindowSettings {
     const int FoldedLimit = 200;
 
     readonly string path, placePath, panelPath, dialogsPath, boxesPath, synthPath, sectionsPath,
-                    viewPath, textPath, themePath, welcomePath, tooltipsPath, commentWrapPath;
+                    viewPath, textPath, themePath, welcomePath, tooltipsPath, commentWrapPath,
+                    scorePath;
 
     public WindowSettings(string settingsFolder) {
         path = Path.Combine(settingsFolder, "window.txt");
@@ -130,9 +131,18 @@ public class WindowSettings {
         welcomePath = Path.Combine(settingsFolder, "welcome.txt");
         tooltipsPath = Path.Combine(settingsFolder, "tooltips.txt");
         commentWrapPath = Path.Combine(settingsFolder, "comment-wrap.txt");
+        scorePath = Path.Combine(settingsFolder, "score.txt");
     }
 
     public static WindowSettings Default => new WindowSettings(SettingsFile.DefaultFolder);
+
+    // Space between staff lines in pixels, or 0 to fit the window.
+    public int ReadScoreSize() {
+        string value = SettingsFile.Read(scorePath).Find(pair => pair.Name == "Spacing").Value;
+        return int.TryParse(value, out int spacing) ? spacing : 0;
+    }
+
+    public void WriteScoreSize(int spacing) => SettingsFile.Write(scorePath, ("Spacing", spacing));
 
 
     // READ COMMENT WRAP

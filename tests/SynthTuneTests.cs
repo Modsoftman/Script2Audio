@@ -50,6 +50,18 @@ public class SynthTuneTests {
         Assert.Equal(notes, Describe(tune));
     }
 
+    // A pedal change can fall inside a rest or a tied note. Only the notes whose keys
+    // have come up should stop. Use a changing tempo to catch rounding to seconds.
+    [Fact]
+    public void ThePedalFollowsTheBarThroughRestsAndTies() {
+        const string text = "[piano, m=3/4 t=60 t~ ped=bar C3 D4:2~ D4 R:2. t=120]";
+        SynthTune tune = SynthRecipe.Parse(text).Tune;
+        Assert.Equal(tune.Words[2].Start, tune.Notes[0].Seconds, 8);
+        var plain = SynthRecipe.Parse("[piano, t=60 t~ R:2. R:2. E4 t=120]").Tune;
+        Assert.Equal(plain.Notes[0].Start, tune.Notes[1].Start + tune.Notes[1].Seconds, 8);
+        Assert.Equal(plain.Seconds, tune.Seconds);
+    }
+
     // Writes the force and the volume of each hit.
     static string DescribeHits(string text) {
         SynthTune tune = SynthTune.TryParse(text, out string mistake, SynthRecipe.FoleyName);

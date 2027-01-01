@@ -598,7 +598,16 @@
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
 
-    <!-- What the piano, the pads and a rhythm are drawn with. -->
+    <!-- What the piano, the pads, a rhythm and a score are drawn with. -->
+    <Style Selector="m|ScoreView">
+      <Setter Property="Background" Value="{DynamicResource PaperBrush}" />
+      <Setter Property="InkBrush" Value="{DynamicResource InkBrush}" />
+      <Setter Property="QuietBrush" Value="{DynamicResource QuietBrush}" />
+      <Setter Property="LineBrush" Value="{DynamicResource EdgeBrush}" />
+      <Setter Property="LitBrush" Value="{DynamicResource AmberBrush}" />
+      <Setter Property="LitInkBrush" Value="{DynamicResource OnAmberBrush}" />
+      <Setter Property="MarkBrush" Value="{DynamicResource AudioBrush}" />
+    </Style>
     <Style Selector="m|PianoKeys">
       <Setter Property="WhiteBrush" Value="{DynamicResource WhiteKeyBrush}" />
       <Setter Property="BlackBrush" Value="{DynamicResource BlackKeyBrush}" />

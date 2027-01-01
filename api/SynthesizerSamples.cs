@@ -34,20 +34,21 @@ static partial class Synthesizer {
 
 
     // STRIKE PIANO
-    // Returns what makes the note of "pitch" Hz of a piano, held down for "held" seconds. "touch"
+    // Returns what makes the note of "pitch" Hz of a piano, including any sustain. "touch"
     // is how hard the key is pressed, from 0 to 1, which only picks which recording it is, as all
     // those of a key are about as loud. "glide" is as for StrikePartials.
     //
     // Hardly more than the strike is heard of a quick note, so the hammer would stand out. As a
     // pianist does, this plays those with a lighter touch, and has them overlap a little.
     //
-    static Func<Strike[]> StrikePiano(double pitch, double held, double touch, SynthGlide glide) {
+    static Func<Strike[]> StrikePiano(double pitch, SynthNote note, double touch, SynthGlide glide) {
         double key = 12 * Math.Log2(pitch / 440) + 57;
         (int lowest, int highest) = SynthRecipe.FindRange(SynthRecipe.PianoName);
         int near = lowest + SampledStep * (int)Math.Round((key - lowest) / SampledStep);
         near = Math.Clamp(near, lowest, highest);
-        // From 0, for notes of 0.45 seconds or more, to 1, for those of 0.1 or less.
-        double quick = 1 - Math.Clamp((held - 0.1) / 0.35, 0, 1);
+        // The pedal delays the damper but doesn't change the pianist's touch.
+        double held = note.Seconds, pressed = note.WrittenSeconds ?? held;
+        double quick = 1 - Math.Clamp((pressed - 0.1) / 0.35, 0, 1);
         touch *= 1 - 0.4 * quick;
         int layer = touch <= 0.5 ? 1 : touch <= 0.72 ? 2 : touch <= 0.93 ? 3 : 4;
         double recorded = 440 * Math.Pow(2, (near - 57) / 12.0);

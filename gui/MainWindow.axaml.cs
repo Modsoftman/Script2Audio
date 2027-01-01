@@ -436,6 +436,9 @@ public partial class MainWindow: Window {
     readonly DialogSampler sampler;
     readonly TakeKeeper takes;
     readonly SamplePlayer player;
+    public ScoreWindow MusicScore { get; private set; }
+    SynthWindow synthesizing;
+    ScriptEntry scoreCue;
     Task<IReadOnlyList<VoiceChoice>> loadingVoices;
 
     // The samples of voices that have been downloaded, by address, so that they replay at once.
@@ -520,7 +523,12 @@ public partial class MainWindow: Window {
         speeches.Generated += UpdateMixSoon;
         speeches.Requested += () => Dispatcher.UIThread.Post(ReadUsage);
         this.player = player;
-        if(player is not null) player.Finished += StopPlaying;
+        // The score and the dialogs also use this player. Let each finish its own sample.
+        if(player is not null) {
+            player.Finished += () => {
+                if(IsSampleStarted || IsVoicePlaying) StopPlaying();
+            };
+        }
         live = new LiveMix(speeches, sounds: sounds);
         live.Decoded += UpdateMixSoon;
         live.LimitsFound += () => {
@@ -766,6 +774,7 @@ public partial class MainWindow: Window {
             }, TimeSpan.FromSeconds(1));
         });
         Closed += (_, _) => {
+            MusicScore?.Close();
             rows = null;
             StopPlaying();
             live.Dispose();
@@ -786,8 +795,8 @@ public partial class MainWindow: Window {
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change) {
         base.OnPropertyChanged(change);
-        // The sample of a voice has no Repeat button, so the one below it isn't about that.
-        if(change.Property == IsSampleLoopingProperty && playingVoice is null) {
+        // A voice sample or a preview in a different window has its own playback rules.
+        if(change.Property == IsSampleLoopingProperty && IsSampleStarted) {
             player.IsLooping = IsSampleLooping;
         }
         // The sample dialog isn't part of the document, so Refresh isn't called for it.
@@ -3722,6 +3731,7 @@ public partial class MainWindow: Window {
     // the play strip if there is anything to play. What a kind of entry never has is left out, and
     // what this one can't have is dimmed.
     void ShowPanelTop() {
+        if(MusicScore is not null && synthesizing is null) FollowScore();
         bool isComment = current is { IsComment: true } || SelectedComment is not null;
         panelTitle.Text = current switch {
             null                                   => "Settings",
@@ -5534,7 +5544,20 @@ public partial class MainWindow: Window {
         if(name is not null) window.Choose(name);
         SizeHandle.SetHeights(window, SizeHandle.GetHeights(this));
         DialogSizes.Remember(window, WindowSettings);
-        return await window.ShowDialog<bool>(this) ? window.Recipe : null;
+        // Lend the detached window to the draft. The script keeps its original recipe
+        // until the user accepts the change.
+        synthesizing = window;
+        window.ScoreRequested += OpenScore;
+        window.ShowScore(MusicScore);
+        try {
+            return await window.ShowDialog<bool>(this) ? window.Recipe : null;
+        } finally {
+            synthesizing = null;
+            if(MusicScore is not null) {
+                FollowScore();
+                ShowNotes();
+            }
+        }
     }
 
     void OnAppendPause(object sender, RoutedEventArgs e) => InsertPause(IndexAfterCurrent());
@@ -6170,6 +6193,7 @@ public partial class MainWindow: Window {
     // for the next time, as it is already paid for, but isn't played.
     void StopPlaying() {
         playNumber++;
+        if(synthesizing is null) MusicScore?.Stop();
         player?.Stop();
         playingSample = null;
         playingVoice = null;
@@ -6610,6 +6634,78 @@ public partial class MainWindow: Window {
         sound.Path = soundPath.Replace(Path.DirectorySeparatorChar, '/');
     }
 
+    void OnScore(object sender, RoutedEventArgs e) => OpenScore();
+
+    SoundEntry ScoreSound => current as SoundEntry ?? (current as ScriptEntry)?.Cue?.Sound;
+
+    // A cue can keep playing under a dialog. Keep that music in view until another
+    // music cue takes its place, even as the script follows the speech.
+    ScriptEntry MusicCue() {
+        if(IsSampleStarted || IsReadingSound) return null;
+        if(!IsMixPlaying && (current is not ScriptEntry || current != playback.Entry)) return null;
+        return playback.Sounds.LastOrDefault(cue =>
+            Score.DescribeProblem(cue.Cue?.Sound?.Path) is null);
+    }
+
+    void FollowScore() {
+        scoreCue = MusicCue();
+        SoundEntry sound = scoreCue?.Cue.Sound ?? ScoreSound;
+        if(Score.DescribeProblem(sound?.Path) is not null) {
+            MusicScore.ShowRecipe(sound is { IsRecipe: true } ? sound : null, Document,
+                                  sounds, null);
+            return;
+        }
+        TextEntry written = Document.FindInline(sound) ?? (TextEntry)sound;
+        MusicScore.ShowRecipe(sound, Document, sounds, sound.Path, written.SourceText);
+    }
+
+    // A regular window can go behind the script and be brought back from the taskbar.
+    // Opening it must leave any playback in progress alone.
+    void OpenScore() {
+        if(MusicScore is not null) {
+            if(MusicScore.WindowState == WindowState.Minimized) {
+                MusicScore.WindowState = WindowState.Normal;
+            }
+            MusicScore.Activate();
+            return;
+        }
+        MusicScore = new ScoreWindow(player, WindowSettings) { BeforePlay = BeforeScore };
+        MusicScore.TimeChanged += () => {
+            synthesizing?.ShowKeys();
+            ShowNotes();
+        };
+        MusicScore.Closed += (_, _) => {
+            MusicScore = null;
+            scoreCue = null;
+            synthesizing?.ShowScore(null);
+        };
+        if(synthesizing is not null) {
+            synthesizing.ShowScore(MusicScore);
+        } else {
+            FollowScore();
+            ShowNotes();
+        }
+        MusicScore.Show();
+    }
+
+    // A detached window can still get a click while a dialog is using the player.
+    bool BeforeScore() {
+        Window owner = synthesizing ?? (Window)this;
+        Window busy = owner.OwnedWindows.FirstOrDefault(w =>
+            w is VoiceWindow or TrimWindow or TapWindow);
+        if(busy is not null) {
+            busy.Activate();
+            return false;
+        }
+        if(synthesizing is not null) {
+            synthesizing.StopSound();
+        } else {
+            StopPlaying();
+            PauseMix(goToEntry: false);
+        }
+        return true;
+    }
+
     // Opens the dialog for a sound that needs no file.
     async void OnSynthesize(object sender, RoutedEventArgs e) {
         SoundEntry sound = current as SoundEntry ?? ((ScriptEntry)current).Cue.Sound;
@@ -6885,6 +6981,7 @@ public partial class MainWindow: Window {
         ShowMixBusy();
         playbackTimer.IsEnabled = IsMixPlaying;
         MarkAllPlaying();
+        if(MusicScore is not null && synthesizing is null && scoreCue != MusicCue()) FollowScore();
         ShowNotes();
 
         if(playback.Entry == shownEntry) return;
@@ -6956,24 +7053,41 @@ public partial class MainWindow: Window {
                               isShown && !isPlaying && playback.Sounds.Contains(entry));
     }
 
-    // Lights up the notes that can be heard, in the recipes in the script and in the panel. What
-    // the panel plays comes first, as the script is paused then. A recipe in Sounds only lights up
-    // when it is played there, and not for a cue.
+    // A preview in Score or the panel takes precedence over a paused mix. For a cue,
+    // light up the inline recipe. Score can also play the recipe in Sounds directly.
     void ShowNotes() {
         var words = new List<(TextBox, SynthToken)>();
         var used = new Dictionary<(string, int), SynthTune>();
         IReadOnlyList<SynthToken> inPanel = [];
-        if(IsSampleStarted) {
+        double? scoreTime = null;
+        bool moving = false, loop = false;
+        if(MusicScore?.PlayingTime is double time) {
+            SoundEntry sound = MusicScore.Sound;
+            Add(Document.FindInline(sound) ?? (TextEntry)sound, MusicScore.Recipe, time);
+        } else if(IsSampleStarted) {
             if(playingRecipe.Run is SoundRun run) {
-                Add(playingRecipe.Entry, run, run.PlaceAt(player.Position ?? 0));
+                double place = run.PlaceAt(player.Position ?? 0);
+                Add(playingRecipe.Entry, run.Path, place);
+                if(MusicScore?.Recipe is string recipe && SynthRecipe.AreSame(recipe, run.Path)) {
+                    scoreTime = place;
+                    moving = IsSamplePlaying;
+                    loop = run.Repeat.HasValue;
+                }
             }
         } else if(IsPlaybackShown) {
             foreach(ScriptEntry cue in playback.Sounds) {
                 SoundRun run = playback.Mix.RunOf(cue);
-                Add(FindRecipe(cue), run,
-                    run.PlaceAt(playback.Time - playback.Mix.SoundStartOf(cue)));
+                double place = run.PlaceAt(playback.Time - playback.Mix.SoundStartOf(cue));
+                Add(FindRecipe(cue), run.Path, place);
+                if(cue == scoreCue && MusicScore?.Recipe is string recipe &&
+                   SynthRecipe.AreSame(recipe, run.Path)) {
+                    scoreTime = place;
+                    moving = IsMixPlaying;
+                    loop = run.Repeat.HasValue;
+                }
             }
         }
+        if(synthesizing is null) MusicScore?.FollowPlayer(scoreTime, moving, loop);
         tunes = used;
         noteLights.Light(words);
         if(inPanel.Count == 0 && !isPanelLit) return;
@@ -6983,10 +7097,10 @@ public partial class MainWindow: Window {
         // Someone who is typing in the box needs it to stay where it is.
         marks?.Light(inPanel, scrolls: !marks.Box.IsFocused);
 
-        void Add(TextEntry entry, SoundRun run, double place) {
+        void Add(TextEntry entry, string recipe, double place) {
             SoundEntry sound = entry as SoundEntry ?? (entry as ScriptEntry)?.Cue?.Sound;
             // While a change to the recipe is prepared, the one from before is still heard.
-            if(sound is null || !sound.IsRecipe || !SynthRecipe.AreSame(sound.Path, run.Path)) {
+            if(sound is null || !sound.IsRecipe || !SynthRecipe.AreSame(sound.Path, recipe)) {
                 return;
             }
             ItemsControl list = entry is SoundEntry ? soundsList : entriesList;
@@ -7006,7 +7120,7 @@ public partial class MainWindow: Window {
                 tune = SynthRecipe.ReadTune(text, start);
             }
             used[(text, start)] = tune;
-            return tune?.FindWords(place) ?? [];
+            return tune?.FindWords(place, MusicScore?.PlayingNotes) ?? [];
         }
     }
 

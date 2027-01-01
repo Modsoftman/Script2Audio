@@ -59,7 +59,7 @@ public sealed class GuiTests: IDisposable {
         public byte[] Playing { get; private set; }
 
         public override void Play(byte[] audio, bool loop = false, double? seconds = null,
-                                  double rampStart = 0, double rampEnd = 0) {
+                                  double rampStart = 0, double rampEnd = 0, double from = 0) {
             Playing = audio;
         }
 

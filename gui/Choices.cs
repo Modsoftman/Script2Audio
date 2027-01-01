@@ -55,6 +55,10 @@ public static class Choices {
     public static readonly string[] NoteTempos =
         ["60", "80", "90", "100", "120", "140", "160", "200"];
 
+    public static readonly string[] Keys = [..KeySignature.Names];
+    public static readonly string[] Hands = [..SynthTune.Hands];
+    public static readonly string[] Pedals = [..SynthTune.PedalValues];
+
     public static readonly string[] Meters =
         ["4/4", "3/4", "2/4", "2/2", "6/8", "9/8", "12/8", "5/4", "7/8"];
 
@@ -111,6 +115,12 @@ public static class Choices {
     // Whether the path of a sound is something to synthesize.
     public static readonly IValueConverter IsRecipe = new FuncValueConverter<string, bool>(
         path => !SoundSampler.IsFile(path ?? "") && !SoundSampler.IsTbd(path));
+
+    public static readonly IValueConverter HasScore = new FuncValueConverter<string, bool>(
+        path => Score.DescribeProblem(path) is null);
+
+    public static readonly IValueConverter ScoreTip = new FuncValueConverter<string, string>(
+        path => Score.DescribeProblem(path) ?? "Read and play this music");
 
     // What kind of source a sound has, for the panel.
     public static readonly IValueConverter SourceKind = new FuncValueConverter<string, string>(
