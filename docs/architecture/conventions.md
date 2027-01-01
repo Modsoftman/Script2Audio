@@ -1,12 +1,12 @@
 # Conventions
 
-How code is written in script2audio. They are adapted from minihax's. The project's own rules, such as which code goes in which project, are in [AGENTS.md](../AGENTS.md), and those for each area in [architecture](architecture/overview.md). Follow all of them for every change.
+How code is written in script2audio. They are adapted from minihax's. The project's own rules, such as which code goes in which project, are in [AGENTS.md](../../AGENTS.md), and those for each area in [the other pages here](overview.md). Follow all of them for every change.
 
 ## Principles
 
 - Keep it small and readable. Clarity matters more than features. Don't add abstractions or extra files unless the change needs them.
 - Comments explain why, in plain sentences. Never write one that only repeats what the code or its names already say.
-- When behavior changes, update the tests and the documents that describe it. Add a permanent test only if it meets the bar in [AGENTS.md](../AGENTS.md).
+- When behavior changes, update the tests and the documents that describe it. Add a permanent test only if it meets the bar in [AGENTS.md](../../AGENTS.md).
 - A test should fail for a mistake that someone could make. Don't repeat a constant or a message from the code, or add a row that takes the same branch as another.
 - A test must pass however slow or busy the computer is. Wait for what should happen, with `WaitFor` or `WaitForTimer` in the GUI's tests, which fail if it never does, and not for a length of time. Never check that something in the background hasn't finished yet, unless the test itself holds it up, nor how fast something is.
 

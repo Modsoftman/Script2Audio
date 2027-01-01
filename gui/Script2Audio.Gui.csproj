@@ -36,7 +36,7 @@
 
   <!-- The documents that HelpPages makes the online help of. -->
   <ItemGroup>
-    <Content Include="..\docs\*.md" Exclude="..\docs\conventions.md" LinkBase="docs"
+    <Content Include="..\docs\*.md" LinkBase="docs"
              CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\docs\agents\*.md" LinkBase="docs\agents"
              CopyToOutputDirectory="PreserveNewest" />

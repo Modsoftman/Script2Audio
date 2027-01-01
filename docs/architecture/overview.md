@@ -8,10 +8,13 @@ How script2audio is put together. This page is the map. The other pages in this 
 | [files.md](files.md) | Files on disk: linked chapters, saving, importing, recovery and the remembered settings |
 | [speech.md](speech.md) | TaskAGI, the speech that is kept, takes, dividing speech, and the key |
 | [sounds.md](sounds.md) | Sound files, synthesized sounds and foley |
+| [rhythm.md](rhythm.md) | Tapping a rhythm for a recipe |
 | [mix.md](mix.md) | The mix, playing it while it is edited, volume, tempo, pitch and limiting |
 | [export.md](export.md) | The files that are made: formats, loudness, chapters, tags, subtitles and tracks |
 | [gui.md](gui.md) | The main window, undo, find, navigation, the start of the app and the tutorial |
+| [design.md](design.md) | How the app is laid out and looks, and why |
 | [release.md](release.md) | Help, website, example script, screenshots, setup, updates and licenses |
+| [conventions.md](conventions.md) | How code is written |
 
 ## The projects
 

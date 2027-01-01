@@ -30,7 +30,7 @@ A: Hi.
 
 Read what the task needs, when it needs it:
 
-- [docs/conventions.md](docs/conventions.md): how code is written (C# style, class and method comments, files, formatters). Read it before you write or change any code.
+- [docs/architecture/conventions.md](docs/architecture/conventions.md): how code is written (C# style, class and method comments, files, formatters). Read it before you write or change any code.
 - [docs/help/HELP.md](docs/help/HELP.md): the online help, for users. Read the part about whatever you change in the GUI, and keep it right.
 - [docs/FEATURES.md](docs/FEATURES.md): everything that the app does, in brief. The script2audio page on modsoftman.com has the same list. Update it whenever a feature is added, changed or removed, and say that the website needs the same change.
 - [docs/SCRIPT_FORMAT.md](docs/SCRIPT_FORMAT.md): the script file format, and the mistakes to report. All of it can be edited in the GUI and turned into audio.
@@ -54,9 +54,11 @@ The rules for each area are in the pages beside it. **Before you change a file, 
 | `ChapterLinks`, `ScriptSource`, `ScriptFiles`, `ScriptAssets`, `ChapterExporter`, `ScriptImporter`, `FileStates`, `RecoveryStore`, `Crash*`, `SettingsFile`, `RecentFiles`, or anything that opens, saves or deletes a user's file | [files.md](docs/architecture/files.md) |
 | `TaskAgiClient`, `SpeechCache`, `ScriptConverter`, `DialogSampler`, `Speech*`, `Take*`, `ScriptTakes`, `Voice*`, `Mp3*`, `ApiKey`, `UsageMeter`, or anything that generates speech | [speech.md](docs/architecture/speech.md) |
 | `SoundSampler`, `SoundCache`, `Synth*`, `InlineSound`, `Foley*`, `FlacDecoder`, `Waveform`, `api/foley`, `SynthWindow`, `TrimWindow` | [sounds.md](docs/architecture/sounds.md) |
+| `TapWindow`, `Tap*`, `TappedRhythm`, `Rhythm*`, `Metronome`, `WrittenNote`, `SynthEditorRhythm` | [rhythm.md](docs/architecture/rhythm.md) |
 | `Mix*` (but `Mixer` is in export.md), `LiveMix`, `ScriptMix`, `HitEndings`, `ClipCache`, `Limiter`, `Ramp`, `Loudness`, `LoudnessMeter`, `ScriptLoudness`, `TempoChanger`, the players, or anything about volume, tempo, pitch or timing | [mix.md](docs/architecture/mix.md) |
 | `Mixer`, `FinishedMix`, `Export*`, the encoders, `Mp4Writer`, `MediaTransform`, `Chapter{Mixer,Marks}`, `TrackMixer`, `Loudness{Target,Plan}`, `BookMetadata`, `FileTags`, `Subtitles` | [export.md](docs/architecture/export.md) |
 | Anything in `gui`, `ScriptHistory`, `ScriptChange`, `DocumentState`, `ScriptSearch`, `PlaceTrail`, `RowList`, `WindowSettings`, `Tutorial` | [gui.md](docs/architecture/gui.md) |
+| Where something is in a window, how it looks, or a new window, panel or control | [design.md](docs/architecture/design.md), and gui.md |
 | The help, `HelpPages`, `site`, `docs/example`, `ExampleScript`, the screenshots, the logo, packages, `installer`, `VERSION`, `UpdateCheck`, or before any release | [release.md](docs/architecture/release.md) |
 
 When a change makes one of these pages wrong, or there is something new that the code can't show, change the page along with the code. Put a rule in the page for its area, once, and only in this file if every change needs it.

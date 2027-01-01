@@ -10,8 +10,8 @@
       <StreamGeometry x:Key="RewindIcon">M0,0 H2 V10 H0 Z M11,0 V10 L3,5 Z</StreamGeometry>
       <StreamGeometry x:Key="LoopIcon">M0,5.5 V2 H9.5 V0 L13.5,2.9 L9.5,5.8 V3.7 H1.7 V5.5 Z M13.5,6.5 V10 H4 V12 L0,9.1 L4,6.2 V8.3 H11.8 V6.5 Z</StreamGeometry>
 
-      <!-- The colors of docs/design/graphics.md, Daylight and Walnut: a brush for each job, which is
-           what the windows use. Nothing depends on the accent color of Windows. -->
+      <!-- The colors: a brush for each job, which is what the windows use. Nothing depends on the
+           accent color of Windows. docs/architecture/design.md says why they are as they are. -->
       <x:Boolean x:Key="ShowsTooltips">True</x:Boolean>
       <FontFamily x:Key="HeadingFont">Georgia, Cambria, serif</FontFamily>
       <CornerRadius x:Key="ControlCornerRadius">5</CornerRadius>

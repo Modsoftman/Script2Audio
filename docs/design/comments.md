@@ -137,7 +137,7 @@ comment
 | `api/WindowSettings.cs` | Remembers the style, and what to wrap to |
 | `gui/MainWindow.axaml.cs` | Joins in `OnBlankKeyDown` if `ChangeBlanks` refuses and `JoinComment` doesn't. Lets Shift+Enter and Ctrl+Enter through in `OnEntryKeyDown`, which ignores keys with modifiers. Has the panel follow the cursor, where `ShowPanelKind` now asks only whether the whole entry is a comment |
 | `gui/MainWindow.axaml`, `CommentPanel` | The panel |
-| `gui/CommentLink.cs`, new | The link icon, drawn over the text as `CommentShades` is |
+| `gui/CommentLink.cs`, new | The link icon, drawn over the text as `TipMarks` is |
 
 The keys, the blank line and the icon are small. Most of the work is the panel of an attached comment, because until now a panel was always for a whole entry. Build it last.
 

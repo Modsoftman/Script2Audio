@@ -15,7 +15,7 @@ Read this before you change the help, the website, the example script, the scree
 | `api/UpdateCheck.cs`, `gui/UpdateWindow`, `gui/ReleaseNotesWindow`, `gui/MarkdownView.cs` | Finding, offering and describing new versions |
 | `.github/workflows` | `release.yml` tests, builds and publishes a tag, and `site.yml` the website |
 
-These documents about the architecture, and `docs/conventions.md`, are only for work on the code. They aren't in the setup or on the website.
+The documents in `docs/architecture` are only for work on the code. They aren't in the setup or on the website.
 
 ## Help and website
 

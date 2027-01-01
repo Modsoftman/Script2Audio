@@ -1,4 +1,5 @@
-# script2audio's code style, as docs/conventions.md describes it, for editors and `dotnet format`.
+# script2audio's code style, as docs/architecture/conventions.md describes it, for editors and
+# `dotnet format`.
 # Settings left out keep .NET's defaults. The spacing settings marked "ignore" keep some columns
 # lined up, but a formatter still collapses those in parameter lists and switch expressions.
 root = true
@@ -36,6 +37,6 @@ csharp_space_around_declaration_statements = ignore
 csharp_preserve_single_line_statements = true
 csharp_preserve_single_line_blocks = true
 
-# The types are in the global namespace on purpose (docs/conventions.md), so don't warn
+# The types are in the global namespace on purpose (docs/architecture/conventions.md), so don't warn
 # that they are not in one.
 dotnet_diagnostic.CA1050.severity = none
