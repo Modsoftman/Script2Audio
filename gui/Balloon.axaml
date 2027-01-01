@@ -3,11 +3,20 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:m="using:" x:Class="Balloon" m:TextSizes.Width="320" ClipToBounds="False"
              AutomationProperties.Name="Tutorial">
+  <UserControl.Styles>
+    <!-- It has the focus, so Enter presses it, as it does the main button of a dialog. -->
+    <Style Selector="Button#NextButton">
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="Button#NextButton:pointerover /template/ ContentPresenter, Button#NextButton:pressed /template/ ContentPresenter">
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    </Style>
+  </UserControl.Styles>
   <Panel ClipToBounds="False">
     <!-- The outline, which Balloon.PointAt draws. Its tail is outside the control. It is on a
          canvas so that it takes no room, or the balloon would grow each time it was drawn. -->
     <Canvas>
-      <Path x:Name="Shape" Fill="{DynamicResource HoneyTintBrush}" StrokeThickness="2"
+      <Path x:Name="Shape" Fill="{DynamicResource HoneyTintBrush}" StrokeThickness="1"
             Stroke="{DynamicResource HoneyBorderBrush}" StrokeJoin="Round"
             Effect="drop-shadow(0 3 8 #50000000)" />
     </Canvas>

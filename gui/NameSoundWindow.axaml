@@ -4,20 +4,33 @@
         xmlns:m="using:"
         x:Class="NameSoundWindow"
         m:HelpLink.Topic="use-a-synthesized-sound-only-once"
-        Title="Move to Sounds" Width="380" SizeToContent="Height" CanResize="False"
+        Title="Move to Sounds" Width="390" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
-  <StackPanel Margin="20" Spacing="8">
-    <TextBlock Text="Give the sound a name, so that any cue can play it:"
-               TextWrapping="Wrap" />
-    <TextBox x:Name="NameBox" MaxLength="80" AutomationProperties.Name="Name" />
-    <!-- This keeps its place when there is nothing to say, so that the window stays the same. -->
-    <TextBlock x:Name="MistakeText" Text=" " Classes="note" />
-    <Panel>
-      <m:HelpButton />
-      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-        <Button x:Name="NameButton" Content="Move to Sounds" IsDefault="True" Click="OnName" />
-        <Button Content="Cancel" IsCancel="True" Click="OnCancel" />
+  <Grid RowDefinitions="*,Auto">
+    <ScrollViewer>
+      <StackPanel Margin="20,17,20,14" Spacing="8">
+        <TextBlock Classes="headline" Text="Move to Sounds" />
+        <TextBlock Text="Give the sound a name, so that any cue can play it:"
+                   TextWrapping="Wrap" />
+        <TextBox x:Name="NameBox" MaxLength="80" AutomationProperties.Name="Name" />
+        <!-- This keeps its place when there is nothing to say, so that the window stays the same. -->
+        <Border x:Name="MistakePanel" Classes="warning">
+          <DockPanel>
+            <Path Classes="sign" />
+            <TextBlock x:Name="MistakeText" Classes="what" Text=" " />
+          </DockPanel>
+        </Border>
       </StackPanel>
-    </Panel>
-  </StackPanel>
+    </ScrollViewer>
+    <Border Grid.Row="1" Classes="footer">
+      <Panel>
+        <m:HelpButton />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"
+                    Spacing="8">
+          <Button x:Name="NameButton" Content="Move to Sounds" IsDefault="True" Click="OnName" />
+          <Button Content="Cancel" IsCancel="True" Click="OnCancel" />
+        </StackPanel>
+      </Panel>
+    </Border>
+  </Grid>
 </Window>

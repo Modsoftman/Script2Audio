@@ -26,6 +26,11 @@
           <SolidColorBrush x:Key="PaperBrush" Color="#FFFCF6" />
           <SolidColorBrush x:Key="PanelBrush" Color="#F5EFE4" />
           <SolidColorBrush x:Key="StripBrush" Color="#EDE7DC" />
+          <!-- What is behind the name of the app, from the first of these to the second. -->
+          <LinearGradientBrush x:Key="BrandBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+            <GradientStop Offset="0" Color="#FFFCF6" />
+            <GradientStop Offset="1" Color="#F5EFE4" />
+          </LinearGradientBrush>
           <!-- Text, and what is dimmed because it can't be used. -->
           <SolidColorBrush x:Key="InkBrush" Color="#302A26" />
           <SolidColorBrush x:Key="QuietBrush" Color="#746455" />
@@ -195,6 +200,11 @@
           <SolidColorBrush x:Key="PaperBrush" Color="#26211E" />
           <SolidColorBrush x:Key="PanelBrush" Color="#1D1917" />
           <SolidColorBrush x:Key="StripBrush" Color="#26211F" />
+          <!-- What is behind the name of the app, from the first of these to the second. -->
+          <LinearGradientBrush x:Key="BrandBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+            <GradientStop Offset="0" Color="#26211E" />
+            <GradientStop Offset="1" Color="#1D1917" />
+          </LinearGradientBrush>
           <SolidColorBrush x:Key="InkBrush" Color="#F4E8D9" />
           <SolidColorBrush x:Key="QuietBrush" Color="#C2AFA0" />
           <SolidColorBrush x:Key="DimBrush" Color="#8A7C6D" />
@@ -467,13 +477,6 @@
       <Setter Property="Foreground" Value="{DynamicResource PlayScriptTextBrush}" />
     </Style>
 
-    <!-- What a dialog has above its buttons. It scrolls if the dialog would get higher than the
-         screen, with the bar in the margin, where it covers nothing. -->
-    <Style Selector="ScrollViewer.dialog">
-      <Setter Property="Margin" Value="0,0,-18,0" />
-      <Setter Property="Padding" Value="0,0,18,0" />
-    </Style>
-
     <!-- In a dialog that goes up to the edges of its window: what is above the part to work in, and the
          strip with the buttons, which never scrolls. -->
     <Style Selector="Border.header">
@@ -487,6 +490,17 @@
       <Setter Property="BorderThickness" Value="0,1,0,0" />
       <Setter Property="Padding" Value="16,0" />
       <Setter Property="m:TextSizes.Height" Value="58" />
+    </Style>
+    <!-- A button there that deletes or loses something, also if Enter presses it. -->
+    <Style Selector="Border.footer Button.danger">
+      <Setter Property="Background" Value="{DynamicResource ProblemBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource ProblemEdgeBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource ProblemTextBrush}" />
+    </Style>
+    <Style Selector="Border.footer Button.danger:pointerover /template/ ContentPresenter, Border.footer Button.danger:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource ProblemHoverBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource ProblemEdgeBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource ProblemTextBrush}" />
     </Style>
     <!-- The heading of a part of a dialog. -->
     <Style Selector="TextBlock.caption">
@@ -534,7 +548,7 @@
     <Style Selector="Border.warning.mild TextBlock.what">
       <Setter Property="Foreground" Value="{DynamicResource HoneyTextBrush}" />
     </Style>
-    <Style Selector="Border.warning Path.sign">
+    <Style Selector="Path.sign">
       <Setter Property="Data" Value="M6,0.5 L11.5,10.5 H0.5 Z M6,4 V7 M6,8.6 V9" />
       <Setter Property="Stretch" Value="Uniform" />
       <Setter Property="Height" Value="{DynamicResource PanelIconSize}" />
@@ -546,6 +560,28 @@
     </Style>
     <Style Selector="Border.warning.mild Path.sign">
       <Setter Property="Stroke" Value="{DynamicResource HoneyTextBrush}" />
+    </Style>
+
+    <!-- A list with lines between its rows, and a bar at the left of what is selected. Each row is a
+         Border of the class "row". -->
+    <Style Selector="ListBox.ruled">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{DynamicResource RuleBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="5" />
+    </Style>
+    <Style Selector="ListBox.ruled ListBoxItem">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="BorderThickness" Value="4,0,0,0" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox.ruled ListBoxItem:selected">
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="ListBox.ruled Border.row">
+      <Setter Property="Padding" Value="10,7" />
+      <Setter Property="BorderBrush" Value="{DynamicResource RuleBrush}" />
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
     </Style>
 
     <!-- How much of a long job is done, as a bar and in percent. -->

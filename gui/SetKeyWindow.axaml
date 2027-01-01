@@ -4,44 +4,62 @@
         xmlns:m="using:"
         x:Class="SetKeyWindow"
         m:HelpLink.Topic="set-your-taskagi-key"
-        Title="Set TaskAGI Key" Width="440" SizeToContent="Height" CanResize="False"
+        Title="Set TaskAGI Key" Width="462" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
-  <Grid RowDefinitions="*,Auto" Margin="20">
-    <ScrollViewer Classes="dialog">
-      <StackPanel Spacing="8">
+  <Grid RowDefinitions="*,Auto">
+    <ScrollViewer>
+      <StackPanel Margin="20,17,20,16">
+        <TextBlock Classes="headline" Text="Set TaskAGI Key" />
         <TextBlock Text="Your TaskAGI key, which is needed to generate speech:"
-                   TextWrapping="Wrap" />
+                   TextWrapping="Wrap" Margin="0,8,0,7" />
         <TextBox x:Name="KeyBox" PasswordChar="•" AutomationProperties.Name="TaskAGI key" />
-        <!-- What is wrong with the key, or that it is being checked. This keeps its place when there
-             is nothing to say, so that the window stays the same. -->
-        <TextBlock x:Name="KeyStatus" Text=" " Classes="note" TextWrapping="Wrap" />
         <TextBlock Text="It is saved on this computer, for you only. To remove it, leave this empty."
-                   Classes="note" TextWrapping="Wrap" />
-        <TextBlock x:Name="EnvironmentText" Classes="note" TextWrapping="Wrap" />
+                   Classes="aside" Margin="0,6,0,9" />
+        <Border x:Name="EnvironmentPanel" Classes="warning mild" Margin="0,0,0,8">
+          <DockPanel>
+            <Path Classes="sign" />
+            <TextBlock x:Name="EnvironmentText" TextWrapping="Wrap" />
+          </DockPanel>
+        </Border>
+        <!-- What is wrong with the key, or that it is being checked. There is always
+             room for two lines, so that nothing moves. -->
+        <Panel m:TextSizes.MinHeight="52">
+          <Border x:Name="KeyProblem" Classes="warning" Opacity="0" VerticalAlignment="Top">
+            <DockPanel>
+              <Path Classes="sign" />
+              <TextBlock x:Name="KeyStatus" Classes="what" Text=" " />
+            </DockPanel>
+          </Border>
+          <TextBlock x:Name="CheckingText" Text="Checking the key…" IsVisible="False"
+                     Margin="0,7" />
+        </Panel>
+        <Border Classes="partline" Margin="0,5,0,12" />
         <!-- The sign-up link is the author's affiliate link, and says so. There is no link to the
              page with the key, so that nobody signs up from there without it. -->
-        <TextBlock Text="No TaskAGI account yet?" Margin="0,8,0,0" />
-        <HyperlinkButton x:Name="SignUpLink" Padding="0"
+        <TextBlock Text="No TaskAGI account yet?" FontWeight="SemiBold" />
+        <HyperlinkButton x:Name="SignUpLink" Padding="0" Margin="0,4,0,5"
                          Content="Sign up for TaskAGI HyperVoice using the author's affiliate link"
                          NavigateUri="https://taskagi.net/go/modsoftman" />
-        <TextBlock x:Name="AfterSignUpText" Classes="note" TextWrapping="Wrap">
-          Once you have an account, sign in at taskagi.net, open the Studio, and create a key on
-          its API page. Then paste it above.
-        </TextBlock>
-        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+        <TextBlock x:Name="AfterSignUpText" Classes="aside"
+                   Text="Once you have an account, sign in at taskagi.net, open the Studio, and create a key on its API page. Then paste it above." />
+        <Border Classes="partline" Margin="0,13,0,12" />
+        <DockPanel HorizontalSpacing="12">
           <TextBlock Text="Usage rolls over on this day of the month:" VerticalAlignment="Center" />
-          <ComboBox x:Name="DayBox" MinWidth="70"
+          <ComboBox x:Name="DayBox" HorizontalAlignment="Stretch"
                     AutomationProperties.Name="Rollover day of the month" />
-        </StackPanel>
-        <TextBlock Text="In a shorter month, it is the last day." Classes="note" />
+        </DockPanel>
+        <TextBlock Text="In a shorter month, it is the last day." Classes="aside" Margin="0,5,0,0" />
       </StackPanel>
     </ScrollViewer>
-    <Panel Grid.Row="1" Margin="0,8,0,0">
-      <m:HelpButton />
-      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-        <Button x:Name="SaveButton" Content="Save" IsDefault="True" Click="OnSave" />
-        <Button Content="Cancel" IsCancel="True" Click="OnCancel" />
-      </StackPanel>
-    </Panel>
+    <Border Grid.Row="1" Classes="footer">
+      <Panel>
+        <m:HelpButton />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"
+                    Spacing="8">
+          <Button x:Name="SaveButton" Content="Save" IsDefault="True" Click="OnSave" />
+          <Button Content="Cancel" IsCancel="True" Click="OnCancel" />
+        </StackPanel>
+      </Panel>
+    </Border>
   </Grid>
 </Window>

@@ -7,6 +7,7 @@
 using System;
 using System.IO;
 using System.Threading;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
@@ -14,13 +15,24 @@ using Avalonia.Markup.Xaml;
 public enum UpdateAction { Later, Skip, Install, OpenPage }
 
 public class UpdateWindow: Window {
+    // How high the notes can be, and how high they always are while something has taken room from
+    // them, for text of the default size.
+    const double MostNotes = 284, LeastNotes = 28;
+
     readonly Update update;
     readonly UpdateCheck check;
     readonly bool canInstall;
     readonly string folder;
     readonly Button installButton, skipButton, laterButton;
     readonly ProgressBar downloadBar;
-    readonly TextBlock errorText;
+    readonly TextBlock percentText;
+    readonly StackPanel body, downloadPanel;
+    readonly ScrollViewer notes;
+    readonly Border errorPanel;
+
+    // How high the notes are while nothing is downloaded.
+    double notesHeight;
+
     CancellationTokenSource downloading;
 
     // The XAML loader needs a constructor without parameters.
@@ -40,10 +52,14 @@ public class UpdateWindow: Window {
         skipButton = this.FindControl<Button>("SkipButton");
         laterButton = this.FindControl<Button>("LaterButton");
         downloadBar = this.FindControl<ProgressBar>("DownloadBar");
-        errorText = this.FindControl<TextBlock>("ErrorText");
+        percentText = this.FindControl<TextBlock>("PercentText");
+        body = this.FindControl<StackPanel>("Body");
+        downloadPanel = this.FindControl<StackPanel>("DownloadPanel");
+        notes = this.FindControl<ScrollViewer>("NotesScroller");
+        errorPanel = this.FindControl<Border>("ErrorPanel");
 
         this.FindControl<TextBlock>("HeadingText").Text =
-            $"script2audio {update.Version.ToString(3)} is available.";
+            $"script2audio {update.Version.ToString(3)} is available";
         this.FindControl<TextBlock>("CurrentText").Text =
             $"You have version {check?.Current.ToString(3)}.";
         this.FindControl<MarkdownView>("NotesView").Markdown =
@@ -56,7 +72,36 @@ public class UpdateWindow: Window {
             : "This copy of script2audio wasn't installed with the setup, so get the new " +
               "version from its page on GitHub.";
         installButton.Content = canInstall ? "Install Now" : "Open Release Page";
+        notes.MaxHeight = MostNotes * TextSizes.Growth;
+        // By now, DialogSizes has said how high the window can be.
+        Opened += (_, _) => {
+            UpdateLayout();
+            double rest = body.DesiredSize.Height - notes.DesiredSize.Height +
+                          this.FindControl<Border>("Footer").Bounds.Height;
+            SetNotesHeight(Math.Min(notes.MaxHeight, MaxHeight - rest));
+            UpdateLayout();
+            notesHeight = notes.Bounds.Height;
+        };
         Closing += (_, _) => downloading?.Cancel();
+    }
+
+    void SetNotesHeight(double height) {
+        notes.MaxHeight = Math.Max(height, LeastNotes * TextSizes.Growth);
+    }
+
+    // Shows how far the download has got, or why it ended, or neither if both are null. The notes
+    // get smaller by as much, so that the buttons stay where they are.
+    void ShowBelow(Control part) {
+        downloadPanel.IsVisible = part == downloadPanel;
+        errorPanel.IsVisible = part == errorPanel;
+        part.Measure(new Size(body.Bounds.Width, double.PositiveInfinity));
+        SetNotesHeight(notesHeight - part.DesiredSize.Height);
+    }
+
+    void ShowError(string heading, string problem) {
+        this.FindControl<TextBlock>("ErrorHeading").Text = heading;
+        this.FindControl<TextBlock>("ErrorText").Text = problem;
+        ShowBelow(errorPanel);
     }
 
     // The setup that was downloaded, when the window closes with Install.
@@ -70,24 +115,25 @@ public class UpdateWindow: Window {
         downloading = new CancellationTokenSource();
         installButton.IsEnabled = skipButton.IsEnabled = false;
         laterButton.Content = "Cancel";
-        errorText.IsVisible = false;
         downloadBar.Value = 0;
         downloadBar.IsIndeterminate = true;
-        downloadBar.IsVisible = true;
+        percentText.Text = "";
+        ShowBelow(downloadPanel);
         var progress = new Progress<double>(part => {
             downloadBar.IsIndeterminate = false;
             downloadBar.Value = part;
+            percentText.Text = $"{Math.Floor(part * 100)}%";
         });
         try {
             SetupPath = await check.DownloadAsync(update, folder, progress, downloading.Token);
             Close(UpdateAction.Install);
         } catch(Exception ex) when(UpdateCheck.IsFailure(ex) || ex is OperationCanceledException) {
             if(!IsVisible) return;
-            errorText.Text = downloading.IsCancellationRequested
-                ? "The download was cancelled."
-                : $"The setup couldn't be downloaded: {ex.Message}";
-            errorText.IsVisible = true;
-            downloadBar.IsVisible = false;
+            bool isCancelled = downloading.IsCancellationRequested;
+            errorPanel.Classes.Set("mild", isCancelled);
+            ShowError(isCancelled ? "The download was cancelled."
+                                  : "The setup couldn't be downloaded.",
+                      isCancelled ? null : ex.Message);
             installButton.IsEnabled = skipButton.IsEnabled = true;
             laterButton.Content = "Later";
         } finally {

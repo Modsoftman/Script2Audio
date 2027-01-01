@@ -20,6 +20,7 @@ public class NameSoundWindow: Window {
         nameBox = this.FindControl<TextBox>("NameBox");
         var nameButton = this.FindControl<Button>("NameButton");
         var mistakeText = this.FindControl<TextBlock>("MistakeText");
+        var mistakePanel = this.FindControl<Border>("MistakePanel");
         nameBox.TextChanged += (_, _) => Check();
         nameBox.Text = document.SuggestSoundName(sound);
         Check();
@@ -32,6 +33,7 @@ public class NameSoundWindow: Window {
             string mistake = ScriptDocumentChecker.DescribeNameMistake(document, sound,
                                                                        nameBox.Text ?? "");
             mistakeText.Text = mistake ?? " ";
+            mistakePanel.Opacity = mistake is null ? 0 : 1;
             nameButton.IsEnabled = mistake is null;
         }
     }

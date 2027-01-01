@@ -4,34 +4,57 @@
         xmlns:m="using:"
         x:Class="UpdateWindow"
         m:HelpLink.Topic="update-script2audio"
-        Title="Update script2audio" Width="480" SizeToContent="Height" CanResize="False"
+        Title="Update script2audio" Width="494" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
-  <Grid RowDefinitions="*,Auto" Margin="20">
-    <ScrollViewer Classes="dialog">
-      <StackPanel Spacing="8">
-        <TextBlock x:Name="HeadingText" FontSize="{DynamicResource TextSize}" FontWeight="SemiBold" TextWrapping="Wrap" />
-        <TextBlock x:Name="CurrentText" TextWrapping="Wrap" />
-        <TextBlock Text="What's new:" Margin="0,8,0,0" />
-        <!-- The notes are Markdown, which MarkdownView shows formatted. -->
-        <Border BorderBrush="{DynamicResource RuleBrush}" BorderThickness="1"
-                CornerRadius="5">
-          <ScrollViewer m:TextSizes.Height="240" Focusable="True" HorizontalScrollBarVisibility="Disabled"
-                        AutomationProperties.Name="Release notes">
-            <m:MarkdownView x:Name="NotesView" Margin="10,8" />
-          </ScrollViewer>
+  <Grid RowDefinitions="*,Auto">
+    <!-- This only scrolls on a very small screen. UpdateWindow gives the notes what room there is. -->
+    <ScrollViewer>
+      <StackPanel x:Name="Body" Margin="20,17,20,16">
+        <TextBlock x:Name="HeadingText" Classes="headline" />
+        <TextBlock x:Name="CurrentText" Classes="aside" Margin="0,5,0,0" />
+        <Border Classes="partline" Margin="0,13,0,12" />
+        <TextBlock Classes="caption" Text="What's new" Margin="0,0,0,6" />
+        <!-- The notes are Markdown, which MarkdownView shows formatted. Short ones have as much room as
+             what comes up under them can take. -->
+        <ScrollViewer x:Name="NotesScroller" Focusable="True" HorizontalScrollBarVisibility="Disabled"
+                      AutomationProperties.Name="Release notes">
+          <m:MarkdownView x:Name="NotesView" Margin="0,0,16,0" m:TextSizes.MinHeight="116" />
+        </ScrollViewer>
+        <Border Classes="partline" Margin="0,12" />
+        <TextBlock x:Name="ExplanationText" Classes="aside" />
+        <!-- How far the download has got, or why it ended. It takes its room from the notes. -->
+        <StackPanel x:Name="DownloadPanel" Spacing="7" Margin="0,12,0,0" IsVisible="False">
+          <DockPanel>
+            <TextBlock x:Name="PercentText" Classes="meter" DockPanel.Dock="Right" />
+            <TextBlock Text="Downloading the setup…" />
+          </DockPanel>
+          <ProgressBar x:Name="DownloadBar" Classes="meter" Maximum="1"
+                       AutomationProperties.Name="Downloading the setup" />
+        </StackPanel>
+        <Border x:Name="ErrorPanel" Classes="warning" Margin="0,12,0,0" IsVisible="False">
+          <StackPanel Spacing="4">
+            <DockPanel>
+              <Path Classes="sign" />
+              <TextBlock x:Name="ErrorHeading" Classes="what" />
+            </DockPanel>
+            <TextBlock x:Name="ErrorText" TextWrapping="Wrap"
+                       IsVisible="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </StackPanel>
         </Border>
-        <TextBlock x:Name="ExplanationText" Classes="note" TextWrapping="Wrap" />
-        <ProgressBar x:Name="DownloadBar" Minimum="0" Maximum="1" IsVisible="False" />
-        <TextBlock x:Name="ErrorText" Classes="note" TextWrapping="Wrap" IsVisible="False" />
       </StackPanel>
     </ScrollViewer>
-    <Panel Grid.Row="1" Margin="0,16,0,0">
-      <m:HelpButton />
-      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-        <Button x:Name="InstallButton" IsDefault="True" Click="OnInstall" />
-        <Button x:Name="SkipButton" Content="Skip This Version" Click="OnSkip" />
-        <Button x:Name="LaterButton" Content="Later" IsCancel="True" Click="OnLater" />
-      </StackPanel>
-    </Panel>
+    <Border x:Name="Footer" Grid.Row="1" Classes="footer">
+      <Panel>
+        <m:HelpButton />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"
+                    Spacing="8">
+          <Button x:Name="InstallButton" IsDefault="True" Click="OnInstall" />
+          <Button x:Name="SkipButton" Content="Skip This Version" Click="OnSkip" />
+          <!-- It is as wide for Cancel. -->
+          <Button x:Name="LaterButton" Content="Later" IsCancel="True" Click="OnLater"
+                  m:TextSizes.MinWidth="70" HorizontalContentAlignment="Center" />
+        </StackPanel>
+      </Panel>
+    </Border>
   </Grid>
 </Window>

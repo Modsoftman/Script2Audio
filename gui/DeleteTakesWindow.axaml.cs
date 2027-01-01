@@ -15,6 +15,7 @@ public class DeleteTakesWindow: Window {
     public bool DeletesSounds => soundsBox.IsChecked == true;
 
     readonly ScriptTakes takes;
+    readonly TakeTotals sounds;
     readonly RadioButton unusedButton, allButton;
     readonly CheckBox soundsBox;
 
@@ -27,7 +28,7 @@ public class DeleteTakesWindow: Window {
     // synthesized sounds of the script, or is null if it has none.
     public DeleteTakesWindow(ScriptTakes takes, TakeTotals sounds) {
         AvaloniaXamlLoader.Load(this);
-        this.takes = takes;
+        (this.takes, this.sounds) = (takes, sounds);
         Show("Used", takes.Used);
         Show("Unused", takes.Unused);
         ShowMistakes(this.FindControl<TextBlock>("MistakesText"), takes);
@@ -91,9 +92,11 @@ public class DeleteTakesWindow: Window {
     }
 
     async void OnDelete(object sender, RoutedEventArgs e) {
-        if(!DeletesAll || await new DeleteAllTakesWindow(takes).ShowDialog<bool>(this)) {
-            Close(true);
+        if(DeletesAll) {
+            var warning = new DeleteAllTakesWindow(takes, DeletesSounds ? sounds : null);
+            if(!await warning.ShowDialog<bool>(this)) return;
         }
+        Close(true);
     }
 
     void OnCancel(object sender, RoutedEventArgs e) => Close(false);

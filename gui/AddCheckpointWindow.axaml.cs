@@ -19,7 +19,7 @@ public class AddCheckpointWindow: Window {
         AvaloniaXamlLoader.Load(this);
         nameBox = this.FindControl<TextBox>("NameBox");
         var addButton = this.FindControl<Button>("AddButton");
-        var takenText = this.FindControl<TextBlock>("TakenText");
+        var takenPanel = this.FindControl<Border>("TakenPanel");
         nameBox.TextChanged += (_, _) => Check();
 
         int number = 1;
@@ -34,7 +34,7 @@ public class AddCheckpointWindow: Window {
         void Check() {
             string name = nameBox.Text ?? "";
             bool isTaken = history.FindCheckpoint(name) is not null;
-            takenText.Opacity = isTaken ? 1 : 0;
+            takenPanel.Opacity = isTaken ? 1 : 0;
             addButton.IsEnabled = !isTaken && name.Trim() != "";
         }
     }

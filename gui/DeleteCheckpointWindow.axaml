@@ -5,28 +5,50 @@
         x:Class="DeleteCheckpointWindow"
         m:HelpLink.Topic="undo-and-the-history"
         x:DataType="x:String"
-        Title="Delete Checkpoints" Width="380" Height="360" MinWidth="260" MinHeight="220"
+        Title="Delete Checkpoints" Width="390" Height="400" MinWidth="330" MinHeight="260"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
-  <DockPanel Margin="20">
-    <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,0,0,8"
-               Text="Click the checkpoints to delete. The script and the rest of its history stay as they are." />
-    <Panel DockPanel.Dock="Bottom" Margin="0,12,0,0">
-      <m:HelpButton />
-      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
-                  Spacing="8">
-        <Button x:Name="DeleteButton" Content="Delete" IsDefault="True" IsEnabled="False"
-                Click="OnDelete" />
-        <Button Content="Cancel" IsCancel="True" Click="OnCancel" />
-      </StackPanel>
-    </Panel>
-    <!-- With Toggle, a click is enough to select several. -->
-    <ListBox x:Name="CheckpointList" SelectionMode="Multiple,Toggle"
-             AutomationProperties.Name="Checkpoints">
-      <ListBox.ItemTemplate>
-        <DataTemplate DataType="x:String">
-          <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding}" />
-        </DataTemplate>
-      </ListBox.ItemTemplate>
-    </ListBox>
-  </DockPanel>
+  <Window.Styles>
+    <!-- A row starts with a flag, or a tick once it is selected. -->
+    <Style Selector="TextBlock.sign">
+      <Setter Property="Text" Value="⚑" />
+      <Setter Property="m:TextSizes.Width" Value="22" />
+    </Style>
+    <Style Selector="ListBoxItem:selected TextBlock.sign">
+      <Setter Property="Text" Value="✓" />
+    </Style>
+  </Window.Styles>
+
+  <Grid RowDefinitions="*,Auto">
+    <DockPanel Margin="20,15,20,18">
+      <TextBlock DockPanel.Dock="Top" Classes="headline" Text="Delete Checkpoints" />
+      <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,8,0,12"
+                 Text="Click the checkpoints to delete. The script and the rest of its history stay as they are." />
+      <!-- With Toggle, a click is enough to select several. -->
+      <ListBox x:Name="CheckpointList" Classes="ruled" SelectionMode="Multiple,Toggle"
+               AutomationProperties.Name="Checkpoints">
+        <ListBox.ItemTemplate>
+          <DataTemplate DataType="x:String">
+            <Border Classes="row">
+              <DockPanel>
+                <TextBlock Classes="sign" />
+                <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding}" />
+              </DockPanel>
+            </Border>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </DockPanel>
+    <Border Grid.Row="1" Classes="footer">
+      <DockPanel HorizontalSpacing="10">
+        <m:HelpButton />
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
+                    Spacing="8">
+          <Button x:Name="DeleteButton" Classes="danger" Content="Delete" IsDefault="True"
+                  IsEnabled="False" Click="OnDelete" />
+          <Button Content="Cancel" IsCancel="True" Click="OnCancel" />
+        </StackPanel>
+        <TextBlock x:Name="CountText" Classes="aside" Text="0 selected" VerticalAlignment="Center" />
+      </DockPanel>
+    </Border>
+  </Grid>
 </Window>

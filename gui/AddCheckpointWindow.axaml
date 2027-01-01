@@ -4,21 +4,33 @@
         xmlns:m="using:"
         x:Class="AddCheckpointWindow"
         m:HelpLink.Topic="undo-and-the-history"
-        Title="Add Checkpoint" Width="380" SizeToContent="Height" CanResize="False"
+        Title="Add Checkpoint" Width="388" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
-  <StackPanel Margin="20" Spacing="8">
-    <TextBlock Text="Name the script as it is now, to be able to come back to it:"
-               TextWrapping="Wrap" />
-    <TextBox x:Name="NameBox" MaxLength="80" AutomationProperties.Name="Name" />
-    <!-- This keeps its place when there is nothing to say, so that the window stays the same. -->
-    <TextBlock x:Name="TakenText" Text="There is already a checkpoint with this name."
-               Classes="note" />
-    <Panel>
-      <m:HelpButton />
-      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-        <Button x:Name="AddButton" Content="Add" IsDefault="True" Click="OnAdd" />
-        <Button Content="Cancel" IsCancel="True" Click="OnCancel" />
+  <Grid RowDefinitions="*,Auto">
+    <ScrollViewer>
+      <StackPanel Margin="20,17,20,14" Spacing="8">
+        <TextBlock Classes="headline" Text="Add Checkpoint" />
+        <TextBlock Text="Name the script as it is now, to be able to come back to it:"
+                   TextWrapping="Wrap" />
+        <TextBox x:Name="NameBox" MaxLength="80" AutomationProperties.Name="Name" />
+        <!-- This keeps its place when there is nothing to say, so that the window stays the same. -->
+        <Border x:Name="TakenPanel" Classes="warning">
+          <DockPanel>
+            <Path Classes="sign" />
+            <TextBlock Classes="what" Text="There is already a checkpoint with this name." />
+          </DockPanel>
+        </Border>
       </StackPanel>
-    </Panel>
-  </StackPanel>
+    </ScrollViewer>
+    <Border Grid.Row="1" Classes="footer">
+      <Panel>
+        <m:HelpButton />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"
+                    Spacing="8">
+          <Button x:Name="AddButton" Content="Add" IsDefault="True" Click="OnAdd" />
+          <Button Content="Cancel" IsCancel="True" Click="OnCancel" />
+        </StackPanel>
+      </Panel>
+    </Border>
+  </Grid>
 </Window>

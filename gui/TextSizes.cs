@@ -24,6 +24,8 @@ public class TextSizes {
         AvaloniaProperty.RegisterAttached<TextSizes, Control, double>("MaxWidth", double.NaN);
     public static readonly AttachedProperty<double> HeightProperty =
         AvaloniaProperty.RegisterAttached<TextSizes, Control, double>("Height", double.NaN);
+    public static readonly AttachedProperty<double> MinHeightProperty =
+        AvaloniaProperty.RegisterAttached<TextSizes, Control, double>("MinHeight", double.NaN);
     public static readonly AttachedProperty<double> MaxHeightProperty =
         AvaloniaProperty.RegisterAttached<TextSizes, Control, double>("MaxHeight", double.NaN);
 
@@ -32,6 +34,7 @@ public class TextSizes {
         Follow(MinWidthProperty, Layoutable.MinWidthProperty);
         Follow(MaxWidthProperty, Layoutable.MaxWidthProperty);
         Follow(HeightProperty, Layoutable.HeightProperty);
+        Follow(MinHeightProperty, Layoutable.MinHeightProperty);
         Follow(MaxHeightProperty, Layoutable.MaxHeightProperty);
     }
 
@@ -67,6 +70,10 @@ public class TextSizes {
     public static void SetHeight(Control control, double value) =>
         control.SetValue(HeightProperty, value);
 
+    public static double GetMinHeight(Control control) => control.GetValue(MinHeightProperty);
+    public static void SetMinHeight(Control control, double value) =>
+        control.SetValue(MinHeightProperty, value);
+
     public static double GetMaxHeight(Control control) => control.GetValue(MaxHeightProperty);
     public static void SetMaxHeight(Control control, double value) =>
         control.SetValue(MaxHeightProperty, value);
@@ -99,6 +106,8 @@ public class TextSizes {
             ["VoiceNameTextSize"]   = Of(28),
             ["ReadingTextSize"]     = Of(17),
             ["ReadingLineHeight"]   = Of(25),
+            // The name of the app on the splash screen and in About.
+            ["BrandTextSize"]       = Of(39),
             ["HeadlineTextSize"]    = Of(22),
             ["ChapterTextSize"]     = Of(21),
             ["PageHeadingTextSize"] = Of(19),

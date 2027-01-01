@@ -4,20 +4,25 @@
         xmlns:m="using:"
         x:Class="ImportConflictWindow"
         m:HelpLink.Topic="copy-a-chapter-to-or-from-another-script"
-        Title="Import from Script File" Width="520" SizeToContent="Height" CanResize="False"
+        Title="Import from Script File" Width="506" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
-  <Grid RowDefinitions="*,Auto" Margin="20">
-    <ScrollViewer Classes="dialog">
-      <StackPanel Spacing="14">
+  <Grid RowDefinitions="*,Auto">
+    <ScrollViewer>
+      <StackPanel Margin="20,17,20,16">
+        <TextBlock Classes="headline" Text="Import from Script File" />
+        <!-- What differs, and then how it is in each script. -->
+        <TextBlock x:Name="NameText" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,8,0,2"
+                   Foreground="{DynamicResource AccentBrush}" />
         <TextBlock x:Name="QuestionText" TextWrapping="Wrap" />
-        <StackPanel Spacing="4">
+        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="15" RowSpacing="8"
+              Margin="0,12,0,0">
           <TextBlock Text="In this script" FontWeight="SemiBold" />
-          <TextBlock x:Name="OwnText" TextWrapping="Wrap" />
-        </StackPanel>
-        <StackPanel Spacing="4">
-          <TextBlock x:Name="ImportedLabel" FontWeight="SemiBold" TextWrapping="Wrap" />
-          <TextBlock x:Name="ImportedText" TextWrapping="Wrap" />
-        </StackPanel>
+          <TextBlock x:Name="OwnText" Grid.Column="1" TextWrapping="Wrap" />
+          <TextBlock x:Name="ImportedLabel" Grid.Row="1" FontWeight="SemiBold" TextWrapping="Wrap"
+                     m:TextSizes.MaxWidth="160" />
+          <TextBlock x:Name="ImportedText" Grid.Row="1" Grid.Column="1" TextWrapping="Wrap" />
+        </Grid>
+        <Border Classes="partline" Margin="0,14,0,8" />
         <StackPanel Spacing="2">
           <RadioButton x:Name="KeepOwnButton" GroupName="Choice" IsChecked="True"
                        Content="Keep this script's, for both" />
@@ -28,22 +33,36 @@
           <RadioButton x:Name="RenameOwnButton" GroupName="Choice"
                        Content="Keep both, and rename this script's" />
         </StackPanel>
-        <StackPanel x:Name="NamePanel" Spacing="4">
-          <TextBlock Text="New name" />
-          <TextBox x:Name="NameBox" AutomationProperties.Name="New name" />
-          <TextBlock x:Name="MistakeText" Classes="note" TextWrapping="Wrap" />
+        <StackPanel x:Name="NamePanel" Spacing="8" Margin="0,8,0,0">
+          <DockPanel HorizontalSpacing="15">
+            <TextBlock Text="New name" VerticalAlignment="Center" />
+            <TextBox x:Name="NameBox" AutomationProperties.Name="New name" />
+          </DockPanel>
+          <!-- This keeps its place, so that the window stays the same. -->
+          <Border x:Name="MistakePanel" Classes="warning">
+            <DockPanel>
+              <Path Classes="sign" />
+              <TextBlock x:Name="MistakeText" Classes="what" />
+            </DockPanel>
+          </Border>
         </StackPanel>
-        <TextBlock x:Name="NoteText" Classes="note" TextWrapping="Wrap" />
+        <StackPanel x:Name="NotePanel">
+          <Border Classes="partline" Margin="0,10,0,11" />
+          <TextBlock x:Name="NoteText" Classes="aside" />
+        </StackPanel>
       </StackPanel>
     </ScrollViewer>
-    <DockPanel Grid.Row="1" Margin="0,14,0,0">
-      <m:HelpButton DockPanel.Dock="Left" Margin="0,0,12,0" />
-      <TextBlock x:Name="CountText" VerticalAlignment="Center" />
-      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-        <Button x:Name="NextButton" Content="Next" IsDefault="True" Click="OnNext" />
-        <Button Content="Cancel" IsCancel="True" Click="OnCancel"
-                ToolTip.Tip="Import nothing" />
-      </StackPanel>
-    </DockPanel>
+    <Border Grid.Row="1" Classes="footer">
+      <DockPanel HorizontalSpacing="10">
+        <m:HelpButton />
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
+                    Spacing="8">
+          <Button x:Name="NextButton" Content="Next" IsDefault="True" Click="OnNext" />
+          <Button Content="Cancel" IsCancel="True" Click="OnCancel"
+                  ToolTip.Tip="Import nothing" />
+        </StackPanel>
+        <TextBlock x:Name="CountText" Classes="aside" VerticalAlignment="Center" />
+      </DockPanel>
+    </Border>
   </Grid>
 </Window>

@@ -442,7 +442,7 @@ Each step is built in a new session, one at a time, because nearly all of them c
 | 6 | The rest of Synthesize, and Tap Rhythm | Medium | 2, 5 | Yes |
 | 7 | Voices, and Trim & Level | Medium | 2 | Yes |
 | 8 | Generate Speech, Export, Multi-Track Export and their progress | Medium | 2 | Yes |
-| 9 | The other dialogs, with Welcome, About and the tutorial's balloon | Medium | 2 | |
+| 9 | The other dialogs, with Welcome, About and the tutorial's balloon | Medium | 2 | Yes |
 | 10 | The screenshots and the text of the help, and a last look at everything with small windows and large text | Small | All | |
 
 What to look out for:
@@ -550,6 +550,22 @@ What these dialogs share, such as the rose and honey boxes and the progress bar,
 - **The words** are mostly those of the app, such as in Multi-Track Export, where the mock-ups leave things out. The hint to add a Metadata section stays.
 - **The levels** have an ordinary `-`, as it is typed, where the mock-up has a minus sign.
 - **Without a cover,** or with one that can't be read, the title starts at the left edge, and the height stays the same.
+
+### Step 9, the other dialogs
+
+The classes that these dialogs use are in [the GUI architecture notes](../architecture/gui.md#the-size-and-place-of-windows) too. These things were settled while building it:
+
+- **Two things in the mock-ups would be new,** so they weren't built: a link in Welcome from "Version … is available" to the update, and how long the download of an update still takes.
+- **The words** are mostly those of the app, as the mock-ups leave things out. Messages got a heading, and what would be lost is in the rose box.
+- **Red buttons** are only those that lose something, such as **Don't Save**, **Discard** and **Replace**.
+- **What went wrong** is in ordinary letters in the rose box, because it is often a long sentence from Windows. Only warnings are bold.
+- **Room for a mistake** is kept while there is none, so that the buttons don't move. The mock-ups grow instead. Only Save As Directory still gets higher for a name that can't be used, as before.
+- **Update** gives the notes a height of at least 116, even if they are shorter, as the progress or an error takes its room from them.
+- **The release that you have** is marked with "You have this one", as before, not "Installed".
+- **The balloon** has no title, and keeps the ◀ and ▶ of its buttons.
+- **Delete All Takes** for one script also says which synthesized sounds are deleted with them, if that was chosen.
+- **The cover in Welcome** is read in the background, so that the window opens without waiting for it. It opens about 20 ms later than before.
+- **The History window** opens at 446 × 520.
 
 ## Still to review
 

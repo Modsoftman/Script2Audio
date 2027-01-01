@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Markup.Xaml;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
@@ -50,7 +51,9 @@ public class ReleaseNotesWindow: Window {
             releases = await check.ListAsync(closing.Token);
         } catch(Exception ex) when(UpdateCheck.IsFailure(ex) || ex is OperationCanceledException) {
             if(!closing.IsCancellationRequested) {
-                statusText.Text = $"Couldn't get the release notes from GitHub.\n\n{ex.Message}";
+                statusText.IsVisible = false;
+                this.FindControl<TextBlock>("ErrorText").Text = ex.Message;
+                this.FindControl<Border>("ErrorPanel").IsVisible = true;
             }
             return;
         }
@@ -58,7 +61,6 @@ public class ReleaseNotesWindow: Window {
             statusText.Text = "There are no releases yet.";
             return;
         }
-        // Each heading says which is the user's.
         statusText.IsVisible = false;
         foreach(Release release in releases) AddRelease(release);
     }
@@ -66,24 +68,31 @@ public class ReleaseNotesWindow: Window {
     void AddRelease(Release release) {
         if(releaseList.Children.Count > 0) {
             releaseList.Children.Add(new Border {
-                Height     = 1,
-                Margin     = new Thickness(0, 10),
-                [!Border.BackgroundProperty] = new DynamicResourceExtension("RuleBrush"),
+                Classes = { "partline" }, Margin = new Thickness(0, 10),
             });
         }
-        string heading = $"script2audio {release.Version.ToString(3)}";
-        if(release.Version == check.Current) heading += " (you have this one)";
-        releaseList.Children.Add(new SelectableTextBlock {
-            Text         = heading,
-            FontWeight   = FontWeight.SemiBold,
+        var heading = new DockPanel { HorizontalSpacing = 12 };
+        if(release.Version == check.Current) {
+            var installed = new TextBlock {
+                Text              = "You have this one",
+                VerticalAlignment = VerticalAlignment.Center,
+                [!TextBlock.ForegroundProperty] = new DynamicResourceExtension("AudioBrush"),
+            };
+            DockPanel.SetDock(installed, Dock.Right);
+            heading.Children.Add(installed);
+        }
+        heading.Children.Add(new SelectableTextBlock {
+            Text         = $"script2audio {release.Version.ToString(3)}",
+            FontFeatures = FontFeatureCollection.Parse("lnum"),
             TextWrapping = TextWrapping.Wrap,
-            [!TextBlock.FontSizeProperty] = new DynamicResourceExtension("ChapterTextSize"),
+            [!TextBlock.FontFamilyProperty] = new DynamicResourceExtension("HeadingFont"),
+            [!TextBlock.FontSizeProperty]   = new DynamicResourceExtension("PageHeadingTextSize"),
         });
+        releaseList.Children.Add(heading);
         if(release.Date is DateTime date) {
             releaseList.Children.Add(new TextBlock {
                 Text    = date.ToLocalTime().ToString("D", CultureInfo.CurrentCulture),
-                [!TextBlock.ForegroundProperty] = new DynamicResourceExtension("QuietBrush"),
-                [!TextBlock.FontSizeProperty] = new DynamicResourceExtension("NoteTextSize"),
+                Classes = { "aside" },
             });
         }
         releaseList.Children.Add(new MarkdownView {

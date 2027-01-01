@@ -73,15 +73,15 @@ public class SaveDirectoryWindow: Window {
             : $"{name} and the subdirectories below will be put directly in this directory. No " +
               "other directory is made around them.";
         AssetFolders folders = Folders;
-        string mistake =
-            Directory is not null &&
-            ChapterLinks.IsSameFile(Path.Combine(Directory, name), scriptPath)
-                ? "The script is in that directory already. Choose another, or make a new one."
-                : new[] { folders.Sounds, folders.Cover, folders.Chapters }
-                      .Select(AssetFolders.DescribeMistake).FirstOrDefault(m => m is not null);
+        bool isThere = Directory is not null &&
+                       ChapterLinks.IsSameFile(Path.Combine(Directory, name), scriptPath);
+        explanationText.IsVisible = !isThere;
+        this.FindControl<Border>("DirectoryMistake").IsVisible = isThere;
+        string mistake = new[] { folders.Sounds, folders.Cover, folders.Chapters }
+            .Select(AssetFolders.DescribeMistake).FirstOrDefault(m => m is not null);
         mistakeText.Text = mistake;
-        mistakeText.IsVisible = mistake is not null;
-        saveButton.IsEnabled = Directory is not null && mistake is null;
+        this.FindControl<Border>("NameMistake").IsVisible = mistake is not null;
+        saveButton.IsEnabled = Directory is not null && !isThere && mistake is null;
     }
 
     async void OnChoose(object sender, RoutedEventArgs e) {

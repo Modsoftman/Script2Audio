@@ -15,7 +15,7 @@ public class Balloon: UserControl {
     // How far the balloon is from what it points at, and from the edges of the window, at least.
     const double TailLength = 16, Gap = 8;
 
-    const double Radius = 12, TailWidth = 18;
+    const double Radius = 8, TailWidth = 18;
 
     // How far the outline is drawn from the corner of its own control. The effect that makes the
     // shadow would cut off anything above or left of that, such as the tail.

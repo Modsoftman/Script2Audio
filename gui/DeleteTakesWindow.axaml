@@ -4,51 +4,79 @@
         xmlns:m="using:"
         x:Class="DeleteTakesWindow"
         m:HelpLink.Topic="delete-takes-of-the-whole-script"
-        Title="Delete Takes" Width="500" SizeToContent="Height" CanResize="False"
+        Title="Delete Takes" Width="516" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
-  <Grid RowDefinitions="*,Auto" Margin="20">
-    <ScrollViewer Classes="dialog">
-      <StackPanel Spacing="16">
-        <TextBlock TextWrapping="Wrap"
+  <Window.Styles>
+    <!-- The table has a line under each row. -->
+    <Style Selector="Grid.table TextBlock">
+      <Setter Property="Margin" Value="5,7" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+    </Style>
+    <Style Selector="Grid.table TextBlock.row">
+      <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+    <Style Selector="Grid.table Border.partline">
+      <Setter Property="Grid.ColumnSpan" Value="4" />
+      <Setter Property="VerticalAlignment" Value="Bottom" />
+    </Style>
+    <Style Selector="RadioButton:not(:disabled) TextBlock.all">
+      <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+    </Style>
+  </Window.Styles>
+
+  <Grid RowDefinitions="*,Auto">
+    <ScrollViewer>
+      <StackPanel Margin="20,17,20,16">
+        <TextBlock Classes="headline" Text="Delete Takes" />
+        <TextBlock TextWrapping="Wrap" Margin="0,8,0,6"
                    Text="These are the takes that have been generated for the dialogs of this script, as they are now." />
-        <Grid ColumnDefinitions="*,Auto,Auto,Auto" RowDefinitions="Auto,Auto,Auto"
-              ColumnSpacing="24" RowSpacing="6">
-          <TextBlock Grid.Column="1" Text="Takes" Classes="note" HorizontalAlignment="Right" />
-          <TextBlock Grid.Column="2" Text="Size on disk" Classes="note" HorizontalAlignment="Right" />
-          <TextBlock Grid.Column="3" Text="Minutes to generate" Classes="note"
-                     HorizontalAlignment="Right" />
-          <TextBlock Grid.Row="1" Text="Used by the script" />
-          <TextBlock x:Name="UsedCount" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Right" />
-          <TextBlock x:Name="UsedSize" Grid.Row="1" Grid.Column="2" HorizontalAlignment="Right" />
-          <TextBlock x:Name="UsedMinutes" Grid.Row="1" Grid.Column="3" HorizontalAlignment="Right" />
-          <TextBlock Grid.Row="2" Text="Unused" />
-          <TextBlock x:Name="UnusedCount" Grid.Row="2" Grid.Column="1" HorizontalAlignment="Right" />
-          <TextBlock x:Name="UnusedSize" Grid.Row="2" Grid.Column="2" HorizontalAlignment="Right" />
-          <TextBlock x:Name="UnusedMinutes" Grid.Row="2" Grid.Column="3" HorizontalAlignment="Right" />
+        <Grid Classes="table" ColumnDefinitions="*,Auto,Auto,Auto" RowDefinitions="Auto,Auto,Auto"
+              ColumnSpacing="18">
+          <Border Classes="partline" />
+          <Border Grid.Row="1" Classes="partline" />
+          <Border Grid.Row="2" Classes="partline" />
+          <TextBlock Grid.Column="1" Text="Takes" Classes="aside" />
+          <TextBlock Grid.Column="2" Text="Size on disk" Classes="aside" />
+          <TextBlock Grid.Column="3" Text="Minutes to generate" Classes="aside" />
+          <TextBlock Grid.Row="1" Classes="row" Text="Used by the script" />
+          <TextBlock x:Name="UsedCount" Grid.Row="1" Grid.Column="1" />
+          <TextBlock x:Name="UsedSize" Grid.Row="1" Grid.Column="2" />
+          <TextBlock x:Name="UsedMinutes" Grid.Row="1" Grid.Column="3" />
+          <TextBlock Grid.Row="2" Classes="row" Text="Unused" />
+          <TextBlock x:Name="UnusedCount" Grid.Row="2" Grid.Column="1" />
+          <TextBlock x:Name="UnusedSize" Grid.Row="2" Grid.Column="2" />
+          <TextBlock x:Name="UnusedMinutes" Grid.Row="2" Grid.Column="3" />
         </Grid>
-        <TextBlock x:Name="MistakesText" Classes="note" TextWrapping="Wrap" />
-        <StackPanel Spacing="4">
-          <RadioButton x:Name="KeepButton" GroupName="Which" Content="Keep all takes"
-                       Margin="0,0,0,8" />
-          <RadioButton x:Name="UnusedButton" GroupName="Which" Content="Delete unused takes only" />
-          <TextBlock Classes="note" TextWrapping="Wrap" Margin="28,0,0,8"
-                     Text="The script sounds the same. The takes that are left are numbered again from 1." />
-          <RadioButton x:Name="AllButton" GroupName="Which" Content="⚠ Delete all takes" />
-          <TextBlock Classes="note" TextWrapping="Wrap" Margin="28,0,0,0"
+        <TextBlock x:Name="MistakesText" Classes="aside" Margin="0,11,0,0" />
+        <StackPanel Margin="0,10,0,0">
+          <RadioButton x:Name="KeepButton" GroupName="Which" Content="Keep all takes" />
+          <RadioButton x:Name="UnusedButton" GroupName="Which" Content="Delete unused takes only"
+                       Margin="0,4,0,0" />
+          <TextBlock Classes="aside" Margin="24,0,0,0"
+                     Text="The script sounds the same. The takes left are numbered again from 1." />
+          <RadioButton x:Name="AllButton" GroupName="Which" Margin="0,4,0,0">
+            <StackPanel Orientation="Horizontal">
+              <Path Classes="sign" Stroke="{DynamicResource DangerBrush}" />
+              <TextBlock Classes="all" Text="Delete all takes" FontWeight="SemiBold" />
+            </StackPanel>
+          </RadioButton>
+          <TextBlock Classes="aside" Margin="24,0,0,0"
                      Text="The script loses all of its speech, and has to be generated again." />
         </StackPanel>
-        <StackPanel Spacing="4">
-          <CheckBox x:Name="SoundsBox" Content="Also delete the synthesized sounds of this script" />
-          <TextBlock x:Name="SoundsText" Classes="note" TextWrapping="Wrap" Margin="28,0,0,0" />
-        </StackPanel>
+        <Border Classes="partline" Margin="0,14,0,8" />
+        <CheckBox x:Name="SoundsBox" Content="Also delete the synthesized sounds of this script" />
+        <TextBlock x:Name="SoundsText" Classes="aside" Margin="24,0,0,0" />
       </StackPanel>
     </ScrollViewer>
-    <Panel Grid.Row="1" Margin="0,16,0,0">
-      <m:HelpButton />
-      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-        <Button x:Name="DeleteButton" Classes="danger" Content="Delete" Click="OnDelete" />
-        <Button Content="Cancel" IsCancel="True" Click="OnCancel" />
-      </StackPanel>
-    </Panel>
+    <Border Grid.Row="1" Classes="footer">
+      <Panel>
+        <m:HelpButton />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"
+                    Spacing="8">
+          <Button x:Name="DeleteButton" Classes="danger" Content="Delete" Click="OnDelete" />
+          <Button Content="Cancel" IsCancel="True" Click="OnCancel" />
+        </StackPanel>
+      </Panel>
+    </Border>
   </Grid>
 </Window>

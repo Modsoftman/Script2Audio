@@ -14,6 +14,7 @@ public class ImportConflictWindow: Window {
     readonly RadioButton useImported, renameImported, renameOwn;
     readonly TextBox nameBox;
     readonly TextBlock mistakeText;
+    readonly Border mistakePanel;
     readonly Button nextButton;
 
     // The XAML loader needs a constructor without parameters.
@@ -33,18 +34,25 @@ public class ImportConflictWindow: Window {
         renameOwn = this.FindControl<RadioButton>("RenameOwnButton");
         nameBox = this.FindControl<TextBox>("NameBox");
         mistakeText = this.FindControl<TextBlock>("MistakeText");
+        mistakePanel = this.FindControl<Border>("MistakePanel");
         nextButton = this.FindControl<Button>("NextButton");
 
+        string kind = conflict.Kind switch {
+            ImportKind.Voice         => "Character · ",
+            ImportKind.Sound         => "Sound · ",
+            ImportKind.Pronunciation => "Pronunciation · ",
+            ImportKind.Metadata      => "Metadata · ",
+            _                        => "",
+        };
+        this.FindControl<TextBlock>("NameText").Text = kind + conflict.Name;
         this.FindControl<TextBlock>("QuestionText").Text = conflict.Kind switch {
             ImportKind.Voice =>
-                $"Both scripts have a character called {conflict.Name}, with different settings.",
+                "Both scripts have a character with this name, with different settings.",
             ImportKind.Sound =>
-                $"Both scripts have a sound called {conflict.Name}, with different settings.",
+                "Both scripts have a sound with this name, with different settings.",
             ImportKind.Pronunciation =>
-                $"Both scripts say how to pronounce “{conflict.Name}”, but not the same way.",
-            ImportKind.Metadata => $"The metadata of the two scripts has a different " +
-                                   $"{conflict.Name.ToLowerInvariant()}.",
-            _ => $"{conflict.Name} is different in the two scripts.",
+                "Both scripts say how to pronounce this, but not the same way.",
+            _ => "This is different in the two scripts.",
         };
         this.FindControl<TextBlock>("OwnText").Text = Describe(conflict.OwnText);
         this.FindControl<TextBlock>("ImportedLabel").Text = $"In {fileName}";
@@ -56,7 +64,7 @@ public class ImportConflictWindow: Window {
                                  "is imported. No speech has to be generated again.",
             _ => "",
         };
-        this.FindControl<TextBlock>("NoteText").IsVisible =
+        this.FindControl<StackPanel>("NotePanel").IsVisible =
             conflict.Kind is not (ImportKind.Sound or ImportKind.Metadata);
         this.FindControl<TextBlock>("CountText").Text = $"{number} of {count}";
         nextButton.Content = number == count ? "Import" : "Next";
@@ -77,7 +85,8 @@ public class ImportConflictWindow: Window {
     void ShowMistake() {
         nameBox.IsEnabled = IsRename;
         string mistake = IsRename ? importer.DescribeMistake(conflict, nameBox.Text ?? "") : null;
-        mistakeText.Text = mistake ?? "";
+        mistakeText.Text = mistake ?? " ";
+        mistakePanel.Opacity = mistake is null ? 0 : 1;
         nextButton.IsEnabled = mistake is null;
     }
 

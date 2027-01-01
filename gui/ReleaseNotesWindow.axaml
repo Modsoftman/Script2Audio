@@ -6,22 +6,40 @@
         m:HelpLink.Topic="update-script2audio"
         Title="Release Notes" Width="560" Height="600" MinWidth="360" MinHeight="300"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
-  <DockPanel Margin="20">
-    <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12"
-          Margin="0,12,0,0">
-      <m:HelpButton />
-      <HyperlinkButton x:Name="PageLink" Grid.Column="1" Padding="0" VerticalAlignment="Center"
-                       Content="See the releases on GitHub" />
-      <Button x:Name="CloseButton" Grid.Column="2" Content="Close" MinWidth="80"
-              HorizontalContentAlignment="Center" IsDefault="True" IsCancel="True"
-              Click="OnClose" />
-    </Grid>
-    <TextBlock x:Name="StatusText" DockPanel.Dock="Top" TextWrapping="Wrap"
-               Text="Getting the release notes from GitHub…" />
-    <ScrollViewer x:Name="NotesScroller" Focusable="True"
+  <Grid RowDefinitions="Auto,*,Auto">
+    <Border BorderBrush="{DynamicResource RuleBrush}" BorderThickness="0,0,0,1" Margin="20,0"
+            Padding="0,15,0,13">
+      <TextBlock Classes="headline" Text="Release Notes" />
+    </Border>
+    <!-- The list, or what there is to say instead of it. -->
+    <ScrollViewer x:Name="NotesScroller" Grid.Row="1" Focusable="True"
                   HorizontalScrollBarVisibility="Disabled"
                   AutomationProperties.Name="Release notes">
-      <StackPanel x:Name="ReleaseList" Spacing="6" Margin="0,0,12,0" />
+      <StackPanel Margin="20,15,20,18">
+        <TextBlock x:Name="StatusText" TextWrapping="Wrap"
+                   Foreground="{DynamicResource QuietBrush}"
+                   Text="Getting the release notes from GitHub…" />
+        <Border x:Name="ErrorPanel" Classes="warning" IsVisible="False">
+          <StackPanel Spacing="4">
+            <DockPanel>
+              <Path Classes="sign" />
+              <TextBlock Classes="what" Text="Couldn't get the release notes from GitHub." />
+            </DockPanel>
+            <TextBlock x:Name="ErrorText" TextWrapping="Wrap" />
+          </StackPanel>
+        </Border>
+        <StackPanel x:Name="ReleaseList" Spacing="6" />
+      </StackPanel>
     </ScrollViewer>
-  </DockPanel>
+    <Border Grid.Row="2" Classes="footer">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+        <m:HelpButton />
+        <HyperlinkButton x:Name="PageLink" Grid.Column="1" Padding="0" VerticalAlignment="Center"
+                         Content="See the releases on GitHub" />
+        <Button x:Name="CloseButton" Grid.Column="2" Content="Close" MinWidth="80"
+                VerticalAlignment="Center" HorizontalContentAlignment="Center" IsDefault="True"
+                IsCancel="True" Click="OnClose" />
+      </Grid>
+    </Border>
+  </Grid>
 </Window>

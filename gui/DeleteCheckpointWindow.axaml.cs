@@ -21,7 +21,11 @@ public class DeleteCheckpointWindow: Window {
         list = this.FindControl<ListBox>("CheckpointList");
         var deleteButton = this.FindControl<Button>("DeleteButton");
         list.ItemsSource = history.Checkpoints.Select(checkpoint => checkpoint.Name).ToArray();
-        list.SelectionChanged += (_, _) => deleteButton.IsEnabled = list.SelectedItems.Count > 0;
+        var countText = this.FindControl<TextBlock>("CountText");
+        list.SelectionChanged += (_, _) => {
+            deleteButton.IsEnabled = list.SelectedItems.Count > 0;
+            countText.Text = $"{list.SelectedItems.Count} selected";
+        };
     }
 
     void OnDelete(object sender, RoutedEventArgs e) {

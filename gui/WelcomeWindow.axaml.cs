@@ -4,9 +4,11 @@
 // user wants it, and false if they don't.
 
 using System;
+using System.IO;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Threading;
 
 public class WelcomeWindow: Window {
@@ -26,6 +28,9 @@ public class WelcomeWindow: Window {
         dotTimer = new DispatcherTimer { Interval = DotTime };
         dotTimer.Tick += (_, _) => ShowNextDot();
         ShowNextDot();
+        // This reads it in the background, as the window has to open at once.
+        this.FindControl<CoverHeader>("Cover").Path =
+            Path.Combine(MainWindow.ExampleFolder, "art", "cover.jpg");
         Opened += (_, _) => {
             if(!HasResult) dotTimer.Start();
         };
@@ -43,11 +48,15 @@ public class WelcomeWindow: Window {
     // Whether ShowResult has been called.
     public bool HasResult { get; private set; }
 
-    // Says what the check found instead of that it checks.
-    public void ShowResult(string result) {
+    // Says what the check found instead of that it checks. "isLatest" is whether there is nothing
+    // newer.
+    public void ShowResult(string result, bool isLatest = false) {
         HasResult = true;
         dotTimer.Stop();
-        checkText.Text = result;
+        checkText.Text = isLatest ? $"✓  {result}" : result;
+        if(isLatest) {
+            checkText[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("AudioBrush");
+        }
         dotsText.IsVisible = false;
     }
 

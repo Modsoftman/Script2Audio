@@ -4,42 +4,64 @@
         xmlns:m="using:"
         x:Class="DeleteAllTakesWindow"
         m:HelpLink.Topic="delete-takes-of-the-whole-script"
-        Title="⚠ Delete All Takes" Width="500" SizeToContent="Height" CanResize="False"
+        Title="⚠ Delete All Takes" Width="516" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
-  <Grid RowDefinitions="*,Auto" Margin="20">
-    <ScrollViewer Classes="dialog">
-      <StackPanel Spacing="16">
-        <Border BorderBrush="{DynamicResource DangerBrush}" BorderThickness="2" CornerRadius="5"
-                Padding="16">
-          <StackPanel Spacing="12">
-            <TextBlock x:Name="WarningText" Text="⚠ WARNING: ALL SPEECH WILL BE DELETED ⚠" FontWeight="Bold" FontSize="{DynamicResource SectionTextSize}"
-                       Foreground="{DynamicResource DangerBrush}" HorizontalAlignment="Center"
-                       TextAlignment="Center" TextWrapping="Wrap" />
-            <TextBlock x:Name="TotalsText" TextWrapping="Wrap" FontWeight="Bold" />
+  <Grid RowDefinitions="*,Auto">
+    <ScrollViewer>
+      <StackPanel Margin="20,17,20,16">
+        <TextBlock x:Name="HeadingText" Classes="headline" Text="Delete All Takes" />
+        <Border x:Name="WarningPanel" Classes="warning" Padding="12,10" Margin="0,11,0,0">
+          <StackPanel Spacing="6">
+            <DockPanel>
+              <Path Classes="sign" />
+              <TextBlock x:Name="WarningText" Classes="what" Text="ALL SPEECH WILL BE DELETED" />
+            </DockPanel>
+            <TextBlock x:Name="TotalsText" TextWrapping="Wrap" FontWeight="SemiBold" />
             <TextBlock x:Name="CostText" TextWrapping="Wrap" />
-            <TextBlock x:Name="SoundsText" TextWrapping="Wrap" IsVisible="False" />
-            <TextBlock TextWrapping="Wrap"
-                       Text="⚠ You will never get the same performances back. TaskAGI performs the same words differently each time." />
-            <TextBlock x:Name="OthersText" TextWrapping="Wrap"
-                       Text="⚠ Any other script with exactly the same dialogs loses their speech too." />
-            <TextBlock x:Name="UndoText" TextWrapping="Wrap"
-                       Text="⚠ Undo only works until you close this script. After that, nothing can bring the speech back." />
           </StackPanel>
         </Border>
-        <CheckBox x:Name="KeepScriptBox" IsChecked="True" IsVisible="False"
-                  Content="Keep the takes of the script that is open" />
-        <TextBlock x:Name="MistakesText" Classes="note" TextWrapping="Wrap" />
+        <StackPanel x:Name="KeepPanel" IsVisible="False">
+          <CheckBox x:Name="KeepScriptBox" IsChecked="True" IsVisible="False" Margin="0,8,0,8"
+                    Content="Keep the takes of the script that is open" />
+          <Border Classes="partline" />
+        </StackPanel>
+        <!-- The rest of what would be lost. -->
+        <StackPanel x:Name="LossPanel" Spacing="9" Margin="0,12,0,0">
+          <TextBlock x:Name="OthersText" TextWrapping="Wrap"
+                     Text="Any other script with exactly the same dialogs loses their speech too." />
+          <TextBlock TextWrapping="Wrap"
+                     Text="You will never get the same performances back. TaskAGI performs the same words differently each time." />
+          <TextBlock x:Name="SoundsText" Classes="aside" IsVisible="False" />
+          <TextBlock x:Name="MistakesText" Classes="aside" IsVisible="False" />
+          <Border x:Name="LostPanel" Classes="warning" IsVisible="False">
+            <DockPanel>
+              <Path Classes="sign" />
+              <TextBlock x:Name="LostText" Classes="what" />
+            </DockPanel>
+          </Border>
+          <TextBlock x:Name="UndoText" TextWrapping="Wrap" FontWeight="SemiBold"
+                     Foreground="{DynamicResource DangerBrush}"
+                     Text="Undo only works until you close this script. After that, nothing can bring the speech back." />
+        </StackPanel>
       </StackPanel>
     </ScrollViewer>
-    <Panel Grid.Row="1" Margin="0,16,0,0">
-      <m:HelpButton />
-      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-        <Button x:Name="DeleteAllButton" Classes="danger" Content="⚠ Delete All Takes"
-                Click="OnDelete" />
-        <!-- Enter and Escape both press this. -->
-        <Button x:Name="KeepButton" Content="Cancel" IsDefault="True" IsCancel="True"
-                Click="OnCancel" />
-      </StackPanel>
-    </Panel>
+    <Border Grid.Row="1" Classes="footer">
+      <Panel>
+        <m:HelpButton />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"
+                    Spacing="8">
+          <Button x:Name="DeleteAllButton" Classes="danger" Click="OnDelete"
+                  AutomationProperties.Name="Delete All Takes">
+            <StackPanel Orientation="Horizontal">
+              <Path Classes="sign" />
+              <TextBlock Text="Delete All Takes" />
+            </StackPanel>
+          </Button>
+          <!-- Enter and Escape both press this. -->
+          <Button x:Name="KeepButton" Content="Cancel" IsDefault="True" IsCancel="True"
+                  Click="OnCancel" />
+        </StackPanel>
+      </Panel>
+    </Border>
   </Grid>
 </Window>

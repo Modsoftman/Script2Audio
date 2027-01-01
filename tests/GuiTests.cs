@@ -1138,7 +1138,7 @@ public sealed class GuiTests: IDisposable {
             Assert.Equal("Script2Audio-Setup-9.1.0-win-x64.exe", Path.GetFileName(setup));
             Assert.Equal(gitHub.Setup, File.ReadAllBytes(setup));
             // The setup couldn't be started here, so the window stays open.
-            Assert.StartsWith("The setup couldn't be started.", Message(window));
+            Assert.StartsWith("The setup couldn't be started", Message(window));
             Assert.True(window.IsVisible);
             return Task.CompletedTask;
         }, window => {

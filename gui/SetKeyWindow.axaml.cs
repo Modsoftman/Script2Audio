@@ -16,7 +16,8 @@ public class SetKeyWindow: Window {
     readonly TextBox keyBox;
     readonly ComboBox dayBox;
     readonly Button saveButton;
-    readonly TextBlock keyStatus;
+    readonly TextBlock keyStatus, checkingText;
+    readonly Border keyProblem;
     readonly string saved;
     readonly Func<string, CancellationToken, Task> checkKey;
     readonly CancellationTokenSource closing = new();
@@ -41,10 +42,12 @@ public class SetKeyWindow: Window {
         dayBox.SelectedItem = rolloverDay;
         saveButton = this.FindControl<Button>("SaveButton");
         keyStatus = this.FindControl<TextBlock>("KeyStatus");
+        checkingText = this.FindControl<TextBlock>("CheckingText");
+        keyProblem = this.FindControl<Border>("KeyProblem");
         var environmentText = this.FindControl<TextBlock>("EnvironmentText");
         environmentText.Text = $"The environment variable {ApiKey.Variable} is set, and is used " +
                                "instead of this key.";
-        environmentText.IsVisible = isOverridden;
+        this.FindControl<Border>("EnvironmentPanel").IsVisible = isOverridden;
         keyBox.TextChanged += (_, _) => Check();
         keyBox.Text = saved;
         Check();
@@ -56,7 +59,7 @@ public class SetKeyWindow: Window {
 
         void Check() {
             bool isValid = Key == "" || ApiKey.IsValid(Key);
-            keyStatus.Text = isValid ? " " : "A key can't have spaces or special characters in it.";
+            ShowProblem(isValid ? null : "A key can't have spaces or special characters in it.");
             saveButton.IsEnabled = isValid;
         }
     }
@@ -67,18 +70,26 @@ public class SetKeyWindow: Window {
 
     public int RolloverDay => (int)dayBox.SelectedItem;
 
+    // Says what is wrong with the key, or nothing if that is null. The room for it stays.
+    void ShowProblem(string problem) {
+        keyStatus.Text = problem ?? " ";
+        keyProblem.Opacity = problem is null ? 0 : 1;
+    }
+
     // The key that is already saved isn't checked again, so that the day can be changed without a
     // connection.
     async void OnSave(object sender, RoutedEventArgs e) {
         if(Key != "" && Key != saved) {
             keyBox.IsEnabled = dayBox.IsEnabled = saveButton.IsEnabled = false;
-            keyStatus.Text = "Checking the key…";
+            ShowProblem(null);
+            checkingText.IsVisible = true;
             try {
                 await checkKey(Key, closing.Token);
             } catch(TaskAgiException ex) {
                 if(closing.IsCancellationRequested) return;
                 keyBox.IsEnabled = dayBox.IsEnabled = saveButton.IsEnabled = true;
-                keyStatus.Text = ex.Message;
+                checkingText.IsVisible = false;
+                ShowProblem(ex.Message);
                 keyBox.Focus();
                 return;
             } catch(OperationCanceledException) {

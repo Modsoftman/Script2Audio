@@ -6,18 +6,33 @@
         m:HelpLink.Topic="save-a-copy-with-all-its-files"
         Title="Save As Directory" Width="520" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
-  <Grid RowDefinitions="*,Auto" Margin="20">
-    <ScrollViewer Classes="dialog">
-      <StackPanel Spacing="14">
-        <TextBlock TextWrapping="Wrap"
+  <Grid RowDefinitions="*,Auto">
+    <ScrollViewer>
+      <StackPanel Margin="20,17,20,16">
+        <TextBlock Classes="headline" Text="Save As Directory" />
+        <TextBlock TextWrapping="Wrap" Margin="0,8,0,12"
                    Text="Saves a copy of the script in a directory, together with the files that it uses. You then go on with the copy." />
-        <StackPanel Spacing="6">
-          <Button x:Name="ChooseButton" Content="Choose _Directory…" Click="OnChoose" />
-          <TextBlock x:Name="DirectoryText" TextWrapping="Wrap" FontWeight="SemiBold" />
-          <TextBlock x:Name="ExplanationText" Classes="note" TextWrapping="Wrap" />
-        </StackPanel>
+        <!-- There is room for a path of two lines, and for the longer of the texts under it, so that
+             less moves once a directory is chosen. -->
+        <DockPanel HorizontalSpacing="14" m:TextSizes.MinHeight="40">
+          <Button x:Name="ChooseButton" Content="Choose _Directory…" VerticalAlignment="Center"
+                  Click="OnChoose" />
+          <TextBlock x:Name="DirectoryText" TextWrapping="Wrap" FontWeight="SemiBold"
+                     VerticalAlignment="Center" />
+        </DockPanel>
+        <Panel m:TextSizes.MinHeight="54" Margin="0,8,0,0">
+          <TextBlock x:Name="ExplanationText" Classes="aside" />
+          <Border x:Name="DirectoryMistake" Classes="warning" VerticalAlignment="Top">
+            <DockPanel>
+              <Path Classes="sign" />
+              <TextBlock Classes="what"
+                         Text="The script is in that directory already. Choose another, or make a new one." />
+            </DockPanel>
+          </Border>
+        </Panel>
+        <Border Classes="partline" Margin="0,8,0,14" />
         <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto"
-              ColumnSpacing="12" RowSpacing="8">
+              ColumnSpacing="15" RowSpacing="9">
           <TextBlock Grid.Row="0" Text="Sounds" VerticalAlignment="Center" />
           <ComboBox Grid.Row="0" Grid.Column="1" x:Name="SoundsBox" IsEditable="True" Classes="applies"
                     HorizontalAlignment="Stretch" PlaceholderText="In the directory itself"
@@ -34,18 +49,26 @@
           <ComboBox Grid.Row="3" Grid.Column="1" x:Name="SpeechBox" HorizontalAlignment="Stretch"
                     AutomationProperties.Name="Generated speech" />
         </Grid>
-        <TextBlock Classes="note" TextWrapping="Wrap"
+        <Border x:Name="NameMistake" Classes="warning" Margin="0,11,0,0">
+          <DockPanel>
+            <Path Classes="sign" />
+            <TextBlock x:Name="MistakeText" Classes="what" />
+          </DockPanel>
+        </Border>
+        <Border Classes="partline" Margin="0,14,0,11" />
+        <TextBlock Classes="aside"
                    Text="Choose a subdirectory for each, or type another name. Leave it empty to put the files next to the script. Chapters are only those in files of their own. With the speech, the script can be played on another computer without generating it again." />
-        <TextBlock x:Name="MistakeText" TextWrapping="Wrap"
-                   Foreground="{DynamicResource DangerBrush}" />
       </StackPanel>
     </ScrollViewer>
-    <Panel Grid.Row="1" Margin="0,14,0,0">
-      <m:HelpButton />
-      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-        <Button x:Name="SaveButton" Content="Save" IsDefault="True" Click="OnSave" />
-        <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" Click="OnCancel" />
-      </StackPanel>
-    </Panel>
+    <Border Grid.Row="1" Classes="footer">
+      <Panel>
+        <m:HelpButton />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"
+                    Spacing="8">
+          <Button x:Name="SaveButton" Content="Save" IsDefault="True" Click="OnSave" />
+          <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" Click="OnCancel" />
+        </StackPanel>
+      </Panel>
+    </Border>
   </Grid>
 </Window>

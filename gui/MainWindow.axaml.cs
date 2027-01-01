@@ -861,7 +861,7 @@ public class MainWindow: Window {
 
     // The documents that come with the app.
     static string DocumentsFolder => Path.Combine(AppContext.BaseDirectory, "docs");
-    static string ExampleFolder => Path.Combine(DocumentsFolder, "example");
+    public static string ExampleFolder => Path.Combine(DocumentsFolder, "example");
 
     // Ends once WelcomeAsync has kept the speech of the examples, if it does.
     Task keepingExamples = Task.CompletedTask;
@@ -1127,9 +1127,9 @@ public class MainWindow: Window {
         } catch(Exception ex) when(IsFileError(ex)) {
             scroller.Opacity = 1;
             status.Text = lastStatus;
-            await MessageWindow.ShowAsync(this,
-                $"Couldn't open {(isTutorial ? "the example tutorial" : newPath)}.\n\n" +
-                ex.Message, "OK");
+            await MessageWindow.ShowErrorAsync(this,
+                $"Couldn't open the {(isTutorial ? "example tutorial" : "script")}",
+                isTutorial ? null : newPath, ex.Message);
             return false;
         }
     }
@@ -1154,13 +1154,13 @@ public class MainWindow: Window {
         if(text is not { Mistake: null }) return;
         string title = text.Title;
         string message = $"{link} says that it is a chapter of this script, but the script has " +
-                         "no link to it. Do you want to add it as the last chapter?";
+                         "no link to it. It would be added as the last chapter.";
         if(Document.Entries.Any(entry => entry.StartsChapter && entry.Title == title)) {
             message += $"\n\nThere is already a chapter called “{title}”, which may be " +
                        "the same one.";
         }
-        if(await MessageWindow.ShowAsync(this, message, "Add Chapter", "Cancel") !=
-           "Add Chapter") {
+        if(await MessageWindow.AskAsync(this, "Add this chapter to the script?", message,
+                                        ["Add Chapter", "Cancel"]) != "Add Chapter") {
             return;
         }
         LinkToFile(null, link, text);
@@ -1176,7 +1176,7 @@ public class MainWindow: Window {
             : text.Mistake ?? (ChapterLinks.HasOtherChapters(text.Lines)
                 ? "There is more than one chapter in it, and a file can only have one." : null);
         if(mistake is null) return text;
-        await MessageWindow.ShowAsync(this, $"{chapter} can't be used.\n\n{mistake}", "OK");
+        await MessageWindow.ShowErrorAsync(this, "This file can't be used", chapter, mistake);
         return null;
     }
 
@@ -1205,10 +1205,10 @@ public class MainWindow: Window {
         bool isSame = path is not null &&
                       ChapterLinks.IsSameFile(Path.GetFullPath(newPath), Path.GetFullPath(path));
         if(isSame && scriptFiles.FindConflicts(Document) is { Count: > 0 } conflicts) {
-            string answer = await MessageWindow.ShowAsync(this,
+            string answer = await MessageWindow.AskAsync(this, "Save over another app's changes?",
                 "Another app has changed what you are about to save over:\n\n" +
-                $"{string.Join('\n', conflicts)}\n\nIf you save anyway, those changes are lost.",
-                "Save Anyway", "Cancel");
+                string.Join('\n', conflicts), ["Save Anyway", "Cancel"],
+                "If you save anyway, those changes are lost.", danger: "Save Anyway");
             if(answer != "Save Anyway") return false;
         }
 
@@ -1220,7 +1220,8 @@ public class MainWindow: Window {
                 scriptFiles.SaveAs(Document, newPath);
             }
         } catch(Exception ex) when(IsFileError(ex)) {
-            await MessageWindow.ShowAsync(this, $"Couldn't save {newPath}.\n\n{ex.Message}", "OK");
+            await MessageWindow.ShowErrorAsync(this, "Couldn't save the script", newPath,
+                                               ex.Message);
             return false;
         }
         string message = $"Saved {newPath}";
@@ -1239,9 +1240,9 @@ public class MainWindow: Window {
         List<string> blocking = ScriptDocumentChecker.Check(Document, Folder, files)
             .Where(problem => problem.BlocksSaving).Select(problem => problem.Message).ToList();
         if(blocking.Count == 0) return true;
-        await MessageWindow.ShowAsync(this,
-            "The script can't be saved until these are put right, because they would be " +
-            "read back as something else:\n\n" + string.Join('\n', blocking), "OK");
+        await MessageWindow.ShowErrorAsync(this, "The script can't be saved yet",
+            "These have to be put right first, because they would be read back as something else:",
+            string.Join('\n', blocking));
         return false;
     }
 
@@ -1289,8 +1290,8 @@ public class MainWindow: Window {
         string newPath = Path.Combine(newFolder, Path.GetFileName(path));
         if(!await CheckCanSaveAsync()) return false;
         if(File.Exists(newPath)) {
-            string answer = await MessageWindow.ShowAsync(this,
-                $"{newPath} is there already. Do you want to replace it?", "Replace", "Cancel");
+            string answer = await MessageWindow.AskAsync(this, "Replace this script?",
+                $"{newPath} is there already.", ["Replace", "Cancel"], danger: "Replace");
             if(answer != "Replace") return false;
         }
 
@@ -1340,7 +1341,7 @@ public class MainWindow: Window {
         }
         if(problem is not null) {
             status.Text = "";
-            await MessageWindow.ShowAsync(this, $"Couldn't save {newPath}.\n\n{problem}", "OK");
+            await MessageWindow.ShowErrorAsync(this, "Couldn't save the script", newPath, problem);
             return false;
         }
         string message = $"Saved {newPath}, with its files";
@@ -1516,10 +1517,10 @@ public class MainWindow: Window {
             foreach(RecoveryCopy copy in copies) {
                 string name = copy.ScriptPath is null
                     ? "a new script" : Path.GetFileName(copy.ScriptPath);
-                string answer = await MessageWindow.ShowAsync(this,
+                string answer = await MessageWindow.AskAsync(this, "Recover your changes?",
                     "script2audio closed unexpectedly. Do you want to recover your changes to " +
-                    $"{name} from {copy.KeptAt:g}?\n\nDiscard deletes them for good.",
-                    "Recover", "Discard", "Later");
+                    $"{name} from {copy.KeptAt:g}?", ["Recover", "Discard", "Later"],
+                    "Discard deletes them for good.", danger: "Discard");
                 if(answer == "Discard") RecoveryStore.Discard(copy);
                 if(answer == "Recover" && await RecoverAsync(copy)) return true;
             }
@@ -1544,9 +1545,8 @@ public class MainWindow: Window {
             ShowDocument(document, recovered, "Recovered your changes, which aren't saved yet");
             savedRecipes = []; // nobody knows which of them are in the file
         } catch(Exception ex) when(IsFileError(ex)) {
-            await MessageWindow.ShowAsync(this,
-                $"The changes couldn't be recovered.\n\n{ex.Message}\n\n" +
-                $"They are in this file:\n{copy.File}", "OK");
+            await MessageWindow.ShowErrorAsync(this, "The changes couldn't be recovered",
+                                               $"They are in this file:\n{copy.File}", ex.Message);
             return false;
         }
         // This window has a copy of its own by now, unless it couldn't be made.
@@ -1570,14 +1570,17 @@ public class MainWindow: Window {
             string text = "Another app has changed what you have open:\n\n" +
                           $"{string.Join('\n', changed.Select(file => file.Name))}\n\n" +
                           "Do you want to reload it? This also starts a new history.";
+            string lost = null;
             List<string> edited =
                 changed.Where(file => file.IsEdited).Select(file => file.Name).ToList();
             if(edited.Count > 0) {
-                text += "\n\nThis would lose the changes that you haven't saved in " +
-                        $"{string.Join(", ", edited)}.";
+                lost = "This would lose the changes that you haven't saved in " +
+                       $"{string.Join(", ", edited)}.";
             }
             ScriptDocument asked = Document;
-            string answer = await MessageWindow.ShowAsync(this, text, "Reload", "Keep Mine");
+            string answer = await MessageWindow.AskAsync(
+                this, "The script has changed", text, ["Reload", "Keep Mine"], lost,
+                danger: lost is null ? null : "Reload");
             if(Document != asked) return;
             if(answer == "Reload" && await ReloadAsync(changed)) return;
             foreach(ChangedFile file in changed) declined[file.Path] = file.Contents;
@@ -1593,11 +1596,11 @@ public class MainWindow: Window {
             (ScriptDocument document, ScriptFiles next) = scriptFiles.Reload(Document, changed);
             IReadOnlyList<string> dropped = scriptFiles.FindDropped(Document, next);
             if(dropped.Count > 0) {
-                string answer = await MessageWindow.ShowAsync(this,
+                string answer = await MessageWindow.AskAsync(this, "Reload without your changes?",
                     "The script doesn't link to these any more, and you have changes in them " +
-                    $"that aren't saved:\n\n{string.Join('\n', dropped)}\n\n" +
-                    "Reloading would lose them.",
-                    "Reload Anyway", "Keep Mine");
+                    $"that aren't saved:\n\n{string.Join('\n', dropped)}",
+                    ["Reload Anyway", "Keep Mine"], "Reloading would lose them.",
+                    danger: "Reload Anyway");
                 if(answer != "Reload Anyway") return false;
             }
             // This goes to the chapter that was reloaded. If there are several, it is the one that
@@ -1629,7 +1632,8 @@ public class MainWindow: Window {
             }
             return true;
         } catch(Exception ex) when(IsFileError(ex)) {
-            await MessageWindow.ShowAsync(this, $"Couldn't reload it.\n\n{ex.Message}", "OK");
+            await MessageWindow.ShowErrorAsync(this, "Couldn't reload the script", null,
+                                               ex.Message);
             return false;
         }
     }
@@ -1700,8 +1704,9 @@ public class MainWindow: Window {
     async Task<bool> ConfirmLosingChangesAsync() {
         if(!IsModified) return true;
         string name = path is null ? "the new script" : Path.GetFileName(path);
-        string answer = await MessageWindow.ShowAsync(
-            this, $"Do you want to save your changes to {name}?", "Save", "Don't Save", "Cancel");
+        string answer = await MessageWindow.AskAsync(
+            this, "Save your changes?", $"You have changes to {name} that aren't saved.",
+            ["Save", "Don't Save", "Cancel"], danger: "Don't Save");
         return answer switch {
             "Save"       => await SaveAsync(),
             "Don't Save" => true,
@@ -1726,8 +1731,8 @@ public class MainWindow: Window {
         if(newPath is null) return false;
         if(!HasScriptExtension(newPath)) {
             // Adding it here could replace a file that the dialog didn't ask about.
-            await MessageWindow.ShowAsync(this,
-                $"A script file's name must end in {ScriptParser.FileExtension}.", "OK");
+            await MessageWindow.TellAsync(this, "Choose another name",
+                $"A script file's name must end in {ScriptParser.FileExtension}.");
             return false;
         }
         return IsReadOnly ? await SaveExampleAsync(newPath) : await SaveFileAsync(newPath);
@@ -1741,7 +1746,8 @@ public class MainWindow: Window {
         try {
             await Task.Run(() => ExampleScript.SaveCopy(example, newPath));
         } catch(Exception ex) when(IsFileError(ex)) {
-            await MessageWindow.ShowAsync(this, $"Couldn't save {newPath}.\n\n{ex.Message}", "OK");
+            await MessageWindow.ShowErrorAsync(this, "Couldn't save the script", newPath,
+                                               ex.Message);
             return false;
         }
         return await OpenFileAsync(newPath);
@@ -1860,16 +1866,15 @@ public class MainWindow: Window {
         Refresh();
         if(problems.Count > 0) {
             AreProblemsOpen = true;
-            await MessageWindow.ShowAsync(this,
-                "The audio can't be made until the problems at the bottom of the window are put " +
-                "right.", "OK");
+            await MessageWindow.TellAsync(this, "The audio can't be made yet",
+                "The problems at the bottom of the window have to be put right first.");
             return false;
         }
         if(path is null && Document.Sounds.Any(s => SoundSampler.IsFile(s.Path) &&
                                                     !Path.IsPathRooted(s.Path.Trim()))) {
-            string answer = await MessageWindow.ShowAsync(this,
+            string answer = await MessageWindow.AskAsync(this, "Save the script first?",
                 "The script has to be saved first, because its sounds are found from its folder.",
-                "Save", "Cancel");
+                ["Save", "Cancel"]);
             return answer == "Save" && await SaveAsync();
         }
         return true;
@@ -1880,7 +1885,7 @@ public class MainWindow: Window {
     async Task<bool> PrepareExportAsync() {
         if(!await FinishScriptAsync()) return false;
         if(!Document.Entries.Any(entry => entry.IsDialog || entry.Cue is not null)) {
-            await MessageWindow.ShowAsync(this, Mixer.NothingToExport, "OK");
+            await MessageWindow.TellAsync(this, "Nothing to export", Mixer.NothingToExport);
             return false;
         }
         if(live.NeedsSpeech) await GenerateAsync();
@@ -1940,9 +1945,8 @@ public class MainWindow: Window {
             // The dialog that asked where to put the audio only asked about that.
             string subtitlesPath = Subtitles.PathFor(audioPath);
             if(options.Subtitles && File.Exists(subtitlesPath)) {
-                string answer = await MessageWindow.ShowAsync(this,
-                    $"{subtitlesPath} already exists. Do you want to replace these subtitles too?",
-                    "Replace", "Cancel");
+                string answer = await MessageWindow.AskAsync(this, "Replace the subtitles too?",
+                    $"{subtitlesPath} already exists.", ["Replace", "Cancel"], danger: "Replace");
                 if(answer != "Replace") return false;
             }
             FileTags tags = MakeTags();
@@ -1984,7 +1988,7 @@ public class MainWindow: Window {
             return false;
         }
         if(problem != "") {
-            await MessageWindow.ShowAsync(this, $"Couldn't export the audio.\n\n{problem}", "OK");
+            await MessageWindow.ShowErrorAsync(this, "Couldn't export the audio", null, problem);
             return false;
         }
         List<string> lines = [$"Exported {exported}"];
@@ -1993,7 +1997,8 @@ public class MainWindow: Window {
         status.Text = string.Join(". ", lines);
         // The user has to see that it isn't what they asked for.
         if(outside is not null || plan is { Target: not null, IsReached: false }) {
-            await MessageWindow.ShowAsync(this, string.Join("\n\n", lines), "OK");
+            await MessageWindow.TellAsync(this, "The audio is exported",
+                                          string.Join("\n\n", lines));
         }
         return true;
     }
@@ -2081,9 +2086,9 @@ public class MainWindow: Window {
                     Document.Sounds.Select(s => (s.Name, s.Path.Trim())), Folder, file);
             }
             if(paths.Exists(File.Exists)) {
-                string answer = await MessageWindow.ShowAsync(this,
-                    $"{target} already has {kind} with the same names. Do you want to " +
-                    "replace them? Anything else in the folder stays.", "Replace", "Cancel");
+                string answer = await MessageWindow.AskAsync(this, $"Replace the {kind}?",
+                    $"{target} already has {kind} with the same names. Anything else in the " +
+                    "folder stays.", ["Replace", "Cancel"], danger: "Replace");
                 if(answer != "Replace") return false;
             }
             problem = await new ExportWindow(live, title, write).ShowDialog<string>(this);
@@ -3881,9 +3886,9 @@ public class MainWindow: Window {
             return;
         }
         string count = DeleteAllTakesWindow.DescribeSounds(all);
-        string answer = await MessageWindow.ShowAsync(this,
-            $"There are no takes, but {count} on this computer. Do you want to delete them? They " +
-            "are made again when a script needs them, which is free.", "Delete", "Cancel");
+        string answer = await MessageWindow.AskAsync(this, "Delete the synthesized sounds?",
+            $"There are no takes, but {count} on this computer. They are made again when a " +
+            "script needs them, which is free.", ["Delete", "Cancel"], danger: "Delete");
         if(answer != "Delete") return;
         savedRecipes = [];
         speeches.DeleteAll();
@@ -5642,9 +5647,9 @@ public class MainWindow: Window {
     async Task DeleteSoundAsync(SoundEntry sound) {
         int count = Document.FindCues(sound).Count, index = Document.Sounds.IndexOf(sound);
         string cues = count == 1 ? "its cue" : $"its {count} cues";
-        string answer = await MessageWindow.ShowAsync(this,
-            $"The script uses '{sound.Name}'. Do you want to delete it and {cues}?", "Delete",
-            "Cancel");
+        string answer = await MessageWindow.AskAsync(this, "Delete this sound?",
+            $"The script uses '{sound.Name}'. Do you want to delete it and {cues}?",
+            ["Delete", "Cancel"], danger: "Delete");
         if(answer != "Delete") return;
         DeletedSound gone = null;
         history.Do(() => gone = Document.DeleteSound(sound),
@@ -5670,9 +5675,9 @@ public class MainWindow: Window {
         }
         if(Document.IsUsed(current)) {
             string name = ((VoiceEntry)current).Name;
-            await MessageWindow.ShowAsync(this,
+            await MessageWindow.TellAsync(this, "This character is used",
                 $"The script uses '{name}'. Delete those entries, or change them to use another, " +
-                "first.", "OK");
+                "first.");
             return;
         }
         IList list = Document.ListOf(current);
@@ -5683,10 +5688,11 @@ public class MainWindow: Window {
             string file = heading.File.Path;
             bool isUnwanted = false;
             if(File.Exists(ChapterLinks.Resolve(Folder, file))) {
-                string answer = await MessageWindow.ShowAsync(this,
+                string answer = await MessageWindow.AskAsync(this, "Delete the chapter's file too?",
                     "This deletes the whole chapter from the script. Do you want to delete its " +
                     $"file from the disk too?\n\n{file}\n\nThe file is only deleted when you " +
-                    "save the script.", "Delete File Too", "Keep File", "Cancel");
+                    "save the script.", ["Delete File Too", "Keep File", "Cancel"],
+                    danger: "Delete File Too");
                 if(answer is not ("Delete File Too" or "Keep File")) return;
                 isUnwanted = answer == "Delete File Too";
             }
@@ -6139,9 +6145,9 @@ public class MainWindow: Window {
     // Has the user save a script that has never been saved. Returns false if they don't.
     async Task<bool> SaveForLinksAsync() {
         if(path is not null) return true;
-        string answer = await MessageWindow.ShowAsync(this,
+        string answer = await MessageWindow.AskAsync(this, "Save the script first?",
             "The script has to be saved first, because the links to its chapters start from " +
-            "its folder.", "Save", "Cancel");
+            "its folder.", ["Save", "Cancel"]);
         return answer == "Save" && await SaveAsync();
     }
 
@@ -6165,14 +6171,14 @@ public class MainWindow: Window {
     async Task LinkToFileAsync(ScriptEntry heading, string chosen) {
         if(!Document.CanLinkToFile(heading)) return;
         if(FindChapterIn(chosen) is ScriptEntry other) {
-            await MessageWindow.ShowAsync(this,
+            await MessageWindow.TellAsync(this, "This file is already linked",
                 $"{Path.GetFileName(chosen)} is already in this script, as the chapter " +
-                $"“{titles[other]}”. A file can only be linked to once.", "OK");
+                $"“{titles[other]}”. A file can only be linked to once.");
             return;
         }
         if(!ChapterLinks.IsChapterFile(chosen)) {
-            await MessageWindow.ShowAsync(this,
-                $"The name of a chapter's file must end in {ChapterLinks.FileExtension}.", "OK");
+            await MessageWindow.TellAsync(this, "Choose another file",
+                $"The name of a chapter's file must end in {ChapterLinks.FileExtension}.");
             return;
         }
         string link = ChapterLinks.Relate(Folder, chosen);
@@ -6194,9 +6200,9 @@ public class MainWindow: Window {
                 name => IsTaken(Path.Combine(folder, name + ChapterLinks.FileExtension)));
             string copy = Path.Combine(folder, name + ChapterLinks.FileExtension);
             link = ChapterLinks.Relate(Folder, copy);
-            string answer = await MessageWindow.ShowAsync(this,
+            string answer = await MessageWindow.AskAsync(this, "Link to a copy of this file?",
                 $"{chosen}\n\n{reason}\n\nDo you want to make a copy of it for this script, " +
-                $"{link}? The file itself stays as it is.", "Link to Copy", "Cancel");
+                $"{link}? The file itself stays as it is.", ["Link to Copy", "Cancel"]);
             if(answer != "Link to Copy") return;
             try {
                 byte[] contents = ChapterLinks.MakeCopy(File.ReadAllBytes(chosen), copy, path);
@@ -6205,7 +6211,8 @@ public class MainWindow: Window {
                 using var stream = new FileStream(copy, FileMode.CreateNew);
                 stream.Write(contents);
             } catch(Exception ex) when(IsFileError(ex)) {
-                await MessageWindow.ShowAsync(this, $"Couldn't make {link}.\n\n{ex.Message}", "OK");
+                await MessageWindow.ShowErrorAsync(this, "Couldn't make the copy", link,
+                                                   ex.Message);
                 return;
             }
         }
@@ -6251,7 +6258,7 @@ public class MainWindow: Window {
                 ? "Another chapter of this script is in that file."
             : null;
         if(mistake is not null) {
-            await MessageWindow.ShowAsync(this, mistake, "OK");
+            await MessageWindow.TellAsync(this, "Choose another file", mistake);
             return;
         }
         // The file dialog has asked about replacing it.
@@ -6268,7 +6275,7 @@ public class MainWindow: Window {
         try {
             scriptFiles.SaveChapter(Document, heading.File);
         } catch(Exception ex) when(IsFileError(ex)) {
-            await MessageWindow.ShowAsync(this, $"Couldn't save {link}.\n\n{ex.Message}", "OK");
+            await MessageWindow.ShowErrorAsync(this, "Couldn't save the chapter", link, ex.Message);
             return;
         }
         status.Text = $"Saved the chapter in {link}. The script itself isn't saved yet.";
@@ -6312,16 +6319,16 @@ public class MainWindow: Window {
             : path is not null && ChapterLinks.IsSameFile(chosen, Path.GetFullPath(path))
                 ? "That is the script that you have open. Choose another name."
             : null;
-        try {
-            if(mistake is null) {
-                ScriptFiles.WriteSafely(
-                    [(chosen, ChapterExporter.Export(Document, heading, Folder, chosen))]);
-            }
-        } catch(Exception ex) when(IsFileError(ex)) {
-            mistake = $"Couldn't export the chapter.\n\n{ex.Message}";
-        }
         if(mistake is not null) {
-            await MessageWindow.ShowAsync(this, mistake, "OK");
+            await MessageWindow.TellAsync(this, "Choose another file", mistake);
+            return;
+        }
+        try {
+            ScriptFiles.WriteSafely(
+                [(chosen, ChapterExporter.Export(Document, heading, Folder, chosen))]);
+        } catch(Exception ex) when(IsFileError(ex)) {
+            await MessageWindow.ShowErrorAsync(this, "Couldn't export the chapter", chosen,
+                                               ex.Message);
             return;
         }
         status.Text = $"Exported a copy of the chapter to {chosen}";
@@ -6358,7 +6365,8 @@ public class MainWindow: Window {
             }
             importer = ScriptImporter.Open(file);
         } catch(Exception ex) when(IsFileError(ex)) {
-            await MessageWindow.ShowAsync(this, $"Couldn't import {file}.\n\n{ex.Message}", "OK");
+            await MessageWindow.ShowErrorAsync(this, "Couldn't import the script", file,
+                                               ex.Message);
             return;
         }
         if(importer.HasLinks && !await SaveForLinksAsync()) return;
@@ -6394,8 +6402,8 @@ public class MainWindow: Window {
     async void OnLoadChapter(object sender, RoutedEventArgs e) {
         var entry = (ScriptEntry)current;
         if(path is null) {
-            await MessageWindow.ShowAsync(this,
-                "Save the script first, because the link starts from its folder.", "OK");
+            await MessageWindow.TellAsync(this, "The script isn't saved yet",
+                "Save the script first, because the link starts from its folder.");
             return;
         }
         HashSet<string> used = Document.Entries.Where(other => other.IsLinked)
@@ -6404,7 +6412,8 @@ public class MainWindow: Window {
         ChapterText chapter =
             ChapterLinks.Open(path, entry.UnfollowedLink, File.ReadAllBytes, used);
         if(chapter.Mistake is not null) {
-            await MessageWindow.ShowAsync(this, chapter.Mistake, "OK");
+            await MessageWindow.ShowErrorAsync(this, "Couldn't load the chapter",
+                                               entry.UnfollowedLink, chapter.Mistake);
             return;
         }
         scriptFiles.Accept(chapter.FullPath);
@@ -6890,19 +6899,24 @@ public class MainWindow: Window {
     // The pages are made each time, because the temporary folder can be emptied, and the app
     // updated.
     public async Task ShowHelpAsync(HelpTopic topic, Window owner) {
-        string problem;
+        string page, problem = null;
         try {
-            string page = HelpPages.Write(DocumentsFolder,
-                                          Path.Combine(Path.GetTempPath(), "script2audio-help"),
-                                          topic.Document);
+            page = HelpPages.Write(DocumentsFolder,
+                                   Path.Combine(Path.GetTempPath(), "script2audio-help"),
+                                   topic.Document);
             if(topic.Heading is not null) page = HelpPages.WriteJump(page, topic.Heading);
             if(await OpenPage(page)) return;
-            problem = $"The help couldn't be opened in a browser. It is in this file:\n\n{page}";
         } catch(Exception ex) when(IsFileError(ex)) {
-            problem = $"Couldn't show the help.\n\n{ex.Message}";
+            (page, problem) = (null, ex.Message);
         }
         // It can have been closed in the meantime.
-        if(owner.IsVisible) await MessageWindow.ShowAsync(owner, problem, "OK");
+        if(!owner.IsVisible) return;
+        if(problem is null) {
+            await MessageWindow.TellAsync(owner, "The help couldn't be opened in a browser",
+                                          $"It is in this file:\n\n{page}");
+        } else {
+            await MessageWindow.ShowErrorAsync(owner, "Couldn't show the help", null, problem);
+        }
     }
 
     async void OnOpenExample(object sender, RoutedEventArgs e) => await OpenTutorialAsync();
@@ -6925,7 +6939,7 @@ public class MainWindow: Window {
             if(!await window.ShowDialog<bool>(this)) return;
             apiKey.Save(window.Key, window.RolloverDay);
         } catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
-            await MessageWindow.ShowAsync(this, $"This couldn't be saved: {ex.Message}", "OK");
+            await MessageWindow.ShowErrorAsync(this, "This couldn't be saved", null, ex.Message);
             return;
         }
         rolloverDay = window.RolloverDay;
@@ -6995,14 +7009,13 @@ public class MainWindow: Window {
         try {
             update = await Updates.CheckAsync();
         } catch(Exception ex) when(UpdateCheck.IsFailure(ex)) {
-            await MessageWindow.ShowAsync(this,
-                $"Couldn't check for a newer version.\n\n{ex.Message}", "OK");
+            await MessageWindow.ShowErrorAsync(this, "Couldn't check for a newer version", null,
+                                               ex.Message);
             return;
         }
         if(update is null) {
-            await MessageWindow.ShowAsync(this,
-                $"You have the latest version of script2audio, {Updates.Current.ToString(3)}.",
-                "OK");
+            await MessageWindow.TellAsync(this, "You have the latest version",
+                $"This is script2audio {Updates.Current.ToString(3)}.");
             return;
         }
         await OfferUpdateAsync(update, this);
@@ -7033,7 +7046,7 @@ public class MainWindow: Window {
         if(!isOffered) await shown;
         splash?.ShowResult(update is null
             ? "You have the latest version."
-            : $"Version {update.Version.ToString(3)} is available.");
+            : $"Version {update.Version.ToString(3)} is available.", isLatest: update is null);
         if(isOffered) await OfferUpdateAsync(update, splash is { IsVisible: true } ? splash : this);
     }
 
@@ -7049,8 +7062,8 @@ public class MainWindow: Window {
             break;
         case UpdateAction.OpenPage:
             if(!await OpenLink(update.Page)) {
-                await MessageWindow.ShowAsync(owner,
-                    $"The page couldn't be opened in a browser. It is at:\n\n{update.Page}", "OK");
+                await MessageWindow.TellAsync(owner, "The page couldn't be opened in a browser",
+                                              $"It is at:\n\n{update.Page}");
             }
             break;
         case UpdateAction.Install:
@@ -7065,8 +7078,8 @@ public class MainWindow: Window {
     async Task InstallAsync(string setup, Window owner) {
         if(!await ConfirmLosingChangesAsync()) return;
         if(!StartSetup(setup)) {
-            await MessageWindow.ShowAsync(owner,
-                $"The setup couldn't be started. It is in this file:\n\n{setup}", "OK");
+            await MessageWindow.TellAsync(owner, "The setup couldn't be started",
+                                          $"It is in this file:\n\n{setup}");
             return;
         }
         canClose = true;
