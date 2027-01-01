@@ -542,7 +542,7 @@ The list of voices makes only the rows that can be seen, as before, and is as qu
 
 What these dialogs share, such as the rose and honey boxes and the progress bar, has classes in `GuiApp.axaml`, listed in [the GUI architecture notes](../architecture/gui.md#the-size-and-place-of-windows). These things were settled while building it:
 
-- **The remaining minutes** stay as they were when the window opened, as before. The mock-up has a lower balance after an interruption, which would be new, and is for the user to decide.
+- **The remaining minutes** are updated after an interruption, as in the mock-up, which the user asked for. While speech is generated they stay as they were, to go with the estimate.
 - **After an interruption,** the window says what went wrong, at which dialog, and how many dialogs were generated and kept. If there were none, it says nothing about that.
 - **Enter** counts once until it is let go. Held down after a failure, it used to try again with every repeat of the key.
 - **The height of Generate Speech** changes when the progress takes the place of the warnings, as in the mock-up.

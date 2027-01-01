@@ -27,7 +27,7 @@ public class GenerateWindow: Window {
     readonly string folder;
     readonly ScriptConverter converter;
     readonly SpeechCache speeches;
-    readonly double? minutesRemaining;
+    readonly UsageMeter usage;
     readonly TextBlock summary, charactersText, detailText, leftFigure, problemsHeading, keptText,
                        percentText, stageText;
     readonly Run costText, leftText;
@@ -43,6 +43,9 @@ public class GenerateWindow: Window {
     // What to say in the main window.
     string result;
 
+    // Whether generating was interrupted, and hasn't been tried again since.
+    bool isInterrupted;
+
     // Whether Enter has been down since it was last let go.
     bool isEnterHeld;
 
@@ -52,14 +55,14 @@ public class GenerateWindow: Window {
 
     // Generates the speech of "file", the contents of a script, with "converter". The paths of its
     // sounds are relative to "folder", which can be null. "speeches" is where the converter gets
-    // the speech, and "minutesRemaining" is how much is left of the TaskAGI plan, or null if that
-    // isn't known.
+    // the speech, and "usage" knows how much is left of the TaskAGI plan. It has to be told after
+    // each request.
     public GenerateWindow(byte[] file, string folder, ScriptConverter converter,
-                          SpeechCache speeches, double? minutesRemaining) {
+                          SpeechCache speeches, UsageMeter usage) {
         this.file = file;
         this.converter = converter;
         this.speeches = speeches;
-        this.minutesRemaining = minutesRemaining;
+        this.usage = usage;
         this.folder = folder;
 
         AvaloniaXamlLoader.Load(this);
@@ -95,6 +98,10 @@ public class GenerateWindow: Window {
         Opened += async (_, _) => await CheckAsync();
         // This is also how Cancel stops whatever is being done.
         Closed += (_, _) => closing.Cancel();
+        if(usage is not null) {
+            usage.Changed += OnUsageChanged;
+            Closed += (_, _) => usage.Changed -= OnUsageChanged;
+        }
     }
 
     // Finds the mistakes that the main window can't, and then shows the cost. If there is none,
@@ -167,12 +174,19 @@ public class GenerateWindow: Window {
         detailText.Text = isMissing ? "" : "This won't use any of your TaskAGI quota.";
 
         double minutes = UsageMeter.EstimateMinutes(characters);
-        bool isShort = isMissing && minutes > minutesRemaining;
+        double? minutesLeft = usage?.MinutesRemaining;
+        bool isShort = isMissing && minutes > minutesLeft;
         costText.Text = Minutes(minutes);
-        leftPanel.IsVisible = minutesRemaining is not null;
-        if(minutesRemaining is double left) leftText.Text = Minutes(left);
+        leftPanel.IsVisible = minutesLeft is not null;
+        if(minutesLeft is double left) leftText.Text = Minutes(left);
         leftFigure.Classes.Set("short", isShort);
         shortPanel.IsVisible = isShort;
+    }
+
+    // The balance after the last request comes a moment after an interruption. While speech is being
+    // generated, the balance stays as it was, to go with the estimate, which is for all of it.
+    void OnUsageChanged() {
+        if(isInterrupted) ShowCost();
     }
 
     static string Minutes(double minutes) {
@@ -188,6 +202,7 @@ public class GenerateWindow: Window {
 
     async Task ProceedAsync() {
         SetWorking(true);
+        isInterrupted = false;
         ShowProblems("", []);
         shortPanel.IsVisible = false;
         int before = speeches.FindMissing(script.Dialogs).Count;
@@ -203,6 +218,7 @@ public class GenerateWindow: Window {
             // What was generated is kept, so trying again costs less.
             result = null;
             SetWorking(false);
+            isInterrupted = true;
             ShowCost();
             int made = before - speeches.FindMissing(script.Dialogs).Count;
             ShowProblems("Generating the speech was interrupted",

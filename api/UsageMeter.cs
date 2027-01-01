@@ -29,6 +29,9 @@ public class UsageMeter {
     // The minutes left this month, or null if there has been no report yet.
     public double? MinutesRemaining => latest?.MinutesRemaining;
 
+    // Raised after each report.
+    public event Action Changed;
+
 
     // ESTIMATE MINUTES
     // Returns about how many minutes of the plan it takes to generate speech from that many
@@ -59,6 +62,7 @@ public class UsageMeter {
             sessionMinutes += usage.MinutesUsed - (isNewMonth ? 0 : latest.MinutesUsed);
         }
         latest = usage;
+        Changed?.Invoke();
     }
 
 

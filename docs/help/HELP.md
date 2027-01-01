@@ -1100,7 +1100,7 @@ Choose **Audio > Generate Speech**, or press Ctrl+G. The app works out which dia
 ![The window that says what generating will cost](screenshots/generate.png)
 
 - If nothing new has to be spoken, it says so.
-- If you cancel, or something goes wrong, the speech that has already been generated is kept. Trying again costs less.
+- If you cancel, or something goes wrong, the speech that has already been generated is kept. Trying again costs less, and after a failure the window shows how many minutes that takes and how many you have left now.
 - Nothing else uses your minutes without asking, except **New take**, and playing a single dialog, a pronunciation or the line of a character that has no speech yet. The panel shows [what that will cost](#the-panel). Playing the whole script never does.
 
 The status line at the bottom of the window says how many dialogs still need speech, and about how many minutes that takes.

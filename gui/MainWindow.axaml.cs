@@ -1840,7 +1840,7 @@ public class MainWindow: Window {
         if(!await FinishScriptAsync()) return;
         var window = new GenerateWindow(ScriptDocumentFile.Write(Document), Folder,
                                         new ScriptConverter(client, speeches), speeches,
-                                        usage.MinutesRemaining);
+                                        usage);
         string result = await window.ShowDialog<string>(this);
         if(result is not null) status.Text = result;
 
