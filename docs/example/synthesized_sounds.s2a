@@ -46,28 +46,35 @@ Script
 
 {pause 1}
 
-// Bright and quick, up to C7.
-{[piano, t=126 v=60 d=16 { C6 E6 G6 E6 D6 F6 A6 F6 E6 G6 C7 G6 D6 F6 B6 F6 v=85 C7 B6 A6 G6 F6
-      E6 D6 C6 B5 C6 D6 E6 F6 G6 A6 B6 C7:2 | v=40 (C5 E5):4 (D5 F5):4 (C5 G5):4 (B4 G5):4
-      (F5 A5):2 (D5 G5):2 (C5 E5 G5):2 }]; #mark High notes}
+// Bright and quick, up to C7. The right hand has the run. The left has the chords, and
+// ped=bar lets each of them ring without blurring the sixteenths.
+{[piano, k=C t=126 m=4/4
+  { h=r v=60 d=16 C6 E6 G6 E6 D6 F6 A6 F6 E6 G6 C7 G6 D6 F6 B6 F6 v=85 C7 B6 A6 G6 F6
+      E6 D6 C6 B5 C6 D6 E6 F6 G6 A6 B6 C7:2
+  | h=l ped=bar v=40 (C5 E5):4 (D5 F5):4 (C5 G5):4 (B4 G5):4 (F5 A5):2 (D5 G5):2
+      (C5 E5 G5):2 }
+]; #mark High notes}
 
 {pause 1}
 
-// Heavy and slow, down to C2.
-{[piano, t=66 v=100 (C2 G2 C3):4. (C2 G2):8 (Eb2 Bb2 Eb3):2 (D2 A2 D3):4. (D2 A2):8
-      (C2 G2 C3):2 v=30 d=8 C2 D2 Eb2 G2 F2 Eb2 D2 G2 (C2 C3):1]; #mark Low notes}
+// Heavy and slow, down to C2. All of it is the left hand. ped=bar lets each chord ring.
+{[piano, k=C- t=66 m=4/4 h=l ped=bar v=100 (C2 G2 C3):4. (C2 G2):8 (Eb2 Bb2 Eb3):2
+      (D2 A2 D3):4. (D2 A2):8 (C2 G2 C3):2 v=30 d=8 C2 D2 Eb2 G2 F2 Eb2 D2 G2 (C2 C3):1]; #mark Low notes}
 
 {pause 1}
 
-// Soft and slow, then quick, up to C8, the last key.
-{[piano, t=100 v=35 G7:4 E7:4 C8:2 A7:4 F7:4 B7:2 v=70 d=16 C7 E7 G7 C8 B7 G7 F7 D7 E7 G7 C8 G7
-      A7 F7 D7 B6 v=95 C7 D7 E7 F7 G7 A7 B7 C8:2]; #mark The very highest notes}
+// Soft and slow, then quick, up to C8, the last key. The right hand plays all of it. The
+// pedal holds the slow notes and lifts for the run.
+{[piano, k=C t=100 m=4/4 h=r ped=bar v=35 G7:4 E7:4 C8:2 A7:4 F7:4 B7:2 ped=off v=70 d=16 C7 E7
+      G7 C8 B7 G7 F7 D7 E7 G7 C8 G7 A7 F7 D7 B6 v=95 C7 D7 E7 F7 G7 A7 B7 C8:2]; #mark The very highest notes}
 
 {pause 1}
 
-// Quiet growls, and then full force, down to A0, the last key.
-{[piano, t=80 v=25 A0:2 Bb0:2 A0:2 B0:2 v=30 v~ d=8 A0 E1 A1 E1 Bb0 F1 Bb1 F1 B0 F#1 B1 F#1 C1
-      G1 C2 G1 v=100 (A0 A1):4. (A0 A1):8 (C1 C2):4 (B0 B1):4 (A0 E1 A1):1]; #mark The very lowest notes}
+// Quiet growls, and then full force, down to A0, the last key. The left hand plays all of
+// it, with the pedal.
+{[piano, k=A- t=80 m=4/4 h=l ped=bar v=25 A0:2 Bb0:2 A0:2 B0:2 v=30 v~ d=8 A0 E1 A1 E1 Bb0 F1
+      Bb1 F1 B0 F#1 B1 F#1 C1 G1 C2 G1 v=100 (A0 A1):4. (A0 A1):8 (C1 C2):4 (B0 B1):4
+      (A0 E1 A1):1]; #mark The very lowest notes}
 
 {pause 1}
 
@@ -774,11 +781,11 @@ Script
 ### Quiet pieces
 
 // The first G4 leads into the first bar, so it goes in front of the m=. a=60 stresses the first
-// beat of each bar, by making the other notes softer.
-{[piano, t=150 v=85 G4 m=3/4 r=40/4 a=60
-  { v=55 2{ C3 2{ (E3 G3) } C3 2{ (E3 G3) } G2 2{ (D3 F3) } C3 2{ (E3 G3) }
+// beat of each bar, by making the other notes softer. ped=bar is the usual waltz pedal.
+{[piano, k=C t=150 v=85 G4 m=3/4 r=40/4 a=60 ped=bar
+  { h=l v=55 2{ C3 2{ (E3 G3) } C3 2{ (E3 G3) } G2 2{ (D3 F3) } C3 2{ (E3 G3) }
     F2 2{ (A3 C4) } C3 2{ (E3 G3) } G2 2{ (D3 F3) } C3 2{ (E3 G3) } }
-  | v=90 E4:2 G4 C5:2. B4:2 A4 G4:2. F4:2 A4 G4:2 E4 D4:2 B3 C4:2 G4
+  | h=r v=90 E4:2 G4 C5:2. B4:2 A4 G4:2. F4:2 A4 G4:2 E4 D4:2 B3 C4:2 G4
     E5:2 G5 C6:2. B5:2 A5 G5:2. F5:2 A5 G5:2 E5 D5:2 B4 C5:2. }
 ]; #mark A waltz on the piano, with rubato}
 
@@ -809,9 +816,9 @@ Script
 // i=drums has the drum machine play that part, so the piano and the drums are in one sound. The
 // tempo, the time signature and the rubato are in front of the {, for both. a=50/2,4 stresses only
 // those two beats. Notes of 4t and 8t in turn, a long one and a short one, make it swing.
-{[piano, t=132 m=4/4 r=30/4 a=50/2,4
-  { v=35 2{ C3 E3 G3 A3 A2 C3 E3 G3 D3 F3 A3 C4 G2 B2 D3 F3 } C3:1
-  | v=53 R E5:4t G5:8t A5:4t G5:8t E5 C5:4t D5:8t E5 C5:2
+{[piano, k=C t=132 m=4/4 r=30/4 a=50/2,4
+  { h=l v=35 2{ C3 E3 G3 A3 A2 C3 E3 G3 D3 F3 A3 C4 G2 B2 D3 F3 } C3:1
+  | h=r v=53 R E5:4t G5:8t A5:4t G5:8t E5 C5:4t D5:8t E5 C5:2
     R D5:4t F5:8t A5:4t F5:8t D5 B4:4t D5:8t F5 D5:2
     R E5:4t G5:8t A5:4t G5:8t E5 C5:4t D5:8t E5 C5:2
     R D5:4t F5:8t A5:4t F5:8t D5 B4:4t A4:8t G4 B4:2 (E4 B4 D5):1
@@ -870,130 +877,146 @@ Script
 ### Bach, Mozart and Beethoven
 
 // Quick sixteenth notes in both hands. k=C- puts the three flats of C minor on the score.
+// There is no pedal: the two voices stay clear, as on a harpsichord.
 {[piano, k=C- t=108 m=4/4 a=40 d=16
-  { v=82 2{ C5 Eb4 D4 Eb4 C4 Eb4 D4 Eb4 } v=68 2{ Ab4 F4 E4 F4 C4 F4 E4 F4 } v=76
+  { h=r v=82 2{ C5 Eb4 D4 Eb4 C4 Eb4 D4 Eb4 } v=68 2{ Ab4 F4 E4 F4 C4 F4 E4 F4 } v=76
       2{ B4 F4 Eb4 F4 D4 F4 Eb4 F4 } v=80 2{ C5 G4 F4 G4 Eb4 G4 F4 G4 } v=92
       2{ Eb5 Ab4 G4 Ab4 Eb4 Ab4 G4 Ab4 } v=96 2{ D5 F#4 E4 F#4 D4 F#4 E4 F#4 } v=86
       2{ D5 G4 F#4 G4 D4 G4 F#4 G4 } (D4 G4 Bb4):1
-  | v=66 2{ C3 G3 F3 G3 Eb3 G3 F3 G3 } v=54 2{ C3 Ab3 G3 Ab3 F3 Ab3 G3 Ab3 } v=61
+  | h=l v=66 2{ C3 G3 F3 G3 Eb3 G3 F3 G3 } v=54 2{ C3 Ab3 G3 Ab3 F3 Ab3 G3 Ab3 } v=61
       2{ C3 Ab3 G3 Ab3 F3 Ab3 G3 Ab3 } v=64 2{ C3 G3 F3 G3 Eb3 G3 F3 G3 } v=74
       2{ C3 Ab3 G3 Ab3 Eb3 Ab3 G3 Ab3 } v=77 2{ C3 A3 G3 A3 F#3 A3 G3 A3 } v=69
       2{ Bb2 Bb3 A3 Bb3 G3 Bb3 A3 Bb3 } (G2 D3 G3):1 }]; #mark Bach, Prelude in C minor}
 
 {pause 1}
 
-// Quick and light, then running scales.
-{[piano, t=132 m=4/4 a=40
-  { v=72 C5:2 E5 G5 B4:4. C5:16 D5:16 C5 R A5:2 G5 C6 G5 F5:8 E5:16 F5:16 E5 R
+// Quick and light, then running scales. No pedal: the Alberti bass and the scales stay dry.
+{[piano, k=C t=132 m=4/4 a=40
+  { h=r v=72 C5:2 E5 G5 B4:4. C5:16 D5:16 C5 R A5:2 G5 C6 G5 F5:8 E5:16 F5:16 E5 R
   d=16 A4:8 B4 C5 D5 E5 F5 G5 A5 G5 F5 E5 D5 C5 B4 A4 G4:8 A4 B4 C5 D5 E5 F5 G5 F5 E5 D5 C5 B4
       A4 G4
   F4:8 G4 A4 B4 C5 D5 E5 F5 E5 D5 C5 B4 A4 G4 F4 E4:8 F4 G4 A4 B4 C5 D5 E5 D5 C5 B4 A4 G4 F4 E4
       C4:2
-  | v=48 d=8 2{ C4 G4 E4 G4 } D4 G4 F4 G4 C4 G4 E4 G4 C4 A4 F4 A4 C4 G4 E4 G4 B3 G4 D4 G4 C4 G4
-      E4 G4
+  | h=l v=48 d=8 2{ C4 G4 E4 G4 } D4 G4 F4 G4 C4 G4 E4 G4 C4 A4 F4 A4 C4 G4 E4 G4 B3 G4 D4 G4
+      C4 G4 E4 G4
   (F3 A3):4 R:2. (E3 G3):4 R:2. (D3 F3):4 R:2. (C3 E3):4 R:2. (C3 E3 G3):2 }]; #mark Mozart, Sonata in C, K. 545}
 
 {pause 1}
 
-// Medium speed, light.
-{[piano, t=66 m=3/8 d=16
-  { v=58 R:4 E5 D#5 E5 D#5 E5 B4 D5 C5 A4:8 R C4 E4 A4 B4:8 R E4 G#4 B4 C5:8 R E4 E5 D#5 E5 D#5
-      E5 B4 D5 C5 A4:8 R C4 E4 A4 B4:8 R E4 C5 B4 A4:4.
-  | v=42 R:4. R:4. A2 E3 A3 R:8. E2 E3 G#3 R:8. A2 E3 A3 R:8. R:4. A2 E3 A3 R:8. E2 E3 G#3 R:8.
-      A2 E3 A3:4 }]; #mark Beethoven, Für Elise}
+// Medium speed, light. k=A- is A minor. ped=bar catches each left-hand arpeggio.
+{[piano, k=A- t=66 m=3/8 d=16 ped=bar
+  { h=r v=58 R:4 E5 D#5 E5 D#5 E5 B4 D5 C5 A4:8 R C4 E4 A4 B4:8 R E4 G#4 B4 C5:8 R E4 E5 D#5
+      E5 D#5 E5 B4 D5 C5 A4:8 R C4 E4 A4 B4:8 R E4 C5 B4 A4:4.
+  | h=l v=42 R:4. R:4. A2 E3 A3 R:8. E2 E3 G#3 R:8. A2 E3 A3 R:8. R:4. A2 E3 A3 R:8. E2 E3 G#3
+      R:8. A2 E3 A3:4 }]; #mark Beethoven, Für Elise}
 
 {pause 1}
 
-// As loud as it gets, with silences between.
-{[piano, t=208 m=2/4 v=100 d=8
-  { R G4 G4 G4 Eb4:2*3 R F4 F4 F4 D4:2*4 | R G3 G3 G3 Eb3:2*3 R F3 F3 F3 D3:2*4 | R G2 G2 G2
-      Eb2:2*3 R F2 F2 F2 D2:2*4 }]; #mark Beethoven, Symphony No. 5}
+// As loud as it gets, with silences between. The short notes stay dry. ped=on holds each
+// long note, as Liszt's piano score does on the fermatas.
+{[piano, k=C- t=208 m=2/4 v=100 d=8
+  { h=r R G4 G4 G4 ped=on Eb4:2*3 ped=off R F4 F4 F4 ped=on D4:2*4
+  | h=l R (G2 G3) (G2 G3) (G2 G3) ped=on (Eb2 Eb3):2*3 ped=off R (F2 F3) (F2 F3) (F2 F3)
+      ped=on (D2 D3):2*4 }]; #mark Beethoven, Symphony No. 5}
 
 {pause 1}
 
 ### Chopin to Rachmaninoff
 
-// Slow and soft, with chords that repeat under a long melody.
-{[piano, t=58 r=30/4
-  { v=62 R:16 B4:16 B4:2. C5:4 B4:2. C5:4 B4:2. C5:4 B4:2. Bb4:4 A4:1
-  | v=26 d=8 R 8{ (G3 B3 E4) } 4{ (F#3 A3 E4) } 4{ (F#3 A3 D#4) } 4{ (F3 A3 D#4) }
+// Slow and soft, with chords that repeat under a long melody. ped=bar changes with each
+// harmony in the left hand.
+{[piano, k=E- t=58 m=4/4 r=30/4 ped=bar
+  { h=r v=62 R:16 B4:16 B4:2. C5:4 B4:2. C5:4 B4:2. C5:4 B4:2. Bb4:4 A4:1
+  | h=l v=26 d=8 R 8{ (G3 B3 E4) } 4{ (F#3 A3 E4) } 4{ (F#3 A3 D#4) } 4{ (F3 A3 D#4) }
       2{ (F3 A3 D4) } 2{ (F3 G#3 D4) }
   4{ (E3 G#3 D4) } 2{ (E3 G3 D4) } 2{ (E3 G3 C#4) } 4{ (E3 F#3 C4) } (D#3 F#3 C4):2 }]; #mark Chopin, Prelude in E minor}
 
 {pause 1}
 
-// Very fast, four notes in one hand against three in the other.
-{[piano, t=160
-  { v=78 d=16 2{ R G#4 A4 G#4 G4 G#4 C#5 E5 D#5 C#5 D#5 C#5 C5 C#5 E5 G#5 } (C#5 E5 G#5):1
-  | v=52 d=8t 4{ C#3 G#3 C#4 E4 C#4 G#3 } (C#3 G#3 C#4):1 }]; #mark Chopin, Fantaisie-Impromptu}
+// Very fast, four notes in one hand against three in the other. k=C#- is C-sharp minor.
+// ped=bar clears the harmony at each bar, as most editions mark it.
+{[piano, k=C#- t=160 m=2/2 ped=bar
+  { h=r v=78 d=16 2{ R G#4 A4 G#4 G4 G#4 C#5 E5 D#5 C#5 D#5 C#5 C5 C#5 E5 G#5 } (C#5 E5 G#5):1
+  | h=l v=52 d=8t 4{ C#3 G#3 C#4 E4 C#4 G#3 } (C#3 G#3 C#4):1 }]; #mark Chopin, Fantaisie-Impromptu}
 
 {pause 1}
 
-// Very soft and gentle.
-{[piano, t=72 m=3/4 r=30/4 a=40
-  { v=40 R:2 d=8 E4 E4 G4:4. E4 E4:4 G4:2 E4 G4 C5:4 B4:4. A4 A4:4 G4:4 D4 E4 F4:4 D4:4 D4 E4
-      F4:2 D4 F4 B4 A4 G4:4 B4:4 C5:2.
-  | v=22 R:2. 3{ C3 (E3 G3) (E3 G3) } G2 (D3 F3) (D3 F3) 3{ G2 (F3 B3) (F3 B3) } (C3 G3 E4):2.
-      }]; #mark Brahms, Lullaby}
+// Very soft and gentle. This copy is in C; the song itself is in E flat. ped=bar is the
+// rocking waltz pedal.
+{[piano, k=C t=72 m=3/4 r=30/4 a=40 ped=bar
+  { h=r v=40 R:2 d=8 E4 E4 G4:4. E4 E4:4 G4:2 E4 G4 C5:4 B4:4. A4 A4:4 G4:4 D4 E4 F4:4 D4:4
+      D4 E4 F4:2 D4 F4 B4 A4 G4:4 B4:4 C5:2.
+  | h=l v=22 R:2. 3{ C3 (E3 G3) (E3 G3) } G2 (D3 F3) (D3 F3) 3{ G2 (F3 B3) (F3 B3) }
+      (C3 G3 E4):2. }]; #mark Brahms, Lullaby}
 
 {pause 1}
 
-// Starts low and quiet, and gets faster and louder.
-{[piano, t=104 t~ v=25 v~
-  { d=8 B2 C#3 D3 E3 F#3 D3 F#3:4 F3 C#3 F3:4 E3 C3 E3:4 B2 C#3 D3 E3 F#3 D3 F#3 B3 A3 F#3 D3
-      F#3 A3:2
-  B3 C#4 D4 E4 F#4 D4 F#4:4 F4 C#4 F4:4 E4 C4 E4:4 B3 C#4 D4 E4 F#4 D4 F#4 B4 A4 F#4 D4 F#4
-      A4:2
-  | R:1*4 2{ B2 (F#3 B3) } 2{ B2 (F3 B3) } 2{ B2 (F#3 B3) } 2{ D3 (F#3 A3) } } t=190 v=100
-      (B2 F#3 B3 D4 F#4 B4):2]; #mark Grieg, In the Hall of the Mountain King}
+// Starts low and quiet, and gets faster and louder. The tune is the left hand at first, then
+// the right, as in Grieg's own piano score. The opening stays dry; the pedal comes in with
+// the accompaniment.
+{[piano, k=B- t=104 m=4/4 t~ v=25 v~
+  { h=l d=8 B2 C#3 D3 E3 F#3 D3 F#3:4 F3 C#3 F3:4 E3 C3 E3:4 B2 C#3 D3 E3 F#3 D3 F#3 B3 A3 F#3
+      D3 F#3 A3:2
+    h=r B3 C#4 D4 E4 F#4 D4 F#4:4 F4 C#4 F4:4 E4 C4 E4:4 B3 C#4 D4 E4 F#4 D4 F#4 B4 A4 F#4 D4
+      F#4 A4:2
+  | h=l R:1*4 ped=bar 2{ B2 (F#3 B3) } 2{ B2 (F3 B3) } 2{ B2 (F#3 B3) } 2{ D3 (F#3 A3) } }
+      t=190 v=100 (B2 F#3 B3 D4 F#4 B4):2]; #mark Grieg, In the Hall of the Mountain King}
 
 {pause 1}
 
-// Three huge notes, and then a hush.
-{[piano, t=50 v=100 (A1 A2):2 (G#1 G#2):2 { (C#1 C#2):1*2 | R:1 v=24 d=8 R (C#4 E4 G#4)
-      (D4 F#4 A4) (C#4 E4 G#4) (C4 D#4 F#4) (C#4 E4 G#4):4. }
-  v=100 (A1 A2):2 (G#1 G#2):2 (C#1 G#1 C#2):1]; #mark After Rachmaninoff, Prelude in C-sharp minor}
+// Three huge notes, and then a hush. The octaves stay on the lower staff, as in the
+// score. ped=on lets each ring. ped=change clears it before the next. The quiet chords
+// are the right hand, with ped=bar of their own.
+{[piano, k=C#- t=50 m=4/4 v=100 h=l
+  ped=on (A1 A2):2 ped=change (G#1 G#2):2
+  { h=l ped=on (C#1 C#2):1*2
+  | h=r ped=bar R:1 v=24 d=8 R (C#4 E4 G#4) (D4 F#4 A4) (C#4 E4 G#4) (C4 D#4 F#4)
+      (C#4 E4 G#4):4. }
+  v=100 ped=on (A1 A2):2 ped=change (G#1 G#2):2 ped=change (C#1 G#1 C#2):1
+]; #mark After Rachmaninoff, Prelude in C-sharp minor}
 
 {pause 1}
 
 ### Ragtime, jazz and rock
 
-// Ragtime. The second time is louder, in octaves.
-{[piano, t=76 m=2/4 a=40
-  { d=16 v=66 R:4. D4 D#4 E4 C5:8 E4 C5:8 E4 C5~ C5:4~ C5 C5 D5 D#5 E5 C5 D5 E5:8 B4 D5:8 C5:4
-      R:8 v=90 (D4 D5) (D#4 D#5) (E4 E5) (C5 C6):8 (E4 E5) (C5 C6):8 (E4 E5) (C5 C6)~
+// Ragtime. The second time is louder, in octaves. Joplin marked no pedal, so the bass stays
+// punchy.
+{[piano, k=C t=76 m=2/4 a=40
+  { h=r d=16 v=66 R:4. D4 D#4 E4 C5:8 E4 C5:8 E4 C5~ C5:4~ C5 C5 D5 D#5 E5 C5 D5 E5:8 B4 D5:8
+      C5:4 R:8 v=90 (D4 D5) (D#4 D#5) (E4 E5) (C5 C6):8 (E4 E5) (C5 C6):8 (E4 E5) (C5 C6)~
       (C5 C6):4~ (C5 C6) (C5 C6) (D5 D6) (D#5 D#6) (E5 E6) (C5 C6) (D5 D6) (E5 E6):8 (B4 B5)
       (D5 D6):8 (C5 C6):2
-  | d=8 v=48 R:2 C3 (E3 G3 C4) E3 (G3 Bb3 C4) F2 (A3 C4) F2 (A3 C4) G2 (G3 C4) G2 (F3 G3 B3) C3
-      (E3 G3 C4) C3 R v=68 C3 (E3 G3 C4) E3 (G3 Bb3 C4) F2 (A3 C4) F2 (A3 C4) G2 (G3 C4) G2
-      (F3 G3 B3) (C3 G3 C4):2 }]; #mark Joplin, The Entertainer}
+  | h=l d=8 v=48 R:2 C3 (E3 G3 C4) E3 (G3 Bb3 C4) F2 (A3 C4) F2 (A3 C4) G2 (G3 C4) G2
+      (F3 G3 B3) C3 (E3 G3 C4) C3 R v=68 C3 (E3 G3 C4) E3 (G3 Bb3 C4) F2 (A3 C4) F2 (A3 C4) G2
+      (G3 C4) G2 (F3 G3 B3) (C3 G3 C4):2 }]; #mark Joplin, The Entertainer}
 
 {pause 1}
 
-// Loud and driving, with a walking bass.
-{[piano, t=184 m=4/4 a=60
-  { v=95 d=8 R:1 (Eb4 G4) (E4 G4) C5 (E4 G4) R (E4 G4) C5 (E4 G4) (Eb4 G4) (E4 G4) C5 A4 G4 E4
-      C4 R
+// Loud and driving, with a walking bass. No pedal, or the walk would blur.
+{[piano, k=C t=184 m=4/4 a=60
+  { h=r v=95 d=8 R:1 (Eb4 G4) (E4 G4) C5 (E4 G4) R (E4 G4) C5 (E4 G4) (Eb4 G4) (E4 G4) C5 A4 G4
+      E4 C4 R
   (Ab4 C5) (A4 C5) F5 (A4 C5) R (A4 C5) F5 (A4 C5) (Eb4 G4) (E4 G4) C5 A4 G4 E4 C4 R
   (F4 B4) R (F4 B4) D5 R B4 G4 F4 (E4 A4) R (Eb4 A4) C5 R A4 F4 Eb4 d=8t C4 Eb4 E4 G4 A4 Bb4
       (E4 Bb4 C5):2
-  | v=78 d=8 3{ C2 E2 G2 A2 Bb2 A2 G2 E2 } F2 A2 C3 D3 Eb3 D3 C3 A2 C2 E2 G2 A2 Bb2 A2 G2 E2
-  G2 B2 D3 E3 F3 E3 D3 B2 F2 A2 C3 D3 Eb3 D3 C3 A2 C2 E2 G2 A2 C2:2 }]; #mark Boogie-woogie}
+  | h=l v=78 d=8 3{ C2 E2 G2 A2 Bb2 A2 G2 E2 } F2 A2 C3 D3 Eb3 D3 C3 A2 C2 E2 G2 A2 Bb2 A2 G2
+      E2 G2 B2 D3 E3 F3 E3 D3 B2 F2 A2 C3 D3 Eb3 D3 C3 A2 C2 E2 G2 A2 C2:2 }]; #mark Boogie-woogie}
 
 {pause 1}
 
-// Slow and soft, with wide chords and little runs.
-{[piano, t=60 r=40/4
-  { v=58 R:4 d=8t A4 C5 E5 G5:2 F5:4. E5:8 d=16 D5 E5 D5 C5 B4:4 E5:4. D5:8 B4:2 v=40 G5:2 D6:2
-  | v=36 (D3 A3 C4 F4):1 (G2 F3 B3 E4):1 (C3 G3 B3 E4):1 (C2 G2 E3 B3 D4):1 }]; #mark Jazz ballad}
+// Slow and soft, with wide chords and little runs. ped=bar holds each harmony.
+{[piano, k=C t=60 m=4/4 r=40/4 ped=bar
+  { h=r v=58 R:4 d=8t A4 C5 E5 G5:2 F5:4. E5:8 d=16 D5 E5 D5 C5 B4:4 E5:4. D5:8 B4:2 v=40 G5:2
+      D6:2
+  | h=l v=36 (D3 A3 C4 F4):1 (G2 F3 B3 E4):1 (C3 G3 B3 E4):1 (C2 G2 E3 B3 D4):1 }]; #mark Jazz ballad}
 
 {pause 1}
 
-// Loud, pounded chords.
-{[piano, t=126 m=4/4 a=50
-  { v=96 d=8 8{ (A3 C4 E4 A4) } 8{ (A3 C4 F4 A4) } 8{ (G3 C4 E4 G4) } 4{ (G3 C4 D4 G4) }
+// Loud, pounded chords. ped=bar holds each one until the next bar.
+{[piano, k=A- t=126 m=4/4 a=50 ped=bar
+  { h=r v=96 d=8 8{ (A3 C4 E4 A4) } 8{ (A3 C4 F4 A4) } 8{ (G3 C4 E4 G4) } 4{ (G3 C4 D4 G4) }
       4{ (G3 B3 D4 G4) } (A3 C4 E4 A4):1
-  | v=88 (A2 A3):4. (A2 A3):8 (A2 A3):2 (F2 F3):4. (F2 F3):8 (F2 F3):2 (C2 C3):4. (C2 C3):8
+  | h=l v=88 (A2 A3):4. (A2 A3):8 (A2 A3):2 (F2 F3):4. (F2 F3):8 (F2 F3):2 (C2 C3):4. (C2 C3):8
       (C2 C3):2 (G2 G3):4. (G2 G3):8 (G2 G3):2 (A2 A3):1 }]; #mark Rock ballad}
 
 {pause 1}
@@ -1116,7 +1139,7 @@ Script
 
 // One chord on two instruments at once, left to ring, and then the band comes in. A guitar plays
 // the bass as well.
-{[guitar, t=138 m=4/4
+{[guitar, k=A t=138 m=4/4
   { v=90 (D3 A3 E4 G4 B4):1 | i=piano v=60 (D2 G3 D4 A4):1 | i=drums v=71 crash:1 }
   { v=70 a=40/2,4 d=8 2{ 8{ (A3 E4 A4) } 8{ (G3 D4 G4) } 8{ (D3 A3 F#4) } 8{ (A3 E4 A4) } }
     (A3 E4 C#5):1
@@ -1527,7 +1550,8 @@ Script
 // domain.
 
 // The start of Op. 99, with the cello over a trembling piano. The last note is held to end it.
-{[cello, m=3/4 r=25/4 a=20
+// k=F is F major. The piano's right hand has the tremolo, the left the bass, with ped=bar.
+{[cello, k=F m=3/4 r=25/4 a=20
   { t=138 v=92 R:4 R:8. C4:16 F4:4~ F4:4 R:8. Ab3:16 G3:4~ G3:4 R:8. D4:16 d=4 C4~ C4~ Bb3~ G3
       v=74 R:8. C3:16 v~ F3:4.~ v=88 v~ D4:8 v=72 R:8. G3:16 v~ C4:4.~ v=92 v~ G4:8 v=74 R:8.
       C4:16 v~ F4:4.~ D5:8~ D5:4~ v=96 G5:4.~ C5:8 v=94 R:4 R:8. C5:16 F5:4~ F5:4 R:8. Ab4:16
@@ -1535,7 +1559,7 @@ Script
       D4:16 C4:4 R:8. D4:16 C4:4.~ A3:8 Bb3:4~ Bb3:8~ F#3:8 G3:4.~ D3:8 v=60 v~ d=8 R C3~ F3~ A3
       v=74 D4:4~ v~ d=8 D4~ G3~ C4~ D4~ G4~ E4~ v=78 D4:8 v=68 C4:8~ F4:8~ A4:8 v~ D5:4~ D5:8~
       G4:8~ C5:8~ t~ D5:8~ G5:8~ E5:8~ v=42 D5:2. t=90
-  | i=piano t=138 v=90 (A3 C4 F4 A4):16t v=62 d=16t F4 A4 F4 A4 F4 A4 F4 A4 F4 A4 F4 v=74 d=16t
+  | i=piano h=r ped=bar t=138 v=90 (A3 C4 F4 A4):16t v=62 d=16t F4 A4 F4 A4 F4 A4 F4 A4 F4 A4 F4 v=74 d=16t
       Ab4 F4 Ab4 F4 Ab4 F4 F4 D4 F4 D4 F4 D4 F4 D4 F4 D4 F4 D4 E4 C4 E4 C4 E4 C4 D4 G3 D4 G3 D4 G3
       D4 G3 D4 G3 D4 G3 C4 A3 C4 A3 C4 A3 v~ d=16t C4 A3 C4 A3 C4 A3 Bb3 G3 Bb3 G3 Bb3 G3 Bb3 G3
       Bb3 G3 Bb3 G3 v=52 d=16t A3 F3 A3 F3 A3 F3 A3 F3 A3 F3 A3 F3 v=64 d=16t Ab3 F3 Ab3 F3 Ab3 F3
@@ -1550,7 +1574,7 @@ Script
       d=16 R D3 G3 Bb3 Eb4 C4 Eb3 F#3 R:4 d=16 R D3 G3 F4 v=52 R:8. d=16 F4 A4 C5 F5 D5 (F4 Ab4):8
       R:8 R:8. d=16 F4 G4 D5 G5 E5 (G4 Bb4):8 R:8 R:8. d=16 F3 A3 C4 F4 D4 (F3 Ab3):8 R:8 v~ R:8.
       F3:16 G3:16 D4:16 t~ G4:16 E4:16 (G3 Bb3):8 R:8 v=38 R:2. t=90
-  | i=piano t=138 v=92 (F1 F2):16t R:16t v=62 d=16t F3 C4 F3 C4 F3 C4 F3 C4 F3 C4 v=74 d=16t D3
+  | i=piano h=l ped=bar t=138 v=92 (F1 F2):16t R:16t v=62 d=16t F3 C4 F3 C4 F3 C4 F3 C4 F3 C4 v=74 d=16t D3
       B3 D3 B3 D3 B3 B2 Ab3 B2 Ab3 B2 Ab3 B2 Ab3 B2 Ab3 B2 Ab3 C3 G3 C3 G3 C3 G3 Bb2 E3 Bb2 E3 Bb2
       E3 Bb2 E3 Bb2 E3 Bb2 E3 A2 F3 A2 F3 A2 F3 v~ d=16t F#2 Eb3 F#2 Eb3 F#2 Eb3 G2 D3 G2 D3 G2 D3
       Bb2 D3 Bb2 D3 Bb2 D3 v=52 { C2:2 | d=16t R A2 C3 A2 C3 A2 C3 A2 C3 A2 C3 A2 } v=66 (C2 B2):4
@@ -1566,8 +1590,8 @@ Script
 
 {pause 1}
 
-// The start of Op. 1 No. 1, for violin, cello and piano.
-{[violin, t=138 m=4/4 r=25/4 a=25
+// The start of Op. 1 No. 1, for violin, cello and piano. k=Eb is E-flat major.
+{[violin, k=Eb t=138 m=4/4 r=25/4 a=25
   { v=78 (G3 Eb4 Eb5) R:2. v=46 R:2 (G3 Eb4) (G3 Eb4) (G3 Eb4) R:2. R:2 G3 G3 Ab3 R:2. R D4~ F4~
       Ab4 Ab4~ G4 R F4~ Eb4 R (Ab3 D4) R (G3 Eb4) R:2. v=54 Bb4 Bb4~ d=8 Bb4~ B4~ C5~ Ab4 G4:4 R
       v=74 Eb4 G4 Bb4 Eb5 G5 Bb5:4 R:4 v=70 (Ab3 D4):2~ v=46 d=4 (G3 Eb4) Eb4~ G4~ Eb4 R F4~ Ab4~
@@ -1577,7 +1601,7 @@ Script
       Bb3 R Bb2 R Eb3 d=8 R v=52 Eb2 G2 Bb2 Eb3 G3 Bb3:4 R:4 D3:2~ Eb3:4 R v=74 Eb2 G2 Bb2 Eb3 G3
       Bb3:4 R:4 v=70 Bb2:2 v=46 d=4 Eb3~ G3~ Bb3~ G3 R D4~ F4~ D4 R Bb3~ Db4~ Bb3 C4:2~ D4:2 Eb4:1
       D4:1 Db4:1 C4 Ab3 F3 Bb3 Eb3:1
-  | i=piano v=80 (G3 Bb3 Eb4) d=8 R v=56 Eb4 G4 Bb4 Eb5 G5 d=4 Bb5 R (G3 Bb3 Eb4) (G3 Bb3 Eb4)
+  | i=piano h=r ped=bar v=80 (G3 Bb3 Eb4) d=8 R v=56 Eb4 G4 Bb4 Eb5 G5 d=4 Bb5 R (G3 Bb3 Eb4) (G3 Bb3 Eb4)
       (G3 Bb3 Db4) d=8 R Eb4 G4 Bb4 Eb5 G5 d=4 Bb5 R (G3 Bb3 Db4) (G3 Bb3 Db4) (Ab3 C4) d=8 R Eb4
       Ab4 C5 Eb5 Ab5 C6:4 Bb5 Ab5 G5 F5 Eb5 D5 F5 Eb5 G5 Eb5 D5 C5 Bb4 Ab4 Ab4 G4 Bb4 G4 G4 F4 Ab4
       F4 Eb4:4 R:2. v=48 R:2 (Bb3 F4 Ab4):2 (Bb3 Eb4 G4):4 R v=76 Eb4 G4 Bb4 Eb5 G5 (Bb4 Bb5):4
@@ -1585,7 +1609,7 @@ Script
       Ab5 F5 Bb5:4 G5:4 R G5 Bb5 G5 B5 C6 Bb5 Ab5 G5 F5 Bb5 Ab5 F#5:4 G5:4 R d=16 D5 Eb5 F5 Eb5 G5
       Eb5 Ab5:4 F5:4 R:8 E5 F5 G5 F5 Ab5 F5 Bb5:4 G5:4 R:8 F#5 G5 Ab5 G5 Bb5 G5 B5:8 C6:8 Bb5:32
       C6:32 Bb5 Ab5:8 G5:32 Ab5:32 G5 F5:8 Eb5:32 F5:32 Eb5 D5:8 (Eb5 G5):1
-  | i=piano v=80 (Eb2 Eb3) R:2. v=50 R:2 (Eb2 Eb3) (Eb2 Eb3) (Eb2 Eb3) R:2. R:2 (Eb2 Eb3)
+  | i=piano h=l ped=bar v=80 (Eb2 Eb3) R:2. v=50 R:2 (Eb2 Eb3) (Eb2 Eb3) (Eb2 Eb3) R:2. R:2 (Eb2 Eb3)
       (Eb2 Eb3) (Ab1 Ab2) R:2. v=42 R:2 (Bb3 F4 Ab4):2 (C4 Eb4 G4):2. (Ab3 F4) (Bb3 Eb4) R
       (Bb3 D4) R Eb3 R:2. R:2 D3:2 Eb3 d=8 R v=72 Eb3 G3 Bb3 Eb4 G4 R:2 v=80 (Bb2 F3 Ab3):2 v=42
       Eb3 G3 Bb3 Eb4 Eb3 G3 Bb3 Eb4 Eb3 F3 Ab3 D4 Eb3 F3 Ab3 D4 Eb3 G3 Bb3 Db4 Eb3 G3 Bb3 Db4 Eb3
@@ -1596,7 +1620,8 @@ Script
 {pause 1}
 
 // The start of the Violin Sonata No. 5, Op. 24. The violin has the tune first, and then the piano.
-{[violin, t=124 m=4/4 r=30/4 a=25
+// k=F is F major. The piano's right hand has the broken chords, the left the bass.
+{[violin, k=F t=124 m=4/4 r=30/4 a=25
   { v=66 A5:2~ d=16 G5~ F5~ E5~ F5~ G5~ F5~ E5~ D5 C5:2~ D5~ C5~ B4~ C5~ D5~ C5~ Bb4~ A4 G4:4.~
       d=8 F4~ E4~ F4~ F5~ D5 C5:2~ Bb4:4 R:4 Bb4:4.~ C5:16~ Bb4:16~ A4~ Bb4~ Bb5~ G5 F5:2~ E5:4
       R:4 E5:4.~ F5:16~ E5:16 D#5~ E5~ D6~ C6 C6:2~ Bb5~ A5~ G5~ F5 F#5~ G5 A5 Bb5 B4~ C5 D5 E5
@@ -1606,7 +1631,7 @@ Script
       A3~ D4~ F4~ D4 F4~ B3~ D4~ F4 v=54 v=40 E4~ G4~ E4~ C4~ Bb3~ G4~ E4~ Bb3 A3~ F4~ Ab3~ F4 G3~
       B3~ D4~ F4 E4~ G4~ E4~ C4~ Bb3~ G4~ E4~ Bb3 A3~ F4~ Ab3~ F4 G3~ B3~ D4~ F4 v~ (G3 E4):4 R
       (Ab3 F4) (G3 E4):4 R (Ab3 F4) v=78 (G3 E4):4 v=88 (G3 E4 C5):4 R:2
-  | i=piano v=36 d=8 A3 C4 F4 C4 A3 C4 F4 C4 A3 C4 F4 C4 A3 C4 F4 C4 A3 D4 F4 D4 A3 D4 F4 D4 Bb3
+  | i=piano h=r ped=bar v=36 d=8 A3 C4 F4 C4 A3 C4 F4 C4 A3 C4 F4 C4 A3 C4 F4 C4 A3 D4 F4 D4 A3 D4 F4 D4 Bb3
       D4 G4 D4 Bb3 D4 G4 D4 Bb3 D4 G4 D4 Bb3 D4 G4 D4 Bb3 E4 G4 E4 Bb3 G4 E4 Bb3 G3 Bb3 E4 Bb3 G3
       C4 E4 C4 A3 C4 F4 C4 A3 C4 A3 D4 Bb3 D4 Bb3 D4 G3 Bb3 G3 Bb3 v=40 v~ d=16 A3 C4 Bb3 A3 Bb3
       C4 D4 E4 F4 G4 A4 Bb4 d=16*4/5 C5 D5 E5 F5 G5 v=58 A5:2 d=16 G5 F5 E5 F5 G5 F5 E5 D5 C5:2 D5
@@ -1616,7 +1641,7 @@ Script
       C5:32 D5:32 C5:16 B4 v=70 v=54 D5:4 C5:4. d=16 D5 C5 B4 C5 D5 E5 G5:4 F5:4. G5 F5 E5 D5 C5
       B4 D5:4 C5:4~ C5 C5 D5 C5 B4 C5 D5 E5 G5:4 F5:4~ F5 F5 G5 F5 E5 D5 C5 B4 v~ D5 C5 G5 F5 E5
       D5 C5 B4 D5 C5 G5 F5 E5 D5 C5 B4 v=80 C5:4 v=90 (C5 E5 G5 C6):4 R:2
-  | i=piano v=40 d=1 F2 F3 D3 G2 G3 C3 C3:2 Bb2:2 A2:2. d=4 D3 Bb2 G2 C3 C2 F2 R:2. v=44 d=1
+  | i=piano h=l ped=bar v=40 d=1 F2 F3 D3 G2 G3 C3 C3:2 Bb2:2 A2:2. d=4 D3 Bb2 G2 C3 C2 F2 R:2. v=44 d=1
       (F1 F2) (F2 F3) (D2 D3) (G1 G2) (G2 G3) (C2 C3) d=2 (C3 C4) (Bb2 Bb3) v~ (A2 A3) (D3 D4)~
       (D3 D4) (G2 G3) v=60 v=46 d=4 C3 C3 C2 C3 C2 C3 C2 C3 C2 C3 C2 C3 C2 C3 C2 C3 v~ C2 R:8 C3:8
       C2 R:8 C3:8 v=78 C2 v=88 (C3 E3 G3 C4) R:2 }]; #mark Beethoven, Spring Sonata}
