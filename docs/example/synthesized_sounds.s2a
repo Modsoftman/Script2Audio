@@ -121,7 +121,7 @@ Script
 
 // A chord on the guitar is strummed. v= is set in front of each, as some strums are softer. What is
 // set between { and } is only for that, so each time starts with the usual volume and duration.
-{[guitar, t=104 2{
+{[guitar, k=G t=104 2{
   (G2 B2 D3 G3 B3 G4) v=75 d=8 2{ (D3 G3 B3 G4) }
   v=100 (C3 E3 G3 C4 E4):4 v=75 2{ (G3 C4 E4) }
 } (G2 B2 D3 G3 B3 G4):2]; #mark Guitar, strummed}
@@ -144,7 +144,7 @@ Script
 
 // Each of these notes has a stroke of the bow of its own. The viola is near the end, with more for
 // the cello and the double bass, as those pieces are long.
-{[violin, t=165 d=8 v=78 G4 E4 E4 B4 E4 E4 G4 E4 E4 B4 A4 G4 F#4 D4 D4 A4 D4 D4 D5 C#5 B4 A4 G4
+{[violin, k=E- t=165 d=8 v=78 G4 E4 E4 B4 E4 E4 G4 E4 E4 B4 A4 G4 F#4 D4 D4 A4 D4 D4 D5 C#5 B4 A4 G4
   F#4 E4:4.]; #mark Violin, a jig}
 
 {pause 1}
@@ -152,7 +152,7 @@ Script
 ### Cello
 
 // Notes that are tied are played with one stroke. This is The Swan by Saint-Saens.
-{[cello, t=76 v=62 G4:4.~ F#4:4.~ B3:4. E4:4.~ D4:4.~ G3:4. A3:4.~ B3:8~ C4:2. v=45 v~ E3:4.~
+{[cello, k=G t=76 v=62 G4:4.~ F#4:4.~ B3:4. E4:4.~ D4:4.~ G3:4. A3:4.~ B3:8~ C4:2. v=45 v~ E3:4.~
   F#3:8~ G3:8~ A3:8 v=78 B3:8~ C4:8~ D4:8~ E4:8 F#4:8~ G4:8 B4:1 v=60 B4:4 R:4]; #mark Cello}
 
 {pause 1}
@@ -199,7 +199,7 @@ Script
 {pause 1}
 
 // A call from far away, and then four horns together.
-{[horn, t=72 F3:4 C4:2. A3:4 C4:4 (F3 A3 C4 F4):1]; #mark French horn}
+{[horn, k=F t=72 F3:4 C4:2. A3:4 C4:4 (F3 A3 C4 F4):1]; #mark French horn}
 
 {pause 1}
 
@@ -829,7 +829,7 @@ Script
 
 // The guitar has the chords and the tune, and the last bar of the drums has a fill. The snare is on
 // 2 and 4, and so are all the accents.
-{[guitar, t=126 d=8 m=4/4 a=40/2,4
+{[guitar, k=E- t=126 d=8 m=4/4 a=40/2,4
   { v=38 8{ (E3 B3 E4) } 8{ (G3 D4 G4) } 8{ (A3 E4 A4) } 8{ (E3 B3 E4) }
     8{ (E3 B3 E4) } 8{ (G3 D4 G4) } 8{ (A3 E4 A4) } 8{ (E3 B3 E4) } (E3 B3 E4):1
   | v=63 B4:4. G4 A4:4 B4:4 D5:4. B4 A4:4 G4:4 A4:4. G4 E4:4 G4:4 E4:2. R:4
@@ -861,7 +861,7 @@ Script
 
 // Seven eighth notes to a bar, in groups of two, two and three. Each group starts with an accent.
 // Seven beats of an eighth are three and a half quarter notes, or 2.. as a length.
-{[marimba, t=190 d=8 m=7/8 r=40/4 a=70/1,3,5
+{[marimba, k=D- t=190 d=8 m=7/8 r=40/4 a=70/1,3,5
   { v=45 2{ D3:4 D3:4 A2:4. G2:4 G2:4 D3:4. A2:4 A2:4 E3:4. D3:4 A2:4 D3:4. } D3:2..
   | v=66 2{ D4 F4 A4 F4 D5 C5 A4 Bb4 A4 G4 A4 F4 E4 D4 E4 G4 Bb4 G4 A4 G4 E4 F4 E4 D4 C#4 D4:4. }
     (D4 A4 D5):2..
@@ -1177,7 +1177,7 @@ Script
 // Bonaparte's Retreat, an old tune of American fiddlers. Aaron Copland used another version of it
 // for his Hoe-Down. The clarinet has the first part, the trumpet the second and the marimba and the
 // oboe the last.
-{[clarinet, t=216 v=85 D4:8 E4:8 m=4/4
+{[clarinet, k=D t=216 v=85 D4:8 E4:8 m=4/4
   { a=60/1,3 F#4 F#4 F#4 F#4 A4 F#4 F#4 F#4 E4 D4 E4:8 D4:8 E4:8 F#4:8 G4 F#4 E4 D4:8 E4:8
     F#4 F#4 F#4 F#4 A4 F#4 F#4 F#4 E4 D4 E4 F#4:8 E4:8 D4:2. R 7{ R:1 } R:2. R 8{ R:1 } (D4 A4) R
     (D4 A4) R
@@ -1218,7 +1218,7 @@ Script
 // A blues of 12 bars for a big band, twice, and then a last chord. First the trumpet has a riff
 // that the trombones answer. Then all the brass shouts, and the clarinet fills the gaps. As in the
 // swing above, 4t and 8t in turn are a long note and a short one.
-{[trumpet, t=168 m=4/4
+{[trumpet, k=F t=168 m=4/4
   { v=80 a=60/1,3 R C5:4t D5:8t F5 D5:4t F5:8t~ F5 Ab5:4t F5:8t D5 R R:1 R:1 R C5:4t D5:8t F5
     D5:4t F5:8t~ F5 Ab5:4t F5:8t D5 R R:1 R:1 R D5:4t F5:8t A5 F5:4t D5:8t~ D5 E5:4t G5:8t Bb5
     G5:4t E5:8t F5:2 R:2 R:1 v=100 (A4 C5 F5) R:4t (A4 C5 F5):8t R (C5 Eb5 A5) R:4t
@@ -1245,7 +1245,7 @@ Script
 
 // A slow dance. The clarinets play the tune in close chords, with a horn an octave below, which was
 // the sound of many a dance band around 1940. The trumpet has the middle part.
-{[clarinet, t=80 d=8 m=4/4 r=30/4
+{[clarinet, k=Eb t=80 d=8 m=4/4 r=30/4
   { v=80 a=30 (Bb4 Eb5 G5):2~ (Bb4 Eb5 G5) (Ab4 D5 F5) (G4 C5 Eb5) (Eb4 G4 C5) (G4 Bb4 E5):2.
     (E4 G4 Bb4):4 (C5 Eb5 Ab5):2~ (C5 Eb5 Ab5) (Bb4 E5 G5) (Ab4 C5 F5) (Eb4 Ab4 C5)
     (F4 Ab4 D5):2. R:4 (D5 F5 Bb5):4. (Bb4 D5 G5) (E5 G5 Bb5):4. (Bb4 E5 A5) (C5 Eb5 Ab5):4.
@@ -1272,7 +1272,7 @@ Script
 // A fast number, driven by the toms. The trombone and the tuba have a riff that goes on under it
 // all, first for the clarinet and then for three trumpets. The toms have a bar to themselves before
 // the last chord.
-{[trombone, t=208 d=8 m=4/4
+{[trombone, k=D- t=208 d=8 m=4/4
   { v=75 v=55 a=60 D3:4 R D3 F3:4 D3:4 G3 F3 R D3~ D3:4 R:4 D3:4 R D3 F3:4 D3:4 G3 F3 R D3~ D3:4
     R:4 v=75 D3:4 R D3 F3:4 D3:4 G3 F3 R D3~ D3:4 R:4 G3:4 R G3 Bb3:4 G3:4 A3 G3 R D3~ D3:4 R:4
     D3:4 R D3 F3:4 D3:4 G3 F3 R D3~ D3:4 R:4 A2:4 R A2 C#3:4 E3:4 D3 F3 R D3~ D3:4 R:4 D3:4 R D3
@@ -1302,7 +1302,7 @@ Script
 // The start of The Stars and Stripes Forever, by John Philip Sousa: four bars that call everybody
 // to attention, and the first two tunes, for the clarinet and the trumpet. The tuba and the horns
 // take turns, which is what makes a march go.
-{[trumpet, t=232 m=2/2
+{[trumpet, k=Eb t=232 m=2/2
   { v=90 a=60/1,2 Eb4:2 D4:4. Eb4:8 C4 Eb4:2 F4 Gb4 G4 Ab4 A4 Bb4 R Bb4:2 i=clarinet G5 R:8 G5:8
     G5 G5 G5 R:8 G5:8 Ab5 Ab5 F5:8 E5:8 F5:8 G5:8 F5 Eb5 D5 C5 D5 Bb4 Bb5 R:8 Bb5:8 Bb5 Bb5 Bb5
     R:8 Bb5:8 B5 B5 C6:8 B5:8 C6:8 Eb6:8 D6 C6 B5:2. B5 Bb5 R:8 Bb5:8 Eb6 R:8 C6:8 Bb5 A5 Bb5 G5
@@ -1332,7 +1332,7 @@ Script
 
 // The famous tune from the same march, as it is at the end. The second half is louder, with a flute
 // an octave above the trumpet.
-{[trumpet, t=232 m=2/2
+{[trumpet, k=Ab t=232 m=2/2
   { v=85 a=60/1,2 Eb5:2 Db5 C5 C5:2 B4 C5 C5:1~ C5:2 B4 C5 C5:2 B4 C5 Eb5:2 C5:4. Eb5:8 Db5:1
     Bb4:2 Bb4:2 Bb4:2 A4 Bb4 Bb4:2 A4 Bb4 Db5:1~ Db5:2 C5 Bb4 C5 Eb5:2. (F5 Db5 Ab4):2. F5
     Bb4:1~ Bb4:2 Eb5:2 v=95 Eb5:2 Db5 C5 C5:2 B4 C5 C5:1~ C5:2 B4 C5 C5:2 B4 C5 Db5 C5 Bb4:4.
@@ -1363,7 +1363,7 @@ Script
 
 // The finale of the trumpet concerto by Joseph Haydn: its tune, and then its last bars. The strings
 // here are simpler than his.
-{[trumpet, t=132 d=8 m=2/4
+{[trumpet, k=Eb t=132 d=8 m=2/4
   { v=100 a=60 Bb4:4. Eb5 C5:4. Eb5 D5 F5 Bb4 D5 Eb5:4 R Eb5 D5 F5 Bb4 D5 Eb5:4 R Eb5 D5:16
     Eb5:16 F5:16 D5:16 Bb4:16 C5:16 D5:16 Bb4:16 Eb5:4. F5:16 G5:16 Ab5 Ab5 G5 G5 F5 F5 Eb5 Eb5
     D5:16 Eb5:16 F5:16 G5:16 F5:16 Eb5:16 D5:16 C5:16 Bb4:4 R:4 Bb4:4. Eb5 C5:4. Eb5 D5 F5 Bb4
@@ -1393,7 +1393,7 @@ Script
 
 // The rondo from the horn concerto in E flat, K. 495, by Mozart, for a hunt on horseback. The horn
 // has the tune, the strings join in, and then come the last bars, with the calls of the hunt.
-{[horn, t=176 d=8 v=95 Bb3 m=6/8
+{[horn, k=Eb t=176 d=8 v=95 Bb3 m=6/8
   { v=95 a=60 6{ Eb4:16. R:32 } D4~ F4~ Bb4 Bb4~ Ab4~ F4 3{ Eb4:16. R:32 } Eb4~ D4~ Eb4 F4~ Bb3
     Bb3:16. R:32 Bb3:4 Bb3 6{ Eb4:16. R:32 } D4~ F4~ Bb4 Bb4~ Ab4~ F4 G4~ Bb4 Eb4:16. R:32 F4~
     Eb4 F4 Eb4:16. R:32 Eb3:16. R:32 Eb3:16. R:32 Eb3:4 R v=60 Eb4:2. 6{ F4 } Eb4:4. Eb4:4. 4{
@@ -1430,7 +1430,7 @@ Script
 
 // The clarinet concerto in A, K. 622, by Mozart, in three parts. This is the tune that opens the
 // first movement, for the clarinet, and then the strings carry it on, with a flute.
-{[clarinet, t=116 d=8 m=4/4 r=20/4
+{[clarinet, k=A t=116 d=8 m=4/4 r=20/4
   { v=95 a=60 E5:2 C#5:4.~ D5 F#5~ E5 D5:16. R:32 C#5:16. R:32 C#5:4 R:4 D5:4~ B4 R D5:4~ B4 R
     A4:2~ G#4 R R:4 A4:2~ A4~ G#4~ A4~ F#4 E4~ D5 D5:4. C#5~ D5~ B4 E5~ A5~ G#5~ D5 C#5~ E5~ B4~
     F#5 A4:4.~ B4:16~ A4:16~ G#4 B4~ C#5~ D5 7{ R:1 } A4:4 R:2.
@@ -1459,7 +1459,7 @@ Script
 
 // The slow movement, which is the best known. The clarinet sings over quiet strings, and then they
 // repeat the second half of its tune.
-{[clarinet, t=56 d=8 m=3/4 r=40/4
+{[clarinet, k=D t=56 d=8 m=3/4 r=40/4
   { v=95 a=30 A4:4~ D5:4.~ F#5 F#5~ E5 D5:4 R:4 A4:4.~ D5~ F#5~ A5 A5~ G5 F#5:4 R:4 E5:4. A5~
     F#5~ A5 E5:4. A5~ B4~ F#5 A4:2 B4:8.~ A4:16 A4:4 R:2 F#5:4.~ E5~ D5~ C#5 B4:4 R:4 R:4 G5:4.~
     F#5~ E5~ D5 C#5:4 R:4 R:4 A5:4.~ G5~ F#5~ E5 D5:8.~ G5:16 G5:4.~ F#5 E5:16~ B5:16~ G5:16~
@@ -1489,7 +1489,7 @@ Script
 
 // The start of the last movement. The clarinet has the tune by itself, and the flute and all the
 // strings answer.
-{[clarinet, t=132 d=8 v=95 C#5:16~ D5:16 m=6/8
+{[clarinet, k=A t=132 d=8 v=95 C#5:16~ D5:16 m=6/8
   { v=95 a=60 3{ E5:16. R:32 } F#5:16~ E5:16~ D#5:16~ E5:16~ F#5:16~ E5:16 D5:4.~ C#5 R A5:16~
     G#5:16 F#5:16. R:32 F#5:16. R:32 F#5:16~ E5:16 D5:16. R:32 D5:16~ C#5:16~ B4:16~ A4:16 G#4~
     A4~ A#4:16. R:32 B4 R C#5:16~ D5:16 3{ E5:16. R:32 } F#5:16~ E5:16~ D#5:16~ E5:16~ F#5:16~
@@ -1520,14 +1520,14 @@ Script
 ### Strings alone
 
 // The solo that starts the third movement.
-{[double bass, t=66 m=4/4 r=30/4 a=20 v=65 D3 E3 F3 D3 D3 E3 F3 D3 F3 G3 A3:2 F3 G3 A3:2 d=8 A3~
+{[double bass, k=D- t=66 m=4/4 r=30/4 a=20 v=65 D3 E3 F3 D3 D3 E3 F3 D3 F3 G3 A3:2 F3 G3 A3:2 d=8 A3~
   Bb3 A3~ G3 F3:4 D3:4 A3~ Bb3
   A3~ G3 F3:4 D3:4 d=4 D3 A2 D3:2 D3 A2 D3:2]; #mark Mahler, Symphony No. 1, for double bass}
 
 {pause 1}
 
 // The start of the prelude. The low G is an open string, which rings on under the others.
-{[cello, t=66 m=4/4 r=35/2 a=20 d=16 v=66 2{ G2~ D3~ B3 A3 B3 D3 B3 D3 } 2{ G2~ E3~ C4 B3 C4 E3
+{[cello, k=G t=66 m=4/4 r=35/2 a=20 d=16 v=66 2{ G2~ D3~ B3 A3 B3 D3 B3 D3 } 2{ G2~ E3~ C4 B3 C4 E3
   C4 E3 } 2{ G2~ F#3~ C4 B3 C4 F#3 C4 F#3 } 2{ G2~ G3~ B3 A3 B3 G3 B3 G3 } v~ G2~ E3~ B3 A3 B3~
   G3 F#3~ G3 E3~ G3~ F#3 G3 B2~ D3 C#3~ B2 C#3~ G3~ A3 G3 A3~ G3 A3~ G3 C#3~ G3~ A3 G3 A3~ G3
   A3~ G3 v=80 v~ F#3~ A3~
@@ -1691,7 +1691,7 @@ Script
 {pause 1}
 
 // The start of K. 563, for violin, viola and cello.
-{[violin, t=126 m=4/4 r=25/4 a=25
+{[violin, k=Eb t=126 m=4/4 r=25/4 a=25
   { v=48 d=2 Eb5~ Bb4~ G4~ Eb4 D4:2.~ F4:8.~ D4:16 d=4 Eb4~ G4~ Bb4~ Bb4 Bb4:2.~ d=16 Bb4~ Ab4~
       G4~ Ab4 G4:4 v=78 R:8 Eb4 F4 G4 Ab4 Bb4 C5 D5 Eb5 F5 G5 Ab5:4 G5:8 G4 Ab4 Bb4 C5 D5 Eb5 F5
       G5 Ab5 Bb5 C6:4 Bb5:4 R:2 v=46 d=8 Eb4 Eb4 Eb4 Eb4 Ab4 Ab4 G4 G4 F4 F4 D4 D4 Eb4 Eb4 F4 F4
