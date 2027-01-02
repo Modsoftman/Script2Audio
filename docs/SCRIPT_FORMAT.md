@@ -217,7 +217,7 @@ theme: [music box, t=90
 | `[static]` | The hiss and crackle of a radio between stations |
 | `[drone]` | A low, uneasy hum |
 
-- **The notes of the instruments,** from `harp` to `timpani`, are written like `t=90 C4 (E4 G4):2 R C5`. [Musical notation](MUSIC_NOTATION.md) describes everything that they can have. [Instruments and synthesized sounds](INSTRUMENTS.md) says more about what each sounds like, its best range and how long it rings.
+- **The notes of the instruments,** from `harp` to `timpani`, are written like `t=90 C4 (E4 G4):2 R C5`. For [staccato](MUSIC_NOTATION.md#staccato) and staccatissimo, write `C4!` or `C4!!`. Drums take these marks too. [Musical notation](MUSIC_NOTATION.md) describes everything that they can have. [Instruments and synthesized sounds](INSTRUMENTS.md) says more about what each sounds like, its best range and how long it rings.
 - **Instruments can be mixed** in one sound, with `i=`, as in `[piano, { C4 E4 G4 C5 | i=drums kick hat snare hat }]`. [Several instruments](MUSIC_NOTATION.md#several-instruments) says how. Foley and weather can't be.
 - **For another variation of one,** put a [seed](MUSIC_NOTATION.md#other-choices-with-a-seed) right after its name, as in `[wind, seed=42]` or `[foley, seed=42 4{ woodstep }]`. The same seed always gives the same sound. `monitor`, `ringing`, `heartbeat` and `morse` have nothing random, so they can't have one.
 - **One that is used only once** can be [in its cue](#sounds-in-a-cue) instead, as in `{[harp, C4 E4 G4]}`.

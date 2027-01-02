@@ -236,7 +236,8 @@ public partial class SynthEditor {
     // A note, a chord or a rest in the text, from the index "Start" up to "End". "Tones" are the
     // names in it, and "Length" is its own, which is empty if it isn't given. A glide has only one
     // tone, which is both of its notes with a / between them.
-    record Note(int Start, int End, IReadOnlyList<string> Tones, string Length, bool IsTied) {
+    record Note(int Start, int End, IReadOnlyList<string> Tones, string Length, string Suffix) {
+        public bool IsTied => Suffix == SynthTune.Tie;
         public bool IsRest => Tones is [SynthTune.Rest] || IsWait;
         public bool IsWait => Tones is [SynthTune.Wait];
         public bool IsGlide => Tones is [string tone] && tone.Contains(SynthTune.Glide);
@@ -665,7 +666,7 @@ public partial class SynthEditor {
         InsertSetting(Duration, length);
         foreach(Note note in Enumerable.Reverse(Selected)) {
             if(note.Length == length && DefaultLengthOf(note.Tones, note.Start) == length) {
-                Replace(note.Start, note.End, WriteNote(note.Tones, "", note.IsTied));
+                Replace(note.Start, note.End, WriteNote(note.Tones, "", note.Suffix));
             }
         }
         nextLength = "";
@@ -778,15 +779,19 @@ public partial class SynthEditor {
 
     static Note ReadNote(SynthToken token) {
         string text = token.Text;
-        bool isTied = text.EndsWith(SynthTune.Tie);
-        if(isTied) text = text[..^SynthTune.Tie.Length];
+        string suffix = text switch {
+            [.., '!', '!' or '0'] => text[^2..],
+            [.., '!' or '~'] => text[^1..],
+            _ => "",
+        };
+        text = text[..^suffix.Length];
         int colon = text.IndexOf(':', Math.Max(0, text.IndexOf(')')));
         string name = colon < 0 ? text : text[..colon];
         string[] tones = name.StartsWith('(')
             ? name[1..].TrimEnd(')').Split((char[])null, StringSplitOptions.RemoveEmptyEntries)
             : [name];
         return new Note(token.Start, token.End, tones, colon < 0 ? "" : text[(colon + 1)..],
-                        isTied);
+                        suffix);
     }
 
     // Returns the keys of a note that is for one of "hits", or for a piano if that is null.
@@ -796,9 +801,9 @@ public partial class SynthEditor {
                          .Where(key => key is not null).Select(key => key.Value).ToList();
     }
 
-    static string WriteNote(IReadOnlyList<string> tones, string length, bool isTied) {
+    static string WriteNote(IReadOnlyList<string> tones, string length, string suffix) {
         string name = tones.Count == 1 ? tones[0] : $"({string.Join(' ', tones)})";
-        return name + (length == "" ? "" : $":{length}") + (isTied ? SynthTune.Tie : "");
+        return name + (length == "" ? "" : $":{length}") + suffix;
     }
 
     // Those that are selected, even in part, or that the cursor touches. It can't touch two, as
@@ -825,8 +830,41 @@ public partial class SynthEditor {
 
     // Whether there is anything to delete, and to tie to what comes after it.
     public bool HasTarget => Target is not null;
-    public bool CanTie => Target is { IsRest: false } note && HitsOf(note) is null;
-    public bool CanGlide => CanTie && Target.Tones.Count == 1;
+    public bool CanTie => Target is { IsRest: false, Suffix: "" or "~" } note &&
+                          HitsOf(note) is null;
+    public bool CanGlide => Target is { IsRest: false, Tones.Count: 1 } note &&
+                            HitsOf(note) is null;
+
+    string MarkAt(Note note) {
+        if(note is { IsTied: true }) return "";
+        string mark = note is { Suffix: not "" } ? note.Suffix
+                    : FindSetting(note?.Start ?? NextPlace, "!");
+        return mark is "!" or "!!" ? mark : "";
+    }
+
+    List<Note> Articulated {
+        get {
+            List<Note> notes = Selected;
+            if(SelectionStart == SelectionEnd && notes.Count == 0 && Target is Note last) {
+                notes.Add(last);
+            }
+            return notes.Where(n => !n.IsRest && !n.IsTied && !n.IsOpenGlide).ToList();
+        }
+    }
+
+    public bool CanArticulate => Kind is { IsMusic: true } && Articulated.Count > 0;
+
+    // Press again to play normally, even in a passage with a mark of its own.
+    public void SwitchArticulation(string mark) {
+        if(!CanArticulate || mark is not ("!" or "!!")) return;
+        List<Note> notes = Articulated;
+        string chosen = notes.All(note => MarkAt(note) == mark) ? "!0" : mark;
+        foreach(Note note in Enumerable.Reverse(notes)) {
+            string inherited = FindSetting(note.Start, "!") ?? "!0";
+            string suffix = chosen == inherited ? "" : chosen;
+            Replace(note.End - note.Suffix.Length, note.End, suffix);
+        }
+    }
 
     // Whether the next key is what the note at the cursor glides to.
     public bool IsGliding => SelectionStart == SelectionEnd && Selected is [{ IsOpenGlide: true }];
@@ -1160,7 +1198,9 @@ public partial class SynthEditor {
         }
         string length = IsAtOtherLength ? nextLength : Length;
         if(length == "") length = DefaultLengthAt(NextPlace);
-        text = WriteSolo(player, tones, length, true, NextValue);
+        Note target = IsGliding || SelectionStart < SelectionEnd ? Selected.FirstOrDefault()
+                      : isChord ? ChordNote : null;
+        text = WriteSolo(player, tones, length, true, NextValue, MarkAt(target));
         if(SynthRecipe.TryParse(text, out _) is not SynthRecipe recipe) return null;
         isSilent = recipe.Tune.Notes.All(own => own.Strength == 0 ||
             Synthesizer.LevelAt(recipe.Tune.Volumes[own.Volume], own.Start) == 0);
@@ -1170,7 +1210,7 @@ public partial class SynthEditor {
     // Returns the recipe of a single note, with what "find" returns for each setting, and for each
     // of its sounds that can have its own.
     string WriteSolo(string player, IReadOnlyList<string> tones, string length, bool hasVolume,
-                     Func<string, string, string> find) {
+                     Func<string, string, string> find, string mark) {
         string start = $"{player}, ";
         bool hasVoice = tones.Any(SynthRecipe.Voices.Contains);
         foreach(string setting in new[] { Tempo, Volume, Pan, Force, Voice }) {
@@ -1187,7 +1227,7 @@ public partial class SynthEditor {
                 if(own != value) start += WriteSetting(setting, own, sound) + " ";
             }
         }
-        return SynthRecipe.Wrap(start + WriteNote(tones, length, isTied: false));
+        return SynthRecipe.Wrap(start + WriteNote(tones, length, mark));
     }
 
 
@@ -1198,6 +1238,7 @@ public partial class SynthEditor {
     //
     public static string Lengthen(string text, double seconds) {
         if(SynthRecipe.TryParse(text, out _) is not SynthRecipe recipe) return null;
+        if(recipe.Tune?.Notes.Any(note => note.Articulation > 0) == true) return null;
         bool isWeather = recipe.Name == SynthRecipe.WeatherName;
         text = SynthRecipe.Unwrap(text);
         if(recipe.Hits is not null && !isWeather || text.Contains("thunder")) return null;
@@ -1239,7 +1280,7 @@ public partial class SynthEditor {
             player, note.Tones, LengthOf(note), false,
             (setting, sound) => setting == Tempo ? tempo
                 : (sound is null ? null : OwnValueAt(setting, note.Start, sound)) ??
-                  ValueAt(setting, note.Start));
+                  ValueAt(setting, note.Start), MarkAt(note));
     }
 
 
@@ -1297,14 +1338,14 @@ public partial class SynthEditor {
     public string Length {
         get => Selected is [Note note, ..] ? note.Length : nextLength;
         set {
-            value = Regex.Replace(value, @"[\s:~(){|}]", "");
+            value = Regex.Replace(value, @"[\s:~!(){|}]", "");
             if(value == Length) return;
             List<Note> notes = Selected;
             // In music, that of a rest in ticks would be wrong for a note.
             if(!IsAtOtherLength) nextLength = value;
             // The last comes first, as the places of those after a change move.
             foreach(Note note in Enumerable.Reverse(notes)) {
-                Replace(note.Start, note.End, WriteNote(note.Tones, value, note.IsTied));
+                Replace(note.Start, note.End, WriteNote(note.Tones, value, note.Suffix));
             }
         }
     }
@@ -1407,12 +1448,12 @@ public partial class SynthEditor {
             open = null;
             // StartChord may have made it one that would now stay with a single note.
             if(IsInChord && last.Tones.Count == 1) {
-                Replace(last.Start, last.End, WriteNote(last.Tones, last.Length, last.IsTied));
+                Replace(last.Start, last.End, WriteNote(last.Tones, last.Length, last.Suffix));
             }
         }
         if(IsGliding) {
             Note first = Selected[0];
-            string glide = WriteNote([first.Tones[0] + name], first.Length, first.IsTied);
+            string glide = WriteNote([first.Tones[0] + name], first.Length, first.Suffix);
             Replace(first.Start, first.End, glide);
             Set(Text, first.Start + glide.Length, first.Start + glide.Length);
         } else if(open is not null) {
@@ -1425,7 +1466,7 @@ public partial class SynthEditor {
                 DeleteWord(target.Start, target.End);
                 return false;
             }
-            string chord = WriteNote(tones, target.Length, target.IsTied);
+            string chord = WriteNote(tones, target.Length, target.Suffix);
             // After StartChord, the cursor goes on to the end of it.
             bool isDone = IsInChord;
             Replace(target.Start, target.End, chord);
@@ -1438,7 +1479,7 @@ public partial class SynthEditor {
             Note first = selected[0];
             // A rest in ticks has a length of its own, which only means the same without notes.
             string length = first.IsWait && !HasTicks ? "" : first.Length;
-            string note = WriteNote([name], length, isTied: false);
+            string note = WriteNote([name], length, first.IsTied ? "" : first.Suffix);
             Replace(first.Start, selected[^1].End, note);
             // It stays selected, to try another key.
             Set(Text, first.Start, first.Start + note.Length);
@@ -1528,7 +1569,7 @@ public partial class SynthEditor {
     public void StartChord() {
         if(Target is not { CanBeChord: true } note) return;
         string tones = "(" + string.Concat(note.Tones.Select(tone => tone + " "));
-        Replace(note.Start, note.End, tones + WriteNote([")"], note.Length, note.IsTied));
+        Replace(note.Start, note.End, tones + WriteNote([")"], note.Length, note.Suffix));
         Set(Text, note.Start + tones.Length, note.Start + tones.Length);
     }
 
@@ -1549,7 +1590,7 @@ public partial class SynthEditor {
         List<string> tones = played.SelectMany(note => note.Tones)
             .SelectMany(tone => tone.Split(SynthTune.Glide)).Where(tone => tone != "")
             .DistinctBy(tone => SynthRecipe.ReadKey(tone, hits)?.ToString() ?? tone).ToList();
-        string chord = WriteNote(tones, played[0].Length, played[^1].IsTied);
+        string chord = WriteNote(tones, played[0].Length, played[^1].Suffix);
         IEnumerable<string> settings = Tokens
             .Where(token => !token.IsEvent && start <= token.Start && token.End <= end)
             .Select(token => token.Text);
@@ -1581,8 +1622,9 @@ public partial class SynthEditor {
     // Ties the note that the cursor touches, or the last one before it, to the next one, or undoes
     // that.
     public void SwitchTie() {
-        if(Target is { IsRest: false } note) {
-            Replace(note.Start, note.End, WriteNote(note.Tones, note.Length, !note.IsTied));
+        if(CanTie && Target is Note note) {
+            string suffix = note.IsTied ? "" : SynthTune.Tie;
+            Replace(note.Start, note.End, WriteNote(note.Tones, note.Length, suffix));
         }
     }
 
@@ -1593,7 +1635,7 @@ public partial class SynthEditor {
         Note note = Target;
         string tone = note.Tones[0];
         tone = note.IsGlide ? tone[..tone.IndexOf(SynthTune.Glide)] : tone + SynthTune.Glide;
-        Replace(note.Start, note.End, WriteNote([tone], note.Length, note.IsTied));
+        Replace(note.Start, note.End, WriteNote([tone], note.Length, note.Suffix));
         Set(Text, note.Start + tone.Length, note.Start + tone.Length);
     }
 
@@ -1618,7 +1660,7 @@ public partial class SynthEditor {
         FinishName();
         int place = WriteChosen(FindEnd(), [tone], waiting);
         string blank = char.IsWhiteSpace(Text[place - 1]) ? "" : " ";
-        string note = blank + WriteNote([tone], nextLength, isTied: false);
+        string note = blank + WriteNote([tone], nextLength, "");
         bool isLast = Text[place..].Trim() == "";
         bool hasBlank = place < Text.Length && char.IsWhiteSpace(Text[place]);
         string text = Text[..place] + note + (hasBlank ? "" : " ") + Text[place..];

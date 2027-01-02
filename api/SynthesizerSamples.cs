@@ -49,13 +49,18 @@ static partial class Synthesizer {
         // The pedal delays the damper but doesn't change the pianist's touch.
         double held = note.Seconds, pressed = note.WrittenSeconds ?? held;
         double quick = 1 - Math.Clamp((pressed - 0.1) / 0.35, 0, 1);
-        touch *= 1 - 0.4 * quick;
+        int mode = note.Articulation;
+        touch *= mode == 2 ? 1.14 : 1 - 0.4 * quick;
+        if(note.WrittenSeconds is null) held = note.Played;
         int layer = touch <= 0.5 ? 1 : touch <= 0.72 ? 2 : touch <= 0.93 ? 3 : 4;
         double recorded = 440 * Math.Pow(2, (near - 57) / 12.0);
 
         bool isDamped = pitch < UndampedPitch;
         double release = Math.Clamp(0.28 * Math.Sqrt(262 / pitch), 0.15, 0.6) *
                          (1 + 1.2 * quick);
+        if(mode > 0) {
+            release = (mode == 1 ? 0.21 : 0.13) * Math.Clamp(Math.Sqrt(262 / pitch), 0.75, 1.6);
+        }
         return () => {
             double[][] sides = FindSamples($"piano-{near:00}-{layer}");
             int longest = isDamped ? (int)((held + 1.2 * release) * Rate) : int.MaxValue;
@@ -198,7 +203,8 @@ static partial class Synthesizer {
     //
     static IEnumerable<Strike> Bow(SynthNote note, BowedString bowed, double touch, bool isOther,
                                    bool isEnd, SynthRandom random) {
-        double held = note.Seconds;
+        int mode = note.Articulation;
+        double held = note.Played;
         int layer = touch <= 0.45 ? 1 : touch <= 0.85 ? 2 : 3;
 
         // The bow bites as it catches the string, and a short stroke is loudest there. The finger
@@ -216,6 +222,30 @@ static partial class Synthesizer {
         double release = isEnd ? 0.14 + 0.06 * random.Next() : 0.035 + 0.035 * quick;
         double loud = 1 - bowed.Uneven * random.Next(), late = 0.008 * random.Next() * shortness;
         const double ring = 0.07, ringSeconds = 0.9;
+        if(mode > 0) {
+            attack = Math.Min(held * 0.25, mode == 1 ? 0.019 : 0.008);
+            bite = mode == 1 ? 0.36 : 0.95;
+            drop = mode == 1 ? 0.18 : 0.44;
+            release = mode == 1 ? 0.045 : 0.032;
+        }
+
+        // Round off the slow strokes in the higher strings. For a bouncing bow, leave
+        // enough of the string after contact to hear its pitch, especially on the bass.
+        bool bounce = mode == 2 && note.Last < 0.4 && note.Lead == 0;
+        double round = mode != 2 || bounce || note.Fast ? 0 : bowed.Name switch {
+            "violin" => 0.65,
+            "viola" => 0.65 * 0.78,
+            _ => 0,
+        };
+        attack += 0.018 * round;
+        bite *= 1 - 0.96 * round;
+        drop *= 1 - 0.9 * round;
+        if(bounce) {
+            int stroke = (int)Math.Round(note.Start / note.Last) % 4;
+            loud *= 1 - 0.045 * stroke;
+            bite = 0;
+            drop = 0;
+        }
 
         // The players who were recorded play without vibrato. In a long note it comes late and
         // grows, and in a shorter one it is there almost at once, as a quarter of a second with a
@@ -232,6 +262,7 @@ static partial class Synthesizer {
         Func<double, double> bow = Drift(1.3, random), hand = Drift(1.1, random);
         Func<double, double> width = Drift(0.8, random);
         double vibrato = Math.Clamp((held - 0.13) / 0.08, 0, 1);
+        vibrato *= mode == 0 ? 1 : mode == 1 ? 0.4 : round;
         var pitch = new HeldPitch(note, 0.006);
 
         // The finger never lands exactly on the pitch, and settles there.
@@ -267,6 +298,9 @@ static partial class Synthesizer {
             double bright = shortness * (0.5 * Math.Exp(-time / 0.05) -
                                          0.4 * Math.Clamp(time / held, 0, 1));
 
+            if(mode == 2) bright += 0.65 * Math.Exp(-time / 0.026);
+            bright += round * (0.07 - 0.16 * Math.Min(time / held, 1) - bright);
+            if(bounce) bright = -0.12 - 0.78 * Ease((time - 0.012) / 0.067);
             // The body gives the E5 of the violin a lot around 2600 Hz, where the ear is keenest.
             double apart = Math.Abs(12 * Math.Log2(aims[i] / 440) + 57 - bowed.Harsh);
             double harsh = 1 - Math.Clamp(apart / 0.7, 0, 1);
@@ -280,6 +314,14 @@ static partial class Synthesizer {
             }
             double level = Swell(time, held, attack, release);
             if(after > 0) level = Math.Max(level, ring * FallAt(after, ringSeconds));
+            if(bounce) {
+                // Let the string ring as the bow lifts. The low strings take longer to settle.
+                const double contact = 0.022;
+                double decay = 0.043 + 0.65 / aims[i];
+                double elapsed = Math.Max(0, time - contact);
+                level = Ease(time / 0.015) *
+                        Math.Exp(-(elapsed - 0.009 * (1 - Math.Exp(-elapsed / 0.009))) / decay);
+            }
             samples[i] *= level * loud * (1 + 0.08 * bow(time)) *
                           (1 + bite * Math.Exp(-time / 0.05)) *
                           (1 - drop * Math.Clamp(time / held, 0, 1));

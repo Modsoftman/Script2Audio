@@ -107,6 +107,23 @@ static partial class Synthesizer {
         double held = note.Seconds - Math.Min(TongueSeconds, note.Seconds * 0.3);
         double attack = Math.Min(wind.Attack, held * 0.4);
         double release = Math.Min(wind.Release, note.Seconds * 0.3);
+        bool brass = note.Instrument is "horn" or "trombone" or "tuba";
+        int mode = brass ? Tongue(note) : note.Articulation;
+        if(mode > 0) {
+            held = note.Played;
+            if(brass) {
+                attack = Math.Min(held * 0.27, wind.Attack * (mode == 1 ? 0.65 : 0.34));
+                release *= mode == 1 ? 0.72 : 0.53;
+                if(mode == 3) {
+                    attack *= 0.65;
+                    release *= 0.67;
+                }
+            } else {
+                double fast = Ease((0.45 - note.Last) / 0.24);
+                attack = Math.Min(held * 0.23, wind.Attack * (mode == 1 ? 0.48 : 0.22));
+                release *= mode == 1 ? 0.65 - 0.09 * fast : 0.4 - 0.06 * fast;
+            }
+        }
         double speed = 5 + 0.7 * random.Next(), phase = random.Next();
         (Func<double, double> slow, Func<double, double> push) =
             (Drift(0.7, random), Drift(1.2, random));
@@ -126,7 +143,20 @@ static partial class Synthesizer {
             (2 - Ease(time / rise) - Ease((held - time) / fall))) *
             (1 + 0.4 * sustained.At(time).Swell) * sustained.At(time).Fade;
         double Level(double time) => Swell(time, held, attack, release);
-        double Start(double time) => tongue * wind.Blare * Math.Exp(-time / 0.1);
+        double Start(double time) {
+            double normal = tongue * wind.Blare * Math.Exp(-time / 0.1);
+            if(mode == 0) return normal;
+            if(brass) {
+                if(mode == 3) return normal + 1.22 * Math.Exp(-time / 0.023);
+                return normal + (mode == 1 ? 0.08 : 0.43) * Math.Exp(-time / 0.044);
+            }
+            double bite = note.Instrument switch {
+                "bassoon" => 0.94,
+                "oboe" => 0.58,
+                _ => 0.72,
+            };
+            return normal + (mode == 1 ? 0.16 : bite) * Math.Exp(-time / 0.03);
+        }
 
         // How loud a harmonic is when the instrument is blown this hard, where 1 is a held note.
         double ToneOf(double tone, int harmonic, double blown) {
@@ -148,9 +178,10 @@ static partial class Synthesizer {
                 tone, harmonic, Level(time) * (1 + Start(time) + 0.05 * push(time) +
                                                0.12 * sustained.At(time).Swell)),
             highest, random);
+        double chiff = (brass ? 1 : 1 + 0.48 * mode) * tongue * wind.Chiff;
         AddNoise(samples, held + release, random, Math.Min(5000, 1.6 * wind.Cutoff), 0.6,
                  time => loud * Level(time) * Breath(time) *
-                         (wind.Breath + tongue * wind.Chiff * Math.Exp(-time / 0.025)));
+                         (wind.Breath + chiff * Math.Exp(-time / 0.025)));
         return [new Strike(0, samples, 0.2 / loud)];
     }
 

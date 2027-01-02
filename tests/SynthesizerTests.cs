@@ -223,6 +223,19 @@ public class SynthesizerTests {
         Assert.Equal((4, 2), Count("2{ 2?{ slap woodstep T:1..4 } }"));
     }
 
+    // A drum take is reused three hits later. Choking one must leave the others alone.
+    [Fact]
+    public void AChokedCymbalLeavesTheBeatAndTheNextCrashAlone() {
+        float[] normal = Load("[drums, t=120 4{ crash }]");
+        float[] shortHit = Load("[drums, t=120 crash!! 3{ crash }]");
+        Assert.Equal(shortHit, Load("[drums, t=120 !! crash !0 3{ crash }]"));
+        Assert.True(Energy(shortHit, 0.2) < Energy(normal, 0.2) / 4);
+        Assert.True(Energy(shortHit, 1.7) > Energy(normal, 1.7) / 2);
+
+        static double Energy(float[] audio, double start) =>
+            audio.Skip((int)(start * Rate)).Take(Rate / 10).Sum(x => x * x);
+    }
+
     // They are made several at a time, which mustn't change what comes of it.
     [Fact]
     public void ManyNotesAtOnceAreTheSameEachTime() {

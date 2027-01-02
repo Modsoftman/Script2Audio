@@ -24,8 +24,49 @@ static partial class Synthesizer {
             if(!takes.TryGetValue(take, out Strike hit)) {
                 takes[take] = hit = HitDrum(SynthRecipe.Drums[drum], random);
             }
-            yield return hit with { Start = note.Start };
+            yield return hit with {
+                Start = note.Start,
+                Samples = StopDrum(hit.Samples, SynthRecipe.Drums[drum], note)
+            };
         }
+    }
+
+
+    // STOP DRUM
+    // The three takes are shared with all later hits, so damp a copy.
+    //
+    static double[] StopDrum(double[] source, string drum, SynthNote note) {
+        if(note.Articulation == 0) return source;
+        // Milliseconds before contact and for the subsequent decay, for each stroke.
+        (double start, double tail, double quick, double dry, double cutoff) = drum switch {
+            "kick"  => (49, 152, 24, 92, 390),
+            "snare" => (18, 83, 8, 39, 1800),
+            "hat"   => (7, 37, 3, 18, 4800),
+            "open"  => (68, 93, 22, 48, 4200),
+            "clap"  => (32, 57, 14, 38, 2100),
+            "high"  => (39, 127, 17, 68, 760),
+            "mid"   => (48, 145, 22, 83, 620),
+            "low"   => (62, 175, 29, 96, 490),
+            "ride"  => (129, 225, 42, 85, 3100),
+            "crash" => (171, 246, 52, 111, 2450),
+            _ => throw new InvalidOperationException()
+        };
+        double speed = Ease((0.5 - note.Seconds) / 0.3);
+        bool sharp = note.Articulation == 2;
+        double held = (sharp ? quick : start) * (1 - 0.21 * speed) / 1000;
+        double release = (sharp ? dry : tail) * (1 - 0.12 * speed) / 1000;
+        var samples = new double[source.Length];
+        double low = 0, blend = 1 - Math.Exp(-2 * Math.PI * cutoff / Rate);
+        for(int i = 0; i < samples.Length; i++) {
+            double t = (double)i / Rate;
+            double after = Math.Max(0, t - held);
+            low += blend * (source[i] - low);
+            double bite = sharp ? 0.47 * Math.Exp(-t / 0.008) : 0;
+            double damp = 0.76 * Ease(after / (0.17 * release));
+            double tone = source[i] + (bite - damp) * (source[i] - low);
+            samples[i] = tone * FallAt(after, release);
+        }
+        return samples;
     }
 
 

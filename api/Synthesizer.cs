@@ -49,7 +49,8 @@ static partial class Synthesizer {
     // hidden one counts towards the loudness of the whole tune but isn't heard in the score.
     //
     readonly record struct Strike(double Start, double[] Samples, double Level = 1, double Pan = 0,
-                                  int Volume = 0, SynthPath Path = null, bool Hidden = false);
+                                  int Volume = 0, SynthPath Path = null, bool Hidden = false,
+                                  double? Echo = null);
 
     // PARTIAL
     // One of the tones that something rings with: how many times higher it is than the note, how
@@ -265,6 +266,7 @@ static partial class Synthesizer {
                 Level  = part.Tone.Level * GainOf(part.Note),
                 Volume = part.Note.Volume,
                 Path   = PathOf(part.Note),
+                Echo   = EchoOf(part.Note),
                 Hidden = wanted is not null && !wanted.Contains(part.Note),
             }));
             if(MakeRoomNoise(recipe) is Strike noise) strikes.Add(noise);
@@ -303,16 +305,19 @@ static partial class Synthesizer {
                                                note.ChordSize, random, glide),
                     "marimba"   => StrikeMarimba(pitch, random, glide),
                     "timpani"   => StrikeTimpani(pitch, hits[note], glide),
-                    _           => HoldPad(pitch, note.Seconds, from, to, random, glide),
+                    _           => HoldPad(pitch, note, from, to, random, glide),
                 };
+                double[] End(double[] samples) =>
+                    isLast ? Damp(samples, note, pitch, from) : samples;
                 // The notes of a chord share its loudness, and none are quite alike.
                 if(isFirst) share = (0.9 + 0.1 * random.Next()) / Math.Sqrt(note.ChordSize);
                 if(hidden && all is null) continue;
                 double loud = share * GainOf(note);
                 makers.Add(() => Array.ConvertAll(make(), part => part with {
                     Start   = part.Start + note.Start + from,
+                    Echo    = EchoOf(note),
                     Samples = Slur(recipe.Name == "pad" ? part.Samples
-                                                        : Cut(part.Samples, from, to),
+                                                        : Cut(End(part.Samples), from, to),
                                    fadesIn: !isFirst, fadesOut: !isLast),
                     Level   = part.Level * loud,
                     Volume  = note.Volume,
@@ -660,8 +665,9 @@ static partial class Synthesizer {
     // that start anywhere in their waves. Only what is heard from "from" to "to" seconds is made.
     // If "glide" isn't null, that is how the pitch changes.
     //
-    static Func<Strike[]> HoldPad(double pitch, double held, double from, double to,
+    static Func<Strike[]> HoldPad(double pitch, SynthNote note, double from, double to,
                                   SynthRandom random, SynthGlide glide) {
+        double held = note.Played;
         double lowest = glide?.Lowest ?? pitch;
         double OwnPitch(double cents) => pitch * Math.Pow(2, cents / 1200);
         int CountTones(double own) {
@@ -675,6 +681,10 @@ static partial class Synthesizer {
             // A short note swells sooner, or it would end before it is there, and fades sooner, or
             // it would pile up on the next ones.
             double swell = Math.Min(0.5, 0.4 * held), release = Math.Min(1.4, 0.4 + held);
+            if(note.Articulation > 0) {
+                swell = Math.Min(held * 0.32, note.Articulation == 1 ? 0.08 : 0.018);
+                release = note.Articulation == 1 ? 0.105 : 0.055;
+            }
             var level = new double[(int)((Math.Min(held + release, to) - from) * Rate)];
             for(int i = 0; i < level.Length; i++) {
                 double time = from + (double)i / Rate;
@@ -689,7 +699,8 @@ static partial class Synthesizer {
                 var samples = new double[level.Length];
                 for(int h = 1; h <= tones; h++) {
                     double phase = phases.Next() * 2 * Math.PI;
-                    double loud = 0.12 / Math.Pow(h, 1.35) * Math.Exp(-own * h / 2200);
+                    double slope = note.Articulation == 2 ? 1.05 : 1.35;
+                    double loud = 0.12 / Math.Pow(h, slope) * Math.Exp(-own * h / 2200);
                     var tone = new Wave(own * h, phase);
                     var tremble = new Wave(0.1 + 0.07 * h % 0.3, phase);
                     if(pitches is not null) {
@@ -1055,11 +1066,19 @@ static partial class Synthesizer {
                                 Room room) {
         int end = strikes.Select(strike => EndOf(strike) - first).DefaultIfEmpty().Max();
         var track = new SynthTrack(Math.Max(shortest, end) + (int)(room.Seconds * Rate));
-        foreach(Strike strike in strikes) {
-            track.Add(strike.Samples, PlaceOf(strike) - first, strike.Level, strike.Pan,
-                      strike.Path, strike.Start);
+        // A damped strike may send less sound into the room. Never cut the echoes of
+        // earlier notes, even when several articulations share the same volume.
+        bool firstGroup = true;
+        foreach(var group in strikes.GroupBy(strike => strike.Echo ?? room.Echo)) {
+            var part = firstGroup ? track : new SynthTrack(track.Length);
+            firstGroup = false;
+            foreach(Strike strike in group) {
+                part.Add(strike.Samples, PlaceOf(strike) - first, strike.Level, strike.Pan,
+                         strike.Path, strike.Start);
+            }
+            if(group.Key > 0) part.AddReverb(group.Key, room.Size, room.Damping);
+            if(part != track) track.Add(part, 0);
         }
-        if(room.Echo > 0) track.AddReverb(room.Echo, room.Size, room.Damping);
         return track;
     }
 

@@ -47,8 +47,9 @@ Everything that script2audio does, in brief. [Help](help/HELP.md) says how to us
 ## Sound
 
 - Use MP3, FLAC, WAV, and Ogg Vorbis files
-- Synthesized music is kept with the script's speech, so it is ready as soon as you open the script again
+- Keep synthesized music with the script’s speech for quick playback. Reuse sounds from the installed examples in any script and include them when copying it to another computer
 - Synthesize sounds without a file: twenty-five instruments that play any notes, such as a real grand piano with all 88 keys, a real violin, viola, cello, and double bass, a real trumpet and timpani, a harp, a guitar, a flute, a clarinet, a French horn, an organ, a choir, and strings, alone or several together with drums, written on a piano or as text, where you can try any instrument and its settings, also with a sustain pedal, before you add a note, tap a rhythm on the keyboard to a metronome and then choose its notes one by one, or put another tune on a rhythm, which light up as they play, in the script too, with time signatures, rubato, accents, glides, and stereo movement; a drum machine; foley, sorted into menus and with adjustable strength, speed, and variation, a strength and a volume for single sounds, and voices that can be made higher or lower; rain, wind, and thunder, from a drizzle to a storm; random gaps between any sounds, and random strength for foley and weather, and random pitch for the voices in foley, with control over how they vary; or Morse code, a heartbeat, telephones, wind, surf, and more
+- Play staccato and staccatissimo on all 25 instruments and all 10 drums. Mark a single note, chord or passage and see the dots and wedges on the score
 - Open a scrolling score from the View menu in a separate window. It follows playback and updates as you edit the music. Parts that share a staff have separate repeat brackets and can share rests. Set key signatures or have the score suggest them. Infer keys also shows the form of a minor key in brackets, even for keys you set. Start from a marked note, show or hide all staves at once, or pick one part to hear, even one hand of the piano
 - Choose the left or right hand for each piano part on the score. Let notes ring with the sustain pedal in any part, changing it by hand or automatically at each bar line
 - Fold long sound recipes while keeping their outside comments visible, and edit the full recipe in the panel
@@ -112,6 +113,6 @@ Everything that script2audio does, in brief. [Help](help/HELP.md) says how to us
 - Instructions for an AI agent, to have it turn a story into a script, in small files that it reads only as it needs them, which leaves its context for the story
 - Built-in update checks, and the release notes of every version
 - A tutorial that explains an example script, with a tour and a balloon for each part that you click
-- Three example scripts, one of them with every effect, with their sounds, music, and speech, to look at, play without a key or using minutes, copy from, and save a copy of to change
+- Four examples to play without a key or using minutes, copy from or save to change. They include a radio play, a comedy with every effect, and separate scripts for synthesized music and sound effects
 - Complete online help, and documentation of the script file format; F1 opens it at the part about whatever the cursor is in, even a single word of a synthesized sound
 - Free, with public source code

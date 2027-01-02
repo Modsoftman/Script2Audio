@@ -108,6 +108,8 @@ public sealed class HelpPagesTests: IDisposable {
         { "piano, C4:8^", "durations" },
         { "piano, (C4 E^4):2~", "notes-chords-and-rests" },
         { "piano, (C4 E4):2~^", "ties" },
+        { "piano, !^ C4", "staccato" },
+        { "drums, crash:2!!^", "staccato" },
         { "piano, C4/E^4:2", "glides" },
         { "piano, T:4^", "ticks" },
         { "piano, T:1..^4", "left-to-chance" },

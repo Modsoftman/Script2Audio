@@ -101,7 +101,7 @@ public class SynthEditorTests {
     // text of before, also brings back which of them are left.
     [Fact]
     public void FillingInKeepsTheRhythm() {
-        SynthEditor editor = Open("piano, ^C4 C4:8 R:8 C4:2~ C4^ C4");
+        SynthEditor editor = Open("piano, ^C4! C4:8!! R:8 C4:2~ C4^ C4");
         editor.StartFill();
         Press("E4", false);
         Press("F4", true);
@@ -117,7 +117,7 @@ public class SynthEditorTests {
         editor.SelectCurrent();
         Press("D4", false);
         editor.InsertRest();
-        Assert.Equal("piano, E4 G4:8 R:8 D4:2 R^ C4", Show(editor));
+        Assert.Equal("piano, E4! G4:8!! R:8 D4:2 R^ C4", Show(editor));
         Assert.Null(editor.Fill);
 
         void Press(string key, bool isChord) {

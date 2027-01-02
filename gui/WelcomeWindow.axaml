@@ -26,7 +26,7 @@
                          Text="Take a tour of a short radio play, with balloons that explain what each part of the script does. Its speech is included, so you can listen without a TaskAGI key." />
             </StackPanel>
           </m:CoverHeader>
-          <TextBlock Classes="aside" Margin="0,14,0,0">You can also do this later, with <Run Text="Help&#xA0;>&#xA0;Open&#xA0;Example&#xA0;Tutorial" FontWeight="SemiBold" />. <Run Text="Help&#xA0;>&#xA0;Examples" FontWeight="SemiBold" /> has this script and one of synthesized sounds, to look at, play and copy from.</TextBlock>
+          <TextBlock Classes="aside" Margin="0,14,0,0">You can also do this later, with <Run Text="Help&#xA0;>&#xA0;Open&#xA0;Example&#xA0;Tutorial" FontWeight="SemiBold" />. <Run Text="Help&#xA0;>&#xA0;Examples" FontWeight="SemiBold" /> has this script, a comedy, music and sound effects to play and copy from.</TextBlock>
           <Border Classes="partline" Margin="0,14,0,8" />
           <CheckBox x:Name="HideBox" Content="Don't show me this again" />
         </StackPanel>

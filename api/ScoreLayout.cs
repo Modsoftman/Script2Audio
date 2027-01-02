@@ -18,6 +18,7 @@ public class PlacedNote(ScoreSign sign) {
     public List<PlacedHead> Heads { get; } = [];
     public double X { get; internal set; }
     public double End { get; internal set; }
+    public double? ArticulationY { get; internal set; }
     public double Rest { get; internal set; }
     public bool WholeBar { get; internal set; }
     public int Direction { get; internal set; }
@@ -439,6 +440,16 @@ public class ScoreLayout {
         foreach(PlacedHead head in note.Heads.Where(h => h.Head.Accidental is not null)) {
             note.Top = Math.Min(note.Top, head.Y - 1.8);
             note.Bottom = Math.Max(note.Bottom, head.Y + 1.5);
+        }
+        // Only the last piece of a split note lets go. Leave room for an open hi-hat
+        // and put the mark in a space opposite the stem.
+        if(!sign.IsTied && sign.Word is { Articulation: > 0 }) {
+            double y = direction > 0 ? bottom + 1 : top - 1;
+            if(direction < 0 && note.Heads.Any(h => h.Head.Name == "open")) y -= 1;
+            if(Math.Abs(y) <= 2 && y == Math.Floor(y)) y += direction * 0.5;
+            note.ArticulationY = y;
+            note.Top = Math.Min(note.Top, y - 0.5);
+            note.Bottom = Math.Max(note.Bottom, y + 0.5);
         }
         double stem = 3.5 + Math.Max(0, sign.Sign.Flags - 2) * 0.7;
         note.Tip = direction > 0 ? Math.Min(0, top - stem) : Math.Max(0, bottom + stem);

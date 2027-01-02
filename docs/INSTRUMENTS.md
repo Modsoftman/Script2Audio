@@ -2,9 +2,11 @@
 
 What each sound that script2audio can make by itself sounds like, how it behaves, and what it is good for. It is for choosing one without hearing it, such as when an AI agent writes a script, and for getting the most out of it.
 
-[Synthesized sounds](SCRIPT_FORMAT.md#synthesized-sounds) says how to write one in a script, and [Musical notation](MUSIC_NOTATION.md) how to write its notes. To hear them all, open [synthesized_sounds.s2a](example/synthesized_sounds.s2a) in the app.
+[Synthesized sounds](SCRIPT_FORMAT.md#synthesized-sounds) says how to write one in a script, and [Musical notation](MUSIC_NOTATION.md) how to write its notes. Open [synthesized_music.s2a](example/synthesized_music.s2a) for the instruments and drums or [synthesized_sound_effects.s2a](example/synthesized_sound_effects.s2a) for the other sounds.
 
 ## Two kinds of instruments
+
+The descriptions and times below are for normal playing. [Staccato and staccatissimo](MUSIC_NOTATION.md#staccato) shorten individual notes or whole passages on every instrument and drum. Try `[trumpet, t=144 d=8 4{ G4 } ! 4{ G4 } !! 4{ G4 }]` to hear the difference in the attack as well as the length.
 
 **Struck or plucked:** harp, piano, music box, bell, chime, guitar, marimba, timpani, drums and foley.
 
@@ -19,7 +21,7 @@ What each sound that script2audio can make by itself sounds like, how it behaves
 - A note goes on for exactly as long as its duration, and then fades. So these can fill any length of time, and swell: `v=0 v~ C4:1 v=100`.
 - They start more slowly, so fast notes run together, most of all on the choir. For a clear rhythm, use something struck.
 - Tie notes for a smooth line that isn't started again at each note: `C5~ D5~ E5:2`.
-- Notes that aren't tied each start again, even if they are the same. The brass and the woodwinds with a reed also stop a moment before the next note, as a player's tongue does, so notes that repeat are clear. For short, light notes, put a little rest after each: `6{ Eb4:16. R:32 }`.
+- Notes that aren't tied each start again, even if they are the same. The brass and the woodwinds with a reed also stop a moment before the next note, as a player's tongue does, so notes that repeat are clear. For short, light notes try `6{ Eb4:8! }`.
 
 ## The instruments at a glance
 
@@ -65,7 +67,7 @@ Bright strings that ring into each other in a medium-sized room. Rising notes or
 
 Recordings of a real Yamaha grand piano, close by and with little echo, so that each note is distinct. It has all 88 keys, from `A0` to `C8`, so it goes lower and higher than any other instrument. It suits almost any mood, from a lonely tune to a grand ending, and a scene where somebody plays one. With `m=3/4 ped=bar G5 F#5 C#5` the three notes ring together until the bar line. That suits slow, tender music, and fast music is clearer without it. The highest notes, from F6 up, ring on for two or three seconds in any case, as those of a real piano do. Quick notes are played with a lighter touch and overlap a little, as a pianist would. A lower `v=` is a softer touch, and so mellower as well as quieter: play the accompaniment at 40 to 60 and the tune at 80 to 100. Keep chords below about C3 open, such as `(C2 G2 C3)`, or they sound muddy.
 
-To hear what it can do, open [synthesized_sounds.s2a](example/synthesized_sounds.s2a) in the app, and go to **Piano pieces**.
+To hear what it can do, open [synthesized_music.s2a](example/synthesized_music.s2a) in the app, and go to **Piano pieces**.
 
 `[piano, t=84 { v=60 C3:1 | v=60 d=8 R G3 C4 E4 | v=90 G4:2. E4:4 } (C3 G3 C4 E4 C5):1]`
 
@@ -198,13 +200,13 @@ Recordings of a real double bass, close by, with one player and a bow. It is dee
 
 It is bowed as the `cello` is, above.
 
-To hear what the four of them can do, alone, with a piano and together, open [synthesized_sounds.s2a](example/synthesized_sounds.s2a) in the app, and go to **Strings alone**, near the end.
+To hear what the four of them can do, alone, with a piano and together, open [synthesized_music.s2a](example/synthesized_music.s2a) in the app, and go to **Strings alone**, near the end.
 
 `[double bass, t=54 v=30 v~ E1:1~ v=95 E1:2 v~ F1:4 E1:4 v=40 E1:1]`
 
 ## Drums
 
-`drums` is a drum machine with the [names of drums](MUSIC_NOTATION.md#drums) in place of notes. It sounds like one, and not like a drummer in a room. A drum isn't quieter because another is hit with it.
+`drums` is a drum machine with the [names of drums](MUSIC_NOTATION.md#drums) in place of notes. It sounds like one, and not like a drummer in a room. A drum isn't quieter because another is hit with it. Use `!` for a tighter sound or `!!` for a very short hit. Try `[drums, t=96 (kick open)! snare!! kick crash!]`.
 
 | Drum | Sounds like | Dies away in about |
 |---|---|---|

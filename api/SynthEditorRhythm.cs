@@ -107,7 +107,7 @@ public partial class SynthEditor {
         SynthTuneReader.ReadNoteLength(DefaultLengthAt(place), "", out Fraction standard);
         string words = string.Join(' ', parts.Select(part => WriteNote(
             [part.IsRest ? SynthTune.Rest : tone],
-            part.Length == standard ? "" : Rhythm.WriteLength(part.Length), isTied: false)));
+            part.Length == standard ? "" : Rhythm.WriteLength(part.Length), "")));
         InsertWord(place, words);
         // It can have a blank on each side.
         return Text.IndexOf(words, place, StringComparison.Ordinal) + words.Length;

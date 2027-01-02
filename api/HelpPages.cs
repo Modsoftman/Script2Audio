@@ -43,7 +43,7 @@ public static class HelpPages {
          "agents/SOUND_CHEAT_SHEET.md", "agents/DIRECT_VOICES.md", "agents/LONG_STORIES.md",
          "agents/MAKE_COVER.md", "agents/voices/VOICES.md", "TASKAGI_API.md",
          "example/example_script.s2a", "example/effects.s2a",
-         "example/synthesized_sounds.s2a", Notices];
+         "example/synthesized_music.s2a", "example/synthesized_sound_effects.s2a", Notices];
 
     // Where the lists of voices are. Those of the languages have pages too, but only VOICES.md,
     // which links to them, is in the table of contents, as there are so many.

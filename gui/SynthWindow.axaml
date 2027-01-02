@@ -150,6 +150,14 @@
                             m:HelpLink.Topic="MUSIC_NOTATION.md#glides"
                             Click="OnGlide"
                             ToolTip.Tip="Has the note at the cursor glide to the next key that you click, through every pitch in between, or undoes that" />
+                    <Button x:Name="StaccatoButton" Content="!" Click="OnArticulation"
+                            AutomationProperties.Name="Staccato"
+                            m:HelpLink.Topic="MUSIC_NOTATION.md#staccato"
+                            ToolTip.Tip="Staccato. Shorten the note at the cursor or the selected notes. Press again for normal playing." />
+                    <Button x:Name="StaccatissimoButton" Content="!!" Click="OnArticulation"
+                            AutomationProperties.Name="Staccatissimo"
+                            m:HelpLink.Topic="MUSIC_NOTATION.md#staccato"
+                            ToolTip.Tip="Staccatissimo. Play the note at the cursor or the selected notes very short, with a sharper attack. Press again for normal playing." />
                     <Button Content="Rest"
                             m:HelpLink.Topic="MUSIC_NOTATION.md#notes-chords-and-rests"
                             Click="OnInsertRest" ToolTip.Tip="Adds a silence of that length. For one in ticks, which are beats of the tempo, type T:4, or T:1..4 for one that varies." />

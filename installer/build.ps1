@@ -56,40 +56,43 @@ Remove-Item (Join-Path $app 'lib*.pdb')
 # at the end, so that the app can make them while the user plays the rest.
 #
 # Even a quick sound is made in several times what it takes to read, which can be heard on a slow
-# computer. So the quick ones come too, but where a script has the heading below, only those before
-# it, which are what the user tries first. All of them would make the setup much bigger.
+# computer. Always include the opening of each synth example, even on a fast build machine.
+# The plays are small enough to include all their sounds.
 $longSounds = '// The sounds from here on are long.'
-$quickEnd = '### Woodwinds'
-$cutScripts = 0
-$quickCutScripts = 0
+$quickEnds = @{
+    'synthesized_music.s2a' = '### Woodwinds'
+    'synthesized_sound_effects.s2a' = '### Steps left to chance'
+}
 $examples = Join-Path $app 'docs/example'
+foreach ($name in $quickEnds.Keys) {
+    if (-not (Test-Path -LiteralPath (Join-Path $examples $name))) { throw "Missing example: $name" }
+}
 foreach ($script in Get-ChildItem (Join-Path $examples '*.s2a')) {
     # It is cut in a copy beside it, where the paths of its files are still right.
     $text = [IO.File]::ReadAllText($script.FullName)
-    $end = $text.IndexOf($longSounds)
-    if ($end -ge 0) {
-        $text = $text.Substring(0, $end)
-        $cutScripts++
-    }
     $start = $text
-    $end = $text.IndexOf($quickEnd)
-    if ($end -ge 0) {
+    $quickEnd = $quickEnds[$script.Name]
+    if ($quickEnd) {
+        $end = $text.IndexOf($longSounds)
+        if ($end -lt 0) { throw "Missing long sounds comment in $($script.Name)" }
+        $text = $text.Substring(0, $end)
+        $end = $text.IndexOf($quickEnd)
+        if ($end -lt 0) { throw "Missing '$quickEnd' before long sounds in $($script.Name)" }
         $start = $text.Substring(0, $end)
-        $quickCutScripts++
     }
     $shipped = Join-Path $examples 'shipped.s2a'
     $speech = Join-Path $examples 'speech'
     try {
         [IO.File]::WriteAllText($shipped, $start)
         Invoke-Checked (Join-Path $app 'script2audio.exe') --keep-all-sounds $shipped -o $speech
-        [IO.File]::WriteAllText($shipped, $text)
-        Invoke-Checked (Join-Path $app 'script2audio.exe') --keep-sounds $shipped -o $speech
+        if ($quickEnd) {
+            [IO.File]::WriteAllText($shipped, $text)
+            Invoke-Checked (Join-Path $app 'script2audio.exe') --keep-sounds $shipped -o $speech
+        }
     } finally {
         Remove-Item $shipped
     }
 }
-if ($cutScripts -ne 1) { throw "Scripts with long sounds to leave out: $cutScripts, and not 1." }
-if ($quickCutScripts -ne 1) { throw "Scripts with '$quickEnd': $quickCutScripts, and not 1." }
 if (-not (Test-Path (Join-Path $examples 'speech/*.flac'))) { throw 'No sounds were kept.' }
 
 # The licenses: ours, the ones kept in the repository because their packages leave them out, and

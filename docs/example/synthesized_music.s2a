@@ -1,9 +1,8 @@
-Synthesized Sounds
+Synthesized Music
 
-// Every sound that script2audio can make by itself, without a file. Nobody speaks in this script,
-// so playing it uses none of your minutes. Each sound is in its cue, in square brackets. A sound
-// that is used more than once would be in a Sounds section instead, with a name. Every example has
-// a bookmark, so you can go to it from the Navigate menu or the navigation pane.
+// Instruments, drums, musical notation and pieces for soloists and ensembles.
+// Playing this script uses none of your minutes. Each sound is in square brackets in its cue.
+// Use the bookmarks in the Navigate menu or the navigation pane to jump to an example.
 
 Sounds
 // All the sounds are turned down a little, to avoid clipping where several play at once.
@@ -135,8 +134,8 @@ Script
 
 {pause 1}
 
-// Short notes that repeat.
-{[strings, t=126 d=8 2{ A3 A3 C4 A3 D4 A3 E4 D4 } A3:2]; #mark Strings, for suspense}
+// Short bow strokes give the repeated notes a pulse. Let the last A swell.
+{[strings, t=126 d=8 2{ ! A3 A3 C4 A3 D4 A3 E4 D4 } A3:2]; #mark Strings, for suspense}
 
 {pause 1}
 
@@ -150,6 +149,11 @@ Script
 {pause 1}
 
 ### Cello
+
+// The same beat with a long bow, short strokes and a bouncing bow. !0 returns to normal.
+{[cello, t=144 d=8 4{ D3 } ! 4{ D3 } !! 4{ D3 } !0 D3:2]; #mark Staccato and staccatissimo}
+
+{pause 1}
 
 // Notes that are tied are played with one stroke. This is The Swan by Saint-Saens.
 {[cello, m=6/4 k=G t=76 v=62 G4~ F#4~ B3 E4~ D4~ G3 A3:2~ A3:8~ B3:8~ C4:2 R v=45 v~ E3:2~
@@ -245,6 +249,11 @@ Script
 
 ### Drums
 
+// Listen to the open hi-hat ring, then close sooner each time. The last hit cuts the crash short.
+{[drums, t=90 (kick open) (kick open)! (kick open)!! crash!]; #mark Damped drums}
+
+{pause 1}
+
 // 32 short notes make a roll, which gets louder up to the hit.
 {[timpani, t=100 v=15 v~ 32{ D2:32 } v=100 D2:1]; #mark Timpani, a roll and a hit}
 
@@ -257,222 +266,6 @@ Script
 
 // In parentheses, they are hit together. 4{ } plays the bar four times.
 {[drums, t=112 d=8 4{ (kick hat) hat (snare hat) hat (kick hat) kick (snare hat) open }]; #mark A beat}
-
-{pause 1}
-
-## Footsteps
-
-### Steps as they are written
-
-// Foley is real recordings. Its lengths are in ticks, as for T, and t= is how many of those there
-// are in a minute. Each step takes one. f= is how hard the steps are, from 0 to 100, and u= how
-// early or late each can be, as a percentage of its length.
-{[foley, t=110 u=6 f=50 8{ woodstep }]; #mark Steps on a wooden floor}
-
-{pause 1}
-
-// p~ moves them little by little from the left to the right.
-{[foley, t=105 u=6 f=50 p=-80 p~ 9{ stonestep } p=80 stonestep]; #mark Steps on stone that go past}
-
-{pause 1}
-
-// t~ and f~ make them faster and harder, up to the next t= and f=.
-{[foley, u=6 t=90 f=30 t~ f~ 12{ woodstep } t=170 f=90 woodstep]; #mark Steps that get faster and harder}
-
-{pause 1}
-
-### Steps left to chance
-
-// What has .. in it is left to chance. Each step has a force from 35 to 60, and each rest is from 1
-// to 4 ticks. The ? makes a repeat pick them anew each time, and not play the same ones again.
-{[foley, t=95 u=8 f=35..60 3?{ 5?{ woodstep } T:1..4 }]; #mark Someone who paces, and stops now and then}
-
-{pause 1}
-
-// Two people, each in a part, who are never in step.
-{[foley, t=105 u=8
-  { p=-50 f=30..55 12?{ stonestep }
-  | p=50 t=92 f=45..70 T:0.5..2 10?{ stonestep } }
-]; #mark Two people on stone}
-
-{pause 1}
-
-// A loop always repeats the whole sound exactly: 24 steps, each with a force of its own, and then the
-// same 24 again.
-{[foley, t=105 u=6 f=35..60 24?{ stonestep }]; loop=20; #mark A walk that loops}
-
-{pause 1}
-
-## Doors
-
-### A door that opens and shuts
-
-// Doors are foley too, and f= is how hard they are opened or shut. At 40, it is as usual.
-{[foley, f=40 dooropen]; #mark A door opens}
-
-{pause 1}
-
-{[foley, f=40 doorshut]; #mark A door shuts}
-
-{pause 1}
-
-// A door is as loud as its force says, so one that is shut with care is quiet, even by itself.
-{[foley, f=5 doorshut]; #mark A door shut with care}
-
-{pause 1}
-
-{[foley, f=100 doorshut]; #mark A door slammed}
-
-{pause 1}
-
-// f~ makes them harder little by little, up to the next f=.
-{[foley, f=0 f~ 7{ doorshut:1.5 } f=100 doorshut]; #mark A door shut harder and harder}
-
-{pause 1}
-
-### Knocks
-
-// Each knock is a hit of its own, so the tempo is how fast they are.
-{[foley, t=200 u=6 f=35 3{ knock }]; #mark A polite knock}
-
-{pause 1}
-
-{[foley, t=290 u=7 f=100 7{ knock }]; #mark Pounding on the door}
-
-{pause 1}
-
-// f~ makes them harder little by little, up to the next f=.
-{[foley, t=150 u=4 f=0 f~ 19{ knock } f=100 knock]; #mark Knocks that get harder and harder}
-
-{pause 1}
-
-### Coming and going
-
-// dooropen:3 leaves 3 ticks, which are seconds here, before what comes next.
-{[foley, f=5 dooropen:3 doorshut]; #mark Someone sneaks out}
-
-{pause 1}
-
-// The door opens, someone comes in and shuts it, and walks on. Steps can have a force and a tempo of
-// their own.
-{[foley, u=6
-  f=40 dooropen:1.5
-  t=105 f=50 3{ woodstep } T
-  f=40 doorshut:3
-  p~ 7{ woodstep } p=80 woodstep
-]; #mark Someone comes in}
-
-{pause 1}
-
-{[foley, t=130 u=6 f=80 6{ woodstep } dooropen:3 f=100 doorshut]; #mark Someone storms out}
-
-{pause 1}
-
-// With a / and a name, a setting is only for that sound. The knocks are always half as hard as the
-// steps, which get harder, and come from the left.
-{[foley, t=110 u=6 f=50%/knock p=-40/knock
-  f=40 f~ 6{ woodstep } 2{ knock } 6{ woodstep } 2{ knock } f=100 woodstep
-]; #mark Knocks with a force and a place of their own}
-
-{pause 1}
-
-## Slaps
-
-### A slap in the face
-
-// An open hand on a cheek, once each time. f= is how hard it is. This is hardly more than a pat, as
-// for somebody who has fainted.
-{[foley, f=10 slap]; #mark A pat on the cheek}
-
-{pause 1}
-
-// Playful, or a warning.
-{[foley, f=35 slap]; #mark A light slap}
-
-{pause 1}
-
-// It stings.
-{[foley, f=60 slap]; #mark A firm slap}
-
-{pause 1}
-
-// The slap of a quarrel, which stops all the talk in the room.
-{[foley, f=80 slap]; #mark A hard slap}
-
-{pause 1}
-
-// With the whole arm behind it.
-{[foley, f=100 slap]; #mark A slap as hard as it gets}
-
-{pause 1}
-
-## Voices
-
-// The same man each time. f= is how disgusted he is.
-{[foley, t=60 f=20 eww f=60 eww f=100 eww]; #mark More and more disgusted}
-
-{pause 1}
-
-{[foley, t=60 f=20 yuck f=60 yuck f=100 yuck]; #mark The same, with yuck}
-
-{pause 1}
-
-// s= makes voices higher or lower, in semitones, so that he can be somebody else.
-{[foley, t=60 f=60 s=-4 eww s=0 yuck s=7 eww]; #mark Three people}
-
-{pause 1}
-
-// With a ? it is left to chance: mostly near 6, with a spread of 3.
-{[foley, t=150 f=30..90 s=6?3 12?{ eww T:0..0.5 }]; #mark A whole class}
-
-{pause 1}
-
-// s~ starts a ramp, which ends at the next s=.
-{[foley, t=60 f=60 s=-6 s~ 5{ eww } s=6 eww]; #mark A voice that goes up}
-
-{pause 1}
-
-## Weather
-
-### Rain
-
-// Weather has rain, wind and thunder in place of notes, and f= is how strong each is. rain:8 lasts 8
-// ticks, which are seconds at t=60.
-{[weather, t=60 f=95 rain:8]; #mark A downpour}
-
-{pause 1}
-
-### Thunder
-
-{[weather, f=10 thunder]; #mark Thunder far away}
-
-{pause 1}
-
-{[weather, f=95 thunder]; #mark Lightning close by}
-
-{pause 1}
-
-// The thunder comes after rests of 2 to 6 seconds, near or far.
-{[weather, t=60 f=20..90 3?{ thunder T:2..6 }]; #mark Thunder at random}
-
-{pause 1}
-
-// A ? after a force or a range has most of them near its middle. Most of this is far away, near 25
-// with a spread of 12, but the 60 at the end has some of it be much closer. The rests are mostly near
-// 4 seconds, and now and then much longer.
-{[weather, t=60 f=25?12?60 5?{ T:2..4..14?2?60 thunder }]; #mark Far thunder, and now and then a close one}
-
-{pause 1}
-
-// The other way round, with -60: right overhead, and now and then one that is further off.
-{[weather, t=60 f=85?8?-60 6?{ T:0..1..6?1?50 thunder }]; #mark A storm overhead}
-
-{pause 1}
-
-### Wind
-
-// The gusts have forces of their own.
-{[weather, t=60 f=25..90 4?{ wind:3 }]; #mark Wind in gusts}
 
 {pause 1}
 
@@ -524,6 +317,19 @@ Script
 
 // Each tie goes on with the same note, while the volume changes.
 {[pad, t=90 v=0 v~ C4:8~ v=100 v~ C4:4~ v=60 C4:2~ v~ C4:4 v=0]; #mark A held note whose volume rises, falls, stays and fades}
+
+{pause 1}
+
+### Staccato
+
+// Listen for the gap before the next chord. The beat stays the same as the gaps grow.
+{[piano, t=92 m=3/4 2{ (C4 E4 G4) (C4 E4 G4)! (C4 E4 G4)!! }]; #mark Three lengths of the same chord}
+
+{pause 1}
+
+// The high G rings out both times. Its !0 cancels the ! for just that note.
+// After the repeat, a separate !0 lets the whole tune flow again.
+{[flute, t=108 d=8 ! 2{ C5 E5 G5:4!0 E5 C5 } !0 C5 E5 G5:4 E5 C5]; #mark One long note in a staccato tune}
 
 {pause 1}
 
@@ -858,12 +664,13 @@ Script
 
 // There can be any number of instruments. a=60/& stresses what is halfway between the beats, as the
 // chords do. The bass is on 1 and 3. With a=50/1,2&,4, the accents of the organ are on 1, halfway
-// from 2 to 3, and on 4.
+// from 2 to 3, and on 4. The guitarist stops each offbeat chord with the fretting hand,
+// then lets the last chord ring.
 {[guitar, t=150 m=4/4
   { v=67 a=50/1,3
     2{ C3 E3 G3 E3 A2 C3 E3 C3 F2 A2 C3 A2 G2 B2 D3 B2 } C3:1
   | v=84 d=8 a=70/&
-    2{ 4{ R (E4 G4 C5) } 4{ R (E4 A4 C5) } 4{ R (F4 A4 C5) } 4{ R (D4 G4 B4) } } (E4 G4 C5):1
+    2{ !! 4{ R (E4 G4 C5) } 4{ R (E4 A4 C5) } 4{ R (F4 A4 C5) } 4{ R (D4 G4 B4) } } (E4 G4 C5):1
   | i=organ v=38 a=50/1,2&,4
     G5:4. E5:8 G5 E5 A5:4. G5:8 E5 C5 F5 A5 G5 F5 D5:4. E5:8 D5:2
     G5:4. E5:8 G5 E5 A5:4. G5:8 E5 C5 F5:4. A5:8 G5 F5 D5 B4 D5 B4 C5:1
@@ -967,15 +774,15 @@ Script
 {pause 1}
 
 // Starts low and quiet, and gets faster and louder. The tune is the left hand at first, then
-// the right, as in Grieg's own piano score. The opening stays dry; the pedal comes in with
-// the accompaniment.
-{[piano, k=B- t=104 m=4/4 t~ v=25 v~
+// the right. Grieg marks the opening sempre staccato. Both hands play short, without the
+// pedal, until the last chord of this example.
+{[piano, k=B- t=104 m=4/4 t~ v=25 v~ !
   { h=l d=8 B2 C#3 D3 E3 F#3 D3 F#3:4 F3 C#3 F3:4 E3 C3 E3:4 B2 C#3 D3 E3 F#3 D3 F#3 B3 A3 F#3
       D3 F#3 A3:2
     h=r B3 C#4 D4 E4 F#4 D4 F#4:4 F4 C#4 F4:4 E4 C4 E4:4 B3 C#4 D4 E4 F#4 D4 F#4 B4 A4 F#4 D4
       F#4 A4:2
-  | h=l R:1*4 ped=bar 2{ B2 (F#3 B3) } 2{ B2 (F3 B3) } 2{ B2 (F#3 B3) } 2{ D3 (F#3 A3) } }
-      t=190 v=100 (B2 F#3 B3 D4 F#4 B4):2]; #mark Grieg, In the Hall of the Mountain King}
+  | h=l R:1*4 2{ B2 (F#3 B3) } 2{ B2 (F3 B3) } 2{ B2 (F#3 B3) } 2{ D3 (F#3 A3) } }
+      t=190 v=100 !0 (B2 F#3 B3 D4 F#4 B4):2]; #mark Grieg, In the Hall of the Mountain King}
 
 {pause 1}
 
@@ -1036,119 +843,10 @@ Script
 
 {pause 1}
 
-## Signals
-
-### Morse code and monitors
-
-// The words to send.
-{[morse, SOS]; volume=80; #mark Morse code}
-
-{pause 1}
-
-// This one and all those after it only have a name. A loop keeps the patient alive.
-{[monitor]; loop=6; #mark Heart monitor}
-
-{pause 1}
-
-// It goes on for as long as the loop says.
-{[heartbeat]; loop=6; #mark Heartbeat}
-
-{pause 1}
-
-### Telephone
-
-// The bell of an old telephone, in the room.
-{[phone]; #mark Old telephone}
-
-{pause 1}
-
-// What a caller hears until somebody answers.
-{[ringing]; #mark Ringing, heard in the phone}
-
-{pause 1}
-
-## Backgrounds
-
-### Wind and sea
-
-// A background can come and go with ramps.
-{[wind]; loop=8; ramp-start=1; ramp-end=2; #mark Wind}
-
-{pause 1}
-
-// Waves that break on a beach.
-{[surf]; loop=12; ramp-start=1; ramp-end=2; #mark Surf}
-
-{pause 1}
-
-### Static and drone
-
-// The noise of a radio between stations.
-{[static]; loop=5; ramp-end=1; #mark Radio static}
-
-{pause 1}
-
-// For a scene where something is wrong.
-{[drone]; loop=8; ramp-start=1; ramp-end=2; #mark Drone}
-
-{pause 1}
-
-### A background that changes
-
-// With a name, later cues can stop a sound, wait for it or carry on its loop, for as long as it
-// plays.
-{gale: [wind]; under; loop; volume=40; ramp-start=2; #mark Wind that gets stronger, and stops}
-
-{pause 4}
-
-// It gets louder, without starting again.
-{gale; under; loop; ramp-start=2}
-
-{pause 4}
-
-{gale; stop; ramp-start=3}
-
-{pause 1}
-
 // The sounds from here on are long. The setup leaves them out to keep it small, so the app makes them
 // the first time that you open this script, and then keeps them.
 
 ## Longer pieces
-
-### Storms
-
-// A light wind, with a strong gust now and then.
-{[weather, t=60 f=25?12?60 10?{ wind:3 }]; #mark A breeze with gusts}
-
-{pause 1}
-
-// The rain, the wind and the thunder each have a part. The rests say when it thunders.
-{[weather, t=60
-  { f=65 rain:24
-  | f=50 wind:24
-  | T:4 f=40 p=-60 thunder T:7 f=95 p=20 thunder }
-]; #mark A storm}
-
-{pause 1}
-
-// All of it together, under steady rain.
-{[weather, t=60
-  { f=45 rain:45
-  | f=25?10?50 15?{ wind:3 }
-  | f=30?12?70 7?{ T:2..4..12?2?60 thunder } }
-]; #mark A restless night}
-
-{pause 1}
-
-// A loop repeats exactly, so a longer one, of about 40 seconds here, is better for the background of
-// a scene.
-{[weather, t=60
-  { f=60 10{ rain:4 }
-  | f=30..60 10?{ wind:4 }
-  | f=15..95 4?{ T:1..4 p=-50 thunder T:1..4 p=50 thunder } }
-]; loop=60; #mark A long storm that loops}
-
-{pause 1}
 
 ### Songs and dances
 
@@ -1232,7 +930,8 @@ Script
 
 // A blues of 12 bars for a big band, twice, and then a last chord. First the trumpet has a riff
 // that the trombones answer. Then all the brass shouts, and the clarinet fills the gaps. As in the
-// swing above, 4t and 8t in turn are a long note and a short one.
+// swing above, 4t and 8t in turn are a long note and a short one. Listen for the short
+// trombone answers in the gaps between the trumpet phrases.
 {[trumpet, k=F t=168 m=4/4
   { v=80 a=60/1,3 R C5:4t D5:8t F5 D5:4t F5:8t~ F5 Ab5:4t F5:8t D5 R R:1 R:1 R C5:4t D5:8t F5
     D5:4t F5:8t~ F5 Ab5:4t F5:8t D5 R R:1 R:1 R D5:4t F5:8t A5 F5:4t D5:8t~ D5 E5:4t G5:8t Bb5
@@ -1241,8 +940,8 @@ Script
     (D5 F5 Ab5) R:4t (D5 F5 Ab5):8t~ (D5 F5 Ab5) (Bb4 D5 F5) R R:1 R:1 (D5 F5 Bb5) R:4t
     (D5 F5 Bb5):8t~ (D5 F5 Bb5):2 (C5 E5 Bb5) R:4t (Bb4 E5 G5):8t~ (Bb4 E5 G5):2 (A4 C5 F5) R:4t
     (A4 D5 F5):8t R:2 R:2 (Bb4 E5 G5) R (C5 F5 A5):1
-  | i=trombone v=65 a=60/2,4 R:1 R:1 R:4t (Eb3 A3 D4):8t R (Eb3 A3 D4) R R:4t (Eb3 A3 D4):8t
-    R:2. R:1 R:1 R:4t (Eb3 A3 D4):8t R (Eb3 A3 D4) R R:4t (Eb3 A3 D4):8t R:2. (F3 Bb3 D4):1
+  | i=trombone v=65 a=60/2,4 ! R:1 R:1 R:4t (Eb3 A3 D4):8t R (Eb3 A3 D4) R R:4t (Eb3 A3 D4):8t
+    R:2. R:1 R:1 R:4t (Eb3 A3 D4):8t R (Eb3 A3 D4) R R:4t (Eb3 A3 D4):8t R:2. !0 (F3 Bb3 D4):1
     (E3 Bb3 D4):1 (Eb3 A3 D4) R (F#3 C4 Eb4):2 (F3 Bb3 D4):2 (E3 Bb3 D4) R v=75 (Eb3 A3 D4) R:4t
     (Eb3 A3 D4):8t R:2 R:1 v=50 (Eb3 A3 D4):1~ (Eb3 A3 D4):1 v=75 (D3 Ab3 C4) R:4t
     (D3 Ab3 C4):8t R:2 R:1 v=50 (Eb3 A3 D4):1 (F#3 C4 Eb4):1 v=75 (F3 Bb3 D4) R:4t
@@ -1346,16 +1045,17 @@ Script
 {pause 1}
 
 // The famous tune from the same march, as it is at the end. The second half is louder, with a flute
-// an octave above the trumpet.
+// an octave above the trumpet. Near the end they cut off the top note of each rising figure
+// together.
 {[trumpet, k=Ab t=232 m=2/2
   { v=85 a=60/1,2 Eb5:2 Db5 C5 C5:2 B4 C5 C5:1~ C5:2 B4 C5 C5:2 B4 C5 Eb5:2 C5:4. Eb5:8 Db5:1
     Bb4:2 Bb4:2 Bb4:2 A4 Bb4 Bb4:2 A4 Bb4 Db5:1~ Db5:2 C5 Bb4 C5 Eb5:2. (F5 Db5 Ab4):2. F5
     Bb4:1~ Bb4:2 Eb5:2 v=95 Eb5:2 Db5 C5 C5:2 B4 C5 C5:1~ C5:2 B4 C5 C5:2 B4 C5 Db5 C5 Bb4:4.
-    G5:8 Bb4:1 Ab4:2 Ab4:2 Ab4:2 G4 Ab4 B4:2 Bb4 Ab4 (Ab4 Ab5):1~ (Ab4 Ab5) Ab4 Bb4 C5 Eb5:8 R:8
-    Ab4 Bb4 C5 Eb5:8 R:8 Eb4 F4 C5 Bb4:1 Ab4 R (C5 Eb5 Ab5) R
+    G5:8 Bb4:1 Ab4:2 Ab4:2 Ab4:2 G4 Ab4 B4:2 Bb4 Ab4 (Ab4 Ab5):1~ (Ab4 Ab5) Ab4 Bb4 C5 Eb5!
+    Ab4 Bb4 C5 Eb5! Eb4 F4 C5 Bb4:1 Ab4 R (C5 Eb5 Ab5) R
   | i=flute v=60 a=60/1,2 16{ R:1 } Eb6:2 Db6 C6 C6:2 B5 C6 C6:1~ C6:2 B5 C6 C6:2 B5 C6 Db6 C6
     Bb5:4. G6:8 Bb5:1 Ab5:2 Ab5:2 Ab5:2 G5 Ab5 B5:2 Bb5 Ab5 (Ab5 Ab6):1~ (Ab5 Ab6) Ab5 Bb5 C6
-    Eb6:8 R:8 Ab5 Bb5 C6 Eb6:8 R:8 Eb5 F5 C6 Bb5:1 Ab5 R Ab6 R
+    Eb6! Ab5 Bb5 C6 Eb6! Eb5 F5 C6 Bb5:1 Ab5 R Ab6 R
   | i=horn v=42 R (C4 Eb4) (C4 Eb4) R R (C4 Eb4) (C4 Eb4) R R (C4 Eb4) (C4 Eb4) R R (C4 Eb4)
     (C4 Eb4) R R (C4 Eb4) (C4 Eb4) R R (C4 Eb4) (C4 Eb4) R R (Db4 Eb4) (Db4 Eb4) R R (Db4 Eb4)
     (Db4 Eb4) R R (Db4 Eb4) (Db4 Eb4) R R (Db4 Eb4) (Db4 Eb4) R R (Db4 Eb4) (Db4 Eb4) R R
@@ -1377,13 +1077,14 @@ Script
 ### Haydn and Mozart
 
 // The finale of the trumpet concerto by Joseph Haydn: its tune, and then its last bars. The strings
-// here are simpler than his.
+// here are simpler than his. In this arrangement the trumpet separates the pairs of repeated
+// notes, then plays the sixteenths in one run.
 {[trumpet, k=Eb t=132 d=8 m=2/4
   { v=100 a=60 Bb4:4. Eb5 C5:4. Eb5 D5 F5 Bb4 D5 Eb5:4 R Eb5 D5 F5 Bb4 D5 Eb5:4 R Eb5 D5:16
-    Eb5:16 F5:16 D5:16 Bb4:16 C5:16 D5:16 Bb4:16 Eb5:4. F5:16 G5:16 Ab5 Ab5 G5 G5 F5 F5 Eb5 Eb5
+    Eb5:16 F5:16 D5:16 Bb4:16 C5:16 D5:16 Bb4:16 Eb5:4. F5:16 G5:16 ! Ab5 Ab5 G5 G5 F5 F5 Eb5 Eb5 !0
     D5:16 Eb5:16 F5:16 G5:16 F5:16 Eb5:16 D5:16 C5:16 Bb4:4 R:4 Bb4:4. Eb5 C5:4. Eb5 D5 F5 Bb4
     D5 Eb5:4 R Eb5 D5 F5 Bb4 D5 Eb5:4 R Eb5 D5:16 Eb5:16 F5:16 D5:16 Bb4:16 C5:16 D5:16 Bb4:16
-    Eb5:4. F5:16 G5:16 Ab5 Ab5 G5 G5 F5 F5 Eb5 Eb5 F5:16 G5:16 Ab5:16 F5:16 D5:16 Eb5:16 F5:16
+    Eb5:4. F5:16 G5:16 ! Ab5 Ab5 G5 G5 F5 F5 Eb5 Eb5 !0 F5:16 G5:16 Ab5:16 F5:16 D5:16 Eb5:16 F5:16
     D5:16 Eb5:4 R:4 Bb4:4. Eb5 C5:4. Eb5 D5 F5 Bb4 D5 Eb5:4 R Eb5 D5 F5 Bb4 D5 Eb5:4 R Eb5 D5 F5
     Bb4 D5 Eb5:4 R Bb4 Eb5:4 R Bb4 Eb5 Eb5 Bb4 Bb4 Eb5 Eb5 Bb4 Bb4 Eb5 Eb5 Bb4 Bb4 Eb5 Eb5 Bb4
     Bb4 Eb5 Eb5:16 Eb5:16 Eb5 Eb5 Eb5 Eb5:16 Eb5:16 Eb5 Eb5 Eb5:4 R:4
@@ -1396,7 +1097,7 @@ Script
     (G3 Eb4) R (G3 Eb4) R (C4 Eb4) R (C4 Eb4) R (Ab3 D4) R (Ab3 D4) R (G3 Eb4) R (G3 Eb4) R
     (Ab3 D4) R (Ab3 D4) R (G3 Eb4) R (G3 Eb4) R (Ab3 D4) R (Ab3 D4) R (G3 Eb4) R (G3 Eb4) R
     (G3 Eb4) R (G3 Eb4) R (G3 Eb4) R (Ab3 D4) R (G3 Eb4) R (Ab3 D4) R (G3 Eb4) R (Ab3 D4) R
-    (G3 Eb4) R (Ab3 D4) v=80 2{ 4{ (G3 Bb3 Eb4) } } (G3 Bb3 Eb4):4 R:4
+    (G3 Eb4) R (Ab3 D4) v=80 2{ ! 4{ (G3 Bb3 Eb4) } } (G3 Bb3 Eb4):4 R:4
   | i=strings v=50 a=60 d=4 Eb3 R:4 Ab2 R:4 Bb2 R:4 Eb3 R:4 Bb2 R:4 Eb3 R:4 Bb2 R:4 Eb3 R:4 D3
     Eb3 Bb2 C3 F2 F2 Bb2 R Eb3 R:4 Ab2 R:4 Bb2 R:4 Eb3 R:4 Bb2 R:4 Eb3 R:4 Bb2 R:4 Eb3 R:4 D3
     Eb3 Bb2 C3 Bb2 R Eb3 R Eb3 R:4 Ab2 R:4 Bb2 R:4 Eb3 R:4 Bb2 R:4 Eb3 R:4 Bb2 R:4 Eb3 R:4 Eb3
@@ -1408,25 +1109,24 @@ Script
 
 // The rondo from the horn concerto in E flat, K. 495, by Mozart, for a hunt on horseback. The horn
 // has the tune, the strings join in, and then come the last bars, with the calls of the hunt.
+// Hear the six short strokes give way to two groups of three joined notes.
 {[horn, k=Eb t=176 d=8 v=95 Bb3 m=6/8
-  { v=95 a=60 6{ Eb4:16. R:32 } D4~ F4~ Bb4 Bb4~ Ab4~ F4 3{ Eb4:16. R:32 } Eb4~ D4~ Eb4 F4~ Bb3
-    Bb3:16. R:32 Bb3:4 Bb3 6{ Eb4:16. R:32 } D4~ F4~ Bb4 Bb4~ Ab4~ F4 G4~ Bb4 Eb4:16. R:32 F4~
-    Eb4 F4 Eb4:16. R:32 Eb3:16. R:32 Eb3:16. R:32 Eb3:4 R v=60 Eb4:2. 6{ F4 } Eb4:4. Eb4:4. 4{
-    F4 } R R Eb4:2. 6{ F4 } G4:4 G4 F4 Eb4 F4 v=95 4{ Eb4 } R Eb4 6{ Eb4:16. R:32 } D4~ F4~ Bb4
-    Bb4~ Ab4~ F4 G4~ Bb4 Eb4:16. R:32 F4~ Eb4 F4:16. R:32 Eb4:4.~ Eb4:4 Eb3 6{ Eb4:16. R:32 }
-    D4~ F4~ Bb4 Bb4~ Ab4~ F4 G4~ Bb4 Eb4:16. R:32 F4~ Eb4 F4:16. R:32 Eb4:4 R R:4. R:4. R:4
-    Bb3:16. R:32 Bb4:16. R:32 G4:16. R:32 Eb4:16. R:32 Bb3:16. R:32 G3:16. R:32 Eb3:16. R:32
-    Bb2:4 R R:4 Bb3:16. R:32 Bb4:16. R:32 G4:16. R:32 Eb4:16. R:32 Bb3:16. R:32 G3:16. R:32
-    Eb3:16. R:32 Bb2:4 R R:4 Bb3:16. R:32 Eb4:16. R:32 Bb4:16. R:32 G4:16. R:32 Eb4:16. R:32
-    Bb3:16. R:32 G3:16. R:32 Eb3:4 R Eb3:4 R Eb3:4 R R:4.
+  { v=95 a=60 6{ Eb4! } D4~ F4~ Bb4 Bb4~ Ab4~ F4 3{ Eb4! } Eb4~ D4~ Eb4 F4~ Bb3
+    Bb3! Bb3:4 Bb3 6{ Eb4! } D4~ F4~ Bb4 Bb4~ Ab4~ F4 G4~ Bb4 Eb4! F4~
+    Eb4 F4 Eb4! Eb3! Eb3! Eb3:4 R v=60 Eb4:2. 6{ F4 } Eb4:4. Eb4:4. 4{
+    F4 } R R Eb4:2. 6{ F4 } G4:4 G4 F4 Eb4 F4 v=95 4{ Eb4 } R Eb4 6{ Eb4! } D4~ F4~ Bb4
+    Bb4~ Ab4~ F4 G4~ Bb4 Eb4! F4~ Eb4 F4! Eb4:4.~ Eb4:4 Eb3 6{ Eb4! }
+    D4~ F4~ Bb4 Bb4~ Ab4~ F4 G4~ Bb4 Eb4! F4~ Eb4 F4! Eb4:4 R R:4. R:4. R:4
+    2{ Bb3! Bb4! G4! Eb4! Bb3! G3! Eb3! Bb2:4 R R:4 }
+    Bb3! Eb4! Bb4! G4! Eb4! Bb3! G3! Eb3:4 R Eb3:4 R Eb3:4 R R:4.
   | i=strings v=45 a=60 Eb4:4 R Eb4:4 R D4:4 R F4:4 R Eb4:4 R Eb4:4 R D4:4 R R:4. Eb4:4 R Eb4:4
-    R D4:4 R F4:4 R Eb4:4 R D4 C4 D4 4{ Eb4 } R Bb4 v=80 6{ Eb5 } D5 F5 Bb5 Bb5 Ab5 F5 4{ Eb5 }
-    D5 Eb5 F5 Bb4 Bb4 Bb4:4 Bb4 6{ Eb5 } D5 F5 Bb5 Bb5 Ab5 F5 G5 Bb5 Eb5 F5 Eb5 F5 Eb5 Eb4 Eb4
+    R D4:4 R F4:4 R Eb4:4 R D4 C4 D4 4{ Eb4 } R Bb4 v=80 6{ Eb5! } D5 F5 Bb5 Bb5 Ab5 F5 4{ Eb5! }
+    D5 Eb5 F5 Bb4 Bb4 Bb4:4 Bb4 6{ Eb5! } D5 F5 Bb5 Bb5 Ab5 F5 G5 Bb5 Eb5 F5 Eb5 F5 Eb5 Eb4 Eb4
     Eb4 R R v=45 F4:2. Ab4:2. G4:4. Bb4:4.~ Bb4:4. Ab4:4. G4:4. Gb4:4. F4 R R Ab4 R R G4 R R F4
     R R Eb4:4 R R:4 Eb5 D5 F5 Bb5 Bb5 Ab5 F5 Eb5:4 R R:4 Eb5 D5 F5 Bb5 Bb5 Ab5 F5 Eb5:4 R R:4
     Eb5 D5 F5 Bb5 Bb5 Ab5 F5 v=80 Eb5 5{ Eb4 } Eb4:4 R G5:4 R Eb4:4 R R:4.
-  | i=oboe v=45 a=60 8{ R:2. } 6{ Eb5 } D5~ F5~ Bb5 Bb5~ Ab5~ F5 4{ Eb5 } D5 Eb5 F5~ Bb4 Bb4
-    Bb4:4 Bb4 6{ Eb5 } D5~ F5~ Bb5 Bb5~ Ab5~ F5 G5~ Bb5 Eb5 F5 Eb5 F5 Eb5 Eb4 Eb4 Eb4 R R 16{
+  | i=oboe v=45 a=60 8{ R:2. } 6{ Eb5! } D5~ F5~ Bb5 Bb5~ Ab5~ F5 4{ Eb5! } D5 Eb5 F5~ Bb4 Bb4
+    Bb4:4 Bb4 6{ Eb5! } D5~ F5~ Bb5 Bb5~ Ab5~ F5 G5~ Bb5 Eb5 F5 Eb5 F5 Eb5 Eb4 Eb4 Eb4 R R 16{
     R:2. }
   | i=strings v=42 a=60 G3:4 R Bb3:4 R Ab3:4 R Ab3:4 R G3:4 R A3:4 R Bb3:4 R R:4. G3:4 R Bb3:4 R
     Ab3:4 R Ab3:4 R G3:4 R Ab3:4 R 4{ G3 } R Bb3 8{ R:2. } Eb4:2. D4:2. Eb4:4. D4:4. Eb4:2.~
@@ -1446,20 +1146,20 @@ Script
 // The clarinet concerto in A, K. 622, by Mozart, in three parts. This is the tune that opens the
 // first movement, for the clarinet, and then the strings carry it on, with a flute.
 {[clarinet, k=A t=116 d=8 m=4/4 r=20/4
-  { v=95 a=60 E5:2 C#5:4.~ D5 F#5~ E5 D5:16. R:32 C#5:16. R:32 C#5:4 R:4 D5:4~ B4 R D5:4~ B4 R
+  { v=95 a=60 E5:2 C#5:4.~ D5 F#5~ E5 D5! C#5! C#5:4! R:4 D5:4~ B4 R D5:4~ B4 R
     A4:2~ G#4 R R:4 A4:2~ A4~ G#4~ A4~ F#4 E4~ D5 D5:4. C#5~ D5~ B4 E5~ A5~ G#5~ D5 C#5~ E5~ B4~
     F#5 A4:4.~ B4:16~ A4:16~ G#4 B4~ C#5~ D5 7{ R:1 } A4:4 R:2.
-  | i=strings v=40 a=60 8{ R:1 } v=75 E5:2 C#5:4. D5 F#5 E5 D5 C#5 C#5:4 R:4 D5:4 B4 R D5:4 B4 R
+  | i=strings v=40 a=60 8{ R:1 } v=75 E5:2 C#5:4. D5 F#5 E5 D5! C#5! C#5:4! R:4 D5:4 B4 R D5:4 B4 R
     A4:2 G#4 R R:4 A5:4~ A5:16 C#6:16 B5:16 A5:16 G#5:16 B5:16 A5:16 G#5:16 F#5:16 A5:16 G#5:16
     F#5:16 E5:4 D5:16 F#5:16 E5:16 D5:16 C#5:16 E5:16 D5:16 C#5:16 B4:16 D5:16 C#5:16 B4:16 A4:4
     A5:8. B5:16 B5:4. A5:16 B5:16 A4:4 R:2.
-  | i=flute v=60 a=60 8{ R:1 } E5:2 C#5:4.~ D5 F#5~ E5 D5:16. R:32 C#5:16. R:32 C#5:4 R:4 D5:4~
+  | i=flute v=60 a=60 8{ R:1 } E5:2 C#5:4.~ D5 F#5~ E5 D5! C#5! C#5:4! R:4 D5:4~
     B4 R D5:4~ B4 R A4:2~ G#4 R R:4 A5:4~ A5:16~ C#6:16~ B5:16~ A5:16 G#5:16~ B5:16~ A5:16~
     G#5:16 F#5:16~ A5:16~ G#5:16~ F#5:16 E5:4 D5:16~ F#5:16~ E5:16~ D5:16 C#5:16~ E5:16~ D5:16~
     C#5:16 B4:16~ D5:16~ C#5:16~ B4:16 A4:4 A5:8.~ B5:16 B5:4.~ A5:16~ B5:16 A4:4 R:2.
-  | i=strings v=38 a=60 C#5:2 A4:4. B4 D5 C#5 B4 A4 A4:4 R:4 F#4:4 D4 R F#4:4 D4 R C#4:2 B3 R
+  | i=strings v=38 a=60 C#5:2 A4:4. B4 D5 C#5 B4! A4! A4:4! R:4 F#4:4 D4 R F#4:4 D4 R C#4:2 B3 R
     R:4 R E4 E4 E4 D4 D4 C#4 C#4 B3 B3 A3 A3 G#3 G#3 G#4 G#4 A4 E4 D4 G#4 A4 C#4 F#4 D4 C#4:4.
-    D4:16 C#4:16 B3 G#4 A4 B4 v=62 C#5:2 A4:4. B4 D5 C#5 B4 A4 A4:4 R:4 F#4:4 D4 R F#4:4 D4 R
+    D4:16 C#4:16 B3 G#4 A4 B4 v=62 C#5:2 A4:4. B4 D5 C#5 B4! A4! A4:4! R:4 F#4:4 D4 R F#4:4 D4 R
     C#4:2 B3 R R:4 A4:4~ A4:16 C#5:16 B4:16 A4:16 G#4:16 B4:16 A4:16 G#4:16 F#4:16 A4:16 G#4:16
     F#4:16 E4:4 D4:16 F#4:16 E4:16 D4:16 C#4:16 E4:16 D4:16 C#4:16 B3:16 D4:16 C#4:16 B3:16 A4:4
     A5:4 A5:4 G#5:4 (C#5 A5):4 R:2.
@@ -1503,31 +1203,32 @@ Script
 {pause 1}
 
 // The start of the last movement. The clarinet has the tune by itself, and the flute and all the
-// strings answer.
+// strings answer. After the pickup, hear three short notes and six joined ones. The second
+// time through, listen for the short sixteenths just before the orchestra comes in.
 {[clarinet, k=A t=132 d=8 v=95 C#5:16~ D5:16 m=6/8
-  { v=95 a=60 3{ E5:16. R:32 } F#5:16~ E5:16~ D#5:16~ E5:16~ F#5:16~ E5:16 D5:4.~ C#5 R A5:16~
-    G#5:16 F#5:16. R:32 F#5:16. R:32 F#5:16~ E5:16 D5:16. R:32 D5:16~ C#5:16~ B4:16~ A4:16 G#4~
-    A4~ A#4:16. R:32 B4 R C#5:16~ D5:16 3{ E5:16. R:32 } F#5:16~ E5:16~ D#5:16~ E5:16~ F#5:16~
-    E5:16 G#5:4.~ A5 R A5:16~ G#5:16 F#5:16 E5:16 D5:16 C#5:16 B4:16 A4:16 G#4:16 A4:16 B4:16
-    C#5:16 D5:16 G#4:16 A4:4~ C#5 A4:4 R 8{ R:2. }
+  { v=95 a=60 3{ E5! } F#5:16~ E5:16~ D#5:16~ E5:16~ F#5:16~ E5:16 D5:4.~ C#5 R A5:16~
+    G#5:16 F#5! F#5! F#5:16~ E5:16 D5! D5:16~ C#5:16~ B4:16~ A4:16 G#4~
+    A4~ A#4! B4 R C#5:16~ D5:16 3{ E5! } F#5:16~ E5:16~ D#5:16~ E5:16~ F#5:16~
+    E5:16 G#5:4.~ A5 R A5:16~ G#5:16
+    { ! d=16 F#5 E5 D5 C#5 B4 A4 G#4 A4 B4 C#5 D5 G#4 } A4:4~ C#5 A4:4 R 8{ R:2. }
   | i=strings v=40 a=60 C#5 R 4{ C#5 } B4:4. C#5 R R A4 A4 R A4 A4 R E4 F#4 G4 G#4 R A4:16 B4:16
-    C#5 R 4{ C#5 } D5:4. C#5 R R A4 R R D4 R R C#4:4 E4 C#4:4 C#5:16 D5:16 v=85 6{ E5 } G#5:4.
+    C#5 R 4{ C#5 } D5:4. C#5 R R A4 R R D4 R R C#4:4 E4 C#4:4 C#5:16 D5:16 v=85 6{ E5! } G#5:4.
     A5 R A5:16 G#5:16 F#5 R F#5:16 E5:16 D5 R D5:16 C#5:16 B4 B4:16 C#5:16 A4:16 C#5:16 B4 R
-    C#5:16 D5:16 6{ E5 } D6:4. C#6 R A5:16 G#5:16 F#5 R D5:16 C#5:16 B4 R E5:16 G#4:16 A4:4 C#5
+    C#5:16 D5:16 6{ E5! } D6:4. C#6 R A5:16 G#5:16 F#5 R D5:16 C#5:16 B4 R E5:16 G#4:16 A4:4 C#5
     A4:4 R
   | i=strings v=36 a=60 A4 R 4{ A4 } G#4:4. A4 R R D4 D4 R F#4 F#4 R 4{ E4 } R R A4 R 4{ A4 }
-    B4:4. A4 R R F#4 R R B3 R R 4{ A3 } R A4:16 B4:16 v=60 6{ C#5 } D5:4. C#5 R F#5:16 E5:16 D5
-    R D5:16 C#5:16 B4 R B4:16 A4:16 G#4 G#4:16 A4:16 F#4:16 A4:16 G#4 R A4:16 B4:16 6{ C#5 }
+    B4:4. A4 R R F#4 R R B3 R R 4{ A3 } R A4:16 B4:16 v=60 6{ C#5! } D5:4. C#5 R F#5:16 E5:16 D5
+    R D5:16 C#5:16 B4 R B4:16 A4:16 G#4 G#4:16 A4:16 F#4:16 A4:16 G#4 R A4:16 B4:16 6{ C#5! }
     G#5:4. A5 R C#5:16 E5:16 D5 R F#4:16 A4:16 G#4 R B3:16 D4:16 C#4:4 E4 C#4:4 R
   | i=strings v=36 a=60 A4 R 4{ A4 } E4:4. A4 R R D4 D4 R F#4 F#4 R 4{ E4 } R R A4 R 4{ A4 }
     E4:4 F4 F#4 R R D4 R R E3 R R 4{ A3 } R R v=50 6{ A4 } B4:4. A4 R R R D4 R R D4 R 4{ E4 } R
     R R 5{ A4 } E4:4 F4 F#4 R R R D4 R R E4 R 4{ A3 } R R
   | i=strings v=50 a=60 8{ R:2. } R 5{ A3 } E3:4. F#3 R R R D3 R R D3 R 4{ E3 } R R R 5{ A3 }
     E3:4 F3 F#3 R R R D3 R R E3 R 4{ A2 } R R
-  | i=flute v=60 a=60 8{ R:2. } 6{ E5:16. R:32 } G#5:4.~ A5 R A5:16~ G#5:16 F#5:16. R:32 R
-    F#5:16~ E5:16 D5:16. R:32 R D5:16~ C#5:16 B4:16. R:32 B4:16~ C#5:16~ A4:16~ C#5:16 B4 R
-    C#5:16~ D5:16 6{ E5:16. R:32 } D6:4.~ C#6 R A5:16~ G#5:16 F#5:16. R:32 R D5:16~ C#5:16
-    B4:16. R:32 R E5:16~ G#4:16 A4:4~ C#5 A4:4 R }
+  | i=flute v=60 a=60 8{ R:2. } 6{ E5! } G#5:4.~ A5 R A5:16~ G#5:16 F#5! R
+    F#5:16~ E5:16 D5! R D5:16~ C#5:16 B4! B4:16~ C#5:16~ A4:16~ C#5:16 B4 R
+    C#5:16~ D5:16 6{ E5! } D6:4.~ C#6 R A5:16~ G#5:16 F#5! R D5:16~ C#5:16
+    B4! R E5:16~ G#4:16 A4:4~ C#5 A4:4 R }
 ]; #mark Mozart's clarinet concerto, the last movement}
 
 {pause 1}

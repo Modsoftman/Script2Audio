@@ -89,6 +89,7 @@ public class SynthWindow: Window {
     readonly Button useButton, deleteButton, tieButton, insertButton, rampButton, glideButton,
                     downButton, upButton, insertInstrumentButton, dropNextButton,
                     dropValueButton, setDefaultButton;
+    readonly Button staccato, staccatissimo;
     readonly ToggleButton chordButton;
     readonly Button tapButton, fillButton, backButton, skipButton;
     readonly Control fillPanel;
@@ -237,6 +238,8 @@ public class SynthWindow: Window {
         useButton = this.FindControl<Button>("UseButton");
         deleteButton = this.FindControl<Button>("DeleteButton");
         tieButton = this.FindControl<Button>("TieButton");
+        staccato = this.FindControl<Button>("StaccatoButton");
+        staccatissimo = this.FindControl<Button>("StaccatissimoButton");
         glideButton = this.FindControl<Button>("GlideButton");
         downButton = this.FindControl<Button>("DownButton");
         upButton = this.FindControl<Button>("UpButton");
@@ -661,6 +664,8 @@ public class SynthWindow: Window {
         morseText.Text = SynthRecipe.WriteMorse(wordsPanel.IsVisible ? editor.Words : "");
         deleteButton.IsEnabled = editor.HasTarget;
         tieButton.IsEnabled = editor.CanTie;
+        staccato.IsVisible = staccatissimo.IsVisible = tieButton.IsVisible;
+        staccato.IsEnabled = staccatissimo.IsEnabled = editor.CanArticulate;
         ShowSettings();
         glideButton.IsEnabled = editor.CanGlide && editor.Fill is null;
         LightKeys(FindLitKeys());
@@ -1279,6 +1284,11 @@ public class SynthWindow: Window {
 
     void OnStartRamp(object sender, RoutedEventArgs e) {
         Change(() => editor.StartRamp(chosen.Word), returnsToText: true);
+    }
+
+    void OnArticulation(object sender, RoutedEventArgs e) {
+        string mark = sender == staccato ? "!" : "!!";
+        Change(() => editor.SwitchArticulation(mark), returnsToText: true);
     }
 
     void OnTie(object sender, RoutedEventArgs e) {

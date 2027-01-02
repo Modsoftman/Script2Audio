@@ -20,6 +20,10 @@ public record ExampleScript(string Title, string FilePath) {
     // Where a copy has its files, as the examples have them.
     static readonly AssetFolders Folders = new("sounds", "art");
 
+    // The GUI and command line app share the examples installed beside them.
+    public static string InstalledFolder =>
+        Path.Combine(AppContext.BaseDirectory, "docs", "example");
+
     public static string TutorialIn(string folder) => Path.Combine(folder, TutorialName);
 
     // The speech and the synthesized sounds of all the examples in the folder, under the names that

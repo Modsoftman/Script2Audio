@@ -883,7 +883,7 @@ public partial class MainWindow: Window {
 
     // The documents that come with the app.
     static string DocumentsFolder => Path.Combine(AppContext.BaseDirectory, "docs");
-    public static string ExampleFolder => Path.Combine(DocumentsFolder, "example");
+    public static string ExampleFolder => ExampleScript.InstalledFolder;
 
     // Ends once WelcomeAsync has kept the speech of the examples, if it does.
     Task keepingExamples = Task.CompletedTask;
@@ -1330,8 +1330,11 @@ public partial class MainWindow: Window {
             if(FindAllTakes() is not ScriptTakes takes) return false;
             // What is in the script now is about to be saved.
             IReadOnlyList<string> recipes = FindRecipes(Document);
-            await Task.Run(() => sounds.Keep(recipes));
-            speech = speeches.FindPaths(takes.FileNames.Concat(SynthStore.FileNames(recipes)));
+            speech = await Task.Run(() => {
+                sounds.Keep(recipes);
+                return speeches.FindPaths(takes.FileNames).Concat(synths.FindPaths(recipes))
+                               .ToList();
+            });
         }
         var assets = new ScriptAssets(Document, Folder, newFolder, folders, speech);
         status.Text = "Copying the files…";

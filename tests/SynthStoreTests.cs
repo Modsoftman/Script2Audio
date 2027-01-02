@@ -55,6 +55,25 @@ public sealed class SynthStoreTests: IDisposable {
         Assert.Null(store.TryRead(Recipe, true));
     }
 
+    // A copy for another computer must have the bundled audio, even before it was played.
+    // Once the user makes a new variation the copy must have that one instead.
+    [Fact]
+    public void PortableCopyUsesTheSameSoundAsPlayback() {
+        string user = Directory.CreateDirectory(Path.Combine(folder, "user")).FullName;
+        var sounds = new SynthStore(user, folder);
+        Keep(Recipe);
+        sounds.Add(folder, [Recipe]);
+        Assert.Empty(Directory.GetFiles(user));
+        Assert.Equal(PathOf(Recipe), Assert.Single(sounds.FindPaths([Recipe])));
+
+        sounds.Renew(Recipe);
+        Assert.Empty(sounds.FindPaths([Recipe]));
+        sounds.Write(Recipe, false, new short[4800]);
+        string path = Assert.Single(sounds.FindPaths([Recipe, Recipe]));
+        Assert.Equal(user, Path.GetDirectoryName(path));
+        Assert.Equal(new SynthStore(user).TryRead(Recipe, false), sounds.TryRead(Recipe, false));
+    }
+
     // It has a part for each instrument, and both use what the other instruments do.
     [Theory]
     [InlineData("shared")]

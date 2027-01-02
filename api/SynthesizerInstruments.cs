@@ -306,8 +306,14 @@ static partial class Synthesizer {
     static double ToRatio(double cents) => Math.Pow(2, cents / 1200);
 
     static IEnumerable<Strike> BlowFlute(SynthNote note, SynthRandom random) {
-        const double release = 0.09;
+        int mode = note.Articulation;
+        double release = 0.09;
         double held = note.Seconds, attack = Math.Min(0.07, held * 0.35);
+        if(mode > 0) {
+            held = note.Played;
+            attack = Math.Min(held * 0.24, mode == 1 ? 0.027 : 0.011);
+            release = mode == 1 ? 0.058 : 0.031;
+        }
         double speed = 4.9 + 0.5 * random.Next(), phase = random.Next();
         (Func<double, double> slow, Func<double, double> push) =
             (Drift(0.7, random), Drift(1.1, random));
@@ -318,7 +324,8 @@ static partial class Synthesizer {
             held + release,
             time => pitch.At(time) * ToRatio(9 * Vibrato(time) + 4 * slow(time) -
                                              35 * Math.Exp(-time / 0.018)),
-            time => Level(time) * (1 + 0.1 * Vibrato(time) + 0.05 * push(time)),
+            time => Level(time) * (1 + 0.1 * Vibrato(time) + 0.05 * push(time) +
+                                   0.11 * mode * mode * Math.Exp(-time / 0.03)),
             FluteHarmonic, 12000, random);
 
         // The breath is mostly around the note.
@@ -331,7 +338,17 @@ static partial class Synthesizer {
                           (0.16 + 0.04 * Vibrato(time) + 0.35 * Math.Exp(-time / 0.035));
         }
         AddNoise(samples, held + release, random, 3500, 0.6,
-                 time => Level(time) * (0.018 + 0.06 * Math.Exp(-time / 0.03)));
+                 time => Level(time) * (0.018 + (0.06 + 0.05 * mode) * Math.Exp(-time / 0.03)));
+        if(mode > 0) {
+            // A brief consonant before the pitched sound reaches full strength.
+            double strength = 0.96 * (mode == 1 ? 0.8 : 1);
+            double air = mode == 1 ? 0.016 : 0.011;
+            double edge = Math.Min(4200, 1900 + 2 * pitch.At(0));
+            AddNoise(samples, 0.12, random, edge, 0.85,
+                     t => strength * Ease(t / 0.002) * Math.Exp(-t / air));
+            AddNoise(samples, 0.15, random, pitch.At(0) * 1.09, 3,
+                     t => 0.66 * strength * Ease(t / 0.004) * Math.Exp(-t / (2 * air)));
+        }
         return [new Strike(0, samples, 0.32)];
     }
 
@@ -357,8 +374,9 @@ static partial class Synthesizer {
     // or more away.
     //
     static IEnumerable<Strike> BlowOrgan(SynthNote note, SynthRandom random) {
-        const double release = 0.12;
-        double held = note.Seconds;
+        int mode = note.Articulation;
+        double release = mode == 0 ? 0.12 : mode == 1 ? 0.065 : 0.038;
+        double held = note.Played;
         var pitch = new HeldPitch(note, 0.004);
         var places = new SortedDictionary<double, double[]>();
         // How many times higher than the note each pipe is, how loud and how dull, how many seconds
@@ -374,13 +392,14 @@ static partial class Synthesizer {
             // The highest pipes of the highest notes are left out, as on a real one.
             double[] samples = Hold(
                 held + release, time => pitch.At(time) * tuned * (1 + 0.0004 * wind(time)),
-                time => Swell(time, held, speak, release) * (1 + 0.02 * wind(time)),
+                time => Swell(time, held, speak * (mode == 0 ? 1 : mode == 1 ? 0.74 : 0.44),
+                              release) * (1 + 0.02 * wind(time)),
                 (tone, harmonic) => Math.Pow(harmonic, -dull) / (1 + tone * tone / 25e6) *
                                     Math.Clamp((7500 - tone / harmonic) / 1000, 0, 1),
                 10000, random);
             if(first < 7000) {
                 AddNoise(samples, 0.12, random, Math.Min(8000, first * 2.5), 3,
-                         time => 0.1 * Ease(time / 0.01) * FallAt(time, 0.08));
+                         time => (0.1 + 0.09 * mode) * Ease(time / 0.01) * FallAt(time, 0.08));
             }
             AddTo(places, pan, samples, 0, loud);
         }
@@ -424,11 +443,16 @@ static partial class Synthesizer {
     // Returns a note sung by a choir, as "ooh" or as "aah". "random" makes the singers differ.
     //
     static IEnumerable<Strike> SingChoir(SynthNote note, bool isOoh, SynthRandom random) {
-        double held = note.Seconds;
+        int mode = note.Articulation;
+        double held = note.Played;
         double[] voice = FindLevels(isOoh ? 1.2 : 0.95);
-        return PlayGroup(held, 0.06, random, (own, off) => {
+        return PlayGroup(held, mode == 0 ? 0.06 : mode == 1 ? 0.028 : 0.014, random, (own, off) => {
             double attack = Math.Min(0.16 + 0.12 * own.Next(), held * 0.45);
             double release = 0.22 + 0.15 * own.Next(), cents = 22 * off;
+            if(mode > 0) {
+                attack *= mode == 1 ? 0.63 : 0.45;
+                release *= mode == 1 ? 0.32 : 0.19;
+            }
             double speed = 4.8 + 1.4 * own.Next(), depth = 14 + 18 * own.Next();
             double phase = own.Next(), size = 0.94 + 0.12 * own.Next();
             var pitch = new HeldPitch(note, 0.03 + 0.03 * own.Next());
@@ -446,7 +470,8 @@ static partial class Synthesizer {
             // Its level depends on the vowel, and the breath goes with it.
             double breath = 0.12 * Math.Sqrt(samples.Average(sample => sample * sample));
             AddNoise(samples, held + release, own, isOoh ? 900 : 1800, 0.7,
-                     time => breath * Swell(time, held, attack, release));
+                     time => breath * Swell(time, held, attack, release) *
+                             (1 + 1.7 * mode * Math.Exp(-time / 0.03)));
             return samples;
         });
     }
@@ -484,10 +509,16 @@ static partial class Synthesizer {
     // Returns a note on the strings of an orchestra. "random" makes the players differ.
     //
     static IEnumerable<Strike> BowStrings(SynthNote note, SynthRandom random) {
-        double held = note.Seconds;
-        return PlayGroup(held, 0.035, random, (own, off) => {
+        int mode = note.Articulation;
+        double held = note.Played;
+        double spread = mode == 0 ? 0.035 : mode == 1 ? 0.018 : 0.009;
+        return PlayGroup(held, spread, random, (own, off) => {
             double attack = Math.Min(0.1 + 0.1 * own.Next(), held * 0.4);
             double release = 0.16 + 0.14 * own.Next(), cents = 15 * off;
+            if(mode > 0) {
+                attack = Math.Min(held * 0.29, mode == 1 ? 0.035 : 0.015);
+                release *= mode == 1 ? 0.33 : 0.22;
+            }
             double speed = 5 + 1.5 * own.Next(), depth = 7 + 9 * own.Next(), phase = own.Next();
             double size = 0.92 + 0.16 * own.Next();
             var pitch = new HeldPitch(note, 0.015 + 0.02 * own.Next());
@@ -499,7 +530,8 @@ static partial class Synthesizer {
                     cents + depth * Ease((time - 0.1) / 0.4) * SineOf(speed * time + phase) +
                     4 * slow(time) + 2 * fast(time)),
                 time => Swell(time, held, attack, release) *
-                        (1 + 0.12 * bow(time) + 0.05 * fast(1.3 * time)),
+                        (1 + 0.12 * bow(time) + 0.05 * fast(1.3 * time) +
+                         0.15 * mode * mode * Math.Exp(-time / 0.043)),
                 (tone, harmonic) => StringBody(tone * size / SizeOf(tone / harmonic)) / harmonic,
                 9000, own);
             double loud = Math.Sqrt(samples.Average(sample => sample * sample));

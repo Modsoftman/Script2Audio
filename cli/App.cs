@@ -490,8 +490,9 @@ public static class App {
         var speeches = new SpeechCache(client, speechFolder);
         IReadOnlyList<string> portable = SpeechCache.FindPortable(folder);
         foreach(string beside in portable) speeches.Add(beside);
-        // What the GUI has kept of the synthesized sounds. This app never keeps any itself.
-        var sounds = new SoundCache(store: new SynthStore([speechFolder, ..portable]));
+        // A saved copy of an example can still use the sounds installed with the app.
+        string examples = ExampleScript.SpeechIn(ExampleScript.InstalledFolder);
+        var sounds = new SoundCache(store: new SynthStore([speechFolder, ..portable, examples]));
         var converter = new ScriptConverter(client, speeches);
         CheckResult check = await converter.CheckAsync(source);
         WriteProblems(check, scriptPath, error);

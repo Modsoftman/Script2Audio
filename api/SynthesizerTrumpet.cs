@@ -41,6 +41,12 @@ static partial class Synthesizer {
         double held = note.Seconds - Math.Min(TongueSeconds * (1 - 0.4 * quick),
                                               note.Seconds * 0.25);
         double release = Math.Min(0.06, note.Seconds * 0.3);
+        int mode = Tongue(note);
+        if(mode > 0) {
+            held = note.Played;
+            release *= mode == 1 ? 0.72 : 0.48;
+            if(mode == 3) release *= 0.63;
+        }
         double speed = 5 + 0.6 * random.Next(), turns = random.Next();
         double off = 10 * (random.Next() - 0.5);
         Func<double, double> slow = Drift(0.7, random), push = Drift(1.2, random);
@@ -98,10 +104,24 @@ static partial class Synthesizer {
                           breath * (1 + 0.35 * swell) * fade *
                           (1 + 0.2 * Start(time) + 0.04 * push(time) + 0.05 * vibrato[i]);
         }
+        if(mode == 3) {
+            double low = 0;
+            for(int i = 0; i < samples.Length; i++) {
+                double time = (double)i / Rate;
+                low += 0.23 * (samples[i] - low);
+                double edge = 0.7 * Math.Exp(-time / 0.013) - 0.55 * Ease(time / held);
+                samples[i] += edge * (samples[i] - low);
+            }
+        }
         Fade(samples, 0, 0.004);
         return [new Strike(0, samples)];
 
-        double Start(double time) => tongue * Math.Exp(-time / 0.08);
+        double Start(double time) {
+            double normal = tongue * Math.Exp(-time / 0.08);
+            if(mode == 0) return normal;
+            if(mode == 3) return normal + 3.6 * Math.Exp(-time / 0.014);
+            return normal + (mode == 1 ? 0.22 : 1.3) * Math.Exp(-time / 0.032);
+        }
 
         // Turns the high tones of a quiet note down a little, by how soft it is.
         void Dull() {

@@ -105,8 +105,10 @@ public record HelpTopic(string Document, string Heading) {
 
         bool isChance = text.Contains("..") && (token.IsControl || text.StartsWith("T:"));
         if(text.Contains('?')) return "mostly-near-a-middle";
+        int mark = text.IndexOf('!');
+        if(mark >= 0 && place >= token.Start + mark) return "staccato";
         if(token.IsControl) {
-            if(text[1] == '~') return "ramps";
+            if(text is [_, '~', ..]) return "ramps";
             return text[..(text.IndexOf('=') + 1)] switch {
                 SynthEditor.Key        => "key-signatures",
                 SynthEditor.Hand or SynthEditor.Pedal => "hands-and-sustain-pedal",
@@ -125,6 +127,7 @@ public record HelpTopic(string Document, string Heading) {
         if(isChance) return "left-to-chance";
 
         // A note, a chord, a hit or a rest: which part of it the cursor is at.
+        if(mark >= 0) text = text[..mark];
         int colon = text.IndexOf(':'), at = place - token.Start;
         string tone = (colon < 0 ? text : text[..colon]).Trim('(', ')', '~').Split(' ')[0];
         if(tone == SynthTune.Wait) return "ticks";

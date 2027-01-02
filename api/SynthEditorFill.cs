@@ -222,7 +222,7 @@ public partial class SynthEditor {
         CutTie(note.Start);
         note = CurrentNote;
         Replace(note.Start, note.End,
-                WriteNote([SynthTune.Rest], note.IsWait ? "" : note.Length, isTied: false));
+                WriteNote([SynthTune.Rest], note.IsWait ? "" : note.Length, ""));
         MarkFilled();
         GoOn();
     }

@@ -11,7 +11,7 @@ doorbell: [chime, t=90 E5 C5:2]
 
 A sound that is used only once can be in [its cue](SCRIPT_FORMAT.md#sounds-in-a-cue) instead, as in `{[chime, t=90 E5 C5:2]}`.
 
-This page describes the notes. The instruments, and the other sounds that can be made like this, are in [Synthesized sounds](SCRIPT_FORMAT.md#synthesized-sounds), and [Instruments and synthesized sounds](INSTRUMENTS.md) says what each is like and good for. In the app, **Synthesize…** writes all of this for you, [with a piano](help/HELP.md#synthesize-a-sound). [synthesized_sounds.s2a](example/synthesized_sounds.s2a) has an example of everything here, to open and play.
+This page describes the notes. The instruments, and the other sounds that can be made like this, are in [Synthesized sounds](SCRIPT_FORMAT.md#synthesized-sounds), and [Instruments and synthesized sounds](INSTRUMENTS.md) says what each is like and good for. In the app, **Synthesize…** writes all of this for you, [with a piano](help/HELP.md#synthesize-a-sound). Open [synthesized_music.s2a](example/synthesized_music.s2a) to try the music examples or [synthesized_sound_effects.s2a](example/synthesized_sound_effects.s2a) for foley, weather and other sounds.
 
 ## In brief
 
@@ -23,6 +23,8 @@ This page describes the notes. The instruments, and the other sounds that can be
 | `R` `R:2` | A rest, as long as a note |
 | `T` `T:4` | A rest in [ticks](#ticks), which are beats of the tempo. It is for every instrument, and the only rest for `foley` and `weather`. |
 | `(C4 E4 G4):2` | A chord |
+| `C4!` `C4!!` `C4!0` | [Staccato](#staccato), staccatissimo or normal for one note, chord or drum |
+| `!` `!!` `!0` | The same for the following notes |
 | `C4~ C4` | A tie: the next note goes on from this one, and isn't struck again |
 | `C4/G4:2` | A glide from one note to another, through every pitch in between |
 | `4{ C4 E4 }` | Notes that repeat, here four times |
@@ -106,6 +108,26 @@ wind chimes: [chime, t=60 6?{ E6 T:0..2 G6 T:0..2 D6 T:0.5..4?1?50 }]
 - **`T` can be [left to chance](#left-to-chance),** as in `T:1..4`, but `R` can't. How many bars there are can't be told then.
 - **[Foley](#foley) and [weather](#weather) have ticks for everything,** as in `slap:0.5`, `rain:10` and `d=2`, because they aren't music. So they have no dots, `t`, `*` or `R`. Without a duration, each takes one tick.
 
+### Staccato
+
+`A4!` plays a short, detached A. `A4!!` plays it even shorter, with a more percussive attack. Both leave the next note exactly where it was. Listen to the gap between the notes in each group of four.
+
+```text
+bow strokes: [cello, t=144 d=8 4{ D3 } ! 4{ D3 } !! 4{ D3 } !0 D3:2]
+```
+
+| From here on | For one note | How to play |
+|---|---|---|
+| `!` | `A4!` | Staccato |
+| `!!` | `A4!!` | Staccatissimo |
+| `!0` | `A4!0` | Normal |
+
+- **Put the mark last**, after any duration, as in `A4:8!`, `(A3 C4 E4):4.!!` or `crash:2!`. A chord takes one mark for all its notes.
+- **A mark on its own** lasts until the next one or the end of its braces. In `! A4 B4!0 C5!! D5`, only the B plays normally and the last note goes back to staccato.
+- **A tie** keeps the note sounding. Put a mark only on the last note of a tie, as in `A4~ A4!`. Only the second half is shortened. A glide reaches its destination before the player lets go.
+- **Every instrument and drum** has its own way of stopping. Fast bowed strings can bounce, a guitar string is muted and a cymbal is choked. The piano's sustain pedal can still let the strings ring.
+- **Rests** pass over a setting and can't have a mark of their own. Foley and weather have no staccato.
+
 ### Ties
 
 A `~` at the end of a note ties it to the next one, which goes on without being struck: `C4:1~ C4:2` is one note that is held for a whole note and a half.
@@ -145,7 +167,7 @@ beat: [drums, t=112 d=8 4{ (kick hat) hat (snare hat) hat (kick hat) kick (snare
 ```
 
 - **A chord is drums that are hit together,** and `R` and `T` are rests.
-- **A duration only says when the next one comes,** as a drum rings for as long as it does.
+- **A duration sets when the next hit comes.** A drum normally rings on. Try `crash crash! crash!!` to hear [two ways to stop it early](#staccato).
 - **Repeats, parts and settings work as they do for notes,** but a drum can't be tied or glide.
 - **Drums can be in the same sound as other instruments,** with [`i=drums`](#several-instruments).
 

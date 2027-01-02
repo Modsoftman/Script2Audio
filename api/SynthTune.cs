@@ -55,6 +55,15 @@ public readonly record struct SynthRange(int Lowest, int Highest) {
 public record SynthNote(double Start, double Seconds, int ChordSize, int Volume, int Pan,
                         int Force, double Stray, double Strength,
                         string Instrument, IReadOnlyList<SynthPitch> Pitches) {
+    // 0 for ordinary playing, 1 for staccato and 2 for staccatissimo. Only the last word
+    // of a tie can be shortened. Keep the clock and the score on the written durations.
+    public int Articulation { get; init; }
+    internal double Lead { get; init; }
+    internal bool Fast { get; init; }
+    internal double Last => (WrittenSeconds ?? Seconds) - Lead;
+    internal double Played => Articulation == 0 ? WrittenSeconds ?? Seconds
+                                                : Lead + Synthesizer.PlayedTime(this);
+
     // How long the key was down, if the piano pedal kept it sounding longer.
     public double? WrittenSeconds { get; init; }
 
@@ -82,7 +91,8 @@ public record SynthSpan(double Start, double End, double From, double To);
 //
 public record SynthToken(int Start, int End, string Text) {
     // Whether it sets something, and takes no time.
-    public bool IsControl => Text is SynthTune.TempoRamp or SynthTune.VolumeRamp or
+    public bool IsControl => Text is "!" or "!!" or "!0" or
+                                     SynthTune.TempoRamp or SynthTune.VolumeRamp or
                                      SynthTune.PanRamp or SynthTune.ForceRamp or
                                      SynthTune.ShiftRamp or ['p', 'e', 'd', '=', ..] or
                                      ['t' or 'm' or 'r' or 'a' or 'd' or 'v' or 'p' or 'f' or
@@ -176,6 +186,7 @@ public record SynthWord(SynthToken Token, double Start, double End) {
     public bool IsFree { get; internal init; }
     public bool IsWait { get; internal init; }
     public bool IsPicked { get; internal init; }
+    public int Articulation { get; internal init; }
     public bool IsTied { get; internal init; }
     public IReadOnlyList<SynthTone> Tones { get; internal init; } = [];
     public IReadOnlyList<SynthPart> Parts { get; internal init; } = [];
@@ -277,8 +288,9 @@ public class SynthTune {
                                        IReadOnlySet<int> notes = null) {
         return Notes.Where((note, index) => {
             if(SynthRecipe.FindHits(note.Instrument) != hits) return false;
-            double held = note.WrittenSeconds ?? note.Seconds;
-            double end = note.Start + held - Math.Min(KeyUp, held * MostKeyUp);
+            double held = note.Played;
+            double end = note.Start + held -
+                         (note.Articulation == 0 ? Math.Min(KeyUp, held * MostKeyUp) : 0);
             return time >= note.Start && time < end && (notes is null || notes.Contains(index));
         }).Select(note => {
             SynthPitch pitch = note.Pitches.LastOrDefault(pitch => pitch.Start <= time,

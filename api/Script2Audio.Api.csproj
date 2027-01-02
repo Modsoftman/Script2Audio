@@ -23,7 +23,7 @@
        of each area, so that a sound that was kept isn't used after any of them has changed. A new
        file of the synthesizer has to go in one. -->
   <ItemGroup>
-    <SynthFile Include="Synthesizer.cs;SynthTools.cs;SynthRecipe.cs;SynthTune.cs;SynthTuneReader.cs;SynthTime.cs"
+    <SynthFile Include="Synthesizer.cs;SynthesizerArticulation.cs;SynthTools.cs;SynthRecipe.cs;SynthTune.cs;SynthTuneReader.cs;SynthTime.cs"
                Area="Shared" />
     <SynthFile Include="SynthesizerInstruments.cs" Area="Instruments" />
     <SynthFile Include="SynthesizerWinds.cs" Area="Winds" />

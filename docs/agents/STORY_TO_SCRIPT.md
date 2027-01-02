@@ -14,6 +14,7 @@ Your task is to turn a story into a script for script2audio: an audiobook with a
 | The app can make that sound itself | [SOUND_CHEAT_SHEET.md](SOUND_CHEAT_SHEET.md): how to write it |
 | The story has chapters, or is too long to write in one go | [LONG_STORIES.md](LONG_STORIES.md) |
 | You want to see how a finished script puts sounds, music and scenes together | [example_script.s2a](../example/example_script.s2a), 9 KB |
+| You need examples of foley, weather, signals or backgrounds | [synthesized_sound_effects.s2a](../example/synthesized_sound_effects.s2a), 9 KB |
 | The story needs several effects | [effects.s2a](../example/effects.s2a), a script with every one, 9 KB |
 | Characters clash, plead or interrupt each other, or the user has listened to the script and wants it better | [DIRECT_VOICES.md](DIRECT_VOICES.md): casting for contrast, small changes of tempo, pitch and volume, and how to improve a script from an MP3 |
 | There is no cover, and you can generate images | [MAKE_COVER.md](MAKE_COVER.md) |

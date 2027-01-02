@@ -69,7 +69,7 @@ class SynthTuneReader(string instrument, int? seed) {
     // Two parts that end this close to each other, in seconds, end together.
     const double SameTime = 1e-9;
 
-    static readonly Regex Event = new(@"^(\([^()]*\)|[^:~()]+)(?::([^~]*))?(~?)$");
+    static readonly Regex Event = new(@"^(\([^()]*\)|[^:~!()]+)(?::([^~!]*))?(~|!!?|!0)?$");
     static readonly Regex Length =
         new(@"^([1-9][0-9]*)(?:(\.+)|(t)|\*([1-9][0-9]*)(?:/([1-9][0-9]*))?)?$");
     static readonly Regex Ticks = new(@"^([0-9]+)(?:\.([0-9]+))?$");
@@ -228,6 +228,7 @@ class SynthTuneReader(string instrument, int? seed) {
 
         // The pedal setting is inherited. Each parallel part holds only its own strikes.
         public string Pedal = "off";
+        public int Articulation;
         public readonly HashSet<int> Sustained = [];
 
         // Only for the score. The words of a part share these until a setting changes.
@@ -492,7 +493,8 @@ class SynthTuneReader(string instrument, int? seed) {
             // What is for single sounds doesn't count, so that adding it doesn't change anything
             // that others leave to chance. Nor does an instrument, so that "music, i=piano" is the
             // same as "piano,". A key signature, hand or pedal must leave the picks alone too.
-            if(!token.IsOwn && !(token.IsControl && token.Setting is 'i' or 'k' or 'h' or 'P')) {
+            if(!token.IsOwn &&
+               !(token.IsControl && token.Setting is 'i' or 'k' or 'h' or 'P' or '!')) {
                 number++;
             }
             switch(token.Text) {
@@ -700,6 +702,7 @@ class SynthTuneReader(string instrument, int? seed) {
         }
         (state.Instrument, state.Length) = (around.Instrument, around.Length);
         state.Signature = around.Signature;
+        state.Articulation = around.Articulation;
         if(state.Pedal != around.Pedal) SetPedal(state, close, around.Pedal);
         (state.Accent, state.Uneven, state.Owns) = (around.Accent, around.Uneven, around.Owns);
         (state.Forces, state.Shifts) = (around.Forces, around.Shifts);
@@ -764,6 +767,7 @@ class SynthTuneReader(string instrument, int? seed) {
                 Meter        = state.Meter,
                 Signature    = state.Signature,
                 Pedal        = state.Pedal,
+                Articulation = state.Articulation,
                 FirstBar     = state.FirstBar,
                 FirstWord    = words.Count,
                 IsFree       = state.IsFree,
@@ -882,7 +886,7 @@ class SynthTuneReader(string instrument, int? seed) {
             scoreRamps.Add(new SynthRamp(level.Ramp, token, level.RampStart, state.Seconds,
                                          from, level.Value, state.Parts));
         }
-        if(token.Text[1] == '=' || setting == 'P') {
+        if(setting is '!' or 'P' || token.Text[1] == '=') {
             state.Settings = new(state.Settings) { [setting] = token };
             if(state.Restored.ContainsKey(setting)) {
                 state.Restored = new(state.Restored);
@@ -923,6 +927,11 @@ class SynthTuneReader(string instrument, int? seed) {
             string what = IsFoley ? "hard something is hit" : "strong the weather is";
             return $"'{text}' can't be used for {instrument}. How {what} is set with f=, as in " +
                    "f=50.";
+        }
+        if(token.Setting == '!') {
+            if(HasTicks) return $"'{text}' is only for music and drums.";
+            state.Articulation = ArticulationOf(text);
+            return null;
         }
         if(token.Setting is 'h' or 'P') {
             if(HasTicks) return $"'{text}' is only for music.";
@@ -1543,8 +1552,9 @@ class SynthTuneReader(string instrument, int? seed) {
     void Sustain(int index, double until) {
         SynthNote note = notes[index];
         double held = until - note.Start;
-        if(held > note.Seconds) {
-            notes[index] = note with { WrittenSeconds = note.Seconds, Seconds = held };
+        if(held > note.Seconds || note.Articulation > 0 && held > note.Played) {
+            notes[index] = note with { WrittenSeconds = note.WrittenSeconds ?? note.Seconds,
+                                       Seconds = held };
         }
     }
 
@@ -1565,7 +1575,11 @@ class SynthTuneReader(string instrument, int? seed) {
             });
         }
         CrossBar(state, place, state.Place);
-        if(!piano || state.Pedal == "bar" && state.Meter.BarsTo(state.Place).Bottom.IsOne) return;
+        if(!piano) return;
+        if(state.Pedal == "bar" && state.Meter.BarsTo(state.Place).Bottom.IsOne) {
+            foreach(SynthTone tone in tones) Sustain(tone.Note, state.Seconds);
+            return;
+        }
         foreach(SynthTone tone in tones) state.Sustained.Add(tone.Note);
     }
 
@@ -1912,6 +1926,9 @@ class SynthTuneReader(string instrument, int? seed) {
 
     // The notes
 
+    static int ArticulationOf(string mark) => mark == "!!" ? 2 : mark == "!" ? 1 : 0;
+
+
     // READ EVENT
     // Reads a note, a chord or a rest.
     //
@@ -1925,14 +1942,24 @@ class SynthTuneReader(string instrument, int? seed) {
         if(text[0] == '(' && !text.Contains(')')) return $"The chord '{text}' has no ) at its end.";
         Match match = Event.Match(text);
         IReadOnlyList<string> hits = state.Hits;
+        if(!match.Success && text.Contains('!')) {
+            return $"In '{text}', put !, !! or !0 last, after any duration. " +
+                   "Leave it off a note ending in ~.";
+        }
         if(!match.Success) return DescribeUnknown(text, state.Instrument);
         string name = match.Groups[1].Value;
-        bool isTied = match.Groups[3].Length > 0;
+        string suffix = match.Groups[3].Value;
+        bool isTied = suffix == SynthTune.Tie;
         if(state.Instrument is null && name is not (SynthTune.Rest or SynthTune.Wait)) {
             return DescribeMissing(name, text);
         }
 
         bool isWait = name == SynthTune.Wait, isRest = isWait || name == SynthTune.Rest;
+        if(suffix.StartsWith('!') && (isRest || HasTicks)) {
+            return $"'{text}' can't have {suffix}. Only notes, chords and drums can.";
+        }
+        int articulation = isRest || isTied ? 0
+            : suffix == "" ? state.Articulation : ArticulationOf(suffix);
         if(isRest && !isWait && HasTicks) {
             return $"'{text}' is a rest for music, as long as a note. In {instrument}, write T " +
                    "and how many ticks it takes, as in T:2.";
@@ -2012,7 +2039,11 @@ class SynthTuneReader(string instrument, int? seed) {
             }
         }
         int first = notes.Count;
-        Hold(keys, start, strength, state);
+        // A quick run can end in longer notes. Keep its attack across those too.
+        double seconds = state.Seconds - start;
+        bool fast = seconds < 0.32 - SameTime ||
+                    beats.ToDouble() * 60 >= 140 * (seconds - SameTime);
+        Hold(keys, start, strength, state, articulation, fast);
         // Hold has matched up the new keys with the old strikes. Bend will change the key
         // of a glide to its target, so take the names and numbers before then.
         AddWord(names is null ? [] : keys.Select((key, i) => new SynthTone(
@@ -2030,22 +2061,23 @@ class SynthTuneReader(string instrument, int? seed) {
             }
             if(state.Pedal != "off") FollowPedal(state, place, start, tones);
             words.Add(new SynthWord(token, start, state.Seconds) {
-                Place      = place,
-                Length     = beats,
-                Bar        = bar,
-                Meter      = state.Meter,
-                Signature  = state.Signature,
-                Clock      = state.Clock,
-                Instrument = state.Instrument,
-                IsFree     = state.IsFree,
-                IsWait     = isWait,
-                IsPicked   = isPicked,
-                IsTied     = isTied,
-                Tones      = tones,
-                Parts      = state.Parts,
-                Repeats    = RepeatsOf(item, state),
-                Settings   = state.Settings,
-                Restored   = state.Restored,
+                Place        = place,
+                Length       = beats,
+                Bar          = bar,
+                Meter        = state.Meter,
+                Signature    = state.Signature,
+                Clock        = state.Clock,
+                Instrument   = state.Instrument,
+                IsFree       = state.IsFree,
+                IsWait       = isWait,
+                IsPicked     = isPicked,
+                IsTied       = isTied,
+                Articulation = articulation,
+                Tones        = tones,
+                Parts        = state.Parts,
+                Repeats      = RepeatsOf(item, state),
+                Settings     = state.Settings,
+                Restored     = state.Restored,
             });
         }
     }
@@ -2074,7 +2106,8 @@ class SynthTuneReader(string instrument, int? seed) {
     // highest to the highest and so on down. If there are more new ones, the rest are struck, and
     // if there are fewer, the rest of the old ones end.
     //
-    void Hold(List<int> keys, double start, double strength, State state) {
+    void Hold(List<int> keys, double start, double strength, State state, int articulation,
+              bool fast) {
         List<(int Key, int Note)> held = state.Tied is null ? [] : state.Held;
         List<(int Key, int Note)> next = held.Where(tone => keys.Contains(tone.Key)).ToList();
         List<int> added = keys.Where(key => !held.Exists(tone => tone.Key == key)).ToList();
@@ -2096,7 +2129,12 @@ class SynthTuneReader(string instrument, int? seed) {
                                     [new SynthPitch(start, ToPitch(key))]));
         }
         foreach((_, int note) in next) {
-            notes[note] = notes[note] with { Seconds = state.Seconds - notes[note].Start };
+            notes[note] = notes[note] with {
+                Seconds = state.Seconds - notes[note].Start,
+                Articulation = articulation,
+                Lead = articulation == 0 ? 0 : start - notes[note].Start,
+                Fast = articulation != 0 && fast,
+            };
         }
         state.Held = next;
     }
@@ -2107,7 +2145,9 @@ class SynthTuneReader(string instrument, int? seed) {
     //
     void Bend(State state, int from, int to, double start) {
         int note = state.Held[0].Note;
-        var glide = new SynthPitch(start, ToPitch(from), state.Seconds, ToPitch(to));
+        double end = notes[note].Articulation == 0 ? state.Seconds
+            : notes[note].Start + notes[note].Played;
+        var glide = new SynthPitch(start, ToPitch(from), end, ToPitch(to));
         // A note that has just been struck has only the pitch that it glides from.
         IEnumerable<SynthPitch> before = notes[note].Pitches;
         if(notes[note].Pitches[^1] == new SynthPitch(start, glide.Frequency)) {

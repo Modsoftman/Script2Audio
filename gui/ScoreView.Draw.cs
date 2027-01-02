@@ -389,6 +389,21 @@ public partial class ScoreView {
                 Dots(ctx, note, y - 0.5, ink);
                 return;
             }
+            if(note.ArticulationY is double mark) {
+                if(sign.Word.Articulation == 1) {
+                    ctx.DrawEllipse(ink, null, PointAt(0, mark), 0.19 * space, 0.19 * space);
+                } else {
+                    double edge = 0.34 * note.Direction;
+                    var wedge = new StreamGeometry();
+                    using(StreamGeometryContext path = wedge.Open()) {
+                        path.BeginFigure(PointAt(0, mark - edge), true);
+                        path.LineTo(PointAt(-0.22, mark + edge));
+                        path.LineTo(PointAt(0.22, mark + edge));
+                        path.EndFigure(true);
+                    }
+                    ctx.DrawGeometry(ink, null, wedge);
+                }
+            }
             double stem = note.Stem - note.X;
             if(symbol.HasStem) {
                 double from = note.Direction > 0 ? note.Heads.Max(h => h.Y)

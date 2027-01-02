@@ -59,6 +59,20 @@ public class SynthStore {
         IsCurrent(Path.Combine(folders[0], FileName(recipe, loop)));
 
 
+    // FIND PATHS
+    // For Save As Directory, include the sounds installed with the app too. Take only
+    // one current file per name, in the same order as playback.
+    //
+    public IEnumerable<string> FindPaths(IEnumerable<string> recipes) {
+        foreach(string name in FileNames(recipes).Distinct()) {
+            if(FindPath(name) is string path) yield return Path.GetFullPath(path);
+        }
+    }
+
+    string FindPath(string name) =>
+        FoldersFor(name).Select(folder => Path.Combine(folder, name)).FirstOrDefault(IsCurrent);
+
+
     // TRY READ
     // Returns the audio of the recipe as a WAV, or null if there is none that can be used.
     //
@@ -84,7 +98,7 @@ public class SynthStore {
     //
     public void Write(string recipe, bool loop, ReadOnlySpan<short> samples) {
         string name = FileName(recipe, loop);
-        if(FoldersFor(name).Any(folder => IsCurrent(Path.Combine(folder, name)))) return;
+        if(FindPath(name) is not null) return;
         const int channels = Synthesizer.Channels;
         using var output = new MemoryStream();
         using(var encoder = new FlacEncoder(
@@ -152,6 +166,9 @@ public class SynthStore {
     // the script had once, and would come back each time that it is opened.
     //
     public void Add(string source, IEnumerable<string> recipes = null) {
+        // The examples keep their sounds beside the scripts too. We already read that
+        // folder directly, so opening an example mustn't copy it into the user's cache.
+        if(folders.Any(folder => ChapterLinks.IsSameFile(folder, source))) return;
         HashSet<string> wanted = recipes is null ? null : FileNames(recipes).ToHashSet();
         foreach(string path in FindFiles(source)) {
             string name = Path.GetFileName(path).ToLowerInvariant();

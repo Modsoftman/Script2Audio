@@ -1,0 +1,337 @@
+Synthesized Sound Effects
+
+// Foley, weather, signals and background sounds.
+// Playing this script uses none of your minutes. Each sound is in square brackets in its cue.
+// Use the bookmarks in the Navigate menu or the navigation pane to jump to an example.
+
+Sounds
+// All the sounds are turned down a little, to avoid clipping where several play at once.
+[volume=85]
+
+Script
+
+## Footsteps
+
+### Steps as they are written
+
+// Foley is real recordings. Its lengths are in ticks, as for T, and t= is how many of those there
+// are in a minute. Each step takes one. f= is how hard the steps are, from 0 to 100, and u= how
+// early or late each can be, as a percentage of its length.
+{[foley, t=110 u=6 f=50 8{ woodstep }]; #mark Steps on a wooden floor}
+
+{pause 1}
+
+// p~ moves them little by little from the left to the right.
+{[foley, t=105 u=6 f=50 p=-80 p~ 9{ stonestep } p=80 stonestep]; #mark Steps on stone that go past}
+
+{pause 1}
+
+// t~ and f~ make them faster and harder, up to the next t= and f=.
+{[foley, u=6 t=90 f=30 t~ f~ 12{ woodstep } t=170 f=90 woodstep]; #mark Steps that get faster and harder}
+
+{pause 1}
+
+### Steps left to chance
+
+// What has .. in it is left to chance. Each step has a force from 35 to 60, and each rest is from 1
+// to 4 ticks. The ? makes a repeat pick them anew each time, and not play the same ones again.
+{[foley, t=95 u=8 f=35..60 3?{ 5?{ woodstep } T:1..4 }]; #mark Someone who paces, and stops now and then}
+
+{pause 1}
+
+// Two people, each in a part, who are never in step.
+{[foley, t=105 u=8
+  { p=-50 f=30..55 12?{ stonestep }
+  | p=50 t=92 f=45..70 T:0.5..2 10?{ stonestep } }
+]; #mark Two people on stone}
+
+{pause 1}
+
+// A loop always repeats the whole sound exactly: 24 steps, each with a force of its own, and then the
+// same 24 again.
+{[foley, t=105 u=6 f=35..60 24?{ stonestep }]; loop=20; #mark A walk that loops}
+
+{pause 1}
+
+## Doors
+
+### A door that opens and shuts
+
+// Doors are foley too, and f= is how hard they are opened or shut. At 40, it is as usual.
+{[foley, f=40 dooropen]; #mark A door opens}
+
+{pause 1}
+
+{[foley, f=40 doorshut]; #mark A door shuts}
+
+{pause 1}
+
+// A door is as loud as its force says, so one that is shut with care is quiet, even by itself.
+{[foley, f=5 doorshut]; #mark A door shut with care}
+
+{pause 1}
+
+{[foley, f=100 doorshut]; #mark A door slammed}
+
+{pause 1}
+
+// f~ makes them harder little by little, up to the next f=.
+{[foley, f=0 f~ 7{ doorshut:1.5 } f=100 doorshut]; #mark A door shut harder and harder}
+
+{pause 1}
+
+### Knocks
+
+// Each knock is a hit of its own, so the tempo is how fast they are.
+{[foley, t=200 u=6 f=35 3{ knock }]; #mark A polite knock}
+
+{pause 1}
+
+{[foley, t=290 u=7 f=100 7{ knock }]; #mark Pounding on the door}
+
+{pause 1}
+
+// f~ makes them harder little by little, up to the next f=.
+{[foley, t=150 u=4 f=0 f~ 19{ knock } f=100 knock]; #mark Knocks that get harder and harder}
+
+{pause 1}
+
+### Coming and going
+
+// dooropen:3 leaves 3 ticks, which are seconds here, before what comes next.
+{[foley, f=5 dooropen:3 doorshut]; #mark Someone sneaks out}
+
+{pause 1}
+
+// The door opens, someone comes in and shuts it, and walks on. Steps can have a force and a tempo of
+// their own.
+{[foley, u=6
+  f=40 dooropen:1.5
+  t=105 f=50 3{ woodstep } T
+  f=40 doorshut:3
+  p~ 7{ woodstep } p=80 woodstep
+]; #mark Someone comes in}
+
+{pause 1}
+
+{[foley, t=130 u=6 f=80 6{ woodstep } dooropen:3 f=100 doorshut]; #mark Someone storms out}
+
+{pause 1}
+
+// With a / and a name, a setting is only for that sound. The knocks are always half as hard as the
+// steps, which get harder, and come from the left.
+{[foley, t=110 u=6 f=50%/knock p=-40/knock
+  f=40 f~ 6{ woodstep } 2{ knock } 6{ woodstep } 2{ knock } f=100 woodstep
+]; #mark Knocks with a force and a place of their own}
+
+{pause 1}
+
+## Slaps
+
+### A slap in the face
+
+// An open hand on a cheek, once each time. f= is how hard it is. This is hardly more than a pat, as
+// for somebody who has fainted.
+{[foley, f=10 slap]; #mark A pat on the cheek}
+
+{pause 1}
+
+// Playful, or a warning.
+{[foley, f=35 slap]; #mark A light slap}
+
+{pause 1}
+
+// It stings.
+{[foley, f=60 slap]; #mark A firm slap}
+
+{pause 1}
+
+// The slap of a quarrel, which stops all the talk in the room.
+{[foley, f=80 slap]; #mark A hard slap}
+
+{pause 1}
+
+// With the whole arm behind it.
+{[foley, f=100 slap]; #mark A slap as hard as it gets}
+
+{pause 1}
+
+## Voices
+
+// The same man each time. f= is how disgusted he is.
+{[foley, t=60 f=20 eww f=60 eww f=100 eww]; #mark More and more disgusted}
+
+{pause 1}
+
+{[foley, t=60 f=20 yuck f=60 yuck f=100 yuck]; #mark The same, with yuck}
+
+{pause 1}
+
+// s= makes voices higher or lower, in semitones, so that he can be somebody else.
+{[foley, t=60 f=60 s=-4 eww s=0 yuck s=7 eww]; #mark Three people}
+
+{pause 1}
+
+// With a ? it is left to chance: mostly near 6, with a spread of 3.
+{[foley, t=150 f=30..90 s=6?3 12?{ eww T:0..0.5 }]; #mark A whole class}
+
+{pause 1}
+
+// s~ starts a ramp, which ends at the next s=.
+{[foley, t=60 f=60 s=-6 s~ 5{ eww } s=6 eww]; #mark A voice that goes up}
+
+{pause 1}
+
+## Weather
+
+### Rain
+
+// Weather has rain, wind and thunder in place of notes, and f= is how strong each is. rain:8 lasts 8
+// ticks, which are seconds at t=60.
+{[weather, t=60 f=95 rain:8]; #mark A downpour}
+
+{pause 1}
+
+### Thunder
+
+{[weather, f=10 thunder]; #mark Thunder far away}
+
+{pause 1}
+
+{[weather, f=95 thunder]; #mark Lightning close by}
+
+{pause 1}
+
+// The thunder comes after rests of 2 to 6 seconds, near or far.
+{[weather, t=60 f=20..90 3?{ thunder T:2..6 }]; #mark Thunder at random}
+
+{pause 1}
+
+// A ? after a force or a range has most of them near its middle. Most of this is far away, near 25
+// with a spread of 12, but the 60 at the end has some of it be much closer. The rests are mostly near
+// 4 seconds, and now and then much longer.
+{[weather, t=60 f=25?12?60 5?{ T:2..4..14?2?60 thunder }]; #mark Far thunder, and now and then a close one}
+
+{pause 1}
+
+// The other way round, with -60: right overhead, and now and then one that is further off.
+{[weather, t=60 f=85?8?-60 6?{ T:0..1..6?1?50 thunder }]; #mark A storm overhead}
+
+{pause 1}
+
+### Wind
+
+// The gusts have forces of their own.
+{[weather, t=60 f=25..90 4?{ wind:3 }]; #mark Wind in gusts}
+
+{pause 1}
+
+## Signals
+
+### Morse code and monitors
+
+// The words to send.
+{[morse, SOS]; volume=80; #mark Morse code}
+
+{pause 1}
+
+// This one and all those after it only have a name. A loop keeps the patient alive.
+{[monitor]; loop=6; #mark Heart monitor}
+
+{pause 1}
+
+// It goes on for as long as the loop says.
+{[heartbeat]; loop=6; #mark Heartbeat}
+
+{pause 1}
+
+### Telephone
+
+// The bell of an old telephone, in the room.
+{[phone]; #mark Old telephone}
+
+{pause 1}
+
+// What a caller hears until somebody answers.
+{[ringing]; #mark Ringing, heard in the phone}
+
+{pause 1}
+
+## Backgrounds
+
+### Wind and sea
+
+// A background can come and go with ramps.
+{[wind]; loop=8; ramp-start=1; ramp-end=2; #mark Wind}
+
+{pause 1}
+
+// Waves that break on a beach.
+{[surf]; loop=12; ramp-start=1; ramp-end=2; #mark Surf}
+
+{pause 1}
+
+### Static and drone
+
+// The noise of a radio between stations.
+{[static]; loop=5; ramp-end=1; #mark Radio static}
+
+{pause 1}
+
+// For a scene where something is wrong.
+{[drone]; loop=8; ramp-start=1; ramp-end=2; #mark Drone}
+
+{pause 1}
+
+### A background that changes
+
+// With a name, later cues can stop a sound, wait for it or carry on its loop, for as long as it
+// plays.
+{gale: [wind]; under; loop; volume=40; ramp-start=2; #mark Wind that gets stronger, and stops}
+
+{pause 4}
+
+// It gets louder, without starting again.
+{gale; under; loop; ramp-start=2}
+
+{pause 4}
+
+{gale; stop; ramp-start=3}
+
+{pause 1}
+
+// The sounds from here on are long. The setup leaves them out to keep it small, so the app makes them
+// the first time that you open this script, and then keeps them.
+
+## Storms
+
+// A light wind, with a strong gust now and then.
+{[weather, t=60 f=25?12?60 10?{ wind:3 }]; #mark A breeze with gusts}
+
+{pause 1}
+
+// The rain, the wind and the thunder each have a part. The rests say when it thunders.
+{[weather, t=60
+  { f=65 rain:24
+  | f=50 wind:24
+  | T:4 f=40 p=-60 thunder T:7 f=95 p=20 thunder }
+]; #mark A storm}
+
+{pause 1}
+
+// All of it together, under steady rain.
+{[weather, t=60
+  { f=45 rain:45
+  | f=25?10?50 15?{ wind:3 }
+  | f=30?12?70 7?{ T:2..4..12?2?60 thunder } }
+]; #mark A restless night}
+
+{pause 1}
+
+// A loop repeats exactly, so a longer one, of about 40 seconds here, is better for the background of
+// a scene.
+{[weather, t=60
+  { f=60 10{ rain:4 }
+  | f=30..60 10?{ wind:4 }
+  | f=15..95 4?{ T:1..4 p=-50 thunder T:1..4 p=50 thunder } }
+]; loop=60; #mark A long storm that loops}
