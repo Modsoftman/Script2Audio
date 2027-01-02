@@ -495,6 +495,21 @@ Script
 
 {pause 1}
 
+### Minor scales
+
+// Turn on Infer keys in Score to see k=A- [harm.]. Listen for the wide step between F and
+// G sharp, both going up and coming down.
+{[flute, k=A- m=4/4 t=80 d=8 A4 B4 C5 D5 E5 F5 G#5 A5
+  G#5 F5 E5 D5 C5 B4 A4:4]; #mark Harmonic minor}
+
+{pause 1}
+
+// Now Score shows k=A- [mel.]. F and G are sharp on the way up and natural on the way down.
+{[flute, k=A- m=4/4 t=80 d=8 A4 B4 C5 D5 E5 F#5 G#5 A5
+  G5 F5 E5 D5 C5 B4 A4:4]; #mark Melodic minor}
+
+{pause 1}
+
 ### Volume and tempo
 
 // It starts at a volume of 20, and v~ takes it to 100.
