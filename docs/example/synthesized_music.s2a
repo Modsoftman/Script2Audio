@@ -530,6 +530,111 @@ Script
 
 {pause 1}
 
+### Piano glissandos
+
+// The hand sweeps across the white keys. The tie holds the last key of each sweep.
+{[piano, t=120 C3/C6:2~ C6:4 R:4 C6/C3:2~ C3:4]; #mark Up and down in a second each way}
+
+{pause 1}
+
+// At the same tempo, a quarter note takes half as long as a half note.
+{[piano, t=120 C3/C6:4~ C6:4 R:4 C6/C3:4~ C3:4]; #mark Twice as fast}
+
+{pause 1}
+
+// Great Balls of Fire, bars 9 to 16. The piano plays the vocal line an octave higher.
+// The bass leans on 1 and 3. The chords answer on 2 and 4 and on the "and" of 1.
+// The melody picks out the offbeats. Some sweeps start before beat 4, and the fourth
+// spills into the next bar. The rubato gives the end of each pair of bars more time.
+{[piano, k=C t=167 m=4/4 d=8 r=55/2
+  { h=r v=80 a=32/&
+    R Eb6 Eb6 Eb6 Eb6:4 Eb6 C6
+    Eb6 Eb6 C6 D6 C6:4 R:4
+    R Eb6 Eb6 Eb6 Eb6 Eb6 C6 C7~
+    C7:4 C6:4 C6 D6 R:4
+    R D6 D6 D6 D6:4 R:4
+    R C6 A5 Eb6~ Eb6:4 R:4
+    a=30/1,2,4& Eb6:4 C6:4 C6:4 C6 C7~
+    C7 Eb6:4 A5 C6:4 R:4
+  | h=r v=75 a=45/1&,2,4
+    2{ (E5 G5) C5 (F5 A5) (Eb5 G5) }
+    (E5 G5) C5 (F5 A5) (E5 G5)~ (E5 G5):4 v=100 C6/C5:4~
+    C5 v=75 (A4 C5 Eb5 G5)! R:4 (A4 C5 Eb5 G5)! { a=0 C6:16~ v=94 C6/C5:4*5/4~ }
+    C5 v=75 (A4 C5 Eb5 G5)! R:4 (A4 C5 Eb5 G5)! { a=0 v=100 v~ C6/C5:4.~ v=82 }
+    C5 v=75 (B4 F5 G5)! R:4 (B4 F5 G5):4! v=100 C6/C5:4*7/6~
+    C5:8t v=75 (A4 C5 Eb5 G5)! R:4 (A4 C5 Eb5 G5)! { a=0 v=78 v~ C6/E5:4. v=100 }
+    v=75 a=0 (C5 E5 G5):4! R:2. R:1
+  | h=l v=60 a=30/1,3
+    2{ C2 C3 E2 C3 G2 C3 A2 C3 }
+    2{ F2 F3 A2 F3 C3 F3 D3 F3 }
+    G2 G3 B2 G3 D3 G3 E3 G3
+    F2 F3 A2 F3 C3 F3 D3 F3
+    C2:4! R:2. R:1 }
+]; #mark Great Balls of Fire, piano alone}
+
+{pause 1}
+
+// West End Blues, Joe Oliver and Clarence Williams. The trumpet sings the first chorus
+// from the 1928 Clarence Williams edition, page 4. The piano has a new ending here.
+// As the trumpet holds its last note, the piano sweeps down between chords.
+{[piano, k=Eb t=116
+  { i=trumpet v=62 Bb3 | h=r v=48 (Ab3 Bb3) }
+  m=4/4 r=42/4
+  { i=trumpet v=62
+    G4:2. G4 Gb4:2. Gb4 G4:2. G4 Db4:2. Db4
+    C4:2. C4 Cb4:2. Cb4 Bb3:2~ Bb3:8 G3:8 Bb3:8 Eb4:8
+    G4:2. D5:8. C5:16
+    Ab4:8. G4:16 Ab4:8. G4:16 F4 F4:8. Eb4:16
+    D4 Gb4 Gb4 F4 v=55 v~ Eb4:1~ Eb4 v=28 R:2.
+  | h=r v=55 a=30/2,4
+    (Bb3 Eb4 G4):2. (Bb3 Eb4 G4)
+    (A3 C4 Gb4):2. (A3 C4 Gb4)
+    (Bb3 Eb4 G4):2. (Bb3 D4 G4)
+    (F3 Bb3 Db4):2. (F3 Bb3 Db4)
+    (Ab3 C4):2. (Ab3 C4) (Ab3 Cb4):2. (Ab3 Cb4)
+    (G3 Bb3):2~ (G3 Bb3):8 G3:8 (G3 Bb3):8 Eb4:8
+    Eb4 (Bb3 Eb4) Eb4 (E4 Ab4 D5):8. C5:16
+    (C4 Ab4):8. G4:16 (C4 Ab4):8. G4:16 (Ab3 F4) (Ab3 F4):8. Eb4:16
+    (Ab3 D4) (A3 Eb4 Gb4) (A3 Eb4 Gb4) (Ab3 D4 F4)
+    a=0 v=82 (G5 Bb5 Eb6):4. v=96 D6/G5:8
+    v=80 (F5 Ab5 D6) v=90 C6/F5:4
+    v=84 (Eb5 G5 C6):4t v=100 B5/E4:2t (G4 Bb4 Eb5):2
+  | h=l v=58 a=24/1,3
+    4{ (Eb2 Bb2) } 4{ (Eb2 Eb3) } 8{ (Eb2 Bb2) }
+    4{ (Ab2 Eb3) } 4{ (Ab2 F3) }
+    (Eb2 Bb2) (Eb2 Bb2):2. 3{ (Eb2 Bb2) } (F#2 F#3)
+    2{ (F2 F3):2 } (Bb2 F3) Cb3 Cb3 Bb2
+    v=68 (Eb2 Eb3):2 Bb2 G2 (Ab2 Eb3):2 (Eb2 Bb2 Eb3):2 }
+]; #mark West End Blues, trumpet and piano}
+
+{pause 1}
+
+// The last eight bars of Le jardin féerique from Ravel's Ma mère l'oye, arranged from
+// the piano duet (Durand, 1910, pages 30 and 31). The two upper parts pass the sweeps
+// from hand to hand. The other player keeps the chords and the bass going underneath.
+{[piano, k=C m=3/4 t=56
+  { h=r v=48 v~ (A5 C6 E6) (F5 A5 D6):4. (A5 D6 F6):8
+    (B5 E6 G6) (D6 F6 A6) (F6 A6 C7) v=100
+    (C7 E7 G7):16 G7/G5:8. R:2
+    2{ G7/G5:4 R:2 }
+    3{ G5/B6 R } G7! R:2
+  | h=r v=44 v~ (A4 C5 E5) (F4 A4 D5):4. (A4 D5 F5):8
+    (B4 E5 G5) (D5 F5 A5) (F5 A5 C6) v=95
+    (C6 E6 G6) G5/B6 G6/A7
+    2{ R G5/B6 G6/A7 }
+    3{ R G6/A7 } R:2.
+  | h=r v=40 v~ 2{ R C4 G3 } v=80
+    3{ (C5 E5 G5) (D4 F4 A4):4. (F4 A4 C5):8 }
+    (C5 E5 G5):4*7/4 2{ (C5 E5 G5):32 } (C5 E5 G5)~
+    (C5 E5 G5):8. 2{ (C5 E5 G5):32 } (C5 E5 G5):4*7/4 2{ (C5 E5 G5):32 }
+    (C5 E5 G5):2.
+  | h=l v=45 v~ 2{ (F2 C3):2. } v=78
+    3{ C2:2. } 3{ C2 G1 } C2:2.
+  | h=l v=65 2{ R:2. } 3{ R C4 G3 } 3{ R:2. } }
+]; #mark Ravel, The Fairy Garden}
+
+{pause 1}
+
 ### Several notes that glide
 
 // A glide can't be in a chord, so each note is a part.

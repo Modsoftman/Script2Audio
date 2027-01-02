@@ -72,16 +72,18 @@ public record SynthNote(double Start, double Seconds, int ChordSize, int Volume,
 
 
     // PIANO RUN
-    // The keyboard and the hammers follow the same hand. It picks up speed across the white
-    // keys, then slows a little as it lands. Give the last key its own share of the time.
+    // The keyboard and the hammers follow the same hand. It gathers speed going up and
+    // eases off coming down. "Weight" is the pressure on each key, strongest at the top.
+    // Start the random numbers at the time of the sweep so repeats differ, but two runs
+    // played together in thirds still move as one hand.
     // A tie onto another glide leaves the hand on that key, without a second strike.
     //
-    internal IEnumerable<(double Start, int Key)> PianoRun() {
+    internal IEnumerable<(double Start, int Key, double Weight)> PianoRun(int? seed) {
         int last = -1;
         foreach(SynthPitch pitch in Pitches) {
             int first = SynthTuneReader.ToKey(pitch.Frequency);
             int end = SynthTuneReader.ToKey(pitch.EndFrequency);
-            if(first != last) yield return (pitch.Start, first);
+            if(first != last) yield return (pitch.Start, first, first > end ? 1.12 : 0.95);
             last = end;
             if(first == end) continue;
 
@@ -91,10 +93,20 @@ public record SynthNote(double Start, double Seconds, int ChordSize, int Volume,
                 if(key % 12 is 0 or 2 or 4 or 5 or 7 or 9 or 11) keys.Add(key);
             }
             keys.Add(end);
+            ulong onset = 1 + (ulong)Math.Round(pitch.Start * Synthesizer.Rate);
+            var hand = new SynthRandom(SynthTuneReader.Reseed(onset, seed));
+            double curve = (step > 0 ? 0.28 : -0.16) + 0.06 * hand.Noise();
+            double span = pitch.End - pitch.Start;
+            // Move a strike by at most a fraction of a key, even in the fastest runs.
+            double jitter = Math.Min(0.15, 0.012 * (keys.Count + 1) / span);
             for(int i = 0; i < keys.Count; i++) {
-                double at = (i + 1.0) / (keys.Count + 1);
-                at += 0.04 * Math.Sin(2 * Math.PI * at);
-                yield return (pitch.Start + at * (pitch.End - pitch.Start), keys[i]);
+                double at = (i + 1 + jitter * hand.Noise()) / (keys.Count + 1);
+                at += curve * at * (1 - at);
+                double across = (i + 1.0) / keys.Count;
+                double height = step > 0 ? across : 1 - across;
+                double weight = 0.73 + 0.27 * height * height + 0.16 * hand.Noise();
+                if(keys[i] == end) weight = step > 0 ? 1.14 : 0.94;
+                yield return (pitch.Start + at * span, keys[i], weight);
             }
         }
     }
@@ -326,7 +338,7 @@ public class SynthTune {
                              ? Math.Min(KeyUp, held * MostKeyUp) : 0);
             return time >= note.Start && time < end && (notes is null || notes.Contains(index));
         }).Select(note => {
-            if(note.IsPianoRun) return note.PianoRun().Last(key => key.Start <= time).Key;
+            if(note.IsPianoRun) return note.PianoRun(Seed).Last(key => key.Start <= time).Key;
             SynthPitch pitch = note.Pitches.LastOrDefault(pitch => pitch.Start <= time,
                                                           note.Pitches[0]);
             return SynthTuneReader.ToKey(pitch.At(time));

@@ -39,20 +39,19 @@ static partial class Synthesizer {
     //
     static void PlanPianoRun(List<Func<Strike[]>> makers, SynthTune tune, SynthNote note,
                              SynthPath path, double level, bool hidden) {
-        var keys = note.PianoRun().ToList();
+        var keys = note.PianoRun(tune.Seed).ToList();
         for(int i = 0; i < keys.Count; i++) {
-            (double start, int key) = keys[i];
+            (double start, int key, double weight) = keys[i];
             bool last = i == keys.Count - 1;
             double pressed = (last ? note.Start + note.Played : keys[i + 1].Start) - start;
             double held = note.WrittenSeconds is null ? pressed : note.Start + note.Seconds - start;
             double pitch = 440 * Math.Pow(2, (key - 57) / 12.0);
-            double touch = TouchAt(tune, note, start);
+            double touch = TouchAt(tune, note, start) * Math.Sqrt(weight);
             var make = StrikePiano(pitch, touch, pressed, held, last ? note.Articulation : 0,
                                    brushing: !last);
-            double gain = level * (last ? 1 : 0.82 + 0.08 * Math.Sin(key * 2.4));
             makers.Add(() => Array.ConvertAll(make(), side => side with {
                 Start  = start,
-                Level  = gain,
+                Level  = level * weight,
                 Echo   = EchoOf(note),
                 Volume = note.Volume,
                 Path   = path,
