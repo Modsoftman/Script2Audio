@@ -26,7 +26,7 @@ Write `name: [instrument, settings notes]; volume=60` under `Sounds`, or `{[inst
 - **Piano hands and pedal** use `h=l` for the lower staff, `h=r` for the upper or `h=auto`. Use `ped=bar` to sustain to each bar line or `ped=on`, `ped=change` and `ped=off` for manual changes. Put the pedal inside one part or before the braces for all.
 - **Several instruments:** `i=cello` or `i=music-box` goes on with another one, and `i=default` with the first again. With `music` in place of the first, there is none until an `i=`, which suits parts that each have their own.
 - **Staccato** `C4:8!`, very short `C4:8!!`, normal `C4!0`. Chords and drums too. Alone, `!`, `!!`, `!0` set a passage. The next note stays on time.
-- **Ties and glides:** `C4~ C4` is one long note, and `C4/G4:2` slides.
+- **Ties and glides:** `C4~ C4` is one long note, and `C4/G4:2` slides. On piano, `C3/C6` sweeps the white keys.
 - **Left to chance:** `T:1..4` is a rest of 1 to 4 ticks, and `f=35..60` a force that differs. `s=0?` has each voice differ a little.
 - **For one sound:** in `foley`, `f=50/knock` is only for the knocks, and `f=50%/knock` has them half as hard as the rest, ramps included. `v=` works in the same way, and `s=4/eww` and `p=-40/knock` without a `%`. It is rarely needed, as sounds of the same force go together.
 - **Ramps:** `v=20 v~ … v=100` gets louder. `t~` for the tempo, `p~` for the pan, from -100 to 100, `f~` for the force and `s~` for voices work in the same way.

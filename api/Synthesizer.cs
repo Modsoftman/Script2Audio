@@ -279,9 +279,18 @@ static partial class Synthesizer {
             recipe.Name == SynthRecipe.TimpaniName ? PlanTimpani(recipe.Tune, random) : null;
         foreach(SynthNote note in recipe.Tune.Notes) {
             bool hidden = wanted is not null && !wanted.Contains(note);
+            SynthPath path = PathOf(note);
+            // Take one variation per written note, however many keys the hand brushes.
+            double Share() => (0.9 + 0.1 * random.Next()) / Math.Sqrt(note.ChordSize);
+            if(note.IsPianoRun) {
+                double gain = Share() * GainOf(note);
+                if(!hidden || all is not null) {
+                    PlanPianoRun(makers, recipe.Tune, note, path, gain, hidden);
+                }
+                continue;
+            }
             double share = 1;
             List<List<SynthPitch>> pieces = FindPieces(note);
-            SynthPath path = PathOf(note);
             for(int k = 0; k < pieces.Count; k++) {
                 // A note that changes its pitch is a part of each of several, as old as it would be
                 // if it had always been that one, so that nothing is struck again.
@@ -299,8 +308,11 @@ static partial class Synthesizer {
                     "music box" => PluckMusicBox(pitch, random, glide),
                     "bell"      => StrikeBell(pitch, glide),
                     "chime"     => StrikeChime(pitch, glide),
-                    "piano"     => StrikePiano(pitch, note,
-                                               TouchAt(recipe.Tune, note, note.Start), glide),
+                    "piano"     => StrikePiano(pitch, TouchAt(recipe.Tune, note, note.Start),
+                                               note.WrittenSeconds ?? note.Seconds,
+                                               note.WrittenSeconds is null ? note.Played
+                                                                           : note.Seconds,
+                                               note.Articulation),
                     "guitar"    => PluckGuitar(pitch, note.Seconds, FindOrder(note),
                                                note.ChordSize, random, glide),
                     "marimba"   => StrikeMarimba(pitch, random, glide),
@@ -309,8 +321,7 @@ static partial class Synthesizer {
                 };
                 double[] End(double[] samples) =>
                     isLast ? Damp(samples, note, pitch, from) : samples;
-                // The notes of a chord share its loudness, and none are quite alike.
-                if(isFirst) share = (0.9 + 0.1 * random.Next()) / Math.Sqrt(note.ChordSize);
+                if(isFirst) share = Share();
                 if(hidden && all is null) continue;
                 double loud = share * GainOf(note);
                 makers.Add(() => Array.ConvertAll(make(), part => part with {

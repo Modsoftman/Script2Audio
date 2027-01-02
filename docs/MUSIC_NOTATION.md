@@ -26,7 +26,7 @@ This page describes the notes. The instruments, and the other sounds that can be
 | `C4!` `C4!!` `C4!0` | [Staccato](#staccato), staccatissimo or normal for one note, chord or drum |
 | `!` `!!` `!0` | The same for the following notes |
 | `C4~ C4` | A tie: the next note goes on from this one, and isn't struck again |
-| `C4/G4:2` | A glide from one note to another, through every pitch in between |
+| `C4/G4:2` | A [glide](#glides) from one note to another |
 | `4{ C4 E4 }` | Notes that repeat, here four times |
 | `{ v=50 C4 E4 }` | [Settings that are only for some notes](#settings-in-braces) |
 | `4?{ slap T:0.5..2 }` | The same, but what is [left to chance](#left-to-chance) is picked anew each time |
@@ -139,7 +139,9 @@ A `~` at the end of a note ties it to the next one, which goes on without being 
 
 ### Glides
 
-`C4/G4` starts at the first pitch and reaches the second at the end of its duration, going through everything in between by as many half steps in each moment. It is struck once, and counts as one note.
+On the **piano**, `C4/G4` plays C, D, E, F and G in the time of one note. The hand sweeps over the white keys between the two you write, even if either end is a black key. Try `[piano, t=100 C3/C6~ C6:4]` for a quick glissando that holds the last key. Swap the two ends and hold C3 to sweep down.
+
+On other instruments, `C4/G4` starts at the first pitch and reaches the second at the end of its duration, going through everything in between by as many half steps in each moment. It is struck once, and counts as one note.
 
 ```text
 siren: [pad, t=120 4{ A4/A5:2~ A5/A4:2~ } A4:4]
@@ -147,7 +149,7 @@ siren: [pad, t=120 4{ A4/A5:2~ A5/A4:2~ } A4:4]
 
 - **Ties make longer shapes:** `C4:4~ C4/G4:2~ G4:4` holds, glides and holds. The glide has to start at the pitch where the last note ends, and what comes after it has to start where it ended.
 - **A glide can't be in a chord.** Write a part for each note: `{ C4/D4:2 | E4/F#4:2 | G4/A4:2 }`.
-- **The instruments that are held are best for long glides:** the pad, organ, choir, strings, violin, viola, cello and double bass, and the woodwinds and brass. The others fade, so a long glide on them may be too quiet to hear by the end.
+- **The instruments that are held are best for long glides:** the pad, organ, choir, strings, violin, viola, cello and double bass, and the woodwinds and brass. On other instruments that strike or pluck a single note, a long glide may be too quiet to hear by the end.
 
 ## Drums
 

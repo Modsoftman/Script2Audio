@@ -33,38 +33,66 @@ static partial class Synthesizer {
     static readonly double[] Sinc = MakeSinc();
 
 
+    // PLAN PIANO RUN
+    // Let each damper fall as the hand passes, unless the pedal holds it up. Keep a little
+    // more hammer in the passing notes so their attacks come through the ringing strings.
+    //
+    static void PlanPianoRun(List<Func<Strike[]>> makers, SynthTune tune, SynthNote note,
+                             SynthPath path, double level, bool hidden) {
+        var keys = note.PianoRun().ToList();
+        for(int i = 0; i < keys.Count; i++) {
+            (double start, int key) = keys[i];
+            bool last = i == keys.Count - 1;
+            double pressed = (last ? note.Start + note.Played : keys[i + 1].Start) - start;
+            double held = note.WrittenSeconds is null ? pressed : note.Start + note.Seconds - start;
+            double pitch = 440 * Math.Pow(2, (key - 57) / 12.0);
+            double touch = TouchAt(tune, note, start);
+            var make = StrikePiano(pitch, touch, pressed, held, last ? note.Articulation : 0,
+                                   brushing: !last);
+            double gain = level * (last ? 1 : 0.82 + 0.08 * Math.Sin(key * 2.4));
+            makers.Add(() => Array.ConvertAll(make(), side => side with {
+                Start  = start,
+                Level  = gain,
+                Echo   = EchoOf(note),
+                Volume = note.Volume,
+                Path   = path,
+                Hidden = hidden,
+            }));
+        }
+    }
+
+
     // STRIKE PIANO
     // Returns what makes the note of "pitch" Hz of a piano, including any sustain. "touch"
     // is how hard the key is pressed, from 0 to 1, which only picks which recording it is, as all
-    // those of a key are about as loud. "glide" is as for StrikePartials.
+    // those of a key are about as loud. "pressed" and "held" are the seconds the key is down
+    // and the damper is up, respectively.
     //
     // Hardly more than the strike is heard of a quick note, so the hammer would stand out. As a
     // pianist does, this plays those with a lighter touch, and has them overlap a little.
     //
-    static Func<Strike[]> StrikePiano(double pitch, SynthNote note, double touch, SynthGlide glide) {
+    static Func<Strike[]> StrikePiano(double pitch, double touch, double pressed, double held,
+                                      int mode, bool brushing = false) {
         double key = 12 * Math.Log2(pitch / 440) + 57;
         (int lowest, int highest) = SynthRecipe.FindRange(SynthRecipe.PianoName);
         int near = lowest + SampledStep * (int)Math.Round((key - lowest) / SampledStep);
         near = Math.Clamp(near, lowest, highest);
         // The pedal delays the damper but doesn't change the pianist's touch.
-        double held = note.Seconds, pressed = note.WrittenSeconds ?? held;
         double quick = 1 - Math.Clamp((pressed - 0.1) / 0.35, 0, 1);
-        int mode = note.Articulation;
-        touch *= mode == 2 ? 1.14 : 1 - 0.4 * quick;
-        if(note.WrittenSeconds is null) held = note.Played;
+        touch *= mode == 2 ? 1.14 : 1 - (brushing ? 0.16 : 0.4) * quick;
         int layer = touch <= 0.5 ? 1 : touch <= 0.72 ? 2 : touch <= 0.93 ? 3 : 4;
         double recorded = 440 * Math.Pow(2, (near - 57) / 12.0);
 
         bool isDamped = pitch < UndampedPitch;
         double release = Math.Clamp(0.28 * Math.Sqrt(262 / pitch), 0.15, 0.6) *
-                         (1 + 1.2 * quick);
+                         (brushing ? 1 : 1 + 1.2 * quick);
         if(mode > 0) {
             release = (mode == 1 ? 0.21 : 0.13) * Math.Clamp(Math.Sqrt(262 / pitch), 0.75, 1.6);
         }
         return () => {
             double[][] sides = FindSamples($"piano-{near:00}-{layer}");
             int longest = isDamped ? (int)((held + 1.2 * release) * Rate) : int.MaxValue;
-            double[] places = FindPlaces(sides[0].Length, longest, recorded, pitch, glide);
+            double[] places = FindPlaces(sides[0].Length, longest, recorded, pitch, null);
             return [MakeSide(sides[0], places, -1), MakeSide(sides[1], places, 1)];
         };
 

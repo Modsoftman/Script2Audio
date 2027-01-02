@@ -67,6 +67,38 @@ public record SynthNote(double Start, double Seconds, int ChordSize, int Volume,
     // How long the key was down, if the piano pedal kept it sounding longer.
     public double? WrittenSeconds { get; init; }
 
+    internal bool IsPianoRun => Instrument == SynthRecipe.PianoName &&
+                                Pitches.Any(p => p.Frequency != p.EndFrequency);
+
+
+    // PIANO RUN
+    // The keyboard and the hammers follow the same hand. It picks up speed across the white
+    // keys, then slows a little as it lands. Give the last key its own share of the time.
+    // A tie onto another glide leaves the hand on that key, without a second strike.
+    //
+    internal IEnumerable<(double Start, int Key)> PianoRun() {
+        int last = -1;
+        foreach(SynthPitch pitch in Pitches) {
+            int first = SynthTuneReader.ToKey(pitch.Frequency);
+            int end = SynthTuneReader.ToKey(pitch.EndFrequency);
+            if(first != last) yield return (pitch.Start, first);
+            last = end;
+            if(first == end) continue;
+
+            int step = Math.Sign(end - first);
+            var keys = new List<int>();
+            for(int key = first + step; key != end; key += step) {
+                if(key % 12 is 0 or 2 or 4 or 5 or 7 or 9 or 11) keys.Add(key);
+            }
+            keys.Add(end);
+            for(int i = 0; i < keys.Count; i++) {
+                double at = (i + 1.0) / (keys.Count + 1);
+                at += 0.04 * Math.Sin(2 * Math.PI * at);
+                yield return (pitch.Start + at * (pitch.End - pitch.Start), keys[i]);
+            }
+        }
+    }
+
     // How many semitones higher a voice is than in its recording. Its "Pitches" say only which hit
     // it is, so this can't be in those. It is 0 for everything without a voice.
     public double Shift { get; init; }
@@ -290,9 +322,11 @@ public class SynthTune {
             if(SynthRecipe.FindHits(note.Instrument) != hits) return false;
             double held = note.Played;
             double end = note.Start + held -
-                         (note.Articulation == 0 ? Math.Min(KeyUp, held * MostKeyUp) : 0);
+                         (note.Articulation == 0 && !note.IsPianoRun
+                             ? Math.Min(KeyUp, held * MostKeyUp) : 0);
             return time >= note.Start && time < end && (notes is null || notes.Contains(index));
         }).Select(note => {
+            if(note.IsPianoRun) return note.PianoRun().Last(key => key.Start <= time).Key;
             SynthPitch pitch = note.Pitches.LastOrDefault(pitch => pitch.Start <= time,
                                                           note.Pitches[0]);
             return SynthTuneReader.ToKey(pitch.At(time));
